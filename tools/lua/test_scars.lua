@@ -1,9 +1,16 @@
--- Offline Lua 5.1 verification for V2/Mechanics/scars.lua and scarsData.lua.
+-- Offline Lua 5.1 verification for V2/Mechanics/scars.lua and scarsData.lua (including V2/Core + V2/Store).
 local _, check = dofile('tools/lua/harness.lua')
 local data = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/scarsData.lua'))
 local scars = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/scars.lua'))
+local util = assert(dofile('mod/Data/luaversions/current/lua/V2/Util.lua'))
+local core = assert(dofile('mod/Data/luaversions/current/lua/V2/Core.lua'))
+local store = assert(dofile('mod/Data/luaversions/current/lua/V2/Store.lua'))
+local config = assert(dofile('mod/Data/luaversions/current/lua/V2/Config.lua'))
+local log_mod = assert(dofile('mod/Data/luaversions/current/lua/V2/Log.lua'))
 
-local function test_pack_unpack_roundtrip()
+local function test_pack_unpack_and_keys()
+    check(scars.address(32, 2) == '32:2', 'canonical field address')
+    check(scars.kv_key(32, 2, data) == 'df.sc.32.2', 'kv mailbox key')
     local samples = {
         { shell = 0, wood = 0, dead = 0, fresh = 0, bias = 0, quiet = 0, scrub = 0 },
         { shell = 7, wood = 3, dead = 3, fresh = 3, bias = 3, quiet = 15, scrub = 1 },
@@ -28,136 +35,175 @@ local function test_pack_unpack_roundtrip()
     end
 end
 
-local function test_record_age_and_year_transitions()
+local function test_record_age_monthly_equivalence_and_years()
     local g = assert(scars.new_grid(32, 2, 'standard', data, { era = 1914 }))
-    -- Battle 1: shelling + wood hits + deaths.
+    -- NaN/non-finite/non-positive inputs and sub-threshold weights must not poison or leave empty cells.
+    local nan = 0 / 0
+    check(scars.world_to_cell(g, nan, 0, data) == nil, 'rejects NaN world coordinates')
+    local g_noop = scars.record_battle(g, {
+        { x = nan, y = 0, weight = 5 },
+        { x = 0, y = 0, weight = -4 },
+        { x = 0, y = 0, weight = 0 },
+        { x = 0, y = 0, weight = 0.5 },
+    }, { { x = 0, y = 0, count = -3, side = 'F1' }, { x = 0, y = 0, count = nan, side = 'F2' } }, data)
+    check(next(g_noop.cells) == nil, 'ignores invalid inputs and prunes empty cells')
+
+    -- Battle 1 (F1 deaths) + Battle 2 (F2 deaths) merge bias 1 + 2 -> 3 (mixed).
     local impacts = {}
     for i = 1, 12 do
         impacts[i] = { x = 1000, y = 2000, weight = 1, in_wood = true }
     end
-    local deaths = {
-        { x = 1000, y = 2000, count = 4, side = 'F1' },
-        { x = 1000, y = 2000, count = 3, side = 'F2' },
-        { x = -3000, y = 0, count = 2, side = 'F1' },
-    }
-    g = scars.record_battle(g, impacts, deaths, data, { month = 4 })
+    g = scars.record_battle(g, impacts, { { x = 1000, y = 2000, count = 4, side = 'F1' } }, data, { month = 4 })
     local c1, r1 = scars.world_to_cell(g, 1000, 2000, data)
-    local cell = g.cells[c1 .. ',' .. r1]
-    check(
-        cell and cell.shell == 3 and cell.wood == 3 and cell.dead == 2 and cell.bias == 3,
-        'battle 1 recorded'
+    local key1 = c1 .. ',' .. r1
+    check(g.cells[key1].bias == 1 and g.cells[key1].shell == 3, 'battle 1 F1 bias and shell=3')
+    local g_mix = scars.record_battle(
+        g,
+        { { x = -3000, y = 0, weight = 1 } },
+        { { x = 1000, y = 2000, count = 3, side = 'F2' } },
+        data,
+        { month = 5 }
     )
-    check(cell.fresh == 3 and cell.quiet == 0, 'battle 1 fresh')
+    local c_light, r_light = scars.world_to_cell(g_mix, -3000, 0, data)
+    local key_light = c_light .. ',' .. r_light
+    check(g_mix.cells[key1].bias == 3, 'cross-battle F1+F2 deaths merge into mixed bias=3')
+    check(g_mix.cells[key_light].shell == 1, 'light shelling cell=1')
 
-    -- Quiet 12 months through Summer: heavy shell softens by 1 (never <2), scrub regrows, canopy stays wood=3.
-    local aged = scars.age_grid(g, 12, 'Summer', data)
-    local ac = aged.cells[c1 .. ',' .. r1]
+    -- Monthly step equivalence: 15x1 monthly ticks == single 15-month tick; heavy shelling stays >= 2!
+    local stepped = g_mix
+    for _ = 1, 15 do
+        stepped = scars.age_grid(stepped, 1, 'Summer', data)
+    end
+    local jumped = scars.age_grid(g_mix, 15, 'Summer', data)
+    local sc, jc = stepped.cells[key1], jumped.cells[key1]
     check(
-        ac.shell == 2 and ac.wood == 3 and ac.scrub == 1 and ac.fresh == 0,
-        '12m ageing & scrub without canopy revive'
+        sc.shell == 2 and jc.shell == 2 and sc.wood == 3 and sc.scrub == 1 and sc.fresh == 0,
+        'repeated monthly ageing preserves heavy shell floor=2 and matches multi-month jump'
     )
+    check(stepped.cells[key_light] == nil and jumped.cells[key_light] == nil, 'light craters fade at month 12')
 
-    -- Crossing 1914 -> 1916 -> 1918 preserves destroyed woods and applies baked_baseline anti-doubling.
-    local y18 = scars.transition_year(aged, 1918, 2)
-    check(
-        y18.era == 1918 and y18.baked_baseline == 2 and y18.cells[c1 .. ',' .. r1].wood == 3,
-        'year transition'
-    )
+    -- Crossing 1914 -> 1918 preserves destroyed woods and applies baked_baseline anti-doubling.
+    local y18 = scars.transition_year(stepped, 1918, 2)
+    check(y18.era == 1918 and y18.baked_baseline == 2 and y18.cells[key1].wood == 3, 'year transition')
     local plan_baked = scars.plan_placements(y18, data, { campaign_seed = 42, profile = 'normal' })
-    check(
-        #plan_baked.patches == 0 and #plan_baked.woods == 1,
-        'baked_baseline prevents crater doubling while keeping wood'
-    )
+    check(#plan_baked.patches == 0 and #plan_baked.woods == 1, 'baked_baseline prevents crater doubling')
 
-    -- Late-start 1916 historical seed applies only to empty Depth-1 fronts, never overwrites fought grids.
+    -- Late-start 1916 historical seed applies only to empty Depth-1 fronts.
     local d1 = assert(scars.new_grid(32, 1, 'standard', data, { era = 1916 }))
-    local seeded = scars.apply_historical_seed(d1, 1916, data)
-    check(next(seeded.cells) ~= nil, '1916 depth-1 empty front receives light historical seed')
+    check(next(scars.apply_historical_seed(d1, 1916, data).cells) ~= nil, '1916 depth-1 receives seed')
     local d2 = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
-    check(next(scars.apply_historical_seed(d2, 1916, data).cells) == nil, 'depth-2 quiet rear stays clean')
+    check(next(scars.apply_historical_seed(d2, 1916, data).cells) == nil, 'depth-2 stays clean')
 end
 
-local function test_signed_shift_and_geo_mismatch_guard()
-    -- Standard frame (+22400 = 14 rows) round-trip Bezonvaux -> Ornes -> Bezonvaux.
+local function test_signed_shifts_non_doubling_and_guards()
+    -- Standard frame (+22400 = 14 rows) advance Bezonvaux (depth 2) -> Ornes (depth 3) -> return (depth 2).
     local b = assert(scars.new_grid(32, 2, 'standard', data, { world_row_offset = 0 }))
-    local impacts = {
-        { x = 2000, y = 10000, weight = 12, in_wood = true }, -- overlap strip (row >= 14)
-        { x = -2000, y = -8000, weight = 6, in_wood = false }, -- rear of Bezonvaux (row < 14)
-    }
-    b = scars.record_battle(b, impacts, {}, data, { month = 10 })
+    b = scars.record_battle(b, {
+        { x = 2000, y = 10000, weight = 12, in_wood = true },
+        { x = -2000, y = -8000, weight = 6, in_wood = false },
+        { x = 4000, y = 10000, weight = 1, in_wood = false }, -- light overlap cell that will fade on Ornes
+    }, { { x = 2000, y = 10000, count = 4, side = 'F1' } }, data, { month = 10 })
     local c_ov, r_ov = scars.world_to_cell(b, 2000, 10000, data)
+    local c_fade, r_fade = scars.world_to_cell(b, 4000, 10000, data)
     check(r_ov >= 14, 'overlap point sits in northern rows >= 14')
 
-    local ornes, err = scars.shift_grid(b, 32, 3, 'standard', 22400, data)
-    check(ornes ~= nil and err == nil, 'exact +22400 shift succeeds')
+    local ornes = assert(scars.shift_grid(b, 32, 3, 'standard', 22400, data))
     check(ornes.world_row_offset == 14 and ornes.front_passed == true, '14-row offset & front_passed')
     local ocell = ornes.cells[c_ov .. ',' .. (r_ov - 14)]
-    check(ocell and ocell.shell == 3 and ocell.wood == 3, 'overlap cell shifted losslessly by 14 rows')
+    check(ocell and ocell.shell == 3 and ocell.wood == 3 and ocell.dead == 2, 'overlap shifted losslessly')
 
-    -- Returning to Bezonvaux (-22400) preserves rear rows intact.
-    local back = assert(scars.shift_grid(ornes, 32, 2, 'standard', -22400, data, b))
+    -- Age Ornes 12 months so the light overlap cell fades, then return to Bezonvaux (-22400).
+    local ornes_aged = scars.age_grid(ornes, 12, 'Summer', data)
+    local back = assert(scars.shift_grid(ornes_aged, 32, 2, 'standard', -22400, data, b))
     local c_re, r_re = scars.world_to_cell(back, -2000, -8000, data)
+    check(back.cells[c_re .. ',' .. r_re].shell == 2, 'non-overlapped rear preserved on return')
+    check(back.cells[c_ov .. ',' .. r_ov].dead == 2, 'casualties not doubled across advance-and-return')
+    check(back.cells[c_fade .. ',' .. r_fade] == nil, 'stale faded cell cleared from overlap strip on return')
+
+    -- Compact frame (+19200 / -19200 = +-12 rows) forward and reverse roundtrip.
+    local comp = assert(scars.new_grid(50, 1, 'compact', data, { world_row_offset = 0 }))
+    comp = scars.record_battle(comp, { { x = 0, y = 10000, weight = 5 } }, {}, data)
+    local cc, cr = scars.world_to_cell(comp, 0, 10000, data)
+    local comp_next = assert(scars.shift_grid(comp, 50, 2, 'compact', 19200, data))
     check(
-        back.cells[c_re .. ',' .. r_re] and back.cells[c_re .. ',' .. r_re].shell == 2,
-        'rear preserved on return'
+        comp_next.world_row_offset == 12 and comp_next.cells[cc .. ',' .. (cr - 12)].shell == 2,
+        'compact +12'
+    )
+    local comp_back = assert(scars.shift_grid(comp_next, 50, 1, 'compact', -19200, data, comp))
+    check(
+        comp_back.world_row_offset == 0 and comp_back.cells[cc .. ',' .. cr].shell == 2,
+        'compact -12 reverse'
     )
 
-    -- Compact frame (+19200 = 12 rows).
-    local comp = assert(scars.new_grid(50, 1, 'compact', data))
-    comp = scars.record_battle(comp, { { x = 0, y = 10000, weight = 5 } }, {}, data)
-    local comp_next = assert(scars.shift_grid(comp, 50, 2, 'compact', 19200, data))
-    check(comp_next.world_row_offset == 12, 'compact +19200 shifts by exact 12 rows')
-
-    -- Geographic mismatches MUST refuse transfer cleanly (lead 28 Dec 02:27).
+    -- Strict geographic, depth, frame, shift, and existing_target mismatch refusals.
     local bad_r, why_r = scars.shift_grid(b, 19, 3, 'standard', 22400, data)
     check(bad_r == nil and why_r == 'geo_mismatch_region', 'refuses cross-region transfer')
+    local bad_d, why_d = scars.shift_grid(b, 32, 4, 'standard', 22400, data)
+    check(bad_d == nil and why_d == 'geo_mismatch_depth', 'refuses non-adjacent depth transfer')
     local bad_f, why_f = scars.shift_grid(b, 32, 3, 'compact', 22400, data)
     check(bad_f == nil and why_f == 'geo_mismatch_frame', 'refuses cross-frame transfer')
     local bad_s, why_s = scars.shift_grid(b, 32, 3, 'standard', 19200, data)
     check(bad_s == nil and why_s == 'geo_mismatch_shift', 'refuses wrong shift magnitude')
+    local bad_off = assert(scars.new_grid(32, 2, 'standard', data, { world_row_offset = 7 }))
+    local bad_e, why_e = scars.shift_grid(ornes, 32, 2, 'standard', -22400, data, bad_off)
+    check(bad_e == nil and why_e == 'geo_mismatch_existing', 'refuses existing_target offset mismatch')
 end
 
-local function test_serialization_and_per_field_fault_isolation()
-    local g1 = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
-    g1 = scars.record_battle(
-        g1,
-        { { x = 800, y = 1200, weight = 12, in_wood = true } },
-        { { x = 800, y = 1200, count = 5, side = 'F2' } },
-        data
-    )
+local function test_chunked_save_strict_decode_and_fault_isolation()
+    -- Multi-cell grid (>250 B flat packet) must split into <=120 B chunks that pass V2/Util.copy!
+    local big = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
+    local impacts = {}
+    for x = -8000, 8000, 1600 do
+        for y = -8000, 8000, 3200 do
+            impacts[#impacts + 1] = { x = x, y = y, weight = 12, in_wood = true }
+        end
+    end
+    big = scars.record_battle(big, impacts, { { x = 800, y = 1200, count = 5, side = 'F2' } }, data)
+    local flat = assert(scars.encode_grid(big, data))
+    check(#flat > 253, 'flat packet exceeds build-17044257 single-string autosave limit')
+
     local g2 = assert(scars.new_grid(19, 1, 'wide', data, { era = 1916 }))
     g2 = scars.record_battle(g2, { { x = -1200, y = 400, weight = 6 } }, {}, data)
+    local saved = scars.save_book({ version = 1, fields = { ['32:2'] = big, ['19:1'] = g2 } }, data)
 
-    local p1 = assert(scars.encode_grid(g1, data))
-    local p2 = assert(scars.encode_grid(g2, data))
-    check(#p1 < 200, 'compact sparse packet size')
+    -- Every saved string chunk is <= 120 B and V2/Util.copy accepts the entire saved table cleanly.
+    check(#saved.fields['32:2'] >= 3, 'multi-cell field stored as multiple short chunks')
+    for i = 1, #saved.fields['32:2'] do
+        check(#saved.fields['32:2'][i] <= data.save_chunk_bytes, 'each saved chunk <= 120 B')
+    end
+    local copied = util.copy(saved)
+    check(copied.version == 1 and #copied.fields['32:2'] == #saved.fields['32:2'], 'passes V2/Util.copy')
 
-    -- Old save (nil) opens cleanly with empty fields.
+    -- Old save (nil) opens cleanly.
     local old = scars.open_book(nil, data)
     check(old.version == 1 and next(old.fields) == nil, 'old save loads cleanly')
 
-    -- Corrupting ONE field drops ONLY that field; healthy neighbor survives (Claude point 3).
+    -- Per-field fault isolation: corrupting 19:1 drops only 19:1; healthy 32:2 survives.
     local dropped = {}
-    local saved = {
-        version = 1,
-        fields = {
-            ['32:2'] = p1,
-            ['19:1'] = p2 .. 'corrupted',
-        },
-    }
-    local book = scars.open_book(saved, data, function(addr, reason)
+    copied.fields['19:1'] = { 'SCAR1:bad:checksum:00000000' }
+    local book = scars.open_book(copied, data, function(addr, reason)
         dropped[addr] = reason
     end)
-    check(
-        book.fields['32:2'] ~= nil and book.fields['19:1'] == nil,
-        'drops only damaged field, keeps healthy field'
-    )
+    check(book.fields['32:2'] ~= nil and book.fields['19:1'] == nil, 'drops only damaged field')
     check(dropped['19:1'] == 'bad_checksum', 'reports bad_checksum on dropped field')
-    local resaved = scars.save_book(book, data)
-    check(resaved.fields['32:2'] == p1 and resaved.fields['19:1'] == nil, 'save_book preserves healthy packet')
+    check(assert(scars.encode_grid(book.fields['32:2'], data)) == flat, 'chunk roundtrip byte-exact')
+
+    -- Strict decode rejects signed hex and out-of-range headers even with valid checksums,
+    -- and open_book enforces max_fields deterministically in sorted order with on_drop notification.
+    local bad_hex = flat:sub(1, -17) .. '-1000001' .. flat:sub(-9)
+    local g_bad, why_bad = scars.decode_grid(bad_hex, data)
+    check(g_bad == nil and (why_bad == 'bad_checksum' or why_bad == 'bad_cells'), 'rejects signed hex')
+    local cap_drops = {}
+    local cap_data = util.copy(data)
+    cap_data.max_fields = 1
+    local cap_book = scars.open_book(saved, cap_data, function(addr, reason)
+        cap_drops[addr] = reason
+    end)
+    check(cap_book.fields['19:1'] ~= nil and cap_book.fields['32:2'] == nil, 'sorted deterministic cap')
+    check(cap_drops['32:2'] == 'cap_exceeded', 'notifies on_drop on cap overflow')
 end
 
-local function test_placement_bounds_graves_and_fifo_ring()
+local function test_placement_rear_graves_and_fifo_ring()
     local g = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
     local impacts, deaths = {}, {}
     for x = -10000, 10000, 1600 do
@@ -167,44 +213,54 @@ local function test_placement_bounds_graves_and_fifo_ring()
         end
     end
     g = scars.record_battle(g, impacts, deaths, data, { month = 6 })
-    -- Age 6 months so exposed bodies clear and grave eligibility triggers.
-    local g_aged = scars.age_grid(g, 6, 'Winter', data)
 
-    -- Standing front (front_passed == false, no rear cells): ZERO graves in no man's land!
+    -- Quiet month 3 on a standing front (front_passed == false): rear/own-trench cells get graves
+    -- while no man's land cells still show remains (never graves in standing no man's land).
+    local g_q3 = scars.age_grid(g, 3, 'Winter', data)
+    local p_q3 = scars.plan_placements(g_q3, data, {
+        campaign_seed = 77,
+        profile = 'normal',
+        season = 'Winter',
+        is_rear_cell = function(_c, r)
+            return r <= 2
+        end,
+    })
+    check(#p_q3.graves > 0, 'rear/own-trench graves appear during quiet months 2-4 on standing front')
+    check(#p_q3.remains > 0, 'standing no man land still shows remains before month 5')
+    for i = 1, #p_q3.graves do
+        check(p_q3.graves[i].r <= 2, 'standing-front graves restricted strictly to rear cells')
+    end
+
+    -- Quiet month 6 on standing front with no rear cells: zero graves, zero remains.
+    local g_aged = scars.age_grid(g, 6, 'Winter', data)
     local p_stand = scars.plan_placements(g_aged, data, {
         campaign_seed = 77,
         profile = 'normal',
         season = 'Winter',
         forbidden = { { x = 0, y = 0, r = 2000 } },
     })
-    check(#p_stand.graves == 0, 'zero graves in standing no man land')
-    check(#p_stand.remains == 0, 'exposed remains cleared after 5+ quiet months')
+    check(#p_stand.graves == 0 and #p_stand.remains == 0, 'zero graves or remains in quiet standing NML')
     check(#p_stand.patches <= data.budgets.normal.max_patches, 'respects normal patch cap')
     check(#p_stand.wrecks <= data.budgets.normal.max_wrecks, 'respects normal wreck cap')
     for i = 1, #p_stand.patches do
         local pt = p_stand.patches[i]
-        check(scars.in_render_bounds(g_aged, pt.x, pt.y), 'patch inside carry.lua render bounds')
+        check(scars.in_render_bounds(g_aged, pt.x, pt.y), 'patch inside render bounds')
         check(pt.x * pt.x + pt.y * pt.y > 2000 * 2000, 'patch outside forbidden zone')
         check(pt.material == data.materials.mud, 'winter selects stock mud crater material')
     end
 
-    -- Once front_passed == true, quiet graves appear cleanly up to budget.
+    -- Once front_passed == true, quiet graves appear cleanly up to weak budget and stay deterministic.
     g_aged.front_passed = true
     local p_passed = scars.plan_placements(g_aged, data, { campaign_seed = 77, profile = 'weak' })
-    check(
-        #p_passed.graves > 0 and #p_passed.graves <= data.budgets.weak.max_graves,
-        'graves appear once front_passed'
-    )
-    check(#p_passed.patches <= data.budgets.weak.max_patches, 'weak budget enforced')
-
-    -- Determinism check.
     local p_repeat = scars.plan_placements(g_aged, data, { campaign_seed = 77, profile = 'weak' })
+    check(#p_passed.graves > 0 and #p_passed.graves <= data.budgets.weak.max_graves, 'front_passed graves')
+    check(#p_passed.patches <= data.budgets.weak.max_patches, 'weak budget enforced')
     check(
         #p_passed.patches == #p_repeat.patches and p_passed.patches[1].x == p_repeat.patches[1].x,
         'deterministic'
     )
 
-    -- FIFO decal ring: oldest vanishes first, never stops drawing new ones (Claude point 4).
+    -- Bounded FIFO decal ring: oldest vanishes first, never stops drawing new ones.
     local ring = scars.new_decal_ring(3)
     check(scars.fifo_push_decal(ring, { id = 1 }) == nil)
     check(scars.fifo_push_decal(ring, { id = 2 }) == nil)
@@ -215,9 +271,88 @@ local function test_placement_bounds_graves_and_fifo_ring()
     check(ring.count == 3 and ring.evicted == 2, 'ring stays capped while admitting new marks')
 end
 
-test_pack_unpack_roundtrip()
-test_record_age_and_year_transitions()
-test_signed_shift_and_geo_mismatch_guard()
-test_serialization_and_per_field_fault_isolation()
-test_placement_bounds_graves_and_fifo_ring()
+local function test_v2_core_and_store_lifecycle()
+    local runtime = {
+        config = util.copy(config),
+        core = core,
+        log = log_mod,
+        store = store,
+        util = util,
+        modules = { { rule = scars, data = data } },
+    }
+    runtime.config.enabled = true
+    runtime.config.effects = false
+    runtime.config.receipt = false
+
+    local root = store.start(runtime, 0, nil, false)
+    check(root.slots.scars and not root.slots.scars.disabled, 'V2/Store boots scars slot cleanly')
+
+    -- Drive battle, shift, age, year, and seed events through V2/Core.dispatch (validates util.copy + valid).
+    core.dispatch(runtime, root, {
+        kind = 'scars_battle',
+        round = 0,
+        payload = {
+            region = 32,
+            depth = 2,
+            frame = 'standard',
+            impacts = { { x = 2000, y = 10000, weight = 12, in_wood = true } },
+            deaths = { { x = 2000, y = 10000, count = 4, side = 'F1' } },
+            opts = { month = 1 },
+        },
+    })
+    core.dispatch(runtime, root, {
+        kind = 'scars_shift',
+        round = 0,
+        payload = {
+            src_region = 32,
+            src_depth = 2,
+            target_region = 32,
+            target_depth = 3,
+            target_frame = 'standard',
+            signed_shift_u = 22400,
+        },
+    })
+    core.dispatch(runtime, root, {
+        kind = 'scars_age',
+        round = 0,
+        payload = { months = 12, season = 'Summer' },
+    })
+    core.dispatch(runtime, root, {
+        kind = 'scars_year',
+        round = 0,
+        payload = { region = 32, depth = 3, new_era = 1918, baked_baseline = 2 },
+    })
+    core.dispatch(runtime, root, {
+        kind = 'scars_seed',
+        round = 0,
+        payload = { region = 32, depth = 1, frame = 'standard', start_year = 1916 },
+    })
+    check(not root.slots.scars.disabled, 'V2/Core kept scars slot healthy across all 5 events')
+
+    -- Reload persisted V2/Store root via util.copy and verify V2/Store.start validates cleanly.
+    local reloaded = store.start(runtime, 0, util.copy(root), true)
+    check(reloaded.slots.scars and not reloaded.slots.scars.disabled, 'V2/Store reload validation PASS')
+    local book = scars.open_book(reloaded.slots.scars.data.book, data)
+    check(
+        book.fields['32:2'] ~= nil and book.fields['32:3'] ~= nil and book.fields['32:1'] ~= nil,
+        'all 3 fields'
+    )
+    check(
+        book.fields['32:3'].era == 1918 and book.fields['32:3'].baked_baseline == 2,
+        'reloaded year transition'
+    )
+
+    -- Corrupting persisted slot state fails scars.valid on V2/Store load cleanly.
+    local corrupt = util.copy(root)
+    corrupt.slots.scars.data.book.fields['32:2'] = { 'SCAR1:tampered:00000000' }
+    local ok_bad = pcall(store.start, runtime, 0, corrupt, true)
+    check(not ok_bad, 'V2/Store rejects corrupt scars slot via scars.valid')
+end
+
+test_pack_unpack_and_keys()
+test_record_age_monthly_equivalence_and_years()
+test_signed_shifts_non_doubling_and_guards()
+test_chunked_save_strict_decode_and_fault_isolation()
+test_placement_rear_graves_and_fifo_ring()
+test_v2_core_and_store_lifecycle()
 print('test_scars: PASS')

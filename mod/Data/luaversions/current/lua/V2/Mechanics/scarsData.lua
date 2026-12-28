@@ -1,8 +1,7 @@
--- Static constants and owner-ruled budgets for Battle Scars (pure data, zero engine calls).
--- Owner rulings (27-28 Dec 2026): realistic-only tone (no none/few/realistic toggle),
--- cover/movement/sight never change, stock ground materials first by name, graves only
--- behind own lines or on former no man's land after the front moves past, light 1916/1918
--- starting seeds only (no pre-shelled map versions), render bounds match carry.lua:452-454.
+-- Static constants and performance budgets for Battle Scars (pure data, zero engine calls).
+-- Realistic-only tone, cover/movement/sight never change, stock ground materials first by name,
+-- graves only near own lines or on former no man's land once the front moves past, light 1916/1918
+-- starting seeds only, render bounds match carry.lua:452-454.
 ---@class ScarFrameSpec
 ---@field half_x integer
 ---@field half_y integer
@@ -33,6 +32,7 @@
 ---@field max_fields integer
 ---@field max_cells_per_field integer
 ---@field max_packet_bytes integer
+---@field save_chunk_bytes integer
 ---@field max_shell integer
 ---@field max_wood integer
 ---@field max_dead integer
@@ -51,6 +51,8 @@ return {
     max_fields = 128,
     max_cells_per_field = 400,
     max_packet_bytes = 8192,
+    -- Keep every saved Lua string strictly under V2/Util.copy's 128 B bound and the 253 B autosave cap.
+    save_chunk_bytes = 120,
     max_shell = 7,
     max_wood = 3,
     max_dead = 3,
@@ -61,7 +63,7 @@ return {
         standard = { half_x = 12440, half_y = 15520, clear_x = 11080, clear_y = 14480, shift_rows = 14 },
         compact = { half_x = 12620, half_y = 13860, clear_x = 11580, clear_y = 12820, shift_rows = 12 },
     },
-    -- Performance presets only (no none/few/realistic dead toggle per owner 27 Dec 12:55).
+    -- Performance presets only (realistic tone is always active).
     budgets = {
         normal = {
             max_patches = 160,
@@ -82,7 +84,7 @@ return {
             max_wrecks = 3,
         },
     },
-    -- Stock ShadowBlobMaterials.xml ground materials first by name (owner 27 Dec 13:01).
+    -- Stock ShadowBlobMaterials.xml ground materials first by name.
     materials = {
         belt = 'Shadowblob_Strategic_Map_Frontline_Craters',
         crater = 'Shadowblob_Bump_Crater_01',
