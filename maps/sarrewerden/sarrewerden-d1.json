@@ -1,0 +1,353 @@
+{
+  "schema_version": "1.1",
+  "map_id": "sarrewerden-d1",
+  "leaf": "V2_SARREWERDEN_D1_NASSAU_1916",
+  "region": {
+    "slug": "sarrewerden",
+    "name": "Sarrewerden",
+    "region_id": 28,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 35.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Naubach defile",
+  "previous_map": "sarrewerden-d0",
+  "battle_summary": "The canal splits the narrow valley. Clear the rides before trying to force the towpath beneath the ridge in Nassau wood.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [990307.804, 6871723.333]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -10780],
+      "reason": "West of the canal, holding the ground beyond the bridge.",
+      "elevation_m": 238.15
+    },
+    "N": {
+      "xy": [-6220, 11620],
+      "reason": "Sheltered by the rise inside Nassau wood.",
+      "elevation_m": 258.89
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5930, -5310],
+        "reason": "The forest approach beside the canal.",
+        "elevation_m": 247.53
+      },
+      "B": {
+        "xy": [8260, -4560],
+        "reason": "On the eastern margin of the Moster Wald tracks.",
+        "elevation_m": 234.33
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4210, 5320],
+        "reason": "The first rise below the wooded ridge.",
+        "elevation_m": 249.58
+      },
+      "Y": {
+        "xy": [3160, 5560],
+        "reason": "The rise west of the Naubach defile.",
+        "elevation_m": 224.7
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2930, 2830],
+    [-9600, -2660, 3100],
+    [-6400, -2590, 3170],
+    [-3200, -2870, 2890],
+    [0, -3150, 2610],
+    [3200, -3010, 2750],
+    [6400, -2810, 2950],
+    [9600, -2700, 3060],
+    [12440, -2850, 2910]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-5180, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [9650, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3900],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4190],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-9720, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [3120, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4070],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3880],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Vibersviller bridge road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -9857.9482421875],
+        [-10840, -11940],
+        [-8320, -12860],
+        [-5000, -13460],
+        [-2880, -14300],
+        [-1132.400390625, -15520],
+        [-760, -15780],
+        [34.5947265625, -16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Moster Wald ride",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-760, -15780],
+        [-1936, -16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01."
+    },
+    {
+      "id": "R03",
+      "name": "Nassau forest road to the clearing",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 10302.552734375],
+        [-10200, 9900],
+        [-7800, 8940],
+        [-6000, 8780],
+        [-4920, 9660],
+        [-3360, 13620],
+        [-2155.7998046875, 15520],
+        [-1560, 16460],
+        [-823.63671875, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Bridge approach across the towpath",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6000, 8780],
+        [-3760, 8460],
+        [120, 7500],
+        [3600, 7300],
+        [6080, 6940],
+        [6466.7001953125, 6880],
+        [8400, 6580],
+        [10360, 6780],
+        [10670.2998046875, 6880],
+        [13640, 7836.890625]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Château road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1560, 16460],
+        [-1590, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R03."
+    },
+    {
+      "id": "R08",
+      "name": "Vibersviller forest road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, -13460],
+        [-3400, -10460],
+        [-2749.099609375, -6880],
+        [-2680, -6500],
+        [-2280, -2940],
+        [-2560, 820],
+        [-3400, 4580],
+        [-3613.400390625, 6880],
+        [-3760, 8460]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "The charcoal road",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2280, -2940],
+        [-4800, -1780],
+        [-7080, -220],
+        [-10400, 820],
+        [-13640, 1069.23046875]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Canal des Houillères de la Sarre",
+      "kind": "canal",
+      "movement": "Pit",
+      "width_u": 260,
+      "pts_xy": [
+        [1384.294921875, -16760],
+        [1526.2998046875, -15520],
+        [1840, -12780],
+        [1966.900390625, -6880],
+        [2000, -5340],
+        [2520, -3780],
+        [4760, -1140],
+        [5640, 700],
+        [6075.7998046875, 6880],
+        [6080, 6940],
+        [6360, 10740],
+        [6880, 12380],
+        [8080, 14100],
+        [8480, 15260],
+        [8454, 15520],
+        [8360, 16460],
+        [8217.5, 16760]
+      ],
+      "crossings": [
+        {
+          "road": "R04",
+          "xy": [6080, 6940],
+          "width_u": 1040
+        }
+      ]
+    },
+    {
+      "name": "Naubach and Weiherbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [2372.5, -16760],
+        [2520, -15580],
+        [2530.2998046875, -15520],
+        [2760, -14180],
+        [2400, -13460],
+        [3000, -12660],
+        [4040, -12140],
+        [3280, -11340],
+        [2800, -10980],
+        [2680, -10100],
+        [3240, -8900],
+        [2600, -8460],
+        [3047.2001953125, -6880],
+        [3200, -6340],
+        [3560, -4540],
+        [4600, -3900],
+        [5440, -2940],
+        [5400, -1860],
+        [7280, 2900],
+        [7880, 5740],
+        [8080, 6660],
+        [8083, 6880],
+        [8120, 9620],
+        [9320, 13140],
+        [9800, 15260],
+        [9800, 15520],
+        [9800, 16620],
+        [9759.3544921875, 16760]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 74.008,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-5740, -3580],
+    "B": [5300, -5980],
+    "X": [-2380, 3620],
+    "Y": [980, 4420]
+  }
+}
