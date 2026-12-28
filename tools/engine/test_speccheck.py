@@ -862,7 +862,8 @@ class SpecCheckTests(unittest.TestCase):
         speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V7, bound_errs)
         self.assertEqual(bound_errs, [])
 
-    def test_client_host_spec_optional_enable_graphics(self) -> None:
+    @staticmethod
+    def _fixture_client_pe() -> tuple[speccheck.PEImage, bytes, str, dict[str, str]]:
         pe_bytes, _, br, _ = _build_fixture_pe_and_specs()
         pe_sha = hashlib.sha256(pe_bytes).hexdigest()
         _, br_kv, _ = speccheck.parse_spec_lines(br)
@@ -870,6 +871,10 @@ class SpecCheckTests(unittest.TestCase):
             pe_path = Path(tmp) / "client.bin"
             pe_path.write_bytes(pe_bytes)
             pe = speccheck.PEImage(pe_path, expected_sha256=pe_sha)
+        return pe, pe_bytes, pe_sha, br_kv
+
+    def test_client_host_spec_optional_enable_graphics(self) -> None:
+        pe, pe_bytes, pe_sha, br_kv = self._fixture_client_pe()
         base = (
             f"schema=1\nbuild={speccheck.EXPECTED_BUILD}\nfile_size={len(pe_bytes)}\n"
             f"file_sha256={pe_sha}\nimage_size={br_kv['image_size']}\nlog_only=1\n"
@@ -888,6 +893,143 @@ class SpecCheckTests(unittest.TestCase):
         )
         self.assertEqual(speccheck.run_client_host_self_test(pe, base, 1), [])
         self.assertEqual(speccheck.run_client_host_self_test(pe, base + "enable_graphics=1\n", 1), [])
+
+    def test_client_graphics_spec_verifier_and_self_test(self) -> None:
+        pe, _, _, br_kv = self._fixture_client_pe()
+        # All 7 hook RVAs point into the fixture's executable .text section (0x1000..).
+        lines = [
+            "schema=1",
+            f"build={speccheck.EXPECTED_BUILD}",
+            f"image_size={br_kv['image_size']}",
+            "log_only=1",
+            "trial_toggle_vk=0x91",
+        ]
+        for i, name in enumerate(speccheck.CLIENT_GFX_HOOKS):
+            rva = 0x1000 + i * 0x20
+            pro = pe.read_rva(rva, 16, require_exec=True)
+            assert pro is not None
+            lines.extend([f"{name}_rva={hex(rva)}", f"{name}_patch_len=5", f"{name}_prologue={pro.hex()}"])
+        for i, key in enumerate(speccheck.CLIENT_GFX_GLOBALS):
+            lines.append(f"{key}={hex(0x2000 + i * 8)}")
+        valid_offs = {
+            "off_rt_resource": "0xa0",
+            "off_rt_format": "0x144",
+            "off_rt_state": "0x15c",
+            "off_ctx_pso_dirty": "0x1",
+            "off_ctx_pso_ps": "0x20",
+            "off_ctx_sampler_dev": "0x12d8",
+            "off_ctx_sampler_cpu": "0x1300",
+            "off_ctx_sampler_gpu": "0x1308",
+            "off_cb_ambient": "0x20",
+            "off_cb_light0_diff": "0x40",
+            "off_cb_sph_all": "0x60",
+            "off_cb_sph_fill": "0xf0",
+            "off_cb_day_night": "0x200",
+            "off_cb_wet_params": "0x370",
+            "off_cb_dirty": "0x398",
+        }
+        for key in speccheck.CLIENT_GFX_OFFSETS:
+            lines.append(f"{key}={valid_offs[key]}")
+        lines.append("tonemap_ps_md5=" + "a0" * 16)
+        lines.append("tempchromaluma_ps_md5=" + "31" * 16)
+        gfx_text = "\n".join(lines) + "\n"
+
+        rep = speccheck.verify_client_graphics_spec(pe, gfx_text, 1)
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(len(rep.prologue_verified), len(speccheck.CLIENT_GFX_HOOKS))
+        self.assertEqual(speccheck.run_client_gfx_self_test(pe, gfx_text, 1), [])
+        bad_digest = gfx_text.replace("a0" * 16, "zz" * 16)
+        self.assertIn(
+            "client_gfx.tonemap_ps_md5:digest_invalid",
+            speccheck.verify_client_graphics_spec(pe, bad_digest, 1).errors,
+        )
+        bad_slice = gfx_text.replace("off_cb_sph_fill=0xf0", "off_cb_sph_fill=0x100")
+        self.assertIn(
+            "client_gfx.off_cb_sph_fill:outside_backup_light_slice",
+            speccheck.verify_client_graphics_spec(pe, bad_slice, 1).errors,
+        )
+
+    def test_client_graphics_pin_order_and_unsupported_combinations(self) -> None:
+        # Valid canonical combinations select exact pin orders; unsupported combinations fail closed.
+        self.assertEqual(
+            speccheck.select_pin_order(speccheck.ClientPinFlags()),
+            (speccheck.STEP4_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(speccheck.ClientPinFlags(include_client=True, bridge_enabled=True)),
+            (speccheck.CLIENT_BASELINE_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(
+                speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, hg_enabled=True)
+            ),
+            (speccheck.CLIENT_HELD_GROUND_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(speccheck.ClientPinFlags(include_client=True, gfx_enabled=True)),
+            (speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER, None),
+        )
+        for bad_flags in (
+            speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, gfx_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, hg_enabled=True, gfx_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, hg_enabled=True, gfx_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, hg_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, scars_enabled=True),
+            speccheck.ClientPinFlags(include_client=True),
+        ):
+            order, err = speccheck.select_pin_order(bad_flags)
+            self.assertIsNone(order)
+            self.assertEqual(err, "pin:unsupported_client_slot_combination")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "bundle"
+            (bundle / "tgwv2_modules").mkdir(parents=True)
+            for rel in speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER:
+                fp = bundle / rel
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                fp.write_bytes(f"synthetic-gfx:{rel}\n".encode("ascii"))
+            pin_lines = ["P243a " + ("0" * 64)]
+            for rel in speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER:
+                dig = hashlib.sha256((bundle / rel).read_bytes()).hexdigest()
+                pin_lines.append(f"{dig}  {rel}")
+            pin_path = bundle / "pin"
+            pin_path.write_bytes(("\n".join(pin_lines) + "\n").encode("ascii"))
+            pin_path.chmod(0o400)
+
+            gfx_flags = speccheck.ClientPinFlags(include_client=True, gfx_enabled=True)
+            errs11, _ = speccheck.verify_pin_with_flags(bundle, "P243a", "0" * 64, gfx_flags)
+            self.assertEqual(errs11, [])
+            combo_flags = speccheck.ClientPinFlags(include_client=True, hg_enabled=True, gfx_enabled=True)
+            errs_combo, _ = speccheck.verify_pin_with_flags(bundle, "P243a", "0" * 64, combo_flags)
+            self.assertEqual(errs_combo, ["pin:unsupported_client_slot_combination"])
+            (bundle / "tgwv2_modules/TGWV2_ClientGraphics.dll").write_bytes(b"tampered\n")
+            errs_bad, _ = speccheck.verify_pin_with_flags(bundle, "P243a", "0" * 64, gfx_flags)
+            self.assertIn("pin:tgwv2_modules/TGWV2_ClientGraphics.dll:sha256_mismatch", errs_bad)
+
+    def test_committed_client_graphics_spec_keys(self) -> None:
+        spec_path = speccheck.DEFAULT_SPEC_DIR / "client_graphics.spec"
+        text = spec_path.read_text(encoding="ascii")
+        order, kv, errs = speccheck.parse_spec_lines(text)
+        self.assertEqual(errs, [])
+        hook_keys = tuple(
+            k for name in speccheck.CLIENT_GFX_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue")
+        )
+        expected = (
+            "schema",
+            "build",
+            "image_size",
+            "log_only",
+            "trial_toggle_vk",
+            *hook_keys,
+            *speccheck.CLIENT_GFX_GLOBALS,
+            *speccheck.CLIENT_GFX_OFFSETS,
+            *speccheck.CLIENT_GFX_DIGESTS,
+        )
+        self.assertEqual(tuple(order), expected)
+        self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(kv["log_only"], "1")
+        self.assertEqual(kv["trial_toggle_vk"], "0x0")
+        self.assertEqual(len(speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER), 11)
 
 
 if __name__ == "__main__":
