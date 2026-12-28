@@ -532,6 +532,8 @@ class CombinedTrialTest(DailyPair):
     def _assert_campaign_entries(self, files):
         seats = ET.fromstring(files[march.CAMPAIGN])
         self.assertEqual(len(seats), 5)
+        window = package.LUA + "V2/Mechanics/luxury.lua"
+        self.assertEqual(files[window], Path("mod", window).read_bytes())
         guided = march.SCRIPTS + "V2_Guided_German.lua"
         self.assertEqual(
             files[guided],

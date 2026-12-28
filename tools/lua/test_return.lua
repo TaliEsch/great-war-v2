@@ -99,6 +99,10 @@ local function campaign(context, box, saved, fault)
             end
             return true
         end
+        if context.guided and requireName == 'V2.Mechanics.luxury' then
+            confirm(calls == 0 and not env.PG.IsLoad)
+            return load(context.dir .. 'V2/Mechanics/luxury.lua', env)
+        end
         confirm(calls == 1 and requireName:match('^V2%.'))
         local lib = load(context.dir .. requireName:gsub('%.', '/') .. '.lua', env)
         if requireName == 'V2.Config' then
@@ -125,6 +129,9 @@ local function campaign(context, box, saved, fault)
         return callbacks(active, fault)
     end
     env.PGGame = {
+        Get_Campaign_Custom_Difficulty_Endless = function()
+            return false
+        end,
         Get_Instance_Name = function()
             return instance(context, fault)
         end,

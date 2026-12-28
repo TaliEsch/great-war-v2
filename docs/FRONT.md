@@ -47,6 +47,8 @@ In a new 1916 Central Powers campaign, take Sainte-Menehould and Bar-le-Duc to o
 
 In a fresh Allied 1916 campaign you will not draw **Stolen Marks**. It asks for three captured Mark IV kills in five turns. Research does not tell us whether the German army actually has any. Existing orders on load are left alone.
 
+In a new 1916 campaign, either army can draw **Buying Happiness** through turn 43. The five turns include the turn of the offer. If it comes on turn 43, make the final purchase by turn 47: the exchange closes on turn 48. Endless mode keeps the original offer dates.
+
 **Liberating Belgium** pays the Allies 30 National Will once. Hold all 16 regions on the campaign map at the same time. If you lose one, take it back. Capturing a flag or taking a star off a region is not enough. A previous award is final. An older save can keep its old ownership listener: loading corrects recorded losses but cannot guarantee the next reversal will count.
 
 ## Campaign · ground under fire

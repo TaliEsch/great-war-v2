@@ -1,5 +1,5 @@
 -- Isolate each candidate opening. Real host calls are never made here.
-return function(trial, confirm, path, liberation)
+return function(trial, confirm, path, liberation, luxury)
     local intro, grant = 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT'
     local stops = {
         opening = 'start need=Allied-1916 got=other',
@@ -175,6 +175,8 @@ return function(trial, confirm, path, liberation)
     local function mission_pool(e, fault, host)
         local roster = e.TGWStrategicEventManager
         local pool = roster.StrategicEventsFaction1
+        local unchanged = fault == 'opening' or fault == 'load' or host.endless
+        luxury.verify(roster, confirm, unchanged and 48 or 43)
         confirm(pool.EVENT_OBJ_F1_209 and roster.StrategicEventsFaction2.EVENT_OBJ_F2_210)
         confirm((pool.EVENT_OBJ_F1_210 ~= nil) == (fault == 'opening' or fault == 'load'))
         if fault == 'ok' then
@@ -194,6 +196,9 @@ return function(trial, confirm, path, liberation)
             signals(e, host)
             game.Get_Campaign_Game_Round = function()
                 return host.round
+            end
+            game.Get_Campaign_Custom_Difficulty_Endless = function()
+                return host.endless == true
             end
             game.Get_Instance_Name = function()
                 if fault == 'opening' or fault == 'changed' and fire then
@@ -429,6 +434,10 @@ return function(trial, confirm, path, liberation)
         wake()
         closed(second)
     end
+    run(
+        'ok',
+        { round = 18, seat = 71, registered = 0, signals = {}, expected = 3, missions = sedan, endless = true }
+    )
     replay_missions('May ended', 1, function() end)
     replay_missions('ok', 3, sedan)
     replay_missions('changed funds', 3, sedan)

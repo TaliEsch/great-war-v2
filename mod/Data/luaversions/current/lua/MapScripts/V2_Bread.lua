@@ -363,6 +363,8 @@ function Main()
     -- corps. Omit only that offer before stock copies the pool and subscribes.
     local campaign = PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01'
     if fresh and campaign then
+        local window = require('V2.Mechanics.luxury')
+        window(TGWStrategicEventManager.StrategicEventsShared, PGGame.Get_Campaign_Custom_Difficulty_Endless())
         TGWStrategicEventManager.OnRegionOwnershipChanged = V2_BreadRegion
         local allied = TGWStrategicEventManager.StrategicEventsFaction1
         if allied then
