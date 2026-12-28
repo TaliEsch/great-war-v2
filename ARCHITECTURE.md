@@ -1,6 +1,6 @@
 # V2 architecture · 28 December 2026
 
-> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration and runners. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine and pins. Neon owns settings and the loader. Claude clears kits. Only testers launch games. No native switch retries, manual installation or publication.
+> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. Claude clears kits. Only testers launch games. No native switch retries, manual installation or publication.
 
 **One Lua runtime per VM, one shared development toolchain, many data sets.** Read with [PLAN.md](PLAN.md). These are the project overview: update both at each change of plan or structure, not only at handoff. The [owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind. [PROGRESS](PROGRESS.md) records which parts have real-game proof.
 
@@ -441,7 +441,7 @@ Use the same quote, eligibility, affordability and settlement rules for human an
 
 ### Conditional engine fallback
 
-**Two UI surfaces, one signed setup.** Neon owns [Options → Mods](docs/tests/mod-settings.md). `SetupEmptyUI.lua`, `ModSettings/Registry.lua`, `Server.lua`, `Specs/Index.lua` and `UI/V2_ModSettingsUI.lua` bind stock controls to gameplay settings. Treat widget updates as re-entrant. P224h proved click delivery only. P234a/b ran separately from the four March adapters, with a neutral stock table and no playable override.
+**Two UI surfaces, one signed setup.** Lead owns [Options → Mods](docs/tests/mod-settings.md). `SetupEmptyUI.lua`, `ModSettings/Registry.lua`, `Server.lua`, `Specs/Index.lua` and `UI/V2_ModSettingsUI.lua` bind stock controls to gameplay settings. Treat widget updates as re-entrant. P224h proved click delivery only. P234a/b ran separately from the four March adapters, with a neutral stock table and no playable override.
 
 **Message delivery.** In [P234a](docs/tests/ai-cheats.md), the campaign sent settings messages to the strategic event and victory scripts, and the battle to its map script. Neither AI entry received those calls. The shared `v2.ai_cheats` store had writes at startup and return, not at the clicks. Test the receiver and AI in distinct script environments. A control changing on screen is not an applied value. Read back the effect on the AI side and use a log visible in the captured evidence. Plain `print` produced no witness lines.
 
