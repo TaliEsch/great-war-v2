@@ -33,7 +33,8 @@ constexpr std::uint32_t kToggleDebounceFrames = 10U;
 
 using BeginFrameFn = void(__fastcall*)(void* self);
 using EndFrameFn = void(__fastcall*)(void* self);
-using PerFrameCbFn = void(__fastcall*)();
+using UploadCbFn = void(__fastcall*)(void* dx12_ctx, void* src_data, std::uint32_t size_bytes,
+                                     std::uint64_t* out_gpu_va);
 using ApplyPsoFn = void(__fastcall*)(void* ctx);
 using PageFlipFn = void(__fastcall*)(void* self, std::uint8_t do_present);
 using GetAsyncKeyStateFn = SHORT(WINAPI*)(int vkey);
@@ -56,12 +57,13 @@ struct GraphicsState {
     bool toggle_baseline_ready = false;
     bool prev_key_down = false;
     std::uint32_t toggle_cooldown = 0U;
-    bool trial_enabled = false;
-    bool active_enabled = false;
+    LookMode trial_look = LookMode::kOff;
+    LookMode active_look = LookMode::kOff;
     bool wb_force_dirty = false;
     bool initial_receipt_logged = false;
     bool pending_present_receipt = false;
     bool frame_wb_applied = false;
+    std::uint32_t frame_wb_uploads = 0U;
     std::uint32_t frame_pso_swaps = 0U;
     std::uint32_t last_gpu_us = 0U;
     std::uint32_t width = 0U;
@@ -154,21 +156,22 @@ void log_gfx_state(GraphicsState& st, const char* event_name) {
     std::array<char, 256> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
-                           "event=%s state=%u frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
-                           "wb_applied=%u af_16x=%u gpu_us=%u",
-                           event_name, st.active_enabled ? 1U : 0U, static_cast<unsigned long long>(st.frame_count),
+                           "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
+                           "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u",
+                           event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
+                           static_cast<unsigned long long>(st.frame_count),
                            static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
                            static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
-                           st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.sampler_af.active_16x() ? 1U : 0U,
-                           st.last_gpu_us));
+                           st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
+                           st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us));
 }
 
 void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
     if (st.faulted.exchange(true, std::memory_order_acq_rel)) {
         return;
     }
-    st.active_enabled = false;
-    st.trial_enabled = false;
+    st.active_look = LookMode::kOff;
+    st.trial_look = LookMode::kOff;
     if (has_client_graphics_api(&st.host)) {
         st.host.graphics_bridge->faulted.store(1U, std::memory_order_release);
         st.host.graphics_bridge->master_enabled.store(0U, std::memory_order_release);
@@ -361,24 +364,51 @@ bool build_sampler_live_ctx(const GraphicsState& st, SamplerLiveContext& out) {
     return true;
 }
 
-bool read_or_flip_master_enabled(GraphicsState& st, bool vk_triggered) {
+LookMode look_from_bridge(const GraphicsBridgeAtomicBlock& bridge) {
+    if (bridge.master_enabled.load(std::memory_order_acquire) == 0U) {
+        return LookMode::kOff;
+    }
+    return bridge.neutral_tonemap.load(std::memory_order_acquire) != 0U ? LookMode::kNeutralC : LookMode::kWarmB;
+}
+
+void store_look_to_bridge(GraphicsBridgeAtomicBlock& bridge, LookMode look) {
+    const std::uint32_t enabled = look != LookMode::kOff ? 1U : 0U;
+    const std::uint32_t neutral = look == LookMode::kNeutralC ? 1U : 0U;
+    bridge.neutral_tonemap.store(neutral, std::memory_order_release);
+    bridge.light_wb.store(neutral, std::memory_order_release);
+    bridge.master_enabled.store(enabled, std::memory_order_release);
+}
+
+LookMode next_look_mode(LookMode cur) {
+    switch (cur) {
+    case LookMode::kOff:
+        return LookMode::kNeutralC;
+    case LookMode::kNeutralC:
+        return LookMode::kWarmB;
+    case LookMode::kWarmB:
+    default:
+        return LookMode::kOff;
+    }
+}
+
+LookMode read_or_cycle_master_look(GraphicsState& st, bool vk_triggered) {
     if (has_client_graphics_api(&st.host)) {
-        std::uint32_t cur = st.host.graphics_bridge->master_enabled.load(std::memory_order_acquire);
+        LookMode cur = look_from_bridge(*st.host.graphics_bridge);
         if (vk_triggered) {
-            cur = cur == 0U ? 1U : 0U;
-            st.host.graphics_bridge->master_enabled.store(cur, std::memory_order_release);
+            cur = next_look_mode(cur);
+            store_look_to_bridge(*st.host.graphics_bridge, cur);
         }
-        return cur != 0U;
+        return cur;
     }
     if (vk_triggered) {
-        st.trial_enabled = !st.trial_enabled;
+        st.trial_look = next_look_mode(st.trial_look);
     }
-    return st.trial_enabled;
+    return st.trial_look;
 }
 
 struct ToggleReceipt {
-    bool prev = false;
-    bool want = false;
+    LookMode prev = LookMode::kOff;
+    LookMode want = LookMode::kOff;
     bool vk_triggered = false;
     bool from_cycle = false;
     bool stalled = false;
@@ -398,9 +428,10 @@ void log_toggle_event(GraphicsState& st, const ToggleReceipt& rec) {
     const char* reason = toggle_reason_label(rec);
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
-                           "event=gfx_toggle from=%u to=%u frame=%llu vk=0x%lx reason=%s elapsed_ms=%llu phase=%llu "
-                           "stalled=%u af_16x=%u",
-                           rec.prev ? 1U : 0U, rec.want ? 1U : 0U, static_cast<unsigned long long>(st.frame_count),
+                           "event=gfx_toggle from=%u to=%u look=%s frame=%llu vk=0x%lx reason=%s elapsed_ms=%llu "
+                           "phase=%llu stalled=%u af_16x=%u",
+                           static_cast<unsigned int>(rec.prev), static_cast<unsigned int>(rec.want),
+                           look_mode_name(rec.want), static_cast<unsigned long long>(st.frame_count),
                            rec.vk_triggered ? st.spec.trial_toggle_vk : 0UL, reason,
                            static_cast<unsigned long long>(rec.elapsed_ms), static_cast<unsigned long long>(rec.phase),
                            rec.stalled ? 1U : 0U, st.sampler_af.active_16x() ? 1U : 0U));
@@ -417,12 +448,15 @@ void sync_sampler_af(GraphicsState& st, bool want) {
     }
 }
 
-void apply_desired_state(GraphicsState& st, bool want) {
-    if (want == st.active_enabled) {
+void apply_desired_look(GraphicsState& st, LookMode want) {
+    if (want == st.active_look) {
         return;
     }
-    sync_sampler_af(st, want);
-    st.active_enabled = want;
+    const bool want_af = want != LookMode::kOff;
+    if (want_af != (st.active_look != LookMode::kOff)) {
+        sync_sampler_af(st, want_af);
+    }
+    st.active_look = want;
     st.wb_force_dirty = true;
 }
 
@@ -435,15 +469,15 @@ void poll_cycle_and_sync_state(GraphicsState& st) {
     st.last_cycle_elapsed_ms = step.elapsed_ms;
     st.last_cycle_phase = step.phase;
     st.last_cycle_stalled = stalled;
-    const bool want = step.want_enabled;
+    const LookMode want = step.want_look;
     if (has_client_graphics_api(&st.host)) {
-        st.host.graphics_bridge->master_enabled.store(want ? 1U : 0U, std::memory_order_release);
+        store_look_to_bridge(*st.host.graphics_bridge, want);
     }
-    if (!step.transitioned && !stalled && want == st.active_enabled) {
+    if (!step.transitioned && !stalled && want == st.active_look) {
         return;
     }
-    const bool prev = st.active_enabled;
-    apply_desired_state(st, want);
+    const LookMode prev = st.active_look;
+    apply_desired_look(st, want);
     st.pending_present_receipt = true;
     log_toggle_event(st, {
                              .prev = prev,
@@ -465,12 +499,12 @@ void poll_toggle_and_sync_state(GraphicsState& st) {
         return;
     }
     const bool vk_triggered = poll_trial_toggle_edge(st);
-    const bool want = read_or_flip_master_enabled(st, vk_triggered);
-    if (want == st.active_enabled && !vk_triggered) {
+    const LookMode want = read_or_cycle_master_look(st, vk_triggered);
+    if (want == st.active_look && !vk_triggered) {
         return;
     }
-    const bool prev = st.active_enabled;
-    apply_desired_state(st, want);
+    const LookMode prev = st.active_look;
+    apply_desired_look(st, want);
     // Always emit toggle + next-present receipt on every keypress, even if state/effect was unchanged.
     st.pending_present_receipt = true;
     log_toggle_event(st, {.prev = prev, .want = want, .vk_triggered = vk_triggered});
@@ -496,7 +530,8 @@ void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t wi
         st.host.graphics_bridge->dxr_tier11.store(dxr11 ? 1U : 0U, std::memory_order_release);
     }
     const std::uint32_t embedded_cnt =
-        (kEmbeddedToneMapPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaPs.size >= 32U ? 1U : 0U);
+        (kEmbeddedToneMapCPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaCPs.size >= 32U ? 1U : 0U) +
+        (kEmbeddedToneMapBPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaBPs.size >= 32U ? 1U : 0U);
     std::array<char, 256> body{};
     emit_gfx_buf(
         st, body,
@@ -602,6 +637,18 @@ std::uint8_t __fastcall detour_h02_resize(void* self, std::uint32_t width, std::
     return ok;
 }
 
+void mark_perframe_cb_dirty_if_needed(GraphicsState& st) {
+    if (st.host.is_dry_run || (st.active_look != LookMode::kNeutralC && !st.wb_force_dirty)) {
+        return;
+    }
+    unsigned char* cb_ptr = nullptr;
+    if (read_global(st, GlobalId::kPerFrameCb, cb_ptr) && cb_ptr != nullptr &&
+        writable_range(cb_ptr, kPerFrameCbGuardSize)) {
+        mark_perframe_cb_dirty(cb_ptr, client_gfx_spec::offset(st.spec, OffId::kCbDirty));
+    }
+    st.wb_force_dirty = false;
+}
+
 void __fastcall detour_h03_begin_frame(void* self) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<BeginFrameFn>(st, HookId::kH03BeginFrame);
@@ -613,7 +660,9 @@ void __fastcall detour_h03_begin_frame(void* self) {
     }
     st.frame_pso_swaps = 0U;
     st.frame_wb_applied = false;
+    st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
+    mark_perframe_cb_dirty_if_needed(st);
     std::uint32_t idx = 0U;
     const d3d12::ComObject* cmd = active_cmd_list(st, idx);
     if (cmd == nullptr) {
@@ -629,47 +678,61 @@ void __fastcall detour_h03_begin_frame(void* self) {
     st.timer.begin_frame(cmd, idx);
 }
 
-LightWbConfig consume_light_wb_cfg(GraphicsState& st) {
+LightWbConfig build_light_wb_cfg(const GraphicsState& st) {
+    const bool wb_on = st.active_look == LookMode::kNeutralC;
     const std::uint32_t wet_override =
         has_client_graphics_api(&st.host) ? st.host.graphics_bridge->wet_override.load(std::memory_order_acquire) : 0U;
-    const LightWbConfig cfg{
-        .enabled = st.active_enabled,
-        .force_dirty = st.wb_force_dirty,
-        .wet_override = st.active_enabled ? wet_override : 0U,
+    return {
+        .enabled = wb_on,
+        .force_dirty = false,
+        .wet_override = st.active_look != LookMode::kOff ? wet_override : 0U,
     };
-    st.wb_force_dirty = false;
-    return cfg;
 }
 
-void __fastcall detour_h05_perframe_cb() {
+bool match_perframe_cb_upload(const GraphicsState& st, const void* src_data, std::uint32_t size_bytes,
+                              unsigned char*& out_cb) {
+    out_cb = nullptr;
+    if (!is_dx12_live(st) || st.host.is_dry_run || src_data == nullptr || size_bytes != kPerFrameCbSize) {
+        return false;
+    }
+    unsigned char* cb_ptr = nullptr;
+    if (!read_global(st, GlobalId::kPerFrameCb, cb_ptr) || cb_ptr == nullptr ||
+        static_cast<const void*>(cb_ptr) != src_data || !writable_range(cb_ptr, kPerFrameCbGuardSize)) {
+        return false;
+    }
+    out_cb = cb_ptr;
+    return true;
+}
+
+void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint32_t size_bytes,
+                                       std::uint64_t* out_gpu_va) {
     GraphicsState& st = gfx_state();
-    auto orig = load_trampoline<PerFrameCbFn>(st, HookId::kH05PerFrameCb);
-    if (!is_dx12_live(st) || st.host.is_dry_run) {
+    auto orig = load_trampoline<UploadCbFn>(st, HookId::kH05PerFrameCb);
+    unsigned char* cb_ptr = nullptr;
+    if (!match_perframe_cb_upload(st, src_data, size_bytes, cb_ptr)) {
         if (orig != nullptr) {
-            orig();
+            orig(dx12_ctx, src_data, size_bytes, out_gpu_va);
         }
         return;
     }
-    unsigned char* cb_ptr = nullptr;
-    const bool has_cb = read_global(st, GlobalId::kPerFrameCb, cb_ptr) && cb_ptr != nullptr &&
-                        writable_range(cb_ptr, kPerFrameCbGuardSize);
     const LightWbOffsets offs = build_light_wb_offsets(st.spec);
     LightWbBackup backup{};
-    const bool prepared = has_cb && prepare_perframe_light_wb(cb_ptr, offs, consume_light_wb_cfg(st), backup);
+    const bool prepared = prepare_perframe_light_wb(cb_ptr, offs, build_light_wb_cfg(st), backup);
     if (orig != nullptr) {
-        orig();
+        orig(dx12_ctx, src_data, size_bytes, out_gpu_va);
     }
     if (prepared) {
         restore_perframe_light_wb(cb_ptr, offs, backup);
-        st.frame_wb_applied = st.active_enabled && backup.mutated;
+        st.frame_wb_applied = st.frame_wb_applied || (st.active_look == LookMode::kNeutralC && backup.mutated);
     }
+    st.frame_wb_uploads += 1U;
 }
 
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
     if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr ||
-        (!st.active_enabled && !st.pso_override.has_active_override())) {
+        (st.active_look == LookMode::kOff && !st.pso_override.has_active_override())) {
         if (orig != nullptr) {
             orig(ctx);
         }
@@ -683,7 +746,7 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
     PsoSwapGuard guard{};
     if (writable_range(ctx_bytes + pso_offs.off_dirty, 1U) &&
         writable_range(ctx_bytes + pso_offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
-        guard = st.pso_override.begin_apply_pso(ctx_bytes, pso_offs, st.active_enabled);
+        guard = st.pso_override.begin_apply_pso(ctx_bytes, pso_offs, st.active_look);
     }
     if (orig != nullptr) {
         orig(ctx);
@@ -798,8 +861,9 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     GraphicsState& st = gfx_state();
     st.host = *host;
     st.spec = spec;
-    st.pso_override.configure(OverrideSlot::kToneMapHdr, spec.tonemap_ps_md5, kEmbeddedToneMapPs);
-    st.pso_override.configure(OverrideSlot::kTempChromaLuma, spec.tempchromaluma_ps_md5, kEmbeddedTempChromaLumaPs);
+    st.pso_override.configure(OverrideSlot::kToneMapHdr, spec.tonemap_ps_md5, kEmbeddedToneMapCPs, kEmbeddedToneMapBPs);
+    st.pso_override.configure(OverrideSlot::kTempChromaLuma, spec.tempchromaluma_ps_md5, kEmbeddedTempChromaLumaCPs,
+                              kEmbeddedTempChromaLumaBPs);
     if (!install_all_hooks(st, err)) {
         set_hook_err(hook_err, err);
         return 0UL;

@@ -6,6 +6,20 @@ winter weather is no longer always a blizzard, using stock `TGWStrategicAI.WEATH
 unused. Tactical AI, non-winter months (Mar–Nov), and tutorial weather suppression stay stock. Not
 included in `player_front` or `V2_BestAI_Strategic.lua`.
 
+## P245a · offline control
+
+`ee3a2d13`, plain seven-file test. The extracted rule ran against build 17044257. [P88](../../workers/P88.md) supplied a December 1914 front: Verdun (19) attacking Thionville (32). The replay supplied the weather, not P88. Both regions received Heavy Fog. The January update removed both effects and put a Blizzard on Thionville only. This checks a shared weather draw and its removal, not a live weather report or an independent roll for every region.
+
+## P245a · December 1914 to February 1915
+
+The Allies started a fresh campaign on 28 December. Gemini verified the loaded winter rule, stock tactical AI, zero runtime Lua errors and a clean exit. Claude counted the same 11 fog and 49 snow markers as Gemini. The client drew 4 fog and 19 snow markers in December, 2 and 21 in January, then 5 and 9 in February. No rain markers. The Heavy Rain bulletin concerned artillery, not weather. Adjacent regions can share a draw, so these are not 60 independent rolls.
+
+**What the player could see.** In December, Lille, Thionville and Longwy showed snow tooltips, and Verdun had a snow icon. January showed snow at Péronne. The icons at Lille, Thionville and Verdun cleared. No selected region showed Heavy Fog. No fog battle started. Neither the named-region check nor the balloon restriction is proved.
+
+**Where to look next.** Gemini matched all 103 non-capital hubs by owner on the full refreshes. January’s two fog markers line up with Oudenaarde and Ghent. February’s five line up with Montdidier, Chantilly, Beauvais, Amiens and Formerie. The player did not select those regions in those months. December refreshed only 23 affected hubs, so the same method cannot identify its four regions. Mist on the map alone does not identify an effect.
+
+No repeat. On an ordinary winter visit with this rule, use a complete refresh to pick a likely region, then read its actual tooltip. Check balloon availability only if the attack and the equipment are available.
+
 ## Build
 On clean reviewed master: `python3 -B -m tools.finish --TEST winter-fog`.
 Seals seven files only: manager metadata, tile art, empty `ModConfig.xml`, `AIDefaultPersonalities.xml`
