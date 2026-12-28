@@ -369,7 +369,11 @@ class CombinedTrialTest(DailyPair):
         )
         self.assertNotIn("Data/" + package.AI_FAIR, files)
         self.assertEqual(ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), [])
-        for ai_path in (*player_front.TACTICAL_AI_FILES, *player_front.STRATEGIC_AI_FILES):
+        for ai_path in (
+            *player_front.TACTICAL_AI_FILES,
+            *player_front.OPTIONAL_OTT_AI_FILES,
+            *player_front.STRATEGIC_AI_FILES,
+        ):
             self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
         self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
         self.assertNotIn(b"V2_BestAI_Strat_AttachWitness(require", files[package.AI_STRATEGIC_ENTRY])
