@@ -586,7 +586,7 @@ local function test_client_ui_scene_link_reload_and_unhidden()
     StarUI._reset_for_test()
 end
 
-local function test_hidden_layout_retries_same_click_and_visible_obstacles()
+local function test_hidden_layout_retries_same_click_and_badge_guards()
     local env = getfenv(0)
     local orig_pg = env.PGGame
     local orig_reg = env.Register_GUI_Event_Signal
@@ -601,12 +601,18 @@ local function test_hidden_layout_retries_same_click_and_visible_obstacles()
     end
     StarUI._reset_for_test()
 
-    -- Hidden scene with zero bounds and round=0 (pre-resume) must still bind early without failing!
+    -- 1. Hidden scene with zero bounds and round=0 (pre-resume) must still bind early without failing!
     h.round = 0
     local scene, info, info_ref = h.make_strategic_scene()
     info_ref:Set_Hidden(true)
     info.world_rect = { x = 0, y = 0, width = 0, height = 0 }
     info.kids.Stars_Tooltip_Quad.world_rect = { x = 0, y = 0, width = 0, height = 0 }
+    local cutoff = h.new_widget('CutOff_Quad', { x = 0, y = 0, width = 0, height = 0 })
+    cutoff:Set_Hidden(true)
+    info.kids.CutOff_Quad = cutoff
+    local disunity = h.new_widget('Disunity_Quad', { x = 0, y = 0, width = 0, height = 0 })
+    disunity:Set_Hidden(true)
+    info.kids.Disunity_Quad = disunity
     expect(
         StarUI.attach(scene, { lazy = pggame }) == true,
         'binds early despite hidden zero bounds and round=0'
@@ -628,36 +634,46 @@ local function test_hidden_layout_retries_same_click_and_visible_obstacles()
     h.fire_gui_signal('Component_Unhidden', info_ref)
     expect(h.clone_calls == 0 and h.has_trace('layout_defer zero_bounds'), 'defers on zero live bounds')
 
-    -- Give real live bounds; add a HIDDEN CutOff_Quad over the right slot -> visible-obstacle fallback fits!
+    -- 2. Give live bounds; HIDDEN CutOff_Quad with non-zero bounds over right slot must NOT be covered!
     info.world_rect = { x = 0.02, y = 0.15, width = 0.28, height = 0.50 }
     info.kids.Stars_Tooltip_Quad.world_rect = { x = 0.03, y = 0.20, width = 0.10, height = 0.024 }
-    local cutoff = h.new_widget('CutOff_Quad', { x = 0.13, y = 0.20, width = 0.16, height = 0.024 })
-    cutoff:Set_Hidden(true)
-    info.kids.CutOff_Quad = cutoff
-    -- Block below and above so ONLY the clear right slot fits when hidden CutOff_Quad is ignored.
-    info.kids.InfopanelMorale_Group.world_rect = { x = 0.02, y = 0.225, width = 0.28, height = 0.10 }
-    info.kids.TerritoryTitle_Text.world_rect = { x = 0.02, y = 0.15, width = 0.28, height = 0.049 }
-
-    -- Same click retries layout cleanly using live visible bounds!
+    info.kids.InfopanelMorale_Group.world_rect = { x = 0.03, y = 0.27, width = 0.24, height = 0.04 }
+    cutoff.world_rect = { x = 0.13, y = 0.20, width = 0.16, height = 0.024 }
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     local st = assert(StarUI.get_active_state(), 'active state after live layout')
     expect(
-        st.label ~= nil and st.label.hidden == false and h.clone_calls == 1,
-        'same click lays out lazily once using live visible bounds'
+        st.label ~= nil and st.label.hidden == false and h.clone_calls == 1 and st.last_rect.y > 0.15,
+        'same click avoids hidden CutOff_Quad and places label cleanly below stars'
     )
 
-    -- Unhiding CutOff_Quad blocks the last slot -> fails closed hidden without overlap or double clone.
-    cutoff:Set_Hidden(false)
-    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    -- 3. Hidden Disunity_Quad starts with zero bounds, then becomes visible with real bounds on SAME selection!
+    disunity.world_rect = { x = 0.02, y = 0.225, width = 0.28, height = 0.03 }
+    disunity:Set_Hidden(false)
+    -- Above stars is also blocked by TerritoryTitle_Text -> all 3 slots now occupied!
+    info.kids.TerritoryTitle_Text.world_rect = { x = 0.02, y = 0.15, width = 0.28, height = 0.049 }
+    h.fire_gui_signal('Component_Unhidden', disunity)
     expect(
-        st.label.hidden == true and h.has_trace('layout_fail no_fit'),
-        'blocks overlap when obstacle visible'
+        st.label.hidden == true and h.has_trace('layout_fail no_fit') and h.clone_calls == 1,
+        'badge Component_Unhidden on same selection immediately hides instead of covering Disunity_Quad'
     )
 
-    -- Hiding CutOff_Quad again -> same click restores display with zero extra clones.
-    cutoff:Set_Hidden(true)
-    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
-    expect(st.label.hidden == false and h.clone_calls == 1, 'restores display without double clone')
+    -- 4. Turn rollover on SAME selection: round advances 16 -> 17 while Disunity clears and new snapshot arrives.
+    h.round = 17
+    disunity.world_rect = { x = 0, y = 0, width = 0, height = 0 }
+    disunity:Set_Hidden(true)
+    h.fire_gui_signal('Component_Unhidden', cutoff)
+    expect(st.label.hidden == true, 'stale round 16 stays hidden on rollover even when slot clears')
+    local wire17 = StarRecovery.encode_snapshot(17, 1916, 4, {
+        { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
+    })
+    h.net_handlers[1](StarRecovery.MSG_SYNC, wire17)
+    expect(
+        st.label.hidden == false
+            and st.label.fmt_args[1] == 'May'
+            and st.last_rect.y > 0.15
+            and h.clone_calls == 1,
+        'rollover snapshot updates same selection cleanly below stars without covering CutOff_Quad'
+    )
 
     -- Repeated clicks keep traces strictly bounded and single-line (no per-frame or click spam).
     for _ = 1, 50 do
@@ -1050,7 +1066,7 @@ test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
 test_client_ui_lifecycle_visibility_and_invalidation()
 test_client_ui_scene_link_reload_and_unhidden()
-test_hidden_layout_retries_same_click_and_visible_obstacles()
+test_hidden_layout_retries_same_click_and_badge_guards()
 test_strategic_ai_producer_and_relay()
 test_p244a_dirty_load_return_and_end_turn_refresh()
 print('test_star_recovery: OK')

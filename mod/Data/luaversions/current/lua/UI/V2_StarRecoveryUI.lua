@@ -11,6 +11,7 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field info_scene any
 ---@field stars_anchor any
 ---@field stars_signal_bound boolean
+---@field badge_signals_bound table<string, boolean>
 ---@field label any
 ---@field last_rect table?
 ---@field selected_region integer?
@@ -51,6 +52,11 @@ local TEMPLATE_NAMES = {
 local ANCHOR_NAMES = {
     'Stars_Tooltip_Quad',
     'Stars_Group',
+}
+
+local DYNAMIC_BADGE_NAMES = {
+    'CutOff_Quad',
+    'Disunity_Quad',
 }
 
 ---@type StarRecoveryUIState?
@@ -313,13 +319,12 @@ local function resolve_fresh_snapshot(state, source)
 end
 
 ---@param info_scene any
----@param visible_only boolean
 ---@return table[]
-local function collect_obstacle_rects(info_scene, visible_only)
+local function collect_obstacle_rects(info_scene)
     local obstacles = {}
     for i = 1, #OBSTACLE_NAMES do
         local comp = get_child(info_scene, OBSTACLE_NAMES[i])
-        if comp and (not visible_only or not is_widget_hidden(comp)) then
+        if comp then
             local wb = get_live_world_rect(comp)
             if wb then
                 obstacles[#obstacles + 1] = wb
@@ -334,10 +339,7 @@ end
 ---@param stars_wb table
 ---@return table?
 local function pick_live_local_rect(info_scene, info_wb, stars_wb)
-    local chosen = StarRecovery.choose_label_rect(info_wb, stars_wb, collect_obstacle_rects(info_scene, false))
-    if not chosen then
-        chosen = StarRecovery.choose_label_rect(info_wb, stars_wb, collect_obstacle_rects(info_scene, true))
-    end
+    local chosen = StarRecovery.choose_label_rect(info_wb, stars_wb, collect_obstacle_rects(info_scene))
     return chosen and UiCommon.to_parent_local(chosen, info_wb) or nil
 end
 
@@ -459,6 +461,24 @@ local function bind_stars_anchor_signal(state)
 end
 
 ---@param state StarRecoveryUIState
+local function bind_dynamic_badge_signals(state)
+    for i = 1, #DYNAMIC_BADGE_NAMES do
+        local name = DYNAMIC_BADGE_NAMES[i]
+        if not state.badge_signals_bound[name] then
+            local badge = get_child(state.info_scene, name)
+            if badge then
+                state.badge_signals_bound[name] = true
+                UiCommon.bind_signal('Component_Unhidden', badge, function()
+                    if active_state == state and UiCommon.is_scene_alive(state) then
+                        refresh_display(state, 'badge_unhidden')
+                    end
+                end)
+            end
+        end
+    end
+end
+
+---@param state StarRecoveryUIState
 ---@return boolean
 local function resolve_visible_anchor(state)
     if not state.stars_anchor then
@@ -497,6 +517,7 @@ refresh_display = function(state, source)
         hide_label(state)
         return
     end
+    bind_dynamic_badge_signals(state)
     if not snap then
         hide_label(state)
         return
@@ -643,6 +664,7 @@ local function bind_unhidden_signals(state)
         UiCommon.bind_signal('Component_Unhidden', state.info_scene, on_unhidden)
     end
     bind_stars_anchor_signal(state)
+    bind_dynamic_badge_signals(state)
 end
 
 ---@param scene any
@@ -681,6 +703,7 @@ function M.attach(scene, opts)
         info_scene = info_scene,
         stars_anchor = first_child(info_scene, ANCHOR_NAMES),
         stars_signal_bound = false,
+        badge_signals_bound = {},
         label = nil,
         last_rect = nil,
         selected_region = nil,
