@@ -24,8 +24,14 @@ Leave before Begin. Restore the mod list. This checks one kind of construction, 
 
 ## 28 December · previews without a purchase
 
+OTT passed the visual comparison from the original pictures and phase record. All nine entries were off before and after the test. Only the Bellicourt test was active during it.
+
 The default trenches took Supply from 6,750 to 6,738. The player selected a horizontal Basic trench for 2. Frame 17 shows the game's own refusal on no man's land. Frames 18 and 21 show the same orange grid and red trench at the two attempts over X. In between, the home and Y previews were white on a blue grid (19 and 20). The balance stayed at 6,738 through all four hovers. A hover costs nothing.
 
-The live comparison stopped before authorising a purchase. Neither the refused click nor the paid control was tried. This is **not** evidence of a sector-only server refusal. [P233e](held-ground.md) caught a real build order, but only inside the old circle.
+Gemini passed the engine checks. All six default sections matched. The base game allowed all three test sites. The server’s extra check rejected only X, by sector. The live grid, chain and validation paths each removed bit 23 from `0x9800000`, leaving `0x9000000`. The two launches with the test off had no Held Ground client events.
+
+The client recorded the exact home and Y positions. Neither red preview produced an X coordinate. The grid can exclude a sector before the later position check runs. That explains why a picture can show the refusal without a matching coordinate record. It does **not** establish the exact rejected cell. The client had already started closing at 00:55:29 UTC when the live comparison checked whether it was safe to spend.
+
+The comparison stopped before authorising a purchase. Neither the refused click nor the paid control was tried. This is **not** evidence of a sector-only server refusal. [P233e](held-ground.md) caught a real build order, but only inside the old circle.
 
 On the next suitable **ordinary campaign** return, record the field heading and the held flag. Pick otherwise legal ground wholly in the marked sector, beyond all carried circles. Try one Basic trench. Compare the snapped position, Supply, works and server orders before and after. A red preview and no order reaching the server can establish client prevention only. Do not force an order or repeat this skirmish.
