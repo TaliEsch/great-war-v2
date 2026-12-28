@@ -289,6 +289,32 @@ class ColdVisits(MenuCase):
 
 
 class WarningLook(MenuCase):
+    def test_transaction_uses_fresh_evidence_and_keeps_residual_check(self):
+        original = residual_host()
+        with patch.object(module_guard, "PREVIOUS_PLAIN", digest(original)):
+            changed = module_guard.render_transaction(original)
+            for unknown in (original + b"# drift", changed):
+                with self.assertRaises(ValueError):
+                    module_guard.render_transaction(unknown)
+        self.assertEqual(changed, original.replace(b"P239b", b"P239c", 1))
+        self.prepare(changed, "P239c")
+        self.assertIn("plain_check_mods_off", self.api)
+        old = self.base.with_name("P239b")
+        old.mkdir(mode=0o700, parents=True)
+        (old / "observed").write_bytes(b"failed visit")
+        with self.assertRaises(ValueError):
+            self.main([*self.args[:2], "P239b", *self.args[3:]])
+        self.stager.stock()
+        self.assertEqual(self.main(self.args), 0)
+        self.assertEqual(self.api["cmd_verify"](), 0)
+        for leaf in (CLIENT_LOG, SERVER_LOG):
+            (self.base / "loader" / leaf).write_text("warning cancelled")
+        self.stager.registry.write_bytes(self.stager.off)
+        self.assertEqual(self.main(["uninstall"]), 0)
+        self.stager.stock()
+        self.assertEqual((old / "observed").read_bytes(), b"failed visit")
+        self.assertFalse((self.base / "visit1").exists())
+
     def test_cancel_then_withdraw_without_checkpoint(self):
         original = menu_host()
         with patch.object(module_guard, "PREVIOUS_MENU", digest(original)):
