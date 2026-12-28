@@ -54,7 +54,7 @@
     "real_period_wood_pct": 19.42,
     "real_period_wood_mid_pct": 18.33,
     "kept_blocking_wood_pct": 10.369,
-    "open_trees_pct": 4.972
+    "open_trees_pct": 4.943
   },
   "hqs": {
     "S": {
@@ -745,7 +745,8 @@
   "firing_banks_xy": {
     "S": [
       [-1900, -8380],
-      [8660, -8380]
+      [8660, -8380],
+      [-460, -2780]
     ],
     "N": [
       [-4780, 7620],
