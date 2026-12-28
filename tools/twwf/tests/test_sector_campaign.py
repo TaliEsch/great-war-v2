@@ -2,10 +2,15 @@
 
 import ast
 import re
+import runpy
 import subprocess
+import tempfile
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
 from unittest.mock import patch
 
+from tools.runner import named_slot
 from tools.runner import sector_campaign as guard
 from tools.runner.guard_files import digest
 from tools.twwf.tests import registered
@@ -35,6 +40,47 @@ class SectorCampaign(unittest.TestCase):
                 for source in (b"", data + b"\n" + data):
                     with self.assertRaises(ValueError):
                         render(name, source)
+
+    def test_all_extension_anchors_are_unique(self):
+        for anchor in (rb'f"{MODULES}/carryover.spec", ENTRY)', b'"entry", "marker"', rb"\\step{step}-4294967295.log"):
+            self.assertEqual(EXTENSION.count(anchor), 1)
+            for replacement in (b"", anchor * 2):
+                with self.subTest(anchor=anchor, replacement=replacement), self.assertRaises(ValueError):
+                    render("extension", EXTENSION.replace(anchor, replacement))
+
+    def test_named_session_receipt(self):
+        with patch.object(named_slot, "SESSION", digest(b"inert")):
+            code = guard.session(named_slot.session(b"inert"))
+        (line,) = (line.strip() for line in code.splitlines() if b"[[ $result =~ ^host=" in line)
+        self.assertEqual(line, render("session", SESSION) + b" || return 1")
+
+    def test_named_fixture_engine_identity(self):
+        with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
+            root = Path(temp).resolve()
+            base = (
+                f"U=${{TWWF_GUARD_U:-{root}/sandbox/users/local}}\n"
+                f"S=${{TWWF_GUARD_S:-{root}/snapshot}}\n"
+                f"ACF=${{TWWF_ACF:-{root}/sandbox/apps/build}}\n"
+            ).encode()
+            with patch.object(named_slot, "FIXTURE", digest(base)):
+                script = named_slot.fixture(base)
+            target = root / "game-fixture"
+            target.write_bytes(render("fixture", script))
+            api = runpy.run_path(str(target))
+            pin = root / ".step4" / "pin"
+            pin.parent.mkdir(mode=0o700)
+            seal = digest(b"zip")
+            rows = [f"{digest(name.encode())}  {name}\n".encode() for name in guard.ORDER]
+            for sequence in (rows, rows[:8], rows[::-1], rows + rows[-1:]):
+                pin.unlink(missing_ok=True)
+                body = b"".join(sequence)
+                pin.write_bytes(f"P241a {seal}\n".encode() + body)
+                pin.chmod(0o400)
+                if sequence == rows:
+                    self.assertEqual(api["engine_hash"](stack, "P241a", seal), digest(body))
+                else:
+                    with self.assertRaises(api["RefusalError"]):
+                        api["engine_hash"](stack, "P241a", seal)
 
     def test_watches_match_session(self):
         code = render("extension", EXTENSION)
