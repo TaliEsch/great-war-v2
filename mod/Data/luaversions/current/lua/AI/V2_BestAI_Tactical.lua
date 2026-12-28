@@ -353,6 +353,8 @@ end
 
 init_fresh_state()
 
+local sync_unit_traits_runtime
+
 ---Ensure Save/Load-persisted plain `V2_BestAI_State` is hydrated and validated via `Store.start`.
 ---@return table
 local function ensure_state()
@@ -377,6 +379,9 @@ local function ensure_state()
             s.root = Store.start(HOST.runtime, 0, nil, false)
             HOST.hydrated_root = s.root
             s.attack_fallback = true
+        end
+        if not s.disabled and sync_unit_traits_runtime ~= nil then
+            sync_unit_traits_runtime()
         end
     end
     return s
@@ -724,7 +729,7 @@ local function reset_trait_cache()
     end
 end
 
-local function sync_unit_traits_runtime()
+sync_unit_traits_runtime = function()
     if HOST.UnitTraits == nil then
         return
     end
