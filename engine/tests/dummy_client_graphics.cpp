@@ -85,11 +85,11 @@ void write_err(tgwv2::HookErr* hook_err, tgwv2::HookErr err) {
 }
 
 bool invoke_early_reset_race() {
-    const HMODULE bridge = GetModuleHandleW(L"TGWV2_LuaBridge.dll");
+    HMODULE bridge = GetModuleHandleW(L"TGWV2_LuaBridge.dll");
     if (bridge == nullptr) {
         return false;
     }
-    const FARPROC proc = GetProcAddress(bridge, "tgwv2_test_call_reset_gfx_crash_stop");
+    FARPROC proc = GetProcAddress(bridge, "tgwv2_test_call_reset_gfx_crash_stop");
     if (proc == nullptr) {
         return false;
     }
