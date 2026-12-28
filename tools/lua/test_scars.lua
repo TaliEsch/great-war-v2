@@ -135,6 +135,22 @@ local function test_signed_shifts_non_doubling_and_guards()
         'compact -12 reverse'
     )
 
+    -- Fresh south-advancing compact shift (-19200 u = -12 rows, e.g. Calais/Provins) and north return.
+    local south = assert(scars.new_grid(41, 1, 'compact', data, { world_row_offset = 0 }))
+    south = scars.record_battle(south, { { x = 0, y = -10000, weight = 5 } }, {}, data)
+    local sc_c, sc_r = scars.world_to_cell(south, 0, -10000, data)
+    check(sc_r <= 5, 'south-advance point sits in southern rows <= 5')
+    local south_next = assert(scars.shift_grid(south, 41, 2, 'compact', -19200, data))
+    check(
+        south_next.world_row_offset == -12 and south_next.cells[sc_c .. ',' .. (sc_r + 12)].shell == 2,
+        'fresh south-advancing -19200 compact shift preserves southern strip'
+    )
+    local south_back = assert(scars.shift_grid(south_next, 41, 1, 'compact', 19200, data, south))
+    check(
+        south_back.world_row_offset == 0 and south_back.cells[sc_c .. ',' .. sc_r].shell == 2,
+        'north return +19200 restores original row cleanly'
+    )
+
     -- Strict geographic, depth, frame, shift, and existing_target mismatch refusals.
     local bad_r, why_r = scars.shift_grid(b, 19, 3, 'standard', 22400, data)
     check(bad_r == nil and why_r == 'geo_mismatch_region', 'refuses cross-region transfer')
@@ -257,6 +273,87 @@ local function test_picture1_ground_and_woods_default()
     end
 end
 
+local function test_interior_light_wear_not_edge()
+    -- Low intensity alone is NOT an edge: an interior eff_shell == 1 cell surrounded on all 4 sides
+    -- by shelled cells must receive 0 edge craters and 0 brown churned patches, while an isolated
+    -- eff_shell == 1 cell bordering clean ground gets 1 single shell hole and 0 churned patches.
+    local g = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
+    local impacts = {}
+    for x = -1600, 1600, 1600 do
+        for y = -1600, 1600, 1600 do
+            local w = (x == 0 and y == 0) and 1 or 14
+            impacts[#impacts + 1] = { x = x, y = y, weight = w, in_wood = false }
+        end
+    end
+    impacts[#impacts + 1] = { x = 6400, y = 0, weight = 1, in_wood = false }
+    g = scars.record_battle(g, impacts, {}, data, { month = 6 })
+    local mid_c, mid_r = scars.world_to_cell(g, 0, 0, data)
+    local iso_c, iso_r = scars.world_to_cell(g, 6400, 0, data)
+    check(g.cells[mid_c .. ',' .. mid_r].shell == 1, 'surrounded interior cell has shell=1')
+    local plan = scars.plan_placements(g, data, { campaign_seed = 23, profile = 'normal' })
+    check(#plan.patches == 8, 'only the 8 heavy ring cells get brown churned patches')
+    check(#plan.craters == 9, '8 outer heavy edge cells + 1 isolated light cell get single holes')
+    for i = 1, #plan.craters do
+        local cr = plan.craters[i]
+        check(not (cr.c == mid_c and cr.r == mid_r), 'surrounded light cell gets zero edge craters')
+    end
+    local iso_hit = false
+    for i = 1, #plan.craters do
+        if plan.craters[i].c == iso_c and plan.craters[i].r == iso_r then
+            iso_hit = true
+        end
+    end
+    check(iso_hit, 'isolated light skirmish cell bordering clean ground gets single shell hole')
+end
+
+local function test_repeated_returns_zeroing_and_duplicate_delivery()
+    -- Start from an old nil save, apply closing records across repeated returns, reject mismatched/corrupt,
+    -- ignore duplicate delivery IDs, never refuse on battle_count, and let an empty closing record zero stale damage.
+    local book = scars.open_book(nil, data)
+    check(scars.resolve_field(book, 32, 2) == nil, 'old nil save starts clean')
+
+    local b1 = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
+    b1 = scars.record_battle(b1, { { x = 0, y = 0, weight = 12 } }, {}, data, { month = 1 })
+    local pkt1 = assert(scars.encode_grid(b1, data))
+    local ok1, st1 = scars.apply_closing_record(book, 32, 2, pkt1, 'deliv-1', data)
+    check(ok1 and st1 == 'applied' and scars.resolve_field(book, 32, 2) ~= nil, 'first closing record applied')
+
+    -- Duplicate delivery ID is ignored cleanly.
+    local ok_dup, st_dup = scars.apply_closing_record(book, 32, 2, pkt1, 'deliv-1', data)
+    check(not ok_dup and st_dup == 'duplicate', 'duplicate closing delivery ignored')
+
+    -- Mismatched (region, depth) and corrupt packets are refused without clobbering existing 32:2.
+    local wrong = assert(scars.new_grid(19, 2, 'standard', data, { era = 1916 }))
+    local ok_mm, st_mm =
+        scars.apply_closing_record(book, 32, 2, assert(scars.encode_grid(wrong, data)), 'deliv-mm', data)
+    check(not ok_mm and st_mm == 'addr_mismatch', 'mismatched region/depth closing record refused')
+    local ok_cor, st_cor = scars.apply_closing_record(book, 32, 2, 'SCAR1:corrupt:00000000', 'deliv-cor', data)
+    check(not ok_cor and st_cor == 'bad_checksum', 'corrupt closing record refused')
+    check(scars.resolve_field(book, 32, 2) ~= nil, 'healthy 32:2 preserved after refused records')
+
+    -- Repeated return with lower battle_count (0 < 1) still replaces 32:2 cleanly (never refuses on battle_count).
+    local b2 = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916, battles = 0 }))
+    b2 = scars.record_battle(b2, { { x = 3200, y = 0, weight = 6 } }, {}, data, { month = 2 })
+    b2.battles = 0
+    local ok2, st2 =
+        scars.apply_closing_record(book, 32, 2, assert(scars.encode_grid(b2, data)), 'deliv-2', data)
+    check(
+        ok2 and st2 == 'applied' and scars.resolve_field(book, 32, 2).battles == 0,
+        'accepts return regardless of battle_count'
+    )
+
+    -- Valid empty closing record for 32:2 zeros stale damage and stays idempotent on duplicate delivery.
+    local empty = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
+    local pkt_empty = assert(scars.encode_grid(empty, data))
+    local ok3, st3 = scars.apply_closing_record(book, 32, 2, pkt_empty, 'deliv-3', data)
+    check(
+        ok3 and st3 == 'cleared' and scars.resolve_field(book, 32, 2) == nil,
+        'empty closing record zeros stale damage'
+    )
+    local ok3_dup, st3_dup = scars.apply_closing_record(book, 32, 2, pkt_empty, 'deliv-3', data)
+    check(not ok3_dup and st3_dup == 'duplicate', 'duplicate zeroing delivery ignored')
+end
+
 local function test_placement_rear_graves_and_fifo_ring()
     local g = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
     local impacts, deaths = {}, {}
@@ -351,7 +448,7 @@ local function test_v2_core_and_store_lifecycle()
     local root = store.start(runtime, 0, nil, false)
     check(root.slots.scars and not root.slots.scars.disabled, 'V2/Store boots scars slot cleanly')
 
-    -- Drive battle, shift, age, year, and seed events through V2/Core.dispatch (validates util.copy + valid).
+    -- Drive battle (with duplicate delivery_id check), close (zeroing), shift, age, year, and seed events.
     core.dispatch(runtime, root, {
         kind = 'scars_battle',
         round = 0,
@@ -359,11 +456,27 @@ local function test_v2_core_and_store_lifecycle()
             region = 32,
             depth = 2,
             frame = 'standard',
+            delivery_id = 'b-32-2-1',
             impacts = { { x = 2000, y = 10000, weight = 12, in_wood = true } },
             deaths = { { x = 2000, y = 10000, count = 4, side = 'F1' } },
             opts = { month = 1 },
         },
     })
+    core.dispatch(runtime, root, {
+        kind = 'scars_battle',
+        round = 0,
+        payload = {
+            region = 32,
+            depth = 2,
+            frame = 'standard',
+            delivery_id = 'b-32-2-1',
+            impacts = { { x = 2000, y = 10000, weight = 12, in_wood = true } },
+            deaths = { { x = 2000, y = 10000, count = 4, side = 'F1' } },
+            opts = { month = 1 },
+        },
+    })
+    local after_dup = scars.open_book(root.slots.scars.data.book, data)
+    check(after_dup.fields['32:2'].battles == 1, 'duplicate scars_battle delivery_id does not double-count')
     core.dispatch(runtime, root, {
         kind = 'scars_shift',
         round = 0,
@@ -411,6 +524,20 @@ local function test_v2_core_and_store_lifecycle()
     corrupt.slots.scars.data.book.fields['32:2'] = { 'SCAR1:tampered:00000000' }
     local ok_bad = pcall(store.start, runtime, 0, corrupt, true)
     check(not ok_bad, 'V2/Store rejects corrupt scars slot via scars.valid')
+
+    -- scars_close with an empty closing record zeros 32:2 cleanly and survives V2/Store reload.
+    local zero_pkt = assert(scars.encode_grid(assert(scars.new_grid(32, 2, 'standard', data)), data))
+    core.dispatch(runtime, reloaded, {
+        kind = 'scars_close',
+        round = 0,
+        payload = { region = 32, depth = 2, record = zero_pkt, delivery_id = 'close-zero-1' },
+    })
+    local after_zero = store.start(runtime, 0, util.copy(reloaded), true)
+    local book_zero = scars.open_book(after_zero.slots.scars.data.book, data)
+    check(
+        scars.resolve_field(book_zero, 32, 2) == nil and book_zero.fields['32:3'] ~= nil,
+        'scars_close zeroed only 32:2'
+    )
 end
 
 test_pack_unpack_and_keys()
@@ -418,6 +545,8 @@ test_record_age_monthly_equivalence_and_years()
 test_signed_shifts_non_doubling_and_guards()
 test_chunked_save_strict_decode_and_fault_isolation()
 test_picture1_ground_and_woods_default()
+test_interior_light_wear_not_edge()
+test_repeated_returns_zeroing_and_duplicate_delivery()
 test_placement_rear_graves_and_fifo_ring()
 test_v2_core_and_store_lifecycle()
 print('test_scars: PASS')
