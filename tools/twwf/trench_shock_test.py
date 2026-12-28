@@ -47,19 +47,7 @@ def check_stock(src: Path) -> None:
 
 def check_rule(xml_bytes: bytes) -> None:
     """Verify V2_TrenchShock.xml sets only TrenchMoraleDamagePerSecond=1 on British Raiders."""
-    root = ET.fromstring(xml_bytes)
-    pkg.require(root.tag == "ObjectTypeList" and not root.attrib)
-    (obj,) = list(root)
-    pkg.require(obj.tag == "ObjectTypeClass" and obj.attrib == {"Name": TARGET_COMPANY, "Modify": ""})
-    (comp,) = list(obj)
-    pkg.require(comp.tag == "CompanyComponent" and not comp.attrib)
-    (morale,) = list(comp)
-    pkg.require(
-        morale.tag == "TrenchMoraleDamagePerSecond"
-        and morale.attrib == {"network": "server"}
-        and len(morale) == 0
-        and (morale.text or "").strip() == TRIAL_MORALE_DPS
-    )
+    game_data.check_trench_shock(ET.fromstring(xml_bytes))
 
 
 def payload(rev: str) -> dict[str, bytes]:

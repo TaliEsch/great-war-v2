@@ -66,6 +66,7 @@ class TrenchShockTest(unittest.TestCase):
             raw.replace(b'network="server"', b'network="client"'),
             raw.replace(b">1<", b">0<"),
             raw.replace(b">1<", b">10<"),
+            raw.replace(b"</CompanyComponent>", b"9</CompanyComponent>"),
             raw.replace(b"<ObjectTypeList>", b'<ObjectTypeList Extra="true">'),
             raw.replace(b">1<", b">1<TrenchDamagePerSecond>9</TrenchDamagePerSecond><"),
             raw.replace(b"COMPANY_Infantry_British_Raider", b"COMPANY_Infantry_Indian_Raider"),
@@ -123,6 +124,15 @@ class TrenchShockTest(unittest.TestCase):
             pkg.stage(stage, files)
             refs = game_data.check_xml(stage, stock)
             self.assertGreaterEqual(refs, 1)
+            rule = stage / trench_shock_test.XML_PATH
+            raw = rule.read_bytes()
+            rule.write_bytes(raw.replace(b">1<", b">2<"))
+            with self.assertRaisesRegex(ValueError, "Raider trench morale"):
+                game_data.check_xml(stage, stock)
+            other = rule.with_name("V2_Other.xml")
+            other.write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "unsupported tag CompanyComponent"):
+                list(game_data.links(other, ET.fromstring(raw)[0]))
 
     def test_seal_trench_shock_via_finish(self):
         rev = "c" * 40
@@ -134,7 +144,7 @@ class TrenchShockTest(unittest.TestCase):
                 pkg,
                 fake_root,
                 rev,
-                extra_patches=(patch.object(game_data, "check_xml", return_value=1),),
+                extra_patches=(patch.object(game_data, "check_xml", wraps=game_data.check_xml),),
             ) as (work, rev_mock, (xml_mock,)):
                 rel, digest = finish.build(winner="trench-shock", scale=None)
             rev_mock.assert_called_once_with(trench_shock_test.GUIDE)
