@@ -299,21 +299,7 @@ class WarningLook(MenuCase):
         self.assertEqual(changed, original.replace(b"P239b", b"P239c", 1))
         self.prepare(changed, "P239c")
         self.assertIn("plain_check_mods_off", self.api)
-        old = self.base.with_name("P239b")
-        old.mkdir(mode=0o700, parents=True)
-        (old / "observed").write_bytes(b"failed visit")
-        with self.assertRaises(ValueError):
-            self.main([*self.args[:2], "P239b", *self.args[3:]])
-        self.stager.stock()
-        self.assertEqual(self.main(self.args), 0)
-        self.assertEqual(self.api["cmd_verify"](), 0)
-        for leaf in (CLIENT_LOG, SERVER_LOG):
-            (self.base / "loader" / leaf).write_text("warning cancelled")
-        self.stager.registry.write_bytes(self.stager.off)
-        self.assertEqual(self.main(["uninstall"]), 0)
-        self.stager.stock()
-        self.assertEqual((old / "observed").read_bytes(), b"failed visit")
-        self.assertFalse((self.base / "visit1").exists())
+        self._cancel_preserving("P239b", "observed", b"failed visit", "warning cancelled")
 
     def test_cancel_then_withdraw_without_checkpoint(self):
         original = menu_host()
@@ -323,20 +309,23 @@ class WarningLook(MenuCase):
                 module_guard.render_look(revised)
         self.assertEqual(revised, original.replace(b"P239a", b"P239b"))
         self.prepare(revised, "P239b")
-        old = self.base.with_name(RUN)
+        self._cancel_preserving(RUN, "sealed", b"original visits", "menu")
+
+    def _cancel_preserving(self, previous, receipt, evidence, message):
+        old = self.base.with_name(previous)
         old.mkdir(mode=0o700, parents=True)
-        (old / "sealed").write_bytes(b"original visits")
+        (old / receipt).write_bytes(evidence)
         with self.assertRaises(ValueError):
-            self.main([*self.args[:2], RUN, *self.args[3:]])
+            self.main([*self.args[:2], previous, *self.args[3:]])
         self.stager.stock()
         self.assertEqual(self.main(self.args), 0)
         self.assertEqual(self.api["cmd_verify"](), 0)
         for leaf in (CLIENT_LOG, SERVER_LOG):
-            (self.base / "loader" / leaf).write_text("menu")
+            (self.base / "loader" / leaf).write_text(message)
         self.stager.registry.write_bytes(self.stager.off)
         self.assertEqual(self.main(["uninstall"]), 0)
         self.stager.stock()
-        self.assertEqual((old / "sealed").read_bytes(), b"original visits")
+        self.assertEqual((old / receipt).read_bytes(), evidence)
         self.assertFalse((self.base / "visit1").exists())
 
 
