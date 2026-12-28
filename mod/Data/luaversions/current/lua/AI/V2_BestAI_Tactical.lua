@@ -233,6 +233,10 @@ local HOST = {
     orig_launch_air = nil,
     orig_request_artillery = nil,
     orig_sort_artillery_targets = nil,
+    orig_cb_engage_tbl = nil,
+    orig_cb_check_danger = nil,
+    orig_cb_control_idle = nil,
+    orig_cb_control_enter = nil,
     defense_mgr = nil,
     defense_update_timer = nil,
     in_burst_spawn = false,
@@ -703,6 +707,12 @@ function V2_BestAI_Rollback()
     restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
     restore_field(AbilityManager, 'RequestArtillery', HOST.orig_request_artillery)
     restore_field(AbilityManager, 'SortArtilleryTargets', HOST.orig_sort_artillery_targets)
+    restore_field(HOST.orig_cb_engage_tbl, 'CheckForDanger', HOST.orig_cb_check_danger)
+    restore_field(HOST.orig_cb_control_idle, 'ENTER', HOST.orig_cb_control_enter)
+    HOST.orig_cb_engage_tbl = nil
+    HOST.orig_cb_check_danger = nil
+    HOST.orig_cb_control_idle = nil
+    HOST.orig_cb_control_enter = nil
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
@@ -1140,6 +1150,13 @@ function V2_BestAI_OffenseInit(self, player, gd)
             -- was nil and fell back to 0.10 instead of staying at [10] (0.40).
             self.MoraleByDifficulty[11] = self.MoraleByDifficulty[10]
         end
+        if
+            is_normal_battle()
+            and HOST.Defense
+            and type(HOST.Defense.fix_attack_targeting_a7v) == 'function'
+        then
+            HOST.Defense.fix_attack_targeting_a7v(gd)
+        end
         local ok = pcall(activate_mode)
         if not ok then
             V2_BestAI_Rollback()
@@ -1377,6 +1394,9 @@ function V2_BestAI_DefenseInit(self, player, gd, ai_alloc)
     end
     local res = HOST.orig_defense_init(self, player, gd, ai_alloc)
     if not s.disabled and is_normal_battle() then
+        if HOST.Defense and type(HOST.Defense.fix_attack_targeting_a7v) == 'function' then
+            HOST.Defense.fix_attack_targeting_a7v(gd)
+        end
         HOST.defense_mgr = self
         HOST.defense_update_timer = type(self) == 'table' and self.UpdateTimer or nil
         if type(self) == 'table' and self.DefenseTick ~= nil then
@@ -1577,6 +1597,45 @@ function V2_BestAI_SortArtilleryTargets(self, targets, style, distance)
         )
     end
     return HOST.orig_sort_artillery_targets(self, targets, style, distance)
+end
+
+---Top-level SaveLoad-safe wrapper for stock `CompanyBehaviors.EngageCombat.CheckForDanger`.
+---@param self_beh table?
+---@param params table?
+---@return boolean?
+function V2_BestAI_CheckForDanger(self_beh, params)
+    local orig = HOST.orig_cb_check_danger
+    if type(orig) ~= 'function' then
+        return nil
+    end
+    if
+        not ensure_state().disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.check_for_danger_fixed) == 'function'
+    then
+        return HOST.Defense.check_for_danger_fixed(PGGame, Misc, self_beh, params, orig)
+    end
+    return orig(self_beh, params)
+end
+
+---Top-level SaveLoad-safe wrapper for stock `CompanyBehaviors.ControlArea.STATE_IDLE.ENTER`.
+---@param self_beh table?
+---@param params table?
+function V2_BestAI_ControlAreaIdleEnter(self_beh, params)
+    local orig = HOST.orig_cb_control_enter
+    if type(orig) ~= 'function' then
+        return
+    end
+    if
+        not ensure_state().disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.control_area_enter_fixed) == 'function'
+    then
+        return HOST.Defense.control_area_enter_fixed(PGGame, Misc, self_beh, params, orig)
+    end
+    return orig(self_beh, params)
 end
 
 local function resolve_defense_targets(ctx, st, bleeding_sectors)
@@ -2305,6 +2364,44 @@ local function install_ability_hooks()
     end
 end
 
+local function install_engage_danger_hook()
+    local ec = type(CompanyBehaviors.GetEngageCombat) == 'function' and CompanyBehaviors.GetEngageCombat()
+        or nil
+    if
+        not HOST.orig_cb_check_danger
+        and type(ec) == 'table'
+        and type(ec.CheckForDanger) == 'function'
+        and ec.CheckForDanger ~= V2_BestAI_CheckForDanger
+    then
+        HOST.orig_cb_engage_tbl = ec
+        HOST.orig_cb_check_danger = ec.CheckForDanger
+        ec.CheckForDanger = V2_BestAI_CheckForDanger
+    end
+end
+
+local function install_control_area_hook()
+    local ca = type(CompanyBehaviors.GetControlArea) == 'function' and CompanyBehaviors.GetControlArea() or nil
+    local idle = type(ca) == 'table' and ca.STATE_IDLE or nil
+    if
+        not HOST.orig_cb_control_enter
+        and type(idle) == 'table'
+        and type(idle.ENTER) == 'function'
+        and idle.ENTER ~= V2_BestAI_ControlAreaIdleEnter
+    then
+        HOST.orig_cb_control_idle = idle
+        HOST.orig_cb_control_enter = idle.ENTER
+        idle.ENTER = V2_BestAI_ControlAreaIdleEnter
+    end
+end
+
+local function install_company_behavior_hooks()
+    if type(CompanyBehaviors) ~= 'table' then
+        return
+    end
+    install_engage_danger_hook()
+    install_control_area_hook()
+end
+
 local function install_hooks()
     if ensure_state().disabled then
         return
@@ -2357,6 +2454,7 @@ local function install_hooks()
             DefenseManager.AllocateTrenches = V2_BestAI_AllocateTrenches
         end
     end
+    install_company_behavior_hooks()
     install_ability_hooks()
 end
 
