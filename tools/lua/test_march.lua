@@ -386,6 +386,10 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         [33] = true,
         [40] = true,
         [43] = true,
+        [38] = true,
+        [61] = true,
+        [62] = true,
+        [100] = true,
         [85] = true,
     })[region] == true
     local reversed = fault == 'retaken'
@@ -446,6 +450,11 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
             [41] = { 'Arras: Vimy Ridge', 'Arras: Béthune road' },
             [43] = { 'Lille: Fauquissart', 'Lille: Fromelles' },
             [104] = { 'Châlons-sur-Marne: Hurlus', 'Châlons-sur-Marne: Roman Rd' },
+            [38] = { 'Noyon: Pimprez', 'Noyon: Ourscamps' },
+            [61] = { 'Ghent: Aarsele', 'Ghent: Vinkt' },
+            [62] = { 'Rethel: Bergnicourt', 'Rethel: Garenne Saint-Loup' },
+            [88] = { 'Bar-le-Duc: Belrain', 'Bar-le-Duc: Rumont' },
+            [100] = { 'Morhange: Burlioncourt', 'Morhange: Petite Seille' },
             [57] = { 'Hazebrouck: Wulvergem', 'Hazebrouck: Kemmelberg', 'Hazebrouck: Loker' },
             [85] = { 'Longwy: Beuveille', 'Longwy: La Caure' },
             [91] = {
@@ -762,6 +771,11 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         nativeTitle(confirm, open, exercise, configure, 41, 1, 'Arras: Vimy Ridge', defending)
         nativeTitle(confirm, open, exercise, configure, 41, 2, 'Arras: Béthune road', defending)
         nativeTitle(confirm, open, exercise, configure, 104, 2, 'Châlons-sur-Marne: Roman Rd', defending)
+        nativeTitle(confirm, open, exercise, configure, 38, 2, 'Noyon: Ourscamps', defending)
+        nativeTitle(confirm, open, exercise, configure, 61, 2, 'Ghent: Vinkt', defending)
+        nativeTitle(confirm, open, exercise, configure, 62, 2, 'Rethel: Garenne Saint-Loup', defending)
+        nativeTitle(confirm, open, exercise, configure, 88, 2, 'Bar-le-Duc: Rumont', defending)
+        nativeTitle(confirm, open, exercise, configure, 100, 2, 'Morhange: Petite Seille', defending)
         nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
     end
     for _, fault in ipairs({ 'row', 'missing' }) do
@@ -775,7 +789,7 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         confirm(lookup(data, region, 3) and not lookup(data, region, 4))
         levels[region] = { 1, 2, 3 }
     end
-    for _, region in ipairs({ 14, 15, 21, 41, 43, 85, 104, 105 }) do
+    for _, region in ipairs({ 14, 15, 21, 38, 41, 43, 61, 62, 85, 88, 100, 104, 105 }) do
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }
     end
