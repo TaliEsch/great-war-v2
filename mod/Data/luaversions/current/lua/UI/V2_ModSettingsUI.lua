@@ -934,12 +934,26 @@ local function place_slider_row(state, slot, row_idx, mod_id, item)
     end
 end
 
+---@type ModSettingsItemSpec
+local COLOUR_LOOK = {
+    key = 'colour_look',
+    type = 'enum',
+    default = 'warm',
+    label = 'Colour look',
+    tooltip = 'Warm keeps the golden light. Neutral daylight cools it.',
+    choices = {
+        { id = 'warm', label = 'Warm' },
+        { id = 'neutral_daylight', label = 'Neutral daylight' },
+    },
+}
+
 ---@param state ModSettingsUIState
 ---@param slot table
 ---@param row_idx integer
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
-local function place_enum_row(state, slot, row_idx, mod_id, item)
+---@param look string?
+local function place_enum_row(state, slot, row_idx, mod_id, item, look)
     local lo = state.layout
     local _, store = place_row_chrome(state, slot, row_idx, item, lo.cmb_x, lo.cmb_dy, lo.cmb_w, lo.cmb_h)
     if not slot.ctrl then
@@ -947,7 +961,7 @@ local function place_enum_row(state, slot, row_idx, mod_id, item)
     end
     slot.ctrl:Clear()
     local choices = item.choices or {}
-    local cur = Registry.get(store.reg, mod_id, item.key)
+    local cur = look or Registry.get(store.reg, mod_id, item.key)
     local idx_to_id = {}
     local selected_idx = nil
     for i = 1, #choices do
@@ -968,7 +982,17 @@ local function place_enum_row(state, slot, row_idx, mod_id, item)
     slot.on_change = function()
         local sel = slot.ctrl:Get_Selected_Index()
         local id = idx_to_id[sel]
-        if id ~= nil then
+        if item == COLOUR_LOOK then
+            -- Ignore any delayed event from Set_Selected_Index during a rebuild.
+            if id == look then
+                return
+            end
+            if look and id and ModStore.choose_look(look, id) then
+                play_sfx(store, SFX_COMBO)
+            end
+            -- Show the actual renderer state, including rejected choices or a lost client.
+            rebuild_rows(state)
+        elseif id ~= nil then
             apply_setting(store, mod_id, item.key, id, true)
             play_sfx(store, SFX_COMBO)
         end
@@ -980,7 +1004,8 @@ end
 ---@param row_idx integer
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
-local function render_setting_item(state, counts, row_idx, mod_id, item)
+---@param look string?
+local function render_setting_item(state, counts, row_idx, mod_id, item, look)
     if item.type == 'bool' then
         counts.bools = counts.bools + 1
         place_bool_row(state, get_bool_slot(state, counts.bools, row_idx), row_idx, mod_id, item)
@@ -989,7 +1014,7 @@ local function render_setting_item(state, counts, row_idx, mod_id, item)
         place_slider_row(state, get_slider_slot(state, counts.sliders, row_idx), row_idx, mod_id, item)
     elseif item.type == 'enum' then
         counts.enums = counts.enums + 1
-        place_enum_row(state, get_enum_slot(state, counts.enums, row_idx), row_idx, mod_id, item)
+        place_enum_row(state, get_enum_slot(state, counts.enums, row_idx), row_idx, mod_id, item, look)
     end
 end
 
@@ -1003,7 +1028,8 @@ local CREDITS_ROW_IDS = {
 ---@return table[]
 local function build_row_entries(mods)
     local entries = {}
-    if #mods == 0 then
+    local look = ModStore.current_look()
+    if #mods == 0 and not look then
         entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_MODS_EMPTY' }
     else
         for m = 1, #mods do
@@ -1016,6 +1042,10 @@ local function build_row_entries(mods)
                 entries[#entries + 1] = { kind = 'setting', mod_id = rec.mod_id, item = rec.settings[s] }
             end
         end
+    end
+    if look then
+        entries[#entries + 1] = { kind = 'header', text = 'Graphics' }
+        entries[#entries + 1] = { kind = 'setting', mod_id = '', item = COLOUR_LOOK, look = look }
     end
     for i = 1, #CREDITS_ROW_IDS do
         entries[#entries + 1] = { kind = 'header', text = CREDITS_ROW_IDS[i] }
@@ -1173,7 +1203,7 @@ local function rebuild_rows_inner(state)
             counts.headers = counts.headers + 1
             place_header(state, get_header_slot(state, counts.headers), row_idx, entry.text)
         else
-            render_setting_item(state, counts, row_idx, entry.mod_id, entry.item)
+            render_setting_item(state, counts, row_idx, entry.mod_id, entry.item, entry.look)
         end
         row_idx = row_idx + 1
     end

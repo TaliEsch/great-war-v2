@@ -1,6 +1,7 @@
 local Registry = require('ModSettings.Registry')
 
 ---@class ModSettingsBridge
+---@field Graphics table?
 ---@field Settings_Read (fun(): string?)?
 ---@field Settings_Write (fun(payload: string): boolean?)?
 ---@field DLL_State_Read (fun(): string?)?
@@ -12,6 +13,7 @@ local Registry = require('ModSettings.Registry')
 ---@class ModSettingsUiPrefs
 ---@field do_not_show_dll_warning boolean
 ---@field last_ui_error string?
+---@field colour_look string?
 
 ---@class DllModEntry
 ---@field mod_id string
@@ -120,6 +122,65 @@ end
 ---@return boolean
 function M.has_bridge()
     return get_bridge() ~= nil
+end
+
+local function valid_look(value)
+    return value == 'warm' or value == 'neutral_daylight'
+end
+
+-- This is a local presentation preference, never an entry in the server registry.
+-- A dormant bridge, an experimental timed cycle or DX11 must not offer a switch.
+local function supported_looks(g)
+    if
+        type(g) ~= 'table'
+        or type(g.Get_Capabilities) ~= 'function'
+        or type(g.Get_Colour_Look) ~= 'function'
+        or type(g.Set_Colour_Look) ~= 'function'
+    then
+        return false
+    end
+    local ok, caps = pcall(g.Get_Capabilities)
+    if
+        not (
+            ok
+            and type(caps) == 'table'
+            and caps.dx12_active == true
+            and caps.faulted == false
+            and caps.live_look_switch == true
+            and type(caps.looks) == 'table'
+        )
+    then
+        return false
+    end
+    local a, b = caps.looks[1], caps.looks[2]
+    return a ~= b and valid_look(a) and valid_look(b)
+end
+
+---@return string?
+function M.current_look()
+    local bridge = get_bridge()
+    local g = bridge and bridge.Graphics
+    if not supported_looks(g) then
+        return nil
+    end
+    local ok, value = pcall(g.Get_Colour_Look)
+    return ok and valid_look(value) and value or nil
+end
+
+---The renderer owns the transaction. A setter acknowledgement alone isn't a readback.
+---@param before string
+---@param choice string
+---@return boolean
+function M.choose_look(before, choice)
+    if not valid_look(choice) or not valid_look(before) or choice == before or M.current_look() ~= before then
+        return false
+    end
+    local bridge = get_bridge()
+    if not bridge or not bridge.Graphics then
+        return false
+    end
+    local ok, applied = pcall(bridge.Graphics.Set_Colour_Look, choice)
+    return ok and applied == true and M.current_look() == choice
 end
 
 ---Mark an empty Lua table so json_encode emits "[]" instead of "{}".
@@ -499,6 +560,9 @@ local function read_settings_blob(bridge)
         return prefs, mods, false
     end
     if type(doc.ui) == 'table' then
+        if valid_look(doc.ui.colour_look) then
+            prefs.colour_look = doc.ui.colour_look
+        end
         prefs.do_not_show_dll_warning = doc.ui.do_not_show_dll_warning == true
         if type(doc.ui.last_ui_error) == 'string' and #doc.ui.last_ui_error > 0 then
             prefs.last_ui_error = string.sub(doc.ui.last_ui_error, 1, MAX_UI_ERROR_LEN)
@@ -581,12 +645,16 @@ function M.save_settings(reg, ui_prefs)
     if not bridge or type(bridge.Settings_Write) ~= 'function' then
         return false, 'no_bridge'
     end
-    local existing_prefs, existing_mods = read_settings_blob(bridge)
+    local existing_prefs, existing_mods, ok_read = read_settings_blob(bridge)
+    if not ok_read then
+        return false, 'read_failed'
+    end
     local do_not_show = existing_prefs.do_not_show_dll_warning == true
     if type(ui_prefs) == 'table' then
         do_not_show = ui_prefs.do_not_show_dll_warning == true
     end
     local ui_doc = {
+        colour_look = existing_prefs.colour_look,
         do_not_show_dll_warning = do_not_show,
     }
     if type(existing_prefs.last_ui_error) == 'string' and #existing_prefs.last_ui_error > 0 then
@@ -658,6 +726,7 @@ function M.record_ui_error(step, raw_err)
         ui = {
             do_not_show_dll_warning = existing_prefs.do_not_show_dll_warning == true,
             last_ui_error = sanitized,
+            colour_look = existing_prefs.colour_look,
         },
         mods = existing_mods,
     }
