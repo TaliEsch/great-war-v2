@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[Winter fog](docs/tests/winter-fog.md), P245a.** The client drew 11 fog and 49 snow markers in three winter months. The player saw snow at Lille in December and Péronne in January. No selected region showed Heavy Fog. No battle tested sight or balloon restrictions. Keep the rule in the test kit only.
+
 28 Dec · **River and Fields, P243b · lighting still on hold.** DirectX 12, GTX 1660 SUPER, 1280×720 full screen, all six details Ultra High, FSR 1.0 off. The same view went off → on → off (05, 08, 11). The logs confirm two shader swaps and 16× filtering, but no white balance. Gemini saw clearer detail in dark areas. Claude and Graphics saw sharper tracks but rejected the yellow-green grass and flatter shadows. Tali also rejected the colour. The pictures do not establish the cause. Both copies returned to stock. All 358 display fields matched. [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the add-on default and Neutral daylight as an option. Neither new look has been tested in play.
 
 28 Dec · **[Metz to Verdun](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december), P244a.** The attack heading and the four-company limit fit together and cleared at Begin. Each army recaptured a home point. Cease Fire froze zero away flags before close. The return cleared both old flags. No recovery date appeared on selected Verdun before or after combat. No new mechanic credit.
