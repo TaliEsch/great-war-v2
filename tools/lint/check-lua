@@ -886,7 +886,9 @@ done
 forbid 94 'PGServer.Create_Object = nil' W122 incorrect_standard_library_use
 reject incorrect_standard_library_use 'return PGServer.Create_Object(MapData.SideAInfo.PlayerRef, "A", 1, 2, 0)' check_selene 94 -
 
-accept 96 'function V2_TEST_SelectWinterWeather(self, month) return self, month end'
+accept 96 'function V2_TEST_SelectWinterWeather(self, month)
+    return self, month
+end'
 forbid 96 'V2_TEST_SelectOtherWeather = 1' W111 unscoped_variables
 forbid 96 'TGWStrategicAI._v2_winter_fog = {}' W142
 accept 96 'return require("AI.TGWStrategicAI"), math.random(), TGWStrategicAI.WEATHER_CHANCE_WINTER_FOG'
