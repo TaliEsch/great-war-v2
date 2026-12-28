@@ -807,9 +807,12 @@ for idx in 89 90 91; do
 done
 
 accept 93 'return require("MapScripts.V2_BELLICOURT_00"), Get_Is_Campaign(), Get_Instance_Name()'
-accept 93 'return Is_Player_Human(MapData.SideAInfo.PlayerRef), MapData.SideBInfo.TeamRef, MapData.SideAInfo.FactionRef'
+accept 93 'return Is_Player_Human(MapData.SideAInfo.PlayerRef), MapData.SideBInfo.TeamRef'
+accept 93 'return MapData.SideAInfo.FactionRef, MapData.SideBInfo.FactionRef'
 accept 93 'local r = Get_Object_By_Name("CAPTURE_POINT_GERMAN_01_000")
-return Is_Object_Valid(r), Get_Object_ID(r), Get_Object_Name(r), Get_Capture_Point_Owning_Team(r), Get_Object_X(r), Get_Object_Y(r)'
+return Is_Object_Valid(r), Get_Object_ID(r), Get_Object_Name(r)'
+accept 93 'local r = Get_Object_By_Name("CAPTURE_POINT_GERMAN_01_000")
+return Get_Capture_Point_Owning_Team(r), Get_Object_X(r), Get_Object_Y(r)'
 accept 93 'Register_Global_Signal("TrenchObjectCreated", function() end)'
 accept 93 'local t = Create_Timer()
 Start_Timer(t, false, 1, function() end)
@@ -817,13 +820,19 @@ Stop_Timer(t)
 return Is_Timer_Active(t)'
 accept 93 'local s = PGGame.Create_ObjectSet()
 PGGame.Collect_Objects_By_Classification(s, "Building")
-return PGGame.ObjectSet_Values(s), PGGame.Get_Terrain_Region_Name(23), PGGame.Get_Terrain_Region_Bits_At_Location(0, 0)'
+return PGGame.ObjectSet_Values(s)'
+accept 93 'return PGGame.Get_Terrain_Region_Name(23), PGGame.Get_Terrain_Region_Bits_At_Location(0, 0)'
 accept 93 'local r = Get_Object_By_Name("A")
-return PGGame.Get_Player_Currency(MapData.SideAInfo.PlayerRef), PGGame.Get_Object_Type_Name(r), PGGame.Is_Object_In_State(r, "V2_HeldGroundNoBuild"), PGGame.Get_Object_Owner_Player(r)'
+return PGGame.Get_Player_Currency(MapData.SideAInfo.PlayerRef), PGGame.Get_Object_Type_Name(r)'
+accept 93 'local r = Get_Object_By_Name("A")
+return PGGame.Is_Object_In_State(r, "V2_HeldGroundNoBuild"), PGGame.Get_Object_Owner_Player(r)'
 accept 93 'local r = Get_Object_By_Name("A")
 PGServer.Add_Object_State(r, "V2_HeldGroundNoBuild")
 PGServer.Remove_Object_State(r, "V2_HeldGroundNoBuild")'
-accept 93 'return V2Engine.Log("INFO", "ok"), V2Engine.Clear_Work_Veto_Circles(), V2Engine.Add_Work_Veto_Circle(320, 400, 2200, 8388608), V2Engine.Check_Structure_Placement("FIRING_TRENCH_BASIC", 1, 4340, 2020, 270), V2Engine.On_Before_Cache_Tactical(function() end)'
+accept 93 'return V2Engine.Log("INFO", "ok"), V2Engine.Clear_Work_Veto_Circles()'
+accept 93 'return V2Engine.Add_Work_Veto_Circle(320, 400, 2200, 8388608)'
+accept 93 'return V2Engine.Check_Structure_Placement("FIRING_TRENCH_BASIC", 1, 4340, 2020, 270)'
+accept 93 'return V2Engine.On_Before_Cache_Tactical(function() end)'
 accept 93 'local orig = ServerTacticalStrategicScriptEvent_Handler
 function ServerTacticalStrategicScriptEvent_Handler(...)
     return orig(...)
@@ -837,6 +846,8 @@ for bad in io os debug Force_Team_Win Misc PGServer.Request_Create_Structure PGS
 done
 forbid 93 'PGServer.Add_Object_State = nil' W122 incorrect_standard_library_use
 forbid 93 'V2Engine.Add_Work_Veto_Circle = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return V2Engine.Add_Work_Veto_Circle(320, 400)' check_selene 93 -
+reject incorrect_standard_library_use 'return V2Engine.Check_Structure_Placement("FIRING_TRENCH_BASIC", 1, 4340, 2020)' check_selene 93 -
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

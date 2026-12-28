@@ -249,6 +249,8 @@ local function definition(name, writable, path)
             signature = 'bool number number'
         elseif path == 'tools/lua/V2_TESTDefault.lua' and name == 'PGServer.Switch_Instance' then
             signature = 'string'
+        elseif path == 'tools/lua/V2_TESTBellicourtGrid.lua' and name == 'V2Engine.Add_Work_Veto_Circle' then
+            signature = 'number number number number?'
         end
         for kind, optional in signature:gmatch('([^%s?]+)(%??)') do
             local suffix = optional == '?' and ', required: false' or ''
