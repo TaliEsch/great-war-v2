@@ -88,11 +88,10 @@ local function test_record_age_monthly_equivalence_and_years()
     local plan_baked = scars.plan_placements(y18, data, { campaign_seed = 42, profile = 'normal' })
     check(#plan_baked.patches == 0 and #plan_baked.woods == 1, 'baked_baseline prevents crater doubling')
 
-    -- Late-start 1916 historical seed applies only to empty Depth-1 fronts.
+    -- New visits without fighting start clean (no seeded late-start scars in shipped mechanics).
     local d1 = assert(scars.new_grid(32, 1, 'standard', data, { era = 1916 }))
-    check(next(scars.apply_historical_seed(d1, 1916, data).cells) ~= nil, '1916 depth-1 receives seed')
-    local d2 = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
-    check(next(scars.apply_historical_seed(d2, 1916, data).cells) == nil, 'depth-2 stays clean')
+    check(next(d1.cells) == nil and scars.apply_historical_seed == nil, 'no shipped historical seeding')
+    check(scars.events.scars_seed == nil and data.historical_seeds == nil, 'no seed event or data table')
 end
 
 local function test_signed_shifts_non_doubling_and_guards()
@@ -165,6 +164,97 @@ local function test_signed_shifts_non_doubling_and_guards()
     check(bad_e == nil and why_e == 'geo_mismatch_existing', 'refuses existing_target offset mismatch')
 end
 
+local function signed_packet(body)
+    return body .. ':' .. assert(scars.checksum(body))
+end
+
+local function test_recomputed_checksum_negatives()
+    -- Tampered headers and signed/malformed hex WITH recomputed valid checksums must hit
+    -- exact 'bad_counts' and 'bad_cells' rejections (never masked by 'bad_checksum').
+    local bad_headers = {
+        'SCAR1:0:2:standard:0:1:1:1916:0:0:0:',
+        'SCAR1:32:10:standard:0:1:1:1916:0:0:0:',
+        'SCAR1:32:2:standard:0:1:1:1999:0:0:0:',
+        'SCAR1:32:2:standard:0:1:1:1916:0:2:0:',
+    }
+    for i = 1, #bad_headers do
+        local g_bad, why = scars.decode_grid(signed_packet(bad_headers[i]), data)
+        check(
+            g_bad == nil and why == 'bad_counts',
+            'recomputed checksum rejects invalid header: ' .. bad_headers[i]
+        )
+    end
+    local bad_cells = {
+        'SCAR1:32:2:standard:0:1:1:1916:0:0:1:-1000001',
+        'SCAR1:32:2:standard:0:1:1:1916:0:0:1:0000000',
+        'SCAR1:32:2:standard:0:1:1:1916:0:0:1:ff000001',
+    }
+    for i = 1, #bad_cells do
+        local g_bad, why = scars.decode_grid(signed_packet(bad_cells[i]), data)
+        check(
+            g_bad == nil and why == 'bad_cells',
+            'recomputed checksum rejects invalid cell hex: ' .. bad_cells[i]
+        )
+    end
+end
+
+local function test_external_archive_many_fronts_and_late_return()
+    -- External per-field archive (like GroundBook): 80 distinct fought fronts (far beyond
+    -- single-root V2/Util.copy limits), zero lexical/oldest truncation, per-field util.copy safe,
+    -- and late return to early front 32:2 without battle_count refusal.
+    local book = scars.open_book(nil, data)
+    local early = assert(scars.new_grid(32, 2, 'wide', data, { era = 1916 }))
+    local early_impacts = {}
+    for x = -12800, 12800, 1600 do
+        for y = -14400, 14400, 1600 do
+            early_impacts[#early_impacts + 1] = { x = x, y = y, weight = 12, in_wood = true }
+        end
+    end
+    early = scars.record_battle(early, early_impacts, {}, data, { month = 2 })
+    local early_chunks = assert(scars.encode_chunks(early, data))
+    check(scars.validate_chunks(early_chunks, data) ~= nil, 'pre-validates 360-cell wide closing chunks')
+    local ok_e, st_e = scars.apply_closing_record(book, 32, 2, early_chunks, 'early-32-2', data)
+    check(ok_e and st_e == 'applied', 'records early 32:2 in external archive')
+
+    for i = 1, 80 do
+        local reg = 100 + math.floor((i - 1) / 4)
+        local dep = (i - 1) % 4
+        local fg = assert(scars.new_grid(reg, dep, 'standard', data, { era = 1916 }))
+        fg = scars.record_battle(fg, { { x = 0, y = 0, weight = 6 } }, {}, data, { month = i })
+        local ok_f =
+            scars.apply_closing_record(book, reg, dep, assert(scars.encode_chunks(fg, data)), 'f-' .. i, data)
+        check(ok_f, 'records front ' .. reg .. ':' .. dep)
+    end
+
+    local saved = scars.save_book(book, data)
+    local total = 0
+    for _, chunks in pairs(saved.fields) do
+        total = total + 1
+        local one_copy = util.copy(chunks)
+        check(#one_copy == #chunks, 'every per-field record passes V2/Util.copy individually')
+    end
+    check(total == 81, 'zero oldest/lexical truncation across 81 external campaign fronts')
+
+    local reopened = scars.open_book(saved, data)
+    local late = assert(scars.resolve_field(reopened, 32, 2))
+    check(
+        late.region == 32 and late.depth == 2 and next(late.cells) ~= nil,
+        'early front 32:2 intact on late return'
+    )
+    local late_rev = assert(scars.new_grid(32, 2, 'wide', data, { era = 1917, battles = 0 }))
+    late_rev = scars.record_battle(late_rev, { { x = 1600, y = 1600, weight = 12 } }, {}, data, { month = 90 })
+    late_rev.battles = 0
+    local ok_lr, st_lr = scars.apply_closing_record(
+        reopened,
+        32,
+        2,
+        assert(scars.encode_chunks(late_rev, data)),
+        'late-32-2',
+        data
+    )
+    check(ok_lr and st_lr == 'applied', 'late return updates 32:2 after 80 other fronts with battles=0')
+end
+
 local function test_chunked_save_strict_decode_and_fault_isolation()
     -- Multi-cell grid (>250 B flat packet) must split into <=120 B chunks that pass V2/Util.copy!
     local big = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
@@ -182,7 +272,7 @@ local function test_chunked_save_strict_decode_and_fault_isolation()
     g2 = scars.record_battle(g2, { { x = -1200, y = 400, weight = 6 } }, {}, data)
     local saved = scars.save_book({ version = 1, fields = { ['32:2'] = big, ['19:1'] = g2 } }, data)
 
-    -- Every saved string chunk is <= 120 B and V2/Util.copy accepts the entire saved table cleanly.
+    -- Every saved string chunk is <= 120 B and V2/Util.copy accepts each field cleanly.
     check(#saved.fields['32:2'] >= 3, 'multi-cell field stored as multiple short chunks')
     for i = 1, #saved.fields['32:2'] do
         check(#saved.fields['32:2'][i] <= data.save_chunk_bytes, 'each saved chunk <= 120 B')
@@ -211,24 +301,14 @@ local function test_chunked_save_strict_decode_and_fault_isolation()
     )
     check(scars.resolve_field(book, 19, 1) == nil, 'dropped field falls back cleanly to nil')
     check(scars.resolve_field(nil, 32, 2) == nil, 'nil book falls back cleanly to nil')
+    check(
+        scars.resolve_field(book, 0, 2) == nil and scars.resolve_field(book, 32, 10) == nil,
+        'rejects OOB coords'
+    )
     local high_count = scars.copy_grid(book.fields['32:2'])
     high_count.battles = 99
     local high_book = { version = 1, fields = { ['32:2'] = high_count } }
     check(scars.resolve_field(high_book, 32, 2) == high_count, 'never refuses return over battle_count')
-
-    -- Strict decode rejects signed hex and out-of-range headers even with valid checksums,
-    -- and open_book enforces max_fields deterministically in sorted order with on_drop notification.
-    local bad_hex = flat:sub(1, -17) .. '-1000001' .. flat:sub(-9)
-    local g_bad, why_bad = scars.decode_grid(bad_hex, data)
-    check(g_bad == nil and (why_bad == 'bad_checksum' or why_bad == 'bad_cells'), 'rejects signed hex')
-    local cap_drops = {}
-    local cap_data = util.copy(data)
-    cap_data.max_fields = 1
-    local cap_book = scars.open_book(saved, cap_data, function(addr, reason)
-        cap_drops[addr] = reason
-    end)
-    check(cap_book.fields['19:1'] ~= nil and cap_book.fields['32:2'] == nil, 'sorted deterministic cap')
-    check(cap_drops['32:2'] == 'cap_exceeded', 'notifies on_drop on cap overflow')
 end
 
 local function test_picture1_ground_and_woods_default()
@@ -252,11 +332,11 @@ local function test_picture1_ground_and_woods_default()
     check(#p1_default.craters == 9, 'single shell holes on 8 outer edge cells + 1 fringe cell only')
     check(#p1_default.woods == 9, 'woods planned for all 9 shelled wood cells')
     check(
-        #p1_default.remains == 0
-            and #p1_default.graves == 0
-            and #p1_default.debris == 0
-            and #p1_default.wrecks == 0,
-        'unapproved fallen/wrecks/crosses gated off by default'
+        p1_default.remains == nil
+            and p1_default.graves == nil
+            and p1_default.debris == nil
+            and p1_default.wrecks == nil,
+        'unapproved fallen/wrecks/crosses are not emitted by shipped planner'
     )
     local saw_fringe_crater = false
     for i = 1, #p1_default.craters do
@@ -352,9 +432,36 @@ local function test_repeated_returns_zeroing_and_duplicate_delivery()
     )
     local ok3_dup, st3_dup = scars.apply_closing_record(book, 32, 2, pkt_empty, 'deliv-3', data)
     check(not ok3_dup and st3_dup == 'duplicate', 'duplicate zeroing delivery ignored')
+    -- Genuine empty close delivery ID persists across save_book/open_book so duplicate empty closes stay deduped.
+    local saved_after_empty = scars.save_book(book, data)
+    local reopened_empty = scars.open_book(saved_after_empty, data)
+    local ok3_re, st3_re = scars.apply_closing_record(reopened_empty, 32, 2, pkt_empty, 'deliv-3', data)
+    check(not ok3_re and st3_re == 'duplicate', 'genuine empty close keeps dedup across reload')
+
+    -- Corrupt field dropped on open_book must NOT keep an orphaned delivery ID that blocks a good repair close!
+    local repair_book = scars.open_book(nil, data)
+    local r19 = assert(scars.new_grid(19, 1, 'wide', data, { era = 1916 }))
+    r19 = scars.record_battle(r19, { { x = 0, y = 0, weight = 12 } }, {}, data, { month = 3 })
+    local r19_chunks = assert(scars.encode_chunks(r19, data))
+    check(scars.apply_closing_record(repair_book, 19, 1, r19_chunks, 'rep-19', data))
+    local corrupt_saved = scars.save_book(repair_book, data)
+    corrupt_saved.fields['19:1'] = { 'SCAR1:corrupt:00000000' }
+    local dropped = {}
+    local after_drop = scars.open_book(corrupt_saved, data, function(addr, reason)
+        dropped[addr] = reason
+    end)
+    check(
+        dropped['19:1'] == 'bad_checksum' and scars.resolve_field(after_drop, 19, 1) == nil,
+        'corrupt 19:1 dropped'
+    )
+    local ok_rep, st_rep = scars.apply_closing_record(after_drop, 19, 1, r19_chunks, 'rep-19', data)
+    check(
+        ok_rep and st_rep == 'applied' and scars.resolve_field(after_drop, 19, 1) ~= nil,
+        'same delivery_id repairs'
+    )
 end
 
-local function test_placement_rear_graves_and_fifo_ring()
+local function test_budgets_seasons_forbidden_and_fifo_ring()
     local g = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
     local impacts, deaths = {}, {}
     for x = -10000, 10000, 1600 do
@@ -364,61 +471,32 @@ local function test_placement_rear_graves_and_fifo_ring()
         end
     end
     g = scars.record_battle(g, impacts, deaths, data, { month = 6 })
-
-    -- Quiet month 3 on a standing front (front_passed == false) with include_props opt-in:
-    -- rear/own-trench cells get graves while no man's land cells still show remains.
-    local g_q3 = scars.age_grid(g, 3, 'Winter', data)
-    local p_q3 = scars.plan_placements(g_q3, data, {
-        campaign_seed = 77,
-        profile = 'normal',
-        season = 'Winter',
-        include_props = true,
-        is_rear_cell = function(_, r)
-            return r <= 2
-        end,
-    })
-    check(#p_q3.graves > 0, 'rear/own-trench graves appear during quiet months 2-4 on standing front')
-    check(#p_q3.remains > 0, 'standing no man land still shows remains before month 5')
-    for i = 1, #p_q3.graves do
-        check(p_q3.graves[i].r <= 2, 'standing-front graves restricted strictly to rear cells')
-    end
-
-    -- Quiet month 6 on standing front with no rear cells: zero graves, zero remains.
     local g_aged = scars.age_grid(g, 6, 'Winter', data)
-    local p_stand = scars.plan_placements(g_aged, data, {
+    local p_norm = scars.plan_placements(g_aged, data, {
         campaign_seed = 77,
         profile = 'normal',
         season = 'Winter',
-        include_props = true,
         forbidden = { { x = 0, y = 0, r = 2000 } },
     })
-    check(#p_stand.graves == 0 and #p_stand.remains == 0, 'zero graves or remains in quiet standing NML')
-    check(#p_stand.patches <= data.budgets.normal.max_patches, 'respects normal patch cap')
-    check(#p_stand.wrecks <= data.budgets.normal.max_wrecks, 'respects normal wreck cap')
-    for i = 1, #p_stand.patches do
-        local pt = p_stand.patches[i]
+    check(
+        p_norm.remains == nil and p_norm.graves == nil and p_norm.wrecks == nil,
+        'zero unapproved death/wreck props'
+    )
+    check(#p_norm.patches <= data.budgets.normal.max_patches, 'respects normal patch cap')
+    check(#p_norm.craters <= data.budgets.normal.max_craters, 'respects normal crater cap')
+    for i = 1, #p_norm.patches do
+        local pt = p_norm.patches[i]
         check(scars.in_render_bounds(g_aged, pt.x, pt.y), 'patch inside render bounds')
         check(pt.x * pt.x + pt.y * pt.y > 2000 * 2000, 'patch outside forbidden zone')
         check(pt.material == data.materials.mud, 'winter selects stock mud crater material')
     end
 
-    -- Once front_passed == true (include_props opt-in), quiet graves appear up to weak budget.
-    g_aged.front_passed = true
-    local p_passed = scars.plan_placements(g_aged, data, {
-        campaign_seed = 77,
-        profile = 'weak',
-        include_props = true,
-    })
-    local p_repeat = scars.plan_placements(g_aged, data, {
-        campaign_seed = 77,
-        profile = 'weak',
-        include_props = true,
-    })
-    check(#p_passed.graves > 0 and #p_passed.graves <= data.budgets.weak.max_graves, 'front_passed graves')
-    check(#p_passed.patches <= data.budgets.weak.max_patches, 'weak budget enforced')
+    local p_weak = scars.plan_placements(g_aged, data, { campaign_seed = 77, profile = 'weak' })
+    local p_repeat = scars.plan_placements(g_aged, data, { campaign_seed = 77, profile = 'weak' })
+    check(#p_weak.patches <= data.budgets.weak.max_patches, 'weak budget enforced')
     check(
-        #p_passed.patches == #p_repeat.patches and p_passed.patches[1].x == p_repeat.patches[1].x,
-        'deterministic'
+        #p_weak.patches == #p_repeat.patches and p_weak.patches[1].x == p_repeat.patches[1].x,
+        'deterministic ground placement'
     )
 
     -- Bounded FIFO decal ring: oldest vanishes first, never stops drawing new ones.
@@ -432,23 +510,90 @@ local function test_placement_rear_graves_and_fifo_ring()
     check(ring.count == 3 and ring.evicted == 2, 'ring stays capped while admitting new marks')
 end
 
-local function test_v2_core_and_store_lifecycle()
+local function build_campaign_runtime(scars_cfg)
+    local mod_root = 'mod/Data/luaversions/current/lua/V2/Mechanics/'
+    local names = { 'depth', 'carry', 'parapet', 'held_ground', 'front_memory' }
+    local modules = {}
+    for i = 1, #names do
+        local name = names[i]
+        modules[#modules + 1] = {
+            rule = assert(dofile(mod_root .. name .. '.lua')),
+            data = assert(dofile(mod_root .. name .. 'Data.lua')),
+        }
+    end
+    modules[#modules + 1] = { rule = scars, data = scars_cfg }
     local runtime = {
         config = util.copy(config),
         core = core,
         log = log_mod,
         store = store,
         util = util,
-        modules = { { rule = scars, data = data } },
+        modules = modules,
     }
     runtime.config.enabled = true
     runtime.config.effects = false
     runtime.config.receipt = false
+    return runtime
+end
 
+local function make_400_cell_grid(cfg_400)
+    local g = assert(scars.new_grid(32, 2, 'max400', cfg_400, { era = 1916 }))
+    local impacts = {}
+    for c = 0, 19 do
+        for r = 0, 19 do
+            impacts[#impacts + 1] = {
+                x = g.x_origin + (c + 0.5) * cfg_400.cell_size,
+                y = g.y_origin + (r + 0.5) * cfg_400.cell_size,
+                weight = 6,
+                in_wood = (c + r) % 3 == 0,
+            }
+        end
+    end
+    return scars.record_battle(g, impacts, {}, cfg_400, { month = 5 })
+end
+
+local function test_400_cell_dispatch_and_cold_store_with_campaign_slots()
+    local cfg_400 = util.copy(data)
+    cfg_400.frames.max400 =
+        { half_x = 16000, half_y = 16000, clear_x = 15000, clear_y = 15000, shift_rows = 14 }
+    local runtime = build_campaign_runtime(cfg_400)
     local root = store.start(runtime, 0, nil, false)
-    check(root.slots.scars and not root.slots.scars.disabled, 'V2/Store boots scars slot cleanly')
+    check(root.slots.scars and not root.slots.scars.disabled, 'boots scars alongside campaign slots')
 
-    -- Drive battle (with duplicate delivery_id check), close (zeroing), shift, age, year, and seed events.
+    local g400 = make_400_cell_grid(cfg_400)
+    local chunks = assert(scars.encode_chunks(g400, cfg_400))
+    check(#chunks >= 25, '400-cell record splits into many <=120 B chunks')
+    local pre_grid = assert(scars.validate_chunks(chunks, cfg_400))
+    local count = 0
+    for _ in pairs(pre_grid.cells) do
+        count = count + 1
+    end
+    check(count == 400, 'validate_chunks confirms exact 400 cells before dispatch')
+
+    -- Dispatch real multi-chunk 400-cell close through V2/Core and cold-start V2/Store with all slots.
+    core.dispatch(runtime, root, {
+        kind = 'scars_close',
+        round = 0,
+        payload = { region = 32, depth = 2, chunks = chunks, delivery_id = 'close-400-1' },
+    })
+    check(not root.slots.scars.disabled, '400-cell multi-chunk scars_close succeeds without disabling slot')
+    local cold = store.start(runtime, 0, util.copy(root), true)
+    check(
+        cold.slots.scars and not cold.slots.scars.disabled,
+        'cold V2/Store.start succeeds with all campaign slots'
+    )
+    local restored = assert(scars.validate_chunks(cold.slots.scars.data.last.chunks, cfg_400))
+    check(
+        assert(scars.encode_grid(restored, cfg_400)) == assert(scars.encode_grid(g400, cfg_400)),
+        '400-cell exact'
+    )
+end
+
+local function test_v2_core_malformed_oob_and_lifecycle()
+    local runtime = build_campaign_runtime(data)
+    local root = store.start(runtime, 0, nil, false)
+
+    -- Drive battle (with duplicate delivery_id), shift, age, year, and seed events.
     local battle_ev = {
         kind = 'scars_battle',
         round = 0,
@@ -464,8 +609,63 @@ local function test_v2_core_and_store_lifecycle()
     }
     core.dispatch(runtime, root, battle_ev)
     core.dispatch(runtime, root, battle_ev)
-    local after_dup = scars.open_book(root.slots.scars.data.book, data)
-    check(after_dup.fields['32:2'].battles == 1, 'duplicate scars_battle delivery_id does not double-count')
+    local g1 = assert(scars.validate_chunks(root.slots.scars.data.last.chunks, data))
+    check(g1.battles == 1, 'duplicate scars_battle delivery_id does not double-count')
+
+    -- Out-of-range region/depth, non-table impacts/deaths, and malformed close records must NOT wipe slot!
+    local bad_events = {
+        { kind = 'scars_battle', round = 0, payload = { region = 0, depth = 1, frame = 'standard' } },
+        { kind = 'scars_battle', round = 0, payload = { region = 32, depth = 10, frame = 'standard' } },
+        {
+            kind = 'scars_battle',
+            round = 0,
+            payload = { region = 32, depth = 2, frame = 'standard', impacts = 'bad', deaths = 7 },
+        },
+        {
+            kind = 'scars_shift',
+            round = 0,
+            payload = {
+                src_region = 32,
+                src_depth = 2,
+                target_region = 32,
+                target_depth = -1,
+                target_frame = 'standard',
+                signed_shift_u = -22400,
+            },
+        },
+        {
+            kind = 'scars_close',
+            round = 0,
+            payload = {
+                region = 32,
+                depth = 2,
+                record = { region = 32, depth = 2, cells = { ['0,0'] = 'bad' } },
+                delivery_id = 'bad-tbl',
+            },
+        },
+        {
+            kind = 'scars_close',
+            round = 0,
+            payload = {
+                region = 32,
+                depth = 2,
+                chunks = { 'SCAR1:corrupt:00000000' },
+                delivery_id = 'bad-chk',
+            },
+        },
+        {
+            kind = 'scars_close',
+            round = 0,
+            payload = { region = 0, depth = 2, record = 'SCAR1:x', delivery_id = 'bad-reg' },
+        },
+    }
+    for i = 1, #bad_events do
+        core.dispatch(runtime, root, bad_events[i])
+        check(not root.slots.scars.disabled, 'invalid event ' .. i .. ' leaves scars slot healthy')
+    end
+    check(root.slots.scars.data.last.addr == '32:2', 'prior valid slot state preserved across invalid events')
+
+    -- Shift -> age -> year -> zeroing scars_close lifecycle through V2/Core + cold V2/Store.
     core.dispatch(runtime, root, {
         kind = 'scars_shift',
         round = 0,
@@ -478,54 +678,42 @@ local function test_v2_core_and_store_lifecycle()
             signed_shift_u = 22400,
         },
     })
-    core.dispatch(runtime, root, {
-        kind = 'scars_age',
-        round = 0,
-        payload = { months = 12, season = 'Summer' },
-    })
+    core.dispatch(
+        runtime,
+        root,
+        { kind = 'scars_age', round = 0, payload = { months = 12, season = 'Summer' } }
+    )
     core.dispatch(runtime, root, {
         kind = 'scars_year',
         round = 0,
         payload = { region = 32, depth = 3, new_era = 1918, baked_baseline = 2 },
     })
-    core.dispatch(runtime, root, {
-        kind = 'scars_seed',
-        round = 0,
-        payload = { region = 32, depth = 1, frame = 'standard', start_year = 1916 },
-    })
-    check(not root.slots.scars.disabled, 'V2/Core kept scars slot healthy across all 5 events')
-
-    -- Reload persisted V2/Store root via util.copy and verify V2/Store.start validates cleanly.
     local reloaded = store.start(runtime, 0, util.copy(root), true)
-    check(reloaded.slots.scars and not reloaded.slots.scars.disabled, 'V2/Store reload validation PASS')
-    local book = scars.open_book(reloaded.slots.scars.data.book, data)
+    local g3 = assert(scars.validate_chunks(reloaded.slots.scars.data.last.chunks, data))
     check(
-        book.fields['32:2'] ~= nil and book.fields['32:3'] ~= nil and book.fields['32:1'] ~= nil,
-        'all 3 fields'
-    )
-    check(
-        book.fields['32:3'].era == 1918 and book.fields['32:3'].baked_baseline == 2,
-        'reloaded year transition'
+        g3.region == 32 and g3.depth == 3 and g3.era == 1918 and g3.baked_baseline == 2,
+        'shift/age/year reloaded'
     )
 
     -- Corrupting persisted slot state fails scars.valid on V2/Store load cleanly.
-    local corrupt = util.copy(root)
-    corrupt.slots.scars.data.book.fields['32:2'] = { 'SCAR1:tampered:00000000' }
-    local ok_bad = pcall(store.start, runtime, 0, corrupt, true)
-    check(not ok_bad, 'V2/Store rejects corrupt scars slot via scars.valid')
+    local corrupt = util.copy(reloaded)
+    corrupt.slots.scars.data.last.chunks = { 'SCAR1:tampered:00000000' }
+    check(
+        not pcall(store.start, runtime, 0, corrupt, true),
+        'V2/Store rejects corrupt scars slot via scars.valid'
+    )
 
-    -- scars_close with an empty closing record zeros 32:2 cleanly and survives V2/Store reload.
-    local zero_pkt = assert(scars.encode_grid(assert(scars.new_grid(32, 2, 'standard', data)), data))
+    -- Empty closing record zeros 32:3 cleanly and survives cold reload.
+    local zero_chunks = assert(scars.encode_chunks(assert(scars.new_grid(32, 3, 'standard', data)), data))
     core.dispatch(runtime, reloaded, {
         kind = 'scars_close',
         round = 0,
-        payload = { region = 32, depth = 2, record = zero_pkt, delivery_id = 'close-zero-1' },
+        payload = { region = 32, depth = 3, chunks = zero_chunks, delivery_id = 'close-zero-1' },
     })
     local after_zero = store.start(runtime, 0, util.copy(reloaded), true)
-    local book_zero = scars.open_book(after_zero.slots.scars.data.book, data)
     check(
-        scars.resolve_field(book_zero, 32, 2) == nil and book_zero.fields['32:3'] ~= nil,
-        'scars_close zeroed only 32:2'
+        after_zero.slots.scars.data.last.status == 'cleared' and after_zero.slots.scars.data.last.chunks == nil,
+        'scars_close zeroed stale damage cleanly'
     )
 end
 
@@ -533,9 +721,12 @@ test_pack_unpack_and_keys()
 test_record_age_monthly_equivalence_and_years()
 test_signed_shifts_non_doubling_and_guards()
 test_chunked_save_strict_decode_and_fault_isolation()
+test_recomputed_checksum_negatives()
+test_external_archive_many_fronts_and_late_return()
 test_picture1_ground_and_woods_default()
 test_interior_light_wear_not_edge()
 test_repeated_returns_zeroing_and_duplicate_delivery()
-test_placement_rear_graves_and_fifo_ring()
-test_v2_core_and_store_lifecycle()
+test_budgets_seasons_forbidden_and_fifo_ring()
+test_400_cell_dispatch_and_cold_store_with_campaign_slots()
+test_v2_core_malformed_oob_and_lifecycle()
 print('test_scars: PASS')

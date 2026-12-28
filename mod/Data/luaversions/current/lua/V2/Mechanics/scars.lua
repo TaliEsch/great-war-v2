@@ -52,10 +52,6 @@
 ---@field patches ScarPlacementItem[]
 ---@field craters ScarPlacementItem[]
 ---@field woods ScarPlacementItem[]
----@field remains ScarPlacementItem[]
----@field graves ScarPlacementItem[]
----@field debris ScarPlacementItem[]
----@field wrecks ScarPlacementItem[]
 
 ---@class ScarDecalRing
 ---@field limit integer
@@ -64,8 +60,14 @@
 ---@field evicted integer
 ---@field items table<integer, table>
 
+---@class V2ScarsLastRecord
+---@field addr string
+---@field delivery_id? string
+---@field status string
+---@field chunks? string[]
+
 ---@class V2ScarsState: V2RuleState
----@field book? table
+---@field last? V2ScarsLastRecord
 
 ---@class V2ScarsEvent: V2Event
 ---@field payload? table
@@ -80,7 +82,6 @@ local scars = {
         scars_age = true,
         scars_shift = true,
         scars_year = true,
-        scars_seed = true,
     },
 }
 
@@ -101,6 +102,13 @@ local function clamp_int(v, lo, hi)
         return hi
     end
     return n
+end
+
+local function exact_int_range(v, lo, hi)
+    if not is_finite(v) or v ~= math.floor(v) or v < lo or v > hi then
+        return nil
+    end
+    return math.floor(v)
 end
 
 local function parse_int_range(raw, lo, hi)
@@ -183,6 +191,16 @@ local function make_rng(seed, region, col, world_row)
     end
 end
 
+---Compute the deterministic 32-bit FNV-1a hex checksum used by SCAR1 packets.
+---@param text string
+---@return string?
+function scars.checksum(text)
+    if type(text) ~= 'string' then
+        return nil
+    end
+    return fnv1a_hex(text)
+end
+
 ---Format the canonical storage key for one battlefield.
 ---@param region integer
 ---@param depth integer
@@ -251,7 +269,15 @@ end
 ---@return ScarGrid?
 ---@return string?
 function scars.new_grid(region, depth, frame_name, data, opts)
-    local frame = data.frames[frame_name]
+    local r_id = exact_int_range(region, 1, 999)
+    if not r_id then
+        return nil, 'bad_region'
+    end
+    local d_id = exact_int_range(depth, 0, 9)
+    if not d_id then
+        return nil, 'bad_depth'
+    end
+    local frame = type(frame_name) == 'string' and data.frames[frame_name] or nil
     if not frame then
         return nil, 'unknown_frame'
     end
@@ -259,8 +285,8 @@ function scars.new_grid(region, depth, frame_name, data, opts)
     local cols = math.ceil((frame.half_x * 2) / data.cell_size)
     local rows = math.ceil((frame.half_y * 2) / data.cell_size)
     return {
-        region = clamp_int(region, 1, 999),
-        depth = clamp_int(depth, 0, 9),
+        region = r_id,
+        depth = d_id,
         frame = frame_name,
         cols = cols,
         rows = rows,
@@ -358,7 +384,10 @@ end
 
 local function accumulate_impacts(grid, impacts, data)
     local hits, wood_hits = {}, {}
-    for i = 1, #(impacts or {}) do
+    if type(impacts) ~= 'table' then
+        return hits, wood_hits
+    end
+    for i = 1, #impacts do
         local ev = impacts[i]
         local w = type(ev) == 'table' and positive_amount(ev.weight) or nil
         if w then
@@ -377,7 +406,10 @@ end
 
 local function accumulate_deaths(grid, deaths, data)
     local counts, f1, f2 = {}, {}, {}
-    for i = 1, #(deaths or {}) do
+    if type(deaths) ~= 'table' then
+        return counts, f1, f2
+    end
+    for i = 1, #deaths do
         local ev = deaths[i]
         local n = type(ev) == 'table' and positive_amount(ev.count) or nil
         if n then
@@ -590,6 +622,35 @@ local function validate_existing_shift(existing, region, depth, frame, expected_
 end
 
 ---Shift scars onto an adjacent battlefield by exact signed +-22400 or +-19200 overlap.
+local function validate_shift_args(src, target_region, target_depth, target_frame, signed_shift_u, data)
+    local r_id = exact_int_range(target_region, 1, 999)
+    if not r_id then
+        return nil, 'bad_region'
+    end
+    local d_id = exact_int_range(target_depth, 0, 9)
+    if not d_id then
+        return nil, 'bad_depth'
+    end
+    if src.region ~= r_id then
+        return nil, 'geo_mismatch_region'
+    end
+    if math.abs(d_id - src.depth) ~= 1 then
+        return nil, 'geo_mismatch_depth'
+    end
+    if src.frame ~= target_frame then
+        return nil, 'geo_mismatch_frame'
+    end
+    if
+        not is_finite(signed_shift_u)
+        or signed_shift_u ~= math.floor(signed_shift_u)
+        or math.abs(signed_shift_u) ~= src.advance
+        or (signed_shift_u % data.cell_size) ~= 0
+    then
+        return nil, 'geo_mismatch_shift'
+    end
+    return math.floor(signed_shift_u / data.cell_size), nil
+end
+
 ---Refuses transfer on any geographic, region, depth, frame, shift, or offset mismatch.
 ---@param src ScarGrid
 ---@param target_region integer
@@ -601,19 +662,11 @@ end
 ---@return ScarGrid?
 ---@return string?
 function scars.shift_grid(src, target_region, target_depth, target_frame, signed_shift_u, data, existing_target)
-    if src.region ~= target_region then
-        return nil, 'geo_mismatch_region'
+    local row_delta, verr =
+        validate_shift_args(src, target_region, target_depth, target_frame, signed_shift_u, data)
+    if not row_delta then
+        return nil, verr
     end
-    if math.abs(target_depth - src.depth) ~= 1 then
-        return nil, 'geo_mismatch_depth'
-    end
-    if src.frame ~= target_frame then
-        return nil, 'geo_mismatch_frame'
-    end
-    if math.abs(signed_shift_u) ~= src.advance or (signed_shift_u % data.cell_size) ~= 0 then
-        return nil, 'geo_mismatch_shift'
-    end
-    local row_delta = math.floor(signed_shift_u / data.cell_size)
     local expected_offset = src.world_row_offset + row_delta
     local out, err
     if existing_target then
@@ -666,49 +719,43 @@ function scars.transition_year(grid, new_era, baked_baseline)
     return out
 end
 
----Apply light historical starting damage on empty late-start Depth-1 fronts only.
----@param grid ScarGrid
----@param start_year integer
----@param data ScarsData
----@return ScarGrid
-function scars.apply_historical_seed(grid, start_year, data)
-    local out = scars.copy_grid(grid)
-    if out.battles > 0 or next(out.cells) ~= nil or out.depth ~= 1 then
-        return out
+local function valid_grid_header(grid, data)
+    if type(grid) ~= 'table' or type(grid.cells) ~= 'table' then
+        return nil, 'bad_grid'
     end
-    local by_year = data.historical_seeds[start_year]
-    local seed_cells = by_year and by_year[out.region] or nil
-    if not seed_cells then
-        return out
+    local r_id = exact_int_range(grid.region, 1, 999)
+    local d_id = exact_int_range(grid.depth, 0, 9)
+    if not r_id or not d_id then
+        return nil, 'bad_target'
     end
-    for i = 1, #seed_cells do
-        local s = seed_cells[i]
-        if s.c >= 0 and s.c < out.cols and s.r >= 0 and s.r < out.rows then
-            out.cells[cell_key(s.c, s.r)] = {
-                shell = clamp_int(s.shell, 0, 3),
-                wood = clamp_int(s.wood, 0, 2),
-                dead = clamp_int(s.dead, 0, 1),
-                fresh = 2,
-                bias = 0,
-                quiet = 2,
-                scrub = 0,
-            }
-        end
+    local frame = type(grid.frame) == 'string' and data.frames[grid.frame] or nil
+    if not frame then
+        return nil, 'unknown_frame'
     end
-    out.era = clamp_int(start_year, 1914, 1918)
-    return out
+    local ok_meta = exact_int_range(grid.world_row_offset, -256, 256)
+        and exact_int_range(grid.battles, 0, 255)
+        and exact_int_range(grid.last_month, 0, 255)
+        and exact_int_range(grid.era, 1914, 1918)
+        and exact_int_range(grid.baked_baseline, 0, 2)
+    if not ok_meta then
+        return nil, 'bad_meta'
+    end
+    return frame, nil
 end
 
----Encode one ScarGrid into a compact checksummed ASCII packet string.
----@param grid ScarGrid
----@param data ScarsData
----@return string?
----@return string?
-function scars.encode_grid(grid, data)
+local function collect_encoded_cells(grid, frame, data)
+    local cols = math.ceil((frame.half_x * 2) / data.cell_size)
+    local rows = math.ceil((frame.half_y * 2) / data.cell_size)
     local list = {}
     for k, cell in pairs(grid.cells) do
+        if type(cell) ~= 'table' then
+            return nil, 'bad_cell'
+        end
         local c, r = parse_cell_key(k)
-        if c and r and not is_empty_cell(cell) then
+        if not (c and r and c >= 0 and c < cols and r >= 0 and r < rows) then
+            return nil, 'bad_cell'
+        end
+        if not is_empty_cell(cell) then
             list[#list + 1] = { c = c, r = r, w = scars.pack_cell(cell) }
         end
     end
@@ -717,6 +764,23 @@ function scars.encode_grid(grid, data)
     end)
     if #list > data.max_cells_per_field then
         return nil, 'too_many_cells'
+    end
+    return list, nil
+end
+
+---Encode one ScarGrid into a compact checksummed ASCII packet string.
+---@param grid ScarGrid
+---@param data ScarsData
+---@return string?
+---@return string?
+function scars.encode_grid(grid, data)
+    local frame, herr = valid_grid_header(grid, data)
+    if not frame then
+        return nil, herr
+    end
+    local list, cerr = collect_encoded_cells(grid, frame, data)
+    if not list then
+        return nil, cerr
     end
     local hex = {}
     for i = 1, #list do
@@ -895,26 +959,51 @@ local function valid_delivery_id(id)
     return type(id) == 'string' and #id >= 1 and #id <= 64 and not id:find('%z')
 end
 
-local function load_deliveries(saved, data)
+---Encode one ScarGrid into V2/Util.copy-safe <=120 B chunk strings for external archive or dispatch.
+---@param grid ScarGrid
+---@param data ScarsData
+---@return string[]?
+---@return string?
+function scars.encode_chunks(grid, data)
+    local packet, err = scars.encode_grid(grid, data)
+    if not packet then
+        return nil, err
+    end
+    return split_save_chunks(packet, data.save_chunk_bytes or 120), nil
+end
+
+---Validate a chunk array before V2/Core.dispatch (or on archive load) and decode its ScarGrid.
+---@param chunks any
+---@param data ScarsData
+---@return ScarGrid?
+---@return string?
+function scars.validate_chunks(chunks, data)
+    local packet, err = join_save_chunks(chunks, data.save_chunk_bytes or 120)
+    if not packet then
+        return nil, err
+    end
+    return scars.decode_grid(packet, data)
+end
+
+local function load_deliveries(saved, dropped_addrs)
     local out = {}
     if type(saved.deliveries) ~= 'table' then
         return out
     end
     local keys = sorted_field_keys(saved.deliveries)
-    local kept = 0
     for i = 1, #keys do
         local addr = keys[i]
         local id = saved.deliveries[addr]
-        if kept < data.max_fields and valid_delivery_id(id) then
+        if not dropped_addrs[addr] and valid_delivery_id(id) then
             out[addr] = id
-            kept = kept + 1
         end
     end
     return out
 end
 
----Open a saved scars book with per-field fault isolation (bad field dropped, neighbors kept).
----Old saves with saved == nil (or without deliveries) open cleanly as an empty/compatible book.
+---Open an external per-field scars archive (like GroundBook) with per-field fault isolation.
+---Drops only corrupt/mismatched fields (and any orphaned delivery ID for a dropped field so a
+---good closing record can repair it, while preserving dedup for genuine empty closes).
 ---@param saved? table
 ---@param data ScarsData
 ---@param on_drop? fun(addr: string, reason: string)
@@ -924,32 +1013,21 @@ function scars.open_book(saved, data, on_drop)
     if type(saved) ~= 'table' or saved.version ~= data.version or type(saved.fields) ~= 'table' then
         return book
     end
-    local max_chunk = data.save_chunk_bytes or 120
+    local dropped_addrs = {}
     local keys = sorted_field_keys(saved.fields)
-    local kept = 0
     for i = 1, #keys do
         local addr = keys[i]
-        if kept >= data.max_fields then
-            if type(on_drop) == 'function' then
-                pcall(on_drop, addr, 'cap_exceeded')
-            end
+        local grid, why = scars.validate_chunks(saved.fields[addr], data)
+        if grid and scars.address(grid.region, grid.depth) == addr then
+            book.fields[addr] = grid
         else
-            local packet, chunk_err = join_save_chunks(saved.fields[addr], max_chunk)
-            local grid, why
-            if packet then
-                grid, why = scars.decode_grid(packet, data)
-            else
-                why = chunk_err
-            end
-            if grid and scars.address(grid.region, grid.depth) == addr then
-                book.fields[addr] = grid
-                kept = kept + 1
-            elseif type(on_drop) == 'function' then
+            dropped_addrs[addr] = true
+            if type(on_drop) == 'function' then
                 pcall(on_drop, addr, why or 'addr_mismatch')
             end
         end
     end
-    book.deliveries = load_deliveries(saved, data)
+    book.deliveries = load_deliveries(saved, dropped_addrs)
     return book
 end
 
@@ -957,7 +1035,13 @@ local function decode_closing_incoming(incoming, data)
     if type(incoming) == 'string' then
         return scars.decode_grid(incoming, data)
     end
-    if type(incoming) == 'table' and type(incoming.cells) == 'table' then
+    if type(incoming) ~= 'table' then
+        return nil, 'bad_incoming'
+    end
+    if incoming[1] ~= nil then
+        return scars.validate_chunks(incoming, data)
+    end
+    if type(incoming.cells) == 'table' then
         local packet, err = scars.encode_grid(incoming, data)
         if not packet then
             return nil, err
@@ -967,27 +1051,23 @@ local function decode_closing_incoming(incoming, data)
     return nil, 'bad_incoming'
 end
 
----Apply one tactical closing record (packet or ScarGrid) for the actual (region, depth).
+---Apply one tactical closing record (chunk array, packet, or ScarGrid) for the actual (region, depth).
 ---Never refuses on battle_count; zeros stale damage when a valid closing record is empty;
 ---ignores duplicate delivery_id; refuses mismatched (region, depth) or corrupt records safely.
 ---@param book ScarBook
 ---@param region integer
 ---@param depth integer
----@param incoming string|ScarGrid
+---@param incoming string|string[]|ScarGrid
 ---@param delivery_id? string
 ---@param data ScarsData
 ---@return boolean
 ---@return string
 function scars.apply_closing_record(book, region, depth, incoming, delivery_id, data)
-    if
-        type(book) ~= 'table'
-        or type(book.fields) ~= 'table'
-        or not is_finite(region)
-        or not is_finite(depth)
-    then
+    local r_id = exact_int_range(region, 1, 999)
+    local d_id = exact_int_range(depth, 0, 9)
+    if type(book) ~= 'table' or type(book.fields) ~= 'table' or not r_id or not d_id then
         return false, 'bad_target'
     end
-    local r_id, d_id = math.floor(region), math.floor(depth)
     local addr = scars.address(r_id, d_id)
     book.deliveries = type(book.deliveries) == 'table' and book.deliveries or {}
     if valid_delivery_id(delivery_id) and book.deliveries[addr] == delivery_id then
@@ -1018,13 +1098,11 @@ end
 ---@param depth integer
 ---@return ScarGrid?
 function scars.resolve_field(book, region, depth)
-    if type(book) ~= 'table' or type(book.fields) ~= 'table' then
+    local r_id = exact_int_range(region, 1, 999)
+    local d_id = exact_int_range(depth, 0, 9)
+    if type(book) ~= 'table' or type(book.fields) ~= 'table' or not r_id or not d_id then
         return nil
     end
-    if not is_finite(region) or not is_finite(depth) then
-        return nil
-    end
-    local r_id, d_id = math.floor(region), math.floor(depth)
     local grid = book.fields[scars.address(r_id, d_id)]
     if type(grid) ~= 'table' or grid.region ~= r_id or grid.depth ~= d_id then
         return nil
@@ -1032,32 +1110,36 @@ function scars.resolve_field(book, region, depth)
     return grid
 end
 
----Serialize a ScarBook into a V2/Util.copy-safe plain table of <=120 B chunk arrays (omitting empty grids).
+---Serialize an external per-field ScarBook into sorted <=120 B chunk arrays (omitting empty grids).
+---No oldest/lexical truncation: each field record is stored independently like GroundBook.
 ---@param book ScarBook
 ---@param data ScarsData
 ---@return table
 function scars.save_book(book, data)
     local out = { version = data.version, fields = {} }
-    local max_chunk = data.save_chunk_bytes or 120
-    for addr, grid in pairs(book.fields or {}) do
-        if next(grid.cells) ~= nil then
-            local packet = scars.encode_grid(grid, data)
-            if packet then
-                out.fields[addr] = split_save_chunks(packet, max_chunk)
+    if type(book) ~= 'table' then
+        return out
+    end
+    for _, addr in ipairs(sorted_field_keys(book.fields or {})) do
+        local grid = book.fields[addr]
+        if type(grid) == 'table' and type(grid.cells) == 'table' and next(grid.cells) ~= nil then
+            local chunks = scars.encode_chunks(grid, data)
+            if chunks then
+                out.fields[addr] = chunks
             end
         end
     end
     if type(book.deliveries) == 'table' then
         local deliv = {}
-        local count = 0
+        local has_any = false
         for _, addr in ipairs(sorted_field_keys(book.deliveries)) do
             local id = book.deliveries[addr]
-            if count < data.max_fields and valid_delivery_id(id) then
+            if valid_delivery_id(id) then
                 deliv[addr] = id
-                count = count + 1
+                has_any = true
             end
         end
-        if count > 0 then
+        if has_any then
             out.deliveries = deliv
         end
     end
@@ -1115,20 +1197,6 @@ local function patch_material(cell, season, data)
         return data.materials.aged
     end
     return data.materials.belt
-end
-
-local function allow_grave_in_cell(grid, cell, c, r, opts)
-    -- Graves appear near own trenches once quiet >= 2, and on former no man's land only once front_passed.
-    if cell.dead <= 0 or cell.quiet < 2 then
-        return false
-    end
-    if grid.front_passed then
-        return true
-    end
-    if type(opts.is_rear_cell) == 'function' then
-        return opts.is_rear_cell(c, r) == true
-    end
-    return false
 end
 
 local function append_clear(list, limit, kind, grid, c, r, rng, data, forbidden, mtl, size)
@@ -1228,40 +1296,9 @@ local function plan_ground_and_woods(plan, grid, item, rng, budget, season, data
     end
 end
 
-local function plan_dead_and_debris(plan, grid, item, rng, budget, data, opts)
-    local c, r, cell = item.c, item.r, item.cell
-    local forbidden = opts.forbidden
-    if allow_grave_in_cell(grid, cell, c, r, opts) then
-        append_clear(plan.graves, budget.max_graves, 'grave', grid, c, r, rng, data, forbidden, nil, nil)
-    elseif cell.dead > 0 and cell.quiet < 5 then
-        local count = math.min(cell.dead, budget.max_remains - #plan.remains)
-        for _ = 1, count do
-            append_clear(
-                plan.remains,
-                budget.max_remains,
-                'remains',
-                grid,
-                c,
-                r,
-                rng,
-                data,
-                forbidden,
-                nil,
-                nil
-            )
-        end
-    end
-    if cell.shell >= 2 then
-        append_clear(plan.debris, budget.max_debris, 'debris', grid, c, r, rng, data, forbidden, nil, nil)
-    end
-    if cell.shell >= 4 then
-        append_clear(plan.wrecks, budget.max_wrecks, 'wreck', grid, c, r, rng, data, forbidden, nil, nil)
-    end
-end
-
----Deterministically build budget-capped, forbidden-ground-clean placements for a ScarGrid.
----Emits approved ground patches, edge shell holes, and woods by default; fallen/wrecks/crosses
----remain gated off until opts.include_props == true (held pending separate owner picture approval).
+---Deterministically build budget-capped, forbidden-ground-clean ground and woods placements.
+---Emits ONLY approved churned core patches, outer-edge shell holes, and look-only woods stages
+---(OWNER-DECISIONS 28 Dec 15:18 UTC; unapproved fallen/wrecks/crosses are never emitted).
 ---@param grid ScarGrid
 ---@param data ScarsData
 ---@param opts? table
@@ -1271,15 +1308,12 @@ function scars.plan_placements(grid, data, opts)
     local budget = data.budgets[cfg.profile or 'normal'] or data.budgets.normal
     local season = cfg.season or 'Summer'
     local seed = tonumber(cfg.campaign_seed) or 1916
-    local plan = { patches = {}, craters = {}, woods = {}, remains = {}, graves = {}, debris = {}, wrecks = {} }
+    local plan = { patches = {}, craters = {}, woods = {} }
     local items = sorted_cells(grid)
     for i = 1, #items do
         local item = items[i]
         local rng = make_rng(seed, grid.region, item.c, grid.world_row_offset + item.r)
         plan_ground_and_woods(plan, grid, item, rng, budget, season, data, cfg.forbidden)
-        if cfg.include_props == true then
-            plan_dead_and_debris(plan, grid, item, rng, budget, data, cfg)
-        end
     end
     return plan
 end
@@ -1316,142 +1350,154 @@ function scars.fifo_push_decal(ring, entry)
     return evicted
 end
 
-local function get_or_create_grid(book, p, cfg, opts)
-    local region, depth = math.floor(p.region), math.floor(p.depth)
-    local addr = scars.address(region, depth)
-    local grid = book.fields[addr] or scars.new_grid(region, depth, p.frame, cfg, opts)
-    return addr, grid
+local VALID_LAST_STATUS = {
+    applied = true,
+    cleared = true,
+    updated = true,
+    shifted = true,
+    aged = true,
+    year = true,
+}
+
+local function slot_current_grid(last, cfg)
+    if type(last) ~= 'table' or last.chunks == nil then
+        return nil
+    end
+    local grid = scars.validate_chunks(last.chunks, cfg)
+    if not grid or scars.address(grid.region, grid.depth) ~= last.addr then
+        return nil
+    end
+    return grid
 end
 
-local function step_battle(book, p, cfg)
-    if type(p) ~= 'table' or not is_finite(p.region) or not is_finite(p.depth) or type(p.frame) ~= 'string' then
-        return
+local function make_last_record(addr, status, grid, delivery_id, cfg)
+    local rec = { addr = addr, status = status }
+    if valid_delivery_id(delivery_id) then
+        rec.delivery_id = delivery_id
     end
-    local addr, grid = get_or_create_grid(book, p, cfg, p.opts)
-    book.deliveries = type(book.deliveries) == 'table' and book.deliveries or {}
-    if valid_delivery_id(p.delivery_id) and book.deliveries[addr] == p.delivery_id then
-        return
-    end
-    if grid then
-        book.fields[addr] = scars.record_battle(grid, p.impacts or {}, p.deaths or {}, cfg, p.opts)
-        if valid_delivery_id(p.delivery_id) then
-            book.deliveries[addr] = p.delivery_id
+    if grid and next(grid.cells) ~= nil then
+        local chunks = scars.encode_chunks(grid, cfg)
+        if not chunks then
+            return nil
         end
+        rec.chunks = chunks
     end
+    return rec
 end
 
-local function step_close(book, p, cfg)
-    if type(p) ~= 'table' or not is_finite(p.region) or not is_finite(p.depth) then
-        return
-    end
-    scars.apply_closing_record(book, p.region, p.depth, p.record, p.delivery_id, cfg)
+local function same_delivery(last, addr, delivery_id)
+    return type(last) == 'table'
+        and last.addr == addr
+        and valid_delivery_id(delivery_id)
+        and last.delivery_id == delivery_id
 end
 
-local function step_age(book, p, cfg)
+local function parse_battle_payload(p)
+    if type(p) ~= 'table' or type(p.frame) ~= 'string' then
+        return nil, nil
+    end
+    if (p.impacts ~= nil and type(p.impacts) ~= 'table') or (p.deaths ~= nil and type(p.deaths) ~= 'table') then
+        return nil, nil
+    end
+    return exact_int_range(p.region, 1, 999), exact_int_range(p.depth, 0, 9)
+end
+
+local function step_battle(last, p, cfg)
+    local r_id, d_id = parse_battle_payload(p)
+    if not r_id or not d_id then
+        return last
+    end
+    local addr = scars.address(r_id, d_id)
+    if same_delivery(last, addr, p.delivery_id) then
+        return last
+    end
+    local cur = slot_current_grid(last, cfg)
+    local base = (cur and cur.region == r_id and cur.depth == d_id) and cur
+        or scars.new_grid(r_id, d_id, p.frame, cfg, p.opts)
+    if not base then
+        return last
+    end
+    local updated = scars.record_battle(base, p.impacts or {}, p.deaths or {}, cfg, p.opts)
+    return make_last_record(addr, 'updated', updated, p.delivery_id, cfg) or last
+end
+
+local function step_close(last, p, cfg)
+    if type(p) ~= 'table' then
+        return last
+    end
+    local r_id = exact_int_range(p.region, 1, 999)
+    local d_id = exact_int_range(p.depth, 0, 9)
+    if not r_id or not d_id then
+        return last
+    end
+    local addr = scars.address(r_id, d_id)
+    if same_delivery(last, addr, p.delivery_id) then
+        return last
+    end
+    local incoming = p.chunks ~= nil and p.chunks or p.record
+    local grid = decode_closing_incoming(incoming, cfg)
+    if not grid or grid.region ~= r_id or grid.depth ~= d_id then
+        return last
+    end
+    local status = next(grid.cells) == nil and 'cleared' or 'applied'
+    return make_last_record(addr, status, grid, p.delivery_id, cfg) or last
+end
+
+local function step_age(last, p, cfg)
     if type(p) ~= 'table' or not is_finite(p.months) then
-        return
+        return last
     end
-    local months = math.floor(p.months)
+    local cur = slot_current_grid(last, cfg)
+    if not cur then
+        return last
+    end
+    if p.region ~= nil or p.depth ~= nil then
+        local r_id = exact_int_range(p.region, 1, 999)
+        local d_id = exact_int_range(p.depth, 0, 9)
+        if not r_id or not d_id or cur.region ~= r_id or cur.depth ~= d_id then
+            return last
+        end
+    end
     local season = type(p.season) == 'string' and p.season or 'Summer'
-    if is_finite(p.region) and is_finite(p.depth) then
-        local addr = scars.address(math.floor(p.region), math.floor(p.depth))
-        if book.fields[addr] then
-            book.fields[addr] = scars.age_grid(book.fields[addr], months, season, cfg)
-        end
-        return
-    end
-    for addr, grid in pairs(book.fields) do
-        book.fields[addr] = scars.age_grid(grid, months, season, cfg)
-    end
+    local aged = scars.age_grid(cur, math.floor(p.months), season, cfg)
+    return make_last_record(last.addr, 'aged', aged, last.delivery_id, cfg) or last
 end
 
-local function step_shift(book, p, cfg)
-    if
-        type(p) ~= 'table'
-        or not (is_finite(p.src_region) and is_finite(p.src_depth) and is_finite(p.target_region))
-        or not (is_finite(p.target_depth) and is_finite(p.signed_shift_u) and type(p.target_frame) == 'string')
-    then
-        return
+local function step_shift(last, p, cfg)
+    if type(p) ~= 'table' or type(p.target_frame) ~= 'string' then
+        return last
     end
-    local src = book.fields[scars.address(math.floor(p.src_region), math.floor(p.src_depth))]
-    if not src then
-        return
+    local sr = exact_int_range(p.src_region, 1, 999)
+    local sd = exact_int_range(p.src_depth, 0, 9)
+    local tr = exact_int_range(p.target_region, 1, 999)
+    local td = exact_int_range(p.target_depth, 0, 9)
+    if not (sr and sd and tr and td and is_finite(p.signed_shift_u)) then
+        return last
     end
-    local dst_addr = scars.address(math.floor(p.target_region), math.floor(p.target_depth))
-    local shifted = scars.shift_grid(
-        src,
-        math.floor(p.target_region),
-        math.floor(p.target_depth),
-        p.target_frame,
-        math.floor(p.signed_shift_u),
-        cfg,
-        book.fields[dst_addr]
-    )
-    if shifted then
-        book.fields[dst_addr] = shifted
+    local cur = slot_current_grid(last, cfg)
+    if not cur or cur.region ~= sr or cur.depth ~= sd then
+        return last
     end
+    local shifted = scars.shift_grid(cur, tr, td, p.target_frame, math.floor(p.signed_shift_u), cfg, nil)
+    if not shifted then
+        return last
+    end
+    return make_last_record(scars.address(tr, td), 'shifted', shifted, nil, cfg) or last
 end
 
-local function step_year(book, p)
-    if type(p) ~= 'table' or not (is_finite(p.region) and is_finite(p.depth) and is_finite(p.new_era)) then
-        return
+local function step_year(last, p, cfg)
+    if type(p) ~= 'table' or not is_finite(p.new_era) then
+        return last
     end
-    local addr = scars.address(math.floor(p.region), math.floor(p.depth))
-    if book.fields[addr] then
-        local baseline = is_finite(p.baked_baseline) and math.floor(p.baked_baseline) or 0
-        book.fields[addr] = scars.transition_year(book.fields[addr], math.floor(p.new_era), baseline)
+    local r_id = exact_int_range(p.region, 1, 999)
+    local d_id = exact_int_range(p.depth, 0, 9)
+    local cur = slot_current_grid(last, cfg)
+    if not (r_id and d_id and cur and cur.region == r_id and cur.depth == d_id) then
+        return last
     end
-end
-
-local function step_seed(book, p, cfg)
-    if
-        type(p) ~= 'table'
-        or not (is_finite(p.region) and is_finite(p.depth) and is_finite(p.start_year))
-        or type(p.frame) ~= 'string'
-    then
-        return
-    end
-    local addr, grid = get_or_create_grid(book, p, cfg, nil)
-    if grid then
-        book.fields[addr] = scars.apply_historical_seed(grid, math.floor(p.start_year), cfg)
-    end
-end
-
-local function valid_deliveries_table(deliveries, max_fields)
-    if deliveries == nil then
-        return true
-    end
-    if type(deliveries) ~= 'table' then
-        return false
-    end
-    local count = 0
-    for addr, id in pairs(deliveries) do
-        count = count + 1
-        if type(addr) ~= 'string' or count > max_fields or not valid_delivery_id(id) then
-            return false
-        end
-    end
-    return true
-end
-
-local function valid_fields_table(fields, cfg)
-    if type(fields) ~= 'table' then
-        return false
-    end
-    local max_chunk = cfg.save_chunk_bytes or 120
-    local count = 0
-    for addr, raw in pairs(fields) do
-        count = count + 1
-        if type(addr) ~= 'string' or count > cfg.max_fields then
-            return false
-        end
-        local packet = join_save_chunks(raw, max_chunk)
-        local grid = packet and scars.decode_grid(packet, cfg) or nil
-        if not grid or scars.address(grid.region, grid.depth) ~= addr then
-            return false
-        end
-    end
-    return true
+    local baseline = is_finite(p.baked_baseline) and math.floor(p.baked_baseline) or 0
+    local next_grid = scars.transition_year(cur, math.floor(p.new_era), baseline)
+    return make_last_record(last.addr, 'year', next_grid, last.delivery_id, cfg) or last
 end
 
 local STEP_HANDLERS = {
@@ -1460,10 +1506,32 @@ local STEP_HANDLERS = {
     scars_age = step_age,
     scars_shift = step_shift,
     scars_year = step_year,
-    scars_seed = step_seed,
 }
 
----Validate persisted V2/Core scars rule state on load and after every step.
+local function valid_addr_string(addr)
+    if type(addr) ~= 'string' then
+        return false
+    end
+    local rs, ds = addr:match('^(%d+):(%d+)$')
+    return parse_int_range(rs, 1, 999) ~= nil and parse_int_range(ds, 0, 9) ~= nil
+end
+
+local function valid_last_record(last, cfg)
+    if type(last) ~= 'table' or not valid_addr_string(last.addr) or not VALID_LAST_STATUS[last.status] then
+        return false
+    end
+    if last.delivery_id ~= nil and not valid_delivery_id(last.delivery_id) then
+        return false
+    end
+    if last.chunks == nil then
+        return true
+    end
+    local grid = scars.validate_chunks(last.chunks, cfg)
+    return grid ~= nil and scars.address(grid.region, grid.depth) == last.addr and next(grid.cells) ~= nil
+end
+
+---Validate persisted bounded single-field V2/Core scars slot state on load and after every step.
+---Full multi-field campaign archives live in external per-field ScarBook records (like GroundBook).
 ---@param state V2ScarsState
 ---@param cfg ScarsData
 ---@param round integer
@@ -1473,33 +1541,25 @@ function scars.valid(state, cfg, round, util)
     if type(state) ~= 'table' or not util.integer(round, 0, 9999) then
         return false
     end
-    local saved = state.book
-    if saved == nil then
+    if state.last == nil then
         return true
     end
-    if type(saved) ~= 'table' or not util.integer(saved.version, cfg.version, cfg.version) then
-        return false
-    end
-    return valid_fields_table(saved.fields, cfg) and valid_deliveries_table(saved.deliveries, cfg.max_fields)
+    return valid_last_record(state.last, cfg)
 end
 
----Pure V2/Core reducer step for Battle Scars events (returns next plain save-safe state and no intents).
+---Pure V2/Core reducer step for Battle Scars events (returns bounded single-field state and no intents).
 ---@param state V2ScarsState
 ---@param event V2ScarsEvent
 ---@param cfg ScarsData
 ---@return V2ScarsState
 ---@return V2RegionIntent[]
 function scars.step(state, event, cfg)
-    local book = scars.open_book(type(state) == 'table' and state.book or nil, cfg)
+    local last = type(state) == 'table' and state.last or nil
     local kind = type(event) == 'table' and event.kind or nil
     local p = type(event) == 'table' and event.payload or nil
     local handler = kind and STEP_HANDLERS[kind] or nil
-    if handler then
-        handler(book, p, cfg)
-    end
-    local saved = scars.save_book(book, cfg)
-    local has_data = next(saved.fields) ~= nil or (saved.deliveries ~= nil and next(saved.deliveries) ~= nil)
-    return { book = has_data and saved or nil }, {}
+    local next_last = handler and handler(last, p, cfg) or last
+    return { last = next_last }, {}
 end
 
 return scars
