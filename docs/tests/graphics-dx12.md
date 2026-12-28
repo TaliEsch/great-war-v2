@@ -97,9 +97,9 @@ zero mods, `EnabledModCount=0`, Copy 2 stock skirmish).
     separately from the `1 s` compiled-DLL live cycle (`check_live_timed_cycle`).
   - *Real daytime `g_DayNightFactor = 0.0` white balance:* `test_client_graphics` verified daytime
     Summer Clear neutralization (`sun_in=0.8863/0.7216 -> sun_out=0.8466/0.8076`, `sh_all_b33=0.7512`,
-    `sh_fill_b33=0.5364`, `+0x3A0` upload stamp cleared on both `OFF -> C` and `C -> B`, lossless CB
-    restore), with bright cool sky fill probes, Night (`day_night = 1.0`), cool Winter sun+SH, and
-    Mode `B` untouched.
+    `sh_fill_b33=0.5364`, per-frame CB upload stamp cleared on both `OFF -> C` and `C -> B`,
+    lossless CB restore), with bright cool sky fill probes, Night (`day_night = 1.0`), cool Winter
+    sun+SH, and Mode `B` untouched.
   - *Kelvin curve regression:* `test_kelvin_tint_hlsl_6500_to_6601_numeric_regression` parsed and
     evaluated the actual `log2` Kelvin expression in `ww1_neutral_tempchromaluma_ps.hlsl` across
     `5500–8000 K` / `6500–6601 K`.
@@ -117,16 +117,16 @@ zero mods, `EnabledModCount=0`, Copy 2 stock skirmish).
     All `19/19` `N00`–`N18` SHA-256 hashes verified against `capture_times.txt`; whole-second log
     UTC paired with ms `elapsed_ms` anchored origin within `133 ms` (`21:48:53.455Z..588Z`). All
     `21` phases (`phase=1..21`) ran contiguously (`reason=cycle vk=0x0 stalled=0`, `21/21`
-    `gfx_toggle -> gfx_present_state` at `F -> F+1`). Every battle 120-frame `gfx_perf` bracket
-    matched required state: `OFF` (`phase 12,15,18`) `pso_swaps=0 wb_applied=0 wb_uploads=30
-    af_16x=0` (`gpu_us` `12.1–12.9 ms`, observation only); `C` (`phase 13,16,19`) `pso_swaps=2
-    wb_applied=1 wb_uploads=30 af_16x=1` (`12.6–13.1 ms`); `B` (`phase 14,17`) `pso_swaps=2
-    wb_applied=0 wb_uploads=30 af_16x=1` (`12.5–13.0 ms`). Boundary straddlers
-    (`N01,N04,N07,N10,N13,N16`) excluded.
+    `gfx_toggle -> gfx_present_state` at `F -> F+1`). Across the capture window (`phases 12–18`;
+    `phase 19` occurred after `N18` prior to quit), every 120-frame `gfx_perf` bracket matched
+    required state (GPU timings omitted — not a benchmark): `OFF` (`phases 12, 15, 18`)
+    `pso_swaps=0 wb_applied=0 wb_uploads=30 af_16x=0`; `C` (`phases 13, 16`) `pso_swaps=2
+    wb_applied=1 wb_uploads=30 af_16x=1`; `B` (`phases 14, 17`) `pso_swaps=2 wb_applied=0
+    wb_uploads=30 af_16x=1`. Boundary straddlers (`N01,N04,N07,N10,N13,N16`) excluded.
     - *Matched consecutive quartet (`15 s` apart, each `+4.78 s / -9.37 s` inside its phase):*
-      `N08.png` (Stock `OFF`, ph 15; control `N09.png`) → `N11.png` (Mode `C`, ph 16; control
-      `N12.png`) → `N14.png` (Mode `B`, ph 17; control `N15.png`) → `N17.png` (Stock reversal `OFF`,
-      ph 18; control `N18.png`).
+      `N08.png` (Stock `OFF`, ph 15; control `N09.png`) → `N11.png` (Mode `C`, Neutral daylight,
+      ph 16; control `N12.png`) → `N14.png` (Mode `B`, Warm, ph 17; control `N15.png`) → `N17.png`
+      (Stock reversal `OFF`, ph 18; control `N18.png`).
   - **Grade C — Visuals & Reversal (Summer Clear only): PASS.**
     - *Framing, HUD & reversal:* Identical unmoved framing; solid opaque HUD panels (`bl_card`,
       `mm_hdr`, `begin`, `botbar`) showed `MAD = 0.0000` across all frames (minimap radar texture
@@ -138,17 +138,17 @@ zero mods, `EnabledModCount=0`, Copy 2 stock skirmish).
     - *Texture definition (`16× AF`):* Modest sharpening on oblique curving cart tracks, dirt roads,
       and field furrows in both `C` (scene `lap_var 987.8 -> 1034.9` `+4.8%`, earth `714.5 -> 764.6`
       `+7.0%`) and `B` (`1049.5` `+6.2%`, earth `809.2` `+13.3%`).
-    - *Mode `C` colour & grass check:* Removed much of the warm amber cast (`earth R/B 2.340 ->
-      1.793`; stone farmhouse, slate roofs, and soil read more neutral) while preserving contrast
-      (`std 27.53–28.25` vs stock `28.14`). Across `150,874` grass pixels, `C` grass was neither
-      greener nor yellower than stock (`N08` `(90.4, 92.2, 32.7)` `R/B=2.763` vs `N11`
-      `(88.5, 90.3, 38.1)` `R/B=2.324`, `R-B` and `G-B` both `-7.3`).
-    - *Mode `B` (`N14`):* Preserved the stock warm golden-amber palette (`sceneRGB=(103.1, 90.1,
-      43.1)` vs `(101.5, 89.3, 43.3)`), with observed lighter shadows (`shLuma 47.5 -> 51.0`) and
-      slight micro-contrast lift (`std 28.14 -> 29.03`) alongside `16× AF`. No vignette-removal claim
-      is made from this visit because moving cloud shadows cannot isolate corner vignette.
-- **Owner verdict (`2026-12-28 22:08 UTC`):** After viewing real `P243c` stock, `B`, and `C`
-  pictures, Tali confirmed `"Yes"` to **`B` (Warm Film Enhanced) as default** and **`C` (Neutral
-  daylight) as optional under Mods** (per `#1026`). `P243c` demonstrated the timed cycle on Summer
-  Clear only; live settings switching, persistence, and restart behaviour remain to be verified
-  separately before any player integration claims.
+    - *Mode `C` (Neutral daylight) colour & grass check:* Removed much of the warm amber cast
+      (`earth R/B 2.340 -> 1.793`; stone farmhouse, slate roofs, and soil read more neutral) while
+      preserving contrast (`std 27.53–28.25` vs stock `28.14`). Across `150,874` grass pixels, `C`
+      grass was neither greener nor yellower than stock (`N08` `(90.4, 92.2, 32.7)` `R/B=2.763` vs
+      `N11` `(88.5, 90.3, 38.1)` `R/B=2.324`, `R-B` and `G-B` both `-7.3`).
+    - *Mode `B` (Warm, `N14`):* Preserved the stock warm golden-amber palette (`sceneRGB=(103.1,
+      90.1, 43.1)` vs `(101.5, 89.3, 43.3)`), with observed lighter shadows (`shLuma 47.5 -> 51.0`)
+      and slight micro-contrast lift (`std 28.14 -> 29.03`) alongside `16× AF`. No vignette-removal
+      claim is made from this visit because moving cloud shadows cannot isolate corner vignette.
+- **Owner verdict (relayed `2026-12-28 22:08 UTC`):** After viewing real `P243c` stock, `B`, and
+  `C` pictures, Tali confirmed `"Yes"` to **`B` (Warm) as default** and **`C` (Neutral daylight) as
+  optional under Mods** (per `#1026`). `P243c` demonstrated the timed cycle on Summer Clear only;
+  live settings switching, persistence, and restart behaviour remain to be verified separately
+  before any player integration claims.
