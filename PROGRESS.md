@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[River and Fields](docs/tests/scars-look-stock.md), P240b · stock ground at normal height.** Before firing, Claude identified torn and clean ground, stripped trunks and live trees in one view. No close view. After one Precision Barrage, the new marks were still sharp about 148 seconds later by wall time. The battle clock stopped at 18:53 and the line broke before the 180-second check. Both copies returned to stock. No evidence of wear across battles.
+
 28 Dec · **[Legion Sappers](docs/tests/sappers.md), P242a · upgrade reached the Legion.** On Ridgeline the Legion company deployed alone. The server recorded the grenade range upgrade on 75 targets just after its 75 soldiers appeared. The French control followed three seconds later. OTT and Gemini traced both events. Claude accepted the missing upgrade fix. The stock rule adds 450. We saw no throw and did not measure distance. Both copies returned to stock. No second visit.
 
 28 Dec · **[Bois des Caures](docs/tests/sector-preview.md), P241b · client refused a real trench.** On the German return to Verdun, the whole held sector turned orange. One Basic trench click outside both circles cost nothing. A rear trench cost 2 Supply and stood at Begin. Claude, Flags and Gemini confirmed prevention at the client, not a server veto. Both flags survived. The field heading was missing. No separate mechanic credit.
@@ -154,7 +156,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.29 candidate has 56 fixed battlefields in nineteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private checks still needed:** check [marks from ordinary shell fire](docs/tests/scars-look.md) on a stock late-war field, without a scripted scene. A stock skirmish cannot verify persistence or campaign AI.
+**Private comparisons:** Tali judges [the stock ground](docs/tests/scars-look-stock.md) before any further work on scars. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither check proves a campaign.
 
 **Next campaign evidence:** Read **Attacking/Defending Region: Battlefield** beside the four-company limit on a normal return. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the star return date if available. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
