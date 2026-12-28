@@ -56,7 +56,7 @@ Return `1` on success, or `0` to refuse startup cleanly (the loader unloads your
    ```cpp
    using WorkshopLuaHookFn = DWORD(__stdcall*)(const char* arg, char* out_buf, DWORD out_cap);
    ```
-   Server Lua can invoke registered hooks via `ModStore.call_mod_hook(mod_id, hook_name, arg)` (backed by read-only, save-blacklisted `TGWV2.Mod_Call`).
+   Return the number of bytes written (`< out_cap`, NUL-terminated) on success, or any value `>= out_cap` (such as `out_cap`) to signal failure/overflow (returning `0` when `out_cap > 0` returns an empty string `""`). Server Lua can invoke registered hooks via `ModStore.call_mod_hook(mod_id, hook_name, arg)` (backed by read-only, save-blacklisted `TGWV2.Mod_Call`).
 
 See the complete working example in `engine/examples/example_hello_dll.cpp` and `engine/examples/tgwv2_dll.json`.
 
@@ -64,11 +64,17 @@ See the complete working example in `engine/examples/example_hello_dll.cpp` and 
 
 ## 3. Building & Safety Guarantees
 
-Build an x86_64 Windows DLL with MinGW-w64 (or `zig c++ -target x86_64-windows-gnu`):
+Build an x86_64 Windows DLL with MinGW-w64 (or `zig c++ -target x86_64-windows-gnu`). Because the loader uses `LoadLibraryExW(..., LOAD_LIBRARY_SEARCH_SYSTEM32)`, only Windows `System32` DLLs can be imported dynamically; link C/C++ runtimes statically (or use `-nostdlib` as `tools/engine/common.sh` does) so `libgcc_s_seh-1.dll` / `libstdc++-6.dll` do not cause `load_failed`:
 
 ```bash
-x86_64-w64-mingw32-g++ -std=c++20 -O2 -shared -Iengine \
-  engine/examples/example_hello_dll.cpp -o TGWV2_ExampleHello.dll
+# Static runtime linkage with MinGW-w64:
+x86_64-w64-mingw32-g++ -std=c++20 -O2 -shared -static -static-libgcc -static-libstdc++ \
+  -Iengine engine/examples/example_hello_dll.cpp -o TGWV2_ExampleHello.dll
+
+# Or zero-runtime linkage matching tools/engine/common.sh:
+zig c++ -target x86_64-windows-gnu -std=c++20 -O2 -fno-exceptions -fno-rtti -shared -nostdlib \
+  -Iengine engine/examples/example_hello_dll.cpp -lkernel32 -lntdllcrt -Wl,--entry,DllMain \
+  -o TGWV2_ExampleHello.dll
 ```
 
 - **Default off:** Subscribing alone never loads your DLL.

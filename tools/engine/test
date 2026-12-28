@@ -504,6 +504,7 @@ done
         "Z:${scratch//\//\\}\\cases\\workshop-examples\\store" \
         "Z:${scratch//\//\\}\\cases\\workshop-examples\\mods" \
         "Z:${scratch//\//\\}\\TGWV2_ExampleHello.dll" \
+        "Z:${scratch//\//\\}\\engine\\examples\\tgwv2_dll.json" \
         "Z:${scratch//\//\\}\\TGWV2_ExampleBroken.dll" >cases/workshop-examples/output 2>&1 || fail "example_dll_test failed ($?)"
     grep -q '^example_dll_test: PASS' cases/workshop-examples/output || fail "example_dll_test missing PASS line"
     echo "Workshop example DLLs synthetic: PASS"

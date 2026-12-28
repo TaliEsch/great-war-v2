@@ -15,7 +15,7 @@ DWORD __stdcall handle_ping_hook(const char* input, char* output, DWORD capacity
     const std::string_view suffix = input != nullptr ? std::string_view(input) : std::string_view{};
     const std::size_t total = kGreeting.size() + suffix.size();
     if (total >= capacity) {
-        return 0UL;
+        return capacity;
     }
     char* cursor = std::ranges::copy(kGreeting, output).out;
     cursor = std::ranges::copy(suffix, cursor).out;

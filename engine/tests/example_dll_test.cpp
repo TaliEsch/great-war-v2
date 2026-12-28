@@ -55,6 +55,7 @@ std::wstring_view join_wide_path(const PathJoin& join, tgwv2::StorePath& dst) {
 struct StageModSpec {
     std::wstring_view wid;
     std::string_view manifest;
+    const wchar_t* src_manifest = nullptr;
     std::wstring_view dll_leaf;
     const wchar_t* src_dll = nullptr;
 };
@@ -65,12 +66,17 @@ void stage_mod(std::wstring_view root, const StageModSpec& spec) {
     check(CreateDirectoryW(dir_buf.data(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS, "create item dir");
     tgwv2::StorePath man_buf{};
     static_cast<void>(join_wide_path({.base = dir, .leaf = L"tgwv2_dll.json"}, man_buf));
-    HANDLE f = CreateFileW(man_buf.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    check(f != INVALID_HANDLE_VALUE, "open manifest for write");
-    DWORD written = 0;
-    const BOOL ok = WriteFile(f, spec.manifest.data(), static_cast<DWORD>(spec.manifest.size()), &written, nullptr);
-    static_cast<void>(CloseHandle(f));
-    check(ok != 0 && written == spec.manifest.size(), "write manifest bytes");
+    if (spec.src_manifest != nullptr) {
+        check(CopyFileW(spec.src_manifest, man_buf.data(), FALSE) != 0, "copy committed manifest");
+    } else {
+        HANDLE f =
+            CreateFileW(man_buf.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        check(f != INVALID_HANDLE_VALUE, "open manifest for write");
+        DWORD written = 0;
+        const BOOL ok = WriteFile(f, spec.manifest.data(), static_cast<DWORD>(spec.manifest.size()), &written, nullptr);
+        static_cast<void>(CloseHandle(f));
+        check(ok != 0 && written == spec.manifest.size(), "write manifest bytes");
+    }
     tgwv2::StorePath dll_buf{};
     static_cast<void>(join_wide_path({.base = dir, .leaf = spec.dll_leaf}, dll_buf));
     check(spec.src_dll != nullptr && CopyFileW(spec.src_dll, dll_buf.data(), FALSE) != 0, "copy example dll");
@@ -121,6 +127,11 @@ void verify_phase2_enabled(const tgwv2::WorkshopConfig& cfg, const tgwv2::FixedS
     const tgwv2::WorkshopSummary s2 = tgwv2::run_workshop_loader(cfg);
     check(s2.loaded == 1UL && s2.skipped == 0UL, "phase 2 hello loaded");
     check(call_ping({.arg = "v2", .expect = "hello:v2"}), "phase 2 ping hook returns hello:v2");
+    std::array<char, 4> tiny{};
+    DWORD tiny_len = 0;
+    check(!tgwv2::invoke_workshop_lua_hook({.mod_id = "example_hello", .hook_name = "ping", .arg = "v2"}, tiny.data(),
+                                           static_cast<DWORD>(tiny.size()), tiny_len),
+          "phase 2 overflow signals failure");
     static tgwv2::JsonBuffer report{};
     check(tgwv2::read_store_file(cfg.store_dir, tgwv2::StoreFile::kLoaderReport, report) == tgwv2::StoreErr::kOk &&
               tgwv2::buf_view(report).find("mod_log mod=example_hello msg=hello from example_hello") !=
@@ -175,31 +186,32 @@ void verify_phase4_unticked(const tgwv2::WorkshopConfig& cfg, tgwv2::EnabledDllL
 } // namespace
 
 int main(int argc, const char* const* argv) {
-    check(argc == 5, "args: store_dir workshop_root hello_dll broken_dll");
+    check(argc == 6, "args: store_dir workshop_root hello_dll hello_manifest broken_dll");
     tgwv2::StorePath store_buf{};
     tgwv2::StorePath root_buf{};
     tgwv2::StorePath hello_buf{};
+    tgwv2::StorePath hello_man_buf{};
     tgwv2::StorePath broken_buf{};
     const std::wstring_view store_dir = decode_arg_path(argv[1], store_buf);
     const std::wstring_view workshop_root = decode_arg_path(argv[2], root_buf);
     static_cast<void>(decode_arg_path(argv[3], hello_buf));
-    static_cast<void>(decode_arg_path(argv[4], broken_buf));
+    static_cast<void>(decode_arg_path(argv[4], hello_man_buf));
+    static_cast<void>(decode_arg_path(argv[5], broken_buf));
 
-    stage_mod(
-        workshop_root,
-        {
-            .wid = L"2001",
-            .manifest =
-                R"({"mod_id":"example_hello","name":"Example Hello Add-On","version":"1.0","dll":"TGWV2_ExampleHello.dll","target_build":17044257,"abi":1})",
-            .dll_leaf = L"TGWV2_ExampleHello.dll",
-            .src_dll = hello_buf.data(),
-        });
+    stage_mod(workshop_root, {
+                                 .wid = L"2001",
+                                 .manifest = "",
+                                 .src_manifest = hello_man_buf.data(),
+                                 .dll_leaf = L"TGWV2_ExampleHello.dll",
+                                 .src_dll = hello_buf.data(),
+                             });
     stage_mod(
         workshop_root,
         {
             .wid = L"2002",
             .manifest =
                 R"({"mod_id":"example_broken","name":"Example Broken Add-On","version":"1.0","dll":"TGWV2_ExampleBroken.dll","target_build":17044257,"abi":1})",
+            .src_manifest = nullptr,
             .dll_leaf = L"TGWV2_ExampleBroken.dll",
             .src_dll = broken_buf.data(),
         });
