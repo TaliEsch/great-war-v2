@@ -1,4 +1,4 @@
-"""Render the private P243a Copy 2 admission check in memory only. No install or launch."""
+"""Render the private P243b Copy 2 admission check in memory only. No install or launch."""
 
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from tools.runner.guard_files import digest, require
 
 PREVIOUS = "0bc3e89858a4176258b9d69ed1a93ec001df50ac7db24cc9db84e89557508cc0"
 
-PICTURE = r"""PICTURE_RUN = "P243a"
+PICTURE = r"""PICTURE_RUN = "P243b"
 PICTURE_SPEC = "client_graphics.spec"
 PICTURE_HOST = "@HOST_DIGEST@"
 
@@ -56,7 +56,7 @@ SPECS = """    specs = BRIDGE_FIELDS
         image = dict(line.split("=", 1) for line in host.decode("ascii").splitlines())["image_size"]
         specs = {k: v for k, v in specs.items() if not k.startswith("client_")}
         specs[PICTURE_SPEC] = {"schema": "1", "image_size": image, "log_only": "0",
-                               "trial_toggle_vk": "0x91"}
+                               "trial_toggle_vk": "0x0", "trial_cycle_ms": "15000"}
     for name, expected in specs.items():"""
 
 # The bridge path already pins the ordered payload and log inode, excludes mods and
