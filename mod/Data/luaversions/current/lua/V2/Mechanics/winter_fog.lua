@@ -75,7 +75,7 @@ end
 
 ---Wrap ai_table.SelectWeatherType idempotently to enable winter fog draws without forking stock.
 ---@param ai_table table
----@param opts { rng: fun(): number, data?: table, fog_chance?: number }
+---@param opts { rng: (fun(): number), data?: table, fog_chance?: number }
 ---@return boolean, (fun(): nil) | nil
 function M.install(ai_table, opts)
     if type(ai_table) ~= 'table' or type(ai_table.SelectWeatherType) ~= 'function' then
