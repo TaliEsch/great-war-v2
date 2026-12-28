@@ -162,7 +162,7 @@ function M.register_if_active(traits_mod, game, mod_company_data, cfg)
     if type(traits_mod.register_reserve_counter) == 'function' then
         traits_mod.register_reserve_counter(M.count_extra_infantry_reserves)
     end
-    return true, type(added) == 'number' and added or 0
+    return true, type(added) == 'number' and math.floor(added) or 0
 end
 
 return M
