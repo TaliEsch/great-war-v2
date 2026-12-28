@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from tools.runner import sector_campaign as guard
 from tools.runner.guard_files import digest
+from tools.twwf.tests import registered
 
 SESSION = (
     rb"[[ $result =~ ^host=[01]\ module=[01]\ bridge=[01]\ spec=[01]\ maps=[01]\ "
@@ -74,3 +75,6 @@ class SectorCampaign(unittest.TestCase):
             body.replace(rows[-1], rows[-2]),
         ):
             self.assertIsNone(re.fullmatch(pattern, wrong))
+
+
+load_tests = registered(SectorCampaign)
