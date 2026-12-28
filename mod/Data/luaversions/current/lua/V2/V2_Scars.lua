@@ -1,8 +1,8 @@
 -- Battle Scars campaign & tactical runtime (pure injected-port adapter, zero engine globals).
 -- Wires external per-field ScarBook persistence, packed ticket-signed df.sc.b* KV buckets with
--- guaranteed spare-slot headroom in the shared 320-entry KV table, battle shelling recording,
--- verified same-frame shifts, monthly/seasonal ageing, year transitions, battle_count-agnostic
--- last-closing-record returns, and fail-open V2Engine.Scars_* hooks (Picture 1 ground+woods only).
+-- guaranteed spare-slot headroom in the shared 320-entry KV table, delta-safe preservation on
+-- transport omission/corruption, battle shelling recording, verified same-frame shifts, ageing,
+-- year transitions, battle_count-agnostic returns, and fail-open V2Engine.Scars_* hooks.
 local runtime = { module = 'V2_Scars' }
 
 local MAX_KV_BYTES = 16384
@@ -113,29 +113,31 @@ function runtime.end_key(data)
     return kv_prefix(data) .. '.end'
 end
 
----Wrap an encoded SCAR1 packet with a campaign ticket for separate KV transport.
+---Wrap an encoded SCAR1 packet with a campaign ticket and closing mode ('replace'|'delta').
 ---@param ticket string
 ---@param packet string
 ---@param data ScarsData
+---@param mode? string
 ---@return string?
 ---@return string?
-function runtime.encode_kv(ticket, packet, data)
+function runtime.encode_kv(ticket, packet, data, mode)
     if not valid_ticket(ticket) then
         return nil, 'bad_ticket'
     end
+    local tag = mode == 'delta' and 'delta' or 'replace'
     local max_pkt = type(data) == 'table' and type(data.max_packet_bytes) == 'number' and data.max_packet_bytes
         or 8192
     if type(packet) ~= 'string' or #packet == 0 or #packet > max_pkt or packet:find('[\r\n]', 1, false) then
         return nil, 'bad_packet'
     end
-    local wire = ticket .. '\n' .. packet
+    local wire = ticket .. ':' .. tag .. '\n' .. packet
     if #wire > MAX_KV_BYTES then
         return nil, 'too_large'
     end
     return wire, nil
 end
 
----Verify campaign ticket and decode a single-packet SCAR1 KV value into a ScarGrid.
+---Verify campaign ticket and decode a closing SCAR1 KV value into (ScarGrid, mode).
 ---@param env table
 ---@param raw any
 ---@param expected_ticket string
@@ -148,14 +150,22 @@ function runtime.decode_kv(env, raw, expected_ticket)
     if type(raw) ~= 'string' or #raw == 0 or #raw > MAX_KV_BYTES then
         return nil, 'bad_wire'
     end
-    local ticket, packet = raw:match('^([^\n]+)\n([^\n]+)$')
-    if not ticket or not packet then
+    local header, packet = raw:match('^([^\n]+)\n([^\n]+)$')
+    if not header or not packet then
         return nil, 'bad_wire'
     end
-    if ticket ~= expected_ticket then
+    local ticket, mode = header:match('^([^:]+):([a-z]+)$')
+    if not ticket then
+        ticket, mode = header, 'replace'
+    end
+    if ticket ~= expected_ticket or (mode ~= 'replace' and mode ~= 'delta') then
         return nil, 'ticket_mismatch'
     end
-    return env.scars.decode_grid(packet, env.scarsData)
+    local grid, err = env.scars.decode_grid(packet, env.scarsData)
+    if not grid then
+        return nil, err
+    end
+    return grid, mode
 end
 
 ---Probe whether at least `need` free KV slots exist without keeping any probe key.
@@ -208,6 +218,128 @@ local function open_saved_book(env, saved)
     end)
 end
 
+---@param a integer
+---@param b integer
+---@return integer
+local function merge_bias(a, b)
+    if a == 0 then
+        return b
+    end
+    if b == 0 or a == b then
+        return a
+    end
+    return 3
+end
+
+---Merge a delta ScarGrid (from an omitted/corrupt-transport tactical run) onto an existing saved grid.
+---Never erases existing cells; adds new shelling/wood/casualty wear safely within caps.
+---@param env table
+---@param existing ScarGrid
+---@param delta ScarGrid
+---@return ScarGrid
+local function merge_delta_grid(env, existing, delta)
+    local data = env.scarsData
+    local out = env.scars.copy_grid(existing)
+    if existing.frame ~= delta.frame or next(delta.cells) == nil then
+        return out
+    end
+    out.battles = (out.battles or 0) + math.max(1, delta.battles or 0)
+    if (delta.last_month or 0) > (out.last_month or 0) then
+        out.last_month = delta.last_month
+    end
+    for k, dcell in pairs(delta.cells) do
+        local cur = out.cells[k]
+        if cur then
+            cur.shell = math.min(data.max_shell, cur.shell + dcell.shell)
+            cur.wood = math.min(data.max_wood, math.max(cur.wood, dcell.wood))
+            cur.dead = math.min(data.max_dead, cur.dead + dcell.dead)
+            cur.bias = merge_bias(cur.bias, dcell.bias)
+            cur.fresh = 1
+            cur.quiet = 0
+            cur.scrub = 0
+        else
+            out.cells[k] = {
+                shell = dcell.shell,
+                wood = dcell.wood,
+                dead = dcell.dead,
+                fresh = dcell.fresh,
+                bias = dcell.bias,
+                quiet = dcell.quiet,
+                scrub = dcell.scrub,
+            }
+        end
+    end
+    return out
+end
+
+---@param env table
+---@param book table
+---@param field table
+---@param prior string
+---@param ticket string
+---@param raw string
+local function apply_returned_packet(env, book, field, prior, ticket, raw)
+    local data = env.scarsData
+    local grid, mode_or_err = runtime.decode_kv(env, raw, prior)
+    if not grid then
+        emit_log(env, 'Scars ignored closing packet: ' .. tostring(mode_or_err))
+        return
+    end
+    if grid.region ~= field.region or grid.depth ~= field.depth then
+        emit_log(
+            env,
+            'Scars ignored mismatched closing packet '
+                .. tostring(grid.region)
+                .. ':'
+                .. tostring(grid.depth)
+                .. ' vs '
+                .. tostring(field.region)
+                .. ':'
+                .. tostring(field.depth)
+        )
+        return
+    end
+    local existing = env.scars.resolve_field(book, field.region, field.depth)
+    local to_store = grid
+    if mode_or_err == 'delta' and existing ~= nil then
+        if next(grid.cells) == nil then
+            emit_log(
+                env,
+                'Scars preserved '
+                    .. tostring(field.region)
+                    .. ':'
+                    .. tostring(field.depth)
+                    .. ' cells='
+                    .. tostring(count_cells(existing))
+                    .. ' (delta empty after transport miss)'
+            )
+            return
+        end
+        to_store = merge_delta_grid(env, existing, grid)
+    end
+    local did = prior .. ':' .. tostring(field.region) .. ':' .. tostring(field.depth)
+    local ok, status = env.scars.apply_closing_record(book, field.region, field.depth, to_store, did, data)
+    if ok then
+        emit_log(
+            env,
+            'Scars store '
+                .. tostring(field.region)
+                .. ':'
+                .. tostring(field.depth)
+                .. ' cells='
+                .. tostring(count_cells(to_store))
+                .. ' mode='
+                .. tostring(mode_or_err)
+                .. ' status='
+                .. tostring(status)
+                .. ' ticket='
+                .. tostring(ticket)
+        )
+    else
+        emit_log(env, 'Scars skipped closing record: ' .. tostring(status))
+    end
+end
+
 ---@param env table
 ---@param link table
 ---@param saved table?
@@ -226,42 +358,7 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     local raw = kv_get(link, end_key)
     kv_del(link, end_key)
     if phase == 'return' and type(field) == 'table' and valid_ticket(prior) and type(raw) == 'string' then
-        local grid, err = runtime.decode_kv(env, raw, prior)
-        if not grid then
-            emit_log(env, 'Scars ignored closing packet: ' .. tostring(err))
-        elseif grid.region ~= field.region or grid.depth ~= field.depth then
-            emit_log(
-                env,
-                'Scars ignored mismatched closing packet '
-                    .. tostring(grid.region)
-                    .. ':'
-                    .. tostring(grid.depth)
-                    .. ' vs '
-                    .. tostring(field.region)
-                    .. ':'
-                    .. tostring(field.depth)
-            )
-        else
-            local did = prior .. ':' .. tostring(field.region) .. ':' .. tostring(field.depth)
-            local ok, status = env.scars.apply_closing_record(book, field.region, field.depth, grid, did, data)
-            if ok then
-                emit_log(
-                    env,
-                    'Scars store '
-                        .. tostring(field.region)
-                        .. ':'
-                        .. tostring(field.depth)
-                        .. ' cells='
-                        .. tostring(count_cells(grid))
-                        .. ' status='
-                        .. tostring(status)
-                        .. ' ticket='
-                        .. tostring(ticket)
-                )
-            else
-                emit_log(env, 'Scars skipped closing record: ' .. tostring(status))
-            end
-        end
+        apply_returned_packet(env, book, field, prior, ticket, raw)
     end
     return env.scars.save_book(book, data)
 end
@@ -310,38 +407,45 @@ end
 ---@param ticket string
 ---@param items table[]
 ---@param max_buckets integer
----@return string[]
+---@return string[], boolean
 local function pack_buckets(ticket, items, max_buckets)
     local buckets = {}
-    local cur = ticket
+    local cur = ''
+    local omitted = false
+    local header_len = #ticket + 9 -- ':partial\n'
     for i = 1, #items do
         local pkt = items[i].packet
-        local candidate = cur .. '\n' .. pkt
-        if #candidate <= MAX_KV_BYTES then
+        local candidate = cur == '' and pkt or (cur .. '\n' .. pkt)
+        if header_len + #candidate <= MAX_KV_BYTES then
             cur = candidate
         else
-            if cur ~= ticket then
+            if cur ~= '' then
                 buckets[#buckets + 1] = cur
                 if #buckets >= max_buckets then
-                    return buckets
+                    return buckets, true
                 end
             end
-            local fresh = ticket .. '\n' .. pkt
-            if #fresh <= MAX_KV_BYTES then
-                cur = fresh
+            if header_len + #pkt <= MAX_KV_BYTES then
+                cur = pkt
             else
-                cur = ticket
+                cur = ''
+                omitted = true
             end
         end
     end
-    if cur ~= ticket and #buckets < max_buckets then
-        buckets[#buckets + 1] = cur
+    if cur ~= '' then
+        if #buckets < max_buckets then
+            buckets[#buckets + 1] = cur
+        else
+            omitted = true
+        end
     end
-    return buckets
+    return buckets, omitted
 end
 
 ---Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
 ---guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
+---Stamps bucket headers `:full` only when every scarred field is published, else `:partial`.
 ---@param env table
 ---@param link table
 ---@param ticket string
@@ -355,24 +459,33 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
     kv_del(link, runtime.end_key(data))
     local book = env.scars.open_book(saved_scars, data)
     local items = collect_publish_packets(env, book)
-    local buckets = pack_buckets(ticket, items, MAX_KV_BUCKETS)
+    local bodies, omitted = pack_buckets(ticket, items, MAX_KV_BUCKETS)
     local written = 0
-    for i = 1, #buckets do
-        local key = runtime.bucket_key(i, data)
-        if put_bucket_with_headroom(link, key, buckets[i], MIN_SPARE_KV_SLOTS, data) then
+    local paused = false
+    for i = 1, #bodies do
+        local tag = omitted and ':partial\n' or ':full\n'
+        local wire = ticket .. tag .. bodies[i]
+        if put_bucket_with_headroom(link, runtime.bucket_key(i, data), wire, MIN_SPARE_KV_SLOTS, data) then
             written = i
         else
+            paused = true
             emit_log(
                 env,
                 'Scars publish paused at bucket '
                     .. tostring(i)
                     .. '/'
-                    .. tostring(#buckets)
+                    .. tostring(#bodies)
                     .. ' preserving '
                     .. tostring(MIN_SPARE_KV_SLOTS)
                     .. ' spare KV slots'
             )
             break
+        end
+    end
+    if paused and written > 0 and not omitted then
+        -- Downgrade already-written bucket headers to :partial so tactical knows not all fields fit.
+        for i = 1, written do
+            kv_put(link, runtime.bucket_key(i, data), ticket .. ':partial\n' .. bodies[i])
         end
     end
     for i = written + 1, MAX_KV_BUCKETS do
@@ -541,51 +654,66 @@ end
 ---@param raw string
 ---@param expected_ticket string
 ---@param tag string
----@return ScarGrid?, string?
+---@return ScarGrid?, string?, string?
 local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if #raw > MAX_KV_BYTES then
-        return nil, 'bad_wire'
+        return nil, 'bad_wire', nil
     end
     local nl = raw:find('\n', 1, true)
-    if not nl or raw:sub(1, nl - 1) ~= expected_ticket then
-        return nil, 'ticket_mismatch'
+    if not nl then
+        return nil, 'bad_wire', nil
+    end
+    local header = raw:sub(1, nl - 1)
+    local ticket, scope = header:match('^([^:]+):([a-z]+)$')
+    if not ticket then
+        ticket, scope = header, 'partial'
+    end
+    if ticket ~= expected_ticket or (scope ~= 'full' and scope ~= 'partial') then
+        return nil, 'ticket_mismatch', nil
     end
     for line in raw:sub(nl + 1):gmatch('[^\n]+') do
         if line:sub(1, #tag) == tag then
-            return env.scars.decode_grid(line, env.scarsData)
+            local g, err = env.scars.decode_grid(line, env.scarsData)
+            return g, err, scope
         end
     end
-    return nil, nil
+    return nil, nil, scope
 end
 
 ---@param env table
 ---@param host table
 ---@param frame string
----@return ScarGrid?, string?
+---@return ScarGrid?, string?, boolean
 local function lookup_published_grid(env, host, frame)
     if not valid_ticket(host.ticket) then
-        return nil, nil
+        return nil, nil, false
     end
     local field = host.field
     local tag = 'SCAR1:' .. tostring(field.region) .. ':' .. tostring(field.depth) .. ':'
     local last_err = nil
+    local saw_any, all_full = false, true
     for i = 1, MAX_KV_BUCKETS do
         local raw = kv_get(host.link, runtime.bucket_key(i, env.scarsData))
         if type(raw) ~= 'string' then
             break
         end
-        local decoded, err = find_packet_in_bucket(env, raw, host.ticket, tag)
+        saw_any = true
+        local decoded, err, scope = find_packet_in_bucket(env, raw, host.ticket, tag)
+        if scope ~= 'full' then
+            all_full = false
+        end
         if decoded then
             if decoded.region == field.region and decoded.depth == field.depth and decoded.frame == frame then
-                return decoded, nil
+                return decoded, nil, true
             end
-            return nil, 'field_mismatch'
+            return nil, 'field_mismatch', false
         end
         if err then
             last_err = err
+            all_full = false
         end
     end
-    return nil, last_err
+    return nil, last_err, (saw_any and all_full and last_err == nil)
 end
 
 ---@param env table
@@ -593,10 +721,11 @@ end
 ---@param frame string
 ---@return ScarGrid
 ---@return string
+---@return boolean
 local function load_tactical_grid(env, host, frame)
     local field = host.field
     local data = env.scarsData
-    local decoded, err = lookup_published_grid(env, host, frame)
+    local decoded, err, trust_base = lookup_published_grid(env, host, frame)
     if decoded then
         emit_log(
             env,
@@ -609,7 +738,7 @@ local function load_tactical_grid(env, host, frame)
                 .. ' battles='
                 .. tostring(decoded.battles)
         )
-        return decoded, 'matched'
+        return decoded, 'matched', true
     end
     if err then
         emit_log(env, 'Scars fallback ' .. tostring(field.region) .. ':' .. tostring(field.depth) .. ' ' .. err)
@@ -623,7 +752,7 @@ local function load_tactical_grid(env, host, frame)
         }),
         'invalid scars field'
     )
-    return fresh, 'fresh'
+    return fresh, 'fresh', trust_base
 end
 
 ---@param host table
@@ -667,7 +796,8 @@ local function validate_open_args(env, host)
 end
 
 ---Open a tactical Battle Scars driver for one battle.
----Loads ticket-signed packed `df.sc.b*` buckets (falling back cleanly to fresh grid on error),
+---Loads ticket-signed packed `df.sc.b*` buckets (falling back cleanly to delta-only fresh grid
+---on transport omission or corruption so existing saved scars are never erased on close),
 ---dispatches Picture 1 ground+woods placements via fail-open V2Engine.Scars_* hooks,
 ---records live shelling impacts, and writes ticket-signed df.sc.end once on close.
 ---@param env table
@@ -681,7 +811,8 @@ function runtime.open(env, host)
     end
     local data = env.scarsData
     local field = host.field
-    local grid, load_mode = load_tactical_grid(env, host, frame)
+    local grid, load_mode, trust_base = load_tactical_grid(env, host, frame)
+    local close_mode = trust_base and 'replace' or 'delta'
     local profile = host.profile == 'weak' and 'weak' or 'normal'
     local budget = data.budgets[profile]
     local plan = env.scars.plan_placements(grid, data, {
@@ -757,7 +888,8 @@ function runtime.open(env, host)
             )
         end
         local packet = env.scars.encode_grid(state.grid, data)
-        local wire = (packet and valid_ticket(host.ticket)) and runtime.encode_kv(host.ticket, packet, data)
+        local wire = (packet and valid_ticket(host.ticket))
+                and runtime.encode_kv(host.ticket, packet, data, close_mode)
             or nil
         if wire then
             state.closing_written = kv_put(host.link, runtime.end_key(data), wire)
@@ -780,6 +912,8 @@ function runtime.open(env, host)
                 .. tostring(count_cells(state.grid))
                 .. ' impacts='
                 .. tostring(#state.impacts)
+                .. ' mode='
+                .. close_mode
                 .. ' written='
                 .. tostring(state.closing_written)
         )
@@ -799,6 +933,7 @@ function runtime.open(env, host)
             battle_id = battle_id,
             session_id = session_id,
             load_mode = load_mode,
+            close_mode = close_mode,
             phase = state.phase,
             closed = state.closed,
             impacts = #state.impacts,

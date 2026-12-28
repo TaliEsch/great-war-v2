@@ -345,14 +345,36 @@ local function test_fault_isolation_and_refusals()
         'valid 19:2 survives wrong-ticket, corrupt, and mismatched closing packets'
     )
 
-    -- Corrupt df.sc.b1 on tactical open falls back cleanly to a fresh empty grid (never throws or switches off).
-    box.api.KV_Set('df.sc.b1', state.ticket .. '\nSCAR1:19:2:standard:corrupt:00000000')
+    -- Corrupt df.sc.b1 on tactical open falls back cleanly to a fresh delta-only grid, and an empty
+    -- close never erases previously persisted scars for 19:2 on return.
+    local before19_cells = 0
+    for _ in pairs(kept19.cells) do
+        before19_cells = before19_cells + 1
+    end
+    box.api.KV_Set('df.sc.b1', state.ticket .. ':full\nSCAR1:19:2:standard:corrupt:00000000')
     local drv_fb = assert(scars_rt.open(env, {
         link = box.api,
         ticket = state.ticket,
         field = { region = 19, depth = 2, frame = 'standard', era = 1916, month = 6 },
     }))
-    check(drv_fb.stats().load_mode == 'fresh', 'corrupt KV falls back cleanly to fresh grid')
+    check(
+        drv_fb.stats().load_mode == 'fresh' and drv_fb.stats().close_mode == 'delta',
+        'corrupt KV falls back cleanly to fresh delta-only grid'
+    )
+    check(drv_fb.on_begin() and drv_fb.on_close() == true, 'corrupt fallback closes in delta mode')
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 4 }, 'return')
+    local after_corrupt = standing.resume(env, box.api, state, true)
+    check(box.store['df.sc.end'] == nil, 'corrupt fallback df.sc.end consumed')
+    local kept19_after = assert(scars.resolve_field(scars.open_book(after_corrupt.scars, scarsData), 19, 2))
+    local after19_cells = 0
+    for _ in pairs(kept19_after.cells) do
+        after19_cells = after19_cells + 1
+    end
+    check(
+        after19_cells == before19_cells and after19_cells > 0,
+        'empty delta close after corrupt KV preserves saved 19:2 scars'
+    )
+    state = after_corrupt
 
     -- Throwing V2Engine.Scars_* hooks fail open without blocking live shelling recording or df.sc.end close.
     local bad_hooks = make_hook_recorder('begin')
@@ -438,11 +460,15 @@ local function test_old_save_without_scars_field()
     check(box.store['df.in'] == state.ticket, 'old save arms cleanly')
 end
 
-local function test_shared_kv_320_pressure_and_headroom()
-    -- Simulate heavy shared KV pressure (248 works + 59 HG/other = 307/320 occupied) with 80
-    -- scarred fields in saved.scars. Scars MUST preserve >= 8 spare slots before df.in, leave
-    -- zero probe keys behind, never fail standing.arm, and still allow df.sc.end writes.
-    local env, logs = make_standing_env({})
+local function count_grid_cells(grid)
+    local n = 0
+    for _ in pairs(grid.cells) do
+        n = n + 1
+    end
+    return n
+end
+
+local function build_80_scarred_fields(env)
     env.depthData.routes = {}
     local book = scars.open_book(nil, scarsData)
     for r = 1, 40 do
@@ -451,50 +477,156 @@ local function test_shared_kv_320_pressure_and_headroom()
         for d = 1, 2 do
             local g = assert(scars.new_grid(r, d, 'standard', scarsData, { era = 1916 }))
             local imps = {}
-            for k = 1, 20 do
-                imps[#imps + 1] = { x = -6000 + k * 600, y = -6000 + d * 1600, weight = 8 }
+            for k = 1, 30 do
+                imps[#imps + 1] = {
+                    x = -12000 + ((k * 900) % 24000),
+                    y = -10000 + math.floor(k / 6) * 3200 + d * 800,
+                    weight = 8,
+                }
             end
             g = scars.record_battle(g, imps, {}, scarsData, { month = r * 2 + d })
             assert(scars.apply_closing_record(book, r, d, g, 'p-' .. r .. '-' .. d, scarsData))
         end
     end
     local saved_scars = scars.save_book(book, scarsData)
+    local orig_1_1 = assert(scars.resolve_field(scars.open_book(saved_scars, scarsData), 1, 1))
+    local orig_1_1_cells = count_grid_cells(orig_1_1)
+    check(orig_1_1_cells > 0, 'oldest field 1:1 starts with persisted scars')
+    return saved_scars, orig_1_1, orig_1_1_cells
+end
+
+local function assert_prefix_intact(store, prefix, count)
+    for i = 1, count do
+        check(store[prefix .. tostring(i)] == 'v', 'zero works/HG slots touched under pressure')
+    end
+    for k in pairs(store) do
+        check(not k:match('^df%.sc%._r'), 'zero probe keys left behind in KV')
+    end
+end
+
+local function assert_cells_preserved(orig_grid, merged_grid)
+    for k, old_c in pairs(orig_grid.cells) do
+        check(
+            merged_grid.cells[k] ~= nil and merged_grid.cells[k].shell >= old_c.shell,
+            'every prior 1:1 cell preserved after delta merge'
+        )
+    end
+end
+
+local function test_shared_kv_partial_bucket_and_delta_merge()
+    -- Simulate heavy shared KV pressure (248 works + 62 HG/other = 310/320 occupied) with 80
+    -- scarred fields spanning multiple buckets in saved.scars. Scars MUST preserve >= 8 spare slots
+    -- before df.in, leave zero probe keys behind, never touch works/HG keys, never fail standing.arm,
+    -- and preserve/merge omitted fields via :partial / :delta without erasing prior saved scars.
+    local env, _, set_return = make_standing_env({})
+    local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
     local box = make_kv_mailbox(320, 16384)
-    for i = 1, 307 do
+    for i = 1, 310 do
         assert(box.api.KV_Set('bg.k.' .. tostring(i), 'v'))
     end
-    check(box.used() == 307, 'pre-filled 307/320 shared KV slots')
+    check(box.used() == 310, 'pre-filled 310/320 shared KV slots')
 
     local state = { version = 3, ticket = 'DF_PRESS_1', book = { visits = {} }, scars = saved_scars }
     standing.arm(env, box.api, state)
-    check(box.store['df.in'] == 'DF_PRESS_1', 'df.in ALWAYS succeeds under 307/320 pressure')
+    check(box.store['df.in'] == 'DF_PRESS_1', 'df.in ALWAYS succeeds under 310/320 pressure')
     check(box.store['df.g'] ~= nil, 'df.g ALWAYS succeeds under pressure')
     check(box.used() <= 320 - scars_rt.MIN_SPARE_KV_SLOTS + 1, 'guaranteed spare headroom preserved')
-    for k in pairs(box.store) do
-        check(not k:match('^df%.sc%._r'), 'zero probe keys left behind in KV')
-    end
+    assert_prefix_intact(box.store, 'bg.k.', 310)
+    check(
+        type(box.store['df.sc.b1']) == 'string' and box.store['df.sc.b1']:sub(1, 19) == 'DF_PRESS_1:partial\n',
+        'paused multi-bucket publish downgrades df.sc.b1 header to :partial'
+    )
     local drv = assert(scars_rt.open(env, {
         link = box.api,
         ticket = 'DF_PRESS_1',
         field = { region = 40, depth = 2, frame = 'standard', era = 1916, month = 83 },
     }))
-    check(drv.stats().load_mode == 'matched', 'hottest scarred front packed into df.sc.b1 and matched')
+    check(
+        drv.stats().load_mode == 'matched' and drv.stats().close_mode == 'replace',
+        'hottest scarred front packed into df.sc.b1 matched in replace mode'
+    )
     check(
         drv.on_begin() and drv.on_impact(0, 0, 8, false) and drv.on_close() == true,
         'df.sc.end write succeeds'
     )
 
+    -- Omitted oldest field (1:1) under :partial bucket opens in delta mode: empty close preserves
+    -- prior scars, and new shelling merges additively onto prior scars without erasing anything.
+    box.api.KV_Del('df.sc.end')
+    local drv_omit_empty = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_PRESS_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 84 },
+    }))
+    check(
+        drv_omit_empty.stats().load_mode == 'fresh' and drv_omit_empty.stats().close_mode == 'delta',
+        'omitted 1:1 under :partial bucket opens in delta mode'
+    )
+    check(drv_omit_empty.on_begin() and drv_omit_empty.on_close() == true, 'omitted 1:1 empty delta closes')
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
+    local after_omit_empty = standing.resume(env, box.api, state, true)
+    check(box.store['df.sc.end'] == nil, 'omitted 1:1 empty delta df.sc.end consumed')
+    local kept_omit = assert(scars.resolve_field(scars.open_book(after_omit_empty.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(kept_omit) == orig_1_1_cells,
+        'empty delta close for omitted 1:1 preserves all prior scars'
+    )
+
+    standing.arm(env, box.api, after_omit_empty)
+    local drv_omit_add = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = after_omit_empty.ticket,
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 85 },
+    }))
+    check(
+        drv_omit_add.stats().close_mode == 'delta'
+            and drv_omit_add.on_begin()
+            and drv_omit_add.on_impact(10000, 9600, 12, false)
+            and drv_omit_add.on_close() == true,
+        'omitted 1:1 new shelling closes in delta mode'
+    )
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 2 }, 'return')
+    local after_omit_add = standing.resume(env, box.api, after_omit_empty, true)
+    check(box.store['df.sc.end'] == nil, 'omitted 1:1 delta merge df.sc.end consumed')
+    local merged_omit = assert(scars.resolve_field(scars.open_book(after_omit_add.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(merged_omit) > orig_1_1_cells,
+        'new shelling on omitted 1:1 merges additively onto prior scars'
+    )
+    assert_cells_preserved(orig_1_1, merged_omit)
+end
+
+local function test_shared_kv_roomy_replace_and_zero_bucket_pause()
+    local env, logs, set_return = make_standing_env({})
+    local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
+
     local roomy = make_kv_mailbox(320, 16384)
     local nb = scars_rt.standing_publish(env, roomy.api, 'DF_ROOMY_1', saved_scars)
-    check(nb >= 1 and nb <= scars_rt.MAX_KV_BUCKETS and roomy.used() == nb, '80 fields pack into <=16 buckets')
+    check(nb >= 2 and nb <= scars_rt.MAX_KV_BUCKETS and roomy.used() == nb, '80 fields pack into 2..16 buckets')
+    check(roomy.store['df.sc.b1']:sub(1, 16) == 'DF_ROOMY_1:full\n', 'complete publish stamps :full header')
     local drv_old = assert(scars_rt.open(env, {
         link = roomy.api,
         ticket = 'DF_ROOMY_1',
         field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 5 },
     }))
-    check(drv_old.stats().load_mode == 'matched' and #logs >= 1, 'earliest front also matched in roomy KV')
+    check(
+        drv_old.stats().load_mode == 'matched' and drv_old.stats().close_mode == 'replace' and #logs >= 1,
+        'earliest front matched in replace mode in roomy KV'
+    )
+    -- Legitimate empty :replace close on a known matched field still clears stale scars cleanly.
+    local empty_1_1 = assert(scars.new_grid(1, 1, 'standard', scarsData, { era = 1916 }))
+    local empty_wire = assert(
+        scars_rt.encode_kv('DF_ROOMY_1', assert(scars.encode_grid(empty_1_1, scarsData)), scarsData, 'replace')
+    )
+    roomy.api.KV_Set('df.sc.end', empty_wire)
+    local roomy_state = { version = 3, ticket = 'DF_ROOMY_1', book = { visits = {} }, scars = saved_scars }
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 3 }, 'return')
+    local after_replace = standing.resume(env, roomy.api, roomy_state, true)
+    local cleared_1_1 = scars.resolve_field(scars.open_book(after_replace.scars, scarsData), 1, 1)
+    check(cleared_1_1 == nil, 'legitimate empty :replace close still clears 1:1 cleanly')
 
-    -- Extreme 313/320 pressure: scars yields 0 buckets (reclaiming any prior df.sc.b1) so df.in never fails.
+    -- Extreme 313/320 pressure: scars yields 0 buckets (reclaiming any prior df.sc.b1) so df.in never fails,
+    -- works/HG stay 100% untouched, and omitted 1:1 preserves/merges scars via :delta on return.
     local tight = make_kv_mailbox(320, 16384)
     for i = 1, 312 do
         assert(tight.api.KV_Set('bg.t.' .. tostring(i), 'v'))
@@ -506,11 +638,52 @@ local function test_shared_kv_320_pressure_and_headroom()
         tight.store['df.in'] == 'DF_TIGHT_1' and tight.store['df.sc.b1'] == nil,
         'reclaims old bucket at 313/320'
     )
+    assert_prefix_intact(tight.store, 'bg.t.', 312)
+    local drv_t0 = assert(scars_rt.open(env, {
+        link = tight.api,
+        ticket = 'DF_TIGHT_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 86 },
+    }))
+    check(
+        drv_t0.stats().load_mode == 'fresh'
+            and drv_t0.stats().close_mode == 'delta'
+            and drv_t0.on_begin()
+            and drv_t0.on_close() == true,
+        '313/320 zero-bucket pause closes omitted 1:1 in delta mode'
+    )
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 4 }, 'return')
+    local t_after0 = standing.resume(env, tight.api, t_state, true)
+    check(tight.store['df.sc.end'] == nil, '313/320 empty delta df.sc.end consumed')
+    local t_kept = assert(scars.resolve_field(scars.open_book(t_after0.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(t_kept) == orig_1_1_cells,
+        '313/320 zero-bucket empty close preserves all prior 1:1 scars'
+    )
+    standing.arm(env, tight.api, t_after0)
+    local drv_t1 = assert(scars_rt.open(env, {
+        link = tight.api,
+        ticket = t_after0.ticket,
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 87 },
+    }))
+    check(
+        drv_t1.on_begin() and drv_t1.on_impact(-10000, 9600, 12, false) and drv_t1.on_close() == true,
+        '313/320 zero-bucket new shelling closes in delta mode'
+    )
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 5 }, 'return')
+    local t_after1 = standing.resume(env, tight.api, t_after0, true)
+    check(tight.store['df.sc.end'] == nil, '313/320 delta merge df.sc.end consumed')
+    local t_merged = assert(scars.resolve_field(scars.open_book(t_after1.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(t_merged) > orig_1_1_cells,
+        '313/320 zero-bucket new shelling merges additively onto prior 1:1 scars'
+    )
+    assert_cells_preserved(orig_1_1, t_merged)
 end
 
 test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
 test_old_save_without_scars_field()
-test_shared_kv_320_pressure_and_headroom()
+test_shared_kv_partial_bucket_and_delta_merge()
+test_shared_kv_roomy_replace_and_zero_bucket_pause()
 print('test_scars_runtime: PASS')
