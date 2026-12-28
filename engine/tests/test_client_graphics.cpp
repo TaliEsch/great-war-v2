@@ -694,15 +694,17 @@ bool check_controlled_trial_cycle() {
     const auto s3 = clk.step({.now_ms = 31000ULL, .cycle_ms = kPeriod});
     static_cast<void>(clk.step({.now_ms = 45999ULL, .cycle_ms = kPeriod}));
     const auto s4 = clk.step({.now_ms = 46000ULL, .cycle_ms = kPeriod});
-    const auto s5 = clk.step({.now_ms = 78000ULL, .cycle_ms = kPeriod});
+    const auto s_gap = clk.step({.now_ms = 61000ULL, .cycle_ms = kPeriod});
+    const auto s5 = clk.step({.now_ms = 93000ULL, .cycle_ms = kPeriod});
     const auto s6 = clk.step({.now_ms = 20000ULL, .cycle_ms = kPeriod});
     const bool first_ok = s0.active && s0.want_look == LookMode::kOff && !s0.transitioned &&
                           s1.want_look == LookMode::kOff && !s1.transitioned && s1.elapsed_ms == 14999ULL;
     const bool seq_ok = s2.want_look == LookMode::kNeutralC && s2.transitioned && !s2.stalled && s2.phase == 1ULL &&
                         s3.want_look == LookMode::kWarmB && s3.transitioned && !s3.stalled && s3.phase == 2ULL &&
                         s4.want_look == LookMode::kOff && s4.transitioned && !s4.stalled && s4.phase == 3ULL;
-    const bool edge_ok = s5.stalled && s5.transitioned && s5.phase == 5ULL && s5.want_look == LookMode::kWarmB &&
-                         s6.clock_reverted && !s6.transitioned && s6.phase == 5ULL;
+    const bool edge_ok = s_gap.stalled && s_gap.transitioned && s_gap.phase == 4ULL &&
+                         s_gap.want_look == LookMode::kNeutralC && s5.stalled && s5.transitioned && s5.phase == 6ULL &&
+                         s5.want_look == LookMode::kOff && s6.clock_reverted && !s6.transitioned && s6.phase == 6ULL;
     if (!first_ok || !seq_ok || !edge_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: controlled 15000ms 3-state trial cycle check\n"));
         return false;
