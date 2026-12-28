@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Pure-Python offline unit tests for tools/engine/dxbc.py and PR 2 shader-pipeline hygiene.
+
+Runs under tools/check tools and GitHub Actions CI with zero Wine invocations and zero game files.
+"""
+
+from __future__ import annotations
+
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.engine import dxbc
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _make_rdef_chunk(shader_type: int, major: int, minor: int, bindings: list[tuple[str, int, int, int]]) -> bytes:
+    hdr_size = 28
+    rb_off = hdr_size
+    rb_size = len(bindings) * 32
+    creator_off = rb_off + rb_size
+    strings = bytearray(b"test-compiler\x00")
+    rb_bytes = bytearray()
+    for name, rtype, bind_pt, bind_cnt in bindings:
+        name_off = creator_off + len(strings)
+        strings += name.encode("ascii") + b"\x00"
+        rb_bytes += struct.pack("<8I", name_off, rtype, 5, 4, 0, bind_pt, bind_cnt, 0)
+    ver_word = (shader_type << 16) | (major << 8) | minor
+    hdr = struct.pack("<7I", 0, 0, len(bindings), rb_off, ver_word, 0, creator_off)
+    return hdr + bytes(rb_bytes) + bytes(strings)
+
+
+def _make_sgn_chunk(entries: list[tuple[str, int, int, int]]) -> bytes:
+    strings = bytearray()
+    str_base = 8 + len(entries) * 24
+    rows = bytearray()
+    for sem, sem_idx, reg, mask in entries:
+        name_off = str_base + len(strings)
+        strings += sem.encode("ascii") + b"\x00"
+        rows += struct.pack("<5IBBH", name_off, sem_idx, 0, 3, reg, mask, mask, 0)
+    return struct.pack("<2I", len(entries), 8) + bytes(rows) + bytes(strings)
+
+
+def _make_shex_chunk(shader_type: int, major: int, minor: int, body_dwords: int = 4) -> bytes:
+    ver_token = (shader_type << 16) | (major << 4) | minor
+    total_dwords = 2 + body_dwords
+    return struct.pack("<2I", ver_token, total_dwords) + (b"\x00\x00\x00\x00" * body_dwords)
+
+
+def _make_synthetic_pgso12(isgn_dxbc: bytes, vs_dxbc: bytes, ps_dxbc: bytes) -> bytes:
+    header = struct.pack("<5I", 3, 1, 0, 0, 0) + b"\x00\x00\x00\x00"
+    meta = b"meta_shader\x00pass_0\x00"
+    stage0 = struct.pack("<Q", len(isgn_dxbc)) + isgn_dxbc + b"\x00"
+    stage1 = struct.pack("<I", len(vs_dxbc)) + vs_dxbc + b"\x00"
+    stage2 = struct.pack("<I", len(ps_dxbc)) + ps_dxbc + b"\x00"
+    return header + meta + stage0 + stage1 + stage2
+
+
+class DxbcTests(unittest.TestCase):
+    def test_build_and_parse_ps50_round_trip(self) -> None:
+        rdef = _make_rdef_chunk(0xFFFF, 5, 0, [("g_hdr", 2, 0, 1), ("g_clamp", 3, 4, 1)])
+        isgn = _make_sgn_chunk([("SV_Position", 0, 0, 0xF), ("TEXCOORD", 0, 1, 0x3)])
+        osgn = _make_sgn_chunk([("SV_Target", 0, 0, 0xF)])
+        shex = _make_shex_chunk(0, 5, 0, body_dwords=6)
+        blob = dxbc.build_dxbc([("RDEF", rdef), ("ISGN", isgn), ("OSGN", osgn), ("SHEX", shex)])
+        info = dxbc.parse_dxbc(blob)
+        self.assertTrue(info.digest_ok)
+        self.assertEqual(info.shader_model, "ps_5_0")
+        self.assertEqual(info.chunk_tags, ("RDEF", "ISGN", "OSGN", "SHEX"))
+        self.assertEqual(len(info.bindings), 2)
+        self.assertEqual(info.bindings[0].name, "g_hdr")
+        self.assertEqual(info.bindings[0].kind, "texture")
+        self.assertEqual(info.bindings[0].bind_count, 1)
+        self.assertEqual(info.bindings[1].bind_point, 4)
+        self.assertEqual([p.semantic for p in info.inputs], ["SV_Position", "TEXCOORD"])
+        self.assertEqual([p.semantic for p in info.outputs], ["SV_Target"])
+
+    def test_checksum_covers_both_padding_branches_and_detects_tamper(self) -> None:
+        # Exercise both rem < 56 and rem >= 56 in compute_dxbc_checksum.
+        seen_short = False
+        seen_long = False
+        for extra_bytes in range(0, 68, 4):
+            shex = _make_shex_chunk(5, 5, 0, body_dwords=2 + extra_bytes // 4)
+            blob = dxbc.build_dxbc([("SHEX", shex)])
+            rem = (len(blob) - 20) % dxbc.MD5_BLOCK_SIZE
+            if rem < dxbc.MD5_PAD_CUTOFF:
+                seen_short = True
+            else:
+                seen_long = True
+            self.assertTrue(dxbc.parse_dxbc(blob).digest_ok)
+            tampered = bytearray(blob)
+            tampered[-1] ^= 0x01
+            self.assertFalse(dxbc.parse_dxbc(bytes(tampered)).digest_ok)
+        self.assertTrue(seen_short and seen_long)
+
+    def test_parse_rejects_malformed_containers(self) -> None:
+        with self.assertRaises(ValueError):
+            dxbc.parse_dxbc(b"NOPE" + b"\x00" * 32)
+        valid = dxbc.build_dxbc([("SHEX", _make_shex_chunk(0, 5, 0))])
+        with self.assertRaises(ValueError):
+            dxbc.parse_dxbc(valid[:-4])
+
+    def test_pgso12_splice_updates_prefix_and_preserves_other_stages(self) -> None:
+        isgn_blob = dxbc.build_dxbc([("ISGN", _make_sgn_chunk([("POSITION", 0, 0, 0x7)]))])
+        vs_blob = dxbc.build_dxbc([("SHEX", _make_shex_chunk(1, 5, 0, body_dwords=4))])
+        ps_old = dxbc.build_dxbc([("SHEX", _make_shex_chunk(0, 5, 0, body_dwords=4))])
+        ps_new = dxbc.build_dxbc([("SHEX", _make_shex_chunk(0, 5, 0, body_dwords=12))])
+        container = _make_synthetic_pgso12(isgn_blob, vs_blob, ps_old)
+
+        slots = dxbc.find_pgso12_stages(container)
+        self.assertEqual([s.len_width for s in slots], [8, 4, 4])
+
+        patched = dxbc.splice_pgso12_stage(container, 2, ps_new)
+        new_slots = dxbc.find_pgso12_stages(patched)
+        self.assertEqual(len(new_slots), 3)
+        self.assertEqual(new_slots[0].dxbc_size, len(isgn_blob))
+        self.assertEqual(new_slots[1].dxbc_size, len(vs_blob))
+        self.assertEqual(new_slots[2].dxbc_size, len(ps_new))
+        spliced_ps = patched[new_slots[2].dxbc_offset : new_slots[2].dxbc_offset + new_slots[2].dxbc_size]
+        self.assertEqual(spliced_ps, ps_new)
+        self.assertTrue(dxbc.parse_dxbc(spliced_ps).digest_ok)
+
+    def test_pgso12_splice_refuses_bad_checksum(self) -> None:
+        isgn_blob = dxbc.build_dxbc([("ISGN", _make_sgn_chunk([("POSITION", 0, 0, 0x7)]))])
+        vs_blob = dxbc.build_dxbc([("SHEX", _make_shex_chunk(1, 5, 0))])
+        ps_old = dxbc.build_dxbc([("SHEX", _make_shex_chunk(0, 5, 0))])
+        container = _make_synthetic_pgso12(isgn_blob, vs_blob, ps_old)
+        bad = bytearray(ps_old)
+        bad[-1] ^= 0x80
+        with self.assertRaises(ValueError):
+            dxbc.splice_pgso12_stage(container, 2, bytes(bad))
+
+    def test_emit_cpp_header_and_cli_verify(self) -> None:
+        blob = dxbc.build_dxbc([("RDEF", _make_rdef_chunk(0x4353, 5, 0, [])), ("SHEX", _make_shex_chunk(5, 5, 0))])
+        hdr = dxbc.emit_cpp_header("xegtao_prefilter", blob)
+        self.assertIn("#ifndef TGWV2_SHADER_XEGTAO_PREFILTER_HPP", hdr)
+        self.assertIn(f"inline constexpr std::array<unsigned char, {len(blob)}U> kXegtaoPrefilterDxbc = {{", hdr)
+        self.assertEqual(hdr, dxbc.emit_cpp_header("xegtao_prefilter", blob))
+        with self.assertRaises(ValueError):
+            dxbc.emit_cpp_header("BadName", blob)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dxbc_path = Path(tmp) / "test.dxbc"
+            hpp_path = Path(tmp) / "test.hpp"
+            dxbc_path.write_bytes(blob)
+            self.assertEqual(dxbc.main(["verify", str(dxbc_path), "--expect-model", "cs_5_0", "--require-code"]), 0)
+            self.assertEqual(dxbc.main(["verify", str(dxbc_path), "--expect-model", "ps_5_0"]), 1)
+            self.assertEqual(
+                dxbc.main(["emit-header", str(dxbc_path), "--symbol", "xegtao_prefilter", "--out", str(hpp_path)]),
+                0,
+            )
+            self.assertEqual(hpp_path.read_text(encoding="utf-8"), hdr)
+
+    def test_graphics_abi_and_hlslc_hygiene(self) -> None:
+        abi_hpp = (REPO_ROOT / "engine/graphics/d3d12_abi.hpp").read_text(encoding="utf-8")
+        hlslc_cpp = (REPO_ROOT / "engine/graphics/hlslc.cpp").read_text(encoding="utf-8")
+        self.assertIn("#ifndef TGWV2_D3D12_ABI_HPP", abi_hpp)
+        self.assertIn("LOAD_LIBRARY_SEARCH_SYSTEM32", hlslc_cpp)
+        for forbidden in ("0x0105", "0x03C0", "SHADERS.MEG", "ClientG64", "GetEnvironment"):
+            self.assertNotIn(forbidden, abi_hpp)
+            self.assertNotIn(forbidden, hlslc_cpp)
+
+
+if __name__ == "__main__":
+    unittest.main()
