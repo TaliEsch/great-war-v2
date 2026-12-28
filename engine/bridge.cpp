@@ -18,21 +18,7 @@
 namespace tgwv2 {
 namespace {
 
-using bridge::kLuaGlobalsIndex;
-using bridge::kLuaOk;
-using bridge::kLuaRegistryIndex;
-using bridge::kLuaTBoolean;
-using bridge::kLuaTFunction;
-using bridge::kLuaTNumber;
-using bridge::kLuaTString;
-using bridge::kLuaTTable;
-using bridge::lua_pop;
-using bridge::lua_upvalue_index;
-using bridge::LuaApi;
-using bridge::LuaCFunction;
-using bridge::LuaInteger;
-using bridge::LuaNumber;
-using bridge::LuaState;
+using namespace bridge;
 using bridge_spec::ApiId;
 using bridge_spec::BridgeSpec;
 using bridge_spec::HookSpec;
@@ -75,6 +61,8 @@ enum class PrimId : std::uint8_t {
     kClearWorkVetoCircles = 27,
     kAddWorkVetoCircle = 28,
     kGetRegionState = 29,
+    kModCall = 30,
+    kCoreResetCrashStop = 31,
 };
 
 struct PrimEntry {
@@ -116,13 +104,15 @@ constexpr std::array<PrimEntry, 16> kCarryoverPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 5> kStorePrimitives = {
+constexpr std::array<PrimEntry, 7> kStorePrimitives = {
     {
         {.name = "Settings_Read", .id = PrimId::kSettingsRead},
         {.name = "Settings_Write", .id = PrimId::kSettingsWrite},
         {.name = "DLL_State_Read", .id = PrimId::kDllStateRead},
         {.name = "DLL_List_Write", .id = PrimId::kDllListWrite},
         {.name = "Request_Restart", .id = PrimId::kRequestRestart},
+        {.name = "Mod_Call", .id = PrimId::kModCall},
+        {.name = "Core_Reset_Crash_Stop", .id = PrimId::kCoreResetCrashStop},
     },
 };
 
@@ -207,7 +197,7 @@ std::size_t sanitize_ascii(const char* src, std::size_t len, char* dst, std::siz
     return limit;
 }
 
-DWORD lookup_vm_id(LuaState* state, bool bump_calls) {
+DWORD lookup_vm_id(const LuaState* state, bool bump_calls) {
     BridgeState& st = bridge_state();
     DWORD found = 0UL;
     AcquireSRWLockExclusive(&st.vm_lock);
@@ -267,7 +257,7 @@ DWORD finalize_vm_slot(LuaState* state) {
     return id;
 }
 
-void release_vm_slot(LuaState* state) {
+void release_vm_slot(const LuaState* state) {
     BridgeState& st = bridge_state();
     AcquireSRWLockExclusive(&st.vm_lock);
     for (auto& slot : st.vms) {
@@ -286,7 +276,7 @@ struct DetachInfo {
     DWORD remaining = 0;
 };
 
-DetachInfo unregister_vm(LuaState* state) {
+DetachInfo unregister_vm(const LuaState* state) {
     BridgeState& st = bridge_state();
     DetachInfo info{};
     AcquireSRWLockExclusive(&st.vm_lock);
@@ -441,7 +431,7 @@ int handle_safe_invoke(const LuaApi& api, LuaState* state) {
     return 2;
 }
 
-void log_kv_event(LuaState* state, const char* op, std::string_view key, bool dry_run) {
+void log_kv_event(const LuaState* state, const char* op, std::string_view key, bool dry_run) {
     std::array<char, kKvMaxKeyBytes + 1U> clean{};
     const std::size_t clean_len = sanitize_ascii(key.data(), key.size(), clean.data(), clean.size());
     std::array<char, 192> body{};
@@ -1303,6 +1293,77 @@ int handle_request_restart(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+int handle_core_reset_crash_stop(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    const bool ok = has_workshop_bridge(st) && st.host.workshop_ext->reset_core_crash_stop != nullptr &&
+                    st.host.workshop_ext->reset_core_crash_stop();
+    api.pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+struct ModCallArgs {
+    const char* mod_id = nullptr;
+    std::size_t mod_len = 0;
+    const char* hook_name = nullptr;
+    std::size_t hook_len = 0;
+    const char* arg = "";
+    std::size_t arg_len = 0;
+};
+
+bool read_mod_call_args(const LuaApi& api, LuaState* state, ModCallArgs& out, const char*& err_msg) {
+    if (api.gettop(state) < 2 || api.type(state, 1) != kLuaTString || api.type(state, 2) != kLuaTString) {
+        err_msg = "ERR_BAD_ARG: expected mod_id and hook_name strings";
+        return false;
+    }
+    out.mod_id = api.tolstring(state, 1, &out.mod_len);
+    out.hook_name = api.tolstring(state, 2, &out.hook_len);
+    if (out.mod_id == nullptr || out.hook_name == nullptr || out.mod_len == 0U || out.hook_len == 0U ||
+        out.mod_len > 64U || out.hook_len > 64U) {
+        err_msg = "ERR_BAD_ARG: invalid mod_id or hook_name";
+        return false;
+    }
+    if (api.gettop(state) >= 3 && api.type(state, 3) != kLuaTNil) {
+        if (api.type(state, 3) != kLuaTString) {
+            err_msg = "ERR_BAD_ARG: optional arg must be a string";
+            return false;
+        }
+        out.arg = api.tolstring(state, 3, &out.arg_len);
+        if (out.arg == nullptr || out.arg_len > 256U) {
+            err_msg = "ERR_BAD_ARG: arg too long";
+            return false;
+        }
+    }
+    return true;
+}
+
+int handle_mod_call(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (is_client_only(st) || !has_workshop_bridge(st) || st.host.workshop_ext->invoke_mod_hook == nullptr) {
+        return push_err(api, state, "ERR_MOD_HOOK_UNAVAILABLE: mod hook unavailable");
+    }
+    ModCallArgs req{};
+    const char* err_msg = nullptr;
+    if (!read_mod_call_args(api, state, req, err_msg)) {
+        return push_err(api, state, err_msg);
+    }
+    std::array<char, 512> buf{};
+    StoreOut out{.data = buf.data(), .cap = static_cast<DWORD>(buf.size()), .length = 0};
+    const ModHookReq call{
+        .mod_id = req.mod_id,
+        .mod_len = static_cast<DWORD>(req.mod_len),
+        .hook_name = req.hook_name,
+        .hook_len = static_cast<DWORD>(req.hook_len),
+        .arg = req.arg,
+        .arg_len = static_cast<DWORD>(req.arg_len),
+    };
+    const StoreBridgeErr err = st.host.workshop_ext->invoke_mod_hook(&call, &out);
+    if (err != StoreBridgeErr::kOk) {
+        return push_err(api, state, "ERR_MOD_HOOK_UNAVAILABLE: hook not registered");
+    }
+    api.pushlstring(state, out.data, out.length);
+    return 1;
+}
+
 void on_before_cache_notify() {
     const BridgeState& st = bridge_state();
     LuaState* cb_vm = st.before_cache_vm.load(std::memory_order_acquire);
@@ -1324,7 +1385,7 @@ void on_before_cache_notify() {
     }
 }
 
-BridgeState* active_bridge(LuaState* state) noexcept {
+BridgeState* active_bridge(const LuaState* state) noexcept {
     BridgeState& st = bridge_state();
     return (state != nullptr && st.armed.load(std::memory_order_acquire)) ? &st : nullptr;
 }
@@ -1396,11 +1457,15 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_store_write(*st, state, true);
     case PrimId::kRequestRestart:
         return handle_request_restart(*st, state);
+    case PrimId::kModCall:
+        return handle_mod_call(*st, state);
+    case PrimId::kCoreResetCrashStop:
+        return handle_core_reset_crash_stop(*st, state);
     }
     return push_err(api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
 }
 
-void emit_vm_event(const char* event_name, LuaState* state) {
+void emit_vm_event(const char* event_name, const LuaState* state) {
     std::array<char, 96> body{};
     const int n = _snprintf(body.data(), body.size(), "event=%s vm=%lu", event_name, lookup_vm_id(state, false));
     if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
@@ -1409,7 +1474,9 @@ void emit_vm_event(const char* event_name, LuaState* state) {
 }
 
 int v2_readonly_newindex(LuaState* state) noexcept {
-    if (state != nullptr) {
+    const BridgeState* st = active_bridge(state);
+    if (st != nullptr) {
+        static_cast<void>(st->api.gettop(state));
         emit_vm_event("bridge_readonly", state);
     }
     return 0;
