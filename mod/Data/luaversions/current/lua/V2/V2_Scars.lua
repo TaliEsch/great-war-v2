@@ -113,31 +113,33 @@ function runtime.end_key(data)
     return kv_prefix(data) .. '.end'
 end
 
----Wrap an encoded SCAR1 packet with a campaign ticket and closing mode ('replace'|'delta').
+---Wrap an encoded SCAR1 packet with a campaign ticket and explicit closing mode ('replace'|'delta').
 ---@param ticket string
 ---@param packet string
 ---@param data ScarsData
----@param mode? string
+---@param mode string
 ---@return string?
 ---@return string?
 function runtime.encode_kv(ticket, packet, data, mode)
     if not valid_ticket(ticket) then
         return nil, 'bad_ticket'
     end
-    local tag = mode == 'delta' and 'delta' or 'replace'
+    if mode ~= 'replace' and mode ~= 'delta' then
+        return nil, 'bad_mode'
+    end
     local max_pkt = type(data) == 'table' and type(data.max_packet_bytes) == 'number' and data.max_packet_bytes
         or 8192
     if type(packet) ~= 'string' or #packet == 0 or #packet > max_pkt or packet:find('[\r\n]', 1, false) then
         return nil, 'bad_packet'
     end
-    local wire = ticket .. ':' .. tag .. '\n' .. packet
+    local wire = ticket .. ':' .. mode .. '\n' .. packet
     if #wire > MAX_KV_BYTES then
         return nil, 'too_large'
     end
     return wire, nil
 end
 
----Verify campaign ticket and decode a closing SCAR1 KV value into (ScarGrid, mode).
+---Verify campaign ticket and explicit closing mode ('replace'|'delta') and decode a SCAR1 KV value.
 ---@param env table
 ---@param raw any
 ---@param expected_ticket string
@@ -155,10 +157,10 @@ function runtime.decode_kv(env, raw, expected_ticket)
         return nil, 'bad_wire'
     end
     local ticket, mode = header:match('^([^:]+):([a-z]+)$')
-    if not ticket then
-        ticket, mode = header, 'replace'
+    if not ticket or (mode ~= 'replace' and mode ~= 'delta') then
+        return nil, 'bad_mode'
     end
-    if ticket ~= expected_ticket or (mode ~= 'replace' and mode ~= 'delta') then
+    if ticket ~= expected_ticket then
         return nil, 'ticket_mismatch'
     end
     local grid, err = env.scars.decode_grid(packet, env.scarsData)

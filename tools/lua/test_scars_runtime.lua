@@ -296,10 +296,10 @@ local function test_coexistence_with_full_16384b_works_and_hg()
     )
     check(#calls.ended == 2 and calls.begin[1].region == 32 and calls.begin[1].depth == 1, 'exact hook coords')
 
-    -- Empty closing record zeros stale 32:1 scars and clears df.sc.32.1 on next publish.
+    -- Empty :replace closing record zeros stale 32:1 scars and clears df.sc.b1 on next publish.
     local empty_grid = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916 }))
     local empty_pkt = assert(scars.encode_grid(empty_grid, scarsData))
-    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state2.ticket, empty_pkt, scarsData)))
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state2.ticket, empty_pkt, scarsData, 'replace')))
     set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
     local state3 = standing.resume(env, box.api, state2, true)
     standing.arm(env, box.api, state3)
@@ -315,34 +315,49 @@ local function test_fault_isolation_and_refusals()
     local g19 = assert(scars.new_grid(19, 2, 'standard', scarsData, { era = 1916 }))
     g19 = scars.record_battle(g19, { { x = 0, y = 0, weight = 12 } }, {}, scarsData, { month = 5 })
     local pkt19 = assert(scars.encode_grid(g19, scarsData))
-    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, pkt19, scarsData)))
+    local nil_wire, nil_err = scars_rt.encode_kv(state.ticket, pkt19, scarsData, nil)
+    local bad_wire, bad_err = scars_rt.encode_kv(state.ticket, pkt19, scarsData, 'bogus')
+    check(nil_wire == nil and nil_err == 'bad_mode', 'encode_kv rejects missing mode')
+    check(bad_wire == nil and bad_err == 'bad_mode', 'encode_kv rejects invalid mode')
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, pkt19, scarsData, 'replace')))
     set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 0 }, 'return')
     state = standing.resume(env, box.api, state, true)
     standing.arm(env, box.api, state)
     check(type(box.store['df.sc.b1']) == 'string', '19:2 published into df.sc.b1')
 
-    -- Wrong ticket, corrupt checksum, and mismatched (region, depth) closing records are ignored cleanly.
-    local wrong_ticket = assert(scars_rt.encode_kv('OTHER_TICKET', pkt19, scarsData))
+    -- Wrong ticket, corrupt checksum, bare-ticket closing packet, and mismatched (region, depth) are ignored.
+    local wrong_ticket = assert(scars_rt.encode_kv('OTHER_TICKET', pkt19, scarsData, 'replace'))
     box.api.KV_Set('df.sc.end', wrong_ticket)
     set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 1 }, 'return')
     state = standing.resume(env, box.api, state, true)
     check(box.store['df.sc.end'] == nil, 'wrong-ticket df.sc.end deleted')
 
-    box.api.KV_Set('df.sc.end', state.ticket .. '\nSCAR1:19:2:standard:tampered:00000000')
+    box.api.KV_Set('df.sc.end', state.ticket .. ':replace\nSCAR1:19:2:standard:tampered:00000000')
     set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 2 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+
+    -- Bare-ticket closing packet (same wire shape as an outbound one-grid bucket) with correct field
+    -- and valid empty grid MUST be rejected instead of upgrading to :replace and erasing 19:2.
+    local empty19 = assert(scars.new_grid(19, 2, 'standard', scarsData, { era = 1916 }))
+    local empty19_pkt = assert(scars.encode_grid(empty19, scarsData))
+    local bare_wire = state.ticket .. '\n' .. empty19_pkt
+    local bare_grid, bare_err = scars_rt.decode_kv(env, bare_wire, state.ticket)
+    check(bare_grid == nil and bare_err == 'bad_mode', 'decode_kv rejects bare-ticket closing packet')
+    box.api.KV_Set('df.sc.end', bare_wire)
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 3 }, 'return')
     state = standing.resume(env, box.api, state, true)
 
     local g32 = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916 }))
     local pkt32 = assert(scars.encode_grid(g32, scarsData))
-    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, pkt32, scarsData)))
-    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 3 }, 'return')
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, pkt32, scarsData, 'replace')))
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 4 }, 'return')
     state = standing.resume(env, box.api, state, true)
 
     local reopened = scars.open_book(state.scars, scarsData)
     local kept19 = assert(scars.resolve_field(reopened, 19, 2))
     check(
         next(kept19.cells) ~= nil,
-        'valid 19:2 survives wrong-ticket, corrupt, and mismatched closing packets'
+        'valid 19:2 survives wrong-ticket, corrupt, bare-ticket, and mismatched closing packets'
     )
 
     -- Corrupt df.sc.b1 on tactical open falls back cleanly to a fresh delta-only grid, and an empty
@@ -513,11 +528,11 @@ local function assert_cells_preserved(orig_grid, merged_grid)
     end
 end
 
-local function test_shared_kv_partial_bucket_and_delta_merge()
+local function test_shared_kv_paused_bucket_and_delta_merge()
     -- Simulate heavy shared KV pressure (248 works + 62 HG/other = 310/320 occupied) with 80
     -- scarred fields spanning multiple buckets in saved.scars. Scars MUST preserve >= 8 spare slots
     -- before df.in, leave zero probe keys behind, never touch works/HG keys, never fail standing.arm,
-    -- and preserve/merge omitted fields via :partial / :delta without erasing prior saved scars.
+    -- and preserve/merge omitted fields via :delta without erasing prior saved scars.
     local env, _, set_return = make_standing_env({})
     local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
     local box = make_kv_mailbox(320, 16384)
@@ -550,7 +565,7 @@ local function test_shared_kv_partial_bucket_and_delta_merge()
         'df.sc.end write succeeds'
     )
 
-    -- Omitted oldest field (1:1) under :partial bucket opens in delta mode: empty close preserves
+    -- Omitted oldest field (1:1) after headroom pause opens in delta mode: empty close preserves
     -- prior scars, and new shelling merges additively onto prior scars without erasing anything.
     box.api.KV_Del('df.sc.end')
     local drv_omit_empty = assert(scars_rt.open(env, {
@@ -560,7 +575,7 @@ local function test_shared_kv_partial_bucket_and_delta_merge()
     }))
     check(
         drv_omit_empty.stats().load_mode == 'fresh' and drv_omit_empty.stats().close_mode == 'delta',
-        'omitted 1:1 under :partial bucket opens in delta mode'
+        'omitted 1:1 after headroom pause opens in delta mode'
     )
     check(drv_omit_empty.on_begin() and drv_omit_empty.on_close() == true, 'omitted 1:1 empty delta closes')
     set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
@@ -737,7 +752,7 @@ test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
 test_old_save_without_scars_field()
-test_shared_kv_partial_bucket_and_delta_merge()
+test_shared_kv_paused_bucket_and_delta_merge()
 test_shared_kv_trailing_bucket_damaged_tag_and_replace()
 test_shared_kv_313_zero_bucket_pause()
 print('test_scars_runtime: PASS')
