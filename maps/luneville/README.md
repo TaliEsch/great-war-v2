@@ -14,6 +14,8 @@ Heights in metres NGF from IGN RGE ALTI, not engine Z. The valley readings are p
 
 Use [the field recipe](../production.md#surveyed-french-valleys) with the corridor geography index, the reviewed south-first masks by map ID, and the preceding `clean/` as parent on each advance. No stock predecessor. The 838×683 river-country style is compatible with `FAR_20X25_MAP_05_1916` for appearance only.
 
+Use one scale on all three fields: `Z = 5.8 × metres NGF − 1375.375` before grading. The fifth percentile of the opening ground is about Z 80. Keep that datum through both advances. Use the lighter river-country scatter (800 small pits on the first field, 650 on new ground, four large pits and four medium pockets). The offline layouts leave room for a paid Basic on each bank with the reserve lanes clear. Check the crossing approaches and the final starts again on the editor saves.
+
 | Layout | Explicit `--places` | Closest HQ–flag (units) | Buildable ratio |
 |---|---|---:|---:|
 | [D0](luneville-d0.json) | None | S–A 6,515 | 1.054 |
