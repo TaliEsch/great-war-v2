@@ -1,6 +1,6 @@
 # V2 plan · 28 December 2026
 
-> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration and runners. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine and pins. Neon owns settings and the loader. Claude clears kits. Only testers launch games. No native switch retries, manual installation or publication.
+> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. Claude clears kits. Only testers launch games. No native switch retries, manual installation or publication.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -22,7 +22,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 2. The **whole protected sector** showed in P241b. Outside both circles the client stopped a real order without charging Supply. An allowed trench cost two. No server veto claim. Keep the sector, the click beyond the old 2,200 radius and Supply before and after together in the evidence. Do not replay passed steps.
 3. Keep playing for a normal reason. Record field, depth, side, surviving damage and what the player paid for. Check the actual destination before building. A wrong map is a stop, not permission to change depth. Do not book another visit just for a heading, a setting or a second win.
 
-**Can a cease-fire save the line?** Fight for the lost German flag at Bois des Caures. Ask for a cease-fire when the flags are clear. Compare surviving flags at the decision with what the campaign keeps. Read the selected region’s next-star date before the attack and after the return. No victory requirement or extra turn.
+**Cease Fire after recapture.** At Verdun both armies had recovered their home flags by the time the player could stop. The decision cleared both old away flags. If away flags survive a later cease-fire, compare the decision with the return. No repeat visit.
 
 **Check an update during the final campaign.** Use a disposable save from an earlier *player* version, not a TEST campaign. With separate clearance for this exception, record the versions, the disabled Load button and the game’s mismatch checkbox. Try the override once. Compare the turn, balances, orders and surviving works before and after continuing. No extra launch now. The [Held Ground return](docs/tests/sector-preview.md) must match the saved mod exactly and cannot prove player upgrades.
 
@@ -73,15 +73,15 @@ Closed, along with the upkeep test and the unmatched reserve sample. Preserve th
 
 ## Options and private trials
 
-**Delivery.** Neon keeps gameplay options under Options → Mods. DLL choices belong in a separate **DLL MODS** tab in the Mod Manager. Match the stock Mods page layout, ticks, buttons and dialogs. Compare the two pages at the same scale. V2 is built in. No tick, warning or restart is needed for it. Other mods start off. On enabling one, explain that its maker’s code runs on the player’s PC. Offer Confirm, Cancel and “Do not show this again”. Cancel leaves the mod off. Show which changes await a restart. Signed setup is the only master switch. No agent installation or Workshop access.
+**Delivery.** Keep gameplay options under Options → Mods. DLL choices belong in a separate **DLL MODS** tab in the Mod Manager. Match the stock Mods page layout, ticks, buttons and dialogs. Compare the two pages at the same scale. V2 is built in. No tick, warning or restart is needed for it. Other mods start off. On enabling one, explain that its maker’s code runs on the player’s PC. Offer Confirm, Cancel and “Do not show this again”. Cancel leaves the mod off. Show which changes await a restart. Signed setup is the only master switch. No agent installation or Workshop access.
 
-Keep Options → Mods in the campaign. Keep DLL MODS out of player builds. [P239c](docs/tests/dll-loader.md) showed the whole warning, Cancel left Hello off and General could turn the test off again. Keep the tabs above the window as in P239c, per Tali on 28 Dec. Review cosmetic changes incidentally, not in another dedicated game. On the next campaign, check the date when a lost star returns in the region panel. Hide the date when uncertain. Do not change the rule or start a separate visit.
+Keep Options → Mods in the campaign. Keep DLL MODS out of player builds. [P239c](docs/tests/dll-loader.md) showed the whole warning, Cancel left Hello off and General could turn the test off again. Keep the tabs above the window as in P239c, per Tali on 28 Dec. Review cosmetic changes incidentally, not in another dedicated game. Only show a return date after a fresh campaign update. Do not change the rule.
 
 Try five changes separately before including any in a player build:
 
 1. [Legion Sappers](docs/tests/sappers.md) received the final grenade range upgrade in P242a. Keep that one change, not the test grant. No dedicated throw trial.
-2. Let winter weather bring fog instead of always bringing a blizzard.
-3. Let trench raiders shake morale without extra kills.
+2. Check for Heavy Fog in a December campaign. If an attack is possible, look for an explicit weather restriction on balloons. Never restart to get fog.
+3. Let British Raiders shake morale without raising physical damage. Distinguish direct morale hits from the cost of losing men.
 4. Let rain fall in showers.
 5. Give Indian guns Indian crews.
 
