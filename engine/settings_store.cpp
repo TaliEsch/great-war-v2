@@ -436,6 +436,10 @@ std::wstring_view store_leaf_name(StoreFile file) {
         return L"boot_pending_client.json";
     case StoreFile::kClientDisabled:
         return L"client_disabled.json";
+    case StoreFile::kGraphicsBootPending:
+        return L"boot_pending_graphics.json";
+    case StoreFile::kGraphicsDisabled:
+        return L"graphics_disabled.json";
     case StoreFile::kLoaderReport:
     default:
         return L"loader-report.txt";
