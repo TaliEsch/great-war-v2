@@ -417,6 +417,9 @@ CLIENT_GRAPHICS_PAIR_PIN_ORDER = (
 MAX_CLIENT_GFX_BYTES = 4096
 CLIENT_GFX_MAX_OFFSET = 0x2000
 CLIENT_GFX_MAX_VK = 0xFE
+CLIENT_GFX_CB_SIZE = 0x390
+CLIENT_GFX_LIGHT_SLICE_BYTES = 0x160
+CLIENT_GFX_SPH_BYTES = 9 * 16
 CLIENT_GFX_HOOKS = (
     "h01_init",
     "h02_resize",
@@ -1281,14 +1284,42 @@ def verify_pin_with_order(
     return errors, pin_sha
 
 
-def _select_pin_order(*, include_client: bool, include_held_ground: bool, include_graphics: bool) -> tuple[str, ...]:
-    if include_client and include_held_ground:
-        return CLIENT_HELD_GROUND_PIN_ORDER
-    if include_client and include_graphics:
-        return CLIENT_GRAPHICS_PAIR_PIN_ORDER
-    if include_client:
-        return CLIENT_BASELINE_PIN_ORDER
-    return STEP4_PIN_ORDER
+@dataclass(frozen=True)
+class ClientPinFlags:
+    include_client: bool = False
+    bridge_enabled: bool = False
+    hg_enabled: bool = False
+    gfx_enabled: bool = False
+    scars_enabled: bool = False
+
+
+def select_pin_order(flags: ClientPinFlags) -> tuple[tuple[str, ...] | None, str | None]:
+    if not flags.include_client:
+        return STEP4_PIN_ORDER, None
+    if flags.scars_enabled:
+        return None, "pin:unsupported_client_slot_combination"
+    supported: dict[tuple[bool, bool, bool], tuple[str, ...]] = {
+        (True, False, False): CLIENT_BASELINE_PIN_ORDER,
+        (True, True, False): CLIENT_HELD_GROUND_PIN_ORDER,
+        (False, False, True): CLIENT_GRAPHICS_PAIR_PIN_ORDER,
+    }
+    order = supported.get((flags.bridge_enabled, flags.hg_enabled, flags.gfx_enabled))
+    if order is None:
+        return None, "pin:unsupported_client_slot_combination"
+    return order, None
+
+
+def verify_pin_with_flags(
+    bundle_dir: Path,
+    expected_run_id: str | None,
+    expected_archive: str | None,
+    flags: ClientPinFlags,
+) -> tuple[list[str], str]:
+    """Verify bundle-dir/pin selecting the canonical pin order from ClientPinFlags (failing closed otherwise)."""
+    pin_order, err = select_pin_order(flags)
+    if pin_order is None:
+        return [err or "pin:unsupported_client_slot_combination"], ""
+    return verify_pin_with_order(bundle_dir, expected_run_id, expected_archive, pin_order)
 
 
 def verify_pin(
@@ -1300,10 +1331,12 @@ def verify_pin(
     include_held_ground: bool = False,
 ) -> tuple[list[str], str]:
     """Verify bundle-dir/pin using the standard server, client-baseline, or held-ground order."""
-    pin_order = _select_pin_order(
-        include_client=include_client, include_held_ground=include_held_ground, include_graphics=False
+    flags = ClientPinFlags(
+        include_client=include_client,
+        bridge_enabled=include_client,
+        hg_enabled=include_held_ground,
     )
-    return verify_pin_with_order(bundle_dir, expected_run_id, expected_archive, pin_order)
+    return verify_pin_with_flags(bundle_dir, expected_run_id, expected_archive, flags)
 
 
 def _mutate_line(text: str, key: str, mode: str) -> str:
@@ -1630,6 +1663,25 @@ class _ClientSubCtx:
     self_test: bool
 
 
+def _check_client_gfx_light_slice(off_vals: dict[str, int], rep: SpecReport) -> None:
+    amb = off_vals.get("off_cb_ambient")
+    wet = off_vals.get("off_cb_wet_params")
+    if amb is None or amb + CLIENT_GFX_LIGHT_SLICE_BYTES > CLIENT_GFX_CB_SIZE:
+        rep.errors.append("client_gfx.off_cb_ambient:light_slice_out_of_bounds")
+        return
+    if wet is None or wet + 16 > CLIENT_GFX_CB_SIZE:
+        rep.errors.append("client_gfx.off_cb_wet_params:cb_out_of_bounds")
+    slice_end = amb + CLIENT_GFX_LIGHT_SLICE_BYTES
+    for key, width in (
+        ("off_cb_light0_diff", 16),
+        ("off_cb_sph_all", CLIENT_GFX_SPH_BYTES),
+        ("off_cb_sph_fill", CLIENT_GFX_SPH_BYTES),
+    ):
+        val = off_vals.get(key)
+        if val is None or val < amb or val + width > slice_end:
+            rep.errors.append(f"client_gfx.{key}:outside_backup_light_slice")
+
+
 def _check_client_gfx_scalars(pe: PEImage, kv: dict[str, str], rep: SpecReport) -> None:
     for key in CLIENT_GFX_GLOBALS:
         val = parse_hex(kv[key])
@@ -1637,12 +1689,15 @@ def _check_client_gfx_scalars(pe: PEImage, kv: dict[str, str], rep: SpecReport) 
             rep.errors.append(f"client_gfx.{key}:rva_out_of_bounds")
         else:
             rep.unproven_bounds_only.append(key)
+    off_vals: dict[str, int] = {}
     for key in CLIENT_GFX_OFFSETS:
         val = parse_hex(kv[key])
         if val is None or val > CLIENT_GFX_MAX_OFFSET:
             rep.errors.append(f"client_gfx.{key}:offset_out_of_bounds")
         else:
+            off_vals[key] = val
             rep.unproven_bounds_only.append(key)
+    _check_client_gfx_light_slice(off_vals, rep)
     for key in CLIENT_GFX_DIGESTS:
         if not re.fullmatch(r"[0-9a-f]{32}", kv[key]):
             rep.errors.append(f"client_gfx.{key}:digest_invalid")
@@ -1771,35 +1826,49 @@ def _verify_optional_client_bridge(
     summaries: list[str],
     *,
     self_test: bool = False,
-) -> tuple[list[str], bool, bool]:
+) -> tuple[list[str], ClientPinFlags]:
     if client_bin is None:
-        return [], False, False
+        return [], ClientPinFlags()
     if not client_bin.is_file():
-        return ["client_host:missing_client_bin"], False, False
+        return ["client_host:missing_client_bin"], ClientPinFlags(include_client=True)
     ch_text, ch_err = _read_spec_ascii("client_host.spec", mods / "client_host.spec")
     if ch_err is not None or ch_text is None:
-        return [ch_err or "client_host.spec:read_error"], False, False
+        return [ch_err or "client_host.spec:read_error"], ClientPinFlags(include_client=True)
     ch_order, ch_kv, ch_parse_errs = parse_spec_lines(ch_text)
     if (
         ch_parse_errs
         or tuple(ch_order) not in (CLIENT_HOST_KEYS, CLIENT_HOST_KEYS_WITH_GRAPHICS)
         or not re.fullmatch(r"[0-9a-f]{64}", ch_kv["file_sha256"])
     ):
-        return ["client_host:spec_invalid"], False, False
+        return ["client_host:spec_invalid"], ClientPinFlags(include_client=True)
     try:
         client_pe = PEImage(client_bin, expected_sha256=ch_kv["file_sha256"])
     except (OSError, ValueError):
-        return ["client_host:client_binary_invalid_or_sha256_mismatch"], False, False
+        return ["client_host:client_binary_invalid_or_sha256_mismatch"], ClientPinFlags(include_client=True)
     rch = verify_client_host_spec(client_pe, ch_text, expected_log_only)
     summaries.append(_format_summary("client_host.spec", ch_text, rch))
     extra_errs = run_client_host_self_test(client_pe, ch_text, expected_log_only) if self_test else []
     sub_ctx = _ClientSubCtx(client_pe, mods, rch.log_only, expected_log_only, summaries, self_test)
     sub_errs = _verify_client_sub_specs(sub_ctx, ch_kv)
-    return (
-        [*rch.errors, *extra_errs, *sub_errs],
-        ch_kv["enable_held_ground"] == "1",
-        ch_kv.get("enable_graphics") == "1",
+    pin_flags = ClientPinFlags(
+        include_client=True,
+        bridge_enabled=ch_kv["enable_bridge"] == "1",
+        hg_enabled=ch_kv["enable_held_ground"] == "1",
+        gfx_enabled=ch_kv.get("enable_graphics") == "1",
+        scars_enabled=ch_kv["enable_scars"] == "1",
     )
+    return [*rch.errors, *extra_errs, *sub_errs], pin_flags
+
+
+def _run_pin_check(args: argparse.Namespace, pin_flags: ClientPinFlags, summaries: list[str]) -> list[str]:
+    if not args.check_pin:
+        return []
+    if args.bundle_dir is None:
+        return ["pin:bundle_dir_required"]
+    ep, pin_sha = verify_pin_with_flags(args.bundle_dir, args.expected_run_id, args.expected_archive, pin_flags)
+    if pin_sha:
+        summaries.append(f"pin sha256={pin_sha} status={'PASS' if not ep else 'FAIL'}")
+    return ep
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1838,23 +1907,11 @@ def main(argv: list[str] | None = None) -> int:
         _format_summary("bridge.spec", br_text, rb),
         _format_summary("carryover.spec", co_text, rc),
     ]
-    client_errs, hg_enabled, gfx_enabled = _verify_optional_client_bridge(
+    client_errs, pin_flags = _verify_optional_client_bridge(
         args.client_bin, mods, args.expected_log_only, summaries, self_test=args.self_test
     )
     all_errors.extend(client_errs)
-
-    if args.check_pin:
-        if args.bundle_dir is None:
-            all_errors.append("pin:bundle_dir_required")
-        else:
-            pin_order = _select_pin_order(
-                include_client=args.client_bin is not None,
-                include_held_ground=hg_enabled,
-                include_graphics=gfx_enabled,
-            )
-            ep, pin_sha = verify_pin_with_order(args.bundle_dir, args.expected_run_id, args.expected_archive, pin_order)
-            all_errors.extend(ep)
-            summaries.append(f"pin sha256={pin_sha} status={'PASS' if not ep else 'FAIL'}")
+    all_errors.extend(_run_pin_check(args, pin_flags, summaries))
 
     if args.self_test:
         est = run_self_test(pe, co_text, args.expected_carryover_schema, args.expected_log_only)

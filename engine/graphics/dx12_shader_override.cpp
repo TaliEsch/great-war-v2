@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "step.hpp"
+
 namespace tgwv2::gfx {
 namespace {
 
@@ -9,7 +11,7 @@ constexpr std::size_t kDxbcMinBytes = 32U;
 constexpr std::array<unsigned char, 4> kDxbcMagic = {'D', 'X', 'B', 'C'};
 
 bool valid_dxbc_header(const d3d12::ShaderBytecode& ps) {
-    if (ps.bytecode == nullptr || ps.length < kDxbcMinBytes) {
+    if (ps.bytecode == nullptr || ps.length < kDxbcMinBytes || !readable_range(ps.bytecode, kDxbcMinBytes)) {
         return false;
     }
     return std::memcmp(ps.bytecode, kDxbcMagic.data(), kDxbcMagic.size()) == 0;
@@ -29,6 +31,15 @@ void PsoOverrideTable::configure(OverrideSlot slot, const std::array<unsigned ch
         .stock_md5 = stock_md5,
         .replacement = replacement,
     };
+}
+
+bool PsoOverrideTable::has_active_override() const {
+    for (std::size_t i = 1U; i < slots_.size(); ++i) {
+        if (slots_[i].configured && slots_[i].last_enabled) {
+            return true;
+        }
+    }
+    return false;
 }
 
 OverrideSlot PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {

@@ -84,8 +84,8 @@ void set_hook_err(HookErr* out, HookErr err) {
 bool valid_client_host(const ClientHostApi* host) {
     return host != nullptr && host->abi == kClientHostAbi && host->size >= sizeof(ClientHostApi) &&
            host->revision != nullptr && kRevision == host->revision && host->image_base != nullptr &&
-           host->image_size != 0UL && host->install_hook != nullptr && host->read_spec_key != nullptr &&
-           host->write_log != nullptr;
+           host->image_size != 0UL && host->install_hook != nullptr && host->verify_prologue != nullptr &&
+           host->read_spec_key != nullptr && host->write_log != nullptr && host->workshop_ext == nullptr;
 }
 
 bool is_dx12_live(const GraphicsState& st) {
@@ -477,6 +477,7 @@ void on_dx12_resize_post(GraphicsState& st, const ResizeResult& res) {
     }
     d3d12::ComObject* queue = nullptr;
     if (res.ok != 0U && read_global(st, GlobalId::kCmdQueue, queue) && queue != nullptr) {
+        st.timer.release();
         static_cast<void>(st.timer.init(device, queue));
     }
 }
@@ -523,12 +524,10 @@ std::uint8_t __fastcall detour_h02_resize(void* self, std::uint32_t width, std::
     using OrigFn = std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, Args...);
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<OrigFn>(st, HookId::kH02ResizeBuffers);
-    if (!is_dx12_live(st)) {
-        return orig != nullptr ? orig(self, width, height, rest...) : 0U;
-    }
-    st.timer.release();
     const std::uint8_t ok = orig != nullptr ? orig(self, width, height, rest...) : 0U;
-    on_dx12_resize_post(st, {.width = width, .height = height, .ok = ok});
+    if (is_dx12_live(st)) {
+        on_dx12_resize_post(st, {.width = width, .height = height, .ok = ok});
+    }
     return ok;
 }
 
@@ -582,7 +581,7 @@ void __fastcall detour_h05_perframe_cb() {
     }
     unsigned char* cb_ptr = nullptr;
     const bool has_cb = read_global(st, GlobalId::kPerFrameCb, cb_ptr) && cb_ptr != nullptr &&
-                        readable_range(cb_ptr, kPerFrameCbGuardSize);
+                        writable_range(cb_ptr, kPerFrameCbGuardSize);
     const LightWbOffsets offs = build_light_wb_offsets(st.spec);
     LightWbBackup backup{};
     const bool prepared = has_cb && prepare_perframe_light_wb(cb_ptr, offs, consume_light_wb_cfg(st), backup);
@@ -598,7 +597,8 @@ void __fastcall detour_h05_perframe_cb() {
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
-    if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr) {
+    if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr ||
+        (!st.active_enabled && !st.pso_override.has_active_override())) {
         if (orig != nullptr) {
             orig(ctx);
         }
@@ -610,7 +610,8 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
     };
     auto* ctx_bytes = static_cast<unsigned char*>(ctx);
     PsoSwapGuard guard{};
-    if (readable_range(ctx_bytes, pso_offs.off_ps + sizeof(d3d12::ShaderBytecode))) {
+    if (writable_range(ctx_bytes + pso_offs.off_dirty, 1U) &&
+        writable_range(ctx_bytes + pso_offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
         guard = st.pso_override.begin_apply_pso(ctx_bytes, pso_offs, st.active_enabled);
     }
     if (orig != nullptr) {
@@ -661,12 +662,11 @@ bool preflight_all_hooks(const ClientHostApi& host, const ClientGraphicsSpec& sp
     out_err = HookErr::kNone;
     for (std::size_t i = 0; i < static_cast<std::size_t>(HookId::kCount); ++i) {
         const auto& hs = spec.hooks[i];
-        const unsigned char* target = host.image_base + hs.rva;
-        if (!readable_range(target, hs.prologue_len)) {
+        if (hs.rva >= host.image_size || hs.prologue_len > host.image_size - hs.rva) {
             out_err = HookErr::kBounds;
             return false;
         }
-        if (std::memcmp(target, hs.prologue.data(), hs.prologue_len) != 0) {
+        if (!host.verify_prologue(hs.rva, hs.prologue.data(), hs.prologue_len)) {
             out_err = HookErr::kPrologueMismatch;
             return false;
         }

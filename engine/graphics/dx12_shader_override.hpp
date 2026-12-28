@@ -38,6 +38,7 @@ class PsoOverrideTable {
   public:
     void configure(OverrideSlot slot, const std::array<unsigned char, kDxbcDigestLen>& stock_md5,
                    EmbeddedDxbc replacement);
+    [[nodiscard]] bool has_active_override() const;
     [[nodiscard]] OverrideSlot match_ps(const d3d12::ShaderBytecode& ps) const;
     PsoSwapGuard begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, bool master_enabled);
     static void end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard);

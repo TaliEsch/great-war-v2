@@ -60,6 +60,8 @@ struct FakeD3d12Env {
     std::uint32_t latch_clears = 0U;
     std::uint32_t fence_signals = 0U;
     std::uint32_t sampler_writes = 0U;
+    std::uint32_t timer_releases = 0U;
+    std::uint32_t orig_h02_saw_releases = 0U;
     float last_uploaded_sun_r = 0.0F;
     float last_uploaded_sun_b = 0.0F;
     float last_uploaded_sh1_r = 0.0F;
@@ -97,7 +99,11 @@ template <typename First, typename... Rest> void** last_out_ptr(First /*ignored*
     return last_out_ptr(rest...);
 }
 
-ULONG WINAPI fake_release(const ComObject* /*obj*/) {
+ULONG WINAPI fake_release(const ComObject* obj) {
+    auto& env = fake_env();
+    if (obj == &env.query_heap || obj == &env.readback) {
+        env.timer_releases += 1U;
+    }
     return 0UL;
 }
 
@@ -192,6 +198,8 @@ template <typename... Args> std::uint8_t __fastcall orig_h01(Args... /*args*/) {
 }
 
 template <typename... Args> std::uint8_t __fastcall orig_h02(Args... /*args*/) {
+    auto& env = fake_env();
+    env.orig_h02_saw_releases = env.timer_releases;
     return 1U;
 }
 
@@ -231,8 +239,12 @@ bool write_fake_log(const char* data, DWORD len) {
     return true;
 }
 
-bool fake_verify_prologue(unsigned long /*rva*/, const unsigned char* /*expected*/, unsigned long /*len*/) {
-    return true;
+bool fake_verify_prologue(unsigned long rva, const unsigned char* expected, unsigned long len) {
+    const auto& env = fake_env();
+    if (expected == nullptr || len == 0UL || rva >= env.image.size() || len > env.image.size() - rva) {
+        return false;
+    }
+    return std::memcmp(env.image.data() + rva, expected, len) == 0;
 }
 
 void clear_fake_latch() {
@@ -507,6 +519,26 @@ bool check_on_state() {
     return true;
 }
 
+bool check_h02_resize_order() {
+    auto& env = fake_env();
+    auto* const h02 = reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t,
+                                                                 std::uint64_t, std::uint64_t)>(env.detours[1]);
+    // 0x0 minimize resize must NOT release in-flight timer resources.
+    env.timer_releases = 0U;
+    if (h02(nullptr, 0U, 0U, 0ULL, 0ULL, 0ULL) != 1U || env.timer_releases != 0U) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: H02 0x0 resize released timer (%u)\n", env.timer_releases));
+        return false;
+    }
+    // Non-zero resize must NOT release timer BEFORE orig drains the GPU, and MUST re-init AFTER orig succeeds.
+    if (h02(nullptr, 1280U, 720U, 0ULL, 0ULL, 0ULL) != 1U || env.orig_h02_saw_releases != 0U ||
+        env.timer_releases == 0U) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: H02 resize order (before=%u after=%u)\n",
+                                       env.orig_h02_saw_releases, env.timer_releases));
+        return false;
+    }
+    return true;
+}
+
 bool check_off_restore_and_fault() {
     auto& env = fake_env();
     env.bridge.master_enabled.store(0U);
@@ -518,10 +550,7 @@ bool check_off_restore_and_fault() {
         static_cast<void>(std::fprintf(stderr, "FAIL: OFF restore check failed\n"));
         return false;
     }
-    auto* const h02 = reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t,
-                                                                 std::uint64_t, std::uint64_t)>(env.detours[1]);
-    if (h02(nullptr, 0U, 0U, 0ULL, 0ULL, 0ULL) != 1U || h02(nullptr, 1280U, 720U, 0ULL, 0ULL, 0ULL) != 1U) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: H02 resize guard failed\n"));
+    if (!check_h02_resize_order()) {
         return false;
     }
     env.bridge.master_enabled.store(1U);

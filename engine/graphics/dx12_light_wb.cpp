@@ -157,13 +157,41 @@ void mark_dirty_if_valid(unsigned char* cb_bytes, unsigned long off_dirty) {
     }
 }
 
+struct ByteSlice {
+    unsigned long start = 0UL;
+    unsigned long end = 0UL;
+};
+
+struct FieldSpan {
+    unsigned long off = 0UL;
+    unsigned long bytes = 0UL;
+};
+
+bool slice_contains(ByteSlice slice, FieldSpan field) {
+    return field.off >= slice.start && field.bytes <= slice.end - slice.start && field.off <= slice.end - field.bytes;
+}
+
+bool offsets_within_backup_slice(const LightWbOffsets& offs) {
+    if (offs.cb_ambient > kPerFrameCbSize || kLightSliceBytes > kPerFrameCbSize - offs.cb_ambient ||
+        offs.cb_wet_params > kPerFrameCbSize || 16UL > kPerFrameCbSize - offs.cb_wet_params) {
+        return false;
+    }
+    const ByteSlice slice{
+        .start = offs.cb_ambient,
+        .end = offs.cb_ambient + static_cast<unsigned long>(kLightSliceBytes),
+    };
+    constexpr unsigned long kSphBytes = static_cast<unsigned long>(kSphBands) * 16UL;
+    return slice_contains(slice, {.off = offs.cb_light0_diff, .bytes = 16UL}) &&
+           slice_contains(slice, {.off = offs.cb_sph_all, .bytes = kSphBytes}) &&
+           slice_contains(slice, {.off = offs.cb_sph_fill, .bytes = kSphBytes});
+}
+
 } // namespace
 
 bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, const LightWbConfig& cfg,
                                LightWbBackup& backup) {
     backup = {};
-    if (cb_bytes == nullptr || offs.cb_ambient + kLightSliceBytes > kPerFrameCbSize ||
-        offs.cb_wet_params + 16UL > kPerFrameCbSize) {
+    if (cb_bytes == nullptr || !offsets_within_backup_slice(offs)) {
         return false;
     }
     if (cfg.force_dirty) {

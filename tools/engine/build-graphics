@@ -16,7 +16,10 @@ dest=""
 for arg in "$@"; do
     case "$arg" in
         --live) live_mode=1 ;;
-        --trial-vk=0x[0-9a-fA-F]*) trial_vk=${arg#--trial-vk=} ;;
+        --trial-vk=*)
+            trial_vk=${arg#--trial-vk=}
+            [[ $trial_vk =~ ^0x[0-9a-f]{1,2}$ ]] && (( 16#${trial_vk#0x} <= 0xfe )) ||
+                fail "invalid --trial-vk (expected lowercase 0x0..0xfe): $trial_vk" ;;
         --*) fail "unknown option: $arg" ;;
         *)
             [[ -z $dest ]] || fail "unexpected extra argument: $arg"

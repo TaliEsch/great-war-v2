@@ -911,8 +911,25 @@ class SpecCheckTests(unittest.TestCase):
             lines.extend([f"{name}_rva={hex(rva)}", f"{name}_patch_len=5", f"{name}_prologue={pro.hex()}"])
         for i, key in enumerate(speccheck.CLIENT_GFX_GLOBALS):
             lines.append(f"{key}={hex(0x2000 + i * 8)}")
-        for i, key in enumerate(speccheck.CLIENT_GFX_OFFSETS):
-            lines.append(f"{key}={hex(i * 16)}")
+        valid_offs = {
+            "off_rt_resource": "0xa0",
+            "off_rt_format": "0x144",
+            "off_rt_state": "0x15c",
+            "off_ctx_pso_dirty": "0x1",
+            "off_ctx_pso_ps": "0x20",
+            "off_ctx_sampler_dev": "0x12d8",
+            "off_ctx_sampler_cpu": "0x1300",
+            "off_ctx_sampler_gpu": "0x1308",
+            "off_cb_ambient": "0x20",
+            "off_cb_light0_diff": "0x40",
+            "off_cb_sph_all": "0x60",
+            "off_cb_sph_fill": "0xf0",
+            "off_cb_day_night": "0x200",
+            "off_cb_wet_params": "0x370",
+            "off_cb_dirty": "0x398",
+        }
+        for key in speccheck.CLIENT_GFX_OFFSETS:
+            lines.append(f"{key}={valid_offs[key]}")
         lines.append("tonemap_ps_md5=" + "a0" * 16)
         lines.append("tempchromaluma_ps_md5=" + "31" * 16)
         gfx_text = "\n".join(lines) + "\n"
@@ -926,6 +943,68 @@ class SpecCheckTests(unittest.TestCase):
             "client_gfx.tonemap_ps_md5:digest_invalid",
             speccheck.verify_client_graphics_spec(pe, bad_digest, 1).errors,
         )
+        bad_slice = gfx_text.replace("off_cb_sph_fill=0xf0", "off_cb_sph_fill=0x100")
+        self.assertIn(
+            "client_gfx.off_cb_sph_fill:outside_backup_light_slice",
+            speccheck.verify_client_graphics_spec(pe, bad_slice, 1).errors,
+        )
+
+    def test_client_graphics_pin_order_and_unsupported_combinations(self) -> None:
+        # Valid canonical combinations select exact pin orders; unsupported combinations fail closed.
+        self.assertEqual(
+            speccheck.select_pin_order(speccheck.ClientPinFlags()),
+            (speccheck.STEP4_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(speccheck.ClientPinFlags(include_client=True, bridge_enabled=True)),
+            (speccheck.CLIENT_BASELINE_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(
+                speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, hg_enabled=True)
+            ),
+            (speccheck.CLIENT_HELD_GROUND_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(speccheck.ClientPinFlags(include_client=True, gfx_enabled=True)),
+            (speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER, None),
+        )
+        for bad_flags in (
+            speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, gfx_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, hg_enabled=True, gfx_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, hg_enabled=True, gfx_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, hg_enabled=True),
+            speccheck.ClientPinFlags(include_client=True, scars_enabled=True),
+            speccheck.ClientPinFlags(include_client=True),
+        ):
+            order, err = speccheck.select_pin_order(bad_flags)
+            self.assertIsNone(order)
+            self.assertEqual(err, "pin:unsupported_client_slot_combination")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "bundle"
+            (bundle / "tgwv2_modules").mkdir(parents=True)
+            for rel in speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER:
+                fp = bundle / rel
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                fp.write_bytes(f"synthetic-gfx:{rel}\n".encode("ascii"))
+            pin_lines = ["P243a " + ("0" * 64)]
+            for rel in speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER:
+                dig = hashlib.sha256((bundle / rel).read_bytes()).hexdigest()
+                pin_lines.append(f"{dig}  {rel}")
+            pin_path = bundle / "pin"
+            pin_path.write_bytes(("\n".join(pin_lines) + "\n").encode("ascii"))
+            pin_path.chmod(0o400)
+
+            gfx_flags = speccheck.ClientPinFlags(include_client=True, gfx_enabled=True)
+            errs11, _ = speccheck.verify_pin_with_flags(bundle, "P243a", "0" * 64, gfx_flags)
+            self.assertEqual(errs11, [])
+            combo_flags = speccheck.ClientPinFlags(include_client=True, hg_enabled=True, gfx_enabled=True)
+            errs_combo, _ = speccheck.verify_pin_with_flags(bundle, "P243a", "0" * 64, combo_flags)
+            self.assertEqual(errs_combo, ["pin:unsupported_client_slot_combination"])
+            (bundle / "tgwv2_modules/TGWV2_ClientGraphics.dll").write_bytes(b"tampered\n")
+            errs_bad, _ = speccheck.verify_pin_with_flags(bundle, "P243a", "0" * 64, gfx_flags)
+            self.assertIn("pin:tgwv2_modules/TGWV2_ClientGraphics.dll:sha256_mismatch", errs_bad)
 
     def test_committed_client_graphics_spec_keys(self) -> None:
         spec_path = speccheck.DEFAULT_SPEC_DIR / "client_graphics.spec"

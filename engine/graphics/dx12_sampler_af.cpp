@@ -54,16 +54,18 @@ bool SamplerAfController::set_anisotropic_16x(const SamplerLiveContext& ctx, boo
     if (active_16x_ == enable_16x) {
         return true;
     }
+    // Pre-validate every wrap-aniso slot handle before draining the GPU or mutating descriptors.
+    for (const std::size_t slot : kWrapAnisoSlots) {
+        if (ctx.slot_gpu_handles[slot] < ctx.heap_gpu_start) {
+            return false;
+        }
+    }
     // Drain GPU before rewriting live shader-visible sampler descriptors (D3D12 spec requirement).
     if (!flush_gpu_queue(ctx.device, ctx.cmd_queue)) {
         return false;
     }
     for (const std::size_t slot : kWrapAnisoSlots) {
-        const std::uint64_t gpu_h = ctx.slot_gpu_handles[slot];
-        if (gpu_h < ctx.heap_gpu_start) {
-            return false;
-        }
-        const std::uint64_t delta = gpu_h - ctx.heap_gpu_start;
+        const std::uint64_t delta = ctx.slot_gpu_handles[slot] - ctx.heap_gpu_start;
         const d3d12::CpuDescriptorHandle cpu_h{.ptr = static_cast<std::size_t>(ctx.heap_cpu_start + delta)};
         d3d12::SamplerDesc desc = stock_[slot];
         if (enable_16x) {
