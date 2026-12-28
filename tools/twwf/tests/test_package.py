@@ -3782,9 +3782,26 @@ class SpecialistAudioTest(unittest.TestCase):
             bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)
 
     def test_scars_look_test_payload_and_xml_validation(self):
-        with daily_workspace() as (rev, _), tempfile.TemporaryDirectory() as tmp:
+        silent_pers = (
+            b"<AI_Personalities>"
+            b"<AIPersonalityTypeClass name='Balanced'>"
+            b"<LuaFilename>lua\\AI\\V2_TESTSilent.lua</LuaFilename>"
+            b"<AvailableInSkirmish>True</AvailableInSkirmish>"
+            b"</AIPersonalityTypeClass>"
+            b"<AIPersonalityTypeClass name='BalancedStrategic'>"
+            b"<LuaFilename>lua\\AI\\TGWStrategicAI.lua</LuaFilename>"
+            b"<AvailableInSkirmish>False</AvailableInSkirmish>"
+            b"</AIPersonalityTypeClass>"
+            b"</AI_Personalities>"
+        )
+        with (
+            daily_workspace() as (rev, _),
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(package, "_personalities", return_value=silent_pers) as pers_mock,
+        ):
             bellicourt = self._bellicourt_fixture()
             files = scars_look_test.payload(rev, bellicourt)
+            pers_mock.assert_called_once_with(silent=True)
             self.assertEqual(tuple(sorted(files)), scars_look_test.EXPECTED_FILES)
             bellicourt_grid_test.verify_unchanged_base(files, bellicourt, scars_look_test.EXPECTED_FILES)
             cfg = ET.fromstring(files[package.CONFIG])
@@ -3794,13 +3811,24 @@ class SpecialistAudioTest(unittest.TestCase):
             )
             self.assertEqual(
                 [e.text for e in cfg.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")],
-                ["V2_TESTScarsEffects.xml", "V2_TESTScarsObjects.xml"],
+                ["V2_TESTScarsEffects.xml", "V2_TESTScarsObjects.xml", "V2_TankArmorSupport.xml"],
             )
             self.assertIsNone(cfg.find("ModConfig/AdditionalEffectClassesXMLFiles"))
             self.assertEqual(
                 ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
                 r"lua\MapScripts\V2_TESTScarsLook.lua",
             )
+            pers = ET.fromstring(files[player_front.TACTICAL_AI_XML])
+            self.assertEqual(
+                pers.findtext("AIPersonalityTypeClass[@name='Balanced']/LuaFilename"),
+                r"lua\AI\V2_BestAI_Tactical.lua",
+            )
+            self.assertEqual(
+                pers.findtext("AIPersonalityTypeClass[@name='BalancedStrategic']/LuaFilename"),
+                r"lua\AI\TGWStrategicAI.lua",
+            )
+            self.assertEqual(files[player_front.TANK_ARMOR_SUPPORT], stock_fixes.tank_armor_support_xml())
+            self.assertFalse(any("Strategic" in k or "ModSettings" in k or "ott_" in k.lower() for k in files))
             meta = ET.fromstring(files[package.META]).find("ModInfo")
             self.assertEqual(meta.findtext("Name"), "V2_TEST scars-look")
             self.assertEqual(meta.findtext("VersionLow"), "1")
@@ -3813,6 +3841,11 @@ class SpecialistAudioTest(unittest.TestCase):
             root = Path(tmp) / "V2"
             stage(root, files)
             game_data.check_xml(root, None)
+            scars_look_test.rehearse_tactical_ai(root, None)
+            # Negative dependency rehearsal: removing V2/Core.lua must fail hard, never silently fall back.
+            (root / (package.LUA + "V2/Core.lua")).unlink()
+            with self.assertRaises(subprocess.CalledProcessError):
+                scars_look_test.rehearse_tactical_ai(root, None)
 
 
 class TankArmorSupportTest(unittest.TestCase):

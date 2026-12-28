@@ -94,8 +94,9 @@ def _verify_unchanged_bellicourt(files, bellicourt):
     verify_unchanged_base(files, bellicourt, EXPECTED_FILES)
 
 
-def build_bellicourt_kit(guide, slug, payload_fn, expected_files, scripts):
+def build_bellicourt_kit(meta, payload_fn, expected_files, scripts, extra_exercise=None):
     """Seal and validate a Bellicourt-based TEST archive from one clean commit."""
+    guide, slug = meta
     helper, test_lua = scripts
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
@@ -109,9 +110,11 @@ def build_bellicourt_kit(guide, slug, payload_fn, expected_files, scripts):
     def exercise(root):
         verify_unchanged_base(pkg.readback(root), bellicourt, expected_files)
         game_data.check_xml(root, stock)
-        lua, _ = pilot.replay_inputs(root, stock)
+        lua, paths = pilot.replay_inputs(root, stock)
         script = root / march.SCRIPTS / helper
         subprocess.run([lua, test_lua, str(script)], cwd=pkg.ROOT, check=True)
+        if extra_exercise is not None:
+            extra_exercise(root, stock, lua, paths)
 
     return pkg._test_archive(rev, out, files, slug, exercise)
 
@@ -119,8 +122,7 @@ def build_bellicourt_kit(guide, slug, payload_fn, expected_files, scripts):
 def build():
     """Seal V2-TEST-hg-grid-<rev>.zip from one clean commit. No install or launch."""
     return build_bellicourt_kit(
-        GUIDE,
-        "hg-grid",
+        (GUIDE, "hg-grid"),
         payload,
         EXPECTED_FILES,
         (HELPER, "tools/lua/test_bellicourt_grid_kit.lua"),
