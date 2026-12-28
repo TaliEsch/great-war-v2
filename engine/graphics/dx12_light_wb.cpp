@@ -1,7 +1,7 @@
 #include "graphics/dx12_light_wb.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include <bit>
 #include <cstring>
 
 namespace tgwv2::gfx {
@@ -33,12 +33,16 @@ float smoothstep01(float edge0, float edge1, float x) {
     return (t * t) * (3.0F - (2.0F * t));
 }
 
+bool finite_f32(float x) {
+    return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
+}
+
 bool read_vec4(const unsigned char* base, unsigned long off, std::array<float, 4>& out) {
     if (base == nullptr || off > kPerFrameCbSize || sizeof(out) > kPerFrameCbSize - off) {
         return false;
     }
     std::memcpy(out.data(), base + off, sizeof(out));
-    return std::isfinite(out[0]) && std::isfinite(out[1]) && std::isfinite(out[2]) && std::isfinite(out[3]);
+    return finite_f32(out[0]) && finite_f32(out[1]) && finite_f32(out[2]) && finite_f32(out[3]);
 }
 
 void write_vec4(unsigned char* base, unsigned long off, const std::array<float, 4>& val) {
@@ -104,7 +108,7 @@ bool neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float 
 
 float compute_mood_strength(const MoodParams& mood) {
     const float day_weight = smoothstep01(0.25F, 0.75F, mood.day_night[0]);
-    const int wet_mode = static_cast<int>(std::lround(mood.wet[0]));
+    const int wet_mode = mood.wet[0] >= 0.0F ? static_cast<int>(mood.wet[0] + 0.5F) : 0;
     const float weather_weight = (wet_mode == 1 || wet_mode == 2) ? 0.35F : 1.0F;
     return day_weight * weather_weight;
 }

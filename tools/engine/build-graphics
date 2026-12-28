@@ -68,6 +68,9 @@ EOF
 git archive "$revision" -- \
     engine/entry.cpp \
     engine/bridge_spec.hpp \
+    engine/carryover_spec.hpp \
+    engine/client_host_spec.hpp \
+    engine/maps.hpp \
     engine/pin.hpp \
     engine/spec.hpp \
     engine/step.hpp \
