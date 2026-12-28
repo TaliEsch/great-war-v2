@@ -35,16 +35,7 @@ using EndFrameFn = void(__fastcall*)(void* self);
 using PerFrameCbFn = void(__fastcall*)();
 using ApplyPsoFn = void(__fastcall*)(void* ctx);
 using PageFlipFn = void(__fastcall*)(void* self, std::uint8_t do_present);
-using GetKeyStateFn = SHORT(WINAPI*)(int vkey);
 using GetAsyncKeyStateFn = SHORT(WINAPI*)(int vkey);
-
-constexpr unsigned long kVkCapital = 0x14UL;
-constexpr unsigned long kVkNumLock = 0x90UL;
-constexpr unsigned long kVkScroll = 0x91UL;
-
-bool is_lock_key(unsigned long vk) {
-    return vk == kVkScroll || vk == kVkNumLock || vk == kVkCapital;
-}
 
 struct GraphicsState {
     std::atomic<bool> armed{false};
@@ -58,11 +49,10 @@ struct GraphicsState {
     SamplerAfController sampler_af{};
     PsoOverrideTable pso_override{};
     std::array<void*, static_cast<std::size_t>(HookId::kCount)> trampolines{};
-    GetKeyStateFn get_key_state = nullptr;
     GetAsyncKeyStateFn get_async_key_state = nullptr;
     bool key_fn_resolved = false;
     bool toggle_baseline_ready = false;
-    bool prev_toggle_bit = false;
+    bool prev_key_down = false;
     std::uint32_t toggle_cooldown = 0U;
     bool trial_enabled = false;
     bool active_enabled = false;
@@ -259,15 +249,11 @@ void resolve_key_fn(GraphicsState& st) {
         return;
     }
     st.key_fn_resolved = true;
-    const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
     if (user32 == nullptr) {
         return;
     }
-    const FARPROC ks = GetProcAddress(user32, "GetKeyState");
-    if (ks != nullptr) {
-        std::memcpy(static_cast<void*>(&st.get_key_state), static_cast<const void*>(&ks), sizeof(st.get_key_state));
-    }
-    const FARPROC aks = GetProcAddress(user32, "GetAsyncKeyState");
+    FARPROC aks = GetProcAddress(user32, "GetAsyncKeyState");
     if (aks != nullptr) {
         std::memcpy(static_cast<void*>(&st.get_async_key_state), static_cast<const void*>(&aks),
                     sizeof(st.get_async_key_state));
@@ -279,20 +265,18 @@ bool poll_trial_toggle_edge(GraphicsState& st) {
         return false;
     }
     resolve_key_fn(st);
-    const int vk = static_cast<int>(st.spec.trial_toggle_vk);
-    bool lock_flipped = false;
-    bool async_pressed = false;
-    if (is_lock_key(st.spec.trial_toggle_vk) && st.get_key_state != nullptr) {
-        const bool toggled = (static_cast<unsigned short>(st.get_key_state(vk)) & 0x0001U) != 0U;
-        if (st.toggle_baseline_ready && toggled != st.prev_toggle_bit) {
-            lock_flipped = true;
-        }
-        st.prev_toggle_bit = toggled;
+    if (st.get_async_key_state == nullptr) {
+        return false;
     }
-    if (st.get_async_key_state != nullptr) {
-        const unsigned short bits = static_cast<unsigned short>(st.get_async_key_state(vk));
-        async_pressed = st.toggle_baseline_ready && ((bits & 0x0001U) != 0U);
-    }
+    // Use thread-independent GetAsyncKeyState: bit 0 catches sub-frame xdotool taps
+    // without relying on X11 lock modifiers or a message loop on the render thread;
+    // rising edge of bit 15 covers held presses; 10-frame cooldown collapses both to 1 edge.
+    const unsigned short bits =
+        static_cast<unsigned short>(st.get_async_key_state(static_cast<int>(st.spec.trial_toggle_vk)));
+    const bool down = (bits & 0x8000U) != 0U;
+    const bool pressed_since = (bits & 0x0001U) != 0U;
+    const bool rising_edge = down && !st.prev_key_down;
+    st.prev_key_down = down;
     if (!st.toggle_baseline_ready) {
         st.toggle_baseline_ready = true;
         return false;
@@ -301,7 +285,7 @@ bool poll_trial_toggle_edge(GraphicsState& st) {
         st.toggle_cooldown -= 1U;
         return false;
     }
-    if (lock_flipped || async_pressed) {
+    if (pressed_since || rising_edge) {
         st.toggle_cooldown = kToggleDebounceFrames;
         return true;
     }

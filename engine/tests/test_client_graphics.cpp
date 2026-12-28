@@ -538,7 +538,7 @@ int main(int argc, const char* const* argv) {
         return 2;
     }
     init_fake_image_and_state();
-    const HMODULE mod = LoadLibraryA(argv[1]);
+    HMODULE mod = LoadLibraryA(argv[1]);
     if (mod == nullptr) {
         std::fprintf(stderr, "FAIL: LoadLibraryA(%s) failed\n", argv[1]);
         return 1;
