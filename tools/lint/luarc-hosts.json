@@ -294,6 +294,23 @@
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
+    "scarslook": {
+        "require": "fun(name: 'MapScripts.V2_BELLICOURT_00'): any",
+        "V2Engine": "{Log?: (fun(level: 'INFO', text: string): boolean?), On_Before_Cache_Tactical?: (fun(callback: function): boolean?, string?)}?",
+        "GamePhaseStarted_Handler": "fun(data: table, ...: any): ...",
+        "MapData": "{SideAInfo?: {PlayerRef?: userdata, TeamRef?: integer, FactionRef?: string}, SideBInfo?: {PlayerRef?: userdata, TeamRef?: integer, FactionRef?: string}}?",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Instance_Name": "fun(): string",
+        "Get_Object_X": "fun(obj: userdata): number?",
+        "Get_Object_Y": "fun(obj: userdata): number?",
+        "Register_Global_Signal": "fun(kind: 'ServerObjectCreationEvent'|'ObjectKilled', fn: function): userdata?",
+        "Create_Timer": "fun(): userdata",
+        "Start_Timer": "fun(timer: userdata, repeat_flag: boolean, seconds: number, fn: function)",
+        "Stop_Timer": "fun(timer: userdata)",
+        "Is_Timer_Active": "fun(timer: userdata): boolean",
+        "PGGame": "{Get_Object_Type_Name: (fun(obj: userdata): string?)}",
+        "PGServer": "{Console_Log?: (fun(text: string)), Create_Object: (fun(owner: userdata, kind: string, x: number, y: number, angle: number, population: false): userdata?)}"
+    },
     "hggrid": {
         "require": "fun(name: 'MapScripts.V2_BELLICOURT_00'): any",
         "V2Engine": "{Log?: (fun(level: 'INFO', text: string): boolean?), Clear_Work_Veto_Circles?: (fun(): boolean?, string?), Add_Work_Veto_Circle?: (fun(x: number, y: number, radius: number, mask?: integer): boolean?, integer|string?), Check_Structure_Placement?: (fun(name: string, player: integer, x: number, y: number, angle: number): boolean?, string?, integer?), On_Before_Cache_Tactical?: (fun(callback: function): boolean?, string?)}?",
