@@ -363,6 +363,22 @@ files['tools/lua/V2_TESTMarch.lua'] = {
                               'Get_Current_Front_Battle_Count'}}}
 }
 local hg_test_side = {fields = {'PlayerRef','TeamRef','FactionRef'}}
+files['tools/lua/V2_TESTBellicourtGrid.lua'] = {
+    globals = {'GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {'require',
+        MapData = {fields = {SideAInfo = hg_test_side, SideBInfo = hg_test_side}},
+        'Get_Is_Campaign','Get_Instance_Name','Is_Player_Human','Get_Object_By_Name','Is_Object_Valid',
+        'Get_Object_ID','Get_Object_Name','Get_Capture_Point_Owning_Team',
+        'Get_Object_X','Get_Object_Y','Register_Global_Signal',
+        'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active',
+        V2Engine = {fields = {'Log','Clear_Work_Veto_Circles','Add_Work_Veto_Circle',
+                              'Check_Structure_Placement','On_Before_Cache_Tactical'}},
+        PGGame = {fields = {'Get_Terrain_Region_Name','Get_Terrain_Region_Bits_At_Location',
+                            'Get_Player_Currency','Get_Object_Type_Name','Is_Object_In_State',
+                            'Get_Object_Owner_Player','Create_ObjectSet',
+                            'Collect_Objects_By_Classification','ObjectSet_Values'}},
+        PGServer = {fields = {'Add_Object_State','Remove_Object_State'}}}
+}
 files['tools/lua/V2_TESTHeldGround.lua'] = {
     globals = {'GamePhaseStarted_Handler','MainObjectiveTimerComplete','SetObjectiveText'},
     read_globals = {'require', PG = {fields = {'IsLoad'}},
@@ -564,7 +580,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

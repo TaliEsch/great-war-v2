@@ -7,11 +7,28 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from tools.twwf import ai_cheats, breach, game_data, held_ground_test
-from tools.twwf import package as pkg
+from tools.twwf import (
+    ai_cheats,
+    bellicourt_grid_test,
+    breach,
+    game_data,
+    held_ground_test,
+)
+from tools.twwf import (
+    package as pkg,
+)
+
+_MODULE_BUILDERS = {
+    "ai-cheats": ai_cheats.build,
+    "held-ground": held_ground_test.build,
+    "hg-grid": bellicourt_grid_test.build,
+}
 
 
 def _build_standalone(winner, scale):
+    if winner in _MODULE_BUILDERS:
+        pkg.require(scale is None)
+        return _MODULE_BUILDERS[winner]()
     if winner == "layers":
         pkg.require(scale is None)
         rev = pkg.revision(pkg.LAYERS_GUIDE)
@@ -29,12 +46,6 @@ def _build_standalone(winner, scale):
         src = pkg.WORK / "game/ModTools/src"
         out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
         return pkg.modsettings_archive(rev, out, lambda root: game_data.check_xml(root, src))
-    if winner == "ai-cheats":
-        pkg.require(scale is None)
-        return ai_cheats.build()
-    if winner == "held-ground":
-        pkg.require(scale is None)
-        return held_ground_test.build()
     return None
 
 
@@ -337,6 +348,7 @@ if __name__ == "__main__":
             "modsettings",
             "ai-cheats",
             "held-ground",
+            "hg-grid",
             "entry",
             "route",
             "march",

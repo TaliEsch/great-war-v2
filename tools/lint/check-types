@@ -71,6 +71,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TEST_June_Frame.lua) vm=juneframe ;;
         tools/lua/V2_TESTMarch.lua) vm=marchsetup ;;
         tools/lua/V2_TESTHeldGround.lua) vm=hgsetup ;;
+        tools/lua/V2_TESTBellicourtGrid.lua) vm=hggrid ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
@@ -267,6 +268,7 @@ check victory victory
 check offer map offer
 check marchsetup map load front marchsetup
 check hgsetup map load hgsetup
+check hggrid map hggrid
 check finish map load front finish
 check state map state rows
 check strategic strategic
