@@ -180,6 +180,7 @@ local HOST = {
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
     orig_request_artillery = nil,
+    orig_sort_artillery_targets = nil,
     defense_mgr = nil,
     defense_update_timer = nil,
     in_burst_spawn = false,
@@ -1101,7 +1102,7 @@ function V2_BestAI_ScoutCheck(self, ...)
     return HOST.orig_scout_check(self, ...)
 end
 
----Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1264` (unset global `player` == nil
+---Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1265` (unset global `player` == nil
 ---in `Get_Nearest_Passable_Point` on long deviation approaches). Historical/Tutorial stay stock.
 ---@param self table
 ---@param attack_data table?

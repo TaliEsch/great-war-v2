@@ -1716,16 +1716,6 @@ function M.reinforcements_available(gd, currency)
     return buy_inf + buy_storm
 end
 
-local function director_target_totals(targets)
-    local true_total = 0
-    for i = 1, #targets do
-        local entry = targets[i]
-        true_total = true_total + (type(entry) == 'table' and tonumber(entry.value) or 0)
-    end
-    local first_val = type(targets[1]) == 'table' and tonumber(targets[1].value) or 0
-    return true_total, first_val * #targets
-end
-
 local function count_active_attackers(assets)
     if type(assets) ~= 'table' then
         return 0
@@ -1735,110 +1725,90 @@ local function count_active_attackers(assets)
     return af + rf
 end
 
-local function has_defensive_companies(assets)
-    return type(assets) == 'table'
-        and assets.DefensiveCompanies ~= nil
-        and assets.DefensiveCompanies:Count() > 0
+local function has_count_container(tbl)
+    return type(tbl) == 'table' and type(tbl.Count) == 'function'
 end
 
-local function execute_director_rush(om, gd, targets)
-    local ci = tonumber(gd.CombatIntensity) or 0
-    gd.CombatIntensity = math.min(math.max(math.floor(ci * 0.5), 0), 4)
-    local assets = om.Assets
-    if count_active_attackers(assets) > 0 and type(om.ReturnAttackers) == 'function' then
-        om:ReturnAttackers()
-    end
-    local idx = 0
-    local success = true
-    while has_defensive_companies(assets) and success do
-        idx = idx + 1
-        local pick = targets[((idx - 1) % #targets) + 1]
-        success = om:ManualAttack({
-            AnyInfantryCount = 1,
-            Target = pick and pick.target or nil,
-        })
-    end
-end
-
-local function valid_director_rush_env(game, om)
+local function is_weak_opponent_rush_check(game, om)
     local gd = type(om) == 'table' and om.GameplayData or nil
     if type(gd) ~= 'table' or not gd.IsNotHistorical or gd.DisableAttack then
-        return nil
+        return false
     end
     if
         type(game) ~= 'table'
         or type(game.Get_Player_Currency) ~= 'function'
         or type(game.Get_Player_Population) ~= 'function'
+        or type(om.GetPriorityTargets) ~= 'function'
+        or not has_count_container(gd.EnemyForces)
     then
-        return nil
-    end
-    if
-        type(om.GetPriorityTargets) ~= 'function'
-        or type(gd.EnemyForces) ~= 'table'
-        or type(gd.EnemyForces.Count) ~= 'function'
-    then
-        return nil
-    end
-    return gd
-end
-
-local function director_rush_inputs(game, om)
-    local gd = valid_director_rush_env(game, om)
-    if gd == nil then
-        return nil
+        return false
     end
     local pop = tonumber(game.Get_Player_Population(om.Player)) or 0
     local enemy_fielded = tonumber(gd.EnemyForces:Count()) or 0
     local enemy_reinf = tonumber(gd.EnemyReinforcementCount) or 0
     local enemy_curr = tonumber(game.Get_Player_Currency(gd.HumanPlayer)) or 0
-    local enemy_potential = enemy_fielded + math.min(enemy_reinf, enemy_curr * 0.1)
-    if enemy_potential >= math.ceil(pop * 0.25) then
-        return nil
+    return (enemy_fielded + math.min(enemy_reinf, enemy_curr * 0.1)) < math.ceil(pop * 0.25)
+end
+
+local function average_priority_targets(res)
+    local total = 0
+    for i = 1, #res do
+        local entry = res[i]
+        total = total + (type(entry) == 'table' and tonumber(entry.value) or 0)
     end
-    local targets = om:GetPriorityTargets(false, nil, nil, true)
-    if type(targets) ~= 'table' or #targets == 0 then
-        return nil
+    local out = {}
+    for i = 1, #res do
+        out[i] = res[i]
     end
-    local curr = tonumber(game.Get_Player_Currency(om.Player)) or 0
-    local reinf = type(om.ReinforcementsAvailable) == 'function'
-            and (tonumber(om:ReinforcementsAvailable(curr)) or 0)
-        or M.reinforcements_available(gd, curr)
-    return gd, targets, pop, reinf
+    local first = {}
+    if type(res[1]) == 'table' then
+        for k, v in pairs(res[1]) do
+            first[k] = v
+        end
+    end
+    first.value = total / #res
+    out[1] = first
+    return out
 end
 
 ---Guard stock `OffenseManager.Director` against `OffenseManager.lua:463` (`targets[1].value`
----instead of `targets[i].value` in the weak-opponent rush check), handling both false-positive
----rushes (e.g. `{0, 4, 6}` summing 0 instead of 10) and false-negative rushes (`{4, 0, 0}`).
+---instead of `targets[i].value` in the weak-opponent rush check). Only when the weak-opponent
+---precondition holds, intercepts the first `GetPriorityTargets(false, nil, nil, true)` call
+---(line 459, leaving line 518 untouched) and sets a shallow-copied `res[1].value = total / #res`
+---so stock's `targets[1].value * #targets` evaluates to the exact sum and stock runs its own rush.
 ---@param game table?
 ---@param data table?
 ---@param orig_director fun(data: table?): any
 ---@return any
 function M.run_director_with_rush_fix(game, data, orig_director)
     local om = type(data) == 'table' and data.self or nil
-    local gd, targets, pop, reinf = director_rush_inputs(game, om)
-    if gd == nil then
+    if type(om) ~= 'table' or not is_weak_opponent_rush_check(game, om) then
         return orig_director(data)
     end
-    local true_total, buggy_total = director_target_totals(targets)
-    local min_rush = tonumber(gd.TavEvalMinimumRushScore) or 0
-    local min_def = tonumber(gd.MinNumberDefenders) or 0
-    local want_rush = (true_total < min_rush) and (pop + reinf >= math.max(min_def, true_total * 3))
-    local buggy_rush = (buggy_total < min_rush) and (pop + reinf >= math.max(min_def, buggy_total * 3))
-    if buggy_rush and not want_rush then
-        local saved = gd.TavEvalMinimumRushScore
-        gd.TavEvalMinimumRushScore = -math.huge
-        local ok, res = pcall(orig_director, data)
-        gd.TavEvalMinimumRushScore = saved
-        if not ok then
-            error(res)
+    local orig_gpt = om.GetPriorityTargets
+    local adjusted = false
+    om.GetPriorityTargets = function(self, a, b, c, only_enemy)
+        local res, owned = orig_gpt(self, a, b, c, only_enemy)
+        if
+            not adjusted
+            and a == false
+            and b == nil
+            and c == nil
+            and only_enemy == true
+            and type(res) == 'table'
+            and #res > 0
+        then
+            adjusted = true
+            return average_priority_targets(res), owned
         end
-        return res
+        return res, owned
     end
-    if want_rush and not buggy_rush then
-        execute_director_rush(om, gd, targets)
-        return nil
+    local ok, res = pcall(orig_director, data)
+    om.GetPriorityTargets = orig_gpt
+    if not ok then
+        error(res)
     end
-    return orig_director(data)
+    return res
 end
 
 local function count_manual_attack_companies(gd)
@@ -1854,7 +1824,8 @@ local function count_manual_attack_companies(gd)
 end
 
 local function pick_unscouted_target(om, targets)
-    for _, entry in pairs(targets) do
+    for i = 1, #targets do
+        local entry = targets[i]
         local alt = type(entry) == 'table' and entry.target or nil
         if alt ~= nil and not om.ScoutedTargets[alt] then
             return alt
@@ -1869,8 +1840,17 @@ local function valid_fallback_scout_om(om)
     if
         type(gd) ~= 'table'
         or type(assets) ~= 'table'
+        or type(om) ~= 'table'
+        or type(om.ScoutedTargets) ~= 'table'
         or type(om.GetPriorityTargets) ~= 'function'
         or type(om.ManualAttack) ~= 'function'
+    then
+        return nil, nil
+    end
+    if
+        not has_count_container(assets.DefensiveCompanies)
+        or not has_count_container(assets.AttackForce)
+        or not has_count_container(assets.RallyForce)
     then
         return nil, nil
     end
@@ -1947,9 +1927,9 @@ function M.run_fallback_scout_check(om, reinforcements, orig_scout)
     return dispatched
 end
 
----Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1264` (`Get_Nearest_Passable_Point`
+---Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1265` (`Get_Nearest_Passable_Point`
 ---called with unset global `player` == nil instead of `self.Player` on long >6000u deviation routes).
----Snaps `deviationTarget` with `self.Player` right before stock line 1264 runs.
+---Snaps `deviationTarget` with `self.Player` right before stock line 1265 runs.
 ---@param game table?
 ---@param om table?
 ---@param attack_data table?
@@ -2074,42 +2054,12 @@ local DEMOLITION_TARGET_PRIORITY = {
     GRID_PLACE_BARBWIRE_05 = 4,
 }
 
-local function collect_demolition_candidates(game, objs, human_player)
-    local best_prio = 99
-    local matched = {}
-    for _, obj in pairs(objs) do
-        if
-            obj ~= nil
-            and game.Is_Object_Valid(obj) == true
-            and game.Get_Object_Owner_Player(obj) == human_player
-        then
-            local prio = DEMOLITION_TARGET_PRIORITY[game.Get_Object_Type_Name(obj)]
-            if prio ~= nil then
-                if prio < best_prio then
-                    best_prio = prio
-                    matched = { obj }
-                elseif prio == best_prio then
-                    matched[#matched + 1] = obj
-                end
-            end
-        end
+local function is_dead_target(game, obj)
+    if type(game.Is_Object_In_State) ~= 'function' then
+        return false
     end
-    return matched, best_prio
-end
-
-local function pick_lowest_hp_turret(game, matched)
-    if type(game.Get_Company_Health) ~= 'function' then
-        return nil
-    end
-    local focus, focus_hp = nil, 0
-    for i = 1, #matched do
-        local obj = matched[i]
-        local hp = tonumber(game.Get_Company_Health(obj)) or 0
-        if focus == nil or hp < focus_hp then
-            focus, focus_hp = obj, hp
-        end
-    end
-    return focus_hp > 0 and focus or nil
+    local ok, dead = pcall(game.Is_Object_In_State, obj, 'Dead')
+    return ok and dead == true
 end
 
 local function dist_sq_to_hq(game, obj, hqx, hqy)
@@ -2121,14 +2071,46 @@ local function dist_sq_to_hq(game, obj, hqx, hqy)
     return dx * dx + dy * dy
 end
 
-local function sort_farthest_from_hq(game, matched, hq)
+local function collect_demolition_candidates(game, objs, human_player, hq)
     local hqx, hqy = M.target_pos(game, hq)
-    if hqx == nil or hqy == nil then
-        return
+    local entries = {}
+    for _, obj in pairs(objs) do
+        if
+            obj ~= nil
+            and game.Is_Object_Valid(obj) == true
+            and game.Get_Object_Owner_Player(obj) == human_player
+            and not is_dead_target(game, obj)
+        then
+            local prio = DEMOLITION_TARGET_PRIORITY[game.Get_Object_Type_Name(obj)]
+            if prio ~= nil then
+                local d2 = (hqx ~= nil and hqy ~= nil) and dist_sq_to_hq(game, obj, hqx, hqy) or 0
+                entries[#entries + 1] = { obj = obj, prio = prio, d2 = d2 }
+            end
+        end
     end
-    table.sort(matched, function(a, b)
-        return dist_sq_to_hq(game, a, hqx, hqy) > dist_sq_to_hq(game, b, hqx, hqy)
+    table.sort(entries, function(a, b)
+        if a.prio ~= b.prio then
+            return a.prio < b.prio
+        end
+        return a.d2 > b.d2
     end)
+    return entries
+end
+
+local function pick_lowest_hp_turret(game, entries)
+    if type(game.Get_Company_Health) ~= 'function' then
+        return nil
+    end
+    local focus, focus_hp = nil, math.huge
+    for i = 1, #entries do
+        if entries[i].prio == 1 then
+            local hp = tonumber(game.Get_Company_Health(entries[i].obj)) or 0
+            if hp > 0 and hp < focus_hp then
+                focus, focus_hp = entries[i].obj, hp
+            end
+        end
+    end
+    return focus
 end
 
 local function valid_demolition_env(game, misc, mgr, targets)
@@ -2156,7 +2138,8 @@ end
 
 ---Fix stock `AbilityManager.lua:373-381` (A07): stock DEMOLITION `targetFilter` duplicated
 ---`GRID_PLACE_RAZORWIRE_03` and `GRID_PLACE_BARBWIRE_04`, omitting `_02` razorwire and `_03`
----barbwire shapes. Preserves exact stock priority tiers, HQ-distance sort, and lowest-HP turret focus.
+---barbwire shapes. Keeps all viable priority 1-4 targets ordered by `(prio ASC, HQ dist DESC)`
+---and focuses the lowest positive-HP live turret when present (matching stock lines 390-414).
 ---@param game table?
 ---@param misc table?
 ---@param mgr table?
@@ -2177,18 +2160,19 @@ function M.sort_demolition_artillery_targets(game, misc, mgr, targets, distance,
     if type(objs) ~= 'table' or not next(objs) then
         return {}
     end
-    local matched, best_prio = collect_demolition_candidates(game, objs, gd.HumanPlayer)
-    if #matched == 0 then
+    local entries = collect_demolition_candidates(game, objs, gd.HumanPlayer, gd.MyHQTrench)
+    if #entries == 0 then
         return {}
     end
-    sort_farthest_from_hq(game, matched, gd.MyHQTrench)
-    if best_prio == 1 then
-        local focus = pick_lowest_hp_turret(game, matched)
-        if focus ~= nil then
-            return { focus }
-        end
+    local focus = pick_lowest_hp_turret(game, entries)
+    if focus ~= nil then
+        return { focus }
     end
-    return matched
+    local ordered = {}
+    for i = 1, #entries do
+        ordered[i] = entries[i].obj
+    end
+    return ordered
 end
 
 return M
