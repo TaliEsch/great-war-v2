@@ -901,8 +901,9 @@ class SpecCheckTests(unittest.TestCase):
             "schema=1",
             f"build={speccheck.EXPECTED_BUILD}",
             f"image_size={br_kv['image_size']}",
-            "log_only=1",
-            "trial_toggle_vk=0x91",
+            "log_only=0",
+            "trial_toggle_vk=0x0",
+            "trial_cycle_ms=15000",
         ]
         for i, name in enumerate(speccheck.CLIENT_GFX_HOOKS):
             rva = 0x1000 + i * 0x20
@@ -934,19 +935,29 @@ class SpecCheckTests(unittest.TestCase):
         lines.append("tempchromaluma_ps_md5=" + "31" * 16)
         gfx_text = "\n".join(lines) + "\n"
 
-        rep = speccheck.verify_client_graphics_spec(pe, gfx_text, 1)
+        rep = speccheck.verify_client_graphics_spec(pe, gfx_text, 0)
         self.assertEqual(rep.errors, [])
         self.assertEqual(len(rep.prologue_verified), len(speccheck.CLIENT_GFX_HOOKS))
-        self.assertEqual(speccheck.run_client_gfx_self_test(pe, gfx_text, 1), [])
+        self.assertEqual(speccheck.run_client_gfx_self_test(pe, gfx_text, 0), [])
         bad_digest = gfx_text.replace("a0" * 16, "zz" * 16)
         self.assertIn(
             "client_gfx.tonemap_ps_md5:digest_invalid",
-            speccheck.verify_client_graphics_spec(pe, bad_digest, 1).errors,
+            speccheck.verify_client_graphics_spec(pe, bad_digest, 0).errors,
         )
         bad_slice = gfx_text.replace("off_cb_sph_fill=0xf0", "off_cb_sph_fill=0x100")
         self.assertIn(
             "client_gfx.off_cb_sph_fill:outside_backup_light_slice",
-            speccheck.verify_client_graphics_spec(pe, bad_slice, 1).errors,
+            speccheck.verify_client_graphics_spec(pe, bad_slice, 0).errors,
+        )
+        bad_dry_cycle = gfx_text.replace("log_only=0", "log_only=1")
+        self.assertIn(
+            "client_gfx:trial_cycle_requires_live",
+            speccheck.verify_client_graphics_spec(pe, bad_dry_cycle, 1).errors,
+        )
+        bad_both = gfx_text.replace("trial_toggle_vk=0x0", "trial_toggle_vk=0x91")
+        self.assertIn(
+            "client_gfx:simultaneous_trial_switches",
+            speccheck.verify_client_graphics_spec(pe, bad_both, 0).errors,
         )
 
     def test_client_graphics_pin_order_and_unsupported_combinations(self) -> None:
@@ -1020,6 +1031,7 @@ class SpecCheckTests(unittest.TestCase):
             "image_size",
             "log_only",
             "trial_toggle_vk",
+            "trial_cycle_ms",
             *hook_keys,
             *speccheck.CLIENT_GFX_GLOBALS,
             *speccheck.CLIENT_GFX_OFFSETS,
@@ -1029,6 +1041,7 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
         self.assertEqual(kv["log_only"], "1")
         self.assertEqual(kv["trial_toggle_vk"], "0x0")
+        self.assertEqual(kv["trial_cycle_ms"], "0")
         self.assertEqual(len(speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER), 11)
 
 
