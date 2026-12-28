@@ -7,9 +7,35 @@ from tools.runner.guard_files import digest, require
 
 PREVIOUS = "0bc3e89858a4176258b9d69ed1a93ec001df50ac7db24cc9db84e89557508cc0"
 
-PICTURE = """PICTURE_RUN = "P243a"
+PICTURE = r"""PICTURE_RUN = "P243a"
 PICTURE_SPEC = "client_graphics.spec"
 PICTURE_HOST = "@HOST_DIGEST@"
+
+
+OPTION = "CommandLine.txt"
+DX12 = b"DX12\n"
+
+
+def picture_option(root, record=None):
+    trial = record is not None and record["run_id"] == PICTURE_RUN
+    names = {p.name for p in root.iterdir() if p.name.rstrip(" .").casefold() == OPTION.casefold()}
+    require(names == ({OPTION} if trial else set()))
+    if trial:
+        path = root / OPTION
+        require("bridge_pin" in record and bridge_read(path) == DX12)
+        require(record["dx12"] == [*identity(path), digest(DX12)])
+    elif record is not None:
+        require("dx12" not in record)
+
+
+def picture_pull(game, record):
+    # Entry has already been withdrawn. A crash can leave the option on either side.
+    if record["run_id"] == PICTURE_RUN:
+        if not os.path.lexists(STAGE_DIR / OPTION):
+            picture_option(game, record)
+            move(game / OPTION, STAGE_DIR / OPTION)
+        picture_option(STAGE_DIR, record)
+    picture_option(game)
 
 
 def picture_idle(run):
@@ -55,6 +81,49 @@ def render(previous):
         previous.decode("ascii"),
         (
             ("def bridge_order(server):", PICTURE.replace("@HOST_DIGEST@", digest(trial))),
+            (
+                "    reserved = {s.casefold() for s in (*SLOTS, *STOCK)}",
+                """    picture_option(game, json.loads(regular(STATE_FILE, 1 << 20)) if expect_installed else None)
+    reserved = {s.casefold() for s in (*SLOTS, *STOCK)}""",
+            ),
+            (
+                "        write_exclusive(STATE_FILE,",
+                """        if run_id == PICTURE_RUN:
+            write_exclusive(STAGE_DIR / OPTION, DX12, mode=0o600)
+            record["dx12"] = [*identity(STAGE_DIR / OPTION), digest(DX12)]
+            picture_option(STAGE_DIR, record)
+        write_exclusive(STATE_FILE,""",
+            ),
+            (
+                "        for slot in SLOTS:\n            if bridge_pin_sha",
+                """        if run_id == PICTURE_RUN:
+            require(json.loads(regular(STATE_FILE, 1 << 20)) == record)
+            picture_option(game)
+            move(STAGE_DIR / OPTION, game / OPTION)
+        for slot in SLOTS:
+            if bridge_pin_sha""",
+            ),
+            (
+                '    require(check_stock_inventory(game, expect_installed=False) == record["stock"])\n    for rel, meta',
+                """    picture_pull(game, record)
+    require(check_stock_inventory(game, expect_installed=False) == record["stock"])
+    for rel, meta""",
+            ),
+            (
+                "        bridge_directory(STAGE_DIR, SLOTS)",
+                """        if record["run_id"] == PICTURE_RUN:
+            bridge_directory(STAGE_DIR, (*SLOTS, OPTION))
+        else:
+            bridge_directory(STAGE_DIR, SLOTS)""",
+            ),
+            (
+                '        bridge_discard(STAGE_DIR, record["files"])',
+                """        if record["run_id"] == PICTURE_RUN:
+            picture_option(STAGE_DIR, record)
+            (STAGE_DIR / OPTION).unlink()
+            sync(STAGE_DIR)
+        bridge_discard(STAGE_DIR, record["files"])""",
+            ),
             ("    for name, expected in BRIDGE_FIELDS.items():", SPECS),
             ("bridge_inventory(root, bridge_order(server))", "bridge_inventory(root, bridge_order(server, run_id))"),
             (
@@ -67,7 +136,7 @@ def render(previous):
             ("    if bridge_pin_sha is None:\n", "    picture_idle(run_id)\n    if bridge_pin_sha is None:\n"),
             (
                 "                bridge_directory(game / MODULES, bridge_names(bridge_order(STEP4_LIBS)))",
-                "                picture_idle(run_id)\n"
+                "                picture_idle(run_id)\n                picture_option(game, record)\n"
                 "                bridge_directory(game / MODULES, bridge_names(bridge_order(STEP4_LIBS, run_id)))",
             ),
             (

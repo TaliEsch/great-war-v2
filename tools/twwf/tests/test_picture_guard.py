@@ -30,6 +30,35 @@ def synthetic():
     base = base.replace(b"        args.mod_sha256 = None\n", b"").replace(
         b"args.bundle, RUN,", b"args.bundle, args.run_id,"
     )
+    base = (
+        base.replace(
+            b"def check_stock_inventory(tree, expect_installed): require(not expect_installed and not any(tree.iterdir()))",
+            b"""STOCK = {}
+def check_stock_inventory(game, expect_installed):
+    reserved = {s.casefold() for s in (*SLOTS, *STOCK)}
+    return {}""",
+        )
+        .replace(
+            b"    settings_meta = backup_settings()",
+            b"    check_stock_inventory(game, expect_installed=False)\n    settings_meta = backup_settings()",
+        )
+        .replace(
+            b"        write_exclusive(STATE_FILE,",
+            b"        record['stock'] = {}\n        write_exclusive(STATE_FILE,",
+        )
+        .replace(
+            b"    if bridge_record(record, STEP4_LIBS) is not None:",
+            b"    check_stock_inventory(game, expect_installed=True)\n    if bridge_record(record, STEP4_LIBS) is not None:",
+        )
+        .replace(
+            b"    if baseline:\n        bridge_check(STAGE_DIR, STEP4_LIBS, record)",
+            b"""    require(check_stock_inventory(game, expect_installed=False) == record["stock"])
+    for rel, meta in record["files"].items():
+        require([*identity(STAGE_DIR / rel), digest(bridge_read(STAGE_DIR / rel))] == meta)
+    if baseline:
+        bridge_check(STAGE_DIR, STEP4_LIBS, record)""",
+        )
+    )
     return (
         b"""checks = []
 def grid_idle(): checks.append('idle')
@@ -156,6 +185,57 @@ class PictureGuard(unittest.TestCase):
         self.assertEqual(log.read_bytes(), b"proof")
         self.assertEqual(api["settings_path"].read_bytes(), b"initial")
         self.assertRaises(ValueError, self.run_cli, self.reseal())
+
+    def test_option_already_present_and_stock(self):
+        self.configure()
+        args = self.reseal()
+        for name in ("CommandLine.txt", "commandline.txt. "):
+            path = self.api["game"] / name
+            path.write_bytes(b"existing")
+            self.assertRaises(ValueError, self.run_cli, args)
+            for command in ("cmd_verify", "status", "withdraw"):
+                self.assertRaises(ValueError, self.api[command])
+            self.assertEqual(path.read_bytes(), b"existing")
+            self.assertFalse(self.api["STATE_FILE"].exists())
+            path.unlink()
+
+    def test_option_changed_or_replaced(self):
+        self.configure()
+        self.assertEqual(self.run_cli(self.reseal()), 0)
+        api = self.api
+        path = api["game"] / "CommandLine.txt"
+        self.assertEqual(path.read_bytes(), b"DX12\n")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        original = path.rename(path.parent / "original")
+        path.write_bytes(b"DX12\n")
+        path.chmod(0o600)
+        self.assertRaises(ValueError, api["cmd_verify"])
+        original.replace(path)
+        path.write_bytes(b"DX11\n")
+        self.assertRaises(ValueError, api["cmd_verify"])
+        self.assertRaises(ValueError, api["withdraw"])
+        self.assertFalse((path.parent / api["ENTRY"]).exists())
+        self.assertEqual(path.read_bytes(), b"DX11\n")
+        self.assertTrue(api["STATE_FILE"].exists())
+        path.write_bytes(b"DX12\n")
+        api["withdraw"]()
+        self.assertFalse(path.exists())
+
+    def test_crash_after_option_publication(self):
+        self.configure()
+        api = self.api
+
+        def interrupt(src, dst):
+            api["move"](src, dst)
+            self.assertEqual(dst.name, "CommandLine.txt")
+            raise InterruptedError
+
+        with patch.dict(self.run_cli.__globals__, move=interrupt):
+            self.assertRaises(InterruptedError, self.run_cli, self.reseal())
+        self.assertTrue(api["STATE_FILE"].exists())
+        api["withdraw"]()
+        self.assertFalse(any(api["game"].iterdir()))
+        self.assertFalse(api["STATE_FILE"].exists())
 
     def test_enabled_before_admission_or_before_entry(self):
         self.configure()
