@@ -6,7 +6,7 @@
   (+450 MaxRange on Category=Grenade abilities), leaving its Sapper ability
   (Legion_Infantry_Emplacement_Demolition_Ability, base 1350) tied with standard infantry
   (900 + 450) once Rifle Grenades is researched instead of reaching 1800.
-  Registered only via the private sappers TEST kit (never in base ModConfig.xml).
+  Registered by player_front and the sappers TEST kit (never in base ModConfig.xml).
 -->
 <ObjectTypeList>
   <ObjectTypeClass Name="COMPANY_Infantry_Legion_Elite" Modify="">
