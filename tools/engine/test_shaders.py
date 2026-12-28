@@ -60,7 +60,7 @@ def _make_synthetic_pgso12(isgn_dxbc: bytes, vs_dxbc: bytes, ps_dxbc: bytes) -> 
 
 class DxbcTests(unittest.TestCase):
     def test_build_and_parse_ps50_round_trip(self) -> None:
-        rdef = _make_rdef_chunk(0, 5, 0, [("g_hdr", 2, 0, 1), ("g_clamp", 3, 4, 1)])
+        rdef = _make_rdef_chunk(0xFFFF, 5, 0, [("g_hdr", 2, 0, 1), ("g_clamp", 3, 4, 1)])
         isgn = _make_sgn_chunk([("SV_Position", 0, 0, 0xF), ("TEXCOORD", 0, 1, 0x3)])
         osgn = _make_sgn_chunk([("SV_Target", 0, 0, 0xF)])
         shex = _make_shex_chunk(0, 5, 0, body_dwords=6)
@@ -133,7 +133,7 @@ class DxbcTests(unittest.TestCase):
             dxbc.splice_pgso12_stage(container, 2, bytes(bad))
 
     def test_emit_cpp_header_and_cli_verify(self) -> None:
-        blob = dxbc.build_dxbc([("RDEF", _make_rdef_chunk(5, 5, 0, [])), ("SHEX", _make_shex_chunk(5, 5, 0))])
+        blob = dxbc.build_dxbc([("RDEF", _make_rdef_chunk(0x4353, 5, 0, [])), ("SHEX", _make_shex_chunk(5, 5, 0))])
         hdr = dxbc.emit_cpp_header("xegtao_prefilter", blob)
         self.assertIn("#ifndef TGWV2_SHADER_XEGTAO_PREFILTER_HPP", hdr)
         self.assertIn(f"inline constexpr std::array<unsigned char, {len(blob)}U> kXegtaoPrefilterDxbc = {{", hdr)

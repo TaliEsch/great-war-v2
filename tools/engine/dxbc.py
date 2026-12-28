@@ -32,6 +32,15 @@ SGN_HEADER_SIZE = 8
 SGN_ENTRY_SIZE = 24
 SHEX_HEADER_SIZE = 8
 
+RDEF_SHADER_TYPE_NAMES: dict[int, str] = {
+    0xFFFF: "ps",
+    0xFFFE: "vs",
+    0x4753: "gs",
+    0x4853: "hs",
+    0x4453: "ds",
+    0x4353: "cs",
+}
+
 SHADER_TYPE_NAMES: dict[int, str] = {
     0: "ps",
     1: "vs",
@@ -315,7 +324,7 @@ def _parse_rdef(chunk: bytes) -> tuple[str, tuple[ResourceBinding, ...]]:
     shader_type = (version_word >> 16) & 0xFFFF
     major = (version_word >> 8) & 0xFF
     minor = version_word & 0xFF
-    prefix = SHADER_TYPE_NAMES.get(shader_type, f"unk{shader_type}")
+    prefix = RDEF_SHADER_TYPE_NAMES.get(shader_type, f"unk{shader_type}")
     model = f"{prefix}_{major}_{minor}"
     bindings: list[ResourceBinding] = []
     for idx in range(rb_cnt):
