@@ -354,6 +354,25 @@ local function return_clock(e, options, loaded)
         e.V2Engine = link
     end
 end
+local function probe_clock(e, options, loaded)
+    e.PG.IsLoad, e.V2_TESTSave, e.V2Engine = options.reload, options.saved, options.link
+    if options.bread then
+        options.bread(e)
+    end
+    load(options.probe, e)
+    check_probe(e)
+    if options.bread then
+        confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
+    end
+    if home then
+        home_clock(e)
+    else
+        return_clock(e, options, loaded)()
+    end
+    if e.V2_ZonedRegion then
+        confirm(not debug.getupvalue(e.V2_ZonedRegion, 1))
+    end
+end
 local function trial(options)
     local host = sandbox()
     local e = restricted and restricted:new():get_sandbox_env()
@@ -555,17 +574,7 @@ local function trial(options)
         return e, markers, subscriptions
     end
     if options.probe then
-        e.PG.IsLoad, e.V2_TESTSave, e.V2Engine = options.reload, options.saved, options.link
-        if options.bread then
-            options.bread(e)
-        end
-        load(options.probe, e)
-        check_probe(e)
-        if home then
-            home_clock(e)
-        else
-            return_clock(e, options, loaded)()
-        end
+        probe_clock(e, options, loaded)
         confirm(stock_calls == 1)
         return e, markers
     end
@@ -630,13 +639,7 @@ local function trial(options)
                 subscriptions[kind] = { name = name, handler = e.V2_Signal, params = { kind = kind } }
             end
         end
-        if options.bread then
-            confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
-        end
         e.Main()
-        if e.V2_ZonedRegion then
-            confirm(not debug.getupvalue(e.V2_ZonedRegion, 1))
-        end
         rt = runtime()
         if options.writes and e.V2_State then
             rt.config.effects, rt.apply = true, record
