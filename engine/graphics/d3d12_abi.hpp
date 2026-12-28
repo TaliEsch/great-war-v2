@@ -1,0 +1,369 @@
+#ifndef TGWV2_D3D12_ABI_HPP
+#define TGWV2_D3D12_ABI_HPP
+
+#include <windows.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace tgwv2::d3d12 {
+
+// Minimal C-ABI DirectX 12 / DXGI definitions for -nostdlib builds.
+// All struct layouts and COM vtable slot indices match Win64 x86_64 MSVC ABI.
+// Methods returning structs use MSVC COM hidden out-pointer in the second parameter.
+
+struct Guid {
+    std::uint32_t data1 = 0;
+    std::uint16_t data2 = 0;
+    std::uint16_t data3 = 0;
+    std::array<std::uint8_t, 8> data4{};
+};
+
+inline constexpr Guid kIidId3d12Device5 = {
+    0x8B4F173BU, 0x2FEAU, 0x4B80U, {0x8FU, 0x58U, 0x43U, 0x07U, 0x19U, 0x1AU, 0xB9U, 0x5DU}};
+inline constexpr Guid kIidId3d12Resource = {
+    0x696442BEU, 0xA72EU, 0x4059U, {0xBCU, 0x79U, 0x5BU, 0x5CU, 0x98U, 0x04U, 0x0FU, 0xADU}};
+inline constexpr Guid kIidId3d12QueryHeap = {
+    0x0D9658AEU, 0xED45U, 0x469EU, {0xA6U, 0x1DU, 0x97U, 0x0EU, 0xC5U, 0x83U, 0xCAU, 0xB4U}};
+inline constexpr Guid kIidId3d12PipelineState = {
+    0x765A30F3U, 0xF624U, 0x4C6FU, {0xA8U, 0x28U, 0xACU, 0xE9U, 0x48U, 0x62U, 0x24U, 0x45U}};
+inline constexpr Guid kIidId3d12RootSignature = {
+    0xC54A6B66U, 0x72DFU, 0x4EE8U, {0x8BU, 0xE5U, 0xA9U, 0x46U, 0xA1U, 0x42U, 0x92U, 0x14U}};
+inline constexpr Guid kIidId3d12DescriptorHeap = {
+    0x8EFB471DU, 0x616CU, 0x4F49U, {0x90U, 0xF7U, 0x12U, 0x7BU, 0xB7U, 0x63U, 0xFAU, 0x51U}};
+
+inline constexpr std::uint32_t kFilterAnisotropic = 0x55U;
+inline constexpr std::uint32_t kResourceBarrierTypeTransition = 0U;
+inline constexpr std::uint32_t kResourceBarrierTypeUav = 2U;
+inline constexpr std::uint32_t kResourceBarrierAllSubresources = 0xFFFFFFFFU;
+inline constexpr std::uint32_t kResourceStateCommon = 0U;
+inline constexpr std::uint32_t kResourceStateRenderTarget = 0x4U;
+inline constexpr std::uint32_t kResourceStateUnorderedAccess = 0x8U;
+inline constexpr std::uint32_t kResourceStateNonPixelShaderResource = 0x40U;
+inline constexpr std::uint32_t kResourceStatePixelShaderResource = 0x80U;
+inline constexpr std::uint32_t kResourceStateCopyDest = 0x400U;
+inline constexpr std::uint32_t kResourceStateCopySource = 0x800U;
+inline constexpr std::uint32_t kHeapTypeDefault = 1U;
+inline constexpr std::uint32_t kHeapTypeUpload = 2U;
+inline constexpr std::uint32_t kHeapTypeReadback = 3U;
+inline constexpr std::uint32_t kResourceDimensionBuffer = 1U;
+inline constexpr std::uint32_t kResourceDimensionTexture2d = 3U;
+inline constexpr std::uint32_t kTextureLayoutRowMajor = 1U;
+inline constexpr std::uint32_t kResourceFlagAllowUnorderedAccess = 0x4U;
+inline constexpr std::uint32_t kQueryHeapTypeTimestamp = 1U;
+inline constexpr std::uint32_t kQueryTypeTimestamp = 2U;
+inline constexpr std::uint32_t kDescriptorHeapTypeCbvSrvUav = 0U;
+inline constexpr std::uint32_t kDescriptorHeapTypeSampler = 1U;
+inline constexpr std::uint32_t kDescriptorHeapFlagShaderVisible = 1U;
+inline constexpr std::uint32_t kFeatureD3d12Options5 = 27U;
+inline constexpr std::uint32_t kRaytracingTier11 = 11U;
+inline constexpr std::uint32_t kSrvDimensionTexture2d = 4U;
+inline constexpr std::uint32_t kUavDimensionTexture2d = 4U;
+inline constexpr std::uint32_t kDefaultShader4ComponentMapping = 0x1688U;
+
+inline constexpr HRESULT kDxgiErrorDeviceRemoved = static_cast<HRESULT>(0x887A0005UL);
+inline constexpr HRESULT kDxgiErrorDeviceReset = static_cast<HRESULT>(0x887A0007UL);
+
+inline constexpr std::size_t kSlotQueryInterface = 0U;
+inline constexpr std::size_t kSlotAddRef = 1U;
+inline constexpr std::size_t kSlotRelease = 2U;
+inline constexpr std::size_t kSlotBlobGetBufferPointer = 3U;
+inline constexpr std::size_t kSlotBlobGetBufferSize = 4U;
+
+inline constexpr std::size_t kSlotDeviceCreateComputePso = 11U;
+inline constexpr std::size_t kSlotDeviceCheckFeatureSupport = 13U;
+inline constexpr std::size_t kSlotDeviceCreateDescriptorHeap = 14U;
+inline constexpr std::size_t kSlotDeviceGetDescIncSize = 15U;
+inline constexpr std::size_t kSlotDeviceCreateRootSignature = 16U;
+inline constexpr std::size_t kSlotDeviceCreateSrv = 18U;
+inline constexpr std::size_t kSlotDeviceCreateUav = 19U;
+inline constexpr std::size_t kSlotDeviceCreateSampler = 22U;
+inline constexpr std::size_t kSlotDeviceCreateCommittedResource = 27U;
+inline constexpr std::size_t kSlotDeviceGetDeviceRemovedReason = 37U;
+inline constexpr std::size_t kSlotDeviceCreateQueryHeap = 39U;
+
+inline constexpr std::size_t kSlotResourceMap = 8U;
+inline constexpr std::size_t kSlotResourceUnmap = 9U;
+inline constexpr std::size_t kSlotResourceGetDesc = 10U;
+inline constexpr std::size_t kSlotResourceGetGpuVirtualAddress = 11U;
+
+inline constexpr std::size_t kSlotQueueGetTimestampFrequency = 16U;
+
+inline constexpr std::size_t kSlotCmdDispatch = 14U;
+inline constexpr std::size_t kSlotCmdSetPipelineState = 25U;
+inline constexpr std::size_t kSlotCmdResourceBarrier = 26U;
+inline constexpr std::size_t kSlotCmdSetDescriptorHeaps = 28U;
+inline constexpr std::size_t kSlotCmdSetComputeRootSignature = 29U;
+inline constexpr std::size_t kSlotCmdSetComputeRootDescTable = 31U;
+inline constexpr std::size_t kSlotCmdSetComputeRoot32BitConsts = 35U;
+inline constexpr std::size_t kSlotCmdSetComputeRootCbv = 37U;
+inline constexpr std::size_t kSlotCmdEndQuery = 53U;
+inline constexpr std::size_t kSlotCmdResolveQueryData = 54U;
+
+inline constexpr std::size_t kSlotHeapGetCpuStart = 9U;
+inline constexpr std::size_t kSlotHeapGetGpuStart = 10U;
+
+struct ComObject {
+    const void* const* vtbl = nullptr;
+};
+
+struct CpuDescriptorHandle {
+    std::size_t ptr = 0;
+};
+
+struct GpuDescriptorHandle {
+    std::uint64_t ptr = 0;
+};
+
+struct ShaderBytecode {
+    const void* bytecode = nullptr;
+    std::size_t length = 0;
+};
+
+struct SamplerDesc {
+    std::uint32_t filter = 0;
+    std::uint32_t address_u = 0;
+    std::uint32_t address_v = 0;
+    std::uint32_t address_w = 0;
+    float mip_lod_bias = 0.0F;
+    std::uint32_t max_anisotropy = 1;
+    std::uint32_t comparison_func = 0;
+    std::array<float, 4> border_color{};
+    float min_lod = 0.0F;
+    float max_lod = 0.0F;
+};
+
+struct HeapProperties {
+    std::uint32_t type = 0;
+    std::uint32_t cpu_page_property = 0;
+    std::uint32_t memory_pool_preference = 0;
+    std::uint32_t creation_node_mask = 0;
+    std::uint32_t visible_node_mask = 0;
+};
+
+struct SampleDesc {
+    std::uint32_t count = 1;
+    std::uint32_t quality = 0;
+};
+
+struct ResourceDesc {
+    std::uint32_t dimension = 0;
+    std::uint64_t alignment = 0;
+    std::uint64_t width = 0;
+    std::uint32_t height = 0;
+    std::uint16_t depth_or_array_size = 1;
+    std::uint16_t mip_levels = 1;
+    std::uint32_t format = 0;
+    SampleDesc sample_desc{};
+    std::uint32_t layout = 0;
+    std::uint32_t flags = 0;
+};
+
+struct ResourceTransitionBarrier {
+    ComObject* resource = nullptr;
+    std::uint32_t subresource = kResourceBarrierAllSubresources;
+    std::uint32_t state_before = 0;
+    std::uint32_t state_after = 0;
+};
+
+struct ResourceUavBarrier {
+    ComObject* resource = nullptr;
+    std::uint64_t pad0 = 0;
+    std::uint64_t pad1 = 0;
+};
+
+struct ResourceBarrier {
+    std::uint32_t type = kResourceBarrierTypeTransition;
+    std::uint32_t flags = 0;
+    ResourceTransitionBarrier transition{};
+};
+
+struct Range {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+};
+
+struct QueryHeapDesc {
+    std::uint32_t type = 0;
+    std::uint32_t count = 0;
+    std::uint32_t node_mask = 0;
+};
+
+struct DescriptorHeapDesc {
+    std::uint32_t type = 0;
+    std::uint32_t num_descriptors = 0;
+    std::uint32_t flags = 0;
+    std::uint32_t node_mask = 0;
+};
+
+struct CachedPipelineState {
+    const void* blob = nullptr;
+    std::size_t blob_size = 0;
+};
+
+struct ComputePipelineStateDesc {
+    ComObject* root_signature = nullptr;
+    ShaderBytecode cs{};
+    std::uint32_t node_mask = 0;
+    CachedPipelineState cached_pso{};
+    std::uint32_t flags = 0;
+};
+
+struct FeatureDataOptions5 {
+    BOOL srv_only_tiled_resource_tier3 = FALSE;
+    std::uint32_t render_passes_tier = 0;
+    std::uint32_t raytracing_tier = 0;
+};
+
+struct Tex2dSrv {
+    std::uint32_t most_detailed_mip = 0;
+    std::uint32_t mip_levels = 1;
+    std::uint32_t plane_slice = 0;
+    float resource_min_lod_clamp = 0.0F;
+    std::uint64_t union_pad = 0;
+};
+
+struct ShaderResourceViewDesc {
+    std::uint32_t format = 0;
+    std::uint32_t view_dimension = kSrvDimensionTexture2d;
+    std::uint32_t shader_4_component_mapping = kDefaultShader4ComponentMapping;
+    std::uint32_t align_pad = 0;
+    Tex2dSrv tex2d{};
+};
+
+struct Tex2dUav {
+    std::uint32_t mip_slice = 0;
+    std::uint32_t plane_slice = 0;
+    std::uint64_t union_pad0 = 0;
+    std::uint64_t union_pad1 = 0;
+    std::uint64_t union_pad2 = 0;
+};
+
+struct UnorderedAccessViewDesc {
+    std::uint32_t format = 0;
+    std::uint32_t view_dimension = kUavDimensionTexture2d;
+    Tex2dUav tex2d{};
+};
+
+static_assert(sizeof(Guid) == 16U);
+static_assert(sizeof(CpuDescriptorHandle) == 8U);
+static_assert(sizeof(GpuDescriptorHandle) == 8U);
+static_assert(sizeof(ShaderBytecode) == 16U);
+static_assert(sizeof(SamplerDesc) == 52U);
+static_assert(sizeof(HeapProperties) == 20U);
+static_assert(sizeof(ResourceDesc) == 56U);
+static_assert(sizeof(ResourceTransitionBarrier) == 24U);
+static_assert(sizeof(ResourceUavBarrier) == 24U);
+static_assert(sizeof(ResourceBarrier) == 32U);
+static_assert(sizeof(Range) == 16U);
+static_assert(sizeof(QueryHeapDesc) == 12U);
+static_assert(sizeof(DescriptorHeapDesc) == 16U);
+static_assert(sizeof(ComputePipelineStateDesc) == 56U);
+static_assert(sizeof(FeatureDataOptions5) == 12U);
+static_assert(sizeof(ShaderResourceViewDesc) == 40U);
+static_assert(sizeof(UnorderedAccessViewDesc) == 40U);
+
+inline bool hr_failed(HRESULT hr) {
+    return hr < 0L;
+}
+
+inline bool hr_ok(HRESULT hr) {
+    return hr >= 0L;
+}
+
+template <typename Fn> inline Fn vtbl_fn(const ComObject* obj, std::size_t slot) {
+    const void* entry = obj->vtbl[slot];
+    Fn fn = nullptr;
+    std::memcpy(static_cast<void*>(&fn), static_cast<const void*>(&entry), sizeof(fn));
+    return fn;
+}
+
+inline ULONG com_release(ComObject*& obj) {
+    if (obj == nullptr || obj->vtbl == nullptr) {
+        obj = nullptr;
+        return 0UL;
+    }
+    using ReleaseFn = ULONG(WINAPI*)(ComObject*);
+    const ULONG refs = vtbl_fn<ReleaseFn>(obj, kSlotRelease)(obj);
+    obj = nullptr;
+    return refs;
+}
+
+inline HRESULT com_query_interface(ComObject* obj, const Guid& iid, void** out) {
+    if (obj == nullptr || obj->vtbl == nullptr || out == nullptr) {
+        return E_POINTER;
+    }
+    using QiFn = HRESULT(WINAPI*)(ComObject*, const Guid*, void**);
+    return vtbl_fn<QiFn>(obj, kSlotQueryInterface)(obj, &iid, out);
+}
+
+inline const void* blob_data(ComObject* blob) {
+    if (blob == nullptr || blob->vtbl == nullptr) {
+        return nullptr;
+    }
+    using PtrFn = void*(WINAPI*)(ComObject*);
+    return vtbl_fn<PtrFn>(blob, kSlotBlobGetBufferPointer)(blob);
+}
+
+inline std::size_t blob_size(ComObject* blob) {
+    if (blob == nullptr || blob->vtbl == nullptr) {
+        return 0U;
+    }
+    using SizeFn = std::size_t(WINAPI*)(ComObject*);
+    return vtbl_fn<SizeFn>(blob, kSlotBlobGetBufferSize)(blob);
+}
+
+inline ResourceDesc resource_get_desc(ComObject* resource) {
+    ResourceDesc out{};
+    if (resource != nullptr && resource->vtbl != nullptr) {
+        using GetDescFn = ResourceDesc*(WINAPI*)(ComObject*, ResourceDesc*);
+        static_cast<void>(vtbl_fn<GetDescFn>(resource, kSlotResourceGetDesc)(resource, &out));
+    }
+    return out;
+}
+
+inline CpuDescriptorHandle heap_cpu_start(ComObject* heap) {
+    CpuDescriptorHandle out{};
+    if (heap != nullptr && heap->vtbl != nullptr) {
+        using CpuStartFn = CpuDescriptorHandle*(WINAPI*)(ComObject*, CpuDescriptorHandle*);
+        static_cast<void>(vtbl_fn<CpuStartFn>(heap, kSlotHeapGetCpuStart)(heap, &out));
+    }
+    return out;
+}
+
+inline GpuDescriptorHandle heap_gpu_start(ComObject* heap) {
+    GpuDescriptorHandle out{};
+    if (heap != nullptr && heap->vtbl != nullptr) {
+        using GpuStartFn = GpuDescriptorHandle*(WINAPI*)(ComObject*, GpuDescriptorHandle*);
+        static_cast<void>(vtbl_fn<GpuStartFn>(heap, kSlotHeapGetGpuStart)(heap, &out));
+    }
+    return out;
+}
+
+inline HRESULT queue_get_timestamp_frequency(ComObject* queue, std::uint64_t* out_freq) {
+    if (queue == nullptr || queue->vtbl == nullptr || out_freq == nullptr) {
+        return E_POINTER;
+    }
+    using FreqFn = HRESULT(WINAPI*)(ComObject*, std::uint64_t*);
+    return vtbl_fn<FreqFn>(queue, kSlotQueueGetTimestampFrequency)(queue, out_freq);
+}
+
+inline HRESULT device_get_removed_reason(ComObject* device) {
+    if (device == nullptr || device->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    using ReasonFn = HRESULT(WINAPI*)(ComObject*);
+    return vtbl_fn<ReasonFn>(device, kSlotDeviceGetDeviceRemovedReason)(device);
+}
+
+inline bool is_device_lost(HRESULT hr) {
+    return hr == kDxgiErrorDeviceRemoved || hr == kDxgiErrorDeviceReset;
+}
+
+bool abi_layout_verified();
+
+} // namespace tgwv2::d3d12
+
+#endif
