@@ -498,6 +498,59 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     StarUI._reset_for_test()
 end
 
+local function test_inline_reply_and_rejected_label_move()
+    local env = getfenv(0)
+    local h, api = make_ui_harness()
+    local original = env.PGGame
+    env.PGGame = api
+    StarUI._reset_for_test()
+    local scene, info = h.make_strategic_scene()
+    h.round = 0
+    expect(StarUI.attach(scene, { lazy = api }), 'attach before the campaign resumes')
+    h.round = 16
+    local wire = StarRecovery.encode_snapshot(16, 1916, 3, {
+        { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
+    })
+    local requests = 0
+    api.Server_Send_Network_Message = function()
+        requests = requests + 1
+        h.net_handlers[1](StarRecovery.MSG_SYNC, wire)
+    end
+    local function select_verdun()
+        h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    end
+    select_verdun()
+    local state = assert(StarUI.get_active_state())
+    local label = assert(state.label)
+    expect(requests == 1 and not label.hidden, 'same-stack reply remains visible after selection')
+    local move = label.Set_Bounds
+    info.kids.Stars_Tooltip_Quad.world_rect.y = 0.40
+    label.Set_Bounds = function()
+        return false
+    end
+    select_verdun()
+    expect(label.hidden and not state.last_rect, 'refused move cannot leave a date on the old slot')
+    label.Set_Bounds = nil
+    select_verdun()
+    expect(label.hidden and not state.last_rect, 'unpositionable label remains hidden')
+    label.Set_Bounds = move
+    select_verdun()
+    expect(not label.hidden and state.last_rect and h.clone_calls == 1, 'next selection repairs placement')
+    local format = label.Set_Formatted_Text
+    label.Set_Formatted_Text = function()
+        return false
+    end
+    select_verdun()
+    expect(label.hidden, 'a rejected date must not show the previous selection')
+    label.Set_Formatted_Text = format
+    select_verdun()
+    expect(not label.hidden, 'a recovered text widget can show the current date')
+    h.net_handlers[1](StarRecovery.MSG_CLEAR, wire)
+    expect(label.hidden and not StarUI.get_cached_snapshot(), 'a clear cannot carry a forecast')
+    StarUI._reset_for_test()
+    env.PGGame = original
+end
+
 local function test_client_ui_scene_link_reload_and_unhidden()
     local env = getfenv(0)
     local orig_pg = env.PGGame
@@ -1078,6 +1131,7 @@ test_codec_and_heatmap_proxy()
 test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
 test_client_ui_lifecycle_visibility_and_invalidation()
+test_inline_reply_and_rejected_label_move()
 test_client_ui_scene_link_reload_and_unhidden()
 test_hidden_layout_retries_same_click_and_badge_guards()
 test_strategic_ai_producer_and_relay()

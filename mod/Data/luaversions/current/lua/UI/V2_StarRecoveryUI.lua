@@ -313,7 +313,15 @@ local function resolve_fresh_snapshot(state, source)
         trace_reason(state, 'hide', 'dirty_cleared round=' .. tostring(cur_round))
         return nil
     end
-    maybe_request_sync(state, cur_round, source)
+    -- A local relay can reply before the request returns. Don't hide that
+    -- reply with the stale snapshot captured before the request.
+    if source ~= 'network' then
+        maybe_request_sync(state, cur_round, source)
+        snap = cached_snapshot
+        if snap and not snap.cleared and snap.round == cur_round then
+            return snap
+        end
+    end
     if snap then
         trace_reason(
             state,
@@ -352,26 +360,15 @@ local function pick_live_local_rect(info_scene, info_wb, stars_wb)
 end
 
 ---@param state StarRecoveryUIState
----@param local_r table
 ---@return boolean
-local function ensure_label_node(state, local_r)
-    if state.label ~= nil then
-        if not rects_close(state.last_rect, local_r) and type(state.label.Set_Bounds) == 'function' then
-            pcall(state.label.Set_Bounds, state.label, local_r.x, local_r.y, local_r.width, local_r.height)
-            state.last_rect = local_r
-            trace_reason(state, 'layout_ok', 'repositioned')
-        end
+local function find_or_clone_label(state)
+    if state.label then
         return true
     end
     local existing = get_child(state.info_scene, 'V2StarRecovery_Text')
     if existing ~= nil then
         inert_hide_widget(existing)
-        if type(existing.Set_Bounds) == 'function' then
-            pcall(existing.Set_Bounds, existing, local_r.x, local_r.y, local_r.width, local_r.height)
-        end
         state.label = existing
-        state.last_rect = local_r
-        trace_reason(state, 'layout_ok', 'reused')
         return true
     end
     local tpl = first_child(state.info_scene, TEMPLATE_NAMES)
@@ -380,7 +377,7 @@ local function ensure_label_node(state, local_r)
         return false
     end
     local ok_spawn, label = pcall(function()
-        local node = UiCommon.clone_leaf(tpl, state.info_scene, 'V2StarRecovery_Text', local_r)
+        local node = UiCommon.clone_leaf(tpl, state.info_scene, 'V2StarRecovery_Text', nil)
         if not node then
             error('clone_failed')
         end
@@ -392,8 +389,7 @@ local function ensure_label_node(state, local_r)
         return false
     end
     state.label = label
-    state.last_rect = local_r
-    trace_reason(state, 'layout_ok', 'cloned')
+    trace_reason(state, 'label', 'cloned')
     return true
 end
 
@@ -411,7 +407,24 @@ local function ensure_label_ready(state)
         trace_reason(state, 'layout_fail', 'no_fit')
         return false
     end
-    return ensure_label_node(state, local_r)
+    if not find_or_clone_label(state) then
+        return false
+    end
+    if rects_close(state.last_rect, local_r) then
+        return true
+    end
+    -- If a badge displaces the label, a failed move must not reveal text in the old slot.
+    state.last_rect = nil
+    local ok, result = pcall(function()
+        return state.label:Set_Bounds(local_r.x, local_r.y, local_r.width, local_r.height)
+    end)
+    if not ok or result == false then
+        trace_reason(state, 'layout_defer', 'bounds_rejected')
+        return false
+    end
+    state.last_rect = local_r
+    trace_reason(state, 'layout_ok', 'placed')
+    return true
 end
 
 ---@param state StarRecoveryUIState
@@ -429,11 +442,13 @@ local function apply_display_text(state, info, snap_round)
         return
     end
     local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
-    local ok_set = pcall(function()
-        state.label:Set_Formatted_Text(info.text_id, month_str, tostring(info.year))
-        state.label:Set_Hidden(false)
+    local ok_set, shown = pcall(function()
+        if state.label:Set_Formatted_Text(info.text_id, month_str, tostring(info.year)) == false then
+            return false
+        end
+        return state.label:Set_Hidden(false) ~= false
     end)
-    if not ok_set then
+    if not ok_set or not shown then
         hide_label(state)
         trace_reason(state, 'hide', 'set_formatted_text_error')
         return
@@ -564,7 +579,7 @@ local function on_network_message(msg, param)
         return
     end
     local decoded = StarRecovery.decode_snapshot(param)
-    if not decoded then
+    if not decoded or decoded.cleared ~= (msg == StarRecovery.MSG_CLEAR) then
         cached_snapshot = nil
         if active_state then
             hide_label(active_state)
