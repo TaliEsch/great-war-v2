@@ -10,7 +10,7 @@ On clean reviewed master run `python3 -B -m tools.finish --TEST trench-shock`. T
 
 1. Use the cleared TEST archive alone through the tester's disposable copy. Confirm the name, one normal activation and the loaded list. Follow the runner's stop and exit rules throughout.
 2. Choose stock Ridgeline, Allied British Infantry against Central AI Infantry on Soldier in clear summer. Choose Mid War for Elite Training: the stock voter needs both the technology and raider stock. Confirm British Raiders on the card. Buy one, record the cost and post it in an existing front trench by the central friendly point. No substitute, fire support or other unit. The [Belleau defence](E65.md) illustrates contact, but that custom field is absent from this trial.
-3. Begin and watch the first isolated melee at normal speed. Record the approach, both banners, sustained contact and any break or surrender. The field clock may stop while points are contested. Do not read elapsed combat time from it. If nobody reaches the post, leave the question open. No reversed fixture or second battle.
+3. Begin and watch the first isolated melee at normal speed. Record the approach, both banners, sustained contact and any break or surrender. The field clock may stop while points are contested. Do not read elapsed combat time from it. If no enemy approaches in about three minutes, the same Raiders may move once into the nearest clearly occupied, reachable enemy front trench if safe. No second order. Stop at six minutes of live play or sooner if contact is unclear or the Raiders are gone. Leave missing evidence open. No reversed fixture or second battle.
 
 ## What counts
 
