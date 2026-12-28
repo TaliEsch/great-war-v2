@@ -22,6 +22,7 @@ from tools.twwf import (
     package,
     pilot,
     player_front,
+    scars_look_test,
     stock_fixes,
 )
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
@@ -3741,34 +3742,36 @@ class SpecialistAudioTest(unittest.TestCase):
             self.assertEqual(entries, expected[name])
         self.assertEqual(set(seen), set(expected))
 
+    @staticmethod
+    def _bellicourt_fixture():
+        bellicourt = {k: b"pin-" + k.encode() for k in bellicourt_grid_test.BASE_FILES}
+        bellicourt[package.CONFIG] = (
+            b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
+            b"<Entry>V2_Fields.xml</Entry>"
+            b"</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+        )
+        bellicourt[package.FIELDS] = (
+            b"<Instances><Instance Name='V2_BELLICOURT_00'>"
+            b"<LuaMapScriptName>lua\\MapScripts\\V2_BELLICOURT_00.lua</LuaMapScriptName>"
+            b"</Instance></Instances>"
+        )
+        bellicourt[package.META] = (
+            b"<GreatWarMods><ModInfo>"
+            b"<Name>The Great War V2</Name>"
+            b"<Description>PRIVATE SMOKE ONLY. Bellicourt.</Description>"
+            b"<Author>V2 project</Author>"
+            b"<VersionHigh>0</VersionHigh>"
+            b"<VersionLow>4</VersionLow>"
+            b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
+            b"</ModInfo></GreatWarMods>"
+        )
+        bellicourt[package.CSV] = "TEXT ID,English\r\n".encode("utf-16")
+        bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
+        return bellicourt
+
     def test_bellicourt_grid_test_payload_closed_allowlist(self):
         with daily_workspace() as (rev, _):
-            bellicourt = {
-                k: b"pin-" + k.encode()
-                for k in bellicourt_grid_test.EXPECTED_FILES
-                if k not in {bellicourt_grid_test.STATE_XML, march.SCRIPTS + bellicourt_grid_test.HELPER}
-            }
-            bellicourt[package.CONFIG] = (
-                b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
-                b"<Entry>V2_Fields.xml</Entry>"
-                b"</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
-            )
-            bellicourt[package.FIELDS] = (
-                b"<Instances><Instance Name='V2_BELLICOURT_00'>"
-                b"<LuaMapScriptName>lua\\MapScripts\\V2_BELLICOURT_00.lua</LuaMapScriptName>"
-                b"</Instance></Instances>"
-            )
-            bellicourt[package.META] = (
-                b"<GreatWarMods><ModInfo>"
-                b"<Name>The Great War V2</Name>"
-                b"<Description>PRIVATE SMOKE ONLY. Bellicourt.</Description>"
-                b"<Author>V2 project</Author>"
-                b"<VersionHigh>0</VersionHigh>"
-                b"<VersionLow>4</VersionLow>"
-                b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
-                b"</ModInfo></GreatWarMods>"
-            )
-            bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
+            bellicourt = self._bellicourt_fixture()
             files = bellicourt_grid_test.payload(rev, bellicourt)
             self.assertEqual(tuple(sorted(files)), bellicourt_grid_test.EXPECTED_FILES)
             self.assertEqual(
@@ -3790,6 +3793,39 @@ class SpecialistAudioTest(unittest.TestCase):
             self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
             self.assertTrue((meta.findtext("Description") or "").startswith("TEST ONLY. "))
             bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)
+
+    def test_scars_look_test_payload_and_xml_validation(self):
+        with daily_workspace() as (rev, _), tempfile.TemporaryDirectory() as tmp:
+            bellicourt = self._bellicourt_fixture()
+            files = scars_look_test.payload(rev, bellicourt)
+            self.assertEqual(tuple(sorted(files)), scars_look_test.EXPECTED_FILES)
+            bellicourt_grid_test.verify_unchanged_base(files, bellicourt, scars_look_test.EXPECTED_FILES)
+            cfg = ET.fromstring(files[package.CONFIG])
+            self.assertEqual(
+                [e.text for e in cfg.findall("ModConfig/AdditionalSurfaceFXXMLFiles/Entry")],
+                ["V2_TESTScarsSurfaceFX.xml"],
+            )
+            self.assertEqual(
+                [e.text for e in cfg.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")],
+                ["V2_TESTScarsEffects.xml", "V2_TESTScarsObjects.xml"],
+            )
+            self.assertIsNone(cfg.find("ModConfig/AdditionalEffectClassesXMLFiles"))
+            self.assertEqual(
+                ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
+                r"lua\MapScripts\V2_TESTScarsLook.lua",
+            )
+            meta = ET.fromstring(files[package.META]).find("ModInfo")
+            self.assertEqual(meta.findtext("Name"), "V2_TEST scars-look")
+            self.assertEqual(meta.findtext("VersionLow"), "1")
+            self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
+            self.assertEqual(ET.fromstring(files[scars_look_test.EFFECTS_XML]).tag, "ObjectTypeList")
+            # Zero Decoration objects or redundant ModelComponent in the generated XMLs.
+            objs_root = ET.fromstring(files[scars_look_test.OBJECTS_XML])
+            self.assertTrue(all(n.get("Classification") == "Attachment" for n in objs_root))
+            self.assertIsNone(objs_root.find(".//ModelComponent"))
+            root = Path(tmp) / "V2"
+            stage(root, files)
+            game_data.check_xml(root, None)
 
 
 class TankArmorSupportTest(unittest.TestCase):

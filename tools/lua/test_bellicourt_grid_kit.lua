@@ -1,5 +1,5 @@
 -- Offline verification for tools/lua/V2_TESTBellicourtGrid.lua (Bellicourt Held Ground Grid TEST kit).
-local harness, check = dofile('tools/lua/harness.lua')
+local harness, check, helpers = dofile('tools/lua/harness.lua')
 local EngineMocks = assert(dofile('tools/lua/engine_mocks.lua'), 'load engine_mocks')
 local loader, sandbox = harness()
 
@@ -228,32 +228,7 @@ local function make_bellicourt_env(opts)
     env.Get_Capture_Point_Owning_Team = function(o)
         return type(o) == 'table' and o.team or nil
     end
-    env.Get_Object_X = function(o)
-        return type(o) == 'table' and o.x or nil
-    end
-    env.Get_Object_Y = function(o)
-        return type(o) == 'table' and o.y or nil
-    end
-    env.Register_Global_Signal = function(sig, fn)
-        signals[sig] = fn
-        return true
-    end
-    env.Create_Timer = function()
-        return { active = false, stopped = false }
-    end
-    env.Start_Timer = function(t, rep, sec, fn)
-        t.active, t.rep, t.sec, t.fn = true, rep, sec, fn
-        timers[#timers + 1] = t
-    end
-    env.Stop_Timer = function(t)
-        if type(t) == 'table' then
-            t.active = false
-            t.stopped = true
-        end
-    end
-    env.Is_Timer_Active = function(t)
-        return type(t) == 'table' and t.active == true
-    end
+    helpers.skirmish_runtime(env, signals, timers)
     env.MapData = {
         SideAInfo = { FactionRef = cfg.human_faction or 'Faction2', TeamRef = 0, PlayerRef = human_ref },
         SideBInfo = { FactionRef = cfg.ai_faction or 'Faction1', TeamRef = 1, PlayerRef = ai_ref },
