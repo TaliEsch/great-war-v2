@@ -11,7 +11,7 @@ from zipfile import ZipFile
 from tools import finish
 from tools.twwf import game_data, player_front, winter_fog_test
 from tools.twwf import package as pkg
-from tools.twwf.tests import registered
+from tools.twwf.tests import isolated_finish, read_tracked, registered
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -138,16 +138,6 @@ end
     )
 
 
-def _read_tracked(_rev: str, paths: tuple[str, ...] | list[str]) -> dict[str, bytes]:
-    return {rel: (ROOT / rel).read_bytes() for rel in paths}
-
-
-def _git_show_local(*argv: str) -> bytes:
-    if argv[:1] == ("show",) and ":" in argv[1]:
-        return (ROOT / argv[1].split(":", 1)[1]).read_bytes()
-    raise AssertionError(f"unexpected git invocation: {argv!r}")
-
-
 class WinterFogTest(unittest.TestCase):
     def test_stock_pin_synthetic_and_private(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -170,7 +160,7 @@ class WinterFogTest(unittest.TestCase):
     def test_isolated_payload_and_replay(self):
         with patch.multiple(
             pkg,
-            snapshot=MagicMock(side_effect=_read_tracked),
+            snapshot=MagicMock(side_effect=read_tracked(ROOT)),
             _personalities=MagicMock(return_value=PERS_FIXTURE),
         ):
             payload_files = winter_fog_test.payload("0" * 40)
@@ -191,10 +181,8 @@ class WinterFogTest(unittest.TestCase):
             extracted = Path(tmpdir) / "mod_root"
             pkg.stage(extracted, payload_files)
             private_sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
-            if private_sample:
-                stock_dir = Path(private_sample) / "ModTools/src"
-            else:
-                stock_dir = Path(tmpdir) / "stock"
+            stock_dir = Path(private_sample) / "ModTools/src" if private_sample else Path(tmpdir) / "stock"
+            if not private_sample:
                 _write_stock_fixture(stock_dir)
             self.assertGreaterEqual(game_data.check_xml(extracted, stock_dir), 1)
             winter_fog_test.replay(extracted, stock_dir)
@@ -203,24 +191,18 @@ class WinterFogTest(unittest.TestCase):
         fake_rev = "b" * 40
         with tempfile.TemporaryDirectory() as tmpdir:
             sandbox = Path(tmpdir)
-            work_dir = sandbox / "work"
-            stock_src = work_dir / "game/ModTools/src"
+            stock_src = sandbox / "work/game/ModTools/src"
             _write_stock_fixture(stock_src)
-            mock_rev = MagicMock(return_value=fake_rev)
-            with (
-                patch.multiple(
-                    pkg,
-                    ROOT=sandbox,
-                    WORK=work_dir,
-                    revision=mock_rev,
-                    snapshot=MagicMock(side_effect=_read_tracked),
-                    git=MagicMock(side_effect=_git_show_local),
-                    _personalities=MagicMock(return_value=PERS_FIXTURE),
+            with isolated_finish(
+                pkg,
+                sandbox,
+                fake_rev,
+                extra_pkg={"_personalities": MagicMock(return_value=PERS_FIXTURE)},
+                extra_patches=(
+                    patch.object(game_data, "check_xml", return_value=2),
+                    patch.object(winter_fog_test, "replay"),
                 ),
-                patch.object(Path, "cwd", return_value=sandbox),
-                patch.object(game_data, "check_xml", return_value=0) as mock_xml,
-                patch.object(winter_fog_test, "replay") as mock_replay,
-            ):
+            ) as (work_dir, mock_rev, (mock_xml, mock_replay)):
                 rel_zip, sha = finish.build(winner="winter-fog", scale=None)
             mock_rev.assert_called_once_with(winter_fog_test.GUIDE)
             self.assertEqual(rel_zip.name, f"V2-TEST-winter-fog-{fake_rev[:12]}.zip")
@@ -230,9 +212,9 @@ class WinterFogTest(unittest.TestCase):
             mock_xml.assert_called_once_with(mod_stage, stock_src)
             mock_replay.assert_called_once_with(mod_stage, stock_src)
             with ZipFile(zip_path) as zf:
-                self.assertEqual(zf.read("INSTALL.md"), (ROOT / winter_fog_test.GUIDE).read_bytes())
                 meta = ET.fromstring(zf.read(f"V2_TEST/{pkg.META}"))
                 self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST winter-fog")
+                self.assertEqual(zf.read("INSTALL.md"), (ROOT / winter_fog_test.GUIDE).read_bytes())
 
 
 load_tests = registered(WinterFogTest)
