@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pure-Python offline unit tests for tools/engine/dxbc.py and PR 2 shader-pipeline hygiene.
+"""Pure-Python offline unit tests for tools/engine/dxbc.py and shader-pipeline hygiene.
 
 Runs under tools/check tools and GitHub Actions CI with zero Wine invocations and zero game files.
 """
@@ -76,6 +76,19 @@ class DxbcTests(unittest.TestCase):
         self.assertEqual(info.bindings[1].bind_point, 4)
         self.assertEqual([p.semantic for p in info.inputs], ["SV_Position", "TEXCOORD"])
         self.assertEqual([p.semantic for p in info.outputs], ["SV_Target"])
+
+    def test_checksum_golden_vectors_both_padding_branches(self) -> None:
+        # Pinned golden DXBC modified-MD5 digests covering both padding branches:
+        #   rem = (len - 20) % 64 = 48 (< 56 single final block)
+        #   rem = (len - 20) % 64 = 60 (>= 56 two final blocks)
+        short_blob = dxbc.build_dxbc([("SHEX", _make_shex_chunk(0, 5, 0, body_dwords=4))])
+        long_blob = dxbc.build_dxbc([("SHEX", _make_shex_chunk(5, 5, 0, body_dwords=7))])
+        self.assertEqual((len(short_blob) - 20) % dxbc.MD5_BLOCK_SIZE, 48)
+        self.assertEqual((len(long_blob) - 20) % dxbc.MD5_BLOCK_SIZE, 60)
+        self.assertEqual(short_blob[4:20].hex(), "b26dd664fcc5b8e1a189c9da6969e5a4")
+        self.assertEqual(long_blob[4:20].hex(), "61871021a864ffeebe73c853c19f56cf")
+        self.assertTrue(dxbc.parse_dxbc(short_blob).digest_ok)
+        self.assertTrue(dxbc.parse_dxbc(long_blob).digest_ok)
 
     def test_checksum_covers_both_padding_branches_and_detects_tamper(self) -> None:
         # Exercise both rem < 56 and rem >= 56 in compute_dxbc_checksum.
@@ -157,10 +170,15 @@ class DxbcTests(unittest.TestCase):
         abi_hpp = (REPO_ROOT / "engine/graphics/d3d12_abi.hpp").read_text(encoding="utf-8")
         hlslc_cpp = (REPO_ROOT / "engine/graphics/hlslc.cpp").read_text(encoding="utf-8")
         self.assertIn("#ifndef TGWV2_D3D12_ABI_HPP", abi_hpp)
+        self.assertIn("make_uav_barrier", abi_hpp)
         self.assertIn("LOAD_LIBRARY_SEARCH_SYSTEM32", hlslc_cpp)
         for forbidden in ("0x0105", "0x03C0", "SHADERS.MEG", "ClientG64", "GetEnvironment"):
             self.assertNotIn(forbidden, abi_hpp)
             self.assertNotIn(forbidden, hlslc_cpp)
+        for script_rel in ("tools/engine/compile-shaders", "tools/engine/build-graphics", "tools/engine/test-graphics"):
+            script = (REPO_ROOT / script_rel).read_text(encoding="utf-8")
+            self.assertIn("--git-common-dir", script)
+            self.assertIn("! -L", script)
 
 
 if __name__ == "__main__":
