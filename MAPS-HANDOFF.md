@@ -13,6 +13,6 @@ For **new unbaked chains only**, use the light ground recipe. Hazebrouck used 80
 
 ## Lead side · do not duplicate
 
-- W123 Hazebrouck (Kemmel) and W126 Longwy are saved, not yet bound. Their [paper](maps/hazebrouck/README.md) and [farm sites](maps/longwy/README.md) show two ways to supply `--places`. A house blocked a reserve at Doncourt: move the start, not the village. Check near-edge junctions for invented extensions; stop projection at the actual junction, not with an invented taper.
+- W123 Hazebrouck (Kemmel) and W126 Longwy are bound in 0.28. Their [paper](maps/hazebrouck/README.md) and [farm sites](maps/longwy/README.md) show two ways to supply `--places`. A house blocked a reserve at Doncourt: move the start, not the village. Check near-edge junctions for invented extensions; stop projection at the actual junction, not with an invented taper.
 - W124 Dunkirk: paper only. The Yser needs agreement on inherited water and fords on both sides of a join. W125 Colmar: the summit stays. Its opening still misses quiet flats and slope variation at both 1.25 and 1.20 vertical units per metre. Hold D1. Do not relax gates or change earlier bakes.
 - W127 Épinal, W128 Lunéville, W129 Ypres: paper surveys. W130 not dispatched. Keep fresh ground light on painted pits. No scripted craters, new scar or seasonal copies. Report a shared fault to both desks; check all affected layouts before carrying on.
