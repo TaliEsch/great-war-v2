@@ -449,6 +449,13 @@ files['tools/lua/V2_TESTStrategic.lua'] = {
         TGWStrategicAI = {fields = {'AIPlayer','CampaignNumber','StartingTurn','GameRound',
                                     'TutorialActive','Precipitation'}}}
 }
+files['tools/lua/V2_TESTWinterFog.lua'] = {
+    globals = {'V2_TEST_SelectWinterWeather'},
+    read_globals = {'require', math = {fields = {'random'}}, TGWStrategicAI = {fields = {
+        'WEATHER_CHANCE_WINTER_FOG',
+        SelectWeatherType = {read_only = false}
+    }}}
+}
 files['tools/lua/V2_TESTTactical.lua'] = {
     globals = {'V2_EntryRead'},
     read_globals = {'require','InitializeAI', PGGame = {fields = {'Get_Is_Campaign','Get_Is_Human_Attacker'}},
@@ -591,7 +598,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

@@ -31,6 +31,7 @@ local signatures = {
     ['math.max'] = 'number ...',
     ['math.min'] = 'number ...',
     ['math.modf'] = 'number',
+    ['math.random'] = 'number? number?',
     ['math.sqrt'] = 'number',
     ['string.byte'] = 'string number? number?',
     ['string.char'] = 'number ...?',
