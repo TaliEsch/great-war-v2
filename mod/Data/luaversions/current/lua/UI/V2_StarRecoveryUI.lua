@@ -67,10 +67,15 @@ local net_handler_registered = false
 local region_signal_registered = false
 local cached_net_api = nil
 
+-- The setup script owns the optional diagnostic sink. Never require a UI console.
+---@type (fun(line: string))?
+local trace_sink = nil
+local attach_failures = {}
+
 ---@param line string
-local function emit_print(line)
-    if type(print) == 'function' then
-        pcall(print, line)
+local function emit_trace(line)
+    if trace_sink then
+        pcall(trace_sink, line)
     end
 end
 
@@ -81,7 +86,10 @@ local function trace_reason(state, code, detail)
     local prefix = '[V2_StarRecoveryUI] ' .. code
     local line = detail and (prefix .. ' ' .. detail) or prefix
     if not state then
-        emit_print(line)
+        if not attach_failures[line] then
+            attach_failures[line] = true
+            emit_trace(line)
+        end
         return
     end
     if state.trace_count >= MAX_TRACES or state.last_trace == line or state.trace_seen[line] then
@@ -90,7 +98,7 @@ local function trace_reason(state, code, detail)
     state.trace_count = state.trace_count + 1
     state.last_trace = line
     state.trace_seen[line] = true
-    emit_print(line)
+    emit_trace(line)
 end
 
 ---@param obj any
@@ -668,9 +676,10 @@ local function bind_unhidden_signals(state)
 end
 
 ---@param scene any
----@param opts? { lazy?: table }
+---@param opts? { lazy?: table, trace?: fun(line: string) }
 ---@return boolean
 function M.attach(scene, opts)
+    trace_sink = type(opts) == 'table' and type(opts.trace) == 'function' and opts.trace or nil
     if not scene then
         trace_reason(nil, 'attach_fail', 'no_scene')
         return false
@@ -741,6 +750,8 @@ function M.get_cached_snapshot()
 end
 
 function M._reset_for_test()
+    trace_sink = nil
+    attach_failures = {}
     active_state = nil
     cached_snapshot = nil
     net_handler_registered = false
