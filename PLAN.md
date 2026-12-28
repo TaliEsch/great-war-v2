@@ -18,7 +18,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[P244a](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december) showed the heading beside the limit.** In [P241a](docs/tests/sector-preview.md) Load was grey because the checkpoint came from Held Ground TEST. P241b continued that series with its original name and version, current campaign rules and no prepared works. Before *every* carryover load, match the registered backup's original package identity to the new package before sealing. Never rename a player build to pass the check or override the warning.
 
-1. Verdun showed **Attacking Verdun: Bois des Caures** on deployment. Check defence and long names as they occur. Check a damaged region after a real End Turn with fresh attack and encirclement data. Never invent a star date on reload. Native previews and reports still need the names.
+1. Verdun showed **Attacking Verdun: Bois des Caures** on deployment. Check defence and long names as they occur. Play an Allied defence through the return to campaign. Match enemy rifle damage to the men under fire. After End Turn check the next star date on a damaged region with fresh attack and encirclement data. A full neighbour should clear the date. Never invent a star date on reload. Native previews and reports still need the names.
 2. The **whole protected sector** showed in P241b. Outside both circles the client stopped a real order without charging Supply. An allowed trench cost two. No server veto claim. Keep the sector, the click beyond the old 2,200 radius and Supply before and after together in the evidence. Do not replay passed steps.
 3. Keep playing for a normal reason. Record field, depth, side, surviving damage and what the player paid for. Check the actual destination before building. A wrong map is a stop, not permission to change depth. Do not book another visit just for a heading, a setting or a second win.
 
@@ -81,11 +81,11 @@ Try five changes separately before including any in a player build:
 
 1. [Legion Sappers](docs/tests/sappers.md) received the final grenade range upgrade in P242a. Keep that one change, not the test grant. No dedicated throw trial.
 2. [Winter fog](docs/tests/winter-fog.md) drew 11 markers in P245a. No clicked region showed Heavy Fog. On an ordinary winter turn, use a full map refresh to find the tooltip. Check balloon restrictions only in an eligible battle. No repeat.
-3. Let British Raiders shake morale without raising physical damage. Distinguish direct morale hits from the cost of losing men.
-4. Let rain fall in showers.
-5. Give Indian guns Indian crews.
+3. Let British Raiders shake one company in a trench without raising physical damage. Match the two companies on successive melee updates. Separate direct hits to morale from the cost of losing men.
+4. Let rain fall in showers. From one fixed view, look for rain, a clear spell and rain again. The weather icon alone cannot tell us which pattern ran.
+5. Give Indian guns Indian crews. Use an Indian-only roster. Check the men at light and heavy guns separately, including how they move and reload.
 
-**Modern graphics, on Tali's order of 28 Dec.** The Graphics chat builds a switchable DirectX 12 part of the add-on: natural light and sharp ground first, contact shadows second, then the shared base for new FSR and DLSS. Leave it off by default. First show Tali the same clear daylight view at normal play distance with the effects off, on and off again. Use a second unchanged frame to distinguish motion from the effects. Use the normal play camera. The zoom key did not move it in P240b. Leave DirectX 11 and the stock look untouched. No film look, no new textures.
+**Modern graphics, on Tali's order of 28 Dec.** The Graphics chat builds a switchable DirectX 12 part of the add-on: natural light and sharp ground first, contact shadows second, then the shared base for new FSR and DLSS. Keep graphics opt-in. With graphics on, Warm is the default. Show Tali one clear daylight view at normal play distance: stock, Neutral daylight, Warm and stock again. Keep a second frame from each phase to distinguish motion from the effects. The zoom key did not move it in P240b. Leave DirectX 11 and the stock look untouched. No film look, no new textures.
 
 **P243b switched on and off, but the grass went yellow-green.** The timed comparison replaced P243a’s missed key taps. The tone changes and 16× filtering reversed. White balance never ran. Keep these effects out of player builds. Check the tone curve and the missing white balance separately against the same originals. Prove that daylight reaches the white balance code before a summer comparison from one camera. Warm keeps the original colours and lifts dark areas. Offer Neutral daylight in Options → Mods only if it works in play. Say whether it needs a restart.
 
