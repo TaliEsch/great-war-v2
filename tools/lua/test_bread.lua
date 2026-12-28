@@ -132,6 +132,51 @@ return function(trial, confirm, path)
             [second] = { eventType = 'SecondaryMission', active = false },
         }
     end
+    -- Use the real stock callbacks on private replays, never any live tech grant.
+    local function research(manager, allied)
+        if not manager.OnStrategicResearchEvent then
+            return -- CI supplies only the initial pools.
+        end
+        local function ballot(faction, id, human, level, expected)
+            local copy = {}
+            for key, value in pairs(faction[id] or {}) do
+                copy[key] = value
+            end
+            local state = {
+                StrategicEventsList = { [id] = faction[id] and copy },
+                ActiveObjectiveEvents = 0,
+                EventTurnTracker = 18,
+                PlayerTurnActive = human,
+                Print = function() end,
+            }
+            manager.OnStrategicResearchEvent(
+                { Tech = 'TECH_NODE_MECHANIZED_WARFARE_' .. level },
+                { self = state }
+            )
+            local _, _, _, options = manager.PoolViableEvents(state)
+            confirm(#options == (expected and 1 or 0) and options[1] == expected)
+        end
+        for _, human in ipairs({ true, false }) do
+            ballot(allied, 'EVENT_OBJ_F1_210', human, 2, nil)
+            ballot(allied, 'EVENT_OBJ_F1_209', human, 3, not human and 'EVENT_OBJ_F1_209' or nil)
+            ballot(
+                manager.StrategicEventsFaction2,
+                'EVENT_OBJ_F2_210',
+                human,
+                2,
+                not human and 'EVENT_OBJ_F2_210' or nil
+            )
+        end
+    end
+    local function mission_pool(e, fault)
+        local roster = e.TGWStrategicEventManager
+        local pool = roster.StrategicEventsFaction1
+        confirm(pool.EVENT_OBJ_F1_209 and roster.StrategicEventsFaction2.EVENT_OBJ_F2_210)
+        confirm((pool.EVENT_OBJ_F1_210 ~= nil) == (fault == 'opening' or fault == 'load'))
+        if fault == 'ok' then
+            research(roster, pool)
+        end
+    end
     local function run(fault, host)
         host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
         host.stops = {}
@@ -220,6 +265,7 @@ return function(trial, confirm, path)
             round = 18,
             reload = fault == 'load',
         })
+        mission_pool(e, fault)
         if excluded[fault] then
             confirm(not shown and not closed)
             check_stop(host, fault)

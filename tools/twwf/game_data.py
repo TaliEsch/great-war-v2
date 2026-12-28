@@ -1310,6 +1310,7 @@ def _map_callbacks(mod, source, name):
                 "FillTrenchDataByInstance",
                 "SpawnPlayerAssetsCount",
                 "Check_Weather",
+                "Main_Load",
             }
         elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
             offered = offered | {"Check_Weather"}
@@ -1374,20 +1375,30 @@ def imports(mod, scripts, rows, stock):
     ):
         callbacks.update(
             (orders, signal)
-            for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
+            for signal in (
+                "ServerTacticalStrategicScriptEvent_Handler",
+                "MainObjectiveTimerComplete",
+                "Main_Load",
+                "GamePhaseStarted_Handler",
+            )
             if (observer, signal) in callbacks
         )
-    # The Allied entry starts March through its real import chain. Do not let a
+    _player_campaigns(folder, rows, callbacks)
+    return callbacks
+
+
+def _player_campaigns(folder, rows, callbacks):
+    # Both player entries start March through their real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
-    allied = str(folder / "V2_Bread.lua")
-    if (
-        (str(folder / "V2_Return.lua"), "Main") in callbacks
-        and (str(folder / "V2_MarchLaunch.lua"), "MapScripts.V2_Return") in imports_by_file
-        and (allied, "MapScripts.V2_MarchLaunch") in imports_by_file
-    ):
-        callbacks.add((allied, "Main"))
-    return callbacks
+    if (str(folder / "V2_Return.lua"), "Main") in callbacks and (
+        str(folder / "V2_MarchLaunch.lua"),
+        "MapScripts.V2_Return",
+    ) in imports_by_file:
+        for leaf in ("V2_Bread.lua", "V2_Guided_German.lua"):
+            entry = str(folder / leaf)
+            if (entry, "MapScripts.V2_MarchLaunch") in imports_by_file:
+                callbacks.add((entry, "Main"))
 
 
 def _check_craters(rows, stock):
@@ -1620,6 +1631,7 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Nearest_Passable_Point",
             "PGGame.Get_Trench_Occupation",
             "PGGame.Get_Trench_Max_Occupation",
+            "PGGame.Is_Object_State_String_Valid",
             "PGServer.Request_Create_Structure",
             "PGServer.Set_Capture_Point_Owning_Team",
             "PGServer.Set_Object_Attribute",
@@ -1629,9 +1641,15 @@ def _extra_local_calls(mod, calls):
             "PGServer.Order_Company_Garrison_Trench",
             "PGServer.Order_Company_With_Target_Position",
             "PGServer.Send_AI_Function_Call",
+            "PGServer.Get_Current_Defender_Strategic_Region",
+            "PGServer.Get_Current_Front_Age",
+            "PGServer.Get_Current_Front_Battle_Count",
+            "Get_Is_Campaign",
+            "Get_Instance_Name",
             "Is_Player_Human",
             "Is_Timer_Active",
             "Register_Object_Signal",
+            "Unregister_Object_Signal",
             "Misc.StartTacticalStrategicGameEvent",
             "Misc.GiveTacticalSupply",
         },

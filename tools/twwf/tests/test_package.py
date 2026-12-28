@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily, finish
-from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front
+from tools.twwf import bellicourt_grid_test, game_data, held_ground_test, march, package, pilot, player_front
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -392,6 +392,24 @@ class CombinedTrialTest(DailyPair):
     def _assert_held_ground(self, files, localized):
         self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
         self.assertFalse(any(k.startswith("TEXT_V2_HELD_GROUND_") for k in localized))
+        (states_node,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalObjectStateXMLFiles")
+        self.assertEqual([n.text for n in states_node], ["V2_HeldGroundState.xml"])
+        self.assertEqual(
+            files[player_front.HELD_GROUND_STATE],
+            (Path("mod") / player_front.HELD_GROUND_STATE).read_bytes(),
+        )
+        root = ET.fromstring(files[player_front.HELD_GROUND_STATE])
+        self.assertEqual(
+            [
+                (
+                    n.attrib.get("Name"),
+                    n.findtext("IsRefCounted"),
+                    n.find("ShouldClientBeAware"),
+                )
+                for n in root
+            ],
+            [("V2_HeldGroundNoBuild", "false", None)],
+        )
 
     def _assert_invalid_surveys(self, files):
         for survey in (b"relief =", b"F1 =", b"F2 ="):
@@ -496,23 +514,7 @@ class CombinedTrialTest(DailyPair):
                     "V2_ModSettingsRelay.xml",
                 ],
             )
-            seats = ET.fromstring(files[march.CAMPAIGN])
-            self.assertEqual(len(seats), 5)
-            for name, script in (
-                (march.ALLIES, "Bread"),
-                (pilot.GERMAN, "MarchLaunch"),
-                ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
-                (march.HOME, "ModSettingsMarchRelay"),
-                (march.LATE, "ModSettingsMarchRelay"),
-            ):
-                entry = seats.find(f"Instance[@Name='{name}']")
-                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
-            for seat_name in (march.ALLIES, pilot.GERMAN):
-                entry = seats.find(f"Instance[@Name='{seat_name}']")
-                self.assertEqual(
-                    entry.findtext("LuaVictoryConditionsScriptName"),
-                    r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
-                )
+            self._assert_campaign_entries(files)
             for path, leaf in (
                 (pilot.FIELDS, march.TARGET),
                 (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
@@ -526,6 +528,33 @@ class CombinedTrialTest(DailyPair):
             with self.assertRaises(ValueError):
                 package.player_only(files)
             self.reject_player_shortcuts(files)
+
+    def _assert_campaign_entries(self, files):
+        seats = ET.fromstring(files[march.CAMPAIGN])
+        self.assertEqual(len(seats), 5)
+        guided = march.SCRIPTS + "V2_Guided_German.lua"
+        self.assertEqual(
+            files[guided],
+            Path("mod", guided)
+            .read_bytes()
+            .replace(b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')", b"require('MapScripts.V2_MarchLaunch')"),
+        )
+        self.assertEqual(files[guided].count(b"require('MapScripts.V2_MarchLaunch')"), 1)
+        for name, script in (
+            (march.ALLIES, "Bread"),
+            (pilot.GERMAN, "Guided_German"),
+            ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
+            (march.HOME, "ModSettingsMarchRelay"),
+            (march.LATE, "ModSettingsMarchRelay"),
+        ):
+            entry = seats.find(f"Instance[@Name='{name}']")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
+        for seat_name in (march.ALLIES, pilot.GERMAN):
+            entry = seats.find(f"Instance[@Name='{seat_name}']")
+            self.assertEqual(
+                entry.findtext("LuaVictoryConditionsScriptName"),
+                r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
+            )
 
     def _assert_ground(self, files):
         base, *targets = ET.fromstring(files[player_front.GROUND])
@@ -3674,3 +3703,53 @@ class SpecialistAudioTest(unittest.TestCase):
             seen[name] = entries
             self.assertEqual(entries, expected[name])
         self.assertEqual(set(seen), set(expected))
+
+    def test_bellicourt_grid_test_payload_closed_allowlist(self):
+        with daily_workspace() as (rev, _):
+            bellicourt = {
+                k: b"pin-" + k.encode()
+                for k in bellicourt_grid_test.EXPECTED_FILES
+                if k not in {bellicourt_grid_test.STATE_XML, march.SCRIPTS + bellicourt_grid_test.HELPER}
+            }
+            bellicourt[package.CONFIG] = (
+                b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
+                b"<Entry>V2_Fields.xml</Entry>"
+                b"</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+            )
+            bellicourt[package.FIELDS] = (
+                b"<Instances><Instance Name='V2_BELLICOURT_00'>"
+                b"<LuaMapScriptName>lua\\MapScripts\\V2_BELLICOURT_00.lua</LuaMapScriptName>"
+                b"</Instance></Instances>"
+            )
+            bellicourt[package.META] = (
+                b"<GreatWarMods><ModInfo>"
+                b"<Name>The Great War V2</Name>"
+                b"<Description>PRIVATE SMOKE ONLY. Bellicourt.</Description>"
+                b"<Author>V2 project</Author>"
+                b"<VersionHigh>0</VersionHigh>"
+                b"<VersionLow>4</VersionLow>"
+                b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
+                b"</ModInfo></GreatWarMods>"
+            )
+            bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
+            files = bellicourt_grid_test.payload(rev, bellicourt)
+            self.assertEqual(tuple(sorted(files)), bellicourt_grid_test.EXPECTED_FILES)
+            self.assertEqual(
+                [
+                    e.text
+                    for e in ET.fromstring(files[package.CONFIG]).findall(
+                        "ModConfig/AdditionalObjectStateXMLFiles/Entry"
+                    )
+                ],
+                ["V2_HeldGroundState.xml"],
+            )
+            self.assertEqual(
+                ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
+                r"lua\MapScripts\V2_TESTBellicourtGrid.lua",
+            )
+            meta = ET.fromstring(files[package.META]).find("ModInfo")
+            self.assertEqual(meta.findtext("Name"), "V2_TEST hg-grid")
+            self.assertEqual(meta.findtext("VersionLow"), "1")
+            self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
+            self.assertTrue((meta.findtext("Description") or "").startswith("TEST ONLY. "))
+            bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)

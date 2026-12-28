@@ -58,6 +58,7 @@ while IFS= read -r -d '' file; do
         mod/*/MapScripts/V2_Ground_Frost.lua) vm=frost ;;
         mod/*/MapScripts/V2_Ground_Painted.lua) vm=painted ;;
         mod/*/MapScripts/V2_Craters.lua) vm=craters ;;
+        mod/*/MapScripts/V2_Guided_German.lua) vm=guided ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTSettlement.lua) vm=settlement ;;
@@ -70,6 +71,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TEST_June_Frame.lua) vm=juneframe ;;
         tools/lua/V2_TESTMarch.lua) vm=marchsetup ;;
         tools/lua/V2_TESTHeldGround.lua) vm=hgsetup ;;
+        tools/lua/V2_TESTBellicourtGrid.lua) vm=hggrid ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
@@ -266,6 +268,7 @@ check victory victory
 check offer map offer
 check marchsetup map load front marchsetup
 check hgsetup map load hgsetup
+check hggrid map hggrid
 check finish map load front finish
 check state map state rows
 check strategic strategic
@@ -299,6 +302,7 @@ check joints joints
 check frost frost
 check painted painted
 check craters craters
+check guided load guided
 check bread load bread
 check upkeep load upkeep
 check marchrules marchrules
