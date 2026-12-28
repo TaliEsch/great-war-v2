@@ -62,6 +62,13 @@ def _write_stock_fixture(base: Path, *, indian_already_routed=False, extra_india
         encoding="utf-8",
     )
 
+    corpus=ET.Element('ObjectTypeList')
+    corps=ET.SubElement(corpus,'ObjectTypeClass',Name='CORPS_Indian_Base')
+    for group,attr,entries in [('ObjectStateComponent','DefaultProperties',('Indian','BritishSet')),('CorpsComponent','Companies',('COMPANY_ARTY_French_75','COMPANY_ARTY_British_BL60'))]:
+        table=ET.SubElement(ET.SubElement(corps,group),attr)
+        for entry in entries:
+            ET.SubElement(table,'Entry').text=entry
+    ET.ElementTree(corpus).write(xml/'Objects/Misc/Corps_Objects.xml')
     companies=ET.Element('ObjectTypeList')
     for tier,gun in [('Light','Unit_ARTY_French_75_00'), ('Heavy','Unit_ARTY_British_BL60_00')]:
         parent=f'Unit_ARTY_{tier}_British_Variant_00'
@@ -179,6 +186,8 @@ class IndianGunCrewsTest(unittest.TestCase):
             base=Path(tmp)
             for path,old,new in [
                 ('Misc/Company_Objects.xml','<value>5','<value>4'),
+                ('Misc/Corps_Objects.xml','BritishSet','FrenchSet'),
+                ('Misc/Corps_Objects.xml','British_BL60','French_75'),
                 ('Units/Allies/Unit_ARTY_French_75_00.xml','<AnimTemplateName>Unit','<AnimTemplateName>Other'),
             ]:
                 _write_stock_fixture(base)

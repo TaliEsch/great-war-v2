@@ -23,6 +23,10 @@ def _record(root, name):
 def check_stock(src: Path):
     """Pin dispatch, animation parent and gun count before replacing the fallback."""
     objects=src/'xml/Objects'
+    corps=_record(ET.parse(objects/'Misc/Corps_Objects.xml').getroot(),'CORPS_Indian_Base')
+    states={e.text.strip() for e in corps.findall('ObjectStateComponent/DefaultProperties/Entry')}
+    guns=sorted(e.text.strip() for e in corps.findall('CorpsComponent/Companies/Entry') if e.text.strip().startswith('COMPANY_ARTY_'))
+    require(states=={'Indian','BritishSet'} and guns==['COMPANY_ARTY_British_BL60','COMPANY_ARTY_French_75'],'expected an Indian corps with one of each battery')
     companies=ET.parse(objects/'Misc/Company_Objects.xml').getroot()
     for tier,(brush,gun) in rules.GUNS.items():
         brushes=ET.parse(objects/'Prototype_Test'/f'{brush}.xml').getroot()

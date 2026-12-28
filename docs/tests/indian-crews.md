@@ -8,8 +8,8 @@ Indian Corps orders currently draw British crews. Try the game’s Indian models
 
 ## One ordinary deployment
 
-1. Use the test alone. Check the loaded name. In a stock single-player battle show that the selected corps is Indian before ordering artillery. If the guns cannot be attributed to that corps, leave the comparison open. No extra grants.
-2. Show a light battery and a heavy battery. Record Supply and price before and after each order. Take a normal view to locate the pieces, then the closest readable view of the crews. If a British battery is available, show it at the same distance. Do not infer nationality from the flag alone.
+1. Use the test alone. Check the loaded name. Open single-player Skirmish on Ridgeline, Allies, Summer. Choose the British army and start from an empty roster. Use Indian infantry corps only, not the mixed Infantry template. Show the nationality and the final roster before starting. If the stock picker cannot give an unambiguous Indian battery, stop there. No extra grants.
+2. Show a light battery and a heavy battery. Record Supply and price before and after each order. Take a normal view to locate the pieces, then the closest readable view of the crews. Look for a clear view of the crew, not just an Indian flag. A British-looking gun with no evidence that the crew changed is not a pass.
 3. Watch a gun turn, fire and reload in play. Look for missing models, broken poses and texture errors. Record which gun was visible and whether its reload could be heard. An inherited animation template does not prove the crew moves or the sound plays.
 
 Use original pictures and the actual load log. Separate the two gun types in the result. Other nationalities are an offline routing check, not a claim of play. Before any campaign inclusion, check the German objectives that count destroyed Allied guns and the reload sound mapping for the new models.
