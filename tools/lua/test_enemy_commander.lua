@@ -2973,18 +2973,75 @@ local function test_tank_patrol_anchor_safety()
         },
     }, orig_ca)
     confirm(beh_fb.memorizedDestination == nil and beh_fb.v2PatrolIdx == 2 and ca_fallbacks == 1)
+end
 
-    -- Active DelayTimer > 0 skips patrol movement cleanly without mutating memorizedDestination.
-    local beh_delay = { memorizedDestination = nil, v2PatrolIdx = 1, DelayTimer = 2 }
-    Defense.control_area_enter_fixed(game, misc, beh_delay, {
+local function test_tank_patrol_delay_and_trench()
+    local cp_a = { x = 0, y = 0, owner = 1 }
+    local cp_b = { x = 0, y = 4000, owner = 1 }
+    local tank_g = { id = 77 }
+    local moves = {}
+    local ca_fallbacks = 0
+    local in_trench = false
+    local game = {
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+    }
+    local misc = {
+        IsObjectValid = function(o)
+            return o ~= nil
+        end,
+        MoveToAdjustedPosition = function(md)
+            moves[#moves + 1] = md
+        end,
+        IsCompanyInTrench = function(_)
+            return in_trench
+        end,
+    }
+    local orig_ca = function(_, _)
+        ca_fallbacks = ca_fallbacks + 1
+    end
+    local gd = {
+        AIPlayer = 1,
+        IsNotHistorical = true,
+        MyHQTrench = { x = 10000, y = 4000 },
+        MyControlPoints = { cp_a, cp_b },
+        Distance_Capture = 1000,
+        Distance_Combat = 500,
+    }
+    local params = {
         Company = tank_g,
         CompanyType = 'TANK',
         Trench = { id = 1 },
-        Target = cp_mid,
+        Target = cp_a,
         DestinationScatter = { x = 0, y = 0 },
-        GameplayData = gd_prox,
-    }, orig_ca)
-    confirm(#moves == 2 and beh_delay.memorizedDestination == nil and ca_fallbacks == 1)
+        GameplayData = gd,
+    }
+    -- Non-trench tank with DelayTimer = 2 decrements to 1 (skips), then 0 (resumes patrol).
+    local beh_delay = { memorizedDestination = nil, v2PatrolIdx = 1, DelayTimer = 2 }
+    Defense.control_area_enter_fixed(game, misc, beh_delay, params, orig_ca)
+    confirm(#moves == 0 and beh_delay.DelayTimer == 1 and beh_delay.memorizedDestination == nil)
+    Defense.control_area_enter_fixed(game, misc, beh_delay, params, orig_ca)
+    confirm(
+        #moves == 1
+            and beh_delay.DelayTimer == 0
+            and beh_delay.memorizedDestination == cp_b
+            and ca_fallbacks == 0
+    )
+    -- In-trench company delegates straight to stock without wrapper decrement.
+    in_trench = true
+    local beh_trench = { memorizedDestination = nil, v2PatrolIdx = 1, DelayTimer = 2 }
+    Defense.control_area_enter_fixed(game, misc, beh_trench, params, orig_ca)
+    confirm(#moves == 1 and beh_trench.DelayTimer == 2 and ca_fallbacks == 1)
 end
 
 local function attach_cb_stubs(env, objs)
@@ -3107,5 +3164,6 @@ test_offense_fixes_wrapper_routing_and_rollback()
 test_a7v_and_retreat_bugfixes()
 test_tank_patrol_bugfixes()
 test_tank_patrol_anchor_safety()
+test_tank_patrol_delay_and_trench()
 test_company_behavior_wrappers_and_rollback()
 print('test_enemy_commander: PASS')
