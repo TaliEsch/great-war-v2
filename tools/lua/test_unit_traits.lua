@@ -1,21 +1,20 @@
 -- Offline tests for runtime unit capability introspection, stock traits, modder registry,
--- and attack-regression guards for runtime unit capabilities and modder trait registration.
-local lua_root = (type(arg) == 'table' and type(arg[1]) == 'string' and arg[1] ~= '') and arg[1]
+-- and V2_BestAI_Tactical integration (also supports `front` replay args from player_front.py).
+local fixture, confirm = dofile('tools/lua/harness.lua')
+local Mocks = dofile('tools/lua/engine_mocks.lua')
+local mod_lua = (type(arg) == 'table' and type(arg[1]) == 'string' and arg[1] ~= '') and arg[1]
     or 'mod/Data/luaversions/current/lua/'
-package.path = lua_root .. '?.lua;tools/lua/?.lua;' .. package.path
+local load_mod, make_env = fixture((type(arg) == 'table' and arg[2] or ''):match('.+'))
+local is_front_mode = (type(arg) == 'table' and arg[3] == 'front')
 
-local UnitTraitsData = require('V2.Mechanics.unit_traitsData')
-local UnitTraits = require('AI.V2_Strategies.V2_AI_UnitTraits')
-local Defense = require('AI.V2_Strategies.V2_AI_Defense')
-local Attack = require('AI.V2_Strategies.V2_AI_Attack')
+local UnitTraitsData = load_mod(mod_lua .. 'V2/Mechanics/unit_traitsData.lua', make_env())
+local UnitTraits = load_mod(mod_lua .. 'AI/V2_Strategies/V2_AI_UnitTraits.lua', make_env())
+local Defense = load_mod(mod_lua .. 'AI/V2_Strategies/V2_AI_Defense.lua', make_env())
+local Attack = load_mod(mod_lua .. 'AI/V2_Strategies/V2_AI_Attack.lua', make_env())
 
 UnitTraits.set_config(UnitTraitsData)
 Defense.set_unit_traits(UnitTraits)
 Attack.set_unit_traits(UnitTraits)
-
-local function confirm(ok, msg)
-    assert(ok, msg or 'assertion failed')
-end
 
 local function make_ref(id, name, states, x, y, trench)
     return {
@@ -483,6 +482,339 @@ local function test_ott_case_and_extra_reserves()
     confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
 end
 
+-- 11. Tank target split: cannon tanks prioritize enemy tanks; MG tanks prioritize enemy infantry.
+local function test_tank_target_split()
+    local cannon_tk =
+        make_ref(1001, 'COMPANY_Tank_German_SturmpanzerwagenA7V', { AR_TYPE_TANK_HEAVY = true }, 0, 0)
+    local mg_tk = make_ref(1002, 'COMPANY_Tank_German_M4_F', { AR_TYPE_TANK_HEAVY = true }, 0, 0)
+    local en_inf = make_ref(1003, 'COMPANY_Infantry_British', {}, 1500, 0)
+    local en_tk = make_ref(1004, 'COMPANY_Tank_British_M4', {}, 1800, 0)
+    local picked = {}
+    local g = make_game()
+    local server = {
+        Order_Company_With_Target_Object = function(ref, _, tgt)
+            picked[ref.id] = tgt.id
+            return true
+        end,
+        Order_Company_With_Target_Position = function(_, _, _, _)
+            return true
+        end,
+    }
+    local ctx = {
+        game = g,
+        server = server,
+        data = {},
+        defense = Defense,
+        traits = UnitTraits,
+        trait_cache = {},
+    }
+    local vis = {
+        { ref = en_inf, x = 1500, y = 0, is_tank = false, is_turret = false },
+        { ref = en_tk, x = 1800, y = 0, is_tank = true, is_turret = false },
+    }
+    Attack.execute_wave(ctx, { cannon_tk, mg_tk }, { kind = 'CP', x = 2000, y = 0 }, 1, 2, vis)
+    confirm(picked[1001] == 1004, 'Cannon tank must prefer enemy tank over closer infantry')
+    confirm(picked[1002] == 1003, 'MG tank must prefer enemy infantry over enemy tank')
+end
+
+-- 12. Nationality biases (Australian hold, Canadian smoke), flamethrower dist<=1800 + tag no-storm,
+--     and non-crusher tank allowing Pioneers to still lead on wired axes.
+local function test_nationality_and_flamethrower_guards()
+    UnitTraits.clear_registered_traits()
+    UnitTraits.register_traits({
+        COMPANY_MOD_FLAMMENWERFER = {
+            role = 'infantry',
+            class = 'assault',
+            wave_slot = 'lead_assault',
+            tags = { storm = true, flamethrower = true },
+        },
+        COMPANY_MOD_ARMORED_CAR = {
+            role = 'tank',
+            class = 'tank',
+            wave_slot = 'main',
+            tags = { wire_crusher = false, anti_infantry = true },
+        },
+    })
+    local moved = {}
+    local stormed
+    local enemy_tr = { id = 1190, name = 'Trench_Firing_Basic', x = 500, y = 0 }
+    local en_tr_co = make_ref(1191, 'COMPANY_Infantry_German', {}, 500, 0, enemy_tr)
+    local aus =
+        make_ref(1101, 'COMPANY_Infantry_Australian', { AR_TYPE_INFANTRY = true, Australian = true }, 4800, 0)
+    local line = make_ref(1102, 'COMPANY_Infantry_British', { AR_TYPE_INFANTRY = true }, 4200, 0)
+    local can =
+        make_ref(1103, 'COMPANY_Infantry_Canadian', { AR_TYPE_INFANTRY = true, Canadian = true }, 3800, 0)
+    local far_flame =
+        make_ref(1104, 'COMPANY_Infantry_British_Flamethrower', { AR_TYPE_INFANTRY = true }, 2400, 0)
+    local near_flame = make_ref(1105, 'COMPANY_MOD_FLAMMENWERFER', { AR_TYPE_INFANTRY = true }, 4400, 0)
+    local car = make_ref(1106, 'COMPANY_MOD_ARMORED_CAR', { AR_TYPE_TANK_LIGHT = true }, 4500, 0)
+    local pioneer = make_ref(1107, 'COMPANY_Infantry_Pioneer', { AR_TYPE_INFANTRY = true }, 4100, 0)
+    local g = make_game()
+    local server = {
+        Order_Company_Garrison_Trench = function(_, _)
+            stormed = true
+            return true
+        end,
+        Order_Company_With_Target_Object = function(ref, _, _)
+            moved[#moved + 1] = ref.id
+            return true
+        end,
+        Order_Company_With_Target_Position = function(ref, _, _, _)
+            moved[#moved + 1] = ref.id
+            return true
+        end,
+    }
+    local ctx = {
+        game = g,
+        server = server,
+        data = {},
+        defense = Defense,
+        traits = UnitTraits,
+        trait_cache = {},
+    }
+    -- Canadian (-800 in smoke) leads line; Australian (+1200) holds behind; far flamethrower gets no boost.
+    Attack.execute_wave(
+        ctx,
+        { aus, line, can, far_flame },
+        { kind = 'CP', x = 5000, y = 0, smoked = true },
+        1,
+        4,
+        {}
+    )
+    confirm(moved[1] == 1103, 'Canadian must lead on smoked axis')
+    confirm(moved[2] == 1102, 'Line infantry must precede Australian trench-holder')
+    confirm(moved[3] == 1101, 'Australian (+1200) must precede far flamethrower (dist 2600, no storm bias)')
+    -- Modded flamethrower lacking FLAME in name must NOT storm occupied trench (tags.flamethrower == true).
+    moved, stormed = {}, false
+    Attack.execute_wave(
+        ctx,
+        { near_flame },
+        { kind = 'CP', x = 500, y = 0 },
+        1,
+        1,
+        { { ref = en_tr_co, x = 500, y = 0, is_tank = false, is_turret = false } }
+    )
+    confirm(stormed == false, 'Tagged flamethrower must never storm trench melee')
+    -- Non-crusher armored car (wire_crusher == false) still lets Pioneer get -1200 wire lead over closer line.
+    moved = {}
+    Attack.execute_wave(
+        ctx,
+        { car, line, pioneer },
+        { kind = 'CP', x = 5000, y = 0, has_wire = true },
+        1,
+        3,
+        {}
+    )
+    confirm(
+        moved[1] == 1106 and moved[2] == 1107 and moved[3] == 1102,
+        'Pioneer leads infantry when tank cannot crush wire'
+    )
+    UnitTraits.clear_registered_traits()
+end
+
+-- 13. Garrisoned overwatch company with live firing range > 3500 u keeps trench cover.
+local function test_overwatch_live_range_past_3500()
+    UnitTraits.clear_registered_traits()
+    UnitTraits.register_traits({
+        COMPANY_WEAPONS_LONG = {
+            role = 'infantry',
+            class = 'fire_support',
+            wave_slot = 'overwatch',
+            tags = { overwatch = true },
+        },
+    })
+    local own_tr = { id = 1250, name = 'Trench_Firing_Basic', x = 0, y = 0 }
+    local wep = make_ref(1201, 'COMPANY_WEAPONS_LONG', { AR_TYPE_INFANTRY = true }, 0, 0, own_tr)
+    local far_en = make_ref(1202, 'COMPANY_Infantry_British', {}, 4000, 0)
+    local g = make_game()
+    local server = {
+        Is_Target_Within_Company_Firing_Range = function(a, b)
+            return a == wep and b == far_en
+        end,
+        Order_Company_With_Target_Object = function(_, _, _)
+            return true
+        end,
+        Order_Company_With_Target_Position = function(_, _, _, _)
+            return true
+        end,
+    }
+    local ctx =
+        { game = g, server = server, data = {}, defense = Defense, traits = UnitTraits, trait_cache = {} }
+    local sent = Attack.execute_wave(
+        ctx,
+        { wep },
+        { kind = 'CP', x = 4000, y = 0 },
+        1,
+        1,
+        { { ref = far_en, x = 4000, y = 0, is_tank = false, is_turret = false } }
+    )
+    confirm(sent == 0, 'Garrisoned overwatch company in live firing range at 4000 u must hold trench cover')
+    UnitTraits.clear_registered_traits()
+end
+
+-- 14. Shared battle cache O(1) hit/invalidation, idempotent run_startup_hooks, and keyed register_reserve_counter.
+local function test_shared_cache_and_keyed_reserves()
+    UnitTraits.clear_registered_traits()
+    UnitTraits.clear_startup_hooks()
+    local cache = {}
+    UnitTraits.set_cache(cache)
+    local state_calls = 0
+    local g = make_game()
+    g.Is_Object_In_State = function(o, st)
+        state_calls = state_calls + 1
+        return type(o) == 'table' and type(o.states) == 'table' and o.states[st] == true
+    end
+    local unit = make_ref(1301, 'COMPANY_Infantry_German', { AR_TYPE_INFANTRY = true })
+    local p1 = UnitTraits.get_profile(g, {}, unit)
+    local first_calls = state_calls
+    confirm(first_calls > 0 and p1.role == 'infantry')
+    local p2 = UnitTraits.get_profile(g, {}, unit)
+    local role2 = UnitTraits.classify_role(g, {}, unit)
+    confirm(
+        p2 == p1 and role2 == 'infantry' and state_calls == first_calls,
+        'Shared cache must hit with 0 state calls'
+    )
+    -- Registering custom traits invalidates the shared cache automatically.
+    UnitTraits.register_traits({ COMPANY_INFANTRY_GERMAN = { role = 'infantry', class = 'assault' } })
+    local p3 = UnitTraits.get_profile(g, {}, unit)
+    confirm(
+        p3 ~= p1 and p3.class == 'assault' and state_calls > first_calls,
+        'register_traits must invalidate cache'
+    )
+
+    -- Startup hooks run once per battle lifecycle until cleared; keyed reserve counters replace in-place.
+    local hook_runs = 0
+    local function hook(traits, _, _)
+        hook_runs = hook_runs + 1
+        traits.register_reserve_counter(function(_, _)
+            return 3
+        end, 'mod_extra')
+    end
+    confirm(UnitTraits.register_startup_hook(hook) == true)
+    confirm(UnitTraits.run_startup_hooks(g, nil) == 1)
+    confirm(UnitTraits.run_startup_hooks(g, nil) == 0 and hook_runs == 1, 'Startup hook must run once')
+    confirm(UnitTraits.count_extra_reserves(g, {}) == 3)
+    confirm(UnitTraits.register_reserve_counter(function(_, _)
+        return 5
+    end, 'mod_extra') == true)
+    confirm(
+        UnitTraits.count_extra_reserves(g, {}) == 5,
+        'Keyed reserve counter must replace instead of double-counting'
+    )
+    UnitTraits.clear_startup_hooks()
+    UnitTraits.clear_registered_traits()
+    UnitTraits.set_cache(nil)
+end
+
+-- 15. V2_BestAI_Tactical integration via harness.lua + engine_mocks.lua (also exercises `front` replay mode):
+--     global registration hooks, LoadGameplayData + activate_mode idempotency, axis_has_wire/smoked, and rollback.
+local function test_tactical_host_integration()
+    local ai_hq = { id = 1400, owner = 1, kind = 'HQ_TRENCH_GERMAN', x = 0, y = -2000 }
+    local en_hq = { id = 1449, owner = 2, kind = 'HQ_TRENCH_ALLIED', x = 0, y = 9000, revealed = true }
+    local world = Mocks.new_tactical_world({
+        offensive = true,
+        supply = 400,
+        hq = ai_hq,
+        enemy_hq = en_hq,
+    })
+    world.add_object(ai_hq)
+    world.add_object(en_hq, 'enemy')
+    local kinds = {
+        'COMPANY_INFANTRY_GERMAN',
+        'COMPANY_INFANTRY_PIONEER',
+        'COMPANY_INFANTRY_CANADIAN',
+        'COMPANY_INFANTRY_GERMAN',
+        'COMPANY_INFANTRY_GERMAN',
+        'COMPANY_INFANTRY_GERMAN',
+        'COMPANY_INFANTRY_GERMAN',
+    }
+    for i = 1, #kinds do
+        world.add_object({
+            id = 1400 + i,
+            owner = 1,
+            kind = kinds[i],
+            x = (i - 4) * 200,
+            y = 0,
+            hp = 1.0,
+            states = { AR_TYPE_INFANTRY = true },
+        }, 'ai_company')
+    end
+    world.add_object(
+        { id = 1450, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 5000, revealed = true },
+        'enemy'
+    )
+    world.add_object(
+        { id = 1451, owner = 2, kind = 'GRID_PLACE_RAZORWIRE_00', x = 0, y = 4800, revealed = true },
+        'enemy'
+    )
+    world.add_object(
+        { id = 1452, owner = 2, kind = 'COMPANY_INFANTRY_BRITISH', x = 0, y = 5000, hp = 1.0 },
+        'enemy'
+    )
+    world.data.ObjectsToTrack = {}
+    local env = make_env()
+    Mocks.bind_tactical_env(env, world, function(name)
+        return load_mod(mod_lua .. string.gsub(name, '%.', '/') .. '.lua', env)
+    end)
+    load_mod(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    confirm(type(env.V2_RegisterUnitTraits) == 'function' and type(env.V2_RegisterUnitTraitsHook) == 'function')
+
+    local hook_calls = 0
+    local captured_traits = nil
+    confirm(env.V2_RegisterUnitTraitsHook(function(traits, _, _)
+        hook_calls = hook_calls + 1
+        captured_traits = traits
+        traits.register_traits({
+            COMPANY_OTT_HMG = {
+                role = 'infantry',
+                class = 'fire_support',
+                wave_slot = 'overwatch',
+                tags = { overwatch = true },
+                override_tracked = true,
+            },
+        })
+        traits.register_reserve_counter(function(_, _)
+            return 2
+        end, 'ott_reserves')
+    end) == true)
+    confirm(env.V2_RegisterUnitTraits({ COMPANY_MOD_TANK_X = { role = 'tank' } }) == 1)
+    env.LoadGameplayData('AI_DATA')
+    env.InitializeAI()
+    env.OffenseManager:Init(world.ai_player, world.data)
+    -- Both LoadGameplayData and activate_mode invoke sync_unit_traits_runtime; hook must still run ONCE.
+    confirm(hook_calls == 1, 'Startup hook must not double-run across LoadGameplayData and activate_mode')
+    confirm(captured_traits ~= nil and captured_traits.count_extra_reserves(world.game, world.data) == 2)
+    confirm(world.data.ObjectsToTrack.COMPANY_OTT_HMG == 'INFANTRY')
+    confirm(world.data.ObjectsToTrack.COMPANY_MOD_TANK_X == 'TANK')
+
+    -- Drive live offensive ticks with wire + active smoke window so axis_has_wire and axis.smoked both fire.
+    local stats = {}
+    env.V2_BestAI_AttachWitness({ trait_stats = stats })
+    world.data.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
+    env.V2_BestAI_State.smoke_until_tick = 100
+    for _ = 1, 5 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(env.V2_BestAI_State and env.V2_BestAI_State.disabled == false)
+    confirm(
+        type(stats.pioneer_lead_wire) == 'table' and stats.pioneer_lead_wire.fired >= 1,
+        'axis_has_wire must detect GRID_PLACE_RAZORWIRE_00 and trigger pioneer_lead_wire'
+    )
+    confirm(
+        type(stats.canadian_smoke_wave) == 'table' and stats.canadian_smoke_wave.fired >= 1,
+        'axis.smoked must propagate smoke_until_tick and trigger canadian_smoke_wave'
+    )
+
+    -- Rollback must clear registered traits, reserve counters, and startup hooks cleanly.
+    env.V2_BestAI_Rollback()
+    confirm(env.V2_BestAI_State.disabled == true)
+    confirm(captured_traits.count_extra_reserves(world.game, world.data) == 0)
+    confirm(captured_traits.run_startup_hooks(world.game, nil) == 0)
+    if is_front_mode then
+        confirm(env.V2_BestAI_State.fog_honest == true, 'Front replay must remain fog-honest')
+    end
+end
+
 test_non_infantry_slot_safety()
 test_elite_sniper_states()
 test_modder_registration_api()
@@ -493,4 +825,9 @@ test_ott_discovery_and_reserves()
 test_live_firing_range_no_shrink()
 test_fire_support_overwatch_standoff()
 test_ott_case_and_extra_reserves()
+test_tank_target_split()
+test_nationality_and_flamethrower_guards()
+test_overwatch_live_range_past_3500()
+test_shared_cache_and_keyed_reserves()
+test_tactical_host_integration()
 print('test_unit_traits: ALL PASS')

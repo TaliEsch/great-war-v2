@@ -217,6 +217,10 @@ local HOST = {
     dmg_signal_handles = {},
 }
 
+if HOST.UnitTraits and type(HOST.UnitTraits.set_cache) == 'function' then
+    HOST.UnitTraits.set_cache(HOST.trait_cache)
+end
+
 -- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
 local SETTLE_TICKS = 2
 -- 50 world units distinguishes true vanguard advance across no-man's-land from spawn/ungarrison jitter.
@@ -680,22 +684,35 @@ function V2_BestAI_Rollback()
     if HOST.UnitTraits and type(HOST.UnitTraits.clear_startup_hooks) == 'function' then
         HOST.UnitTraits.clear_startup_hooks()
     end
-    HOST.company_refs = {}
     HOST.trait_cache = {}
+    if HOST.UnitTraits and type(HOST.UnitTraits.set_cache) == 'function' then
+        HOST.UnitTraits.set_cache(HOST.trait_cache)
+    end
+    HOST.company_refs = {}
     HOST.ground_bits = nil
     HOST.held_ground = nil
     HOST.pruned_def_allocs = {}
+end
+
+local function reset_trait_cache()
+    HOST.trait_cache = {}
+    if HOST.UnitTraits and type(HOST.UnitTraits.set_cache) == 'function' then
+        HOST.UnitTraits.set_cache(HOST.trait_cache)
+    end
 end
 
 local function sync_unit_traits_runtime()
     if HOST.UnitTraits == nil then
         return
     end
+    if type(HOST.UnitTraits.set_cache) == 'function' then
+        HOST.UnitTraits.set_cache(HOST.trait_cache)
+    end
     if type(HOST.UnitTraits.run_startup_hooks) == 'function' then
         local ran =
             HOST.UnitTraits.run_startup_hooks(PGGame, type(ModCompanyData) == 'table' and ModCompanyData or nil)
         if ran > 0 then
-            HOST.trait_cache = {}
+            reset_trait_cache()
         end
     end
     if type(HOST.UnitTraits.sync_tracked_types) == 'function' then
@@ -2418,7 +2435,7 @@ function V2_RegisterUnitTraits(entries)
     if HOST.UnitTraits == nil or type(HOST.UnitTraits.register_traits) ~= 'function' then
         return 0
     end
-    HOST.trait_cache = {}
+    reset_trait_cache()
     local added = HOST.UnitTraits.register_traits(entries)
     if added > 0 and type(HOST.UnitTraits.sync_tracked_types) == 'function' and type(AIData) == 'table' then
         HOST.UnitTraits.sync_tracked_types(AIData)

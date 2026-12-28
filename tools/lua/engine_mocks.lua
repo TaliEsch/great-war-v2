@@ -76,6 +76,23 @@ M.VALID_OBJECT_STATES = {
     TECH_MECH_AdvArtillery_1 = true,
     TECH_MECH_TimedExplShells = true,
     TECH_TWAR_IndirectWeapon_1 = true,
+    AR_TYPE_TANK_SPECIAL = true,
+    AR_TYPE_TANK_HEAVY = true,
+    AR_TYPE_TANK_LIGHT = true,
+    AR_TYPE_ARTILLERY_HEAVY = true,
+    AR_TYPE_ARTILLERY_LIGHT = true,
+    AR_TYPE_AIRCRAFT = true,
+    AirPatrolCompany = true,
+    ScoreTrackAircraft = true,
+    AR_TYPE_ELITE_INFANTRY = true,
+    AR_TYPE_CONSCRIPT_INFANTRY = true,
+    AR_TYPE_INFANTRY = true,
+    WeatherEffectsImmune = true,
+    Australian = true,
+    Canadian = true,
+    Indian = true,
+    SniperAbilityActive = true,
+    AllowSniper = true,
 }
 
 ---Assert that `state_name` is a known build-17044257 `ObjectStateIndexType` name.
