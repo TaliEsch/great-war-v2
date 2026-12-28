@@ -752,5 +752,31 @@
       [-4780, 7620],
       [8660, 7620]
     ]
-  }
+  },
+  "water_sources": [
+    {
+      "xy": [
+        2300,
+        12580
+      ],
+      "kind": "spring",
+      "evidence": "Mandel head in the shared valley above Moorslede. Inferred from relief, not a mapped spring."
+    },
+    {
+      "xy": [
+        -6960,
+        -2920
+      ],
+      "kind": "spring",
+      "evidence": "Collievijverbeek draw below the woods. Inferred from relief, not a mapped spring."
+    },
+    {
+      "xy": [
+        -5320,
+        5560
+      ],
+      "kind": "spring",
+      "evidence": "Passendalebeek draw east of the ridge. Inferred from relief, not a mapped spring."
+    }
+  ]
 }

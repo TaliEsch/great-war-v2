@@ -855,5 +855,23 @@
       [-1900, 7620],
       [8660, 9220]
     ]
-  }
+  },
+  "water_sources": [
+    {
+      "xy": [
+        2300,
+        -9820
+      ],
+      "kind": "spring",
+      "evidence": "Mandel head in the shared valley above Moorslede. Inferred from relief, not a mapped spring."
+    },
+    {
+      "xy": [
+        6412,
+        288
+      ],
+      "kind": "spring",
+      "evidence": "Stroombeek valley above Canadalaan. Inferred from relief, not a mapped spring."
+    }
+  ]
 }

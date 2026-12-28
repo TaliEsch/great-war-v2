@@ -865,5 +865,23 @@
       [-6700, 6020],
       [1940, 7620]
     ]
-  }
+  },
+  "water_sources": [
+    {
+      "xy": [
+        -810,
+        -1730
+      ],
+      "kind": "spring",
+      "evidence": "Head of the draw above the two Y66 crossings. Inferred from relief, not a mapped spring."
+    },
+    {
+      "xy": [
+        7900,
+        13255
+      ],
+      "kind": "spring",
+      "evidence": "Separate hollow above the Nieuwebeek confluence. Inferred from relief, not a mapped spring."
+    }
+  ]
 }
