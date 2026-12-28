@@ -823,6 +823,7 @@ done
                 line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
                 line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=3 hook_err=none armed=1 shutdown=0' ;;
             client-gfx-dry-run-stale)
+                printf '{"schema":1}\n' > "$PWD/store/mod_settings.json"
                 printf '{"mod_id":"graphics","workshop_id":"client"}\n' > "$PWD/store/boot_pending_graphics.json"
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
                 printf 'schema=1\nmode=deferred_clear_ok\n' > tgwv2_modules/client_graphics.spec
