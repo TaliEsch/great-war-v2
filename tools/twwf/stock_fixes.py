@@ -109,6 +109,8 @@ _TEAL_RING_FIXES = (
     ("Turret_AntiAir_German_Brush_Proxy", "AbilityType", "German_AA_Nest_Attack_Ability", None),
 )
 
+# The brush inherits the German turret before Modify runs. Match the preview to the live gun.
+_GERMAN_CONCRETE_MORTARS = ("Turret_Mortar_Concrete_German", "Turret_Mortar_Concrete_German_Brush_Proxy")
 _MORTAR_RING_FIXES = (
     "Turret_Mortar_Concrete_Allies",
     "Turret_Mortar_Concrete_American",
@@ -117,8 +119,7 @@ _MORTAR_RING_FIXES = (
     "Turret_Mortar_Concrete_Canadian",
     "Turret_Mortar_Concrete_French",
     "Turret_Mortar_Concrete_Indian",
-    "Turret_Mortar_Concrete_German",
-    "Turret_Mortar_Concrete_German_Brush_Proxy",
+    *_GERMAN_CONCRETE_MORTARS,
 )
 
 _STATE_PARITY_FIXES = (
@@ -220,6 +221,9 @@ def unit_omissions_xml() -> bytes:
         _add_teal_ring(_client_arcs(obj), kind, target)
     for name in _MORTAR_RING_FIXES:
         obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
+        if name in _GERMAN_CONCRETE_MORTARS:
+            health = ET.SubElement(ET.SubElement(obj, "DamageableComponent"), "MaxHealth")
+            ET.SubElement(health, "OverrideValue").text = "600"
         _add_mortar_arcs(_client_arcs(obj))
     for name, state in _STATE_PARITY_FIXES:
         obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
