@@ -28,8 +28,8 @@ def synthetic():
     for opt in ('--mod', '--mod-sha256', '--grid-pin-sha256', '--module-pin-sha256'): ins.add_argument(opt)
     args = parser.parse_args(argv)""",
     )
-    # The old bridge fixture recognises only runs ending in a. Model this visit alone.
-    base = base.replace(b"re.compile('P[0-9]+a')", b"re.compile('P243b')")
+    # The old bridge fixture recognises only runs ending in a. Keep the original control too.
+    base = base.replace(b"re.compile('P[0-9]+a')", f"re.compile('{baseline.RUN}|{RUN}')".encode())
     base = base.replace(b"        args.mod_sha256 = None\n", b"").replace(
         b"args.bundle, RUN,", b"args.bundle, args.run_id,"
     )
