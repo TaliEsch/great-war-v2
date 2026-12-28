@@ -6,6 +6,10 @@ winter weather is no longer always a blizzard, using stock `TGWStrategicAI.WEATH
 unused. Tactical AI, non-winter months (Mar–Nov), and tutorial weather suppression stay stock. Not
 included in `player_front` or `V2_BestAI_Strategic.lua`.
 
+## P245a · offline control
+
+`ee3a2d13`, plain seven-file test. The extracted rule ran against build 17044257. [P88](../../workers/P88.md) supplied a December 1914 front: Verdun (19) attacking Thionville (32). The replay supplied the weather, not P88. Both regions received Heavy Fog. The January update removed both effects and put a Blizzard on Thionville only. This checks a shared weather draw and its removal, not a live weather report or an independent roll for every region.
+
 ## Build
 On clean reviewed master: `python3 -B -m tools.finish --TEST winter-fog`.
 Seals seven files only: manager metadata, tile art, empty `ModConfig.xml`, `AIDefaultPersonalities.xml`
