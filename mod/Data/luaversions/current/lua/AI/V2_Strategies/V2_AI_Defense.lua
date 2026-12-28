@@ -1926,7 +1926,7 @@ end
 ---@return integer
 function M.run_fallback_scout_check(om, reinforcements, orig_scout)
     local gd, assets = valid_fallback_scout_om(om)
-    if gd == nil then
+    if gd == nil or type(om) ~= 'table' then
         if type(orig_scout) == 'function' then
             orig_scout(om, reinforcements)
         end
@@ -2019,7 +2019,7 @@ end
 ---@param backup table
 function M.sync_defensive_allocations(gd, backup)
     local allocs, avail = resolve_defensive_allocs(gd)
-    if allocs == nil or type(backup) ~= 'table' then
+    if allocs == nil or avail == nil or type(backup) ~= 'table' then
         return
     end
     restore_refilled_allocs(allocs, avail, backup)
@@ -2105,9 +2105,7 @@ local function pick_lowest_hp_turret(game, matched)
     for i = 1, #matched do
         local obj = matched[i]
         local hp = tonumber(game.Get_Company_Health(obj)) or 0
-        if focus == nil then
-            focus, focus_hp = obj, hp
-        elseif hp < focus_hp then
+        if focus == nil or hp < focus_hp then
             focus, focus_hp = obj, hp
         end
     end
@@ -2168,7 +2166,7 @@ end
 ---@return table
 function M.sort_demolition_artillery_targets(game, misc, mgr, targets, distance, orig_sort)
     local gd = valid_demolition_env(game, misc, mgr, targets)
-    if gd == nil then
+    if gd == nil or type(game) ~= 'table' or type(misc) ~= 'table' or type(targets) ~= 'table' then
         return orig_sort(mgr, targets, 'DEMOLITION', distance)
     end
     local cx, cy = M.target_pos(game, targets[1])

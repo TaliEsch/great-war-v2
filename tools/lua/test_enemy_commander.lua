@@ -2334,7 +2334,9 @@ local function test_offense_manager_bugfixes()
         saw_dt = res[1]
         return 'ok'
     end)
-    confirm(snapped_player == 'CPU_PLAYER' and saw_dt.x == 10250 and saw_dt.y == 3850)
+    confirm(
+        snapped_player == 'CPU_PLAYER' and type(saw_dt) == 'table' and saw_dt.x == 10250 and saw_dt.y == 3850
+    )
     confirm(dev_om.GetPriorityTargets == orig_gpt)
 
     -- Bug 5 (DefenseManager.lua:268/392): prune <=0 classes, preserve temporary-shortage >0, restore on refill.
