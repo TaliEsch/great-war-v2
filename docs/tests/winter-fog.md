@@ -12,6 +12,8 @@ Seals seven files only: manager metadata, tile art, empty `ModConfig.xml`, `AIDe
 (binding only `BalancedStrategic` to `lua\AI\V2_TESTWinterFog.lua` while keeping `Balanced` on stock
 `lua\AI\TGWAI.lua`), `V2_TESTWinterFog.lua`, and `V2/Mechanics/winter_fog{,Data}.lua`.
 
+The TEST entry owns the named weather callback. No hooks or extra tables go into strategic AI state. The offline replay checks a fresh script environment and restores the saved callback by its global function index, then checks December draws. This is not an in-game reload result.
+
 ## Play (Plain ZIP-Only Copy — NO real saves, settings, or engine extension)
 1. Enable **V2_TEST winter-fog** alone in Mod Manager and restart once if needed; verify sole Loaded.
 2. Start **one natural fresh 1914 campaign** (December 1914, `month = 12`, no tutorial). Inspect

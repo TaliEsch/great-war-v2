@@ -10,6 +10,4 @@ return {
     default_fog_chance = 0.25,
     blizzard = 'STRATEGIC_REGION_EFFECT_BLIZZARD',
     heavy_fog = 'STRATEGIC_REGION_EFFECT_HEAVY_FOG',
-    heavy_storms = 'STRATEGIC_REGION_EFFECT_HEAVY_STORMS',
-    allow_winter_storm = false,
 }

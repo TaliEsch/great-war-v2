@@ -450,6 +450,7 @@ files['tools/lua/V2_TESTStrategic.lua'] = {
                                     'TutorialActive','Precipitation'}}}
 }
 files['tools/lua/V2_TESTWinterFog.lua'] = {
+    globals = {'V2_TEST_SelectWinterWeather'},
     read_globals = {'require', math = {fields = {'random'}}, TGWStrategicAI = {fields = {
         'WEATHER_CHANCE_WINTER_FOG',
         SelectWeatherType = {read_only = false}

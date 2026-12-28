@@ -1,6 +1,4 @@
--- Pure deterministic winter weather selector and safe additive hook for TGWStrategicAI.
--- Leaves non-winter months (Mar-Nov), tutorial suppression, next-turn removal, and winter storm
--- exclusion untouched; takes explicit data and rng inputs so the module stays pure and fails closed.
+-- Pure selector. The TEST entry supplies stock weather and rolls.
 local DEFAULT_DATA = {
     winter_months = {
         [12] = true,
@@ -10,8 +8,6 @@ local DEFAULT_DATA = {
     default_fog_chance = 0.25,
     blizzard = 'STRATEGIC_REGION_EFFECT_BLIZZARD',
     heavy_fog = 'STRATEGIC_REGION_EFFECT_HEAVY_FOG',
-    heavy_storms = 'STRATEGIC_REGION_EFFECT_HEAVY_STORMS',
-    allow_winter_storm = false,
 }
 
 local M = {}
@@ -71,61 +67,6 @@ function M.select_weather(stock_weather, month, fog_chance, roll, data)
         return heavy_fog
     end
     return stock_weather
-end
-
----Wrap ai_table.SelectWeatherType idempotently to enable winter fog draws without forking stock.
----@param ai_table table
----@param opts { rng: (fun(): number), data?: table, fog_chance?: number }
----@return boolean, (fun(): nil) | nil
-function M.install(ai_table, opts)
-    if type(ai_table) ~= 'table' or type(ai_table.SelectWeatherType) ~= 'function' then
-        return false, nil
-    end
-    local existing = ai_table._v2_winter_fog
-    if type(existing) == 'table' and type(existing.uninstall) == 'function' then
-        return true, existing.uninstall
-    end
-    if type(opts) ~= 'table' or type(opts.rng) ~= 'function' then
-        return false, nil
-    end
-    local orig = ai_table.SelectWeatherType
-    local rng = opts.rng
-    local cfg = pick_data(opts.data)
-    local blizzard = type(cfg.blizzard) == 'string' and cfg.blizzard or DEFAULT_DATA.blizzard
-    local override_chance = opts.fog_chance
-
-    local function wrapped(self, month)
-        local stock_weather = orig(self, month)
-        if not M.is_winter(month, cfg) or stock_weather ~= blizzard then
-            return stock_weather
-        end
-        local chance = override_chance
-        if chance == nil and type(self) == 'table' then
-            chance = self.WEATHER_CHANCE_WINTER_FOG
-        end
-        local ok_roll, roll = pcall(rng)
-        if not ok_roll then
-            return stock_weather
-        end
-        return M.select_weather(stock_weather, month, chance, roll, cfg)
-    end
-
-    local function uninstall()
-        if ai_table.SelectWeatherType == wrapped then
-            ai_table.SelectWeatherType = orig
-        end
-        if ai_table._v2_winter_fog and ai_table._v2_winter_fog.wrapped == wrapped then
-            ai_table._v2_winter_fog = nil
-        end
-    end
-
-    ai_table._v2_winter_fog = {
-        orig = orig,
-        wrapped = wrapped,
-        uninstall = uninstall,
-    }
-    ai_table.SelectWeatherType = wrapped
-    return true, uninstall
 end
 
 return M

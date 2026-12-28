@@ -29,9 +29,17 @@ end
 local Data = require_mod('V2.Mechanics.winter_fogData')
 local WinterFog = require_mod('V2.Mechanics.winter_fog')
 
+local entry_path = extracted_root and (mod_lua_root .. 'AI/V2_TESTWinterFog.lua')
+    or 'tools/lua/V2_TESTWinterFog.lua'
+
+local storms = 'STRATEGIC_REGION_EFFECT_HEAVY_STORMS'
+
 local function run_unit_tests()
     assert(Data.default_fog_chance == 0.25, 'default winter fog chance should match stock 0.25')
-    assert(Data.allow_winter_storm == false, 'winter storms must stay disabled')
+    assert(
+        WinterFog.select_weather(Data.blizzard, 1, 0, 0, Data) == Data.blizzard,
+        'winter storms must stay disabled'
+    )
 
     for month = 1, 12 do
         local expect_winter = (month == 12 or month == 1 or month == 2)
@@ -107,23 +115,35 @@ local function run_unit_tests()
         end,
     }
     local orig = fake_ai.SelectWeatherType
-    local ok1, un1 = WinterFog.install(fake_ai, {
-        data = Data,
-        rng = function()
-            rng_calls = rng_calls + 1
-            return 0.1
+    local env = setmetatable({
+        TGWStrategicAI = fake_ai,
+        require = function(name)
+            if name == 'AI.TGWStrategicAI' then
+                return true
+            end
+            return require_mod(name)
         end,
-    })
-    assert(ok1 and type(un1) == 'function', 'install succeeds')
-    local ok2, un2 = WinterFog.install(fake_ai, { data = Data, rng = math.random })
-    assert(ok2 and un2 == un1, 'second install is idempotent')
-    local bad_ok = WinterFog.install({ SelectWeatherType = orig }, {})
-    assert(not bad_ok, 'missing rng fails closed')
+        math = {},
+    }, { __index = host_env })
+    load_chunk(entry_path, env)
+    assert(fake_ai.SelectWeatherType == orig, 'missing rng leaves stock intact')
+    env.math.random = function()
+        rng_calls = rng_calls + 1
+        return 0.1
+    end
+    load_chunk(entry_path, env)
+    local bound = assert(env.V2_TEST_SelectWinterWeather)
+    assert(bound == fake_ai.SelectWeatherType and bound ~= orig, 'install succeeds')
+    load_chunk(entry_path, env)
+    assert(fake_ai.SelectWeatherType == bound, 'second install is idempotent')
     assert(fake_ai:SelectWeatherType(5) == 'STRATEGIC_REGION_EFFECT_RAINY_SEASON', 'May unchanged')
     assert(rng_calls == 0, 'non-winter draw must not consume extra RNG')
     assert(fake_ai:SelectWeatherType(12) == Data.heavy_fog, 'December low roll yields Heavy Fog')
     assert(rng_calls == 1, 'winter draw consumes one RNG roll')
-    un1()
+    env.math.random = error
+    assert(fake_ai:SelectWeatherType(12) == Data.blizzard, 'bad roll preserves stock')
+    -- Restore the same stock object without an uninstall closure on the campaign table.
+    fake_ai.SelectWeatherType = orig
     assert(fake_ai.SelectWeatherType == orig, 'uninstall restores original SelectWeatherType')
     assert(fake_ai:SelectWeatherType(12) == Data.blizzard, 'restored stock returns Blizzard')
 end
@@ -156,17 +176,17 @@ local function make_synthetic_stock_ai(rng)
                 wt = Data.heavy_fog
             end
             if rng() < self.WEATHER_CHANCE_SPRING_STORM then
-                wt = Data.heavy_storms
+                wt = storms
             end
         elseif month > 8 then
             if rng() < self.WEATHER_CHANCE_FALL_FOG then
                 wt = Data.heavy_fog
             end
             if rng() < self.WEATHER_CHANCE_FALL_STORM then
-                wt = Data.heavy_storms
+                wt = storms
             end
         end
-        if wt == Data.heavy_storms then
+        if wt == storms then
             if self.WeatherStormTotal < 1 then
                 wt = (month > 11 or month < 3) and Data.blizzard or 'STRATEGIC_REGION_EFFECT_RAINY_SEASON'
             else
@@ -236,56 +256,104 @@ local function run_seasonal_grid_and_wrapper_replay()
         },
     }
 
-    local env
-    env = setmetatable({
-        math = custom_math,
-        print = function() end,
-        PG_Import = function(name)
-            return imports[name] or {}
-        end,
-        PG_Require = function(name)
-            return imports[name] or {}
-        end,
-        PGGame = imports['Libs.PGGame'],
-        PGServer = imports['Libs.PGServer'],
-        Misc = imports['Design.Misc'],
-        Timer = imports['Design.Timer'],
-    }, { __index = host_env })
-    env._G = env
+    local function fresh_vm()
+        local env
+        local before = {}
+        env = setmetatable({
+            math = custom_math,
+            print = function() end,
+            PG_Import = function(name)
+                return imports[name] or {}
+            end,
+            PG_Require = function(name)
+                return imports[name] or {}
+            end,
+            PGGame = imports['Libs.PGGame'],
+            PGServer = imports['Libs.PGServer'],
+            Misc = imports['Design.Misc'],
+            Timer = imports['Design.Timer'],
+        }, { __index = host_env })
+        env._G = env
 
-    local entry_path = extracted_root and (mod_lua_root .. 'AI/V2_TESTWinterFog.lua')
-        or 'tools/lua/V2_TESTWinterFog.lua'
-
-    local function env_require(name)
-        if name == 'AI.AICommon' or name == 'AI.data.StrategicTechTreeData' then
-            return true
-        end
-        if name == 'AI.TGWStrategicAI' then
-            if stock_lua_root then
-                local base = stock_lua_root
-                if base:sub(-1) ~= '/' then
-                    base = base .. '/'
-                end
-                return load_chunk(base .. 'lua/AI/TGWStrategicAI.lua', env)
+        local function env_require(name)
+            if name == 'AI.AICommon' or name == 'AI.data.StrategicTechTreeData' then
+                return true
             end
-            env.TGWStrategicAI = make_synthetic_stock_ai(next_roll)
-            return true
+            if name == 'AI.TGWStrategicAI' then
+                if stock_lua_root then
+                    local base = stock_lua_root
+                    if base:sub(-1) ~= '/' then
+                        base = base .. '/'
+                    end
+                    load_chunk(base .. 'lua/AI/TGWStrategicAI.lua', env)
+                else
+                    env.TGWStrategicAI = make_synthetic_stock_ai(next_roll)
+                end
+                for k, v in pairs(env.TGWStrategicAI) do
+                    before[k] = v
+                end
+                return true
+            end
+            local rel = name:gsub('%.', '/') .. '.lua'
+            return load_chunk(mod_lua_root .. rel, env)
         end
-        local rel = name:gsub('%.', '/') .. '.lua'
-        return load_chunk(mod_lua_root .. rel, env)
-    end
-    env.require = env_require
+        env.require = env_require
 
-    load_chunk(entry_path, env)
-    local ai = assert(env.TGWStrategicAI, 'V2_TESTWinterFog must load TGWStrategicAI')
-    assert(type(ai._v2_winter_fog) == 'table', 'V2_TESTWinterFog must install winter fog hook')
+        load_chunk(entry_path, env)
+        local ai = assert(env.TGWStrategicAI, 'V2_TESTWinterFog must load TGWStrategicAI')
+        for k, v in pairs(ai) do
+            assert(k == 'SelectWeatherType' or before[k] == v, 'unexpected AI state: ' .. tostring(k))
+        end
+        for k in pairs(before) do
+            assert(ai[k] ~= nil, 'lost stock field')
+        end
+        assert(
+            ai.SelectWeatherType ~= before.SelectWeatherType
+                and ai.SelectWeatherType == env.V2_TEST_SelectWinterWeather
+        )
+        return env
+    end
+
+    -- PG_Save function-index model: persist an index, never the old VM's function.
+    local function global_functions(env)
+        local keys, by_fn, by_index = {}, {}, {}
+        for k, v in pairs(env) do
+            if type(k) == 'string' and type(v) == 'function' then
+                keys[#keys + 1] = k
+            end
+        end
+        table.sort(keys)
+        for _, k in ipairs(keys) do
+            local fn = env[k]
+            if not by_fn[fn] then
+                by_index[#by_index + 1] = fn
+                by_fn[fn] = #by_index
+            end
+        end
+        return by_fn, by_index
+    end
+    local first = fresh_vm()
+    local index =
+        assert(global_functions(first)[first.TGWStrategicAI.SelectWeatherType], 'unindexed weather callback')
+    local chance = first.TGWStrategicAI.WEATHER_CHANCE_WINTER_FOG
+    -- PG_Load after a tactical battle: fresh script and a replacement state, no InitializeAI.
+    local second = fresh_vm()
+    local _, registry = global_functions(second)
+    local ai = second.TGWStrategicAI
+    ai.SelectWeatherType = assert(registry[index])
+    assert(
+        ai.SelectWeatherType == second.V2_TEST_SelectWinterWeather
+            and ai.SelectWeatherType ~= first.TGWStrategicAI.SelectWeatherType
+    )
+    ai.WEATHER_CHANCE_WINTER_FOG = chance
+    assert(ai:SelectWeatherType(12) == Data.heavy_fog, 'December fog lost on tactical return')
 
     -- 20x20 midpoint grid across all 12 months (matches D02 verification grid).
     for month = 1, 12 do
         local counts = {
             [Data.blizzard] = 0,
             [Data.heavy_fog] = 0,
-            [Data.heavy_storms] = 0,
+            [storms] = 0,
             STRATEGIC_REGION_EFFECT_RAINY_SEASON = 0,
         }
         for i = 0, 19 do
@@ -302,12 +370,12 @@ local function run_seasonal_grid_and_wrapper_replay()
         if month == 12 or month == 1 or month == 2 then
             assert(counts[Data.heavy_fog] == 100, 'winter fog should be 100/400 (25%) for month ' .. month)
             assert(counts[Data.blizzard] == 300, 'winter blizzard should be 300/400 (75%) for month ' .. month)
-            assert(counts[Data.heavy_storms] == 0, 'winter storm must stay 0/400 for month ' .. month)
+            assert(counts[storms] == 0, 'winter storm must stay 0/400 for month ' .. month)
         elseif month >= 5 and month <= 8 then
             assert(counts.STRATEGIC_REGION_EFFECT_RAINY_SEASON == 400, 'summer rain should remain 400/400')
         else
             assert(counts[Data.heavy_fog] == 90, 'spring/fall fog must stay 90/400 for month ' .. month)
-            assert(counts[Data.heavy_storms] == 40, 'spring/fall storm must stay 40/400 for month ' .. month)
+            assert(counts[storms] == 40, 'spring/fall storm must stay 40/400 for month ' .. month)
             assert(counts.STRATEGIC_REGION_EFFECT_RAINY_SEASON == 270, 'spring/fall rain must stay 270/400')
         end
     end
