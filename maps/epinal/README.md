@@ -4,7 +4,7 @@ Region 9 starts Allied. The Germans come from Colmar on the south edge; map +Y p
 
 - **D0 · Domfaing – Brouvelieures.** Take the bridge road or pass the mill and follow the village street around the spur of the Bois de Fouchons.
 - **D1 · Monplaisir – Prés de la Bouillante.** The Germans descend from the spur. The French can follow the open Arentèle valley from the opposite end to reach the crossings first.
-- **D2 · Forêt de Faîte – Les Hauts Bois.** Five rides meet above the valley. A column using the lower farm clearing can turn the ridge without fighting through that junction.
+- **D2 · Forêt de Faîte – Les Hauts Bois.** Five rides meet above the valley. The cart road past the farm clearing lets a column turn the ridge without fighting through that junction.
 
 ## Interface
 
@@ -40,13 +40,17 @@ The IGN État-major (1820–1866) shows a narrow meadow beside the forest buildi
 
 **HQ access.** The original horizontal centres were off the stock connector grid. D0 starts at (−4780, −11580). Its north HQ at (−1420, 11620) keeps opposing approaches both before and after capture, unlike the closer crest candidates. D1 and D2 end at (2420, 11620) and (9140, 11620). Each transfer subtracts exactly 22,400. All six 49-cell horizontal spans clear the paper obstacles. The first shared HQ needed 1,064 open-tree cells cleared once across the join.
 
-**Flag access remains open.** On raw masks the advance-only screen found a tank lane and an opposing infantry lane to midfield for every HQ, but no such pair for D0 Y, D1 Y or D2 A, B, X and Y. That screen forbids backtracking and is not the production defence check. Measure those lanes on generated ground before deciding whether any change is needed.
+**Flag access.** On raw masks the advance-only screen found a tank lane and an opposing infantry lane to midfield for every HQ, but no such pair for D0 Y, D1 Y or D2 A, B, X and Y. That screen forbids backtracking and is not the production defence check. The later dry field accepted the lanes, paid starts and banks before the R26 surface change.
 
 **Paid firing banks.** In the first dry D0 defence check, not one of twelve Allied 02 candidates fitted. At (2900, 4420) movement blocked 13 cells, rising to 102 with scenery. The revised 93×45 reserve removes 313 dense cells from the paper input, not from a generated field. The spur track brushes the paper footprint; the dry check found no wet or surface obstruction there. Keep the five usable D0 sites intact. The listed reserves also give dry alternatives for sectors where the first generated choices crossed open brooks. D1 and D2 use the same connector phases, sector bounds and separation rules. Recheck all positions after scattering trees and props.
 
-On D2 the first dry field left German sector A without a paid Basic. Of the two alternatives with clear lanes, (−5740, −3580) had fewer obstructed cells including scenery (298 vs 324). Its full reserve required removing 510 dense and 27 open-tree cells, compared with 676 and 180 at (−5260, −4380). Y at (500, 6820) was already clear of trees. Both flank screens still connect all 16 sites and arrivals. Confirm the paid placements on regenerated ground.
+On D2 the first dry field left German sector A without a paid Basic. Of the two alternatives with clear lanes, (−5740, −3580) had fewer obstructed cells including scenery (298 vs 324). Its full reserve required removing 510 dense and 27 open-tree cells, compared with 676 and 180 at (−5260, −4380). Y at (500, 6820) was already clear of trees. Both flank screens still connect all 16 sites and arrivals. Recheck the paid placements after changing the farm road.
 
 ## Crossings and woods
+
+**D2 supply road.** R16 clips the outer rim, leaving no visible carriage road on the new ground. The État-major sheet shows a lane along the clearing at Les Hauts Bois beside farm buildings. R26 links the ridge fork on R25 (4320, 9260) to the farm fork on R27 (10120, 2420) and exits east at (13660, −220). Treat this as the cart route for timber and supplies: 240-unit minor gravel with the standard paired wheel ruts. The improved surface is a gameplay inference, not evidence of period paving. Keep the interior rides narrow.
+
+The existing line stays at least 6,660 units ahead of the capture cut, crosses no water and turns at most 36° between chords. It passes west of the meadow head before turning east below it. The closest fit is the upper right corner of the Z firing step: about 58 units clear of the proposed gravel edge before smoothing. Check that corner, the farm fork and the visible wheel marks on regenerated ground. No changes to the bank, trees, stream, junctions or endpoints.
 
 Only the 120-unit Mortagne blocks movement. Leave 720 units clear at R10 (9840, −7660) and 640 at R11 (9480, −9380). The first dry generation put one Pit cell on R10 at (10120, −7500), 322.49 units from the crossing centre, just outside the original 320-unit radius. The extra cell on each side extended that radius to 360 and cleared the conflict on regeneration.
 

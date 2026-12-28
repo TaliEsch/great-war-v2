@@ -613,10 +613,10 @@
     {
       "id": "R26",
       "name": "Les Hauts Bois · lisière",
-      "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
-      "class": "track",
-      "surface": "track",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866: lane along the Hauts Bois clearing and farm approach. Gravel for timber and supply carts is inferred, not a surveyed surface.",
+      "class": "secondary",
+      "surface": "macadam",
       "pts_xy": [
         [
           4320,
