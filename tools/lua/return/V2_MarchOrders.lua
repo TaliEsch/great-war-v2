@@ -24,6 +24,9 @@ local function field_title(data, field, attacking)
     end
     return (attacking and 'Attacking ' or 'Defending ') .. site.title
 end
+local function write_title(row, text)
+    Misc.ListBoxText_Set_Text('designerTextListBox', row, text, text:find('^TEXT_V2_FIELD_') ~= nil)
+end
 local function make_hud()
     local state = { title = nil, march = nil, held = nil, shown = false }
     local function render()
@@ -39,8 +42,7 @@ local function make_hud()
         local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
-            local translate = row1:find('^TEXT_V2_FIELD_') ~= nil
-            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, translate)
+            write_title('designerTextListBoxrow1', row1)
         end
         if state.march ~= nil then
             assert(type(state.march) == 'string', 'HUD')
@@ -50,6 +52,13 @@ local function make_hud()
         end
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
         state.shown = true
+        -- During deployment the main clock is separate. Stock initializes its
+        -- own timer row at Begin. Never add rows or let a missing heading cost
+        -- the player the Held limit or capture objective.
+        local title = state.held and (state.native or state.title)
+        if title then
+            pcall(write_title, 'designerTextListBoxrow3', title)
+        end
     end
     return {
         -- An ordinary deployment has a stock goal but no March orders. Never
