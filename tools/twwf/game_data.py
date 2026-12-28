@@ -435,7 +435,8 @@ EXTERNAL = {
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
     "SurfaceFXEventClass": "SURFACEFX_Alt_Generic_Artillrey SURFACEFX_Alt_Muddy_Artillery "
     "SURFACEFX_Artillrey_Suppressed SURFACEFX_Artillrey_Suppressed_Muddy "
-    "SURFACEFX_GENERIC_ARTILLERY_HIT_MD SURFACEFX_ROLLING_BARRAGE_HIT",
+    "SURFACEFX_GENERIC_ARTILLERY_HIT_MD SURFACEFX_ROLLING_BARRAGE_HIT "
+    "SurfaceFX_Tank_Track_Generic SurfaceFX_Tank_Track_Generic_SM",
     "ShadowBlobMtl": "Shadowblob_Strategic_Map_Frontline_Craters Shadowblob_Bump_Crater_01 "
     "Shadowblob_Bump_Crater_Mud_00 Shadowblob_Generic_Scortch_Mark Shadowblob_Bump_Test",
     STATE: "Insignificant Structure DamageInvulnerable NotTargetable AirPatrolCompany Veteran",
