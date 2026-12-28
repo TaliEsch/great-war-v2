@@ -557,7 +557,10 @@ local function test_strategic_ai_producer_and_relay()
     expect(#client_msgs == 3 and client_msgs[3].msg == StarRecovery.MSG_CLEAR, 'post-battle clear emitted')
     expect(env.V2_BestAI_StratState == state_before, 'existing AI state table identity kept after battle clear')
     expect(env.V2_BestAI_StratState.sentinel == 42, 'existing AI state sentinel kept after battle clear')
-    expect(not has_star_recovery_saved_key(env.V2_BestAI_StratState), 'zero star_recovery key in saved AI state')
+    expect(
+        not has_star_recovery_saved_key(env.V2_BestAI_StratState),
+        'zero star_recovery key in saved AI state'
+    )
 
     -- 5. While dirty after battle, V2_StarRecovery_Sync refuses to send stale pre-battle heatmap!
     env.V2_StarRecovery_Sync()
