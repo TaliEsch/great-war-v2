@@ -72,6 +72,7 @@ class DxbcTests(unittest.TestCase):
         self.assertEqual(len(info.bindings), 2)
         self.assertEqual(info.bindings[0].name, "g_hdr")
         self.assertEqual(info.bindings[0].kind, "texture")
+        self.assertEqual(info.bindings[0].bind_count, 1)
         self.assertEqual(info.bindings[1].bind_point, 4)
         self.assertEqual([p.semantic for p in info.inputs], ["SV_Position", "TEXCOORD"])
         self.assertEqual([p.semantic for p in info.outputs], ["SV_Target"])

@@ -56,9 +56,10 @@ bool read_source_chunks(HANDLE file, std::array<char, kMaxSourceBytes>& buf, DWO
 
 bool read_source_file(const wchar_t* path, std::array<char, kMaxSourceBytes>& buf, DWORD& out_size) {
     out_size = 0UL;
+    constexpr DWORD kBadAttrs =
+        static_cast<DWORD>(FILE_ATTRIBUTE_DIRECTORY) | static_cast<DWORD>(FILE_ATTRIBUTE_REPARSE_POINT);
     const DWORD attrs = GetFileAttributesW(path);
-    if (attrs == INVALID_FILE_ATTRIBUTES ||
-        (attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0UL) {
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & kBadAttrs) != 0UL) {
         return false;
     }
     HANDLE file =
