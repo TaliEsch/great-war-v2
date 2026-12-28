@@ -229,11 +229,5 @@ def rehearse_tactical_ai(root, stock, lua=None, paths=None):
 
 
 def build():
-    """Seal V2-TEST-scars-look-<rev>.zip from one clean commit. No install or launch."""
-    return bellicourt_grid_test.build_bellicourt_kit(
-        (GUIDE, "scars-look"),
-        payload,
-        EXPECTED_FILES,
-        (HELPER, "tools/lua/test_scars_look_kit.lua"),
-        rehearse_tactical_ai,
-    )
+    """Retired after P240a: forbid sealing the Bellicourt SpellObject scars-look kit for play."""
+    raise ValueError(f"retired Bellicourt scars-look kit ({GUIDE}) cannot be built for play; use --TEST scars-stock")
