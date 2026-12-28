@@ -60,6 +60,82 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("[ModSettings] hooked UI_ModManager_Scene", res.stdout)
         self.assertIn("test_dll_mods: OK", res.stdout)
 
+    def test_star_recovery_lua_suite(self):
+        """Run the offline Lua 5.1 suite covering display-only campaign region star recovery date (Q06)."""
+        res = subprocess.run(
+            [str(lua51()), "tools/lua/test_star_recovery.lua"],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("test_star_recovery: OK", res.stdout)
+
+    def test_star_recovery_ten_language_fit(self):
+        """Verify Q06 star-recovery labels localize all 10 shipped languages and fit one short line."""
+        raw = (ROOT / "mod/Data/Text/V2_StarRecovery.tsv").read_bytes()
+        table_rows = pkg.rows({pkg.CSV: pkg.localized_table(raw)})
+        header = table_rows[0]
+        by_id = {row[0]: dict(zip(header[3:], row[3:], strict=True)) for row in table_rows[1:]}
+        shipped_10 = (
+            "ENGLISH",
+            "UNITED_KINGDOM",
+            "GERMAN",
+            "FRENCH",
+            "SPANISH",
+            "ITALIAN",
+            "CHINESE",
+            "RUSSIAN",
+            "POLISH",
+            "TURKISH",
+        )
+        month_keys = [f"TEXT_V2_STAR_MONTH_{m:02d}" for m in range(1, 13)]
+        for key in ("TEXT_V2_STAR_NEXT_QUIET", "TEXT_V2_STAR_EARLIEST_QUIET", *month_keys):
+            self.assertIn(key, by_id, key)
+        cjk_start = 0x2E7F
+        for lang in shipped_10:
+            for fmt_key in ("TEXT_V2_STAR_NEXT_QUIET", "TEXT_V2_STAR_EARLIEST_QUIET"):
+                template = by_id[fmt_key][lang]
+                self.assertIn("##0", template, f"{fmt_key}/{lang}")
+                self.assertIn("##1", template, f"{fmt_key}/{lang}")
+                for mkey in month_keys:
+                    month_val = by_id[mkey][lang]
+                    rendered = template.replace("##0", month_val).replace("##1", "1918")
+                    # Visual width units: CJK characters count as 2, ASCII/Latin/Cyrillic as 1.
+                    vis_width = sum(2 if ord(ch) > cjk_start else 1 for ch in rendered)
+                    self.assertLessEqual(
+                        vis_width,
+                        36,
+                        f"{fmt_key}/{lang}/{mkey} too wide ({vis_width}): {rendered}",
+                    )
+                    # Only the 4-digit year (and Chinese month numeral) may appear — no star counts.
+                    self.assertNotIn("/", rendered, f"no extra star fraction in {rendered}")
+
+    def test_tsv_keys_and_localized_header_validation(self):
+        """Verify tsv_keys/localized_table handle 2-col & 11-col TSVs and reject malformed headers."""
+        two_col_keys = pkg.tsv_keys((ROOT / "mod/Data/Text/V2_ModSettings.tsv").read_bytes())
+        self.assertIn("TEXT_V2_MODS_TAB", two_col_keys)
+        eleven_col_keys = pkg.tsv_keys((ROOT / "mod/Data/Text/V2_StarRecovery.tsv").read_bytes())
+        self.assertIn("TEXT_V2_STAR_NEXT_QUIET", eleven_col_keys)
+        self.assertIn("TEXT_V2_STAR_EARLIEST_QUIET", eleven_col_keys)
+        expected_star_keys = 14
+        self.assertEqual(len(eleven_col_keys), expected_star_keys)
+
+        bad_inputs = (
+            b"TEXT ID\tENGLISH\tEXTRA_COL\nTEXT_A\tHello\tWorld\n",
+            b"TEXT ID\tENGLISH\tENGLISH\nTEXT_A\tHello\tHello\n",
+            b"TEXT ID\tGERMAN\nTEXT_A\tHallo\n",
+            b"TEXT ID\tENGLISH\n",
+            b"TEXT ID\tENGLISH\nTEXT_A\tHello\tExtra\n",
+            b"TEXT_A\tHello\tExtra\n",
+        )
+        for bad in bad_inputs:
+            with self.assertRaises(ValueError):
+                pkg.tsv_keys(bad)
+        with self.assertRaises(ValueError):
+            pkg.localized_table(b"KEY\tENGLISH\nTEXT_A\tHello\n")
+
     def test_player_only_boundary(self):
         """Shipped Mod Settings files pass player_only while TEST probes stay excluded."""
         shipped = {}
@@ -73,11 +149,14 @@ class ModSettingsTests(unittest.TestCase):
             "mod/Data/luaversions/current/lua/ModSettings/Specs/V2_AICheatsSpec.lua",
             "mod/Data/luaversions/current/lua/V2/Mechanics/ai_cheatsData.lua",
             "mod/Data/luaversions/current/lua/V2/Mechanics/ai_cheats.lua",
+            "mod/Data/luaversions/current/lua/V2/Mechanics/star_recovery.lua",
             "mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua",
             "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
             "mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua",
+            "mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua",
             "mod/Data/XML/V2_AICheats.xml",
             "mod/Data/Text/V2_ModSettings.tsv",
+            "mod/Data/Text/V2_StarRecovery.tsv",
         ):
             path = ROOT / rel
             self.assertTrue(path.is_file(), rel)
