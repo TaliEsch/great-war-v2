@@ -547,6 +547,8 @@
       "width_u": 180,
       "surface": "track",
       "source": "IGN État-major 1820–1866",
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R13.",
       "pts_xy": [
         [9120, 1300],
         [8840, 2020],

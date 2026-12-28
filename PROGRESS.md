@@ -1,8 +1,10 @@
-# V2 feature ledger · 27 December 2026 · day 10
+# V2 feature ledger · 28 December 2026 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
-27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. No campaign binding or play result yet.
+28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
+
+27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. [0.28](docs/FRONT.md) binds all five in the campaign. A full-strength attack on Longwy from Verdun goes to Beuveille, even if Verdun has already lost a star. Not yet played.
 
 27 Dec · **[Client bridge](docs/tests/bridge.md), P237b.** Claude and Gemini passed the stock skirmish with no mods selected. Tester2 opened the British Infantry card on Crossroads Town. Three client interfaces closed with matching callbacks. The final menu had no recorded close. Held Ground and scars were off. Both copies returned to stock. No mechanic credit.
 
@@ -130,13 +132,13 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. The [hospital orders and commander personalities](docs/tests/ai-stage6.md) and [French defence at Nancy](docs/tests/nancy.md#p232c--fort-overlook) have separate grades. The [attack from Rethel](docs/tests/first-defence.md) reached the French line, but the player surrendered before the damage records showed a German rifle hit on a French unit. Claude verified `better_ai` in [E232](docs/tests/enemy-commander.md). Unit effects, balance, Over the Top units and `fair_difficulty` remain open.
 
-**Held Ground belongs to Deep Front.** [P233d–f](docs/tests/held-ground.md) showed which flags survived, two refused trench orders, the deployment warning and the four-company limit. Neither a refusal outside the circle but inside the painted sector nor an accurate blocked preview has been seen in play. The [Rethel settlement](docs/tests/rethel.md) checks the four-star opening, not a second visit. Neither adds a separate mechanic.
+**Held Ground belongs to Deep Front.** [P233d–f](docs/tests/held-ground.md) showed which flags survived, two refused trench orders, the deployment warning and the four-company limit. The [preview](docs/tests/sector-preview.md) changed in play. A real click inside a protected sector but outside the circle remains untried. The [Rethel settlement](docs/tests/rethel.md) checks the four-star opening, not a second visit. Neither adds a separate mechanic.
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.28 candidate has 46 fixed battlefields in fourteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Next evidence:** Compare the held-sector preview and the actual price of a Basic trench on each side of the limit at Bellicourt. On a normal campaign visit to custom ground, look for the field name and check a held sector outside the circle if the opportunity arises. No separate heading or settings drill. No launch clearance from this ledger.
+**Next evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt skirmish. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
@@ -217,6 +219,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- [Bezonvaux](maps/bezonvaux/README.md), Thionville depth 1. Next time this field changes, check the 3,842 open wet cells outside the reserve on the Allied bank. Start at (+8240, −14020). Block deep water and slow the shallows as at Ornes. Check the joins and paid starts again before replacing the field.
 
 - #932, medium. The [La Caure search point](maps/longwy/d1-places.json) falls between the lines. Keep it on the period farm rather than moving it to a different fork. Neither pass could place a building. The [hollow stays open](maps/crest-saves.md).
 
