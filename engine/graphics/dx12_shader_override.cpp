@@ -44,14 +44,13 @@ OverrideSlot PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {
     return OverrideSlot::kNone;
 }
 
-PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, unsigned long off_dirty, unsigned long off_ps,
-                                               bool master_enabled) {
+PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, bool master_enabled) {
     PsoSwapGuard guard{};
     if (ctx_bytes == nullptr) {
         return guard;
     }
     d3d12::ShaderBytecode current_ps{};
-    std::memcpy(&current_ps, ctx_bytes + off_ps, sizeof(current_ps));
+    std::memcpy(&current_ps, ctx_bytes + offs.off_ps, sizeof(current_ps));
     const OverrideSlot slot = match_ps(current_ps);
     if (slot == OverrideSlot::kNone) {
         return guard;
@@ -67,19 +66,19 @@ PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, unsigne
             .bytecode = entry.replacement.data,
             .length = entry.replacement.size,
         };
-        std::memcpy(ctx_bytes + off_ps, &custom_ps, sizeof(custom_ps));
-        ctx_bytes[off_dirty] = 1U;
+        std::memcpy(ctx_bytes + offs.off_ps, &custom_ps, sizeof(custom_ps));
+        ctx_bytes[offs.off_dirty] = 1U;
         entry.last_enabled = true;
         guard.swapped = true;
     } else if (entry.last_enabled) {
         // State transitioned ON->OFF: force Apply_PSO to re-bind the cached stock PSO immediately.
-        ctx_bytes[off_dirty] = 1U;
+        ctx_bytes[offs.off_dirty] = 1U;
         entry.last_enabled = false;
     }
     return guard;
 }
 
-void PsoOverrideTable::end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) const {
+void PsoOverrideTable::end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) {
     if (!guard.swapped || ctx_bytes == nullptr) {
         return;
     }

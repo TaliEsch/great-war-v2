@@ -15,15 +15,15 @@ inline constexpr std::uint32_t kTotalTimestampQueries = kTimerFrames * kQueriesP
 // Non-blocking 3-frame-behind D3D12 timestamp query ring (zero CPU/GPU stall).
 class GpuFrameTimer {
   public:
-    bool init(d3d12::ComObject* device, const d3d12::ComObject* cmd_queue);
+    bool init(const d3d12::ComObject* device, const d3d12::ComObject* cmd_queue);
     void release();
-    void begin_frame(d3d12::ComObject* cmd_list, std::uint32_t frame_idx);
-    void end_frame(d3d12::ComObject* cmd_list, std::uint32_t frame_idx);
+    void begin_frame(const d3d12::ComObject* cmd_list, std::uint32_t frame_idx) const;
+    void end_frame(const d3d12::ComObject* cmd_list, std::uint32_t frame_idx);
     bool read_completed_us(std::uint32_t frame_idx, std::uint32_t& out_us) const;
-    std::uint64_t frequency_hz() const {
+    [[nodiscard]] std::uint64_t frequency_hz() const {
         return freq_hz_;
     }
-    bool ready() const {
+    [[nodiscard]] bool ready() const {
         return ready_;
     }
 

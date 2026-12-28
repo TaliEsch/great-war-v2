@@ -88,35 +88,34 @@ constexpr unsigned long offset(const ClientGraphicsSpec& s, OffId id) {
 
 namespace detail {
 
-inline bool read_key(const ClientHostApi& host, const char* key, std::array<char, 160>& buf, std::string_view& val) {
-    DWORD len = 0UL;
+inline bool fetch_gfx_key(const ClientHostApi& host, const char* key, std::array<char, 160>& storage,
+                          std::string_view& out_sv) {
+    DWORD got = 0UL;
     if (host.read_spec_key == nullptr ||
-        !host.read_spec_key("client_graphics.spec", key, buf.data(), static_cast<DWORD>(buf.size()), &len)) {
+        !host.read_spec_key("client_graphics.spec", key, storage.data(), static_cast<DWORD>(storage.size()), &got)) {
         return false;
     }
-    val = {buf.data(), len};
+    out_sv = {storage.data(), got};
     return true;
 }
 
-inline bool read_dec_key(const ClientHostApi& host, const char* key, unsigned long& out) {
-    std::array<char, 160> buf{};
-    std::string_view val{};
-    return read_key(host, key, buf, val) && spec::detail::parse_dec(val, out);
-}
-
-inline bool read_hex_key(const ClientHostApi& host, const char* key, unsigned long& out) {
-    std::array<char, 160> buf{};
-    std::string_view val{};
-    return read_key(host, key, buf, val) && spec::detail::parse_hex32(val, out);
+inline bool parse_scalar_key(const ClientHostApi& host, const char* key, bool as_hex, unsigned long& out) {
+    std::array<char, 160> storage{};
+    std::string_view sv{};
+    if (!fetch_gfx_key(host, key, storage, sv)) {
+        return false;
+    }
+    return as_hex ? spec::detail::parse_hex32(sv, out) : spec::detail::parse_dec(sv, out);
 }
 
 inline bool read_digest16(const ClientHostApi& host, const char* key,
                           std::array<unsigned char, kDxbcDigestBytes>& out) {
-    std::array<char, 160> buf{};
-    std::string_view val{};
-    std::array<unsigned char, spec::kMaxPrologue> tmp{};
+    std::array<char, 160> storage{};
+    std::string_view sv{};
+    std::array<unsigned char, spec::kMaxPrologueBytes> tmp{};
     unsigned long len = 0UL;
-    if (!read_key(host, key, buf, val) || !spec::detail::parse_hex_bytes(val, tmp, len) || len != kDxbcDigestBytes) {
+    if (!fetch_gfx_key(host, key, storage, sv) || !spec::detail::parse_hex_bytes(sv, tmp, len) ||
+        len != kDxbcDigestBytes) {
         return false;
     }
     for (std::size_t i = 0; i < kDxbcDigestBytes; ++i) {
@@ -135,8 +134,9 @@ inline bool read_hook_spec(const ClientHostApi& host, const HookKeyNames& keys, 
                            bridge_spec::HookSpec& out) {
     std::array<char, 160> pro_buf{};
     std::string_view pro_sv{};
-    if (!read_hex_key(host, keys.rva, out.rva) || !read_dec_key(host, keys.patch_len, out.patch_len) ||
-        !read_key(host, keys.prologue, pro_buf, pro_sv) ||
+    if (!parse_scalar_key(host, keys.rva, true, out.rva) ||
+        !parse_scalar_key(host, keys.patch_len, false, out.patch_len) ||
+        !fetch_gfx_key(host, keys.prologue, pro_buf, pro_sv) ||
         !spec::detail::parse_hex_bytes(pro_sv, out.prologue, out.prologue_len)) {
         return false;
     }
@@ -145,10 +145,11 @@ inline bool read_hook_spec(const ClientHostApi& host, const HookKeyNames& keys, 
 }
 
 inline bool load_header(const ClientHostApi& host, ClientGraphicsSpec& out) {
-    if (!read_dec_key(host, "schema", out.schema) || out.schema != kSchema || !read_dec_key(host, "build", out.build) ||
-        out.build != spec::kBuildId || !read_hex_key(host, "image_size", out.image_size) ||
-        out.image_size != host.image_size || !read_dec_key(host, "log_only", out.log_only) || out.log_only > 1UL ||
-        !read_hex_key(host, "trial_toggle_vk", out.trial_toggle_vk) || out.trial_toggle_vk > kMaxVkCode) {
+    if (!parse_scalar_key(host, "schema", false, out.schema) || out.schema != kSchema ||
+        !parse_scalar_key(host, "build", false, out.build) || out.build != spec::kBuildId ||
+        !parse_scalar_key(host, "image_size", true, out.image_size) || out.image_size != host.image_size ||
+        !parse_scalar_key(host, "log_only", false, out.log_only) || out.log_only > 1UL ||
+        !parse_scalar_key(host, "trial_toggle_vk", true, out.trial_toggle_vk) || out.trial_toggle_vk > kMaxVkCode) {
         return false;
     }
     const unsigned long want_log_only = host.is_dry_run ? 1UL : 0UL;
@@ -159,14 +160,26 @@ inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {
     constexpr std::array<HookKeyNames, static_cast<std::size_t>(HookId::kCount)> kHookKeys = {{
         {.rva = "h01_init_rva", .patch_len = "h01_init_patch_len", .prologue = "h01_init_prologue"},
         {.rva = "h02_resize_rva", .patch_len = "h02_resize_patch_len", .prologue = "h02_resize_prologue"},
-        {.rva = "h03_begin_frame_rva",
-         .patch_len = "h03_begin_frame_patch_len",
-         .prologue = "h03_begin_frame_prologue"},
-        {.rva = "h03b_end_frame_rva", .patch_len = "h03b_end_frame_patch_len", .prologue = "h03b_end_frame_prologue"},
-        {.rva = "h05_perframe_cb_rva",
-         .patch_len = "h05_perframe_cb_patch_len",
-         .prologue = "h05_perframe_cb_prologue"},
-        {.rva = "h07_apply_pso_rva", .patch_len = "h07_apply_pso_patch_len", .prologue = "h07_apply_pso_prologue"},
+        {
+            .rva = "h03_begin_frame_rva",
+            .patch_len = "h03_begin_frame_patch_len",
+            .prologue = "h03_begin_frame_prologue",
+        },
+        {
+            .rva = "h03b_end_frame_rva",
+            .patch_len = "h03b_end_frame_patch_len",
+            .prologue = "h03b_end_frame_prologue",
+        },
+        {
+            .rva = "h05_perframe_cb_rva",
+            .patch_len = "h05_perframe_cb_patch_len",
+            .prologue = "h05_perframe_cb_prologue",
+        },
+        {
+            .rva = "h07_apply_pso_rva",
+            .patch_len = "h07_apply_pso_patch_len",
+            .prologue = "h07_apply_pso_prologue",
+        },
         {.rva = "h15_page_flip_rva", .patch_len = "h15_page_flip_patch_len", .prologue = "h15_page_flip_prologue"},
     }};
     for (std::size_t i = 0; i < kHookKeys.size(); ++i) {
@@ -188,12 +201,12 @@ inline bool load_globals_and_offs(const ClientHostApi& host, ClientGraphicsSpec&
         "off_cb_sph_all",      "off_cb_sph_fill",     "off_cb_day_night",    "off_cb_wet_params", "off_cb_dirty",
     };
     for (std::size_t i = 0; i < kGlobalKeys.size(); ++i) {
-        if (!read_hex_key(host, kGlobalKeys[i], out.globals[i]) || out.globals[i] >= out.image_size) {
+        if (!parse_scalar_key(host, kGlobalKeys[i], true, out.globals[i]) || out.globals[i] >= out.image_size) {
             return false;
         }
     }
     for (std::size_t i = 0; i < kOffKeys.size(); ++i) {
-        if (!read_hex_key(host, kOffKeys[i], out.offs[i]) || out.offs[i] > kMaxOffset) {
+        if (!parse_scalar_key(host, kOffKeys[i], true, out.offs[i]) || out.offs[i] > kMaxOffset) {
             return false;
         }
     }

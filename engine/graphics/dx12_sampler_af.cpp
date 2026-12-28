@@ -7,7 +7,7 @@ namespace {
 constexpr std::array<std::size_t, 4> kWrapAnisoSlots = {1U, 2U, 7U, 8U};
 constexpr DWORD kFenceFlushTimeoutMs = 2000UL;
 
-bool flush_gpu_queue(d3d12::ComObject* device, d3d12::ComObject* queue) {
+bool flush_gpu_queue(const d3d12::ComObject* device, const d3d12::ComObject* queue) {
     if (device == nullptr || queue == nullptr) {
         return false;
     }

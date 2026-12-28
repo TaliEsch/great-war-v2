@@ -862,7 +862,8 @@ class SpecCheckTests(unittest.TestCase):
         speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V7, bound_errs)
         self.assertEqual(bound_errs, [])
 
-    def test_client_host_spec_optional_enable_graphics(self) -> None:
+    @staticmethod
+    def _fixture_client_pe() -> tuple[speccheck.PEImage, bytes, str, dict[str, str]]:
         pe_bytes, _, br, _ = _build_fixture_pe_and_specs()
         pe_sha = hashlib.sha256(pe_bytes).hexdigest()
         _, br_kv, _ = speccheck.parse_spec_lines(br)
@@ -870,6 +871,10 @@ class SpecCheckTests(unittest.TestCase):
             pe_path = Path(tmp) / "client.bin"
             pe_path.write_bytes(pe_bytes)
             pe = speccheck.PEImage(pe_path, expected_sha256=pe_sha)
+        return pe, pe_bytes, pe_sha, br_kv
+
+    def test_client_host_spec_optional_enable_graphics(self) -> None:
+        pe, pe_bytes, pe_sha, br_kv = self._fixture_client_pe()
         base = (
             f"schema=1\nbuild={speccheck.EXPECTED_BUILD}\nfile_size={len(pe_bytes)}\n"
             f"file_sha256={pe_sha}\nimage_size={br_kv['image_size']}\nlog_only=1\n"
@@ -890,13 +895,7 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(speccheck.run_client_host_self_test(pe, base + "enable_graphics=1\n", 1), [])
 
     def test_client_graphics_spec_verifier_and_self_test(self) -> None:
-        pe_bytes, _, br, _ = _build_fixture_pe_and_specs()
-        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
-        _, br_kv, _ = speccheck.parse_spec_lines(br)
-        with tempfile.TemporaryDirectory() as tmp:
-            pe_path = Path(tmp) / "client.bin"
-            pe_path.write_bytes(pe_bytes)
-            pe = speccheck.PEImage(pe_path, expected_sha256=pe_sha)
+        pe, _, _, br_kv = self._fixture_client_pe()
         # All 7 hook RVAs point into the fixture's executable .text section (0x1000..).
         lines = [
             "schema=1",

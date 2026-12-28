@@ -19,6 +19,11 @@ enum class OverrideSlot : std::uint8_t {
     kCount = 3,
 };
 
+struct PsoOffsets {
+    unsigned long off_dirty = 0UL;
+    unsigned long off_ps = 0UL;
+};
+
 struct PsoSwapGuard {
     bool swapped = false;
     OverrideSlot slot = OverrideSlot::kNone;
@@ -33,10 +38,9 @@ class PsoOverrideTable {
   public:
     void configure(OverrideSlot slot, const std::array<unsigned char, kDxbcDigestLen>& stock_md5,
                    EmbeddedDxbc replacement);
-    OverrideSlot match_ps(const d3d12::ShaderBytecode& ps) const;
-    PsoSwapGuard begin_apply_pso(unsigned char* ctx_bytes, unsigned long off_dirty, unsigned long off_ps,
-                                 bool master_enabled);
-    void end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) const;
+    [[nodiscard]] OverrideSlot match_ps(const d3d12::ShaderBytecode& ps) const;
+    PsoSwapGuard begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, bool master_enabled);
+    static void end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard);
 
   private:
     struct SlotEntry {

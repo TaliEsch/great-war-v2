@@ -18,8 +18,8 @@ namespace {
 using tgwv2::ClientHostApi;
 using tgwv2::GraphicsBridgeAtomicBlock;
 using tgwv2::HookErr;
-using tgwv2::HookInstallRequest;
 using tgwv2::HookInstallResult;
+using tgwv2::HookRequest;
 using tgwv2::d3d12::ComObject;
 using tgwv2::d3d12::CpuDescriptorHandle;
 using tgwv2::d3d12::ResourceDesc;
@@ -55,7 +55,7 @@ struct FakeD3d12Env {
     std::array<SamplerDesc, tgwv2::gfx::kEngineSamplerCount> live_samplers{};
     std::array<void*, 7> detours{};
     GraphicsBridgeAtomicBlock bridge{};
-    std::string logs{};
+    std::string logs;
     HRESULT removed_reason = S_OK;
     std::uint32_t latch_clears = 0U;
     std::uint32_t fence_signals = 0U;
@@ -79,6 +79,14 @@ struct FakeD3d12Env {
 FakeD3d12Env& fake_env() {
     static FakeD3d12Env env{};
     return env;
+}
+
+void store_ptr(unsigned char* dst, const void* ptr) {
+    std::memcpy(dst, static_cast<const void*>(&ptr), sizeof(std::uintptr_t));
+}
+
+template <typename T> void store_val(unsigned char* dst, const T& val) {
+    std::memcpy(dst, &val, sizeof(T));
 }
 
 template <typename T> void** last_out_ptr(T* last) {
@@ -223,6 +231,10 @@ bool write_fake_log(const char* data, DWORD len) {
     return true;
 }
 
+bool fake_verify_prologue(unsigned long /*rva*/, const unsigned char* /*expected*/, unsigned long /*len*/) {
+    return true;
+}
+
 void clear_fake_latch() {
     fake_env().latch_clears += 1U;
 }
@@ -302,15 +314,15 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
     return false;
 }
 
-HookInstallResult fake_install_hook(const HookInstallRequest* req) {
+HookInstallResult fake_install_hook(const HookRequest* req) {
     auto& env = fake_env();
     using H01Fn = std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t,
                                             std::uint64_t, std::uint64_t);
     using H02Fn =
         std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t);
-    H01Fn const h01_ptr =
+    H01Fn h01_ptr =
         &orig_h01<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t>;
-    H02Fn const h02_ptr = &orig_h02<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
+    H02Fn h02_ptr = &orig_h02<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
     const std::array<unsigned long, 7> rvas = {0x1000UL, 0x1040UL, 0x1080UL, 0x10C0UL, 0x1100UL, 0x1140UL, 0x1180UL};
     const std::array<void*, 7> origs = {
         reinterpret_cast<void*>(h01_ptr),    reinterpret_cast<void*>(h02_ptr),   reinterpret_cast<void*>(&orig_h03),
@@ -321,10 +333,10 @@ HookInstallResult fake_install_hook(const HookInstallRequest* req) {
         if (req->rva == rvas[i]) {
             env.detours[i] = req->detour;
             *req->trampoline_out = origs[i];
-            return {.ok = 1UL, .error = HookErr::kNone, .trampoline = origs[i]};
+            return {.ok = 1UL, .trampoline = origs[i], .error = HookErr::kNone};
         }
     }
-    return {.ok = 0UL, .error = HookErr::kBounds, .trampoline = nullptr};
+    return {.ok = 0UL, .trampoline = nullptr, .error = HookErr::kBounds};
 }
 
 void init_fake_vtables() {
@@ -333,11 +345,11 @@ void init_fake_vtables() {
                          std::uint32_t, const void*, const tgwv2::d3d12::Guid*, void**);
     using ResolveFn =
         void(WINAPI*)(ComObject*, ComObject*, std::uint32_t, std::uint32_t, std::uint32_t, ComObject*, std::uint64_t);
-    CreateResFn const create_res_fn =
+    CreateResFn create_res_fn =
         &fake_create_resource<ComObject*, const tgwv2::d3d12::HeapProperties*, std::uint32_t, const ResourceDesc*,
                               std::uint32_t, const void*, const tgwv2::d3d12::Guid*, void**>;
-    ResolveFn const resolve_fn = &fake_cmd_resolve<ComObject*, ComObject*, std::uint32_t, std::uint32_t, std::uint32_t,
-                                                   ComObject*, std::uint64_t>;
+    ResolveFn resolve_fn = &fake_cmd_resolve<ComObject*, ComObject*, std::uint32_t, std::uint32_t, std::uint32_t,
+                                             ComObject*, std::uint64_t>;
 
     static std::array<const void*, 44> dev_vtbl{};
     dev_vtbl[0] = reinterpret_cast<const void*>(&fake_qi_fail);
@@ -387,39 +399,29 @@ void init_fake_image_and_state() {
     auto& env = fake_env();
     std::memset(env.image.data() + 0x1000U, 0x90, 0x200U);
 
-    void* const ctx_ptr = env.dx12_ctx.data();
-    void* const cb_ptr = env.perframe_cb.data();
-    void* const dev_ptr = &env.device;
-    void* const q_ptr = &env.queue;
     const std::uint32_t frame_idx = 0U;
-    void* const cmd_ptr = &env.cmd_list;
-    void* const hdr_rt_ptr = env.rt_hdr.data();
-    void* const norm_rt_ptr = env.rt_normal.data();
+    store_ptr(env.image.data() + 0x2000U, env.dx12_ctx.data());
+    store_ptr(env.image.data() + 0x2008U, env.perframe_cb.data());
+    store_ptr(env.image.data() + 0x2010U, &env.device);
+    store_ptr(env.image.data() + 0x2018U, &env.queue);
+    store_val(env.image.data() + 0x2020U, frame_idx);
+    store_ptr(env.image.data() + 0x2028U, &env.cmd_list);
+    store_ptr(env.image.data() + 0x2048U, env.rt_hdr.data());
+    store_ptr(env.image.data() + 0x2050U, env.rt_normal.data());
 
-    std::memcpy(env.image.data() + 0x2000U, &ctx_ptr, sizeof(ctx_ptr));
-    std::memcpy(env.image.data() + 0x2008U, &cb_ptr, sizeof(cb_ptr));
-    std::memcpy(env.image.data() + 0x2010U, &dev_ptr, sizeof(dev_ptr));
-    std::memcpy(env.image.data() + 0x2018U, &q_ptr, sizeof(q_ptr));
-    std::memcpy(env.image.data() + 0x2020U, &frame_idx, sizeof(frame_idx));
-    std::memcpy(env.image.data() + 0x2028U, &cmd_ptr, sizeof(cmd_ptr));
-    std::memcpy(env.image.data() + 0x2048U, &hdr_rt_ptr, sizeof(hdr_rt_ptr));
-    std::memcpy(env.image.data() + 0x2050U, &norm_rt_ptr, sizeof(norm_rt_ptr));
-
-    std::memcpy(env.dx12_ctx.data() + kOffSampDev, &dev_ptr, sizeof(dev_ptr));
-    std::memcpy(env.dx12_ctx.data() + kOffSampCpu, &kHeapCpuBase, sizeof(kHeapCpuBase));
-    std::memcpy(env.dx12_ctx.data() + kOffSampGpu, &kHeapGpuBase, sizeof(kHeapGpuBase));
+    store_ptr(env.dx12_ctx.data() + kOffSampDev, &env.device);
+    store_val(env.dx12_ctx.data() + kOffSampCpu, kHeapCpuBase);
+    store_val(env.dx12_ctx.data() + kOffSampGpu, kHeapGpuBase);
     for (std::size_t i = 0; i < tgwv2::gfx::kEngineSamplerCount; ++i) {
-        const std::uint64_t gpu_h = kHeapGpuBase + static_cast<std::uint64_t>(i) * 32ULL;
-        std::memcpy(env.image.data() + 0x2080U + i * 8U, &gpu_h, sizeof(gpu_h));
+        const std::uint64_t gpu_h = kHeapGpuBase + (static_cast<std::uint64_t>(i) * 32ULL);
+        store_val(env.image.data() + 0x2080U + (i * 8U), gpu_h);
         const SamplerDesc sd{.filter = 0x15U, .address_u = 1U, .address_v = 1U, .address_w = 1U, .max_anisotropy = 1U};
         env.live_samplers[i] = sd;
-        std::memcpy(env.image.data() + 0x2200U + i * sizeof(SamplerDesc), &sd, sizeof(sd));
+        store_val(env.image.data() + 0x2200U + (i * sizeof(SamplerDesc)), sd);
     }
 
-    void* const res_h = &env.res_hdr;
-    void* const res_n = &env.res_normal;
-    std::memcpy(env.rt_hdr.data() + kOffRtRes, &res_h, sizeof(res_h));
-    std::memcpy(env.rt_normal.data() + kOffRtRes, &res_n, sizeof(res_n));
+    store_ptr(env.rt_hdr.data() + kOffRtRes, &env.res_hdr);
+    store_ptr(env.rt_normal.data() + kOffRtRes, &env.res_normal);
 
     const std::array<float, 4> orange_sun = {0.976F, 0.871F, 0.635F, 1.0F};
     const std::array<float, 4> sh_dc = {0.827F, 0.557F, 0.016F, 1.0F};
@@ -461,21 +463,21 @@ bool check_dx11_noop_and_off_frames() {
     run_one_frame(true);
     if (env.sampler_writes != 0U || env.last_applied_ps_ptr != env.stock_tcl_dxbc.data() ||
         std::fabs(env.last_uploaded_sun_r - 0.976F) > 1e-4F) {
-        std::fprintf(stderr, "FAIL: DX11 no-op mutated state\n");
+        static_cast<void>(std::fprintf(stderr, "FAIL: DX11 no-op mutated state\n"));
         return false;
     }
     auto* const h01 =
         reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t,
                                                    std::uint64_t, std::uint64_t)>(env.detours[0]);
     if (h01(nullptr, 1280U, 720U, 0ULL, 0ULL, 0ULL, 0ULL) != 1U || env.bridge.dx12_active.load() != 1U) {
-        std::fprintf(stderr, "FAIL: H01 init failed\n");
+        static_cast<void>(std::fprintf(stderr, "FAIL: H01 init failed\n"));
         return false;
     }
     for (int i = 0; i < 3; ++i) {
         run_one_frame(true);
     }
     if (env.latch_clears != 1U || env.sampler_writes != 0U || env.last_applied_ps_ptr != env.stock_tcl_dxbc.data()) {
-        std::fprintf(stderr, "FAIL: OFF state mismatch (clears=%u)\n", env.latch_clears);
+        static_cast<void>(std::fprintf(stderr, "FAIL: OFF state mismatch (clears=%u)\n", env.latch_clears));
         return false;
     }
     return true;
@@ -496,8 +498,8 @@ bool check_on_state() {
     const bool pso_ok =
         env.last_applied_ps_ptr != env.stock_tcl_dxbc.data() && restored_ps.bytecode == env.stock_tcl_dxbc.data();
     if (!af_ok || !wb_ok || !pso_ok) {
-        std::fprintf(stderr, "FAIL: ON state check (af=%d wb=%d pso=%d)\n", static_cast<int>(af_ok),
-                     static_cast<int>(wb_ok), static_cast<int>(pso_ok));
+        static_cast<void>(std::fprintf(stderr, "FAIL: ON state check (af=%d wb=%d pso=%d)\n", static_cast<int>(af_ok),
+                                       static_cast<int>(wb_ok), static_cast<int>(pso_ok)));
         return false;
     }
     return true;
@@ -511,20 +513,20 @@ bool check_off_restore_and_fault() {
                         env.last_applied_ps_ptr == env.stock_tcl_dxbc.data() &&
                         std::fabs(env.last_uploaded_sun_r - 0.976F) <= 1e-4F;
     if (!off_ok) {
-        std::fprintf(stderr, "FAIL: OFF restore check failed\n");
+        static_cast<void>(std::fprintf(stderr, "FAIL: OFF restore check failed\n"));
         return false;
     }
     auto* const h02 = reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t,
                                                                  std::uint64_t, std::uint64_t)>(env.detours[1]);
     if (h02(nullptr, 0U, 0U, 0ULL, 0ULL, 0ULL) != 1U || h02(nullptr, 1280U, 720U, 0ULL, 0ULL, 0ULL) != 1U) {
-        std::fprintf(stderr, "FAIL: H02 resize guard failed\n");
+        static_cast<void>(std::fprintf(stderr, "FAIL: H02 resize guard failed\n"));
         return false;
     }
     env.bridge.master_enabled.store(1U);
     env.removed_reason = tgwv2::d3d12::kDxgiErrorDeviceRemoved;
     run_one_frame(false);
     if (env.bridge.faulted.load() != 1U || env.bridge.master_enabled.load() != 0U) {
-        std::fprintf(stderr, "FAIL: DEVICE_REMOVED fail-closed latch did not trip\n");
+        static_cast<void>(std::fprintf(stderr, "FAIL: DEVICE_REMOVED fail-closed latch did not trip\n"));
         return false;
     }
     return true;
@@ -534,13 +536,13 @@ bool check_off_restore_and_fault() {
 
 int main(int argc, const char* const* argv) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: test_client_graphics <dll-path> <git-sha>\n");
+        static_cast<void>(std::fprintf(stderr, "usage: test_client_graphics <dll-path> <git-sha>\n"));
         return 2;
     }
     init_fake_image_and_state();
     HMODULE mod = LoadLibraryA(argv[1]);
     if (mod == nullptr) {
-        std::fprintf(stderr, "FAIL: LoadLibraryA(%s) failed\n", argv[1]);
+        static_cast<void>(std::fprintf(stderr, "FAIL: LoadLibraryA(%s) failed\n", argv[1]));
         return 1;
     }
     auto* const info_fn =
@@ -548,39 +550,55 @@ int main(int argc, const char* const* argv) {
     auto* const arm_fn =
         reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
     if (info_fn == nullptr || arm_fn == nullptr || info_fn(tgwv2::kClientHostAbi, argv[2]) != tgwv2::kClientHostAbi) {
-        std::fprintf(stderr, "FAIL: ABI/export mismatch\n");
+        static_cast<void>(std::fprintf(stderr, "FAIL: ABI/export mismatch\n"));
+        static_cast<void>(FreeLibrary(mod));
         return 1;
     }
     auto& env = fake_env();
     const ClientHostApi host{
-        .abi_version = tgwv2::kClientHostAbi,
-        .struct_size = sizeof(ClientHostApi),
+        .abi = tgwv2::kClientHostAbi,
+        .size = sizeof(ClientHostApi),
+        .revision = argv[2],
         .image_base = env.image.data(),
-        .image_size = static_cast<unsigned long>(env.image.size()),
+        .image_size = static_cast<DWORD>(env.image.size()),
         .is_dry_run = false,
-        .install_hook = &fake_install_hook,
-        .read_spec_key = &read_fake_spec_key,
         .write_log = &write_fake_log,
+        .install_hook = &fake_install_hook,
+        .verify_prologue = &fake_verify_prologue,
+        .read_spec_key = &read_fake_spec_key,
+        .workshop_ext = nullptr,
         .graphics_bridge = &env.bridge,
         .clear_graphics_latch = &clear_fake_latch,
     };
     HookErr err = HookErr::kBounds;
     const DWORD hooks = arm_fn(&host, &err);
     if (hooks != 7UL || err != HookErr::kNone) {
-        std::fprintf(stderr, "FAIL: arm returned hooks=%lu err=%lu\n", hooks, static_cast<unsigned long>(err));
+        static_cast<void>(
+            std::fprintf(stderr, "FAIL: arm returned hooks=%lu err=%lu\n", hooks, static_cast<unsigned long>(err)));
+        static_cast<void>(FreeLibrary(mod));
         return 1;
     }
     if (!check_dx11_noop_and_off_frames() || !check_on_state() || !check_off_restore_and_fault()) {
+        static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    for (const char* needle :
-         {"event=gfx_dx12_init", "event=gfx_rt_formats", "event=gfx_latch_cleared", "event=gfx_toggle from=0 to=1",
-          "event=gfx_present_state state=1", "event=gfx_toggle from=1 to=0", "event=gfx_fault"}) {
+    for (const char* needle : {
+             "event=gfx_dx12_init",
+             "event=gfx_rt_formats",
+             "event=gfx_latch_cleared",
+             "event=gfx_toggle from=0 to=1",
+             "event=gfx_present_state state=1",
+             "event=gfx_toggle from=1 to=0",
+             "event=gfx_fault",
+         }) {
         if (env.logs.find(needle) == std::string::npos) {
-            std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle);
+            static_cast<void>(std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle));
+            static_cast<void>(FreeLibrary(mod));
             return 1;
         }
     }
-    std::printf("test_client_graphics: ALL PASS (hooks=%lu, logs=%zu bytes)\n", hooks, env.logs.size());
+    static_cast<void>(
+        std::printf("test_client_graphics: ALL PASS (hooks=%lu, logs=%zu bytes)\n", hooks, env.logs.size()));
+    static_cast<void>(FreeLibrary(mod));
     return 0;
 }

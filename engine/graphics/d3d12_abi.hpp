@@ -399,22 +399,22 @@ inline HRESULT device_get_removed_reason(const ComObject* device) {
     return vtbl_fn<ReasonFn>(device, kSlotDeviceGetDeviceRemovedReason)(device);
 }
 
-inline void device_create_sampler(ComObject* device, const SamplerDesc* desc, CpuDescriptorHandle dest) {
+inline void device_create_sampler(const ComObject* device, const SamplerDesc* desc, CpuDescriptorHandle dest) {
     if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
         return;
     }
-    using CreateSamplerFn = void(WINAPI*)(ComObject*, const SamplerDesc*, CpuDescriptorHandle);
+    using CreateSamplerFn = void(WINAPI*)(const ComObject*, const SamplerDesc*, CpuDescriptorHandle);
     vtbl_fn<CreateSamplerFn>(device, kSlotDeviceCreateSampler)(device, desc, dest);
 }
 
-inline HRESULT device_create_fence(ComObject* device, std::uint64_t initial_value, std::uint32_t flags,
+inline HRESULT device_create_fence(const ComObject* device, std::uint64_t initial_value, std::uint32_t flags,
                                    ComObject*& out) {
     out = nullptr;
     if (device == nullptr || device->vtbl == nullptr) {
         return E_POINTER;
     }
     void* raw = nullptr;
-    using CreateFenceFn = HRESULT(WINAPI*)(ComObject*, std::uint64_t, std::uint32_t, const Guid*, void**);
+    using CreateFenceFn = HRESULT(WINAPI*)(const ComObject*, std::uint64_t, std::uint32_t, const Guid*, void**);
     const HRESULT hr =
         vtbl_fn<CreateFenceFn>(device, kSlotDeviceCreateFence)(device, initial_value, flags, &kIidId3d12Fence, &raw);
     if (hr_ok(hr)) {
@@ -423,11 +423,11 @@ inline HRESULT device_create_fence(ComObject* device, std::uint64_t initial_valu
     return hr;
 }
 
-inline HRESULT queue_signal(ComObject* queue, ComObject* fence, std::uint64_t value) {
+inline HRESULT queue_signal(const ComObject* queue, const ComObject* fence, std::uint64_t value) {
     if (queue == nullptr || queue->vtbl == nullptr || fence == nullptr) {
         return E_POINTER;
     }
-    using SignalFn = HRESULT(WINAPI*)(ComObject*, ComObject*, std::uint64_t);
+    using SignalFn = HRESULT(WINAPI*)(const ComObject*, const ComObject*, std::uint64_t);
     return vtbl_fn<SignalFn>(queue, kSlotQueueSignal)(queue, fence, value);
 }
 
@@ -439,11 +439,11 @@ inline std::uint64_t fence_get_completed_value(const ComObject* fence) {
     return vtbl_fn<ValFn>(fence, kSlotFenceGetCompletedValue)(fence);
 }
 
-inline HRESULT fence_set_event(ComObject* fence, std::uint64_t value, HANDLE event_handle) {
+inline HRESULT fence_set_event(const ComObject* fence, std::uint64_t value, HANDLE event_handle) {
     if (fence == nullptr || fence->vtbl == nullptr) {
         return E_POINTER;
     }
-    using SetEvtFn = HRESULT(WINAPI*)(ComObject*, std::uint64_t, HANDLE);
+    using SetEvtFn = HRESULT(WINAPI*)(const ComObject*, std::uint64_t, HANDLE);
     return vtbl_fn<SetEvtFn>(fence, kSlotFenceSetEventOnCompletion)(fence, value, event_handle);
 }
 

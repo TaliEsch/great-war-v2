@@ -8,9 +8,9 @@ namespace {
 
 constexpr std::uint64_t kReadbackBytes = static_cast<std::uint64_t>(kTotalTimestampQueries) * sizeof(std::uint64_t);
 
-bool create_timestamp_heap(d3d12::ComObject* device, d3d12::ComObject*& out_heap) {
+bool create_timestamp_heap(const d3d12::ComObject* device, d3d12::ComObject*& out_heap) {
     using CreateQueryHeapFn =
-        HRESULT(WINAPI*)(d3d12::ComObject*, const d3d12::QueryHeapDesc*, const d3d12::Guid*, void**);
+        HRESULT(WINAPI*)(const d3d12::ComObject*, const d3d12::QueryHeapDesc*, const d3d12::Guid*, void**);
     const d3d12::QueryHeapDesc desc{
         .type = d3d12::kQueryHeapTypeTimestamp,
         .count = kTotalTimestampQueries,
@@ -26,10 +26,10 @@ bool create_timestamp_heap(d3d12::ComObject* device, d3d12::ComObject*& out_heap
     return true;
 }
 
-bool create_readback_buffer(d3d12::ComObject* device, d3d12::ComObject*& out_buf) {
+bool create_readback_buffer(const d3d12::ComObject* device, d3d12::ComObject*& out_buf) {
     using CreateResourceFn =
-        HRESULT(WINAPI*)(d3d12::ComObject*, const d3d12::HeapProperties*, std::uint32_t, const d3d12::ResourceDesc*,
-                         std::uint32_t, const void*, const d3d12::Guid*, void**);
+        HRESULT(WINAPI*)(const d3d12::ComObject*, const d3d12::HeapProperties*, std::uint32_t,
+                         const d3d12::ResourceDesc*, std::uint32_t, const void*, const d3d12::Guid*, void**);
     const d3d12::HeapProperties heap{
         .type = d3d12::kHeapTypeReadback,
         .cpu_page_property = 0U,
@@ -59,15 +59,15 @@ bool create_readback_buffer(d3d12::ComObject* device, d3d12::ComObject*& out_buf
     return true;
 }
 
-void record_timestamp(d3d12::ComObject* cmd_list, d3d12::ComObject* heap, std::uint32_t query_idx) {
-    using EndQueryFn = void(WINAPI*)(d3d12::ComObject*, d3d12::ComObject*, std::uint32_t, std::uint32_t);
+void record_timestamp(const d3d12::ComObject* cmd_list, const d3d12::ComObject* heap, std::uint32_t query_idx) {
+    using EndQueryFn = void(WINAPI*)(const d3d12::ComObject*, const d3d12::ComObject*, std::uint32_t, std::uint32_t);
     d3d12::vtbl_fn<EndQueryFn>(cmd_list, d3d12::kSlotCmdEndQuery)(cmd_list, heap, d3d12::kQueryTypeTimestamp,
                                                                   query_idx);
 }
 
 } // namespace
 
-bool GpuFrameTimer::init(d3d12::ComObject* device, const d3d12::ComObject* cmd_queue) {
+bool GpuFrameTimer::init(const d3d12::ComObject* device, const d3d12::ComObject* cmd_queue) {
     release();
     if (device == nullptr || device->vtbl == nullptr || cmd_queue == nullptr || cmd_queue->vtbl == nullptr) {
         return false;
@@ -93,21 +93,21 @@ void GpuFrameTimer::release() {
     ready_ = false;
 }
 
-void GpuFrameTimer::begin_frame(d3d12::ComObject* cmd_list, std::uint32_t frame_idx) {
+void GpuFrameTimer::begin_frame(const d3d12::ComObject* cmd_list, std::uint32_t frame_idx) const {
     if (!ready_ || cmd_list == nullptr || cmd_list->vtbl == nullptr || frame_idx >= kTimerFrames) {
         return;
     }
     record_timestamp(cmd_list, query_heap_, frame_idx * kQueriesPerFrame);
 }
 
-void GpuFrameTimer::end_frame(d3d12::ComObject* cmd_list, std::uint32_t frame_idx) {
+void GpuFrameTimer::end_frame(const d3d12::ComObject* cmd_list, std::uint32_t frame_idx) {
     if (!ready_ || cmd_list == nullptr || cmd_list->vtbl == nullptr || frame_idx >= kTimerFrames) {
         return;
     }
     const std::uint32_t base_q = frame_idx * kQueriesPerFrame;
     record_timestamp(cmd_list, query_heap_, base_q + 1U);
-    using ResolveFn = void(WINAPI*)(d3d12::ComObject*, d3d12::ComObject*, std::uint32_t, std::uint32_t, std::uint32_t,
-                                    d3d12::ComObject*, std::uint64_t);
+    using ResolveFn = void(WINAPI*)(const d3d12::ComObject*, const d3d12::ComObject*, std::uint32_t, std::uint32_t,
+                                    std::uint32_t, const d3d12::ComObject*, std::uint64_t);
     const std::uint64_t dst_off = static_cast<std::uint64_t>(base_q) * sizeof(std::uint64_t);
     d3d12::vtbl_fn<ResolveFn>(cmd_list, d3d12::kSlotCmdResolveQueryData)(
         cmd_list, query_heap_, d3d12::kQueryTypeTimestamp, base_q, kQueriesPerFrame, readback_buf_, dst_off);
@@ -119,11 +119,11 @@ bool GpuFrameTimer::read_completed_us(std::uint32_t frame_idx, std::uint32_t& ou
     if (!ready_ || frame_idx >= kTimerFrames || !frame_recorded_[frame_idx] || freq_hz_ == 0ULL) {
         return false;
     }
-    using MapFn = HRESULT(WINAPI*)(d3d12::ComObject*, std::uint32_t, const d3d12::Range*, void**);
-    using UnmapFn = void(WINAPI*)(d3d12::ComObject*, std::uint32_t, const d3d12::Range*);
+    using MapFn = HRESULT(WINAPI*)(const d3d12::ComObject*, std::uint32_t, const d3d12::Range*, const void**);
+    using UnmapFn = void(WINAPI*)(const d3d12::ComObject*, std::uint32_t, const d3d12::Range*);
     const std::size_t off = static_cast<std::size_t>(frame_idx * kQueriesPerFrame) * sizeof(std::uint64_t);
-    const d3d12::Range read_range{.begin = off, .end = off + 2U * sizeof(std::uint64_t)};
-    void* mapped = nullptr;
+    const d3d12::Range read_range{.begin = off, .end = off + (2U * sizeof(std::uint64_t))};
+    const void* mapped = nullptr;
     const HRESULT hr =
         d3d12::vtbl_fn<MapFn>(readback_buf_, d3d12::kSlotResourceMap)(readback_buf_, 0U, &read_range, &mapped);
     if (d3d12::hr_failed(hr) || mapped == nullptr) {

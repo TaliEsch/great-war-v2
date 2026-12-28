@@ -12,8 +12,8 @@ inline constexpr std::size_t kEngineSamplerCount = 14U;
 inline constexpr std::uint32_t kTargetAnisotropy = 16U;
 
 struct SamplerLiveContext {
-    d3d12::ComObject* device = nullptr;
-    d3d12::ComObject* cmd_queue = nullptr;
+    const d3d12::ComObject* device = nullptr;
+    const d3d12::ComObject* cmd_queue = nullptr;
     std::uint64_t heap_cpu_start = 0ULL;
     std::uint64_t heap_gpu_start = 0ULL;
     const std::uint64_t* slot_gpu_handles = nullptr;
@@ -26,10 +26,10 @@ class SamplerAfController {
   public:
     bool capture_stock_table(const d3d12::SamplerDesc* table, std::size_t count);
     bool set_anisotropic_16x(const SamplerLiveContext& ctx, bool enable_16x);
-    bool active_16x() const {
+    [[nodiscard]] bool active_16x() const {
         return active_16x_;
     }
-    bool stock_captured() const {
+    [[nodiscard]] bool stock_captured() const {
         return stock_captured_;
     }
 

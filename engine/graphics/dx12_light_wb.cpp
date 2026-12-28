@@ -16,6 +16,11 @@ constexpr float kOrangeBiasRatio = 1.12F;
 constexpr float kMaxChannelGain = 2.25F;
 constexpr std::array<float, 3> kDaylightTarget = {1.00F, 0.99F, 0.98F};
 
+struct MoodParams {
+    std::array<float, 4> day_night{1.0F, 0.0F, 0.0F, 0.0F};
+    std::array<float, 4> wet{0.0F, 0.0F, 0.0F, 0.0F};
+};
+
 float clamp01(float v) {
     return std::clamp(v, 0.0F, 1.0F);
 }
@@ -25,7 +30,7 @@ float smoothstep01(float edge0, float edge1, float x) {
         return x >= edge1 ? 1.0F : 0.0F;
     }
     const float t = clamp01((x - edge0) / (edge1 - edge0));
-    return t * t * (3.0F - 2.0F * t);
+    return (t * t) * (3.0F - (2.0F * t));
 }
 
 bool read_vec4(const unsigned char* base, unsigned long off, std::array<float, 4>& out) {
@@ -51,16 +56,17 @@ bool compute_wb_gain(const std::array<float, 4>& rgb, float mix_strength, std::a
     const float r = std::max(rgb[0], 0.0F);
     const float g = std::max(rgb[1], 0.0F);
     const float b = std::max(rgb[2], 0.0F);
-    const float luma = kLumaR * r + kLumaG * g + kLumaB * b;
+    const float luma = (kLumaR * r) + (kLumaG * g) + (kLumaB * b);
     // Only pull back warm orange bias (R > B); never wash out cool night/winter blue tints.
-    if (luma <= kMinLuma || r <= b * kOrangeBiasRatio) {
+    if (luma <= kMinLuma || r <= (b * kOrangeBiasRatio)) {
         return false;
     }
-    const float target_luma = kLumaR * kDaylightTarget[0] + kLumaG * kDaylightTarget[1] + kLumaB * kDaylightTarget[2];
+    const float target_luma =
+        (kLumaR * kDaylightTarget[0]) + (kLumaG * kDaylightTarget[1]) + (kLumaB * kDaylightTarget[2]);
     const float scale = luma / target_luma;
-    const float nr = r + (kDaylightTarget[0] * scale - r) * mix_strength;
-    const float ng = g + (kDaylightTarget[1] * scale - g) * mix_strength;
-    const float nb = b + (kDaylightTarget[2] * scale - b) * mix_strength;
+    const float nr = r + (((kDaylightTarget[0] * scale) - r) * mix_strength);
+    const float ng = g + (((kDaylightTarget[1] * scale) - g) * mix_strength);
+    const float nb = b + (((kDaylightTarget[2] * scale) - b) * mix_strength);
     out_gain[0] = r > kMinChannel ? std::clamp(nr / r, 0.35F, kMaxChannelGain) : 1.0F;
     out_gain[1] = g > kMinChannel ? std::clamp(ng / g, 0.35F, kMaxChannelGain) : 1.0F;
     out_gain[2] = b > kMinChannel ? std::clamp(nb / b, 0.35F, kMaxChannelGain) : 1.0F;
@@ -91,16 +97,60 @@ bool neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float 
     }
     // Scale all 9 SH bands linearly by the DC white-balance factor so negative directional lobes stay exact.
     for (std::size_t i = 0; i < kSphBands; ++i) {
-        apply_gain_vec4(cb_bytes, base_off + static_cast<unsigned long>(i) * 16UL, gain);
+        apply_gain_vec4(cb_bytes, base_off + (static_cast<unsigned long>(i) * 16UL), gain);
     }
     return true;
 }
 
-float compute_mood_strength(const std::array<float, 4>& day_night, const std::array<float, 4>& wet) {
-    const float day_weight = smoothstep01(0.25F, 0.75F, day_night[0]);
-    const int wet_mode = static_cast<int>(std::lround(wet[0]));
+float compute_mood_strength(const MoodParams& mood) {
+    const float day_weight = smoothstep01(0.25F, 0.75F, mood.day_night[0]);
+    const int wet_mode = static_cast<int>(std::lround(mood.wet[0]));
     const float weather_weight = (wet_mode == 1 || wet_mode == 2) ? 0.35F : 1.0F;
     return day_weight * weather_weight;
+}
+
+bool apply_daylight_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, float strength) {
+    bool mutated = false;
+    std::array<float, 4> sun{};
+    std::array<float, 3> sun_gain{1.0F, 1.0F, 1.0F};
+    const bool has_sun =
+        read_vec4(cb_bytes, offs.cb_light0_diff, sun) && compute_wb_gain(sun, strength * 0.85F, sun_gain);
+    if (has_sun) {
+        apply_gain_vec4(cb_bytes, offs.cb_light0_diff, sun_gain);
+        mutated = true;
+    }
+    std::array<float, 4> amb{};
+    std::array<float, 3> amb_gain{1.0F, 1.0F, 1.0F};
+    if (read_vec4(cb_bytes, offs.cb_ambient, amb) && compute_wb_gain(amb, strength * 0.65F, amb_gain)) {
+        apply_gain_vec4(cb_bytes, offs.cb_ambient, amb_gain);
+        mutated = true;
+    }
+    if (neutralize_sh_probe(cb_bytes, offs.cb_sph_all, strength * 0.90F, sun_gain, has_sun)) {
+        mutated = true;
+    }
+    if (neutralize_sh_probe(cb_bytes, offs.cb_sph_fill, strength * 0.90F, sun_gain, has_sun)) {
+        mutated = true;
+    }
+    return mutated;
+}
+
+bool apply_wet_override(unsigned char* cb_bytes, unsigned long off_wet, std::uint32_t wet_override,
+                        std::array<float, 4> wet) {
+    if (wet_override < 1U || wet_override > 3U) {
+        return false;
+    }
+    wet[0] = static_cast<float>(wet_override);
+    if (wet[1] < 0.5F) {
+        wet[1] = 0.75F;
+    }
+    write_vec4(cb_bytes, off_wet, wet);
+    return true;
+}
+
+void mark_dirty_if_valid(unsigned char* cb_bytes, unsigned long off_dirty) {
+    if (off_dirty >= kPerFrameCbSize && off_dirty < kPerFrameCbGuardSize) {
+        cb_bytes[off_dirty] = 1U;
+    }
 }
 
 } // namespace
@@ -112,8 +162,8 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
         offs.cb_wet_params + 16UL > kPerFrameCbSize) {
         return false;
     }
-    if (cfg.force_dirty && offs.cb_dirty >= kPerFrameCbSize && offs.cb_dirty < kPerFrameCbGuardSize) {
-        cb_bytes[offs.cb_dirty] = 1U;
+    if (cfg.force_dirty) {
+        mark_dirty_if_valid(cb_bytes, offs.cb_dirty);
     }
     if (!cfg.enabled && cfg.wet_override == 0U) {
         return false;
@@ -122,46 +172,16 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
     std::memcpy(backup.wet_slice.data(), cb_bytes + offs.cb_wet_params, 16U);
     backup.valid = true;
 
-    std::array<float, 4> day_night{1.0F, 0.0F, 0.0F, 0.0F};
-    std::array<float, 4> wet{0.0F, 0.0F, 0.0F, 0.0F};
-    static_cast<void>(read_vec4(cb_bytes, offs.cb_day_night, day_night));
-    const bool has_wet = read_vec4(cb_bytes, offs.cb_wet_params, wet);
-
+    MoodParams mood{};
+    static_cast<void>(read_vec4(cb_bytes, offs.cb_day_night, mood.day_night));
+    const bool has_wet = read_vec4(cb_bytes, offs.cb_wet_params, mood.wet);
     if (cfg.enabled) {
-        const float strength = compute_mood_strength(day_night, wet);
-        std::array<float, 4> sun{};
-        std::array<float, 3> sun_gain{1.0F, 1.0F, 1.0F};
-        const bool has_sun =
-            read_vec4(cb_bytes, offs.cb_light0_diff, sun) && compute_wb_gain(sun, strength * 0.85F, sun_gain);
-        if (has_sun) {
-            apply_gain_vec4(cb_bytes, offs.cb_light0_diff, sun_gain);
-            backup.mutated = true;
-        }
-        std::array<float, 4> amb{};
-        std::array<float, 3> amb_gain{1.0F, 1.0F, 1.0F};
-        if (read_vec4(cb_bytes, offs.cb_ambient, amb) && compute_wb_gain(amb, strength * 0.65F, amb_gain)) {
-            apply_gain_vec4(cb_bytes, offs.cb_ambient, amb_gain);
-            backup.mutated = true;
-        }
-        if (neutralize_sh_probe(cb_bytes, offs.cb_sph_all, strength * 0.90F, sun_gain, has_sun)) {
-            backup.mutated = true;
-        }
-        if (neutralize_sh_probe(cb_bytes, offs.cb_sph_fill, strength * 0.90F, sun_gain, has_sun)) {
-            backup.mutated = true;
-        }
+        backup.mutated = apply_daylight_wb(cb_bytes, offs, compute_mood_strength(mood));
     }
-
-    if (has_wet && cfg.wet_override >= 1U && cfg.wet_override <= 3U) {
-        wet[0] = static_cast<float>(cfg.wet_override);
-        if (wet[1] < 0.5F) {
-            wet[1] = 0.75F;
-        }
-        write_vec4(cb_bytes, offs.cb_wet_params, wet);
+    if (has_wet && apply_wet_override(cb_bytes, offs.cb_wet_params, cfg.wet_override, mood.wet)) {
         backup.mutated = true;
     }
-    if (offs.cb_dirty >= kPerFrameCbSize && offs.cb_dirty < kPerFrameCbGuardSize) {
-        cb_bytes[offs.cb_dirty] = 1U;
-    }
+    mark_dirty_if_valid(cb_bytes, offs.cb_dirty);
     return true;
 }
 
