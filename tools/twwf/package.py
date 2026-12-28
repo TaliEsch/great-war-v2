@@ -2941,6 +2941,8 @@ def _allied_files(rev, rule, binding_name):
     entry = f"Data/XML/V2_{binding_name}.xml"
     label_source = f"mod/Data/Text/V2_{rule.title()}.tsv"
     modules = (*CORE_MODULES, f"Mechanics/{rule}", f"Mechanics/{rule}Data")
+    if rule == "bread":
+        modules += ("Mechanics/luxury",)
     paths = [META, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
     paths.append(event)
     blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])

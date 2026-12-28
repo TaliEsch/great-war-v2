@@ -5,6 +5,8 @@ V2_GuidedStart = Main
 
 function Main()
     if not PG.IsLoad and PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01' then
+        local window = require('V2.Mechanics.luxury')
+        window(TGWStrategicEventManager.StrategicEventsShared, PGGame.Get_Campaign_Custom_Difficulty_Endless())
         local german = TGWStrategicEventManager.StrategicEventsFaction2
         local last = german.EVENT_GUIDED_F2_CALAIS_CHAIN_05
         local via = last and last.requiredRegions

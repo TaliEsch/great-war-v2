@@ -1665,7 +1665,8 @@ def _extra_local_calls(mod, calls):
     lua = mod / package.LUA
     return {
         str(lua / "MapScripts/V2_Handover.lua"): calls | HANDOVER_CALLS,
-        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS,
+        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
+        str(lua / "MapScripts/V2_Guided_German.lua"): calls | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
         str(lua / "MapScripts/V2_Joints.lua"): calls | JOINT_CALLS,
         str(lua / "MapScripts/V2_FirstField.lua"): calls | FIELD_CALLS,
         str(lua / "MapScripts/V2_MarchOrders.lua"): calls

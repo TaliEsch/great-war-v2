@@ -145,6 +145,7 @@ local signatures = {
     ['PGGame.Get_First_Player_Of_Faction'] = 'number',
     ['PGGame.Is_Player_Human'] = 'any',
     ['PGGame.Get_Instance_Name'] = '',
+    ['PGGame.Get_Campaign_Custom_Difficulty_Endless'] = '',
     ['PGGame.Get_Object_Attribute_Value'] = 'any string',
     ['PGGame.Get_Player_Population'] = 'any',
     ['PGGame.Get_Terrain_Region_Bits_At_Location'] = 'number number',
