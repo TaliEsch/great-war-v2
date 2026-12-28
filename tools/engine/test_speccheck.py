@@ -889,6 +889,70 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(speccheck.run_client_host_self_test(pe, base, 1), [])
         self.assertEqual(speccheck.run_client_host_self_test(pe, base + "enable_graphics=1\n", 1), [])
 
+    def test_client_graphics_spec_verifier_and_self_test(self) -> None:
+        pe_bytes, _, br, _ = _build_fixture_pe_and_specs()
+        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        _, br_kv, _ = speccheck.parse_spec_lines(br)
+        with tempfile.TemporaryDirectory() as tmp:
+            pe_path = Path(tmp) / "client.bin"
+            pe_path.write_bytes(pe_bytes)
+            pe = speccheck.PEImage(pe_path, expected_sha256=pe_sha)
+        # All 7 hook RVAs point into the fixture's executable .text section (0x1000..).
+        lines = [
+            "schema=1",
+            f"build={speccheck.EXPECTED_BUILD}",
+            f"image_size={br_kv['image_size']}",
+            "log_only=1",
+            "trial_toggle_vk=0x91",
+        ]
+        for i, name in enumerate(speccheck.CLIENT_GFX_HOOKS):
+            rva = 0x1000 + i * 0x20
+            pro = pe.read_rva(rva, 16, require_exec=True)
+            assert pro is not None
+            lines.extend([f"{name}_rva={hex(rva)}", f"{name}_patch_len=5", f"{name}_prologue={pro.hex()}"])
+        for i, key in enumerate(speccheck.CLIENT_GFX_GLOBALS):
+            lines.append(f"{key}={hex(0x2000 + i * 8)}")
+        for i, key in enumerate(speccheck.CLIENT_GFX_OFFSETS):
+            lines.append(f"{key}={hex(i * 16)}")
+        lines.append("tonemap_ps_md5=" + "a0" * 16)
+        lines.append("tempchromaluma_ps_md5=" + "31" * 16)
+        gfx_text = "\n".join(lines) + "\n"
+
+        rep = speccheck.verify_client_graphics_spec(pe, gfx_text, 1)
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(len(rep.prologue_verified), len(speccheck.CLIENT_GFX_HOOKS))
+        self.assertEqual(speccheck.run_client_gfx_self_test(pe, gfx_text, 1), [])
+        bad_digest = gfx_text.replace("a0" * 16, "zz" * 16)
+        self.assertIn(
+            "client_gfx.tonemap_ps_md5:digest_invalid",
+            speccheck.verify_client_graphics_spec(pe, bad_digest, 1).errors,
+        )
+
+    def test_committed_client_graphics_spec_keys(self) -> None:
+        spec_path = speccheck.DEFAULT_SPEC_DIR / "client_graphics.spec"
+        text = spec_path.read_text(encoding="ascii")
+        order, kv, errs = speccheck.parse_spec_lines(text)
+        self.assertEqual(errs, [])
+        hook_keys = tuple(
+            k for name in speccheck.CLIENT_GFX_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue")
+        )
+        expected = (
+            "schema",
+            "build",
+            "image_size",
+            "log_only",
+            "trial_toggle_vk",
+            *hook_keys,
+            *speccheck.CLIENT_GFX_GLOBALS,
+            *speccheck.CLIENT_GFX_OFFSETS,
+            *speccheck.CLIENT_GFX_DIGESTS,
+        )
+        self.assertEqual(tuple(order), expected)
+        self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(kv["log_only"], "1")
+        self.assertEqual(kv["trial_toggle_vk"], "0x0")
+        self.assertEqual(len(speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER), 11)
+
 
 if __name__ == "__main__":
     unittest.main()
