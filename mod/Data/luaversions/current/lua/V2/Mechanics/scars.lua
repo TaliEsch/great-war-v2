@@ -1,8 +1,8 @@
 -- Pure Battle Scars area-memory engine (zero engine calls, zero host/file globals).
 -- Stores compact 16-bit per-cell battlefield memory on a 1,600 u lattice that divides both
 -- Deep Front shifts evenly (22,400 u = 14 rows; 19,200 u = 12 rows). Enforces carry.lua:452-454
--- render bounds, per-field fault isolation, historical grave placement (rear/own trenches or
--- former no man's land only once front_passed), and FIFO eviction for permanent in-battle marks.
+-- render bounds, per-field fault isolation, Picture 1 ground and woods placement (churned core
+-- patches, outer-edge shell holes only, no fallen/wrecks/crosses), and FIFO decal eviction.
 ---@class ScarCell
 ---@field shell integer
 ---@field wood integer
@@ -1484,7 +1484,7 @@ local function step_shift(last, p, cfg)
     if not cur or cur.region ~= sr or cur.depth ~= sd then
         return last
     end
-    local shifted = scars.shift_grid(cur, tr, td, p.target_frame, math.floor(p.signed_shift_u), cfg, nil)
+    local shifted = scars.shift_grid(cur, tr, td, p.target_frame, p.signed_shift_u, cfg, nil)
     if not shifted then
         return last
     end

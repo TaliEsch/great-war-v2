@@ -593,7 +593,7 @@ local function test_v2_core_malformed_oob_and_lifecycle()
     local runtime = build_campaign_runtime(data)
     local root = store.start(runtime, 0, nil, false)
 
-    -- Drive battle (with duplicate delivery_id), shift, age, year, and seed events.
+    -- Drive battle (with duplicate delivery_id), shift, age, and year events.
     local battle_ev = {
         kind = 'scars_battle',
         round = 0,
@@ -631,6 +631,18 @@ local function test_v2_core_malformed_oob_and_lifecycle()
                 target_depth = -1,
                 target_frame = 'standard',
                 signed_shift_u = -22400,
+            },
+        },
+        {
+            kind = 'scars_shift',
+            round = 0,
+            payload = {
+                src_region = 32,
+                src_depth = 2,
+                target_region = 32,
+                target_depth = 3,
+                target_frame = 'standard',
+                signed_shift_u = 22400.5,
             },
         },
         {
