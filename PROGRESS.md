@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[Bois des Caures](docs/tests/sector-preview.md), P241b · client refused a real trench.** On the German return to Verdun, the whole held sector turned orange. One Basic trench click outside both circles cost nothing. A rear trench cost 2 Supply and stood at Begin. Claude, Flags and Gemini confirmed prevention at the client, not a server veto. Both flags survived. The field heading was missing. No separate mechanic credit.
+
 28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239c · Cancel and General restored.** On `7bd1c5ef`, the full warning was visible and Cancel left Hello off. General deactivated the test. OTT passed the visual correction with cosmetic notes. Claude confirmed the warning and Cancel. Gemini confirmed no example started, no stored error and both copies stock. No player promotion.
 
 28 Dec · **[Bois des Caures](docs/tests/sector-preview.md), P241a · stopped at Load Game.** The German save requires the Held Ground test, not the player build. Tester1 left the override off. No deployment or order.
@@ -144,7 +146,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. The [hospital orders and commander personalities](docs/tests/ai-stage6.md) and [French defence at Nancy](docs/tests/nancy.md#p232c--fort-overlook) have separate grades. The [attack from Rethel](docs/tests/first-defence.md) reached the French line, but the player surrendered before the damage records showed a German rifle hit on a French unit. Claude verified `better_ai` in [E232](docs/tests/enemy-commander.md). Unit effects, balance, Over the Top units and `fair_difficulty` remain open.
 
-**Held Ground belongs to Deep Front.** [P233d–f](docs/tests/held-ground.md) showed which flags survived, two refused trench orders, the deployment warning and the four-company limit. The [preview](docs/tests/sector-preview.md) changed in play. A real click inside a protected sector but outside the circle remains untried. The [Rethel settlement](docs/tests/rethel.md) checks the four-star opening, not a second visit. Neither adds a separate mechanic.
+**Held Ground belongs to Deep Front.** [P233d–f](docs/tests/held-ground.md) showed which flags survived, two refused trench orders, the deployment warning and the four-company limit. The [return](docs/tests/sector-preview.md) showed a whole protected sector and refused a Basic trench outside both circles. The [Rethel settlement](docs/tests/rethel.md) checks the four-star opening, not a second visit. Neither adds a separate mechanic.
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
@@ -152,7 +154,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Private checks still needed:** check [marks from ordinary shell fire](docs/tests/scars-look.md) on a stock late-war field, without a scripted scene. A stock skirmish cannot verify persistence or campaign AI.
 
-**Next campaign evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** On a normal campaign return to custom ground, read the full role, region and battlefield beside the four-company limit. Match Supply and works to actual orders. Do not repeat the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
