@@ -859,5 +859,176 @@ return function(data)
             F2 = { { -6700, -3580 }, { 5780, -3580 } },
         },
     }
+    -- The captured post becomes the southern HQ. Only Bar-le-Duc faces a German advance.
+    data.routes[38] = {
+        source = 24,
+        frame = 'wide',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 3,
+        maximum = 2,
+        year = 1916,
+        sites = { 'noyona', 'noyonb' },
+    }
+    data.sites.noyona = {
+        title = 'Noyon: Pimprez',
+        instance = 'V2_NOYON_D0_PIMPREZ_1916',
+        homeX = 1460,
+        homeY = -12380,
+        awayX = -1420,
+        awayY = 11620,
+        relief = {
+            F1 = { { -8620, -3580 }, { 8660, -3580 } },
+            F2 = { { -4300, 5220 }, { 5300, 3620 } },
+        },
+    }
+    data.sites.noyonb = {
+        title = 'Noyon: Ourscamps',
+        instance = 'V2_NOYON_D1_OURSCAMPS_1916',
+        homeX = -1420,
+        homeY = -10780,
+        awayX = 4340,
+        awayY = 11620,
+        relief = {
+            F1 = { { -8620, -3580 }, { 4820, -3580 } },
+            F2 = { { -7180, 3620 }, { 6260, 3620 } },
+        },
+    }
+    data.routes[61] = {
+        source = 56,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 3,
+        maximum = 2,
+        year = 1916,
+        sites = { 'ghenta', 'ghentb' },
+    }
+    data.sites.ghenta = {
+        title = 'Ghent: Aarsele',
+        instance = 'V2_GHENT_D0_AARSELE_1916',
+        homeX = -3340,
+        homeY = -12380,
+        awayX = 3380,
+        awayY = 11620,
+        relief = {
+            F1 = { { -3820, -3580 }, { 5780, -3580 } },
+            F2 = { { -6220, 3620 }, { 4340, 3620 } },
+        },
+    }
+    data.sites.ghentb = {
+        title = 'Ghent: Vinkt',
+        instance = 'V2_GHENT_D1_VINKT_1916',
+        homeX = 3380,
+        homeY = -10780,
+        awayX = -4300,
+        awayY = 11620,
+        relief = {
+            F1 = { { -7660, -3580 }, { 6740, -3580 } },
+            F2 = { { -5260, 3620 }, { 7220, 3620 } },
+        },
+    }
+    data.routes[62] = {
+        source = 15,
+        frame = 'compact',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'rethela', 'rethelb' },
+    }
+    data.sites.rethela = {
+        title = 'Rethel: Bergnicourt',
+        instance = 'V2_RETHEL_D0_BERGNICOURT_1916',
+        homeX = 3380,
+        homeY = -10780,
+        awayX = -4300,
+        awayY = 10020,
+        relief = {
+            F1 = { { -8620, -3580 }, { 7700, -3580 } },
+            F2 = { { -7180, 3620 }, { 7220, 3620 } },
+        },
+    }
+    data.sites.rethelb = {
+        title = 'Rethel: Garenne Saint-Loup',
+        instance = 'V2_RETHEL_D1_GARENNE_ST_LOUP_1916',
+        homeX = -4300,
+        homeY = -9180,
+        awayX = 4340,
+        awayY = 11620,
+        relief = {
+            F1 = { { -9580, -3580 }, { 4820, -3580 } },
+            F2 = { { -6220, 3620 }, { 7220, 3620 } },
+        },
+    }
+    data.routes[88] = {
+        source = 20,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 4,
+        maximum = 2,
+        year = 1916,
+        sites = { 'barleduca', 'barleducb' },
+    }
+    data.sites.barleduca = {
+        title = 'Bar-le-Duc: Belrain',
+        instance = 'V2_BAR_LE_DUC_D0_BELRAIN_1916',
+        homeX = 3380,
+        homeY = 11620,
+        awayX = -460,
+        awayY = -12380,
+        relief = {
+            F1 = { { -1420, 3620 }, { 8180, 3620 } },
+            F2 = { { -6700, -3580 }, { 8660, -3580 } },
+        },
+    }
+    data.sites.barleducb = {
+        title = 'Bar-le-Duc: Rumont',
+        instance = 'V2_BAR_LE_DUC_D1_RUMONT_1916',
+        homeX = -2860,
+        homeY = 12420,
+        awayX = 3380,
+        awayY = -10780,
+        relief = {
+            F1 = { { -7180, 3620 }, { 6740, 4420 } },
+            F2 = { { -4780, -3580 }, { 7700, -3580 } },
+        },
+    }
+    data.routes[100] = {
+        source = 13,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'morhangea', 'morhangeb' },
+    }
+    data.sites.morhangea = {
+        title = 'Morhange: Burlioncourt',
+        instance = 'V2_MORHANGE_D0_BURLIONCOURT_1916',
+        homeX = 1460,
+        homeY = -12380,
+        awayX = -2380,
+        awayY = 11620,
+        relief = {
+            F1 = { { -4780, -3580 }, { 3860, -3580 } },
+            F2 = { { -7180, 3620 }, { 8180, 3620 } },
+        },
+    }
+    data.sites.morhangeb = {
+        title = 'Morhange: Petite Seille',
+        instance = 'V2_MORHANGE_D1_HABOUDANGE_1916',
+        homeX = -2380,
+        homeY = -10780,
+        awayX = 20,
+        awayY = 12420,
+        relief = {
+            F1 = { { -5740, -3580 }, { 4820, -3580 } },
+            F2 = { { -6220, 3620 }, { 5780, 4420 } },
+        },
+    }
     return data
 end
