@@ -1239,6 +1239,7 @@ AI_TACTICAL_READS = {
     "Misc",
     "InitializeAI",
     "LoadGameplayData",
+    "ModCompanyData",
     "AIData.AIPlayer",
     "AIData",
     "AIData.GamePhase",
