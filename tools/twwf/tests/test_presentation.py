@@ -401,6 +401,145 @@ class PresentationTests(unittest.TestCase):
                     got = [(e.text or "").strip() for e in events[name].findall("PlayList/list_entry")]
                     self.assertEqual(got[: len(live_base)], live_base)
 
+    def test_daily_cli_routes_presentation_media_opt_in(self) -> None:
+        """tools.daily forwards --presentation-media only on --integrated and defaults to None."""
+        media_path = Path("/abs/private/media")
+        with mock.patch.object(player_front, "build") as build_mock:
+            daily.main(["--integrated"])
+            self.assertIsNone(build_mock.call_args.kwargs["media_dir"])
+            daily.main(["--integrated", "--presentation-media", str(media_path)])
+            self.assertEqual(build_mock.call_args.kwargs["media_dir"], media_path)
+
+        for bad_argv in (
+            ["--presentation-media", str(media_path)],
+            ["--trial", "--presentation-media", str(media_path)],
+            ["--relief", "--presentation-media", str(media_path)],
+        ):
+            with self.assertRaises(SystemExit) as exc:
+                daily.main(bad_argv)
+            self.assertEqual(exc.exception.code, 2)
+
+    def test_presentation_tsv_tone_and_length_bounds(self) -> None:
+        """Committed V2_Presentation.tsv fits fallback_labels bounds and keeps approved tone."""
+        labels = pkg.fallback_labels(Path(presentation.TEXT_TSV).read_bytes())
+        for key in ("TEXT_V2_CAMPAIGN_LOAD_DESC_CENTRAL_1916", "TEXT_V2_INTRO_F2_1916_DESC"):
+            self.assertIn("The French are hard pressed at Verdun", labels[key])
+            self.assertNotIn("bleeding", labels[key].lower())
+
+    def test_player_front_assemble_and_validate_with_presentation_media(self) -> None:
+        """player_front.assemble and player_front.validate compose and verify Tiers 2-5 media."""
+        ship_entries = presentation.parse_ship_manifest(Path(presentation.MANIFEST_CSV).read_bytes())
+        synth_media = {p: f"media:{p}".encode() for p in sorted(ship_entries)}
+        synth_manifest = _make_manifest(synth_media)
+        real_snapshot = pkg.snapshot
+
+        def _snap_with_synth_manifest(rev, paths):
+            result = real_snapshot(rev, paths)
+            if presentation.MANIFEST_CSV in result:
+                result[presentation.MANIFEST_CSV] = synth_manifest
+            return result
+
+        helper = test_package.CombinedTrialTest()
+        helper.setUp()
+        self.addCleanup(helper.tearDown)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            test_package.daily_workspace() as (rev, _),
+            mock.patch.object(pkg, "ORDER_REVISION", "HEAD"),
+            mock.patch.object(pkg, "_personalities", return_value=helper._FRONT_PERS),
+            mock.patch("tools.maps.mapformat.advance.baked", return_value={}),
+            mock.patch("tools.maps.mapformat.defence.baked", return_value={}),
+            mock.patch.object(pkg, "snapshot", side_effect=_snap_with_synth_manifest),
+        ):
+            media_root = Path(tmp) / "media"
+            _stage_media(media_root, synth_media)
+            plain = player_front.assemble(rev, helper.pair, helper.order, b"front")
+            self.assertNotIn(presentation.CREDITS, plain)
+            self.assertNotIn(presentation.INTRO_XML, plain)
+
+            with_media = player_front.assemble(rev, helper.pair, helper.order, b"front", media_dir=media_root)
+            self.assertIn(presentation.CREDITS, with_media)
+            for mod_path in synth_media:
+                self.assertIn(mod_path, with_media)
+            march_root = ET.fromstring(with_media[march.CAMPAIGN])
+            for seat, img_name, _ in presentation.STRATEGIC_SEATS:
+                (inst,) = march_root.findall(f"Instance[@Name='{seat}']")
+                self.assertTrue(inst.findtext("LuaMapScriptName"))
+                self.assertEqual(
+                    inst.findtext("LuaVictoryConditionsScriptName"),
+                    player_mod_settings.STRAT_RELAY_SCRIPT,
+                )
+                self.assertEqual(inst.findtext("BattleLoadStrategicImageName"), img_name)
+                self.assertIsNone(inst.find("IntroMovieName"))
+            rows = {r[0]: r[3] for r in pkg.rows(with_media)[1:]}
+            self.assertIn("TEXT_V2_CREDITS_HEADER", rows)
+            self.assertIn("TEXT_V2_INTRO_F1_1916_TITLE", rows)
+            self.assertIn("The French are hard pressed at Verdun", rows["TEXT_V2_INTRO_F2_1916_DESC"])
+
+            ext_root = Path(tmp) / "extracted"
+            pkg.stage(ext_root, with_media)
+            with (
+                mock.patch.object(game_data, "check_lua"),
+                mock.patch.object(player_front, "replay"),
+            ):
+                pair_checked: list[Path] = []
+                player_front.validate(ext_root, helper.pair, None, pair_checked.append, manifest_raw=synth_manifest)
+                self.assertEqual(len(pair_checked), 1)
+
+                # Tampering a staged media file fails player_front.validate when manifest_raw is set,
+                # while manifest_raw=None skips presentation verification.
+                first_media = sorted(synth_media)[0]
+                (ext_root / first_media).write_bytes(b"corrupted-after-stage")
+                with self.assertRaises(ValueError):
+                    player_front.validate(ext_root, helper.pair, None, lambda _root: None, manifest_raw=synth_manifest)
+                player_front.validate(ext_root, helper.pair, None, lambda _root: None, manifest_raw=None)
+
+    def test_player_front_build_checks_credits_and_wires_manifest_raw(self) -> None:
+        """player_front.build requires clean CREDITS.md and forwards manifest_raw into validate."""
+        manifest_bytes = b"mod_path,bytes,sha256\nData/Audio/Music/V2_Menu_Desperation.wav,1," + b"a" * 64 + b"\n"
+        media_dir = Path("/abs/private/media")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work_dir = Path(tmp) / "work"
+            work_dir.mkdir(mode=0o700)
+            captured_seal_callbacks: list[object] = []
+
+            def _fake_seal(_bundle, _out, _name, validator, _prefix):
+                captured_seal_callbacks.append(validator)
+                return Path(tmp) / "out.zip"
+
+            with (
+                mock.patch.object(pkg, "ROOT", Path.cwd()),
+                mock.patch.object(pkg, "WORK", work_dir),
+                mock.patch.object(pkg, "revision", return_value="abc123def456") as rev_mock,
+                mock.patch.object(player_front, "checked_stock", return_value=Path("/stock")),
+                mock.patch.object(pkg, "original", side_effect=[{"pair": b"1"}, {"order": b"2"}]),
+                mock.patch.object(player_front, "assemble", return_value={"f": b"x"}) as asm_mock,
+                mock.patch.object(pkg, "snapshot", return_value={presentation.MANIFEST_CSV: manifest_bytes}),
+                mock.patch.object(pkg, "payload", return_value={"f": b"x"}),
+                mock.patch.object(pkg, "_manifest", return_value={"f": b"x"}),
+                mock.patch.object(pkg, "_seal", side_effect=_fake_seal),
+                mock.patch.object(player_front, "validate") as val_mock,
+            ):
+                player_front.build(b"art", lambda _r: None, media_dir=media_dir)
+                rev_mock.assert_called_once_with(player_front.GUIDE, extra=(presentation.CREDITS,))
+                self.assertEqual(asm_mock.call_args.kwargs["media_dir"], media_dir)
+                captured_seal_callbacks[0](Path("/extracted"))
+                self.assertEqual(val_mock.call_args.kwargs["manifest_raw"], manifest_bytes)
+
+            # Uncommitted CREDITS.md is rejected by pkg.revision when extra=(presentation.CREDITS,).
+            def _dirty_credits(*args):
+                if args[0] == "status":
+                    return b" M CREDITS.md\n" if presentation.CREDITS in args else b""
+                if args[0] == "rev-parse":
+                    return b"abc123def456\n"
+                return b""
+
+            with mock.patch.object(pkg, "WORK", work_dir), mock.patch.object(pkg, "git", side_effect=_dirty_credits):
+                self.assertEqual(pkg.revision(player_front.GUIDE), "abc123def456")
+                with self.assertRaises(ValueError):
+                    pkg.revision(player_front.GUIDE, extra=(presentation.CREDITS,))
+
 
 class BuildAssetsTests(unittest.TestCase):
     """Offline tests for MEDIA_MANIFEST.csv SHA-256 verification and asset building."""
@@ -495,86 +634,6 @@ class BuildAssetsTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as exc:
             build_assets.main([])
         self.assertEqual(exc.exception.code, 2)
-
-    def test_daily_cli_routes_presentation_media_opt_in(self) -> None:
-        """tools.daily forwards --presentation-media only on --integrated and defaults to None."""
-        media_path = Path("/abs/private/media")
-        with mock.patch.object(player_front, "build") as build_mock:
-            daily.main(["--integrated"])
-            self.assertIsNone(build_mock.call_args.kwargs["media_dir"])
-            daily.main(["--integrated", "--presentation-media", str(media_path)])
-            self.assertEqual(build_mock.call_args.kwargs["media_dir"], media_path)
-
-        for bad_argv in (
-            ["--presentation-media", str(media_path)],
-            ["--trial", "--presentation-media", str(media_path)],
-            ["--relief", "--presentation-media", str(media_path)],
-        ):
-            with self.assertRaises(SystemExit) as exc:
-                daily.main(bad_argv)
-            self.assertEqual(exc.exception.code, 2)
-
-    def test_presentation_tsv_tone_and_length_bounds(self) -> None:
-        """Committed V2_Presentation.tsv fits fallback_labels bounds and keeps approved tone."""
-        labels = pkg.fallback_labels(Path(presentation.TEXT_TSV).read_bytes())
-        for key in ("TEXT_V2_CAMPAIGN_LOAD_DESC_CENTRAL_1916", "TEXT_V2_INTRO_F2_1916_DESC"):
-            self.assertIn("The French are hard pressed at Verdun", labels[key])
-            self.assertNotIn("bleeding", labels[key].lower())
-
-    def test_player_front_assemble_with_presentation_media(self) -> None:
-        """player_front.assemble composes Mod Settings and Tiers 2-5 media cleanly without IntroMovieName."""
-        ship_entries = presentation.parse_ship_manifest(Path(presentation.MANIFEST_CSV).read_bytes())
-        synth_media = {p: f"media:{p}".encode() for p in sorted(ship_entries)}
-        synth_manifest = _make_manifest(synth_media)
-        real_snapshot = pkg.snapshot
-
-        def _snap_with_synth_manifest(rev, paths):
-            result = real_snapshot(rev, paths)
-            if presentation.MANIFEST_CSV in result:
-                result[presentation.MANIFEST_CSV] = synth_manifest
-            return result
-
-        helper = test_package.CombinedTrialTest()
-        helper.setUp()
-        self.addCleanup(helper.tearDown)
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            test_package.daily_workspace() as (rev, _),
-            mock.patch.object(pkg, "ORDER_REVISION", "HEAD"),
-            mock.patch.object(pkg, "_personalities", return_value=helper._FRONT_PERS),
-            mock.patch("tools.maps.mapformat.advance.baked", return_value={}),
-            mock.patch("tools.maps.mapformat.defence.baked", return_value={}),
-            mock.patch.object(pkg, "snapshot", side_effect=_snap_with_synth_manifest),
-        ):
-            media_root = Path(tmp) / "media"
-            _stage_media(media_root, synth_media)
-            plain = player_front.assemble(rev, helper.pair, helper.order, b"front")
-            self.assertNotIn(presentation.CREDITS, plain)
-            self.assertNotIn(presentation.INTRO_XML, plain)
-
-            with_media = player_front.assemble(rev, helper.pair, helper.order, b"front", media_dir=media_root)
-            self.assertIn(presentation.CREDITS, with_media)
-            for mod_path in synth_media:
-                self.assertIn(mod_path, with_media)
-            march_root = ET.fromstring(with_media[march.CAMPAIGN])
-            for seat, img_name, _ in presentation.STRATEGIC_SEATS:
-                (inst,) = march_root.findall(f"Instance[@Name='{seat}']")
-                self.assertTrue(inst.findtext("LuaMapScriptName"))
-                self.assertEqual(
-                    inst.findtext("LuaVictoryConditionsScriptName"),
-                    player_mod_settings.STRAT_RELAY_SCRIPT,
-                )
-                self.assertEqual(inst.findtext("BattleLoadStrategicImageName"), img_name)
-                self.assertIsNone(inst.find("IntroMovieName"))
-            rows = {r[0]: r[3] for r in pkg.rows(with_media)[1:]}
-            self.assertIn("TEXT_V2_CREDITS_HEADER", rows)
-            self.assertIn("TEXT_V2_INTRO_F1_1916_TITLE", rows)
-            self.assertIn("The French are hard pressed at Verdun", rows["TEXT_V2_INTRO_F2_1916_DESC"])
-
-            ext_root = Path(tmp) / "extracted"
-            pkg.stage(ext_root, with_media)
-            presentation.validate_extracted(ext_root, synth_manifest)
-            game_data.check_xml(ext_root, None)
 
 
 if __name__ == "__main__":
