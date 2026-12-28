@@ -2448,19 +2448,19 @@ local function test_offense_fixes_wrapper_routing_and_rollback()
     objs.gd.AvailableReinforcements = { INFANTRY = 2 }
     objs.gd.Allocations = { PreBattle = { DefensiveUnits = { INFANTRY = 10 } } }
     env.PreBattleManager.EquivalenceData = { Nationalities = { TRENCH_SPUR_MG_VICKERS = 'Faction2' } }
-    local saved_reinf = function()
+    local saved_reinf = function(_, _)
         stock_flags.reinf = true
         return 999
     end
-    local saved_atk = function()
+    local saved_atk = function(_, _)
         stock_flags.atk = true
         return 'atk'
     end
-    local saved_sort = function()
+    local saved_sort = function(_, _, _, _)
         stock_flags.sort = true
         return { 'stock_sort' }
     end
-    local saved_scout = function()
+    local saved_scout = function(_, _)
         stock_flags.scout = true
         return 'stock_scout'
     end
