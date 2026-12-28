@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Dues crossing and the approach to Monthois. No play claim.
 11. 2 traced reaches. Keep the Dues crossing at (−12040, −9460) and the Cerisier in the northwest corner open.
+
+## Saved field · 28 December 2026
+
+`maps1-vouziersb`. [Six layer hashes](land.json). Mesh 15: 522,024 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.008673 units.
+The editor kept the source bounds.
+
+SHARED SOB before Save As: `e17378faaf9c3628fd00d25b587285f76a3c0259371a59ce07b4227385c19179`.
+Raw saved SHARED SOB: `c19e140d338d2fc398f159f408e52cb1a6e18246aa7a7d4015d5eb0a8f66d106`.
