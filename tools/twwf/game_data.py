@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import package
+from . import crew_rules, package
 from .validation import require
 
 # Namespaces, not one bag of strings. The CI boundary lists only dependencies
@@ -431,6 +431,8 @@ EXTERNAL = {
     "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
     "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
     "COMPANY_Infantry_Legion_Elite "
+    "Unit_ARTY_Heavy_British_Variant_00 Unit_ARTY_Light_British_Variant_00 "
+    "COMPANY_ARTY_British_Heavy COMPANY_ARTY_British_Light "
     "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
@@ -449,7 +451,7 @@ EXTERNAL = {
     "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
     "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building "
-    "SpellObject Attachment",
+    "Company SpellObject Attachment",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
@@ -720,6 +722,16 @@ def references(node, path, parent=None):
             name = child.get("Name")
             require(name.strip() and name.casefold() not in entries, f"{path}: duplicate or empty {tag} {name}")
             entries.add(name.casefold())
+        if parent is None and tag in {"CompanyComponent", "BrushComponent"}:
+            require(Path(path).name == crew_rules.FILENAME, f"{path}: unexpected {tag}")
+            # _xml_group has already checked the exact trial schema, including every overwrite.
+            if tag == "CompanyComponent":
+                yield OBJECT, child.findtext("StartingUnitCounts/entry/key")
+            else:
+                for row in child.findall("CompaniesByNationalityState/Entry"):
+                    yield STATE, row.findtext("State")
+                    yield OBJECT, row.findtext("AlternativeTypes/Entry")
+            continue
         if tag == "DamageableComponent":
             _mortar_health(node, path)
             continue
@@ -886,6 +898,8 @@ def _xml_group(paths, names, parity):
     refs = []
     for path in paths:
         root = parse(path)
+        if path.name == crew_rules.FILENAME:
+            crew_rules.check(root, routed=len(root) != 4)
         file_key = symbol("file:" + root.tag, path.name)
         require(file_key not in names, f"{path}: ambiguous XML registration {path.name}")
         names.add(file_key)
