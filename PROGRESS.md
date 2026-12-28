@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
-28 Dec · **[Vimy Ridge to Hurlus](docs/FRONT.md), offline.** Ten saved fields give Arras, Lille, Vouziers, Châtillon-sur-Marne and Châlons-sur-Marne two fixed battlefields each. Losing a star moves the fight beyond the first command post. The [two Vimy fields](maps/arras/README.md) keep the steep eastern face. Both armies selected the intended field on 840 checks. The five joins kept the captured ground on 120 replays, including reversed roles. No play claim.
+28 Dec · **[Vimy Ridge to Hurlus](docs/FRONT.md), offline.** Ten saved fields give Arras, Lille, Vouziers, Châtillon-sur-Marne and Châlons-sur-Marne two fixed battlefields each. Losing a star moves the fight beyond the first command post. The [two Vimy fields](maps/arras/README.md) keep the steep eastern face. The [deployment tests](tools/lua/test_march.lua) check both armies on each field. The [archive tests](tools/lua/test_ground_book.lua) check each of the five joins twice per mode: on the original approach and after a return at age zero. No play claim.
 
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
