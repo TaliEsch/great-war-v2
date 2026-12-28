@@ -674,8 +674,8 @@ for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 75 "return $bad"
 done
 
-accept 76 'return TGWV2.Settings_Read(), TGWV2.Settings_Write("{}"), TGWV2.Request_Restart()'
-accept 76 'return TGWV2.DLL_State_Read(), TGWV2.DLL_List_Write("{}")'
+accept 76 'return TGWV2.Settings_Read(), TGWV2.Settings_Write("{}"), TGWV2.Request_Restart(), TGWV2.Core_Reset_Crash_Stop()'
+accept 76 'return TGWV2.DLL_State_Read(), TGWV2.DLL_List_Write("{}"), TGWV2.Mod_Call("m", "h", "a")'
 reject incorrect_standard_library_use 'TGWV2.Settings_Write(1)' check_selene 76 -
 forbid 76 'TGWV2.Settings_Write = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do

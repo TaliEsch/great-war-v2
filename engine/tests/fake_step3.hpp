@@ -1049,34 +1049,102 @@ inline bool expect_tgwv2_str(FakeVm& vm, const char* fn, std::string_view expect
     return prefix_only ? view.starts_with(expected) : view == expected;
 }
 
+inline bool expect_mod_call_err(FakeVm& vm, const FakeVal* args, int nargs, std::string_view err_prefix) {
+    if (invoke_tgwv2(vm, "Mod_Call", args, nargs, LuaNResults::kTwo) != kLuaOk) {
+        return false;
+    }
+    const FakeVal first = read_slot(&vm, -2);
+    const FakeVal second = read_slot(&vm, -1);
+    vm.top -= 2;
+    return first.type == kLuaTNil && second.type == kLuaTString &&
+           std::string_view(second.str.data(), second.str_len).starts_with(err_prefix);
+}
+
+inline bool expect_mod_call_unavailable(FakeVm& vm) {
+    const std::array<FakeVal, 3> args = {make_str("core_lib"), make_str("echo"), make_str("v2")};
+    return expect_mod_call_err(vm, args.data(), 3, "ERR_MOD_HOOK_UNAVAILABLE");
+}
+
+inline bool check_server_mod_call(FakeVm& vm) {
+    const std::array<FakeVal, 3> ok_args = {make_str("core_lib"), make_str("echo"), make_str("v2")};
+    if (invoke_tgwv2(vm, "Mod_Call", ok_args.data(), 3, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal res = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (res.type != kLuaTString || std::string_view(res.str.data(), res.str_len) != "core_lib:v2") {
+        return false;
+    }
+    const std::array<FakeVal, 3> missing_args = {make_str("core_lib"), make_str("missing"), make_str("v2")};
+    const std::array<FakeVal, 1> short_args = {make_str("core_lib")};
+    return expect_mod_call_err(vm, missing_args.data(), 3, "ERR_MOD_HOOK_UNAVAILABLE") &&
+           expect_mod_call_err(vm, short_args.data(), 1, "ERR_BAD_ARG");
+}
+
 inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
     if (!expect_tgwv2_str(vm, "Settings_Read", "{", true) ||
-        !expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"core_loaded":true,"discovered":[)", true)) {
+        !expect_tgwv2_str(vm, "DLL_State_Read",
+                          R"({"is_test_kit":true,"core_loaded":true,"core_crash_stopped":false,"discovered":[)",
+                          true)) {
         return false;
     }
     const FakeVal obj = make_str(R"({"schema":1})");
     const FakeVal empty_mods = make_str(R"({"mods":[]})");
     return expect_tgwv2_bool(vm, "Settings_Write", &obj, LuaNResults::kTwo, 0) &&
            expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kTwo, 0) &&
-           expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0);
+           expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
+           expect_tgwv2_bool(vm, "Core_Reset_Crash_Stop", nullptr, LuaNResults::kOne, 0) &&
+           expect_mod_call_unavailable(vm);
 }
 
-inline bool check_tgwv2_writes(FakeVm& vm, bool expect_core_loaded = true) {
+inline std::string_view expected_dll_state_prefix(bool core_loaded, bool core_crash_stopped) {
+    if (core_loaded && core_crash_stopped) {
+        return R"({"is_test_kit":true,"core_loaded":true,"core_crash_stopped":true,"discovered":[)";
+    }
+    if (core_loaded) {
+        return R"({"is_test_kit":true,"core_loaded":true,"core_crash_stopped":false,"discovered":[)";
+    }
+    if (core_crash_stopped) {
+        return R"({"is_test_kit":true,"core_loaded":false,"core_crash_stopped":true,"discovered":[)";
+    }
+    return R"({"is_test_kit":true,"core_loaded":false,"core_crash_stopped":false,"discovered":[)";
+}
+
+struct Tgwv2WriteExpect {
+    bool core_loaded = true;
+    bool core_crash_stopped = false;
+    bool client_mode = false;
+    bool reset_core_stop = false;
+};
+
+inline bool check_tgwv2_writes(FakeVm& vm, const Tgwv2WriteExpect& expect = {}) {
     const FakeVal bad = make_str("not-json");
     constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
     const FakeVal good = make_str(kSaved);
     const FakeVal empty_mods = make_str(R"({"mods":[]})");
-    const std::string_view expected_state = expect_core_loaded
-                                                ? R"({"is_test_kit":true,"core_loaded":true,"discovered":[)"
-                                                : R"({"is_test_kit":true,"core_loaded":false,"discovered":[)";
+    const std::string_view expected_state = expected_dll_state_prefix(expect.core_loaded, expect.core_crash_stopped);
     // Even with log_only=0, a runner tgwv2_run.marker forces is_test_kit=true and refuses Steam restart.
-    return expect_tgwv2_str(vm, "DLL_State_Read", expected_state, true) &&
-           expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
-           expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
-           expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
-           expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
-           expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&
-           expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kOne, 1);
+    const bool base_ok = expect_tgwv2_str(vm, "DLL_State_Read", expected_state, true) &&
+                         expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
+                         expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
+                         expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
+                         expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
+                         expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&
+                         expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kOne, 1);
+    if (!base_ok) {
+        return false;
+    }
+    if (expect.reset_core_stop) {
+        const std::string_view after_reset = expected_dll_state_prefix(false, false);
+        if (!expect_tgwv2_bool(vm, "Core_Reset_Crash_Stop", nullptr, LuaNResults::kOne, 1) ||
+            !expect_tgwv2_str(vm, "DLL_State_Read", after_reset, true)) {
+            return false;
+        }
+    } else if (!expect.core_crash_stopped &&
+               !expect_tgwv2_bool(vm, "Core_Reset_Crash_Stop", nullptr, LuaNResults::kOne, 1)) {
+        return false;
+    }
+    return expect.client_mode ? expect_mod_call_unavailable(vm) : check_server_mod_call(vm);
 }
 
 inline bool check_workshop_store_if_requested(FakeVm& vm, bool expect_log_only, bool expect_workshop_store) {
@@ -1127,8 +1195,10 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
 }
 
 struct ClientBridgeExpect {
-    bool log_only;
-    bool core_loaded;
+    bool log_only = false;
+    bool core_loaded = false;
+    bool core_crash_stopped = false;
+    bool reset_core_stop = false;
 };
 
 inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, const ClientBridgeExpect& expect) {
@@ -1157,8 +1227,14 @@ inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, co
     if (std::string_view(mt_tag.str.data(), mt_tag.str_len) != "TGWV2") {
         return 85;
     }
+    const Tgwv2WriteExpect write_expect{
+        .core_loaded = expect.core_loaded,
+        .core_crash_stopped = expect.core_crash_stopped,
+        .client_mode = true,
+        .reset_core_stop = expect.reset_core_stop,
+    };
     const bool store_ok =
-        expect.log_only ? check_tgwv2_read_and_dryrun(w.vm1) : check_tgwv2_writes(w.vm1, expect.core_loaded);
+        expect.log_only ? check_tgwv2_read_and_dryrun(w.vm1) : check_tgwv2_writes(w.vm1, write_expect);
     if (!store_ok) {
         return 86;
     }
