@@ -36,7 +36,7 @@ local function emit_log(env, text)
     end
 end
 
----@param data ScarsData?
+---@param data table?
 ---@return string
 local function kv_prefix(data)
     return type(data) == 'table' and type(data.kv_prefix) == 'string' and data.kv_prefix or 'df.sc'
@@ -100,14 +100,14 @@ end
 
 ---Build a packed bucket KV key `df.sc.b<index>` (1..16).
 ---@param index integer
----@param data ScarsData?
+---@param data table?
 ---@return string
 function runtime.bucket_key(index, data)
     return kv_prefix(data) .. '.b' .. tostring(index)
 end
 
 ---Build the tactical-to-strategic closing KV key `df.sc.end`.
----@param data ScarsData?
+---@param data table?
 ---@return string
 function runtime.end_key(data)
     return kv_prefix(data) .. '.end'
@@ -116,7 +116,7 @@ end
 ---Wrap an encoded SCAR1 packet with a campaign ticket and explicit closing mode ('replace'|'delta').
 ---@param ticket string
 ---@param packet string
----@param data ScarsData
+---@param data table
 ---@param mode string
 ---@return string?
 ---@return string?
@@ -143,7 +143,7 @@ end
 ---@param env table
 ---@param raw any
 ---@param expected_ticket string
----@return ScarGrid?
+---@return table?
 ---@return string?
 function runtime.decode_kv(env, raw, expected_ticket)
     if not valid_ticket(expected_ticket) then
@@ -173,7 +173,7 @@ end
 ---Probe whether at least `need` free KV slots exist without keeping any probe key.
 ---@param link table
 ---@param need integer
----@param data ScarsData?
+---@param data table?
 ---@return boolean
 local function has_spare_kv_slots(link, need, data)
     local prefix = kv_prefix(data) .. '._r'
@@ -199,7 +199,7 @@ end
 ---@param key string
 ---@param wire string
 ---@param spare integer
----@param data ScarsData?
+---@param data table?
 ---@return boolean
 local function put_bucket_with_headroom(link, key, wire, spare, data)
     local existed = kv_get(link, key) ~= nil
@@ -236,9 +236,9 @@ end
 ---Merge a delta ScarGrid (from an omitted/corrupt-transport tactical run) onto an existing saved grid.
 ---Never erases existing cells; adds new shelling/wood/casualty wear safely within caps.
 ---@param env table
----@param existing ScarGrid
----@param delta ScarGrid
----@return ScarGrid
+---@param existing table
+---@param delta table
+---@return table
 local function merge_delta_grid(env, existing, delta)
     local data = env.scarsData
     local out = env.scars.copy_grid(existing)
@@ -359,7 +359,13 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     local end_key = runtime.end_key(data)
     local raw = kv_get(link, end_key)
     kv_del(link, end_key)
-    if phase == 'return' and type(field) == 'table' and valid_ticket(prior) and type(raw) == 'string' then
+    if
+        phase == 'return'
+        and type(field) == 'table'
+        and type(prior) == 'string'
+        and valid_ticket(prior)
+        and type(raw) == 'string'
+    then
         apply_returned_packet(env, book, field, prior, ticket, raw)
     end
     return env.scars.save_book(book, data)
@@ -586,9 +592,9 @@ end
 ---@param link table?
 ---@param battle_id string
 ---@param session_id string
----@param grid ScarGrid
+---@param grid table
 ---@param plan table
----@param budget ScarBudgetProfile
+---@param budget table
 ---@return table
 local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, budget)
     local ring = env.scars.new_decal_ring(budget.max_active_decals)
@@ -640,7 +646,7 @@ end
 ---@param raw string
 ---@param expected_ticket string
 ---@param tag string
----@return ScarGrid?, string?
+---@return table?, string?
 local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if #raw > MAX_KV_BYTES then
         return nil, 'bad_wire'
@@ -663,7 +669,7 @@ end
 ---@param env table
 ---@param host table
 ---@param frame string
----@return ScarGrid?, string?
+---@return table?, string?
 local function lookup_published_grid(env, host, frame)
     if not valid_ticket(host.ticket) then
         return nil, nil
@@ -693,7 +699,7 @@ end
 ---@param env table
 ---@param host table
 ---@param frame string
----@return ScarGrid
+---@return table
 ---@return string
 local function load_tactical_grid(env, host, frame)
     local field = host.field

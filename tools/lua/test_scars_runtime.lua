@@ -362,16 +362,16 @@ local function test_fault_isolation_and_refusals()
 
     -- Corrupt df.sc.b1 on tactical open falls back cleanly to a fresh delta-only grid, and an empty
     -- close never erases previously persisted scars for 19:2 on return.
+    local field19 = { region = 19, depth = 2, frame = 'standard', era = 1916, month = 6 }
+    local function open19(tk)
+        return assert(scars_rt.open(env, { link = box.api, ticket = tk, field = field19 }))
+    end
     local before19_cells = 0
     for _ in pairs(kept19.cells) do
         before19_cells = before19_cells + 1
     end
     box.api.KV_Set('df.sc.b1', state.ticket .. '\nSCAR1:19:2:standard:corrupt:00000000')
-    local drv_fb = assert(scars_rt.open(env, {
-        link = box.api,
-        ticket = state.ticket,
-        field = { region = 19, depth = 2, frame = 'standard', era = 1916, month = 6 },
-    }))
+    local drv_fb = open19(state.ticket)
     check(
         drv_fb.stats().load_mode == 'fresh' and drv_fb.stats().close_mode == 'delta',
         'corrupt KV falls back cleanly to fresh delta-only grid'
@@ -396,11 +396,7 @@ local function test_fault_isolation_and_refusals()
     for k, fn in pairs(bad_hooks) do
         box.api[k] = fn
     end
-    local drv_err = assert(scars_rt.open(env, {
-        link = box.api,
-        ticket = state.ticket,
-        field = { region = 19, depth = 2, frame = 'standard', era = 1916, month = 6 },
-    }))
+    local drv_err = open19(state.ticket)
     check(drv_err.stats().hook_active == false, 'throwing Scars_Begin fails open')
     check(
         drv_err.on_begin() and drv_err.on_impact(0, 0, 10, false) and drv_err.on_close(),
