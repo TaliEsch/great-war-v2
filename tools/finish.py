@@ -16,6 +16,7 @@ from tools.twwf import (
     legion_sappers_test,
     scars_look_test,
     scars_stock_test,
+    trench_shock_test,
     winter_fog_test,
 )
 from tools.twwf import (
@@ -30,6 +31,7 @@ _MODULE_BUILDERS = {
     "sappers": legion_sappers_test.build,
     "scars-look": scars_look_test.build,
     "scars-stock": scars_stock_test.build,
+    "trench-shock": trench_shock_test.build,
     "winter-fog": winter_fog_test.build,
 }
 
