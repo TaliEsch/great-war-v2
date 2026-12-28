@@ -131,3 +131,39 @@ or a client total cap) and measure frame time under heavy shelling before releas
 - Same-camera `(e)` sequence proves clean dry ground before the Heavy Barrage, fresh
   `Shadowblob_Bump_Crater_01` marks immediately after the barrage, and the same marks still visible
   at full opacity at `>= +180 s` after the final impact.
+
+## Result — P240b (28 Dec 2026)
+- **Setup & hygiene (`PASS`):** Disposable Copy 2 (`1280x720` fullscreen, all six detail settings
+  Ultra High, FSR 1.0 off, GTX 1660 SUPER, DX11; original PNGs kept strictly private). Sealed
+  4-file `V2_TEST scars-stock` archive (`ecac1fc2`, ZIP `1989f75d`, neutral server-8 `91c3265a`
+  with `log_only=1` and no client extension) activated alone via ordinary Mod Manager reload,
+  launched unmodified `RIVER AND FIELDS` (`FAR_30X22_MAP_01_1918`), Allies, Late War, Clear Summer
+  (`0` XML/schema/asset errors across `Mod_Log_Client0.txt`, `InstanceServerErrorLog_Client0.txt`,
+  `InstanceErrorLog_16000.txt`, and `LogFileErrors_0.txt`), deactivated cleanly via ordinary
+  reload (`EnabledModCount=0`), and restored both copies to verified `STOCK`.
+- **Deployment stock-ground originals before firing:**
+  - **Both priority normal-height contrasts (`PASS`):** `04e_south_mid_fallen.png` frames churned
+    cratered ground directly next to clean green grass **and** dead/stripped tree trunks directly
+    next to whole leafy trees in one normal-height frame, alongside sculpted crater bowls (plus a
+    deep water-filled sculpted bowl beside an intact farm in `04d_south_west_gun.png`). Zero
+    explicit gore observed or flagged.
+  - **Remaining items & zooms (`OPEN`):** Fallen soldiers (`(a)`, British body groups not
+    assessed), tank wrecks/shell cases, broken poles, and all halfway/close zooms were not
+    captured (`KP_Add` produced no zoom change).
+- **Single Heavy Artillery Barrage & persistence:**
+  - **Event & fresh marks (`PASS`):** One `COMPANY_ARTY_BRITISH_HEAVY` cast of `PRECISION BARRAGE`
+    (`UNIVERSAL_Artillery_Area_Barrage_Ability`, cost `8`, Clear Summer
+    `SURFACEFX_Alt_Generic_Artillrey`) landed `33` shells (`13:57:10.240–13:57:28.838 UTC`) on an
+    empty dry wheatfield (`06a_clean_before.png`), leaving crisp `Shadowblob_Bump_Crater_01` marks
+    in `07a_fresh_after.png` (`+44.5 s` wall-clock after final shell / `+63.1 s` after first shell).
+  - **Stock 60 s fadeout abolished (`+141.2 s` wall-clock past final shell):** On the unchanged
+    camera view (`07b_plus65s.png`, `13:59:50.062 UTC`, `+141.2 s` after final shell / `+159.8 s`
+    after first shell, with unpaused battle progress confirmed by HQ capture, battery loss, and
+    cloud-shadow drift), every crater mark from `07a` remained sharp and visually undiminished.
+  - **Strict `>= 180` unpaused battle-seconds (`OPEN`, no repeat):** Match ended in `ROUT!`
+    (`07c_plus157s.png`, `14:01:21.901 UTC`) before `180 s` elapsed and the HUD battle clock stayed
+    at `18:53` on the contested capture point; no `>= 180 s` claim is inferred from wall time.
+- **Look note & hold:** Compared to the sculpted churned terrain of `04e`, the flat dynamic
+  `Shadowblob_Bump_Crater_01` marks read as dark, round, stamped circles on flat wheatfield. The
+  private originals were passed to the owner for visual judgment; all further Battle Scars work
+  (including save and client components and held PR `#981`) remains paused pending that decision.

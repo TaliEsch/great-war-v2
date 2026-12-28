@@ -135,8 +135,9 @@ local function make_hud()
                 return
             end
             state.held = nil
-            -- Setup reload has no fresh survey. Do not reuse a prior battle's role.
-            if state.march == nil then
+            -- Only a setup reload invalidates the survey. A flag can flip
+            -- before a bound March driver receives its first selection.
+            if force == true and state.march == nil then
                 state.title = nil
             end
             if force == true and not state.native and state.march == nil then
