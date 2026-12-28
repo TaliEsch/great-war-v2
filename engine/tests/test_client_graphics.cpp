@@ -610,31 +610,64 @@ bool check_mode_c(const void*& out_mode_c_ps) {
     return true;
 }
 
-bool check_mood_guards_and_mode_b(const void* mode_c_ps) {
+void write_sh_dc(unsigned char* cb, unsigned long base_off, const std::array<float, 3>& dc) {
+    store_val(cb + base_off + 0x3CU, dc[0]);
+    store_val(cb + base_off + 0x7CU, dc[1]);
+    store_val(cb + base_off + 0xBCU, dc[2]);
+}
+
+bool check_cool_probe_and_mood_guards() {
     auto& env = fake_env();
-    // Verify Night (day_night=1.0) and Winter (cool R/B=0.86) do NOT mutate lights in Mode C.
+    // Cool sky fill probe control: warm sun + warm g_SphLightAll with bright cool g_SphLightFill
+    // must neutralize the warm sun/all probe without over-cooling the cool fill probe.
+    constexpr std::array<float, 3> kCoolFillDc = {0.40F, 0.50F, 0.65F};
+    write_sh_dc(env.perframe_cb.data(), 0x120UL, kCoolFillDc);
+    run_one_frame(true);
+    const bool cool_probe_ok = env.last_uploaded_sun_b > 0.78F && env.last_uploaded_sh_all_b33 > 0.66F &&
+                               std::fabs(env.last_uploaded_sh_fill_b33 - kCoolFillDc[2]) <= 1e-4F;
+    write_summer_day_lights(env);
+    // Verify Night (day_night=1.0) and Winter (cool R/B=0.86 + cool SH) do NOT mutate lights in Mode C.
     std::memcpy(env.perframe_cb.data() + 0x200U, kNightFactor.data(), sizeof(kNightFactor));
     run_one_frame(true);
     const bool night_untouched = std::fabs(env.last_uploaded_sun_b - kSummerDaySun[2]) <= 1e-4F;
     std::memcpy(env.perframe_cb.data() + 0x200U, kDayFactor.data(), sizeof(kDayFactor));
     std::memcpy(env.perframe_cb.data() + 0x40U, kWinterSun.data(), sizeof(kWinterSun));
+    constexpr std::array<float, 3> kWinterShDc = {0.52F, 0.56F, 0.64F};
+    write_sh_dc(env.perframe_cb.data(), 0x60UL, kWinterShDc);
+    write_sh_dc(env.perframe_cb.data(), 0x120UL, kWinterShDc);
     run_one_frame(true);
-    const bool winter_untouched = std::fabs(env.last_uploaded_sun_b - kWinterSun[2]) <= 1e-4F;
+    const bool winter_untouched = std::fabs(env.last_uploaded_sun_b - kWinterSun[2]) <= 1e-4F &&
+                                  std::fabs(env.last_uploaded_sh_all_b33 - kWinterShDc[2]) <= 1e-4F &&
+                                  std::fabs(env.last_uploaded_sh_fill_b33 - kWinterShDc[2]) <= 1e-4F;
     write_summer_day_lights(env);
-    if (!night_untouched || !winter_untouched) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: mood guard failed (night=%d winter=%d)\n",
-                                       static_cast<int>(night_untouched), static_cast<int>(winter_untouched)));
+    if (!cool_probe_ok || !night_untouched || !winter_untouched) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: mood/probe guard failed (cool=%d night=%d winter=%d)\n",
+                                       static_cast<int>(cool_probe_ok), static_cast<int>(night_untouched),
+                                       static_cast<int>(winter_untouched)));
         return false;
     }
-    // Switch to Mode B (Warm Film Enhanced — default when neutral_tonemap=0): distinct PS blob, 16x AF ON, zero WB.
+    return true;
+}
+
+bool check_mood_guards_and_mode_b(const void* mode_c_ps) {
+    if (!check_cool_probe_and_mood_guards()) {
+        return false;
+    }
+    auto& env = fake_env();
+    // Switch Mode C -> Mode B (Warm Film Enhanced — default when neutral_tonemap=0):
+    // must clear +0x3A0 upload stamp for frozen-frame stock CB re-upload, swap distinct PS blob, 16x AF ON, zero WB.
+    store_val(env.perframe_cb.data() + 0x3A0U, 888ULL);
     env.bridge.neutral_tonemap.store(0U);
     env.bridge.master_enabled.store(1U);
     run_one_frame(true);
-    const bool mode_b_ok = env.live_samplers[1].max_anisotropy == 16U &&
+    std::uint64_t stamp_after_b = 1ULL;
+    std::memcpy(&stamp_after_b, env.perframe_cb.data() + 0x3A0U, sizeof(stamp_after_b));
+    const bool mode_b_ok = stamp_after_b == 0ULL && env.live_samplers[1].max_anisotropy == 16U &&
                            std::fabs(env.last_uploaded_sun_b - kSummerDaySun[2]) <= 1e-4F &&
                            env.last_applied_ps_ptr != env.stock_tcl_dxbc.data() && env.last_applied_ps_ptr != mode_c_ps;
     if (!mode_b_ok) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: Mode B check failed\n"));
+        static_cast<void>(std::fprintf(stderr, "FAIL: Mode B check failed (stamp=%llu)\n",
+                                       static_cast<unsigned long long>(stamp_after_b)));
         return false;
     }
     return true;

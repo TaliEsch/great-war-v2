@@ -41,7 +41,7 @@ float3 kelvin_tint(float kelvin) {
     float r = 1.0f;
     float g = 1.0f;
     if (k <= 6600.0f) {
-        g = min(0.270384f * log(max(t, 1.0f)) - 0.631841f, 1.0f);
+        g = min(0.270384f * log2(max(t, 1.0f)) - 0.631841f, 1.0f);
     } else {
         float tm60 = max(t - 60.0f, 1e-4f);
         r = min(1.29294f * safe_pow_pos(tm60, -0.133205f), 1.0f);
@@ -51,7 +51,7 @@ float3 kelvin_tint(float kelvin) {
     if (k <= 1900.0f) {
         b = 0.0f;
     } else if (k < 6600.0f) {
-        b = saturate(0.376522f * log(max(t - 10.0f, 1e-4f)) - 1.19625f);
+        b = saturate(0.376522f * log2(max(t - 10.0f, 1e-4f)) - 1.19625f);
     }
     return float3(max(r, 0.0f), max(g, 0.0f), b);
 }

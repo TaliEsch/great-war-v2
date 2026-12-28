@@ -130,13 +130,17 @@ bool neutralize_sh_matrices(unsigned char* cb_bytes, const ShNeutralizeReq& req)
     const bool dc_read = read_f32(cb_bytes, req.base_off + kSphDcOffsetInMatrix, dc_r) &&
                          read_f32(cb_bytes, req.base_off + kSphMatrixBytes + kSphDcOffsetInMatrix, dc_g) &&
                          read_f32(cb_bytes, req.base_off + (2UL * kSphMatrixBytes) + kSphDcOffsetInMatrix, dc_b);
+    const float dc_luma =
+        dc_read ? ((kLumaR * std::max(dc_r, 0.0F)) + (kLumaG * std::max(dc_g, 0.0F)) + (kLumaB * std::max(dc_b, 0.0F)))
+                : 0.0F;
     std::array<float, 3> gain{1.0F, 1.0F, 1.0F};
-    const bool dc_ok = dc_read && compute_wb_gain({dc_r, dc_g, dc_b, 1.0F}, req.mix_strength, gain);
-    if (!dc_ok) {
+    if (!dc_read || dc_luma <= kMinLuma) {
         if (!req.has_fallback) {
             return false;
         }
         gain = req.fallback_gain;
+    } else if (!compute_wb_gain({dc_r, dc_g, dc_b, 1.0F}, req.mix_strength, gain)) {
+        return false;
     }
     for (std::size_t ch = 0; ch < kSphChannels; ++ch) {
         scale_matrix_f32(cb_bytes, {
