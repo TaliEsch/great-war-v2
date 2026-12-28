@@ -888,7 +888,7 @@ std::string_view colour_look_source_token(ColourLookSource source) {
     return source == ColourLookSource::kFallback ? "fallback" : "default";
 }
 
-ColourLookLoad classify_colour_look_json(std::string_view json_text) {
+static ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     if (!is_valid_json_object(json_text)) {
         return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
     }
@@ -1047,18 +1047,6 @@ StoreErr append_loader_report(std::wstring_view base_dir, std::string_view line)
     const bool wrote = write_all_flushed(h, std::string_view(rec.data(), n));
     const bool closed = CloseHandle(h) != 0;
     return (wrote && closed) ? StoreErr::kOk : StoreErr::kIoFailed;
-}
-
-template <typename Fn> StoreErr with_mod_settings_lock(std::wstring_view base_dir, const Fn& fn) {
-    StoreDirMutexGuard dir_guard{};
-    if (!dir_guard.acquire(base_dir)) {
-        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
-    }
-    ModSettingsScratch& scratch = mod_settings_scratch();
-    AcquireSRWLockExclusive(&scratch.lock);
-    const StoreErr res = fn(scratch);
-    ReleaseSRWLockExclusive(&scratch.lock);
-    return res;
 }
 
 } // namespace tgwv2
