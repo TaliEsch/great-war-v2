@@ -212,23 +212,21 @@ struct ResourceUavBarrier {
 struct ResourceBarrier {
     std::uint32_t type = kResourceBarrierTypeTransition;
     std::uint32_t flags = 0;
-    union {
-        ResourceTransitionBarrier transition{};
-        ResourceUavBarrier uav;
-    };
+    alignas(8) std::array<unsigned char, sizeof(ResourceTransitionBarrier)> payload{};
 };
 
-constexpr ResourceBarrier make_transition_barrier(const ResourceTransitionBarrier& transition) {
+inline ResourceBarrier make_transition_barrier(const ResourceTransitionBarrier& transition) {
     ResourceBarrier out{};
     out.type = kResourceBarrierTypeTransition;
-    out.transition = transition;
+    std::memcpy(out.payload.data(), &transition, sizeof(transition));
     return out;
 }
 
-constexpr ResourceBarrier make_uav_barrier(ComObject* resource) {
+inline ResourceBarrier make_uav_barrier(ComObject* resource) {
     ResourceBarrier out{};
     out.type = kResourceBarrierTypeUav;
-    out.uav = {.resource = resource};
+    const ResourceUavBarrier uav{.resource = resource};
+    std::memcpy(out.payload.data(), &uav, sizeof(uav));
     return out;
 }
 
