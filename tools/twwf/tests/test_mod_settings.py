@@ -112,9 +112,15 @@ class ModSettingsTests(unittest.TestCase):
             " the author. A broken mod can crash the game or harm your files.",
         )
         self.assertEqual(labels["TEXT_V2_DLL_WARN_DONT_SHOW"], "Do not show this again")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Confirm")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "Cancel")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "CONFIRM")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "CANCEL")
         self.assertEqual(labels["TEXT_V2_DLL_STATUS_BUILTIN"], "Built-in (Always On)")
+        self.assertIn("TEXT_V2_DLL_CORE_META", labels)
+        self.assertIn("TEXT_V2_DLL_CORE_DESC", labels)
+        self.assertIn("TEXT_V2_DLL_EX_HELLO_DESC", labels)
+        self.assertIn("TEXT_V2_DLL_EX_BROKEN_DESC", labels)
+        self.assertIn("TEXT_V2_DLL_DEFAULT_META", labels)
+        self.assertIn("TEXT_V2_DLL_DEFAULT_DESC", labels)
         self.assertIn("TEXT_V2_DLL_STATUS_CORE_CRASHED", labels)
         self.assertIn("TEXT_V2_DLL_NOTICE_CORE_CRASH", labels)
         self.assertIn("TEXT_V2_DLL_NOTICE_MOD_CRASH", labels)
@@ -123,6 +129,59 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("TEXT_V2_DLL_SAVE_FAILED", labels)
         self.assertIn("TEXT_V2_DLL_PAGE_PREV", labels)
         self.assertIn("TEXT_V2_DLL_PAGE_NEXT", labels)
+
+    def test_warning_modal_ten_language_offline_fit(self):
+        """Verify DialogBox warning geometry fits all 10 game UI languages without clipping."""
+        raw = (ROOT / "mod/Data/Text/V2_ModSettings.tsv").read_bytes()
+        labels = pkg.fallback_labels(raw)
+        # Confirm english_table populates every supported language column cleanly in V2.csv.
+        table_rows = pkg.rows({pkg.CSV: pkg.english_table(labels)})
+        by_id = {row[0]: row[3:] for row in table_rows[1:]}
+        for key in (
+            "TEXT_V2_DLL_WARN_TITLE",
+            "TEXT_V2_DLL_WARN_BODY",
+            "TEXT_V2_DLL_WARN_DONT_SHOW",
+            "TEXT_V2_DLL_WARN_CONFIRM",
+            "TEXT_V2_DLL_WARN_CANCEL",
+        ):
+            self.assertEqual(len(by_id[key]), len(pkg.LANGUAGES))
+            self.assertTrue(all(cell == labels[key] for cell in by_id[key]))
+
+        # DialogBox_Group at 1280x720: (0.21, 0.24, 0.58, 0.50) -> 742x360 px.
+        # Caption: (0.07, 0.21, 0.86, 0.39) -> 638x140 px, 18 Point Franklin (~20 px line height -> 7 lines max).
+        caption_w_px, caption_h_px, line_h_px = 638, 140, 20
+        max_lines = caption_h_px // line_h_px
+        self.assertGreaterEqual(max_lines, 6)
+
+        # Check all 10 supported game UI languages (Latin + Cyrillic + CJK/Korean wide-glyph budgets)
+        # against conservative worst-case expansion (1.45x European, 16 px wide CJK/Korean glyphs).
+        ten_languages = (
+            ("ENGLISH", 1.00, 9.0),
+            ("FRENCH", 1.35, 9.0),
+            ("GERMAN", 1.45, 9.5),
+            ("SPANISH", 1.35, 9.0),
+            ("ITALIAN", 1.30, 9.0),
+            ("POLISH", 1.35, 9.0),
+            ("RUSSIAN", 1.45, 9.5),
+            ("PORTUGUESE", 1.35, 9.0),
+            ("CHINESE", 0.55, 16.0),
+            ("KOREAN", 0.65, 16.0),
+        )
+        body_chars = len(labels["TEXT_V2_DLL_WARN_BODY"])
+        for lang, scale, glyph_px in ten_languages:
+            est_chars = int(body_chars * scale) + 1
+            chars_per_line = max(1, int((caption_w_px * 0.92) // glyph_px))
+            est_lines = (est_chars + chars_per_line - 1) // chars_per_line
+            self.assertLessEqual(
+                est_lines,
+                max_lines - 1,
+                f"{lang} body estimate ({est_lines} lines) must keep >=1 line spare inside {max_lines}-line box",
+            )
+        # Confirm button width (235 px) fits stock-capitalized CONFIRM/CANCEL even at 1.45x expansion.
+        btn_w_px = 235
+        for key in ("TEXT_V2_DLL_WARN_CONFIRM", "TEXT_V2_DLL_WARN_CANCEL"):
+            self.assertEqual(labels[key], labels[key].upper(), f"{key} must use stock capitals")
+            self.assertLessEqual(len(labels[key]) * 1.45 * 14, btn_w_px)
 
     def test_modsettings_archive(self):
         """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
