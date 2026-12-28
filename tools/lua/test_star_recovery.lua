@@ -177,6 +177,7 @@ local function test_unknown_month_is_not_quiet()
         end
         return bad[key]
     end
+    ---@type table<integer,table|userdata>
     local map = {
         [0] = bad,
         [1] = { RegionID = 20, CurStars = 2, MaxStars = 4, AttackedThisTurn = true, Surrounded = 0 },
@@ -383,6 +384,38 @@ local function make_ui_harness()
     return h, pggame
 end
 
+local function check_first_forecasts(h, st)
+    -- Deliver fresh snapshot for round 16 (Mar 1916): 19 quiet (3/4), 42 attacked (1/3), 55 surrounded (2/4).
+    local wire = StarRecovery.encode_snapshot(16, 1916, 3, {
+        { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
+        { region_id = 42, cur_stars = 1, max_stars = 3, attacked = true, surrounded = false },
+        { region_id = 55, cur_stars = 2, max_stars = 4, attacked = false, surrounded = true },
+    })
+    h.net_handlers[1](StarRecovery.MSG_SYNC, wire)
+    expect(
+        st.label ~= nil
+            and st.label.template == 'TerritoryHeaderMorale_Text'
+            and st.label.mouse == false
+            and st.label.hidden == false
+            and st.label.fmt_id == StarRecovery.TEXT_NEXT_QUIET
+            and st.label.fmt_args[1] == 'Apr'
+            and st.label.fmt_args[2] == '1916'
+            and h.clone_calls == 1,
+        'late snapshot lays out lazily once and updates region 19 live to Apr 1916'
+    )
+
+    -- Switch to attacked/turn-1 region 42 -> Earliest return May 1916.
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'Strategic_Region_42' } })
+    expect(
+        st.label.hidden == false
+            and st.label.fmt_id == StarRecovery.TEXT_EARLIEST_QUIET
+            and st.label.fmt_args[1] == 'May'
+            and st.label.fmt_args[2] == '1916'
+            and h.clone_calls == 1,
+        'region 42 shows Earliest return May 1916 without recloning'
+    )
+end
+
 local function test_client_ui_lifecycle_visibility_and_invalidation()
     local env = getfenv(0)
     local orig_pg = env.PGGame
@@ -413,35 +446,7 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     expect(#h.sent_to_server == 2, 'subsequent same-round clicks do not spam sync reqs')
 
-    -- Deliver fresh snapshot for round 16 (Mar 1916): 19 quiet (3/4), 42 attacked (1/3), 55 surrounded (2/4).
-    local wire = StarRecovery.encode_snapshot(16, 1916, 3, {
-        { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
-        { region_id = 42, cur_stars = 1, max_stars = 3, attacked = true, surrounded = false },
-        { region_id = 55, cur_stars = 2, max_stars = 4, attacked = false, surrounded = true },
-    })
-    h.net_handlers[1](StarRecovery.MSG_SYNC, wire)
-    expect(
-        st.label ~= nil
-            and st.label.template == 'TerritoryHeaderMorale_Text'
-            and st.label.mouse == false
-            and st.label.hidden == false
-            and st.label.fmt_id == StarRecovery.TEXT_NEXT_QUIET
-            and st.label.fmt_args[1] == 'Apr'
-            and st.label.fmt_args[2] == '1916'
-            and h.clone_calls == 1,
-        'late snapshot lays out lazily once and updates region 19 live to Apr 1916'
-    )
-
-    -- Switch to attacked/turn-1 region 42 -> Earliest return May 1916.
-    h.signals.StrategicRegionSelected({ Object = { type_name = 'Strategic_Region_42' } })
-    expect(
-        st.label.hidden == false
-            and st.label.fmt_id == StarRecovery.TEXT_EARLIEST_QUIET
-            and st.label.fmt_args[1] == 'May'
-            and st.label.fmt_args[2] == '1916'
-            and h.clone_calls == 1,
-        'region 42 shows Earliest return May 1916 without recloning'
-    )
+    check_first_forecasts(h, st)
 
     -- Switch to surrounded region 55 -> hidden (no date, no hidden intel).
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_55' } })
@@ -515,7 +520,7 @@ local function test_retry_refused_region_signal()
     api.Register_Global_Signal = register
     expect(StarUI.attach(scene), 'next scene load can bind the signal')
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
-    local state = assert(StarUI.get_active_state())
+    local state = assert(StarUI.get_active_state(), 'selection bound before the inline response')
     expect(state.selected_region == 19 and #h.net_handlers == 1, 'single listener recovers selection')
     StarUI._reset_for_test()
     env.PGGame = original
@@ -543,8 +548,8 @@ local function test_inline_reply_and_rejected_label_move()
         h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     end
     select_verdun()
-    local state = assert(StarUI.get_active_state())
-    local label = assert(state.label)
+    local state = assert(StarUI.get_active_state(), 'selection bound before the inline response')
+    local label = assert(state.label, 'label created during inline response')
     expect(requests == 1 and not label.hidden, 'same-stack reply remains visible after selection')
     local move = label.Set_Bounds
     info.kids.Stars_Tooltip_Quad.world_rect.y = 0.40
@@ -574,6 +579,12 @@ local function test_inline_reply_and_rejected_label_move()
     env.PGGame = original
 end
 
+local function record_gui_signals(env, h)
+    env.Register_GUI_Event_Signal = function(event_name, widget, fn)
+        h.gui_signals[#h.gui_signals + 1] = { event = event_name, widget = widget, fn = fn }
+    end
+end
+
 local function test_client_ui_scene_link_reload_and_unhidden()
     local env = getfenv(0)
     local orig_pg = env.PGGame
@@ -581,9 +592,7 @@ local function test_client_ui_scene_link_reload_and_unhidden()
     local orig_unreg = env.Unregister_GUI_Event_Signal
     local h, pggame = make_ui_harness()
     env.PGGame = pggame
-    env.Register_GUI_Event_Signal = function(event_name, widget, fn)
-        h.gui_signals[#h.gui_signals + 1] = { event = event_name, widget = widget, fn = fn }
-    end
+    record_gui_signals(env, h)
     env.Unregister_GUI_Event_Signal = function()
         h.unregister_calls = h.unregister_calls + 1
     end
@@ -677,9 +686,7 @@ local function test_hidden_layout_retries_same_click_and_badge_guards()
     local orig_reg = env.Register_GUI_Event_Signal
     local h, pggame = make_ui_harness()
     env.PGGame = pggame
-    env.Register_GUI_Event_Signal = function(event_name, widget, fn)
-        h.gui_signals[#h.gui_signals + 1] = { event = event_name, widget = widget, fn = fn }
-    end
+    record_gui_signals(env, h)
     StarUI._reset_for_test()
 
     -- 1. Hidden scene with zero bounds and round=0 (pre-resume) must still bind early without failing!
@@ -791,6 +798,16 @@ local function has_star_recovery_saved_key(st)
     return type(st.root) == 'table' and type(st.root.slots) == 'table' and st.root.slots.star_recovery ~= nil
 end
 
+local function execute_strategic_entry()
+    package.loaded['AI.TGWStrategicAI'] = true
+    package.loaded['AI.V2_BestAI_Strategic'] = nil
+    local chunk, err = loadfile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
+    expect(type(chunk) == 'function', 'load V2_BestAI_Strategic: ' .. tostring(err))
+    if chunk then
+        chunk()
+    end
+end
+
 local function test_strategic_ai_producer_and_relay()
     local env = getfenv(0)
     local orig_pg = env.PGGame
@@ -870,13 +887,7 @@ local function test_strategic_ai_producer_and_relay()
     -- Load V2_BestAI_Strategic without modifying stock TGWStrategicAI require.
     local orig_loaded_stock = package.loaded['AI.TGWStrategicAI']
     local orig_loaded_entry = package.loaded['AI.V2_BestAI_Strategic']
-    package.loaded['AI.TGWStrategicAI'] = true
-    package.loaded['AI.V2_BestAI_Strategic'] = nil
-    local chunk, err = loadfile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
-    expect(type(chunk) == 'function', 'load V2_BestAI_Strategic: ' .. tostring(err))
-    if chunk then
-        chunk()
-    end
+    execute_strategic_entry()
 
     local state_before = env.V2_BestAI_StratState
     local keys_before = count_keys(state_before)
@@ -964,13 +975,7 @@ local function load_best_ai_strat(env, sim, hm_ud)
         StrategicAttackFinished = function() end,
     }
     env.InitializeAI = function() end
-    package.loaded['AI.TGWStrategicAI'] = true
-    package.loaded['AI.V2_BestAI_Strategic'] = nil
-    local chunk, err = loadfile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
-    expect(type(chunk) == 'function', 'load V2_BestAI_Strategic: ' .. tostring(err))
-    if chunk then
-        chunk()
-    end
+    execute_strategic_entry()
 end
 
 local function make_p244a_env(h, pggame)
@@ -1021,6 +1026,39 @@ local function make_p244a_env(h, pggame)
     return sim, hm_ud
 end
 
+local function check_end_turn_forecasts(h, sim)
+    -- Late delivery updates already-selected enemy Verdun (19) on the SAME selection without re-clicking!
+    local st34 = assert(StarUI.get_active_state(), 'active state after end-turn refresh')
+    expect(
+        sim.pushed == 1
+            and sim.stock_calls == 1
+            and sim.generate_hm_calls == 0
+            and st34.label ~= nil
+            and st34.label.hidden == false
+            and st34.label.fmt_id == StarRecovery.TEXT_EARLIEST_QUIET
+            and st34.label.fmt_args[1] == 'Aug'
+            and st34.label.fmt_args[2] == '1916'
+            and h.clone_calls == 1,
+        'end-turn heatmap updates already-selected enemy Verdun to Aug 1916'
+    )
+
+    -- Owned damaged region (20) shows +1 month (Jul 1916) reusing the single cloned label.
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_20' } })
+    expect(
+        st34.label.hidden == false
+            and st34.label.fmt_id == StarRecovery.TEXT_NEXT_QUIET
+            and st34.label.fmt_args[1] == 'Jul'
+            and st34.label.fmt_args[2] == '1916'
+            and h.clone_calls == 1,
+        'owned damaged region 20 shows Jul 1916'
+    )
+
+    -- Unknown-flag region (21) omitted by 2e93840c fails closed hidden (never guesses next month).
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_21' } })
+    expect(st34.label.hidden == true, 'unknown-flag region 21 stays hidden')
+    expect(h.destroy_calls == 0 and h.unregister_calls == 0, 'zero Destroy or Unregister calls')
+end
+
 local function test_p244a_dirty_load_return_and_end_turn_refresh()
     local env = getfenv(0)
     local orig_pg, orig_pgai = env.PGGame, env.PGAI
@@ -1041,9 +1079,7 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
         end,
     }
     env.V2_BestAI_StratState = { disabled = false }
-    env.Register_GUI_Event_Signal = function(event_name, widget, fn)
-        h.gui_signals[#h.gui_signals + 1] = { event = event_name, widget = widget, fn = fn }
-    end
+    record_gui_signals(env, h)
     StarUI._reset_for_test()
 
     -- Phase 09: mid-turn manual load (round=0 at attach, dirty server, zero HeatMapFinished).
@@ -1105,36 +1141,7 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
     env.TGWStrategicAI.GameRound = 17
     env.TGWStrategicAI.OnAIHeatMapFinished({}, { self = env.TGWStrategicAI })
 
-    -- Late delivery updates already-selected enemy Verdun (19) on the SAME selection without re-clicking!
-    local st34 = assert(StarUI.get_active_state(), 'active state after end-turn refresh')
-    expect(
-        sim.pushed == 1
-            and sim.stock_calls == 1
-            and sim.generate_hm_calls == 0
-            and st34.label ~= nil
-            and st34.label.hidden == false
-            and st34.label.fmt_id == StarRecovery.TEXT_EARLIEST_QUIET
-            and st34.label.fmt_args[1] == 'Aug'
-            and st34.label.fmt_args[2] == '1916'
-            and h.clone_calls == 1,
-        'end-turn heatmap updates already-selected enemy Verdun to Aug 1916'
-    )
-
-    -- Owned damaged region (20) shows +1 month (Jul 1916) reusing the single cloned label.
-    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_20' } })
-    expect(
-        st34.label.hidden == false
-            and st34.label.fmt_id == StarRecovery.TEXT_NEXT_QUIET
-            and st34.label.fmt_args[1] == 'Jul'
-            and st34.label.fmt_args[2] == '1916'
-            and h.clone_calls == 1,
-        'owned damaged region 20 shows Jul 1916'
-    )
-
-    -- Unknown-flag region (21) omitted by 2e93840c fails closed hidden (never guesses next month).
-    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_21' } })
-    expect(st34.label.hidden == true, 'unknown-flag region 21 stays hidden')
-    expect(h.destroy_calls == 0 and h.unregister_calls == 0, 'zero Destroy or Unregister calls')
+    check_end_turn_forecasts(h, sim)
 
     package.loaded['AI.TGWStrategicAI'] = orig_loaded_stock
     package.loaded['AI.V2_BestAI_Strategic'] = orig_loaded_entry

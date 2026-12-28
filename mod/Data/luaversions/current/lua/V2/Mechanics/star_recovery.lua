@@ -331,9 +331,9 @@ function M.parse_region_type_id(type_name)
     return valid_int(id_s, 1, 99999)
 end
 
----@param r table?
+---@param r any
 ---@return boolean
-local function valid_rect(r)
+function M.valid_rect(r)
     return type(r) == 'table'
         and type(r.x) == 'number'
         and type(r.y) == 'number'
@@ -359,7 +359,7 @@ end
 ---@param obstacles table[]?
 ---@return boolean
 local function rect_fits_cleanly(cand, outer, obstacles)
-    if not valid_rect(cand) then
+    if not M.valid_rect(cand) then
         return false
     end
     local eps = 0.0005
@@ -374,7 +374,7 @@ local function rect_fits_cleanly(cand, outer, obstacles)
     if type(obstacles) == 'table' then
         for i = 1, #obstacles do
             local obs = obstacles[i]
-            if valid_rect(obs) and rects_overlap(cand, obs) then
+            if M.valid_rect(obs) and rects_overlap(cand, obs) then
                 return false
             end
         end
@@ -389,7 +389,7 @@ end
 ---@param obstacles table[]?
 ---@return table?
 function M.choose_label_rect(info_wb, stars_wb, obstacles)
-    if not info_wb or not stars_wb or not valid_rect(info_wb) or not valid_rect(stars_wb) then
+    if not info_wb or not stars_wb or not M.valid_rect(info_wb) or not M.valid_rect(stars_wb) then
         return nil
     end
     local pad_x = math.min(0.008, info_wb.width * 0.03)

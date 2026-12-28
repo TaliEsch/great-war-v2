@@ -152,18 +152,7 @@ end
 ---@param r any
 ---@return table?
 local function valid_live_rect(r)
-    if
-        type(r) == 'table'
-        and type(r.x) == 'number'
-        and type(r.y) == 'number'
-        and type(r.width) == 'number'
-        and type(r.height) == 'number'
-        and r.width > 0
-        and r.height > 0
-    then
-        return r
-    end
-    return nil
+    return StarRecovery.valid_rect(r) and r or nil
 end
 
 ---@param widget any
