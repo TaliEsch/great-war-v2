@@ -482,6 +482,10 @@ local function test_ott_case_and_extra_reserves()
     confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
 end
 
+local function make_wave_ctx(g, server)
+    return { game = g, server = server, data = {}, defense = Defense, traits = UnitTraits, trait_cache = {} }
+end
+
 -- 11. Tank target split: cannon tanks prioritize enemy tanks; MG tanks prioritize enemy infantry.
 local function test_tank_target_split()
     local cannon_tk =
@@ -490,8 +494,7 @@ local function test_tank_target_split()
     local en_inf = make_ref(1003, 'COMPANY_Infantry_British', {}, 1500, 0)
     local en_tk = make_ref(1004, 'COMPANY_Tank_British_M4', {}, 1800, 0)
     local picked = {}
-    local g = make_game()
-    local server = {
+    local ctx = make_wave_ctx(make_game(), {
         Order_Company_With_Target_Object = function(ref, _, tgt)
             picked[ref.id] = tgt.id
             return true
@@ -499,15 +502,7 @@ local function test_tank_target_split()
         Order_Company_With_Target_Position = function(_, _, _, _)
             return true
         end,
-    }
-    local ctx = {
-        game = g,
-        server = server,
-        data = {},
-        defense = Defense,
-        traits = UnitTraits,
-        trait_cache = {},
-    }
+    })
     local vis = {
         { ref = en_inf, x = 1500, y = 0, is_tank = false, is_turret = false },
         { ref = en_tk, x = 1800, y = 0, is_tank = true, is_turret = false },
@@ -626,8 +621,7 @@ local function test_overwatch_live_range_past_3500()
     local own_tr = { id = 1250, name = 'Trench_Firing_Basic', x = 0, y = 0 }
     local wep = make_ref(1201, 'COMPANY_WEAPONS_LONG', { AR_TYPE_INFANTRY = true }, 0, 0, own_tr)
     local far_en = make_ref(1202, 'COMPANY_Infantry_British', {}, 4000, 0)
-    local g = make_game()
-    local server = {
+    local ctx = make_wave_ctx(make_game(), {
         Is_Target_Within_Company_Firing_Range = function(a, b)
             return a == wep and b == far_en
         end,
@@ -637,9 +631,7 @@ local function test_overwatch_live_range_past_3500()
         Order_Company_With_Target_Position = function(_, _, _, _)
             return true
         end,
-    }
-    local ctx =
-        { game = g, server = server, data = {}, defense = Defense, traits = UnitTraits, trait_cache = {} }
+    })
     local sent = Attack.execute_wave(
         ctx,
         { wep },
@@ -760,6 +752,7 @@ local function test_tactical_host_integration()
     confirm(type(env.V2_RegisterUnitTraits) == 'function' and type(env.V2_RegisterUnitTraitsHook) == 'function')
 
     local hook_calls = 0
+    ---@type table?
     local captured_traits = nil
     confirm(env.V2_RegisterUnitTraitsHook(function(traits, _, _)
         hook_calls = hook_calls + 1
@@ -808,8 +801,12 @@ local function test_tactical_host_integration()
     -- Rollback must clear registered traits, reserve counters, and startup hooks cleanly.
     env.V2_BestAI_Rollback()
     confirm(env.V2_BestAI_State.disabled == true)
-    confirm(captured_traits.count_extra_reserves(world.game, world.data) == 0)
-    confirm(captured_traits.run_startup_hooks(world.game, nil) == 0)
+    local traits_after = captured_traits
+    confirm(type(traits_after) == 'table', 'Startup hook must have captured traits module')
+    if type(traits_after) == 'table' then
+        confirm(traits_after.count_extra_reserves(world.game, world.data) == 0)
+        confirm(traits_after.run_startup_hooks(world.game, nil) == 0)
+    end
     if is_front_mode then
         confirm(env.V2_BestAI_State.fog_honest == true, 'Front replay must remain fog-honest')
     end
