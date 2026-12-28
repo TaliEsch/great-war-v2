@@ -1,0 +1,444 @@
+{
+  "schema_version": "1.1",
+  "map_id": "morhange-d1",
+  "leaf": "V2_MORHANGE_D1_HABOUDANGE_1916",
+  "region": {
+    "slug": "morhange",
+    "name": "Morhange",
+    "region_id": 100,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 45.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Petite Seille",
+  "previous_map": "morhange-d0",
+  "battle_summary": "A track crosses the stream below Haboudange. Take the open ridge on the left to turn the crossing or follow the valley road to the far bridge.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [962128.924, 6869821.209]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -10780],
+      "reason": "The command site captured above the meadow, 560 rows behind its old position.",
+      "elevation_m": 227.36
+    },
+    "N": {
+      "xy": [20, 12420],
+      "reason": "The far slope between the heights and the approach to the bridge.",
+      "elevation_m": 230.13
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-8220, -4210],
+        "reason": "The first rise towards the crest on the left of the valley.",
+        "elevation_m": 233.32
+      },
+      "B": {
+        "xy": [4910, -5890],
+        "reason": "The approach to the track crossing, clear of the wet ground.",
+        "elevation_m": 218.03
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6360, 6110],
+        "reason": "The open slope between the twin brows towards Bellange.",
+        "elevation_m": 217.1
+      },
+      "Y": {
+        "xy": [8670, 4830],
+        "reason": "The bank overlooking the road along the Petite Seille.",
+        "elevation_m": 226.08
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2610, 3150],
+    [-9600, -2730, 3030],
+    [-6400, -2840, 2920],
+    [-3200, -3040, 2720],
+    [0, -2910, 2850],
+    [3200, -2770, 2990],
+    [6400, -2510, 3250],
+    [9600, -2660, 3100],
+    [12440, -2830, 2930]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7380, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [3600, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3730],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4100],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-5840, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8810, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4270],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4090],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Burlioncourt to Haboudange",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [9806.896552, -16760],
+        [9800, -16740],
+        [9769.5, -15520],
+        [9760, -15140],
+        [10320, -11660],
+        [10560, -8500],
+        [10489.6, -6880],
+        [10440, -5740],
+        [9920, -3500],
+        [8920, -1580],
+        [8160, 180],
+        [7960, 2100],
+        [8360, 4740],
+        [8760, 7100],
+        [9480, 9220],
+        [9280, 10300],
+        [8840, 11740],
+        [8880, 12940],
+        [9280, 13700],
+        [10080, 14100],
+        [11640, 14820],
+        [13200, 16260],
+        [13640, 16660]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Mill road over the ridge",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -12556.470588],
+        [-11320, -13580],
+        [-9120, -14580],
+        [-7080, -15340],
+        [-5200, -15420],
+        [-4000, -15060],
+        [-2960, -15100],
+        [-1630, -15520],
+        [-1440, -15580],
+        [440, -16580],
+        [927.058824, -16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Moulin de Dalhain",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11320, -13580],
+        [-10720, -10980],
+        [-9640, -8180],
+        [-9128.5, -6880],
+        [-8680, -5740],
+        [-7800, -3820],
+        [-7000, -2780],
+        [-5720, -1820],
+        [-4520, -1380],
+        [-3240, -1060],
+        [-760, -60],
+        [760, 1340],
+        [1440, 2140],
+        [1480, 2740],
+        [1080, 3340],
+        [160, 3860],
+        [-160, 4540],
+        [80, 5300],
+        [1360, 5980],
+        [1960, 6700],
+        [2920, 7260],
+        [4760, 7540],
+        [5560, 7780],
+        [6040, 8380],
+        [6200, 9700],
+        [6480, 13180],
+        [6600, 14980],
+        [6797.777778, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "D 78A through Haboudange",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 13450.697674],
+        [-10600, 13380],
+        [-8160, 13180],
+        [-6880, 13060],
+        [-6080, 13340],
+        [-5080, 14340],
+        [-3680, 14980],
+        [-2360, 15460],
+        [-1240, 15100],
+        [0, 15340],
+        [1640, 15020],
+        [3320, 14700],
+        [4760, 14100],
+        [6480, 13180],
+        [7640, 13340],
+        [9280, 13700],
+        [10800, 13540],
+        [12400, 13100],
+        [13640, 12539.047619]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Chalk track to the ford",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4520, -1380],
+        [-3680, -2820],
+        [-2840, -3660],
+        [-1200, -4700],
+        [80, -4940],
+        [1800, -4780],
+        [3080, -3820],
+        [4280, -2340],
+        [5080, -1620],
+        [6160, -1620],
+        [7160, -1820],
+        [8240, -1700],
+        [8920, -1580]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Track across the spur",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2840, -3660],
+        [-3560, -5380],
+        [-3747.5, -6880],
+        [-3800, -7300],
+        [-3440, -9300],
+        [-2200, -12100],
+        [-1453.1, -15520],
+        [-1440, -15580],
+        [-1565.151515, -16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Pasture lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7080, -15340],
+        [-7189.6, -15520],
+        [-7944.356627, -16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R02."
+    },
+    {
+      "id": "R12",
+      "name": "Bellange track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2920, 7260],
+        [960, 7220],
+        [-1480, 8020],
+        [-3120, 9300],
+        [-4800, 10940],
+        [-6880, 13060],
+        [-8000, 15180],
+        [-8580.408163, 16760]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Upper mill path",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 9075.294118],
+        [-11320, 8700],
+        [-8520, 7660],
+        [-6000, 6500],
+        [-3800, 5540],
+        [-1960, 5060],
+        [-160, 4540]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Haboudange lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [4760, 14100],
+        [5560, 15100],
+        [6280, 15940],
+        [6334.666667, 16760]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Petite Seille",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 110,
+      "pts_xy": [
+        [8126.567164, 16760],
+        [7440, 14460],
+        [7520, 13340],
+        [7480, 12020],
+        [6920, 10100],
+        [6760, 8380],
+        [6160, 7140],
+        [5440, 5620],
+        [5640, 4380],
+        [5600, 3260],
+        [5480, 2820],
+        [5800, 2140],
+        [6160, 1500],
+        [6440, 660],
+        [7160, -1820],
+        [7600, -2940],
+        [9080, -5460],
+        [9631.3, -6880],
+        [10400, -8860],
+        [11880, -10740],
+        [13640, -13694.285714]
+      ]
+    },
+    {
+      "name": "Mill brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [-13640, 8736.363636],
+        [-11400, 7820],
+        [-9400, 6260],
+        [-7480, 5180],
+        [-5240, 4620],
+        [-2400, 4540],
+        [-160, 4540],
+        [1240, 4940],
+        [3520, 5900],
+        [5280, 6260],
+        [6160, 7140]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Haboudange",
+      "xy": [8380, 14180],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5740, -3580],
+    "B": [5300, -4380],
+    "X": [-6220, 3620],
+    "Y": [3380, 3620]
+  }
+}

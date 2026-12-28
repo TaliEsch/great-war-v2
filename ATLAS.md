@@ -18,8 +18,8 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: hold, advance, pay to turn a captured trench and see it again. Maps and commander follow together. | 2026-12-24 |
-| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, five Deep Front milestones, latest P/E results, known debt. | 2026-12-23 |
-| Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
+| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | Independent play results, active slots and known debt. | 2026-12-27 |
+| Which mechanics are officially verified? | [features.json](features.json) | Eight mechanics including Deep Front. A finished campaign is a separate test. | 2026-12-27 |
 | What is in flight and which ZIPs are pinned? | [Handoff](HANDOFF.md), [Allied march](docs/tests/march.md) | [Day 9](docs/tests/E121c.md) saw June, not July. P217a completed the Day 10 check. P211 and P216 closed. A handoff is not permission to launch. | 2026-12-24 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
@@ -56,6 +56,11 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
+| Does the client see deployment? | [Neutral bridge](docs/tests/bridge.md) | P237a stopped. P237b reached deployment and recorded three client closes. | 2026-12-27 |
+| Which DLLs started? | [Mod Manager](docs/tests/dll-loader.md) | P239a: compare the switch, the next start and the start after switching off. | 2026-12-28 |
+| Can I see a protected sector? | [Bellicourt](docs/tests/sector-preview.md) | P238a: an orange band at X and two clear sectors. Neither purchase tried. | 2026-12-28 |
+| Did the choices made in battle come back? | [The first German attack](docs/tests/first-defence.md) | P236a: Soldier, French defence at Châtillon, two labels distinguish a return from a reset. | 2026-12-27 |
+| What did the four-star opening prove? | [Rethel → Château-Thierry](docs/tests/rethel.md) | P235a/b: German scouting and deployment, occupied trench at settlement, unchanged stars. No revisit. | 2026-12-27 |
 | How must every deeper map be laid out? | [docs/designs/map-layout.md](docs/designs/map-layout.md) | Only copy: shift, HQs, flags, entrances, strips, woods, seasons, war years. Re-read before building. | 2026-12-22 |
 | Can a campaign save hold a whole field? | [Restart control](docs/tests/token.md#result--20-dec) | The token and 128 short synthetic rows totalling 16 KiB survived a full restart. | 2026-12-20 |
 | Why check the same front twice? | [C1](docs/tests/revisit.md) | May stock works vs two June readings. Not a depth change. | 2026-12-20 |

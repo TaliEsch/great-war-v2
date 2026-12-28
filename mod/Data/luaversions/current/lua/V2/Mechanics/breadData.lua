@@ -2,6 +2,8 @@
 return {
     opening = 'CAMPAIGN_STRATEGIC_ALLIES_01',
     reports = { 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT' },
+    -- Optional runtime match when Over the Top replaces the stock Allied 1916 intro.
+    intro_alt = 'OTT_CAMPAIGN_INTRO',
     round = 18,
     month = 5,
     year = 1916,

@@ -14,7 +14,17 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily, finish
-from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front
+from tools.twwf import (
+    bellicourt_grid_test,
+    game_data,
+    held_ground_test,
+    march,
+    package,
+    pilot,
+    player_front,
+    scars_look_test,
+    stock_fixes,
+)
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -281,7 +291,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "27")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "29")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -370,9 +380,49 @@ class CombinedTrialTest(DailyPair):
         ):
             player_front._tactical_ai(rev, {})
 
+    def _assert_headings(self, files):
+        # Match both roles, all depths and every language slot, including aliases.
+        sites = {
+            15: ["Châtillon-sur-Marne: Signal", "Châtillon-sur-Marne: Hollow"],
+            16: ["Château-Thierry", "Château-Thierry: Monthiers", "Château-Thierry: Givry", "Château-Thierry: Belleau"],
+            24: ["Compiègne: Dives", "Compiègne: Thiescourt", "Compiègne: Ridge 171"],
+            32: [None, None, None, "Thionville: Grémilly"],
+            40: ["Péronne", "Péronne: Hardécourt", "Péronne: Maurepas", "Péronne: Combles"],
+            41: [None, "Arras: Béthune road"],
+            91: [None, "Meaux: Étrépilly"],
+            104: ["Châlons-sur-Marne: Hurlus", "Châlons-sur-Marne: Roman Rd"],
+            105: ["Labuissière: Loos", "Labuissière: Crassier"],
+        }
+        expected = {
+            f"TEXT_V2_FIELD_{role}_{region}_{level}": [f"{prefix} {site}"] * len(package.LANGUAGES)
+            for region, titles in sites.items()
+            for level, site in enumerate(titles, 1)
+            if site
+            for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending"))
+        }
+        self.assertEqual({r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_FIELD_")}, expected)
+
     def _assert_held_ground(self, files, localized):
         self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
         self.assertFalse(any(k.startswith("TEXT_V2_HELD_GROUND_") for k in localized))
+        (states_node,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalObjectStateXMLFiles")
+        self.assertEqual([n.text for n in states_node], ["V2_HeldGroundState.xml"])
+        self.assertEqual(
+            files[player_front.HELD_GROUND_STATE],
+            (Path("mod") / player_front.HELD_GROUND_STATE).read_bytes(),
+        )
+        root = ET.fromstring(files[player_front.HELD_GROUND_STATE])
+        self.assertEqual(
+            [
+                (
+                    n.attrib.get("Name"),
+                    n.findtext("IsRefCounted"),
+                    n.find("ShouldClientBeAware"),
+                )
+                for n in root
+            ],
+            [("V2_HeldGroundNoBuild", "false", None)],
+        )
 
     def _assert_invalid_surveys(self, files):
         for survey in (b"relief =", b"F1 =", b"F2 ="):
@@ -394,6 +444,36 @@ class CombinedTrialTest(DailyPair):
             self.assertNotEqual(call.args[1], (folder / "land.json").read_bytes())
             self.assertEqual(call.args[2], (folder / (layout + ".json")).read_bytes())
 
+    def _assert_tactical_objects(self, files):
+        bombers = ET.fromstring(files[player_front.BOMBERS])
+        self.assertEqual(
+            [
+                (
+                    n.attrib.get("Name"),
+                    n.attrib.get("Modify"),
+                    n.findtext("WeaponAbilityComponent/VolleySpreadRandomOffset"),
+                    n.findtext("WeaponAbilityComponent/VolleySpreadRandomDice"),
+                )
+                for n in bombers
+            ],
+            [
+                ("Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                ("German_Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+            ],
+        )
+        self.assertEqual(
+            files[player_front.SPECIALIST_AUDIO],
+            Path("mod", player_front.SPECIALIST_AUDIO).read_bytes(),
+        )
+        self.assertEqual(
+            files[player_front.TANK_ARMOR_SUPPORT],
+            stock_fixes.tank_armor_support_xml(),
+        )
+        self.assertEqual(
+            files[player_front.UNIT_OMISSIONS],
+            stock_fixes.unit_omissions_xml(),
+        )
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
@@ -410,24 +490,18 @@ class CombinedTrialTest(DailyPair):
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
                 [node.text for node in objects],
-                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_AICheats.xml"],
-            )
-            bombers = ET.fromstring(files[player_front.BOMBERS])
-            self.assertEqual(
                 [
-                    (
-                        n.attrib.get("Name"),
-                        n.attrib.get("Modify"),
-                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomOffset"),
-                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomDice"),
-                    )
-                    for n in bombers
-                ],
-                [
-                    ("Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
-                    ("German_Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                    "V2_Reverse.xml",
+                    "V2_Bread.xml",
+                    *additions,
+                    "V2_Bombers.xml",
+                    "V2_SpecialistAudio.xml",
+                    "V2_TankArmorSupport.xml",
+                    "V2_UnitOmissions.xml",
+                    "V2_AICheats.xml",
                 ],
             )
+            self._assert_tactical_objects(files)
             localized = {r[0]: r[3] for r in rows(files)}
             self.assertEqual(len(localized), len(rows(files)))
             for leaf in additions:
@@ -439,6 +513,7 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
             captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
             self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            self._assert_headings(files)
             self._assert_held_ground(files, localized)
             hooks = package.LUA + "V2/Hooks.lua"
             corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")
@@ -462,23 +537,7 @@ class CombinedTrialTest(DailyPair):
                     "V2_ModSettingsRelay.xml",
                 ],
             )
-            seats = ET.fromstring(files[march.CAMPAIGN])
-            self.assertEqual(len(seats), 5)
-            for name, script in (
-                (march.ALLIES, "Bread"),
-                (pilot.GERMAN, "MarchLaunch"),
-                ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
-                (march.HOME, "ModSettingsMarchRelay"),
-                (march.LATE, "ModSettingsMarchRelay"),
-            ):
-                entry = seats.find(f"Instance[@Name='{name}']")
-                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
-            for seat_name in (march.ALLIES, pilot.GERMAN):
-                entry = seats.find(f"Instance[@Name='{seat_name}']")
-                self.assertEqual(
-                    entry.findtext("LuaVictoryConditionsScriptName"),
-                    r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
-                )
+            self._assert_campaign_entries(files)
             for path, leaf in (
                 (pilot.FIELDS, march.TARGET),
                 (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
@@ -492,6 +551,35 @@ class CombinedTrialTest(DailyPair):
             with self.assertRaises(ValueError):
                 package.player_only(files)
             self.reject_player_shortcuts(files)
+
+    def _assert_campaign_entries(self, files):
+        seats = ET.fromstring(files[march.CAMPAIGN])
+        self.assertEqual(len(seats), 5)
+        window = package.LUA + "V2/Mechanics/luxury.lua"
+        self.assertEqual(files[window], Path("mod", window).read_bytes())
+        guided = march.SCRIPTS + "V2_Guided_German.lua"
+        self.assertEqual(
+            files[guided],
+            Path("mod", guided)
+            .read_bytes()
+            .replace(b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')", b"require('MapScripts.V2_MarchLaunch')"),
+        )
+        self.assertEqual(files[guided].count(b"require('MapScripts.V2_MarchLaunch')"), 1)
+        for name, script in (
+            (march.ALLIES, "Bread"),
+            (pilot.GERMAN, "Guided_German"),
+            ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
+            (march.HOME, "ModSettingsMarchRelay"),
+            (march.LATE, "ModSettingsMarchRelay"),
+        ):
+            entry = seats.find(f"Instance[@Name='{name}']")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
+        for seat_name in (march.ALLIES, pilot.GERMAN):
+            entry = seats.find(f"Instance[@Name='{seat_name}']")
+            self.assertEqual(
+                entry.findtext("LuaVictoryConditionsScriptName"),
+                r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
+            )
 
     def _assert_ground(self, files):
         base, *targets = ET.fromstring(files[player_front.GROUND])
@@ -526,9 +614,15 @@ class CombinedTrialTest(DailyPair):
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
+            "arras": [2, 2],
+            "chalonsenchampagne": [2, 2],
             "chateauthierry": [0, 2, 3, 2],
+            "chatillonsurmarne": [2, 2],
             "compiegne": [3, 2, 3],
+            "hazebrouck": [3, 2, 2],
             "labuissiere": [3, 2],
+            "lille": [2, 2],
+            "longwy": [2, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
             "peronne": [0, 2, 2, 3],
@@ -538,6 +632,7 @@ class CombinedTrialTest(DailyPair):
             "thionville": [0, 0, 0, 2],
             "verdun": [3, 2, 3, 2],
             "villersbretonneux": [3, 2, 3],
+            "vouziers": [2, 2],
         }
         cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
         parents = {
@@ -565,7 +660,9 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
             slug = {
+                "chalonsenchampagne": "CHALONS_EN_CHAMPAGNE",
                 "chateauthierry": "CHATEAU_THIERRY",
+                "chatillonsurmarne": "CHATILLON_SUR_MARNE",
                 "saintemenehould": "SAINTE_MENEHOULD",
                 "villersbretonneux": "VILLERS_BRETONNEUX",
             }.get(city, city.upper())
@@ -578,6 +675,9 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(len(starts), count)
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
             north = city in {
+                "arras",
+                "chalonsenchampagne",
+                "chatillonsurmarne",
                 "chateauthierry",
                 "meaux",
                 "soissons",
@@ -585,6 +685,7 @@ class CombinedTrialTest(DailyPair):
                 "saintemenehould",
                 "compiegne",
                 "labuissiere",
+                "hazebrouck",
             }
             self.assertEqual(spec["home"][1] > 0, north)
             advance = {"verdun": -22400, "chateauthierry": 19200}.get(city, 22400)
@@ -1355,8 +1456,10 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "offer"
             out.mkdir()
             package.bread_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            game_data.check_lua(out / package.TEST_ROOT, None, None)
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 15)
+            self.assertEqual(len(files), 16)
+            self.assertIn(package.LUA + "V2/Mechanics/luxury.lua", files)
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST bread")
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
@@ -1667,6 +1770,7 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "pair"
             out.mkdir()
             package.amiens_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            game_data.check_lua(out / package.TEST_ROOT, None, None)
             paired = package.readback(out / package.TEST_ROOT)
             exclude = {META, package.ART, package.CONFIG, CSV}
             expected = {k: v for files in (base, intel) for k, v in files.items() if k not in exclude}
@@ -3586,3 +3690,633 @@ class BombersStockTest(unittest.TestCase):
                 ["V2_Bombers.xml"],
             )
             self.assertIn("Data/XML/V2_Bombers.xml", seen)
+
+
+class SpecialistAudioTest(unittest.TestCase):
+    def test_specialist_audio_xml_uses_append_modify_and_exact_mappings(self):
+        root = ET.fromstring(Path("mod", player_front.SPECIALIST_AUDIO).read_bytes())
+        self.assertEqual(root.tag, "ObjectTypeList")
+        specialist_tags = {
+            "COMPANY_Infantry_American_Raider": "ARD",
+            "COMPANY_Infantry_British_Flamethrower": "BFT",
+            "COMPANY_Infantry_British_Raider": "RAI",
+            "COMPANY_Infantry_Canadian_Raider": "CRA",
+            "COMPANY_Infantry_French_Flamethrower": "FFT",
+            "COMPANY_Infantry_French_Raider": "FRD",
+            "COMPANY_Infantry_German_Grenadier": "GGR",
+            "COMPANY_Infantry_German_Stormtrooper": "STM",
+            "COMPANY_Infantry_Indian_Raider": "INR",
+        }
+        expected = {
+            name: [
+                ("Command_Stop", f"TEXT_SFX_{tag}_CONTROL_STOP"),
+                ("Company_Formation_Skirmish", f"TEXT_SFX_{tag}_CONTROL_SKIRMISH"),
+                ("Company_Formation_Column", f"TEXT_SFX_{tag}_CONTROL_COLUMN"),
+            ]
+            for name, tag in specialist_tags.items()
+        }
+        expected["COMPANY_Infantry_Indian"] = [
+            ("Company_Formation_Skirmish", "TEXT_SFX_INI_SKIRMISH"),
+            ("Company_Formation_Column", "TEXT_SFX_INI_COLUMN"),
+            ("Company_Formation_Skirmish_Tier_3", "TEXT_SFX_IUI_SKIRMISH"),
+            ("Company_Formation_Column_Tier_3", "TEXT_SFX_IUI_COLUMN"),
+        ]
+        expected["COMPANY_Tank_British_Whippet"] = [
+            ("Command_Select", "TEXT_SFX_WHP_SELECT"),
+            ("Command_Move", "TEXT_SFX_WHP_MOVE"),
+            ("Command_Attack", "TEXT_SFX_WHP_ATTACK"),
+            ("Command_Move_In_Group", "TEXT_SFX_WHP_MOVE"),
+            ("Command_Attack_In_Group", "TEXT_SFX_WHP_ATTACK"),
+            ("Company_Reinforcement_Placed_2D", "TEXT_SFX_WHP_REINFORCEMENTS"),
+        ]
+        seen = {}
+        for node in root:
+            self.assertEqual(node.tag, "ObjectTypeClass")
+            self.assertEqual(node.attrib.get("Modify"), "")
+            name = node.attrib["Name"]
+            self.assertNotIn(name, seen)
+            (sfx_map,) = node.findall("AudioComponent/SFXMap")
+            self.assertEqual(sfx_map.attrib, {"append": ""})
+            entries = [(e.findtext("key"), e.findtext("value")) for e in sfx_map.findall("entry")]
+            seen[name] = entries
+            self.assertEqual(entries, expected[name])
+        self.assertEqual(set(seen), set(expected))
+
+    @staticmethod
+    def _bellicourt_fixture():
+        bellicourt = {k: b"pin-" + k.encode() for k in bellicourt_grid_test.BASE_FILES}
+        bellicourt[package.CONFIG] = (
+            b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
+            b"<Entry>V2_Fields.xml</Entry>"
+            b"</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+        )
+        bellicourt[package.FIELDS] = (
+            b"<Instances><Instance Name='V2_BELLICOURT_00'>"
+            b"<LuaMapScriptName>lua\\MapScripts\\V2_BELLICOURT_00.lua</LuaMapScriptName>"
+            b"</Instance></Instances>"
+        )
+        bellicourt[package.META] = (
+            b"<GreatWarMods><ModInfo>"
+            b"<Name>The Great War V2</Name>"
+            b"<Description>PRIVATE SMOKE ONLY. Bellicourt.</Description>"
+            b"<Author>V2 project</Author>"
+            b"<VersionHigh>0</VersionHigh>"
+            b"<VersionLow>4</VersionLow>"
+            b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
+            b"</ModInfo></GreatWarMods>"
+        )
+        bellicourt[package.CSV] = "TEXT ID,English\r\n".encode("utf-16")
+        bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
+        return bellicourt
+
+    def test_bellicourt_grid_test_payload_closed_allowlist(self):
+        with daily_workspace() as (rev, _):
+            bellicourt = self._bellicourt_fixture()
+            files = bellicourt_grid_test.payload(rev, bellicourt)
+            self.assertEqual(tuple(sorted(files)), bellicourt_grid_test.EXPECTED_FILES)
+            self.assertEqual(
+                [
+                    e.text
+                    for e in ET.fromstring(files[package.CONFIG]).findall(
+                        "ModConfig/AdditionalObjectStateXMLFiles/Entry"
+                    )
+                ],
+                ["V2_HeldGroundState.xml"],
+            )
+            self.assertEqual(
+                ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
+                r"lua\MapScripts\V2_TESTBellicourtGrid.lua",
+            )
+            meta = ET.fromstring(files[package.META]).find("ModInfo")
+            self.assertEqual(meta.findtext("Name"), "V2_TEST hg-grid")
+            self.assertEqual(meta.findtext("VersionLow"), "1")
+            self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
+            self.assertTrue((meta.findtext("Description") or "").startswith("TEST ONLY. "))
+            bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)
+
+    def test_scars_look_test_payload_and_xml_validation(self):
+        silent_pers = (
+            b"<AI_Personalities>"
+            b"<AIPersonalityTypeClass name='Balanced'>"
+            b"<LuaFilename>lua\\AI\\V2_TESTSilent.lua</LuaFilename>"
+            b"<AvailableInSkirmish>True</AvailableInSkirmish>"
+            b"</AIPersonalityTypeClass>"
+            b"<AIPersonalityTypeClass name='BalancedStrategic'>"
+            b"<LuaFilename>lua\\AI\\TGWStrategicAI.lua</LuaFilename>"
+            b"<AvailableInSkirmish>False</AvailableInSkirmish>"
+            b"</AIPersonalityTypeClass>"
+            b"</AI_Personalities>"
+        )
+        with (
+            daily_workspace() as (rev, _),
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(package, "_personalities", return_value=silent_pers) as pers_mock,
+        ):
+            bellicourt = self._bellicourt_fixture()
+            files = scars_look_test.payload(rev, bellicourt)
+            pers_mock.assert_called_once_with(silent=True)
+            self.assertEqual(tuple(sorted(files)), scars_look_test.EXPECTED_FILES)
+            bellicourt_grid_test.verify_unchanged_base(files, bellicourt, scars_look_test.EXPECTED_FILES)
+            cfg = ET.fromstring(files[package.CONFIG])
+            self.assertEqual(
+                [e.text for e in cfg.findall("ModConfig/AdditionalSurfaceFXXMLFiles/Entry")],
+                ["V2_TESTScarsSurfaceFX.xml"],
+            )
+            self.assertEqual(
+                [e.text for e in cfg.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")],
+                ["V2_TESTScarsEffects.xml", "V2_TESTScarsObjects.xml", "V2_TankArmorSupport.xml"],
+            )
+            self.assertIsNone(cfg.find("ModConfig/AdditionalEffectClassesXMLFiles"))
+            self.assertEqual(
+                ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
+                r"lua\MapScripts\V2_TESTScarsLook.lua",
+            )
+            pers = ET.fromstring(files[player_front.TACTICAL_AI_XML])
+            self.assertEqual(
+                pers.findtext("AIPersonalityTypeClass[@name='Balanced']/LuaFilename"),
+                r"lua\AI\V2_BestAI_Tactical.lua",
+            )
+            self.assertEqual(
+                pers.findtext("AIPersonalityTypeClass[@name='BalancedStrategic']/LuaFilename"),
+                r"lua\AI\TGWStrategicAI.lua",
+            )
+            self.assertEqual(files[player_front.TANK_ARMOR_SUPPORT], stock_fixes.tank_armor_support_xml())
+            self.assertFalse(any("Strategic" in k or "ModSettings" in k or "ott_" in k.lower() for k in files))
+            meta = ET.fromstring(files[package.META]).find("ModInfo")
+            self.assertEqual(meta.findtext("Name"), "V2_TEST scars-look")
+            self.assertEqual(meta.findtext("VersionLow"), "1")
+            self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
+            self.assertEqual(ET.fromstring(files[scars_look_test.EFFECTS_XML]).tag, "ObjectTypeList")
+            # Zero Decoration objects or redundant ModelComponent in the generated XMLs.
+            objs_root = ET.fromstring(files[scars_look_test.OBJECTS_XML])
+            self.assertTrue(all(n.get("Classification") == "Attachment" for n in objs_root))
+            self.assertIsNone(objs_root.find(".//ModelComponent"))
+            root = Path(tmp) / "V2"
+            stage(root, files)
+            game_data.check_xml(root, None)
+            scars_look_test.rehearse_tactical_ai(root, None)
+            # Negative dependency rehearsal: removing V2/Core.lua must fail hard, never silently fall back.
+            (root / (package.LUA + "V2/Core.lua")).unlink()
+            with self.assertRaises(subprocess.CalledProcessError):
+                scars_look_test.rehearse_tactical_ai(root, None)
+
+
+class TankArmorSupportTest(unittest.TestCase):
+    _ARMOR_GEN = "Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator"
+    _WEATHER_GEN = "Universal_Weather_Sight_Reduction_Effect_Generator"
+
+    @staticmethod
+    def _weapon_arc_tuple(entry: ET.Element) -> tuple:
+        fields = (
+            "AbilityType",
+            "FireArcDegrees",
+            "Offset/X",
+            "Offset/Y",
+            "Color/R",
+            "Color/G",
+            "Color/B",
+            "Color/A",
+            "Texture",
+            "DrawInnerOutline",
+            "AlphaBlendedLines",
+        )
+        return tuple((entry.findtext(path) or "").strip() for path in fields)
+
+    def test_tank_armor_support_xml_uses_additive_modify_and_exact_omissions(self):
+        root = ET.fromstring(stock_fixes.tank_armor_support_xml())
+        self.assertEqual(root.tag, "ObjectTypeList")
+        both = [self._ARMOR_GEN, self._WEATHER_GEN]
+        expected = {
+            "Unit_VEH_Tank_American_FT_00": (
+                False,
+                both,
+                (
+                    "Tank_FrenchFT_Attack_Ability",
+                    "360",
+                    "I_FIRINGARC_FADEIN",
+                    "American_Tank_Morale_Bonus_Effect_Generator",
+                ),
+            ),
+            "Unit_VEH_Tank_American_FT_01": (
+                False,
+                both,
+                (
+                    "Tank_FrenchFT_Attack_Ability",
+                    "360",
+                    "I_FIRINGARC_FADEIN",
+                    "American_Tank_Morale_Bonus_Effect_Generator",
+                ),
+            ),
+            "Unit_VEH_Tank_British_MkI_00": (
+                False,
+                None,
+                (
+                    "Tank_British_MkI_Cannon_Attack_Ability",
+                    "270",
+                    "I_FiringArc_FadedEdges",
+                    "British_Tank_Morale_Bonus_Effect_Generator",
+                ),
+            ),
+            "Unit_VEH_Tank_British_MkI_01": (
+                False,
+                None,
+                (
+                    "Tank_British_MkI_Cannon_Attack_Ability",
+                    "270",
+                    "I_FiringArc_FadedEdges",
+                    "British_Tank_Morale_Bonus_Effect_Generator",
+                ),
+            ),
+            "Unit_VEH_Tank_French_Heavy_00": (
+                False,
+                None,
+                (
+                    "Tank_French_Heavy_Tank_Cannon_Attack_Ability",
+                    "360",
+                    "I_FiringArc_FadedEdges",
+                    "French_Tank_Morale_Bonus_Effect_Generator",
+                ),
+            ),
+            "Unit_VEH_Tank_German_Captured_MkIV_01": (
+                True,
+                both,
+                (
+                    "Tank_British_MkIV_Cannon_Attack_Ability",
+                    "270",
+                    "I_FiringArc_FadedEdges",
+                    "German_Tank_Morale_Bonus_Effect_Generator",
+                ),
+            ),
+            "Unit_VEH_Tank_German_FlakpanzerA7V_00": (True, [self._ARMOR_GEN], None),
+            "Unit_VEH_Tank_French_FT_00": (False, None, None),
+            "Unit_VEH_Tank_French_FT_01": (False, None, None),
+        }
+        ft_tanks = {
+            "Unit_VEH_Tank_French_FT_00",
+            "Unit_VEH_Tank_French_FT_01",
+            "Unit_VEH_Tank_American_FT_00",
+            "Unit_VEH_Tank_American_FT_01",
+        }
+        seen = set()
+        for node in root:
+            self.assertEqual(node.tag, "ObjectTypeClass")
+            self.assertEqual(node.attrib.get("Modify"), "")
+            name = node.attrib["Name"]
+            self.assertNotIn(name, seen)
+            seen.add(name)
+            want_aoe, want_gens, want_ring = expected[name]
+            self.assertIsNone(node.find("DamageableComponent"))
+            dbv = node.find("AttributeDirectoryComponent/DynamicBaseValues")
+            if want_aoe:
+                self.assertEqual(dbv.attrib, {"append": ""})
+                self.assertEqual(
+                    [(e.findtext("Key"), e.findtext("Value/OverrideValue")) for e in dbv.findall("Entry")],
+                    [("AreaOfEffectValue1", "0")],
+                )
+            else:
+                self.assertIsNone(dbv)
+            sgs = node.find("EffectSystemComponent/StartingGeneratorSet")
+            if want_gens is not None:
+                self.assertEqual(sgs.attrib, {"append": ""})
+                self.assertEqual([e.text for e in sgs.findall("Entry")], want_gens)
+            else:
+                self.assertIsNone(sgs)
+            sfx = node.findtext("SurfaceFXComponent/SurfaceFXName")
+            self.assertEqual(sfx, "SurfaceFX_Tank_Track_Generic_SM" if name in ft_tanks else None, name)
+            arcs = node.find("SelectComponent/SelectedAbilityFiringArcs")
+            if want_ring is not None:
+                weapon, deg, tex, morale = want_ring
+                self.assertEqual(arcs.attrib, {"network": "client", "overwrite": ""})
+                entries = arcs.findall("Entry")
+                self.assertEqual(len(entries), 2)
+                self.assertEqual(
+                    self._weapon_arc_tuple(entries[0]),
+                    (weapon, deg, "0", "0", "1.0", "0.6", "0.0", "1.0", tex, "false", "true"),
+                )
+                self.assertEqual(entries[1].findtext("EffectType"), morale)
+            else:
+                self.assertIsNone(arcs)
+        self.assertEqual(seen, set(expected))
+
+    @staticmethod
+    def _resolve_tank_generators(objects: dict[str, ET.Element], mod_root: ET.Element) -> dict[str, list[str]]:
+        def resolve_base(name: str) -> list[str]:
+            node = objects[name]
+            var = node.attrib.get("Variant", "")
+            base = resolve_base(var) if var in objects else []
+            sgs = node.find("EffectSystemComponent/StartingGeneratorSet")
+            if sgs is None:
+                return list(base)
+            own = [(e.text or "").strip() for e in sgs]
+            return list(base) + own if "append" in sgs.attrib else own
+
+        resolved = {name: resolve_base(name) for name in objects if name.startswith("Unit_VEH_Tank_")}
+        for mod in mod_root.findall("ObjectTypeClass"):
+            name = mod.attrib["Name"]
+            sgs = mod.find("EffectSystemComponent/StartingGeneratorSet")
+            if name in resolved and sgs is not None:
+                own = [(e.text or "").strip() for e in sgs]
+                resolved[name] = resolved[name] + own if "append" in sgs.attrib else own
+        return resolved
+
+    def test_tank_armor_support_resolved_inheritance_has_exact_single_entries(self):
+        mod_root = ET.fromstring(stock_fixes.tank_armor_support_xml())
+        full_set = f"<Entry>{self._ARMOR_GEN}</Entry><Entry>{self._WEATHER_GEN}</Entry>"
+        synthetic = {
+            "Base_Unit": ET.fromstring('<ObjectTypeClass Name="Base_Unit"/>'),
+            "Unit_VEH_Tank_French_FT_00": ET.fromstring(
+                f'<ObjectTypeClass Name="Unit_VEH_Tank_French_FT_00" Variant="Base_Unit">'
+                f"<EffectSystemComponent><StartingGeneratorSet>{full_set}</StartingGeneratorSet>"
+                f"</EffectSystemComponent><SurfaceFXComponent>"
+                f"<SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                f"</SurfaceFXComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_French_FT_01": ET.fromstring(
+                f'<ObjectTypeClass Name="Unit_VEH_Tank_French_FT_01" Variant="Base_Unit">'
+                f"<EffectSystemComponent><StartingGeneratorSet>{full_set}</StartingGeneratorSet>"
+                f"</EffectSystemComponent><SurfaceFXComponent>"
+                f"<SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                f"</SurfaceFXComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_American_FT_00": ET.fromstring(
+                '<ObjectTypeClass Name="Unit_VEH_Tank_American_FT_00" Variant="Unit_VEH_Tank_French_FT_00">'
+                '<EffectSystemComponent><StartingGeneratorSet overwrite=""/>'
+                "</EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_American_FT_01": ET.fromstring(
+                '<ObjectTypeClass Name="Unit_VEH_Tank_American_FT_01" Variant="Unit_VEH_Tank_French_FT_01">'
+                '<EffectSystemComponent><StartingGeneratorSet overwrite=""/>'
+                "</EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_German_Captured_MkIV_01": ET.fromstring(
+                '<ObjectTypeClass Name="Unit_VEH_Tank_German_Captured_MkIV_01" Variant="Base_Unit">'
+                "<EffectSystemComponent><StartingGeneratorSet/></EffectSystemComponent>"
+                "<SurfaceFXComponent><SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                "</SurfaceFXComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_German_FlakpanzerA7V_00": ET.fromstring(
+                f'<ObjectTypeClass Name="Unit_VEH_Tank_German_FlakpanzerA7V_00" Variant="Base_Unit">'
+                f"<EffectSystemComponent><StartingGeneratorSet><Entry>{self._WEATHER_GEN}</Entry>"
+                f"</StartingGeneratorSet></EffectSystemComponent>"
+                f"<SurfaceFXComponent><SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                f"</SurfaceFXComponent></ObjectTypeClass>"
+            ),
+        }
+        for name, gens in self._resolve_tank_generators(synthetic, mod_root).items():
+            self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
+            self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
+        self._assert_tank_tracks(synthetic, mod_root)
+        stock_units = package.WORK / "game/ModTools/src/xml/Objects/Units"
+        if stock_units.is_dir():
+            stock_objs: dict[str, ET.Element] = {}
+            for xml_path in stock_units.rglob("*.xml"):
+                if "Base_Unit" not in xml_path.name and "Unit_VEH_Tank_" not in xml_path.name:
+                    continue
+                for obj in ET.parse(xml_path).getroot().findall("ObjectTypeClass"):
+                    obj_name = obj.attrib.get("Name", "")
+                    if obj_name == "Base_Unit" or obj_name.startswith("Unit_VEH_Tank_"):
+                        stock_objs[obj_name] = obj
+            resolved = self._resolve_tank_generators(stock_objs, mod_root)
+            self.assertEqual(len(resolved), 17)
+            for name, gens in resolved.items():
+                self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
+                self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
+            self._assert_stock_tank_weapon_arcs(stock_objs, mod_root)
+            self._assert_tank_tracks(stock_objs, mod_root)
+
+    def _assert_tank_tracks(self, stock_objs: dict[str, ET.Element], mod_root: ET.Element):
+        def base_track(name: str) -> str:
+            node = stock_objs[name]
+            sfx = node.findtext("SurfaceFXComponent/SurfaceFXName")
+            if sfx is not None:
+                return sfx.strip()
+            var = node.attrib.get("Variant", "")
+            return base_track(var) if var in stock_objs else ""
+
+        resolved = {name: base_track(name) for name in stock_objs if name.startswith("Unit_VEH_Tank_")}
+        for mod in mod_root.findall("ObjectTypeClass"):
+            name = mod.attrib["Name"]
+            sfx = mod.findtext("SurfaceFXComponent/SurfaceFXName")
+            if name in resolved and sfx is not None:
+                resolved[name] = sfx.strip()
+        ft_tanks = {
+            "Unit_VEH_Tank_French_FT_00",
+            "Unit_VEH_Tank_French_FT_01",
+            "Unit_VEH_Tank_American_FT_00",
+            "Unit_VEH_Tank_American_FT_01",
+        }
+        for name, track in resolved.items():
+            want = "SurfaceFX_Tank_Track_Generic_SM" if name in ft_tanks else "SurfaceFX_Tank_Track_Generic"
+            self.assertEqual(track, want, name)
+
+    def _assert_stock_tank_weapon_arcs(self, stock_objs: dict[str, ET.Element], mod_root: ET.Element):
+        def stock_weapon_arc(name: str) -> ET.Element:
+            node = stock_objs[name]
+            arcs = node.find("SelectComponent/SelectedAbilityFiringArcs")
+            if arcs is not None:
+                return arcs.findall("Entry")[0]
+            return stock_weapon_arc(node.attrib["Variant"])
+
+        for mod in mod_root.findall("ObjectTypeClass"):
+            arcs = mod.find("SelectComponent/SelectedAbilityFiringArcs")
+            if arcs is not None:
+                name = mod.attrib["Name"]
+                self.assertEqual(
+                    self._weapon_arc_tuple(arcs.findall("Entry")[0]),
+                    self._weapon_arc_tuple(stock_weapon_arc(name)),
+                    name,
+                )
+
+
+class UnitOmissionsTest(unittest.TestCase):
+    _AMMO_AURA = "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator"
+    _SPURS = tuple(f"Trench_Spur_AmmoDump_German{s}" for s in ("", "_01", "_02", "_03", "_04", "_05"))
+    _AA_ALLIES = (
+        "Turret_AntiAir_British_Brush_Proxy",
+        "Turret_AntiAir_American_Brush_Proxy",
+        "Turret_AntiAir_French_Brush_Proxy",
+    )
+    _MORTARS_ALLIES = tuple(
+        f"Turret_Mortar_Concrete_{n}"
+        for n in ("Allies", "American", "Australian", "Belgian", "Canadian", "French", "Indian")
+    )
+
+    @staticmethod
+    def _arc_keys(arcs: ET.Element | None) -> list[tuple[str, str]]:
+        if arcs is None:
+            return []
+        return [
+            ("EffectType", (e.findtext("EffectType") or "").strip())
+            if e.find("EffectType") is not None
+            else ("AbilityType", (e.findtext("AbilityType") or "").strip())
+            for e in arcs.findall("Entry")
+        ]
+
+    def test_unit_omissions_xml_uses_additive_modify_and_exact_fixes(self):
+        root = ET.fromstring(stock_fixes.unit_omissions_xml())
+        self.assertEqual(root.tag, "ObjectTypeList")
+        self.assertEqual(root.findall("EffectGeneratorTypeClass"), [])
+        self.assertEqual(root.findall("EffectTypeClass"), [])
+        objs = {n.attrib["Name"]: n for n in root.findall("ObjectTypeClass")}
+        for node in objs.values():
+            self.assertEqual(node.attrib.get("Modify"), "")
+            self.assertIsNone(node.find("DamageableComponent"))
+        mortar_want = [
+            ("AbilityType", "Mortar_Concrete_Attack_Ability"),
+            ("AbilityType", "Mortar_Min_Range_Dummy_Attack_Ability"),
+        ]
+        expected_arcs = {
+            "Structure_AmmoDump_British_Brush_Proxy": [("EffectType", self._AMMO_AURA)],
+            "Structure_AmmoDump_German": [("EffectType", self._AMMO_AURA)],
+            "Structure_AmmoDump_German_Brush_Proxy": [("EffectType", self._AMMO_AURA)],
+            **{name: [("EffectType", self._AMMO_AURA)] for name in self._SPURS},
+            **{name: [("AbilityType", "AA_Turret_Attack_Ability")] for name in self._AA_ALLIES},
+            "Turret_AntiAir_German_Brush_Proxy": [("AbilityType", "German_AA_Nest_Attack_Ability")],
+            **{
+                name: mortar_want
+                for name in (
+                    *self._MORTARS_ALLIES,
+                    "Turret_Mortar_Concrete_German",
+                    "Turret_Mortar_Concrete_German_Brush_Proxy",
+                )
+            },
+        }
+        expected_props = {
+            "COMPANY_Aircraft_German": ["AirPatrolCompany"],
+            "COMPANY_Infantry_German_Elite": ["Veteran"],
+            "COMPANY_Infantry_Jaeger_Elite": ["Veteran"],
+        }
+        corpses = {f"Corpse_INF_Jaeger_Elite_{i}": f"Death_Jaeger_INF{i}.ALO" for i in ("00", "01", "02")}
+        self.assertEqual(set(objs), set(expected_arcs) | set(expected_props) | set(corpses))
+        for spur in self._SPURS:
+            self.assertEqual(
+                objs[spur].findtext("EncyclopediaComponent/CompanyReferenceType"),
+                "Structure_AmmoDump_German_Brush_Proxy",
+                spur,
+            )
+        for name, want in expected_arcs.items():
+            arcs = objs[name].find("SelectComponent/SelectedAbilityFiringArcs")
+            self.assertEqual(arcs.attrib, {"network": "client", "overwrite": ""})
+            self.assertEqual(self._arc_keys(arcs), want, name)
+        for name, want in expected_props.items():
+            props = objs[name].find("ObjectStateComponent/DefaultProperties")
+            self.assertEqual(props.attrib, {"append": ""})
+            self.assertEqual([e.text for e in props.findall("Entry")], want, name)
+        for name, asset in corpses.items():
+            self.assertEqual(objs[name].findtext("ActorAnimationComponent/AssetName"), asset, name)
+
+    @classmethod
+    def _resolve_variant_before_modify(
+        cls, stock_objs: dict[str, ET.Element], mod_root: ET.Element
+    ) -> dict[str, tuple[list[tuple[str, str]], str]]:
+        # Engine resolves Variant= inheritance before applying Modify="" patches.
+        def base_state(name: str) -> tuple[list[tuple[str, str]], str]:
+            node = stock_objs[name]
+            var = node.attrib.get("Variant", "")
+            base_arcs, base_ref = base_state(var) if var in stock_objs else ([], "")
+            arcs = node.find("SelectComponent/SelectedAbilityFiringArcs")
+            ref = node.findtext("EncyclopediaComponent/CompanyReferenceType")
+            return (
+                cls._arc_keys(arcs) if arcs is not None else base_arcs,
+                ref.strip() if ref is not None else base_ref,
+            )
+
+        resolved = {name: base_state(name) for name in stock_objs}
+        for mod in mod_root.findall("ObjectTypeClass"):
+            name = mod.attrib["Name"]
+            if name not in resolved:
+                continue
+            cur_arcs, cur_ref = resolved[name]
+            arcs = mod.find("SelectComponent/SelectedAbilityFiringArcs")
+            ref = mod.findtext("EncyclopediaComponent/CompanyReferenceType")
+            resolved[name] = (
+                cls._arc_keys(arcs) if arcs is not None else cur_arcs,
+                ref.strip() if ref is not None else cur_ref,
+            )
+        return resolved
+
+    def test_unit_omissions_variant_before_modify_covers_all_derived_targets(self):
+        mod_root = ET.fromstring(stock_fixes.unit_omissions_xml())
+        synthetic = {
+            "Trench_Spur_AmmoDump_German": ET.fromstring(
+                '<ObjectTypeClass Name="Trench_Spur_AmmoDump_German">'
+                "<EncyclopediaComponent>"
+                "<CompanyReferenceType>Turret_AntiAir_German_Brush_Proxy</CompanyReferenceType>"
+                "</EncyclopediaComponent>"
+                '<SelectComponent><SelectedAbilityFiringArcs network="client">'
+                "<Entry><EffectType>German_Tank_Morale_Bonus_Effect_Generator</EffectType></Entry>"
+                "</SelectedAbilityFiringArcs></SelectComponent>"
+                "</ObjectTypeClass>"
+            ),
+            **{
+                f"Trench_Spur_AmmoDump_German_0{i}": ET.fromstring(
+                    f'<ObjectTypeClass Name="Trench_Spur_AmmoDump_German_0{i}" Variant="Trench_Spur_AmmoDump_German"/>'
+                )
+                for i in range(1, 6)
+            },
+            "Turret_AntiAir_British_Brush_Proxy": ET.fromstring(
+                '<ObjectTypeClass Name="Turret_AntiAir_British_Brush_Proxy">'
+                '<SelectComponent><SelectedAbilityFiringArcs network="client">'
+                "<Entry><AbilityType>German_Machinegun_Nest_Attack_Ability</AbilityType></Entry>"
+                "</SelectedAbilityFiringArcs></SelectComponent>"
+                "</ObjectTypeClass>"
+            ),
+            "Turret_AntiAir_American_Brush_Proxy": ET.fromstring(
+                '<ObjectTypeClass Name="Turret_AntiAir_American_Brush_Proxy" '
+                'Variant="Turret_AntiAir_British_Brush_Proxy"/>'
+            ),
+            "Turret_AntiAir_French_Brush_Proxy": ET.fromstring(
+                '<ObjectTypeClass Name="Turret_AntiAir_French_Brush_Proxy" '
+                'Variant="Turret_AntiAir_British_Brush_Proxy"/>'
+            ),
+            "Turret_Mortar_Concrete_Allies": ET.fromstring(
+                '<ObjectTypeClass Name="Turret_Mortar_Concrete_Allies">'
+                '<SelectComponent><SelectedAbilityFiringArcs network="client">'
+                "<Entry><AbilityType>Mortar_British_Heavy_Attack_Ability</AbilityType></Entry>"
+                "</SelectedAbilityFiringArcs></SelectComponent>"
+                "</ObjectTypeClass>"
+            ),
+            **{
+                name: ET.fromstring(f'<ObjectTypeClass Name="{name}" Variant="Turret_Mortar_Concrete_Allies"/>')
+                for name in self._MORTARS_ALLIES[1:]
+            },
+        }
+        mortar_want = [
+            ("AbilityType", "Mortar_Concrete_Attack_Ability"),
+            ("AbilityType", "Mortar_Min_Range_Dummy_Attack_Ability"),
+        ]
+        datasets = [synthetic]
+        stock_proto = package.WORK / "game/ModTools/src/xml/Objects/Prototype_Test"
+        if stock_proto.is_dir():
+            datasets.append(
+                {
+                    obj.attrib["Name"]: obj
+                    for xml_path in stock_proto.rglob("*.xml")
+                    for obj in ET.parse(xml_path).getroot().findall("ObjectTypeClass")
+                    if obj.attrib.get("Name")
+                }
+            )
+        for dataset in datasets:
+            resolved = self._resolve_variant_before_modify(dataset, mod_root)
+            for spur in self._SPURS:
+                self.assertEqual(
+                    resolved[spur],
+                    ([("EffectType", self._AMMO_AURA)], "Structure_AmmoDump_German_Brush_Proxy"),
+                    spur,
+                )
+            for aa in self._AA_ALLIES:
+                self.assertEqual(resolved[aa][0], [("AbilityType", "AA_Turret_Attack_Ability")], aa)
+            for mortar in self._MORTARS_ALLIES:
+                self.assertEqual(resolved[mortar][0], mortar_want, mortar)
+
+    def test_generated_stock_fixes_pass_game_data_check_xml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xml_dir = root / "Data/XML"
+            xml_dir.mkdir(parents=True)
+            (xml_dir / "V2_TankArmorSupport.xml").write_bytes(stock_fixes.tank_armor_support_xml())
+            (xml_dir / "V2_UnitOmissions.xml").write_bytes(stock_fixes.unit_omissions_xml())
+            self.assertGreater(game_data.check_xml(root, None), 0)
+            stock = package.WORK / "game/ModTools/src"
+            if stock.is_dir():
+                self.assertGreater(game_data.check_xml(root, stock), 0)

@@ -16,6 +16,7 @@ local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
 local SitingData, SitingRule, SitingAdapter
+local UnitTraitsData, UnitTraits
 local CheatsBridge
 local deps_ok = stock_ok
 
@@ -61,6 +62,45 @@ local function load_siting_modules()
     end
 end
 
+local function load_personas_modules()
+    PersonasData = load_optional_dep(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = load_optional_dep(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
+end
+
+local function load_unit_traits_modules()
+    UnitTraitsData = load_optional_dep(function()
+        return require('V2.Mechanics.unit_traitsData')
+    end)
+    UnitTraits = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_UnitTraits')
+    end)
+    if UnitTraitsData and UnitTraits and type(UnitTraits.set_config) == 'function' then
+        UnitTraits.set_config(UnitTraitsData)
+        if Defense and type(Defense.set_unit_traits) == 'function' then
+            Defense.set_unit_traits(UnitTraits)
+        end
+        if AttackAdapter and type(AttackAdapter.set_unit_traits) == 'function' then
+            AttackAdapter.set_unit_traits(UnitTraits)
+        end
+    else
+        UnitTraitsData, UnitTraits = nil, nil
+    end
+end
+
 local function load_modules()
     Core = load_dep(function()
         return require('V2.Core')
@@ -95,23 +135,9 @@ local function load_modules()
     if not (AttackData and AttackRule and AttackAdapter) then
         AttackData, AttackRule, AttackAdapter = nil, nil, nil
     end
-    PersonasData = load_optional_dep(function()
-        return require('V2.Mechanics.general_personasData')
-    end)
-    PersonasRule = load_optional_dep(function()
-        return require('V2.Mechanics.general_personas')
-    end)
-    if
-        not (
-            PersonasData
-            and PersonasRule
-            and type(PersonasRule.valid_personas) == 'function'
-            and PersonasRule.valid_personas(PersonasData)
-        )
-    then
-        PersonasData, PersonasRule = nil, nil
-    end
+    load_personas_modules()
     load_siting_modules()
+    load_unit_traits_modules()
     CheatsBridge = load_optional_dep(function()
         return require('ModSettings.AICheatsBridge')
     end)
@@ -149,6 +175,9 @@ local HOST = {
     AttackAdapter = AttackAdapter,
     PersonasData = PersonasData,
     PersonasRule = PersonasRule,
+    UnitTraitsData = UnitTraitsData,
+    UnitTraits = UnitTraits,
+    trait_cache = {},
     CheatsBridge = CheatsBridge,
     cheats = {},
     cheats_data = nil,
@@ -170,19 +199,27 @@ local HOST = {
     orig_offense_init = nil,
     orig_offense_director = nil,
     orig_scout_check = nil,
+    orig_reinforcements_available = nil,
+    orig_offense_attack = nil,
     orig_coordinate_attackers = nil,
+    pruned_def_allocs = {},
     orig_defense_init = nil,
     orig_spawn_defenders = nil,
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
     orig_request_artillery = nil,
+    orig_sort_artillery_targets = nil,
     defense_mgr = nil,
     defense_update_timer = nil,
     in_burst_spawn = false,
     burst_extra_companies = nil,
     dmg_signal_handles = {},
 }
+
+if HOST.UnitTraits and type(HOST.UnitTraits.set_cache) == 'function' then
+    HOST.UnitTraits.set_cache(HOST.trait_cache)
+end
 
 -- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
 local SETTLE_TICKS = 2
@@ -408,18 +445,29 @@ local function select_persona()
     return HOST.Commander.get_persona(HOST.CommanderData, st and st.persona_id)
 end
 
+local function attach_runtime_ctx(ctx)
+    ctx.traits = HOST.UnitTraits
+    ctx.trait_cache = HOST.trait_cache
+    if type(HOST.witness) == 'table' and type(HOST.witness.trait_overrides) == 'table' then
+        ctx.trait_overrides = HOST.witness.trait_overrides
+    end
+    if type(HOST.witness) == 'table' and type(HOST.witness.trait_stats) == 'table' then
+        ctx.trait_stats = HOST.witness.trait_stats
+    end
+    if HOST.cheats.free_vision == true then
+        ctx.free_vision = true
+    end
+    return ctx
+end
+
 local function build_ctx()
-    local ctx = {
+    return attach_runtime_ctx({
         game = PGGame,
         server = PGServer,
         misc = Misc,
         data = AIData,
         spawn_attempted = false,
-    }
-    if HOST.cheats.free_vision == true then
-        ctx.free_vision = true
-    end
-    return ctx
+    })
 end
 
 local function is_live_battle()
@@ -617,6 +665,8 @@ function V2_BestAI_Rollback()
     restore_field(OffenseManager, 'Init', HOST.orig_offense_init)
     restore_field(OffenseManager, 'Director', HOST.orig_offense_director)
     restore_field(OffenseManager, 'ScoutCheck', HOST.orig_scout_check)
+    restore_field(OffenseManager, 'ReinforcementsAvailable', HOST.orig_reinforcements_available)
+    restore_field(OffenseManager, 'Attack', HOST.orig_offense_attack)
     restore_field(OffenseManager, 'CoordinateAttackers', HOST.orig_coordinate_attackers)
     restore_field(DefenseManager, 'Init', HOST.orig_defense_init)
     restore_field(DefenseManager, 'SpawnDefenders', HOST.orig_spawn_defenders)
@@ -624,12 +674,50 @@ function V2_BestAI_Rollback()
     restore_field(DefenseManager, 'AllocateTrenches', HOST.orig_allocate_trenches)
     restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
     restore_field(AbilityManager, 'RequestArtillery', HOST.orig_request_artillery)
+    restore_field(AbilityManager, 'SortArtilleryTargets', HOST.orig_sort_artillery_targets)
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
+    end
+    if HOST.UnitTraits and type(HOST.UnitTraits.clear_registered_traits) == 'function' then
+        HOST.UnitTraits.clear_registered_traits()
+    end
+    if HOST.UnitTraits and type(HOST.UnitTraits.clear_startup_hooks) == 'function' then
+        HOST.UnitTraits.clear_startup_hooks()
+    end
+    HOST.trait_cache = {}
+    if HOST.UnitTraits and type(HOST.UnitTraits.set_cache) == 'function' then
+        HOST.UnitTraits.set_cache(HOST.trait_cache)
     end
     HOST.company_refs = {}
     HOST.ground_bits = nil
     HOST.held_ground = nil
+    HOST.pruned_def_allocs = {}
+end
+
+local function reset_trait_cache()
+    HOST.trait_cache = {}
+    if HOST.UnitTraits and type(HOST.UnitTraits.set_cache) == 'function' then
+        HOST.UnitTraits.set_cache(HOST.trait_cache)
+    end
+end
+
+local function sync_unit_traits_runtime()
+    if HOST.UnitTraits == nil then
+        return
+    end
+    if type(HOST.UnitTraits.set_cache) == 'function' then
+        HOST.UnitTraits.set_cache(HOST.trait_cache)
+    end
+    if type(HOST.UnitTraits.run_startup_hooks) == 'function' then
+        local ran =
+            HOST.UnitTraits.run_startup_hooks(PGGame, type(ModCompanyData) == 'table' and ModCompanyData or nil)
+        if ran > 0 then
+            reset_trait_cache()
+        end
+    end
+    if type(HOST.UnitTraits.sync_tracked_types) == 'function' then
+        HOST.UnitTraits.sync_tracked_types(AIData)
+    end
 end
 
 ---Return zero to disable stock PreBattleManager free Supply supplements.
@@ -646,6 +734,7 @@ function V2_BestAI_LoadGameplayData(data_name)
         return
     end
     HOST.Fortify.zero_supplements(AIData)
+    sync_unit_traits_runtime()
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
@@ -797,6 +886,9 @@ function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
     if s.disabled or not is_normal_battle() then
         local orig_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return orig_res
+    end
+    if HOST.Defense and type(HOST.Defense.fix_vickers_nationality) == 'function' then
+        HOST.Defense.fix_vickers_nationality(self)
     end
     -- Apply tactical cheats BEFORE fortification spending so battle_supply_delta scales full starting Supply.
     local eff_supply = apply_prebattle_supply_cheat(s, player, supply)
@@ -971,6 +1063,7 @@ local function activate_mode()
     local persona = select_persona()
     assert(persona ~= nil, 'persona selection failed')
     HOST.Fortify.zero_supplements(AIData)
+    sync_unit_traits_runtime()
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
@@ -1008,6 +1101,17 @@ end
 function V2_BestAI_OffenseInit(self, player, gd)
     local res = HOST.orig_offense_init(self, player, gd)
     if not ensure_state().disabled then
+        if
+            is_normal_battle()
+            and type(self) == 'table'
+            and type(self.MoraleByDifficulty) == 'table'
+            and self.MoraleByDifficulty[11] == nil
+            and self.MoraleByDifficulty[10] ~= nil
+        then
+            -- Fix stock OffenseManager.lua:59-70 & :211-213: slider 100 indexes [11], which
+            -- was nil and fell back to 0.10 instead of staying at [10] (0.40).
+            self.MoraleByDifficulty[11] = self.MoraleByDifficulty[10]
+        end
         local ok = pcall(activate_mode)
         if not ok then
             V2_BestAI_Rollback()
@@ -1018,29 +1122,89 @@ function V2_BestAI_OffenseInit(self, player, gd)
 end
 
 ---Switch off stock OffenseManager:Director in attack mode while V2 owns attack planning.
----Automatically falls back to stock on V2 error, missing snapshot, Historical, or Tutorial battles.
----@param self table
+---On normal Defence (and Attack fallback), guards stock `OffenseManager.lua:463` (`targets[1]` sum bug).
+---Preserves Historical Battles and Tutorials untouched and falls back to stock on V2 rollback.
+---@param data table?
 ---@param ... any
 ---@return any
-function V2_BestAI_OffenseDirector(self, ...)
+function V2_BestAI_OffenseDirector(data, ...)
     if v2_attack_active() then
         return nil
     end
-    return HOST.orig_offense_director(self, ...)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.run_director_with_rush_fix) == 'function'
+    then
+        return HOST.Defense.run_director_with_rush_fix(PGGame, data, HOST.orig_offense_director)
+    end
+    return HOST.orig_offense_director(data, ...)
+end
+
+---Budget affordable infantry/stormtrooper reinforcements per company (cheapest first, skipping 0 rows).
+---Fixes stock `OffenseManager.lua:954-970` on normal Defence and Attack fallback; Historical/Tutorial stay stock.
+---@param self table
+---@param currency number?
+---@return integer
+function V2_BestAI_ReinforcementsAvailable(self, currency)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.reinforcements_available) == 'function'
+        and type(self) == 'table'
+    then
+        return HOST.Defense.reinforcements_available(self.GameplayData, currency)
+    end
+    return HOST.orig_reinforcements_available(self, currency)
 end
 
 ---Switch off stock OffenseManager:ScoutCheck on defence (and on attack while V2 owns recon).
----Preserves Historical Battles and Tutorials untouched and falls back to stock on V2 error.
+---On Attack fallback, requires actual order dispatch before marking targets scouted (`OffenseManager.lua:910-952`).
+---Preserves Historical Battles and Tutorials untouched and falls back to stock on V2 rollback.
 ---@param self table
 ---@param ... any
 ---@return any
 function V2_BestAI_ScoutCheck(self, ...)
     local s = ensure_state()
-    if not s.disabled and is_normal_battle() and (s.mode == 'defend' or v2_attack_active()) then
-        notify_witness('on_scout_suppressed', s.mode)
-        return nil
+    if not s.disabled and is_normal_battle() then
+        if s.mode == 'defend' or v2_attack_active() then
+            notify_witness('on_scout_suppressed', s.mode)
+            return nil
+        end
+        if s.attack_fallback and HOST.Defense and type(HOST.Defense.run_fallback_scout_check) == 'function' then
+            local reinforcements = ...
+            HOST.Defense.run_fallback_scout_check(self, reinforcements, HOST.orig_scout_check)
+            return nil
+        end
     end
     return HOST.orig_scout_check(self, ...)
+end
+
+---Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1265` (unset global `player` == nil
+---in `Get_Nearest_Passable_Point` on long deviation approaches). Historical/Tutorial stay stock.
+---@param self table
+---@param attack_data table?
+---@return any
+function V2_BestAI_OffenseAttack(self, attack_data)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.run_offense_attack_with_deviation_fix) == 'function'
+    then
+        return HOST.Defense.run_offense_attack_with_deviation_fix(
+            PGGame,
+            self,
+            attack_data,
+            HOST.orig_offense_attack
+        )
+    end
+    return HOST.orig_offense_attack(self, attack_data)
 end
 
 local function collect_allocated_ids(companies)
@@ -1195,6 +1359,15 @@ function V2_BestAI_DefenseInit(self, player, gd, ai_alloc)
     return res
 end
 
+local function should_sync_def_allocs(self, s)
+    return not s.disabled
+        and is_normal_battle()
+        and type(self) == 'table'
+        and self.GamePhaseStarted == true
+        and HOST.Defense ~= nil
+        and type(HOST.Defense.sync_defensive_allocations) == 'function'
+end
+
 ---Wrap `self:`-dispatched DefenseManager:SpawnDefenders to spawn a 2-company burst during live
 ---battle when `fast_reinforce` is enabled, without re-entering stock DefenseUpdate or leaking
 ---additional `Companies:NewList` global signals.
@@ -1204,7 +1377,15 @@ end
 ---@param manual_target any
 ---@return table?
 function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_target)
+    local s = ensure_state()
+    local sync_alloc = should_sync_def_allocs(self, s)
+    if sync_alloc then
+        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs, self.AIAllocation)
+    end
     local first = HOST.orig_spawn_defenders(self, space_available, composition, manual_target)
+    if sync_alloc then
+        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs, self.AIAllocation)
+    end
     if
         HOST.in_burst_spawn
         or space_available ~= 1
@@ -1342,6 +1523,34 @@ function V2_BestAI_RequestArtillery(self, data, ...)
     return HOST.orig_request_artillery(self, data, ...)
 end
 
+---Wrap stock AbilityManager:SortArtilleryTargets to include the two omitted DEMOLITION wire shapes
+---(`GRID_PLACE_RAZORWIRE_02` and `GRID_PLACE_BARBWIRE_03`, stock AbilityManager.lua:373-381).
+---@param self table
+---@param targets table?
+---@param style string?
+---@param distance number?
+---@return table
+function V2_BestAI_SortArtilleryTargets(self, targets, style, distance)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and style == 'DEMOLITION'
+        and HOST.Defense
+        and type(HOST.Defense.sort_demolition_artillery_targets) == 'function'
+    then
+        return HOST.Defense.sort_demolition_artillery_targets(
+            PGGame,
+            Misc,
+            self,
+            targets,
+            distance,
+            HOST.orig_sort_artillery_targets
+        )
+    end
+    return HOST.orig_sort_artillery_targets(self, targets, style, distance)
+end
+
 local function resolve_defense_targets(ctx, st, bleeding_sectors)
     if st.yielded == true then
         local target_obj, tx, ty =
@@ -1388,7 +1597,7 @@ local function apply_defense_decision(ctx, s, st, target_obj, tx, ty, rear)
 end
 
 local function build_attack_ctx(s)
-    local ctx = {
+    return attach_runtime_ctx({
         game = PGGame,
         server = PGServer,
         misc = Misc,
@@ -1400,11 +1609,7 @@ local function build_attack_ctx(s)
         scouted_ids = s.scouted_ids,
         suppressed_ids = s.suppressed_ids,
         failed_fire_ids = s.failed_fire_ids,
-    }
-    if HOST.cheats.free_vision == true then
-        ctx.free_vision = true
-    end
-    return ctx
+    })
 end
 
 local function combine_wave_units(forces)
@@ -1476,13 +1681,42 @@ local function effective_wave_cap(base_cap)
     return base_cap
 end
 
-local function dispatch_wave_order(ctx, s, next_st, forces, order)
+local function axis_has_wire(enemies, ax, ay)
+    if type(enemies) ~= 'table' or type(ax) ~= 'number' or type(ay) ~= 'number' then
+        return false
+    end
+    local classify = HOST.AttackRule and HOST.AttackRule.classify_object or nil
+    local r2 = 3600 * 3600
+    for i = 1, #enemies do
+        local e = enemies[i]
+        local kind = e.kind
+        if kind == nil and classify and type(e.type_name) == 'string' then
+            kind = classify(e.type_name)
+        end
+        if kind == 'WIRE' and e.destroyed ~= true and type(e.x) == 'number' and type(e.y) == 'number' then
+            local dx, dy = e.x - ax, e.y - ay
+            if dx * dx + dy * dy <= r2 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function dispatch_wave_order(ctx, s, next_st, forces, order, enemies)
     -- Refresh CLOSING_WAVE every 2 ticks (4 s) so advancing infantry switch to Attack promptly on contact.
     if wave_throttle_skip(s, order) then
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
-    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y, kind = next_st.axis_kind }
+    local axis = {
+        id = next_st.axis_id,
+        x = next_st.axis_x,
+        y = next_st.axis_y,
+        kind = next_st.axis_kind,
+        has_wire = axis_has_wire(enemies, next_st.axis_x, next_st.axis_y),
+        smoked = (s.attack_ticks or 0) < (s.smoke_until_tick or 0),
+    }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = effective_wave_cap(next_st.wave_cap or HOST.AttackData.max_wave_size)
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
@@ -1528,18 +1762,18 @@ local function execute_call_off_order(ctx, s, prev_active_ids, forces, hold_tick
     return { order = 'CALL_OFF_HOLD', executed = true, called_off = true, pulled = pulled }
 end
 
-local function execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
+local function execute_fire_support_order(ctx, s, next_st, forces, bats, tgt, enemies)
     local spec = HOST.AttackData.fire_support[next_st.last_support]
     local bat = HOST.AttackAdapter.select_battery_for_support(bats, next_st.last_support)
     local ok = HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, tgt)
     record_fire_outcome(s, tgt.id, ok, next_st.last_support)
     if next_st.wave_launched == true then
-        dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE', enemies)
     end
     return { order = 'FIRE_SUPPORT', executed = ok, support = next_st.last_support }
 end
 
-local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
+local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids, enemies)
     -- Filter shattered (<25%) infantry before HQ scramble so SCRAMBLE_HQ always picks a healthy company.
     HOST.AttackAdapter.retreat_shattered_infantry(ctx, forces, HOST.AttackData.wounded_retreat_hp_frac or 0.25)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
@@ -1569,14 +1803,14 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
         end
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'FIRE_SUPPORT' then
-        return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
+        return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt, enemies)
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
-        local res = dispatch_wave_order(ctx, s, next_st, forces, order)
+        local res = dispatch_wave_order(ctx, s, next_st, forces, order, enemies)
         res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
         return res
     elseif order == 'WAVE_ARRIVED' then
         -- Keep pressing into contact after arrival so wave companies engage defenders instead of stalling.
-        local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE', enemies)
         res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
         res.order = order
         res.arrived = true
@@ -1939,7 +2173,7 @@ local function run_attack_tick_body()
         s.last_axis_x, s.last_axis_y = next_st.axis_x, next_st.axis_y
     end
     handle_axis_transition(ctx, s, prev_axis_id, next_st)
-    local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
+    local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids, enemies)
     if HOST.witness ~= nil then
         payload.polled_hp = s.company_hp
         payload.polled_peak_hp = s.company_peak_hp
@@ -2027,6 +2261,22 @@ function V2_BestAI_DefenseTick()
     end
 end
 
+local function install_ability_hooks()
+    if type(AbilityManager) ~= 'table' then
+        return
+    end
+    HOST.orig_launch_air = AbilityManager.LaunchAirMission
+    AbilityManager.LaunchAirMission = V2_BestAI_LaunchAirMission
+    if type(AbilityManager.RequestArtillery) == 'function' then
+        HOST.orig_request_artillery = AbilityManager.RequestArtillery
+        AbilityManager.RequestArtillery = V2_BestAI_RequestArtillery
+    end
+    if type(AbilityManager.SortArtilleryTargets) == 'function' then
+        HOST.orig_sort_artillery_targets = AbilityManager.SortArtilleryTargets
+        AbilityManager.SortArtilleryTargets = V2_BestAI_SortArtilleryTargets
+    end
+end
+
 local function install_hooks()
     if ensure_state().disabled then
         return
@@ -2050,6 +2300,14 @@ local function install_hooks()
             HOST.orig_scout_check = OffenseManager.ScoutCheck
             OffenseManager.ScoutCheck = V2_BestAI_ScoutCheck
         end
+        if type(OffenseManager.ReinforcementsAvailable) == 'function' then
+            HOST.orig_reinforcements_available = OffenseManager.ReinforcementsAvailable
+            OffenseManager.ReinforcementsAvailable = V2_BestAI_ReinforcementsAvailable
+        end
+        if type(OffenseManager.Attack) == 'function' then
+            HOST.orig_offense_attack = OffenseManager.Attack
+            OffenseManager.Attack = V2_BestAI_OffenseAttack
+        end
         if type(OffenseManager.CoordinateAttackers) == 'function' then
             HOST.orig_coordinate_attackers = OffenseManager.CoordinateAttackers
             OffenseManager.CoordinateAttackers = V2_BestAI_CoordinateAttackers
@@ -2071,14 +2329,7 @@ local function install_hooks()
             DefenseManager.AllocateTrenches = V2_BestAI_AllocateTrenches
         end
     end
-    if type(AbilityManager) == 'table' then
-        HOST.orig_launch_air = AbilityManager.LaunchAirMission
-        AbilityManager.LaunchAirMission = V2_BestAI_LaunchAirMission
-        if type(AbilityManager.RequestArtillery) == 'function' then
-            HOST.orig_request_artillery = AbilityManager.RequestArtillery
-            AbilityManager.RequestArtillery = V2_BestAI_RequestArtillery
-        end
-    end
+    install_ability_hooks()
 end
 
 local function attach_cheat_witness_hooks(witness)
@@ -2174,6 +2425,33 @@ function V2_SetHeldGroundContext(ctx)
         blocked_regions = normalize_hg_regions(ctx.blocked_regions),
     }
     return true
+end
+
+---Register custom unit capability rows for third-party mods (safe validation; malformed entries ignored).
+---Stored in volatile module registry (never inside `V2/Store`), resetting the per-battle capability cache.
+---@param entries table<string, table>
+---@return integer
+function V2_RegisterUnitTraits(entries)
+    if HOST.UnitTraits == nil or type(HOST.UnitTraits.register_traits) ~= 'function' then
+        return 0
+    end
+    reset_trait_cache()
+    local added = HOST.UnitTraits.register_traits(entries)
+    if added > 0 and type(HOST.UnitTraits.sync_tracked_types) == 'function' and type(AIData) == 'table' then
+        HOST.UnitTraits.sync_tracked_types(AIData)
+    end
+    return added
+end
+
+---Register a third-party mod startup hook `fn(UnitTraits, PGGame, ModCompanyData)` run after
+---`LoadGameplayData` and on tactical mode activation before `sync_tracked_types(AIData)`.
+---@param fn fun(traits: table, game: table, mod_company_data: table?)
+---@return boolean
+function V2_RegisterUnitTraitsHook(fn)
+    if HOST.UnitTraits == nil or type(HOST.UnitTraits.register_startup_hook) ~= 'function' then
+        return false
+    end
+    return HOST.UnitTraits.register_startup_hook(fn)
 end
 
 ---Expose current volatile Held Ground context (or `nil` when inactive) for tests and diagnostics.

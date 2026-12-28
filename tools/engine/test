@@ -5,7 +5,7 @@ source tools/engine/common.sh
 prepare "$1"
 prod=$scratch/production
 tools/engine/build "$prod"
-git archive "$revision" -- engine/tests | tar -xf - -C "$scratch"
+git archive "$revision" -- engine/tests engine/examples | tar -xf - -C "$scratch"
 cd "$scratch"
 compile tests/fake
 "${zig[@]}" rc -- engine/tests/fake.rc fake.res
@@ -401,10 +401,11 @@ check_step4_case() (
         grep -q 'event=df_set_health dry_run=1 obj_id=10 ' "${files[0]}" || fail "$name: hp dry_run"
         grep -q 'event=df_remove dry_run=1 obj_id=10$' "${files[0]}" || fail "$name: remove dry_run"
         grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
-        grep -q 'event=df_veto_add dry_run=1 idx=0 x=100 y=200 r=150 count=1$' "${files[0]}" || fail "$name: veto add dry_run"
-        grep -q 'event=df_work_veto action=sell refused=0 dry_run=1 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto sell dry_run"
-        grep -q 'event=df_work_veto action=upgrade refused=0 dry_run=1 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto upgrade dry_run"
-        grep -q 'event=df_work_veto action=build refused=0 dry_run=1 obj_id=0 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build dry_run"
+        grep -q 'event=df_veto_add dry_run=1 idx=0 x=100 y=200 r=150 mask=0x0 count=1$' "${files[0]}" || fail "$name: veto add dry_run"
+        grep -q 'event=df_work_veto action=sell refused=0 dry_run=1 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto sell dry_run"
+        grep -q 'event=df_work_veto action=upgrade refused=0 dry_run=1 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto upgrade dry_run"
+        grep -q 'event=df_work_veto action=build refused=0 dry_run=1 obj_id=0 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build dry_run"
+        grep -q 'event=df_place_veto_check log_only=1 owner=155 type=TRENCH_BASIC x=100 y=200 hit=1 by=circle circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 stock_valid=1 stock_reason=Success$' "${files[0]}" || fail "$name: place veto check dry_run"
         grep -q 'event=df_veto_clear dry_run=1 cleared=1$' "${files[0]}" || fail "$name: veto clear dry_run"
         grep -q 'event=df_before_cache region=32$' "${files[0]}" || fail "$name: before_cache"
     elif [[ $name == step4-writes ]]; then
@@ -442,10 +443,16 @@ check_step4_case() (
         grep -q 'event=df_remove_refused reason=unverified obj_id=30$' "${files[0]}" || fail "$name: bad vt refused"
         grep -q 'event=df_remove dry_run=0 obj_id=40 ok=1$' "${files[0]}" || fail "$name: non-trench ok"
         grep -q 'event=df_remove dry_run=0 obj_id=10 ok=1$' "${files[0]}" || fail "$name: remove ok"
-        grep -q 'event=df_veto_add dry_run=0 idx=0 x=100 y=200 r=150 count=1$' "${files[0]}" || fail "$name: veto add live"
-        grep -q 'event=df_work_veto action=sell refused=1 dry_run=0 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto sell live"
-        grep -q 'event=df_work_veto action=upgrade refused=1 dry_run=0 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto upgrade live"
-        grep -q 'event=df_work_veto action=build refused=1 dry_run=0 obj_id=0 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build live"
+        grep -q 'event=df_veto_add dry_run=0 idx=0 x=100 y=200 r=150 mask=0x0 count=1$' "${files[0]}" || fail "$name: veto add live"
+        grep -q 'event=df_work_veto action=sell refused=1 dry_run=0 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto sell live"
+        grep -q 'event=df_work_veto action=upgrade refused=1 dry_run=0 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto upgrade live"
+        grep -q 'event=df_work_veto action=build refused=1 dry_run=0 obj_id=0 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build live"
+        grep -q 'event=df_place_veto_check log_only=0 owner=155 type=TRENCH_BASIC x=100 y=200 hit=1 by=circle circle=0 cx=100 cy=200 r=150 mask=0x0 bits=0x0 stock_valid=1 stock_reason=Success$' "${files[0]}" || fail "$name: place veto check circle live"
+        grep -q 'event=df_veto_add dry_run=0 idx=0 x=-1800 y=-5320 r=2200 mask=0x800000 count=1$' "${files[0]}" || fail "$name: veto add sector"
+        grep -q 'event=df_work_veto action=build refused=1 dry_run=0 obj_id=0 x=-4280 y=-5320 circle=0 cx=-1800 cy=-5320 r=2200 mask=0x800000 bits=0x800000 by=sector caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build sector"
+        grep -q 'event=df_work_veto action=build refused=1 dry_run=0 obj_id=0 x=360 y=-5320 circle=0 cx=-1800 cy=-5320 r=2200 mask=0x800000 bits=0x1000000 by=circle caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build circle overlap"
+        grep -q 'event=df_place_veto_check log_only=0 owner=155 type=TRENCH_BASIC x=-4280 y=-5320 hit=1 by=sector circle=0 cx=-1800 cy=-5320 r=2200 mask=0x800000 bits=0x800000 stock_valid=1 stock_reason=Success$' "${files[0]}" || fail "$name: place veto check sector hit"
+        grep -q 'event=df_place_veto_check log_only=0 owner=155 type=TRENCH_BASIC x=520 y=-5320 hit=0 bits=0x1000000 stock_valid=1 stock_reason=Success$' "${files[0]}" || fail "$name: place veto check sector miss"
         grep -q 'event=df_veto_clear dry_run=0 cleared=32$' "${files[0]}" || fail "$name: veto clear cap"
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=0 in_region=1$' "${files[0]}" || fail "$name: strategic exit cached=0"
         grep -q 'event=df_load_save kind=tactical_return kv_cleared=0 caller_rva=0x[0-9a-f]\+ cached=1 in_region=1$' "${files[0]}" || fail "$name: tactical return"
@@ -485,6 +492,23 @@ done
     grep -q '^workshop_test: PASS' cases/workshop/output || fail "workshop_test missing PASS line"
     echo "Workshop loader synthetic: PASS"
 
+    # Harmless example DLL + contained init-failure example DLL end-to-end Wine check.
+    for unit in examples/example_hello_dll tests/example_broken_dll; do compile "$unit"; done
+    dll TGWV2_ExampleHello example_hello_dll.o
+    dll TGWV2_ExampleBroken example_broken_dll.o
+    "${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -Iengine -O2 -Wall -Wextra -Werror \
+        -o example_dll_test.exe engine/tests/example_dll_test.cpp settings_store.o crash_latch.o workshop_loader.o \
+        -lkernel32 -ladvapi32
+    mkdir -p cases/workshop-examples/store cases/workshop-examples/mods
+    timeout 30 "${isolated[@]}" "$wine/wine" "$scratch/example_dll_test.exe" \
+        "Z:${scratch//\//\\}\\cases\\workshop-examples\\store" \
+        "Z:${scratch//\//\\}\\cases\\workshop-examples\\mods" \
+        "Z:${scratch//\//\\}\\TGWV2_ExampleHello.dll" \
+        "Z:${scratch//\//\\}\\engine\\examples\\tgwv2_dll.json" \
+        "Z:${scratch//\//\\}\\TGWV2_ExampleBroken.dll" >cases/workshop-examples/output 2>&1 || fail "example_dll_test failed ($?)"
+    grep -q '^example_dll_test: PASS' cases/workshop-examples/output || fail "example_dll_test missing PASS line"
+    echo "Workshop example DLLs synthetic: PASS"
+
     # End-to-end host.cpp maybe_run_workshop_loader with sibling workshop.spec (log_only=1 -> dry_run=1, utc= prefix).
     mkdir -p cases/workshop-host/play-evidence/P107w/loader
     cd cases/workshop-host
@@ -499,7 +523,7 @@ done
     shopt -s nullglob dotglob
     wh_files=(play-evidence/P107w/loader/*)
     [[ ${#wh_files[@]} == 1 ]] || fail "workshop-host: expected one step3 log"
-    grep -qE '^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z event=workshop_loader dry_run=1 discovered=14 enabled=11 loaded=5 skipped=6 crash_recovered=0$' "${wh_files[0]}" || fail "workshop-host: missing utc workshop_loader dry_run=1 line"
+    grep -qE '^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z event=workshop_loader dry_run=1 discovered=14 enabled=10 loaded=3 skipped=7 crash_recovered=0$' "${wh_files[0]}" || fail "workshop-host: missing utc workshop_loader dry_run=1 line"
     echo "Workshop host end-to-end synthetic: PASS"
 
     # End-to-end TGWV2 store bridge writes (log_only=0 -> dry_run=0): Settings_Write/Read + DLL_List_Write.
@@ -510,4 +534,239 @@ done
     [[ ${#wh_files[@]} == 1 ]] || fail "workshop-host-writes: expected one step3 log"
     grep -qE '^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z event=workshop_loader dry_run=0 ' "${wh_files[0]}" || fail "workshop-host-writes: missing utc workshop_loader dry_run=0 line"
     echo "Workshop host store bridge writes synthetic: PASS"
+
+    # Shared ClientG64.exe host + TGWV2-only bridge + ClientHostApi plugin synthetic suite.
+    cd "$scratch"
+    compile tests/dummy_client_module
+    dll TGWV2_ClientHeldGround dummy_client_module.o
+    fake_client_bytes=$(stat -c %s "$scratch/fake.exe")
+    fake_client_sha=$(sha256sum "$scratch/fake.exe" | awk '{print $1}')
+
+    write_client_host_spec() {
+        local log_only=$1 en_br=$2 en_hg=$3 en_sc=$4 sha_override=${5:-$fake_client_sha}
+        local img_sz
+        img_sz=$(awk -F= '$1=="image_size"{print $2}' tgwv2_modules/client_bridge.spec)
+        [[ -n $img_sz ]] || fail "missing image_size in synthetic client_bridge.spec"
+        printf 'schema=1\nbuild=17044257\nfile_size=%s\nfile_sha256=%s\nimage_size=%s\nlog_only=%s\nenable_bridge=%s\nenable_held_ground=%s\nenable_scars=%s\n' \
+            "$fake_client_bytes" "$sha_override" "$img_sz" "$log_only" "$en_br" "$en_hg" "$en_sc" > tgwv2_modules/client_host.spec
+    }
+
+    check_client_case() (
+        local name=$1 step=3 line1='' line2=''
+        mkdir -p "$scratch/cases/$name/play-evidence/P107c/loader"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P107c/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" ClientG64.exe
+        case $name in
+            client-no-spec)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker ;;
+            client-step2-skip)
+                step=2
+                printf 'enable=1\nstep=2\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 1 1 0 0 ;;
+            client-bad-pin)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 1 1 0 0 0000000000000000000000000000000000000000000000000000000000000000
+                line1='step=3 trigger=attach marker=1 path=1 match=0 pin_err=13'
+                line2='host=0 host_abi=0 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=0' ;;
+            client-all-disabled)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 1 0 0 0
+                line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+            client-bad-bridge-spec)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 1 1 0 0
+                printf 'not_a_valid_bridge_spec\n' > tgwv2_modules/client_bridge.spec
+                line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse mode=client_host log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+            client-positive)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                printf 'schema=1\nstore_dir=Z:%s\\cases\\workshop\\store\nworkshop_root=Z:%s\\cases\\workshop\\mods\n' \
+                    "${scratch//\//\\}" "${scratch//\//\\}" > tgwv2_modules/workshop.spec
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 1 1 0 0
+                line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=2 hook_err=none armed=1 shutdown=0' ;;
+            client-writes)
+                step=4
+                printf 'enable=1\nstep=4\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                printf 'schema=1\nstore_dir=Z:%s\\cases\\workshop\\store\nworkshop_root=Z:%s\\cases\\workshop\\mods\n' \
+                    "${scratch//\//\\}" "${scratch//\//\\}" > tgwv2_modules/workshop.spec
+                cp "$scratch/TGWV2_ClientHeldGround.dll" tgwv2_modules/
+                printf 'schema=1\nmode=synthetic_ok\n' > tgwv2_modules/client_held_ground.spec
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 0 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=3 hook_err=none armed=1 shutdown=0' ;;
+            client-core-disabled)
+                # Tightened negative test: forged enabled_dlls.json trying to turn off tgwv2_core MUST leave core armed.
+                step=4
+                mkdir -p "$PWD/store" "$PWD/mods"
+                printf '{"mods":[{"mod_id":"tgwv2_core","workshop_id":"0","enabled":false,"sha256":"","status":"pending_off"}]}\n' > "$PWD/store/enabled_dlls.json"
+                printf 'enable=1\nstep=4\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' \
+                    "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+                cp "$scratch/TGWV2_ClientHeldGround.dll" tgwv2_modules/
+                printf 'schema=1\nmode=synthetic_ok\n' > tgwv2_modules/client_held_ground.spec
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 0 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=3 hook_err=none armed=1 shutdown=0' ;;
+            client-stale-latch)
+                step=4
+                mkdir -p "$PWD/store" "$PWD/mods"
+                printf '{"mod_id":"held_ground","workshop_id":"client"}\n' > "$PWD/store/boot_pending_client.json"
+                printf 'enable=1\nstep=4\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' \
+                    "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+                cp "$scratch/TGWV2_ClientHeldGround.dll" tgwv2_modules/
+                printf 'schema=1\nmode=synthetic_ok\n' > tgwv2_modules/client_held_ground.spec
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                write_client_host_spec 0 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=2 hook_err=none armed=1 shutdown=0' ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" "$name" >wine-output 2>&1 || fail "$name: client test ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        if [[ -z $line2 ]]; then
+            [[ ${#files[@]} == 0 ]] || fail "$name: unexpected client log"
+            if grep -Fq 'tgwv2:' wine-output; then fail "$name: unexpected debug breadcrumb"; fi
+        else
+            [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^client-step${step}-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one client-step${step} log"
+            local pid=${BASH_REMATCH[1]} utc
+            utc=$(head -n 1 "${files[0]}" | cut -d' ' -f1)
+            [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+            printf '%s process=ClientG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+                "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+            if [[ $name == client-all-disabled ]]; then
+                grep -q 'event=client_module name=bridge enabled=0 armed=0 hooks=0 reason=disabled$' "${files[0]}" || fail "$name: disarmed bridge diag"
+                grep -q 'event=client_module name=held_ground enabled=0 armed=0 hooks=0 reason=disabled$' "${files[0]}" || fail "$name: disarmed hg diag"
+                grep -q 'event=client_module name=scars enabled=0 armed=0 hooks=0 reason=disabled$' "${files[0]}" || fail "$name: disarmed scars diag"
+            fi
+            if [[ $name == client-bad-bridge-spec ]]; then
+                grep -q 'event=client_module name=bridge enabled=1 armed=0 hooks=0 reason=parse$' "${files[0]}" || fail "$name: bad bridge spec diag"
+            fi
+            if [[ $name == client-positive || $name == client-writes || $name == client-core-disabled || $name == client-stale-latch ]]; then
+                grep -q 'event=client_module name=bridge enabled=1 armed=1 hooks=2 reason=ok$' "${files[0]}" || fail "$name: bridge module event"
+                grep -q 'event=bridge_attach vm=1 mode=client_tgwv2 tgwv2=1 blacklist=1$' "${files[0]}" || fail "$name: attach"
+                grep -q 'event=bridge_detach vm=1 calls=' "${files[0]}" || fail "$name: detach"
+                if grep -q 'event=workshop_loader' "${files[0]}"; then fail "$name: workshop_loader must never run on client"; fi
+            fi
+            if [[ $name == client-positive ]]; then
+                grep -q 'event=client_module name=held_ground enabled=0 armed=0 hooks=0 reason=disabled$' "${files[0]}" || fail "$name: hg disabled"
+                grep -q 'event=client_module name=scars enabled=0 armed=0 hooks=0 reason=disabled$' "${files[0]}" || fail "$name: scars disabled"
+            fi
+            if [[ $name == client-writes ]]; then
+                grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: hg armed"
+            fi
+            if [[ $name == client-core-disabled ]]; then
+                grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: forged core disable must not stop held_ground"
+            fi
+            if [[ $name == client-stale-latch ]]; then
+                grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: hg crashed_auto_disabled boot 1"
+                [[ ! -e "$PWD/store/boot_pending_client.json" ]] || fail "$name: stale latch not cleared"
+                [[ -f "$PWD/store/client_disabled.json" ]] || fail "$name: client_disabled.json not persisted"
+                grep -q '"held_ground":true' "$PWD/store/client_disabled.json" || fail "$name: held_ground not persisted disabled"
+                grep -q 'CRASH_RECOVERY auto-disabled mod=held_ground' "$PWD/store/loader-report.txt" || fail "$name: loader-report missing recovery"
+                # Launch 2 without boot_pending_client.json must STILL keep held_ground disabled via client_disabled.json,
+                # then call Core_Reset_Crash_Stop() and verify DLL_State_Read still reports core_loaded=false until relaunch.
+                rm -f "$dir"/*
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-stale-latch-reset >wine-output-2 2>&1 || fail "$name: boot 2 client test ($?)"
+                files=("$dir"/*)
+                [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 2"
+                grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: hg not persistently disabled on boot 2"
+                [[ -f "$PWD/store/client_disabled.json" ]] || fail "$name: client_disabled.json missing after reset"
+                [[ $(cat "$PWD/store/client_disabled.json") == '{}' ]] || fail "$name: client_disabled.json not cleared to {}"
+                # Launch 3 after reset must re-arm held_ground cleanly and report core_loaded=true.
+                rm -f "$dir"/*
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-writes >wine-output-3 2>&1 || fail "$name: boot 3 client test ($?)"
+                files=("$dir"/*)
+                [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 3"
+                grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: hg did not re-arm on boot 3 after reset"
+            fi
+        fi
+        echo "Client host synthetic: $name"
+    )
+    for scenario in client-no-spec client-step2-skip client-bad-pin client-all-disabled client-bad-bridge-spec client-positive client-writes client-core-disabled client-stale-latch; do
+        check_client_case "$scenario"
+    done
+
+    # Production TGWV2_ClientHeldGround.dll synthetic Wine suite.
+    check_client_hg_case() (
+        local name=$1 line1='' line2=''
+        mkdir -p "$scratch/cases/$name/play-evidence/P107h/loader"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P107h/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" ClientG64.exe
+        printf 'enable=1\nstep=4\nrun_id=P107h\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+        case $name in
+            client-hg-live|client-hg-unmodded|client-hg-multiplayer)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 0 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=4 hook_err=none armed=1 shutdown=0' ;;
+            client-hg-dry-run)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec-dry >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 1 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=4 hook_err=none armed=1 shutdown=0' ;;
+            client-hg-log-only-mismatch)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec-dry >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 0 0 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=0 hooks=0 hook_err=bounds armed=0 shutdown=1' ;;
+            client-hg-bad-prologue)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec-bad-pro >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 0 0 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=0 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" "$name" >wine-output 2>&1 || fail "$name: client hg test ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^client-step4-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one client-step4 log"
+        local pid=${BASH_REMATCH[1]} utc
+        utc=$(head -n 1 "${files[0]}" | cut -d' ' -f1)
+        [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+        printf '%s process=ClientG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+            "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+        if [[ $name == client-hg-live ]]; then
+            grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=2 reason=ok$' "${files[0]}" || fail "$name: hg module armed"
+            [[ $(grep -c 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}") == 2 ]] || fail "$name: grid mask count"
+            [[ $(grep -c 'event=hg_client_mask caller=validate orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: validate mask dedup"
+            [[ $(grep -c 'event=hg_client_mask caller=chain orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: chain mask dedup"
+            [[ $(grep -c 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x0 out=0x9800000 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: reload clear count"
+            [[ $(grep -c 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9000000 blocked=0x800000 allowed=0 dry_run=0$' "${files[0]}") == 2 ]] || fail "$name: preview x dedup + rehover"
+            [[ $(grep -c 'event=hg_client_preview x=4340 y=5220 site_bits=0x8000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: preview home dedup"
+            [[ $(grep -c 'event=hg_client_preview x=7700 y=-8380 site_bits=0x1000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: preview y dedup"
+            if grep -q 'event=hg_client_preview x=4340 y=2020 .* allowed=1' "${files[0]}"; then fail "$name: stale preview after clear or fail-closed"; fi
+        elif [[ $name == client-hg-dry-run ]]; then
+            grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9800000 dry_run=1$' "${files[0]}" || fail "$name: dry grid mask"
+            grep -q 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9800000 blocked=0x800000 allowed=1 dry_run=1$' "${files[0]}" || fail "$name: dry preview x"
+        elif [[ $name == client-hg-unmodded || $name == client-hg-multiplayer ]]; then
+            if grep -q 'event=hg_client_' "${files[0]}"; then fail "$name: unexpected hg_client event"; fi
+        elif [[ $name == client-hg-log-only-mismatch ]]; then
+            grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=bounds$' "${files[0]}" || fail "$name: mismatch diag"
+        elif [[ $name == client-hg-bad-prologue ]]; then
+            grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=prologue_mismatch$' "${files[0]}" || fail "$name: bad pro diag"
+        fi
+        echo "Client held-ground synthetic: $name"
+    )
+    for scenario in client-hg-live client-hg-dry-run client-hg-unmodded client-hg-multiplayer client-hg-log-only-mismatch client-hg-bad-prologue; do
+        check_client_hg_case "$scenario"
+    done
 )

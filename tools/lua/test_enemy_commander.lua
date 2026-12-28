@@ -2160,6 +2160,503 @@ local function test_patch07_live_rear_killbox_and_other_sector_bleed()
     confirm(cleared)
 end
 
+local function test_offense_manager_bugfixes()
+    -- Bug 2 (OffenseManager.lua:954-970): per-company cheapest-first budgeting, skipping 0 rows.
+    local gd_r = {
+        AvailableReinforcements = { a = 32 },
+        ObjectsToTrack = { a = 'INFANTRY', b = 'INFANTRY', s = 'INFANTRY_STORMTROOPER' },
+    }
+    confirm(Defense.reinforcements_available(gd_r, 0) == 0)
+    confirm(Defense.reinforcements_available(gd_r, 9) == 0)
+    confirm(Defense.reinforcements_available(gd_r, 10) == 1)
+    confirm(Defense.reinforcements_available(gd_r, 100) == 10)
+    confirm(Defense.reinforcements_available(gd_r, 320) == 32)
+    gd_r.AvailableReinforcements = { a = 0, b = 32 }
+    confirm(Defense.reinforcements_available(gd_r, 10) == 1)
+    gd_r.AvailableReinforcements = { s = 5, a = 3 }
+    confirm(Defense.reinforcements_available(gd_r, 50) == 4) -- 3 inf (30) + 1 storm (20)
+
+    -- Bug 1 (OffenseManager.lua:463): false-positive rush ({0, 4, 6} sums 0 in stock, 10 real) blocked.
+    local function make_director_om(targets, def_count)
+        local rushes = 0
+        local remaining = def_count
+        local gd = {
+            IsNotHistorical = true,
+            DisableAttack = false,
+            CombatIntensity = 2,
+            EnemyForces = {
+                Count = function()
+                    return 0
+                end,
+            },
+            EnemyReinforcementCount = 0,
+            HumanPlayer = 2,
+            TavEvalMinimumRushScore = 8,
+            MinNumberDefenders = 5,
+            AvailableReinforcements = {},
+            ObjectsToTrack = {},
+        }
+        local om = {
+            Player = 1,
+            GameplayData = gd,
+            Assets = {
+                AttackForce = {
+                    Count = function()
+                        return 0
+                    end,
+                },
+                RallyForce = {
+                    Count = function()
+                        return 0
+                    end,
+                },
+                DefensiveCompanies = {
+                    Count = function()
+                        return remaining
+                    end,
+                },
+            },
+            GetPriorityTargets = function()
+                return targets
+            end,
+            ReinforcementsAvailable = function(self, c)
+                return Defense.reinforcements_available(self.GameplayData, c)
+            end,
+            ManualAttack = function()
+                rushes = rushes + 1
+                remaining = remaining - 1
+                return true
+            end,
+        }
+        return om, gd, function()
+            return rushes
+        end
+    end
+    local fake_game = {
+        Get_Player_Population = function()
+            return 24
+        end,
+        Get_Player_Currency = function()
+            return 0
+        end,
+    }
+    -- Bug 1 false-positive ({0, 4, 6} sums 0 in stock, 10 real >= 8): first GetPriorityTargets call averages to 10/3,
+    -- suppressing false rush while leaving any second call (line 518) untouched and never mutating caller tables.
+    local saw_second_v = nil
+    local orig_buggy_director = function(data)
+        local om = data.self
+        local ts = om:GetPriorityTargets(false, nil, nil, true)
+        local total = ts[1].value * #ts
+        if total < om.GameplayData.TavEvalMinimumRushScore then
+            while om.Assets.DefensiveCompanies:Count() > 0 do
+                if not om:ManualAttack({ AnyInfantryCount = 1, Target = ts[1].target }) then
+                    break
+                end
+            end
+        end
+        local second = om:GetPriorityTargets(false, nil, nil, true)
+        saw_second_v = second[1].value
+        return 'orig_ran'
+    end
+    local raw_fp = { { value = 0, target = 1 }, { value = 4, target = 2 }, { value = 6, target = 3 } }
+    local om_fp, _, get_fp_rushes = make_director_om(raw_fp, 4)
+    local res_fp = Defense.run_director_with_rush_fix(fake_game, { self = om_fp }, orig_buggy_director)
+    confirm(res_fp == 'orig_ran' and get_fp_rushes() == 0 and saw_second_v == 0 and raw_fp[1].value == 0)
+
+    -- Bug 1 false-negative ({4, 0, 0} sums 12 in stock, 4 real < 8): averages to 4/3 so stock runs its rush cleanly.
+    local om_fn, _, get_fn_rushes =
+        make_director_om({ { value = 4, target = 1 }, { value = 0, target = 2 }, { value = 0, target = 3 } }, 3)
+    Defense.run_director_with_rush_fix(fake_game, { self = om_fn }, orig_buggy_director)
+    confirm(get_fn_rushes() == 3)
+
+    -- Bug 3 (OffenseManager.lua:910-952 + :1556-1570 caveat) on Attack fallback:
+    local function make_scout_om(manual_fn)
+        local zero = {
+            Count = function()
+                return 0
+            end,
+        }
+        return {
+            ScoutTimer = 0,
+            ScoutedTargets = {},
+            Assets = { AttackForce = zero, RallyForce = zero, DefensiveCompanies = zero },
+            GameplayData = {
+                EnemyIsAdvancing = 0,
+                ScoutingPermissionMinimumCompanies = 25,
+                ManualAttackCompanies = {},
+            },
+            GetPriorityTargets = function()
+                return { { target = 101 }, { target = 102 }, { target = 103 } }
+            end,
+            ManualAttack = manual_fn,
+        }
+    end
+    -- Case A: ManualAttack returns false -> zero targets marked scouted, FirstScoutingMissionsComplete stays nil.
+    local om_s1 = make_scout_om(function()
+        return false
+    end)
+    confirm(Defense.run_fallback_scout_check(om_s1, 25) == 0)
+    confirm(next(om_s1.ScoutedTargets) == nil and not om_s1.FirstScoutingMissionsComplete)
+    -- Case B (Digger :1556-70 caveat): ManualAttack returns true but adds nothing to ManualAttackCompanies.
+    local om_s2 = make_scout_om(function()
+        return true
+    end)
+    confirm(Defense.run_fallback_scout_check(om_s2, 25) == 0)
+    confirm(next(om_s2.ScoutedTargets) == nil and not om_s2.FirstScoutingMissionsComplete)
+    -- Case C: Genuine dispatch adds to ManualAttackCompanies -> marks target scouted and sets timer.
+    local next_cid = 500
+    local om_s3 = make_scout_om(function(self, d)
+        next_cid = next_cid + 1
+        self.GameplayData.ManualAttackCompanies[next_cid] = { Target = d.Target }
+        return true
+    end)
+    confirm(Defense.run_fallback_scout_check(om_s3, 25) == 3)
+    confirm(om_s3.ScoutedTargets[101] and om_s3.ScoutedTargets[102] and om_s3.ScoutedTargets[103])
+    confirm(om_s3.FirstScoutingMissionsComplete == true and om_s3.ScoutTimer >= 4)
+
+    -- Bug 4 (OffenseManager.lua:1265): deviation target snaps with self.Player (not nil global player).
+    local snapped_player = nil
+    local dev_game = {
+        Get_Map_Playable_Boundary_Coordinates = function()
+            return { MinX = -10000, MaxX = 10000, MinY = -10000, MaxY = 10000 }
+        end,
+        Get_Nearest_Passable_Point = function(p, mode, x, y)
+            snapped_player = p
+            if p == 'CPU_PLAYER' and mode == 'GroundNormal' then
+                return true, x + 250, y - 150
+            end
+            return nil, x, y
+        end,
+    }
+    local raw_dt = { x = 12000, y = 4000 }
+    local orig_gpt = function(_, _, _, _)
+        return { raw_dt }, false
+    end
+    local dev_om = { Player = 'CPU_PLAYER', GetPriorityTargets = orig_gpt }
+    local saw_dt = nil
+    Defense.run_offense_attack_with_deviation_fix(dev_game, dev_om, { deviation = true }, function(self, _)
+        local res = self:GetPriorityTargets(false, 3000, { { x = 12000, y = 4000 } }, false)
+        saw_dt = res[1]
+        return 'ok'
+    end)
+    confirm(
+        snapped_player == 'CPU_PLAYER' and type(saw_dt) == 'table' and saw_dt.x == 10250 and saw_dt.y == 3850
+    )
+    confirm(dev_om.GetPriorityTargets == orig_gpt)
+
+    -- Bug 5 (DefenseManager.lua:268/392): prune <=0 classes, preserve temporary-shortage >0, restore on refill.
+    local gd_a = {
+        AvailableReinforcements = { DEAD = 0, SHORTAGE = 5, READY = 3 },
+        Allocations = { PreBattle = { DefensiveUnits = { DEAD = 10, SHORTAGE = 20, READY = 30 } } },
+    }
+    local backup = {}
+    Defense.sync_defensive_allocations(gd_a, backup)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.DEAD == nil and backup.DEAD == 10)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.SHORTAGE == 20 and backup.SHORTAGE == nil)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.READY == 30)
+    -- If DEAD is ever refilled (>0), it is restored cleanly.
+    gd_a.AvailableReinforcements.DEAD = 2
+    Defense.sync_defensive_allocations(gd_a, backup)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.DEAD == 10 and backup.DEAD == nil)
+
+    -- Bug 6 (OffenseManager.lua:59-70 & :211-213): MoraleByDifficulty[11] populated from [10] on normal OffenseInit.
+    local env_m, _, _, _, objs_m = boot_live_defense_env(nil, 4)
+    local om_m = { MoraleByDifficulty = { [10] = 0.4 } }
+    env_m.V2_BestAI_OffenseInit(om_m, 1, objs_m.gd)
+    confirm(om_m.MoraleByDifficulty[11] == 0.4)
+end
+
+local function test_vickers_and_demolition_wire_bugfixes()
+    -- Bug 7 / A11 (Trench_Equivalents.lua:190): unsuffixed TRENCH_SPUR_MG_VICKERS fixed from Faction2 to Faction1.
+    local eq_pbm = {
+        EquivalenceData = {
+            Nationalities = { TRENCH_SPUR_MG_VICKERS = 'Faction2', TRENCH_SPUR_MG_GERMAN = 'Faction2' },
+        },
+    }
+    confirm(Defense.fix_vickers_nationality(eq_pbm) == true)
+    confirm(eq_pbm.EquivalenceData.Nationalities.TRENCH_SPUR_MG_VICKERS == 'Faction1')
+    confirm(eq_pbm.EquivalenceData.Nationalities.TRENCH_SPUR_MG_GERMAN == 'Faction2')
+    confirm(Defense.fix_vickers_nationality(eq_pbm) == false)
+
+    -- Bug 8 / A07 (AbilityManager.lua:373-381): DEMOLITION sort includes RAZORWIRE_02 and BARBWIRE_03,
+    -- keeps all lower-priority fallbacks behind higher tiers, and skips Dead / 0-HP turrets.
+    local hq_obj = { x = 0, y = 0, owner = 'AI', tname = 'HQ' }
+    local rw2 = { x = 1000, y = 0, owner = 'HUMAN', tname = 'GRID_PLACE_RAZORWIRE_02', hp = 5 }
+    local bw3 = { x = 2000, y = 0, owner = 'HUMAN', tname = 'GRID_PLACE_BARBWIRE_03', hp = 5 }
+    local tur_hi = { x = 1500, y = 0, owner = 'HUMAN', tname = 'TURRET_MG_VICKERS', hp = 200 }
+    local tur_lo = { x = 1200, y = 0, owner = 'HUMAN', tname = 'TURRET_MG_VICKERS', hp = 80 }
+    local tur_zero = { x = 1100, y = 0, owner = 'HUMAN', tname = 'TURRET_MG_VICKERS', hp = 0 }
+    local tur_dead = { x = 1300, y = 0, owner = 'HUMAN', tname = 'TURRET_MG_VICKERS', hp = 50, dead = true }
+    local demo_game = {
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Is_Object_In_State = function(o, st)
+            return st == 'Dead' and o.dead == true
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.tname
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Company_Health = function(o)
+            return o.hp
+        end,
+    }
+    local nearby = { bw3 }
+    local demo_misc = {
+        GetObjectsInRadius = function()
+            return nearby
+        end,
+    }
+    local demo_mgr = { GameplayData = { HumanPlayer = 'HUMAN', MyHQTrench = hq_obj } }
+    local orig_called = false
+    local orig_sort = function()
+        orig_called = true
+        return {}
+    end
+    local r_bw3 =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { bw3 }, 500, orig_sort)
+    confirm(#r_bw3 == 1 and r_bw3[1] == bw3 and not orig_called)
+    -- Multi-tier: priority 3 razorwire precedes priority 4 barbwire, keeping barbwire as fallback.
+    nearby = { bw3, rw2 }
+    local r_rw2 =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { rw2 }, 500, orig_sort)
+    confirm(#r_rw2 == 2 and r_rw2[1] == rw2 and r_rw2[2] == bw3)
+    -- 0-HP and Dead turrets must not eclipse live lowest-HP turret (or wire when no live turret exists).
+    nearby = { bw3, rw2, tur_hi, tur_lo, tur_zero, tur_dead }
+    local r_tur =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { rw2 }, 500, orig_sort)
+    confirm(#r_tur == 1 and r_tur[1] == tur_lo)
+    nearby = { bw3, rw2, tur_zero, tur_dead }
+    local r_zero =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { rw2 }, 500, orig_sort)
+    confirm(#r_zero == 3 and r_zero[2] == rw2 and r_zero[3] == bw3)
+end
+
+local function make_stock_ai_allocation()
+    local alloc = { BaseAllocations = {}, CurrentAllocations = {} }
+    function alloc:SetAllocation(tbl)
+        if self.BaseAllocations[tbl] == nil then
+            local copy = {}
+            for k, v in pairs(tbl) do
+                copy[k] = v
+            end
+            self.BaseAllocations[tbl] = copy
+        end
+        local cur = {}
+        for k, v in pairs(self.BaseAllocations[tbl]) do
+            cur[k] = v
+        end
+        self.CurrentAllocations[tbl] = cur
+    end
+    function alloc:GetAllocatedItem(tbl)
+        if next(tbl) == nil then
+            return nil
+        end
+        local items = {}
+        for k, v in pairs(self.CurrentAllocations[tbl]) do
+            for _ = 1, v do
+                items[#items + 1] = k
+            end
+        end
+        confirm(#items > 0)
+        local pick = items[1]
+        self.CurrentAllocations[tbl][pick] = self.CurrentAllocations[tbl][pick] - 1
+        if #items <= 1 then
+            self:SetAllocation(tbl)
+        end
+        return pick
+    end
+    return alloc
+end
+
+local function test_spawn_defenders_ai_allocation_sync()
+    local env, _, _, _, objs = make_live_env(nil)
+    local ai_alloc = make_stock_ai_allocation()
+    local def_units = { DEAD = 1, READY = 2 }
+    objs.gd.AvailableReinforcements = { DEAD = 0, READY = 3 }
+    objs.gd.Allocations = { PreBattle = { DefensiveUnits = def_units } }
+    ai_alloc:SetAllocation(def_units)
+    -- Simulate mid-cycle state where READY already hit 0 in CurrentAllocations and only DEAD remains positive.
+    ai_alloc.CurrentAllocations[def_units].READY = 0
+    local drawn = {}
+    env.DefenseManager.GamePhaseStarted = true
+    env.DefenseManager.GameplayData = objs.gd
+    env.DefenseManager.AIAllocation = ai_alloc
+    env.DefenseManager.SpawnDefenders = function(self, _, _, _)
+        drawn[#drawn + 1] =
+            self.AIAllocation:GetAllocatedItem(self.GameplayData.Allocations.PreBattle.DefensiveUnits)
+        return {}
+    end
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    -- Pruning DEAD must drop it from Base+CurrentAllocations and repopulate READY from Base so #items > 0.
+    env.DefenseManager:SpawnDefenders(1, nil, nil)
+    confirm(drawn[1] == 'READY' and def_units.DEAD == nil)
+    confirm(
+        ai_alloc.BaseAllocations[def_units].DEAD == nil and ai_alloc.CurrentAllocations[def_units].DEAD == nil
+    )
+    -- Refilling DEAD restores it across DefensiveUnits, BaseAllocations, and CurrentAllocations.
+    objs.gd.AvailableReinforcements.DEAD = 2
+    env.DefenseManager:SpawnDefenders(1, nil, nil)
+    confirm(def_units.DEAD == 1 and ai_alloc.BaseAllocations[def_units].DEAD == 1)
+    confirm(ai_alloc.CurrentAllocations[def_units].DEAD == 1)
+end
+
+local function test_offense_fixes_active_wrappers()
+    local env, _, _, _, objs = make_live_env(nil)
+    local saw = { dir_v1 = nil, dev_x = nil, scout_called = false }
+    local raw_ts = { { value = 0, target = 1 }, { value = 4, target = 2 }, { value = 6, target = 3 } }
+    local zero_cnt = {
+        Count = function(_)
+            return 0
+        end,
+    }
+    objs.gd.IsNotHistorical = true
+    objs.gd.EnemyForces = zero_cnt
+    objs.gd.EnemyReinforcementCount = 0
+    objs.gd.HumanPlayer = 2
+    objs.gd.MyHQTrench = { id = 1, x = 0, y = 0 }
+    objs.gd.EnemyIsAdvancing = 0
+    objs.gd.ScoutingPermissionMinimumCompanies = 5
+    objs.gd.ManualAttackCompanies = {}
+    env.PGGame.Get_Player_Population = function(_)
+        return 24
+    end
+    env.PGGame.Get_Player_Currency = function(_)
+        return 0
+    end
+    env.PGGame.Get_Map_Playable_Boundary_Coordinates = function()
+        return { MinX = -10000, MaxX = 10000, MinY = -10000, MaxY = 10000 }
+    end
+    env.PGGame.Get_Nearest_Passable_Point = function(p, mode, x, y)
+        if p == 1 and mode == 'GroundNormal' then
+            return true, x + 100, y - 50
+        end
+        return nil, x, y
+    end
+    local rw2 = { id = 99, x = 1000, y = 0, owner = 2, type_name = 'GRID_PLACE_RAZORWIRE_02', hp = 5 }
+    objs.by_id[99] = rw2
+    env.PGGame.Get_Object_Owner_Player = function(o)
+        return o.owner
+    end
+    env.PGGame.Get_Object_Type_Name = function(o)
+        return o.type_name
+    end
+    env.Misc.GetObjectsInRadius = function(_, _)
+        return { rw2 }
+    end
+    env.OffenseManager.Player = 1
+    env.OffenseManager.GameplayData = objs.gd
+    env.OffenseManager.Assets = { AttackForce = zero_cnt, RallyForce = zero_cnt, DefensiveCompanies = zero_cnt }
+    env.OffenseManager.ScoutTimer = 0
+    env.OffenseManager.ScoutedTargets = {}
+    env.OffenseManager.GetPriorityTargets = function(_, _, _, pos, only_enemy)
+        if only_enemy == true then
+            return raw_ts
+        end
+        if type(pos) == 'table' then
+            return { { x = 12000, y = 4000 } }, false
+        end
+        return {}
+    end
+    env.OffenseManager.ManualAttack = function(_, _)
+        return true
+    end
+    env.OffenseManager.Director = function(data)
+        local ts = data.self:GetPriorityTargets(false, nil, nil, true)
+        saw.dir_v1 = ts[1].value
+        return 'dir_ok'
+    end
+    env.OffenseManager.Attack = function(self, _)
+        local res = self:GetPriorityTargets(false, 3000, { { x = 12000, y = 4000 } }, false)
+        saw.dev_x = res[1].x
+        return 'atk_ok'
+    end
+    env.OffenseManager.ScoutCheck = function(_, _)
+        saw.scout_called = true
+        return 'orig_scout'
+    end
+    env.AbilityManager.GameplayData = objs.gd
+    env.AbilityManager.SortArtilleryTargets = function(_, _, _, _)
+        return {}
+    end
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    -- Active wrappers: Director rush average, Attack deviation snap, DEMOLITION wire _02, fallback ScoutCheck.
+    confirm(env.OffenseManager.Director({ self = env.OffenseManager }) == 'dir_ok')
+    confirm(math.abs(saw.dir_v1 - (10 / 3)) < 1e-6 and raw_ts[1].value == 0)
+    confirm(env.OffenseManager:Attack({ deviation = true }) == 'atk_ok' and saw.dev_x == 10100)
+    local demo = env.AbilityManager:SortArtilleryTargets({ rw2 }, 'DEMOLITION', 500)
+    confirm(#demo == 1 and demo[1] == rw2)
+    env.V2_BestAI_State.mode = 'attack'
+    env.V2_BestAI_State.attack_fallback = true
+    env.OffenseManager:ScoutCheck(10)
+    confirm(not saw.scout_called and next(env.OffenseManager.ScoutedTargets) == nil)
+end
+
+local function test_offense_fixes_wrapper_routing_and_rollback()
+    local env, _, _, _, objs = make_live_env(nil)
+    local stock_flags = { reinf = false, atk = false, sort = false, scout = false }
+    objs.gd.ObjectsToTrack = { INFANTRY = 'INFANTRY' }
+    objs.gd.AvailableReinforcements = { INFANTRY = 2 }
+    objs.gd.Allocations = { PreBattle = { DefensiveUnits = { INFANTRY = 10 } } }
+    env.PreBattleManager.EquivalenceData = { Nationalities = { TRENCH_SPUR_MG_VICKERS = 'Faction2' } }
+    local saved_reinf = function(_, _)
+        stock_flags.reinf = true
+        return 999
+    end
+    local saved_atk = function(_, _)
+        stock_flags.atk = true
+        return 'atk'
+    end
+    local saved_sort = function(_, _, _, _)
+        stock_flags.sort = true
+        return { 'stock_sort' }
+    end
+    local saved_scout = function(_, _)
+        stock_flags.scout = true
+        return 'stock_scout'
+    end
+    env.OffenseManager.GameplayData = objs.gd
+    env.OffenseManager.ReinforcementsAvailable = saved_reinf
+    env.OffenseManager.Attack = saved_atk
+    env.OffenseManager.ScoutCheck = saved_scout
+    env.AbilityManager.SortArtilleryTargets = saved_sort
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    confirm(env.OffenseManager.ReinforcementsAvailable ~= saved_reinf)
+    confirm(env.OffenseManager.Attack ~= saved_atk)
+    confirm(env.AbilityManager.SortArtilleryTargets ~= saved_sort)
+    -- Normal battle: fixed ReinforcementsAvailable + Vickers nationality (A11) on PurchaseTrenches.
+    confirm(env.OffenseManager:ReinforcementsAvailable(10) == 1 and not stock_flags.reinf)
+    env.PreBattleManager:PurchaseTrenches(1, 100, {})
+    confirm(env.PreBattleManager.EquivalenceData.Nationalities.TRENCH_SPUR_MG_VICKERS == 'Faction1')
+    -- Non-DEMOLITION SortArtilleryTargets delegates directly to stock.
+    local non_demo = env.AbilityManager:SortArtilleryTargets({}, 'SUPPRESSION', 500)
+    confirm(stock_flags.sort and non_demo[1] == 'stock_sort')
+    -- Historical bypass delegates ReinforcementsAvailable, Attack, and ScoutCheck directly to stock.
+    objs.gd.IsNotHistorical = false
+    confirm(env.OffenseManager:ReinforcementsAvailable(10) == 999 and stock_flags.reinf)
+    confirm(env.OffenseManager:Attack({ deviation = true }) == 'atk' and stock_flags.atk)
+    confirm(env.OffenseManager:ScoutCheck(25) == 'stock_scout' and stock_flags.scout)
+    -- Rollback restores all wrapped stock functions cleanly.
+    env.V2_BestAI_Rollback()
+    confirm(env.OffenseManager.ReinforcementsAvailable == saved_reinf)
+    confirm(env.OffenseManager.Attack == saved_atk)
+    confirm(env.AbilityManager.SortArtilleryTargets == saved_sort)
+end
+
 test_patch07_solo_tank_yield_guard()
 test_patch07_live_rear_killbox_and_other_sector_bleed()
+test_offense_manager_bugfixes()
+test_vickers_and_demolition_wire_bugfixes()
+test_spawn_defenders_ai_allocation_sync()
+test_offense_fixes_active_wrappers()
+test_offense_fixes_wrapper_routing_and_rollback()
 print('test_enemy_commander: PASS')

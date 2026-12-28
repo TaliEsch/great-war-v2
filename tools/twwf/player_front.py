@@ -9,24 +9,33 @@ import xml.etree.ElementTree as ET
 from importlib import import_module
 from pathlib import Path
 
-from tools.twwf import game_data, march, pilot, player_mod_settings
+from tools.twwf import game_data, march, pilot, player_mod_settings, presentation, stock_fixes
 from tools.twwf import package as pkg
 
 GUIDE = "docs/FRONT.md"
 SECTORS = "Data/XML/V2_CampaignFields.xml"
 ROUTES = pkg.LUA + "V2/Mechanics/depthData.lua"
 SURVEY = pkg.LUA + "V2/Mechanics/V2_CampaignFields.lua"
+FIELD_TITLE_BYTES = 28
 ORNES = "Data/XML/V2_Ornes.xml"
 GROUND = "Data/XML/V2_GroundEffects.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
+HELD_GROUND_STATE = "Data/XML/V2_HeldGroundState.xml"
+SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
+TANK_ARMOR_SUPPORT = "Data/XML/V2_TankArmorSupport.xml"
+UNIT_OMISSIONS = "Data/XML/V2_UnitOmissions.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
     *(f"{pkg.LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data", "_attack", "_attackData")),
     *(f"{pkg.LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
     *(f"{pkg.LUA}V2/Mechanics/trench_siting{s}.lua" for s in ("", "Data")),
-    *(f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "TrenchSiting")),
+    f"{pkg.LUA}V2/Mechanics/unit_traitsData.lua",
+    *(
+        f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua"
+        for n in ("Fortify", "Defense", "Attack", "TrenchSiting", "UnitTraits")
+    ),
 )
 STRATEGIC_AI_FILES = (
     pkg.AI_STRATEGIC_ENTRY,
@@ -36,17 +45,15 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "27"
-FRONT = (
-    "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
-)
+VERSION_LOW = "29"
+FRONT = "PRIVATE. 1916: 56 fixed battlefields in 19 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
     "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "f5ef93bae94de8d818b861e91bc681d3eacd7a6703c8b3aee4e6544af2e15b32",
+    "V2_MarchOrders": "a9f5ec8b559eff7cfda1b602ba1ea2252017961e11bc186337a3760001e5b636",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -87,7 +94,7 @@ def _register(files):
     pkg.require(allied.text == r"lua\MapScripts\V2_MarchLaunch.lua")
     allied.text = r"lua\MapScripts\V2_Bread.lua"
     seat = ET.SubElement(entries, "Instance", Name=pilot.GERMAN, Modify="")
-    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_MarchLaunch.lua"
+    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_Guided_German.lua"
     files[march.CAMPAIGN] = pkg.xml_bytes(entries)
     files[ORNES] = files[pilot.FIELDS].replace(march.TARGET, b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
     links = ET.fromstring(files[pkg.CONFIG])
@@ -134,7 +141,7 @@ def _ground(files):
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
-def _surveys(files):
+def _surveys(files, headings=None):
     # Read the same Lua that will ship. Pilot fields have no surveyed reserve
     # line and retain their original, separately pinned deployment recipes.
     lua, _ = pilot.replay_inputs(pkg.ROOT, None)
@@ -148,7 +155,7 @@ local function centres(points)
     return table.concat(list, ';')
 end
 local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
-for _, route in pairs(data.routes) do
+for region, route in pairs(data.routes) do
     for level, name in pairs(route.sites) do
         local site = assert(data.sites[name])
         if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
@@ -166,7 +173,7 @@ for _, route in pairs(data.routes) do
                 assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
             end
             print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY,
-                centres(home), centres(away), site.parent or '-')
+                centres(home), centres(away), site.parent or '-', region, level, site.title)
         end
     end
 end
@@ -176,8 +183,14 @@ end
     def line(text):
         return [list(map(int, pair.split(","))) for pair in text.split(";") if pair]
 
-    for row in sorted(raw.decode("ascii").splitlines()):
-        name, leaf, x, y, u, v, south, north, parent = row.split("\t")
+    for row in sorted(raw.decode("utf-8").splitlines()):
+        name, leaf, x, y, u, v, south, north, parent, region, level, title = row.split("\t")
+        if headings is not None and not title.isascii():
+            pkg.require(title.isprintable() and len(title.encode("utf-8")) <= FIELD_TITLE_BYTES)
+            for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending")):
+                tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
+                pkg.require(tag not in headings)
+                headings[tag] = f"{prefix} {title}"
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,
@@ -197,7 +210,8 @@ def _sectors(rev, files):
     pkg.require(base.count(b"return {") == 1 and SECTORS not in files)
     files[ROUTES] = base.replace(b"return {", b"return require('V2.Mechanics.V2_CampaignFields') {")
     entries = ET.Element("Instances")
-    for name, spec in _surveys(files):
+    headings = {}
+    for name, spec in _surveys(files, headings):
         if "parent" in spec:
             # The dated stock variant supplies its own control, art and movement files.
             parent = spec["parent"].replace("X", "x", 1)
@@ -218,9 +232,10 @@ def _sectors(rev, files):
         entries.append(entry)
     pkg.require(len(entries) > 0)
     files[SECTORS] = pkg.xml_bytes(entries)
+    return headings
 
 
-def _captions(rev, files):
+def _captions(rev, files, headings):
     labels = pkg.rows(files)
     del files[pkg.CSV]
     bread = "mod/Data/Text/V2_Bread.tsv"
@@ -234,7 +249,9 @@ def _captions(rev, files):
     pkg.require(card[0] == labels[0])
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})
     pkg.require(extra[0] == labels[0])
-    combined = labels + card[1:] + extra[1:]
+    fields = pkg.rows({pkg.CSV: pkg.english_table(headings)})
+    pkg.require(fields[0] == labels[0])
+    combined = labels + card[1:] + extra[1:] + fields[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
 
@@ -244,7 +261,12 @@ def _allied(rev, files):
     # install Bread on the other seat or let the loader run the stock entry twice.
     entry = march.SCRIPTS + "V2_Bread.lua"
     hooks = pkg.LUA + "V2/Hooks.lua"
-    names = [BREAD, entry, hooks, *(pkg.LUA + "V2/Mechanics/" + n for n in ("bread.lua", "breadData.lua"))]
+    names = [
+        BREAD,
+        entry,
+        hooks,
+        *(pkg.LUA + "V2/Mechanics/" + n for n in ("bread.lua", "breadData.lua", "luxury.lua")),
+    ]
     pkg.require(files.keys() & set(names) == {hooks})
     blobs = pkg.snapshot(rev, ["mod/" + name for name in names])
 
@@ -255,8 +277,9 @@ def _allied(rev, files):
     pkg.require(battle(files[hooks]) == battle(blobs["mod/" + hooks]))
     files.update({name: blobs["mod/" + name] for name in names})
     stock = b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')"
-    pkg.require(files[entry].count(stock) == 1)
-    files[entry] = files[entry].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
+    for seat in (entry, march.SCRIPTS + "V2_Guided_German.lua"):
+        pkg.require(files[seat].count(stock) == 1)
+        files[seat] = files[seat].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
 
 
 def check_player(files):
@@ -280,16 +303,33 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    xml_paths = (BOMBERS,)
+    static_paths = (BOMBERS, SPECIALIST_AUDIO)
+    generated = {
+        TANK_ARMOR_SUPPORT: stock_fixes.tank_armor_support_xml(),
+        UNIT_OMISSIONS: stock_fixes.unit_omissions_xml(),
+    }
+    xml_paths = (*static_paths, *generated)
     existing = {k.casefold() for k in files}
     for xml_path in xml_paths:
         pkg.require(xml_path.casefold() not in existing)
-    blobs = pkg.snapshot(rev, ["mod/" + xml_path for xml_path in xml_paths])
+    blobs = pkg.snapshot(rev, ["mod/" + xml_path for xml_path in static_paths])
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
     for xml_path in xml_paths:
-        files[xml_path] = blobs["mod/" + xml_path]
+        files[xml_path] = blobs["mod/" + xml_path] if xml_path in static_paths else generated[xml_path]
         ET.SubElement(objects, "Entry").text = Path(xml_path).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
+def _held_ground_state(rev, files):
+    pkg.require(HELD_GROUND_STATE.casefold() not in {k.casefold() for k in files})
+    files[HELD_GROUND_STATE] = pkg.snapshot(rev, ["mod/" + HELD_GROUND_STATE])["mod/" + HELD_GROUND_STATE]
+    links = ET.fromstring(files[pkg.CONFIG])
+    config = links.find("ModConfig")
+    states = config.find("AdditionalObjectStateXMLFiles")
+    if states is None:
+        states = ET.SubElement(config, "AdditionalObjectStateXMLFiles")
+    ET.SubElement(states, "Entry").text = Path(HELD_GROUND_STATE).name
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
@@ -308,7 +348,7 @@ def _tactical_ai(rev, files):
     )
 
 
-def assemble(rev, pair, order, art):
+def assemble(rev, pair, order, art, *, media_dir=None):
     """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
     files = pkg.combine(pair, order, art)
     pkg.verify_trial(files, pair, order, art)
@@ -318,7 +358,9 @@ def assemble(rev, pair, order, art):
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
-    names.update(march.SCRIPTS + script for script in ("V2_Ground_Frost.lua", "V2_Ground_Painted.lua"))
+    names.update(
+        march.SCRIPTS + script for script in ("V2_Ground_Frost.lua", "V2_Ground_Painted.lua", "V2_Guided_German.lua")
+    )
     targets = {"mod/" + name: name for name in names}
     targets.update(
         {f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")}
@@ -330,11 +372,12 @@ def assemble(rev, pair, order, art):
     _entries(files)
     _allied(rev, files)
     _register(files)
-    _sectors(rev, files)
+    headings = _sectors(rev, files)
     _ground(files)
-    _captions(rev, files)
+    _captions(rev, files, headings)
     pkg.add_campaign_rules(rev, files, NATIVE)
     _tactical_objects(rev, files)
+    _held_ground_state(rev, files)
     _tactical_ai(rev, files)
     for spec in (
         ("bezonvaux", "revised-bezonvaux", "revised", "salient"),
@@ -342,6 +385,7 @@ def assemble(rev, pair, order, art):
     ):
         pkg._southern_field(rev, files, spec)
     player_mod_settings.attach(rev, files)
+    presentation.attach(rev, files, media_dir)
     check_player(files)
     return files
 
@@ -361,16 +405,19 @@ def replay(root, stock=None):
         "test_enemy_commander_strategic",
         "test_general_personas",
         "test_trench_siting",
+        "test_unit_traits",
     ):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
     subprocess.run([lua, "tools/lua/test_ai_cheats.lua", str(root / pkg.LUA) + "/", "front"], cwd=pkg.ROOT, check=True)
 
 
-def validate(root, pair, stock, validate_pair):
+def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
     """Check the actual combined registrations, then replay each unmodified skirmish."""
     files = pkg.readback(root)
     check_player(files)
     game_data.check_xml(root, stock)
+    if manifest_raw is not None:
+        presentation.validate_extracted(root, manifest_raw)
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     labels = pkg.rows(pair)
     pkg.require(pkg.rows(files)[: len(labels)] == labels)
@@ -399,16 +446,23 @@ def checked_stock():
     return stock
 
 
-def build(art, validate_pair):
+def build(art, validate_pair, *, media_dir=None):
     """One clean revision and one checked extraction. No installer or launch path."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
+    rev = pkg.revision(GUIDE) if media_dir is None else pkg.revision(GUIDE, extra=(presentation.CREDITS,))
     stock = checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
-    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art)
+    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art, media_dir=media_dir)
+    manifest_raw = (
+        None if media_dir is None else pkg.snapshot(rev, [presentation.MANIFEST_CSV])[presentation.MANIFEST_CSV]
+    )
     bundle = pkg._manifest(pkg.payload(files), rev, GUIDE)
     out = Path(tempfile.mkdtemp(prefix="integrated-", dir=pkg.WORK))
     return pkg._seal(
-        bundle, out, f"V2-integrated-{rev[:12]}.zip", lambda root: validate(root, pair, stock, validate_pair), "V2"
+        bundle,
+        out,
+        f"V2-integrated-{rev[:12]}.zip",
+        lambda root: validate(root, pair, stock, validate_pair, manifest_raw=manifest_raw),
+        "V2",
     )

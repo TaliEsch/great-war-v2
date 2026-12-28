@@ -1,0 +1,8 @@
+{
+  "mod_id": "example_hello",
+  "name": "Example Hello Add-On",
+  "version": "1.0",
+  "dll": "TGWV2_ExampleHello.dll",
+  "target_build": 17044257,
+  "abi": 1
+}

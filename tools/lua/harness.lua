@@ -517,6 +517,38 @@ local function setup_end(handler)
     accept()
 end
 
+local function skirmish_runtime(env, signals, timers, get_now)
+    env.Get_Object_X = function(o)
+        return type(o) == 'table' and o.x or nil
+    end
+    env.Get_Object_Y = function(o)
+        return type(o) == 'table' and o.y or nil
+    end
+    env.Register_Global_Signal = function(sig, fn)
+        signals[sig] = fn
+        return true
+    end
+    env.Create_Timer = function()
+        return { active = false, stopped = false }
+    end
+    env.Start_Timer = function(t, rep, sec, fn)
+        t.active, t.rep, t.sec, t.fn = true, rep, sec, fn
+        if get_now then
+            t.due = get_now() + sec
+        end
+        timers[#timers + 1] = t
+    end
+    env.Stop_Timer = function(t)
+        if type(t) == 'table' then
+            t.active = false
+            t.stopped = true
+        end
+    end
+    env.Is_Timer_Active = function(t)
+        return type(t) == 'table' and t.active == true
+    end
+end
+
 return host_fixture,
     confirm,
     {
@@ -527,4 +559,5 @@ return host_fixture,
         work_fixture = work_fixture,
         mechanic = mechanic,
         expect_stop = expect_stop,
+        skirmish_runtime = skirmish_runtime,
     }

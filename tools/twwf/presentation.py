@@ -226,16 +226,6 @@ def register_modconfig(config_xml: bytes) -> bytes:
     return pkg.xml_bytes(root)
 
 
-def _merged_text_bytes(files: dict[str, bytes], tsv_bytes: bytes) -> bytes:
-    """Compute merged V2.csv bytes with V2_Presentation.tsv entries, rejecting duplicate IDs."""
-    existing = pkg.rows(files)
-    extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(tsv_bytes))})
-    require(existing[0] == extra[0], "text table header mismatch")
-    combined = existing + extra[1:]
-    require(len({row[0].casefold() for row in combined}) == len(combined), "duplicate presentation text ID")
-    return pkg.encode_rows(combined)
-
-
 def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
     """Attach verified Tiers 2-5 presentation assets & XML when media_dir is explicitly provided."""
     if media_dir is None:
@@ -269,7 +259,7 @@ def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
 
     updated_march = compose_march_xml(files[march.CAMPAIGN])
     updated_config = register_modconfig(files[pkg.CONFIG])
-    updated_csv = _merged_text_bytes(files, blobs[TEXT_TSV])
+    updated_csv = pkg.merge_labels(files, blobs[TEXT_TSV], kind="presentation")
 
     files.update(all_new)
     files[march.CAMPAIGN] = updated_march
@@ -282,18 +272,18 @@ def validate_extracted(root: Path, manifest_raw: bytes) -> None:
     manifest = parse_ship_manifest(manifest_raw)
     credits_path = root / CREDITS
     require(credits_path.is_file() and not credits_path.is_symlink(), f"missing extracted {CREDITS}")
-    cfg_path = root / pkg.CONFIG
-    require(cfg_path.is_file() and not cfg_path.is_symlink(), f"missing extracted {pkg.CONFIG}")
+    cfg_path = _require_no_symlinks(root, tuple(pkg.CONFIG.split("/")))
     mod_cfg = ET.fromstring(cfg_path.read_bytes()).find("ModConfig")
     require(mod_cfg is not None, "missing ModConfig root child in extracted config")
     for group_tag, xml_rel in MODCONFIG_BINDINGS:
         xml_path = _require_no_symlinks(root, tuple(xml_rel.split("/")))
         ET.fromstring(xml_path.read_bytes())
-        group = mod_cfg.find(group_tag)
-        require(group is not None, f"missing ModConfig group {group_tag}")
-        entries = {(e.text or "").strip().casefold() for e in group.findall("Entry")}
+        groups = mod_cfg.findall(group_tag)
+        require(len(groups) == 1, f"expected one ModConfig group {group_tag}, found {len(groups)}")
+        entries = {(e.text or "").strip().casefold() for e in groups[0].findall("Entry")}
         require(Path(xml_rel).name.casefold() in entries, f"missing ModConfig entry for {xml_rel}")
-    march_root = ET.fromstring((root / march.CAMPAIGN).read_bytes())
+    march_path = _require_no_symlinks(root, tuple(march.CAMPAIGN.split("/")))
+    march_root = ET.fromstring(march_path.read_bytes())
     for seat_name, load_image, _ in STRATEGIC_SEATS:
         matches = march_root.findall(f"Instance[@Name='{seat_name}']")
         require(len(matches) == 1 and "Modify" in matches[0].attrib, f"invalid Modify count for {seat_name}")
