@@ -1273,6 +1273,8 @@ AI_TACTICAL_READS = {
     "DefenseManager.DefenseTick",
     "CompanyBehaviors",
     "CompanyBehaviors.SetBehaviors",
+    "CompanyBehaviors.GetEngageCombat",
+    "CompanyBehaviors.GetControlArea",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",

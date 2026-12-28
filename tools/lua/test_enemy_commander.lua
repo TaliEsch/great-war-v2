@@ -2652,6 +2652,274 @@ local function test_offense_fixes_wrapper_routing_and_rollback()
     confirm(env.AbilityManager.SortArtilleryTargets == saved_sort)
 end
 
+local function make_behavior_move_harness()
+    local moves = {}
+    local game = {
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+    }
+    local misc = {
+        IsObjectValid = function(o)
+            return o ~= nil
+        end,
+        IsCompanyInTrench = function(_)
+            return false
+        end,
+        CheckProximity = function(_, _, _)
+            return false
+        end,
+        MoveToAdjustedPosition = function(md)
+            moves[#moves + 1] = md
+        end,
+    }
+    return game, misc, moves
+end
+
+local function test_a7v_and_retreat_bugfixes()
+    -- 1. Stock ATTACK_ALLIES/DEFEND_ALLIES A6V->A7V runtime AttackTargeting patch.
+    local gd_a7v = {
+        AttackTargeting = {
+            COMPANY_TANK_GERMAN_STURMPANZERWAGENA6V = 6,
+            COMPANY_TANK_GERMAN_FLAKPANZERA6V = 6,
+        },
+    }
+    confirm(Defense.fix_attack_targeting_a7v(gd_a7v) == true)
+    confirm(gd_a7v.AttackTargeting.COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V == 6)
+    confirm(gd_a7v.AttackTargeting.COMPANY_TANK_GERMAN_FLAKPANZERA7V == 6)
+    confirm(Defense.fix_attack_targeting_a7v(gd_a7v) == false)
+    local gd_explicit = {
+        AttackTargeting = {
+            COMPANY_TANK_GERMAN_STURMPANZERWAGENA6V = 6,
+            COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V = 2,
+        },
+    }
+    confirm(Defense.fix_attack_targeting_a7v(gd_explicit) == false)
+    confirm(gd_explicit.AttackTargeting.COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V == 2)
+
+    -- 2. CompanyBehaviors.lua:493-496/:522-526 inverted retreat X (both sides + rotated fronts).
+    local game, misc, moves = make_behavior_move_harness()
+    local fallback_calls = 0
+    local orig_danger = function(_, _)
+        fallback_calls = fallback_calls + 1
+        return false
+    end
+    -- German East HQ (+10000, 0), tank at (0, 2000), artilleryDamage=2 -> X retreats East (+1000), Y (-500).
+    local tank_g = { x = 0, y = 2000 }
+    local hq_e = { x = 10000, y = 0 }
+    local gd_e =
+        { AIPlayer = 1, MyHQTrench = hq_e, CompanyPreviousActions = { [tank_g] = { artilleryDamage = 2 } } }
+    local ok_t = Defense.check_for_danger_fixed(
+        game,
+        misc,
+        {},
+        { Company = tank_g, CompanyType = 'TANK', GameplayData = gd_e },
+        orig_danger
+    )
+    confirm(ok_t == true and #moves == 1 and moves[1].x == 1000 and moves[1].y == 1500)
+    confirm(gd_e.CompanyPreviousActions[tank_g].artilleryDamage == 1 and fallback_calls == 0)
+
+    -- Allied SW rotated HQ (-8000, -8000), infantry at (500, 0) inDangerState -> X West (-500), Y South (-1000).
+    local inf_a = { x = 500, y = 0 }
+    local hq_sw = { x = -8000, y = -8000 }
+    local gd_sw = { AIPlayer = 2, MyHQTrench = hq_sw, CompanyPreviousActions = {} }
+    local ok_i = Defense.check_for_danger_fixed(
+        game,
+        misc,
+        { inDangerState = true },
+        { Company = inf_a, CompanyType = 'INFANTRY', GameplayData = gd_sw },
+        orig_danger
+    )
+    confirm(ok_i == true and #moves == 2 and moves[2].x == -500 and moves[2].y == -1000)
+    confirm(gd_sw.CompanyPreviousActions[inf_a].isAfraid == true)
+
+    -- Uncertain (missing HQ) and non-retreat (artilleryDamage=1 -> 0) delegate cleanly to stock orig_fn.
+    local gd_nohq = { AIPlayer = 1, CompanyPreviousActions = { [tank_g] = { artilleryDamage = 3 } } }
+    Defense.check_for_danger_fixed(
+        game,
+        misc,
+        {},
+        { Company = tank_g, CompanyType = 'TANK', GameplayData = gd_nohq },
+        orig_danger
+    )
+    confirm(fallback_calls == 1 and gd_nohq.CompanyPreviousActions[tank_g].artilleryDamage == 3)
+    local gd_low =
+        { AIPlayer = 1, MyHQTrench = hq_e, CompanyPreviousActions = { [tank_g] = { artilleryDamage = 1 } } }
+    Defense.check_for_danger_fixed(
+        game,
+        misc,
+        {},
+        { Company = tank_g, CompanyType = 'TANK', GameplayData = gd_low },
+        orig_danger
+    )
+    confirm(fallback_calls == 2 and gd_low.CompanyPreviousActions[tank_g].artilleryDamage == 1)
+end
+
+local function test_tank_patrol_bugfixes()
+    -- 3. CompanyBehaviors.lua:1162 tank patrol offset (both sides, N/S, 45 deg rotated, fallback).
+    local game, misc, moves = make_behavior_move_harness()
+    local ca_fallbacks = 0
+    local orig_ca = function(_, _)
+        ca_fallbacks = ca_fallbacks + 1
+    end
+    local tank_g = { x = 0, y = 2000 }
+    local inf_a = { x = 500, y = 0 }
+    local cp_mid = { x = 0, y = 0, owner = 1 }
+    local gd_p_e = {
+        AIPlayer = 1,
+        MyHQTrench = { x = 10000, y = 0 },
+        MyControlPoints = { cp_mid },
+        Distance_Capture = 1200,
+        Distance_Combat = 500,
+    }
+    Defense.control_area_enter_fixed(game, misc, {}, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = { id = 1 },
+        Target = cp_mid,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = gd_p_e,
+    }, orig_ca)
+    confirm(#moves == 1 and math.abs(moves[1].x - 1200) < 1e-6 and math.abs(moves[1].y) < 1e-6)
+
+    -- Diagonal 45 deg NE HQ (+7000, +7000): patrol moves (+848.53, +848.53) behind CP toward NE HQ.
+    local gd_p_ne = {
+        AIPlayer = 1,
+        MyHQTrench = { x = 7000, y = 7000 },
+        MyControlPoints = { cp_mid },
+        Distance_Capture = 1200,
+        Distance_Combat = 500,
+    }
+    Defense.control_area_enter_fixed(game, misc, {}, {
+        Company = tank_g,
+        CompanyType = 'TANK_LIGHT',
+        Trench = nil,
+        Target = cp_mid,
+        DestinationScatter = { x = 10, y = -20 },
+        GameplayData = gd_p_ne,
+    }, orig_ca)
+    local diag = 1200 / math.sqrt(2)
+    confirm(
+        #moves == 2 and math.abs(moves[2].x - (diag + 10)) < 1e-3 and math.abs(moves[2].y - (diag - 20)) < 1e-3
+    )
+
+    -- Anchor at MyHQTrench falls back to EnemyHQ -> MyHQTrench axis (South HQ -8000 -> moves South).
+    local hq_s = { x = 0, y = -8000 }
+    local gd_p_s = {
+        AIPlayer = 2,
+        MyHQTrench = hq_s,
+        AttackTargets = { HQTrench = { x = 0, y = 8000 } },
+        Distance_Capture = 1000,
+    }
+    Defense.control_area_enter_fixed(game, misc, {}, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = nil,
+        Target = hq_s,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = gd_p_s,
+    }, orig_ca)
+    confirm(#moves == 3 and math.abs(moves[3].x) < 1e-6 and math.abs(moves[3].y - -9000) < 1e-6)
+
+    -- Infantry and uncertain geometry (no HQ) delegate straight to stock orig_ca.
+    Defense.control_area_enter_fixed(
+        game,
+        misc,
+        {},
+        { Company = inf_a, CompanyType = 'INFANTRY', Target = cp_mid, GameplayData = gd_p_e },
+        orig_ca
+    )
+    Defense.control_area_enter_fixed(
+        game,
+        misc,
+        {},
+        { Company = tank_g, CompanyType = 'TANK', Target = cp_mid, GameplayData = { Distance_Capture = 1000 } },
+        orig_ca
+    )
+    confirm(ca_fallbacks == 2)
+end
+
+local function test_company_behavior_wrappers_and_rollback()
+    -- 4. End-to-end V2_BestAI_Tactical hook install, Historical bypass, AttackTargeting patch, rollback.
+    local env, _, _, _, objs = make_live_env(nil)
+    objs.gd.IsNotHistorical = true
+    objs.gd.MyHQTrench = { id = 10, x = 10000, y = 0 }
+    objs.gd.Distance_Capture = 1000
+    objs.gd.AttackTargeting = {
+        COMPANY_TANK_GERMAN_STURMPANZERWAGENA6V = 6,
+        COMPANY_TANK_GERMAN_FLAKPANZERA6V = 6,
+    }
+    local cb_flags = { danger = 0, control = 0 }
+    local cb_moves = {}
+    env.Misc.MoveToAdjustedPosition = function(md)
+        cb_moves[#cb_moves + 1] = md
+    end
+    env.Misc.IsCompanyInTrench = function(_)
+        return false
+    end
+    local orig_cb_d = function(_, _)
+        cb_flags.danger = cb_flags.danger + 1
+        return false
+    end
+    local orig_cb_c = function(_, _)
+        cb_flags.control = cb_flags.control + 1
+    end
+    local ec_tbl = { CheckForDanger = orig_cb_d }
+    local ca_tbl = { STATE_IDLE = { ENTER = orig_cb_c } }
+    env.CompanyBehaviors = {
+        GetEngageCombat = function()
+            return ec_tbl
+        end,
+        GetControlArea = function()
+            return ca_tbl
+        end,
+    }
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    confirm(ec_tbl.CheckForDanger ~= orig_cb_d and ca_tbl.STATE_IDLE.ENTER ~= orig_cb_c)
+    env.OffenseManager:Init(1, objs.gd)
+    confirm(objs.gd.AttackTargeting.COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V == 6)
+    confirm(objs.gd.AttackTargeting.COMPANY_TANK_GERMAN_FLAKPANZERA7V == 6)
+    local t_unit = { id = 77, x = 0, y = 1000, owner = 1 }
+    local cp_u = { id = 78, x = 0, y = 0, owner = 1 }
+    objs.by_id[77] = t_unit
+    objs.by_id[78] = cp_u
+    ca_tbl.STATE_IDLE.ENTER({}, {
+        Company = t_unit,
+        CompanyType = 'TANK',
+        Trench = nil,
+        Target = cp_u,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = objs.gd,
+    })
+    confirm(#cb_moves == 1 and math.abs(cb_moves[1].x - 1000) < 1e-6 and cb_flags.control == 0)
+    -- Historical bypass delegates straight to stock.
+    objs.gd.IsNotHistorical = false
+    ec_tbl.CheckForDanger({ inDangerState = true }, {
+        Company = t_unit,
+        CompanyType = 'INFANTRY',
+        GameplayData = objs.gd,
+    })
+    ca_tbl.STATE_IDLE.ENTER({}, {
+        Company = t_unit,
+        CompanyType = 'TANK',
+        Target = cp_u,
+        GameplayData = objs.gd,
+    })
+    confirm(cb_flags.danger == 1 and cb_flags.control == 1)
+    -- Rollback restores original CompanyBehaviors methods cleanly.
+    env.V2_BestAI_Rollback()
+    confirm(ec_tbl.CheckForDanger == orig_cb_d and ca_tbl.STATE_IDLE.ENTER == orig_cb_c)
+end
+
 test_patch07_solo_tank_yield_guard()
 test_patch07_live_rear_killbox_and_other_sector_bleed()
 test_offense_manager_bugfixes()
@@ -2659,4 +2927,7 @@ test_vickers_and_demolition_wire_bugfixes()
 test_spawn_defenders_ai_allocation_sync()
 test_offense_fixes_active_wrappers()
 test_offense_fixes_wrapper_routing_and_rollback()
+test_a7v_and_retreat_bugfixes()
+test_tank_patrol_bugfixes()
+test_company_behavior_wrappers_and_rollback()
 print('test_enemy_commander: PASS')

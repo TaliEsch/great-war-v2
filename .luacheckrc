@@ -650,7 +650,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false},
             DefenseTick = {read_only = false}
         }},
-        CompanyBehaviors = {fields = {'SetBehaviors'}},
+        CompanyBehaviors = {fields = {'SetBehaviors', 'GetEngageCombat', 'GetControlArea'}},
         AbilityManager = {fields = {
             LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false},
             SortArtilleryTargets = {read_only = false}

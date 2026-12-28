@@ -703,6 +703,12 @@ function V2_BestAI_Rollback()
     restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
     restore_field(AbilityManager, 'RequestArtillery', HOST.orig_request_artillery)
     restore_field(AbilityManager, 'SortArtilleryTargets', HOST.orig_sort_artillery_targets)
+    restore_field(HOST.orig_cb_engage_tbl, 'CheckForDanger', HOST.orig_cb_check_danger)
+    restore_field(HOST.orig_cb_control_idle, 'ENTER', HOST.orig_cb_control_enter)
+    HOST.orig_cb_engage_tbl = nil
+    HOST.orig_cb_check_danger = nil
+    HOST.orig_cb_control_idle = nil
+    HOST.orig_cb_control_enter = nil
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
@@ -1140,6 +1146,13 @@ function V2_BestAI_OffenseInit(self, player, gd)
             -- was nil and fell back to 0.10 instead of staying at [10] (0.40).
             self.MoraleByDifficulty[11] = self.MoraleByDifficulty[10]
         end
+        if
+            is_normal_battle()
+            and HOST.Defense
+            and type(HOST.Defense.fix_attack_targeting_a7v) == 'function'
+        then
+            HOST.Defense.fix_attack_targeting_a7v(gd)
+        end
         local ok = pcall(activate_mode)
         if not ok then
             V2_BestAI_Rollback()
@@ -1377,6 +1390,9 @@ function V2_BestAI_DefenseInit(self, player, gd, ai_alloc)
     end
     local res = HOST.orig_defense_init(self, player, gd, ai_alloc)
     if not s.disabled and is_normal_battle() then
+        if HOST.Defense and type(HOST.Defense.fix_attack_targeting_a7v) == 'function' then
+            HOST.Defense.fix_attack_targeting_a7v(gd)
+        end
         HOST.defense_mgr = self
         HOST.defense_update_timer = type(self) == 'table' and self.UpdateTimer or nil
         if type(self) == 'table' and self.DefenseTick ~= nil then
@@ -2305,6 +2321,48 @@ local function install_ability_hooks()
     end
 end
 
+local function install_company_behavior_hooks()
+    if type(CompanyBehaviors) ~= 'table' then
+        return
+    end
+    local ec = type(CompanyBehaviors.GetEngageCombat) == 'function' and CompanyBehaviors.GetEngageCombat()
+        or nil
+    if not HOST.orig_cb_check_danger and type(ec) == 'table' and type(ec.CheckForDanger) == 'function' then
+        local orig_danger = ec.CheckForDanger
+        HOST.orig_cb_engage_tbl = ec
+        HOST.orig_cb_check_danger = orig_danger
+        ec.CheckForDanger = function(self_beh, params)
+            if
+                not ensure_state().disabled
+                and is_normal_battle()
+                and HOST.Defense
+                and type(HOST.Defense.check_for_danger_fixed) == 'function'
+            then
+                return HOST.Defense.check_for_danger_fixed(PGGame, Misc, self_beh, params, orig_danger)
+            end
+            return orig_danger(self_beh, params)
+        end
+    end
+    local ca = type(CompanyBehaviors.GetControlArea) == 'function' and CompanyBehaviors.GetControlArea() or nil
+    local idle = type(ca) == 'table' and ca.STATE_IDLE or nil
+    if not HOST.orig_cb_control_enter and type(idle) == 'table' and type(idle.ENTER) == 'function' then
+        local orig_enter = idle.ENTER
+        HOST.orig_cb_control_idle = idle
+        HOST.orig_cb_control_enter = orig_enter
+        idle.ENTER = function(self_beh, params)
+            if
+                not ensure_state().disabled
+                and is_normal_battle()
+                and HOST.Defense
+                and type(HOST.Defense.control_area_enter_fixed) == 'function'
+            then
+                return HOST.Defense.control_area_enter_fixed(PGGame, Misc, self_beh, params, orig_enter)
+            end
+            return orig_enter(self_beh, params)
+        end
+    end
+end
+
 local function install_hooks()
     if ensure_state().disabled then
         return
@@ -2357,6 +2415,7 @@ local function install_hooks()
             DefenseManager.AllocateTrenches = V2_BestAI_AllocateTrenches
         end
     end
+    install_company_behavior_hooks()
     install_ability_hooks()
 end
 
