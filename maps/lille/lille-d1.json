@@ -1,0 +1,536 @@
+{
+  "schema_version": "1.1",
+  "map_id": "lille-d1",
+  "leaf": "V2_LILLE_D1_FROMELLES_1916",
+  "region": {
+    "slug": "lille",
+    "name": "Lille",
+    "region_id": 43,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 110.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "Fromelles",
+  "previous_map": "lille-d0",
+  "battle_summary": "The road up from Leval divides below the wood. Follow the ride through La Bicotte for cover or keep the tanks in the open pastures on the left. Both routes climb towards Fromelles on the ridge.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [686883.618, 7057233.927]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -10780],
+      "reason": "The captured pasture command beside La Vallée, with the Layes now behind it.",
+      "elevation_m": 19.83
+    },
+    "N": {
+      "xy": [5300, 11620],
+      "reason": "On the rise between the roads to Aubers and Herlies, covering the long flank of Fromelles.",
+      "elevation_m": 29.23
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7970, -4250],
+        "reason": "In the opening between the Delval lane and the fork below the wood, facing the climb towards Les Rouges Bancs.",
+        "elevation_m": 19.29
+      },
+      "B": {
+        "xy": [8060, -5040],
+        "reason": "On the pasture side of the lane skirting the wood, covering the turn towards the Aubers road.",
+        "elevation_m": 20.3
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6700, 5520],
+        "reason": "Above the left approach, between the Abiette enclosure and the Basse Ville road into Fromelles.",
+        "elevation_m": 20.4
+      },
+      "Y": {
+        "xy": [8100, 6060],
+        "reason": "On the open flank of the Aubers fork, facing the end of the ride through La Bicotte.",
+        "elevation_m": 30.62
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2850, 2910],
+    [-9600, -2680, 3080],
+    [-6400, -2580, 3180],
+    [-3200, -2980, 2780],
+    [0, -3290, 2470],
+    [3200, -3130, 2630],
+    [6400, -2820, 2940],
+    [9600, -2770, 2990],
+    [12440, -3010, 2750]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6120, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [5460, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3970],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4200],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7360, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7490, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4320],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4610],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R10",
+      "name": "Delval bridge road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -12472.307692],
+        [-12680, -10220],
+        [-11800, -8060],
+        [-11559.6, -6880],
+        [-11360, -5900],
+        [-11000, -5140],
+        [-9160, -3700],
+        [-8920, -2620],
+        [-9480, -1580],
+        [-10480, -500],
+        [-10040, 420],
+        [-9800, 2340],
+        [-10640, 2980],
+        [-11920, 5020],
+        [-13480, 6540],
+        [-13640, 6700]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Rue de Leval",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9160, -3700],
+        [-8160, -5300],
+        [-6640, -6820],
+        [-6623.6, -6880],
+        [-6520, -7260],
+        [-6200, -7980],
+        [-6000, -8300],
+        [-4520, -9180],
+        [-3720, -9700],
+        [-3360, -9780],
+        [-2560, -9180],
+        [-1600, -7620]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "La Vallée lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1600, -7620],
+        [1000, -8940],
+        [2960, -10060],
+        [3280, -10060],
+        [3600, -9700],
+        [4600, -7940],
+        [5880, -6980],
+        [5934.9, -6880],
+        [7680, -3700],
+        [8400, -3300],
+        [9240, -3580]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "La Bicotte ride",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6640, -6820],
+        [-5600, -5780],
+        [-5360, -5660],
+        [-5120, -5540],
+        [-3000, -2820],
+        [-1200, -380],
+        [-920, 140],
+        [-1000, 380],
+        [-1440, 780],
+        [-1400, 1020],
+        [840, 2940],
+        [1760, 3500],
+        [2240, 3300],
+        [3600, 4060],
+        [6080, 5980]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Rue Neuve",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13640, -2161.818182],
+        [12400, -3740],
+        [11680, -5540],
+        [11036.8, -6880],
+        [10720, -7540],
+        [9240, -10340],
+        [9120, -10620],
+        [9320, -10900],
+        [12000, -11940],
+        [13640, -12702.790698]
+      ]
+    },
+    {
+      "id": "R15",
+      "fade_end": true,
+      "fade_reason": "Plouich lane stops at the Fromelles to Aubers road (R16), not across the field beyond it.",
+      "name": "Plouich lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [9240, -3580],
+        [10360, -1460],
+        [11040, -180],
+        [11840, 460]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Fromelles to Aubers",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6380, 16760],
+        [-5640, 16020],
+        [-4760, 14620],
+        [-3840, 13660],
+        [-3240, 13180],
+        [-2320, 12460],
+        [-1360, 12180],
+        [-600, 11900],
+        [1440, 10700],
+        [2080, 10620],
+        [4160, 8860],
+        [5280, 7660],
+        [6080, 5980],
+        [7920, 4020],
+        [10280, 1300],
+        [11240, 700],
+        [11840, 460],
+        [12440, 340],
+        [13640, -110]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Herlies road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1360, 12180],
+        [-640, 12300],
+        [-120, 12820],
+        [1080, 14100],
+        [1960, 14820],
+        [3040, 15020],
+        [3760, 14860],
+        [4480, 14340],
+        [5600, 14300],
+        [7920, 14780],
+        [10240, 15500],
+        [13640, 16594.252874]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Ridge farm road",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8358.571429, 16760],
+        [9680, 16260],
+        [10240, 15500],
+        [11360, 14340],
+        [12480, 13460],
+        [13240, 14140],
+        [13640, 13806.666667]
+      ]
+    },
+    {
+      "id": "R19",
+      "fade_start": true,
+      "fade_reason": "The Aubers cross lane starts at the bend on the ridge farm road (R18), not beyond the junction.",
+      "name": "Aubers cross lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [12480, 13460],
+        [10880, 11620],
+        [10560, 11140],
+        [10640, 10820],
+        [11120, 10340],
+        [8960, 8100],
+        [6080, 5980]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Ridge cart road",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [11120, 10340],
+        [12400, 9660],
+        [13640, 8946.060606]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "Rue de la Basse Ville",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10640, 2980],
+        [-9200, 4980],
+        [-7840, 6820],
+        [-5760, 8700],
+        [-4160, 10780],
+        [-3280, 10660],
+        [-2160, 11140],
+        [-1360, 12180]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Rouges Bancs approach",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7840, 6820],
+        [-10600, 7700],
+        [-10960, 7740],
+        [-11720, 7220],
+        [-13640, 6797.6]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "Fromelles village street",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4160, 10780],
+        [-5000, 12060],
+        [-5640, 13100],
+        [-3840, 13660]
+      ]
+    },
+    {
+      "id": "R24",
+      "name": "Western village road",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5640, 13100],
+        [-7040, 12500],
+        [-8520, 11340],
+        [-9520, 10180],
+        [-10760, 9620],
+        [-11680, 8620],
+        [-13000, 7980],
+        [-13640, 7944.444444]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Abiette enclosure lane",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9480, -1580],
+        [-7320, -860],
+        [-6240, 660],
+        [-6520, 2860],
+        [-3640, 6300],
+        [-3480, 6700],
+        [-3680, 7020],
+        [-5760, 8700]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Rivière des Layes",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-13640, -7760.425532],
+        [-11840, -8220],
+        [-9960, -8980],
+        [-8240, -9700],
+        [-7800, -9900],
+        [-5680, -10820],
+        [-3360, -11860],
+        [280, -13700],
+        [2480, -15020],
+        [3066.5, -15520],
+        [4521.14557, -16760]
+      ]
+    },
+    {
+      "name": "Leval ditch",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 40,
+      "pts_xy": [
+        [-5360, -6060],
+        [-5732.7, -6880],
+        [-5760, -6940],
+        [-6480, -7460],
+        [-7080, -8140],
+        [-7480, -9180],
+        [-7800, -9900]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-5360, -6060],
+      "kind": "marsh",
+      "evidence": "Head of the field drain at the wet meadow edge below the turn of the wood lane. The survey records the Rue de Leval crossing and the lower reach draining towards the Layes."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 12.348,
+    "kept_blocking_wood_pct": 4.345,
+    "open_trees_pct": 1.014
+  },
+  "places": [
+    {
+      "name": "Fromelles",
+      "xy": [-3840, 13660],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Les Rouges Bancs",
+      "xy": [-10640, 2980],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "La Bicotte",
+      "xy": [-1560, 900],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Rue de Leval",
+      "xy": [-3360, -9780],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Route d’Aubers",
+      "xy": [6080, 5980],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5260, -4380],
+    "B": [4820, -5180],
+    "X": [-7180, 3620],
+    "Y": [8660, 4420]
+  }
+}

@@ -7,6 +7,51 @@
 
 local M = {}
 
+local unit_traits = nil
+
+---Attach the shared `V2_AI_UnitTraits` module (optional; keeps standalone tests working if nil).
+---@param traits table?
+function M.set_unit_traits(traits)
+    unit_traits = type(traits) == 'table' and traits or nil
+end
+
+local function traits_mod(ctx)
+    if type(ctx) == 'table' and type(ctx.traits) == 'table' then
+        return ctx.traits
+    end
+    return unit_traits
+end
+
+local function trait_feature(ctx, name)
+    local tm = traits_mod(ctx)
+    if tm == nil or type(tm.feature_enabled) ~= 'function' then
+        return false
+    end
+    local ov = type(ctx) == 'table' and ctx.trait_overrides or nil
+    return tm.feature_enabled(name, ov)
+end
+
+local function company_profile(ctx, ref)
+    local tm = traits_mod(ctx)
+    if tm ~= nil and type(tm.get_profile) == 'function' then
+        return tm.get_profile(ctx.game, ctx.data, ref, ctx.trait_cache)
+    end
+    return nil
+end
+
+local function record_trait_stat(ctx, feat, field)
+    local st = type(ctx) == 'table' and ctx.trait_stats or nil
+    if type(st) ~= 'table' then
+        return
+    end
+    local row = st[feat]
+    if type(row) ~= 'table' then
+        row = { eligible = 0, fired = 0 }
+        st[feat] = row
+    end
+    row[field] = (row[field] or 0) + 1
+end
+
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
 local HQ_THREAT_RADIUS_SQ = 3600 * 3600
 -- Exact stock ObjectStates.xml weather lockout states (Heavy Fog also blocks Observation Balloons).
@@ -704,6 +749,10 @@ function M.execute_fire_support(ctx, battery, support, target)
 end
 
 local function is_stormtrooper_name(game, data, ref)
+    if unit_traits ~= nil and type(unit_traits.get_profile) == 'function' then
+        local p = unit_traits.get_profile(game, data, ref)
+        return p.role == 'infantry' and p.wave_slot == 'lead_assault'
+    end
     local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or nil
     if type(name) ~= 'string' then
         return false
@@ -753,6 +802,18 @@ local function append_attack_company(game, data, ref, seen, out, defense)
     end
 end
 
+local function scan_player_company_fallback(game, data, seen, out, defense)
+    if type(defense) ~= 'table' or type(defense.for_each_player_object) ~= 'function' then
+        return
+    end
+    defense.for_each_player_object(game, data.AIPlayer, function(ref)
+        local ok_cls, cls = pcall(game.Get_Object_Classification, ref)
+        if ok_cls and cls == 'Company' then
+            append_attack_company(game, data, ref, seen, out, defense)
+        end
+    end)
+end
+
 ---Collect ready offensive ground companies (excluding airborne/support) and wave/HQ positions.
 ---@param game table
 ---@param data table?
@@ -781,6 +842,7 @@ function M.collect_attack_forces(game, data, defense)
             append_attack_company(game, data, list[i], seen, out, defense)
         end
     end
+    scan_player_company_fallback(game, data, seen, out, defense)
     if out.pos_n > 0 then
         out.wave_x, out.wave_y = out.sum_x / out.pos_n, out.sum_y / out.pos_n
     else
@@ -1132,51 +1194,119 @@ local STORM_TRENCH_RANGE_SQ = 1200 * 1200
 -- Matches enemy_commander_attackData.lua `axis_radius = 3600.0` for preferring defenders on the planned axis.
 local AXIS_SECTOR_RADIUS_SQ = HQ_THREAT_RADIUS_SQ
 
-local function target_role_priority(enemy, attacker_role)
-    if attacker_role == 'tank' then
-        if enemy.is_tank then
-            return 1
-        end
-        return enemy.is_turret and 2 or 3
-    end
-    -- Infantry prioritize enemy infantry over tanks so rifles target trenches instead of bouncing off armor.
+local function infantry_target_priority(enemy)
     if not enemy.is_tank and not enemy.is_turret then
         return 1
     end
     return enemy.is_turret and 2 or 3
 end
 
-local function candidate_target_priority(e, axis, d2, attacker_role)
-    if d2 > ENGAGE_OBJECT_RANGE_SQ then
+local function tank_target_priority(ctx, enemy, attacker_tags, split_tanks)
+    if type(attacker_tags) == 'table' and attacker_tags.anti_infantry == true then
+        record_trait_stat(ctx, 'tank_target_split', 'eligible')
+        if split_tanks then
+            record_trait_stat(ctx, 'tank_target_split', 'fired')
+            return infantry_target_priority(enemy)
+        end
+    end
+    if enemy.is_tank then
+        return 1
+    end
+    return enemy.is_turret and 2 or 3
+end
+
+local function target_role_priority(ctx, enemy, attacker_role, attacker_tags, split_tanks)
+    if attacker_role == 'tank' then
+        return tank_target_priority(ctx, enemy, attacker_tags, split_tanks)
+    end
+    -- Infantry prioritize enemy infantry over tanks so rifles target trenches instead of bouncing off armor.
+    return infantry_target_priority(enemy)
+end
+
+local function in_firing_range(ctx, attacker_ref, target_ref, d2, fallback_sq)
+    local tm = traits_mod(ctx)
+    local fallback_res = d2 <= fallback_sq
+    if tm ~= nil and type(tm.is_target_in_firing_range) == 'function' then
+        local has_api = type(ctx.server) == 'table'
+            and type(ctx.server.Is_Target_Within_Company_Firing_Range) == 'function'
+        if has_api then
+            record_trait_stat(ctx, 'live_firing_range', 'eligible')
+        end
+        local use_live = trait_feature(ctx, 'live_firing_range')
+        local res =
+            tm.is_target_in_firing_range(ctx.server, attacker_ref, target_ref, d2, fallback_sq, use_live)
+        if has_api and use_live and res ~= fallback_res then
+            record_trait_stat(ctx, 'live_firing_range', 'fired')
+        end
+        return res
+    end
+    return fallback_res
+end
+
+local function off_axis_range_sq(axis)
+    return axis.kind == 'HQ' and (1800 * 1800) or SELF_DEFENSE_ENGAGE_RANGE_SQ
+end
+
+local function candidate_target_priority(ctx, attacker_ref, e, axis, d2, attacker_role, attacker_tags)
+    local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
+    local on_axis = (ax_dx * ax_dx + ax_dy * ax_dy) <= AXIS_SECTOR_RADIUS_SQ
+    local off_sq = off_axis_range_sq(axis)
+    -- Never pull an advancing wave off-axis beyond its close self-defense radius even for long-range weapons.
+    if not on_axis and d2 > off_sq then
+        return nil
+    end
+    local range_sq = on_axis and ENGAGE_OBJECT_RANGE_SQ or off_sq
+    if d2 > range_sq and not in_firing_range(ctx, attacker_ref, e.ref, d2, range_sq) then
         return nil
     end
     -- During breakthrough HQ pushes, infantry ignore turrets/spurs so rifles keep advancing or engage troops.
     if axis.kind == 'HQ' and attacker_role == 'infantry' and e.is_turret then
         return nil
     end
-    local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
-    local on_axis = (ax_dx * ax_dx + ax_dy * ax_dy) <= AXIS_SECTOR_RADIUS_SQ
-    -- Narrow self-defense diversion on HQ pushes (1800u) so breakthrough infantry keep driving to the HQ.
-    local sd_r2 = (axis.kind == 'HQ') and (1800 * 1800) or SELF_DEFENSE_ENGAGE_RANGE_SQ
-    if not on_axis and d2 > sd_r2 then
-        return nil
-    end
-    local base = target_role_priority(e, attacker_role)
+    local split_tanks = trait_feature(ctx, 'tank_target_split')
+    local base = target_role_priority(ctx, e, attacker_role, attacker_tags, split_tanks)
     return on_axis and base or (base + 10)
 end
 
-local function nearest_visible_enemy(cx, cy, axis, visible_refs, attacker_role)
+local function nearest_visible_enemy(
+    ctx,
+    attacker_ref,
+    cx,
+    cy,
+    axis,
+    visible_refs,
+    attacker_role,
+    attacker_tags
+)
     if cx == nil or cy == nil or type(visible_refs) ~= 'table' or #visible_refs == 0 then
         return nil, math.huge
     end
-    local best, best_prio, best_d2 = nil, 99, ENGAGE_OBJECT_RANGE_SQ
+    local best, best_prio, best_d2 = nil, 99, math.huge
     for i = 1, #visible_refs do
         local e = visible_refs[i]
         local dx, dy = cx - e.x, cy - e.y
         local d2 = dx * dx + dy * dy
-        local prio = candidate_target_priority(e, axis, d2, attacker_role)
+        local prio = candidate_target_priority(ctx, attacker_ref, e, axis, d2, attacker_role, attacker_tags)
         if prio ~= nil and (prio < best_prio or (prio == best_prio and d2 < best_d2)) then
             best, best_prio, best_d2 = e.ref, prio, d2
+        end
+    end
+    return best, best_d2
+end
+
+local function nearest_stormable_enemy(cx, cy, visible_refs)
+    if cx == nil or cy == nil or type(visible_refs) ~= 'table' or #visible_refs == 0 then
+        return nil, math.huge
+    end
+    local best, best_d2 = nil, STORM_TRENCH_RANGE_SQ
+    for i = 1, #visible_refs do
+        local e = visible_refs[i]
+        if not e.is_tank and not e.is_turret then
+            local dx, dy = cx - e.x, cy - e.y
+            local d2 = dx * dx + dy * dy
+            if d2 <= best_d2 then
+                best, best_d2 = e.ref, d2
+            end
         end
     end
     return best, best_d2
@@ -1237,20 +1367,51 @@ local function try_storm_occupied_trench(ctx, ref, tgt, d2, attacker_role)
     return ok_g and res_g ~= false
 end
 
-local function order_wave_company(ctx, entry, axis, visible_refs, attacker_role)
+local function is_overwatch_infantry(profile, tags)
+    return profile ~= nil
+        and (
+            profile.class == 'fire_support'
+            or profile.wave_slot == 'overwatch'
+            or (tags and tags.overwatch == true)
+        )
+end
+
+local function can_storm_trench(ctx, attacker_role, profile, tags)
+    if attacker_role ~= 'infantry' or (type(tags) == 'table' and tags.flamethrower == true) then
+        return false
+    end
+    if is_overwatch_infantry(profile, tags) then
+        record_trait_stat(ctx, 'fire_support_overwatch', 'eligible')
+        if trait_feature(ctx, 'fire_support_overwatch') then
+            record_trait_stat(ctx, 'fire_support_overwatch', 'fired')
+            return false
+        end
+    end
+    return true
+end
+
+local function order_wave_company(ctx, entry, axis, visible_refs, attacker_role, profile)
     local ref = entry.ref
+    local tags = profile and profile.tags or nil
     clear_company_behaviors(ctx.data, ref)
-    local tgt, d2 = nearest_visible_enemy(entry.x, entry.y, axis, visible_refs, attacker_role)
-    if tgt ~= nil then
-        if try_storm_occupied_trench(ctx, ref, tgt, d2, attacker_role) then
+    local tgt, d2 = nearest_visible_enemy(ctx, ref, entry.x, entry.y, axis, visible_refs, attacker_role, tags)
+    -- Keep storm-trench eligibility independent of rifle firing-range checks on nearby occupied trenches
+    -- for non-overwatch, non-flamethrower infantry. When `fire_support_overwatch` is active, fire-support
+    -- weapons companies never abandon standoff fire to storm into weak trench melee.
+    if can_storm_trench(ctx, attacker_role, profile, tags) then
+        local storm_tgt, storm_d2 = tgt, d2
+        if storm_tgt == nil or storm_d2 > STORM_TRENCH_RANGE_SQ then
+            storm_tgt, storm_d2 = nearest_stormable_enemy(entry.x, entry.y, visible_refs)
+        end
+        if storm_tgt ~= nil and try_storm_occupied_trench(ctx, ref, storm_tgt, storm_d2, attacker_role) then
             return true, true, true
         end
-        if type(ctx.server.Order_Company_With_Target_Object) == 'function' then
-            ungarrison_company(ctx, ref)
-            local ok_a, res_a = pcall(ctx.server.Order_Company_With_Target_Object, ref, 'Attack', tgt)
-            if ok_a and res_a ~= false then
-                return true, true, false
-            end
+    end
+    if tgt ~= nil and type(ctx.server.Order_Company_With_Target_Object) == 'function' then
+        ungarrison_company(ctx, ref)
+        local ok_a, res_a = pcall(ctx.server.Order_Company_With_Target_Object, ref, 'Attack', tgt)
+        if ok_a and res_a ~= false then
+            return true, true, false
         end
     end
     return issue_ground_move(ctx, ref, axis.x, axis.y), false, false
@@ -1419,12 +1580,13 @@ end
 
 local function dispatch_wave_member(ctx, entry, axis, visible_refs, hq_pos, retreat_frac)
     local ref = entry.ref
-    local role = company_role(ctx.game, ctx.data, ref, ctx.defense)
+    local profile = entry.profile or company_profile(ctx, ref)
+    local role = (profile and profile.role) or company_role(ctx.game, ctx.data, ref, ctx.defense)
     if is_shattered_infantry(ctx, ref, role, retreat_frac) then
         retreat_shattered_company(ctx, ref, hq_pos)
         return false, nil, false, false
     end
-    local ok_send, engaged, stormed = order_wave_company(ctx, entry, axis, visible_refs, role)
+    local ok_send, engaged, stormed = order_wave_company(ctx, entry, axis, visible_refs, role, profile)
     if not ok_send then
         return false, nil, false, false
     end
@@ -1657,6 +1819,194 @@ function M.collect_ground_context(game, data, forces, axis, bits, defense, wave_
     }
 end
 
+local function is_company_garrisoned(game, ref)
+    if type(game) ~= 'table' or type(game.Get_Trench_Occupied_By_Company) ~= 'function' then
+        return false
+    end
+    local ok, tr = pcall(game.Get_Trench_Occupied_By_Company, ref)
+    return ok and tr ~= nil and game.Is_Object_Valid(tr) == true
+end
+
+local function has_rifle_fire_target(ctx, ref, visible_refs)
+    if type(visible_refs) ~= 'table' or #visible_refs == 0 then
+        return false
+    end
+    local cx, cy = obj_pos(ctx.game, ref, ctx.defense)
+    if cx == nil or cy == nil then
+        return false
+    end
+    for i = 1, #visible_refs do
+        local e = visible_refs[i]
+        local dx, dy = cx - e.x, cy - e.y
+        local d2 = dx * dx + dy * dy
+        if in_firing_range(ctx, ref, e.ref, d2, SELF_DEFENSE_ENGAGE_RANGE_SQ) then
+            return true
+        end
+    end
+    return false
+end
+
+local function should_hold_garrisoned_overwatch(ctx, ref, profile)
+    if is_overwatch_infantry(profile, profile.tags) then
+        record_trait_stat(ctx, 'fire_support_overwatch', 'eligible')
+        if trait_feature(ctx, 'fire_support_overwatch') then
+            record_trait_stat(ctx, 'fire_support_overwatch', 'fired')
+            return true
+        end
+    end
+    local tm = traits_mod(ctx)
+    if
+        tm ~= nil
+        and type(tm.is_sniper_active) == 'function'
+        and tm.is_sniper_active(ctx.game, ctx.data, ref, profile)
+    then
+        record_trait_stat(ctx, 'sniper_overwatch', 'eligible')
+        if trait_feature(ctx, 'sniper_overwatch') then
+            record_trait_stat(ctx, 'sniper_overwatch', 'fired')
+            return true
+        end
+    end
+    return false
+end
+
+local function should_hold_from_assault(ctx, ref, profile, visible_refs)
+    if profile == nil then
+        return false
+    end
+    if profile.role == 'tank' then
+        if profile.wave_slot == 'overwatch' or profile.tags.flak_aa == true then
+            record_trait_stat(ctx, 'flak_overwatch', 'eligible')
+            if trait_feature(ctx, 'flak_overwatch') then
+                record_trait_stat(ctx, 'flak_overwatch', 'fired')
+                return true
+            end
+        end
+        return false
+    end
+    if profile.role ~= 'infantry' then
+        return true
+    end
+    -- Only hold garrisoned overwatch infantry that already have an enemy within live direct-fire range
+    -- (never silently skip open-ground moving units, which would leave stale MoveToLocation orders active,
+    -- and never bench rear-trench snipers out of rifle range).
+    if not is_company_garrisoned(ctx.game, ref) or not has_rifle_fire_target(ctx, ref, visible_refs) then
+        return false
+    end
+    return should_hold_garrisoned_overwatch(ctx, ref, profile)
+end
+
+local function specialist_dist_bias(ctx, profile, axis, dist, has_crusher_tank)
+    if
+        not has_crusher_tank
+        and axis.has_wire == true
+        and (profile.wave_slot == 'lead_wire' or profile.tags.wire_cutter == true)
+    then
+        record_trait_stat(ctx, 'pioneer_lead_wire', 'eligible')
+        if trait_feature(ctx, 'pioneer_lead_wire') then
+            record_trait_stat(ctx, 'pioneer_lead_wire', 'fired')
+            return -1200
+        end
+    end
+    local is_storm = profile.wave_slot == 'lead_assault' or profile.tags.storm == true
+    if is_storm and (profile.tags.flamethrower ~= true or dist <= 1800) then
+        record_trait_stat(ctx, 'storm_lead_assault', 'eligible')
+        if trait_feature(ctx, 'storm_lead_assault') then
+            record_trait_stat(ctx, 'storm_lead_assault', 'fired')
+            return -900
+        end
+    end
+    if axis.smoked == true and profile.tags.smoke_screen == true then
+        record_trait_stat(ctx, 'canadian_smoke_wave', 'eligible')
+        if trait_feature(ctx, 'canadian_smoke_wave') then
+            record_trait_stat(ctx, 'canadian_smoke_wave', 'fired')
+            return -800
+        end
+    end
+    return 0
+end
+
+local function reserve_dist_bias(ctx, profile)
+    if profile.wave_slot == 'reserve_trench' or profile.tags.trench_arty_resist == true then
+        record_trait_stat(ctx, 'australian_trench_hold', 'eligible')
+        if trait_feature(ctx, 'australian_trench_hold') then
+            record_trait_stat(ctx, 'australian_trench_hold', 'fired')
+            return 1200
+        end
+    end
+    if
+        profile.class == 'fire_support'
+        or profile.wave_slot == 'overwatch'
+        or profile.tags.overwatch == true
+    then
+        record_trait_stat(ctx, 'fire_support_overwatch', 'eligible')
+        if trait_feature(ctx, 'fire_support_overwatch') then
+            record_trait_stat(ctx, 'fire_support_overwatch', 'fired')
+            return 900
+        end
+    end
+    return 0
+end
+
+local function infantry_eff_dist(ctx, ref, profile, axis, d2, has_crusher_tank, visible_refs)
+    local dist = d2 < math.huge and math.sqrt(d2) or math.huge
+    if profile == nil or dist == math.huge then
+        return dist
+    end
+    -- Never pull a company already firing from trench cover ahead of idle assault units.
+    local cover_pen = (is_company_garrisoned(ctx.game, ref) and has_rifle_fire_target(ctx, ref, visible_refs))
+            and 2000
+        or 0
+    local bias = specialist_dist_bias(ctx, profile, axis, dist, has_crusher_tank)
+    if bias == 0 then
+        bias = reserve_dist_bias(ctx, profile)
+    end
+    return dist + cover_pen + bias
+end
+
+local function sort_infantry_by_traits(ctx, infantry, axis, has_crusher_tank, visible_refs)
+    local scored = sort_companies_by_axis(ctx.game, infantry, axis, ctx.defense)
+    for i = 1, #scored do
+        local p = company_profile(ctx, scored[i].ref)
+        scored[i].profile = p
+        scored[i].eff_dist =
+            infantry_eff_dist(ctx, scored[i].ref, p, axis, scored[i].d2, has_crusher_tank, visible_refs)
+    end
+    table.sort(scored, function(a, b)
+        if a.eff_dist ~= b.eff_dist then
+            return a.eff_dist < b.eff_dist
+        end
+        return a.d2 < b.d2
+    end)
+    return scored
+end
+
+local function partition_wave_forces(ctx, companies, visible_refs)
+    local tanks, infantry = {}, {}
+    for i = 1, #companies do
+        local ref = companies[i]
+        local profile = company_profile(ctx, ref)
+        local role = (profile and profile.role) or company_role(ctx.game, ctx.data, ref, ctx.defense)
+        if not should_hold_from_assault(ctx, ref, profile, visible_refs) then
+            if role == 'tank' then
+                tanks[#tanks + 1] = ref
+            elseif role == 'infantry' then
+                infantry[#infantry + 1] = ref
+            end
+        end
+    end
+    return tanks, infantry
+end
+
+local function has_wire_crusher_tank(ordered_tanks)
+    for i = 1, #ordered_tanks do
+        local p = ordered_tanks[i].profile
+        if p == nil or type(p.tags) ~= 'table' or p.tags.wire_crusher ~= false then
+            return true
+        end
+    end
+    return false
+end
+
 ---Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`
 ---(pulls back shattered infantry below `retreat_frac`, clears stock ControlArea trench-sitting
 ---behaviors, ungarrisons, engages role-matched spotted enemies, and orders `MoveToLocation`).
@@ -1674,18 +2024,15 @@ function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs, 
     if not valid_wave_inputs(ctx, companies, axis, min_wave) then
         return 0, sent_ids, 0, 0
     end
-    local tanks, infantry = {}, {}
-    for i = 1, #companies do
-        local ref = companies[i]
-        if company_role(ctx.game, ctx.data, ref, ctx.defense) == 'tank' then
-            tanks[#tanks + 1] = ref
-        else
-            infantry[#infantry + 1] = ref
-        end
-    end
-    -- Spearhead with tanks first to crush wire and absorb MG fire ahead of advancing infantry.
+    local tanks, infantry = partition_wave_forces(ctx, companies, visible_refs)
+    -- Spearhead with wire-crushing tanks first, then specialist-ordered infantry
+    -- (wire cutters -> storm/raiders -> line -> trench holders).
     local ordered = sort_companies_by_axis(ctx.game, tanks, axis, ctx.defense)
-    local inf_scored = sort_companies_by_axis(ctx.game, infantry, axis, ctx.defense)
+    for i = 1, #ordered do
+        ordered[i].profile = company_profile(ctx, ordered[i].ref)
+    end
+    local inf_scored =
+        sort_infantry_by_traits(ctx, infantry, axis, has_wire_crusher_tank(ordered), visible_refs)
     for i = 1, #inf_scored do
         ordered[#ordered + 1] = inf_scored[i]
     end

@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<ObjectStates>
+  <ObjectStateTypeClass Name="V2_HeldGroundNoBuild">
+    <IsRefCounted>false</IsRefCounted>
+  </ObjectStateTypeClass>
+</ObjectStates>

@@ -14,7 +14,7 @@
 namespace tgwv2::carryover_spec {
 
 inline constexpr std::size_t kMaxSpecBytes = 8192U;
-inline constexpr std::size_t kHelperCount = 17U;
+inline constexpr std::size_t kHelperCount = 18U;
 inline constexpr std::size_t kAddrCount = 17U;
 inline constexpr std::size_t kOffsetCount = 25U;
 
@@ -36,6 +36,7 @@ enum class HelperId : std::uint8_t {
     kFindSnap = 14,
     kEngineAlloc = 15,
     kSetClear = 16,
+    kGetTerrainRegionBits = 17,
 };
 
 enum class AddrId : std::uint8_t {
@@ -86,7 +87,7 @@ enum class OffId : std::uint8_t {
     kPlaceReason = 24,
 };
 
-// Runtime-loaded Deep Front carry-over specification (schema=6; engine/specs/carryover.spec per 22 Dec
+// Runtime-loaded Deep Front carry-over specification (schema=7; engine/specs/carryover.spec per 22 Dec
 // OWNER-DECISIONS.md). C++ source carries no build-specific RVAs, vtable RVAs, struct offsets, or prologues.
 struct CarryoverSpec {
     unsigned long schema = 0;
@@ -110,7 +111,7 @@ inline constexpr std::array<std::string_view, kHelperCount> kHelperKeys = {
     "fn_get_adjacent_edges",   "fn_get_object_on_edge",  "fn_engine_free",
     "fn_get_object_type",      "fn_get_type_comp",       "fn_place_ent_default",
     "fn_place_ent_init",       "fn_place_ent_dtor",      "fn_find_snap",
-    "fn_engine_alloc",         "fn_set_clear",
+    "fn_engine_alloc",         "fn_set_clear",           "fn_get_terrain_region_bits",
 };
 
 inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
@@ -153,7 +154,7 @@ namespace detail {
 
 constexpr bool parse_header(std::string_view& text, CarryoverSpec& out) {
     bridge_spec::detail::CommonHeader hdr{};
-    if (!bridge_spec::detail::parse_common_header(text, 6UL, hdr)) {
+    if (!bridge_spec::detail::parse_common_header(text, 7UL, hdr)) {
         return false;
     }
     out.schema = hdr.schema;

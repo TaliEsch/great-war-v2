@@ -1,0 +1,7 @@
+# Maps desk · paper orders
+
+Follow [opening fields](opening-fields.md), including the regional cards section. Report only to **Maps**, using `~/setup/agent-push-maps.sh "[M1] …"` with your own ID instead of the lead channel. Ask before a heavy job (including projection) and again for the full check. Wait for an explicit core grant each time. Batch your jobs, release promptly. No editor or game. Follow the [worker essentials](README.md) for reporting and the [merge card](../docs/rules/merge.md) for submission. Your brief owns only `maps/SLUG/` and `workers/ID-report.md`.
+
+For M1–M4 use set `a`, survey 7 unless reassigned for D0 and the whole corridor, survey 2 for D1. Two new fields each. Centres −6400 and 16000. Keep the captured HQ. Check the lowest valley and highest crest of both fields in metres; Maps sets one production datum. The frame supplies size and style, never land or sites. Use the dated sheet and woods opening verdict even when the older survey disagrees. Use `wood_em` south first; check hashes and overlap, join to 1398 rows then append 560 empty rows at +Y solely for `copse.select`. Cut the two windows from one selection, keep both masks privately under `masks/`. Don't alter the selector.
+
+Send Maps the labelled sheet, candidate layout paths, exact masks, wood shares and both armies' starting clearances. Identify period buildings and junctions suitable as landmarks. Flag any approach that needs a special start. Wait for overlay review and submission clearance. No private material in git. No per-field programs, tuning or relaxed checks.

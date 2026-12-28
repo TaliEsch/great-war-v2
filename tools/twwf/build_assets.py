@@ -1,8 +1,8 @@
 """Build Tier 3 (MS-ADPCM WAV music) and Tiers 2/4 (archival JPG screens & popups).
 
 Zero AI media. Converts only verified CC BY 4.0 music and PD / standalone CC BY-SA
-archival photographs from reel/work/media/raw/ into game-ready outputs under
-reel/work/media/out/ and writes out/SHIP_MANIFEST.csv.
+archival photographs from <media-dir>/raw/ into game-ready outputs under
+<media-dir>/out/ and writes out/SHIP_MANIFEST.csv.
 """
 
 from __future__ import annotations

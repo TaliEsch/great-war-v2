@@ -1,0 +1,667 @@
+{
+  "schema_version": "1.1",
+  "map_id": "chalons-en-champagne-d0",
+  "leaf": "V2_CHALONS_EN_CHAMPAGNE_D0_PERTHES_1916",
+  "region": {
+    "slug": "chalons-en-champagne",
+    "name": "Châlons-en-Champagne",
+    "region_id": 104,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 200.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Hurlus and Perthes-lès-Hurlus",
+  "previous_map": null,
+  "battle_summary": "Use the hollow below Perthes to get into the village streets, or climb the spur opposite Hurlus. The road between the villages runs over high chalk, in sight of both approaches.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [818866.693, 6898143.272]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-7180, -12380],
+      "reason": "The fold behind the spur facing Hurlus gives the Germans room to assemble off the Perthes road.",
+      "elevation_m": 173.2
+    },
+    "N": {
+      "xy": [3380, 11620],
+      "reason": "The hollow between the village exits puts the command post below the high chalk and within reach of either road fan.",
+      "elevation_m": 179.82
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-8360, -6100],
+        "reason": "The shoulder below the 192 m rise commands the descent to the Hurlus lanes.",
+        "elevation_m": 192.1
+      },
+      "B": {
+        "xy": [5540, -4880],
+        "reason": "The fork in the low approach to Perthes feeds both the village street and the road round the spur.",
+        "elevation_m": 159.8
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7100, 5640],
+        "reason": "The high exit from Hurlus controls the fork above the church and the route towards the Chaussée.",
+        "elevation_m": 177.07
+      },
+      "Y": {
+        "xy": [6720, 6480],
+        "reason": "The spur above Perthes covers the ridge track before it divides among the houses.",
+        "elevation_m": 173.26
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2730, 3030],
+    [-9600, -3110, 2650],
+    [-6400, -2880, 2880],
+    [-3200, -2580, 3180],
+    [0, -2670, 3090],
+    [3200, -2980, 2780],
+    [6400, -3140, 2620],
+    [9600, -2840, 2920],
+    [12440, -2690, 3070]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-4140, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6530, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4200],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3890],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6800, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7020, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4330],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4640],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Hurlus to Perthes by the isolated enclosure",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9160, 4700],
+        [-7960, 3860],
+        [-7040, 3420],
+        [-6040, 2980],
+        [-4960, 2820],
+        [-3680, 2780],
+        [-2640, 2860],
+        [-1760, 2540],
+        [-760, 2140],
+        [160, 1860],
+        [1520, 1660],
+        [2880, 1620],
+        [3960, 1780],
+        [4640, 1780],
+        [5440, 1340],
+        [6440, 1020],
+        [7640, 580],
+        [8560, -100],
+        [9560, -20],
+        [10360, 900],
+        [11360, 1940],
+        [12400, 2740],
+        [13640, 3679.393939]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Road out of Hurlus along the spur",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9160, 4700],
+        [-8720, 5340],
+        [-8280, 6340],
+        [-8235, 6880],
+        [-8200, 7300],
+        [-8200, 8100],
+        [-8000, 9060],
+        [-7640, 10220],
+        [-6840, 11100],
+        [-5120, 12260],
+        [-3640, 13340],
+        [-2000, 14740],
+        [-1100, 15520],
+        [-200, 16300],
+        [341.777778, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "West fork above Hurlus",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6840, 11100],
+        [-7880, 11060],
+        [-8760, 10860],
+        [-10160, 10140],
+        [-11600, 8940],
+        [-12680, 7820],
+        [-13550.4, 6880],
+        [-13640, 6783.209877]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Hurlus chalk track to the Chaussée",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7640, 10220],
+        [-7880, 11060],
+        [-7960, 12180],
+        [-8000, 13380],
+        [-7960, 14700],
+        [-7566.4, 15520],
+        [-7480, 15700],
+        [-6930.37037, 16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Field headland on the Hurlus fork",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7960, 14700],
+        [-8120, 15500],
+        [-8121.5, 15520],
+        [-8212.203704, 16760]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Upper lane between the villages",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 12429.090909],
+        [-12800, 10940],
+        [-12120, 9620],
+        [-11600, 8940],
+        [-10760, 8060],
+        [-9600, 7260],
+        [-9054.8, 6880],
+        [-8280, 6340],
+        [-7240, 5940],
+        [-5920, 5740],
+        [-4720, 5780],
+        [-3720, 5900],
+        [-2720, 6060],
+        [-1760, 5500],
+        [-440, 4780],
+        [680, 3740],
+        [1920, 3300],
+        [3320, 2740],
+        [4640, 1780]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Lower Hurlus lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10760, 8060],
+        [-10440, 6980],
+        [-10396, 6880],
+        [-10000, 5980],
+        [-9160, 4700]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Hurlus south exit",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9160, 4700],
+        [-9920, 3580],
+        [-10640, 2500],
+        [-11680, 1340],
+        [-12640, 340],
+        [-13640, -1467.692308]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Hurlus to the lower crossroads",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7960, 3860],
+        [-8080, 3380],
+        [-8080, 3060],
+        [-7840, 2820],
+        [-7400, 2700],
+        [-7120, 2540],
+        [-6960, 2140],
+        [-6920, 1260],
+        [-7080, 460],
+        [-7400, -460],
+        [-7360, -1180],
+        [-6920, -1860],
+        [-6280, -2740],
+        [-5880, -3860],
+        [-5320, -4740]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Hollow road into Perthes",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -5496.129032],
+        [-12440, -5380],
+        [-11040, -5660],
+        [-9680, -5700],
+        [-8320, -5700],
+        [-7160, -5460],
+        [-6200, -5100],
+        [-5320, -4740],
+        [-4120, -4140],
+        [-2680, -3780],
+        [-1360, -3340],
+        [120, -2700],
+        [1760, -1860],
+        [3400, -1260],
+        [5360, -580],
+        [6240, 300],
+        [6440, 1020]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Perthes approach below the chalk shoulder",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6991.891892, -16760],
+        [-6400, -15300],
+        [-5560, -13580],
+        [-5200, -12260],
+        [-4440, -10900],
+        [-3000, -9100],
+        [-1080, -7660],
+        [880, -6260],
+        [2920, -4860],
+        [4600, -3980],
+        [5760, -3300],
+        [6880, -2580],
+        [7840, -1820],
+        [8560, -940],
+        [9560, -20]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Perthes crossroads to the outer chalk fields",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [9560, -20],
+        [10480, -660],
+        [11480, -1540],
+        [12560, -2820],
+        [13640, -3713.793103]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Perthes ridge fork",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4440, -10900],
+        [-4280, -9940],
+        [-3880, -8220],
+        [-3360, -6820],
+        [-2600, -5620],
+        [-1600, -4620],
+        [-680, -3820],
+        [120, -2700],
+        [800, -1540],
+        [1560, -420],
+        [2320, 540],
+        [2880, 1620],
+        [3320, 2740],
+        [3960, 4020],
+        [4640, 5220],
+        [5280, 6220],
+        [5830, 6880],
+        [6080, 7180],
+        [6880, 8140],
+        [7520, 9220],
+        [7800, 10340],
+        [8000, 12220],
+        [8320, 13260],
+        [8920, 14180],
+        [9960, 15140],
+        [10387.5, 15520],
+        [11040, 16100],
+        [11572.258065, 16760]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Field track into the hollow",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1080, -11180],
+        [-240, -9980],
+        [560, -9340],
+        [1920, -8460],
+        [2760, -7540],
+        [3400, -6980]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "South road to the Perthes fork",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [684.444444, -16760],
+        [1000, -15340],
+        [1600, -13860],
+        [2120, -12420],
+        [2520, -10700],
+        [2960, -9060],
+        [3400, -6980],
+        [3840, -5420],
+        [4600, -3980]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Perthes village street",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8155.897436, -16760],
+        [7840, -15220],
+        [7800, -14140],
+        [7960, -13100],
+        [7760, -11820],
+        [7720, -10300],
+        [7800, -8620],
+        [7800, -7100],
+        [7960, -5540],
+        [8360, -4060],
+        [8280, -3180],
+        [7840, -1820],
+        [7360, -1060],
+        [6240, 300]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Lower chalk fork south of Perthes",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [7720, -10300],
+        [8600, -11380],
+        [9320, -12740],
+        [10120, -13940],
+        [11360, -15420],
+        [12108.823529, -16760]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Perthes outlying lane",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8280, -3180],
+        [9360, -4340],
+        [10520, -5980],
+        [11440, -6940],
+        [12360, -7780],
+        [12880, -9300],
+        [13640, -10602.857143]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Perthes east exit",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8560, -100],
+        [9120, 1300],
+        [9920, 1740],
+        [11360, 1940],
+        [12520, 1700],
+        [13640, 1326.666667]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Track over the eastern spur",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R13.",
+      "pts_xy": [
+        [9120, 1300],
+        [8840, 2020],
+        [8120, 2940],
+        [7720, 4500],
+        [8080, 6060],
+        [8262.2, 6880],
+        [8400, 7500],
+        [8840, 9420],
+        [9080, 11020],
+        [9440, 12220],
+        [10120, 13180],
+        [10800, 14060],
+        [11000, 14900],
+        [11020.7, 15520],
+        [11040, 16100]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "Perthes outer fork",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8120, 2940],
+        [8840, 3860],
+        [10080, 5140],
+        [11040, 6580],
+        [11298.3, 6880],
+        [12280, 8020],
+        [13640, 9757.777778]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Upper Perthes lane",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6440, 1020],
+        [6120, 1820],
+        [5640, 3020],
+        [5080, 4220],
+        [4640, 5220],
+        [4080, 6780],
+        [4034.1, 6880],
+        [3400, 8260]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "Perthes spur link",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [7720, 4500],
+        [7080, 3100],
+        [6680, 1900],
+        [6440, 1020]
+      ]
+    },
+    {
+      "id": "R24",
+      "name": "Hurlus village cross lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10640, 2500],
+        [-9840, 2500],
+        [-8880, 2580],
+        [-8080, 3060]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Hurlus gardens",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7120, 2540],
+        [-6520, 2700],
+        [-6040, 2980]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.106,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Hurlus",
+      "xy": [-9400, 2940],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Perthes-lès-Hurlus",
+      "xy": [8120, 200],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-8140, -4380],
+    "B": [3860, -3580],
+    "X": [-6220, 3620],
+    "Y": [6740, 4420]
+  }
+}

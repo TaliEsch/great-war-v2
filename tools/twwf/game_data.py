@@ -31,9 +31,13 @@ ROOTS = {
     "GameConstants": {"GameConstantsClass"},
     "AI_Personalities": {"AIPersonalityTypeClass"},
     "MusicEvents": {"MusicEvent"},
+    "SurfaceEffects": {"SurfaceFXEventClass"},
+    "Shadow_Blob_Materials": {"ShadowBlobMtl"},
 }
 DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
+SURFACE_FX_KEYS = {"DEFAULT"}
+ENVIRONMENT_KEYS = {"Summer", "Winter", "Fall"}
 SCALARS = {
     "Key": "StandardAttribute",
     "Attribute": "StandardAttribute",
@@ -43,13 +47,18 @@ SCALARS = {
     "MPSkirmishDefenderFaction": "Faction",
     "ObjectType": OBJECT,
     "ObjectTypeName": OBJECT,
+    "CompanyReferenceType": OBJECT,
+    "AbilityType": OBJECT,
     "StartingStrategicRegion": OBJECT,
     "UpgradesTo": OBJECT,
     "ObjectState": STATE,
     "state": STATE,
     "EffectName": EFFECT,
     "EffectGeneratorName": GENERATOR,
+    "EffectType": GENERATOR,
     "Class": "EffectClassClass",
+    "SurfaceFXName": "SurfaceFXEventClass",
+    "BlobMaterial": "ShadowBlobMtl",
     "text_id": "text",
     **{f"Choice0{i}{field}TextID": "text" for i in (1, 2) for field in ("Title", "Description", "Button", "Result")},
     "Objective01TextID": "text",
@@ -91,6 +100,7 @@ LISTS = {
     "AdditionalGameConstantsXMLFiles": "file:GameConstants",
     "AdditionalObjectStateXMLFiles": "file:ObjectStates",
     "AdditionalMusicEventXMLFiles": "file:MusicEvents",
+    "AdditionalSurfaceFXXMLFiles": "file:SurfaceEffects",
 }
 # Unknown vocabulary is not implicitly a scalar. Extend alongside new features.
 STRUCTURE = {
@@ -230,6 +240,21 @@ STRUCTURE = {
     "TrackPassability",
     "TrackInBrush",
     "ActorAnimationComponent",
+    "EnvironmentAssetNames",
+    "SelfDestructComponent",
+    "Delay",
+    "SurfaceFXComponent",
+    "Settings",
+    "ParticleMinEnergy",
+    "TerrainBlob",
+    "Intensity",
+    "Size",
+    "SizeVariation",
+    "IsRandomlyRotated",
+    "FadeoutTime",
+    "IgnoreFOW",
+    "UseTeamColor",
+    "RandomlyRotateTransform",
     "AssetName",
     "Scale",
     "IsOpaqueNonOccluding",
@@ -238,6 +263,19 @@ STRUCTURE = {
     "AnimTemplateName",
     "UpdateFOWVisibilityDuringPreBattle",
     "SelectComponent",
+    "SelectedAbilityFiringArcs",
+    "FireArcDegrees",
+    "RotateDegrees",
+    "Offset",
+    "Color",
+    "RadarColor",
+    "R",
+    "G",
+    "B",
+    "A",
+    "Texture",
+    "DrawInnerOutline",
+    "AlphaBlendedLines",
     "IsSelectable",
     "ObjectTooltipProviderComponent",
     "FogOfWarComponent",
@@ -274,6 +312,10 @@ STRUCTURE = {
     "GapDelayMinSeconds",
     "GapDelayMaxSeconds",
     "RandomizePlayList",
+    "AudioComponent",
+    "SFXMap",
+    "key",
+    "value",
     "Entry",
     "entry",
 }
@@ -336,7 +378,20 @@ GROUND_AURAS = {
     "Region_Water_00": "Muddy_Terrain_Region_Aura_Effect_Generator",
 }
 EXTERNAL = {
-    GENERATOR: " ".join(set(GROUND_AURAS.values())),
+    GENERATOR: " ".join(
+        sorted(
+            {
+                *GROUND_AURAS.values(),
+                "Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator",
+                "Universal_Weather_Sight_Reduction_Effect_Generator",
+                "American_Tank_Morale_Bonus_Effect_Generator",
+                "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator",
+                "British_Tank_Morale_Bonus_Effect_Generator",
+                "French_Tank_Morale_Bonus_Effect_Generator",
+                "German_Tank_Morale_Bonus_Effect_Generator",
+            }
+        )
+    ),
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "TECH_NODE_Recruitment_Drive_1 CORPS_British_Base CORPS_French_Base CORPS_German_Base "
     "Strategic_Region_35 Strategic_Region_61 "
@@ -350,21 +405,52 @@ EXTERNAL = {
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
     "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability "
+    "COMPANY_Infantry_American_Raider COMPANY_Infantry_British_Flamethrower COMPANY_Infantry_British_Raider "
+    "COMPANY_Infantry_Canadian_Raider COMPANY_Infantry_French_Flamethrower COMPANY_Infantry_French_Raider "
+    "COMPANY_Infantry_German_Grenadier COMPANY_Infantry_German_Stormtrooper COMPANY_Infantry_Indian "
+    "COMPANY_Infantry_Indian_Raider COMPANY_Tank_British_Whippet "
+    "Unit_VEH_Tank_American_FT_00 Unit_VEH_Tank_American_FT_01 Unit_VEH_Tank_British_MkI_00 "
+    "Unit_VEH_Tank_British_MkI_01 Unit_VEH_Tank_French_FT_00 Unit_VEH_Tank_French_FT_01 "
+    "Unit_VEH_Tank_French_Heavy_00 Unit_VEH_Tank_German_Captured_MkIV_01 "
+    "Unit_VEH_Tank_German_FlakpanzerA7V_00 Tank_British_MkIV_Cannon_Attack_Ability "
+    "Tank_British_MkI_Cannon_Attack_Ability Tank_FrenchFT_Attack_Ability "
+    "Tank_French_Heavy_Tank_Cannon_Attack_Ability "
+    "Structure_AmmoDump_British_Brush_Proxy "
+    "Structure_AmmoDump_German Structure_AmmoDump_German_Brush_Proxy Trench_Spur_AmmoDump_German "
+    "Trench_Spur_AmmoDump_German_01 Trench_Spur_AmmoDump_German_02 Trench_Spur_AmmoDump_German_03 "
+    "Trench_Spur_AmmoDump_German_04 Trench_Spur_AmmoDump_German_05 "
+    "Turret_AntiAir_British_Brush_Proxy Turret_AntiAir_American_Brush_Proxy Turret_AntiAir_French_Brush_Proxy "
+    "Turret_AntiAir_German_Brush_Proxy "
+    "AA_Turret_Attack_Ability German_AA_Nest_Attack_Ability "
+    "Turret_Mortar_Concrete_Allies Turret_Mortar_Concrete_American Turret_Mortar_Concrete_Australian "
+    "Turret_Mortar_Concrete_Belgian Turret_Mortar_Concrete_Canadian Turret_Mortar_Concrete_French "
+    "Turret_Mortar_Concrete_Indian Turret_Mortar_Concrete_German Turret_Mortar_Concrete_German_Brush_Proxy "
+    "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
+    "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
+    "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
-    STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
-    "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth",
+    "SurfaceFXEventClass": "SURFACEFX_Alt_Generic_Artillrey SURFACEFX_Alt_Muddy_Artillery "
+    "SURFACEFX_Artillrey_Suppressed SURFACEFX_Artillrey_Suppressed_Muddy "
+    "SURFACEFX_GENERIC_ARTILLERY_HIT_MD SURFACEFX_ROLLING_BARRAGE_HIT "
+    "SurfaceFX_Tank_Track_Generic SurfaceFX_Tank_Track_Generic_SM",
+    "ShadowBlobMtl": "Shadowblob_Strategic_Map_Frontline_Craters Shadowblob_Bump_Crater_01 "
+    "Shadowblob_Bump_Crater_Mud_00 Shadowblob_Generic_Scortch_Mark Shadowblob_Bump_Test",
+    STATE: "Insignificant Structure DamageInvulnerable NotTargetable AirPatrolCompany Veteran",
+    "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth AreaOfEffectValue1",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance "
     "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
     "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
-    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
+    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building "
+    "SpellObject Attachment",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
-    "AttributeModifierEffectComponentTypeClass AddDamageModificationEffectComponentTypeClass",
+    "AttributeModifierEffectComponentTypeClass AddDamageModificationEffectComponentTypeClass "
+    "SurfaceFXEffectComponentTypeClass",
     "script": "AI/TGWStrategicAI.lua",
     "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
@@ -376,6 +462,7 @@ PROJECT_NETWORK_ATTRS = {
     ("Instance", "Instance", "RegionEffectGenerators"): "server",
     ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
     ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
+    ("ObjectTypeClass", "SelectComponent", "SelectedAbilityFiringArcs"): "client",
 }
 SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")
 PROJECT_SKIRMISH_BASES = frozenset({"base_simplerts_skirmish_instance", "base_simplerts_instance"})
@@ -566,6 +653,7 @@ def attributes(node, path, parent):
         "PlayList",
         "LoadingScreenHintTextIDs",
         "InspirationalQuoteImages",
+        "SelectedAbilityFiringArcs",
     }:
         allowed.add("overwrite")
     if parent is None and node.tag != "AIPersonalityTypeClass":
@@ -619,6 +707,18 @@ def references(node, path, parent=None):
                 f"{path}: invalid difficulty Key {child.text!r}",
             )
             kind = None
+        elif parent == "Settings" and node.tag == "Entry" and tag == "Key":
+            require(
+                not len(child) and (child.text or "").strip() in SURFACE_FX_KEYS,
+                f"{path}: invalid SurfaceFX Key {child.text!r}",
+            )
+            kind = None
+        elif parent == "EnvironmentAssetNames" and node.tag == "Entry" and tag == "Key":
+            require(
+                not len(child) and (child.text or "").strip() in ENVIRONMENT_KEYS,
+                f"{path}: invalid EnvironmentAssetNames Key {child.text!r}",
+            )
+            kind = None
         else:
             kind = SCALARS.get(tag)
         if kind:
@@ -626,7 +726,9 @@ def references(node, path, parent=None):
             yield kind, (child.text or "").strip()
         else:
             require(
-                tag in STRUCTURE or tag in LISTS or (parent in DIFFICULTY_GROUPS and tag == "Key"),
+                tag in STRUCTURE
+                or tag in LISTS
+                or (parent in (*DIFFICULTY_GROUPS, "Settings", "EnvironmentAssetNames") and tag == "Key"),
                 f"{path}: unsupported tag {tag}",
             )
         yield from references(child, path, node.tag)
@@ -1116,6 +1218,8 @@ AI_TACTICAL_WRITES = {
     "OffenseManager.Init",
     "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
+    "OffenseManager.ReinforcementsAvailable",
+    "OffenseManager.Attack",
     "OffenseManager.CoordinateAttackers",
     "DefenseManager.Init",
     "DefenseManager.SpawnDefenders",
@@ -1124,6 +1228,7 @@ AI_TACTICAL_WRITES = {
     "DefenseManager.DefenseTick",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
+    "AbilityManager.SortArtilleryTargets",
     "AIData.OffensiveMode",
     "AIData.MaxActiveTanks",
     "AIData.DefensePulse",
@@ -1134,6 +1239,7 @@ AI_TACTICAL_READS = {
     "Misc",
     "InitializeAI",
     "LoadGameplayData",
+    "ModCompanyData",
     "AIData.AIPlayer",
     "AIData",
     "AIData.GamePhase",
@@ -1150,6 +1256,8 @@ AI_TACTICAL_READS = {
     "OffenseManager.Init",
     "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
+    "OffenseManager.ReinforcementsAvailable",
+    "OffenseManager.Attack",
     "OffenseManager.CoordinateAttackers",
     "DefenseManager",
     "DefenseManager.GamePhaseStarted",
@@ -1163,6 +1271,7 @@ AI_TACTICAL_READS = {
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
+    "AbilityManager.SortArtilleryTargets",
 }
 AI_STRATEGIC_CALLS = {
     "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
@@ -1231,6 +1340,7 @@ OPTIONAL_AI_CHEATS_IMPORTS = {
     "ModSettings.AICheatsBridge",
 }
 OPTIONAL_KV_ADAPTER_IMPORT = "ModSettings.AICheatsKV"
+OPTIONAL_DLL_MODS_UI_IMPORT = "UI.V2_DllModsUI"
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
@@ -1302,6 +1412,7 @@ def _map_callbacks(mod, source, name):
                 "FillTrenchDataByInstance",
                 "SpawnPlayerAssetsCount",
                 "Check_Weather",
+                "Main_Load",
             }
         elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
             offered = offered | {"Check_Weather"}
@@ -1348,6 +1459,12 @@ def imports(mod, scripts, rows, stock):
             require(loc.rsplit(":", 1)[0] == bridge, f"{loc}: unexpected optional KV adapter import {name}")
             require((package.ROOT / "tools/lua/V2_AICheatsKV.lua").is_file(), f"{loc}: unresolved require {name}")
             continue
+        if name == OPTIONAL_DLL_MODS_UI_IMPORT:
+            setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
+            require(loc.rsplit(":", 1)[0] == setup_ui, f"{loc}: unexpected optional DLL Mods UI import {name}")
+            repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
+            require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
+            continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
         offered = _map_callbacks(mod, source, name)
@@ -1366,20 +1483,30 @@ def imports(mod, scripts, rows, stock):
     ):
         callbacks.update(
             (orders, signal)
-            for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
+            for signal in (
+                "ServerTacticalStrategicScriptEvent_Handler",
+                "MainObjectiveTimerComplete",
+                "Main_Load",
+                "GamePhaseStarted_Handler",
+            )
             if (observer, signal) in callbacks
         )
-    # The Allied entry starts March through its real import chain. Do not let a
+    _player_campaigns(folder, rows, callbacks)
+    return callbacks
+
+
+def _player_campaigns(folder, rows, callbacks):
+    # Both player entries start March through their real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
-    allied = str(folder / "V2_Bread.lua")
-    if (
-        (str(folder / "V2_Return.lua"), "Main") in callbacks
-        and (str(folder / "V2_MarchLaunch.lua"), "MapScripts.V2_Return") in imports_by_file
-        and (allied, "MapScripts.V2_MarchLaunch") in imports_by_file
-    ):
-        callbacks.add((allied, "Main"))
-    return callbacks
+    if (str(folder / "V2_Return.lua"), "Main") in callbacks and (
+        str(folder / "V2_MarchLaunch.lua"),
+        "MapScripts.V2_Return",
+    ) in imports_by_file:
+        for leaf in ("V2_Bread.lua", "V2_Guided_German.lua"):
+            entry = str(folder / leaf)
+            if (entry, "MapScripts.V2_MarchLaunch") in imports_by_file:
+                callbacks.add((entry, "Main"))
 
 
 def _check_craters(rows, stock):
@@ -1527,6 +1654,8 @@ MODSETTINGS_STORE_READS = {
     "TGWV2.DLL_State_Read",
     "TGWV2.DLL_List_Write",
     "TGWV2.Request_Restart",
+    "TGWV2.Core_Reset_Crash_Stop",
+    "TGWV2.Mod_Call",
 }
 MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer",
@@ -1594,7 +1723,8 @@ def _extra_local_calls(mod, calls):
     lua = mod / package.LUA
     return {
         str(lua / "MapScripts/V2_Handover.lua"): calls | HANDOVER_CALLS,
-        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS,
+        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
+        str(lua / "MapScripts/V2_Guided_German.lua"): calls | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
         str(lua / "MapScripts/V2_Joints.lua"): calls | JOINT_CALLS,
         str(lua / "MapScripts/V2_FirstField.lua"): calls | FIELD_CALLS,
         str(lua / "MapScripts/V2_MarchOrders.lua"): calls
@@ -1612,6 +1742,7 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Nearest_Passable_Point",
             "PGGame.Get_Trench_Occupation",
             "PGGame.Get_Trench_Max_Occupation",
+            "PGGame.Is_Object_State_String_Valid",
             "PGServer.Request_Create_Structure",
             "PGServer.Set_Capture_Point_Owning_Team",
             "PGServer.Set_Object_Attribute",
@@ -1621,9 +1752,15 @@ def _extra_local_calls(mod, calls):
             "PGServer.Order_Company_Garrison_Trench",
             "PGServer.Order_Company_With_Target_Position",
             "PGServer.Send_AI_Function_Call",
+            "PGServer.Get_Current_Defender_Strategic_Region",
+            "PGServer.Get_Current_Front_Age",
+            "PGServer.Get_Current_Front_Battle_Count",
+            "Get_Is_Campaign",
+            "Get_Instance_Name",
             "Is_Player_Human",
             "Is_Timer_Active",
             "Register_Object_Signal",
+            "Unregister_Object_Signal",
             "Misc.StartTacticalStrategicGameEvent",
             "Misc.GiveTacticalSupply",
         },

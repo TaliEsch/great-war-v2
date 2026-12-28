@@ -158,7 +158,22 @@
     "labuissiereb": "V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916",
     "compiegnea": "V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916",
     "compiegneb": "V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916",
-    "compiegnec": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916"
+    "compiegnec": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916",
+    "hazebroucka": "V2_HAZEBROUCK_D0_WULVERGEM_1916",
+    "hazebrouckb": "V2_HAZEBROUCK_D1_KEMMELBERG_1916",
+    "hazebrouckc": "V2_HAZEBROUCK_D2_LOKER_1916",
+    "longwya": "V2_LONGWY_D0_BEUVEILLE_DONCOURT_1916",
+    "longwyb": "V2_LONGWY_D1_LA_CAURE_PRAUCOURT_1916",
+    "vouziersa": "V2_VOUZIERS_D0_MARVAUX_1916",
+    "vouziersb": "V2_VOUZIERS_D1_MONTHOIS_1916",
+    "chalonsenchampagnea": "V2_CHALONS_EN_CHAMPAGNE_D0_PERTHES_1916",
+    "chalonsenchampagneb": "V2_CHALONS_EN_CHAMPAGNE_D1_CHAUSSEE_1916",
+    "chatillonsurmarnea": "V2_CHATILLON_SUR_MARNE_D0_JONQUERY_1916",
+    "chatillonsurmarneb": "V2_CHATILLON_SUR_MARNE_D1_CUISLES_1916",
+    "lillea": "V2_LILLE_D0_FAUQUISSART_1916",
+    "lilleb": "V2_LILLE_D1_FROMELLES_1916",
+    "arrasa": "V2_ARRAS_D0_VIMY_RIDGE_1916",
+    "arrasb": "V2_ARRAS_D1_BETHUNE_ROAD_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -662,6 +677,66 @@
     "compiegnec/save": {
       "mode": "crossing",
       "sha256": "8ffc0043d7aa6a583179cc940731d14633c2d862bf5b1b282ee0b6bf81789439"
+    },
+    "hazebroucka/save": {
+      "mode": "crossing",
+      "sha256": "5d04e930f90b248cbba42b22abed7bb83cc7a9ea9e0ed62c861f73ec845e88b8"
+    },
+    "hazebrouckb/save": {
+      "mode": "crossing",
+      "sha256": "3450167f07e343025eb2561102b95a1ac770ae3363175aa92930176da83db0b7"
+    },
+    "hazebrouckc/save": {
+      "mode": "crossing",
+      "sha256": "60fddbca5b8917235de832406ae00635a27b1a8271b00d14110af5df276ad857"
+    },
+    "longwya/save": {
+      "mode": "crossing",
+      "sha256": "117f1b133d5479dcf20b2947ea2ad1e66ed8d1322cc6d0f3bba6779d1ccb3e9b"
+    },
+    "longwyb/save": {
+      "mode": "crossing",
+      "sha256": "023995011347b59333b075cc596b0b8bbd380611a36b674dad2b4249cddbe9eb"
+    },
+    "vouziersa/save": {
+      "mode": "crossing",
+      "sha256": "2e1d2ea8e377cfd226241462618a9d4691516b33338e42ea421d7694712f4370"
+    },
+    "vouziersb/save": {
+      "mode": "crossing",
+      "sha256": "41387697c072a8df7b3a0b1ef86ecd5dcccf9dc735a02631beab6e9718f52bb8"
+    },
+    "chalonsenchampagnea/save": {
+      "mode": "crossing",
+      "sha256": "42efeca54e5b8f5f962e16ab23624531a3515913d88ca7cc0a01ad5cf5a35198"
+    },
+    "chalonsenchampagneb/save": {
+      "mode": "crossing",
+      "sha256": "b1866300d17e293b68b7342780e0552096aa51c88ae4c70415cf86bf1c8fd6db"
+    },
+    "chatillonsurmarnea/save": {
+      "mode": "crossing",
+      "sha256": "bb0b2da526a83e97fc536668335c34ec03b77dbeb35520c55f4bf642a4186467"
+    },
+    "chatillonsurmarneb/save": {
+      "mode": "crossing",
+      "sha256": "649fc01c8ebbb85d05d4ecae92fa48f999db89788582c868432385a1438a6e4b"
+    },
+    "lillea/save": {
+      "mode": "crossing",
+      "sha256": "53106ae100d8d85f5046be33e2f315125132e2208f8af5b3d2a093552c72eaad"
+    },
+    "lilleb/save": {
+      "mode": "crossing",
+      "sha256": "61aa8997c4a494ea26d6cac63cb22fc3403a9b7e7e7bdb34475bee9741e13792"
+    },
+    "arrasa/save": {
+      "mode": "crossing",
+      "sha256": "3697b2c02c8cc61c1e220d7d1fa59c932a293984f6ac560cb112fb8ec80fae33"
+    },
+    "arrasb/save": {
+      "mode": "crossing",
+      "sha256": "82682665ec90f404ae751d31231cf646fa5f855c7afeb235484f13cb69601fea"
     }
   }
 }

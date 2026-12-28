@@ -87,11 +87,21 @@ local function campaign(context, box, saved, fault)
                 end
                 env.Main_NoLoad = function()
                     confirm(not env.PG.IsLoad)
+                    if context.guided then
+                        context.guided(env.TGWStrategicEventManager)
+                    end
                 end
             else
+                env.TGWStrategicEventManager = {
+                    StrategicEventsFaction2 = { EVENT_GUIDED_F2_CALAIS_CHAIN_05 = { targetRegion = 105 } },
+                }
                 env.Main = called
             end
             return true
+        end
+        if context.guided and requireName == 'V2.Mechanics.luxury' then
+            confirm(calls == 0 and not env.PG.IsLoad)
+            return load(context.dir .. 'V2/Mechanics/luxury.lua', env)
         end
         confirm(calls == 1 and requireName:match('^V2%.'))
         local lib = load(context.dir .. requireName:gsub('%.', '/') .. '.lua', env)
@@ -119,6 +129,9 @@ local function campaign(context, box, saved, fault)
         return callbacks(active, fault)
     end
     env.PGGame = {
+        Get_Campaign_Custom_Difficulty_Endless = function()
+            return false
+        end,
         Get_Instance_Name = function()
             return instance(context, fault)
         end,

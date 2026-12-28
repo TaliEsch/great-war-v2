@@ -126,6 +126,9 @@ local function seats()
     )
     returned(first)
     ctx.german, box = true, mailbox()
+    ctx.entry = scripts .. 'V2_Guided_German.lua'
+    ctx.guided =
+        dofile('tools/lua/test_guided.lua')(load, confirm, scripts, dofile('tools/lua/test_luxury.lua'), true)
     check = observe(box)
     returned(assert(campaign(ctx, box)))
 end

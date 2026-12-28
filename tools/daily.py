@@ -146,6 +146,12 @@ def main(argv=None):
     """Build the selected campaign or skirmish archive."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--install", action="store_true", help="Install this ZIP in a fresh private prefix; no launch")
+    parser.add_argument(
+        "--presentation-media",
+        type=Path,
+        default=None,
+        help="Optional absolute private directory of verified Tiers 2-5 media (--integrated only)",
+    )
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--integrated", action="store_true", help="Both campaigns, Relief and both skirmishes")
     selection.add_argument("--trial", action="store_true", help="Rebuild the pre-Deep Front 0.13 control")
@@ -156,8 +162,12 @@ def main(argv=None):
     if args.integrated:
         if args.install:
             parser.error("the integrated build is archive-only")
-        player_front.build(trial_tile(front=True), lambda root: validate(root, controls()))
+        player_front.build(
+            trial_tile(front=True), lambda root: validate(root, controls()), media_dir=args.presentation_media
+        )
     else:
+        if args.presentation_media is not None:
+            parser.error("--presentation-media requires --integrated")
         build(install=args.install, relief=args.relief, trial=args.trial)
 
 

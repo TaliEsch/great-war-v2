@@ -1,4 +1,4 @@
-schema=6
+schema=7
 build=17044257
 image_size=0x1bdb000
 log_only=1
@@ -37,6 +37,7 @@ fn_place_ent_dtor=0x96af0:48895c2410574883ec20488b
 fn_find_snap=0x12d5d80:4883ec48488b4424784d8bc8
 fn_engine_alloc=0x775a90:48895c240848897424105748
 fn_set_clear=0x1aacb0:48895c240848897424105748
+fn_get_terrain_region_bits=0x134c490:4883ec480f297424300f28f1
 rva_tactical_region_id=0x18c14c0
 rva_comp_id_damageable=0x18e5a20
 rva_comp_id_trench=0x18e62d8

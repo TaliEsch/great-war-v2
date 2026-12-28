@@ -310,7 +310,7 @@ def run_default_speccheck(ctx: HostContext, staged_mods_dir: Path, step: int) ->
             "--spec-dir",
             str(staged_mods_dir),
             "--expected-carryover-schema",
-            "6",
+            "7",
             "--self-test",
         ],
         capture_output=True,

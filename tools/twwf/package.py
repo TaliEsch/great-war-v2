@@ -147,13 +147,13 @@ def checksums(files):
     return "".join(f"{digest(v)}  {k}\n" for k, v in sorted(files.items())).encode("ascii")
 
 
-def revision(guide):
+def revision(guide, *, extra=()):
     """Require clean build inputs and a user-private ignored output root."""
     info = WORK.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != PRIVATE_MODE:
         raise ValueError("Use a private, real 0700 work directory owned by this user")
     git("check-ignore", "-q", "work/preview-probe")
-    if git("status", "--porcelain", "--untracked-files=all", "--", "mod", guide, "tools", "maps"):
+    if git("status", "--porcelain", "--untracked-files=all", "--", "mod", guide, "tools", "maps", *extra):
         raise ValueError("Commit the payload, guide and tools first")
     return git("rev-parse", "HEAD").decode("ascii").strip()
 
@@ -327,6 +327,18 @@ def english_table(strings):
     header = ["TEXT ID", "AUDIO TAG", "CHARACTER", *LANGUAGES]
     lines = ([tag, "", "", *([text] * len(LANGUAGES))] for tag, text in strings.items())
     return encode_rows([header, *lines])
+
+
+def merge_labels(files, tsv_bytes, *, kind="text"):
+    """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
+    existing = rows(files)
+    extra = rows({CSV: english_table(fallback_labels(tsv_bytes))})
+    if existing[0] != extra[0]:
+        raise ValueError(f"{kind} CSV header mismatch")
+    combined = existing + extra[1:]
+    if len({row[0].casefold() for row in combined}) != len(combined):
+        raise ValueError(f"duplicate {kind} text key")
+    return encode_rows(combined)
 
 
 def xml_bytes(root):
@@ -2929,6 +2941,8 @@ def _allied_files(rev, rule, binding_name):
     entry = f"Data/XML/V2_{binding_name}.xml"
     label_source = f"mod/Data/Text/V2_{rule.title()}.tsv"
     modules = (*CORE_MODULES, f"Mechanics/{rule}", f"Mechanics/{rule}Data")
+    if rule == "bread":
+        modules += ("Mechanics/luxury",)
     paths = [META, entry, LUA + f"MapScripts/V2_{rule.title()}.lua", *(f"{LUA}V2/{m}.lua" for m in modules)]
     paths.append(event)
     blobs = snapshot(rev, [label_source, *("mod/" + path for path in paths)])
@@ -3263,6 +3277,8 @@ def _test_archive(rev, out, files, name, validate):
         "modsettings": MODSETTINGS_GUIDE,
         "ai-cheats": "docs/tests/ai-cheats.md",
         "held-ground": "docs/tests/held-ground.md",
+        "hg-grid": "docs/tests/held-ground.md",
+        "scars-look": "docs/tests/scars-look.md",
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 
