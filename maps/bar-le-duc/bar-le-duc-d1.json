@@ -1,0 +1,381 @@
+{
+  "schema_version": "1.1",
+  "map_id": "bar-le-duc-d1",
+  "leaf": "V2_BAR_LE_DUC_D1_RUMONT_1916",
+  "region": {
+    "slug": "bar-le-duc",
+    "name": "Bar-le-Duc",
+    "region_id": 88,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 245.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The road to Rumont",
+  "previous_map": "bar-le-duc-d0",
+  "battle_summary": "Capture the hill above the supply road. The two roads meet again beyond the wood, on the descent towards Petit-Rumont.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [870116.613, 6862269.206]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [3380, -10780],
+      "reason": "The captured ridge post, now behind the attack on the plateau.",
+      "elevation_m": 354.26
+    },
+    "N": {
+      "xy": [-2860, 12420],
+      "reason": "The shallow fold above the road to Rumont, short of the Ezrule.",
+      "elevation_m": 329.38
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-4840, -5490],
+        "reason": "The commanding summit on the southern side of the plateau.",
+        "elevation_m": 365.09
+      },
+      "B": {
+        "xy": [5470, -4550],
+        "reason": "The flank of the spur facing the supply road.",
+        "elevation_m": 344.48
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6900, 5740],
+        "reason": "The lip above the track down the western side of the hollow.",
+        "elevation_m": 333.15
+      },
+      "Y": {
+        "xy": [7200, 6420],
+        "reason": "The last rise on the approach to Petit-Rumont.",
+        "elevation_m": 327.44
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2910, 2850],
+    [-9600, -2700, 3060],
+    [-6400, -2870, 2890],
+    [-3200, -3040, 2720],
+    [0, -2870, 2890],
+    [3200, -2650, 3110],
+    [6400, -2620, 3140],
+    [9600, -2880, 2880],
+    [12440, -3000, 2760]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7330, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [5700, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3810],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3960],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-10560, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [1780, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4240],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4060],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Belrain to the Bar road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3065.16129, -16760],
+        [-3080, -16300],
+        [-3201.9, -15520],
+        [-3480, -13740],
+        [-3760, -11420],
+        [-4200, -7380],
+        [-4412.5, -6880],
+        [-4880, -5780],
+        [-4160, -3540],
+        [-3800, -2060],
+        [-3920, -340],
+        [-4000, 1660],
+        [-4120, 4180],
+        [-3920, 8020],
+        [-3320, 11820],
+        [-2760, 14740],
+        [-2086.666667, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Petit-Rumont road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4880, -5780],
+        [-3760, -5380],
+        [-2560, -4660],
+        [-1840, -3340],
+        [-1120, -1940],
+        [200, -460],
+        [2520, 1820],
+        [5600, 5060],
+        [8240, 7900],
+        [10680, 10580],
+        [12280, 12100],
+        [13640, 13520.444444]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Across the hollow",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1120, -1940],
+        [560, -3100],
+        [2200, -5740],
+        [2713, -6880],
+        [2920, -7340],
+        [4400, -10260],
+        [6040, -13780],
+        [6730, -15520],
+        [7221.724138, -16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Upper plateau ride",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -4661.481481],
+        [-11800, -3980],
+        [-9720, -3020],
+        [-7520, -2260],
+        [-5880, -1940],
+        [-3800, -2060],
+        [-2480, -2220],
+        [-1120, -1940]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Rue du Moulin",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13640, 11365.714286],
+        [12400, 11100],
+        [10680, 10580],
+        [9520, 11260],
+        [8080, 11980],
+        [6840, 12900],
+        [6280, 14420],
+        [5840, 14580],
+        [4800, 14980],
+        [3520, 15700],
+        [2160, 16260],
+        [932.727273, 16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Rumont to the chalk track",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6146.5625, 16760],
+        [5840, 14580],
+        [4640, 13580],
+        [3120, 11700],
+        [2080, 10020],
+        [800, 8100],
+        [-200, 5820],
+        [-880, 2740],
+        [-1120, -1940]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "The old Bar road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 12629.411765],
+        [-11240, 13300],
+        [-8600, 15020],
+        [-7221.132075, 16760]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The western ridge",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11240, 13300],
+        [-9440, 10140],
+        [-7800, 6700],
+        [-7120, 4460],
+        [-6360, 1260],
+        [-5320, -1700],
+        [-4880, -5780]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Upper Belrain ridge",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4200, -7380],
+        [-2840, -8540],
+        [-1160, -10340],
+        [1320, -13420],
+        [2550, -15520],
+        [2960, -16220],
+        [3245.283019, -16760]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Ezrule",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-13640, 16164.415584],
+        [-10960, 16060],
+        [-6920, 14820],
+        [-2760, 16140],
+        [-1840, 16580],
+        [-1200, 16060],
+        [-760, 16180],
+        [-120, 16260],
+        [880, 16140],
+        [2160, 15900],
+        [3600, 15100],
+        [5560, 13940],
+        [6720, 12780],
+        [7080, 12020],
+        [8000, 11340],
+        [8840, 11180],
+        [9680, 10460],
+        [10760, 9580],
+        [12400, 7420],
+        [12720, 6500],
+        [13320, 6220],
+        [13400, 5740],
+        [13640, 5568.571429]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 2.166,
+    "kept_blocking_wood_pct": 0.929,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Rumont",
+      "xy": [5780, 14935],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Petit-Rumont",
+      "xy": [11310, 11350],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-4780, -3580],
+    "B": [7700, -3580],
+    "X": [-7180, 3620],
+    "Y": [7700, 4420]
+  }
+}

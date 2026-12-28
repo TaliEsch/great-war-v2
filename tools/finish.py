@@ -13,7 +13,9 @@ from tools.twwf import (
     breach,
     game_data,
     held_ground_test,
+    legion_sappers_test,
     scars_look_test,
+    scars_stock_test,
 )
 from tools.twwf import (
     package as pkg,
@@ -22,8 +24,11 @@ from tools.twwf import (
 _MODULE_BUILDERS = {
     "ai-cheats": ai_cheats.build,
     "held-ground": held_ground_test.build,
+    "hg-return": partial(held_ground_test.build, continuation=True),
     "hg-grid": bellicourt_grid_test.build,
+    "sappers": legion_sappers_test.build,
     "scars-look": scars_look_test.build,
+    "scars-stock": scars_stock_test.build,
 }
 
 
@@ -293,7 +298,8 @@ def _replay(root, reader, winner, scale, lua):
     )
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
+    """Parse and validate CLI arguments for tools.finish."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "--TEST",
@@ -348,10 +354,7 @@ if __name__ == "__main__":
             "layers",
             "bombers",
             "modsettings",
-            "ai-cheats",
-            "held-ground",
-            "hg-grid",
-            "scars-look",
+            *_MODULE_BUILDERS,
             "entry",
             "route",
             "march",
@@ -365,9 +368,14 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scale", type=int, choices=(1, 2), help="1 ordinary, 2 great (requested only)")
     mode.add_argument("--multiplier", type=int, choices=(11, 40), help="clock or hq: 11 stock, 40 probe")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if (args.winner in {"clock", "hq"}) != (args.multiplier is not None) or (
         args.winner in {"attacker", "defender"}
     ) != (args.scale is not None):
         parser.error("clock or hq: --multiplier; winner: --scale; the remaining tests take neither")
+    return args
+
+
+if __name__ == "__main__":
+    args = parse_args()
     build(winner=args.winner, scale=11 if args.winner == "offer" else args.multiplier or args.scale)

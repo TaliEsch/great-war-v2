@@ -1,0 +1,1170 @@
+{
+  "schema_version": "1.1",
+  "map_id": "luneville-d2",
+  "leaf": "V2_LUNEVILLE_D2_LANEUVEVILLE_AUX_BOIS_1916",
+  "region": {
+    "slug": "luneville",
+    "name": "Lunéville",
+    "region_id": 101,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 245,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "Laneuveville-aux-Bois and the Bois de Pantonviller",
+  "previous_map": "luneville-d1",
+  "battle_summary": "Protect the D161 crossings towards Laneuveville or pass through the forest clearings to reach the C5 road above the village.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400,
+    "origin_en_epsg2154": [
+      972879.541,
+      6844160.807
+    ],
+    "vertical_scale": 0.16,
+    "z_min_m": 237.51
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -4300,
+        -10780
+      ],
+      "elevation_m": 254.9,
+      "reason": "The captured shelf gives a covered start above the Vaudrecourt valley."
+    },
+    "N": {
+      "xy": [
+        -1900,
+        12420
+      ],
+      "elevation_m": 249.9,
+      "reason": "The reverse slope behind C5 keeps the command off the road and clear of the northern drainage."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7640,
+          -5020
+        ],
+        "elevation_m": 262.5,
+        "reason": "Contest the shelf above D161 before the road swings down towards Saint-Nicolas."
+      },
+      "B": {
+        "xy": [
+          1920,
+          -5460
+        ],
+        "elevation_m": 270.4,
+        "reason": "Control the forest entrance where the lower track climbs back into the trees."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7740,
+          7050
+        ],
+        "elevation_m": 250.8,
+        "reason": "The ground beyond Saint-Nicolas covers the move up from the crossing towards the orchard lane."
+      },
+      "Y": {
+        "xy": [
+          2140,
+          7120
+        ],
+        "elevation_m": 271.0,
+        "reason": "The high shoulder in front of C5 watches the openings through Pantonviller."
+      }
+    }
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S1",
+        "edge": "south",
+        "xy": [
+          -6700,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S2",
+        "edge": "south",
+        "xy": [
+          300,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S3",
+        "edge": "west",
+        "xy": [
+          -11160,
+          -4710
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S4",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4360
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N1",
+        "edge": "north",
+        "xy": [
+          -7800,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N2",
+        "edge": "north",
+        "xy": [
+          9700,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N3",
+        "edge": "west",
+        "xy": [
+          -11800,
+          5320
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N4",
+        "edge": "east",
+        "xy": [
+          11800,
+          5680
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3030,
+      2730
+    ],
+    [
+      -9400,
+      -2880,
+      2880
+    ],
+    [
+      -6400,
+      -3020,
+      2740
+    ],
+    [
+      -3200,
+      -3230,
+      2530
+    ],
+    [
+      0,
+      -3430,
+      2330
+    ],
+    [
+      3300,
+      -3290,
+      2470
+    ],
+    [
+      6400,
+      -3090,
+      2670
+    ],
+    [
+      9400,
+      -3150,
+      2610
+    ],
+    [
+      12440,
+      -2920,
+      2840
+    ]
+  ],
+  "firing_banks": {
+    "A": [-7660, -3580],
+    "B": [-460, -4380],
+    "X": [-8140, 5220],
+    "Y": [1460, 5220]
+  },
+  "woodland_clearings": {
+    "A": [
+      -6700,
+      -5180
+    ],
+    "B": [
+      20,
+      -5180
+    ],
+    "X": [
+      -6220,
+      6820
+    ],
+    "Y": [
+      980,
+      6020
+    ]
+  },
+  "roads": [
+    {
+      "id": "R17",
+      "name": "D161",
+      "pts_xy": [
+        [
+          -9036.8,
+          -16760.0
+        ],
+        [
+          -9060,
+          -15880
+        ],
+        [
+          -9140,
+          -14280
+        ],
+        [
+          -9900,
+          -13720
+        ],
+        [
+          -9900,
+          -13040
+        ],
+        [
+          -9620,
+          -12000
+        ],
+        [
+          -9580,
+          -11020
+        ],
+        [
+          -9300,
+          -9480
+        ],
+        [
+          -9620,
+          -7480
+        ],
+        [
+          -9380,
+          -4880
+        ],
+        [
+          -9260,
+          -2840
+        ],
+        [
+          -9100,
+          -1000
+        ],
+        [
+          -10460,
+          1960
+        ],
+        [
+          -11500,
+          3960
+        ],
+        [
+          -12500,
+          6000
+        ],
+        [
+          -13060,
+          7680
+        ],
+        [
+          -13660,
+          9320
+        ]
+      ],
+      "width_u": 280,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R20",
+      "name": "Mont Laval",
+      "pts_xy": [
+        [
+          11940.0,
+          -16760.0
+        ],
+        [
+          12260,
+          -16680
+        ],
+        [
+          12610.0,
+          -16760.0
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R22",
+      "name": "Forest skirt",
+      "pts_xy": [
+        [
+          -774.3,
+          -16760.0
+        ],
+        [
+          -460,
+          -14760
+        ],
+        [
+          -20,
+          -12720
+        ],
+        [
+          420,
+          -11680
+        ],
+        [
+          1180,
+          -10600
+        ],
+        [
+          1260,
+          -9600
+        ],
+        [
+          740,
+          -8280
+        ],
+        [
+          180,
+          -7280
+        ],
+        [
+          -340,
+          -5640
+        ],
+        [
+          -380,
+          -4900
+        ],
+        [
+          -60,
+          -3880
+        ],
+        [
+          1260,
+          -4240
+        ],
+        [
+          2340,
+          -4800
+        ],
+        [
+          3700,
+          -5040
+        ],
+        [
+          4940,
+          -5280
+        ],
+        [
+          5940,
+          -6560
+        ],
+        [
+          7020,
+          -4360
+        ],
+        [
+          8740,
+          -1040
+        ],
+        [
+          10060,
+          1640
+        ],
+        [
+          12180,
+          5720
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R23",
+      "name": "C5",
+      "pts_xy": [
+        [
+          13660,
+          5480
+        ],
+        [
+          12180,
+          5720
+        ],
+        [
+          10100,
+          6000
+        ],
+        [
+          8780,
+          5840
+        ],
+        [
+          7540,
+          5640
+        ],
+        [
+          6100,
+          6280
+        ],
+        [
+          4740,
+          7080
+        ],
+        [
+          3300,
+          7760
+        ],
+        [
+          1820,
+          8360
+        ],
+        [
+          260,
+          8680
+        ],
+        [
+          -1740,
+          8760
+        ],
+        [
+          -5900,
+          9200
+        ],
+        [
+          -8420,
+          9680
+        ],
+        [
+          -10300,
+          9640
+        ],
+        [
+          -11700,
+          9520
+        ],
+        [
+          -13660,
+          9320
+        ]
+      ],
+      "width_u": 220,
+      "source": "IGN État-major 1820–1866",
+      "class": "tertiary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R24",
+      "name": "Pantonviller",
+      "pts_xy": [
+        [
+          12180,
+          5720
+        ],
+        [
+          12740,
+          8240
+        ],
+        [
+          12580,
+          9680
+        ],
+        [
+          11500,
+          11360
+        ],
+        [
+          11020,
+          12640
+        ],
+        [
+          10820,
+          14320
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R25",
+      "name": "Orchard lane",
+      "pts_xy": [
+        [
+          -11700,
+          9520
+        ],
+        [
+          -11940,
+          11080
+        ],
+        [
+          -12060,
+          12320
+        ],
+        [
+          -12140,
+          12800
+        ],
+        [
+          -13660,
+          12680
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R26",
+      "name": "D161 wood road",
+      "pts_xy": [
+        [
+          -9100,
+          -1000
+        ],
+        [
+          -7820,
+          -1800
+        ],
+        [
+          -6940,
+          -2720
+        ],
+        [
+          -6020,
+          -3080
+        ],
+        [
+          -5100,
+          -2680
+        ],
+        [
+          -3980,
+          -2520
+        ],
+        [
+          -3220,
+          -2280
+        ],
+        [
+          -2420,
+          -2120
+        ],
+        [
+          -1700,
+          -2400
+        ],
+        [
+          -860,
+          -2640
+        ],
+        [
+          -340,
+          -3080
+        ],
+        [
+          -60,
+          -3880
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R27",
+      "name": "High ride",
+      "pts_xy": [
+        [
+          10820,
+          14320
+        ],
+        [
+          10980,
+          15520
+        ],
+        [
+          11100,
+          16760
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R29",
+      "name": "Laval fork",
+      "pts_xy": [
+        [
+          12260,
+          -16680
+        ],
+        [
+          12860,
+          -14840
+        ],
+        [
+          13660,
+          -13640
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R31",
+      "name": "Wood avenue",
+      "pts_xy": [
+        [
+          -12500,
+          6000
+        ],
+        [
+          -9420,
+          4680
+        ],
+        [
+          -3980,
+          2320
+        ],
+        [
+          1700,
+          -80
+        ],
+        [
+          8020,
+          -2760
+        ],
+        [
+          12020,
+          -4560
+        ],
+        [
+          13660,
+          -5200
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R32",
+      "name": "Pantonviller east ride",
+      "pts_xy": [
+        [
+          12580,
+          9680
+        ],
+        [
+          13660,
+          9240
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    }
+  ],
+  "streams": [
+    {
+      "name": "Amis",
+      "kind": "stream",
+      "width_u": 80,
+      "pts_xy": [
+        [
+          -12152.2,
+          -16760.0
+        ],
+        [
+          -11550,
+          -15180
+        ],
+        [
+          -10990,
+          -14400
+        ],
+        [
+          -10670,
+          -12860
+        ],
+        [
+          -10540,
+          -11180
+        ],
+        [
+          -11030,
+          -10210
+        ],
+        [
+          -12070,
+          -8730
+        ],
+        [
+          -12200,
+          -7680
+        ],
+        [
+          -12130,
+          -6820
+        ],
+        [
+          -12220,
+          -6240
+        ],
+        [
+          -11880,
+          -5340
+        ],
+        [
+          -11590,
+          -3740
+        ],
+        [
+          -11650,
+          -1230
+        ],
+        [
+          -12300,
+          370
+        ],
+        [
+          -13300,
+          2920
+        ],
+        [
+          -13660,
+          3770
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Vaudrecourt",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          13660,
+          -5660
+        ],
+        [
+          13040,
+          -7580
+        ],
+        [
+          9100,
+          -10810
+        ],
+        [
+          6870,
+          -11750
+        ],
+        [
+          4150,
+          -11430
+        ],
+        [
+          1350,
+          -12950
+        ],
+        [
+          -190,
+          -12530
+        ],
+        [
+          -2270,
+          -10270
+        ],
+        [
+          -4710,
+          -9130
+        ],
+        [
+          -5100,
+          -8360
+        ],
+        [
+          -6420,
+          -9280
+        ],
+        [
+          -6780,
+          -10700
+        ],
+        [
+          -7840,
+          -11050
+        ],
+        [
+          -9580,
+          -11020
+        ],
+        [
+          -10540,
+          -11180
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Saint-Nicolas",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          13660,
+          5520
+        ],
+        [
+          12380,
+          4640
+        ],
+        [
+          11780,
+          3680
+        ],
+        [
+          10860,
+          2400
+        ],
+        [
+          10100,
+          1680
+        ],
+        [
+          8660,
+          2080
+        ],
+        [
+          7180,
+          2440
+        ],
+        [
+          6060,
+          2800
+        ],
+        [
+          5180,
+          3240
+        ],
+        [
+          4140,
+          3240
+        ],
+        [
+          3220,
+          3520
+        ],
+        [
+          2620,
+          3520
+        ],
+        [
+          1300,
+          2560
+        ],
+        [
+          700,
+          2600
+        ],
+        [
+          20,
+          3080
+        ],
+        [
+          -1340,
+          3440
+        ],
+        [
+          -2340,
+          3560
+        ],
+        [
+          -3820,
+          4120
+        ],
+        [
+          -5580,
+          4400
+        ],
+        [
+          -7060,
+          4760
+        ],
+        [
+          -8300,
+          5320
+        ],
+        [
+          -9220,
+          5440
+        ],
+        [
+          -10540,
+          4640
+        ],
+        [
+          -11500,
+          3960
+        ],
+        [
+          -13100,
+          3200
+        ],
+        [
+          -13300,
+          2920
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Laval hollow",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          2660,
+          -16000
+        ],
+        [
+          2140,
+          -15400
+        ],
+        [
+          1860,
+          -14520
+        ],
+        [
+          1220,
+          -13920
+        ],
+        [
+          1350,
+          -12950
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Saint-Nicolas branch",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          9140,
+          -2280
+        ],
+        [
+          8660,
+          -1120
+        ],
+        [
+          8100,
+          -480
+        ],
+        [
+          7700,
+          680
+        ],
+        [
+          7300,
+          1480
+        ],
+        [
+          7180,
+          2440
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Pantonviller brook",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          13660,
+          13160
+        ],
+        [
+          12460,
+          13520
+        ],
+        [
+          10420,
+          13800
+        ],
+        [
+          8900,
+          14000
+        ],
+        [
+          7740,
+          14800
+        ],
+        [
+          6260,
+          15120
+        ],
+        [
+          5060,
+          14920
+        ],
+        [
+          4100,
+          14640
+        ],
+        [
+          2140,
+          14760
+        ],
+        [
+          1980,
+          15120
+        ],
+        [
+          900,
+          15600
+        ],
+        [
+          -340,
+          15560
+        ],
+        [
+          -980,
+          15760
+        ],
+        [
+          -2620,
+          15400
+        ],
+        [
+          -3660,
+          15680
+        ],
+        [
+          -4660,
+          16040
+        ],
+        [
+          -5900,
+          16120
+        ],
+        [
+          -7060,
+          16760
+        ]
+      ],
+      "movement": "open"
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        9140,
+        -2280
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Saint-Nicolas tributary — eastern forest hollow. Spring inferred from the mapped hollow, not a surveyed outlet."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 29.91,
+    "note": "Living woodland from the corrected État-major sheet. Unblocked brooks; verify dry road crossings against the finished curves."
+  }
+}

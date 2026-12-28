@@ -291,7 +291,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "28")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "29")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -360,6 +360,34 @@ class CombinedTrialTest(DailyPair):
                     ET.fromstring(bundle.read("V2_TEST/" + META)).findtext("ModInfo/Name"), "V2_TEST held-ground"
                 )
 
+    def test_verdun_return_checks_capture_before_seal_and_keeps_every_gameplay_byte(self):
+        def seal():
+            return finish.build(winner="hg-return", scale=None)
+
+        with (
+            self._seal_patches(player_front) as (rev, version, _, _, seat, _),
+            patch.object(held_ground_test.save_identity, "verify") as verify,
+        ):
+            with self._verified_instances(seal, version, seat):
+                verify.side_effect = ValueError("save mismatch")
+                with patch.object(package, "_seal") as publish, self.assertRaisesRegex(ValueError, "save mismatch"):
+                    seal()
+                publish.assert_not_called()
+                verify.reset_mock(side_effect=True)
+                path, _ = seal()
+                player = player_front.assemble(rev, self.pair, self.order, b"control")
+            with ZipFile(package.WORK / path) as bundle:
+                files = {
+                    k.removeprefix("V2_TEST/"): bundle.read(k) for k in bundle.namelist() if k.startswith("V2_TEST/")
+                }
+            verify.assert_called_once_with("P233-D-HG-VERDUN", files[META], "V2-TEST-held-ground-b4f386f442fd.zip")
+            self.assertEqual(files.keys(), player.keys())
+            self.assertEqual({k for k in files if files[k] != player[k]}, {META, package.ART})
+            info = ET.fromstring(files[META]).find("ModInfo")
+            self.assertEqual(
+                [info.findtext(k) for k in ("Name", "VersionHigh", "VersionLow")], ["V2_TEST held-ground", "0", "1"]
+            )
+
     def _assert_front_ai_files(self, rev, files):
         self.assertEqual(
             files[player_front.TACTICAL_AI_XML],
@@ -369,7 +397,11 @@ class CombinedTrialTest(DailyPair):
         )
         self.assertNotIn("Data/" + package.AI_FAIR, files)
         self.assertEqual(ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), [])
-        for ai_path in (*player_front.TACTICAL_AI_FILES, *player_front.STRATEGIC_AI_FILES):
+        for ai_path in (
+            *player_front.TACTICAL_AI_FILES,
+            *player_front.OPTIONAL_OTT_AI_FILES,
+            *player_front.STRATEGIC_AI_FILES,
+        ):
             self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
         self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
         self.assertNotIn(b"V2_BestAI_Strat_AttachWitness(require", files[package.AI_STRATEGIC_ENTRY])
@@ -383,11 +415,14 @@ class CombinedTrialTest(DailyPair):
     def _assert_headings(self, files):
         # Match both roles, all depths and every language slot, including aliases.
         sites = {
+            15: ["Châtillon-sur-Marne: Signal", "Châtillon-sur-Marne: Hollow"],
             16: ["Château-Thierry", "Château-Thierry: Monthiers", "Château-Thierry: Givry", "Château-Thierry: Belleau"],
             24: ["Compiègne: Dives", "Compiègne: Thiescourt", "Compiègne: Ridge 171"],
             32: [None, None, None, "Thionville: Grémilly"],
             40: ["Péronne", "Péronne: Hardécourt", "Péronne: Maurepas", "Péronne: Combles"],
+            41: [None, "Arras: Béthune road"],
             91: [None, "Meaux: Étrépilly"],
+            104: ["Châlons-sur-Marne: Hurlus", "Châlons-sur-Marne: Roman Rd"],
             105: ["Labuissière: Loos", "Labuissière: Crassier"],
         }
         expected = {
@@ -397,7 +432,16 @@ class CombinedTrialTest(DailyPair):
             if site
             for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending"))
         }
-        self.assertEqual({r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_FIELD_")}, expected)
+        # Use the shipped rule, not a second copy of the assembler's prefix.
+        lua, _ = pilot.replay_inputs(package.ROOT, None)
+        rule = files[package.LUA + "V2/Mechanics/held_ground.lua"]
+        script = b"local function rule()\n" + rule + b"\nend\n"
+        script += b"io.write(rule().notice_text({flag=true}, {cp_order={'flag'}}))"
+        limit = subprocess.run([lua, "-"], input=script, capture_output=True, check=True).stdout.decode()
+        combined = {key + "_HELD": [limit + " | " + value for value in values] for key, values in expected.items()}
+        self.assertEqual(
+            {r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_FIELD_")}, expected | combined
+        )
 
     def _assert_held_ground(self, files, localized):
         self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
@@ -463,6 +507,11 @@ class CombinedTrialTest(DailyPair):
             Path("mod", player_front.SPECIALIST_AUDIO).read_bytes(),
         )
         self.assertEqual(
+            files[player_front.LEGION_SAPPERS],
+            Path("mod", player_front.LEGION_SAPPERS).read_bytes(),
+        )
+        self.assertNotIn("Data/XML/V2_TESTSappersTech.xml", files)
+        self.assertEqual(
             files[player_front.TANK_ARMOR_SUPPORT],
             stock_fixes.tank_armor_support_xml(),
         )
@@ -493,6 +542,7 @@ class CombinedTrialTest(DailyPair):
                     *additions,
                     "V2_Bombers.xml",
                     "V2_SpecialistAudio.xml",
+                    "V2_LegionSappers.xml",
                     "V2_TankArmorSupport.xml",
                     "V2_UnitOmissions.xml",
                     "V2_AICheats.xml",
@@ -611,10 +661,14 @@ class CombinedTrialTest(DailyPair):
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
+            "arras": [2, 2],
+            "chalonsenchampagne": [2, 2],
             "chateauthierry": [0, 2, 3, 2],
+            "chatillonsurmarne": [2, 2],
             "compiegne": [3, 2, 3],
             "hazebrouck": [3, 2, 2],
             "labuissiere": [3, 2],
+            "lille": [2, 2],
             "longwy": [2, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
@@ -625,6 +679,7 @@ class CombinedTrialTest(DailyPair):
             "thionville": [0, 0, 0, 2],
             "verdun": [3, 2, 3, 2],
             "villersbretonneux": [3, 2, 3],
+            "vouziers": [2, 2],
         }
         cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
         parents = {
@@ -652,7 +707,9 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
             slug = {
+                "chalonsenchampagne": "CHALONS_EN_CHAMPAGNE",
                 "chateauthierry": "CHATEAU_THIERRY",
+                "chatillonsurmarne": "CHATILLON_SUR_MARNE",
                 "saintemenehould": "SAINTE_MENEHOULD",
                 "villersbretonneux": "VILLERS_BRETONNEUX",
             }.get(city, city.upper())
@@ -665,6 +722,9 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(len(starts), count)
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
             north = city in {
+                "arras",
+                "chalonsenchampagne",
+                "chatillonsurmarne",
                 "chateauthierry",
                 "meaux",
                 "soissons",

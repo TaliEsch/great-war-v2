@@ -39,6 +39,11 @@ CLIENT_HOST_KEYS = (
     "enable_scars",
 )
 
+CLIENT_HOST_KEYS_WITH_GRAPHICS = (
+    *CLIENT_HOST_KEYS,
+    "enable_graphics",
+)
+
 IMAGE_SCN_MEM_EXECUTE = 0x20000000
 PE_MAGIC_PE32PLUS = 0x20B
 PE_HEADER_MIN_BYTES = 0x100
@@ -1344,7 +1349,7 @@ def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | Non
     rep.errors.extend(errs)
     if len(text) >= MAX_CLIENT_HOST_BYTES:
         rep.errors.append("client_host:file_too_large")
-    if tuple(order) != CLIENT_HOST_KEYS:
+    if tuple(order) not in (CLIENT_HOST_KEYS, CLIENT_HOST_KEYS_WITH_GRAPHICS):
         rep.errors.append("client_host:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
@@ -1357,7 +1362,10 @@ def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | Non
         rep.errors.append("client_host:file_size_mismatch")
     if not re.fullmatch(r"[0-9a-f]{64}", kv["file_sha256"]) or kv["file_sha256"] != pe.sha256:
         rep.errors.append("client_host:file_sha256_mismatch")
-    for flag in ("enable_bridge", "enable_held_ground", "enable_scars"):
+    flags = ("enable_bridge", "enable_held_ground", "enable_scars")
+    if "enable_graphics" in kv:
+        flags = (*flags, "enable_graphics")
+    for flag in flags:
         if parse_dec(kv[flag]) not in (0, 1):
             rep.errors.append(f"client_host.{flag}:flag_invalid")
     return rep
@@ -1582,6 +1590,24 @@ def _verify_client_sub_specs(ctx: _ClientSubCtx, ch_kv: dict[str, str]) -> list[
     return errors
 
 
+def run_client_host_self_test(pe: PEImage, ch_text: str, expected_log_only: int | None) -> list[str]:
+    """Negative self-test mutations ensuring out-of-order/invalid enable_graphics keys fail closed."""
+    errs: list[str] = []
+    base_lines = [ln for ln in ch_text.splitlines() if not ln.startswith("enable_graphics=")]
+    base = "\n".join(base_lines) + "\n"
+    rep_flag = verify_client_host_spec(pe, base + "enable_graphics=2\n", expected_log_only)
+    if "client_host.enable_graphics:flag_invalid" not in rep_flag.errors:
+        errs.append("self_test:client_host_bad_enable_graphics_accepted")
+    rep_unknown = verify_client_host_spec(pe, base + "unexpected_key=0\n", expected_log_only)
+    if "client_host:key_order_or_set_mismatch" not in rep_unknown.errors:
+        errs.append("self_test:client_host_unknown_trailing_key_accepted")
+    reordered = "\n".join([*base_lines[:-1], "enable_graphics=0", base_lines[-1]]) + "\n"
+    rep_order = verify_client_host_spec(pe, reordered, expected_log_only)
+    if "client_host:key_order_or_set_mismatch" not in rep_order.errors:
+        errs.append("self_test:client_host_out_of_order_enable_graphics_accepted")
+    return errs
+
+
 def _verify_optional_client_bridge(
     client_bin: Path | None,
     mods: Path,
@@ -1598,7 +1624,11 @@ def _verify_optional_client_bridge(
     if ch_err is not None or ch_text is None:
         return [ch_err or "client_host.spec:read_error"], False
     ch_order, ch_kv, ch_parse_errs = parse_spec_lines(ch_text)
-    if ch_parse_errs or tuple(ch_order) != CLIENT_HOST_KEYS or not re.fullmatch(r"[0-9a-f]{64}", ch_kv["file_sha256"]):
+    if (
+        ch_parse_errs
+        or tuple(ch_order) not in (CLIENT_HOST_KEYS, CLIENT_HOST_KEYS_WITH_GRAPHICS)
+        or not re.fullmatch(r"[0-9a-f]{64}", ch_kv["file_sha256"])
+    ):
         return ["client_host:spec_invalid"], False
     try:
         client_pe = PEImage(client_bin, expected_sha256=ch_kv["file_sha256"])
@@ -1606,9 +1636,10 @@ def _verify_optional_client_bridge(
         return ["client_host:client_binary_invalid_or_sha256_mismatch"], False
     rch = verify_client_host_spec(client_pe, ch_text, expected_log_only)
     summaries.append(_format_summary("client_host.spec", ch_text, rch))
+    extra_errs = run_client_host_self_test(client_pe, ch_text, expected_log_only) if self_test else []
     sub_ctx = _ClientSubCtx(client_pe, mods, rch.log_only, expected_log_only, summaries, self_test)
     sub_errs = _verify_client_sub_specs(sub_ctx, ch_kv)
-    return [*rch.errors, *sub_errs], ch_kv["enable_held_ground"] == "1"
+    return [*rch.errors, *extra_errs, *sub_errs], ch_kv["enable_held_ground"] == "1"
 
 
 def main(argv: list[str] | None = None) -> int:

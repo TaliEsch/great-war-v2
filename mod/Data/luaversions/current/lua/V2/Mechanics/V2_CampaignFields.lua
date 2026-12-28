@@ -687,5 +687,177 @@ return function(data)
             F2 = { { -7660, 6020 }, { 4820, 4420 } },
         },
     }
+    -- Attackers start in the south on these five approaches. Châlons
+    -- and Vouziers face one another, each with its own line and two stars.
+    data.routes[15] = {
+        source = 62,
+        frame = 'wide',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'chatillonsurmarnea', 'chatillonsurmarneb' },
+    }
+    data.sites.chatillonsurmarnea = {
+        title = 'Châtillon-sur-Marne: Signal',
+        instance = 'V2_CHATILLON_SUR_MARNE_D0_JONQUERY_1916',
+        homeX = -3340,
+        homeY = 11620,
+        awayX = 1460,
+        awayY = -12380,
+        relief = {
+            F1 = { { -7660, 4420 }, { 8660, 6020 } },
+            F2 = { { -5740, -3580 }, { 4340, -2780 } },
+        },
+    }
+    data.sites.chatillonsurmarneb = {
+        title = 'Châtillon-sur-Marne: Hollow',
+        instance = 'V2_CHATILLON_SUR_MARNE_D1_CUISLES_1916',
+        homeX = 5780,
+        homeY = 12420,
+        awayX = -3340,
+        awayY = -10780,
+        relief = {
+            F1 = { { -2380, 5220 }, { 8180, 3620 } },
+            F2 = { { -5740, -3580 }, { 3860, -3580 } },
+        },
+    }
+    data.routes[21] = {
+        source = 104,
+        frame = 'wide',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'vouziersa', 'vouziersb' },
+    }
+    data.sites.vouziersa = {
+        title = 'Vouziers: Marvaux',
+        instance = 'V2_VOUZIERS_D0_MARVAUX_1916',
+        homeX = 500,
+        homeY = -12380,
+        awayX = -2380,
+        awayY = 11620,
+        relief = {
+            F1 = { { -7180, -4380 }, { 5780, -3580 } },
+            F2 = { { -6220, 3620 }, { 7700, 4420 } },
+        },
+    }
+    data.sites.vouziersb = {
+        title = 'Vouziers: Monthois',
+        instance = 'V2_VOUZIERS_D1_MONTHOIS_1916',
+        homeX = -2380,
+        homeY = -10780,
+        awayX = -460,
+        awayY = 11620,
+        relief = {
+            F1 = { { -9580, -3580 }, { 6740, -3580 } },
+            F2 = { { -7180, 3620 }, { 7220, 5220 } },
+        },
+    }
+    data.routes[41] = {
+        source = 43,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'arrasa', 'arrasb' },
+    }
+    data.sites.arrasa = {
+        title = 'Arras: Vimy Ridge',
+        instance = 'V2_ARRAS_D0_VIMY_RIDGE_1916',
+        homeX = 1460,
+        homeY = 11620,
+        awayX = -460,
+        awayY = -12380,
+        relief = {
+            F1 = { { -6220, 3620 }, { 5300, 3620 } },
+            F2 = { { -9580, -3580 }, { 5780, -3580 } },
+        },
+    }
+    data.sites.arrasb = {
+        title = 'Arras: Béthune road',
+        instance = 'V2_ARRAS_D1_BETHUNE_ROAD_1916',
+        homeX = 3380,
+        homeY = 13220,
+        awayX = 1460,
+        awayY = -10780,
+        relief = {
+            F1 = { { -6220, 3620 }, { 5300, 3620 } },
+            F2 = { { -7660, -3580 }, { 6740, -3580 } },
+        },
+    }
+    data.routes[43] = {
+        source = 57,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 3,
+        maximum = 2,
+        year = 1916,
+        sites = { 'lillea', 'lilleb' },
+    }
+    data.sites.lillea = {
+        title = 'Lille: Fauquissart',
+        instance = 'V2_LILLE_D0_FAUQUISSART_1916',
+        homeX = -3820,
+        homeY = -13180,
+        awayX = 1460,
+        awayY = 11620,
+        relief = {
+            F1 = { { -7660, -3580 }, { 4820, -3580 } },
+            F2 = { { -6700, 4420 }, { 2420, 3620 } },
+        },
+    }
+    data.sites.lilleb = {
+        title = 'Lille: Fromelles',
+        instance = 'V2_LILLE_D1_FROMELLES_1916',
+        homeX = 1460,
+        homeY = -10780,
+        awayX = 5300,
+        awayY = 11620,
+        relief = {
+            F1 = { { -5740, -3580 }, { 9620, -3580 } },
+            F2 = { { -7180, 3620 }, { 8180, 3620 } },
+        },
+    }
+    data.routes[104] = {
+        source = 21,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'chalonsenchampagnea', 'chalonsenchampagneb' },
+    }
+    data.sites.chalonsenchampagnea = {
+        title = 'Châlons-sur-Marne: Hurlus',
+        instance = 'V2_CHALONS_EN_CHAMPAGNE_D0_PERTHES_1916',
+        homeX = 3380,
+        homeY = 11620,
+        awayX = -7180,
+        awayY = -12380,
+        relief = {
+            F1 = { { -7180, 3620 }, { 6740, 4420 } },
+            F2 = { { -8140, -4380 }, { 3860, -3580 } },
+        },
+    }
+    data.sites.chalonsenchampagneb = {
+        title = 'Châlons-sur-Marne: Roman Rd',
+        instance = 'V2_CHALONS_EN_CHAMPAGNE_D1_CHAUSSEE_1916',
+        homeX = 4340,
+        homeY = 13220,
+        awayX = 3380,
+        awayY = -10780,
+        relief = {
+            F1 = { { -5260, 5220 }, { 8180, 3620 } },
+            F2 = { { -6700, -3580 }, { 5780, -3580 } },
+        },
+    }
     return data
 end

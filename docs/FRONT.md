@@ -1,8 +1,10 @@
-# The Great War V2 0.28 · Deep Front and campaign orders
+# The Great War V2 0.29 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
+
+**Continuing after an update.** The game compares the mod name and version with the ones in your save. Even a new version of V2 can leave **Load** greyed out. The mismatch checkbox only lets you try to load. It does not make the save compatible. Leave it off for this preview.
 
 ## Campaign · where to fight
 
@@ -21,19 +23,24 @@ At four stars all four towns use an original battlefield. The approach is fixed 
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardécourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
-In five more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+In eight more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 
 - **Compiègne (three stars):** follow the mill stream out of Dives. Use the tracks through Thiescourt forest to reach Ridge 171.
 - **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
 - **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
 - **Hazebrouck (three):** start in Wulvergem, cross the saddle between Kemmelberg and Monteberg or go the long way round through Kemmel. Beyond the ridge, the road leads to Loker.
+- **Châtillon-sur-Marne (two):** take the open climb to the Signal or use the spurs above Jonquery. At one star, the roads drop into the Cuisles hollow.
+- **Châlons-sur-Marne (two):** push through Hurlus towards the open chalk downs by the Roman road.
+- **Arras (two):** climb the steep face of Vimy Ridge from Petit Vimy. Take the command post beyond the crest to fight on the longer slopes towards the Béthune road.
+
+The Allies advance from the bottom at **Lille** and **Vouziers**. At Lille, choose between the houses at Fauquissart and the Delval crossing. The next field leads to Fromelles. At Vouziers, climb the bare spur above Marvaux or take the Bouillon bridge. At one star look for the two woods on the right as you approach Monthois.
 
 At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
-- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours in the next fight. You can deploy up to four infantry companies there, but only in existing trenches. No space means no deployment. The flag gives you no free trench. **Stop at four.** The game can charge you for a fifth company and keep its icon over the trench until you begin. At Verdun the fifth company cost five Supply and the trench was empty when fighting started. Check your HQ before ordering another company. Tanks must stay outside. The other side must deploy outside the area. Leave the works in the flag’s sector and capture circle as you found them. Neither army should build, upgrade, sell or turn them during deployment. The new add-on checks both areas. At Verdun we saw the earlier version refuse a player trench and an enemy trench inside the circle. We haven’t yet checked the rest of the sector in play. A clear placement preview may still lead to a refused order. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
+- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours in the next fight. You can deploy up to four infantry companies there, but only in existing trenches. No space means no deployment. The flag gives you no free trench. **Stop at four.** The game can charge you for a fifth company and keep its icon over the trench until you begin. At Verdun the fifth company cost five Supply and the trench was empty when fighting started. Check your HQ before ordering another company. Tanks must stay outside. The other side must deploy outside the area. Leave the works in the flag’s sector and capture circle as you found them. Neither army should build, upgrade, sell or turn them during deployment. The new add-on checks both areas. At Verdun we saw a player trench and an enemy trench refused inside the circle. On [return](tests/sector-preview.md) the whole sector turned orange. A Basic trench outside the circle but inside the sector was refused at no cost. A clear placement preview may still lead to a refused order. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
 - **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. On a complete landing, the damage count covers empty captured trenches outside protected areas that face the wrong way. If a held flag protects every trench you could otherwise turn, the notice tells you why no order is available. Keep shows health at selection. A successful turn shows health after the change. Neither repairs a damaged trench.
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. On a return without a trench order, **Your trenches restored** counts your firing and communication trenches, not headquarters or enemy works. **Gaps** on return means one or more of your trenches could not be confirmed. Guns and other posts withdrawn on capture do not count as gaps. An obstructed trench may not come back, even if the rest of the line is intact. A reserve line is not a restored line.
 - **Check your fallback.** If the game leaves you without a firing trench and there is no usable line to restore, look for **Reserve trenches built**. The number counts new trenches on your bank, not planned sites. If it says zero, dig before placing your infantry. **Reserve blocked** means none of the planned sites was clear. Choose another spot behind your line.

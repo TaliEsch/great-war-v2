@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Legion Sappers grenade-range upgrade parity (Tali 28 Dec ruling).
+  Stock COMPANY_Infantry_Legion_Elite carries TranspExplosives_1 (+damage) and
+  TranspExplosives_2 (+AoE) but omits TranspExplosives_3_Grenade_Range_Bonus_Effect_Generator
+  (+450 MaxRange on Category=Grenade abilities), leaving its Sapper ability
+  (Legion_Infantry_Emplacement_Demolition_Ability, base 1350) tied with standard infantry
+  (900 + 450) once Rifle Grenades is researched instead of reaching 1800.
+  Registered by player_front and the sappers TEST kit (never in base ModConfig.xml).
+-->
+<ObjectTypeList>
+  <ObjectTypeClass Name="COMPANY_Infantry_Legion_Elite" Modify="">
+    <EffectSystemComponent>
+      <StartingGeneratorSet append="">
+        <Entry>TranspExplosives_3_Grenade_Range_Bonus_Effect_Generator</Entry>
+      </StartingGeneratorSet>
+    </EffectSystemComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

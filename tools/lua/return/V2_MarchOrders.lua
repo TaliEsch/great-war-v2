@@ -24,6 +24,21 @@ local function field_title(data, field, attacking)
     end
     return (attacking and 'Attacking ' or 'Defending ') .. site.title
 end
+local function write_title(row, text)
+    Misc.ListBoxText_Set_Text('designerTextListBox', row, text, text:find('^TEXT_V2_FIELD_') ~= nil)
+end
+local function first_line(held, title)
+    -- Only the first two rows painted in P241b. Put the rule first so even
+    -- a narrow viewport leaves the deployment limit intact. Keep the goal.
+    local row = 'designerTextListBoxrow1'
+    write_title(row, held or title)
+    if held and title then
+        -- A rejected combined caption must leave the rule in place. A key
+        -- cannot be concatenated with raw text; translate the complete line.
+        local both = title:find('^TEXT_V2_FIELD_') and title .. '_HELD' or held .. ' | ' .. title
+        pcall(write_title, row, both)
+    end
+end
 local function make_hud()
     local state = { title = nil, march = nil, held = nil, shown = false }
     local function render()
@@ -39,8 +54,7 @@ local function make_hud()
         local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
-            local translate = row1:find('^TEXT_V2_FIELD_') ~= nil
-            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, translate)
+            first_line(state.held, state.native or state.title)
         end
         if state.march ~= nil then
             assert(type(state.march) == 'string', 'HUD')
@@ -55,7 +69,14 @@ local function make_hud()
         -- An ordinary deployment has a stock goal but no March orders. Never
         -- replace that goal or displace a held-flag limit with the field name.
         native = function(title)
-            if not title or state.held then
+            if not title then
+                return
+            end
+            if state.held then
+                -- The earlier survey may not have had a human faction yet.
+                -- The held driver still owns cleanup; do not install a second.
+                state.title = title
+                render()
                 return
             end
             -- Stock creates the heading immediately before the goal. As for a
@@ -114,6 +135,11 @@ local function make_hud()
                 return
             end
             state.held = nil
+            -- Only a setup reload invalidates the survey. A flag can flip
+            -- before a bound March driver receives its first selection.
+            if force == true and state.march == nil then
+                state.title = nil
+            end
             if force == true and not state.native and state.march == nil then
                 Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
                 state.shown = false

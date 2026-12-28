@@ -23,6 +23,7 @@ BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
 HELD_GROUND_STATE = "Data/XML/V2_HeldGroundState.xml"
 SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
+LEGION_SAPPERS = "Data/XML/V2_LegionSappers.xml"
 TANK_ARMOR_SUPPORT = "Data/XML/V2_TankArmorSupport.xml"
 UNIT_OMISSIONS = "Data/XML/V2_UnitOmissions.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
@@ -37,6 +38,12 @@ TACTICAL_AI_FILES = (
         for n in ("Fortify", "Defense", "Attack", "TrenchSiting", "UnitTraits")
     ),
 )
+# Optional positive-only Over the Top compatibility modules shipped in the player front build
+# only (excluded from stock-only skirmish test kits that reuse `TACTICAL_AI_FILES`).
+OPTIONAL_OTT_AI_FILES = (
+    f"{pkg.LUA}V2/Mechanics/ott_unit_traitsData.lua",
+    f"{pkg.LUA}AI/V2_Strategies/V2_AI_OTTUnitTraits.lua",
+)
 STRATEGIC_AI_FILES = (
     pkg.AI_STRATEGIC_ENTRY,
     *(f"{pkg.LUA}V2/Mechanics/enemy_commander_strategic{s}.lua" for s in ("", "Data")),
@@ -45,15 +52,15 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "28"
-FRONT = "PRIVATE. 1916: 46 fixed battlefields in 14 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+VERSION_LOW = "29"
+FRONT = "PRIVATE. 1916: 56 fixed battlefields in 19 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
     "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "a9f5ec8b559eff7cfda1b602ba1ea2252017961e11bc186337a3760001e5b636",
+    "V2_MarchOrders": "1b42a94b3adf609a756a501a63a652036e414e1b17548c5d5d620ee881af60de",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -191,6 +198,7 @@ end
                 tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
                 pkg.require(tag not in headings)
                 headings[tag] = f"{prefix} {title}"
+                headings[tag + "_HELD"] = "Held: no works, 4 infantry, no tanks | " + headings[tag]
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,
@@ -303,7 +311,7 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    static_paths = (BOMBERS, SPECIALIST_AUDIO)
+    static_paths = (BOMBERS, SPECIALIST_AUDIO, LEGION_SAPPERS)
     generated = {
         TANK_ARMOR_SUPPORT: stock_fixes.tank_armor_support_xml(),
         UNIT_OMISSIONS: stock_fixes.unit_omissions_xml(),
@@ -336,7 +344,7 @@ def _held_ground_state(rev, files):
 def _tactical_ai(rev, files):
     # Promote tested Stage 1+2(+3b)+5 tactical, Stage 4 personas, and Stage 6a+6b strategic AI verbatim:
     # zero TEST scripts/receipts, stock difficulty presets & weather untouched.
-    ai_files = (*TACTICAL_AI_FILES, *STRATEGIC_AI_FILES)
+    ai_files = (*TACTICAL_AI_FILES, *OPTIONAL_OTT_AI_FILES, *STRATEGIC_AI_FILES)
     names = (TACTICAL_AI_XML, *ai_files)
     pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
     blobs = pkg.snapshot(rev, ["mod/" + name for name in ai_files])
@@ -406,6 +414,7 @@ def replay(root, stock=None):
         "test_general_personas",
         "test_trench_siting",
         "test_unit_traits",
+        "test_ott_unit_traits",
     ):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
     subprocess.run([lua, "tools/lua/test_ai_cheats.lua", str(root / pkg.LUA) + "/", "front"], cwd=pkg.ROOT, check=True)

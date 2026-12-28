@@ -1,0 +1,336 @@
+{
+  "schema_version": "1.1",
+  "map_id": "rethel-d1",
+  "leaf": "V2_RETHEL_D1_GARENNE_ST_LOUP_1916",
+  "region": {
+    "slug": "rethel",
+    "name": "Rethel",
+    "region_id": 62,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 40.0,
+    "stock_map_family": "FAR_20X22_MAP_03",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "Garenne Saint-Loup",
+  "previous_map": "rethel-d0",
+  "battle_summary": "The roads divide below the little wood. The open crest on the right commands their far approaches.",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 693,
+    "playable_cols": 631,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12620, -13860],
+      [12620, 13860]
+    ],
+    "full_bounds_xy": [
+      [-13640, -14900],
+      [13640, 14900]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [790319.949, 6927664.247]
+  },
+  "shift": {
+    "rows": 480,
+    "units": 19200,
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "captured_seam_y": -5340
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 26,
+    "side_edge_u": 1040,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [-4300, -9180],
+      "reason": "The same post short of the crossing of the D26 and D38, 480 rows back.",
+      "elevation_m": 109.61
+    },
+    "N": {
+      "xy": [4340, 11620],
+      "reason": "On the reverse slope beyond the highest ground east of Saint-Loup.",
+      "elevation_m": 131.9
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7770, -4660],
+        "reason": "Watch the fork from the low shoulder on its west side.",
+        "elevation_m": 103.46
+      },
+      "B": {
+        "xy": [7700, -4360],
+        "reason": "The bare approach to the broad crest on the right.",
+        "elevation_m": 133.24
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5840, 5070],
+        "reason": "Guard the far side of the Garenne from open ground beyond its narrow strip.",
+        "elevation_m": 114.66
+      },
+      "Y": {
+        "xy": [7100, 5790],
+        "reason": "Keep the road to the rear in view from the back of the open crest.",
+        "elevation_m": 141.64
+      }
+    }
+  },
+  "front_lines": [
+    [-12620, -2920, 2840],
+    [-12440, -2920, 2840],
+    [-9600, -3070, 2690],
+    [-6400, -2870, 2890],
+    [-3200, -2600, 3160],
+    [0, -2630, 3130],
+    [3200, -2760, 3000],
+    [6400, -2920, 2840],
+    [9600, -2980, 2780],
+    [12440, -2900, 2860],
+    [12620, -2900, 2860]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8460, -13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [4700, -13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3980],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3790],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6430, 13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8790, 13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4130],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4540],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Bergnicourt road over the downs",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-12703.6806640625, -14900],
+        [-13552.099609375, -13860],
+        [-13640, -13752.2529296875]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The two ridges",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -5981.82421875],
+        [-12951.2001953125, -5340],
+        [-12200, -4640],
+        [-10000, -2760],
+        [-8560, -1800],
+        [-7280, -1320],
+        [-6400, -920],
+        [-5440, 560],
+        [-4840, 2120],
+        [-4120, 3640]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Road to Saint-Loup",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -9675.25390625],
+        [-11640, -8760],
+        [-9080, -8080],
+        [-7800, -7080],
+        [-6760, -5640],
+        [-6060, -5340],
+        [-5080, -4920],
+        [-3960, -4400],
+        [-2080, -3800],
+        [-720, -2640],
+        [440, -1680],
+        [2200, -1040],
+        [4080, -480],
+        [5560, -200],
+        [7880, -280],
+        [10440, 440],
+        [13640, 1167.2724609375]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Old way from the Garenne",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 1730.4111328125],
+        [-11040, 840],
+        [-7320, -1040],
+        [-5680, -2560],
+        [-3960, -4400],
+        [-3054.7998046875, -5340],
+        [-1880, -6560],
+        [40, -7720],
+        [2440, -9160],
+        [5560, -11320],
+        [8280, -13680],
+        [8521.2998046875, -13860],
+        [9915.328125, -14900]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "The western hollows",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -14425.599609375],
+        [-12125, -13860],
+        [-11000, -13440],
+        [-8760, -12120],
+        [-6400, -11280],
+        [-4040, -10760],
+        [-2880, -10440],
+        [-1680, -9200],
+        [40, -7720],
+        [1240, -6400],
+        [2200, -5720],
+        [4120, -5920],
+        [6440, -6520],
+        [8800, -6760],
+        [11280, -6280],
+        [13640, -6021.3701171875]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "East of Saint-Loup",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13640, 3257.142578125],
+        [10680, 3680],
+        [6880, 4560],
+        [5080, 5280],
+        [2080, 5920],
+        [120, 6720],
+        [-2280, 7200],
+        [-4120, 8040],
+        [-6000, 8600],
+        [-8520, 9200],
+        [-11000, 10160],
+        [-13640, 11251.2001953125]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Woodside track",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4120, 8040],
+        [-4120, 5880],
+        [-4120, 4400],
+        [-4120, 3640],
+        [-3480, 3040],
+        [-2400, 2800],
+        [-640, 1800],
+        [1000, 800],
+        [2680, 240],
+        [4080, -480]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Northern crest road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3812.5, 14900],
+        [-2960, 14280],
+        [-1120, 12960],
+        [320, 11840],
+        [2400, 11040],
+        [4960, 9840],
+        [7480, 8520],
+        [9280, 9160],
+        [13640, 9441.2900390625]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 1.027,
+    "kept_blocking_wood_pct": 0.685,
+    "open_trees_pct": 0.0
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [5300, -4380],
+    "X": [-6220, 3620],
+    "Y": [7220, 3620]
+  }
+}
