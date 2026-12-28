@@ -60,7 +60,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "e9cc90a8a703a645eb51917c846378942d75bb6fde87f4a18847e42934a234d2",
+    "V2_MarchOrders": "4ccbe14f792cbb1bcec7cce9145f4cf90932c0cdac7d85387584a5033f1802ec",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -198,6 +198,7 @@ end
                 tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
                 pkg.require(tag not in headings)
                 headings[tag] = f"{prefix} {title}"
+                headings[tag + "_HELD"] = "Held: no works, 4 infantry, no tanks | " + headings[tag]
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,

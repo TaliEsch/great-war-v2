@@ -46,6 +46,8 @@ enum class StoreFile : std::uint8_t {
     kLoaderReport = 3,
     kClientBootPending = 4,
     kClientDisabled = 5,
+    kGraphicsBootPending = 6,
+    kGraphicsDisabled = 7,
 };
 
 enum class StoreErr : std::uint8_t {
