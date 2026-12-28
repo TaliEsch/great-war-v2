@@ -73,15 +73,29 @@ w_prefix=$scratch/prefix
 mkdir -m 700 -- "$w_home" "$w_runtime" "$w_prefix" "$scratch/zig_g" "$scratch/zig_l"
 
 cleanup() {
+    local rc=$?
+    local teardown_ok=1
     if [[ -n ${wineserver_bin:-} && -d ${w_prefix:-} ]]; then
         env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
             WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
             "$wineserver_bin" -k >/dev/null 2>&1 || true
-        env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+        if ! timeout 20 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
             WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
-            "$wineserver_bin" -w >/dev/null 2>&1 || true
+            "$wineserver_bin" -w >/dev/null 2>&1; then
+            teardown_ok=0
+        fi
+        if command -v pgrep >/dev/null 2>&1 && pgrep -f "$w_prefix" >/dev/null 2>&1; then
+            teardown_ok=0
+        fi
     fi
-    rm -rf -- "$scratch"
+    if (( teardown_ok )); then
+        rm -rf -- "$scratch"
+    else
+        echo "compile-shaders: ERROR: private Wine teardown incomplete; preserved $scratch for inspection" >&2
+        if (( rc == 0 )); then
+            exit 1
+        fi
+    fi
 }
 trap cleanup EXIT
 
