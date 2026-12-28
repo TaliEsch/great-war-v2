@@ -13,6 +13,7 @@ from tools.twwf import (
     breach,
     game_data,
     held_ground_test,
+    scars_look_test,
 )
 from tools.twwf import (
     package as pkg,
@@ -22,6 +23,7 @@ _MODULE_BUILDERS = {
     "ai-cheats": ai_cheats.build,
     "held-ground": held_ground_test.build,
     "hg-grid": bellicourt_grid_test.build,
+    "scars-look": scars_look_test.build,
 }
 
 
@@ -349,6 +351,7 @@ if __name__ == "__main__":
             "ai-cheats",
             "held-ground",
             "hg-grid",
+            "scars-look",
             "entry",
             "route",
             "march",

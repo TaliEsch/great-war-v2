@@ -13,7 +13,7 @@ GUIDE = "docs/tests/held-ground.md"
 HELPER = "V2_TESTBellicourtGrid.lua"
 STATE_XML = player_front.HELD_GROUND_STATE
 
-EXPECTED_FILES = (
+BASE_FILES = (
     "Data/Art/Maps/Passability/V2_BELLICOURT_00_ALLIED_CTRL.cpd",
     "Data/Art/Maps/Passability/V2_BELLICOURT_00_ALLIED_CTRL.gpd",
     "Data/Art/Maps/Passability/V2_BELLICOURT_00_SHARED.cpd",
@@ -25,9 +25,7 @@ EXPECTED_FILES = (
     "Data/Text/V2.csv",
     "Data/XML/ModConfig.xml",
     "Data/XML/V2_Fields.xml",
-    "Data/XML/V2_HeldGroundState.xml",
     "Data/luaversions/current/lua/MapScripts/V2_BELLICOURT_00.lua",
-    "Data/luaversions/current/lua/MapScripts/V2_TESTBellicourtGrid.lua",
     "Data/luaversions/current/lua/TrenchTemplates/V2_BELLICOURT_00_TMP_NORTH_000.lua",
     "Data/luaversions/current/lua/TrenchTemplates/V2_BELLICOURT_00_TMP_NORTH_000_PLAYER.lua",
     "Data/luaversions/current/lua/TrenchTemplates/V2_BELLICOURT_00_TMP_SOUTH_000.lua",
@@ -35,6 +33,8 @@ EXPECTED_FILES = (
     "TheGreatWar_Mod.jpg",
     "TheGreatWar_Mod.xml",
 )
+
+EXPECTED_FILES = tuple(sorted((*BASE_FILES, STATE_XML, march.SCRIPTS + HELPER)))
 
 
 def payload(rev, bellicourt):
@@ -72,13 +72,17 @@ def payload(rev, bellicourt):
     return files
 
 
-def _verify_unchanged_bellicourt(files, bellicourt):
+def verify_unchanged_base(files, bellicourt, expected_files):
     """Confirm terrain, templates, CTRL, art, text, and Bellicourt script stayed byte-identical."""
-    pkg.require(tuple(sorted(files)) == EXPECTED_FILES)
+    pkg.require(tuple(sorted(files)) == expected_files)
     mutable = {pkg.CONFIG, pkg.FIELDS, pkg.META, pkg.ART}
     for key, data in bellicourt.items():
         if key not in mutable:
             pkg.require(files[key] == data)
+
+
+def _verify_unchanged_bellicourt(files, bellicourt):
+    verify_unchanged_base(files, bellicourt, EXPECTED_FILES)
 
 
 def _exercise(root, stock, bellicourt):
