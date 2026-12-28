@@ -49,8 +49,12 @@ extern "C" __declspec(dllexport) DWORD tgwv2_module_bridge(const tgwv2::ObserveH
     if (host->workshop_ext->graphics_crash_stopped()) {
         const bool reset_ok = host->workshop_ext->reset_graphics_crash_stop();
         const bool cleared = !host->workshop_ext->graphics_crash_stopped();
-        tgwv2::emit_utc_log_line(*host, (reset_ok && cleared) ? "event=test_gfx_reset_recovered ok=1"
-                                                              : "event=test_gfx_reset_recovered ok=0");
+        if (!reset_ok || !cleared) {
+            if (hook_err != nullptr) {
+                *hook_err = tgwv2::HookErr::kBounds;
+            }
+            return 0UL;
+        }
     }
     return tgwv2::arm_bridge(host, layout, hook_err);
 }

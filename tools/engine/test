@@ -904,7 +904,7 @@ done
             timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-writes >wine-output-2 2>&1 || fail "$name: boot 2 ($?)"
             files=("$dir"/*)
             [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 2"
-            grep -q 'event=test_gfx_reset_recovered ok=1$' "${files[0]}" || fail "$name: bridge reset recovery missing"
+            grep -q 'event=client_module name=bridge enabled=1 armed=1 hooks=2 reason=ok$' "${files[0]}" || fail "$name: boot 2 bridge must arm after reset recovery"
             grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: boot 2 gfx must auto-disable"
             [[ $(cat "$PWD/store/graphics_disabled.json") == '{}' ]] || fail "$name: boot 2 reset must clear graphics_disabled.json"
             [[ ! -e "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: boot 2 reset must remove stale boot_pending_graphics.json"
