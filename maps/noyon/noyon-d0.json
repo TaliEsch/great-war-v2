@@ -66,7 +66,7 @@
     "attacker": {
       "A": {
         "xy": [-6260, -4410],
-        "reason": "The meadow approach between the river and the forest edge.",
+        "reason": "On the meadow between the river and canal, guarding the northern pontoon approach.",
         "elevation_m": 35.48
       },
       "B": {
@@ -144,7 +144,7 @@
       {
         "id": "N_SIDE_W",
         "edge": "west",
-        "xy": [-13100, 4240],
+        "xy": [-13100, 5520],
         "has_map_spawn_zone": true
       },
       {
@@ -199,6 +199,7 @@
         [-12040, -9940],
         [-10320, -10100],
         [-9320, -9900],
+        [-8600, -9900],
         [-7840, -9900],
         [-5760, -10140],
         [-3640, -10140],
@@ -212,6 +213,26 @@
         [9440, -2500],
         [10480, -2820],
         [14880, -1143.8095703125]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Meadow track and northern pontoon",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8600, -9900],
+        [-8600, -7820],
+        [-9200, -4620],
+        [-9160, -2460],
+        [-8800, -140],
+        [-7760, 2860],
+        [-6560, 4820],
+        [-5200, 6460],
+        [-4640, 6880],
+        [-3280, 7900],
+        [-400, 10060]
       ]
     },
     {
@@ -365,6 +386,11 @@
         {
           "road": "R03",
           "xy": [-7840, -9900],
+          "width_u": 1040
+        },
+        {
+          "road": "R04",
+          "xy": [-6560, 4820],
           "width_u": 1040
         }
       ]

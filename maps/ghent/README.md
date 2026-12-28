@@ -15,8 +15,9 @@ The Reigerbeek bends back on itself below the old bridge. Keep it open to
 infantry all the way to the Poekebeek, including the bends in the shared
 strip. Vosse Brug (R07) is a road crossing, not the only way through a
 moat. The turn to the manor (R13) serves the clearing above the meadows.
-It should not turn into another through road. Leave out the later road
-widening and the ribbon of modern houses around Vinkt.
+Keep R13 a narrow, unpaved link from R11 to R05 north of ’t Goed ter
+Borgt. Do not extend it past either junction or widen it into a main road.
+Leave out the ribbon of modern houses around Vinkt.
 
 ## Paper measurements
 

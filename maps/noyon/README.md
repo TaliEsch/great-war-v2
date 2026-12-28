@@ -12,13 +12,25 @@ Region 38 starts German. The Allies advance from the south bank at 45°, whether
 
 ## Passage through the meadows
 
-A force moving east on R03 crosses the canal first and the river second.
-The two openings have separate centres, 148 metres apart. Leave the land
-between them dry. Check both crossings on the movement grid and follow
-the road into the forest: a clear space at the first bridge alone does
-not prove a route through. Test the flank entrances separately from the
-main columns. In the woods keep a second way out of each position, even
-where the green wash reaches the edge of the sheet.
+On D0, A stands on the tongue of land between the canal and the Oise.
+Coming from Pimprez along R03, cross the canal first. Turn north onto
+R04 for A or continue east across the Oise into the rides. The two R03
+crossings are 148 metres apart. Keep the ground between them dry.
+
+R04 follows the meadow edge to a second crossing of the Oise at
+(−6,560, 4,820), then meets the forest tracks. This is a wartime route
+inferred from the ground on the staff sheet, not a recorded road and
+permanent bridge. It gives A a way north without a detour to Pimprez.
+The western German flank enters **north** of the bend at (−13,100,
+5,520). Infantry can march straight in. For armour, bear one cell north
+before turning east along the bank.
+
+On the paper grid, close the entire painted width of the river and canal,
+even in the outside strip, except at the three crossings. From each
+entrance follow the dry approach to the interior. At both two and five
+cells of clearance, all eight approaches, both HQs, the four flags and
+all three crossings connect without using the strip to pass a bend.
+Repeat the route check on the finished ground.
 
 ## Paper measurements
 
@@ -26,9 +38,9 @@ where the green wash reaches the edge of the sheet.
 
 | Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
 |---|---:|---:|---:|---:|
-| D0 · The Oise meadows | 24,172 | 6,102 | 172,335 / 162,617 | 5.84% / 2.48% |
+| D0 · The Oise meadows | 24,172 | 6,102 | 172,335 / 162,817 | 5.84% / 2.48% |
 | D1 · The Ourscamps rides | 23,129 | 6,845 | 170,621 / 168,798 | 5.57% / 2.31% |
 
-D0 → D1: the captured HQ moves from (-1,420, 11,620) to (-1,420, -10,780). Shared centrelines: 4 roads.
+D0 → D1: the captured HQ moves from (-1,420, 11,620) to (-1,420, -10,780). Shared centrelines: 5 roads.
 
 Use the built parent for the join. The firing banks are survey clearings, not paid starts. Verify both armies on the finished ground before saving.

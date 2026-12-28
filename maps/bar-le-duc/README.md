@@ -22,6 +22,12 @@ western ridge road (R10) and the Petit-Rumont road (R02) on R01 at
 the same road **before** that junction at (−4,200, 15,020). Do not carry
 it straight through the verge to the old boundary.
 
+The surveyed ground runs from 274.21 to 364.53 m on D0 and 293.83 to
+365.92 m on D1. Fix one vertical datum for the whole corridor before
+generating either field. Leave at least ten game units below the lowest
+valley, including the rim. The later survey alone would cut the bottom
+off the Belrain hollow. Do not raise the opening field separately.
+
 ## Paper measurements
 
 621 × 776 playable cells at four metres. Advance 560 rows (22,400 units) north on screen. Carry 216 playable rows. Distances below are centre to centre in game units. Cell counts exclude edge strips, blocking woodland, closed water and survey slopes above 0.154.
