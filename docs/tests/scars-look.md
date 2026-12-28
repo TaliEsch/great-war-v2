@@ -16,7 +16,11 @@ The build files and settings were restored, but one mod remained enabled in the 
 
 ## Next comparison · ordinary shell fire
 
-Before another kit, find a stock example of zero fade time. Establish what zero means and how many marks the game keeps. If those checks support it, change only the six surface marks. No added objects or scripts. Show unmarked ground beside the shattered wood before firing. Order one or two ordinary heavy barrages. Compare the same view at normal distance, halfway in and close up, then again after three minutes. If practical, time the unmodified marks on the same field. This tests visibility in one battle, not bodies, crosses or persistence. Tali reviews the pictures before work on saving or drawing marks resumes.
+Use **French Countryside, Late War** (`FAR_30X22_MAP_01`) once. Keep its own ground, units and orders. Only change the surface events the chosen barrage actually fires. No scripted placements, map edits, AI or tank changes.
+
+Photograph the German groups and single British bodies, wrecks and shell cases, broken poles and dead trees, flat crater marks and sculpted craters. No British groups on this field. Keep pictures private and exclude anything showing explicit gore from the proposed set. At normal distance, halfway in and close, compare clear ground before an ordinary barrage, immediately after and at the same angle three minutes later. Before a normal exit, switch the mod off and confirm it is no longer loaded. On error stop instead, without another click.
+
+The offline reading of build 17044257 is that zero fade time stops both fading and expiry. There is no general limit on the number of marks. Use zero only for this short comparison. Visibility in one battle is not persistence. Tali reviews the pictures before work on saving or drawing marks resumes.
 
 ## Retired scene · how to interpret the log
 
