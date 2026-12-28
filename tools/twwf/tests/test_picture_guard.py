@@ -14,7 +14,7 @@ from tools.twwf.tests import test_bridge_baseline as baseline
 from tools.twwf.tests import test_bridge_guard as host
 from tools.twwf.tests import test_module_guard as menu
 
-RUN = "P243b"
+RUN = "P243c"
 GRAPHICS = "client_graphics.spec"
 LIB = "TGWV2_ClientGraphics.dll"
 PIN = "--graphics-pin-sha256"
@@ -138,6 +138,7 @@ class PictureGuard(unittest.TestCase):
             [*self.args, *legacy],
             [*other, PIN, self.kit.approval],
             [*other[:-1], "P243a", PIN, self.kit.approval],
+            [*other[:-1], "P243b", PIN, self.kit.approval],
             [*self.args, PIN, self.kit.approval],
         ):
             self.assertRaises(ValueError, self.run_cli, args)
