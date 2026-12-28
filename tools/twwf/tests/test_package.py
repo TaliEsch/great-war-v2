@@ -507,6 +507,11 @@ class CombinedTrialTest(DailyPair):
             Path("mod", player_front.SPECIALIST_AUDIO).read_bytes(),
         )
         self.assertEqual(
+            files[player_front.LEGION_SAPPERS],
+            Path("mod", player_front.LEGION_SAPPERS).read_bytes(),
+        )
+        self.assertNotIn("Data/XML/V2_TESTSappersTech.xml", files)
+        self.assertEqual(
             files[player_front.TANK_ARMOR_SUPPORT],
             stock_fixes.tank_armor_support_xml(),
         )
@@ -537,6 +542,7 @@ class CombinedTrialTest(DailyPair):
                     *additions,
                     "V2_Bombers.xml",
                     "V2_SpecialistAudio.xml",
+                    "V2_LegionSappers.xml",
                     "V2_TankArmorSupport.xml",
                     "V2_UnitOmissions.xml",
                     "V2_AICheats.xml",

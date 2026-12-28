@@ -4,7 +4,8 @@
 Isolated private TEST kit restoring the missing final grenade-range upgrade
 (`TranspExplosives_3_Grenade_Range_Bonus_Effect_Generator`, Rifle Grenades, `+450` `MaxRange` on
 `Category=Grenade` abilities) on `COMPANY_Infantry_Legion_Elite`. Bavarian Jaegers, Gurkhas, and
-Campaign are untouched. Not included in `player_front` or base `ModConfig.xml`.
+Campaign are untouched. Following `P242a` log acceptance, `V2_LegionSappers.xml` alone is included
+in `player_front` (never base `ModConfig.xml`, and never TEST-only `V2_TESTSappersTech.xml`).
 
 ## Build
 On clean reviewed master: `python3 -B -m tools.finish --TEST sappers`.
@@ -52,3 +53,14 @@ Five files are sealed:
     received the `+450` Rifle Grenades upgrade.
 - Unupgraded base ranges (`900` vs `1350`) are verified offline in XML only; make no play claim on
   unupgraded values from this run.
+
+## P242a Result (2026-12-28)
+- In Copy 2 run `P242a` (exact `7bd1c5ef`, `V2_TEST sappers`, `0` XML/schema errors on load),
+  placing `COMPANY_INFANTRY_LEGION_ELITE` alone (`Pop: 1/30`, `75 × UNIT_INF_LEGION_ELITE_00` and
+  nothing else spawning) fired `TRANSPEXPLOSIVES_3_GRENADE_RANGE_BONUS_EFFECT has 75 targets` 46 ms
+  later (`InstanceLog_16000.txt` `L17755–L18063`, `12:25:00 UTC`), proving the missing Rifle
+  Grenades generator now reaches all 75 Legion soldier objects where stock `Company_Objects.xml`
+  omits it.
+- Throw length itself was not filmed (`P242a` stopped cleanly before throws); the `+450` grenade
+  range follows from the unmodified stock effect rule, and `V2_LegionSappers.xml` alone is promoted
+  to `player_front` (`V2_TESTSappersTech.xml` stays TEST-only).
