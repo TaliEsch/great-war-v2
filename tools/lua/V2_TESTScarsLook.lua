@@ -175,7 +175,10 @@ local function check_context()
         fail_stop('create_api', 'PGServer.Create_Object', type(PGServer))
         return nil
     end
-    return { owner = side_a.PlayerRef }
+    -- Mirror showcase X to the Allied WEST bank (-2800, 3400) when SideA is Faction1 so the
+    -- scene sits inside Allied opening vision (no east-bank fog risk before firing).
+    local x_sign = (side_a.FactionRef == 'Faction1') and -1 or 1
+    return { owner = side_a.PlayerRef, x_sign = x_sign }
 end
 
 local function spawn_item(owner, kind, x, y, angle)
@@ -247,13 +250,13 @@ local function stage_deploy_scene()
     local d_ok, p_ok = 0, 0
     for i = 1, #SCENE_DECALS do
         local d = SCENE_DECALS[i]
-        if spawn_item(ctx.owner, d.kind, d.x, d.y, d.a) then
+        if spawn_item(ctx.owner, d.kind, ctx.x_sign * d.x, d.y, d.a) then
             d_ok = d_ok + 1
         end
     end
     for i = 1, #SCENE_PROPS do
         local p = SCENE_PROPS[i]
-        if spawn_item(ctx.owner, p.kind, p.x, p.y, p.a) then
+        if spawn_item(ctx.owner, p.kind, ctx.x_sign * p.x, p.y, p.a) then
             p_ok = p_ok + 1
         end
     end
@@ -261,11 +264,12 @@ local function stage_deploy_scene()
     planned_decals = total_decals
     emit(
         string.format(
-            'deploy_scene decals=%d/%d props=%d/%d center=2800,3400',
+            'deploy_scene decals=%d/%d props=%d/%d center=%d,3400',
             d_ok,
             #SCENE_DECALS,
             p_ok,
-            #SCENE_PROPS
+            #SCENE_PROPS,
+            ctx.x_sign * 2800
         )
     )
 end
@@ -314,6 +318,8 @@ local function schedule_fps_tiers()
     if not ctx then
         return
     end
+    battle_started = true
+    bind_combat_observers()
     emit(string.format('battle_begin decals_carried=%d', total_decals))
     for i = 1, #TIER_PLAN do
         local step = TIER_PLAN[i]
@@ -335,8 +341,6 @@ if type(stock_phase) == 'function' then
         if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not deploy_done then
             track_timer(DEPLOY_DELAY_S, stage_deploy_scene)
         elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and not battle_started then
-            battle_started = true
-            bind_combat_observers()
             schedule_fps_tiers()
         end
         return stock_phase(data, ...)
