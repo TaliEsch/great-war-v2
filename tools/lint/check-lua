@@ -830,7 +830,7 @@ accept 93 'local r = Get_Object_By_Name("A")
 PGServer.Add_Object_State(r, "V2_HeldGroundNoBuild")
 PGServer.Remove_Object_State(r, "V2_HeldGroundNoBuild")'
 accept 93 'return V2Engine.Log("INFO", "ok"), V2Engine.Clear_Work_Veto_Circles()'
-accept 93 'return V2Engine.Add_Work_Veto_Circle(320, 400, 2200, 8388608)'
+accept 93 'return V2Engine.Add_Work_Veto_Circle(320, 400, 2200)'
 accept 93 'return V2Engine.Check_Structure_Placement("FIRING_TRENCH_BASIC", 1, 4340, 2020, 270)'
 accept 93 'return V2Engine.On_Before_Cache_Tactical(function() end)'
 accept 93 'local orig = ServerTacticalStrategicScriptEvent_Handler
