@@ -657,7 +657,7 @@ local function test_hidden_layout_retries_same_click_and_badge_guards()
         'badge Component_Unhidden on same selection immediately hides instead of covering Disunity_Quad'
     )
 
-    -- 4. Turn rollover on SAME selection: round advances 16 -> 17 while Disunity clears and new snapshot arrives.
+    -- 4. Turn rollover on SAME selection: round advances 16 -> 17 while Disunity clears and snapshot arrives.
     h.round = 17
     disunity.world_rect = { x = 0, y = 0, width = 0, height = 0 }
     disunity:Set_Hidden(true)
