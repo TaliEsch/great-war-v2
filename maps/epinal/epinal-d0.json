@@ -1,0 +1,1715 @@
+{
+  "schema_version": "1.1",
+  "map_id": "epinal-d0",
+  "leaf": "V2_EPINAL_D0_DOMFAING_1916",
+  "region": {
+    "slug": "epinal",
+    "name": "Épinal",
+    "region_id": 9,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 250,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Domfaing – Brouvelieures",
+  "previous_map": null,
+  "battle_summary": "From Domfaing, cross the mill channels or turn the Bois de Fouchons spur on the road through Brouvelieures.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "origin_en_epsg2154": [
+      976490.129,
+      6798928.810
+    ],
+    "vertical_scale": 0.25,
+    "z_min_m": 366.42,
+    "datum_u": 95,
+    "corridor_y_center": -6400
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -4800,
+        -11980
+      ],
+      "reason": "The shoulder above Domfaing gives arriving columns a dry start on the village side of the river.",
+      "elevation_m": 388.66
+    },
+    "N": {
+      "xy": [
+        -2480,
+        12260
+      ],
+      "reason": "The crest screens the French approach to the Pointhaie fork and gives the next advance a foothold above the valley.",
+      "elevation_m": 544.49
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6200,
+          -6540
+        ],
+        "reason": "The high field watches the western crossing of the Domfaing brook.",
+        "elevation_m": 412.66
+      },
+      "B": {
+        "xy": [
+          -680,
+          -7300
+        ],
+        "reason": "The low saddle links the village street to the farm track without putting the post on the road.",
+        "elevation_m": 386.75
+      },
+      "C": {
+        "xy": [
+          7520,
+          -5740
+        ],
+        "reason": "A meadow post guards the approaches to both Mortagne crossings from the near bank.",
+        "elevation_m": 364.48
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7120,
+          6020
+        ],
+        "reason": "Open ground under Le Faing Die covers the turn off the main road.",
+        "elevation_m": 406.77
+      },
+      "Y": {
+        "xy": [
+          360,
+          5740
+        ],
+        "reason": "The spur above Brouvelieures splits the two uphill approaches.",
+        "elevation_m": 511.13
+      },
+      "Z": {
+        "xy": [
+          8560,
+          6740
+        ],
+        "reason": "The far shoulder overlooks the lane climbing from the eastern houses.",
+        "elevation_m": 502.73
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3320,
+      2440
+    ],
+    [
+      -8400,
+      -3400,
+      2360
+    ],
+    [
+      -4800,
+      -3220,
+      2540
+    ],
+    [
+      0,
+      -3150,
+      2610
+    ],
+    [
+      4000,
+      -3120,
+      2640
+    ],
+    [
+      8800,
+      -3040,
+      2720
+    ],
+    [
+      12440,
+      -3040,
+      2720
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S1",
+        "edge": "south",
+        "xy": [
+          -7200,
+          -14980
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S2",
+        "edge": "south",
+        "xy": [
+          2120,
+          -14980
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S3",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -5940
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S4",
+        "edge": "east",
+        "xy": [
+          11320,
+          -4220
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N1",
+        "edge": "north",
+        "xy": [
+          -6880,
+          14980
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N2",
+        "edge": "north",
+        "xy": [
+          6360,
+          14980
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N3",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4420
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N4",
+        "edge": "east",
+        "xy": [
+          11800,
+          4700
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "firing_banks": {
+    "A": [
+      -8040,
+      -6180
+    ],
+    "B": [
+      680,
+      -3780
+    ],
+    "C": [
+      6560,
+      -3780
+    ],
+    "X": [
+      -7040,
+      5140
+    ],
+    "Y": [
+      2600,
+      5380
+    ],
+    "Z": [
+      9120,
+      3540
+    ]
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 31.86,
+    "kept_blocking_wood_pct": 5.91,
+    "open_trees_pct": 2.61,
+    "note": "Living woodland selected once across all three fields. The Mortagne alone blocks movement outside its two crossings."
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Route de Brouvelieures",
+      "width_u": 320,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          13660,
+          -1660
+        ],
+        [
+          12640,
+          -1660
+        ],
+        [
+          11880,
+          -1820
+        ],
+        [
+          11080,
+          -2060
+        ],
+        [
+          9480,
+          -2180
+        ],
+        [
+          8320,
+          -2180
+        ],
+        [
+          7480,
+          -2020
+        ],
+        [
+          6840,
+          -1660
+        ],
+        [
+          6200,
+          -1060
+        ],
+        [
+          5480,
+          -540
+        ],
+        [
+          4960,
+          -260
+        ],
+        [
+          4200,
+          20
+        ],
+        [
+          2920,
+          340
+        ],
+        [
+          2080,
+          220
+        ],
+        [
+          1480,
+          60
+        ],
+        [
+          400,
+          180
+        ],
+        [
+          -400,
+          620
+        ],
+        [
+          -1160,
+          1300
+        ],
+        [
+          -2000,
+          2300
+        ],
+        [
+          -2480,
+          3020
+        ],
+        [
+          -3000,
+          4140
+        ],
+        [
+          -3400,
+          5380
+        ],
+        [
+          -3840,
+          6020
+        ],
+        [
+          -4320,
+          6380
+        ],
+        [
+          -5400,
+          6860
+        ],
+        [
+          -6760,
+          7460
+        ],
+        [
+          -8040,
+          7860
+        ],
+        [
+          -8720,
+          8260
+        ],
+        [
+          -9520,
+          9300
+        ],
+        [
+          -10080,
+          10140
+        ],
+        [
+          -10680,
+          11020
+        ],
+        [
+          -11240,
+          11340
+        ],
+        [
+          -12120,
+          11540
+        ],
+        [
+          -13660,
+          11660
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Route de Pointhaie et lisière de Fouchons",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          -10680,
+          11020
+        ],
+        [
+          -10720,
+          11620
+        ],
+        [
+          -10520,
+          12100
+        ],
+        [
+          -9800,
+          12660
+        ],
+        [
+          -8880,
+          13460
+        ],
+        [
+          -8600,
+          14060
+        ],
+        [
+          -8440,
+          14500
+        ],
+        [
+          -7840,
+          15300
+        ],
+        [
+          -7280,
+          15500
+        ],
+        [
+          -6640,
+          15700
+        ],
+        [
+          -5920,
+          15380
+        ],
+        [
+          -5240,
+          15340
+        ],
+        [
+          -3320,
+          15500
+        ],
+        [
+          -2760,
+          15420
+        ],
+        [
+          -1880,
+          15060
+        ],
+        [
+          -400,
+          14380
+        ],
+        [
+          240,
+          14260
+        ],
+        [
+          1040,
+          14020
+        ],
+        [
+          2000,
+          13420
+        ],
+        [
+          3240,
+          12980
+        ],
+        [
+          4400,
+          12780
+        ],
+        [
+          5400,
+          12740
+        ],
+        [
+          6400,
+          12860
+        ],
+        [
+          6760,
+          12820
+        ],
+        [
+          7200,
+          12260
+        ],
+        [
+          7880,
+          11460
+        ],
+        [
+          8640,
+          10940
+        ],
+        [
+          9680,
+          10700
+        ],
+        [
+          10520,
+          10900
+        ],
+        [
+          11200,
+          11220
+        ],
+        [
+          12480,
+          12020
+        ],
+        [
+          13660,
+          12780
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Pont de l’Arentèle",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          -8080,
+          16060
+        ],
+        [
+          -7840,
+          15300
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Montée du Bois de Fouchons",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          2920,
+          340
+        ],
+        [
+          3520,
+          820
+        ],
+        [
+          3760,
+          1660
+        ],
+        [
+          3800,
+          2580
+        ],
+        [
+          4120,
+          4020
+        ],
+        [
+          4840,
+          5140
+        ],
+        [
+          5440,
+          5940
+        ],
+        [
+          5920,
+          6940
+        ],
+        [
+          5920,
+          8460
+        ],
+        [
+          5840,
+          9620
+        ],
+        [
+          6040,
+          10460
+        ],
+        [
+          6560,
+          11100
+        ],
+        [
+          7200,
+          12260
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Brouvelieures · tour des maisons",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          3760,
+          1660
+        ],
+        [
+          4600,
+          1180
+        ],
+        [
+          4920,
+          540
+        ],
+        [
+          4960,
+          -260
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Chemin du Faing",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          400,
+          180
+        ],
+        [
+          -440,
+          -700
+        ],
+        [
+          -1520,
+          -1380
+        ],
+        [
+          -2440,
+          -1980
+        ],
+        [
+          -3600,
+          -2820
+        ],
+        [
+          -4400,
+          -3020
+        ],
+        [
+          -5560,
+          -2860
+        ],
+        [
+          -6560,
+          -2340
+        ],
+        [
+          -8000,
+          -2460
+        ],
+        [
+          -9160,
+          -2500
+        ],
+        [
+          -10480,
+          -2300
+        ],
+        [
+          -12160,
+          -2180
+        ],
+        [
+          -13660,
+          -3660
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Chemin des champs",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          -3600,
+          -2820
+        ],
+        [
+          -4520,
+          -1860
+        ],
+        [
+          -5680,
+          -420
+        ],
+        [
+          -7160,
+          740
+        ],
+        [
+          -8400,
+          1500
+        ],
+        [
+          -9560,
+          2100
+        ],
+        [
+          -11400,
+          2860
+        ],
+        [
+          -12320,
+          3260
+        ],
+        [
+          -13660,
+          3660
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Traversée des prés",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          -9160,
+          -2500
+        ],
+        [
+          -8760,
+          -3260
+        ],
+        [
+          -7320,
+          -4740
+        ],
+        [
+          -5680,
+          -5380
+        ],
+        [
+          -5360,
+          -5820
+        ],
+        [
+          -5000,
+          -6860
+        ],
+        [
+          -4120,
+          -7500
+        ],
+        [
+          -3320,
+          -7620
+        ],
+        [
+          -1160,
+          -8020
+        ],
+        [
+          360,
+          -8540
+        ],
+        [
+          1680,
+          -9260
+        ],
+        [
+          2400,
+          -9700
+        ],
+        [
+          3400,
+          -10020
+        ],
+        [
+          3720,
+          -10820
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Brouvelieures · chemin du moulin",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          4960,
+          -260
+        ],
+        [
+          4640,
+          -1940
+        ],
+        [
+          4480,
+          -3420
+        ],
+        [
+          4600,
+          -5260
+        ],
+        [
+          4440,
+          -7180
+        ],
+        [
+          4520,
+          -8340
+        ],
+        [
+          4840,
+          -9500
+        ],
+        [
+          5800,
+          -10460
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Pont de la Mortagne",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          8320,
+          -2180
+        ],
+        [
+          8560,
+          -3300
+        ],
+        [
+          8640,
+          -4300
+        ],
+        [
+          8360,
+          -5500
+        ],
+        [
+          8280,
+          -6220
+        ],
+        [
+          8360,
+          -6900
+        ],
+        [
+          8840,
+          -7300
+        ],
+        [
+          9360,
+          -7500
+        ],
+        [
+          9840,
+          -7660
+        ],
+        [
+          10440,
+          -7820
+        ],
+        [
+          11120,
+          -7180
+        ],
+        [
+          12080,
+          -5780
+        ],
+        [
+          13660,
+          -5180
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Chemin du bief",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          10440,
+          -7820
+        ],
+        [
+          10400,
+          -8460
+        ],
+        [
+          10120,
+          -9020
+        ],
+        [
+          9800,
+          -9260
+        ],
+        [
+          9480,
+          -9380
+        ],
+        [
+          8840,
+          -9500
+        ],
+        [
+          8280,
+          -10100
+        ],
+        [
+          7840,
+          -10660
+        ],
+        [
+          7360,
+          -10940
+        ],
+        [
+          6680,
+          -10740
+        ],
+        [
+          5800,
+          -10460
+        ],
+        [
+          4920,
+          -10460
+        ],
+        [
+          3720,
+          -10820
+        ],
+        [
+          1760,
+          -11660
+        ],
+        [
+          40,
+          -12580
+        ],
+        [
+          -1600,
+          -13380
+        ],
+        [
+          -2560,
+          -14060
+        ],
+        [
+          -3320,
+          -14980
+        ],
+        [
+          -3880,
+          -15940
+        ],
+        [
+          -4840,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Chemin du coteau",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          6680,
+          -10740
+        ],
+        [
+          7000,
+          -11980
+        ],
+        [
+          7640,
+          -15140
+        ],
+        [
+          8000,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Rue de Domfaing",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          -1600,
+          -13380
+        ],
+        [
+          -2200,
+          -12460
+        ],
+        [
+          -2560,
+          -11220
+        ],
+        [
+          -2840,
+          -10100
+        ],
+        [
+          -3240,
+          -9340
+        ],
+        [
+          -4120,
+          -8460
+        ],
+        [
+          -5000,
+          -6860
+        ],
+        [
+          -5520,
+          -7180
+        ],
+        [
+          -6640,
+          -7300
+        ],
+        [
+          -8240,
+          -7380
+        ],
+        [
+          -9480,
+          -8180
+        ],
+        [
+          -11120,
+          -9340
+        ],
+        [
+          -13660,
+          -10820
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Chemin de Belmont",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          -9480,
+          -8180
+        ],
+        [
+          -8400,
+          -9700
+        ],
+        [
+          -7360,
+          -11100
+        ],
+        [
+          -5320,
+          -13020
+        ],
+        [
+          -4240,
+          -13940
+        ],
+        [
+          -4240,
+          -14420
+        ],
+        [
+          -5320,
+          -15300
+        ],
+        [
+          -7120,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Passage du pré",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "track",
+      "pts_xy": [
+        [
+          -4240,
+          -14420
+        ],
+        [
+          -3480,
+          -14300
+        ],
+        [
+          -2560,
+          -14060
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Route de Bruyères",
+      "width_u": 320,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          -11558,
+          16760
+        ],
+        [
+          -11000,
+          16140
+        ],
+        [
+          -10520,
+          15860
+        ],
+        [
+          -9880,
+          16020
+        ],
+        [
+          -9120,
+          15780
+        ],
+        [
+          -8080,
+          16060
+        ],
+        [
+          -7280,
+          16420
+        ],
+        [
+          -6883.3333,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Chemin des prés",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam",
+      "pts_xy": [
+        [
+          -7860,
+          16760
+        ],
+        [
+          -8080,
+          16540
+        ],
+        [
+          -8080,
+          16060
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "La Mortagne",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          10360,
+          -16760
+        ],
+        [
+          10000,
+          -15460
+        ],
+        [
+          9840,
+          -14580
+        ],
+        [
+          9520,
+          -13540
+        ],
+        [
+          9400,
+          -12180
+        ],
+        [
+          8920,
+          -11260
+        ],
+        [
+          9000,
+          -10180
+        ],
+        [
+          9480,
+          -9380
+        ],
+        [
+          9440,
+          -8100
+        ],
+        [
+          9840,
+          -7660
+        ],
+        [
+          10440,
+          -7220
+        ],
+        [
+          11080,
+          -6460
+        ],
+        [
+          11760,
+          -5660
+        ],
+        [
+          12480,
+          -5020
+        ],
+        [
+          12720,
+          -4100
+        ],
+        [
+          13660,
+          -3300
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R10",
+          "xy": [
+            9840,
+            -7660
+          ],
+          "width_u": 640
+        },
+        {
+          "road": "R11",
+          "xy": [
+            9480,
+            -9380
+          ],
+          "width_u": 640
+        }
+      ]
+    },
+    {
+      "name": "Bief de la Mortagne",
+      "kind": "canal",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          9000,
+          -10180
+        ],
+        [
+          8600,
+          -9380
+        ],
+        [
+          8800,
+          -8500
+        ],
+        [
+          8920,
+          -7660
+        ],
+        [
+          9160,
+          -6700
+        ],
+        [
+          9920,
+          -6100
+        ],
+        [
+          10800,
+          -5740
+        ],
+        [
+          11360,
+          -5300
+        ],
+        [
+          11800,
+          -4460
+        ],
+        [
+          12280,
+          -3420
+        ],
+        [
+          12640,
+          -3140
+        ],
+        [
+          13280,
+          -3380
+        ],
+        [
+          13660,
+          -3300
+        ]
+      ]
+    },
+    {
+      "name": "Ruisseau de Domfaing",
+      "kind": "stream",
+      "width_u": 80,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -13660,
+          -6660
+        ],
+        [
+          -12480,
+          -5220
+        ],
+        [
+          -11520,
+          -4660
+        ],
+        [
+          -9520,
+          -4580
+        ],
+        [
+          -7480,
+          -4580
+        ],
+        [
+          -6160,
+          -4140
+        ],
+        [
+          -4440,
+          -4060
+        ],
+        [
+          -3520,
+          -4220
+        ],
+        [
+          -2000,
+          -4660
+        ],
+        [
+          -480,
+          -5220
+        ],
+        [
+          1240,
+          -5980
+        ],
+        [
+          2360,
+          -6460
+        ],
+        [
+          4440,
+          -7180
+        ],
+        [
+          6000,
+          -7260
+        ],
+        [
+          7400,
+          -7060
+        ],
+        [
+          8640,
+          -6820
+        ],
+        [
+          9160,
+          -6700
+        ]
+      ]
+    },
+    {
+      "name": "Pré du Faing",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -5960,
+          3900
+        ],
+        [
+          -5320,
+          3140
+        ],
+        [
+          -4640,
+          2140
+        ],
+        [
+          -3680,
+          620
+        ],
+        [
+          -3000,
+          -620
+        ],
+        [
+          -2440,
+          -1980
+        ],
+        [
+          -1960,
+          -3700
+        ],
+        [
+          -2000,
+          -4660
+        ]
+      ]
+    },
+    {
+      "name": "Prés de Domfaing",
+      "kind": "stream",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -6200,
+          -16760
+        ],
+        [
+          -5200,
+          -15700
+        ],
+        [
+          -4240,
+          -14420
+        ],
+        [
+          -3440,
+          -13980
+        ],
+        [
+          -1680,
+          -13100
+        ],
+        [
+          0,
+          -11580
+        ],
+        [
+          1360,
+          -10780
+        ],
+        [
+          2400,
+          -9700
+        ],
+        [
+          2680,
+          -8940
+        ],
+        [
+          2360,
+          -6460
+        ]
+      ]
+    },
+    {
+      "name": "Bras des prés",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [
+        [
+          2400,
+          -9700
+        ],
+        [
+          3000,
+          -9580
+        ],
+        [
+          3360,
+          -9220
+        ],
+        [
+          3720,
+          -8500
+        ],
+        [
+          4440,
+          -7180
+        ]
+      ]
+    },
+    {
+      "name": "L’Arentèle",
+      "kind": "stream",
+      "width_u": 80,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -13660,
+          11940
+        ],
+        [
+          -12840,
+          12060
+        ],
+        [
+          -12040,
+          12140
+        ],
+        [
+          -11600,
+          12620
+        ],
+        [
+          -11200,
+          12900
+        ],
+        [
+          -10680,
+          13340
+        ],
+        [
+          -10320,
+          13860
+        ],
+        [
+          -9600,
+          14340
+        ],
+        [
+          -8920,
+          14740
+        ],
+        [
+          -8360,
+          15060
+        ],
+        [
+          -7840,
+          15300
+        ],
+        [
+          -7680,
+          15780
+        ],
+        [
+          -7440,
+          15980
+        ],
+        [
+          -6930,
+          16760
+        ]
+      ]
+    },
+    {
+      "name": "Vallon de Pointhaie",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -13660,
+          16620
+        ],
+        [
+          -12800,
+          16060
+        ],
+        [
+          -11680,
+          15420
+        ],
+        [
+          -10520,
+          15140
+        ],
+        [
+          -9200,
+          15100
+        ],
+        [
+          -8360,
+          15060
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -5960,
+        3900
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: the green hollow under Le Faing Die falls from about 395 m to the Domfaing brook. Head inferred, not a mapped spring."
+    }
+  ]
+}
