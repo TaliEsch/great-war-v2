@@ -360,6 +360,34 @@ class CombinedTrialTest(DailyPair):
                     ET.fromstring(bundle.read("V2_TEST/" + META)).findtext("ModInfo/Name"), "V2_TEST held-ground"
                 )
 
+    def test_verdun_return_checks_capture_before_seal_and_keeps_every_gameplay_byte(self):
+        def seal():
+            return finish.build(winner="hg-return", scale=None)
+
+        with (
+            self._seal_patches(player_front) as (rev, version, _, _, seat, _),
+            patch.object(held_ground_test.save_identity, "verify") as verify,
+        ):
+            with self._verified_instances(seal, version, seat):
+                verify.side_effect = ValueError("save mismatch")
+                with patch.object(package, "_seal") as publish, self.assertRaisesRegex(ValueError, "save mismatch"):
+                    seal()
+                publish.assert_not_called()
+                verify.reset_mock(side_effect=True)
+                path, _ = seal()
+                player = player_front.assemble(rev, self.pair, self.order, b"control")
+            with ZipFile(package.WORK / path) as bundle:
+                files = {
+                    k.removeprefix("V2_TEST/"): bundle.read(k) for k in bundle.namelist() if k.startswith("V2_TEST/")
+                }
+            verify.assert_called_once_with("P233-D-HG-VERDUN", files[META], "V2-TEST-held-ground-b4f386f442fd.zip")
+            self.assertEqual(files.keys(), player.keys())
+            self.assertEqual({k for k in files if files[k] != player[k]}, {META, package.ART})
+            info = ET.fromstring(files[META]).find("ModInfo")
+            self.assertEqual(
+                [info.findtext(k) for k in ("Name", "VersionHigh", "VersionLow")], ["V2_TEST held-ground", "0", "1"]
+            )
+
     def _assert_front_ai_files(self, rev, files):
         self.assertEqual(
             files[player_front.TACTICAL_AI_XML],

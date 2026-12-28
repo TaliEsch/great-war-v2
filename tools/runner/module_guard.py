@@ -215,3 +215,83 @@ def render_look(original):
     """Reserve fresh evidence for the corrected warning. Never reopen the three cold visits."""
     require(digest(original) == PREVIOUS_MENU)
     return splice(original.decode(), (('MODULE_RUN = "P239a"', 'MODULE_RUN = "P239b"'),)).encode()
+
+
+PREVIOUS_LOOK = "57f3716f39507a972fc644d34c43ffac12c8fcb820dca4fa351bb8601ef1f651"
+
+RESIDUAL_HELPER = r"""
+def plain_mods_count():
+    _, data, _ = grid_registry()
+    _, _, _, count = grid_section(data)
+    return count
+
+
+def plain_check_mods_off(context: str) -> None:
+    try:
+        count = plain_mods_count()
+    except Exception as exc:
+        raise RuntimeError(
+            f"{context}, FAIL-CLOSED: Copy 2 Mods registry missing/unreadable/malformed"
+        ) from exc
+    if count != 0:
+        raise RuntimeError(
+            f"{context}, FAIL-CLOSED: residual EnabledModCount={count} in Copy 2 Mods registry"
+        )
+"""
+
+PLAIN_ALREADY_OLD = """    if not os.path.lexists(STATE_FILE):
+        check_interrupted_stage()
+        check_stock_inventory(game, expect_installed=False)
+        print("copy2-stage: already uninstalled (Copy 2 STOCK byte-identical)")
+        return 0"""
+
+PLAIN_ALREADY_NEW = """    if not os.path.lexists(STATE_FILE):
+        check_interrupted_stage()
+        check_stock_inventory(game, expect_installed=False)
+        ensure_copy2_idle()
+        plain_check_mods_off("already uninstalled (Copy 2 STOCK byte-identical)")
+        print("copy2-stage: already uninstalled (Copy 2 STOCK byte-identical, EnabledModCount=0)")
+        return 0"""
+
+PLAIN_DONE_OLD = """    STATE_FILE.unlink()
+    sync(COPY2_ROOT)
+    print(
+        f"copy2-stage: uninstalled cleanly; Copy 2 STOCK byte-identical, slots & staged mods removed, "
+        f"{settings_note}"
+    )
+    return 0"""
+
+PLAIN_DONE_NEW = """    STATE_FILE.unlink()
+    sync(COPY2_ROOT)
+    ensure_copy2_idle()
+    plain_check_mods_off(
+        f"withdrawn (Copy 2 STOCK byte-identical, slots & staged mods removed, {settings_note})"
+    )
+    print(
+        f"copy2-stage: uninstalled cleanly; Copy 2 STOCK byte-identical, slots & staged mods removed, "
+        f"EnabledModCount=0, {settings_note}"
+    )
+    return 0"""
+
+
+def render_residual_check(original):
+    """Fail closed in plain cmd_uninstall if residual EnabledModCount != 0 or Mods registry is unreadable."""
+    require(digest(original) == PREVIOUS_LOOK)
+    replacements = (
+        (
+            "def cmd_uninstall(unexpected=False) -> int:",
+            RESIDUAL_HELPER + "\n\ndef cmd_uninstall(unexpected=False) -> int:",
+        ),
+        (PLAIN_ALREADY_OLD, PLAIN_ALREADY_NEW),
+        (PLAIN_DONE_OLD, PLAIN_DONE_NEW),
+    )
+    return splice(original.decode(), replacements).encode()
+
+
+PREVIOUS_PLAIN = "2e6e0710a6bf02fcc2a6d02c268fa36b0064820c073596b39b42668e977eb93b"
+
+
+def render_transaction(original):
+    """Give the transactional tabs their own evidence after the failed warning visit."""
+    require(digest(original) == PREVIOUS_PLAIN)
+    return splice(original.decode(), (('MODULE_RUN = "P239b"', 'MODULE_RUN = "P239c"'),)).encode()
