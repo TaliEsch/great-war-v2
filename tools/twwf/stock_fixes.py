@@ -15,6 +15,9 @@ _ORANGE = ("1.0", "0.6", "0.0", "1.0")
 _MIN_COLOR = ("0.8", "0.4", "0.0", "0.5")
 _MIN_RADAR = ("0.8", "0.4", "0.0", "0.8")
 
+# (name, need_aoe_base, append_generators, ring=(weapon, deg, tex, morale_gen) | None)
+# AreaOfEffectValue1=0 is required by Armor_Support_Bonus_Aura_Radius_From_Tech (+600 on 1200).
+# FlakpanzerA7V_00 already has _WEATHER_GEN and German_Tank_Morale_Bonus_Effect_Generator in stock.
 _TANK_SPEC = (
     (
         "Unit_VEH_Tank_American_FT_00",
@@ -56,7 +59,7 @@ _TANK_SPEC = (
         (),
         (
             "Tank_French_Heavy_Tank_Cannon_Attack_Ability",
-            "140",
+            "360",
             "I_FiringArc_FadedEdges",
             "French_Tank_Morale_Bonus_Effect_Generator",
         ),
@@ -75,17 +78,30 @@ _TANK_SPEC = (
     ("Unit_VEH_Tank_German_FlakpanzerA7V_00", True, (_ARMOR_GEN,), None),
 )
 
+# Engine resolves Variant= before Modify="", so derived children (_01.._05 spurs, American/French
+# AA proxies, and 6 Allied Concrete Mortar nation variants) must each carry their own Modify="" entry.
 _TEAL_RING_FIXES = (
     ("Structure_AmmoDump_British_Brush_Proxy", "EffectType", _AMMO_AURA, None),
     ("Structure_AmmoDump_German", "EffectType", _AMMO_AURA, None),
     ("Structure_AmmoDump_German_Brush_Proxy", "EffectType", _AMMO_AURA, None),
-    ("Trench_Spur_AmmoDump_German", "EffectType", _AMMO_AURA, "Structure_AmmoDump_German_Brush_Proxy"),
+    *(
+        (f"Trench_Spur_AmmoDump_German{suffix}", "EffectType", _AMMO_AURA, "Structure_AmmoDump_German_Brush_Proxy")
+        for suffix in ("", "_01", "_02", "_03", "_04", "_05")
+    ),
     ("Turret_AntiAir_British_Brush_Proxy", "AbilityType", "AA_Turret_Attack_Ability", None),
+    ("Turret_AntiAir_American_Brush_Proxy", "AbilityType", "AA_Turret_Attack_Ability", None),
+    ("Turret_AntiAir_French_Brush_Proxy", "AbilityType", "AA_Turret_Attack_Ability", None),
     ("Turret_AntiAir_German_Brush_Proxy", "AbilityType", "German_AA_Nest_Attack_Ability", None),
 )
 
 _MORTAR_RING_FIXES = (
     "Turret_Mortar_Concrete_Allies",
+    "Turret_Mortar_Concrete_American",
+    "Turret_Mortar_Concrete_Australian",
+    "Turret_Mortar_Concrete_Belgian",
+    "Turret_Mortar_Concrete_Canadian",
+    "Turret_Mortar_Concrete_French",
+    "Turret_Mortar_Concrete_Indian",
     "Turret_Mortar_Concrete_German",
     "Turret_Mortar_Concrete_German_Brush_Proxy",
 )
@@ -137,11 +153,15 @@ def _add_weapon_arc(arcs, ability, degrees, texture, style=(False, True, _ORANGE
 
 
 def _add_mortar_arcs(arcs):
+    # Matches stock Turret_Mortar_Concrete_Allies_Proxy: outer 5000 ring uses RotateDegrees=0 (no
+    # Offset), inner 500 min-range ring uses Offset=(0,0) with muted _MIN_COLOR and _MIN_RADAR.
     _add_weapon_arc(arcs, _MORTAR_CONCRETE, "360", "I_FIRINGARC_FADEIN", (True, False, _ORANGE, None))
     _add_weapon_arc(arcs, _MORTAR_MIN, "360", "I_FIRINGARC_FADEIN", (False, True, _MIN_COLOR, _MIN_RADAR))
 
 
 def _client_arcs(obj):
+    # SelectedAbilityFiringArcs is client-only and has no per-entry replace, so overwrite=""
+    # re-emits the stock weapon arc verbatim alongside the fixed aura/range ring.
     select = ET.SubElement(obj, "SelectComponent")
     return ET.SubElement(select, "SelectedAbilityFiringArcs", network="client", overwrite="")
 

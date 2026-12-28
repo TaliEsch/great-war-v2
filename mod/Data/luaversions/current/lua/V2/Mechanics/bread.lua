@@ -31,16 +31,13 @@ local bread = {
     events = { bind = true, success = true, round = true, shown = true, closed = true, ready = true },
 }
 
-local function matches_report(name, cfg, slot)
-    if name == cfg.reports[slot] then
-        return true
-    end
-    return slot == 1 and cfg.intro_alt ~= nil and name == cfg.intro_alt
+local function matches_intro(name, cfg)
+    return name == cfg.reports[1] or (cfg.intro_alt ~= nil and name == cfg.intro_alt)
 end
 
 local function valid_intro(state, data)
     if state.phase == 1 then
-        return matches_report(state.intro, data, 1)
+        return matches_intro(state.intro, data)
     end
     return state.intro == nil
 end
@@ -111,7 +108,7 @@ end
 
 local function report_matches(state, event, cfg, n)
     if n == 0 then
-        return matches_report(event.object_type, cfg, 1)
+        return matches_intro(event.object_type, cfg)
     end
     if n == 1 then
         return state.intro ~= nil and event.object_type == state.intro
