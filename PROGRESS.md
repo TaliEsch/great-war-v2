@@ -17,7 +17,7 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.30 candidate has 66 fixed battlefields in 24 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Tali judges the [summer lighting comparison](docs/tests/graphics-dx12.md) separately. Keep both looks out of the campaign build.
+**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. The menu switch and saved choice still need a game test. Neither look belongs in the next campaign test.
 
 **Next campaign evidence:** Play an Allied defence through the return to campaign. Check the defensive heading and match German rifle damage to the French company under fire. Account for new works against actual Supply spent. After End Turn compare the next-star date on a damaged region with the fresh campaign report. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
