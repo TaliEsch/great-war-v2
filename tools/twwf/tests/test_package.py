@@ -432,10 +432,13 @@ class CombinedTrialTest(DailyPair):
             if site
             for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending"))
         }
-        combined = {
-            key + "_HELD": ["Held: no works, 4 infantry, no tanks | " + value for value in values]
-            for key, values in expected.items()
-        }
+        # Use the shipped rule, not a second copy of the assembler's prefix.
+        lua, _ = pilot.replay_inputs(package.ROOT, None)
+        rule = files[package.LUA + "V2/Mechanics/held_ground.lua"]
+        script = b"local function rule()\n" + rule + b"\nend\n"
+        script += b"io.write(rule().notice_text({flag=true}, {cp_order={'flag'}}))"
+        limit = subprocess.run([lua, "-"], input=script, capture_output=True, check=True).stdout.decode()
+        combined = {key + "_HELD": [limit + " | " + value for value in values] for key, values in expected.items()}
         self.assertEqual(
             {r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_FIELD_")}, expected | combined
         )
