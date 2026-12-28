@@ -84,6 +84,21 @@ void write_err(tgwv2::HookErr* hook_err, tgwv2::HookErr err) {
     }
 }
 
+bool invoke_early_reset_race() {
+    const HMODULE bridge = GetModuleHandleW(L"TGWV2_LuaBridge.dll");
+    if (bridge == nullptr) {
+        return false;
+    }
+    const FARPROC proc = GetProcAddress(bridge, "tgwv2_test_call_reset_gfx_crash_stop");
+    if (proc == nullptr) {
+        return false;
+    }
+    using ResetFn = DWORD (*)();
+    ResetFn reset_fn = nullptr;
+    std::memcpy(static_cast<void*>(&reset_fn), static_cast<const void*>(&proc), sizeof(reset_fn));
+    return reset_fn() != 0UL;
+}
+
 DWORD dispatch_gfx_mode(const tgwv2::ClientHostApi* host, std::string_view mode, tgwv2::HookErr* hook_err) {
     if (mode == "clean_refuse") {
         write_err(hook_err, tgwv2::HookErr::kPrologueMismatch);
@@ -96,7 +111,11 @@ DWORD dispatch_gfx_mode(const tgwv2::ClientHostApi* host, std::string_view mode,
         return 0UL;
     }
     host->graphics_bridge->dx12_active.store(1U, std::memory_order_release);
-    if (mode == "deferred_clear_ok") {
+    if (mode == "early_reset_race") {
+        if (!invoke_early_reset_race()) {
+            return 0UL;
+        }
+    } else if (mode == "deferred_clear_ok") {
         // Call twice to prove idempotency from the graphics module.
         host->clear_graphics_latch();
         host->clear_graphics_latch();

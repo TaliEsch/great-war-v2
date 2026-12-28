@@ -542,6 +542,9 @@ done
     compile entry
     compile tests/dummy_client_graphics
     dll TGWV2_ClientGraphics entry.o dummy_client_graphics.o
+    compile bridge
+    compile tests/dummy_bridge_gfx_latch
+    dll TGWV2_LuaBridge_GfxTest entry.o dummy_bridge_gfx_latch.o bridge.o
     fake_client_bytes=$(stat -c %s "$scratch/fake.exe")
     fake_client_sha=$(sha256sum "$scratch/fake.exe" | awk '{print $1}')
 
@@ -830,6 +833,13 @@ done
                 write_client_host_spec 1 1 1 0 "$fake_client_sha" 1
                 line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
                 line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=3 hook_err=none armed=1 shutdown=0' ;;
+            client-gfx-early-reset-race)
+                cp "$scratch/TGWV2_LuaBridge_GfxTest.dll" tgwv2_modules/TGWV2_LuaBridge.dll
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=early_reset_race\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=4 hook_err=none armed=1 shutdown=0' ;;
         esac
         local fake_mode=client-writes
         if [[ $name == client-gfx-dry-run-stale ]]; then
@@ -885,10 +895,23 @@ done
             grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: dry-run stale diag"
             [[ -f "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: dry-run must not delete boot_pending_graphics.json"
             [[ ! -e "$PWD/store/graphics_disabled.json" ]] || fail "$name: dry-run must not write graphics_disabled.json"
+        elif [[ $name == client-gfx-early-reset-race ]]; then
+            grep -q 'event=client_module name=graphics enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: boot 1 gfx armed"
+            # Early reset during an active graphics boot must NOT disarm boot_pending_graphics.json.
+            [[ -f "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: early reset race deleted live boot_pending_graphics.json"
+            # Boot 2 simulates a crash after Boot 1, proving the surviving latch auto-disables graphics and bridge reset recovers cleanly.
+            rm -f "$dir"/*
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-writes >wine-output-2 2>&1 || fail "$name: boot 2 ($?)"
+            files=("$dir"/*)
+            [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 2"
+            grep -q 'event=test_gfx_reset_recovered ok=1$' "${files[0]}" || fail "$name: bridge reset recovery missing"
+            grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: boot 2 gfx must auto-disable"
+            [[ $(cat "$PWD/store/graphics_disabled.json") == '{}' ]] || fail "$name: boot 2 reset must clear graphics_disabled.json"
+            [[ ! -e "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: boot 2 reset must remove stale boot_pending_graphics.json"
         fi
         echo "Client graphics host synthetic: $name"
     )
-    for scenario in client-gfx-deferred-latch client-gfx-clear-ok client-gfx-clean-refuse client-gfx-partial-hook client-gfx-dry-run-stale; do
+    for scenario in client-gfx-deferred-latch client-gfx-clear-ok client-gfx-clean-refuse client-gfx-partial-hook client-gfx-dry-run-stale client-gfx-early-reset-race; do
         check_client_gfx_case "$scenario"
     done
 )
