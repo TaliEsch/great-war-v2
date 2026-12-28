@@ -2656,7 +2656,7 @@ local function make_behavior_move_harness()
     local moves = {}
     local game = {
         Is_Object_Valid = function(o)
-            return o ~= nil
+            return o ~= nil and o.invalid ~= true
         end,
         Get_Object_X = function(o)
             return o.x
@@ -2670,7 +2670,7 @@ local function make_behavior_move_harness()
     }
     local misc = {
         IsObjectValid = function(o)
-            return o ~= nil
+            return o ~= nil and o.invalid ~= true
         end,
         IsCompanyInTrench = function(_)
             return false
@@ -2741,6 +2741,14 @@ local function test_a7v_and_retreat_bugfixes()
     )
     confirm(ok_i == true and #moves == 2 and moves[2].x == -500 and moves[2].y == -1000)
     confirm(gd_sw.CompanyPreviousActions[inf_a].isAfraid == true)
+
+    -- Aligned Y (cy == hy) and closer-than-step X/Y must clamp to HQ (never overshoot or march away).
+    local rx1, ry1 = Defense.compute_retreat_step(9700, 0, 10000, 0, 1000, 500)
+    confirm(rx1 == 10000 and ry1 == 0)
+    local rx2, ry2 = Defense.compute_retreat_step(9600, 120, 10000, 0, 1000, 500)
+    confirm(rx2 == 10000 and ry2 == 0)
+    local rx3, ry3 = Defense.compute_retreat_step(-200, -150, 0, 0, 1000, 500)
+    confirm(rx3 == 0 and ry3 == 0)
 
     -- Uncertain (missing HQ) and non-retreat (artilleryDamage=1 -> 0) delegate cleanly to stock orig_fn.
     local gd_nohq = { AIPlayer = 1, CompanyPreviousActions = { [tank_g] = { artilleryDamage = 3 } } }
@@ -2848,6 +2856,107 @@ local function test_tank_patrol_bugfixes()
     confirm(ca_fallbacks == 2)
 end
 
+local function test_tank_patrol_anchor_safety()
+    local game, misc, moves = make_behavior_move_harness()
+    local ca_fallbacks = 0
+    local orig_ca = function(_, _)
+        ca_fallbacks = ca_fallbacks + 1
+    end
+    local tank_g = { x = 0, y = 2000 }
+    local cp_mid = { x = 0, y = 0, owner = 1 }
+    local cp_captured = { x = -1000, y = 0, owner = 2 }
+    local cp_invalid = { x = -500, y = 0, owner = 1, invalid = true }
+    local cp_good = { x = 0, y = 2000, owner = 1 }
+    -- Stale/captured/invalid memorizedDestination must not park tank forever; recover to next valid owned CP.
+    local beh_rec = { memorizedDestination = cp_captured, v2PatrolIdx = 1 }
+    local gd_rec = {
+        AIPlayer = 1,
+        MyHQTrench = { x = 10000, y = 2000 },
+        MyControlPoints = { cp_captured, cp_invalid, cp_good },
+        Distance_Capture = 1000,
+        Distance_Combat = 500,
+    }
+    Defense.control_area_enter_fixed(game, misc, beh_rec, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = { id = 1 },
+        Target = cp_mid,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = gd_rec,
+    }, orig_ca)
+    confirm(
+        #moves == 1
+            and beh_rec.memorizedDestination == cp_good
+            and beh_rec.v2PatrolIdx == 3
+            and math.abs(moves[1].x - 1000) < 1e-6
+    )
+
+    -- If no valid owned CP remains, clear stale memorizedDestination so tank is not permanently parked.
+    local beh_empty = { memorizedDestination = cp_invalid, v2PatrolIdx = 1 }
+    local gd_none = {
+        AIPlayer = 1,
+        MyHQTrench = { x = 10000, y = 0 },
+        MyControlPoints = { cp_captured, cp_invalid },
+        Distance_Capture = 1000,
+    }
+    Defense.control_area_enter_fixed(game, misc, beh_empty, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = { id = 1 },
+        Target = cp_mid,
+        GameplayData = gd_none,
+    }, orig_ca)
+    confirm(#moves == 1 and beh_empty.memorizedDestination == nil)
+
+    -- After CheckProximity, next anchor must also pass validity AND current ownership checks.
+    local cp_a = { x = 0, y = 0, owner = 1 }
+    local cp_b = { x = 0, y = 4000, owner = 1 }
+    local beh_prox = { memorizedDestination = cp_a, v2PatrolIdx = 1 }
+    misc.CheckProximity = function(_, dest, _)
+        return dest == cp_a
+    end
+    local gd_prox = {
+        AIPlayer = 1,
+        MyHQTrench = { x = 10000, y = 4000 },
+        MyControlPoints = { cp_a, cp_invalid, cp_captured, cp_b },
+        Distance_Capture = 1000,
+        Distance_Combat = 500,
+    }
+    Defense.control_area_enter_fixed(game, misc, beh_prox, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = { id = 1 },
+        Target = cp_a,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = gd_prox,
+    }, orig_ca)
+    misc.CheckProximity = function(_, _, _)
+        return false
+    end
+    confirm(
+        #moves == 2
+            and beh_prox.memorizedDestination == cp_b
+            and beh_prox.v2PatrolIdx == 4
+            and math.abs(moves[2].x - 1000) < 1e-6
+            and math.abs(moves[2].y - 4000) < 1e-6
+    )
+
+    -- Geometry fallback (missing HQ) must NOT mutate memorizedDestination or v2PatrolIdx.
+    local beh_fb = { memorizedDestination = nil, v2PatrolIdx = 2 }
+    Defense.control_area_enter_fixed(game, misc, beh_fb, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = { id = 1 },
+        Target = cp_mid,
+        GameplayData = {
+            AIPlayer = 1,
+            MyControlPoints = { cp_mid },
+            Distance_Capture = 1000,
+        },
+    }, orig_ca)
+    confirm(beh_fb.memorizedDestination == nil and beh_fb.v2PatrolIdx == 2 and ca_fallbacks == 1)
+end
+
 local function test_company_behavior_wrappers_and_rollback()
     -- 4. End-to-end V2_BestAI_Tactical hook install, Historical bypass, AttackTargeting patch, rollback.
     local env, _, _, _, objs = make_live_env(nil)
@@ -2929,5 +3038,6 @@ test_offense_fixes_active_wrappers()
 test_offense_fixes_wrapper_routing_and_rollback()
 test_a7v_and_retreat_bugfixes()
 test_tank_patrol_bugfixes()
+test_tank_patrol_anchor_safety()
 test_company_behavior_wrappers_and_rollback()
 print('test_enemy_commander: PASS')
