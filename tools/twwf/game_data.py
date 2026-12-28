@@ -399,6 +399,7 @@ EXTERNAL = {
     "Turret_Mortar_Concrete_Allies Turret_Mortar_Concrete_German Turret_Mortar_Concrete_German_Brush_Proxy "
     "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
     "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
+    "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",

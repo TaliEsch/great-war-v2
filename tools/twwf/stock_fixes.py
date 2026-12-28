@@ -96,6 +96,12 @@ _STATE_PARITY_FIXES = (
     ("COMPANY_Infantry_Jaeger_Elite", "Veteran"),
 )
 
+_CORPSE_ASSET_FIXES = (
+    ("Corpse_INF_Jaeger_Elite_00", "Death_Jaeger_INF00.ALO"),
+    ("Corpse_INF_Jaeger_Elite_01", "Death_Jaeger_INF01.ALO"),
+    ("Corpse_INF_Jaeger_Elite_02", "Death_Jaeger_INF02.ALO"),
+)
+
 
 def _rgba(parent, tag, values):
     box = ET.SubElement(parent, tag)
@@ -182,4 +188,8 @@ def unit_omissions_xml() -> bytes:
         osc = ET.SubElement(obj, "ObjectStateComponent")
         props = ET.SubElement(osc, "DefaultProperties", append="")
         ET.SubElement(props, "Entry").text = state
+    for name, asset in _CORPSE_ASSET_FIXES:
+        obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
+        anim = ET.SubElement(obj, "ActorAnimationComponent")
+        ET.SubElement(anim, "AssetName").text = asset
     return pkg.xml_bytes(root)

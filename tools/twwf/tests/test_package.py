@@ -3884,6 +3884,9 @@ class UnitOmissionsTest(unittest.TestCase):
                 "COMPANY_Aircraft_German",
                 "COMPANY_Infantry_German_Elite",
                 "COMPANY_Infantry_Jaeger_Elite",
+                "Corpse_INF_Jaeger_Elite_00",
+                "Corpse_INF_Jaeger_Elite_01",
+                "Corpse_INF_Jaeger_Elite_02",
             },
         )
         self.assertEqual(
@@ -3929,6 +3932,11 @@ class UnitOmissionsTest(unittest.TestCase):
             props = objs[name].find("ObjectStateComponent/DefaultProperties")
             self.assertEqual(props.attrib, {"append": ""})
             self.assertEqual([e.text for e in props.findall("Entry")], want, name)
+        for idx in ("00", "01", "02"):
+            self.assertEqual(
+                objs[f"Corpse_INF_Jaeger_Elite_{idx}"].findtext("ActorAnimationComponent/AssetName"),
+                f"Death_Jaeger_INF{idx}.ALO",
+            )
 
     def test_generated_stock_fixes_pass_game_data_check_xml(self):
         with tempfile.TemporaryDirectory() as tmp:
