@@ -1082,7 +1082,8 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
     record_gui_signals(env, h)
     StarUI._reset_for_test()
 
-    -- Phase 09: mid-turn manual load (round=0 at attach, dirty server, zero HeatMapFinished).
+    -- P244a logged round 18 on load and return. Model a missing snapshot, not a measured callback count.
+    -- Phase 09: hide on early attach (round=0) until a current heat map arrives.
     load_best_ai_strat(env, sim, hm_ud)
     local scene09, _, info_ref09 = h.make_strategic_scene()
     info_ref09:Set_Hidden(true)
@@ -1090,7 +1091,7 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
         StarUI.attach(scene09, { lazy = pggame, trace = h.trace }) == true,
         '09 attaches early while hidden and round=0'
     )
-    sim.round = 16
+    sim.round = 18
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     info_ref09:Set_Hidden(false)
     h.fire_gui_signal('Component_Unhidden', info_ref09)
@@ -1098,9 +1099,9 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
         sim.pushed == 0 and sim.generate_hm_calls == 0 and h.clone_calls == 0,
         '09 dirty manual load stays hidden without generating a heat map'
     )
-    expect(h.has_trace('hide no_snapshot round=16'), '09 logs bounded no_snapshot reason')
+    expect(h.has_trace('hide no_snapshot round=18'), '09 logs bounded no_snapshot reason')
 
-    -- Phase 34: human tactical return (same round 16, fresh Strategic_UI + dirty server).
+    -- Phase 34: human tactical return (same round 18, fresh Strategic_UI + dirty server).
     load_best_ai_strat(env, sim, hm_ud)
     local scene34, _, info_ref34 = h.make_strategic_scene()
     info_ref34:Set_Hidden(true)
@@ -1116,8 +1117,8 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
         '34 dirty tactical return stays hidden with zero stale carryover'
     )
 
-    -- Real End Turn -> round 17 (Jun 1916), natural OnAIHeatMapFinished with enemy + owned + unknown rows.
-    sim.round, sim.year, sim.month = 17, 1916, 6
+    -- Simulate End Turn -> round 19 (Jun 1916), natural OnAIHeatMapFinished with enemy + owned + unknown rows.
+    sim.round, sim.year, sim.month = 19, 1916, 6
     sim.hm_backing = {
         [0] = {
             RegionID = 19,
@@ -1138,7 +1139,7 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
         [2] = { RegionID = 21, AIOwned = false, CurStars = 2, MaxStars = 4, Surrounded = false },
     }
     env.TGWStrategicAI.HeatMapSize = 3
-    env.TGWStrategicAI.GameRound = 17
+    env.TGWStrategicAI.GameRound = 19
     env.TGWStrategicAI.OnAIHeatMapFinished({}, { self = env.TGWStrategicAI })
 
     check_end_turn_forecasts(h, sim)
