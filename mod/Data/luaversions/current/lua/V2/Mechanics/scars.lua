@@ -119,7 +119,7 @@ local function fnv1a_hex(text)
             if ra ~= rb then
                 x = x + p
             end
-            a, b, p = (a - ra) / 2, (b - rb) / 2, p * 2
+            a, b, p = math.floor((a - ra) / 2), math.floor((b - rb) / 2), p * 2
         end
         hash = high + x
         -- Multiply by FNV prime 16777619 modulo 2^32 using 16-bit split to stay exact in IEEE 754 doubles.
@@ -182,17 +182,17 @@ end
 function scars.unpack_cell(word)
     local w = clamp_int(word, 0, 65535)
     local shell = w % 8
-    w = (w - shell) / 8
+    w = math.floor((w - shell) / 8)
     local wood = w % 4
-    w = (w - wood) / 4
+    w = math.floor((w - wood) / 4)
     local dead = w % 4
-    w = (w - dead) / 4
+    w = math.floor((w - dead) / 4)
     local fresh = w % 4
-    w = (w - fresh) / 4
+    w = math.floor((w - fresh) / 4)
     local bias = w % 4
-    w = (w - bias) / 4
+    w = math.floor((w - bias) / 4)
     local quiet = w % 16
-    local scrub = ((w - quiet) / 16) % 2
+    local scrub = math.floor((w - quiet) / 16) % 2
     return {
         shell = shell,
         wood = wood,
@@ -686,7 +686,7 @@ function scars.decode_grid(packet, data)
     if not region or not depth or not count or count < 0 or count > data.max_cells_per_field then
         return nil, 'bad_counts'
     end
-    local grid, err = scars.new_grid(region, depth, p[4], data, {
+    local grid, err = scars.new_grid(math.floor(region), math.floor(depth), p[4], data, {
         world_row_offset = tonumber(p[5]),
         battles = tonumber(p[6]),
         last_month = tonumber(p[7]),
