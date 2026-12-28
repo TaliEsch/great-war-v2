@@ -74,6 +74,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTHeldGround.lua) vm=hgsetup ;;
         tools/lua/V2_TESTBellicourtGrid.lua) vm=hggrid ;;
         tools/lua/V2_TESTScarsLook.lua) vm=scarslook ;;
+        tools/lua/V2_TESTWinterFog.lua) vm=winterfog ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
@@ -272,6 +273,7 @@ check marchsetup map load front marchsetup
 check hgsetup map load hgsetup
 check hggrid map hggrid
 check scarslook map scarslook
+check winterfog winterfog
 check finish map load front finish
 check state map state rows
 check strategic strategic
