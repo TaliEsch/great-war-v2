@@ -16,7 +16,7 @@ Use [the field recipe](../production.md#surveyed-french-valleys), the continuous
 | [D1](epinal-d1.json) | [Valley forks](d1-places.json) | 535.94 → 488.76 | 22.92 / 6.01 | 22,727 | N–Y 6,108 | 1.036 |
 | [D2](epinal-d2.json) | [Farm clearing](d2-places.json) | 488.76 → 402.57 | 6.01 / 4.78 | 23,386 | N–Z 6,150 | 1.023 |
 
-Rise is the height range in an 800-unit square centred on the HQ. IGN RGE ALTI gives playing ranges of 359.95–550.66, 384.52–568.48 and 374.02–560.90 m. Estimate Z as `95 + 2.5 × (metres − 366.42)` for all three, about 79 at the lowest Mortagne reach and 600 at the D1 high point. Do not apply the survey's 1.6. Confirm the datum and slopes on generated ground.
+Rise is the height range in an 800-unit square centred on the HQ. IGN RGE ALTI gives playing ranges of 359.95–550.66, 384.52–568.48 and 374.02–560.90 m. Use `Z = 1.52 × metres NGF − 461.9765` before grading on all three. This puts the opening fifth percentile at 95 and the D1 high point near 402. Use 15–38 units for the woodland mounds, no large pits, four medium pockets and 800 small pits on the opening field (650 on new ground). Higher mounds left the approach to Domfaing too steep. All three dry layouts now fit both armies’ Basic trenches and keep the reserve lanes clear. Repeat on the editor saves.
 
 **D2 C verified on paper.** Moving C four cells west to (9120, −4300) leaves 3,320 units to the east edge. At 398.69 m it clears S/N by 9,321/15,920 units and dense wood by at least 3,151. The nearest water and road edges are 1,849 and 2,105 units away. The B/C split is x=5340; C’s first firing cell centre is at x=5380. Both firing steps fit their own sectors.
 
