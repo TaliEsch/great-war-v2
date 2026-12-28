@@ -22,9 +22,10 @@ return function(e, confirm, registered)
             end
         end
     end
-    confirm(roster.OnRegionOwnershipChanged == e.V2_BreadRegion)
-    if e.V2_BreadStockRegion then
-        confirm(registered == e.V2_BreadRegion)
+    confirm(roster.OnRegionOwnershipChanged == e.V2_ZonedRegion)
+    confirm(not debug.getupvalue(e.V2_ZonedRegion, 1))
+    if e.V2_ZonedStockRegion then
+        confirm(registered == e.V2_ZonedRegion)
         local count = 0
         for _ in pairs(roster.BelgianRegions) do
             count = count + 1
@@ -34,7 +35,7 @@ return function(e, confirm, registered)
             confirm(roster.BelgianRegions[id])
         end
     else
-        e.V2_BreadStockRegion = fixture
+        e.V2_ZonedStockRegion = fixture
     end
     local function play(lost)
         local payouts = 0

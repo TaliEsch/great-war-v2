@@ -104,7 +104,7 @@ return function(trial, confirm, path, liberation, luxury)
         end
         local stock = e.Register_Global_Signal
         e.Register_Global_Signal = function(name, handler, params)
-            if name == 'ServerStrategicRegionOwnershipChanged' and handler == e.V2_BreadRegion then
+            if name == 'ServerStrategicRegionOwnershipChanged' and handler == e.V2_ZonedRegion then
                 confirm(not host.region and params.self == e.TGWStrategicEventManager and not e.PG.IsLoad)
                 host.region = handler
             end
@@ -183,7 +183,7 @@ return function(trial, confirm, path, liberation, luxury)
             research(roster, pool)
             liberation(e, confirm, host.region)
         elseif fault == 'opening' or fault == 'load' then
-            confirm(not host.region and roster.OnRegionOwnershipChanged == e.V2_BreadStockRegion)
+            confirm(not host.region and not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
         end
     end
     local function run(fault, host)
@@ -492,7 +492,8 @@ return function(trial, confirm, path, liberation, luxury)
         })
         local m = e.TGWStrategicEventManager
         local waiting = m.BelgianRegions
-        confirm(waiting[54] == (host.round ~= 19) and waiting[61] == false and waiting[74] == false)
+        confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
+        confirm(waiting[54] == false and waiting[61] == false and waiting[74] == false)
         confirm(waiting[19] == nil and m.PlayerActionEventsTriggered.EVENT_PLAYER_F1_25 == (host.round == 19))
         confirm(host.registered == 4 and not e.V2_BreadPending)
         for _, sub in pairs(host.signals) do

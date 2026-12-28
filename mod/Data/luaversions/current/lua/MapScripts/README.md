@@ -20,7 +20,7 @@
   `owns(point,event)` prefers a matching capture report. `show(text)` updates the bonus row;
   `after(seconds,callback)` returns a game timer handle for `cancel(handle)`.
 - [V2_Memory.xml](../../../../XML/V2_Memory.xml) selects [V2_Campaign.lua](V2_Campaign.lua) for `V2_MEMORY_1916`. Its `Main()` calls stock Main before V2 initialization. `V2_Signal(data,params)` forwards enabled, non-nested reports to [V2.Hooks](../V2/README.md), not the tactical adapter. A failed native round read passes nil to Hooks, never a guessed round or exception text.
-- Before the Allied 1916 start, wrap the one stock region listener. Restore missing Belgian regions on loss. On load reconcile explicit losses only, never repay or rebind.
+- Wrap the stock region listener only at a new Allied 1916 start. Losing a Belgian region puts it back on the checklist. Never rebind or change a saved checklist on load.
 ## Invariants
 - Handover: fresh Allied player attack on Thionville `_000_ALLIED_1916`, R32 N0 Age17. Pin player, teams and named home HQ; reread by ID each sample.
 - Keep VMs separate. The skirmish adapter does not use Core. It snapshots distinct owned control points at battle start, excluding HQ. Unknown teams or

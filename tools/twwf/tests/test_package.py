@@ -1423,8 +1423,10 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "offer"
             out.mkdir()
             package.bread_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            game_data.check_lua(out / package.TEST_ROOT, None, None)
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 15)
+            self.assertEqual(len(files), 16)
+            self.assertIn(package.LUA + "V2/Mechanics/luxury.lua", files)
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST bread")
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
@@ -1735,6 +1737,7 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "pair"
             out.mkdir()
             package.amiens_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            game_data.check_lua(out / package.TEST_ROOT, None, None)
             paired = package.readback(out / package.TEST_ROOT)
             exclude = {META, package.ART, package.CONFIG, CSV}
             expected = {k: v for files in (base, intel) for k, v in files.items() if k not in exclude}

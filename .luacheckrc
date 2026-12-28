@@ -68,7 +68,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Guided_German.lua'] = {
         }}}}}
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
-    globals = {'Main','V2_BreadStock','V2_BreadStockRegion','V2_BreadRegion','V2_BreadBelgium','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
+    globals = {'Main','V2_BreadStock','V2_ZonedStockRegion','V2_ZonedRegion','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
                'V2_BreadClosed','V2_BreadReady','V2_BreadStart','V2_BreadPending','V2_BreadSeen',
                'V2_BreadBriefing','V2_BreadWait','V2_BreadTry','V2_BreadOrder','V2_BreadSending','V2_BreadUpdate','V2_BreadReport','V2_BreadDeliver'},
     read_globals = {'Create_Timer','Start_Timer','Is_Player_Human','Register_Global_Signal',
