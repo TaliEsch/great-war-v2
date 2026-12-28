@@ -130,20 +130,12 @@ end
 
 -- This is a local presentation preference, never an entry in the server registry.
 -- A dormant bridge, an experimental timed cycle or DX11 must not offer a switch.
-local function supported_looks(g)
-    if
-        type(g) ~= 'table'
-        or type(g.Get_Capabilities) ~= 'function'
-        or type(g.Get_Colour_Look) ~= 'function'
-        or type(g.Set_Colour_Look) ~= 'function'
-    then
-        return false
-    end
-    local ok, caps = pcall(g.Get_Capabilities)
+local function live_switch(caps)
     if
         not (
-            ok
-            and type(caps) == 'table'
+            type(caps) == 'table'
+            and caps.supported == true
+            and caps.crash_stopped == false
             and caps.dx12_active == true
             and caps.faulted == false
             and caps.live_look_switch == true
@@ -154,6 +146,19 @@ local function supported_looks(g)
     end
     local a, b = caps.looks[1], caps.looks[2]
     return a ~= b and valid_look(a) and valid_look(b)
+end
+
+local function supported_looks(g)
+    if
+        type(g) ~= 'table'
+        or type(g.Get_Capabilities) ~= 'function'
+        or type(g.Get_Colour_Look) ~= 'function'
+        or type(g.Set_Colour_Look) ~= 'function'
+    then
+        return false
+    end
+    local ok, caps = pcall(g.Get_Capabilities)
+    return ok and live_switch(caps)
 end
 
 ---@return string?

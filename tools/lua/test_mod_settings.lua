@@ -529,11 +529,19 @@ local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
 end
 
 local function verify_look_support(graphics, caps)
+    local query = graphics.Get_Capabilities
+    graphics.Get_Capabilities = function()
+        error('unavailable')
+    end
+    check(ModStore.current_look() == nil, 'query failure cannot break Options')
+    graphics.Get_Capabilities = query
     local read, set = graphics.Get_Colour_Look, graphics.Set_Colour_Look
     graphics.Set_Colour_Look = nil
     check(ModStore.current_look() == nil, 'read-only renderer cannot advertise live switching')
     graphics.Set_Colour_Look = set
     for k, invalid in pairs({
+        supported = false,
+        crash_stopped = true,
         dx12_active = false,
         faulted = true,
         live_look_switch = false,
@@ -557,6 +565,8 @@ end
 
 local function verify_look_picker(scene, btn, fire, sends)
     local caps = {
+        supported = true,
+        crash_stopped = false,
         dx12_active = true,
         faulted = false,
         live_look_switch = true,
