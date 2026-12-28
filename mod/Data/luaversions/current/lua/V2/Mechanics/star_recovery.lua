@@ -138,9 +138,12 @@ function M.compute_next_star(entry, year, month)
     }
 end
 
----@param e any
+-- Read one native row under one pcall. An unavailable flag is not a quiet month.
+---@param heatmap any
+---@param index integer
 ---@return StarRecoveryRegion?
-local function extract_damaged_entry(e)
+local function extract_damaged_entry(heatmap, index)
+    local e = heatmap[index]
     if e == nil then
         return nil
     end
@@ -150,12 +153,16 @@ local function extract_damaged_entry(e)
     if not (rid and max_s and cur_s and cur_s < max_s) then
         return nil
     end
+    local attacked, surrounded = e.AttackedThisTurn, e.Surrounded
+    if type(attacked) ~= 'boolean' or type(surrounded) ~= 'boolean' then
+        return nil
+    end
     return {
         region_id = rid,
         cur_stars = cur_s,
         max_stars = max_s,
-        attacked = e.AttackedThisTurn == true,
-        surrounded = e.Surrounded == true,
+        attacked = attacked,
+        surrounded = surrounded,
     }
 end
 
@@ -176,11 +183,8 @@ function M.collect_damaged_from_heatmap(heatmap, size, is_indexable_fn)
     end
     local seen = {}
     for i = 0, n - 1 do
-        local ok_e, e = pcall(function()
-            return heatmap[i]
-        end)
-        local row = ok_e and extract_damaged_entry(e) or nil
-        if row and not seen[row.region_id] then
+        local ok, row = pcall(extract_damaged_entry, heatmap, i)
+        if ok and row and not seen[row.region_id] then
             seen[row.region_id] = true
             out[#out + 1] = row
         end
@@ -204,7 +208,7 @@ end
 ---@param row any
 ---@return string?
 local function encode_row_item(row)
-    if type(row) ~= 'table' then
+    if type(row) ~= 'table' or type(row.attacked) ~= 'boolean' or type(row.surrounded) ~= 'boolean' then
         return nil
     end
     local rid = valid_int(row.region_id, 1, 99999)
@@ -217,8 +221,8 @@ local function encode_row_item(row)
         tostring(rid),
         tostring(cur_s),
         tostring(max_s),
-        row.attacked == true and '1' or '0',
-        row.surrounded == true and '1' or '0',
+        row.attacked and '1' or '0',
+        row.surrounded and '1' or '0',
     }, ':')
 end
 
