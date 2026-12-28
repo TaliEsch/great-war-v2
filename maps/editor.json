@@ -173,7 +173,17 @@
     "lillea": "V2_LILLE_D0_FAUQUISSART_1916",
     "lilleb": "V2_LILLE_D1_FROMELLES_1916",
     "arrasa": "V2_ARRAS_D0_VIMY_RIDGE_1916",
-    "arrasb": "V2_ARRAS_D1_BETHUNE_ROAD_1916"
+    "arrasb": "V2_ARRAS_D1_BETHUNE_ROAD_1916",
+    "barleduca": "V2_BAR_LE_DUC_D0_BELRAIN_1916",
+    "barleducb": "V2_BAR_LE_DUC_D1_RUMONT_1916",
+    "ghenta": "V2_GHENT_D0_AARSELE_1916",
+    "ghentb": "V2_GHENT_D1_VINKT_1916",
+    "noyona": "V2_NOYON_D0_PIMPREZ_1916",
+    "noyonb": "V2_NOYON_D1_OURSCAMPS_1916",
+    "rethela": "V2_RETHEL_D0_BERGNICOURT_1916",
+    "rethelb": "V2_RETHEL_D1_GARENNE_ST_LOUP_1916",
+    "morhangea": "V2_MORHANGE_D0_BURLIONCOURT_1916",
+    "morhangeb": "V2_MORHANGE_D1_HABOUDANGE_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -737,6 +747,46 @@
     "arrasb/save": {
       "mode": "crossing",
       "sha256": "82682665ec90f404ae751d31231cf646fa5f855c7afeb235484f13cb69601fea"
+    },
+    "barleduca/save": {
+      "mode": "crossing",
+      "sha256": "7fa6663f1901c87d530dd22fbfba1a51c736519d4f02af58925b70b6a6ac20ec"
+    },
+    "barleducb/save": {
+      "mode": "crossing",
+      "sha256": "6039216c7412174e364ee3659e8ed5917847b8bf7892a77e50714b78bad5d609"
+    },
+    "ghenta/save": {
+      "mode": "crossing",
+      "sha256": "2e77f7786664abf60fad91bb70893852118f57a6a9919613ee33361eab0507ed"
+    },
+    "ghentb/save": {
+      "mode": "crossing",
+      "sha256": "51683aae4021f24ed5e56f2452963ccbfdc2736fad5f89ae8a45c81d97cf5883"
+    },
+    "noyona/save": {
+      "mode": "crossing",
+      "sha256": "17d69a75f459ed055952b0cba75edecdf4212e769df1522f776e15467a9e2d10"
+    },
+    "noyonb/save": {
+      "mode": "crossing",
+      "sha256": "2d0f3d1a0c115dbb38f7c8dd3bff6037fd85cfd145c3a9d64c4ee762753fa14e"
+    },
+    "rethela/save": {
+      "mode": "crossing",
+      "sha256": "4c7f74c5f97f0510c979ff8beaed375efc91c38d3304603b7fe2e8f24e10e155"
+    },
+    "rethelb/save": {
+      "mode": "crossing",
+      "sha256": "70c617d57a1b8aa23c0a2540a95be53d77a1377fe73704c833460e8cc4c5105b"
+    },
+    "morhangea/save": {
+      "mode": "crossing",
+      "sha256": "e98fada2b590b7a19f210b99c8211c0900c1576de2083624e55262cb4d11bd0e"
+    },
+    "morhangeb/save": {
+      "mode": "crossing",
+      "sha256": "8291af866a689fb1e13ae2c7f84386120fe6457f8cc4bed46b3d1313d69c9640"
     }
   }
 }
