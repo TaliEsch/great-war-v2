@@ -22,6 +22,7 @@ return function(e, confirm, registered)
             end
         end
     end
+    confirm(type(e.V2_ZonedRegion) == 'function')
     confirm(roster.OnRegionOwnershipChanged == e.V2_ZonedRegion)
     if e.V2_ZonedStockRegion then
         confirm(registered == e.V2_ZonedRegion)
