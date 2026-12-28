@@ -15,6 +15,8 @@ namespace tgwv2::client_gfx_spec {
 inline constexpr unsigned long kSchema = 1UL;
 inline constexpr unsigned long kMaxOffset = 0x2000UL;
 inline constexpr unsigned long kMaxVkCode = 0xFEUL;
+inline constexpr unsigned long kMinTrialCycleMs = 1000UL;
+inline constexpr unsigned long kMaxTrialCycleMs = 60000UL;
 inline constexpr std::size_t kDxbcDigestBytes = 16U;
 
 enum class HookId : std::uint8_t {
@@ -67,6 +69,7 @@ struct ClientGraphicsSpec {
     unsigned long image_size = 0;
     unsigned long log_only = 1;
     unsigned long trial_toggle_vk = 0;
+    unsigned long trial_cycle_ms = 0;
     std::array<bridge_spec::HookSpec, static_cast<std::size_t>(HookId::kCount)> hooks{};
     std::array<unsigned long, static_cast<std::size_t>(GlobalId::kCount)> globals{};
     std::array<unsigned long, static_cast<std::size_t>(OffId::kCount)> offs{};
@@ -149,7 +152,16 @@ inline bool load_header(const ClientHostApi& host, ClientGraphicsSpec& out) {
         !parse_scalar_key(host, "build", false, out.build) || out.build != spec::kBuildId ||
         !parse_scalar_key(host, "image_size", true, out.image_size) || out.image_size != host.image_size ||
         !parse_scalar_key(host, "log_only", false, out.log_only) || out.log_only > 1UL ||
-        !parse_scalar_key(host, "trial_toggle_vk", true, out.trial_toggle_vk) || out.trial_toggle_vk > kMaxVkCode) {
+        !parse_scalar_key(host, "trial_toggle_vk", true, out.trial_toggle_vk) || out.trial_toggle_vk > kMaxVkCode ||
+        !parse_scalar_key(host, "trial_cycle_ms", false, out.trial_cycle_ms)) {
+        return false;
+    }
+    const bool cycle_ok =
+        out.trial_cycle_ms == 0UL || (out.trial_cycle_ms >= kMinTrialCycleMs && out.trial_cycle_ms <= kMaxTrialCycleMs);
+    if (!cycle_ok || (out.trial_toggle_vk != 0UL && out.trial_cycle_ms != 0UL)) {
+        return false;
+    }
+    if (out.trial_cycle_ms != 0UL && out.log_only != 0UL) {
         return false;
     }
     const unsigned long want_log_only = host.is_dry_run ? 1UL : 0UL;
