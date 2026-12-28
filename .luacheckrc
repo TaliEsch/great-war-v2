@@ -788,7 +788,7 @@ files['mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua'] = {
     read_globals = {
-        'require',
+        'require', 'print',
         PGGame = {fields = {
             'Register_Network_Message_Handler',
             'Server_Send_Network_Message',
