@@ -2728,19 +2728,36 @@ local function test_a7v_and_retreat_bugfixes()
     confirm(ok_t == true and #moves == 1 and moves[1].x == 1000 and moves[1].y == 1500)
     confirm(gd_e.CompanyPreviousActions[tank_g].artilleryDamage == 1 and fallback_calls == 0)
 
-    -- Allied SW rotated HQ (-8000, -8000), infantry at (500, 0) inDangerState -> X West (-500), Y South (-1000).
+    -- Allied SW rotated HQ (-8000, -8000), infantry at (500, 0) inDangerState (stock string) -> (-500, -1000).
     local inf_a = { x = 500, y = 0 }
     local hq_sw = { x = -8000, y = -8000 }
     local gd_sw = { AIPlayer = 2, MyHQTrench = hq_sw, CompanyPreviousActions = {} }
     local ok_i = Defense.check_for_danger_fixed(
         game,
         misc,
-        { inDangerState = true },
+        { inDangerState = 'InGasAttack' },
         { Company = inf_a, CompanyType = 'INFANTRY', GameplayData = gd_sw },
         orig_danger
     )
     confirm(ok_i == true and #moves == 2 and moves[2].x == -500 and moves[2].y == -1000)
     confirm(gd_sw.CompanyPreviousActions[inf_a].isAfraid == true)
+
+    -- Cleared (nil) or false inDangerState on infantry must delegate to stock orig_fn.
+    Defense.check_for_danger_fixed(
+        game,
+        misc,
+        { inDangerState = nil },
+        { Company = inf_a, CompanyType = 'INFANTRY', GameplayData = gd_sw },
+        orig_danger
+    )
+    Defense.check_for_danger_fixed(
+        game,
+        misc,
+        { inDangerState = false },
+        { Company = inf_a, CompanyType = 'INFANTRY', GameplayData = gd_sw },
+        orig_danger
+    )
+    confirm(fallback_calls == 2 and #moves == 2)
 
     -- Aligned Y (cy == hy) and closer-than-step X/Y must clamp to HQ (never overshoot or march away).
     local rx1, ry1 = Defense.compute_retreat_step(9700, 0, 10000, 0, 1000, 500)
@@ -2759,7 +2776,7 @@ local function test_a7v_and_retreat_bugfixes()
         { Company = tank_g, CompanyType = 'TANK', GameplayData = gd_nohq },
         orig_danger
     )
-    confirm(fallback_calls == 1 and gd_nohq.CompanyPreviousActions[tank_g].artilleryDamage == 3)
+    confirm(fallback_calls == 3 and gd_nohq.CompanyPreviousActions[tank_g].artilleryDamage == 3)
     local gd_low =
         { AIPlayer = 1, MyHQTrench = hq_e, CompanyPreviousActions = { [tank_g] = { artilleryDamage = 1 } } }
     Defense.check_for_danger_fixed(
@@ -2769,7 +2786,7 @@ local function test_a7v_and_retreat_bugfixes()
         { Company = tank_g, CompanyType = 'TANK', GameplayData = gd_low },
         orig_danger
     )
-    confirm(fallback_calls == 2 and gd_low.CompanyPreviousActions[tank_g].artilleryDamage == 1)
+    confirm(fallback_calls == 4 and gd_low.CompanyPreviousActions[tank_g].artilleryDamage == 1)
 end
 
 local function test_tank_patrol_bugfixes()
@@ -2956,18 +2973,24 @@ local function test_tank_patrol_anchor_safety()
         },
     }, orig_ca)
     confirm(beh_fb.memorizedDestination == nil and beh_fb.v2PatrolIdx == 2 and ca_fallbacks == 1)
+
+    -- Active DelayTimer > 0 skips patrol movement cleanly without mutating memorizedDestination.
+    local beh_delay = { memorizedDestination = nil, v2PatrolIdx = 1, DelayTimer = 2 }
+    Defense.control_area_enter_fixed(game, misc, beh_delay, {
+        Company = tank_g,
+        CompanyType = 'TANK',
+        Trench = { id = 1 },
+        Target = cp_mid,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = gd_prox,
+    }, orig_ca)
+    confirm(#moves == 2 and beh_delay.memorizedDestination == nil and ca_fallbacks == 1)
 end
 
-local function test_company_behavior_wrappers_and_rollback()
-    -- 4. End-to-end V2_BestAI_Tactical hook install, Historical bypass, AttackTargeting patch, rollback.
-    local env, _, _, _, objs = make_live_env(nil)
+local function attach_cb_stubs(env, objs)
     objs.gd.IsNotHistorical = true
     objs.gd.MyHQTrench = { id = 10, x = 10000, y = 0 }
     objs.gd.Distance_Capture = 1000
-    objs.gd.AttackTargeting = {
-        COMPANY_TANK_GERMAN_STURMPANZERWAGENA6V = 6,
-        COMPANY_TANK_GERMAN_FLAKPANZERA6V = 6,
-    }
     local cb_flags = { danger = 0, control = 0 }
     local cb_moves = {}
     env.Misc.MoveToAdjustedPosition = function(md)
@@ -2993,7 +3016,22 @@ local function test_company_behavior_wrappers_and_rollback()
             return ca_tbl
         end,
     }
+    return ec_tbl, ca_tbl, orig_cb_d, orig_cb_c, cb_flags, cb_moves
+end
+
+local function test_company_behavior_wrappers_and_rollback()
+    -- 4. End-to-end V2_BestAI_Tactical hook install, Historical bypass, AttackTargeting patch, rollback.
+    local env, _, _, _, objs = make_live_env(nil)
+    objs.gd.AttackTargeting = {
+        COMPANY_TANK_GERMAN_STURMPANZERWAGENA6V = 6,
+        COMPANY_TANK_GERMAN_FLAKPANZERA6V = 6,
+    }
+    local ec_tbl, ca_tbl, orig_cb_d, orig_cb_c, cb_flags, cb_moves = attach_cb_stubs(env, objs)
     load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    confirm(
+        ec_tbl.CheckForDanger == env.V2_BestAI_CheckForDanger
+            and ca_tbl.STATE_IDLE.ENTER == env.V2_BestAI_ControlAreaIdleEnter
+    )
     confirm(ec_tbl.CheckForDanger ~= orig_cb_d and ca_tbl.STATE_IDLE.ENTER ~= orig_cb_c)
     env.OffenseManager:Init(1, objs.gd)
     confirm(objs.gd.AttackTargeting.COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V == 6)
@@ -3013,7 +3051,7 @@ local function test_company_behavior_wrappers_and_rollback()
     confirm(#cb_moves == 1 and math.abs(cb_moves[1].x - 1000) < 1e-6 and cb_flags.control == 0)
     -- Historical bypass delegates straight to stock.
     objs.gd.IsNotHistorical = false
-    ec_tbl.CheckForDanger({ inDangerState = true }, {
+    ec_tbl.CheckForDanger({ inDangerState = 'InGasAttack' }, {
         Company = t_unit,
         CompanyType = 'INFANTRY',
         GameplayData = objs.gd,
@@ -3028,6 +3066,35 @@ local function test_company_behavior_wrappers_and_rollback()
     -- Rollback restores original CompanyBehaviors methods cleanly.
     env.V2_BestAI_Rollback()
     confirm(ec_tbl.CheckForDanger == orig_cb_d and ca_tbl.STATE_IDLE.ENTER == orig_cb_c)
+
+    -- Second fresh VM reload: SaveLoad resolves saved global names onto the new VM's globals.
+    local env2, _, _, _, objs2 = make_live_env(nil)
+    local _, _, _, _, cb_flags2, cb_moves2 = attach_cb_stubs(env2, objs2)
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env2)
+    local restored_danger = env2['V2_BestAI_CheckForDanger']
+    local restored_enter = env2['V2_BestAI_ControlAreaIdleEnter']
+    confirm(type(restored_danger) == 'function' and type(restored_enter) == 'function')
+    local inf2 = { id = 81, x = 0, y = 1000, owner = 1 }
+    local tank2 = { id = 83, x = 0, y = 1000, owner = 1 }
+    local cp2 = { id = 82, x = 0, y = 0, owner = 1 }
+    objs2.by_id[81] = inf2
+    objs2.by_id[82] = cp2
+    objs2.by_id[83] = tank2
+    local ok_d2 = restored_danger({ inDangerState = 'InGasAttack' }, {
+        Company = inf2,
+        CompanyType = 'INFANTRY',
+        GameplayData = objs2.gd,
+    })
+    restored_enter({}, {
+        Company = tank2,
+        CompanyType = 'TANK',
+        Trench = nil,
+        Target = cp2,
+        DestinationScatter = { x = 0, y = 0 },
+        GameplayData = objs2.gd,
+    })
+    confirm(ok_d2 == true and #cb_moves2 == 2 and cb_moves2[1].x == 1000 and cb_moves2[1].y == 0)
+    confirm(math.abs(cb_moves2[2].x - 1000) < 1e-6 and cb_flags2.danger == 0 and cb_flags2.control == 0)
 end
 
 test_patch07_solo_tank_yield_guard()

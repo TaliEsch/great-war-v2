@@ -2361,7 +2361,8 @@ local function danger_retreat_kind(self_beh, params, gd)
     if
         is_infantry_type(params.CompanyType)
         and type(self_beh) == 'table'
-        and self_beh.inDangerState == true
+        and self_beh.inDangerState ~= nil
+        and self_beh.inDangerState ~= false
     then
         return 'infantry', cur_arty
     end
@@ -2526,6 +2527,10 @@ local function clear_stale_patrol_dest(self_beh, clear_stale)
     end
 end
 
+local function has_active_delay(self_beh)
+    return type(self_beh) == 'table' and (tonumber(self_beh.DelayTimer) or 0) > 0
+end
+
 ---Runtime wrapper for stock `CompanyBehaviors.ControlArea.STATE_IDLE.ENTER`.
 ---Fixes West-only `targetX - Distance_Capture` for defending tanks across both sides and
 ---rotated fronts, delegating infantry and uncertain geometry straight to stock without
@@ -2548,7 +2553,7 @@ function M.control_area_enter_fixed(game, misc, self_beh, params, orig_fn)
         return
     end
     local prev = ensure_prev_action(gd, params.Company)
-    if prev.isAttacking or prev.isAfraid then
+    if prev.isAttacking or prev.isAfraid or has_active_delay(self_beh) then
         return
     end
     local anchor, ok_anchor, commit_dest, commit_idx, clear_stale =

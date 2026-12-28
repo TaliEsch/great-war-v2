@@ -233,6 +233,10 @@ local HOST = {
     orig_launch_air = nil,
     orig_request_artillery = nil,
     orig_sort_artillery_targets = nil,
+    orig_cb_engage_tbl = nil,
+    orig_cb_check_danger = nil,
+    orig_cb_control_idle = nil,
+    orig_cb_control_enter = nil,
     defense_mgr = nil,
     defense_update_timer = nil,
     in_burst_spawn = false,
@@ -1595,6 +1599,45 @@ function V2_BestAI_SortArtilleryTargets(self, targets, style, distance)
     return HOST.orig_sort_artillery_targets(self, targets, style, distance)
 end
 
+---Top-level SaveLoad-safe wrapper for stock `CompanyBehaviors.EngageCombat.CheckForDanger`.
+---@param self_beh table?
+---@param params table?
+---@return boolean?
+function V2_BestAI_CheckForDanger(self_beh, params)
+    local orig = HOST.orig_cb_check_danger
+    if type(orig) ~= 'function' then
+        return nil
+    end
+    if
+        not ensure_state().disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.check_for_danger_fixed) == 'function'
+    then
+        return HOST.Defense.check_for_danger_fixed(PGGame, Misc, self_beh, params, orig)
+    end
+    return orig(self_beh, params)
+end
+
+---Top-level SaveLoad-safe wrapper for stock `CompanyBehaviors.ControlArea.STATE_IDLE.ENTER`.
+---@param self_beh table?
+---@param params table?
+function V2_BestAI_ControlAreaIdleEnter(self_beh, params)
+    local orig = HOST.orig_cb_control_enter
+    if type(orig) ~= 'function' then
+        return
+    end
+    if
+        not ensure_state().disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.control_area_enter_fixed) == 'function'
+    then
+        return HOST.Defense.control_area_enter_fixed(PGGame, Misc, self_beh, params, orig)
+    end
+    return orig(self_beh, params)
+end
+
 local function resolve_defense_targets(ctx, st, bleeding_sectors)
     if st.yielded == true then
         local target_obj, tx, ty =
@@ -2321,46 +2364,42 @@ local function install_ability_hooks()
     end
 end
 
+local function install_engage_danger_hook()
+    local ec = type(CompanyBehaviors.GetEngageCombat) == 'function' and CompanyBehaviors.GetEngageCombat()
+        or nil
+    if
+        not HOST.orig_cb_check_danger
+        and type(ec) == 'table'
+        and type(ec.CheckForDanger) == 'function'
+        and ec.CheckForDanger ~= V2_BestAI_CheckForDanger
+    then
+        HOST.orig_cb_engage_tbl = ec
+        HOST.orig_cb_check_danger = ec.CheckForDanger
+        ec.CheckForDanger = V2_BestAI_CheckForDanger
+    end
+end
+
+local function install_control_area_hook()
+    local ca = type(CompanyBehaviors.GetControlArea) == 'function' and CompanyBehaviors.GetControlArea() or nil
+    local idle = type(ca) == 'table' and ca.STATE_IDLE or nil
+    if
+        not HOST.orig_cb_control_enter
+        and type(idle) == 'table'
+        and type(idle.ENTER) == 'function'
+        and idle.ENTER ~= V2_BestAI_ControlAreaIdleEnter
+    then
+        HOST.orig_cb_control_idle = idle
+        HOST.orig_cb_control_enter = idle.ENTER
+        idle.ENTER = V2_BestAI_ControlAreaIdleEnter
+    end
+end
+
 local function install_company_behavior_hooks()
     if type(CompanyBehaviors) ~= 'table' then
         return
     end
-    local ec = type(CompanyBehaviors.GetEngageCombat) == 'function' and CompanyBehaviors.GetEngageCombat()
-        or nil
-    if not HOST.orig_cb_check_danger and type(ec) == 'table' and type(ec.CheckForDanger) == 'function' then
-        local orig_danger = ec.CheckForDanger
-        HOST.orig_cb_engage_tbl = ec
-        HOST.orig_cb_check_danger = orig_danger
-        ec.CheckForDanger = function(self_beh, params)
-            if
-                not ensure_state().disabled
-                and is_normal_battle()
-                and HOST.Defense
-                and type(HOST.Defense.check_for_danger_fixed) == 'function'
-            then
-                return HOST.Defense.check_for_danger_fixed(PGGame, Misc, self_beh, params, orig_danger)
-            end
-            return orig_danger(self_beh, params)
-        end
-    end
-    local ca = type(CompanyBehaviors.GetControlArea) == 'function' and CompanyBehaviors.GetControlArea() or nil
-    local idle = type(ca) == 'table' and ca.STATE_IDLE or nil
-    if not HOST.orig_cb_control_enter and type(idle) == 'table' and type(idle.ENTER) == 'function' then
-        local orig_enter = idle.ENTER
-        HOST.orig_cb_control_idle = idle
-        HOST.orig_cb_control_enter = orig_enter
-        idle.ENTER = function(self_beh, params)
-            if
-                not ensure_state().disabled
-                and is_normal_battle()
-                and HOST.Defense
-                and type(HOST.Defense.control_area_enter_fixed) == 'function'
-            then
-                return HOST.Defense.control_area_enter_fixed(PGGame, Misc, self_beh, params, orig_enter)
-            end
-            return orig_enter(self_beh, params)
-        end
-    end
+    install_engage_danger_hook()
+    install_control_area_hook()
 end
 
 local function install_hooks()
