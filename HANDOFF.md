@@ -1,4 +1,4 @@
-# Lead handoff · 28 Dec 2026 · 06:01 UTC
+# Lead handoff · 28 Dec 2026 · 06:03 UTC
 - [Ledger](PROGRESS.md): 9/14 mechanics, 0/8 systems. Deep Front and Enemy Commander active. Day 10 unchanged.
 - [0.29](docs/FRONT.md): 56 fields, 19 regions, 136 selector rows. Offline only. Hold distribution.
 - [DLL MODS](docs/tests/dll-loader.md) stays out of player builds. Options → Mods stays in.
@@ -11,9 +11,9 @@
 - V2 built in, other DLLs off. Expose hooks to modders. OTT optional. Never merge `w/ott-compat`.
 
 ## Queue · Gemini assigns cores through rotation
-- At 06:00 UTC: 12 Flags, 13 Neon, 14 returned to Gemini. Read `../DLL-HANDOFF.md` from 06:00 for changes. No lead jobs.
+- At 06:03 UTC: 12 Flags, 13 Neon, 14 returned to Gemini. Read `../DLL-HANDOFF.md` from 06:00 for changes. No lead jobs.
 - Gemini traits #976 and Flags skirmish #978 merged. OTT `w/ott-unit-traits` awaits recheck.
-- Neon `w/neon-dll-mods-ui-look` #979: recheck Escape and warning. HOLD `w/neon-text-number-fixes` #980: review flagged stock translations in public history. Claude and Neon notified. No direct remote edits.
+- Neon `w/neon-dll-mods-ui-look` #979: recheck Escape and warning. Text incident resolved, never merged. Never revive `w/neon-text-number-fixes` or its history. After the menu, start fresh from master.
 - Maps `lead/maps-southern-flanks` #975, revised Oise crossing, then spring10. Flags `w/flags-scars-engine` separate, not needed for P240a.
 - Branches `w/W<ID>`: W127 Épinal revised HQs `b336c073`, W128 Lunéville dry ground ready `c7e36d8c`, W129 Ypres needs four minutes for paper and a commit. Await lead clearance. Hold W124 Yser fords and W125 summit slopes. Preserve stopped W72 formats and W83 consolidation. W123/126 removed.
 
