@@ -18,7 +18,7 @@ Use [the field recipe](../production.md#surveyed-french-valleys), the continuous
 
 Rise is the height range in an 800-unit square centred on the HQ. IGN RGE ALTI gives playing ranges of 359.95–550.66, 384.52–568.48 and 374.02–560.90 m. Estimate Z as `95 + 2.5 × (metres − 366.42)` for all three, about 79 at the lowest Mortagne reach and 600 at the D1 high point. Do not apply the survey's 1.6. Confirm the datum and slopes on generated ground.
 
-**Open before merge:** the paper checks preceded the move of D2 C from (9280, −4300) to (9120, −4300), leaving 3,320 units to the declared east edge. Confirm its new height, distances to both HQs, dense wood, water and roads, sector fit and dry access on the unchanged masks. The old height is not carried over.
+**D2 C verified on paper.** Moving C four cells west to (9120, −4300) leaves 3,320 units to the east edge. At 398.69 m it clears S/N by 8,967/15,841 units and dense wood by 3,151. The nearest water and road edges are 1,849 and 2,105 units away. All 16 sites and arrivals connect via either flank on the unchanged masks. Bank B’s last firing cell ends exactly at the new B/C split (x=5340); C’s first cell centre is at x=6080. Both reserves are tree-free and six cells from water.
 
 ## Invariants · [eleven paper checks](../../docs/designs/map-layout.md#checklist-before-the-map-editor)
 
@@ -36,7 +36,9 @@ Rise is the height range in an 800-unit square centred on the HQ. IGN RGE ALTI g
 
 ## Crossings and woods
 
-Only the 120-unit Mortagne blocks movement. Leave 640-unit openings at R10 (9840, −7660) and R11 (9480, −9380). The paper Pit misses both roads plus two cells on each shoulder. R10 crosses the Domfaing brook and the 60-unit mill leat separately before the river; R11 crosses river and leat separately. Keep R06 over the Faing hollow, R08 over the brook and southern split, and R09 over the branch mouth dry. Check the valley road, R03 bridge, R17–R22 meadow crossings and both approaches to each deck after smoothing. Open water is not a Pit.
+Only the 120-unit Mortagne blocks movement. Leave 720 units clear at R10 (9840, −7660) and 640 at R11 (9480, −9380). The first dry generation put one Pit cell on R10 at (10120, −7500), 322.49 units from the crossing centre, just outside the original 320-unit radius. The extra cell on each side extends that radius to 360. Recheck the rendered road against Pit after regeneration.
+
+R10 crosses the Domfaing brook and the 60-unit mill leat separately before the river; R11 crosses river and leat separately. Keep R06 over the Faing hollow, R08 over the brook and southern split, and R09 over the branch mouth dry. Check the valley road, R03 bridge, R17–R22 meadow crossings and both approaches to each deck after smoothing. Open water is not a Pit.
 
 Corrected period forest, selected once on the full corridor. Keep Bois de Fouchons continuous across the district tint. Reserve the roads, beds, sites, banks and both flank lanes before selecting irregular cores and open fringe. The largest connected core covers 16.47 ha. Figures are percentages of play, with the central ±5,000 band in parentheses. Floor is a three-cell expansion estimate, not finished paint.
 
