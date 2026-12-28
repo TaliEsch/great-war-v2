@@ -417,6 +417,8 @@ CLIENT_GRAPHICS_PAIR_PIN_ORDER = (
 MAX_CLIENT_GFX_BYTES = 4096
 CLIENT_GFX_MAX_OFFSET = 0x2000
 CLIENT_GFX_MAX_VK = 0xFE
+CLIENT_GFX_MIN_CYCLE_MS = 1000
+CLIENT_GFX_MAX_CYCLE_MS = 60000
 CLIENT_GFX_CB_SIZE = 0x390
 CLIENT_GFX_LIGHT_SLICE_BYTES = 0x160
 CLIENT_GFX_SPH_BYTES = 9 * 16
@@ -1703,6 +1705,22 @@ def _check_client_gfx_scalars(pe: PEImage, kv: dict[str, str], rep: SpecReport) 
             rep.errors.append(f"client_gfx.{key}:digest_invalid")
 
 
+def _check_client_gfx_trial_switches(kv: dict[str, str], lo: int | None, rep: SpecReport) -> None:
+    vk = parse_hex(kv["trial_toggle_vk"])
+    if vk is None or vk > CLIENT_GFX_MAX_VK:
+        rep.errors.append("client_gfx.trial_toggle_vk:invalid")
+    cycle_ms = parse_dec(kv["trial_cycle_ms"])
+    valid_cycle = cycle_ms is not None and (
+        cycle_ms == 0 or CLIENT_GFX_MIN_CYCLE_MS <= cycle_ms <= CLIENT_GFX_MAX_CYCLE_MS
+    )
+    if not valid_cycle:
+        rep.errors.append("client_gfx.trial_cycle_ms:invalid")
+    if vk is not None and cycle_ms is not None and vk != 0 and cycle_ms != 0:
+        rep.errors.append("client_gfx:simultaneous_trial_switches")
+    if cycle_ms is not None and cycle_ms != 0 and lo != 0:
+        rep.errors.append("client_gfx:trial_cycle_requires_live")
+
+
 def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
     """Verify client_graphics.spec header, 7 hook prologues, bounded globals/offsets, and PS digests."""
     rep = SpecReport()
@@ -1717,6 +1735,7 @@ def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int |
         "image_size",
         "log_only",
         "trial_toggle_vk",
+        "trial_cycle_ms",
         *hook_keys,
         *CLIENT_GFX_GLOBALS,
         *CLIENT_GFX_OFFSETS,
@@ -1730,9 +1749,7 @@ def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int |
     lo = parse_dec(kv["log_only"])
     if lo in (0, 1):
         rep.log_only = lo
-    vk = parse_hex(kv["trial_toggle_vk"])
-    if vk is None or vk > CLIENT_GFX_MAX_VK:
-        rep.errors.append("client_gfx.trial_toggle_vk:invalid")
+    _check_client_gfx_trial_switches(kv, lo, rep)
     for name in CLIENT_GFX_HOOKS:
         _check_hook_entry(pe, "client_gfx", kv, name, rep)
     _check_client_gfx_scalars(pe, kv, rep)
@@ -1740,7 +1757,7 @@ def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int |
 
 
 def run_client_gfx_self_test(client_pe: PEImage, gfx_text: str, expected_log_only: int | None) -> list[str]:
-    """Verify 1-byte prologue mutation and invalid trial_toggle_vk fail closed on client_graphics.spec."""
+    """Verify prologue mutation, invalid vk/cycle_ms, and simultaneous trial switches fail closed."""
     errors: list[str] = []
     mutated_lines: list[str] = []
     for line in gfx_text.splitlines():
@@ -1753,8 +1770,24 @@ def run_client_gfx_self_test(client_pe: PEImage, gfx_text: str, expected_log_onl
     if not any("prologue_mismatch" in e for e in rep_pro.errors):
         errors.append("self_test:client_gfx_failed_to_catch_prologue_mutation")
     bad_vk = re.sub(r"^trial_toggle_vk=.*$", "trial_toggle_vk=0x1ff", gfx_text, count=1, flags=re.MULTILINE)
-    if not verify_client_graphics_spec(client_pe, bad_vk, expected_log_only).errors:
+    if (
+        "client_gfx.trial_toggle_vk:invalid"
+        not in verify_client_graphics_spec(client_pe, bad_vk, expected_log_only).errors
+    ):
         errors.append("self_test:client_gfx_failed_to_catch_invalid_vk")
+    bad_cycle = re.sub(r"^trial_cycle_ms=.*$", "trial_cycle_ms=500", gfx_text, count=1, flags=re.MULTILINE)
+    if (
+        "client_gfx.trial_cycle_ms:invalid"
+        not in verify_client_graphics_spec(client_pe, bad_cycle, expected_log_only).errors
+    ):
+        errors.append("self_test:client_gfx_failed_to_catch_invalid_cycle_ms")
+    both = re.sub(r"^trial_toggle_vk=.*$", "trial_toggle_vk=0x91", gfx_text, count=1, flags=re.MULTILINE)
+    both = re.sub(r"^trial_cycle_ms=.*$", "trial_cycle_ms=15000", both, count=1, flags=re.MULTILINE)
+    if (
+        "client_gfx:simultaneous_trial_switches"
+        not in verify_client_graphics_spec(client_pe, both, expected_log_only).errors
+    ):
+        errors.append("self_test:client_gfx_failed_to_catch_simultaneous_switches")
     return errors
 
 

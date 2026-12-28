@@ -12,6 +12,7 @@ fail() { echo "build-graphics: $1" >&2; exit 1; }
 
 live_mode=0
 trial_vk="0x0"
+trial_cycle_ms="0"
 dest=""
 for arg in "$@"; do
     case "$arg" in
@@ -20,12 +21,24 @@ for arg in "$@"; do
             trial_vk=${arg#--trial-vk=}
             [[ $trial_vk =~ ^0x[0-9a-f]{1,2}$ ]] && (( 16#${trial_vk#0x} <= 0xfe )) ||
                 fail "invalid --trial-vk (expected lowercase 0x0..0xfe): $trial_vk" ;;
+        --trial-cycle-ms=*)
+            trial_cycle_ms=${arg#--trial-cycle-ms=}
+            [[ $trial_cycle_ms =~ ^(0|[1-9][0-9]{3,4})$ ]] &&
+                (( trial_cycle_ms == 0 || (trial_cycle_ms >= 1000 && trial_cycle_ms <= 60000) )) ||
+                fail "invalid --trial-cycle-ms (expected 0 or 1000..60000): $trial_cycle_ms" ;;
         --*) fail "unknown option: $arg" ;;
         *)
             [[ -z $dest ]] || fail "unexpected extra argument: $arg"
             dest=$arg ;;
     esac
 done
+
+if [[ $trial_vk != "0x0" && $trial_cycle_ms != "0" ]]; then
+    fail 'cannot combine --trial-vk and --trial-cycle-ms (fail closed)'
+fi
+if [[ $trial_cycle_ms != "0" && $live_mode != 1 ]]; then
+    fail '--trial-cycle-ms requires --live'
+fi
 
 [[ -n $dest && $dest == /* && ! -e $dest && ! -L $dest && ${dest##*/} =~ ^[A-Za-z0-9_.-]+$ ]] ||
     fail 'need fresh absolute destination'
@@ -100,6 +113,7 @@ git archive "$revision" -- \
     engine/graphics/dx12_sampler_af.cpp \
     engine/graphics/dx12_shader_override.hpp \
     engine/graphics/dx12_shader_override.cpp \
+    engine/graphics/dx12_trial_cycle.hpp \
     engine/graphics/dx12_graphics_main.cpp \
     engine/graphics/embedded_shaders.hpp |
     tar -xf - -C "$scratch"
@@ -148,10 +162,13 @@ fi
 if [[ $trial_vk != "0x0" ]]; then
     sed -i "s/^trial_toggle_vk=0x0$/trial_toggle_vk=$trial_vk/" "$stage/tgwv2_modules/client_graphics.spec"
 fi
+if [[ $trial_cycle_ms != "0" ]]; then
+    sed -i "s/^trial_cycle_ms=0$/trial_cycle_ms=$trial_cycle_ms/" "$stage/tgwv2_modules/client_graphics.spec"
+fi
 chmod 600 "$stage/tgwv2_modules/client_graphics.spec"
 
 [[ -z $(git status --porcelain --untracked-files=all) && $(git rev-parse HEAD) == "$revision" ]] ||
     fail 'repository changed during build'
 mv -nT --no-copy -- "$stage" "$dest"
 [[ ! -e $stage ]] || fail 'destination appeared during build'
-echo "ClientGraphics build OK revision=$revision build=17044257 live=$live_mode trial_vk=$trial_vk"
+echo "ClientGraphics build OK revision=$revision build=17044257 live=$live_mode trial_vk=$trial_vk trial_cycle_ms=$trial_cycle_ms"
