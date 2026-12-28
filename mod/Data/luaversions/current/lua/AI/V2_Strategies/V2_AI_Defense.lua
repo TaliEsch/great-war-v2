@@ -1914,4 +1914,84 @@ function M.run_fallback_scout_check(om, reinforcements, orig_scout)
     return dispatched
 end
 
+---Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1264` (`Get_Nearest_Passable_Point`
+---called with unset global `player` == nil instead of `self.Player` on long >6000u deviation routes).
+---Snaps `deviationTarget` with `self.Player` right before stock line 1264 runs.
+---@param game table?
+---@param om table?
+---@param attack_data table?
+---@param orig_attack fun(self: table?, attack_data: table?): any
+---@return any
+function M.run_offense_attack_with_deviation_fix(game, om, attack_data, orig_attack)
+    if
+        type(om) ~= 'table'
+        or type(attack_data) ~= 'table'
+        or attack_data.deviation ~= true
+        or type(om.GetPriorityTargets) ~= 'function'
+        or om.Player == nil
+        or type(game) ~= 'table'
+    then
+        return orig_attack(om, attack_data)
+    end
+    local orig_gpt = om.GetPriorityTargets
+    local ctx = { game = game, data = { AIPlayer = om.Player } }
+    om.GetPriorityTargets = function(self, a, b, positions, d)
+        local res, owned = orig_gpt(self, a, b, positions, d)
+        if type(positions) == 'table' and type(res) == 'table' and type(res[1]) == 'table' then
+            local dt = res[1]
+            if type(dt.x) == 'number' and type(dt.y) == 'number' then
+                dt.x, dt.y = adjust_passable_point(ctx, dt.x, dt.y)
+            end
+        end
+        return res, owned
+    end
+    local ok, res = pcall(orig_attack, om, attack_data)
+    om.GetPriorityTargets = orig_gpt
+    if not ok then
+        error(res)
+    end
+    return res
+end
+
+---Fix stock `DefenseManager.lua:268/392` (`local allocated` out of scope at line 392):
+---prunes depleted or permanently-failed (`AvailableReinforcements[k] <= 0`) unit classes from
+---`Allocations.PreBattle.DefensiveUnits` so in-battle draws never keep picking dead rows, while
+---NEVER dropping classes whose stock is still `> 0` (e.g. temporary supply shortage or blocked spawn),
+---and restoring a pruned class if its stock is ever refilled (`> 0`).
+---@param gd table?
+---@param backup table
+function M.sync_defensive_allocations(gd, backup)
+    local allocs = type(gd) == 'table'
+            and type(gd.Allocations) == 'table'
+            and type(gd.Allocations.PreBattle) == 'table'
+            and gd.Allocations.PreBattle.DefensiveUnits
+        or nil
+    local avail = type(gd) == 'table'
+            and type(gd.AvailableReinforcements) == 'table'
+            and gd.AvailableReinforcements
+        or nil
+    if type(allocs) ~= 'table' or type(avail) ~= 'table' or type(backup) ~= 'table' then
+        return
+    end
+    for k, saved_weight in pairs(backup) do
+        if (tonumber(avail[k]) or 0) > 0 then
+            if allocs[k] == nil then
+                allocs[k] = saved_weight
+            end
+            backup[k] = nil
+        end
+    end
+    local drop = {}
+    for k, weight in pairs(allocs) do
+        if weight ~= nil and (tonumber(avail[k]) or 0) <= 0 then
+            drop[#drop + 1] = k
+        end
+    end
+    for i = 1, #drop do
+        local k = drop[i]
+        backup[k] = allocs[k]
+        allocs[k] = nil
+    end
+end
+
 return M

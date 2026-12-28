@@ -609,7 +609,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
     globals = {
         'LoadGameplayData', 'V2_BestAI_State', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
         'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
-        'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_ReinforcementsAvailable', 'V2_BestAI_CoordinateAttackers',
+        'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_ReinforcementsAvailable', 'V2_BestAI_OffenseAttack', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
         'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
         'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
@@ -628,7 +628,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         OffenseManager = {fields = {
             Init = {read_only = false}, Director = {read_only = false},
             ScoutCheck = {read_only = false}, ReinforcementsAvailable = {read_only = false},
-            CoordinateAttackers = {read_only = false}
+            Attack = {read_only = false}, CoordinateAttackers = {read_only = false}
         }},
         DefenseManager = {fields = {
             'GamePhaseStarted', 'TrenchManager', 'UpdateTimer', 'Assets', 'GameplayData',

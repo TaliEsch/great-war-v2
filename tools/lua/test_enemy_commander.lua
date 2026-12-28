@@ -2308,6 +2308,49 @@ local function test_offense_manager_bugfixes()
     confirm(Defense.run_fallback_scout_check(om_s3, 25) == 3)
     confirm(om_s3.ScoutedTargets[101] and om_s3.ScoutedTargets[102] and om_s3.ScoutedTargets[103])
     confirm(om_s3.FirstScoutingMissionsComplete == true and om_s3.ScoutTimer >= 4)
+
+    -- Bug 4 (OffenseManager.lua:1264): deviation target snaps with self.Player (not nil global player).
+    local snapped_player = nil
+    local dev_game = {
+        Get_Map_Playable_Boundary_Coordinates = function()
+            return { MinX = -10000, MaxX = 10000, MinY = -10000, MaxY = 10000 }
+        end,
+        Get_Nearest_Passable_Point = function(p, mode, x, y)
+            snapped_player = p
+            if p == 'CPU_PLAYER' and mode == 'GroundNormal' then
+                return true, x + 250, y - 150
+            end
+            return nil, x, y
+        end,
+    }
+    local raw_dt = { x = 12000, y = 4000 }
+    local orig_gpt = function(_, _, _, _)
+        return { raw_dt }, false
+    end
+    local dev_om = { Player = 'CPU_PLAYER', GetPriorityTargets = orig_gpt }
+    local saw_dt = nil
+    Defense.run_offense_attack_with_deviation_fix(dev_game, dev_om, { deviation = true }, function(self, _)
+        local res = self:GetPriorityTargets(false, 3000, { { x = 12000, y = 4000 } }, false)
+        saw_dt = res[1]
+        return 'ok'
+    end)
+    confirm(snapped_player == 'CPU_PLAYER' and saw_dt.x == 10250 and saw_dt.y == 3850)
+    confirm(dev_om.GetPriorityTargets == orig_gpt)
+
+    -- Bug 5 (DefenseManager.lua:268/392): prune <=0 classes, NEVER drop temporary-shortage >0 classes, restore on refill.
+    local gd_a = {
+        AvailableReinforcements = { DEAD = 0, SHORTAGE = 5, READY = 3 },
+        Allocations = { PreBattle = { DefensiveUnits = { DEAD = 10, SHORTAGE = 20, READY = 30 } } },
+    }
+    local backup = {}
+    Defense.sync_defensive_allocations(gd_a, backup)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.DEAD == nil and backup.DEAD == 10)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.SHORTAGE == 20 and backup.SHORTAGE == nil)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.READY == 30)
+    -- If DEAD is ever refilled (>0), it is restored cleanly.
+    gd_a.AvailableReinforcements.DEAD = 2
+    Defense.sync_defensive_allocations(gd_a, backup)
+    confirm(gd_a.Allocations.PreBattle.DefensiveUnits.DEAD == 10 and backup.DEAD == nil)
 end
 
 test_patch07_solo_tank_yield_guard()

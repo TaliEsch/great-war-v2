@@ -171,7 +171,9 @@ local HOST = {
     orig_offense_director = nil,
     orig_scout_check = nil,
     orig_reinforcements_available = nil,
+    orig_offense_attack = nil,
     orig_coordinate_attackers = nil,
+    pruned_def_allocs = {},
     orig_defense_init = nil,
     orig_spawn_defenders = nil,
     orig_allocate_defenses = nil,
@@ -619,6 +621,7 @@ function V2_BestAI_Rollback()
     restore_field(OffenseManager, 'Director', HOST.orig_offense_director)
     restore_field(OffenseManager, 'ScoutCheck', HOST.orig_scout_check)
     restore_field(OffenseManager, 'ReinforcementsAvailable', HOST.orig_reinforcements_available)
+    restore_field(OffenseManager, 'Attack', HOST.orig_offense_attack)
     restore_field(OffenseManager, 'CoordinateAttackers', HOST.orig_coordinate_attackers)
     restore_field(DefenseManager, 'Init', HOST.orig_defense_init)
     restore_field(DefenseManager, 'SpawnDefenders', HOST.orig_spawn_defenders)
@@ -632,6 +635,7 @@ function V2_BestAI_Rollback()
     HOST.company_refs = {}
     HOST.ground_bits = nil
     HOST.held_ground = nil
+    HOST.pruned_def_allocs = {}
 end
 
 ---Return zero to disable stock PreBattleManager free Supply supplements.
@@ -1082,6 +1086,29 @@ function V2_BestAI_ScoutCheck(self, ...)
     return HOST.orig_scout_check(self, ...)
 end
 
+---Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1264` (unset global `player` == nil
+---in `Get_Nearest_Passable_Point` on long deviation approaches). Historical/Tutorial stay stock.
+---@param self table
+---@param attack_data table?
+---@return any
+function V2_BestAI_OffenseAttack(self, attack_data)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.run_offense_attack_with_deviation_fix) == 'function'
+    then
+        return HOST.Defense.run_offense_attack_with_deviation_fix(
+            PGGame,
+            self,
+            attack_data,
+            HOST.orig_offense_attack
+        )
+    end
+    return HOST.orig_offense_attack(self, attack_data)
+end
+
 local function collect_allocated_ids(companies)
     local alloc = {}
     if type(PGGame) ~= 'table' or type(PGGame.Get_Trench_Occupied_By_Company) ~= 'function' then
@@ -1243,7 +1270,20 @@ end
 ---@param manual_target any
 ---@return table?
 function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_target)
+    local s = ensure_state()
+    local sync_alloc = not s.disabled
+        and is_normal_battle()
+        and type(self) == 'table'
+        and self.GamePhaseStarted == true
+        and HOST.Defense
+        and type(HOST.Defense.sync_defensive_allocations) == 'function'
+    if sync_alloc then
+        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs)
+    end
     local first = HOST.orig_spawn_defenders(self, space_available, composition, manual_target)
+    if sync_alloc then
+        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs)
+    end
     if
         HOST.in_burst_spawn
         or space_available ~= 1
@@ -2092,6 +2132,10 @@ local function install_hooks()
         if type(OffenseManager.ReinforcementsAvailable) == 'function' then
             HOST.orig_reinforcements_available = OffenseManager.ReinforcementsAvailable
             OffenseManager.ReinforcementsAvailable = V2_BestAI_ReinforcementsAvailable
+        end
+        if type(OffenseManager.Attack) == 'function' then
+            HOST.orig_offense_attack = OffenseManager.Attack
+            OffenseManager.Attack = V2_BestAI_OffenseAttack
         end
         if type(OffenseManager.CoordinateAttackers) == 'function' then
             HOST.orig_coordinate_attackers = OffenseManager.CoordinateAttackers
