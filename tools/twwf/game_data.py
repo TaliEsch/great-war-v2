@@ -43,12 +43,15 @@ SCALARS = {
     "MPSkirmishDefenderFaction": "Faction",
     "ObjectType": OBJECT,
     "ObjectTypeName": OBJECT,
+    "CompanyReferenceType": OBJECT,
+    "AbilityType": OBJECT,
     "StartingStrategicRegion": OBJECT,
     "UpgradesTo": OBJECT,
     "ObjectState": STATE,
     "state": STATE,
     "EffectName": EFFECT,
     "EffectGeneratorName": GENERATOR,
+    "EffectType": GENERATOR,
     "Class": "EffectClassClass",
     "text_id": "text",
     **{f"Choice0{i}{field}TextID": "text" for i in (1, 2) for field in ("Title", "Description", "Button", "Result")},
@@ -230,6 +233,8 @@ STRUCTURE = {
     "TrackPassability",
     "TrackInBrush",
     "ActorAnimationComponent",
+    "SurfaceFXComponent",
+    "SurfaceFXName",
     "AssetName",
     "Scale",
     "IsOpaqueNonOccluding",
@@ -238,6 +243,19 @@ STRUCTURE = {
     "AnimTemplateName",
     "UpdateFOWVisibilityDuringPreBattle",
     "SelectComponent",
+    "SelectedAbilityFiringArcs",
+    "FireArcDegrees",
+    "RotateDegrees",
+    "Offset",
+    "Color",
+    "RadarColor",
+    "R",
+    "G",
+    "B",
+    "A",
+    "Texture",
+    "DrawInnerOutline",
+    "AlphaBlendedLines",
     "IsSelectable",
     "ObjectTooltipProviderComponent",
     "FogOfWarComponent",
@@ -340,7 +358,20 @@ GROUND_AURAS = {
     "Region_Water_00": "Muddy_Terrain_Region_Aura_Effect_Generator",
 }
 EXTERNAL = {
-    GENERATOR: " ".join(set(GROUND_AURAS.values())),
+    GENERATOR: " ".join(
+        sorted(
+            {
+                *GROUND_AURAS.values(),
+                "Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator",
+                "Universal_Weather_Sight_Reduction_Effect_Generator",
+                "American_Tank_Morale_Bonus_Effect_Generator",
+                "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator",
+                "British_Tank_Morale_Bonus_Effect_Generator",
+                "French_Tank_Morale_Bonus_Effect_Generator",
+                "German_Tank_Morale_Bonus_Effect_Generator",
+            }
+        )
+    ),
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "TECH_NODE_Recruitment_Drive_1 CORPS_British_Base CORPS_French_Base CORPS_German_Base "
     "Strategic_Region_35 Strategic_Region_61 "
@@ -358,11 +389,30 @@ EXTERNAL = {
     "COMPANY_Infantry_Canadian_Raider COMPANY_Infantry_French_Flamethrower COMPANY_Infantry_French_Raider "
     "COMPANY_Infantry_German_Grenadier COMPANY_Infantry_German_Stormtrooper COMPANY_Infantry_Indian "
     "COMPANY_Infantry_Indian_Raider "
+    "Unit_VEH_Tank_American_FT_00 Unit_VEH_Tank_American_FT_01 Unit_VEH_Tank_British_MkI_00 "
+    "Unit_VEH_Tank_British_MkI_01 Unit_VEH_Tank_French_FT_00 Unit_VEH_Tank_French_FT_01 "
+    "Unit_VEH_Tank_French_Heavy_00 Unit_VEH_Tank_German_Captured_MkIV_01 "
+    "Unit_VEH_Tank_German_FlakpanzerA7V_00 Tank_British_MkIV_Cannon_Attack_Ability "
+    "Tank_British_MkI_Cannon_Attack_Ability Tank_FrenchFT_Attack_Ability "
+    "Tank_French_Heavy_Tank_Cannon_Attack_Ability "
+    "Structure_AmmoDump_British_Brush_Proxy "
+    "Structure_AmmoDump_German Structure_AmmoDump_German_Brush_Proxy Trench_Spur_AmmoDump_German "
+    "Trench_Spur_AmmoDump_German_01 Trench_Spur_AmmoDump_German_02 Trench_Spur_AmmoDump_German_03 "
+    "Trench_Spur_AmmoDump_German_04 Trench_Spur_AmmoDump_German_05 "
+    "Turret_AntiAir_British_Brush_Proxy Turret_AntiAir_American_Brush_Proxy Turret_AntiAir_French_Brush_Proxy "
+    "Turret_AntiAir_German_Brush_Proxy "
+    "AA_Turret_Attack_Ability German_AA_Nest_Attack_Ability "
+    "Turret_Mortar_Concrete_Allies Turret_Mortar_Concrete_American Turret_Mortar_Concrete_Australian "
+    "Turret_Mortar_Concrete_Belgian Turret_Mortar_Concrete_Canadian Turret_Mortar_Concrete_French "
+    "Turret_Mortar_Concrete_Indian Turret_Mortar_Concrete_German Turret_Mortar_Concrete_German_Brush_Proxy "
+    "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
+    "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
+    "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
-    STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
-    "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth",
+    STATE: "Insignificant Structure DamageInvulnerable NotTargetable AirPatrolCompany Veteran",
+    "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth AreaOfEffectValue1",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance "
@@ -384,6 +434,7 @@ PROJECT_NETWORK_ATTRS = {
     ("Instance", "Instance", "RegionEffectGenerators"): "server",
     ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
     ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
+    ("ObjectTypeClass", "SelectComponent", "SelectedAbilityFiringArcs"): "client",
 }
 SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")
 PROJECT_SKIRMISH_BASES = frozenset({"base_simplerts_skirmish_instance", "base_simplerts_instance"})
@@ -574,6 +625,7 @@ def attributes(node, path, parent):
         "PlayList",
         "LoadingScreenHintTextIDs",
         "InspirationalQuoteImages",
+        "SelectedAbilityFiringArcs",
     }:
         allowed.add("overwrite")
     if parent is None and node.tag != "AIPersonalityTypeClass":
