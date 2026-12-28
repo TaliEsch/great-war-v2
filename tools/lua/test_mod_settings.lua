@@ -552,13 +552,15 @@ local function verify_look_support(graphics, caps)
         check(ModStore.current_look() == nil, 'hide incompatible renderer: ' .. k)
         caps[k] = orig
     end
+    local lost = false
     graphics.Get_Colour_Look = function()
+        if lost then
+            error('renderer lost')
+        end
         return 'experimental'
     end
     check(ModStore.current_look() == nil, 'unknown look is not Warm')
-    graphics.Get_Colour_Look = function()
-        error('renderer lost')
-    end
+    lost = true
     check(ModStore.current_look() == nil, 'bridge errors do not break settings')
     graphics.Get_Colour_Look = read
 end

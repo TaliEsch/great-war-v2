@@ -165,7 +165,7 @@ end
 function M.current_look()
     local bridge = get_bridge()
     local g = bridge and bridge.Graphics
-    if not supported_looks(g) then
+    if not g or not supported_looks(g) then
         return nil
     end
     local ok, value = pcall(g.Get_Colour_Look)
