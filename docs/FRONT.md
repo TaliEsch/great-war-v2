@@ -21,13 +21,18 @@ At four stars all four towns use an original battlefield. The approach is fixed 
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardécourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
-In five more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+In eight more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 
 - **Compiègne (three stars):** follow the mill stream out of Dives. Use the tracks through Thiescourt forest to reach Ridge 171.
 - **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
 - **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
 - **Hazebrouck (three):** start in Wulvergem, cross the saddle between Kemmelberg and Monteberg or go the long way round through Kemmel. Beyond the ridge, the road leads to Loker.
+- **Châtillon-sur-Marne (two):** take the open climb to the Signal or use the spurs above Jonquery. At one star, the roads drop into the Cuisles hollow.
+- **Châlons-sur-Marne (two):** push through Hurlus towards the open chalk downs by the Roman road.
+- **Arras (two):** climb the steep face of Vimy Ridge from Petit Vimy. Take the command post beyond the crest to fight on the longer slopes towards the Béthune road.
+
+The Allies advance from the bottom at **Lille** and **Vouziers**. At Lille, choose between the houses at Fauquissart and the Delval crossing. The next field leads to Fromelles. At Vouziers, climb the bare spur above Marvaux or take the Bouillon bridge. At one star look for the two woods on the right as you approach Monthois.
 
 At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
 

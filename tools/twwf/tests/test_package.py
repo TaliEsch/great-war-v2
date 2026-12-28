@@ -382,11 +382,14 @@ class CombinedTrialTest(DailyPair):
     def _assert_headings(self, files):
         # Match both roles, all depths and every language slot, including aliases.
         sites = {
+            15: ["Châtillon-sur-Marne: Signal", "Châtillon-sur-Marne: Hollow"],
             16: ["Château-Thierry", "Château-Thierry: Monthiers", "Château-Thierry: Givry", "Château-Thierry: Belleau"],
             24: ["Compiègne: Dives", "Compiègne: Thiescourt", "Compiègne: Ridge 171"],
             32: [None, None, None, "Thionville: Grémilly"],
             40: ["Péronne", "Péronne: Hardécourt", "Péronne: Maurepas", "Péronne: Combles"],
+            41: [None, "Arras: Béthune road"],
             91: [None, "Meaux: Étrépilly"],
+            104: ["Châlons-sur-Marne: Hurlus", "Châlons-sur-Marne: Roman Rd"],
             105: ["Labuissière: Loos", "Labuissière: Crassier"],
         }
         expected = {
@@ -608,10 +611,14 @@ class CombinedTrialTest(DailyPair):
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
+            "arras": [2, 2],
+            "chalonsenchampagne": [2, 2],
             "chateauthierry": [0, 2, 3, 2],
+            "chatillonsurmarne": [2, 2],
             "compiegne": [3, 2, 3],
             "hazebrouck": [3, 2, 2],
             "labuissiere": [3, 2],
+            "lille": [2, 2],
             "longwy": [2, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
@@ -622,6 +629,7 @@ class CombinedTrialTest(DailyPair):
             "thionville": [0, 0, 0, 2],
             "verdun": [3, 2, 3, 2],
             "villersbretonneux": [3, 2, 3],
+            "vouziers": [2, 2],
         }
         cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
         parents = {
@@ -649,7 +657,9 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
             slug = {
+                "chalonsenchampagne": "CHALONS_EN_CHAMPAGNE",
                 "chateauthierry": "CHATEAU_THIERRY",
+                "chatillonsurmarne": "CHATILLON_SUR_MARNE",
                 "saintemenehould": "SAINTE_MENEHOULD",
                 "villersbretonneux": "VILLERS_BRETONNEUX",
             }.get(city, city.upper())
@@ -662,6 +672,9 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(len(starts), count)
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
             north = city in {
+                "arras",
+                "chalonsenchampagne",
+                "chatillonsurmarne",
                 "chateauthierry",
                 "meaux",
                 "soissons",
