@@ -32,14 +32,23 @@ cells of clearance, all eight approaches, both HQs, the four flags and
 all three crossings connect without using the strip to pass a bend.
 Repeat the route check on the finished ground.
 
+## Keeping the forest on both sides of the join
+
+First leave the Oise meadows and the Les Cloyes clearing open. Take out
+the water, roads, rides, reserve approaches and room for the works before
+choosing the stands. Prefer ground well inside a stand to isolated patches
+on the edge. Keep loose trees between the blocks, not across the rides.
+Use one woodland mask across the join. The percentages below describe
+that survey, not the final movement mask after construction.
+
 ## Paper measurements
 
 683 × 776 playable cells at four metres. Advance 560 rows (22,400 units) north on screen. Carry 216 playable rows. Distances below are centre to centre in game units. Cell counts exclude edge strips, blocking woodland, closed water and survey slopes above 0.154.
 
 | Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
 |---|---:|---:|---:|---:|
-| D0 · The Oise meadows | 24,172 | 6,102 | 172,335 / 162,817 | 5.84% / 2.48% |
-| D1 · The Ourscamps rides | 23,129 | 6,845 | 170,621 / 168,798 | 5.57% / 2.31% |
+| D0 · The Oise meadows | 24,172 | 6,102 | 157,712 / 159,611 | 11.50% / 6.70% |
+| D1 · The Ourscamps rides | 23,129 | 6,845 | 162,326 / 162,326 | 11.50% / 7.90% |
 
 D0 → D1: the captured HQ moves from (-1,420, 11,620) to (-1,420, -10,780). Shared centrelines: 5 roads.
 

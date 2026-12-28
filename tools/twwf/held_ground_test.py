@@ -6,12 +6,15 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from tools.runner import save_identity
 from tools.twwf import game_data, march, pilot, player_front, player_mod_settings
 from tools.twwf import package as pkg
 
 GUIDE = "docs/tests/held-ground.md"
 LEAF = "V2_VERDUN_D1_BOIS_DES_CAURES_1916"
 HELPER = "V2_TESTHeldGround.lua"
+CONTINUE = "P233-D-HG-VERDUN"
+CAPTURE = "V2-TEST-held-ground-b4f386f442fd.zip"
 
 
 def payload(rev, pair, order, art):
@@ -55,19 +58,41 @@ def _player_subset(files):
     return {k: v for k, v in rest.items() if k.endswith(".lua")}
 
 
-def _exercise(root, stock, pair):
-    """Validate XML, unmodified player Lua/adapters, and the Battle-1/Battle-2 TEST wrapper."""
+def _exercise(root, stock, pair, *, continuation=False):
+    """Validate XML and the extracted campaign. Only setup has a wrapper."""
     files = pkg.readback(root)
     game_data.check_xml(root, stock)
-    code = _player_subset(files)
+    if continuation:
+        code = {k: v for k, v in files.items() if k not in {pkg.META, pkg.ART}}
+        player_front.check_player(code)
+        code = {k: v for k, v in code.items() if k.endswith(".lua")}
+    else:
+        code = _player_subset(files)
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="hg-test-") as tmp:
         campaign = Path(tmp) / "campaign"
         pkg.stage(campaign, {k: v for k, v in code.items() if k not in pair})
         game_data.check_lua(campaign, stock, pkg.WORK / "web/manual.txt")
-    replay(root, stock)
+    if continuation:
+        player_front.replay(root, stock)
+    else:
+        replay(root, stock)
 
 
-def build(art=None):
+def _continuation(rev, pair, order, art):
+    """No setup hook or replacement binding. Only the two manager files differ."""
+    files = player_front.assemble(rev, pair, order, art)
+    pkg._test_identity(
+        files,
+        "held-ground",
+        "Return to Verdun on the saved orders. Ordinary campaign rules. No setup or free works.",
+        "HELD GROUND",
+        "RETURN   /   VERDUN 1916",
+    )
+    save_identity.verify(CONTINUE, files[pkg.META], CAPTURE)
+    return files
+
+
+def build(art=None, *, continuation=False):
     """Seal V2-TEST-held-ground-<rev>.zip from one clean commit. No install or launch."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
@@ -75,6 +100,9 @@ def build(art=None):
     stock = player_front.checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
     placeholder = art if art is not None else pkg.manager_jpeg(pkg.manager_frame()[0])
-    files = payload(rev, pair, pkg.original(pkg.ORDER_PIN), placeholder)
+    assemble = _continuation if continuation else payload
+    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), placeholder)
     out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-    return pkg._test_archive(rev, out, files, "held-ground", lambda root: _exercise(root, stock, pair))
+    return pkg._test_archive(
+        rev, out, files, "held-ground", lambda root: _exercise(root, stock, pair, continuation=continuation)
+    )

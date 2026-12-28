@@ -206,6 +206,7 @@ STRUCTURE = {
     "StrategicPurchaseSupplyCostResources",
     "StrategicPurchaseCarePackageCostResources",
     "StrategicPurchaseCarePackageBonusCorpsMovements",
+    "TacticalSkirmishMPStartingPlayerStates",
     "ProgressiveCampaignDifficultyInfo",
     "SkirmishDifficultyInfo",
     "HistoricDifficultyInfo",
@@ -391,6 +392,7 @@ EXTERNAL = {
                 "British_Tank_Morale_Bonus_Effect_Generator",
                 "French_Tank_Morale_Bonus_Effect_Generator",
                 "German_Tank_Morale_Bonus_Effect_Generator",
+                "TranspExplosives_3_Grenade_Range_Bonus_Effect_Generator",
             }
         )
     ),
@@ -429,6 +431,7 @@ EXTERNAL = {
     "Turret_Mortar_Concrete_Indian Turret_Mortar_Concrete_German Turret_Mortar_Concrete_German_Brush_Proxy "
     "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
     "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
+    "COMPANY_Infantry_Legion_Elite "
     "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
@@ -650,6 +653,7 @@ def attributes(node, path, parent):
         "FactionCorpsTypesSpawned",
         "StrategicPurchaseCarePackageCostResources",
         "StrategicPurchaseCarePackageBonusCorpsMovements",
+        "TacticalSkirmishMPStartingPlayerStates",
         "Objectives",
         "FactionRewards",
         "UpgradesIntoList",

@@ -13,6 +13,7 @@ from tools.twwf import (
     breach,
     game_data,
     held_ground_test,
+    legion_sappers_test,
     scars_look_test,
     trench_shock_test,
 )
@@ -23,7 +24,9 @@ from tools.twwf import (
 _MODULE_BUILDERS = {
     "ai-cheats": ai_cheats.build,
     "held-ground": held_ground_test.build,
+    "hg-return": partial(held_ground_test.build, continuation=True),
     "hg-grid": bellicourt_grid_test.build,
+    "sappers": legion_sappers_test.build,
     "scars-look": scars_look_test.build,
     "trench-shock": trench_shock_test.build,
 }
@@ -352,7 +355,9 @@ if __name__ == "__main__":
             "modsettings",
             "ai-cheats",
             "held-ground",
+            "hg-return",
             "hg-grid",
+            "sappers",
             "scars-look",
             "trench-shock",
             "entry",

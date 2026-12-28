@@ -3278,6 +3278,7 @@ def _test_archive(rev, out, files, name, validate):
         "ai-cheats": "docs/tests/ai-cheats.md",
         "held-ground": "docs/tests/held-ground.md",
         "hg-grid": "docs/tests/held-ground.md",
+        "sappers": "docs/tests/sappers.md",
         "scars-look": "docs/tests/scars-look.md",
         "trench-shock": "docs/tests/trench-shock.md",
         "breach": "docs/tests/breach.md",
