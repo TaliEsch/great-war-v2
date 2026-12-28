@@ -70,19 +70,19 @@
   "hqs": {
     "S": {
       "xy": [
-        -4800,
-        -11980
+        -4780,
+        -11580
       ],
       "reason": "The shoulder above Domfaing gives arriving columns a dry start on the village side of the river.",
-      "elevation_m": 388.66
+      "elevation_m": 386.99
     },
     "N": {
       "xy": [
-        -2480,
-        12260
+        -1420,
+        11620
       ],
       "reason": "The crest screens the French approach to the Pointhaie fork and gives the next advance a foothold above the valley.",
-      "elevation_m": 544.49
+      "elevation_m": 535.94
     }
   },
   "flags": {
@@ -283,7 +283,7 @@
   "woods_and_water_summary": {
     "real_etatmajor_woodland_pct": 31.86,
     "kept_blocking_wood_pct": 5.91,
-    "open_trees_pct": 2.61,
+    "open_trees_pct": 2.39,
     "note": "Living woodland selected once across all three fields. The Mortagne alone blocks movement outside its two crossings."
   },
   "roads": [

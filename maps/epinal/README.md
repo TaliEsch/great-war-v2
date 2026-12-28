@@ -12,31 +12,37 @@ Use [the field recipe](../production.md#surveyed-french-valleys), the continuous
 
 | Layout | Places | HQs S → N, m NGF | Local rise S / N, m | HQ span | Nearest flag | Buildable S/N |
 |---|---|---:|---:|---:|---:|---:|
-| [D0](epinal-d0.json) | [Village streets](d0-places.json) | 388.66 → 544.49 | 6.11 / 4.66 | 24,351 | S–A 5,617 | 1.077 |
-| [D1](epinal-d1.json) | [Valley forks](d1-places.json) | 544.49 → 487.76 | 4.66 / 4.54 | 22,597 | S–A 5,823 | 1.029 |
-| [D2](epinal-d2.json) | [Farm clearing](d2-places.json) | 487.76 → 403.50 | 4.54 / 4.04 | 22,945 | N–Z 5,998 | 1.019 |
+| [D0](epinal-d0.json) | [Village streets](d0-places.json) | 386.99 → 535.94 | 9.06 / 22.92 | 23,442 | S–A 5,236 | 1.077 |
+| [D1](epinal-d1.json) | [Valley forks](d1-places.json) | 535.94 → 488.76 | 22.92 / 6.01 | 22,727 | N–Y 6,108 | 1.029 |
+| [D2](epinal-d2.json) | [Farm clearing](d2-places.json) | 488.76 → 402.57 | 6.01 / 4.78 | 23,386 | N–Z 6,150 | 1.019 |
 
 Rise is the height range in an 800-unit square centred on the HQ. IGN RGE ALTI gives playing ranges of 359.95–550.66, 384.52–568.48 and 374.02–560.90 m. Estimate Z as `95 + 2.5 × (metres − 366.42)` for all three, about 79 at the lowest Mortagne reach and 600 at the D1 high point. Do not apply the survey's 1.6. Confirm the datum and slopes on generated ground.
 
-**D2 C verified on paper.** Moving C four cells west to (9120, −4300) leaves 3,320 units to the east edge. At 398.69 m it clears S/N by 8,967/15,841 units and dense wood by 3,151. The nearest water and road edges are 1,849 and 2,105 units away. All 16 sites and arrivals connect via either flank on the unchanged masks. Bank B’s last firing cell ends exactly at the new B/C split (x=5340); C’s first cell centre is at x=6080. Both reserves are tree-free and six cells from water.
+**D2 C verified on paper.** Moving C four cells west to (9120, −4300) leaves 3,320 units to the east edge. At 398.69 m it clears S/N by 9,321/15,920 units and dense wood by 3,151. The nearest water and road edges are 1,849 and 2,105 units away. Before the HQ adjustment, all 16 sites and arrivals connected via either flank on the dry screen. Bank B’s last firing cell ends exactly at the new B/C split (x=5340); C’s first cell centre is at x=6080. Both reserves are tree-free and six cells from water.
 
 ## Invariants · [eleven paper checks](../../docs/designs/map-layout.md#checklist-before-the-map-editor)
 
-1. **Capture.** At both joins move 560 rows: `[591:807]` becomes `[31:247]`. Sampled relief and all four paper masks agree. Inherit N as S at (−2480, −10140), then (2680, −10540). Check every generated layer in both directions.
+1. **Capture.** At both joins move 560 rows: `[591:807]` becomes `[31:247]`. Sampled relief and all four paper masks agree. Inherit N as S at (−1420, −10780), then (2420, −10780). Check every generated layer in both directions.
 2. **Relief.** One Lambert-93 frame, 4 m cells, 40 units per cell, centres −6400 / 16000 / 38400. No independent levelling. Check for a new ridge at each cut after grading.
 3. **Period.** IGN Carte d’État-major 1820–1866 and RGE ALTI, © IGN, Licence Ouverte 2.0. Both cover all three frames. OpenStreetMap contributors (ODbL) supply modern exclusions and an outlet cross-check only. Omit later works, basins, tower and roundabout. Track names are descriptive; alignments through hatching and the mill channels are approximate.
 4. **Roads.** At y=15520 → −6880, R02 crosses twice at x=−7216 and −6235 and R03 at −7909.47, all width 240. At the second cut R24 turns back across x=3260 and 4128, width 120. Keep the fork turns at R08/R13, R10/R11, R14/R15, R18/R19 and R25/R26. Round the R08 approach to R11 and the R23 shoulder in the common smoothing pass, then check the finished curves.
 5. **Ends.** Clip the full lines at the outer rim, not the capture seam. D0 R16/R18 carry the junction with R03 outside play. D1 R01/R04 continue to the south rim; R24 enters and returns through the north rim. D2 R16 is only the far corner of the valley road. Do not add a spur to make a clipped line look longer.
 6. **Forks.** R01 keeps the Brouvelieures loop R04/R05 and the R06, R09 and R10 branches. R08 and R13 meet above Domfaing. R03, R16 and R18 meet at the valley entrance. The two through rides R24/R25 and R27 share one five-arm knot at (−5800, 1620); R29 leaves R25 farther uphill. Follow the black ride marks, not the red district boundary. The exact ride junction is a reconstruction, not a claim that all modern tracks existed.
 7. **Wear.** No baked battle damage or seasonal variant. Keep living woods, roads, water and sites fixed. Only local banks and light pits where justified; compare finished ground separately.
-8. **Access.** Four arrivals per side on the reserve; flank entries are at least 900 units behind their own front. Front gap 5,760. The dry screen excludes dense wood, Pit and slopes ≥0.154, uses a five-cell obstacle clearance and allows wet beds only at road approaches. Restricting midfield to either flank in turn left each entrance and site connected on paper. D1 A has 738 units to the road, 1,176 to water and 1,166 to dense wood. The captured D1 HQ has 2,666 to the Pointhaie road. Recheck crossings and vehicles on the finished mesh.
+8. **Access.** Four arrivals per side on the reserve; flank entries are at least 900 units behind their own front. Front gap 5,760. The dry screen excludes dense wood, Pit and slopes ≥0.154, uses a five-cell obstacle clearance and allows wet beds only at road approaches. The original flank screen allowed detours; see the stricter check below. D1 A has 738 units to the road, 1,176 to water and 1,166 to dense wood. The captured D1 HQ has 2,809 to the Pointhaie road. Recheck crossings and vehicles on the finished mesh.
 9. **Works.** Each `firing_banks` coordinate reserves one horizontal Basic in its numbered sector. Both halves fit the tree-free ±46 by ±22 cells inclusive; the nearest wet bed is over five cells outside a reserve. Check whole firing and communication trenches and HQs after generation. Never carry wire or emplacements.
 10. **Overlay.** Reviewed the period road and water sheets, paired strips and approach plots. The farm east of the R26/R27 fork is not evidence for a village on the ridge. Review scenery, roads, minimaps and the stock comparison after generation.
 11. **Water.** The Arentèle (80) and Pointhaie feeder (40) cross the first cut at x=−7766.67 and −11855. No channel crosses the second playable cut. The forest meadow begins beyond it; the Arentèle clips only the outer eastern rim. Check the last two off-play Arentèle points against the graded valley: raw relief rises there. Spring coordinates are estimates from wet meadows and descending ground, not mapped outlets. Near D2 Z only the short lower hollow is retained; the later stream confirms the eastern outlet, not a historical spring head.
 
+## Command grid and approaches
+
+**HQ access.** The original horizontal centres were off the stock connector grid. D0 starts at (−4780, −11580). Its north HQ at (−1420, 11620) keeps opposing approaches both before and after capture, unlike the closer crest candidates. D1 and D2 end at (2420, 11620) and (9140, 11620). Each transfer subtracts exactly 22,400. All six 49-cell horizontal spans clear the paper obstacles. Removing 1,064 open-tree cells once around the first shared HQ leaves dense wood, water, flags and firing banks unchanged. D0 and D1 floor figures below are pre-clearance upper bounds.
+
+**Flag access remains open.** On raw masks the advance-only screen found a tank lane and an opposing infantry lane to midfield for every HQ, but no such pair for D0 Y, D1 Y or D2 A, B, X and Y. That screen forbids backtracking and is not the production defence check. Measure those lanes on generated ground before deciding whether any change is needed.
+
 ## Crossings and woods
 
-Only the 120-unit Mortagne blocks movement. Leave 720 units clear at R10 (9840, −7660) and 640 at R11 (9480, −9380). The first dry generation put one Pit cell on R10 at (10120, −7500), 322.49 units from the crossing centre, just outside the original 320-unit radius. The extra cell on each side extends that radius to 360. Recheck the rendered road against Pit after regeneration.
+Only the 120-unit Mortagne blocks movement. Leave 720 units clear at R10 (9840, −7660) and 640 at R11 (9480, −9380). The first dry generation put one Pit cell on R10 at (10120, −7500), 322.49 units from the crossing centre, just outside the original 320-unit radius. The extra cell on each side extended that radius to 360 and cleared the conflict on regeneration.
 
 R10 crosses the Domfaing brook and the 60-unit mill leat separately before the river; R11 crosses river and leat separately. Keep R06 over the Faing hollow, R08 over the brook and southern split, and R09 over the branch mouth dry. Check the valley road, R03 bridge, R17–R22 meadow crossings and both approaches to each deck after smoothing. Open water is not a Pit.
 
@@ -44,8 +50,8 @@ Corrected period forest, selected once on the full corridor. Keep Bois de Foucho
 
 | Field | Real | Blocking | Open | Combined canopy | With floor |
 |---|---:|---:|---:|---:|---:|
-| D0 | 31.86 (17.07) | 5.91 (5.07) | 2.61 (0.68) | 8.52 (5.74) | 11.47 (8.17) |
-| D1 | 80.57 (69.53) | 12.26 (15.03) | 8.06 (6.87) | 20.32 (21.91) | 25.83 (26.97) |
+| D0 | 31.86 (17.07) | 5.91 (5.07) | 2.39 (0.68) | 8.30 (5.74) | ≤11.47 (8.17) |
+| D1 | 80.57 (69.53) | 12.26 (15.03) | 7.84 (6.87) | 20.10 (21.91) | ≤25.83 (26.97) |
 | D2 | 79.49 (77.06) | 10.28 (13.62) | 8.24 (10.71) | 18.52 (24.33) | 23.90 (31.03) |
 
 ## Side effects

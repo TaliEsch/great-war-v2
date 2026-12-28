@@ -70,19 +70,19 @@
   "hqs": {
     "S": {
       "xy": [
-        -2480,
-        -10140
+        -1420,
+        -10780
       ],
       "reason": "Captured crest above Pointhaie. The road below it leads around the steep face to the bridge.",
-      "elevation_m": 544.49
+      "elevation_m": 535.94
     },
     "N": {
       "xy": [
-        2680,
-        11860
+        2420,
+        11620
       ],
       "reason": "The shelf behind the upper ride gives the French a covered return to either valley shoulder.",
-      "elevation_m": 487.76
+      "elevation_m": 488.76
     }
   },
   "flags": {
@@ -259,7 +259,7 @@
   "woods_and_water_summary": {
     "real_etatmajor_woodland_pct": 80.57,
     "kept_blocking_wood_pct": 12.26,
-    "open_trees_pct": 8.06,
+    "open_trees_pct": 7.84,
     "note": "Living woodland selected once across all three fields. The Mortagne alone blocks movement outside its two crossings."
   },
   "roads": [

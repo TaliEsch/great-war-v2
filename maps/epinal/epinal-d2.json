@@ -70,19 +70,19 @@
   "hqs": {
     "S": {
       "xy": [
-        2680,
-        -10540
+        2420,
+        -10780
       ],
       "reason": "Captured shelf above the lower forest ride, with a dry approach to the western heights.",
-      "elevation_m": 487.76
+      "elevation_m": 488.76
     },
     "N": {
       "xy": [
-        8920,
-        11540
+        9140,
+        11620
       ],
       "reason": "The lower clearing lets the French come up the eastern side without crossing the wooded crown.",
-      "elevation_m": 403.50
+      "elevation_m": 402.57
     }
   },
   "flags": {
