@@ -140,6 +140,18 @@ local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
     if not vstate.before_bound then
         vstate.before_bound = true
         Server.on_before_dispatch(function(msg)
+            if mode == 'strategic' and msg == 'V2_STAR_RECOVERY_REQ' then
+                local ok_p, ai_player = pcall(get_ai_player)
+                if
+                    ok_p
+                    and ai_player ~= nil
+                    and type(PGServer) == 'table'
+                    and type(PGServer.Send_AI_Function_Call) == 'function'
+                then
+                    pcall(PGServer.Send_AI_Function_Call, ai_player, 'V2_StarRecovery_Sync', '')
+                end
+                return
+            end
             ensure_spec_registered(vstate)
             if msg == 'MODSETTINGS_REQUEST_SYNC' then
                 M.sync_from_kv(mode, vstate)
