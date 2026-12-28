@@ -32,7 +32,8 @@ def synthetic():
     )
     base = (
         base.replace(
-            b"def check_stock_inventory(tree, expect_installed): require(not expect_installed and not any(tree.iterdir()))",
+            b"def check_stock_inventory(tree, expect_installed): "
+            b"require(not expect_installed and not any(tree.iterdir()))",
             b"""STOCK = {}
 def check_stock_inventory(game, expect_installed):
     reserved = {s.casefold() for s in (*SLOTS, *STOCK)}
@@ -48,7 +49,8 @@ def check_stock_inventory(game, expect_installed):
         )
         .replace(
             b"    if bridge_record(record, STEP4_LIBS) is not None:",
-            b"    check_stock_inventory(game, expect_installed=True)\n    if bridge_record(record, STEP4_LIBS) is not None:",
+            b"    check_stock_inventory(game, expect_installed=True)\n"
+            b"    if bridge_record(record, STEP4_LIBS) is not None:",
         )
         .replace(
             b"    if baseline:\n        bridge_check(STAGE_DIR, STEP4_LIBS, record)",

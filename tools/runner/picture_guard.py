@@ -104,7 +104,8 @@ def render(previous):
             if bridge_pin_sha""",
             ),
             (
-                '    require(check_stock_inventory(game, expect_installed=False) == record["stock"])\n    for rel, meta',
+                '    require(check_stock_inventory(game, expect_installed=False) == record["stock"])\n'
+                "    for rel, meta",
                 """    picture_pull(game, record)
     require(check_stock_inventory(game, expect_installed=False) == record["stock"])
     for rel, meta""",
