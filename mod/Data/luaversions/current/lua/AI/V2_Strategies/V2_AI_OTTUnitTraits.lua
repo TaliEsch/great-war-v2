@@ -2,7 +2,7 @@
 -- infantry reserve summing for Great War V2.
 -- Pure zero-top-level-require policy module: zero globals, zero OTT files/text copied,
 -- zero dependency on Over the Top. When Over the Top is absent, `is_ott_active()` returns
--- `false` and zero OTT trait rows are registered.
+-- `false` and zero OTT trait rows or reserve counters are registered.
 
 local M = {}
 
@@ -75,8 +75,75 @@ function M.is_ott_active(game, mod_company_data, cfg)
     return has_ott_mod_company(mod_company_data, c.company_keys)
 end
 
----Register Over the Top non-introspectable unit traits into `V2_AI_UnitTraits` ONLY when
----Over the Top is positively detected at runtime. No-op when OTT is absent.
+local function build_tracked_upper(tracked)
+    if type(tracked) ~= 'table' then
+        return nil
+    end
+    local out = {}
+    for k, v in pairs(tracked) do
+        if type(k) == 'string' then
+            out[string.upper(k)] = v
+        end
+    end
+    return out
+end
+
+local function is_extra_infantry_attr(obj_type, attr, tracked_upper)
+    if type(obj_type) ~= 'string' or type(attr) ~= 'string' or attr == '' then
+        return false
+    end
+    if string.upper(attr) == 'INFANTRYCOMPANYCOUNT' then
+        return false
+    end
+    local kind = tracked_upper and tracked_upper[string.upper(obj_type)] or nil
+    return kind == nil or kind == 'INFANTRY' or kind == 'INFANTRY_STORMTROOPER'
+end
+
+local function read_positive_int(game, player, attr)
+    local ok, val = pcall(game.Get_Object_Attribute_Value, player, attr)
+    if ok and is_positive_finite(val) then
+        return math.floor(val)
+    end
+    return 0
+end
+
+---Sum positive extra infantry company reserve attributes registered in `data.PlayerAttributes`
+---(e.g. OTT Weapons Companies or third-party infantry mods). Returns `0` in stock+V2 where
+---only `InfantryCompanyCount` is present. Case-insensitive on `ObjectsToTrack` and deduplicates
+---attribute names so aliased entries never double-count.
+---@param game table?
+---@param data table?
+---@return integer
+function M.count_extra_infantry_reserves(game, data)
+    if
+        type(game) ~= 'table'
+        or type(game.Get_Object_Attribute_Value) ~= 'function'
+        or type(data) ~= 'table'
+        or data.AIPlayer == nil
+        or type(data.PlayerAttributes) ~= 'table'
+    then
+        return 0
+    end
+    local tracked_upper = build_tracked_upper(data.ObjectsToTrack)
+    local seen_attrs = {}
+    local total = 0
+    for obj_type, attr in pairs(data.PlayerAttributes) do
+        if is_extra_infantry_attr(obj_type, attr, tracked_upper) then
+            local attr_key = string.upper(attr)
+            if not seen_attrs[attr_key] then
+                seen_attrs[attr_key] = true
+                total = total + read_positive_int(game, data.AIPlayer, attr)
+            end
+        end
+    end
+    return total
+end
+
+---Register Over the Top non-introspectable unit traits and extra infantry reserve counter into
+---`V2_AI_UnitTraits` ONLY when Over the Top is positively detected at runtime. No-op when OTT
+---is absent. Safe and idempotent across repeated startup hook invocations (`LoadGameplayData`
+---and `activate_mode`) because `M.count_extra_infantry_reserves` is registered by stable function
+---identity.
 ---@param traits_mod table?
 ---@param game table?
 ---@param mod_company_data table?
@@ -92,54 +159,10 @@ function M.register_if_active(traits_mod, game, mod_company_data, cfg)
     end
     local rows = type(c.ott_traits) == 'table' and c.ott_traits or {}
     local added = traits_mod.register_traits(rows)
+    if type(traits_mod.register_reserve_counter) == 'function' then
+        traits_mod.register_reserve_counter(M.count_extra_infantry_reserves)
+    end
     return true, type(added) == 'number' and added or 0
-end
-
-local function is_extra_infantry_attr(obj_type, attr, tracked)
-    if
-        type(obj_type) ~= 'string'
-        or type(attr) ~= 'string'
-        or attr == ''
-        or attr == 'InfantryCompanyCount'
-    then
-        return false
-    end
-    local kind = type(tracked) == 'table' and tracked[obj_type] or nil
-    return kind == nil or kind == 'INFANTRY' or kind == 'INFANTRY_STORMTROOPER'
-end
-
-local function read_positive_int(game, player, attr)
-    local ok, val = pcall(game.Get_Object_Attribute_Value, player, attr)
-    if ok and is_positive_finite(val) then
-        return math.floor(val)
-    end
-    return 0
-end
-
----Sum positive extra infantry company reserve attributes registered in `data.PlayerAttributes`
----(e.g. OTT Weapons Companies or third-party infantry mods). Returns `0` in stock+V2 where
----only `InfantryCompanyCount` is present.
----@param game table?
----@param data table?
----@return integer
-function M.count_extra_infantry_reserves(game, data)
-    if
-        type(game) ~= 'table'
-        or type(game.Get_Object_Attribute_Value) ~= 'function'
-        or type(data) ~= 'table'
-        or data.AIPlayer == nil
-        or type(data.PlayerAttributes) ~= 'table'
-    then
-        return 0
-    end
-    local tracked = type(data.ObjectsToTrack) == 'table' and data.ObjectsToTrack or nil
-    local total = 0
-    for obj_type, attr in pairs(data.PlayerAttributes) do
-        if is_extra_infantry_attr(obj_type, attr, tracked) then
-            total = total + read_positive_int(game, data.AIPlayer, attr)
-        end
-    end
-    return total
 end
 
 return M
