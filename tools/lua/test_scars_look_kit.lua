@@ -35,8 +35,8 @@ local function make_env(opts)
     end)
     env.MapData = cfg.no_sides and {}
         or {
-            SideAInfo = { PlayerRef = owner_ref },
-            SideBInfo = { PlayerRef = ai_ref },
+            SideAInfo = { PlayerRef = owner_ref, FactionRef = cfg.faction or 'Faction1' },
+            SideBInfo = { PlayerRef = ai_ref, FactionRef = cfg.ai_faction or 'Faction2' },
         }
     env.PGGame = {
         Get_Object_Type_Name = function(o)
@@ -114,11 +114,12 @@ local function test_scars_look_full_lifecycle()
     check(c.phase_calls() == 1, 'forwards stock phase handler once')
     drain_timers(c)
 
-    -- Deployment scene: 18 silent SpellObject decals + 19 Attachment props = 37 spawns.
+    -- Deployment scene (default Faction1 Allies WEST): 18 decals + 19 props centered at (-2800, 3400).
     check(#c.spawns == 37, 'stages exact 18 decals + 19 scene props in Deployment')
-    check(has_log(c.logs, 'SCARS LOOK deploy_scene decals=18/18 props=19/19 center=2800,3400'))
+    check(has_log(c.logs, 'SCARS LOOK deploy_scene decals=18/18 props=19/19 center=-2800,3400'))
     local corpses, live_trees = 0, 0
     for i = 1, #c.spawns do
+        check(c.spawns[i].x < 0, 'Faction1 showcase spawns on Allied WEST bank (x < 0)')
         local k = c.spawns[i].kind
         if k:find('Corpse_', 1, true) then
             corpses = corpses + 1
@@ -183,6 +184,17 @@ local function test_early_teardown_before_deploy_timer()
     check(#c.spawns == 0, 'early teardown prevents late deploy scene spawns')
 end
 
+local function test_central_east_bank_orientation()
+    local c = make_env({ faction = 'Faction2', ai_faction = 'Faction1' })
+    check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' }) == 'phase_ok')
+    drain_timers(c)
+    check(#c.spawns == 37, 'Central EAST stages exact 37 items')
+    check(has_log(c.logs, 'SCARS LOOK deploy_scene decals=18/18 props=19/19 center=2800,3400'))
+    for i = 1, #c.spawns do
+        check(c.spawns[i].x > 0, 'Faction2 showcase spawns on Central EAST bank (x > 0)')
+    end
+end
+
 local function test_scars_look_negative_guards()
     local cases = {
         { label = 'campaign', opts = { campaign = true }, stop = 'stop reason=mode' },
@@ -194,12 +206,17 @@ local function test_scars_look_negative_guards()
         local c = make_env(spec.opts)
         check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' }) == 'phase_ok')
         drain_timers(c)
+        check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }) == 'phase_ok')
+        drain_timers(c)
         check(#c.spawns == 0, spec.label .. ': zero spawns')
+        check(c.signals.ServerObjectCreationEvent == nil, spec.label .. ': never binds creation signal')
+        check(c.signals.ObjectKilled == nil, spec.label .. ': never binds killed signal')
         check(has_log(c.logs, spec.stop), spec.label .. ': logs ' .. spec.stop)
     end
 end
 
 test_scars_look_full_lifecycle()
+test_central_east_bank_orientation()
 test_early_teardown_before_deploy_timer()
 test_scars_look_negative_guards()
 print('test_scars_look_kit: PASS')

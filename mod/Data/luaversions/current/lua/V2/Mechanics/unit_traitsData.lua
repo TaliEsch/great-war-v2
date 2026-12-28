@@ -1,9 +1,9 @@
 -- Data tables for V2 unit capability introspection and stock non-introspectable traits.
--- Layer 1 (live engine state/attribute reads) always runs first in `unit_traits.lua`.
+-- Layer 1 (live engine state/attribute reads) always runs first in `AI/V2_Strategies/V2_AI_UnitTraits.lua`.
 -- This file holds ONLY traits that stock Lua APIs cannot read directly (passive XML
 -- EffectGenerators, tank cannon-vs-MG weapon roles, and documented feature toggles for A/B).
 -- Unknown modded units default safely from live engine reads; third-party mods can extend
--- this table at runtime via `unit_traits.register_traits(entries)` without editing core files.
+-- this table at runtime via `V2_RegisterUnitTraits(entries)` without editing core files.
 
 ---@class V2UnitTraitSpec
 ---@field role? 'infantry'|'tank'|'artillery'|'support'
