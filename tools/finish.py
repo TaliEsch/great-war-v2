@@ -15,6 +15,7 @@ from tools.twwf import (
     held_ground_test,
     legion_sappers_test,
     scars_look_test,
+    scars_stock_test,
 )
 from tools.twwf import (
     package as pkg,
@@ -27,6 +28,7 @@ _MODULE_BUILDERS = {
     "hg-grid": bellicourt_grid_test.build,
     "sappers": legion_sappers_test.build,
     "scars-look": scars_look_test.build,
+    "scars-stock": scars_stock_test.build,
 }
 
 
