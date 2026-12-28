@@ -157,31 +157,33 @@ inline bool load_header(const ClientHostApi& host, ClientGraphicsSpec& out) {
 }
 
 inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {
-    constexpr std::array<HookKeyNames, static_cast<std::size_t>(HookId::kCount)> kHookKeys = {{
-        {.rva = "h01_init_rva", .patch_len = "h01_init_patch_len", .prologue = "h01_init_prologue"},
-        {.rva = "h02_resize_rva", .patch_len = "h02_resize_patch_len", .prologue = "h02_resize_prologue"},
+    constexpr std::array<HookKeyNames, static_cast<std::size_t>(HookId::kCount)> kHookKeys = {
         {
-            .rva = "h03_begin_frame_rva",
-            .patch_len = "h03_begin_frame_patch_len",
-            .prologue = "h03_begin_frame_prologue",
+            {.rva = "h01_init_rva", .patch_len = "h01_init_patch_len", .prologue = "h01_init_prologue"},
+            {.rva = "h02_resize_rva", .patch_len = "h02_resize_patch_len", .prologue = "h02_resize_prologue"},
+            {
+                .rva = "h03_begin_frame_rva",
+                .patch_len = "h03_begin_frame_patch_len",
+                .prologue = "h03_begin_frame_prologue",
+            },
+            {
+                .rva = "h03b_end_frame_rva",
+                .patch_len = "h03b_end_frame_patch_len",
+                .prologue = "h03b_end_frame_prologue",
+            },
+            {
+                .rva = "h05_perframe_cb_rva",
+                .patch_len = "h05_perframe_cb_patch_len",
+                .prologue = "h05_perframe_cb_prologue",
+            },
+            {
+                .rva = "h07_apply_pso_rva",
+                .patch_len = "h07_apply_pso_patch_len",
+                .prologue = "h07_apply_pso_prologue",
+            },
+            {.rva = "h15_page_flip_rva", .patch_len = "h15_page_flip_patch_len", .prologue = "h15_page_flip_prologue"},
         },
-        {
-            .rva = "h03b_end_frame_rva",
-            .patch_len = "h03b_end_frame_patch_len",
-            .prologue = "h03b_end_frame_prologue",
-        },
-        {
-            .rva = "h05_perframe_cb_rva",
-            .patch_len = "h05_perframe_cb_patch_len",
-            .prologue = "h05_perframe_cb_prologue",
-        },
-        {
-            .rva = "h07_apply_pso_rva",
-            .patch_len = "h07_apply_pso_patch_len",
-            .prologue = "h07_apply_pso_prologue",
-        },
-        {.rva = "h15_page_flip_rva", .patch_len = "h15_page_flip_patch_len", .prologue = "h15_page_flip_prologue"},
-    }};
+    };
     for (std::size_t i = 0; i < kHookKeys.size(); ++i) {
         if (!read_hook_spec(host, kHookKeys[i], out.image_size, out.hooks[i])) {
             return false;

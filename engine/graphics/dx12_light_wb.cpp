@@ -108,8 +108,8 @@ bool neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float 
 
 float compute_mood_strength(const MoodParams& mood) {
     const float day_weight = smoothstep01(0.25F, 0.75F, mood.day_night[0]);
-    const int wet_mode = mood.wet[0] >= 0.0F ? static_cast<int>(mood.wet[0] + 0.5F) : 0;
-    const float weather_weight = (wet_mode == 1 || wet_mode == 2) ? 0.35F : 1.0F;
+    const bool wet_scene = mood.wet[0] >= 0.5F && mood.wet[0] < 2.5F;
+    const float weather_weight = wet_scene ? 0.35F : 1.0F;
     return day_weight * weather_weight;
 }
 
@@ -138,8 +138,8 @@ bool apply_daylight_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, floa
     return mutated;
 }
 
-bool apply_wet_override(unsigned char* cb_bytes, unsigned long off_wet, std::uint32_t wet_override,
-                        std::array<float, 4> wet) {
+bool apply_wet_override(unsigned char* cb_bytes, unsigned long off_wet, std::array<float, 4> wet,
+                        std::uint32_t wet_override) {
     if (wet_override < 1U || wet_override > 3U) {
         return false;
     }
@@ -182,7 +182,7 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
     if (cfg.enabled) {
         backup.mutated = apply_daylight_wb(cb_bytes, offs, compute_mood_strength(mood));
     }
-    if (has_wet && apply_wet_override(cb_bytes, offs.cb_wet_params, cfg.wet_override, mood.wet)) {
+    if (has_wet && apply_wet_override(cb_bytes, offs.cb_wet_params, mood.wet, cfg.wet_override)) {
         backup.mutated = true;
     }
     mark_dirty_if_valid(cb_bytes, offs.cb_dirty);
