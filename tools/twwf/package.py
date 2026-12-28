@@ -3279,6 +3279,7 @@ def _test_archive(rev, out, files, name, validate):
         "held-ground": "docs/tests/held-ground.md",
         "hg-grid": "docs/tests/held-ground.md",
         "scars-look": "docs/tests/scars-look.md",
+        "winter-fog": "docs/tests/winter-fog.md",
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 
