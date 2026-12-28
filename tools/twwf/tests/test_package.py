@@ -3712,7 +3712,14 @@ class BombersStockTest(unittest.TestCase):
                 b"</Instance></Instances>"
             )
             bellicourt[package.META] = (
-                b"<GreatWarMods><ModInfo><Name>V2</Name><Description>d</Description></ModInfo></GreatWarMods>"
+                b"<GreatWarMods><ModInfo>"
+                b"<Name>The Great War V2</Name>"
+                b"<Description>PRIVATE SMOKE ONLY. Bellicourt.</Description>"
+                b"<Author>V2 project</Author>"
+                b"<VersionHigh>0</VersionHigh>"
+                b"<VersionLow>4</VersionLow>"
+                b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
+                b"</ModInfo></GreatWarMods>"
             )
             bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
             files = bellicourt_grid_test.payload(rev, bellicourt)
