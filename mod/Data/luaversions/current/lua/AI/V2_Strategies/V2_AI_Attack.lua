@@ -803,24 +803,15 @@ local function append_attack_company(game, data, ref, seen, out, defense)
 end
 
 local function scan_player_company_fallback(game, data, seen, out, defense)
-    if
-        data.AIPlayer == nil
-        or type(game.Create_ObjectSet) ~= 'function'
-        or type(game.Collect_Player_Objects) ~= 'function'
-        or type(game.ObjectSet_Values) ~= 'function'
-    then
+    if type(defense) ~= 'table' or type(defense.for_each_player_object) ~= 'function' then
         return
     end
-    local ok_set, set = pcall(game.Create_ObjectSet)
-    if not (ok_set and set and pcall(game.Collect_Player_Objects, set, data.AIPlayer)) then
-        return
-    end
-    for ref in game.ObjectSet_Values(set) do
+    defense.for_each_player_object(game, data.AIPlayer, function(ref)
         local ok_cls, cls = pcall(game.Get_Object_Classification, ref)
         if ok_cls and cls == 'Company' then
             append_attack_company(game, data, ref, seen, out, defense)
         end
-    end
+    end)
 end
 
 ---Collect ready offensive ground companies (excluding airborne/support) and wave/HQ positions.
@@ -1828,18 +1819,6 @@ function M.collect_ground_context(game, data, forces, axis, bits, defense, wave_
     }
 end
 
----Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`
----(pulls back shattered infantry below `retreat_frac`, clears stock ControlArea trench-sitting
----behaviors, ungarrisons, engages role-matched spotted enemies, and orders `MoveToLocation`).
----@param ctx table
----@param companies table[]
----@param axis table
----@param min_wave integer
----@param max_wave integer
----@param visible_refs table[]?
----@param hq_pos table?
----@param retreat_frac number?
----@return integer, table<integer, boolean>, integer, integer
 local function is_company_garrisoned(game, ref)
     if type(game) ~= 'table' or type(game.Get_Trench_Occupied_By_Company) ~= 'function' then
         return false
@@ -2021,6 +2000,18 @@ local function partition_wave_forces(ctx, companies, visible_refs)
     return tanks, infantry
 end
 
+---Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`
+---(pulls back shattered infantry below `retreat_frac`, clears stock ControlArea trench-sitting
+---behaviors, ungarrisons, engages role-matched spotted enemies, and orders `MoveToLocation`).
+---@param ctx table
+---@param companies table[]
+---@param axis table
+---@param min_wave integer
+---@param max_wave integer
+---@param visible_refs table[]?
+---@param hq_pos table?
+---@param retreat_frac number?
+---@return integer, table<integer, boolean>, integer, integer
 function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs, hq_pos, retreat_frac)
     local sent_ids = {}
     if not valid_wave_inputs(ctx, companies, axis, min_wave) then

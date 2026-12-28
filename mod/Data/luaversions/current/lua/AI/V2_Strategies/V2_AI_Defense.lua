@@ -464,9 +464,14 @@ local function try_add_defensive_work(game, ref, anchors, hq_id, points, seen)
     end
 end
 
-local function append_player_defensive_works(game, data, anchors, hq_id, points, seen)
+---Iterate all objects currently owned by `ai_player` via `PGGame.Collect_Player_Objects`.
+---@param game table
+---@param ai_player any
+---@param fn fun(ref: any)
+function M.for_each_player_object(game, ai_player, fn)
     if
-        data.AIPlayer == nil
+        ai_player == nil
+        or type(fn) ~= 'function'
         or type(game.Create_ObjectSet) ~= 'function'
         or type(game.Collect_Player_Objects) ~= 'function'
         or type(game.ObjectSet_Values) ~= 'function'
@@ -474,12 +479,18 @@ local function append_player_defensive_works(game, data, anchors, hq_id, points,
         return
     end
     local ok_set, set = pcall(game.Create_ObjectSet)
-    if not ok_set or not set or not pcall(game.Collect_Player_Objects, set, data.AIPlayer) then
+    if not ok_set or not set or not pcall(game.Collect_Player_Objects, set, ai_player) then
         return
     end
     for ref in game.ObjectSet_Values(set) do
-        try_add_defensive_work(game, ref, anchors, hq_id, points, seen)
+        fn(ref)
     end
+end
+
+local function append_player_defensive_works(game, data, anchors, hq_id, points, seen)
+    M.for_each_player_object(game, data.AIPlayer, function(ref)
+        try_add_defensive_work(game, ref, anchors, hq_id, points, seen)
+    end)
 end
 
 local function collect_owned_line_points(game, data, trenches, hq_id)
@@ -907,47 +918,35 @@ local TRACKED_ROLES = {
     INFANTRY_STORMTROOPER = 'infantry',
 }
 
-local ROLE_PATTERNS = {
-    {
-        role = 'support',
-        needles = { 'BALLOON', 'AIRCRAFT', 'BOMBER', 'FIGHTER', 'RECON', 'SUPPLY', 'SUPPORT' },
-    },
-    { role = 'infantry', needles = { 'ANTITANK', 'ANTI_TANK' } },
-    {
-        role = 'tank',
-        needles = {
-            'TANK',
-            'ARMOR',
-            'VEHICLE',
-            'MK1',
-            'MK4',
-            'MK5',
-            'A7V',
-            'WHIPPET',
-            'FT17',
-            'FT_17',
-            'STCHAMOND',
-            'FLAKPANZER',
-            'STURMPANZER',
-        },
-    },
-    { role = 'artillery', needles = { 'ARTY', 'ARTILLERY', 'HOWITZER', 'FIELD_GUN', 'MORTAR', 'SIEGE' } },
-    {
-        role = 'infantry',
-        needles = {
-            'INF',
-            'PIONEER',
-            'JAEGER',
-            'STORM',
-            'RAIDER',
-            'GRENADIER',
-            'RIFLE',
-            'GUARD',
-            'CORPS',
-            'FLAME',
-        },
-    },
-}
+local function match_any_substr(haystack, needles)
+    for i = 1, #needles do
+        if string.find(haystack, needles[i], 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function fallback_role_from_name(upper)
+    if
+        match_any_substr(upper, { 'AIRCRAFT', 'BALLOON', 'BOMBER', 'FIGHTER', 'RECON', 'SUPPLY', 'SUPPORT' })
+    then
+        return 'support', true
+    end
+    if match_any_substr(upper, { 'ANTITANK', 'ANTI_TANK' }) then
+        return 'infantry', true
+    end
+    if match_any_substr(upper, { 'TANK', 'ARMOR', 'VEHICLE' }) then
+        return 'tank', true
+    end
+    if match_any_substr(upper, { 'ARTY', 'ARTILLERY', 'HOWITZER', 'MORTAR', 'SIEGE' }) then
+        return 'artillery', true
+    end
+    if match_any_substr(upper, { 'INF', 'FLAME', 'STORM', 'RAIDER', 'PIONEER' }) then
+        return 'infantry', true
+    end
+    return 'infantry', false
+end
 
 ---Assign a company role (`infantry`/`tank`/`artillery`/`support`) from engine category/name without
 ---relying on a closed stock name list; unknown mod/DLC types default to `infantry` with `known=false`.
@@ -968,16 +967,7 @@ function M.classify_company_role(game, data, ref, cache)
         if tracked ~= nil and TRACKED_ROLES[tracked] ~= nil then
             return TRACKED_ROLES[tracked], true
         end
-        local upper = string.upper(name)
-        for i = 1, #ROLE_PATTERNS do
-            local spec = ROLE_PATTERNS[i]
-            for j = 1, #spec.needles do
-                if string.find(upper, spec.needles[j], 1, true) then
-                    return spec.role, true
-                end
-            end
-        end
-        return 'infantry', false
+        return fallback_role_from_name(string.upper(name))
     end
     return 'infantry', true
 end

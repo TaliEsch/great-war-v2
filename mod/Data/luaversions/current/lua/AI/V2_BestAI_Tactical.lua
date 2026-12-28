@@ -441,16 +441,9 @@ local function select_persona()
     return HOST.Commander.get_persona(HOST.CommanderData, st and st.persona_id)
 end
 
-local function build_ctx()
-    local ctx = {
-        game = PGGame,
-        server = PGServer,
-        misc = Misc,
-        data = AIData,
-        spawn_attempted = false,
-        traits = HOST.UnitTraits,
-        trait_cache = HOST.trait_cache,
-    }
+local function attach_runtime_ctx(ctx)
+    ctx.traits = HOST.UnitTraits
+    ctx.trait_cache = HOST.trait_cache
     if type(HOST.witness) == 'table' and type(HOST.witness.trait_overrides) == 'table' then
         ctx.trait_overrides = HOST.witness.trait_overrides
     end
@@ -461,6 +454,16 @@ local function build_ctx()
         ctx.free_vision = true
     end
     return ctx
+end
+
+local function build_ctx()
+    return attach_runtime_ctx({
+        game = PGGame,
+        server = PGServer,
+        misc = Misc,
+        data = AIData,
+        spawn_attempted = false,
+    })
 end
 
 local function is_live_battle()
@@ -1577,7 +1580,7 @@ local function apply_defense_decision(ctx, s, st, target_obj, tx, ty, rear)
 end
 
 local function build_attack_ctx(s)
-    local ctx = {
+    return attach_runtime_ctx({
         game = PGGame,
         server = PGServer,
         misc = Misc,
@@ -1589,19 +1592,7 @@ local function build_attack_ctx(s)
         scouted_ids = s.scouted_ids,
         suppressed_ids = s.suppressed_ids,
         failed_fire_ids = s.failed_fire_ids,
-        traits = HOST.UnitTraits,
-        trait_cache = HOST.trait_cache,
-    }
-    if type(HOST.witness) == 'table' and type(HOST.witness.trait_overrides) == 'table' then
-        ctx.trait_overrides = HOST.witness.trait_overrides
-    end
-    if type(HOST.witness) == 'table' and type(HOST.witness.trait_stats) == 'table' then
-        ctx.trait_stats = HOST.witness.trait_stats
-    end
-    if HOST.cheats.free_vision == true then
-        ctx.free_vision = true
-    end
-    return ctx
+    })
 end
 
 local function combine_wave_units(forces)
