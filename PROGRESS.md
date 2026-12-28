@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
-28 Dec · **[River and Fields](docs/tests/scars-look-stock.md), P240b · stock ground at normal height.** Before firing, Claude identified torn and clean ground, stripped trunks and live trees in one view. No close view. After one Precision Barrage, the new marks were still sharp about 148 seconds later by wall time. The battle clock stopped at 18:53 and the line broke before the 180-second check. Both copies returned to stock. No evidence of wear across battles.
+28 Dec · **[River and Fields](docs/tests/scars-look-stock.md), P240b · stock ground at normal height.** Before firing, Claude identified torn and clean ground, stripped trunks and live trees in one view. No close view. After one Precision Barrage, the new marks were still sharp about 141 seconds after the last shell by wall time. The contested-point clock held at 18:53 and the line broke before the 180-second check. Both copies returned to stock. No evidence of wear across battles.
 
 28 Dec · **[Legion Sappers](docs/tests/sappers.md), P242a · upgrade reached the Legion.** On Ridgeline the Legion company deployed alone. The server recorded the grenade range upgrade on 75 targets just after its 75 soldiers appeared. The French control followed three seconds later. OTT and Gemini traced both events. Claude accepted the missing upgrade fix. The stock rule adds 450. We saw no throw and did not measure distance. Both copies returned to stock. No second visit.
 
