@@ -14,7 +14,7 @@ from tools.twwf.tests import test_bridge_baseline as baseline
 from tools.twwf.tests import test_bridge_guard as host
 from tools.twwf.tests import test_module_guard as menu
 
-RUN = "P243a"
+RUN = "P243b"
 GRAPHICS = "client_graphics.spec"
 LIB = "TGWV2_ClientGraphics.dll"
 PIN = "--graphics-pin-sha256"
@@ -99,7 +99,10 @@ class PictureGuard(unittest.TestCase):
         host_header = Path("engine/specs/client_host.spec").read_bytes().splitlines(keepends=True)[:5]
         for name, raw in (
             (LIB, b"MZ-inert-light"),
-            (GRAPHICS, b"schema=1\nbuild=17044257\n" + host_header[-1] + b"log_only=0\ntrial_toggle_vk=0x91\n"),
+            (
+                GRAPHICS,
+                b"schema=1\nbuild=17044257\n" + host_header[-1] + b"log_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=15000\n",
+            ),
             (
                 "client_host.spec",
                 b"".join(host_header)
@@ -130,6 +133,7 @@ class PictureGuard(unittest.TestCase):
             self.args,
             [*self.args, *legacy],
             [*other, PIN, self.kit.approval],
+            [*other[:-1], "P243a", PIN, self.kit.approval],
             [*self.args, PIN, self.kit.approval],
         ):
             self.assertRaises(ValueError, self.run_cli, args)
@@ -194,7 +198,11 @@ class PictureGuard(unittest.TestCase):
             ("client_host.spec", b"bridge=0", b"bridge=1"),
             ("client_host.spec", b"held_ground=0", b"held_ground=1"),
             ("client_host.spec", b"scars=0", b"scars=1"),
-            (GRAPHICS, b"0x91", b"0x90"),
+            (GRAPHICS, b"0x0", b"0x90"),
+            (GRAPHICS, b"0x0", b"0x91"),
+            (GRAPHICS, b"trial_cycle_ms=15000\n", b""),
+            (GRAPHICS, b"15000", b"0"),
+            (GRAPHICS, b"15000", b"15001"),
             (GRAPHICS, b"log_only=0", b"log_only=1"),
             (GRAPHICS, b"schema=1", b"schema=1\nenable_extra=1"),
             ("bridge.spec", b"log_only=1", b"log_only=0"),
