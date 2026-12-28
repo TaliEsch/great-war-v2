@@ -2252,6 +2252,24 @@ local function test_march_orders_held_march_hud()
     d4.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c4.spy.visible == false, 'combined custom HUD hides at Begin')
 
+    -- Losing the only held flag before selecting a trench must not erase
+    -- the field title bound for March or let its first notice revive the limit.
+    local lost = make_hud_march_case(verdun, true, false)
+    local held =
+        assert(lost.spec.open(lost.senv, lost.link.api, lost.w.host.game, lost.w.host.locate, lost.ticket))
+    local march, select_trench = run_march_offer_with_hud(lost, verdun, true)
+    check(lost.spy.row1 == held_verdun and lost.spy.visible, 'held before first selection')
+    lost.w.cp_g1.team = lost.w.p_f2.team
+    held.on_capture({ CaptureEventType = 'Captured', Object = lost.w.cp_g1 })
+    check(not lost.spy.visible, 'last flag flipped before selecting a trench')
+    select_trench('Orders')
+    check(
+        lost.spy.visible and lost.spy.row1 == 'Attacking Verdun: Bois des Caures' and lost.spy.row2 == 'Orders',
+        'March first selection after flag loss restores just the field title'
+    )
+    march.close()
+    check(not lost.spy.visible, 'no carried limit after closing March')
+
     -- 5) Stock field WITH live March offer on row2: Held keeps row1 during and after March close
     local c5 = make_hud_march_case(stock_field, true, true)
     local d5 = assert(c5.spec.open(c5.senv, c5.link.api, c5.w.host.game, c5.w.host.locate, c5.ticket))
