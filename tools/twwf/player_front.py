@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from importlib import import_module
 from pathlib import Path
 
-from tools.twwf import game_data, march, pilot, player_mod_settings, presentation
+from tools.twwf import game_data, march, pilot, player_mod_settings, presentation, stock_fixes
 from tools.twwf import package as pkg
 
 GUIDE = "docs/FRONT.md"
@@ -23,6 +23,8 @@ BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
 HELD_GROUND_STATE = "Data/XML/V2_HeldGroundState.xml"
 SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
+TANK_ARMOR_SUPPORT = "Data/XML/V2_TankArmorSupport.xml"
+UNIT_OMISSIONS = "Data/XML/V2_UnitOmissions.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
@@ -292,15 +294,20 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    xml_paths = (BOMBERS, SPECIALIST_AUDIO)
+    static_paths = (BOMBERS, SPECIALIST_AUDIO)
+    generated = {
+        TANK_ARMOR_SUPPORT: stock_fixes.tank_armor_support_xml(),
+        UNIT_OMISSIONS: stock_fixes.unit_omissions_xml(),
+    }
+    xml_paths = (*static_paths, *generated)
     existing = {k.casefold() for k in files}
     for xml_path in xml_paths:
         pkg.require(xml_path.casefold() not in existing)
-    blobs = pkg.snapshot(rev, ["mod/" + xml_path for xml_path in xml_paths])
+    blobs = pkg.snapshot(rev, ["mod/" + xml_path for xml_path in static_paths])
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
     for xml_path in xml_paths:
-        files[xml_path] = blobs["mod/" + xml_path]
+        files[xml_path] = blobs["mod/" + xml_path] if xml_path in static_paths else generated[xml_path]
         ET.SubElement(objects, "Entry").text = Path(xml_path).name
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
