@@ -19,7 +19,6 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field attach_req_round integer?
 ---@field select_retry_round integer?
 ---@field trace_count integer
----@field last_trace string?
 ---@field trace_seen table<string, boolean>
 ---@field closed boolean
 
@@ -92,11 +91,10 @@ local function trace_reason(state, code, detail)
         end
         return
     end
-    if state.trace_count >= MAX_TRACES or state.last_trace == line or state.trace_seen[line] then
+    if state.trace_count >= MAX_TRACES or state.trace_seen[line] then
         return
     end
     state.trace_count = state.trace_count + 1
-    state.last_trace = line
     state.trace_seen[line] = true
     emit_trace(line)
 end
@@ -155,6 +153,7 @@ local function valid_live_rect(r)
     return StarRecovery.valid_rect(r) and r or nil
 end
 
+-- A zero world rectangle means layout is pending. Do not substitute parent-local bounds here.
 ---@param widget any
 ---@return table?
 local function get_live_world_rect(widget)
@@ -733,7 +732,6 @@ function M.attach(scene, opts)
         attach_req_round = nil,
         select_retry_round = nil,
         trace_count = 0,
-        last_trace = nil,
         trace_seen = {},
         closed = false,
     }

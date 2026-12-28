@@ -1061,7 +1061,7 @@ local function check_end_turn_forecasts(h, sim)
         'the shown date records the selected June row, not the previous region or pre-battle date'
     )
 
-    -- Unknown-flag region (21) omitted by 2e93840c fails closed hidden (never guesses next month).
+    -- Unknown-flag region (21) is omitted. Keep its date hidden instead of guessing next month.
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_21' } })
     expect(st34.label.hidden == true, 'unknown-flag region 21 stays hidden')
     expect(not h.has_trace('show round=19 region=21 '), 'no display receipt for a missing flag')
