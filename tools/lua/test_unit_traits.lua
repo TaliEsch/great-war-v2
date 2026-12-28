@@ -145,17 +145,17 @@ end
 --    (even inside 3500 u); fall back ONLY on nil/error/unavailable.
 local function test_live_firing_range_fallback()
     local s_false = {
-        Is_Target_Within_Company_Firing_Range = function()
+        Is_Target_Within_Company_Firing_Range = function(_, _)
             return false
         end,
     }
     local s_nil = {
-        Is_Target_Within_Company_Firing_Range = function()
+        Is_Target_Within_Company_Firing_Range = function(_, _)
             return nil
         end,
     }
     local s_err = {
-        Is_Target_Within_Company_Firing_Range = function()
+        Is_Target_Within_Company_Firing_Range = function(_, _)
             error('boom')
         end,
     }
@@ -260,17 +260,25 @@ local function test_specialist_wave_ordering()
 
     local g = make_game()
     local server = {
-        Order_Company_With_Target_Position = function(ref)
+        Order_Company_With_Target_Position = function(ref, _, _, _)
             moved[#moved + 1] = ref.id
             return true
         end,
-        Order_Company_With_Target_Object = function(ref)
+        Order_Company_With_Target_Object = function(ref, _, _)
             moved[#moved + 1] = ref.id
             return true
         end,
     }
-    local ctx =
-        { game = g, server = server, data = {}, defense = Defense, traits = UnitTraits, trait_cache = {} }
+    confirm(UnitTraitsData.features.sniper_overwatch == false, 'sniper_overwatch must default off')
+    local ctx = {
+        game = g,
+        server = server,
+        data = {},
+        defense = Defense,
+        traits = UnitTraits,
+        trait_cache = {},
+        trait_overrides = { sniper_overwatch = true },
+    }
     local sent = Attack.execute_wave(
         ctx,
         { flak, sniper, rear_sniper, line, storm, pioneer, firing_storm },
@@ -325,13 +333,13 @@ local function test_ott_discovery_and_reserves()
     g.Get_Object_Owner_Player = function(ref)
         return ref.owner
     end
-    g.Get_Object_Classification = function()
+    g.Get_Object_Classification = function(_)
         return 'Company'
     end
     g.Create_ObjectSet = function()
         return { ott_comp, stock_comp }
     end
-    g.Collect_Player_Objects = function()
+    g.Collect_Player_Objects = function(_, _)
         return true
     end
     g.ObjectSet_Values = function(set)
@@ -357,14 +365,14 @@ local function test_live_firing_range_no_shrink()
     local orders = {}
     local g = make_game()
     local server = {
-        Is_Target_Within_Company_Firing_Range = function()
+        Is_Target_Within_Company_Firing_Range = function(_, _)
             return false
         end,
-        Order_Company_With_Target_Object = function(_, order_name)
+        Order_Company_With_Target_Object = function(_, order_name, _)
             orders[#orders + 1] = order_name
             return true
         end,
-        Order_Company_With_Target_Position = function()
+        Order_Company_With_Target_Position = function(_, _, _, _)
             orders[#orders + 1] = 'Move'
             return true
         end,
@@ -414,15 +422,15 @@ local function test_fire_support_overwatch_standoff()
     local orders = {}
     local g = make_game()
     local server = {
-        Order_Company_Garrison_Trench = function(ref)
+        Order_Company_Garrison_Trench = function(ref, _)
             orders[#orders + 1] = { kind = 'storm', id = ref.id }
             return true
         end,
-        Order_Company_With_Target_Object = function(ref, ord)
+        Order_Company_With_Target_Object = function(ref, ord, _)
             orders[#orders + 1] = { kind = ord, id = ref.id }
             return true
         end,
-        Order_Company_With_Target_Position = function(ref, ord)
+        Order_Company_With_Target_Position = function(ref, ord, _, _)
             orders[#orders + 1] = { kind = ord, id = ref.id }
             return true
         end,
@@ -463,11 +471,11 @@ local function test_ott_case_and_extra_reserves()
     confirm(p.role == 'tank' and p.known == true)
 
     local g = make_game()
-    g.Get_Object_Attribute_Value = function()
+    g.Get_Object_Attribute_Value = function(_, _)
         return 0
     end
     confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
-    confirm(UnitTraits.register_reserve_counter(function()
+    confirm(UnitTraits.register_reserve_counter(function(_, _)
         return 4
     end) == true)
     confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 4)

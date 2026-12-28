@@ -33,7 +33,7 @@ return {
     features = {
         live_firing_range = true,
         flak_overwatch = true,
-        sniper_overwatch = true,
+        sniper_overwatch = false,
         fire_support_overwatch = true,
         pioneer_lead_wire = true,
         storm_lead_assault = true,
