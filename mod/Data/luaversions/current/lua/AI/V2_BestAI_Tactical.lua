@@ -1651,10 +1651,15 @@ local function axis_has_wire(enemies, ax, ay)
     if type(enemies) ~= 'table' or type(ax) ~= 'number' or type(ay) ~= 'number' then
         return false
     end
+    local classify = HOST.AttackRule and HOST.AttackRule.classify_object or nil
     local r2 = 3600 * 3600
     for i = 1, #enemies do
         local e = enemies[i]
-        if e.kind == 'WIRE' and e.destroyed ~= true and type(e.x) == 'number' and type(e.y) == 'number' then
+        local kind = e.kind
+        if kind == nil and classify and type(e.type_name) == 'string' then
+            kind = classify(e.type_name)
+        end
+        if kind == 'WIRE' and e.destroyed ~= true and type(e.x) == 'number' and type(e.y) == 'number' then
             local dx, dy = e.x - ax, e.y - ay
             if dx * dx + dy * dy <= r2 then
                 return true
