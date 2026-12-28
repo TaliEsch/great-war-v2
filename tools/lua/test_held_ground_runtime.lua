@@ -1979,12 +1979,17 @@ local function make_hud_spy()
     local spy = { row1 = nil, row2 = nil, visible = nil, calls = 0, hide_calls = 0 }
     local misc = {
         ListBoxText_Set_Text = function(box, row, text, translate)
-            check(box == 'designerTextListBox' and translate == false, 'exact designerTextListBox contract')
+            check(
+                box == 'designerTextListBox' and translate == (text:find('^TEXT_V2_FIELD_') ~= nil),
+                'exact designerTextListBox contract'
+            )
             spy.calls = spy.calls + 1
             if row == 'designerTextListBoxrow1' then
                 spy.row1 = text
             elseif row == 'designerTextListBoxrow2' then
                 spy.row2 = text
+            elseif row == 'designerTextListBoxrow3' then
+                spy.row3 = text
             else
                 error('unexpected HUD row: ' .. tostring(row))
             end
@@ -2147,6 +2152,29 @@ local function test_held_before_native_title()
         previous = 0,
         defender = 'Faction1_Strategic',
     }
+    for _, mode in ipairs({ 'stock', 'missing', 'fault' }) do
+        local c = make_hud_march_case(field, true, false)
+        local data = c.senv.depthData
+        data.sites[data.routes[19].sites[2]].title = 'Test: Étrépilly'
+        if mode ~= 'stock' then
+            local write = c.misc.ListBoxText_Set_Text
+            c.misc.ListBoxText_Set_Text = function(box, id, ...)
+                if id == 'designerTextListBoxrow3' then
+                    if mode == 'missing' then
+                        return false
+                    end
+                    error('title unavailable')
+                end
+                write(box, id, ...)
+            end
+        end
+        local d = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+        local expected = mode == 'stock' and 'TEXT_V2_FIELD_ATTACK_19_2' or nil
+        check(c.spy.row3 == expected and c.spy.row2 == nil, 'translate on stock third row')
+        check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit survives')
+        d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        check(c.spy.visible == false, 'close even when third row unavailable')
+    end
     for _, first in ipairs({ true, false }) do
         local c = make_hud_march_case(field, true, false)
         c.env.Phase01_ObjectiveObjects.Bonus_01 = { Obj = 'designerTextListBoxrow1' }
@@ -2174,8 +2202,11 @@ local function test_held_before_native_title()
         end
         check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit takes priority')
         check(c.spy.row2 == nil, 'stock objective untouched')
+        check(c.spy.row3 == 'Attacking Verdun: Bois des Caures', 'field and limit shown together')
+        c.misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow3', '30:00', false)
         d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
         check(c.spy.visible == false, 'no title after Begin')
+        check(c.spy.row3 == '30:00', 'Begin leaves the timer to stock')
     end
 end
 
@@ -2278,6 +2309,7 @@ local function test_march_orders_held_title_both_seats()
             show_s('Orders')
             local ds = assert(cs.spec.open(cs.senv, cs.link.api, cs.w.host.game, cs.w.host.locate, cs.ticket))
             check(cs.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'held limit on row1 before hide')
+            check(cs.spy.row3 == sc.want, 'March, Held and heading coexist for both seats')
             ds.on_phase('GAME_PHASE_TACTICAL_BATTLE')
             check(
                 cs.spy.row1 == sc.want and cs.spy.row2 == 'Orders' and cs.spy.visible == true,
