@@ -192,7 +192,7 @@
       "name": "Meadow track and northern pontoon",
       "width_u": 190,
       "surface": "track",
-      "source": "IGN État-major 1820–1866",
+      "source": "Inferred from IGN État-major 1820–1866",
       "pts_xy": [
         [-5880, -16760],
         [-5200, -15940],
@@ -378,8 +378,8 @@
   "water_sources": [],
   "woods_and_water_summary": {
     "real_etatmajor_woodland_pct": 75.788,
-    "kept_blocking_wood_pct": 5.565,
-    "open_trees_pct": 2.315
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
   },
   "places": [
     {
