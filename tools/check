@@ -180,6 +180,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/test_trench_siting.lua
 "$v/usr/bin/lua5.1" tools/lua/test_unit_traits.lua
 "$v/usr/bin/lua5.1" tools/lua/test_ott_unit_traits.lua
+"$v/usr/bin/lua5.1" tools/lua/test_winter_fog.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground_runtime.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground_kit.lua
