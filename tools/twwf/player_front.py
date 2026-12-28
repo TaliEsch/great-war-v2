@@ -257,7 +257,12 @@ def _allied(rev, files):
     # install Bread on the other seat or let the loader run the stock entry twice.
     entry = march.SCRIPTS + "V2_Bread.lua"
     hooks = pkg.LUA + "V2/Hooks.lua"
-    names = [BREAD, entry, hooks, *(pkg.LUA + "V2/Mechanics/" + n for n in ("bread.lua", "breadData.lua"))]
+    names = [
+        BREAD,
+        entry,
+        hooks,
+        *(pkg.LUA + "V2/Mechanics/" + n for n in ("bread.lua", "breadData.lua", "luxury.lua")),
+    ]
     pkg.require(files.keys() & set(names) == {hooks})
     blobs = pkg.snapshot(rev, ["mod/" + name for name in names])
 

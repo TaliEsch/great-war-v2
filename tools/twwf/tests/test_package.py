@@ -551,6 +551,8 @@ class CombinedTrialTest(DailyPair):
     def _assert_campaign_entries(self, files):
         seats = ET.fromstring(files[march.CAMPAIGN])
         self.assertEqual(len(seats), 5)
+        window = package.LUA + "V2/Mechanics/luxury.lua"
+        self.assertEqual(files[window], Path("mod", window).read_bytes())
         guided = march.SCRIPTS + "V2_Guided_German.lua"
         self.assertEqual(
             files[guided],
@@ -1440,8 +1442,10 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "offer"
             out.mkdir()
             package.bread_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            game_data.check_lua(out / package.TEST_ROOT, None, None)
             files = package.readback(out / package.TEST_ROOT)
-            self.assertEqual(len(files), 15)
+            self.assertEqual(len(files), 16)
+            self.assertIn(package.LUA + "V2/Mechanics/luxury.lua", files)
             self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST bread")
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
@@ -1752,6 +1756,7 @@ class FinishTest(unittest.TestCase):
             out = package.WORK / "pair"
             out.mkdir()
             package.amiens_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            game_data.check_lua(out / package.TEST_ROOT, None, None)
             paired = package.readback(out / package.TEST_ROOT)
             exclude = {META, package.ART, package.CONFIG, CSV}
             expected = {k: v for files in (base, intel) for k, v in files.items() if k not in exclude}
@@ -3672,6 +3677,8 @@ class BombersStockTest(unittest.TestCase):
             )
             self.assertIn("Data/XML/V2_Bombers.xml", seen)
 
+
+class SpecialistAudioTest(unittest.TestCase):
     def test_specialist_audio_xml_uses_append_modify_and_exact_mappings(self):
         root = ET.fromstring(Path("mod", player_front.SPECIALIST_AUDIO).read_bytes())
         self.assertEqual(root.tag, "ObjectTypeList")
@@ -3699,6 +3706,14 @@ class BombersStockTest(unittest.TestCase):
             ("Company_Formation_Column", "TEXT_SFX_INI_COLUMN"),
             ("Company_Formation_Skirmish_Tier_3", "TEXT_SFX_IUI_SKIRMISH"),
             ("Company_Formation_Column_Tier_3", "TEXT_SFX_IUI_COLUMN"),
+        ]
+        expected["COMPANY_Tank_British_Whippet"] = [
+            ("Command_Select", "TEXT_SFX_WHP_SELECT"),
+            ("Command_Move", "TEXT_SFX_WHP_MOVE"),
+            ("Command_Attack", "TEXT_SFX_WHP_ATTACK"),
+            ("Command_Move_In_Group", "TEXT_SFX_WHP_MOVE"),
+            ("Command_Attack_In_Group", "TEXT_SFX_WHP_ATTACK"),
+            ("Company_Reinforcement_Placed_2D", "TEXT_SFX_WHP_REINFORCEMENTS"),
         ]
         seen = {}
         for node in root:

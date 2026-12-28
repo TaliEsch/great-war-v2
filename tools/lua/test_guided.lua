@@ -1,8 +1,11 @@
 -- Check both destinations at the point where stock Main would copy faction rows.
-return function(load, confirm, scripts, integrated)
+return function(load, confirm, scripts, luxury, integrated)
     local calais, verdun = 'EVENT_GUIDED_F2_CALAIS_CHAIN_05', 'EVENT_GUIDED_F2_VERDUN_CHAIN_03'
     local name = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
-    local function start(seat, saved, resolved, alternate)
+    local base = scripts:gsub('MapScripts/$', '')
+    local window = load(base .. 'V2/Mechanics/luxury.lua', {})
+    luxury.unchanged(window, confirm)
+    local function start(seat, saved, resolved, alternate, endless)
         local old = alternate or { priority = 3, targetRegion = 105, requiredRegions = { 14, 88 } }
         local other = { active = true }
         local pool = { [calais] = old, [verdun] = resolved, unrelated = other }
@@ -10,13 +13,23 @@ return function(load, confirm, scripts, integrated)
         local env = {
             PG = { IsLoad = saved },
             PGGame = {
+                Get_Campaign_Custom_Difficulty_Endless = function()
+                    confirm(not saved and name == seat)
+                    return endless == true
+                end,
                 Get_Instance_Name = function()
                     return seat
                 end,
             },
-            TGWStrategicEventManager = { StrategicEventsFaction2 = pool },
+            TGWStrategicEventManager = {
+                StrategicEventsFaction2 = pool,
+                StrategicEventsShared = luxury.shared(),
+            },
         }
         env.require = function(moduleName)
+            if moduleName == 'V2.Mechanics.luxury' then
+                return window
+            end
             confirm(
                 moduleName
                     == (
@@ -27,6 +40,11 @@ return function(load, confirm, scripts, integrated)
             imported = imported + 1
             env.Main = function()
                 count = count + 1
+                luxury.verify(
+                    env.TGWStrategicEventManager,
+                    confirm,
+                    (saved or seat ~= name or endless) and 48 or 43
+                )
                 confirm(pool.unrelated == other)
                 if seat == name and not saved and resolved == nil and not alternate then
                     for i, key in ipairs({ calais, verdun }) do
@@ -49,6 +67,7 @@ return function(load, confirm, scripts, integrated)
     start(name)
     start(name, false)
     start(name, true)
+    start(name, false, nil, nil, true)
     start(name, false, { active = false })
     start(name, false, nil, { targetRegion = 105, priority = 5, requiredRegions = { 58, 59, 37, 34 } })
     start(name, false, nil, { targetRegion = 105, priority = 3, requiredRegions = { 14, 19 } })
@@ -59,6 +78,7 @@ return function(load, confirm, scripts, integrated)
     -- The private extraction also exercises the game's selector, with the normal
     -- table in place before Main_NoLoad. Isolate each ballot from earlier votes.
     return function(manager)
+        luxury.verify(manager, confirm, 43)
         local function ballot(held, expected, active, previous)
             local state = {
                 StrategicEventsList = manager.StrategicEventsFaction2,

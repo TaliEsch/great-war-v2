@@ -462,6 +462,7 @@ local function trial(options)
             e.PGServer = e.PG_Import('Libs.PGServer')
             e.TGWStrategicEventManager = {
                 CampaignInstances = { CAMPAIGN_STRATEGIC_ALLIES_01 = 3 },
+                StrategicEventsShared = dofile('tools/lua/test_luxury.lua').shared(),
                 StrategicEventsFaction1 = { EVENT_OBJ_F1_210 = {}, EVENT_OBJ_F1_209 = {} },
                 StrategicEventsFaction2 = { EVENT_OBJ_F2_210 = {} },
             }
@@ -629,7 +630,13 @@ local function trial(options)
                 subscriptions[kind] = { name = name, handler = e.V2_Signal, params = { kind = kind } }
             end
         end
+        if options.bread then
+            confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
+        end
         e.Main()
+        if e.V2_ZonedRegion then
+            confirm(not debug.getupvalue(e.V2_ZonedRegion, 1))
+        end
         rt = runtime()
         if options.writes and e.V2_State then
             rt.config.effects, rt.apply = true, record
@@ -713,9 +720,14 @@ local function trial(options)
     end
     return e, send, advance, reload, calls, markers, snapshot
 end
+local function bread_test()
+    local liberation = dofile('tools/lua/test_liberation.lua')
+    local luxury = dofile('tools/lua/test_luxury.lua')
+    dofile('tools/lua/test_bread.lua')(trial, confirm, path, liberation, luxury)
+end
 local function campaign_test()
     if home then
-        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        bread_test()
         return true
     end
     if not source or arg[3] == 'upkeep' then
@@ -731,7 +743,7 @@ local function campaign_test()
         end
     end
     if not source or arg[3] == 'bread' then
-        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        bread_test()
         if source then
             return true
         end

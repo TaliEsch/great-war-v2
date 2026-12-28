@@ -451,6 +451,22 @@ Known_Timer()
             with self.assertRaisesRegex(ValueError, "duplicate registration group"):
                 list(data.references(root, "config"))
 
+    def test_endless_probe_belongs_only_to_campaign_entries(self):
+        folder = self.script.parent / "MapScripts"
+        folder.mkdir()
+        for script in ("V2_Bread", "V2_Guided_German", "V2_BreadCopy"):
+            entry = folder / f"{script}.lua"
+            entry.write_text("PGGame.Get_Campaign_Custom_Difficulty_Endless()")
+            # A local exception cannot override a supplied API reference.
+            with self.assertRaisesRegex(ValueError, "Endless"):
+                data.check_lua(self.mod, self.stock, self.manual)
+            if script == "V2_BreadCopy":
+                with self.assertRaisesRegex(ValueError, "Endless"):
+                    data.check_lua(self.mod, None, None)
+            else:
+                self.assertEqual(data.check_lua(self.mod, None, None), 1)
+            entry.unlink()
+
     def test_bread_chain_has_one_source_of_main(self):
         folder = self.script.parent / "MapScripts"
         folder.mkdir()
