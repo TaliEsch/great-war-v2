@@ -238,20 +238,22 @@ local must_use = {
     ['bit.band'] = true,
 }
 
+local path_signatures = {
+    ['tools/lua/V2_TESTAdvance.lua'] = { ['V2Engine.Set_Native_Recreate'] = 'bool number number' },
+    ['tools/lua/V2_TESTDefault.lua'] = { ['PGServer.Switch_Instance'] = 'string' },
+    ['tools/lua/V2_TESTBellicourtGrid.lua'] = {
+        ['V2Engine.Add_Work_Veto_Circle'] = 'number number number number?',
+    },
+}
+
 local function definition(name, writable, path)
     if writable then
         return 'property: full-write'
     end
     if signatures[name] then
         local args = {}
-        local signature = signatures[name]
-        if path == 'tools/lua/V2_TESTAdvance.lua' and name == 'V2Engine.Set_Native_Recreate' then
-            signature = 'bool number number'
-        elseif path == 'tools/lua/V2_TESTDefault.lua' and name == 'PGServer.Switch_Instance' then
-            signature = 'string'
-        elseif path == 'tools/lua/V2_TESTBellicourtGrid.lua' and name == 'V2Engine.Add_Work_Veto_Circle' then
-            signature = 'number number number number?'
-        end
+        local override = path_signatures[path]
+        local signature = (override and override[name]) or signatures[name]
         for kind, optional in signature:gmatch('([^%s?]+)(%??)') do
             local suffix = optional == '?' and ', required: false' or ''
             args[#args + 1] = '{type: "' .. kind .. '"' .. suffix .. '}'
