@@ -2152,32 +2152,31 @@ local function test_held_before_native_title()
         previous = 0,
         defender = 'Faction1_Strategic',
     }
-    for _, row in ipairs({ 'designerTextListBoxrow3', 'unknown', 'fault' }) do
+    for _, mode in ipairs({ 'stock', 'missing', 'fault' }) do
         local c = make_hud_march_case(field, true, false)
         local data = c.senv.depthData
         data.sites[data.routes[19].sites[2]].title = 'Test: Étrépilly'
-        c.env.Phase01_ObjectiveObjects.MainObjective = {
-            Obj = row == 'fault' and 'designerTextListBoxrow3' or row,
-        }
-        if row == 'fault' then
+        if mode ~= 'stock' then
             local write = c.misc.ListBoxText_Set_Text
             c.misc.ListBoxText_Set_Text = function(box, id, ...)
                 if id == 'designerTextListBoxrow3' then
+                    if mode == 'missing' then
+                        return false
+                    end
                     error('title unavailable')
                 end
                 write(box, id, ...)
             end
         end
         local d = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
-        local expected = row == 'designerTextListBoxrow3' and 'TEXT_V2_FIELD_ATTACK_19_2' or nil
-        check(c.spy.row3 == expected and c.spy.row2 == nil, 'translate only on verified third row')
+        local expected = mode == 'stock' and 'TEXT_V2_FIELD_ATTACK_19_2' or nil
+        check(c.spy.row3 == expected and c.spy.row2 == nil, 'translate on stock third row')
         check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit survives')
         d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
         check(c.spy.visible == false, 'close even when third row unavailable')
     end
     for _, first in ipairs({ true, false }) do
         local c = make_hud_march_case(field, true, false)
-        c.env.Phase01_ObjectiveObjects.MainObjective = { Obj = 'designerTextListBoxrow3' }
         c.env.Phase01_ObjectiveObjects.Bonus_01 = { Obj = 'designerTextListBoxrow1' }
         c.engine.Get_Native_Recreate_Suppressed = function()
             return false
@@ -2306,7 +2305,6 @@ local function test_march_orders_held_title_both_seats()
     for _, sc in ipairs(seat_cases) do
         for _, on_b in ipairs({ false, true }) do
             local cs = make_hud_march_case(sc.field, true, sc.human_f1, on_b)
-            cs.env.Phase01_ObjectiveObjects.MainObjective = { Obj = 'designerTextListBoxrow3' }
             local ms, show_s = run_march_offer_with_hud(cs, stock_field, true)
             show_s('Orders')
             local ds = assert(cs.spec.open(cs.senv, cs.link.api, cs.w.host.game, cs.w.host.locate, cs.ticket))

@@ -56,9 +56,8 @@ local function make_hud()
         -- own timer row at Begin. Never add rows or let a missing heading cost
         -- the player the Held limit or capture objective.
         local title = state.held and (state.native or state.title)
-        local timer = Phase01_ObjectiveObjects.MainObjective
-        if title and type(timer) == 'table' and timer.Obj == 'designerTextListBoxrow3' then
-            pcall(write_title, timer.Obj, title)
+        if title then
+            pcall(write_title, 'designerTextListBoxrow3', title)
         end
     end
     return {
