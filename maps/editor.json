@@ -183,7 +183,15 @@
     "rethela": "V2_RETHEL_D0_BERGNICOURT_1916",
     "rethelb": "V2_RETHEL_D1_GARENNE_ST_LOUP_1916",
     "morhangea": "V2_MORHANGE_D0_BURLIONCOURT_1916",
-    "morhangeb": "V2_MORHANGE_D1_HABOUDANGE_1916"
+    "morhangeb": "V2_MORHANGE_D1_HABOUDANGE_1916",
+    "montmiraila": "V2_MONTMIRAIL_D0_ARTONGES_1916",
+    "montmirailb": "V2_MONTMIRAIL_D1_ROUGE_FOSSE_1916",
+    "stavolda": "V2_ST_AVOLD_D0_CREHANGE_1916",
+    "stavoldb": "V2_ST_AVOLD_D1_FAULQUEMONT_1916",
+    "strasbourga": "V2_STRASBOURG_D0_BALBRONN_1916",
+    "strasbourgb": "V2_STRASBOURG_D1_IRMSTETT_1916",
+    "freiburga": "V2_FREIBURG_D0_HARDTLE_1916",
+    "freiburgb": "V2_FREIBURG_D1_TUNIBERG_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -787,6 +795,38 @@
     "morhangeb/save": {
       "mode": "crossing",
       "sha256": "8291af866a689fb1e13ae2c7f84386120fe6457f8cc4bed46b3d1313d69c9640"
+    },
+    "montmiraila/save": {
+      "mode": "crossing",
+      "sha256": "610c675c85de4ec561caa77c44c1c71fb4586d5251ad954039904d7edcbd173a"
+    },
+    "montmirailb/save": {
+      "mode": "crossing",
+      "sha256": "7c5719009c82793c469f639bf56277346f9bd0696b3af90184775db7bafd2bd2"
+    },
+    "stavolda/save": {
+      "mode": "crossing",
+      "sha256": "76a997458e8b83800876833f9abc9fbc807c1b7a1c4d32a5e119d0e297fc612a"
+    },
+    "stavoldb/save": {
+      "mode": "crossing",
+      "sha256": "bebff7d2df4a509ec401a86351d328deea4dcb88b25ba1c7f7e245833fff4f97"
+    },
+    "strasbourga/save": {
+      "mode": "crossing",
+      "sha256": "daec43a60020319131abe7c87bf6c6cdb87ce287f9fa09e2ac2fc4174ceb3d3b"
+    },
+    "strasbourgb/save": {
+      "mode": "crossing",
+      "sha256": "8cf39644bbcec197a2d87c9e23a7d37840331c964bd9ea1e6651222a9ecbed60"
+    },
+    "freiburga/save": {
+      "mode": "crossing",
+      "sha256": "bc0ea3a632c7e5244afd188351ebdb4705fa26c578bb7eb338beaf5ba0b4207f"
+    },
+    "freiburgb/save": {
+      "mode": "crossing",
+      "sha256": "824369d9dd67ce32eda2303d69f5634b686807fe1a9a3861a3c8d3ed4d18b25f"
     }
   }
 }
