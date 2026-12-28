@@ -1,0 +1,87 @@
+#!/bin/bash
+# Builds TGWV2_ClientGraphics.dll (with real compiled embedded shaders) via build-graphics
+# and exercises all DX11-noop, OFF->ON->OFF live toggle (AF 16x, WB, dual-PSO), 0x0 resize,
+# deferred latch, and DEVICE_REMOVED fail-closed paths under isolated private headless Wine.
+# Requires a dedicated private Wine window with zero game/guard overlap.
+set -euo pipefail
+umask 077
+unset CDPATH
+export LC_ALL=C
+
+fail() { echo "test-graphics: $1" >&2; exit 1; }
+
+[[ $# == 1 ]] || fail 'usage: tools/engine/test-graphics <private-dir>'
+parent=$1
+root=$(git rev-parse --show-toplevel)
+revision=$(git rev-parse HEAD)
+[[ $PWD == "$root" && $revision =~ ^[0-9a-f]{40}$ ]] || fail 'run at repository root'
+[[ ${TWWF_CHECK_ENV:-} == /* && -x "$TWWF_CHECK_ENV/bin/python3" ]] || fail 'need absolute TWWF_CHECK_ENV'
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+main=${common%/*}
+host_root=${main%/*}
+work_parent=${root%/*}
+[[ ! -e "$host_root/.game-run-active" && ! -L "$host_root/.game-run-active" ]] ||
+    fail 'refusing to run Wine while .game-run-active exists'
+if [[ $work_parent != "$host_root" ]]; then
+    [[ ! -e "$work_parent/.game-run-active" && ! -L "$work_parent/.game-run-active" ]] ||
+        fail 'refusing to run Wine while .game-run-active exists'
+fi
+[[ $parent == /* && $parent == "$(realpath -e -- "$parent")" && -d $parent && -O $parent &&
+    $(stat -c %a -- "$parent") == 700 && $parent/ != "$root/"* && $parent/ != */work/* &&
+    $(stat -f -c %T -- "$parent") =~ ^(ext2/ext3|xfs|btrfs)$ ]] || fail 'need private physical 0700 scratch parent'
+
+if [[ -x /usr/lib/x86_64-linux-gnu/wine/wine && -x /usr/lib/x86_64-linux-gnu/wine/wineserver ]]; then
+    wine_bin=/usr/lib/x86_64-linux-gnu/wine/wine
+    wineserver_bin=/usr/lib/x86_64-linux-gnu/wine/wineserver
+else
+    wine_bin=$(command -v wine64 || command -v wine || true)
+    wineserver_bin=$(command -v wineserver || true)
+fi
+[[ -n $wine_bin && -n $wineserver_bin ]] || fail 'headless Wine binaries not found'
+
+scratch=$(mktemp -d "$parent/gfxtest.XXXXXXXX")
+w_home=$scratch/home
+w_runtime=$scratch/runtime
+w_prefix=$scratch/prefix
+mkdir -m 700 -- "$w_home" "$w_runtime" "$w_prefix" "$scratch/zig_g" "$scratch/zig_l"
+
+cleanup() {
+    local rc=$?
+    local teardown_ok=1
+    if [[ -n ${wineserver_bin:-} && -d ${w_prefix:-} ]]; then
+        env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+            WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
+            "$wineserver_bin" -k >/dev/null 2>&1 || true
+        if ! timeout 20 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+            WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
+            "$wineserver_bin" -w >/dev/null 2>&1; then
+            teardown_ok=0
+        fi
+        if command -v pgrep >/dev/null 2>&1 && pgrep -f "$scratch/" >/dev/null 2>&1; then
+            teardown_ok=0
+        fi
+    fi
+    if (( teardown_ok )); then
+        rm -rf -- "$scratch"
+    else
+        echo "test-graphics: ERROR: private Wine teardown incomplete; preserved $scratch for inspection" >&2
+        if (( rc == 0 )); then exit 1; fi
+    fi
+}
+trap cleanup EXIT
+
+bash "$root/tools/engine/build-graphics" --live "$scratch/stage"
+
+py="$TWWF_CHECK_ENV/bin/python3"
+zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
+    ZIG_GLOBAL_CACHE_DIR="$scratch/zig_g" ZIG_LOCAL_CACHE_DIR="$scratch/zig_l"
+    "$py" -IB -m ziglang)
+"${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -I"$root/engine" -O2 -g0 -fno-exceptions -fno-rtti \
+    -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror \
+    "$root/engine/tests/test_client_graphics.cpp" -o "$scratch/test_client_graphics.exe"
+
+dll_win="Z:${scratch//\//\\}\\stage\\tgwv2_modules\\TGWV2_ClientGraphics.dll"
+env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+    WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINELOADER="$wine_bin" \
+    WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml,winedbg=' LC_ALL=C \
+    "$wine_bin" "$scratch/test_client_graphics.exe" "$dll_win" "$revision"
