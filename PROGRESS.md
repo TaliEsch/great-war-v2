@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239b · General controls blocked.** On `f0c137fc` the new tab would not open. Apply and Restart covered Confirm, so unticking the test left a pending change on screen. OTT, Claude and Gemini failed the visual check. Neither example started. Guarded withdrawal cleared the pending change and restored both copies to stock. The revised warning went unseen. No campaign or mechanic credit.
+
 28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239a · keep out of player builds.** Across three cold menu visits on `bceed3c3`, Gemini verified that the player could turn Hello on and off, Broken failed safely and V2 stayed on. OTT and Claude rejected the layout and the warning: it cut off after “Only turn”. Both copies returned to stock. No new mechanic or campaign result.
 
 28 Dec · **[Vimy Ridge to Hurlus](docs/FRONT.md), offline.** Ten saved fields give Arras, Lille, Vouziers, Châtillon-sur-Marne and Châlons-sur-Marne two fixed battlefields each. Losing a star moves the fight beyond the first command post. The [two Vimy fields](maps/arras/README.md) keep the steep eastern face. The [deployment tests](tools/lua/test_march.lua) check both armies on each field. The [archive tests](tools/lua/test_ground_book.lua) check each of the five joins twice per mode: on the original approach and after a return at age zero. No play claim.
@@ -142,7 +144,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.29 candidate has 56 fixed battlefields in nineteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private checks still needed:** correct the [DLL warning](docs/tests/dll-loader.md) and tabs, then compare the screens once without enabling anything. Separately, check whether the stock marks on the [test wood](docs/tests/scars-look.md) are visible from the normal camera. A stock skirmish cannot verify persistence or campaign AI.
+**Private checks still needed:** protect the General list and Confirm from a failed [DLL tab](docs/tests/dll-loader.md) before another look at the warning. Separately, check whether the stock marks on the [test wood](docs/tests/scars-look.md) are visible from the normal camera. A stock skirmish cannot verify persistence or campaign AI.
 
 **Next campaign evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
