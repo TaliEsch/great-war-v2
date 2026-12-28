@@ -120,6 +120,7 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_Guided_German.lua
     tools/lua/V2_TESTBellicourtGrid.lua
     tools/lua/V2_TESTScarsLook.lua
+    mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -807,6 +808,14 @@ for idx in 89 90 91; do
     for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer VictoryData MapData; do
         forbid "$idx" "return $bad"
     done
+done
+
+accept 95 'PGGame.Register_Network_Message_Handler(function() end)'
+accept 95 'PGGame.Server_Send_Network_Message("V2_STAR_RECOVERY_REQ", "")'
+accept 95 'PGGame.Register_Global_Signal("StrategicRegionSelected", function() end)'
+accept 95 'return PGGame.Get_Object_Type_Name(nil), PGGame.Get_Campaign_Game_Round(), PGGame.Localize("TEXT_V2_STAR_MONTH_01")'
+for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGServer PGGame.Client_Send_Network_Message; do
+    forbid 95 "return $bad"
 done
 
 accept 93 'return require("MapScripts.V2_BELLICOURT_00"), Get_Is_Campaign(), Get_Instance_Name()'
