@@ -1,18 +1,31 @@
-# Maps desk · 27 December
+# Maps desk · 28 December · daily handoff
 
-**Take whole regions.** Use the Maps half of the private `../MAP-SPLIT.md` (104 fields apiece at the split). Start with Arras or another two-field region on your side. Agree swaps with Claude. You own `tools/maps/` and your regions through saved exports. Lead owns `mod/`, binding both halves, packages and every game test. Claude handles private backup. No per-field play: sample by size and terrain at the end.
+- Maps owns 104 fields by whole region. Twenty saved in two batches, not individually play-tested.
+- First sheet reviewed; both six-file-per-field archives backed up. Pins merged in #974 and #1005.
+- Lead owns bindings, games and editor init. Private 0.30 archive confirmed at #1016, not released.
+- Batch 3 (#1000, `abf5d972`): ten offline receipts, forty paid starts verified. **No recipes written or saves authorized.**
+- Tracker and plan current at 17:17 UTC. Read private `../production-24/maps27/NEXT.md` and the live board before starting.
 
-## One region, in order
+## Decisions
 
-1. Read [the card](docs/rules/maps.md), [layout](docs/designs/map-layout.md) and [opening brief](workers/opening-fields.md). Check stock region, depth count, size, year family, HQs, army banks and direction from the campaign. Fix one real period sheet, roads, water, villages and major woods. Review the labelled overlay before generation. Keep the citations and small layout JSON in git; imagery, masks and generated files stay private. Use shared recipes, never new field Python.
-2. Follow [production](maps/production.md) in a fresh physical 0700 batch. Pin the survey, masks and projected Round 4 recipe. Run `python -B -m tools.maps.mapformat.production LAYOUT FACTS MASKS OUT` in the proof environment with the applicable `--geodata`, `--roads`, `--join`, `--water`, `--fades` and `--places` inputs. After D0 add `--parent PREVIOUS/clean`. Check `(cd OUT/clean && sha256sum -c SHA256SUMS.txt)`. Keep each output at its original path. Never write through `work` links.
-3. Run `python -B -m tools.maps.mapformat.bank_review D0 D1 …` on the actual output directories. Inspect failed rows, period overlay, approaches, wet crossings and all appearance checks. Keep 560 rows of advance and the exact inherited strip, including houses. Check [flag clearance](maps/hq-approaches.md) and **both** paid starts with lead before editor work. Automatic alternatives are not campaign orders. Check input digests again against merged layouts.
-4. Agree the single editor slot with lead. Use the [isolated procedure](maps/first-saves.md), fresh room, `quentin/init`, ready picture, six roots, then `tools/maps/studio/launch TAG NAME/save`. Heavy scheduler, free physical core, start below 85 °C. Ordinary checks may run beside the hidden editor, **not game loads or play**. Inspect each readback, original inputs, CPD and thirteen meshes. Archive separately and empty staging between maps. Hand lead the six-file digests, private export paths, control and paid-start evidence, join report and public recipe PR. No binaries in git.
+- Keep one battlefield per region and depth for both sides. Use the [layout rules](docs/designs/map-layout.md) and [shared recipes](maps/production.md), never field-specific code or weaker limits.
+- Above 50% surveyed forest, send Claude the final view only if the middle has under 9% blocking wood or a lane closes. Show dark blocking wood and light open trees beside the plain view.
+- Keep quiet-ground comparison results only for Mazerny, St. Avold and Laon. Retain all controls. No baked combat scars. Arras’s recorded exception applies nowhere else.
+- One isolated editor per agreed window, about ten fields together. Never overlap a game load; keep exclusive windows until guards and lead explicitly permit otherwise. Game sample at the end only.
 
-For **new unbaked chains only**, use the light ground recipe. Hazebrouck used 800 small marks on the opening field, 650 per advance. Longwy (`wooded_heights`) used 1,200 and 975. Both used four large craters and four medium pockets. These are scatter inputs, not visible counts. Compare with stock of the same size. Pin the projected recipe separately and leave the original, earlier exports and pass limits unchanged. Ask lead for the private batch receipts before generating.
+## Workers and open faults
 
-## Lead side · do not duplicate
+- None in flight. M1–M4 merged and retired. `lead/maps-wave3` is an empty recipe workspace, not an editor booking. No slot transfers.
+- Mazerny D1: TED spline 9 ends at (−160, 4020). R10 meets R08 **on paper**; actual smoothed pavement not proven. Only interior tip in ten. No unexplained stream ends. Hold both fields.
+- Vervins, Montdidier and Luxembourg have wholly inherited river reaches. Calais D1 west rear entrance fails slope. Paris native overlap disputed. Do not project through these holds.
 
-- W123 Hazebrouck (Kemmel) and W126 Longwy are bound in 0.28. Their [paper](maps/hazebrouck/README.md) and [farm sites](maps/longwy/README.md) show two ways to supply `--places`. A house blocked a reserve at Doncourt: move the start, not the village. Check near-edge junctions for invented extensions; stop projection at the actual junction, not with an invented taper.
-- W124 Dunkirk: paper only. The Yser needs agreement on inherited water and fords on both sides of a join. W125 Colmar: the summit stays. Its opening still misses quiet flats and slope variation at both 1.25 and 1.20 vertical units per metre. Hold D1. Do not relax gates or change earlier bakes.
-- W127 Épinal, W128 Lunéville, W129 Ypres: paper surveys. W130 not dispatched. Keep fresh ground light on painted pits. No scripted craters, new scar or seasonal copies. Report a shared fault to both desks; check all affected layouts before carrying on.
+## Next actions after GO
+
+1. Ask lead for a fresh native minute. On detached `abf5d972`, run the private `scripts/rides-tip` as directed in NEXT. Report knot distance, pavement overlap and stream evidence. No waiver.
+2. If disconnected, re-survey the Loches junction with the existing `meet` recipe and rebuild both fields. Renew merged proofs, sheet, roster and paid review. Laon is a reserve, not admitted.
+3. Only then register the ten, agree a fresh [save window](maps/first-saves.md), verify all 13 meshes, archive and send Claude the folder and lead the binding evidence.
+4. Batch 4 papers ready: Haguenau, Charleroi, Sarrewerden and Bastogne. Update `../MAP-TRACKER.csv` via the private update wrapper and `../MAP-PRODUCTION-PLAN.md` as work advances.
+
+## Gotchas
+
+Use durable physical private folders, never temporary storage or `work` links. Never reuse signed rooms. One explicitly assigned scheduled core; three checks total across desks. Track D0 in depth-one notes. The tracker counts both desks’ advances, not the 104-field split.
