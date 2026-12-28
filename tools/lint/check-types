@@ -38,6 +38,7 @@ while IFS= read -r -d '' file; do
         mod/*/UI/V2_UiCommon.lua) vm=modsettings_ui_common ;;
         mod/*/UI/V2_ModSettingsUI.lua) vm=modsettings_ui ;;
         mod/*/UI/V2_DllModsUI.lua) vm=modsettings_dll_ui ;;
+        mod/*/UI/V2_StarRecoveryUI.lua) vm=modsettings_star_ui ;;
         mod/*/SetupEmptyUI.lua) vm=setupui ;;
         tools/lua/V2_TESTModSettingsProbeA.lua) vm=modsettings_probe_a ;;
         tools/lua/V2_TESTModSettingsProbeB.lua) vm=modsettings_probe_b ;;
@@ -166,11 +167,11 @@ if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep
     config['workspace.library'] = [str(root.parent / 'core/mod')]
 if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
-if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ai_cheats', 'modsettings_map_relay', 'modsettings_ui', 'modsettings_dll_ui', 'setupui', 'modsettings_probe_b'):
+if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ai_cheats', 'modsettings_map_relay', 'modsettings_ui', 'modsettings_dll_ui', 'modsettings_star_ui', 'setupui', 'modsettings_probe_b'):
     config['workspace.library'] = [str(root.parent / 'pure/mod')]
 if root.name in ('modsettings_srv', 'modsettings_ui', 'modsettings_dll_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_store/mod'))
-if root.name in ('modsettings_ui', 'modsettings_dll_ui'):
+if root.name in ('modsettings_ui', 'modsettings_dll_ui', 'modsettings_star_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ui_common/mod'))
 if root.name in ('modsettings_probe_b', 'modsettings_ai_cheats', 'modsettings_map_relay'):
     config['workspace.library'].append(str(root.parent / 'modsettings_srv/mod'))
@@ -289,6 +290,7 @@ check ai_cheats_witness ai_cheats_witness
 check modsettings_ui_common modsettings_ui_common
 check modsettings_ui modsettings_ui
 check modsettings_dll_ui modsettings_dll_ui
+check modsettings_star_ui modsettings_star_ui
 check modsettings_probe_a modsettings_probe_a
 check modsettings_probe_b modsettings_probe_b
 check aistage6 aistage6

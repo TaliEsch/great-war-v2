@@ -1,4 +1,4 @@
-# The Great War V2 0.29 · Deep Front and campaign orders
+# The Great War V2 0.30 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
@@ -8,11 +8,13 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, the four-company limit takes priority. The original Thionville opening keeps its usual name.
+During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, look for the four-company limit before the field name. The original Thionville opening keeps its usual name.
 
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. If you approach from another town, you still start on your army’s side of the battlefield. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. At four stars, attacking Thionville from Longwy now brings you to the same battlefield as attacking from Verdun. The ground can look more battered on one front than on the other. It is still the same place.
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
+
+**When can a lost star return?** Select the region. For example, in May a quiet region can regain a star in June. If it came under attack this turn, July is the earliest possible return. Another attack can delay it again. The date stays hidden if the region is at full strength, surrounded or missing current information. The forecast does not change the rules.
 
 **Check the stars before choosing your attack.** At the start of May 1916, Soissons, Stenay and Péronne already have three stars out of four. You can fight at Pargny, Chassogne or Hardécourt without winning a battle first. Château-Thierry still has four stars. To reach Monthiers, the Germans need to take a star there, not at Rethel.
 
@@ -37,6 +39,14 @@ In eight more regions the German advance runs from the bottom of the screen towa
 The Allies advance from the bottom at **Lille** and **Vouziers**. At Lille, choose between the houses at Fauquissart and the Delval crossing. The next field leads to Fromelles. At Vouziers, climb the bare spur above Marvaux or take the Bouillon bridge. At one star look for the two woods on the right as you approach Monthois.
 
 At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
+
+Five more regions have **two stars**. The first field leads straight into the second. If you take the far command post, look for it behind your own lines in the next battle.
+
+- **Bar-le-Duc:** the Germans advance from the bottom. Cross the Belrain brook between the bare spurs. At one star you fight for the road to Verdun near Rumont.
+- **Noyon:** the Allies advance from the bottom here and on the next three routes. Follow the lane from Pimprez across the Oise meadows. Watch the long, straight rides through Ourscamps forest.
+- **Ghent:** from the rise at Aarsele, look for a crossing of the Reigerbeek. On the flat approach to Vinkt the wood commands the open ground.
+- **Rethel:** the front is shorter. Cross the chalk downs at Bergnicourt and make for the cover of the Garenne Saint-Loup.
+- **Morhange:** take the bare ridge at Burlioncourt for a view down the valley. The next fight is at the Petite Seille.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
