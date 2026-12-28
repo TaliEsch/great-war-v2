@@ -157,7 +157,7 @@ def payload(rev: str, stock_states: dict[str, tuple[str, ...]]) -> dict[str, byt
     return files
 
 
-def build() -> Path:
+def build() -> tuple[Path, str]:
     """Seal V2-TEST-sappers-<rev>.zip from one clean commit. No install or launch."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
