@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: The ridge and the supply road at Rumont, without later memorials. No play claim.
 11. 1 traced reaches. Keep the Ezrule passable.
+
+## Saved field · 28 December 2026
+
+`maps2-barleducb`. [Six layer hashes](land.json). Mesh 15: 475,362 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009694 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `f6dbd0e16e09fa5da952e45c0b1aa0347c7ea08a96c6de7f9ab0617463ad89a8`.
+Raw saved SHARED SOB: `14d46e76ee9eba1b0687738791c5db6fc78a44445a189ba945511f5ebf05fe14`.
