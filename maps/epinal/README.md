@@ -14,7 +14,7 @@ Use [the field recipe](../production.md#surveyed-french-valleys), the continuous
 |---|---|---:|---:|---:|---:|---:|
 | [D0](epinal-d0.json) | [Village streets](d0-places.json) | 386.99 → 535.94 | 9.06 / 22.92 | 23,442 | S–A 5,236 | 1.075 |
 | [D1](epinal-d1.json) | [Valley forks](d1-places.json) | 535.94 → 488.76 | 22.92 / 6.01 | 22,727 | N–Y 6,108 | 1.036 |
-| [D2](epinal-d2.json) | [Farm clearing](d2-places.json) | 488.76 → 402.57 | 6.01 / 4.78 | 23,386 | N–Z 6,150 | 1.019 |
+| [D2](epinal-d2.json) | [Farm clearing](d2-places.json) | 488.76 → 402.57 | 6.01 / 4.78 | 23,386 | N–Z 6,150 | 1.023 |
 
 Rise is the height range in an 800-unit square centred on the HQ. IGN RGE ALTI gives playing ranges of 359.95–550.66, 384.52–568.48 and 374.02–560.90 m. Estimate Z as `95 + 2.5 × (metres − 366.42)` for all three, about 79 at the lowest Mortagne reach and 600 at the D1 high point. Do not apply the survey's 1.6. Confirm the datum and slopes on generated ground.
 
@@ -44,6 +44,8 @@ The IGN État-major (1820–1866) shows a narrow meadow beside the forest buildi
 
 **Paid firing banks.** In the first dry D0 defence check, not one of twelve Allied 02 candidates fitted. At (2900, 4420) movement blocked 13 cells, rising to 102 with scenery. The revised 93×45 reserve removes 313 dense cells from the paper input, not from a generated field. The spur track brushes the paper footprint; the dry check found no wet or surface obstruction there. Keep the five usable D0 sites intact. The listed reserves also give dry alternatives for sectors where the first generated choices crossed open brooks. D1 and D2 use the same connector phases, sector bounds and separation rules. Recheck all positions after scattering trees and props.
 
+On D2 the first dry field left German sector A without a paid Basic. Of the two alternatives with clear lanes, (−5740, −3580) had fewer obstructed cells including scenery (298 vs 324). Its full reserve required removing 510 dense and 27 open-tree cells, compared with 676 and 180 at (−5260, −4380). Y at (500, 6820) was already clear of trees. Both flank screens still connect all 16 sites and arrivals. Confirm the paid placements on regenerated ground.
+
 ## Crossings and woods
 
 Only the 120-unit Mortagne blocks movement. Leave 720 units clear at R10 (9840, −7660) and 640 at R11 (9480, −9380). The first dry generation put one Pit cell on R10 at (10120, −7500), 322.49 units from the crossing centre, just outside the original 320-unit radius. The extra cell on each side extended that radius to 360 and cleared the conflict on regeneration.
@@ -56,7 +58,7 @@ Corrected period forest, selected once on the full corridor. Keep Bois de Foucho
 |---|---:|---:|---:|---:|---:|
 | D0 | 31.86 (17.07) | 5.846 (4.866) | 2.389 (0.675) | 8.235 (5.541) | 11.095 (7.867) |
 | D1 | 80.57 (69.53) | 11.969 (14.137) | 7.707 (6.461) | 19.676 (20.598) | 25.125 (25.657) |
-| D2 | 79.49 (77.06) | 10.018 (13.146) | 7.916 (10.057) | 17.934 (23.203) | 23.182 (29.678) |
+| D2 | 79.49 (77.06) | 9.912 (12.817) | 7.910 (10.040) | 17.822 (22.857) | 23.056 (29.287) |
 
 ## Side effects
 
