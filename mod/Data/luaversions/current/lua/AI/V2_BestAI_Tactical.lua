@@ -16,7 +16,7 @@ local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
 local SitingData, SitingRule, SitingAdapter
-local UnitTraitsData, UnitTraits, OTTUnitTraits
+local UnitTraitsData, UnitTraits
 local CheatsBridge
 local deps_ok = stock_ok
 
@@ -96,11 +96,8 @@ local function load_unit_traits_modules()
         if AttackAdapter and type(AttackAdapter.set_unit_traits) == 'function' then
             AttackAdapter.set_unit_traits(UnitTraits)
         end
-        OTTUnitTraits = load_optional_dep(function()
-            return require('AI.V2_Strategies.V2_AI_OTTUnitTraits')
-        end)
     else
-        UnitTraitsData, UnitTraits, OTTUnitTraits = nil, nil, nil
+        UnitTraitsData, UnitTraits = nil, nil
     end
 end
 
@@ -180,7 +177,6 @@ local HOST = {
     PersonasRule = PersonasRule,
     UnitTraitsData = UnitTraitsData,
     UnitTraits = UnitTraits,
-    OTTUnitTraits = OTTUnitTraits,
     trait_cache = {},
     CheatsBridge = CheatsBridge,
     cheats = {},
@@ -678,6 +674,9 @@ function V2_BestAI_Rollback()
     if HOST.UnitTraits and type(HOST.UnitTraits.clear_registered_traits) == 'function' then
         HOST.UnitTraits.clear_registered_traits()
     end
+    if HOST.UnitTraits and type(HOST.UnitTraits.clear_startup_hooks) == 'function' then
+        HOST.UnitTraits.clear_startup_hooks()
+    end
     HOST.company_refs = {}
     HOST.trait_cache = {}
     HOST.ground_bits = nil
@@ -689,14 +688,12 @@ local function sync_unit_traits_runtime()
     if HOST.UnitTraits == nil then
         return
     end
-    if HOST.OTTUnitTraits and type(HOST.OTTUnitTraits.register_if_active) == 'function' then
-        pcall(
-            HOST.OTTUnitTraits.register_if_active,
-            HOST.UnitTraits,
-            PGGame,
-            type(ModCompanyData) == 'table' and ModCompanyData or nil
-        )
-        HOST.trait_cache = {}
+    if type(HOST.UnitTraits.run_startup_hooks) == 'function' then
+        local ran =
+            HOST.UnitTraits.run_startup_hooks(PGGame, type(ModCompanyData) == 'table' and ModCompanyData or nil)
+        if ran > 0 then
+            HOST.trait_cache = {}
+        end
     end
     if type(HOST.UnitTraits.sync_tracked_types) == 'function' then
         HOST.UnitTraits.sync_tracked_types(AIData)
@@ -2436,6 +2433,17 @@ function V2_RegisterUnitTraits(entries)
         HOST.UnitTraits.sync_tracked_types(AIData)
     end
     return added
+end
+
+---Register a third-party mod startup hook `fn(UnitTraits, PGGame, ModCompanyData)` run after
+---`LoadGameplayData` and on tactical mode activation before `sync_tracked_types(AIData)`.
+---@param fn fun(traits: table, game: table, mod_company_data: table?)
+---@return boolean
+function V2_RegisterUnitTraitsHook(fn)
+    if HOST.UnitTraits == nil or type(HOST.UnitTraits.register_startup_hook) ~= 'function' then
+        return false
+    end
+    return HOST.UnitTraits.register_startup_hook(fn)
 end
 
 ---Expose current volatile Held Ground context (or `nil` when inactive) for tests and diagnostics.

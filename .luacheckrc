@@ -617,7 +617,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_DefenseTick',
         'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
         'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot', 'V2_ModSetting_Tac',
-        'V2_SetHeldGroundContext', 'V2_BestAI_GetHeldGroundContext', 'V2_RegisterUnitTraits'
+        'V2_SetHeldGroundContext', 'V2_BestAI_GetHeldGroundContext', 'V2_RegisterUnitTraits',
+        'V2_RegisterUnitTraitsHook'
     },
     read_globals = {
         'require', 'InitializeAI', 'ModCompanyData',

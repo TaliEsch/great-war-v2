@@ -46,6 +46,7 @@ local DEFAULT_CFG = {
 local active_cfg = DEFAULT_CFG
 local custom_traits = {}
 local reserve_counters = {}
+local startup_hooks = {}
 
 ---Bind the static `unit_traitsData` config table (called once by `V2_BestAI_Tactical.lua` or tests).
 ---@param cfg table?
@@ -180,6 +181,42 @@ end
 function M.clear_registered_traits()
     custom_traits = {}
     reserve_counters = {}
+end
+
+---Register a mod startup hook `fn(UnitTraits, game, mod_company_data)` invoked after `LoadGameplayData`
+---and on tactical mode activation before `sync_tracked_types(AIData)`.
+---@param fn fun(traits: table, game: table, mod_company_data: table?)
+---@return boolean
+function M.register_startup_hook(fn)
+    if type(fn) ~= 'function' then
+        return false
+    end
+    for i = 1, #startup_hooks do
+        if startup_hooks[i] == fn then
+            return true
+        end
+    end
+    startup_hooks[#startup_hooks + 1] = fn
+    return true
+end
+
+---Run all registered mod startup hooks safely (`pcall`-isolated).
+---@param game table
+---@param mod_company_data table?
+---@return integer ran
+function M.run_startup_hooks(game, mod_company_data)
+    local ran = 0
+    for i = 1, #startup_hooks do
+        if pcall(startup_hooks[i], M, game, mod_company_data) then
+            ran = ran + 1
+        end
+    end
+    return ran
+end
+
+---Clear registered mod startup hooks (for tests and VM rollback).
+function M.clear_startup_hooks()
+    startup_hooks = {}
 end
 
 ---Register an optional extra reserve counter callback `fn(game, data) -> integer` for third-party
