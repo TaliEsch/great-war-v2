@@ -70,18 +70,20 @@ def payload(rev: str) -> dict[str, bytes]:
     return files
 
 
+def validate_extracted(root: Path, stock: Path) -> None:
+    """Reject any extra payload, dangling registration or changed rate after extraction."""
+    pkg.require(tuple(sorted(pkg.readback(root))) == EXPECTED_FILES)
+    pkg.require(game_data.check_xml(root, stock) >= 1)
+    check_rule((root / XML_PATH).read_bytes())
+
+
 def build() -> tuple[Path, str]:
-    """Seal V2-TEST-trench-shock-<rev>.zip from one clean commit. No install or launch."""
+    """Only seal this British Raider trial against the pinned stock melee controls."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
-    src = pkg.WORK / "game/ModTools/src"
-    check_stock(src)
-    files = payload(rev)
-    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-
-    def validate(root):
-        game_data.check_xml(root, src)
-        check_rule((root / XML_PATH).read_bytes())
-
-    return pkg._test_archive(rev, out, files, "trench-shock", validate)
+    revision = pkg.revision(GUIDE)
+    stock = pkg.WORK / "game/ModTools/src"
+    check_stock(stock)
+    trial = payload(revision)
+    destination = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+    return pkg._test_archive(revision, destination, trial, "trench-shock", lambda root: validate_extracted(root, stock))

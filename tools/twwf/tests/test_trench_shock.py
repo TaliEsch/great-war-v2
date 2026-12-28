@@ -112,23 +112,20 @@ class TrenchShockTest(unittest.TestCase):
         base_cfg = (ROOT / "mod" / pkg.CONFIG).read_text(encoding="utf-8")
         self.assertNotIn("V2_TrenchShock.xml", base_cfg)
 
-        sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            if sample:
-                stock = Path(sample) / "ModTools/src"
-            else:
-                stock = root / "stock"
-                _write_stock_fixture(stock)
-            stage = root / "extracted"
+            stage = Path(tmp) / "extracted"
             pkg.stage(stage, files)
-            refs = game_data.check_xml(stage, stock)
-            self.assertGreaterEqual(refs, 1)
+            stock = Path(tmp) / "stock"
+            _write_stock_fixture(stock)
+            trench_shock_test.validate_extracted(stage, stock)
+            sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
+            if sample:
+                trench_shock_test.validate_extracted(stage, Path(sample) / "ModTools/src")
             rule = stage / trench_shock_test.XML_PATH
             raw = rule.read_bytes()
             rule.write_bytes(raw.replace(b">1<", b">2<"))
             with self.assertRaisesRegex(ValueError, "Raider trench morale"):
-                game_data.check_xml(stage, stock)
+                trench_shock_test.validate_extracted(stage, stock)
             other = rule.with_name("V2_Other.xml")
             other.write_bytes(raw)
             with self.assertRaisesRegex(ValueError, "unsupported tag CompanyComponent"):
@@ -150,8 +147,10 @@ class TrenchShockTest(unittest.TestCase):
             rev_mock.assert_called_once_with(trench_shock_test.GUIDE)
             self.assertEqual(rel.name, f"V2-TEST-trench-shock-{rev[:12]}.zip")
             archive = work / rel
+            extracted = archive.parent / "V2_TEST"
+            xml_mock.assert_called_once_with(extracted, work / "game/ModTools/src")
+            self.assertEqual(tuple(sorted(pkg.readback(extracted))), trench_shock_test.EXPECTED_FILES)
             self.assertEqual(pkg.digest(archive.read_bytes()), digest)
-            xml_mock.assert_called_once_with(archive.parent / "V2_TEST", work / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), (ROOT / trench_shock_test.GUIDE).read_bytes())
                 self.assertEqual(
