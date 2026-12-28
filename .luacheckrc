@@ -620,7 +620,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_SetHeldGroundContext', 'V2_BestAI_GetHeldGroundContext', 'V2_RegisterUnitTraits'
     },
     read_globals = {
-        'require', 'InitializeAI',
+        'require', 'InitializeAI', 'ModCompanyData',
         AIData = {fields = {
             'AIPlayer', 'GamePhase', 'IsNotHistorical', 'TutorialActive',
             OffensiveMode = {read_only = false},

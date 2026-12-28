@@ -1,6 +1,8 @@
 -- Offline tests for runtime unit capability introspection, stock traits, modder registry,
 -- and attack-regression guards for runtime unit capabilities and modder trait registration.
-package.path = 'mod/Data/luaversions/current/lua/?.lua;tools/lua/?.lua;' .. package.path
+local lua_root = (type(arg) == 'table' and type(arg[1]) == 'string' and arg[1] ~= '') and arg[1]
+    or 'mod/Data/luaversions/current/lua/'
+package.path = lua_root .. '?.lua;tools/lua/?.lua;' .. package.path
 
 local UnitTraitsData = require('V2.Mechanics.unit_traitsData')
 local UnitTraits = require('AI.V2_Strategies.V2_AI_UnitTraits')
@@ -52,9 +54,7 @@ local function make_game(player_states)
     }
 end
 
--- 1. Hard guarantee: SpecialUnit on tanks/guns/aircraft NEVER grants an infantry slot,
---    and all 17 companies lacking AR_TYPE_* (Siege Artillery + mission Aircraft) never land in infantry.
-do
+local function test_non_infantry_slot_safety()
     local g = make_game()
     local non_inf = {
         make_ref(1, 'COMPANY_Tank_British_M4', { SpecialUnit = true, AR_TYPE_TANK_HEAVY = true }),
@@ -79,7 +79,7 @@ end
 
 -- 2. All 7 Elite Snipers recognize AR_TYPE_ELITE_INFANTRY (including German_Elite & Jaeger_Elite
 --    which lack Veteran) and activate overwatch ONLY when SniperAbilityActive or player AllowSniper is live.
-do
+local function test_elite_sniper_states()
     local elites = {
         'COMPANY_Infantry_British_Elite',
         'COMPANY_Infantry_German_Elite',
@@ -104,7 +104,7 @@ do
 end
 
 -- 3. Modder registration API + unknown third-party modded unit defaults safely with 0 errors.
-do
+local function test_modder_registration_api()
     UnitTraits.clear_registered_traits()
     local g = make_game()
     local unknown = make_ref(200, 'COMPANY_Unknown_ThirdParty_Unit', {})
@@ -139,7 +139,7 @@ end
 
 -- 4. Regression guard #1: preserve explicit `false` from Is_Target_Within_Company_Firing_Range
 --    (even inside 3500 u); fall back ONLY on nil/error/unavailable.
-do
+local function test_live_firing_range_fallback()
     local s_false = {
         Is_Target_Within_Company_Firing_Range = function()
             return false
@@ -165,7 +165,7 @@ end
 -- 5. Regression guards #2 & #3:
 --    (#2) HQ off-axis diversion stays capped at 1800 u even if live firing range returns true.
 --    (#3) False rifle range on a nearby occupied trench (<=1200 u) MUST still allow trench storming.
-do
+local function test_hq_cap_and_trench_storm()
     local orders = {}
     local enemy_trench = { id = 900, name = 'Trench_Firing_Basic', x = 500, y = 0 }
     local attacker = make_ref(401, 'COMPANY_Infantry_German_Stormtrooper', { AR_TYPE_INFANTRY = true }, 0, 0)
@@ -221,7 +221,7 @@ end
 
 -- 6. Specialist wave behavior: Flakpanzer held back, active sniper held back, Pioneers lead on wired axis
 --    without tanks, Stormtroopers lead ahead of line infantry, garrisoned firing unit not promoted ahead of idle.
-do
+local function test_specialist_wave_ordering()
     local moved = {}
     local friendly_trench = { id = 800, name = 'Trench_Firing_Basic', x = 0, y = 0 }
     local flak = make_ref(501, 'COMPANY_Tank_German_FlakpanzerA7V', { AR_TYPE_TANK_SPECIAL = true }, 100, 0)
@@ -230,7 +230,16 @@ do
         'COMPANY_Infantry_German_Elite',
         { AR_TYPE_ELITE_INFANTRY = true, SniperAbilityActive = true },
         100,
-        0
+        0,
+        friendly_trench
+    )
+    local rear_sniper = make_ref(
+        507,
+        'COMPANY_Infantry_German_Elite',
+        { AR_TYPE_ELITE_INFANTRY = true, SniperAbilityActive = true },
+        -5000,
+        0,
+        friendly_trench
     )
     local line = make_ref(503, 'COMPANY_Infantry_German', { AR_TYPE_INFANTRY = true }, 200, 0)
     local storm = make_ref(504, 'COMPANY_Infantry_German_Stormtrooper', { AR_TYPE_INFANTRY = true }, 400, 0)
@@ -260,7 +269,7 @@ do
         { game = g, server = server, data = {}, defense = Defense, traits = UnitTraits, trait_cache = {} }
     local sent = Attack.execute_wave(
         ctx,
-        { flak, sniper, line, storm, pioneer, firing_storm },
+        { flak, sniper, rear_sniper, line, storm, pioneer, firing_storm },
         { kind = 'CP', x = 5000, y = 0, has_wire = true },
         1,
         3,
@@ -271,13 +280,24 @@ do
     assert(moved[2] == 504, 'Idle Stormtrooper must follow ahead of line & firing garrisoned stormtrooper')
     assert(moved[3] == 503, 'Idle line infantry must be picked ahead of garrisoned firing unit')
     for i = 1, #moved do
-        assert(moved[i] ~= 501 and moved[i] ~= 502, 'Flakpanzer and active sniper must never charge')
+        assert(moved[i] ~= 501 and moved[i] ~= 502, 'Flakpanzer and in-range trench sniper must hold')
     end
+    -- Rear garrisoned sniper (7500 u from enemy) MUST advance with the wave instead of benching at 1.5 DPS.
+    moved = {}
+    local sent_rear = Attack.execute_wave(
+        ctx,
+        { rear_sniper },
+        { kind = 'CP', x = 5000, y = 0 },
+        1,
+        1,
+        { { ref = spot_enemy, x = 2500, y = 0, is_tank = false, is_turret = false } }
+    )
+    assert(sent_rear == 1 and moved[1] == 507, 'Out-of-rifle-range rear sniper must advance')
 end
 
 -- 7. Live-game OTT/mod unit discovery: sync_tracked_types populates missing ObjectsToTrack keys without
 --    overwriting stock entries, and collect_attack_forces falls back to Collect_Player_Objects for custom companies.
-do
+local function test_ott_discovery_and_reserves()
     UnitTraits.clear_registered_traits()
     local added = UnitTraits.register_traits({
         COMPANY_WEAPONS_GERMAN = { role = 'infantry', class = 'fire_support', wave_slot = 'overwatch' },
@@ -327,7 +347,7 @@ do
 end
 
 -- 8. live_firing_range extends attack acquisition beyond ENGAGE_OBJECT_RANGE without shrinking it inside 4200 u.
-do
+local function test_live_firing_range_no_shrink()
     local attacker = make_ref(701, 'COMPANY_Infantry_British', { AR_TYPE_INFANTRY = true }, 0, 0)
     local mid_enemy = make_ref(702, 'COMPANY_Infantry_German', {}, 3000, 0)
     local orders = {}
@@ -368,4 +388,97 @@ do
     )
 end
 
+-- 9. Open-ground fire_support_overwatch issues Attack at standoff (never silently skipped and never storms melee),
+--    while garrisoned fire_support in range holds its trench cover.
+local function test_fire_support_overwatch_standoff()
+    UnitTraits.clear_registered_traits()
+    UnitTraits.register_traits({
+        COMPANY_WEAPONS_GERMAN = {
+            role = 'infantry',
+            class = 'fire_support',
+            wave_slot = 'overwatch',
+            min_range = 2700,
+            tags = { overwatch = true, suppression = true },
+            override_tracked = true,
+        },
+    })
+    local enemy_tr = { id = 950, name = 'Trench_Firing_Basic', x = 800, y = 0 }
+    local own_tr = { id = 951, name = 'Trench_Firing_Basic', x = 0, y = 0 }
+    local open_wep = make_ref(801, 'COMPANY_WEAPONS_GERMAN', { AR_TYPE_INFANTRY = true }, 0, 0)
+    local trench_wep = make_ref(802, 'COMPANY_WEAPONS_GERMAN', { AR_TYPE_INFANTRY = true }, 0, 0, own_tr)
+    local close_enemy = make_ref(803, 'COMPANY_Infantry_British', {}, 800, 0, enemy_tr)
+    local orders = {}
+    local g = make_game()
+    local server = {
+        Order_Company_Garrison_Trench = function(ref)
+            orders[#orders + 1] = { kind = 'storm', id = ref.id }
+            return true
+        end,
+        Order_Company_With_Target_Object = function(ref, ord)
+            orders[#orders + 1] = { kind = ord, id = ref.id }
+            return true
+        end,
+        Order_Company_With_Target_Position = function(ref, ord)
+            orders[#orders + 1] = { kind = ord, id = ref.id }
+            return true
+        end,
+    }
+    local ctx = {
+        game = g,
+        server = server,
+        data = {},
+        defense = Defense,
+        traits = UnitTraits,
+        trait_cache = {},
+    }
+    local sent, _, eng, stm = Attack.execute_wave(
+        ctx,
+        { open_wep, trench_wep },
+        { kind = 'CP', x = 800, y = 0 },
+        1,
+        2,
+        { { ref = close_enemy, x = 800, y = 0, is_tank = false, is_turret = false } }
+    )
+    assert(
+        sent == 1 and eng == 1 and stm == 0,
+        'Trench weapons holds cover; open weapons fires without storming'
+    )
+    assert(#orders == 1 and orders[1].id == 801 and orders[1].kind == 'Attack')
+    UnitTraits.clear_registered_traits()
+end
+
+-- 10. OTT interface checks: case-insensitive ObjectsToTrack lookup/sync + extra reserve counter when stock==0.
+local function test_ott_case_and_extra_reserves()
+    UnitTraits.clear_registered_traits()
+    local tracked = { COMPANY_Infantry_German = 'INFANTRY_STOCK' }
+    UnitTraits.register_traits({ COMPANY_INFANTRY_GERMAN = { role = 'infantry' } })
+    assert(UnitTraits.sync_tracked_types({ ObjectsToTrack = tracked }) == 0)
+    local mixed_ref = make_ref(901, 'COMPANY_Custom_Mixed', {})
+    local p =
+        UnitTraits.get_profile(make_game(), { ObjectsToTrack = { COMPANY_CUSTOM_MIXED = 'TANK' } }, mixed_ref)
+    assert(p.role == 'tank' and p.known == true)
+
+    local g = make_game()
+    g.Get_Object_Attribute_Value = function()
+        return 0
+    end
+    assert(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
+    assert(UnitTraits.register_reserve_counter(function()
+        return 4
+    end) == true)
+    assert(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 4)
+    UnitTraits.clear_registered_traits()
+    assert(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
+end
+
+test_non_infantry_slot_safety()
+test_elite_sniper_states()
+test_modder_registration_api()
+test_live_firing_range_fallback()
+test_hq_cap_and_trench_storm()
+test_specialist_wave_ordering()
+test_ott_discovery_and_reserves()
+test_live_firing_range_no_shrink()
+test_fire_support_overwatch_standoff()
+test_ott_case_and_extra_reserves()
 print('test_unit_traits: ALL PASS')

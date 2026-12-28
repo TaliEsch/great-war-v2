@@ -45,6 +45,7 @@ local DEFAULT_CFG = {
 
 local active_cfg = DEFAULT_CFG
 local custom_traits = {}
+local reserve_counters = {}
 
 ---Bind the static `unit_traitsData` config table (called once by `V2_BestAI_Tactical.lua` or tests).
 ---@param cfg table?
@@ -175,28 +176,69 @@ function M.register_traits(entries)
     return added
 end
 
----Remove all runtime-registered custom trait rows (primarily for unit tests and clean resets).
+---Remove all runtime-registered custom trait rows and reserve counters (for tests and VM rollback).
 function M.clear_registered_traits()
     custom_traits = {}
+    reserve_counters = {}
+end
+
+---Register an optional extra reserve counter callback `fn(game, data) -> integer` for third-party
+---mods whose companies track reserves outside stock `InfantryCompanyCount`.
+---@param fn fun(game: table, data: table?): number?
+---@return boolean
+function M.register_reserve_counter(fn)
+    if type(fn) ~= 'function' then
+        return false
+    end
+    for i = 1, #reserve_counters do
+        if reserve_counters[i] == fn then
+            return true
+        end
+    end
+    reserve_counters[#reserve_counters + 1] = fn
+    return true
+end
+
+---Sum non-negative extra reserve counts reported by registered mod counters (returns 0 in stock+V2).
+---@param game table
+---@param data table?
+---@return integer
+function M.count_extra_reserves(game, data)
+    local total = 0
+    for i = 1, #reserve_counters do
+        local ok, n = pcall(reserve_counters[i], game, data)
+        if ok and type(n) == 'number' and n > 0 and n == n then
+            total = total + math.floor(n)
+        end
+    end
+    return total
 end
 
 ---Mirror runtime-registered custom unit types into `AIData.ObjectsToTrack` when missing,
 ---so stock `DefenseManager.ObjectCreated` registers mod/OTT companies into `AIData.OwnedForces`.
----Never overwrites existing stock or mod entries.
+---Case-insensitive against existing entries; never overwrites stock or mod entries.
 ---@param data table?
 ---@return integer added
 function M.sync_tracked_types(data)
     if type(data) ~= 'table' or type(data.ObjectsToTrack) ~= 'table' then
         return 0
     end
+    local existing = {}
+    for k in pairs(data.ObjectsToTrack) do
+        if type(k) == 'string' then
+            existing[string.upper(k)] = true
+        end
+    end
     local added = 0
     for key, spec in pairs(custom_traits) do
-        if data.ObjectsToTrack[key] == nil then
+        if not existing[key] then
             if spec.role == 'tank' then
                 data.ObjectsToTrack[key] = 'TANK'
+                existing[key] = true
                 added = added + 1
             elseif spec.role == 'infantry' or spec.role == nil then
                 data.ObjectsToTrack[key] = 'INFANTRY'
+                existing[key] = true
                 added = added + 1
             end
         end
@@ -306,12 +348,16 @@ local function enforce_non_infantry_slot_safety(profile)
     end
 end
 
+local function lookup_tracked_type(data, name, upper)
+    if not name or type(data) ~= 'table' or type(data.ObjectsToTrack) ~= 'table' then
+        return nil
+    end
+    return data.ObjectsToTrack[name] or (upper and data.ObjectsToTrack[upper]) or nil
+end
+
 local function resolve_base_role(cfg, game, data, ref, name, upper, tags)
     local state_role, state_slot = introspect_states(cfg, game, ref, tags)
-    local tracked = nil
-    if name and type(data) == 'table' and type(data.ObjectsToTrack) == 'table' then
-        tracked = data.ObjectsToTrack[name]
-    end
+    local tracked = lookup_tracked_type(data, name, upper)
     local tracked_roles = type(cfg.tracked_roles) == 'table' and cfg.tracked_roles or {}
     local tracked_role = tracked and tracked_roles[tracked] or nil
     local pat_role, pat_known = nil, false

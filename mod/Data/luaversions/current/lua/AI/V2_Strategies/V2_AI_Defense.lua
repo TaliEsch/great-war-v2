@@ -85,7 +85,15 @@ function M.is_bomber_mission(mission)
         or string.find(upper, 'HARASSMENT', 1, true) ~= nil
 end
 
----Read live AI infantry company reserve count from the engine attribute (fallback: DefensiveCompanies:Count).
+local function read_extra_reserves(game, data)
+    if unit_traits ~= nil and type(unit_traits.count_extra_reserves) == 'function' then
+        return unit_traits.count_extra_reserves(game, data)
+    end
+    return 0
+end
+
+---Read live AI infantry company reserve count from the engine attribute (plus any registered
+---mod reserve counters, e.g. OTT Weapons Companies; fallback: DefensiveCompanies:Count).
 ---@param game table
 ---@param data table?
 ---@return integer
@@ -93,11 +101,16 @@ function M.read_reserves(game, data)
     if type(data) ~= 'table' or data.AIPlayer == nil then
         return 0
     end
+    local base = 0
     if type(game.Get_Object_Attribute_Value) == 'function' then
         local ok, value = pcall(game.Get_Object_Attribute_Value, data.AIPlayer, 'InfantryCompanyCount')
         if ok and type(value) == 'number' and value > 0 then
-            return math.floor(value)
+            base = math.floor(value)
         end
+    end
+    local total = base + read_extra_reserves(game, data)
+    if total > 0 then
+        return total
     end
     local dc = type(data.Assets) == 'table' and data.Assets.DefensiveCompanies
     if type(dc) == 'table' and type(dc.Count) == 'function' then

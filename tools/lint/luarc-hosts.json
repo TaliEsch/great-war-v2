@@ -500,6 +500,7 @@
         "require": "fun(name: string): any",
         "InitializeAI": "fun(player: integer)",
         "LoadGameplayData": "fun(data: string)",
+        "ModCompanyData": "table?",
         "V2_BestAI_State": "table?",
         "AIData": "{GamePhase?: string, OffensiveMode?: boolean, IsNotHistorical?: boolean, TutorialActive?: boolean, MaxActiveTanks?: number, DefensePulse?: number, AIPlayer?: any, HumanPlayer?: any, MyHQTrench?: any, MyControlPoints?: table, SpottedEnemyCompanies?: table, AllMyArtillery?: table, ObjectsToTrack?: table, Assets?: table}?",
         "PreBattleManager": "{PurchaseTrenches: (fun(self: table, player: any, supply: number, layout: table): number?), Supplement: (fun(self: table, amount: number, threshold: number): number)}",

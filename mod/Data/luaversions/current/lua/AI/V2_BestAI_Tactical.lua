@@ -16,7 +16,7 @@ local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
 local SitingData, SitingRule, SitingAdapter
-local UnitTraitsData, UnitTraits
+local UnitTraitsData, UnitTraits, OTTUnitTraits
 local CheatsBridge
 local deps_ok = stock_ok
 
@@ -62,6 +62,48 @@ local function load_siting_modules()
     end
 end
 
+local function load_personas_modules()
+    PersonasData = load_optional_dep(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = load_optional_dep(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
+end
+
+local function load_unit_traits_modules()
+    UnitTraitsData = load_optional_dep(function()
+        return require('V2.Mechanics.unit_traitsData')
+    end)
+    UnitTraits = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_UnitTraits')
+    end)
+    if UnitTraitsData and UnitTraits and type(UnitTraits.set_config) == 'function' then
+        UnitTraits.set_config(UnitTraitsData)
+        if Defense and type(Defense.set_unit_traits) == 'function' then
+            Defense.set_unit_traits(UnitTraits)
+        end
+        if AttackAdapter and type(AttackAdapter.set_unit_traits) == 'function' then
+            AttackAdapter.set_unit_traits(UnitTraits)
+        end
+        OTTUnitTraits = load_optional_dep(function()
+            return require('AI.V2_Strategies.V2_AI_OTTUnitTraits')
+        end)
+    else
+        UnitTraitsData, UnitTraits, OTTUnitTraits = nil, nil, nil
+    end
+end
+
 local function load_modules()
     Core = load_dep(function()
         return require('V2.Core')
@@ -96,40 +138,9 @@ local function load_modules()
     if not (AttackData and AttackRule and AttackAdapter) then
         AttackData, AttackRule, AttackAdapter = nil, nil, nil
     end
-    PersonasData = load_optional_dep(function()
-        return require('V2.Mechanics.general_personasData')
-    end)
-    PersonasRule = load_optional_dep(function()
-        return require('V2.Mechanics.general_personas')
-    end)
-    if
-        not (
-            PersonasData
-            and PersonasRule
-            and type(PersonasRule.valid_personas) == 'function'
-            and PersonasRule.valid_personas(PersonasData)
-        )
-    then
-        PersonasData, PersonasRule = nil, nil
-    end
+    load_personas_modules()
     load_siting_modules()
-    UnitTraitsData = load_optional_dep(function()
-        return require('V2.Mechanics.unit_traitsData')
-    end)
-    UnitTraits = load_optional_dep(function()
-        return require('AI.V2_Strategies.V2_AI_UnitTraits')
-    end)
-    if UnitTraitsData and UnitTraits and type(UnitTraits.set_config) == 'function' then
-        UnitTraits.set_config(UnitTraitsData)
-        if Defense and type(Defense.set_unit_traits) == 'function' then
-            Defense.set_unit_traits(UnitTraits)
-        end
-        if AttackAdapter and type(AttackAdapter.set_unit_traits) == 'function' then
-            AttackAdapter.set_unit_traits(UnitTraits)
-        end
-    else
-        UnitTraitsData, UnitTraits = nil, nil
-    end
+    load_unit_traits_modules()
     CheatsBridge = load_optional_dep(function()
         return require('ModSettings.AICheatsBridge')
     end)
@@ -169,6 +180,7 @@ local HOST = {
     PersonasRule = PersonasRule,
     UnitTraitsData = UnitTraitsData,
     UnitTraits = UnitTraits,
+    OTTUnitTraits = OTTUnitTraits,
     trait_cache = {},
     CheatsBridge = CheatsBridge,
     cheats = {},
@@ -663,11 +675,32 @@ function V2_BestAI_Rollback()
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
+    if HOST.UnitTraits and type(HOST.UnitTraits.clear_registered_traits) == 'function' then
+        HOST.UnitTraits.clear_registered_traits()
+    end
     HOST.company_refs = {}
     HOST.trait_cache = {}
     HOST.ground_bits = nil
     HOST.held_ground = nil
     HOST.pruned_def_allocs = {}
+end
+
+local function sync_unit_traits_runtime()
+    if HOST.UnitTraits == nil then
+        return
+    end
+    if HOST.OTTUnitTraits and type(HOST.OTTUnitTraits.register_if_active) == 'function' then
+        pcall(
+            HOST.OTTUnitTraits.register_if_active,
+            HOST.UnitTraits,
+            PGGame,
+            type(ModCompanyData) == 'table' and ModCompanyData or nil
+        )
+        HOST.trait_cache = {}
+    end
+    if type(HOST.UnitTraits.sync_tracked_types) == 'function' then
+        HOST.UnitTraits.sync_tracked_types(AIData)
+    end
 end
 
 ---Return zero to disable stock PreBattleManager free Supply supplements.
@@ -684,9 +717,7 @@ function V2_BestAI_LoadGameplayData(data_name)
         return
     end
     HOST.Fortify.zero_supplements(AIData)
-    if HOST.UnitTraits and type(HOST.UnitTraits.sync_tracked_types) == 'function' then
-        HOST.UnitTraits.sync_tracked_types(AIData)
-    end
+    sync_unit_traits_runtime()
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
@@ -1015,9 +1046,7 @@ local function activate_mode()
     local persona = select_persona()
     assert(persona ~= nil, 'persona selection failed')
     HOST.Fortify.zero_supplements(AIData)
-    if HOST.UnitTraits and type(HOST.UnitTraits.sync_tracked_types) == 'function' then
-        HOST.UnitTraits.sync_tracked_types(AIData)
-    end
+    sync_unit_traits_runtime()
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
