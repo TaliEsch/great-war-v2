@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
 from tools import finish
@@ -138,6 +138,16 @@ end
     )
 
 
+def _read_tracked(_rev: str, paths: tuple[str, ...] | list[str]) -> dict[str, bytes]:
+    return {rel: (ROOT / rel).read_bytes() for rel in paths}
+
+
+def _git_show_local(*argv: str) -> bytes:
+    if argv[:1] == ("show",) and ":" in argv[1]:
+        return (ROOT / argv[1].split(":", 1)[1]).read_bytes()
+    raise AssertionError(f"unexpected git invocation: {argv!r}")
+
+
 class WinterFogTest(unittest.TestCase):
     def test_stock_pin_synthetic_and_private(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -158,17 +168,15 @@ class WinterFogTest(unittest.TestCase):
             winter_fog_test.check_stock(Path(sample) / "ModTools/src")
 
     def test_isolated_payload_and_replay(self):
-        def fake_snapshot(_rev, paths):
-            return {p: (ROOT / p).read_bytes() for p in paths}
-
-        with (
-            patch.object(pkg, "snapshot", side_effect=fake_snapshot),
-            patch.object(pkg, "_personalities", return_value=PERS_FIXTURE),
+        with patch.multiple(
+            pkg,
+            snapshot=MagicMock(side_effect=_read_tracked),
+            _personalities=MagicMock(return_value=PERS_FIXTURE),
         ):
-            files = winter_fog_test.payload("0" * 40)
+            payload_files = winter_fog_test.payload("0" * 40)
 
-        self.assertEqual(tuple(sorted(files)), winter_fog_test.EXPECTED_FILES)
-        pers = ET.fromstring(files[player_front.TACTICAL_AI_XML])
+        self.assertEqual(tuple(sorted(payload_files)), winter_fog_test.EXPECTED_FILES)
+        pers = ET.fromstring(payload_files[player_front.TACTICAL_AI_XML])
         self.assertEqual(
             pers.findtext("AIPersonalityTypeClass[@name='Balanced']/LuaFilename"),
             r"lua\AI\TGWAI.lua",
@@ -177,60 +185,54 @@ class WinterFogTest(unittest.TestCase):
             pers.findtext("AIPersonalityTypeClass[@name='BalancedStrategic']/LuaFilename"),
             r"lua\AI\V2_TESTWinterFog.lua",
         )
-        self.assertFalse(any("gameconstants" in name.lower() for name in files))
+        self.assertFalse(any("gameconstants" in rel.lower() for rel in payload_files))
 
-        sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            if sample:
-                stock = Path(sample) / "ModTools/src"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            extracted = Path(tmpdir) / "mod_root"
+            pkg.stage(extracted, payload_files)
+            private_sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
+            if private_sample:
+                stock_dir = Path(private_sample) / "ModTools/src"
             else:
-                stock = root / "stock"
-                _write_stock_fixture(stock)
-            stage = root / "extracted"
-            pkg.stage(stage, files)
-            game_data.check_xml(stage, stock)
-            winter_fog_test.replay(stage, stock)
+                stock_dir = Path(tmpdir) / "stock"
+                _write_stock_fixture(stock_dir)
+            self.assertGreaterEqual(game_data.check_xml(extracted, stock_dir), 1)
+            winter_fog_test.replay(extracted, stock_dir)
 
     def test_seal_winter_fog_via_finish(self):
-        rev = "b" * 40
-
-        def fake_snapshot(_rev, paths):
-            return {p: (ROOT / p).read_bytes() for p in paths}
-
-        def fake_git(*args):
-            if args[0] == "show" and ":" in args[1]:
-                return (ROOT / args[1].split(":", 1)[1]).read_bytes()
-            raise AssertionError(f"unexpected git call: {args}")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            fake_root = Path(tmp)
-            work = fake_root / "work"
-            _write_stock_fixture(work / "game/ModTools/src")
+        fake_rev = "b" * 40
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sandbox = Path(tmpdir)
+            work_dir = sandbox / "work"
+            stock_src = work_dir / "game/ModTools/src"
+            _write_stock_fixture(stock_src)
+            mock_rev = MagicMock(return_value=fake_rev)
             with (
-                patch.object(pkg, "ROOT", fake_root),
-                patch.object(pkg, "WORK", work),
-                patch.object(Path, "cwd", return_value=fake_root),
-                patch.object(pkg, "revision", return_value=rev) as rev_mock,
-                patch.object(pkg, "snapshot", side_effect=fake_snapshot),
-                patch.object(pkg, "git", side_effect=fake_git),
-                patch.object(pkg, "_personalities", return_value=PERS_FIXTURE),
-                patch.object(game_data, "check_xml", return_value=0) as xml_mock,
-                patch.object(winter_fog_test, "replay") as replay_mock,
+                patch.multiple(
+                    pkg,
+                    ROOT=sandbox,
+                    WORK=work_dir,
+                    revision=mock_rev,
+                    snapshot=MagicMock(side_effect=_read_tracked),
+                    git=MagicMock(side_effect=_git_show_local),
+                    _personalities=MagicMock(return_value=PERS_FIXTURE),
+                ),
+                patch.object(Path, "cwd", return_value=sandbox),
+                patch.object(game_data, "check_xml", return_value=0) as mock_xml,
+                patch.object(winter_fog_test, "replay") as mock_replay,
             ):
-                rel, digest = finish.build(winner="winter-fog", scale=None)
-            rev_mock.assert_called_once_with(winter_fog_test.GUIDE)
-            self.assertEqual(rel.name, f"V2-TEST-winter-fog-{rev[:12]}.zip")
-            archive = work / rel
-            self.assertEqual(pkg.digest(archive.read_bytes()), digest)
-            xml_mock.assert_called_once_with(archive.parent / "V2_TEST", work / "game/ModTools/src")
-            replay_mock.assert_called_once_with(archive.parent / "V2_TEST", work / "game/ModTools/src")
-            with ZipFile(archive) as bundle:
-                self.assertEqual(bundle.read("INSTALL.md"), (ROOT / winter_fog_test.GUIDE).read_bytes())
-                self.assertEqual(
-                    ET.fromstring(bundle.read("V2_TEST/" + pkg.META)).findtext("ModInfo/Name"),
-                    "V2_TEST winter-fog",
-                )
+                rel_zip, sha = finish.build(winner="winter-fog", scale=None)
+            mock_rev.assert_called_once_with(winter_fog_test.GUIDE)
+            self.assertEqual(rel_zip.name, f"V2-TEST-winter-fog-{fake_rev[:12]}.zip")
+            zip_path = work_dir / rel_zip
+            self.assertEqual(pkg.digest(zip_path.read_bytes()), sha)
+            mod_stage = zip_path.parent / "V2_TEST"
+            mock_xml.assert_called_once_with(mod_stage, stock_src)
+            mock_replay.assert_called_once_with(mod_stage, stock_src)
+            with ZipFile(zip_path) as zf:
+                self.assertEqual(zf.read("INSTALL.md"), (ROOT / winter_fog_test.GUIDE).read_bytes())
+                meta = ET.fromstring(zf.read(f"V2_TEST/{pkg.META}"))
+                self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST winter-fog")
 
 
 load_tests = registered(WinterFogTest)
