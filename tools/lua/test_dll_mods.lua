@@ -1953,6 +1953,139 @@ local function test_button_fallback_toggle_and_missing_dll_ui_guard()
     DllUI._reset_for_test()
 end
 
+local function test_destroyed_temp_scene_and_sparse_widget_hide_guards()
+    local h = make_gui_harness()
+    local scene = h.make_scene()
+    local mods_grp = scene.map.Mods_Group
+    local temp_destroyed = false
+    local temp_nodes = {}
+    local dlg_failed_destroyed = false
+
+    local function mock_failing_loader(scene_name)
+        if scene_name == 'UI_ModList_Entry' then
+            local s_map = {}
+            local names = {
+                'ModListBG_0',
+                'ModListBG_1',
+                'ModListSelectedBG',
+                'ModListEntry_Text',
+                'ModListType_Text',
+                'ModListEntryNotLoaded_Button',
+            }
+            for i = 1, #names do
+                local n = scene.map.Confirm_Button:Clone(mods_grp, 'Temp_' .. names[i])
+                -- Simulate cross-scene Clone() returning nil so destroyed temp handles must NOT leak.
+                function n.Clone()
+                    return nil
+                end
+                s_map[names[i]] = n
+                temp_nodes[#temp_nodes + 1] = n
+            end
+            local sc = { hidden = false }
+            function sc.Get_Local_Component(_, cname)
+                return s_map[cname]
+            end
+            function sc:Set_Hidden(v)
+                self.hidden = v == true
+            end
+            function sc.Destroy()
+                temp_destroyed = true
+                for i = 1, #temp_nodes do
+                    temp_nodes[i].destroyed = true
+                end
+            end
+            return sc
+        elseif scene_name == 'DialogBox' then
+            -- Simulate DialogBox whose Caption:Clone() returns nil -> must Destroy() and fall back cleanly.
+            local grp = scene.map.Confirm_Button:Clone(mods_grp, 'FailDlg_Group')
+            local cap = scene.map.Confirm_Button:Clone(grp, 'FailDlg_Caption')
+            function cap.Clone()
+                return nil
+            end
+            local b1 = scene.map.Confirm_Button:Clone(grp, 'FailDlg_B1')
+            local b3 = scene.map.Confirm_Button:Clone(grp, 'FailDlg_B3')
+            local dmap = { DialogBox_Group = grp, Caption = cap, Button_1 = b1, Button_3 = b3 }
+            local sc = {}
+            function sc.Get_Local_Component(_, cname)
+                return dmap[cname]
+            end
+            function sc.Destroy()
+                dlg_failed_destroyed = true
+            end
+            return sc
+        end
+        return nil
+    end
+
+    local bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = true,
+            core_loaded = true,
+            discovered = {
+                {
+                    mod_id = 'sp_mod',
+                    workshop_id = '501',
+                    name = 'Sparse Mod',
+                    version = '1.0',
+                    sha256 = 'hsp',
+                },
+            },
+            persisted = { mods = {} },
+        })
+    )
+    ModStore.set_bridge(bridge)
+    DllUI._reset_for_test()
+    expect(
+        DllUI.attach(scene, { lazy = { Load_GUI_Scene = mock_failing_loader } }),
+        'attach succeeds cleanly when temp UI_ModList_Entry Clone returns nil'
+    )
+    expect(temp_destroyed == true, 'temporary UI_ModList_Entry scene was destroyed')
+    local st = DllUI.get_active_state()
+    expect(st.templates.bg.destroyed ~= true, 'row bg template fell back to live same-scene widget')
+    expect(st.templates.txt.destroyed ~= true, 'row text template fell back to live same-scene widget')
+    expect(st.templates.selected_bg.destroyed ~= true, 'selected bg fell back to live same-scene widget')
+    expect(st.notice_bg ~= nil and st.notice_bg.hidden == true, 'notice_bg spawned from live fallback template')
+
+    -- Switch to DLL MODS, verify sparse widgets (icon=nil, sep=nil) hide/show cleanly even with trailing nil holes.
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    expect(st.rows[1].icon == nil and st.details.sep == nil, 'sparse nil holes present in row and details')
+    -- Simulate an extra trailing nil hole in row & details to prove fixed key iteration never stops early.
+    local saved_status_lbl = st.rows[1].status_lbl
+    local saved_desc = st.details.desc
+    st.rows[1].status_lbl = nil
+    st.details.desc = nil
+    h.fire('Button_Clicked', st.tab_mods_btn)
+    expect(
+        st.rows[1].bg.hidden == true and st.rows[1].name_lbl.hidden == true,
+        'sparse row hid non-nil widgets past nil holes'
+    )
+    expect(
+        st.details.bg.hidden == true and st.details.status.hidden == true,
+        'sparse details panel hid non-nil widgets past nil holes'
+    )
+    st.rows[1].status_lbl = saved_status_lbl
+    st.details.desc = saved_desc
+
+    -- Failed DialogBox child clone destroys DialogBox and opens fallback modal; sparse fallback hides cleanly.
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    h.fire('Button_Set_Checked', st.rows[2].chk)
+    expect(dlg_failed_destroyed == true, 'DialogBox destroyed when child Clone returned nil')
+    expect(st.modal_open == true and st.modal.dialog_scene == nil, 'fell back to in-scene warning modal')
+    expect(st.modal.dont_show_icon == nil, 'fallback modal has sparse nil dont_show_icon hole')
+    local saved_cancel = st.modal.cancel_btn
+    st.modal.cancel_btn = nil
+    h.fire('Button_Clicked', st.modal.confirm_btn)
+    expect(
+        st.modal_open == false and st.modal.backdrop.hidden == true and st.modal.confirm_btn.hidden == true,
+        'sparse fallback modal hid every remaining widget cleanly'
+    )
+    st.modal.cancel_btn = saved_cancel
+
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
 test_json_and_size_cap()
 test_options_server_persistence()
 test_mod_manager_tabs_warning_and_badges()
@@ -1966,4 +2099,5 @@ test_real_stock_modmanager_bui_widgets()
 test_native_dialogbox_modal_and_lazy_entry_scene()
 test_row_reposition_and_reopen_after_core_reset()
 test_button_fallback_toggle_and_missing_dll_ui_guard()
+test_destroyed_temp_scene_and_sparse_widget_hide_guards()
 print('test_dll_mods: OK')
