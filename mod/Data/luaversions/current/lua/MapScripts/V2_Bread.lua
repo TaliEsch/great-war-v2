@@ -1,4 +1,4 @@
--- Fresh Allied 1916 only. The stock manager owns its pools, timers, missions and rewards.
+-- Allied 1916. Stock owns the timers, missions and rewards.
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_BreadStock = Main
 
@@ -320,6 +320,40 @@ function V2_BreadStart()
     assert(not root.slots.bread.disabled, 'need=bound-seat got=rejected')
     V2_BreadPending = root
 end
+-- Capture the original once, before stock subscribes. A lost region is explicitly
+-- false in ConqueredRegions but still false (liberated) in the stock checklist.
+V2_BreadStockRegion = TGWStrategicEventManager.OnRegionOwnershipChanged
+function V2_BreadRegion(data, params)
+    local manager = params.self
+    if
+        manager.PlayerFaction == 'Faction1_Strategic'
+        and data.FactionType == 1
+        and manager.BelgianRegions[data.RegionID] == false
+    then
+        manager.BelgianRegions[data.RegionID] = true
+    end
+    return V2_BreadStockRegion(data, params)
+end
+
+-- Never subscribe again or reset the one-time reward on load. Older saves
+-- can have a stock callback. Repair only losses actually recorded by stock.
+function V2_BreadBelgium(manager)
+    if
+        manager.PlayerFaction ~= 'Faction1_Strategic'
+        or not manager.BelgianRegions
+        or not manager.ConqueredRegions
+        or not manager.PlayerActionEventsTriggered
+        or manager.PlayerActionEventsTriggered.EVENT_PLAYER_F1_25
+    then
+        return
+    end
+    for region, missing in pairs(manager.BelgianRegions) do
+        if missing == false and manager.ConqueredRegions[region] == false then
+            manager.BelgianRegions[region] = true
+        end
+    end
+end
+
 function Main()
     local fresh = not PG.IsLoad and not V2_BreadSeen
     local saved, pending = V2_BreadOrder, V2_BreadPending
@@ -327,13 +361,18 @@ function Main()
     V2_BreadBriefing = nil
     -- Mechanized Warfare II does not prove the enemy owns a captured Mark IV
     -- corps. Omit only that offer before stock copies the pool and subscribes.
-    if fresh and PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01' then
+    local campaign = PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    if fresh and campaign then
+        TGWStrategicEventManager.OnRegionOwnershipChanged = V2_BreadRegion
         local allied = TGWStrategicEventManager.StrategicEventsFaction1
         if allied then
             allied.EVENT_OBJ_F1_210 = nil
         end
     end
     V2_BreadStock()
+    if PG.IsLoad and campaign then
+        V2_BreadBelgium(TGWStrategicEventManager)
+    end
     if fresh then
         V2_BreadTry('start', V2_BreadStart)
     elseif PG.IsLoad and saved then

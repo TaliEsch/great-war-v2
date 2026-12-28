@@ -47,6 +47,8 @@ In a new 1916 Central Powers campaign, take Sainte-Menehould and Bar-le-Duc to o
 
 In a fresh Allied 1916 campaign you will not draw **Stolen Marks**. It asks for three captured Mark IV kills in five turns. Research does not tell us whether the German army actually has any. Existing orders on load are left alone.
 
+**Liberating Belgium** pays the Allies 30 National Will once. Hold all 16 regions on the campaign map at the same time. If you lose one, take it back. Capturing a flag or taking a star off a region is not enough. A previous award is final. An older save can keep its old ownership listener: loading corrects recorded losses but cannot guarantee the next reversal will count.
+
 ## Campaign · ground under fire
 
 Watch for the muddy-ground symbol as your companies cross shallow water. At [Fort Overlook](tests/nancy.md), a company on the dry bank reached the trench while its neighbours were still crossing the pool. In winter, frozen shallows should let both armies cross at normal speed. Expect mud again in spring. Neither change has been checked in battle. Painted cover gives infantry in the open the same protection as in skirmish: 25% against ordinary weapons, not gas or morale loss. Not every wood or puddle has an effect. Check the unit card before you commit reserves.

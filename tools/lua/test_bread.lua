@@ -1,5 +1,5 @@
 -- Isolate each candidate opening. Real host calls are never made here.
-return function(trial, confirm, path)
+return function(trial, confirm, path, liberation)
     local intro, grant = 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT'
     local stops = {
         opening = 'start need=Allied-1916 got=other',
@@ -104,6 +104,10 @@ return function(trial, confirm, path)
         end
         local stock = e.Register_Global_Signal
         e.Register_Global_Signal = function(name, handler, params)
+            if name == 'ServerStrategicRegionOwnershipChanged' and handler == e.V2_BreadRegion then
+                confirm(not host.region and params.self == e.TGWStrategicEventManager and not e.PG.IsLoad)
+                host.region = handler
+            end
             if handler ~= e.V2_BreadReport then
                 return stock(name, handler, params)
             end
@@ -168,13 +172,16 @@ return function(trial, confirm, path)
             )
         end
     end
-    local function mission_pool(e, fault)
+    local function mission_pool(e, fault, host)
         local roster = e.TGWStrategicEventManager
         local pool = roster.StrategicEventsFaction1
         confirm(pool.EVENT_OBJ_F1_209 and roster.StrategicEventsFaction2.EVENT_OBJ_F2_210)
         confirm((pool.EVENT_OBJ_F1_210 ~= nil) == (fault == 'opening' or fault == 'load'))
         if fault == 'ok' then
             research(roster, pool)
+            liberation(e, confirm, host.region)
+        elseif fault == 'opening' or fault == 'load' then
+            confirm(not host.region and roster.OnRegionOwnershipChanged == e.V2_BreadStockRegion)
         end
     end
     local function run(fault, host)
@@ -265,7 +272,7 @@ return function(trial, confirm, path)
             round = 18,
             reload = fault == 'load',
         })
-        mission_pool(e, fault)
+        mission_pool(e, fault, host)
         if excluded[fault] then
             confirm(not shown and not closed)
             check_stop(host, fault)
@@ -458,6 +465,9 @@ return function(trial, confirm, path)
                 local module = require_module(key)
                 if key == 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01' then
                     local m = e.TGWStrategicEventManager
+                    m.BelgianRegions = { [54] = false, [61] = false, [74] = false }
+                    m.ConqueredRegions = { [54] = false, [61] = true, [19] = false }
+                    m.PlayerActionEventsTriggered = { EVENT_PLAYER_F1_25 = host.round == 19 }
                     m.IntroComplete, m.StartingTurn, m.EventTurnTracker = true, 18, host.round
                     m.PlayerTurnActive = before.TGWStrategicEventManager.PlayerTurnActive
                     m.TutorialActive, m.StoredPlayerEvents = false, {}
@@ -471,6 +481,10 @@ return function(trial, confirm, path)
             round = host.round,
             reload = true,
         })
+        local m = e.TGWStrategicEventManager
+        local waiting = m.BelgianRegions
+        confirm(waiting[54] == (host.round ~= 19) and waiting[61] == false and waiting[74] == false)
+        confirm(waiting[19] == nil and m.PlayerActionEventsTriggered.EVENT_PLAYER_F1_25 == (host.round == 19))
         confirm(host.registered == 4 and not e.V2_BreadPending)
         for _, sub in pairs(host.signals) do
             sub.handler = e.V2_BreadReport

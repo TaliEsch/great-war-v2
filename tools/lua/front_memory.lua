@@ -715,7 +715,7 @@ local function trial(options)
 end
 local function campaign_test()
     if home then
-        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        dofile('tools/lua/test_bread.lua')(trial, confirm, path, dofile('tools/lua/test_liberation.lua'))
         return true
     end
     if not source or arg[3] == 'upkeep' then
@@ -731,7 +731,7 @@ local function campaign_test()
         end
     end
     if not source or arg[3] == 'bread' then
-        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        dofile('tools/lua/test_bread.lua')(trial, confirm, path, dofile('tools/lua/test_liberation.lua'))
         if source then
             return true
         end
