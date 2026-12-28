@@ -117,8 +117,6 @@ class ModSettingsTests(unittest.TestCase):
         self.assertEqual(labels["TEXT_V2_DLL_STATUS_BUILTIN"], "Built-in (Always On)")
         self.assertIn("TEXT_V2_DLL_CORE_META", labels)
         self.assertIn("TEXT_V2_DLL_CORE_DESC", labels)
-        self.assertIn("TEXT_V2_DLL_EX_HELLO_DESC", labels)
-        self.assertIn("TEXT_V2_DLL_EX_BROKEN_DESC", labels)
         self.assertIn("TEXT_V2_DLL_DEFAULT_META", labels)
         self.assertIn("TEXT_V2_DLL_DEFAULT_DESC", labels)
         self.assertIn("TEXT_V2_DLL_STATUS_CORE_CRASHED", labels)
@@ -147,9 +145,21 @@ class ModSettingsTests(unittest.TestCase):
             self.assertEqual(len(by_id[key]), len(pkg.LANGUAGES))
             self.assertTrue(all(cell == labels[key] for cell in by_id[key]))
 
-        # DialogBox_Group at 1280x720: (0.21, 0.24, 0.58, 0.50) -> 742x360 px.
-        # Caption: (0.07, 0.21, 0.86, 0.39) -> 638x140 px, 18 Point Franklin (~20 px line height -> 7 lines max).
-        caption_w_px, caption_h_px, line_h_px = 638, 140, 20
+        # Read actual exported WARN_MODAL_LAYOUT geometry from V2_DllModsUI.lua so layout regressions fail here.
+        lua_expr = (
+            "package.path='mod/Data/luaversions/current/lua/?.lua;'..package.path; "
+            "local L=require('UI.V2_DllModsUI').WARN_MODAL_LAYOUT; "
+            "print(L.dialog_group.width, L.dialog_group.height, "
+            "L.caption.width, L.caption.height, "
+            "L.button_group.width, L.confirm_btn.width, L.cancel_btn.width)"
+        )
+        out = subprocess.check_output([str(lua51()), "-e", lua_expr], cwd=ROOT, text=True).strip()
+        dlg_w, dlg_h, cap_w, cap_h, bgrp_w, cbtn_w, xbtn_w = (float(x) for x in out.split())
+        screen_w, screen_h = 1280.0, 720.0
+        dlg_w_px, dlg_h_px = dlg_w * screen_w, dlg_h * screen_h
+        caption_w_px = int(dlg_w_px * cap_w)
+        caption_h_px = int(dlg_h_px * cap_h)
+        line_h_px = 20
         max_lines = caption_h_px // line_h_px
         self.assertGreaterEqual(max_lines, 6)
 
@@ -177,9 +187,9 @@ class ModSettingsTests(unittest.TestCase):
                 max_lines - 1,
                 f"{lang} body estimate ({est_lines} lines) must keep >=1 line spare inside {max_lines}-line box",
             )
-        # Confirm button width (235 px) fits stock-capitalized CONFIRM/CANCEL even at 1.45x expansion.
-        btn_w_px = 235
-        for key in ("TEXT_V2_DLL_WARN_CONFIRM", "TEXT_V2_DLL_WARN_CANCEL"):
+        # Confirm both button widths fit stock-capitalized CONFIRM/CANCEL even at 1.45x expansion.
+        for key, btn_frac in (("TEXT_V2_DLL_WARN_CONFIRM", cbtn_w), ("TEXT_V2_DLL_WARN_CANCEL", xbtn_w)):
+            btn_w_px = dlg_w_px * bgrp_w * btn_frac
             self.assertEqual(labels[key], labels[key].upper(), f"{key} must use stock capitals")
             self.assertLessEqual(len(labels[key]) * 1.45 * 14, btn_w_px)
 

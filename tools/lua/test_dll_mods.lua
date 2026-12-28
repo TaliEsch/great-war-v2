@@ -219,8 +219,8 @@ local function make_gui_harness()
         h.dialogs[#h.dialogs + 1] = params
     end
 
-    function h.fire(ev, target)
-        local q = { { ev = ev, target = target } }
+    function h.fire(ev, target, signal_data)
+        local q = { { ev = ev, target = target, signal_data = signal_data } }
         h.queue = q
         local i = 1
         while i <= #q do
@@ -230,7 +230,7 @@ local function make_gui_harness()
             for s = 1, #h.signals do
                 local rec = h.signals[s]
                 if rec.active and rec.ev == cur.ev and rec.target == cur.target then
-                    rec.fn(cur.ev, cur.target)
+                    rec.fn(cur.ev, cur.target, nil, rec, cur.signal_data)
                 end
             end
         end
@@ -1434,11 +1434,17 @@ local function test_real_stock_modmanager_bui_widgets()
     expect(map.Workshop_Button.hidden == true, 'hidden Workshop_Button stays hidden on DLL MODS')
 
     expect(
-        st.rows[1].bg.template == 'ModListBG_0',
-        'row 1 clones real ModListBG_0 (never Quad_1 or ModReference_Center_Quad)'
+        st.rows[1].bg.template == 'V2DllProto_ModListBG_0',
+        'row 1 clones hidden prototype of ModListBG_0 (never live ModList row or Quad_1)'
     )
-    expect(st.rows[2].bg.template == 'ModListBG_1', 'row 2 clones real ModListBG_1 alternating row bg')
-    expect(st.rows[1].selected_bg.template == 'ModListSelectedBG', 'selected row uses stock ModListSelectedBG')
+    expect(
+        st.rows[2].bg.template == 'V2DllProto_ModListBG_1',
+        'row 2 clones hidden prototype of ModListBG_1 alternating row bg'
+    )
+    expect(
+        st.rows[1].selected_bg.template == 'V2DllProto_ModListSelectedBG',
+        'selected row uses hidden prototype of stock ModListSelectedBG'
+    )
     expect(st.rows[1].selected_bg.hidden == false, 'row 1 selected by default')
     expect(st.rows[2].selected_bg.hidden == true, 'row 2 unselected initially')
     expect(
@@ -1450,8 +1456,14 @@ local function test_real_stock_modmanager_bui_widgets()
         'init_failed row uses stock notloaded square icon'
     )
     expect(st.rows[1].chk.text == nil, 'icon checkbox hitbox draws zero [X] ASCII text')
-    expect(st.rows[1].name_lbl.template == 'ModListEntry_Text', 'row name clones real ModListEntry_Text')
-    expect(st.rows[1].status_lbl.template == 'ModListType_Text', 'row status clones real ModListType_Text')
+    expect(
+        st.rows[1].name_lbl.template == 'V2DllProto_ModListEntry_Text',
+        'row name clones hidden prototype of ModListEntry_Text'
+    )
+    expect(
+        st.rows[1].status_lbl.template == 'V2DllProto_ModListType_Text',
+        'row status clones hidden prototype of ModListType_Text'
+    )
     -- Right-hand details panel populated for row 1, then updates when clicking row 3 (Example Hello Add-On).
     expect(st.details ~= nil and st.details.bg.hidden == false, 'right details panel visible on DLL MODS')
     expect(
@@ -1467,11 +1479,20 @@ local function test_real_stock_modmanager_bui_widgets()
         st.details.title.text == 'TEXT_V2_MODS_RAW:Example Hello Add-On',
         'details title updated to Example Hello Add-On'
     )
-    expect(st.details.desc.text == 'TEXT_V2_DLL_EX_HELLO_DESC', 'details description updated for Hello example')
-    -- Open fallback warning modal (no Load_GUI_Scene passed here) and verify word wrap + icon toggle.
+    expect(
+        st.details.desc.text == 'TEXT_V2_DLL_DEFAULT_DESC',
+        'details description uses generic default description when manifest omits one'
+    )
+    -- Firing Button_Set_Checked followed by Button_Clicked on an icon-quad hitbox must NOT double-toggle.
+    h.fire('Button_Set_Checked', st.rows[3].chk)
+    expect(st.modal_open == false, 'icon-quad hitbox ignores Button_Set_Checked')
     h.fire('Button_Clicked', st.rows[3].chk)
     expect(st.modal_open == true and st.modal.panel.template == 'Black_BG', 'modal panel clones real Black_BG')
     expect(st.modal.body.word_wrap == true, 'fallback modal body enables word wrap')
+    h.fire('Button_Set_Checked', st.modal.dont_show_chk)
+    expect(st.modal_dont_show == false, 'fallback icon-quad modal checkbox ignores Button_Set_Checked')
+    h.fire('Button_Clicked', st.modal.dont_show_chk)
+    expect(st.modal_dont_show == true, 'fallback icon-quad modal checkbox toggles once on Button_Clicked')
     h.fire('Button_Clicked', st.modal.cancel_btn)
     -- Switch back to stock MODS tab -> all hidden stock widgets restored, details hidden, Workshop stays hidden.
     h.fire('Button_Clicked', st.tab_mods_btn)
@@ -1480,8 +1501,87 @@ local function test_real_stock_modmanager_bui_widgets()
     end
     expect(map.Workshop_Button.hidden == true, 'hidden Workshop_Button stays hidden after returning to MODS')
     expect(st.details.bg.hidden == true, 'details panel hidden on MODS tab')
+    -- Dynamic C++ visibility: hide Confirm_Button on MODS, switch to DLL MODS & back -> Confirm_Button stays hidden.
+    map.Confirm_Button.hidden = true
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    h.fire('Button_Clicked', st.tab_mods_btn)
+    expect(map.Confirm_Button.hidden == true, 'C++-hidden stock widget stays hidden after returning to MODS')
     ModStore.set_bridge(nil)
     DllUI._reset_for_test()
+end
+
+local function verify_dialogbox_lifecycle_edges(h, mock_load_gui_scene)
+    -- Re-attach while DialogBox is open destroys the previous DialogBox cleanly!
+    local scene_re = h.make_scene()
+    scene_re.map.ModStatusIcon_NotLoaded_Quad =
+        scene_re.map.Confirm_Button:Clone(scene_re.map.Mods_Group, 'ModStatusIcon_NotLoaded_Quad')
+    expect(
+        DllUI.attach(scene_re, {
+            lazy = {
+                Load_GUI_Scene = mock_load_gui_scene,
+                Unregister_GUI_Event_Signal = getfenv(0).Unregister_GUI_Event_Signal,
+            },
+        }),
+        're-attach fresh scene'
+    )
+    local st_re = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_re.tab_dlls_btn)
+    h.fire('Button_Clicked', st_re.rows[2].chk)
+    local dlg_orphan = st_re.modal.dialog_scene
+    expect(dlg_orphan ~= nil and dlg_orphan.destroyed == false, 'DialogBox open before re-attach')
+    local scene_re2 = h.make_scene()
+    expect(DllUI.attach(scene_re2), 'attach replacement scene destroys previous DialogBox')
+    expect(dlg_orphan.destroyed == true, 'previous DialogBox destroyed on M.attach replacement')
+    -- Re-open and CONFIRM -> destroys DialogBox, switches row 2 icon to onpendingrestart!
+    DllUI._reset_for_test()
+    local scene_ok = h.make_scene()
+    scene_ok.map.ModStatusIcon_NotLoaded_Quad =
+        scene_ok.map.Confirm_Button:Clone(scene_ok.map.Mods_Group, 'ModStatusIcon_NotLoaded_Quad')
+    expect(
+        DllUI.attach(scene_ok, {
+            lazy = {
+                Load_GUI_Scene = mock_load_gui_scene,
+                Unregister_GUI_Event_Signal = getfenv(0).Unregister_GUI_Event_Signal,
+            },
+        }),
+        'attach scene for CONFIRM test'
+    )
+    local st_ok = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_ok.tab_dlls_btn)
+    h.fire('Button_Clicked', st_ok.rows[2].chk)
+    local dlg2 = st_ok.modal.dialog_scene
+    h.fire('Button_Clicked', dlg2.map.Button_1)
+    expect(st_ok.modal_open == false and dlg2.destroyed == true, 'CONFIRM destroyed DialogBox scene cleanly')
+    expect(
+        st_ok.entries[2].enabled == true and st_ok.rows[2].icon.texture == 'ui_modliststatus_onpendingrestart',
+        'CONFIRM enabled row 2 with onpendingrestart stock icon'
+    )
+    -- DialogBox without Black_BG keeps dont_show_chk visible & clickable (never hidden/broken).
+    local function mock_load_no_blackbg(scene_name)
+        local sc = mock_load_gui_scene(scene_name)
+        if scene_name == 'DialogBox' then
+            sc.map.Black_BG = nil
+        end
+        return sc
+    end
+    DllUI._reset_for_test()
+    local scene_nb = h.make_scene()
+    scene_nb.map.ModStatusIcon_NotLoaded_Quad =
+        scene_nb.map.Confirm_Button:Clone(scene_nb.map.Mods_Group, 'ModStatusIcon_NotLoaded_Quad')
+    expect(DllUI.attach(scene_nb, { lazy = { Load_GUI_Scene = mock_load_no_blackbg } }), 'attach no-Black_BG')
+    local st_nb = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_nb.tab_dlls_btn)
+    h.fire('Button_Clicked', st_nb.rows[2].chk)
+    expect(
+        st_nb.modal_open == true
+            and st_nb.modal.dialog_scene ~= nil
+            and st_nb.modal.dont_show_icon == nil
+            and st_nb.modal.dont_show_chk.tint[4] == 1,
+        'missing Black_BG keeps dont_show_chk visible'
+    )
+    h.fire('Button_Clicked', st_nb.modal.dont_show_chk)
+    expect(st_nb.modal_dont_show == true, 'missing Black_BG dont_show_chk still toggles cleanly')
+    h.fire('Button_Clicked', st_nb.modal.cancel_btn)
 end
 
 local function test_native_dialogbox_modal_and_lazy_entry_scene()
@@ -1586,7 +1686,15 @@ local function test_native_dialogbox_modal_and_lazy_entry_scene()
     )
     ModStore.set_bridge(bridge)
     DllUI._reset_for_test()
-    expect(DllUI.attach(scene, { lazy = { Load_GUI_Scene = mock_load_gui_scene } }), 'attach with Lazy loader')
+    expect(
+        DllUI.attach(scene, {
+            lazy = {
+                Load_GUI_Scene = mock_load_gui_scene,
+                Unregister_GUI_Event_Signal = getfenv(0).Unregister_GUI_Event_Signal,
+            },
+        }),
+        'attach with Lazy loader'
+    )
     -- Temporary UI_ModList_Entry template scene was hidden immediately and destroyed cleanly after cloning prototypes.
     expect(
         #loaded_scenes == 1
@@ -1647,22 +1755,29 @@ local function test_native_dialogbox_modal_and_lazy_entry_scene()
         st.modal.dont_show_icon.texture == 'ui_modliststatus_notloaded',
         'suppression untick restores square'
     )
-    -- Cancel destroys DialogBox cleanly and leaves row 2 unchecked!
+    -- Cancel destroys DialogBox cleanly, unregisters its 4 signals, and leaves row 2 unchecked!
+    local unreg_before = h.unregister_calls
     h.fire('Button_Clicked', dlg.map.Button_3)
     expect(st.modal_open == false and dlg.destroyed == true, 'CANCEL destroyed DialogBox scene cleanly')
+    expect(h.unregister_calls == unreg_before + 4, 'CANCEL unregistered all 4 DialogBox modal signals')
     expect(
         st.entries[2].enabled == false and st.rows[2].icon.texture == 'ui_modliststatus_notloaded',
         'row 2 stays off'
     )
-    -- Re-open and CONFIRM -> destroys DialogBox, switches row 2 icon to onpendingrestart!
+    -- Esc (Game_Command COMMAND_DISMISS_DIALOG) dismisses DialogBox cleanly without enabling row 2!
     h.fire('Button_Clicked', st.rows[2].chk)
-    local dlg2 = st.modal.dialog_scene
-    h.fire('Button_Clicked', dlg2.map.Button_1)
-    expect(st.modal_open == false and dlg2.destroyed == true, 'CONFIRM destroyed DialogBox scene cleanly')
-    expect(
-        st.entries[2].enabled == true and st.rows[2].icon.texture == 'ui_modliststatus_onpendingrestart',
-        'CONFIRM enabled row 2 with onpendingrestart stock icon'
-    )
+    local dlg_esc = st.modal.dialog_scene
+    h.fire('Game_Command', dlg_esc, { GameCommand = 'COMMAND_DISMISS_DIALOG' })
+    expect(st.modal_open == false and dlg_esc.destroyed == true, 'Esc dismissed and destroyed DialogBox')
+    expect(st.entries[2].enabled == false, 'Esc left row 2 unchecked')
+    -- Dead UI_ModManager_Scene while DialogBox is open: Cancel STILL destroys DialogBox (no zombie modal)!
+    h.fire('Button_Clicked', st.rows[2].chk)
+    local dlg_dead = st.modal.dialog_scene
+    scene.valid = false
+    h.fire('Button_Clicked', dlg_dead.map.Button_3)
+    expect(st.modal_open == false and dlg_dead.destroyed == true, 'dead-scene Cancel still destroyed DialogBox')
+    scene.valid = true
+    verify_dialogbox_lifecycle_edges(h, mock_load_gui_scene)
     ModStore.set_bridge(nil)
     DllUI._reset_for_test()
 end

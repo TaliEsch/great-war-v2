@@ -37,9 +37,6 @@ TEXT_V2_DLL_PAGE_NEXT	Next
 TEXT_V2_DLL_OK	OK
 TEXT_V2_DLL_CORE_META	The Great War V2 Team - Version ##0
 TEXT_V2_DLL_CORE_DESC	Core engine features for The Great War V2. Always enabled while the mod is active.
-TEXT_V2_DLL_EX_META	The Great War V2 Team - Version ##0
-TEXT_V2_DLL_EX_HELLO_DESC	Harmless sample add-on for verifying the code add-on loader. Stays switched off until enabled.
-TEXT_V2_DLL_EX_BROKEN_DESC	Sample add-on that intentionally refuses startup to verify automatic safe disable.
 TEXT_V2_DLL_DEFAULT_META	Third-Party Author - Version ##0
 TEXT_V2_DLL_DEFAULT_DESC	Optional third-party code add-on. Stays switched off until you enable it and restart the game.
 TEXT_V2_CREDITS_HEADER	Photo and music credits

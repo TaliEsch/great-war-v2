@@ -26,6 +26,7 @@ local UiCommon = require('UI.V2_UiCommon')
 
 ---@class DllWarnModal
 ---@field dialog_scene any
+---@field signal_regs any[]?
 ---@field backdrop any
 ---@field panel any
 ---@field title any
@@ -65,6 +66,7 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field stock_widgets any[]
 ---@field stock_hidden_by_us boolean
 ---@field load_gui_scene (fun(name: string): any)?
+---@field unregister_signal (fun(reg: any): any)?
 ---@field tab_mods_btn any
 ---@field tab_dlls_btn any
 ---@field notice_bg any
@@ -153,14 +155,22 @@ local STATUS_ICON_TEXTURES = {
     pending_off = ICON_TEX_PENDING_OFF,
 }
 
-local KNOWN_DESCRIPTIONS = {
-    tgwv2_core = 'TEXT_V2_DLL_CORE_DESC',
-    example_hello = 'TEXT_V2_DLL_EX_HELLO_DESC',
-    example_broken = 'TEXT_V2_DLL_EX_BROKEN_DESC',
+local WARN_MODAL_LAYOUT = {
+    dialog_group = { x = 0.21, y = 0.24, width = 0.58, height = 0.50 },
+    frame = { x = 0, y = 0, width = 1, height = 1 },
+    title = { x = 0.06, y = 0.07, width = 0.88, height = 0.11 },
+    caption = { x = 0.07, y = 0.21, width = 0.86, height = 0.39 },
+    dont_show_icon = { x = 0.31, y = 0.65, width = 0.030, height = 0.056 },
+    dont_show_lbl = { x = 0.345, y = 0.630, width = 0.32, height = 0.10 },
+    dont_show_chk = { x = 0.30, y = 0.635, width = 0.38, height = 0.09 },
+    button_group = { x = 0.06, y = 0.78, width = 0.88, height = 0.14 },
+    confirm_btn = { x = 0.08, y = 0.05, width = 0.36, height = 0.90 },
+    cancel_btn = { x = 0.56, y = 0.05, width = 0.36, height = 0.90 },
 }
 
 M.STATUS_LABELS = STATUS_LABELS
 M.STATUS_ICON_TEXTURES = STATUS_ICON_TEXTURES
+M.WARN_MODAL_LAYOUT = WARN_MODAL_LAYOUT
 M.PAGE_SIZE = MAX_VISIBLE_ROWS
 
 ---@type DllModsUIState?
@@ -174,6 +184,18 @@ local function resolve_scene_loader(cfg)
     end
     if type(cfg.lazy) == 'table' and type(cfg.lazy.Load_GUI_Scene) == 'function' then
         return cfg.lazy.Load_GUI_Scene
+    end
+    return nil
+end
+
+---@param cfg table
+---@return (fun(reg: any): any)?
+local function resolve_signal_unregistrar(cfg)
+    if type(cfg.unregister_signal) == 'function' then
+        return cfg.unregister_signal
+    end
+    if type(cfg.lazy) == 'table' and type(cfg.lazy.Unregister_GUI_Event_Signal) == 'function' then
+        return cfg.lazy.Unregister_GUI_Event_Signal
     end
     return nil
 end
@@ -294,10 +316,9 @@ local function extract_entry_prototypes(entry_root, temp_scene, container)
     }
     for k, comp_name in pairs(keys) do
         local src = get_child(entry_root, comp_name)
-        if temp_scene and src then
-            out[k] = clone_hidden_proto(src, container, 'V2DllProto_' .. comp_name)
-        else
-            out[k] = src
+        if src then
+            -- Clone hidden prototypes under container so ModList refreshes never invalidate templates.
+            out[k] = clone_hidden_proto(src, container, 'V2DllProto_' .. comp_name) or src
         end
     end
     if temp_scene and type(temp_scene.Destroy) == 'function' then
@@ -425,11 +446,10 @@ local function union_rect(a, b)
 end
 
 ---@param scene any
----@param container any
 ---@param cw table?
 ---@param list_r table
 ---@return table
-local function measure_details_rect(scene, container, cw, list_r)
+local function measure_details_rect(scene, cw, list_r)
     local details_grp = first_component(scene, { 'ModDetails_Group', 'Mod_Details_Group' })
     local img_quad = get_child(scene, 'ModImage_Quad')
     local text_grp = get_child(scene, 'ModTextFormatting_Group')
@@ -449,7 +469,6 @@ local function measure_details_rect(scene, container, cw, list_r)
     end
     local right_x = math.min(0.70, list_r.x + list_r.width + 0.025)
     local right_w = math.max(0.22, 0.96 - right_x)
-    local _ = container
     return { x = right_x, y = list_r.y, width = right_w, height = list_r.height }
 end
 
@@ -517,7 +536,7 @@ local function measure_layout(scene, container)
     local apply_btn = confirm_r
             and { x = confirm_r.x, y = confirm_r.y, width = confirm_r.width, height = confirm_r.height }
         or { x = list_r.x + list_r.width - 0.24, y = footer_y, width = 0.24, height = footer_h }
-    local details_r = measure_details_rect(scene, container, cw, list_r)
+    local details_r = measure_details_rect(scene, cw, list_r)
     return {
         tab_mods = tab_mods,
         tab_dlls = tab_dlls,
@@ -677,13 +696,16 @@ end
 ---@param icon any
 ---@param checked boolean
 ---@param status string?
-local function sync_toggle(state, chk, icon, checked, status)
-    UiCommon.sync_checkbox(chk, checked)
+---@param force_text_fallback boolean?
+local function sync_toggle(state, chk, icon, checked, status, force_text_fallback)
     if icon then
         local tex = status and status_icon_texture(status)
             or (checked and ICON_TEX_LOADED or ICON_TEX_NOT_LOADED)
         set_quad_texture(icon, tex)
-    elseif state.templates.chk_is_button_fallback then
+        return
+    end
+    UiCommon.sync_checkbox(chk, checked)
+    if force_text_fallback or state.templates.chk_is_button_fallback then
         UiCommon.set_text_label(chk, checked and 'TEXT_V2_DLL_TOGGLE_ON' or 'TEXT_V2_DLL_TOGGLE_OFF')
     end
 end
@@ -832,22 +854,13 @@ local function populate_entry_meta(panel, entry)
     local ver = (type(entry.version) == 'string' and #entry.version > 0) and entry.version or '1.0'
     if type(entry.author) == 'string' and #entry.author > 0 then
         UiCommon.set_text_label(panel.author, entry.author .. ' - Version ' .. ver)
-    elseif entry.is_core == true then
-        if panel.author and type(panel.author.Set_Formatted_Text) == 'function' then
-            panel.author:Set_Formatted_Text('TEXT_V2_DLL_CORE_META', ver)
-        else
-            UiCommon.set_text_label(panel.author, 'TEXT_V2_DLL_CORE_META')
-        end
-    elseif entry.mod_id == 'example_hello' or entry.mod_id == 'example_broken' then
-        if panel.author and type(panel.author.Set_Formatted_Text) == 'function' then
-            panel.author:Set_Formatted_Text('TEXT_V2_DLL_EX_META', ver)
-        else
-            UiCommon.set_text_label(panel.author, 'TEXT_V2_DLL_EX_META')
-        end
-    elseif panel.author and type(panel.author.Set_Formatted_Text) == 'function' then
-        panel.author:Set_Formatted_Text('TEXT_V2_DLL_DEFAULT_META', ver)
+        return
+    end
+    local meta_id = entry.is_core == true and 'TEXT_V2_DLL_CORE_META' or 'TEXT_V2_DLL_DEFAULT_META'
+    if panel.author and type(panel.author.Set_Formatted_Text) == 'function' then
+        panel.author:Set_Formatted_Text(meta_id, ver)
     else
-        UiCommon.set_text_label(panel.author, 'TEXT_V2_DLL_DEFAULT_META')
+        UiCommon.set_text_label(panel.author, meta_id)
     end
 end
 
@@ -869,7 +882,8 @@ local function update_details_panel(state)
     if type(entry.description) == 'string' and #entry.description > 0 then
         UiCommon.set_text_label(panel.desc, entry.description)
     else
-        UiCommon.set_text_label(panel.desc, KNOWN_DESCRIPTIONS[entry.mod_id] or 'TEXT_V2_DLL_DEFAULT_DESC')
+        local desc_id = entry.is_core == true and 'TEXT_V2_DLL_CORE_DESC' or 'TEXT_V2_DLL_DEFAULT_DESC'
+        UiCommon.set_text_label(panel.desc, desc_id)
     end
     set_details_hidden(panel, false)
 end
@@ -949,6 +963,12 @@ local function close_warning_modal(state)
         return
     end
     if modal.dialog_scene then
+        if type(modal.signal_regs) == 'table' and state.unregister_signal then
+            for i = 1, #modal.signal_regs do
+                pcall(state.unregister_signal, modal.signal_regs[i])
+            end
+        end
+        modal.signal_regs = nil
         if type(modal.dialog_scene.Destroy) == 'function' then
             pcall(modal.dialog_scene.Destroy, modal.dialog_scene)
         end
@@ -963,7 +983,11 @@ end
 
 ---@param state DllModsUIState
 local function on_modal_confirm(state)
-    if not UiCommon.is_scene_alive(state) or not state.modal_open then
+    if not state.modal_open then
+        return
+    end
+    if not UiCommon.is_scene_alive(state) then
+        close_warning_modal(state)
         return
     end
     local idx = state.pending_enable_idx
@@ -987,11 +1011,13 @@ end
 
 ---@param state DllModsUIState
 local function on_modal_cancel(state)
-    if not UiCommon.is_scene_alive(state) or not state.modal_open then
+    if not state.modal_open then
         return
     end
     close_warning_modal(state)
-    refresh_rows(state)
+    if UiCommon.is_scene_alive(state) then
+        refresh_rows(state)
+    end
 end
 
 ---@param state DllModsUIState
@@ -1002,15 +1028,10 @@ local function on_modal_dont_show_toggle(state, forced)
         return
     end
     modal.busy = true
-    local next_val = resolve_toggle_next(
-        state,
-        modal.dont_show_chk,
-        forced,
-        state.modal_dont_show,
-        modal.dont_show_icon ~= nil
-    )
+    local is_hitbox = modal.dialog_scene ~= nil or modal.dont_show_icon ~= nil
+    local next_val = resolve_toggle_next(state, modal.dont_show_chk, forced, state.modal_dont_show, is_hitbox)
     state.modal_dont_show = next_val
-    sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, next_val, nil)
+    sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, next_val, nil, modal.dialog_scene ~= nil)
     modal.busy = false
 end
 
@@ -1038,6 +1059,57 @@ local function settle_group_animation(group)
     end
 end
 
+---@param regs any[]
+---@param reg any
+local function push_reg(regs, reg)
+    if reg ~= nil then
+        regs[#regs + 1] = reg
+    end
+end
+
+---@param dlg any
+local function destroy_dialog_scene(dlg)
+    if dlg and type(dlg.Destroy) == 'function' then
+        pcall(dlg.Destroy, dlg)
+    end
+end
+
+---@param grp any
+---@param caption any
+---@param black_bg any
+---@param close_btn any
+---@param btn1 any
+---@return any, any, any, any
+local function build_dialog_modal_children(grp, caption, black_bg, close_btn, btn1)
+    local wl = WARN_MODAL_LAYOUT
+    local title = UiCommon.spawn_widget(caption, grp, 'V2DllWarn_Title', wl.title, false)
+    local dont_icon = black_bg
+        and UiCommon.spawn_widget(black_bg, grp, 'V2DllWarn_DontShowIcon', wl.dont_show_icon, false)
+    local dont_lbl = UiCommon.spawn_widget(caption, grp, 'V2DllWarn_DontShowLbl', wl.dont_show_lbl, false)
+    local dont_chk =
+        UiCommon.spawn_widget(close_btn or btn1, grp, 'V2DllWarn_DontShowChk', wl.dont_show_chk, true)
+    if not title or not dont_lbl or not dont_chk then
+        return nil, nil, nil, nil
+    end
+    set_font(title, '25 Point Railroad')
+    UiCommon.tint_widget(title, COLOR_TITLE_ORANGE)
+    UiCommon.set_text_label(title, 'TEXT_V2_DLL_WARN_TITLE')
+    title:Set_Hidden(false)
+    if dont_icon then
+        settle_group_animation(dont_icon)
+        UiCommon.tint_widget(dont_icon, COLOR_WHITE)
+        set_quad_texture(dont_icon, ICON_TEX_NOT_LOADED)
+        dont_icon:Set_Hidden(false)
+        make_invisible_hitbox(dont_chk)
+    end
+    set_font(dont_lbl, '18 Point Franklin')
+    set_word_wrap(dont_lbl, true)
+    UiCommon.set_text_label(dont_lbl, 'TEXT_V2_DLL_WARN_DONT_SHOW')
+    dont_lbl:Set_Hidden(false)
+    dont_chk:Set_Hidden(false)
+    return title, dont_icon, dont_lbl, dont_chk
+end
+
 ---@param state DllModsUIState
 ---@return DllWarnModal?
 local function open_stock_dialog_modal(state)
@@ -1053,11 +1125,10 @@ local function open_stock_dialog_modal(state)
     local btn1 = get_child(dlg, 'Button_1')
     local btn3 = get_child(dlg, 'Button_3')
     if not grp or not caption or not btn1 or not btn3 then
-        if type(dlg.Destroy) == 'function' then
-            pcall(dlg.Destroy, dlg)
-        end
+        destroy_dialog_scene(dlg)
         return nil
     end
+    local wl = WARN_MODAL_LAYOUT
     local frame = get_child(dlg, 'Frame')
     local btn_grp = get_child(dlg, 'Button_Group')
     local btn2 = get_child(dlg, 'Button_2')
@@ -1065,79 +1136,67 @@ local function open_stock_dialog_modal(state)
     local black_bg = get_child(dlg, 'Black_BG')
 
     settle_group_animation(grp)
-    apply_bounds(grp, { x = 0.21, y = 0.24, width = 0.58, height = 0.50 })
-    apply_bounds(frame, { x = 0, y = 0, width = 1, height = 1 })
+    apply_bounds(grp, wl.dialog_group)
+    apply_bounds(frame, wl.frame)
     if btn2 then
         btn2:Set_Hidden(true)
     end
 
     -- Clone all modal children from DialogBox's own components (zero cross-scene cloning).
-    local title = UiCommon.spawn_widget(
-        caption,
-        grp,
-        'V2DllWarn_Title',
-        { x = 0.06, y = 0.07, width = 0.88, height = 0.11 },
-        false
-    )
-    set_font(title, '25 Point Railroad')
-    UiCommon.tint_widget(title, COLOR_TITLE_ORANGE)
-    UiCommon.set_text_label(title, 'TEXT_V2_DLL_WARN_TITLE')
-    title:Set_Hidden(false)
-
-    set_font(caption, '18 Point Franklin')
-    set_word_wrap(caption, true)
-    apply_bounds(caption, { x = 0.07, y = 0.21, width = 0.86, height = 0.39 })
-    UiCommon.set_text_label(caption, 'TEXT_V2_DLL_WARN_BODY')
-    caption:Set_Hidden(false)
-
-    local dont_icon = black_bg
-        and UiCommon.spawn_widget(
-            black_bg,
-            grp,
-            'V2DllWarn_DontShowIcon',
-            { x = 0.31, y = 0.65, width = 0.030, height = 0.056 },
-            false
-        )
-    if dont_icon then
-        settle_group_animation(dont_icon)
-        UiCommon.tint_widget(dont_icon, COLOR_WHITE)
-        set_quad_texture(dont_icon, ICON_TEX_NOT_LOADED)
-        dont_icon:Set_Hidden(false)
+    local title, dont_icon, dont_lbl, dont_chk =
+        build_dialog_modal_children(grp, caption, black_bg, close_btn, btn1)
+    if not title then
+        destroy_dialog_scene(dlg)
+        return nil
     end
-    local dont_lbl = UiCommon.spawn_widget(
-        caption,
-        grp,
-        'V2DllWarn_DontShowLbl',
-        { x = 0.345, y = 0.630, width = 0.32, height = 0.10 },
-        false
-    )
-    set_font(dont_lbl, '18 Point Franklin')
-    set_word_wrap(dont_lbl, true)
-    UiCommon.set_text_label(dont_lbl, 'TEXT_V2_DLL_WARN_DONT_SHOW')
-    dont_lbl:Set_Hidden(false)
-    local dont_chk = UiCommon.spawn_widget(
-        close_btn or btn1,
-        grp,
-        'V2DllWarn_DontShowChk',
-        { x = 0.30, y = 0.635, width = 0.38, height = 0.09 },
-        true
-    )
-    make_invisible_hitbox(dont_chk)
-    dont_chk:Set_Hidden(false)
     if close_btn then
         close_btn:Set_Hidden(true)
     end
 
-    apply_bounds(btn_grp, { x = 0.06, y = 0.78, width = 0.88, height = 0.14 })
-    apply_bounds(btn1, { x = 0.08, y = 0.05, width = 0.36, height = 0.90 })
-    apply_bounds(btn3, { x = 0.56, y = 0.05, width = 0.36, height = 0.90 })
+    set_font(caption, '18 Point Franklin')
+    set_word_wrap(caption, true)
+    apply_bounds(caption, wl.caption)
+    UiCommon.set_text_label(caption, 'TEXT_V2_DLL_WARN_BODY')
+    caption:Set_Hidden(false)
+
+    apply_bounds(btn_grp, wl.button_group)
+    apply_bounds(btn1, wl.confirm_btn)
+    apply_bounds(btn3, wl.cancel_btn)
     UiCommon.set_text_label(btn1, 'TEXT_V2_DLL_WARN_CONFIRM')
     UiCommon.set_text_label(btn3, 'TEXT_V2_DLL_WARN_CANCEL')
     btn1:Set_Hidden(false)
     btn3:Set_Hidden(false)
 
-    local modal = {
+    local regs = {}
+    push_reg(
+        regs,
+        UiCommon.bind_signal('Button_Clicked', dont_chk, function()
+            on_modal_dont_show_toggle(state, nil)
+        end)
+    )
+    push_reg(
+        regs,
+        UiCommon.bind_signal('Button_Clicked', btn1, function()
+            on_modal_confirm(state)
+        end)
+    )
+    push_reg(
+        regs,
+        UiCommon.bind_signal('Button_Clicked', btn3, function()
+            on_modal_cancel(state)
+        end)
+    )
+    push_reg(
+        regs,
+        UiCommon.bind_signal('Game_Command', dlg, function(_, _, _, _, signal_data)
+            if type(signal_data) == 'table' and signal_data.GameCommand == 'COMMAND_DISMISS_DIALOG' then
+                on_modal_cancel(state)
+            end
+        end)
+    )
+    return {
         dialog_scene = dlg,
+        signal_regs = regs,
         backdrop = get_child(dlg, 'ShadedBG'),
         panel = grp,
         title = title,
@@ -1149,16 +1208,6 @@ local function open_stock_dialog_modal(state)
         cancel_btn = btn3,
         busy = false,
     }
-    UiCommon.bind_checkbox_signals(dont_chk, function(forced)
-        on_modal_dont_show_toggle(state, forced)
-    end)
-    UiCommon.bind_signal('Button_Clicked', btn1, function()
-        on_modal_confirm(state)
-    end)
-    UiCommon.bind_signal('Button_Clicked', btn3, function()
-        on_modal_cancel(state)
-    end)
-    return modal
 end
 
 ---@param state DllModsUIState
@@ -1258,9 +1307,15 @@ local function ensure_fallback_warning_modal(state)
         busy = false,
     }
     state.modal = modal
-    UiCommon.bind_checkbox_signals(dont_chk, function(forced)
-        on_modal_dont_show_toggle(state, forced)
-    end)
+    if dont_icon then
+        UiCommon.bind_signal('Button_Clicked', dont_chk, function()
+            on_modal_dont_show_toggle(state, nil)
+        end)
+    else
+        UiCommon.bind_checkbox_signals(dont_chk, function(forced)
+            on_modal_dont_show_toggle(state, forced)
+        end)
+    end
     UiCommon.bind_signal('Button_Clicked', confirm_btn, function()
         on_modal_confirm(state)
     end)
@@ -1283,7 +1338,7 @@ local function open_warning_modal(state, entry_idx)
     state.modal_open = true
     state.pending_enable_idx = entry_idx
     state.modal_dont_show = false
-    sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, false, nil)
+    sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, false, nil, modal.dialog_scene ~= nil)
     if not modal.dialog_scene then
         set_fallback_modal_hidden(state, false)
     end
@@ -1444,9 +1499,15 @@ local function get_row_slot(state, row_idx)
         y_offset = y_offset,
         busy = false,
     }
-    UiCommon.bind_checkbox_signals(slot.chk, function(forced)
-        handle_row_checkbox(state, slot, forced)
-    end)
+    if t.chk_uses_icon_quad then
+        UiCommon.bind_signal('Button_Clicked', slot.chk, function()
+            handle_row_checkbox(state, slot, nil)
+        end)
+    else
+        UiCommon.bind_checkbox_signals(slot.chk, function(forced)
+            handle_row_checkbox(state, slot, forced)
+        end)
+    end
     UiCommon.bind_signal('Button_Clicked', slot.select_btn, function()
         if slot.entry_idx then
             select_entry(state, slot.entry_idx)
@@ -1523,14 +1584,19 @@ local function switch_tab(state, tab, silent)
     state.active_tab = tab
     local show_dlls = (tab == 'dlls')
     if show_dlls then
-        for i = 1, #state.stock_widgets do
-            state.stock_widgets[i]:Set_Hidden(true)
+        if not state.stock_hidden_by_us then
+            -- Snapshot currently visible stock widgets dynamically so C++ updates on MODS are respected.
+            state.stock_widgets = collect_stock_list_widgets(state.scene)
+            for i = 1, #state.stock_widgets do
+                state.stock_widgets[i]:Set_Hidden(true)
+            end
+            state.stock_hidden_by_us = true
         end
-        state.stock_hidden_by_us = true
     elseif state.stock_hidden_by_us then
         for i = 1, #state.stock_widgets do
             state.stock_widgets[i]:Set_Hidden(false)
         end
+        state.stock_widgets = {}
         state.stock_hidden_by_us = false
     end
     if state.apply_btn then
@@ -1638,11 +1704,15 @@ local function create_attached_state(scene, container, templates, opts, load_gui
     local tab_mods =
         UiCommon.spawn_widget(templates.btn, tab_parent, 'V2DllTab_Mods_Button', layout.tab_mods, true)
     UiCommon.set_text_label(tab_mods, 'TEXT_V2_DLL_TAB_MODS')
-    tab_mods:Set_Hidden(false)
+    if tab_mods then
+        tab_mods:Set_Hidden(false)
+    end
     local tab_dlls =
         UiCommon.spawn_widget(templates.btn, tab_parent, 'V2DllTab_Dlls_Button', layout.tab_dlls, true)
     UiCommon.set_text_label(tab_dlls, 'TEXT_V2_DLL_TAB_DLLS')
-    tab_dlls:Set_Hidden(false)
+    if tab_dlls then
+        tab_dlls:Set_Hidden(false)
+    end
     local prev_btn =
         UiCommon.spawn_widget(templates.btn, container, 'V2DllPagePrev_Button', layout.prev_btn, true)
     UiCommon.set_text_label(prev_btn, 'TEXT_V2_DLL_PAGE_PREV')
@@ -1684,9 +1754,10 @@ local function create_attached_state(scene, container, templates, opts, load_gui
         container = container,
         templates = templates,
         layout = layout,
-        stock_widgets = collect_stock_list_widgets(scene),
+        stock_widgets = {},
         stock_hidden_by_us = false,
         load_gui_scene = load_gui_scene,
+        unregister_signal = resolve_signal_unregistrar(cfg),
         tab_mods_btn = tab_mods,
         tab_dlls_btn = tab_dlls,
         notice_bg = notice_bg,
@@ -1771,6 +1842,7 @@ function M.attach(scene, opts)
         return false
     end
     if active_state then
+        close_warning_modal(active_state)
         active_state.closed = true
     end
     local state = create_attached_state(scene, container, templates, opts, load_gui_scene)
