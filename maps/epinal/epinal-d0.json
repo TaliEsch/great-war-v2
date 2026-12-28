@@ -256,34 +256,34 @@
   },
   "firing_banks": {
     "A": [
-      -8040,
-      -6180
+      -9100,
+      -5980
     ],
     "B": [
-      680,
-      -3780
+      980,
+      -3580
     ],
     "C": [
-      6560,
-      -3780
+      6740,
+      -3580
     ],
     "X": [
-      -7040,
-      5140
+      -8620,
+      4420
     ],
     "Y": [
-      2600,
-      5380
+      2900,
+      4420
     ],
     "Z": [
-      9120,
-      3540
+      9140,
+      3620
     ]
   },
   "woods_and_water_summary": {
     "real_etatmajor_woodland_pct": 31.86,
-    "kept_blocking_wood_pct": 5.91,
-    "open_trees_pct": 2.39,
+    "kept_blocking_wood_pct": 5.846,
+    "open_trees_pct": 2.389,
     "note": "Living woodland selected once across all three fields. The Mortagne alone blocks movement outside its two crossings."
   },
   "roads": [

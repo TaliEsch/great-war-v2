@@ -1,7 +1,7 @@
 # W127 · Épinal
 
-[Three fields](../maps/epinal/README.md) link Domfaing to the Bruyères valley and five forest rides. D2 C clears the side by 3,320 units without moving either firing bank. Widening the R10 deck from 640 to 720 cleared the single blocked river cell on regeneration.
+[Three fields](../maps/epinal/README.md) link Domfaing to the Bruyères valley and five forest rides. D2 C clears the side by 3,320 units. The wider R10 deck cleared the blocked river cell. Four stock-grid commands cover six starts.
 
-Four stock-grid commands now cover six starts. The first captured crest needed 1,064 open-tree cells cleared once across the join. No dense wood, flags or firing banks moved. Both shared strips agree.
+D0 Allied 02 had no usable paid Basic. Cleared the paper tree reserve at (2900, 4420) without disturbing the other five usable sites. All sixteen planned banks now use legal horizontal centres. The revised masks preserve both joins, flags, water and commands. Recheck placement after generation.
 
 Every HQ has opposing tank and infantry approaches on paper. The raw advance-only screen found no such pair at D0 Y, D1 Y or D2 A, B, X and Y. Check those lanes in dry production before deciding; no navigation or play claim.
