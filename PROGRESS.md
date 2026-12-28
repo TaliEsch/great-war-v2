@@ -2,7 +2,11 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
-28 Dec · **[Five new fronts](docs/FRONT.md), offline.** At Noyon the fight moves from the Oise meadows to the rides in Ourscamps forest. Bar-le-Duc, Ghent, Morhange and Rethel also have two fixed approaches each. [Deployment checks](tools/lua/test_march.lua) cover both armies. The 20 new selector rows leave the previous 136 unchanged. The [archive rehearsal](tools/lua/test_ground_book.lua) crosses each new join again after a return at age zero. No play claim.
+28 Dec · **[Metz to Verdun](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december), P244a.** The attack heading and the four-company limit fit together and cleared at Begin. Each army recaptured a home point. Cease Fire froze zero away flags before close. The return cleared both old flags. No recovery date appeared on selected Verdun before or after combat. No new mechanic credit.
+
+28 Dec · **River and Fields, P243a · all four pictures show the effects off.** DirectX 12 ran at 1280×720 on the GTX 1660 SUPER, six Ultra High settings, FSR 1.0 off. Gemini found both one-millisecond key taps in the game log. The add-on missed both between frames. All 70 samples recorded the stock look. Its first log line also gave the wrong screen size. No comparison to show Tali. Both copies returned to stock and all 358 display fields matched.
+
+28 Dec · **[Five new fronts](docs/FRONT.md), offline.** At Noyon the fight moves from the Oise meadows to the rides in Ourscamps forest. Bar-le-Duc, Ghent, Morhange and Rethel also have two fixed approaches each. [Deployment checks](tools/lua/test_march.lua) cover both armies. The 20 new selector rows leave the previous 136 unchanged. The [archive rehearsal](tools/lua/test_ground_book.lua) crosses each new join again after a return at age zero. Both seats and [cold restores](tools/lua/test_standing.lua) ran from the extracted 0.30 archive on `970f8b37`. Local rollback `v2-day11` only, not a release or a play result.
 
 28 Dec · **[Next star](tools/lua/test_star_recovery.lua), offline.** Select a damaged region to see when a quiet month could restore a star. An attack can push the date back. The display changes no campaign rules. Check the text, spacing and freshness on an ordinary return.
 
@@ -162,7 +166,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither picture set proves a campaign.
 
-**Next campaign evidence:** Read **Attacking/Defending Region: Battlefield** beside the four-company limit on a normal return. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the star return date if available. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** Check the defensive heading as it occurs. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the date on a damaged region after a real End Turn and a fresh campaign update. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
