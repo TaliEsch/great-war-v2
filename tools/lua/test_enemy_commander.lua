@@ -2351,6 +2351,12 @@ local function test_offense_manager_bugfixes()
     gd_a.AvailableReinforcements.DEAD = 2
     Defense.sync_defensive_allocations(gd_a, backup)
     confirm(gd_a.Allocations.PreBattle.DefensiveUnits.DEAD == 10 and backup.DEAD == nil)
+
+    -- Bug 6 (OffenseManager.lua:59-70 & :211-213): MoraleByDifficulty[11] populated from [10] on normal OffenseInit.
+    local env_m, _, _, _, objs_m = boot_live_defense_env(nil, 4)
+    local om_m = { MoraleByDifficulty = { [10] = 0.4 } }
+    env_m.V2_BestAI_OffenseInit(om_m, 1, objs_m.gd)
+    confirm(om_m.MoraleByDifficulty[11] == 0.4)
 end
 
 test_patch07_solo_tank_yield_guard()

@@ -1014,6 +1014,17 @@ end
 function V2_BestAI_OffenseInit(self, player, gd)
     local res = HOST.orig_offense_init(self, player, gd)
     if not ensure_state().disabled then
+        if
+            is_normal_battle()
+            and type(self) == 'table'
+            and type(self.MoraleByDifficulty) == 'table'
+            and self.MoraleByDifficulty[11] == nil
+            and self.MoraleByDifficulty[10] ~= nil
+        then
+            -- Fix stock OffenseManager.lua:59-70 & :211-213: slider 100 indexes [11], which
+            -- was nil and fell back to 0.10 instead of staying at [10] (0.40).
+            self.MoraleByDifficulty[11] = self.MoraleByDifficulty[10]
+        end
         local ok = pcall(activate_mode)
         if not ok then
             V2_BestAI_Rollback()
