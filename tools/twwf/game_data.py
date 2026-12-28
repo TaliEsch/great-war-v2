@@ -33,6 +33,7 @@ ROOTS = {
     "MusicEvents": {"MusicEvent"},
     "SurfaceEffects": {"SurfaceFXEventClass"},
     "Shadow_Blob_Materials": {"ShadowBlobMtl"},
+    "WeatherScenarios": {"WeatherScenarioClass"},
 }
 DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
@@ -255,6 +256,16 @@ STRUCTURE = {
     "IgnoreFOW",
     "UseTeamColor",
     "RandomlyRotateTransform",
+    "EmitterName",
+    "RandomizePatternSelection",
+    "Patterns",
+    "Phase",
+    "Weather",
+    "EmitterIntensity",
+    "LightningIntensity",
+    "Duration",
+    "EaseOutDuration",
+    "FogPlaneInterpolationAlpha",
     "AssetName",
     "Scale",
     "IsOpaqueNonOccluding",
@@ -640,7 +651,7 @@ def check_ground(node, path):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
-    if node.tag == "AIPersonalityTypeClass" and parent is None:
+    if node.tag in {"AIPersonalityTypeClass", "WeatherScenarioClass"} and parent is None:
         allowed = {"name"}
     if node.tag in {
         "FactionBuildableTypesUnlocked",
@@ -656,7 +667,7 @@ def attributes(node, path, parent):
         "SelectedAbilityFiringArcs",
     }:
         allowed.add("overwrite")
-    if parent is None and node.tag != "AIPersonalityTypeClass":
+    if parent is None and node.tag not in {"AIPersonalityTypeClass", "WeatherScenarioClass"}:
         allowed.update(("Name", "Variant", "Modify"))
     if node.tag == "Instance" and "CanInstantiate" in node.attrib:
         require(
@@ -741,7 +752,7 @@ def records(path, root):
     personalities = set()
     for node in root:
         require(node.tag in ROOTS[root.tag], f"{path}: unexpected {node.tag}")
-        if node.tag == "AIPersonalityTypeClass":
+        if node.tag in {"AIPersonalityTypeClass", "WeatherScenarioClass"}:
             require(set(node.attrib) == {"name"}, f"{path}: unsupported attributes on {node.tag}")
             name = node.get("name", "")
             require(
