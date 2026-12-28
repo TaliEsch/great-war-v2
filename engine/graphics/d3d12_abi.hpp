@@ -57,6 +57,12 @@ inline constexpr Guid kIidId3d12DescriptorHeap = {
     .data3 = 0x4F49U,
     .data4 = {0x90U, 0xF7U, 0x12U, 0x7BU, 0xB7U, 0x63U, 0xFAU, 0x51U},
 };
+inline constexpr Guid kIidId3d12Fence = {
+    .data1 = 0x0A753DCFU,
+    .data2 = 0xC4D8U,
+    .data3 = 0x4B91U,
+    .data4 = {0xADU, 0xF6U, 0xBEU, 0x5AU, 0x60U, 0xD9U, 0x5AU, 0x76U},
+};
 
 inline constexpr std::uint32_t kFilterAnisotropic = 0x55U;
 inline constexpr std::uint32_t kResourceBarrierTypeTransition = 0U;
@@ -105,6 +111,7 @@ inline constexpr std::size_t kSlotDeviceCreateSrv = 18U;
 inline constexpr std::size_t kSlotDeviceCreateUav = 19U;
 inline constexpr std::size_t kSlotDeviceCreateSampler = 22U;
 inline constexpr std::size_t kSlotDeviceCreateCommittedResource = 27U;
+inline constexpr std::size_t kSlotDeviceCreateFence = 36U;
 inline constexpr std::size_t kSlotDeviceGetDeviceRemovedReason = 37U;
 inline constexpr std::size_t kSlotDeviceCreateQueryHeap = 39U;
 
@@ -113,7 +120,11 @@ inline constexpr std::size_t kSlotResourceUnmap = 9U;
 inline constexpr std::size_t kSlotResourceGetDesc = 10U;
 inline constexpr std::size_t kSlotResourceGetGpuVirtualAddress = 11U;
 
+inline constexpr std::size_t kSlotQueueSignal = 14U;
 inline constexpr std::size_t kSlotQueueGetTimestampFrequency = 16U;
+
+inline constexpr std::size_t kSlotFenceGetCompletedValue = 8U;
+inline constexpr std::size_t kSlotFenceSetEventOnCompletion = 9U;
 
 inline constexpr std::size_t kSlotCmdDispatch = 14U;
 inline constexpr std::size_t kSlotCmdSetPipelineState = 25U;
@@ -201,8 +212,23 @@ struct ResourceUavBarrier {
 struct ResourceBarrier {
     std::uint32_t type = kResourceBarrierTypeTransition;
     std::uint32_t flags = 0;
-    ResourceTransitionBarrier transition{};
+    alignas(8) std::array<unsigned char, sizeof(ResourceTransitionBarrier)> payload{};
 };
+
+inline ResourceBarrier make_transition_barrier(const ResourceTransitionBarrier& transition) {
+    ResourceBarrier out{};
+    out.type = kResourceBarrierTypeTransition;
+    std::memcpy(out.payload.data(), &transition, sizeof(transition));
+    return out;
+}
+
+inline ResourceBarrier make_uav_barrier(ComObject* resource) {
+    ResourceBarrier out{};
+    out.type = kResourceBarrierTypeUav;
+    const ResourceUavBarrier uav{.resource = resource};
+    std::memcpy(out.payload.data(), &uav, sizeof(uav));
+    return out;
+}
 
 struct Range {
     std::size_t begin = 0;
@@ -386,6 +412,54 @@ inline HRESULT device_get_removed_reason(const ComObject* device) {
     }
     using ReasonFn = HRESULT(WINAPI*)(const ComObject*);
     return vtbl_fn<ReasonFn>(device, kSlotDeviceGetDeviceRemovedReason)(device);
+}
+
+inline void device_create_sampler(const ComObject* device, const SamplerDesc* desc, CpuDescriptorHandle dest) {
+    if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
+        return;
+    }
+    using CreateSamplerFn = void(WINAPI*)(const ComObject*, const SamplerDesc*, CpuDescriptorHandle);
+    vtbl_fn<CreateSamplerFn>(device, kSlotDeviceCreateSampler)(device, desc, dest);
+}
+
+inline HRESULT device_create_fence(const ComObject* device, std::uint64_t initial_value, std::uint32_t flags,
+                                   ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using CreateFenceFn = HRESULT(WINAPI*)(const ComObject*, std::uint64_t, std::uint32_t, const Guid*, void**);
+    const HRESULT hr =
+        vtbl_fn<CreateFenceFn>(device, kSlotDeviceCreateFence)(device, initial_value, flags, &kIidId3d12Fence, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline HRESULT queue_signal(const ComObject* queue, const ComObject* fence, std::uint64_t value) {
+    if (queue == nullptr || queue->vtbl == nullptr || fence == nullptr) {
+        return E_POINTER;
+    }
+    using SignalFn = HRESULT(WINAPI*)(const ComObject*, const ComObject*, std::uint64_t);
+    return vtbl_fn<SignalFn>(queue, kSlotQueueSignal)(queue, fence, value);
+}
+
+inline std::uint64_t fence_get_completed_value(const ComObject* fence) {
+    if (fence == nullptr || fence->vtbl == nullptr) {
+        return 0ULL;
+    }
+    using ValFn = std::uint64_t(WINAPI*)(const ComObject*);
+    return vtbl_fn<ValFn>(fence, kSlotFenceGetCompletedValue)(fence);
+}
+
+inline HRESULT fence_set_event(const ComObject* fence, std::uint64_t value, HANDLE event_handle) {
+    if (fence == nullptr || fence->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    using SetEvtFn = HRESULT(WINAPI*)(const ComObject*, std::uint64_t, HANDLE);
+    return vtbl_fn<SetEvtFn>(fence, kSlotFenceSetEventOnCompletion)(fence, value, event_handle);
 }
 
 inline bool is_device_lost(HRESULT hr) {

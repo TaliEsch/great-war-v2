@@ -471,7 +471,7 @@ def emit_cpp_header(symbol_snake: str, dxbc_bytes: bytes) -> str:
     guard = f"TGWV2_SHADER_{symbol_snake.upper()}_HPP"
     const_name = f"k{_to_camel(symbol_snake)}Dxbc"
     rows: list[str] = []
-    per_row = 12
+    per_row = 16
     for off in range(0, len(dxbc_bytes), per_row):
         chunk = dxbc_bytes[off : off + per_row]
         rows.append("    " + ", ".join(f"0x{b:02X}U" for b in chunk) + ",")
