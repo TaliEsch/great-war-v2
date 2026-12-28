@@ -608,20 +608,28 @@ bool host_request_restart() {
     return ok;
 }
 
-bool host_reset_core_crash_stop() {
+bool clear_disabled_store(StoreFile disabled_file, bool& stopped_flag, bool clear_gfx_latch) {
     HostState& state = host_state();
     AcquireSRWLockExclusive(&state.store_lock);
     bool ok = false;
     if (state.workshop_spec_ok && !state.workshop_dry_run) {
         const std::wstring_view store_dir = spec_store_dir(state.workshop_spec);
-        ok = write_store_json(store_dir, StoreFile::kClientDisabled, "{}") == StoreErr::kOk;
+        ok = write_store_json(store_dir, disabled_file, "{}") == StoreErr::kOk;
         if (ok) {
-            // Keep core_loaded_at_boot unchanged so UI shows pending_on until the next launch.
-            state.core_crash_stopped = false;
+            if (clear_gfx_latch) {
+                static_cast<void>(clear_boot_latch(store_dir, StoreFile::kGraphicsBootPending));
+                state.graphics_latch_armed = false;
+            }
+            stopped_flag = false;
         }
     }
     ReleaseSRWLockExclusive(&state.store_lock);
     return ok;
+}
+
+bool host_reset_core_crash_stop() {
+    // Keep core_loaded_at_boot unchanged so UI shows pending_on until the next launch.
+    return clear_disabled_store(StoreFile::kClientDisabled, host_state().core_crash_stopped, false);
 }
 
 bool host_graphics_crash_stopped() {
@@ -633,20 +641,7 @@ bool host_graphics_crash_stopped() {
 }
 
 bool host_reset_graphics_crash_stop() {
-    HostState& state = host_state();
-    AcquireSRWLockExclusive(&state.store_lock);
-    bool ok = false;
-    if (state.workshop_spec_ok && !state.workshop_dry_run) {
-        const std::wstring_view store_dir = spec_store_dir(state.workshop_spec);
-        ok = write_store_json(store_dir, StoreFile::kGraphicsDisabled, "{}") == StoreErr::kOk;
-        if (ok) {
-            static_cast<void>(clear_boot_latch(store_dir, StoreFile::kGraphicsBootPending));
-            state.graphics_latch_armed = false;
-            state.graphics_crash_stopped = false;
-        }
-    }
-    ReleaseSRWLockExclusive(&state.store_lock);
-    return ok;
+    return clear_disabled_store(StoreFile::kGraphicsDisabled, host_state().graphics_crash_stopped, true);
 }
 
 void host_clear_graphics_latch() {
@@ -1146,6 +1141,36 @@ bool preflight_client_plugin_slot(const ClientArmContext& ctx, const ClientPlugi
     return true;
 }
 
+struct ClientPluginInvoke {
+    HMODULE mod = nullptr;
+    bool for_graphics = false;
+};
+
+void invoke_client_plugin_module(const ClientArmContext& ctx, ClientPluginInvoke req, ClientSlotRecord& rec,
+                                 HookErr& last_err) {
+    auto* info_fn = reinterpret_cast<ClientModuleInfo>(GetProcAddress(req.mod, "tgwv2_client_module_info"));
+    auto* arm_fn = reinterpret_cast<ClientModuleArm>(GetProcAddress(req.mod, "tgwv2_client_module_arm"));
+    if (info_fn == nullptr || arm_fn == nullptr || info_fn(kClientHostAbi, kGit) != kClientHostAbi) {
+        static_cast<void>(FreeLibrary(req.mod));
+        rec.reason = "abi_mismatch";
+        return;
+    }
+    const DWORD hooks_before = ctx.state->hook_count;
+    const ClientHostApi api =
+        build_client_host_api(*ctx.state, ctx.args->client_host_layout->log_only != 0UL, req.for_graphics);
+    HookErr mod_err = HookErr::kSkipped;
+    const DWORD hooks = arm_fn(&api, &mod_err);
+    finalize_client_slot_arm(*ctx.state,
+                             {
+                                 .mod = req.mod,
+                                 .hooks_before = hooks_before,
+                                 .hooks = hooks,
+                                 .mod_err = mod_err,
+                                 .map_skipped_to_abi = false,
+                             },
+                             rec, last_err);
+}
+
 void arm_client_plugin_slot(const ClientArmContext& ctx, const ClientPluginDesc& desc, ClientSlotRecord& rec,
                             HookErr& last_err) {
     if (!preflight_client_plugin_slot(ctx, desc, rec)) {
@@ -1161,26 +1186,7 @@ void arm_client_plugin_slot(const ClientArmContext& ctx, const ClientPluginDesc&
         rec.reason = "module_missing";
         return;
     }
-    auto* info_fn = reinterpret_cast<ClientModuleInfo>(GetProcAddress(mod, "tgwv2_client_module_info"));
-    auto* arm_fn = reinterpret_cast<ClientModuleArm>(GetProcAddress(mod, "tgwv2_client_module_arm"));
-    if (info_fn == nullptr || arm_fn == nullptr || info_fn(kClientHostAbi, kGit) != kClientHostAbi) {
-        static_cast<void>(FreeLibrary(mod));
-        rec.reason = "abi_mismatch";
-        return;
-    }
-    const DWORD hooks_before = ctx.state->hook_count;
-    const ClientHostApi api = build_client_host_api(*ctx.state, ctx.args->client_host_layout->log_only != 0UL);
-    HookErr mod_err = HookErr::kSkipped;
-    const DWORD hooks = arm_fn(&api, &mod_err);
-    finalize_client_slot_arm(*ctx.state,
-                             {
-                                 .mod = mod,
-                                 .hooks_before = hooks_before,
-                                 .hooks = hooks,
-                                 .mod_err = mod_err,
-                                 .map_skipped_to_abi = false,
-                             },
-                             rec, last_err);
+    invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = false}, rec, last_err);
 }
 
 void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err) {
@@ -1205,33 +1211,14 @@ void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec
         ctx.state->graphics_latch_cleared.store(false, std::memory_order_release);
         ReleaseSRWLockExclusive(&ctx.state->store_lock);
     }
+    const DWORD hooks_before = ctx.state->hook_count;
     HMODULE mod = load_feature_module(L"TGWV2_ClientGraphics.dll");
     if (mod == nullptr) {
         host_clear_graphics_latch();
         rec.reason = "module_missing";
         return;
     }
-    auto* info_fn = reinterpret_cast<ClientModuleInfo>(GetProcAddress(mod, "tgwv2_client_module_info"));
-    auto* arm_fn = reinterpret_cast<ClientModuleArm>(GetProcAddress(mod, "tgwv2_client_module_arm"));
-    if (info_fn == nullptr || arm_fn == nullptr || info_fn(kClientHostAbi, kGit) != kClientHostAbi) {
-        static_cast<void>(FreeLibrary(mod));
-        host_clear_graphics_latch();
-        rec.reason = "abi_mismatch";
-        return;
-    }
-    const DWORD hooks_before = ctx.state->hook_count;
-    const ClientHostApi api = build_client_host_api(*ctx.state, ctx.args->client_host_layout->log_only != 0UL, true);
-    HookErr mod_err = HookErr::kSkipped;
-    const DWORD hooks = arm_fn(&api, &mod_err);
-    finalize_client_slot_arm(*ctx.state,
-                             {
-                                 .mod = mod,
-                                 .hooks_before = hooks_before,
-                                 .hooks = hooks,
-                                 .mod_err = mod_err,
-                                 .map_skipped_to_abi = false,
-                             },
-                             rec, last_err);
+    invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = true}, rec, last_err);
     // Clear the deferred graphics latch only on a clean arm refusal with zero partial hooks installed.
     if (rec.armed == 0UL && ctx.state->hook_count == hooks_before) {
         host_clear_graphics_latch();

@@ -17,7 +17,7 @@ void*& partial_trampoline() {
 std::uint32_t __fastcall partial_hook_detour(void* player) {
     using OrigFn = std::uint32_t(__fastcall*)(void*);
     OrigFn orig = nullptr;
-    void* raw = partial_trampoline();
+    const void* raw = partial_trampoline();
     std::memcpy(static_cast<void*>(&orig), static_cast<const void*>(&raw), sizeof(orig));
     return orig != nullptr ? orig(player) : 0U;
 }
@@ -78,39 +78,20 @@ bool install_partial_hook_from_spec(const tgwv2::ClientHostApi* host) {
     return host->install_hook(&req).ok != 0UL;
 }
 
-} // namespace
-
-extern "C" __declspec(dllexport) DWORD tgwv2_client_module_info(DWORD host_abi, const char* revision) {
-    return (host_abi == tgwv2::kClientHostAbi && revision != nullptr && tgwv2::kRevision == revision)
-               ? tgwv2::kClientHostAbi
-               : 0UL;
+void write_err(tgwv2::HookErr* hook_err, tgwv2::HookErr err) {
+    if (hook_err != nullptr) {
+        *hook_err = err;
+    }
 }
 
-extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::ClientHostApi* host,
-                                                               tgwv2::HookErr* hook_err) {
-    if (hook_err != nullptr) {
-        *hook_err = tgwv2::HookErr::kBounds;
-    }
-    if (!valid_graphics_host(host)) {
-        return 0UL;
-    }
-    std::array<char, 96> val{};
-    std::string_view mode{};
-    if (!read_gfx_key(host, "mode", val, mode)) {
-        return 0UL;
-    }
+DWORD dispatch_gfx_mode(const tgwv2::ClientHostApi* host, std::string_view mode, tgwv2::HookErr* hook_err) {
     if (mode == "clean_refuse") {
-        if (hook_err != nullptr) {
-            *hook_err = tgwv2::HookErr::kPrologueMismatch;
-        }
+        write_err(hook_err, tgwv2::HookErr::kPrologueMismatch);
         return 0UL;
     }
     if (mode == "partial_hook_fail") {
-        if (!install_partial_hook_from_spec(host)) {
-            return 0UL;
-        }
-        if (hook_err != nullptr) {
-            *hook_err = tgwv2::HookErr::kPrologueMismatch;
+        if (install_partial_hook_from_spec(host)) {
+            write_err(hook_err, tgwv2::HookErr::kPrologueMismatch);
         }
         return 0UL;
     }
@@ -122,15 +103,24 @@ extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::Clie
     } else if (mode != "deferred_stay_armed") {
         return 0UL;
     }
-    if (hook_err != nullptr) {
-        *hook_err = tgwv2::HookErr::kNone;
-    }
+    write_err(hook_err, tgwv2::HookErr::kNone);
     return 1UL;
 }
 
-extern "C" BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
-    static_cast<void>(instance);
-    static_cast<void>(reason);
-    static_cast<void>(reserved);
-    return TRUE;
+} // namespace
+
+extern "C" __declspec(dllexport) DWORD tgwv2_client_module_info(DWORD abi, const char* rev) {
+    const bool matched = abi == tgwv2::kClientHostAbi && rev != nullptr && tgwv2::kRevision == rev;
+    return matched ? tgwv2::kClientHostAbi : 0UL;
+}
+
+extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::ClientHostApi* host,
+                                                               tgwv2::HookErr* hook_err) {
+    write_err(hook_err, tgwv2::HookErr::kBounds);
+    std::array<char, 96> mode_buf{};
+    std::string_view mode{};
+    if (!valid_graphics_host(host) || !read_gfx_key(host, "mode", mode_buf, mode)) {
+        return 0UL;
+    }
+    return dispatch_gfx_mode(host, mode, hook_err);
 }

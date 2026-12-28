@@ -539,8 +539,9 @@ done
     cd "$scratch"
     compile tests/dummy_client_module
     dll TGWV2_ClientHeldGround dummy_client_module.o
+    compile entry
     compile tests/dummy_client_graphics
-    dll TGWV2_ClientGraphics dummy_client_graphics.o
+    dll TGWV2_ClientGraphics entry.o dummy_client_graphics.o
     fake_client_bytes=$(stat -c %s "$scratch/fake.exe")
     fake_client_sha=$(sha256sum "$scratch/fake.exe" | awk '{print $1}')
 
