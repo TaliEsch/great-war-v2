@@ -96,7 +96,9 @@ void test_colour_look_tokens_and_splice(std::wstring_view dir) {
     require_true(!tgwv2::parse_colour_look_token("", parsed) && !tgwv2::parse_colour_look_token("Warm", parsed) &&
                      !tgwv2::parse_colour_look_token("off", parsed),
                  "reject bad colour look tokens");
-    require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kWarm, "missing defaults warm");
+    const tgwv2::ColourLookLoad miss = tgwv2::load_colour_look_with_source(dir);
+    require_true(miss.look == tgwv2::ColourLook::kWarm && miss.source == tgwv2::ColourLookSource::kDefault,
+                 "missing defaults warm with source=default");
     require_true(!tgwv2::store_file_exists(dir, tgwv2::StoreFile::kModSettings), "missing read does not create file");
 
     static tgwv2::JsonBuffer spliced{};
@@ -127,8 +129,10 @@ void test_colour_look_precedence(std::wstring_view dir) {
     static tgwv2::JsonBuffer buf{};
     require_true(tgwv2::write_colour_look(dir, tgwv2::ColourLook::kNeutralDaylight) == tgwv2::StoreErr::kOk,
                  "create neutral_daylight");
-    require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kNeutralDaylight,
-                 "reload neutral_daylight");
+    const tgwv2::ColourLookLoad loaded_nd = tgwv2::load_colour_look_with_source(dir);
+    require_true(loaded_nd.look == tgwv2::ColourLook::kNeutralDaylight &&
+                     loaded_nd.source == tgwv2::ColourLookSource::kStore,
+                 "reload neutral_daylight with source=store");
     require_true(tgwv2::write_mod_settings_preserving_colour_look(
                      dir, R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{"srv":{"k":1}}})") ==
                      tgwv2::StoreErr::kOk,
@@ -170,7 +174,9 @@ void test_colour_look_fail_closed(std::wstring_view dir) {
     tgwv2::StorePath ms_path{};
     join_w(dir, L"mod_settings.json", ms_path);
     require_true(write_raw_file(ms_path.data(), "{broken"), "plant corrupt mod_settings.json");
-    require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kWarm, "corrupt reads warm default");
+    const tgwv2::ColourLookLoad bad = tgwv2::load_colour_look_with_source(dir);
+    require_true(bad.look == tgwv2::ColourLook::kWarm && bad.source == tgwv2::ColourLookSource::kFallback,
+                 "corrupt reads warm default with source=fallback");
     require_true(tgwv2::write_colour_look(dir, tgwv2::ColourLook::kNeutralDaylight) == tgwv2::StoreErr::kInvalidJson,
                  "corrupt blocks write_colour_look");
     require_true(tgwv2::write_mod_settings_preserving_colour_look(dir, R"({"schema":1,"mods":{}})") ==

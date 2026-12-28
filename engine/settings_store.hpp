@@ -65,6 +65,17 @@ enum class ColourLook : std::uint8_t {
     kNeutralDaylight = 1,
 };
 
+enum class ColourLookSource : std::uint8_t {
+    kDefault = 0,
+    kStore = 1,
+    kFallback = 2,
+};
+
+struct ColourLookLoad {
+    ColourLook look = ColourLook::kWarm;
+    ColourLookSource source = ColourLookSource::kDefault;
+};
+
 // Fixed leaf names under the add-on's own config directory; Lua can never pass paths or file names.
 std::wstring_view store_leaf_name(StoreFile file);
 
@@ -73,6 +84,9 @@ bool parse_colour_look_token(std::string_view token, ColourLook& out_look);
 
 // Return the canonical token string ("warm" | "neutral_daylight") for a ColourLook value.
 std::string_view colour_look_token(ColourLook look);
+
+// Return the canonical source token ("default" | "store" | "fallback") for a ColourLookSource value.
+std::string_view colour_look_source_token(ColourLookSource source);
 
 // Validate a bounded JSON object payload ({...}) with no NUL/control bytes and no recursion.
 bool is_valid_json_object(std::string_view text);
@@ -98,6 +112,9 @@ StoreErr read_store_file(std::wstring_view base_dir, StoreFile file, JsonBuffer&
 
 // Atomically write one fixed JSON store file (validated JSON object, flushed tmp + replace).
 StoreErr write_store_json(std::wstring_view base_dir, StoreFile file, std::string_view json_text);
+
+// Read-only lookup of ui.colour_look with verified origin (never creates or modifies files; defaults to kWarm).
+ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir);
 
 // Read-only lookup of ui.colour_look in mod_settings.json (never creates or modifies files; defaults to kWarm).
 ColourLook read_colour_look_default_warm(std::wstring_view base_dir);

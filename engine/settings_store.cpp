@@ -881,29 +881,55 @@ std::string_view colour_look_token(ColourLook look) {
     return look == ColourLook::kNeutralDaylight ? "neutral_daylight" : "warm";
 }
 
-bool extract_colour_look_from_json(std::string_view json_text, ColourLook& out_look) {
+std::string_view colour_look_source_token(ColourLookSource source) {
+    if (source == ColourLookSource::kStore) {
+        return "store";
+    }
+    return source == ColourLookSource::kFallback ? "fallback" : "default";
+}
+
+ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     if (!is_valid_json_object(json_text)) {
-        return false;
+        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
     }
     const ObjectScanResult ui_scan = scan_object_member({.obj_json = json_text, .key = "ui"});
+    if (ui_scan.status == MemberFindStatus::kMissing) {
+        return {.look = ColourLook::kWarm, .source = ColourLookSource::kDefault};
+    }
     if (ui_scan.status != MemberFindStatus::kFound) {
-        return false;
+        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
     }
     const std::string_view ui_sv =
         sv_slice(json_text, {.pos = ui_scan.val_start, .count = ui_scan.val_end - ui_scan.val_start});
     if (ui_sv.size() < 2U || ui_sv.front() != '{' || ui_sv.back() != '}') {
-        return false;
+        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
     }
     const ObjectScanResult cl_scan = scan_object_member({.obj_json = ui_sv, .key = "colour_look"});
+    if (cl_scan.status == MemberFindStatus::kMissing) {
+        return {.look = ColourLook::kWarm, .source = ColourLookSource::kDefault};
+    }
     if (cl_scan.status != MemberFindStatus::kFound) {
-        return false;
+        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
     }
     const std::string_view raw_look =
         sv_slice(ui_sv, {.pos = cl_scan.val_start, .count = cl_scan.val_end - cl_scan.val_start});
     std::array<char, 32> decoded{};
     std::size_t dlen = 0;
-    return json_decode_string(raw_look, decoded.data(), decoded.size(), dlen) &&
-           parse_colour_look_token({decoded.data(), dlen}, out_look);
+    ColourLook parsed = ColourLook::kWarm;
+    if (json_decode_string(raw_look, decoded.data(), decoded.size(), dlen) &&
+        parse_colour_look_token({decoded.data(), dlen}, parsed)) {
+        return {.look = parsed, .source = ColourLookSource::kStore};
+    }
+    return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
+}
+
+bool extract_colour_look_from_json(std::string_view json_text, ColourLook& out_look) {
+    const ColourLookLoad res = classify_colour_look_json(json_text);
+    if (res.source != ColourLookSource::kStore) {
+        return false;
+    }
+    out_look = res.look;
+    return true;
 }
 
 StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look, JsonBuffer& out_buf) {
@@ -929,18 +955,22 @@ StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look
     return assemble_validated_json(parts, out_buf);
 }
 
-ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
+ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir) {
     ModSettingsScratch& scratch = mod_settings_scratch();
     AcquireSRWLockExclusive(&scratch.lock);
-    ColourLook result = ColourLook::kWarm;
-    if (read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf) == StoreErr::kOk) {
-        ColourLook parsed = ColourLook::kWarm;
-        if (extract_colour_look_from_json(buf_view(scratch.read_buf), parsed)) {
-            result = parsed;
-        }
+    ColourLookLoad result{.look = ColourLook::kWarm, .source = ColourLookSource::kDefault};
+    const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+    if (err == StoreErr::kOk) {
+        result = classify_colour_look_json(buf_view(scratch.read_buf));
+    } else if (err != StoreErr::kNotFound) {
+        result.source = ColourLookSource::kFallback;
     }
     ReleaseSRWLockExclusive(&scratch.lock);
     return result;
+}
+
+ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
+    return load_colour_look_with_source(base_dir).look;
 }
 
 StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
