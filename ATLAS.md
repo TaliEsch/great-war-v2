@@ -57,6 +57,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 |---|---|---|---|
 | What is the Deep Front design & 261-map plan? | [docs/designs/deep-front.md](docs/designs/deep-front.md) | Equal-size slices, defender works in C only, zero collisions, 261 region×depth plan. | 2026-12-20 |
 | Does the client see deployment? | [Neutral bridge](docs/tests/bridge.md) | P237a stopped. P237b reached deployment and recorded three client closes. | 2026-12-27 |
+| Can I see a protected sector? | [Bellicourt](docs/tests/sector-preview.md) | P238a: an orange band at X and two clear sectors. Neither purchase tried. | 2026-12-28 |
 | Did the choices made in battle come back? | [The first German attack](docs/tests/first-defence.md) | P236a: Soldier, French defence at Châtillon, two labels distinguish a return from a reset. | 2026-12-27 |
 | What did the four-star opening prove? | [Rethel → Château-Thierry](docs/tests/rethel.md) | P235a/b: German scouting and deployment, occupied trench at settlement, unchanged stars. No revisit. | 2026-12-27 |
 | How must every deeper map be laid out? | [docs/designs/map-layout.md](docs/designs/map-layout.md) | Only copy: shift, HQs, flags, entrances, strips, woods, seasons, war years. Re-read before building. | 2026-12-22 |
