@@ -8,7 +8,7 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, the four-company limit takes priority. The original Thionville opening keeps its usual name.
+During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, look for the four-company limit before the field name. The original Thionville opening keeps its usual name.
 
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. If you approach from another town, you still start on your army’s side of the battlefield. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. At four stars, attacking Thionville from Longwy now brings you to the same battlefield as attacking from Verdun. The ground can look more battered on one front than on the other. It is still the same place.
 
