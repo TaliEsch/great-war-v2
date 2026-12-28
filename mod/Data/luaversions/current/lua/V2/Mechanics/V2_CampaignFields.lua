@@ -687,7 +687,7 @@ return function(data)
             F2 = { { -7660, 6020 }, { 4820, 4420 } },
         },
     }
-    -- Attackers start in the south on these four approaches. Châlons
+    -- Attackers start in the south on these five approaches. Châlons
     -- and Vouziers face one another, each with its own line and two stars.
     data.routes[15] = {
         source = 62,
