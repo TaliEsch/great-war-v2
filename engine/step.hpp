@@ -301,6 +301,8 @@ struct WorkshopBridgeOps {
     StoreBridgeErr (*invoke_mod_hook)(const ModHookReq* req, StoreOut* out) = nullptr;
     bool (*graphics_crash_stopped)() = nullptr;
     bool (*reset_graphics_crash_stop)() = nullptr;
+    bool (*graphics_live_switch_allowed)() = nullptr;
+    bool (*set_colour_look)(const char* mode, DWORD length) = nullptr;
 };
 inline constexpr DWORD kGraphicsBridgeAbi = 1UL;
 // Lock-free POD atomic block owned by TGWV2Host.dll to exchange clamped visual settings and telemetry
@@ -333,6 +335,12 @@ inline bool has_workshop_graphics_ops(const WorkshopBridgeOps* ops) {
         static_cast<DWORD>(offsetof(WorkshopBridgeOps, reset_graphics_crash_stop) + sizeof(std::uintptr_t));
     return ops != nullptr && ops->abi == kAbi && ops->size >= kMinSize && ops->graphics_crash_stopped != nullptr &&
            ops->reset_graphics_crash_stop != nullptr;
+}
+inline bool has_workshop_colour_look_ops(const WorkshopBridgeOps* ops) {
+    constexpr auto kMinSize =
+        static_cast<DWORD>(offsetof(WorkshopBridgeOps, set_colour_look) + sizeof(std::uintptr_t));
+    return has_workshop_graphics_ops(ops) && ops->size >= kMinSize &&
+           ops->graphics_live_switch_allowed != nullptr && ops->set_colour_look != nullptr;
 }
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);

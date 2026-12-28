@@ -914,4 +914,75 @@ done
     for scenario in client-gfx-deferred-latch client-gfx-clear-ok client-gfx-clean-refuse client-gfx-partial-hook client-gfx-dry-run-stale client-gfx-early-reset-race; do
         check_client_gfx_case "$scenario"
     done
+
+    # Client TGWV2.Graphics colour look bridge + persistence synthetic suite.
+    check_client_gfx_look_case() (
+        local name=$1
+        mkdir -p "$scratch/cases/$name/play-evidence/P107k/loader" "$scratch/cases/$name/store" "$scratch/cases/$name/mods"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P107k/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" ClientG64.exe
+        cp "$scratch/TGWV2_ClientHeldGround.dll" "$scratch/TGWV2_ClientGraphics.dll" tgwv2_modules/
+        printf 'enable=1\nstep=4\nrun_id=P107k\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+        printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' \
+            "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+        printf 'schema=1\nmode=synthetic_ok\n' > tgwv2_modules/client_held_ground.spec
+        case $name in
+            client-gfx-look-roundtrip)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=deferred_clear_ok\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-boot1 >wine-b1 2>&1 || fail "$name: boot1 ($?)"
+                grep -q '"colour_look":"neutral_daylight"' "$PWD/store/mod_settings.json" || fail "$name: boot1 did not persist neutral_daylight"
+                rm -f "$dir"/*
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-boot2 >wine-b2 2>&1 || fail "$name: boot2 ($?)"
+                grep -q '"colour_look":"warm"' "$PWD/store/mod_settings.json" || fail "$name: boot2 did not persist warm"
+                rm -f "$dir"/*
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-boot3 >wine-b3 2>&1 || fail "$name: boot3 ($?)" ;;
+            client-gfx-look-dx11)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=dx11_inactive\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-dx11 >wine-out 2>&1 || fail "$name: run ($?)"
+                [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: dx11 must not create mod_settings.json" ;;
+            client-gfx-look-faulted)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=dx12_faulted\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-faulted >wine-out 2>&1 || fail "$name: run ($?)"
+                [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: faulted must not create mod_settings.json" ;;
+            client-gfx-look-trial)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=deferred_clear_ok\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=15000\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-trial >wine-out 2>&1 || fail "$name: run ($?)"
+                [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: trial must not create mod_settings.json" ;;
+            client-gfx-look-dryrun)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=deferred_clear_ok\nlog_only=1\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 1 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-dryrun >wine-out 2>&1 || fail "$name: run ($?)"
+                [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: dryrun must not create mod_settings.json" ;;
+            client-gfx-look-corrupt)
+                printf '{corrupt' > "$PWD/store/mod_settings.json"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=deferred_clear_ok\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-corrupt >wine-out 2>&1 || fail "$name: run ($?)"
+                [[ $(cat "$PWD/store/mod_settings.json") == '{corrupt' ]] || fail "$name: corrupt file was altered" ;;
+            client-gfx-look-crash-stopped)
+                printf '{"graphics":true}\n' > "$PWD/store/graphics_disabled.json"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                printf 'schema=1\nmode=deferred_clear_ok\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-crash-stopped >wine-out 2>&1 || fail "$name: run ($?)"
+                [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: crash-stopped must not create mod_settings.json" ;;
+        esac
+        echo "Client graphics colour look synthetic: $name"
+    )
+    for scenario in client-gfx-look-roundtrip client-gfx-look-dx11 client-gfx-look-faulted client-gfx-look-trial client-gfx-look-dryrun client-gfx-look-corrupt client-gfx-look-crash-stopped; do
+        check_client_gfx_look_case "$scenario"
+    done
 )

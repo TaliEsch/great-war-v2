@@ -280,6 +280,8 @@ bool decode_escape_char(JsonCursor& cur, char& out) {
 struct JsonMember {
     std::string_view raw_key;
     std::string_view raw_val;
+    std::size_t val_start = 0;
+    std::size_t val_end = 0;
 };
 
 bool read_next_object_member(JsonCursor& cur, bool first, JsonMember& out) {
@@ -306,8 +308,218 @@ bool read_next_object_member(JsonCursor& cur, bool first, JsonMember& out) {
     if (!skip_json_value(cur)) {
         return false;
     }
+    out.val_start = vstart;
+    out.val_end = cur.pos;
     out.raw_val = sv_slice(cur.src, {.pos = vstart, .count = cur.pos - vstart});
     return true;
+}
+
+enum class MemberFindStatus : std::uint8_t {
+    kMissing = 0,
+    kFound = 1,
+    kDuplicate = 2,
+    kParseError = 3,
+};
+
+struct ObjectScanResult {
+    MemberFindStatus status = MemberFindStatus::kParseError;
+    std::size_t val_start = 0;
+    std::size_t val_end = 0;
+    std::size_t close_brace_pos = 0;
+    bool empty_object = false;
+};
+
+struct MemberQuery {
+    std::string_view obj_json;
+    std::string_view key;
+};
+
+bool member_key_equals(const MemberQuery& query, std::string_view raw_key) {
+    std::array<char, 64> decoded{};
+    std::size_t dlen = 0;
+    return json_decode_string(raw_key, decoded.data(), decoded.size(), dlen) &&
+           std::string_view(decoded.data(), dlen) == query.key;
+}
+
+MemberFindStatus classify_match_count(std::size_t matches) {
+    if (matches == 0U) {
+        return MemberFindStatus::kMissing;
+    }
+    return matches == 1U ? MemberFindStatus::kFound : MemberFindStatus::kDuplicate;
+}
+
+ObjectScanResult scan_object_member(MemberQuery query) {
+    ObjectScanResult res{};
+    JsonCursor cur{.src = query.obj_json, .pos = 0};
+    skip_ws(cur);
+    if (peek_ch(cur) != '{') {
+        return res;
+    }
+    ++cur.pos;
+    skip_ws(cur);
+    if (peek_ch(cur) == '}') {
+        res.status = MemberFindStatus::kMissing;
+        res.close_brace_pos = cur.pos;
+        res.empty_object = true;
+        return res;
+    }
+    bool first = true;
+    std::size_t matches = 0;
+    for (;;) {
+        skip_ws(cur);
+        if (peek_ch(cur) == '}') {
+            res.close_brace_pos = cur.pos;
+            res.status = classify_match_count(matches);
+            return res;
+        }
+        JsonMember member{};
+        if (!read_next_object_member(cur, first, member)) {
+            return res;
+        }
+        first = false;
+        if (member_key_equals(query, member.raw_key)) {
+            ++matches;
+            res.val_start = member.val_start;
+            res.val_end = member.val_end;
+        }
+    }
+}
+
+bool append_slice(JsonBuffer& out, std::string_view part) {
+    if (part.size() > kMaxStoreJsonBytes - out.len) {
+        return false;
+    }
+    if (!part.empty()) {
+        std::memcpy(out.data.data() + out.len, part.data(), part.size());
+        out.len += part.size();
+    }
+    return true;
+}
+
+StoreErr assemble_validated_json(const std::array<std::string_view, 5>& parts, JsonBuffer& out_buf) {
+    out_buf.len = 0;
+    for (const std::string_view part : parts) {
+        if (!append_slice(out_buf, part)) {
+            out_buf.len = 0;
+            return StoreErr::kTooLarge;
+        }
+    }
+    if (!is_valid_json_object(buf_view(out_buf))) {
+        out_buf.len = 0;
+        return StoreErr::kInvalidJson;
+    }
+    return StoreErr::kOk;
+}
+
+StoreErr splice_inside_ui_object(std::string_view existing_json, const ObjectScanResult& ui_scan, ColourLook look,
+                                 JsonBuffer& out_buf) {
+    const std::string_view ui_sv =
+        sv_slice(existing_json, {.pos = ui_scan.val_start, .count = ui_scan.val_end - ui_scan.val_start});
+    if (ui_sv.size() < 2U || ui_sv.front() != '{' || ui_sv.back() != '}') {
+        return StoreErr::kInvalidJson;
+    }
+    const ObjectScanResult cl_scan = scan_object_member({.obj_json = ui_sv, .key = "colour_look"});
+    if (cl_scan.status == MemberFindStatus::kParseError || cl_scan.status == MemberFindStatus::kDuplicate) {
+        return StoreErr::kInvalidJson;
+    }
+    const std::string_view tok = colour_look_token(look);
+    if (cl_scan.status == MemberFindStatus::kFound) {
+        const std::size_t abs_start = ui_scan.val_start + cl_scan.val_start;
+        const std::size_t abs_end = ui_scan.val_start + cl_scan.val_end;
+        return assemble_validated_json(
+            {sv_slice(existing_json, {.pos = 0U, .count = abs_start}), "\"", tok, "\"",
+             sv_slice(existing_json, {.pos = abs_end})},
+            out_buf);
+    }
+    const std::size_t insert_pos = ui_scan.val_start + cl_scan.close_brace_pos;
+    const std::string_view prefix = cl_scan.empty_object ? R"("colour_look":")" : R"(,"colour_look":")";
+    return assemble_validated_json(
+        {sv_slice(existing_json, {.pos = 0U, .count = insert_pos}), prefix, tok, "\"",
+         sv_slice(existing_json, {.pos = insert_pos})},
+        out_buf);
+}
+
+StoreErr build_default_colour_look_json(ColourLook look, JsonBuffer& out_buf) {
+    return assemble_validated_json(
+        {R"({"schema":1,"ui":{"colour_look":")", colour_look_token(look), R"("},"mods":{}})", "", ""}, out_buf);
+}
+
+constexpr DWORD kStoreMutexTimeoutMs = 2000UL;
+
+std::uint64_t hash_store_dir(std::wstring_view base_dir) {
+    std::uint64_t h = 14695981039346656037ULL;
+    for (wchar_t c : base_dir) {
+        if (c == L'/') {
+            c = L'\\';
+        } else if (c >= L'A' && c <= L'Z') {
+            c = static_cast<wchar_t>(c - L'A' + L'a');
+        }
+        h ^= static_cast<std::uint64_t>(static_cast<std::uint16_t>(c));
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+class StoreDirMutexGuard {
+  public:
+    StoreDirMutexGuard() = default;
+    StoreDirMutexGuard(const StoreDirMutexGuard&) = delete;
+    StoreDirMutexGuard& operator=(const StoreDirMutexGuard&) = delete;
+    StoreDirMutexGuard(StoreDirMutexGuard&&) = delete;
+    StoreDirMutexGuard& operator=(StoreDirMutexGuard&&) = delete;
+    ~StoreDirMutexGuard() noexcept {
+        if (locked_ && handle_ != nullptr) {
+            static_cast<void>(ReleaseMutex(handle_));
+        }
+        if (handle_ != nullptr) {
+            static_cast<void>(CloseHandle(handle_));
+        }
+    }
+
+    bool acquire(std::wstring_view base_dir) {
+        if (base_dir.empty()) {
+            return false;
+        }
+        std::array<wchar_t, 64> name{};
+        constexpr std::wstring_view kPrefix = L"Local\\TGWV2_Store_";
+        constexpr std::wstring_view kHex = L"0123456789abcdef";
+        std::size_t pos = 0;
+        for (const wchar_t c : kPrefix) {
+            name[pos++] = c;
+        }
+        const std::uint64_t digest = hash_store_dir(base_dir);
+        for (int shift = 60; shift >= 0; shift -= 4) {
+            name[pos++] = kHex[(digest >> static_cast<unsigned>(shift)) & 0xFULL];
+        }
+        name[pos] = L'\0';
+        handle_ = CreateMutexW(nullptr, FALSE, name.data());
+        if (handle_ == nullptr) {
+            return false;
+        }
+        const DWORD wait = WaitForSingleObject(handle_, kStoreMutexTimeoutMs);
+        if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) {
+            locked_ = true;
+            return true;
+        }
+        static_cast<void>(CloseHandle(handle_));
+        handle_ = nullptr;
+        return false;
+    }
+
+  private:
+    HANDLE handle_ = nullptr;
+    bool locked_ = false;
+};
+
+struct ModSettingsScratch {
+    SRWLOCK lock = SRWLOCK_INIT;
+    JsonBuffer read_buf{};
+    JsonBuffer write_buf{};
+};
+
+ModSettingsScratch& mod_settings_scratch() {
+    static ModSettingsScratch scratch{};
+    return scratch;
 }
 
 bool join_store_path(std::wstring_view base_dir, std::wstring_view leaf, StorePath& out) {
@@ -631,6 +843,135 @@ bool store_file_exists(std::wstring_view base_dir, StoreFile file) {
     const DWORD attrs = GetFileAttributesW(target.data());
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0UL &&
            (attrs & FILE_ATTRIBUTE_REPARSE_POINT) == 0UL;
+}
+
+bool parse_colour_look_token(std::string_view token, ColourLook& out_look) {
+    if (token == "warm") {
+        out_look = ColourLook::kWarm;
+        return true;
+    }
+    if (token == "neutral_daylight") {
+        out_look = ColourLook::kNeutralDaylight;
+        return true;
+    }
+    return false;
+}
+
+std::string_view colour_look_token(ColourLook look) {
+    return look == ColourLook::kNeutralDaylight ? "neutral_daylight" : "warm";
+}
+
+bool extract_colour_look_from_json(std::string_view json_text, ColourLook& out_look) {
+    if (!is_valid_json_object(json_text)) {
+        return false;
+    }
+    const ObjectScanResult ui_scan = scan_object_member({.obj_json = json_text, .key = "ui"});
+    if (ui_scan.status != MemberFindStatus::kFound) {
+        return false;
+    }
+    const std::string_view ui_sv =
+        sv_slice(json_text, {.pos = ui_scan.val_start, .count = ui_scan.val_end - ui_scan.val_start});
+    if (ui_sv.size() < 2U || ui_sv.front() != '{' || ui_sv.back() != '}') {
+        return false;
+    }
+    const ObjectScanResult cl_scan = scan_object_member({.obj_json = ui_sv, .key = "colour_look"});
+    if (cl_scan.status != MemberFindStatus::kFound) {
+        return false;
+    }
+    const std::string_view raw_look =
+        sv_slice(ui_sv, {.pos = cl_scan.val_start, .count = cl_scan.val_end - cl_scan.val_start});
+    std::array<char, 32> decoded{};
+    std::size_t dlen = 0;
+    return json_decode_string(raw_look, decoded.data(), decoded.size(), dlen) &&
+           parse_colour_look_token({decoded.data(), dlen}, out_look);
+}
+
+StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look, JsonBuffer& out_buf) {
+    out_buf.len = 0;
+    if (existing_json.empty() || !is_valid_json_object(existing_json)) {
+        return StoreErr::kInvalidJson;
+    }
+    const ObjectScanResult ui_scan = scan_object_member({.obj_json = existing_json, .key = "ui"});
+    if (ui_scan.status == MemberFindStatus::kParseError || ui_scan.status == MemberFindStatus::kDuplicate) {
+        return StoreErr::kInvalidJson;
+    }
+    if (ui_scan.status == MemberFindStatus::kFound) {
+        return splice_inside_ui_object(existing_json, ui_scan, look, out_buf);
+    }
+    const std::string_view prefix = ui_scan.empty_object ? R"("ui":{"colour_look":")" : R"(,"ui":{"colour_look":")";
+    return assemble_validated_json(
+        {sv_slice(existing_json, {.pos = 0U, .count = ui_scan.close_brace_pos}), prefix, colour_look_token(look),
+         R"("})", sv_slice(existing_json, {.pos = ui_scan.close_brace_pos})},
+        out_buf);
+}
+
+ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
+    ModSettingsScratch& scratch = mod_settings_scratch();
+    AcquireSRWLockExclusive(&scratch.lock);
+    ColourLook result = ColourLook::kWarm;
+    if (read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf) == StoreErr::kOk) {
+        ColourLook parsed = ColourLook::kWarm;
+        if (extract_colour_look_from_json(buf_view(scratch.read_buf), parsed)) {
+            result = parsed;
+        }
+    }
+    ReleaseSRWLockExclusive(&scratch.lock);
+    return result;
+}
+
+StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
+    StoreDirMutexGuard dir_guard{};
+    if (!dir_guard.acquire(base_dir)) {
+        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
+    }
+    ModSettingsScratch& scratch = mod_settings_scratch();
+    AcquireSRWLockExclusive(&scratch.lock);
+    StoreErr res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+    if (res == StoreErr::kNotFound) {
+        res = build_default_colour_look_json(look, scratch.write_buf);
+    } else if (res == StoreErr::kOk) {
+        res = splice_colour_look_json(buf_view(scratch.read_buf), look, scratch.write_buf);
+    }
+    if (res == StoreErr::kOk) {
+        res = write_store_json(base_dir, StoreFile::kModSettings, buf_view(scratch.write_buf));
+    }
+    ReleaseSRWLockExclusive(&scratch.lock);
+    return res;
+}
+
+StoreErr write_mod_settings_preserving_colour_look(std::wstring_view base_dir, std::string_view incoming_json) {
+    if (incoming_json.size() > kMaxStoreJsonBytes) {
+        return StoreErr::kTooLarge;
+    }
+    if (!is_valid_json_object(incoming_json)) {
+        return StoreErr::kInvalidJson;
+    }
+    StoreDirMutexGuard dir_guard{};
+    if (!dir_guard.acquire(base_dir)) {
+        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
+    }
+    ModSettingsScratch& scratch = mod_settings_scratch();
+    AcquireSRWLockExclusive(&scratch.lock);
+    StoreErr res = StoreErr::kOk;
+    std::string_view to_write = incoming_json;
+    const StoreErr read_res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+    if (read_res != StoreErr::kOk && read_res != StoreErr::kNotFound) {
+        res = read_res;
+    } else if (read_res == StoreErr::kOk) {
+        const std::string_view disk_sv = buf_view(scratch.read_buf);
+        ColourLook disk_look = ColourLook::kWarm;
+        if (!is_valid_json_object(disk_sv)) {
+            res = StoreErr::kInvalidJson;
+        } else if (extract_colour_look_from_json(disk_sv, disk_look)) {
+            res = splice_colour_look_json(incoming_json, disk_look, scratch.write_buf);
+            to_write = buf_view(scratch.write_buf);
+        }
+    }
+    if (res == StoreErr::kOk) {
+        res = write_store_json(base_dir, StoreFile::kModSettings, to_write);
+    }
+    ReleaseSRWLockExclusive(&scratch.lock);
+    return res;
 }
 
 StoreErr append_loader_report(std::wstring_view base_dir, std::string_view line) {

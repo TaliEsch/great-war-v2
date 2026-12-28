@@ -1151,6 +1151,10 @@ inline bool check_workshop_store_if_requested(FakeVm& vm, bool expect_log_only, 
     if (!expect_workshop_store) {
         return true;
     }
+    // Server process MUST NEVER expose TGWV2.Graphics.
+    if (lookup_global_member(vm, {.global = "TGWV2", .name = "Graphics"}).type != kLuaTNil) {
+        return false;
+    }
     return expect_log_only ? check_tgwv2_read_and_dryrun(vm) : check_tgwv2_writes(vm);
 }
 
@@ -1240,6 +1244,200 @@ inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, co
     }
     fake_lua_close(as_lua(&w.vm1));
     return 0;
+}
+
+inline int invoke_tgwv2_graphics(FakeVm& vm, std::string_view name, const FakeVal* args, int nargs, LuaNResults nres) {
+    const FakeVal gfx = lookup_global_member(vm, {.global = "TGWV2", .name = "Graphics"});
+    if (gfx.type != kLuaTTable || gfx.table_id < 0) {
+        return 1;
+    }
+    const int gfx_mt = vm.tables[static_cast<std::size_t>(gfx.table_id)].mt_id;
+    const FakeVal backing = table_get_str(&vm, gfx_mt, "__index");
+    if (backing.type != kLuaTTable || backing.table_id < 0) {
+        return 1;
+    }
+    const FakeVal fn = table_get_str(&vm, backing.table_id, name);
+    if (fn.type != kLuaTFunction) {
+        return 1;
+    }
+    push_val(&vm, fn);
+    for (int i = 0; i < nargs; ++i) {
+        push_val(&vm, args[i]);
+    }
+    return fake_lua_pcall(as_lua(&vm), nargs, static_cast<int>(nres), 0);
+}
+
+struct GfxCapsExpect {
+    bool dx12_active = false;
+    bool faulted = false;
+    bool crash_stopped = false;
+    bool live_look_switch = false;
+};
+
+inline bool expect_gfx_caps(FakeVm& vm, const GfxCapsExpect& want) {
+    if (invoke_tgwv2_graphics(vm, "Get_Capabilities", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal caps = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (caps.type != kLuaTTable || caps.table_id < 0) {
+        return false;
+    }
+    const auto bool_eq = [&](const char* key, bool expected) {
+        const FakeVal v = table_get_str(&vm, caps.table_id, key);
+        return v.type == kLuaTBoolean && (v.bool_val != 0) == expected;
+    };
+    const FakeVal looks = table_get_str(&vm, caps.table_id, "looks");
+    if (looks.type != kLuaTTable || looks.table_id < 0) {
+        return false;
+    }
+    const FakeVal l1 = table_get_int(&vm, {.tid = looks.table_id, .index = 1});
+    const FakeVal l2 = table_get_int(&vm, {.tid = looks.table_id, .index = 2});
+    const bool looks_ok = l1.type == kLuaTString && std::string_view(l1.str.data(), l1.str_len) == "warm" &&
+                          l2.type == kLuaTString && std::string_view(l2.str.data(), l2.str_len) == "neutral_daylight";
+    return looks_ok && bool_eq("dx12_active", want.dx12_active) && bool_eq("faulted", want.faulted) &&
+           bool_eq("crash_stopped", want.crash_stopped) && bool_eq("live_look_switch", want.live_look_switch) &&
+           bool_eq("supported", want.live_look_switch);
+}
+
+inline bool expect_gfx_look(FakeVm& vm, std::string_view expected, bool expect_nil = false) {
+    if (invoke_tgwv2_graphics(vm, "Get_Colour_Look", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal got = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (expect_nil) {
+        return got.type == kLuaTNil;
+    }
+    return got.type == kLuaTString && std::string_view(got.str.data(), got.str_len) == expected;
+}
+
+inline bool expect_gfx_set(FakeVm& vm, const FakeVal* arg, int nargs, bool want_ok) {
+    if (invoke_tgwv2_graphics(vm, "Set_Colour_Look", arg, nargs, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal got = read_slot(&vm, -1);
+    vm.top -= 1;
+    return got.type == kLuaTBoolean && (got.bool_val != 0) == want_ok;
+}
+
+inline bool check_gfx_look_boot1(FakeVm& vm) {
+    if (!expect_gfx_caps(vm, {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
+        !expect_gfx_look(vm, "warm")) {
+        return false;
+    }
+    const FakeVal bad_str = make_str("invalid");
+    const FakeVal bad_num{.type = kLuaTNumber, .num_val = 42.0};
+    if (!expect_gfx_set(vm, &bad_str, 1, false) || !expect_gfx_set(vm, nullptr, 0, false) ||
+        !expect_gfx_set(vm, &bad_num, 1, false) || !expect_gfx_look(vm, "warm")) {
+        return false;
+    }
+    const FakeVal neutral = make_str("neutral_daylight");
+    if (!expect_gfx_set(vm, &neutral, 1, true) || !expect_gfx_look(vm, "neutral_daylight")) {
+        return false;
+    }
+    const FakeVal stale = make_str(R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"warm"},"mods":{"m":1}})");
+    if (!expect_tgwv2_bool(vm, "Settings_Write", &stale, LuaNResults::kOne, 1)) {
+        return false;
+    }
+    if (invoke_tgwv2(vm, "Settings_Read", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal saved = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (saved.type != kLuaTString) {
+        return false;
+    }
+    const std::string_view sv(saved.str.data(), saved.str_len);
+    return sv.find(R"("colour_look":"neutral_daylight")") != std::string_view::npos &&
+           sv.find(R"("do_not_show_dll_warning":true)") != std::string_view::npos &&
+           sv.find(R"("m":1)") != std::string_view::npos;
+}
+
+inline bool check_gfx_look_boot2(FakeVm& vm) {
+    if (!expect_gfx_caps(vm, {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
+        !expect_gfx_look(vm, "neutral_daylight")) {
+        return false;
+    }
+    const FakeVal warm = make_str("warm");
+    if (!expect_gfx_set(vm, &warm, 1, true) || !expect_gfx_look(vm, "warm")) {
+        return false;
+    }
+    const FakeVal stale = make_str(R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"m":2}})");
+    if (!expect_tgwv2_bool(vm, "Settings_Write", &stale, LuaNResults::kOne, 1)) {
+        return false;
+    }
+    if (invoke_tgwv2(vm, "Settings_Read", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal saved = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (saved.type != kLuaTString) {
+        return false;
+    }
+    const std::string_view sv(saved.str.data(), saved.str_len);
+    return sv.find(R"("colour_look":"warm")") != std::string_view::npos &&
+           sv.find(R"("m":2)") != std::string_view::npos;
+}
+
+inline bool check_gfx_look_disabled_case(FakeVm& vm, const GfxCapsExpect& caps) {
+    const FakeVal neutral = make_str("neutral_daylight");
+    return expect_gfx_caps(vm, caps) && expect_gfx_look(vm, "", true) && expect_gfx_set(vm, &neutral, 1, false);
+}
+
+inline bool check_gfx_look_negative_mode(FakeVm& vm, std::string_view mode) {
+    if (mode == "client-gfx-look-dx11") {
+        return check_gfx_look_disabled_case(vm, {.dx12_active = false});
+    }
+    if (mode == "client-gfx-look-faulted") {
+        return check_gfx_look_disabled_case(vm, {.dx12_active = true, .faulted = true});
+    }
+    if (mode == "client-gfx-look-trial" || mode == "client-gfx-look-dryrun") {
+        return check_gfx_look_disabled_case(vm, {.dx12_active = true});
+    }
+    if (mode == "client-gfx-look-crash-stopped") {
+        return check_gfx_look_disabled_case(vm, {.crash_stopped = true});
+    }
+    if (mode == "client-gfx-look-corrupt") {
+        const FakeVal neutral = make_str("neutral_daylight");
+        return expect_gfx_caps(vm, {.dx12_active = true, .live_look_switch = true}) && expect_gfx_look(vm, "warm") &&
+               expect_gfx_set(vm, &neutral, 1, false) && expect_gfx_look(vm, "warm");
+    }
+    return false;
+}
+
+inline bool dispatch_gfx_look_mode(FakeVm& vm, std::string_view mode) {
+    if (mode == "client-gfx-look-boot1") {
+        return check_gfx_look_boot1(vm);
+    }
+    if (mode == "client-gfx-look-boot2") {
+        return check_gfx_look_boot2(vm);
+    }
+    if (mode == "client-gfx-look-boot3") {
+        return expect_gfx_caps(vm, {.dx12_active = true, .live_look_switch = true}) && expect_gfx_look(vm, "warm");
+    }
+    return check_gfx_look_negative_mode(vm, mode);
+}
+
+inline int verify_client_graphics_bridge(unsigned char orig_cg, unsigned char orig_lc, std::string_view mode) {
+    if (!wait_for_bridge_patch(orig_cg, orig_lc)) {
+        return 91;
+    }
+    Sleep(20);
+    Step3World& w = world();
+    fake_call_global_function(&w.managed1, "PG_Initialize_Sandbox", nullptr);
+    const FakeVal gfx = lookup_global_member(w.vm1, {.global = "TGWV2", .name = "Graphics"});
+    if (gfx.type != kLuaTTable || gfx.table_id < 0) {
+        return 92;
+    }
+    const int gfx_mt = w.vm1.tables[static_cast<std::size_t>(gfx.table_id)].mt_id;
+    const FakeVal mt_tag = table_get_str(&w.vm1, gfx_mt, "__metatable");
+    if (std::string_view(mt_tag.str.data(), mt_tag.str_len) != "TGWV2.Graphics") {
+        return 93;
+    }
+    const bool ok = dispatch_gfx_look_mode(w.vm1, mode);
+    fake_lua_close(as_lua(&w.vm1));
+    return ok ? 0 : 94;
 }
 
 } // namespace tgwv2::fake_step3
