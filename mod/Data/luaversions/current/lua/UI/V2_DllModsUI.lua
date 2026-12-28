@@ -1,6 +1,5 @@
 -- Mod Manager "DLL MODS" tab & approved native risk warning modal (zero .bui edits).
 -- Reuses Petroglyph GUI helpers from UI.V2_UiCommon and persists strictly via ModSettings.ModStore.
--- Live ClientG64.exe attachment is wired alongside the ClientG64 bridge in PR 3b.
 
 local ModStore = require('ModSettings.ModStore')
 local UiCommon = require('UI.V2_UiCommon')
@@ -11,6 +10,7 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field name_lbl any
 ---@field status_lbl any
 ---@field entry_idx integer?
+---@field y_offset number
 ---@field busy boolean
 
 ---@class DllWarnModal
@@ -322,6 +322,18 @@ local function sync_toggle(state, chk, checked)
 end
 
 ---@param state DllModsUIState
+---@param ctrl any
+---@param forced boolean?
+---@param current boolean
+---@return boolean
+local function resolve_toggle_next(state, ctrl, forced, current)
+    if state.templates.chk_is_button_fallback and forced == nil then
+        return not current
+    end
+    return UiCommon.resolve_checkbox_next(ctrl, forced, current)
+end
+
+---@param state DllModsUIState
 ---@param hidden boolean
 local function set_notice_hidden(state, hidden)
     if state.notice_bg then
@@ -480,7 +492,7 @@ local function on_modal_dont_show_toggle(state, forced)
         return
     end
     modal.busy = true
-    local next_val = UiCommon.resolve_checkbox_next(modal.dont_show_chk, forced, state.modal_dont_show)
+    local next_val = resolve_toggle_next(state, modal.dont_show_chk, forced, state.modal_dont_show)
     state.modal_dont_show = next_val
     sync_toggle(state, modal.dont_show_chk, next_val)
     modal.busy = false
@@ -615,7 +627,7 @@ local function handle_row_checkbox(state, slot, forced)
         slot.busy = false
         return
     end
-    local want = UiCommon.resolve_checkbox_next(slot.chk, forced, entry.enabled)
+    local want = resolve_toggle_next(state, slot.chk, forced, entry.enabled)
     if want == entry.enabled then
         sync_toggle(state, slot.chk, entry.enabled)
     elseif want and entry.status == 'incompatible_build' then
@@ -630,55 +642,77 @@ local function handle_row_checkbox(state, slot, forced)
     slot.busy = false
 end
 
----@param state DllModsUIState
----@param row_idx integer
----@return DllRowSlot
-local function get_row_slot(state, row_idx)
-    local slot = state.rows[row_idx]
-    if slot then
-        return slot
+---@param widget any
+---@param r table
+local function apply_bounds(widget, r)
+    if widget and type(widget.Set_Bounds) == 'function' then
+        widget:Set_Bounds(r.x, r.y, r.width, r.height)
     end
-    local t = state.templates
-    local lo = state.layout
-    local parent = state.container
-    local y_offset = resolve_crash_notice(state.meta) and lo.row_stride or 0
+end
+
+---@param lo DllModsLayout
+---@param row_idx integer
+---@param y_offset number
+---@return table, table, table, table
+local function compute_row_rects(lo, row_idx, y_offset)
     local y = lo.list_y + y_offset + ((row_idx - 1) * lo.row_stride)
-    local suffix = tostring(row_idx)
     local chk_h = lo.row_h * 0.72
     local chk_w = math.min(0.04, chk_h)
     local name_x = lo.list_x + chk_w + 0.03
     local status_w = lo.list_w * 0.34
     local name_w = math.max(0.20, (lo.list_x + lo.list_w - status_w - 0.02) - name_x)
+    return { x = lo.list_x, y = y, width = lo.list_w, height = lo.row_h }, {
+        x = lo.list_x + 0.015,
+        y = y + (lo.row_h - chk_h) * 0.5,
+        width = chk_w,
+        height = chk_h,
+    }, { x = name_x, y = y + lo.row_h * 0.1, width = name_w, height = lo.row_h * 0.8 }, {
+        x = lo.list_x + lo.list_w - status_w,
+        y = y + lo.row_h * 0.1,
+        width = status_w,
+        height = lo.row_h * 0.8,
+    }
+end
+
+---@param slot DllRowSlot
+---@param lo DllModsLayout
+---@param row_idx integer
+---@param y_offset number
+local function reposition_row_slot(slot, lo, row_idx, y_offset)
+    if slot.y_offset == y_offset then
+        return
+    end
+    local bg_r, chk_r, name_r, status_r = compute_row_rects(lo, row_idx, y_offset)
+    apply_bounds(slot.bg, bg_r)
+    apply_bounds(slot.chk, chk_r)
+    apply_bounds(slot.name_lbl, name_r)
+    apply_bounds(slot.status_lbl, status_r)
+    slot.y_offset = y_offset
+end
+
+---@param state DllModsUIState
+---@param row_idx integer
+---@return DllRowSlot
+local function get_row_slot(state, row_idx)
+    local lo = state.layout
+    local y_offset = resolve_crash_notice(state.meta) and lo.row_stride or 0
+    local slot = state.rows[row_idx]
+    if slot then
+        reposition_row_slot(slot, lo, row_idx, y_offset)
+        return slot
+    end
+    local t = state.templates
+    local parent = state.container
+    local suffix = tostring(row_idx)
+    local bg_r, chk_r, name_r, status_r = compute_row_rects(lo, row_idx, y_offset)
     local row_bg_tpl = (row_idx % 2 == 0) and t.row_bg_odd or t.bg
     slot = {
-        bg = UiCommon.spawn_widget(
-            row_bg_tpl,
-            parent,
-            'V2DllRowBG_' .. suffix,
-            { x = lo.list_x, y = y, width = lo.list_w, height = lo.row_h },
-            false
-        ),
-        chk = UiCommon.spawn_widget(
-            t.chk,
-            parent,
-            'V2DllRowChk_' .. suffix,
-            { x = lo.list_x + 0.015, y = y + (lo.row_h - chk_h) * 0.5, width = chk_w, height = chk_h },
-            true
-        ),
-        name_lbl = UiCommon.spawn_widget(
-            t.txt,
-            parent,
-            'V2DllRowName_' .. suffix,
-            { x = name_x, y = y + lo.row_h * 0.1, width = name_w, height = lo.row_h * 0.8 },
-            false
-        ),
-        status_lbl = UiCommon.spawn_widget(t.status_txt, parent, 'V2DllRowStatus_' .. suffix, {
-            x = lo.list_x + lo.list_w - status_w,
-            y = y + lo.row_h * 0.1,
-            width = status_w,
-            height = lo.row_h * 0.8,
-        }, false),
+        bg = UiCommon.spawn_widget(row_bg_tpl, parent, 'V2DllRowBG_' .. suffix, bg_r, false),
+        chk = UiCommon.spawn_widget(t.chk, parent, 'V2DllRowChk_' .. suffix, chk_r, true),
+        name_lbl = UiCommon.spawn_widget(t.txt, parent, 'V2DllRowName_' .. suffix, name_r, false),
+        status_lbl = UiCommon.spawn_widget(t.status_txt, parent, 'V2DllRowStatus_' .. suffix, status_r, false),
         entry_idx = nil,
+        y_offset = y_offset,
         busy = false,
     }
     UiCommon.bind_checkbox_signals(slot.chk, function(forced)

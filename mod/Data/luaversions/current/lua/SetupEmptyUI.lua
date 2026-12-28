@@ -18,12 +18,16 @@ end
 
 local function get_dll_mods_ui()
     if dll_mods_ui == nil then
-        local ui = require('UI.V2_DllModsUI')
-        if type(ui) == 'table' then
+        local ok, ui = pcall(function()
+            return require('UI.V2_DllModsUI')
+        end)
+        if ok and type(ui) == 'table' then
             dll_mods_ui = ui
+        else
+            dll_mods_ui = false
         end
     end
-    return dll_mods_ui
+    return dll_mods_ui ~= false and dll_mods_ui or nil
 end
 
 ---@param file_name string

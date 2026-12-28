@@ -32,7 +32,7 @@ struct HostState {
     bool workshop_spec_ok = false;
     bool workshop_dry_run = true;
     bool workshop_has_marker = true;
-    bool core_dll_enabled = true;
+    bool core_loaded_at_boot = true;
     bool core_crash_stopped = false;
     bool is_client_host = false;
     bool client_arming_active = false;
@@ -483,9 +483,8 @@ StoreBridgeErr host_settings_write(const char* json, DWORD length) {
 
 StoreBridgeErr host_dll_state_read(StoreOut* out) {
     return with_store_read(out, [](const HostState& st, JsonBuffer& buf) {
-        const bool core_loaded = st.core_dll_enabled && !st.core_crash_stopped;
-        return build_dll_state_json(make_workshop_cfg(st.workshop_spec, true), is_test_kit_mode(st), core_loaded, buf,
-                                    st.core_crash_stopped)
+        return build_dll_state_json(make_workshop_cfg(st.workshop_spec, true), is_test_kit_mode(st),
+                                    st.core_loaded_at_boot, buf, st.core_crash_stopped)
                    ? StoreBridgeErr::kOk
                    : StoreBridgeErr::kTooLarge;
     });
@@ -523,33 +522,48 @@ StoreBridgeErr host_invoke_mod_hook(const ModHookReq* req, StoreOut* out) {
     return StoreBridgeErr::kOk;
 }
 
-void request_clean_window_close() {
-    HMODULE user = LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (user == nullptr) {
-        return;
+struct FindWindowCtx {
+    DWORD pid = 0;
+    HWND found = nullptr;
+    BOOL(WINAPI* is_visible)(HWND) = nullptr;
+    DWORD(WINAPI* get_pid)(HWND, LPDWORD) = nullptr;
+};
+
+BOOL CALLBACK find_process_window_cb(HWND hwnd, LPARAM lparam) {
+    FindWindowCtx* ctx = nullptr;
+    static_assert(sizeof(std::uintptr_t) == sizeof(lparam));
+    std::memcpy(static_cast<void*>(&ctx), &lparam, sizeof(std::uintptr_t));
+    if (ctx == nullptr || ctx->get_pid == nullptr) {
+        return FALSE;
     }
-    using GetActiveFn = HWND(WINAPI*)();
-    using PostMsgFn = BOOL(WINAPI*)(HWND, UINT, WPARAM, LPARAM);
-    auto* get_active = reinterpret_cast<GetActiveFn>(GetProcAddress(user, "GetActiveWindow"));
-    auto* post_msg = reinterpret_cast<PostMsgFn>(GetProcAddress(user, "PostMessageW"));
-    if (get_active != nullptr && post_msg != nullptr) {
-        HWND hwnd = get_active();
-        if (hwnd != nullptr) {
-            static_cast<void>(post_msg(hwnd, WM_CLOSE, 0, 0));
-        }
+    DWORD win_pid = 0;
+    static_cast<void>(ctx->get_pid(hwnd, &win_pid));
+    if (win_pid != ctx->pid) {
+        return TRUE;
     }
-    static_cast<void>(FreeLibrary(user));
+    if (ctx->is_visible != nullptr && ctx->is_visible(hwnd) == 0) {
+        return TRUE;
+    }
+    ctx->found = hwnd;
+    return FALSE;
 }
 
-bool host_request_restart() {
-    HostState& state = host_state();
-    AcquireSRWLockExclusive(&state.store_lock);
-    const bool allow = state.workshop_spec_ok && !is_test_kit_mode(state);
-    ReleaseSRWLockExclusive(&state.store_lock);
-    if (!allow) {
-        return false;
+HWND find_current_process_window(HMODULE user) {
+    using EnumFn = BOOL(WINAPI*)(WNDENUMPROC, LPARAM);
+    using IsVisFn = BOOL(WINAPI*)(HWND);
+    using GetPidFn = DWORD(WINAPI*)(HWND, LPDWORD);
+    auto* enum_win = reinterpret_cast<EnumFn>(GetProcAddress(user, "EnumWindows"));
+    auto* is_vis = reinterpret_cast<IsVisFn>(GetProcAddress(user, "IsWindowVisible"));
+    auto* get_pid = reinterpret_cast<GetPidFn>(GetProcAddress(user, "GetWindowThreadProcessId"));
+    if (enum_win == nullptr || get_pid == nullptr) {
+        return nullptr;
     }
-    // Load shell32.dll/user32.dll dynamically so static PE imports stay strictly KERNEL32/NTDLL/ADVAPI32.
+    FindWindowCtx ctx{.pid = GetCurrentProcessId(), .found = nullptr, .is_visible = is_vis, .get_pid = get_pid};
+    static_cast<void>(enum_win(&find_process_window_cb, reinterpret_cast<LPARAM>(&ctx)));
+    return ctx.found;
+}
+
+bool launch_steam_rungameid() {
     HMODULE shell = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (shell == nullptr) {
         return false;
@@ -562,10 +576,31 @@ bool host_request_restart() {
         launched = reinterpret_cast<std::uintptr_t>(ret) > 32U;
     }
     static_cast<void>(FreeLibrary(shell));
-    if (launched) {
-        request_clean_window_close();
-    }
     return launched;
+}
+
+bool host_request_restart() {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    const bool allow = state.workshop_spec_ok && !is_test_kit_mode(state);
+    ReleaseSRWLockExclusive(&state.store_lock);
+    if (!allow) {
+        return false;
+    }
+    // Load user32.dll/shell32.dll dynamically so static PE imports stay strictly KERNEL32/NTDLL/ADVAPI32.
+    HMODULE user = LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (user == nullptr) {
+        return false;
+    }
+    using PostMsgFn = BOOL(WINAPI*)(HWND, UINT, WPARAM, LPARAM);
+    auto* post_msg = reinterpret_cast<PostMsgFn>(GetProcAddress(user, "PostMessageW"));
+    HWND target = find_current_process_window(user);
+    bool ok = false;
+    if (target != nullptr && post_msg != nullptr && launch_steam_rungameid()) {
+        ok = post_msg(target, WM_CLOSE, 0, 0) != 0;
+    }
+    static_cast<void>(FreeLibrary(user));
+    return ok;
 }
 
 bool host_reset_core_crash_stop() {
@@ -576,6 +611,7 @@ bool host_reset_core_crash_stop() {
         const std::wstring_view store_dir = spec_store_dir(state.workshop_spec);
         ok = write_store_json(store_dir, StoreFile::kClientDisabled, "{}") == StoreErr::kOk;
         if (ok) {
+            // Keep core_loaded_at_boot unchanged so UI shows pending_on until the next launch.
             state.core_crash_stopped = false;
         }
     }
@@ -1017,10 +1053,6 @@ bool preflight_client_plugin_slot(const ClientArmContext& ctx, const ClientPlugi
         rec.reason = "disabled";
         return false;
     }
-    if (!ctx.state->core_dll_enabled) {
-        rec.reason = "core_disabled";
-        return false;
-    }
     if (is_client_slot_disabled(ctx.disabled, desc.name)) {
         rec.reason = "crashed_auto_disabled";
         return false;
@@ -1147,6 +1179,7 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
     };
     AcquireSRWLockExclusive(&state.store_lock);
     state.core_crash_stopped = ctx.disabled.bridge || ctx.disabled.held_ground || ctx.disabled.scars;
+    state.core_loaded_at_boot = !state.core_crash_stopped;
     ReleaseSRWLockExclusive(&state.store_lock);
     std::array<ClientSlotRecord, 3> slots{};
     HookErr last_err = HookErr::kSkipped;
@@ -1233,7 +1266,7 @@ void init_workshop_state(const ObserveArgs& args) {
     state.workshop_spec_ok = false;
     state.workshop_dry_run = is_workshop_dry_run(args);
     state.workshop_has_marker = true;
-    state.core_dll_enabled = true;
+    state.core_loaded_at_boot = true;
     state.core_crash_stopped = false;
     state.is_client_host = (args.mode == RunMode::kClientHost);
     HMODULE host = nullptr;
@@ -1242,7 +1275,6 @@ void init_workshop_state(const ObserveArgs& args) {
         state.workshop_has_marker = has_sibling_run_marker(host);
         if (load_sibling_workshop_spec(host, state.workshop_spec)) {
             state.workshop_spec_ok = true;
-            state.core_dll_enabled = is_core_dll_enabled(spec_store_dir(state.workshop_spec));
         }
     }
     ReleaseSRWLockExclusive(&state.store_lock);
@@ -1269,31 +1301,9 @@ void maybe_run_workshop_loader(const ObserveArgs& args) {
     }
 }
 
-ObserveResult arm_bridge_only_for_disabled_core(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
-    ObserveArgs bridge_only = args;
-    bridge_only.mode = RunMode::kBridge;
-    HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
-    if (br == nullptr) {
-        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
-    }
-    const ObserveResult res = arm_loaded_module(br, bridge_only, base, image_size);
-    if (res.armed == 1UL) {
-        const ObserveHost log_host{.write_log = &host_write_log};
-        emit_utc_log_line(log_host, "event=core_dll enabled=0");
-    }
-    return res;
-}
-
-ObserveResult arm_requested_mode(const ObserveArgs& args, bool core_enabled, const unsigned char* base,
-                                 DWORD image_size) {
+ObserveResult arm_requested_mode(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
     if (args.mode == RunMode::kClientHost) {
         return arm_client_host(args, base, image_size);
-    }
-    if (!core_enabled && args.mode == RunMode::kCarryover) {
-        return arm_bridge_only_for_disabled_core(args, base, image_size);
-    }
-    if (!core_enabled && args.mode != RunMode::kBridge) {
-        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone, .hook_err = HookErr::kSkipped};
     }
     if (args.mode == RunMode::kCarryover) {
         return arm_carryover_modules(args, base, image_size);
@@ -1320,7 +1330,7 @@ ObserveResult observe(const ObserveArgs* args) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
     init_workshop_state(*args);
-    const ObserveResult res = arm_requested_mode(*args, host_state().core_dll_enabled, base, image_size);
+    const ObserveResult res = arm_requested_mode(*args, base, image_size);
     // Workshop DLLs load exclusively on InstanceServerG64.exe; ClientG64.exe never runs the Workshop DLL loader.
     if (res.armed == 1UL && args->mode != RunMode::kClientHost) {
         maybe_run_workshop_loader(*args);

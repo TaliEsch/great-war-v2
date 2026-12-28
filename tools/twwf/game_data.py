@@ -1239,6 +1239,7 @@ OPTIONAL_AI_CHEATS_IMPORTS = {
     "ModSettings.AICheatsBridge",
 }
 OPTIONAL_KV_ADAPTER_IMPORT = "ModSettings.AICheatsKV"
+OPTIONAL_DLL_MODS_UI_IMPORT = "UI.V2_DllModsUI"
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
@@ -1356,6 +1357,12 @@ def imports(mod, scripts, rows, stock):
             bridge = str(mod / package.LUA / "ModSettings/AICheatsBridge.lua")
             require(loc.rsplit(":", 1)[0] == bridge, f"{loc}: unexpected optional KV adapter import {name}")
             require((package.ROOT / "tools/lua/V2_AICheatsKV.lua").is_file(), f"{loc}: unresolved require {name}")
+            continue
+        if name == OPTIONAL_DLL_MODS_UI_IMPORT:
+            setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
+            require(loc.rsplit(":", 1)[0] == setup_ui, f"{loc}: unexpected optional DLL Mods UI import {name}")
+            repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
+            require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]

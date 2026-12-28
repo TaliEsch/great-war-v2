@@ -659,12 +659,21 @@ done
                 [[ -f "$PWD/store/client_disabled.json" ]] || fail "$name: client_disabled.json not persisted"
                 grep -q '"held_ground":true' "$PWD/store/client_disabled.json" || fail "$name: held_ground not persisted disabled"
                 grep -q 'CRASH_RECOVERY auto-disabled mod=held_ground' "$PWD/store/loader-report.txt" || fail "$name: loader-report missing recovery"
-                # Launch 2 without boot_pending_client.json must STILL keep held_ground disabled via client_disabled.json.
+                # Launch 2 without boot_pending_client.json must STILL keep held_ground disabled via client_disabled.json,
+                # then call Core_Reset_Crash_Stop() and verify DLL_State_Read still reports core_loaded=false until relaunch.
                 rm -f "$dir"/*
-                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" "$name" >wine-output-2 2>&1 || fail "$name: boot 2 client test ($?)"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-stale-latch-reset >wine-output-2 2>&1 || fail "$name: boot 2 client test ($?)"
                 files=("$dir"/*)
                 [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 2"
                 grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: hg not persistently disabled on boot 2"
+                [[ -f "$PWD/store/client_disabled.json" ]] || fail "$name: client_disabled.json missing after reset"
+                [[ $(cat "$PWD/store/client_disabled.json") == '{}' ]] || fail "$name: client_disabled.json not cleared to {}"
+                # Launch 3 after reset must re-arm held_ground cleanly and report core_loaded=true.
+                rm -f "$dir"/*
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-writes >wine-output-3 2>&1 || fail "$name: boot 3 client test ($?)"
+                files=("$dir"/*)
+                [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 3"
+                grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: hg did not re-arm on boot 3 after reset"
             fi
         fi
         echo "Client host synthetic: $name"

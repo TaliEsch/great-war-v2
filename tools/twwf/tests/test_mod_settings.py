@@ -111,8 +111,8 @@ class ModSettingsTests(unittest.TestCase):
             "This mod runs the mod maker's own program code on your computer. Only turn it on if you trust"
             " the author. A broken mod can crash the game or harm your files.",
         )
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_DONT_SHOW"], "Do not ask again")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Turn On")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_DONT_SHOW"], "Do not show this again")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Confirm")
         self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "Cancel")
         self.assertEqual(labels["TEXT_V2_DLL_STATUS_BUILTIN"], "Built-in (Always On)")
         self.assertIn("TEXT_V2_DLL_STATUS_CORE_CRASHED", labels)

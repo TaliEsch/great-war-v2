@@ -700,10 +700,15 @@ local function build_core_entry(disc, core_loaded, core_crash_stopped)
         end
     end
     -- Great War V2's own features stay always on unless our own crash safety stop fired.
-    if core_crash_stopped == true or core_loaded == false then
+    if core_crash_stopped == true then
         entry.enabled = false
         entry.loaded = false
         entry.status = 'core_crashed_off'
+    elseif core_loaded == false then
+        -- Crash stop was cleared in this session, but core client modules reload only on next launch.
+        entry.enabled = true
+        entry.loaded = false
+        entry.status = 'pending_on'
     else
         entry.enabled = true
         entry.loaded = true
@@ -876,7 +881,7 @@ function M.load_dll_entries()
     meta.is_test_kit = is_test_kit
     local core_disc, others = collect_discovered_entries(discovered, persisted_pair, persisted_id)
     local core_loaded = doc.core_loaded ~= false
-    local core_crash_stopped = doc.core_crash_stopped == true or not core_loaded
+    local core_crash_stopped = doc.core_crash_stopped == true
     meta.core_crash_stopped = core_crash_stopped
     local entries = { build_core_entry(core_disc, core_loaded, core_crash_stopped) }
     for i = 1, #others do
