@@ -166,7 +166,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither picture set proves a campaign.
 
-**Next campaign evidence:** Check the defensive heading as it occurs. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Investigate the missing date offline before checking a damaged region in ordinary play. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** Check the defensive heading as it occurs. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the date on a damaged region after a real End Turn and a fresh campaign update. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 

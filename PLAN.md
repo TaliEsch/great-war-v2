@@ -18,7 +18,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[P244a](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december) showed the heading beside the limit.** In [P241a](docs/tests/sector-preview.md) Load was grey because the checkpoint came from Held Ground TEST. P241b continued that series with its original name and version, current campaign rules and no prepared works. Before *every* carryover load, match the registered backup's original package identity to the new package before sealing. Never rename a player build to pass the check or override the warning.
 
-1. Verdun showed **Attacking Verdun: Bois des Caures** on deployment. Check defence and long names as they occur. Find why the selected region showed no star recovery date before or after battle. Native previews and reports still need the names.
+1. Verdun showed **Attacking Verdun: Bois des Caures** on deployment. Check defence and long names as they occur. Check a damaged region after a real End Turn with fresh attack and encirclement data. Never invent a star date on reload. Native previews and reports still need the names.
 2. The **whole protected sector** showed in P241b. Outside both circles the client stopped a real order without charging Supply. An allowed trench cost two. No server veto claim. Keep the sector, the click beyond the old 2,200 radius and Supply before and after together in the evidence. Do not replay passed steps.
 3. Keep playing for a normal reason. Record field, depth, side, surviving damage and what the player paid for. Check the actual destination before building. A wrong map is a stop, not permission to change depth. Do not book another visit just for a heading, a setting or a second win.
 
