@@ -17,25 +17,36 @@ bool valid_dxbc_header(const d3d12::ShaderBytecode& ps) {
     return std::memcmp(ps.bytecode, kDxbcMagic.data(), kDxbcMagic.size()) == 0;
 }
 
+EmbeddedDxbc select_replacement(LookMode look, EmbeddedDxbc rep_c, EmbeddedDxbc rep_b) {
+    if (look == LookMode::kNeutralC) {
+        return rep_c;
+    }
+    if (look == LookMode::kWarmB) {
+        return rep_b;
+    }
+    return {};
+}
+
 } // namespace
 
 void PsoOverrideTable::configure(OverrideSlot slot, const std::array<unsigned char, kDxbcDigestLen>& stock_md5,
-                                 EmbeddedDxbc replacement) {
+                                 EmbeddedDxbc replacement_c, EmbeddedDxbc replacement_b) {
     const auto idx = static_cast<std::size_t>(slot);
     if (idx == 0U || idx >= slots_.size()) {
         return;
     }
     slots_[idx] = {
         .configured = true,
-        .last_enabled = false,
+        .last_look = LookMode::kOff,
         .stock_md5 = stock_md5,
-        .replacement = replacement,
+        .replacement_c = replacement_c,
+        .replacement_b = replacement_b,
     };
 }
 
 bool PsoOverrideTable::has_active_override() const {
     for (std::size_t i = 1U; i < slots_.size(); ++i) {
-        if (slots_[i].configured && slots_[i].last_enabled) {
+        if (slots_[i].configured && slots_[i].last_look != LookMode::kOff) {
             return true;
         }
     }
@@ -55,7 +66,7 @@ OverrideSlot PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {
     return OverrideSlot::kNone;
 }
 
-PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, bool master_enabled) {
+PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, LookMode active_look) {
     PsoSwapGuard guard{};
     if (ctx_bytes == nullptr) {
         return guard;
@@ -70,21 +81,21 @@ PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const P
     guard.slot = slot;
     guard.saved_ps = current_ps;
 
-    const bool has_replacement = entry.replacement.data != nullptr && entry.replacement.size >= kDxbcMinBytes;
-    const bool want_swap = master_enabled && has_replacement;
+    const EmbeddedDxbc chosen = select_replacement(active_look, entry.replacement_c, entry.replacement_b);
+    const bool want_swap = chosen.data != nullptr && chosen.size >= kDxbcMinBytes;
     if (want_swap) {
         const d3d12::ShaderBytecode custom_ps{
-            .bytecode = entry.replacement.data,
-            .length = entry.replacement.size,
+            .bytecode = chosen.data,
+            .length = chosen.size,
         };
         std::memcpy(ctx_bytes + offs.off_ps, &custom_ps, sizeof(custom_ps));
         ctx_bytes[offs.off_dirty] = 1U;
-        entry.last_enabled = true;
+        entry.last_look = active_look;
         guard.swapped = true;
-    } else if (entry.last_enabled) {
-        // State transitioned ON->OFF: force Apply_PSO to re-bind the cached stock PSO immediately.
+    } else if (entry.last_look != LookMode::kOff) {
+        // State transitioned back to OFF: force Apply_PSO to re-bind the cached stock PSO immediately.
         ctx_bytes[offs.off_dirty] = 1U;
-        entry.last_enabled = false;
+        entry.last_look = LookMode::kOff;
     }
     return guard;
 }
