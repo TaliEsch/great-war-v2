@@ -17,6 +17,8 @@ local Registry = require('ModSettings.Registry')
 ---@field workshop_id string
 ---@field name string
 ---@field version string
+---@field author string?
+---@field description string?
 ---@field is_core boolean
 ---@field enabled boolean
 ---@field loaded boolean
@@ -695,6 +697,12 @@ local function build_core_entry(disc, core_loaded, core_crash_stopped)
         if type(disc.version) == 'string' and #disc.version > 0 then
             entry.version = disc.version
         end
+        if type(disc.author) == 'string' and #disc.author > 0 then
+            entry.author = disc.author
+        end
+        if type(disc.description) == 'string' and #disc.description > 0 then
+            entry.description = disc.description
+        end
         if type(disc.sha256) == 'string' then
             entry.sha256 = disc.sha256
         end
@@ -743,6 +751,15 @@ local function pick_explicit_status(disc, pers)
     return nil
 end
 
+---@param val any
+---@return string?
+local function optional_str(val)
+    if type(val) == 'string' and #val > 0 then
+        return val
+    end
+    return nil
+end
+
 ---@param disc table
 ---@param pers table?
 ---@return DllModEntry
@@ -767,6 +784,8 @@ local function build_workshop_entry(disc, pers)
         workshop_id = tostring(disc.workshop_id or '0'),
         name = non_empty_str(disc.name, mod_id),
         version = non_empty_str(disc.version, '0.0'),
+        author = optional_str(disc.author),
+        description = optional_str(disc.description),
         is_core = false,
         enabled = enabled,
         loaded = loaded,

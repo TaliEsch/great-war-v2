@@ -54,8 +54,21 @@ local function make_gui_harness()
             rect = { 0, 0, 0.1, 0.05 },
             world_rect = nil,
             tooltip_cleared = false,
+            texture = nil,
+            font = nil,
+            word_wrap = false,
+            hover_hilight = true,
+            anim_stopped = false,
+            anim_frame = 0,
+            destroyed = false,
             kids = {},
         }
+        function n:Get_Parent()
+            return self.parent
+        end
+        function n:Get_Hidden()
+            return self.hidden
+        end
         function n:Clear_User_ID()
             self.user_id = nil
         end
@@ -64,6 +77,30 @@ local function make_gui_harness()
         end
         function n:Set_Hidden(v)
             self.hidden = v == true
+        end
+        function n:Set_Texture(tex)
+            self.texture = tex
+        end
+        function n:Set_Font(f)
+            self.font = f
+        end
+        function n:Set_Word_Wrap(v)
+            self.word_wrap = v == true
+        end
+        function n:Set_Is_Mouse_Over_Hilight_Enabled(v)
+            self.hover_hilight = v == true
+        end
+        function n.Get_Animation_Length()
+            return 10
+        end
+        function n:Set_Animation_Frame(f)
+            self.anim_frame = f
+        end
+        function n:Stop_Animation()
+            self.anim_stopped = true
+        end
+        function n:Destroy()
+            self.destroyed = true
         end
         function n:Set_Bounds(x, y, w, ht)
             self.rect = { x, y, w, ht }
@@ -182,8 +219,8 @@ local function make_gui_harness()
         h.dialogs[#h.dialogs + 1] = params
     end
 
-    function h.fire(ev, target)
-        local q = { { ev = ev, target = target } }
+    function h.fire(ev, target, signal_data)
+        local q = { { ev = ev, target = target, signal_data = signal_data } }
         h.queue = q
         local i = 1
         while i <= #q do
@@ -193,7 +230,7 @@ local function make_gui_harness()
             for s = 1, #h.signals do
                 local rec = h.signals[s]
                 if rec.active and rec.ev == cur.ev and rec.target == cur.target then
-                    rec.fn(cur.ev, cur.target)
+                    rec.fn(cur.ev, cur.target, nil, rec, cur.signal_data)
                 end
             end
         end
@@ -463,8 +500,8 @@ local function test_mod_manager_tabs_warning_and_badges()
         .. 'A broken mod can crash the game or harm your files.'
     expect(labels.TEXT_V2_DLL_WARN_BODY == expected_body, 'TSV approved warning body verbatim')
     expect(labels.TEXT_V2_DLL_WARN_DONT_SHOW == 'Do not show this again', 'TSV approved checkbox label')
-    expect(labels.TEXT_V2_DLL_WARN_CONFIRM == 'Confirm', 'TSV approved Confirm button')
-    expect(labels.TEXT_V2_DLL_WARN_CANCEL == 'Cancel', 'TSV approved Cancel button')
+    expect(labels.TEXT_V2_DLL_WARN_CONFIRM == 'CONFIRM', 'TSV approved stock-capitals CONFIRM button')
+    expect(labels.TEXT_V2_DLL_WARN_CANCEL == 'CANCEL', 'TSV approved stock-capitals CANCEL button')
 
     local dll_state = ModStore.json_encode({
         is_test_kit = false,
@@ -1280,26 +1317,49 @@ local function test_real_stock_modmanager_bui_widgets()
     map.MoveDown_Button = mk('MoveDown_Button')
     map.Refresh_Button = mk('Refresh_Button')
     map.ModsFolder_Button = mk('ModsFolder_Button')
+    map.ModsFolder_Text = mk('ModsFolder_Text')
     map.Workshop_Button = mk('Workshop_Button')
+    map.Workshop_Button.hidden = true
     map.ModListStatusTypes_Groups = mk('ModListStatusTypes_Groups')
     map.ModListLegalText = mk('ModListLegalText')
+    map.ModlistColumnHeaderSeparator_Quad = mk('ModlistColumnHeaderSeparator_Quad')
+    map.ModStatusIcon_NotLoaded_Quad = mk('ModStatusIcon_NotLoaded_Quad', {
+        x = 0.20,
+        y = 0.80,
+        width = 0.017,
+        height = 0.026,
+    })
+    map.ModStatusHeader_Text = mk('ModStatusHeader_Text', { x = 0.15, y = 0.20, width = 0.04, height = 0.03 })
+    map.ModNameHeader_Text = mk('ModNameHeader_Text', { x = 0.20, y = 0.20, width = 0.20, height = 0.03 })
+    map.ModTypeHeader_Text = mk('ModTypeHeader_Text', { x = 0.50, y = 0.20, width = 0.08, height = 0.03 })
+    map.ModDetailsTitle_Text = mk('ModDetailsTitle_Text')
+    map.ModDetailsAuthor_Text = mk('ModDetailsAuthor_Text')
+    map.ModDetailsType_Text = mk('ModDetailsType_Text')
+    map.ModDetailsSeparator_Quad = mk('ModDetailsSeparator_Quad')
+    map.ModDetailsDescription_Text = mk('ModDetailsDescription_Text')
+    map.Button_ModReference = mk('Button_ModReference')
     map.Confirm_Button = mk('Confirm_Button', { x = 0.64, y = 0.80, width = 0.20, height = 0.05 })
     map.Cancel_Button = mk('Cancel_Button', { x = 0.42, y = 0.80, width = 0.20, height = 0.05 })
-    -- Nested UI_ModList_Entry.bui templates under ModList -> ModListEntry_Example.
+    -- Nested UI_ModList_Entry.bui templates under ModList -> Get_Item_Component('Column0', 0).
     local entry_map = {
         ModListBG_0 = mk('ModListBG_0'),
         ModListBG_1 = mk('ModListBG_1'),
+        ModListSelectedBG = mk('ModListSelectedBG'),
         ModListEntryNotLoaded_Button = mk('ModListEntryNotLoaded_Button'),
         ModListEntry_Text = mk('ModListEntry_Text'),
         ModListType_Text = mk('ModListType_Text'),
     }
-    local entry_example = {}
-    function entry_example.Get_Local_Component(_, name)
+    local entry_scene = {}
+    function entry_scene.Get_Local_Component(_, name)
         return entry_map[name]
     end
-    function map.ModList.Get_Local_Component(_, name)
-        if name == 'ModListEntry_Example' then
-            return entry_example
+    local entry_ref = {}
+    function entry_ref.Get_Scene_Link()
+        return entry_scene
+    end
+    function map.ModList.Get_Item_Component(_, col, row)
+        if col == 'Column0' and row == 0 then
+            return entry_ref
         end
         return nil
     end
@@ -1318,7 +1378,21 @@ local function test_real_stock_modmanager_bui_widgets()
             core_loaded = true,
             core_crash_stopped = false,
             discovered = {
-                { mod_id = 'ex_a', workshop_id = '2001', name = 'Example A', version = '1.0', sha256 = 'ha' },
+                {
+                    mod_id = 'example_broken',
+                    workshop_id = '2001',
+                    name = 'Example Broken Add-On',
+                    version = '1.0',
+                    sha256 = 'hb',
+                    status = 'init_failed',
+                },
+                {
+                    mod_id = 'example_hello',
+                    workshop_id = '2002',
+                    name = 'Example Hello Add-On',
+                    version = '1.0',
+                    sha256 = 'hh',
+                },
             },
             persisted = { mods = {} },
         })
@@ -1327,46 +1401,383 @@ local function test_real_stock_modmanager_bui_widgets()
     DllUI._reset_for_test()
     expect(DllUI.attach(stock_scene), 'attach to real UI_MODMANAGER_SCENE.BUI tree')
     local st = DllUI.get_active_state()
+    -- Tabs sit cleanly ABOVE Mods_Group (zero overlap on stock MODS) and Workshop_Button stays hidden.
+    expect(
+        st.layout.tab_mods.y + st.layout.tab_mods.height < map.Mods_Group.world_rect.y,
+        'tabs docked strictly above Mods_Group top edge'
+    )
+    expect(st.layout.tab_mods.x >= 0.24, 'tabs stay clear of top-left HUD bar')
+    expect(map.Workshop_Button.hidden == true, 'hidden Workshop_Button never un-hidden on MODS tab')
     -- Measure layout from real ModList (x=0.14 in Mods_Group x=0.10..0.90 -> local x=0.05, width=0.55).
     expect(math.abs(st.layout.list_x - 0.05) < 0.001, 'measured list_x from real ModList')
     expect(math.abs(st.layout.list_w - 0.55) < 0.001, 'measured list_w from real ModList')
+    -- APPLY AND RESTART matches Confirm_Button bounds exactly (zero right-border overflow).
+    expect(math.abs(st.layout.apply_btn.width - 0.25) < 0.001, 'APPLY AND RESTART matches Confirm_Button width')
     h.fire('Button_Clicked', st.tab_dlls_btn)
     local hidden_names = {
         'ModList',
-        'ModListColumnHeaders_Group',
         'ModDetails_Group',
         'MoveUp_Button',
         'MoveDown_Button',
         'Refresh_Button',
         'ModsFolder_Button',
-        'Workshop_Button',
-        'ModListStatusTypes_Groups',
-        'ModListLegalText',
+        'ModsFolder_Text',
         'Confirm_Button',
     }
     for i = 1, #hidden_names do
         expect(map[hidden_names[i]].hidden == true, 'real stock widget hidden on DLL MODS: ' .. hidden_names[i])
     end
+    -- Stock headers, legend, and legal text stay visible on DLL MODS!
+    expect(map.ModListColumnHeaders_Group.hidden == false, 'column headers kept visible on DLL MODS')
+    expect(map.ModListStatusTypes_Groups.hidden == false, 'status legend kept visible on DLL MODS')
+    expect(map.ModListLegalText.hidden == false, 'legal disclaimer kept visible on DLL MODS')
+    expect(map.Workshop_Button.hidden == true, 'hidden Workshop_Button stays hidden on DLL MODS')
+
     expect(
-        st.rows[1].bg.template == 'ModListBG_0',
-        'row 1 clones real ModListBG_0 (never ModReference_Center_Quad)'
+        st.rows[1].bg.template == 'V2DllProto_ModListBG_0',
+        'row 1 clones hidden prototype of ModListBG_0 (never live ModList row or Quad_1)'
     )
-    expect(st.rows[2].bg.template == 'ModListBG_1', 'row 2 clones real ModListBG_1 alternating row bg')
     expect(
-        st.rows[1].chk.template == 'ModListEntryNotLoaded_Button',
-        'rows clone real stock Mods toggle button'
+        st.rows[2].bg.template == 'V2DllProto_ModListBG_1',
+        'row 2 clones hidden prototype of ModListBG_1 alternating row bg'
     )
-    expect(st.rows[1].name_lbl.template == 'ModListEntry_Text', 'row name clones real ModListEntry_Text')
-    expect(st.rows[1].status_lbl.template == 'ModListType_Text', 'row status clones real ModListType_Text')
-    -- Open warning modal and verify panel clones Black_BG (never ModReference_Center_Quad).
-    h.fire('Button_Set_Checked', st.rows[2].chk)
+    expect(
+        st.rows[1].selected_bg.template == 'V2DllProto_ModListSelectedBG',
+        'selected row uses hidden prototype of stock ModListSelectedBG'
+    )
+    expect(st.rows[1].selected_bg.hidden == false, 'row 1 selected by default')
+    expect(st.rows[2].selected_bg.hidden == true, 'row 2 unselected initially')
+    expect(
+        st.rows[1].icon and st.rows[1].icon.texture == 'ui_modliststatus_loaded',
+        'core row uses stock loaded checkmark icon'
+    )
+    expect(
+        st.rows[2].icon and st.rows[2].icon.texture == 'ui_modliststatus_notloaded',
+        'init_failed row uses stock notloaded square icon'
+    )
+    expect(st.rows[1].chk.text == nil, 'icon checkbox hitbox draws zero [X] ASCII text')
+    expect(
+        st.rows[1].name_lbl.template == 'V2DllProto_ModListEntry_Text',
+        'row name clones hidden prototype of ModListEntry_Text'
+    )
+    expect(
+        st.rows[1].status_lbl.template == 'V2DllProto_ModListType_Text',
+        'row status clones hidden prototype of ModListType_Text'
+    )
+    -- Right-hand details panel populated for row 1, then updates when clicking row 3 (Example Hello Add-On).
+    expect(st.details ~= nil and st.details.bg.hidden == false, 'right details panel visible on DLL MODS')
+    expect(
+        st.details.title.text == 'TEXT_V2_MODS_RAW:The Great War V2 Engine',
+        'details title shows core engine'
+    )
+    expect(st.details.desc.text == 'TEXT_V2_DLL_CORE_DESC', 'details description shows core description')
+    expect(st.details.desc.word_wrap == true, 'details description enables word wrap')
+    h.fire('Button_Clicked', st.rows[3].select_btn)
+    expect(st.selected_idx == 3 and st.rows[3].selected_bg.hidden == false, 'clicking row 3 selects it in gold')
+    expect(st.rows[1].selected_bg.hidden == true, 'row 1 deselected')
+    expect(
+        st.details.title.text == 'TEXT_V2_MODS_RAW:Example Hello Add-On',
+        'details title updated to Example Hello Add-On'
+    )
+    expect(
+        st.details.desc.text == 'TEXT_V2_DLL_DEFAULT_DESC',
+        'details description uses generic default description when manifest omits one'
+    )
+    -- Firing Button_Set_Checked followed by Button_Clicked on an icon-quad hitbox must NOT double-toggle.
+    h.fire('Button_Set_Checked', st.rows[3].chk)
+    expect(st.modal_open == false, 'icon-quad hitbox ignores Button_Set_Checked')
+    h.fire('Button_Clicked', st.rows[3].chk)
     expect(st.modal_open == true and st.modal.panel.template == 'Black_BG', 'modal panel clones real Black_BG')
+    expect(st.modal.body.word_wrap == true, 'fallback modal body enables word wrap')
+    h.fire('Button_Set_Checked', st.modal.dont_show_chk)
+    expect(st.modal_dont_show == false, 'fallback icon-quad modal checkbox ignores Button_Set_Checked')
+    h.fire('Button_Clicked', st.modal.dont_show_chk)
+    expect(st.modal_dont_show == true, 'fallback icon-quad modal checkbox toggles once on Button_Clicked')
     h.fire('Button_Clicked', st.modal.cancel_btn)
-    -- Switch back to stock MODS tab -> all 11 real stock widgets restored.
+    -- Switch back to stock MODS tab -> all hidden stock widgets restored, details hidden, Workshop stays hidden.
     h.fire('Button_Clicked', st.tab_mods_btn)
     for i = 1, #hidden_names do
         expect(map[hidden_names[i]].hidden == false, 'real stock widget restored on MODS: ' .. hidden_names[i])
     end
+    expect(map.Workshop_Button.hidden == true, 'hidden Workshop_Button stays hidden after returning to MODS')
+    expect(st.details.bg.hidden == true, 'details panel hidden on MODS tab')
+    -- Dynamic C++ visibility: hide Confirm_Button on MODS, switch to DLL MODS & back -> Confirm_Button stays hidden.
+    map.Confirm_Button.hidden = true
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    h.fire('Button_Clicked', st.tab_mods_btn)
+    expect(map.Confirm_Button.hidden == true, 'C++-hidden stock widget stays hidden after returning to MODS')
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
+local function verify_dialogbox_lifecycle_edges(h, mock_load_gui_scene)
+    -- Re-attach while DialogBox is open destroys the previous DialogBox cleanly!
+    local scene_re = h.make_scene()
+    scene_re.map.ModStatusIcon_NotLoaded_Quad =
+        scene_re.map.Confirm_Button:Clone(scene_re.map.Mods_Group, 'ModStatusIcon_NotLoaded_Quad')
+    expect(
+        DllUI.attach(scene_re, {
+            lazy = {
+                Load_GUI_Scene = mock_load_gui_scene,
+                Unregister_GUI_Event_Signal = getfenv(0).Unregister_GUI_Event_Signal,
+            },
+        }),
+        're-attach fresh scene'
+    )
+    local st_re = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_re.tab_dlls_btn)
+    h.fire('Button_Clicked', st_re.rows[2].chk)
+    local dlg_orphan = st_re.modal.dialog_scene
+    expect(dlg_orphan ~= nil and dlg_orphan.destroyed == false, 'DialogBox open before re-attach')
+    local scene_re2 = h.make_scene()
+    expect(DllUI.attach(scene_re2), 'attach replacement scene destroys previous DialogBox')
+    expect(dlg_orphan.destroyed == true, 'previous DialogBox destroyed on M.attach replacement')
+    -- Re-open and CONFIRM -> destroys DialogBox, switches row 2 icon to onpendingrestart!
+    DllUI._reset_for_test()
+    local scene_ok = h.make_scene()
+    scene_ok.map.ModStatusIcon_NotLoaded_Quad =
+        scene_ok.map.Confirm_Button:Clone(scene_ok.map.Mods_Group, 'ModStatusIcon_NotLoaded_Quad')
+    expect(
+        DllUI.attach(scene_ok, {
+            lazy = {
+                Load_GUI_Scene = mock_load_gui_scene,
+                Unregister_GUI_Event_Signal = getfenv(0).Unregister_GUI_Event_Signal,
+            },
+        }),
+        'attach scene for CONFIRM test'
+    )
+    local st_ok = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_ok.tab_dlls_btn)
+    h.fire('Button_Clicked', st_ok.rows[2].chk)
+    local dlg2 = st_ok.modal.dialog_scene
+    h.fire('Button_Clicked', dlg2.map.Button_1)
+    expect(st_ok.modal_open == false and dlg2.destroyed == true, 'CONFIRM destroyed DialogBox scene cleanly')
+    expect(
+        st_ok.entries[2].enabled == true and st_ok.rows[2].icon.texture == 'ui_modliststatus_onpendingrestart',
+        'CONFIRM enabled row 2 with onpendingrestart stock icon'
+    )
+    -- DialogBox without Black_BG keeps dont_show_chk visible & clickable (never hidden/broken).
+    local function mock_load_no_blackbg(scene_name)
+        local sc = mock_load_gui_scene(scene_name)
+        if scene_name == 'DialogBox' then
+            sc.map.Black_BG = nil
+        end
+        return sc
+    end
+    DllUI._reset_for_test()
+    local scene_nb = h.make_scene()
+    scene_nb.map.ModStatusIcon_NotLoaded_Quad =
+        scene_nb.map.Confirm_Button:Clone(scene_nb.map.Mods_Group, 'ModStatusIcon_NotLoaded_Quad')
+    expect(DllUI.attach(scene_nb, { lazy = { Load_GUI_Scene = mock_load_no_blackbg } }), 'attach no-Black_BG')
+    local st_nb = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_nb.tab_dlls_btn)
+    h.fire('Button_Clicked', st_nb.rows[2].chk)
+    expect(
+        st_nb.modal_open == true
+            and st_nb.modal.dialog_scene ~= nil
+            and st_nb.modal.dont_show_icon == nil
+            and st_nb.modal.dont_show_chk.tint[4] == 1,
+        'missing Black_BG keeps dont_show_chk visible'
+    )
+    h.fire('Button_Clicked', st_nb.modal.dont_show_chk)
+    expect(st_nb.modal_dont_show == true, 'missing Black_BG dont_show_chk still toggles cleanly')
+    h.fire('Button_Clicked', st_nb.modal.cancel_btn)
+end
+
+local function test_native_dialogbox_modal_and_lazy_entry_scene()
+    local h = make_gui_harness()
+    local scene = h.make_scene()
+    local mods_grp = scene.map.Mods_Group
+    local function mk(name)
+        local n = scene.map.Confirm_Button:Clone(mods_grp, name)
+        n.hidden = false
+        scene.map[name] = n
+        return n
+    end
+    scene.map.ModStatusIcon_NotLoaded_Quad = mk('ModStatusIcon_NotLoaded_Quad')
+    scene.map.ModlistColumnHeaderSeparator_Quad = mk('ModlistColumnHeaderSeparator_Quad')
+    scene.map.ModDetailsTitle_Text = mk('ModDetailsTitle_Text')
+    scene.map.ModDetailsAuthor_Text = mk('ModDetailsAuthor_Text')
+    scene.map.ModDetailsType_Text = mk('ModDetailsType_Text')
+    scene.map.ModDetailsSeparator_Quad = mk('ModDetailsSeparator_Quad')
+    scene.map.ModDetailsDescription_Text = mk('ModDetailsDescription_Text')
+
+    local loaded_scenes = {}
+    local function mock_load_gui_scene(scene_name)
+        local s_map = {}
+        local root = scene.map.ShadedBG:Clone(mods_grp, 'Scene_' .. scene_name)
+        root.hidden = false
+        local function add_sc(cname, parent)
+            local node = scene.map.Confirm_Button:Clone(parent or root, cname)
+            node.hidden = false
+            s_map[cname] = node
+            return node
+        end
+        if scene_name == 'UI_ModList_Entry' then
+            add_sc('ModListBG_0')
+            add_sc('ModListBG_1')
+            add_sc('ModListSelectedBG')
+            add_sc('ModListEntry_Text')
+            add_sc('ModListType_Text')
+            add_sc('ModListEntryNotLoaded_Button')
+        elseif scene_name == 'DialogBox' then
+            add_sc('Black_BG')
+            add_sc('ShadedBG')
+            local grp = add_sc('DialogBox_Group')
+            add_sc('Frame', grp)
+            add_sc('Caption', grp)
+            local bgrp = add_sc('Button_Group', grp)
+            add_sc('Button_1', bgrp)
+            add_sc('Button_2', bgrp)
+            add_sc('Button_3', bgrp)
+            add_sc('CloseButton', grp)
+        end
+        local sc = { name = scene_name, map = s_map, hidden = false, destroyed = false }
+        function sc:Get_Local_Component(cname)
+            return self.map[cname]
+        end
+        function sc:Set_Hidden(v)
+            self.hidden = v == true
+        end
+        function sc:Destroy()
+            self.destroyed = true
+        end
+        loaded_scenes[#loaded_scenes + 1] = sc
+        return sc
+    end
+
+    local bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = true,
+            core_loaded = true,
+            discovered = {
+                {
+                    mod_id = 'ws_custom',
+                    workshop_id = '777',
+                    name = 'Custom Mod',
+                    version = '2.1',
+                    author = 'Jane Modder',
+                    description = 'Custom authored description.',
+                    sha256 = 'h777',
+                    loaded = false,
+                },
+                {
+                    mod_id = 'ws_live',
+                    workshop_id = '778',
+                    name = 'Live Mod',
+                    version = '1.0',
+                    sha256 = 'h778',
+                    loaded = true,
+                },
+            },
+            persisted = {
+                mods = {
+                    {
+                        mod_id = 'ws_live',
+                        workshop_id = '778',
+                        enabled = true,
+                        sha256 = 'h778',
+                        status = 'loaded',
+                    },
+                },
+            },
+        })
+    )
+    ModStore.set_bridge(bridge)
+    DllUI._reset_for_test()
+    expect(
+        DllUI.attach(scene, {
+            lazy = {
+                Load_GUI_Scene = mock_load_gui_scene,
+                Unregister_GUI_Event_Signal = getfenv(0).Unregister_GUI_Event_Signal,
+            },
+        }),
+        'attach with Lazy loader'
+    )
+    -- Temporary UI_ModList_Entry template scene was hidden immediately and destroyed cleanly after cloning prototypes.
+    expect(
+        #loaded_scenes == 1
+            and loaded_scenes[1].name == 'UI_ModList_Entry'
+            and loaded_scenes[1].hidden == true
+            and loaded_scenes[1].destroyed == true,
+        'UI_ModList_Entry template scene hidden and destroyed cleanly'
+    )
+    local st = DllUI.get_active_state()
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    -- Verify custom author/description rendered in right panel when row 2 is clicked.
+    h.fire('Button_Clicked', st.rows[2].select_btn)
+    expect(
+        st.details.author.text == 'TEXT_V2_MODS_RAW:Jane Modder - Version 2.1',
+        'custom author + version rendered'
+    )
+    expect(
+        st.details.desc.text == 'TEXT_V2_MODS_RAW:Custom authored description.',
+        'custom description rendered'
+    )
+    -- Verify unticking loaded row 3 switches icon to pending_off texture without opening modal.
+    expect(st.rows[3].icon.texture == 'ui_modliststatus_loaded', 'loaded row starts with loaded checkmark')
+    h.fire('Button_Clicked', st.rows[3].chk)
+    expect(st.modal_open == false, 'untick opens no warning modal')
+    expect(
+        st.rows[3].icon.texture == 'ui_modliststatus_offpendingrestart',
+        'unticked loaded row switches icon to offpendingrestart'
+    )
+    -- Click row 2 tick -> opens native DialogBox scene!
+    h.fire('Button_Clicked', st.rows[2].chk)
+    expect(st.modal_open == true and st.modal.dialog_scene ~= nil, 'opened native DialogBox scene')
+    local dlg = st.modal.dialog_scene
+    expect(dlg.name == 'DialogBox' and dlg.destroyed == false, 'DialogBox scene live')
+    expect(dlg.map.DialogBox_Group.anim_stopped == true, 'DialogBox_Group Anim_On settled and stopped')
+    expect(dlg.map.DialogBox_Group.anim_frame == 10, 'DialogBox_Group jumped to final Anim_On frame')
+    expect(
+        dlg.map.Button_2.hidden == true and dlg.map.CloseButton.hidden == true,
+        'Button_2 and CloseButton hidden'
+    )
+    expect(dlg.map.Caption.font == '18 Point Franklin', 'DialogBox Caption uses 18 Point Franklin')
+    expect(dlg.map.Caption.word_wrap == true, 'DialogBox Caption enables word wrap')
+    expect(dlg.map.Caption.text == 'TEXT_V2_DLL_WARN_BODY', 'DialogBox Caption has full warning body ID')
+    expect(st.modal.title.text == 'TEXT_V2_DLL_WARN_TITLE', 'DialogBox Title has ENABLE CODE MOD? ID')
+    expect(dlg.map.Button_1.text == 'TEXT_V2_DLL_WARN_CONFIRM', 'DialogBox Button_1 is CONFIRM')
+    expect(dlg.map.Button_3.text == 'TEXT_V2_DLL_WARN_CANCEL', 'DialogBox Button_3 is CANCEL')
+    expect(
+        st.modal.dont_show_icon.texture == 'ui_modliststatus_notloaded',
+        'suppression checkbox starts unchecked'
+    )
+    -- Toggle suppression checkbox icon -> loaded checkmark -> back to notloaded.
+    h.fire('Button_Clicked', st.modal.dont_show_chk)
+    expect(
+        st.modal.dont_show_icon.texture == 'ui_modliststatus_loaded',
+        'suppression tick switches to loaded icon'
+    )
+    h.fire('Button_Clicked', st.modal.dont_show_chk)
+    expect(
+        st.modal.dont_show_icon.texture == 'ui_modliststatus_notloaded',
+        'suppression untick restores square'
+    )
+    -- Cancel destroys DialogBox cleanly, unregisters its 4 signals, and leaves row 2 unchecked!
+    local unreg_before = h.unregister_calls
+    h.fire('Button_Clicked', dlg.map.Button_3)
+    expect(st.modal_open == false and dlg.destroyed == true, 'CANCEL destroyed DialogBox scene cleanly')
+    expect(h.unregister_calls == unreg_before + 4, 'CANCEL unregistered all 4 DialogBox modal signals')
+    expect(
+        st.entries[2].enabled == false and st.rows[2].icon.texture == 'ui_modliststatus_notloaded',
+        'row 2 stays off'
+    )
+    -- Esc (Game_Command COMMAND_DISMISS_DIALOG) dismisses DialogBox cleanly without enabling row 2!
+    h.fire('Button_Clicked', st.rows[2].chk)
+    local dlg_esc = st.modal.dialog_scene
+    h.fire('Game_Command', dlg_esc, { GameCommand = 'COMMAND_DISMISS_DIALOG' })
+    expect(st.modal_open == false and dlg_esc.destroyed == true, 'Esc dismissed and destroyed DialogBox')
+    expect(st.entries[2].enabled == false, 'Esc left row 2 unchecked')
+    -- Dead UI_ModManager_Scene while DialogBox is open: Cancel STILL destroys DialogBox (no zombie modal)!
+    h.fire('Button_Clicked', st.rows[2].chk)
+    local dlg_dead = st.modal.dialog_scene
+    scene.valid = false
+    h.fire('Button_Clicked', dlg_dead.map.Button_3)
+    expect(st.modal_open == false and dlg_dead.destroyed == true, 'dead-scene Cancel still destroyed DialogBox')
+    scene.valid = true
+    verify_dialogbox_lifecycle_edges(h, mock_load_gui_scene)
     ModStore.set_bridge(nil)
     DllUI._reset_for_test()
 end
@@ -1552,6 +1963,7 @@ test_client_spec_persistence()
 test_core_only_mount_and_no_ui_host()
 test_crash_stop_notices_and_plain_tsv()
 test_real_stock_modmanager_bui_widgets()
+test_native_dialogbox_modal_and_lazy_entry_scene()
 test_row_reposition_and_reopen_after_core_reset()
 test_button_fallback_toggle_and_missing_dll_ui_guard()
 print('test_dll_mods: OK')

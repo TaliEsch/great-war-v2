@@ -39,10 +39,12 @@ end
 ---@param event_name string
 ---@param widget any
 ---@param handler function
+---@return any
 function M.bind_signal(event_name, widget, handler)
     if widget and type(Register_GUI_Event_Signal) == 'function' then
-        Register_GUI_Event_Signal(event_name, widget, handler)
+        return Register_GUI_Event_Signal(event_name, widget, handler)
     end
+    return nil
 end
 
 ---Bind stock Petroglyph checkbox signals (Button_Set_Checked/Unchecked + idempotent Button_Clicked).

@@ -45,7 +45,7 @@ function Load_User_UI_File(file_name, ...)
         elseif file_name == 'UI_ModManager_Scene' then
             local ui = get_dll_mods_ui()
             if ui and type(ui.attach) == 'function' then
-                pcall(ui.attach, (...), { require_bridge = true })
+                pcall(ui.attach, (...), { require_bridge = true, lazy = Lazy })
             end
         end
     else
