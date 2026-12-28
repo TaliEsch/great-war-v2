@@ -2359,7 +2359,71 @@ local function test_offense_manager_bugfixes()
     confirm(om_m.MoraleByDifficulty[11] == 0.4)
 end
 
+local function test_vickers_and_demolition_wire_bugfixes()
+    -- Bug 7 / A11 (Trench_Equivalents.lua:190): unsuffixed TRENCH_SPUR_MG_VICKERS fixed from Faction2 to Faction1.
+    local eq_pbm = {
+        EquivalenceData = {
+            Nationalities = { TRENCH_SPUR_MG_VICKERS = 'Faction2', TRENCH_SPUR_MG_GERMAN = 'Faction2' },
+        },
+    }
+    confirm(Defense.fix_vickers_nationality(eq_pbm) == true)
+    confirm(eq_pbm.EquivalenceData.Nationalities.TRENCH_SPUR_MG_VICKERS == 'Faction1')
+    confirm(eq_pbm.EquivalenceData.Nationalities.TRENCH_SPUR_MG_GERMAN == 'Faction2')
+    confirm(Defense.fix_vickers_nationality(eq_pbm) == false)
+
+    -- Bug 8 / A07 (AbilityManager.lua:373-381): DEMOLITION sort includes RAZORWIRE_02 and BARBWIRE_03.
+    local hq_obj = { x = 0, y = 0, owner = 'AI', tname = 'HQ' }
+    local rw2 = { x = 1000, y = 0, owner = 'HUMAN', tname = 'GRID_PLACE_RAZORWIRE_02', hp = 5 }
+    local bw3 = { x = 2000, y = 0, owner = 'HUMAN', tname = 'GRID_PLACE_BARBWIRE_03', hp = 5 }
+    local tur_hi = { x = 1500, y = 0, owner = 'HUMAN', tname = 'TURRET_MG_VICKERS', hp = 200 }
+    local tur_lo = { x = 1200, y = 0, owner = 'HUMAN', tname = 'TURRET_MG_VICKERS', hp = 80 }
+    local demo_game = {
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.tname
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Company_Health = function(o)
+            return o.hp
+        end,
+    }
+    local nearby = { bw3 }
+    local demo_misc = {
+        GetObjectsInRadius = function()
+            return nearby
+        end,
+    }
+    local demo_mgr = { GameplayData = { HumanPlayer = 'HUMAN', MyHQTrench = hq_obj } }
+    local orig_called = false
+    local orig_sort = function()
+        orig_called = true
+        return {}
+    end
+    local r_bw3 =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { bw3 }, 500, orig_sort)
+    confirm(#r_bw3 == 1 and r_bw3[1] == bw3 and not orig_called)
+    nearby = { bw3, rw2 }
+    local r_rw2 =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { rw2 }, 500, orig_sort)
+    confirm(#r_rw2 == 1 and r_rw2[1] == rw2)
+    nearby = { bw3, rw2, tur_hi, tur_lo }
+    local r_tur =
+        Defense.sort_demolition_artillery_targets(demo_game, demo_misc, demo_mgr, { rw2 }, 500, orig_sort)
+    confirm(#r_tur == 1 and r_tur[1] == tur_lo)
+end
+
 test_patch07_solo_tank_yield_guard()
 test_patch07_live_rear_killbox_and_other_sector_bleed()
 test_offense_manager_bugfixes()
+test_vickers_and_demolition_wire_bugfixes()
 print('test_enemy_commander: PASS')

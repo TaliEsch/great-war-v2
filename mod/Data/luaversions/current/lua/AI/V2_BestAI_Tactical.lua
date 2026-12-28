@@ -629,6 +629,7 @@ function V2_BestAI_Rollback()
     restore_field(DefenseManager, 'AllocateTrenches', HOST.orig_allocate_trenches)
     restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
     restore_field(AbilityManager, 'RequestArtillery', HOST.orig_request_artillery)
+    restore_field(AbilityManager, 'SortArtilleryTargets', HOST.orig_sort_artillery_targets)
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
@@ -803,6 +804,9 @@ function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
     if s.disabled or not is_normal_battle() then
         local orig_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return orig_res
+    end
+    if HOST.Defense and type(HOST.Defense.fix_vickers_nationality) == 'function' then
+        HOST.Defense.fix_vickers_nationality(self)
     end
     -- Apply tactical cheats BEFORE fortification spending so battle_supply_delta scales full starting Supply.
     local eff_supply = apply_prebattle_supply_cheat(s, player, supply)
@@ -1434,6 +1438,34 @@ function V2_BestAI_RequestArtillery(self, data, ...)
         return nil
     end
     return HOST.orig_request_artillery(self, data, ...)
+end
+
+---Wrap stock AbilityManager:SortArtilleryTargets to include the two omitted DEMOLITION wire shapes
+---(`GRID_PLACE_RAZORWIRE_02` and `GRID_PLACE_BARBWIRE_03`, stock AbilityManager.lua:373-381).
+---@param self table
+---@param targets table?
+---@param style string?
+---@param distance number?
+---@return table
+function V2_BestAI_SortArtilleryTargets(self, targets, style, distance)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and style == 'DEMOLITION'
+        and HOST.Defense
+        and type(HOST.Defense.sort_demolition_artillery_targets) == 'function'
+    then
+        return HOST.Defense.sort_demolition_artillery_targets(
+            PGGame,
+            Misc,
+            self,
+            targets,
+            distance,
+            HOST.orig_sort_artillery_targets
+        )
+    end
+    return HOST.orig_sort_artillery_targets(self, targets, style, distance)
 end
 
 local function resolve_defense_targets(ctx, st, bleeding_sectors)
@@ -2121,6 +2153,22 @@ function V2_BestAI_DefenseTick()
     end
 end
 
+local function install_ability_hooks()
+    if type(AbilityManager) ~= 'table' then
+        return
+    end
+    HOST.orig_launch_air = AbilityManager.LaunchAirMission
+    AbilityManager.LaunchAirMission = V2_BestAI_LaunchAirMission
+    if type(AbilityManager.RequestArtillery) == 'function' then
+        HOST.orig_request_artillery = AbilityManager.RequestArtillery
+        AbilityManager.RequestArtillery = V2_BestAI_RequestArtillery
+    end
+    if type(AbilityManager.SortArtilleryTargets) == 'function' then
+        HOST.orig_sort_artillery_targets = AbilityManager.SortArtilleryTargets
+        AbilityManager.SortArtilleryTargets = V2_BestAI_SortArtilleryTargets
+    end
+end
+
 local function install_hooks()
     if ensure_state().disabled then
         return
@@ -2173,14 +2221,7 @@ local function install_hooks()
             DefenseManager.AllocateTrenches = V2_BestAI_AllocateTrenches
         end
     end
-    if type(AbilityManager) == 'table' then
-        HOST.orig_launch_air = AbilityManager.LaunchAirMission
-        AbilityManager.LaunchAirMission = V2_BestAI_LaunchAirMission
-        if type(AbilityManager.RequestArtillery) == 'function' then
-            HOST.orig_request_artillery = AbilityManager.RequestArtillery
-            AbilityManager.RequestArtillery = V2_BestAI_RequestArtillery
-        end
-    end
+    install_ability_hooks()
 end
 
 local function attach_cheat_witness_hooks(witness)

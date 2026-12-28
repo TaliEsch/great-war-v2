@@ -609,9 +609,11 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
     globals = {
         'LoadGameplayData', 'V2_BestAI_State', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
         'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
-        'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_ReinforcementsAvailable', 'V2_BestAI_OffenseAttack', 'V2_BestAI_CoordinateAttackers',
+        'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_ReinforcementsAvailable',
+        'V2_BestAI_OffenseAttack', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
-        'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
+        'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_SortArtilleryTargets',
+        'V2_BestAI_DefenseTick',
         'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
         'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot', 'V2_ModSetting_Tac',
         'V2_SetHeldGroundContext', 'V2_BestAI_GetHeldGroundContext'
@@ -638,7 +640,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         }},
         CompanyBehaviors = {fields = {'SetBehaviors'}},
         AbilityManager = {fields = {
-            LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false}
+            LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false},
+            SortArtilleryTargets = {read_only = false}
         }},
         Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
         PGGame = {fields = {

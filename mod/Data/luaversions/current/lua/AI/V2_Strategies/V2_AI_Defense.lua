@@ -2036,4 +2036,161 @@ function M.sync_defensive_allocations(gd, backup)
     end
 end
 
+---Fix stock `Trench_Equivalents.lua:190` (A11): unsuffixed `TRENCH_SPUR_MG_VICKERS` is
+---mislabeled `'Faction2'` instead of `'Faction1'`, causing `PreBattleManager:GetBaseObjectType`
+---to swap it to German for Allies and leave it Allied for Germans across 44 template mentions.
+---@param pbm table?
+---@return boolean
+function M.fix_vickers_nationality(pbm)
+    local eq = type(pbm) == 'table' and pbm.EquivalenceData or nil
+    local nat = type(eq) == 'table' and eq.Nationalities or nil
+    if type(nat) == 'table' and nat.TRENCH_SPUR_MG_VICKERS == 'Faction2' then
+        nat.TRENCH_SPUR_MG_VICKERS = 'Faction1'
+        return true
+    end
+    return false
+end
+
+local DEMOLITION_TARGET_PRIORITY = {
+    TURRET_MG_VICKERS = 1,
+    TURRET_MG_GERMAN = 1,
+    TURRET_MORTAR_BRITISH_HEAVY = 1,
+    TURRET_MORTAR_GERMAN = 1,
+    COMPANY_ARTY_GERMAN_HOWITZER_00 = 2,
+    COMPANY_ARTY_GERMAN_LIGHT_FIELD_GUN_00 = 2,
+    COMPANY_ARTY_FRENCH_75 = 2,
+    COMPANY_ARTY_BRITISH_BL60 = 2,
+    GRID_PLACE_RAZORWIRE_00 = 3,
+    GRID_PLACE_RAZORWIRE_01 = 3,
+    GRID_PLACE_RAZORWIRE_02 = 3,
+    GRID_PLACE_RAZORWIRE_03 = 3,
+    GRID_PLACE_RAZORWIRE_04 = 3,
+    GRID_PLACE_RAZORWIRE_05 = 3,
+    GRID_PLACE_BARBWIRE_00 = 4,
+    GRID_PLACE_BARBWIRE_01 = 4,
+    GRID_PLACE_BARBWIRE_02 = 4,
+    GRID_PLACE_BARBWIRE_03 = 4,
+    GRID_PLACE_BARBWIRE_04 = 4,
+    GRID_PLACE_BARBWIRE_05 = 4,
+}
+
+local function collect_demolition_candidates(game, objs, human_player)
+    local best_prio = 99
+    local matched = {}
+    for _, obj in pairs(objs) do
+        if
+            obj ~= nil
+            and game.Is_Object_Valid(obj) == true
+            and game.Get_Object_Owner_Player(obj) == human_player
+        then
+            local prio = DEMOLITION_TARGET_PRIORITY[game.Get_Object_Type_Name(obj)]
+            if prio ~= nil then
+                if prio < best_prio then
+                    best_prio = prio
+                    matched = { obj }
+                elseif prio == best_prio then
+                    matched[#matched + 1] = obj
+                end
+            end
+        end
+    end
+    return matched, best_prio
+end
+
+local function pick_lowest_hp_turret(game, matched)
+    if type(game.Get_Company_Health) ~= 'function' then
+        return nil
+    end
+    local focus, focus_hp = nil, 0
+    for i = 1, #matched do
+        local obj = matched[i]
+        local hp = tonumber(game.Get_Company_Health(obj)) or 0
+        if focus == nil then
+            focus, focus_hp = obj, hp
+        elseif hp < focus_hp then
+            focus, focus_hp = obj, hp
+        end
+    end
+    return focus_hp > 0 and focus or nil
+end
+
+local function dist_sq_to_hq(game, obj, hqx, hqy)
+    local ox, oy = M.target_pos(game, obj)
+    if ox == nil or oy == nil then
+        return 0
+    end
+    local dx, dy = ox - hqx, oy - hqy
+    return dx * dx + dy * dy
+end
+
+local function sort_farthest_from_hq(game, matched, hq)
+    local hqx, hqy = M.target_pos(game, hq)
+    if hqx == nil or hqy == nil then
+        return
+    end
+    table.sort(matched, function(a, b)
+        return dist_sq_to_hq(game, a, hqx, hqy) > dist_sq_to_hq(game, b, hqx, hqy)
+    end)
+end
+
+local function valid_demolition_env(game, misc, mgr, targets)
+    local gd = type(mgr) == 'table' and mgr.GameplayData or nil
+    if
+        type(gd) ~= 'table'
+        or gd.HumanPlayer == nil
+        or type(targets) ~= 'table'
+        or targets[1] == nil
+        or type(misc) ~= 'table'
+        or type(misc.GetObjectsInRadius) ~= 'function'
+    then
+        return nil
+    end
+    if
+        type(game) ~= 'table'
+        or type(game.Is_Object_Valid) ~= 'function'
+        or type(game.Get_Object_Owner_Player) ~= 'function'
+        or type(game.Get_Object_Type_Name) ~= 'function'
+    then
+        return nil
+    end
+    return gd
+end
+
+---Fix stock `AbilityManager.lua:373-381` (A07): stock DEMOLITION `targetFilter` duplicated
+---`GRID_PLACE_RAZORWIRE_03` and `GRID_PLACE_BARBWIRE_04`, omitting `_02` razorwire and `_03`
+---barbwire shapes. Preserves exact stock priority tiers, HQ-distance sort, and lowest-HP turret focus.
+---@param game table?
+---@param misc table?
+---@param mgr table?
+---@param targets table?
+---@param distance number?
+---@param orig_sort fun(self: table?, targets: table?, style: string?, distance: number?): table
+---@return table
+function M.sort_demolition_artillery_targets(game, misc, mgr, targets, distance, orig_sort)
+    local gd = valid_demolition_env(game, misc, mgr, targets)
+    if gd == nil then
+        return orig_sort(mgr, targets, 'DEMOLITION', distance)
+    end
+    local cx, cy = M.target_pos(game, targets[1])
+    if cx == nil or cy == nil then
+        return orig_sort(mgr, targets, 'DEMOLITION', distance)
+    end
+    local objs = misc.GetObjectsInRadius({ x = cx, y = cy }, distance or 0)
+    if type(objs) ~= 'table' or not next(objs) then
+        return {}
+    end
+    local matched, best_prio = collect_demolition_candidates(game, objs, gd.HumanPlayer)
+    if #matched == 0 then
+        return {}
+    end
+    sort_farthest_from_hq(game, matched, gd.MyHQTrench)
+    if best_prio == 1 then
+        local focus = pick_lowest_hp_turret(game, matched)
+        if focus ~= nil then
+            return { focus }
+        end
+    end
+    return matched
+end
+
 return M
