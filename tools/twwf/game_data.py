@@ -246,6 +246,7 @@ STRUCTURE = {
     "Delay",
     "SurfaceFXComponent",
     "Settings",
+    "ParticlesList",
     "ParticleMinEnergy",
     "TerrainBlob",
     "Intensity",
