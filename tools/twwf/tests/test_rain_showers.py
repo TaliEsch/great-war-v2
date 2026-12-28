@@ -98,7 +98,10 @@ class RainShowersTest(unittest.TestCase):
         for tag, replacement in (("FogPlaneInterpolationAlpha", "0.9"), ("LightningIntensity", "1.0")):
             xml = ET.fromstring(rain_showers_test.patch_weather_scenarios(stock))
             patched = xml.find("WeatherScenarioClass[@name='Rain_Constant']")
-            patched.find("Patterns/Phase/" + tag).text = replacement
+            field = patched.find("Patterns/Phase/" + tag)
+            self.assertIsNotNone(field)
+            self.assertNotEqual(field.text, replacement)
+            field.text = replacement
             with self.assertRaises(ValueError):
                 rain_showers_test.check_rule(ET.tostring(xml), stock)
         patched = ET.fromstring(rain_showers_test.patch_weather_scenarios(stock)).find(
@@ -136,7 +139,17 @@ class RainShowersTest(unittest.TestCase):
 
         sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
         if sample:
-            rain_showers_test.check_stock(Path(sample) / "ModTools/src", pin_digest=True)
+            base = Path(sample) / "ModTools/src"
+            raw = rain_showers_test.check_stock(base, pin_digest=True)
+            weather = rain_showers_test.patch_weather_scenarios(raw)
+            rain_showers_test.check_rule(weather, raw)
+            with tempfile.TemporaryDirectory() as tmp:
+                stage = Path(tmp) / "extracted"
+                with patch.object(pkg, "snapshot", side_effect=read_tracked()):
+                    files = rain_showers_test.payload("0" * 40, raw)
+                pkg.stage(stage, files)
+                game_data.check_xml(stage, base)
+                self.assertEqual((stage / rain_showers_test.XML_PATH).read_bytes(), weather)
 
     def test_isolated_payload_and_xml_validation(self):
         stock_bytes = _make_stock_weather_xml()

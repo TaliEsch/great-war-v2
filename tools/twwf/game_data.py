@@ -716,7 +716,7 @@ def _weather_record(node, path):
     for phase in phases:
         require(phase.tag == "Phase", f"{path}: unexpected weather pattern")
         row = [c.tag for c in phase]
-        require(row in (fields, fields + ["FogPlaneInterpolationAlpha"]), f"{path}: invalid weather phase")
+        require(row in (fields, [*fields, "FogPlaneInterpolationAlpha"]), f"{path}: invalid weather phase")
     for child in node.iter():
         require(child is node or not child.attrib, f"{path}: unexpected weather attribute")
         require(not (child.tail or "").strip(), f"{path}: text after {child.tag}")
@@ -727,18 +727,22 @@ def _weather_record(node, path):
             require(text and not len(child), f"{path}: expected literal {child.tag}")
 
 
-def references(node, path, parent=None):
-    """Walk only the supported dialect; reject unknown attributes and empty references."""
-    yield from attributes(node, path, parent)
-    if parent is None and node.tag == "WeatherScenarioClass":
-        _weather_record(node, path)
-        return
+def _registration_groups(node, path):
     if node.tag == "ModConfig":
         # A second loader list can replace the first instead of extending it.
         groups = [child.tag for child in node if child.tag in LISTS]
         require(len(groups) == len(set(groups)), f"{path}: duplicate registration group")
     if node.tag in LISTS:
         require(len(node) and not (node.text or "").strip(), f"{path}: expected entries in {node.tag}: {node.text}")
+
+
+def references(node, path, parent=None):
+    """Walk only the supported dialect; reject unknown attributes and empty references."""
+    yield from attributes(node, path, parent)
+    if parent is None and node.tag == "WeatherScenarioClass":
+        _weather_record(node, path)
+        return
+    _registration_groups(node, path)
     entries = set()
     for child in node:
         tag = child.tag
