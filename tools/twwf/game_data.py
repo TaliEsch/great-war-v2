@@ -722,16 +722,6 @@ def references(node, path, parent=None):
             name = child.get("Name")
             require(name.strip() and name.casefold() not in entries, f"{path}: duplicate or empty {tag} {name}")
             entries.add(name.casefold())
-        if parent is None and tag in {"CompanyComponent", "BrushComponent"}:
-            require(Path(path).name == crew_rules.FILENAME, f"{path}: unexpected {tag}")
-            # _xml_group has already checked the exact trial schema, including every overwrite.
-            if tag == "CompanyComponent":
-                yield OBJECT, child.findtext("StartingUnitCounts/entry/key")
-            else:
-                for row in child.findall("CompaniesByNationalityState/Entry"):
-                    yield STATE, row.findtext("State")
-                    yield OBJECT, row.findtext("AlternativeTypes/Entry")
-            continue
         if tag == "DamageableComponent":
             _mortar_health(node, path)
             continue
@@ -834,6 +824,15 @@ def links(path, node):
         require("Modify" not in node.attrib, f"{path}: Modify and Variant {base}")
         require(base.casefold() != node.get("Name").casefold(), f"{path}: self Variant {base}")
         yield node.tag, base
+    if Path(path).name == crew_rules.FILENAME:
+        # _xml_group validates the exact schema before collecting the named references.
+        yield from attributes(node, path, None)
+        for unit in node.findall("CompanyComponent/StartingUnitCounts/entry/key"):
+            yield OBJECT, unit.text
+        for row in node.findall("BrushComponent/CompaniesByNationalityState/Entry"):
+            yield STATE, row.findtext("State")
+            yield OBJECT, row.findtext("AlternativeTypes/Entry")
+        return
     for kind, value in references(node, path):
         if kind == "script":
             script = value.replace("\\", "/")
@@ -899,7 +898,7 @@ def _xml_group(paths, names, parity):
     for path in paths:
         root = parse(path)
         if path.name == crew_rules.FILENAME:
-            crew_rules.check(root, routed=len(root) != 4)
+            crew_rules.check(root, routed=root.find("ObjectTypeClass/BrushComponent") is not None)
         file_key = symbol("file:" + root.tag, path.name)
         require(file_key not in names, f"{path}: ambiguous XML registration {path.name}")
         names.add(file_key)

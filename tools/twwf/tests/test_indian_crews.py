@@ -62,47 +62,52 @@ def _write_stock_fixture(base: Path, *, indian_already_routed=False, extra_india
         encoding="utf-8",
     )
 
-    corpus=ET.Element('ObjectTypeList')
-    corps=ET.SubElement(corpus,'ObjectTypeClass',Name='CORPS_Indian_Base')
-    for group,attr,entries in [('ObjectStateComponent','DefaultProperties',('Indian','BritishSet')),('CorpsComponent','Companies',('COMPANY_ARTY_French_75','COMPANY_ARTY_British_BL60'))]:
-        table=ET.SubElement(ET.SubElement(corps,group),attr)
+    corpus = ET.Element("ObjectTypeList")
+    corps = ET.SubElement(corpus, "ObjectTypeClass", Name="CORPS_Indian_Base")
+    for group, attr, entries in [
+        ("ObjectStateComponent", "DefaultProperties", ("Indian", "BritishSet")),
+        ("CorpsComponent", "Companies", ("COMPANY_ARTY_French_75", "COMPANY_ARTY_British_BL60")),
+    ]:
+        table = ET.SubElement(ET.SubElement(corps, group), attr)
         for entry in entries:
-            ET.SubElement(table,'Entry').text=entry
-    ET.ElementTree(corpus).write(xml/'Objects/Misc/Corps_Objects.xml')
-    companies=ET.Element('ObjectTypeList')
-    for tier,gun in [('Light','Unit_ARTY_French_75_00'), ('Heavy','Unit_ARTY_British_BL60_00')]:
-        parent=f'Unit_ARTY_{tier}_British_Variant_00'
+            ET.SubElement(table, "Entry").text = entry
+    ET.ElementTree(corpus).write(xml / "Objects/Misc/Corps_Objects.xml")
+    companies = ET.Element("ObjectTypeList")
+    for tier, gun in [("Light", "Unit_ARTY_French_75_00"), ("Heavy", "Unit_ARTY_British_BL60_00")]:
+        parent = f"Unit_ARTY_{tier}_British_Variant_00"
         for nation in crew_rules.OTHER_NATIONS:
-            co=ET.SubElement(companies,'ObjectTypeClass',Name=f'COMPANY_ARTY_{nation}_{tier}')
-            if nation=='British':
-                pair=ET.SubElement(ET.SubElement(ET.SubElement(co,'CompanyComponent'),'StartingUnitCounts'),'entry')
-                ET.SubElement(pair,'key').text=parent
-                ET.SubElement(pair,'value').text='5'
-        models=ET.Element('ObjectTypeList')
+            co = ET.SubElement(companies, "ObjectTypeClass", Name=f"COMPANY_ARTY_{nation}_{tier}")
+            if nation == "British":
+                pair = ET.SubElement(
+                    ET.SubElement(ET.SubElement(co, "CompanyComponent"), "StartingUnitCounts"), "entry"
+                )
+                ET.SubElement(pair, "key").text = parent
+                ET.SubElement(pair, "value").text = "5"
+        models = ET.Element("ObjectTypeList")
         if extra_indian_unit:
-            ET.SubElement(models,'ObjectTypeClass',Name=f'Unit_ARTY_{tier}_Indian_Variant_00')
-        node=ET.SubElement(models,'ObjectTypeClass',Name=parent,Variant=gun)
-        actor=ET.SubElement(node,'ActorAnimationComponent')
-        ET.SubElement(actor,'AssetName').text=gun+'.ALO'
-        ET.SubElement(actor,'AnimTemplateName').text=gun
-        ET.ElementTree(models).write(xml/'Objects/Units/Allies'/f'{gun}.xml')
-    ET.ElementTree(companies).write(xml/'Objects/Misc/Company_Objects.xml')
+            ET.SubElement(models, "ObjectTypeClass", Name=f"Unit_ARTY_{tier}_Indian_Variant_00")
+        node = ET.SubElement(models, "ObjectTypeClass", Name=parent, Variant=gun)
+        actor = ET.SubElement(node, "ActorAnimationComponent")
+        ET.SubElement(actor, "AssetName").text = gun + ".ALO"
+        ET.SubElement(actor, "AnimTemplateName").text = gun
+        ET.ElementTree(models).write(xml / "Objects/Units/Allies" / f"{gun}.xml")
+    ET.ElementTree(companies).write(xml / "Objects/Misc/Company_Objects.xml")
 
 
 class IndianGunCrewsTest(unittest.TestCase):
     def test_tracked_xml_rule_and_refusals(self):
-        source=ET.parse(MOD_XML).getroot()
-        crew_rules.check(source,routed=False)
+        source = ET.parse(MOD_XML).getroot()
+        crew_rules.check(source, routed=False)
         crew_rules.append_brushes(source)
-        raw=pkg.xml_bytes(source)
+        raw = pkg.xml_bytes(source)
         indian_crews_test.check_rule(raw)
 
         # Wrong ALO, missing overwrite="", changed non-Indian dispatch, or wrong battery count must fail.
         for bad in (
             raw.replace(b"Unit_ARTY_Heavy_Indian_Variant_00.ALO", b"Unit_ARTY_Heavy_Canadian_Variant_00.ALO"),
-            raw.replace(b'<AssetName>',b'<Scale>2</Scale><AssetName>',1),
-            raw.replace(b'British_Light"',b'British_Heavy"',1),
-            raw.replace(b'<AlternativeTypes>',b'<AlternativeTypes append="">',1),
+            raw.replace(b"<AssetName>", b"<Scale>2</Scale><AssetName>", 1),
+            raw.replace(b'British_Light"', b'British_Heavy"', 1),
+            raw.replace(b"<AlternativeTypes>", b'<AlternativeTypes append="">', 1),
             raw.replace(b'overwrite=""', b"", 1),
             raw.replace(b"<value>5</value>", b"<value>6</value>", 1),
             raw.replace(b"COMPANY_ARTY_Canadian_Heavy", b"COMPANY_ARTY_Indian_Heavy"),
@@ -159,7 +164,9 @@ class IndianGunCrewsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake_root = Path(tmp)
             _write_stock_fixture(fake_root / "work/game/ModTools/src")
-            with isolated_finish(pkg,fake_root,rev,extra_patches=(patch.object(game_data, "check_xml",wraps=game_data.check_xml),)) as (work, rev_mock, (xml_mock,)):
+            with isolated_finish(
+                pkg, fake_root, rev, extra_patches=(patch.object(game_data, "check_xml", wraps=game_data.check_xml),)
+            ) as (work, rev_mock, (xml_mock,)):
                 rel, digest = finish.build(winner="indian-crews", scale=None)
             rev_mock.assert_called_once_with(indian_crews_test.GUIDE)
             self.assertEqual(rel.name, f"V2-TEST-indian-crews-{rev[:12]}.zip")
@@ -174,25 +181,24 @@ class IndianGunCrewsTest(unittest.TestCase):
                 )
                 indian_crews_test.check_rule(bundle.read("V2_TEST/" + indian_crews_test.XML_PATH))
 
-
     def test_cli_indian_crews(self):
-        parsed=finish.parse_args(['--TEST','indian-crews'])
-        self.assertEqual(parsed.winner,'indian-crews')
+        parsed = finish.parse_args(["--TEST", "indian-crews"])
+        self.assertEqual(parsed.winner, "indian-crews")
         self.assertIsNone(parsed.scale)
         self.assertIsNone(parsed.multiplier)
 
     def test_renamed_stock_gun_and_resized_battery_are_not_controls(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base=Path(tmp)
-            for path,old,new in [
-                ('Misc/Company_Objects.xml','<value>5','<value>4'),
-                ('Misc/Corps_Objects.xml','BritishSet','FrenchSet'),
-                ('Misc/Corps_Objects.xml','British_BL60','French_75'),
-                ('Units/Allies/Unit_ARTY_French_75_00.xml','<AnimTemplateName>Unit','<AnimTemplateName>Other'),
+            base = Path(tmp)
+            for path, old, new in [
+                ("Misc/Company_Objects.xml", "<value>5", "<value>4"),
+                ("Misc/Corps_Objects.xml", "BritishSet", "FrenchSet"),
+                ("Misc/Corps_Objects.xml", "British_BL60", "French_75"),
+                ("Units/Allies/Unit_ARTY_French_75_00.xml", "<AnimTemplateName>Unit", "<AnimTemplateName>Other"),
             ]:
                 _write_stock_fixture(base)
-                table=base/'xml/Objects'/path
-                table.write_text(table.read_text().replace(old,new))
+                table = base / "xml/Objects" / path
+                table.write_text(table.read_text().replace(old, new))
                 with self.assertRaises(ValueError):
                     indian_crews_test.check_stock(base)
 
