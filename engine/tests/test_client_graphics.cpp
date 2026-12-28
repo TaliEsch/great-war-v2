@@ -600,6 +600,13 @@ bool check_mode_c(const void*& out_mode_c_ps) {
             static_cast<double>(env.last_uploaded_sh_fill_b33)));
         return false;
     }
+    static_cast<void>(std::printf(
+        "day_wb_proof: day_night=0.0 sun_in=%.4f/%.4f sun_out=%.4f/%.4f sh_all_b33=%.4f sh_fill_b33=%.4f "
+        "stamp_after=%llu restored_r=%.4f\n",
+        static_cast<double>(kSummerDaySun[0]), static_cast<double>(kSummerDaySun[2]),
+        static_cast<double>(env.last_uploaded_sun_r), static_cast<double>(env.last_uploaded_sun_b),
+        static_cast<double>(env.last_uploaded_sh_all_b33), static_cast<double>(env.last_uploaded_sh_fill_b33),
+        static_cast<unsigned long long>(stamp_after_c), static_cast<double>(restored_sun[0])));
     return true;
 }
 
@@ -683,7 +690,9 @@ bool check_controlled_trial_cycle() {
     const auto s0 = clk.step({.now_ms = 1000ULL, .cycle_ms = kPeriod});
     const auto s1 = clk.step({.now_ms = 15999ULL, .cycle_ms = kPeriod});
     const auto s2 = clk.step({.now_ms = 16000ULL, .cycle_ms = kPeriod});
+    static_cast<void>(clk.step({.now_ms = 30999ULL, .cycle_ms = kPeriod}));
     const auto s3 = clk.step({.now_ms = 31000ULL, .cycle_ms = kPeriod});
+    static_cast<void>(clk.step({.now_ms = 45999ULL, .cycle_ms = kPeriod}));
     const auto s4 = clk.step({.now_ms = 46000ULL, .cycle_ms = kPeriod});
     const auto s5 = clk.step({.now_ms = 78000ULL, .cycle_ms = kPeriod});
     const auto s6 = clk.step({.now_ms = 20000ULL, .cycle_ms = kPeriod});
