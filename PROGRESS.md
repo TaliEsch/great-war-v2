@@ -4,6 +4,10 @@
 
 28 Dec · **River and Fields, P243a · all four pictures show the effects off.** DirectX 12 ran at 1280×720 on the GTX 1660 SUPER, six Ultra High settings, FSR 1.0 off. Gemini found both one-millisecond key taps in the game log. The add-on missed both between frames. All 70 samples recorded the stock look. Its first log line also gave the wrong screen size. No comparison to show Tali. Both copies returned to stock and all 358 display fields matched.
 
+28 Dec · **[Five new fronts](docs/FRONT.md), offline.** At Noyon the fight moves from the Oise meadows to the rides in Ourscamps forest. Bar-le-Duc, Ghent, Morhange and Rethel also have two fixed approaches each. [Deployment checks](tools/lua/test_march.lua) cover both armies. The 20 new selector rows leave the previous 136 unchanged. The [archive rehearsal](tools/lua/test_ground_book.lua) crosses each new join again after a return at age zero. No play claim.
+
+28 Dec · **[Next star](tools/lua/test_star_recovery.lua), offline.** Select a damaged region to see when a quiet month could restore a star. An attack can push the date back. The display changes no campaign rules. Check the text, spacing and freshness on an ordinary return.
+
 28 Dec · **[River and Fields](docs/tests/scars-look-stock.md), P240b · stock ground at normal height.** Before firing, Claude identified torn and clean ground, stripped trunks and live trees in one view. No close view. After one Precision Barrage, the new marks were still sharp about 141 seconds after the last shell by wall time. The contested-point clock held at 18:53 and the line broke before the 180-second check. Both copies returned to stock. No evidence of wear across battles.
 
 28 Dec · **[Legion Sappers](docs/tests/sappers.md), P242a · upgrade reached the Legion.** On Ridgeline the Legion company deployed alone. The server recorded the grenade range upgrade on 75 targets just after its 75 soldiers appeared. The French control followed three seconds later. OTT and Gemini traced both events. Claude accepted the missing upgrade fix. The stock rule adds 450. We saw no throw and did not measure distance. Both copies returned to stock. No second visit.
@@ -156,7 +160,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.29 candidate has 56 fixed battlefields in nineteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.30 candidate has 66 fixed battlefields in 24 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither picture set proves a campaign.
 
