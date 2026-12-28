@@ -136,7 +136,7 @@ def payload(rev: str, stock_bytes: bytes) -> dict[str, bytes]:
     return files
 
 
-def build() -> Path:
+def build() -> tuple[Path, str]:
     """Seal V2-TEST-rain-showers-<rev>.zip from one clean commit. No install or launch."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
