@@ -468,6 +468,7 @@ PROJECT_NETWORK_ATTRS = {
     ("Instance", "Instance", "RegionEffectGenerators"): "server",
     ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
     ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
+    ("ObjectTypeClass", "CompanyComponent", "TrenchMoraleDamagePerSecond"): "server",
     ("ObjectTypeClass", "SelectComponent", "SelectedAbilityFiringArcs"): "client",
 }
 SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")
@@ -705,6 +706,30 @@ def _mortar_health(node, path):
     require(not part.attrib and not len(part) and part.text == "600", f"{path}: expected 600 health")
 
 
+def check_trench_shock(root):
+    """The trial overrides a single server value on British Raiders, never physical damage."""
+    require(root.tag == "ObjectTypeList" and not root.attrib, "unexpected Raider trial root")
+    (obj,) = root
+    (comp,) = obj
+    (rate,) = comp
+    require(
+        obj.tag == OBJECT
+        and obj.attrib == {"Name": "COMPANY_Infantry_British_Raider", "Modify": ""}
+        and comp.tag == "CompanyComponent"
+        and not comp.attrib
+        and rate.tag == "TrenchMoraleDamagePerSecond"
+        and rate.attrib == {"network": "server"}
+        and not len(rate)
+        and (rate.text or "").strip() == "1",
+        "expected only British Raider trench morale damage of one per second",
+    )
+    for part in (root, obj, comp, rate):
+        require(
+            not (part.tail or "").strip() and (part is rate or not (part.text or "").strip()),
+            "unexpected Raider trial text",
+        )
+
+
 def references(node, path, parent=None):
     """Walk only the supported dialect; reject unknown attributes and empty references."""
     yield from attributes(node, path, parent)
@@ -833,6 +858,10 @@ def links(path, node):
             yield STATE, row.findtext("State")
             yield OBJECT, row.findtext("AlternativeTypes/Entry")
         return
+    if path.name == "V2_TrenchShock.xml":
+        # _xml_group checks the exact record; no new Company tags in the general dialect.
+        yield from attributes(node, path, None)
+        return
     for kind, value in references(node, path):
         if kind == "script":
             script = value.replace("\\", "/")
@@ -899,6 +928,8 @@ def _xml_group(paths, names, parity):
         root = parse(path)
         if path.name == crew_rules.FILENAME:
             crew_rules.check(root, routed=root.find("ObjectTypeClass/BrushComponent") is not None)
+        if path.name == "V2_TrenchShock.xml":
+            check_trench_shock(root)
         file_key = symbol("file:" + root.tag, path.name)
         require(file_key not in names, f"{path}: ambiguous XML registration {path.name}")
         names.add(file_key)
@@ -1306,6 +1337,8 @@ AI_TACTICAL_READS = {
     "DefenseManager.DefenseTick",
     "CompanyBehaviors",
     "CompanyBehaviors.SetBehaviors",
+    "CompanyBehaviors.GetEngageCombat",
+    "CompanyBehaviors.GetControlArea",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
