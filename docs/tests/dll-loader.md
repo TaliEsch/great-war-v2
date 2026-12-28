@@ -1,5 +1,17 @@
 # DLL MODS · a tick and a cold start
 
+## 28 Dec · P239c, warning and Cancel
+
+**The player could cancel without enabling code, then turn off the menu test in General.** This corrects the two failures below. Keep DLL MODS out of the player archive. No dedicated return for cosmetic changes.
+
+One visit on Copy 2, `7bd1c5ef`, ZIP `f0ca1564`, private guard `0bc3e898`. OTT compared the 14 separate 1280 × 720 originals at the same scale. Claude checked the warning, Cancel and the return to General. Gemini graded the functions and withdrawal.
+
+- **General.** All nine entries were off in `01_stock_preactivation`. After activation only the menu test loaded. The tabs above the frame left the pictures, controls and legend usable (`02_stock_active`, `06_back_to_mods`).
+- **DLL MODS.** `03_dll_mods_default` showed V2 built in and both examples off. The player clicked Hello. The opaque English warning in `04_warning_dialog` showed the whole risk, both buttons and an unchecked suppression box. One Cancel left Hello off, its details readable and no change pending (`05_after_cancel`). No DLL Apply. The other nine languages still need separate fit evidence.
+- **Back in General.** Unticking the test left a pending change (`07`). Confirm brought up the restart prompt (`08`). After the ordinary reload, `09_stock_restored` matched `01`: no tabs and all nine off. The guard recorded three client/server starts, two examples discovered and none loaded on each start. The store was empty, including no `ui.last_ui_error`. Zero enabled mods before and after withdrawal. Both copies checked stock.
+
+**Next incidental look.** The DLL names sit high, in smaller type with less contrast on the selected row. Align status with the right edge of Type. Fit the details inside the stock picture border. The active tab dims on *both* pages after the first switch. Some stock actions have no DLL counterpart. Wait for Tali on tab placement. This visit did not retest the earlier cold starts, Workshop access or campaign play.
+
 ## 28 Dec · P239b, General controls blocked
 
 **Keep DLL MODS out of the player build.** A player must be able to turn a General mod off even if the extra tab never opens. In this visit the new buttons covered the controls needed to do that.
