@@ -29,7 +29,7 @@ STATE_FILE, SETTINGS_BACKUP, STAGE_DIR, COPY2_EVIDENCE, game, mods_dir, settings
     COPY2_ROOT / name for name in ('journal', 'backup', 'stage', 'proof', 'tree', 'mods', 'settings'))
 for d in game, mods_dir: d.mkdir(mode=PRIVATE)
 SHA256_RE = re.compile('[0-9a-f]{64}')
-RUN_ID_RE = re.compile('P[0-9]+a')
+RUN_ID_RE = re.compile('P[1-9][0-9]*[a-z]?')
 subprocess = SimpleNamespace(run=lambda *a, **kw: SimpleNamespace(returncode=1, stderr=b''))
 def ensure_copy2_idle(): pass
 def copy1_idle_status(): return True, ''

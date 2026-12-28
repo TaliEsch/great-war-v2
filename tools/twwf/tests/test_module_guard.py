@@ -51,28 +51,28 @@ def inert_payload(root, base):
     return {key: digest(data) for key, data in files.items()}
 
 
-class ColdVisits(unittest.TestCase):
-    def setUp(self):
+class MenuCase(unittest.TestCase):
+    def prepare(self, host, run):
         self.stager = prior.Stager()
         self.addCleanup(self.stager.doCleanups)
-        with patch.object(prior, "render", return_value=menu_host()):
+        with patch.object(prior, "render", return_value=host):
             self.stager.setUp()
         self.api = self.stager.api
         self.main = self.stager.main
-        self.base = self.api["COPY2_EVIDENCE"] / RUN
+        self.base = self.api["COPY2_EVIDENCE"] / run
         self.root = self.stager.root / "private"
         self.root.mkdir(mode=0o700)
         archive = self.stager.root / "menu.zip"
         raw = fixture.synthetic_zip(dict.fromkeys(self.api["MODULE_FILES"], b"V2_TEST inert"))
         archive.write_bytes(raw)
         self.hashes = inert_payload(self.root, self.base)
-        pin = fixture.grid.grid_pin(RUN, digest(raw), self.hashes)
+        pin = fixture.grid.grid_pin(run, digest(raw), self.hashes)
         (self.root / "pin").write_bytes(pin)
         (self.root / "pin").chmod(0o400)
         self.args = [
             "install",
             "--run-id",
-            RUN,
+            run,
             "--bundle",
             str(self.root),
             "--mod",
@@ -82,6 +82,11 @@ class ColdVisits(unittest.TestCase):
             "--module-pin-sha256",
             digest(pin),
         ]
+
+
+class ColdVisits(MenuCase):
+    def setUp(self):
+        self.prepare(menu_host(), RUN)
 
     def cold(self, visit):
         self.stager.registry.write_bytes(fixture.FRONT + fixture.ON + fixture.BACK)
@@ -279,4 +284,30 @@ class ColdVisits(unittest.TestCase):
         self.stager.stock()
 
 
-load_tests = registered(ColdVisits)
+class WarningLook(MenuCase):
+    def test_cancel_then_withdraw_without_checkpoint(self):
+        original = menu_host()
+        with patch.object(module_guard, "PREVIOUS_MENU", digest(original)):
+            revised = module_guard.render_look(original)
+            with self.assertRaises(ValueError):
+                module_guard.render_look(revised)
+        self.assertEqual(revised, original.replace(b"P239a", b"P239b"))
+        self.prepare(revised, "P239b")
+        old = self.base.with_name(RUN)
+        old.mkdir(mode=0o700, parents=True)
+        (old / "sealed").write_bytes(b"original visits")
+        with self.assertRaises(ValueError):
+            self.main([*self.args[:2], RUN, *self.args[3:]])
+        self.stager.stock()
+        self.assertEqual(self.main(self.args), 0)
+        self.assertEqual(self.api["cmd_verify"](), 0)
+        for leaf in (CLIENT_LOG, SERVER_LOG):
+            (self.base / "loader" / leaf).write_text("menu")
+        self.stager.registry.write_bytes(self.stager.off)
+        self.assertEqual(self.main(["uninstall"]), 0)
+        self.stager.stock()
+        self.assertEqual((old / "sealed").read_bytes(), b"original visits")
+        self.assertFalse((self.base / "visit1").exists())
+
+
+load_tests = registered(ColdVisits, WarningLook)
