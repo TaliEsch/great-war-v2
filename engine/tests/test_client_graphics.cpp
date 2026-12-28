@@ -837,21 +837,39 @@ void seed_bridge_for_boot(bool seed_neutral_c) {
     env.last_uploaded_sun_b = 0.0F;
 }
 
+std::size_t count_occurrences(const std::string& haystack, const char* needle) {
+    std::size_t count = 0U;
+    std::size_t pos = 0U;
+    const std::size_t nlen = std::strlen(needle);
+    while (nlen > 0U) {
+        pos = haystack.find(needle, pos);
+        if (pos == std::string::npos) {
+            break;
+        }
+        count += 1U;
+        pos += nlen;
+    }
+    return count;
+}
+
 bool verify_seeded_frame1_logs(const std::string& logs, bool seed_neutral_c) {
-    constexpr std::array<const char*, 4> kWarmNeedles = {
+    constexpr std::array<const char*, 5> kWarmNeedles = {
         "event=gfx_toggle from=0 to=2 look=b",
         "reason=bridge",
         "event=gfx_present_state state=2 look=b",
+        "event=gfx_first_3d_apply state=2 look=b",
         "pso_swaps=2 wb_applied=0 wb_uploads=1 af_16x=1",
     };
-    constexpr std::array<const char*, 4> kNeutralNeedles = {
+    constexpr std::array<const char*, 5> kNeutralNeedles = {
         "event=gfx_toggle from=0 to=1 look=c",
         "reason=bridge",
         "event=gfx_present_state state=1 look=c",
+        "event=gfx_first_3d_apply state=1 look=c",
         "pso_swaps=2 wb_applied=1 wb_uploads=1 af_16x=1",
     };
-    return logs_contain_all(logs, seed_neutral_c ? std::span<const char* const>(kNeutralNeedles)
-                                                 : std::span<const char* const>(kWarmNeedles));
+    const bool needles_ok = logs_contain_all(logs, seed_neutral_c ? std::span<const char* const>(kNeutralNeedles)
+                                                                  : std::span<const char* const>(kWarmNeedles));
+    return needles_ok && count_occurrences(logs, "event=gfx_first_3d_apply") == 1U;
 }
 
 bool arm_and_verify_seeded_bridge(HMODULE mod, const ClientHostApi& host, std::uint32_t want_neutral) {
@@ -875,14 +893,20 @@ bool check_first_frame_seeded_look(const char* dll_path, const ClientHostApi& ho
     }
     const std::uint32_t want_neutral = seed_neutral_c ? 1U : 0U;
     const bool preserved_ok = arm_and_verify_seeded_bridge(mod, host, want_neutral);
+    bool menu_ctrl_ok = false;
     if (preserved_ok) {
+        // Menu control frame (no 3D PostFX): must NOT emit gfx_first_3d_apply.
+        run_one_frame(false);
+        menu_ctrl_ok = fake_env().logs.find("event=gfx_first_3d_apply") == std::string::npos;
+        // Two 3D battle frames: must emit gfx_first_3d_apply exactly once.
+        run_one_frame(true);
         run_one_frame(true);
     }
     static_cast<void>(FreeLibrary(mod));
     const auto& env = fake_env();
     const bool wb_ok = seed_neutral_c ? (env.last_uploaded_sun_b > 0.78F)
                                       : (std::fabs(env.last_uploaded_sun_b - kSummerDaySun[2]) <= 1e-4F);
-    if (!preserved_ok || env.live_samplers[1].max_anisotropy != 16U || !wb_ok ||
+    if (!menu_ctrl_ok || env.live_samplers[1].max_anisotropy != 16U || !wb_ok ||
         env.last_applied_ps_ptr == env.stock_tcl_dxbc.data()) {
         static_cast<void>(std::fprintf(stderr, "FAIL: seeded first-frame look check (neutral=%u)\n", want_neutral));
         return false;
