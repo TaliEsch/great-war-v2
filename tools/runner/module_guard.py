@@ -286,3 +286,12 @@ def render_residual_check(original):
         (PLAIN_DONE_OLD, PLAIN_DONE_NEW),
     )
     return splice(original.decode(), replacements).encode()
+
+
+PREVIOUS_PLAIN = "2e6e0710a6bf02fcc2a6d02c268fa36b0064820c073596b39b42668e977eb93b"
+
+
+def render_transaction(original):
+    """Give the transactional tabs their own evidence after the failed warning visit."""
+    require(digest(original) == PREVIOUS_PLAIN)
+    return splice(original.decode(), (('MODULE_RUN = "P239b"', 'MODULE_RUN = "P239c"'),)).encode()
