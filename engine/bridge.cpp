@@ -1703,54 +1703,56 @@ bool wrap_readonly_proxy(const LuaApi& api, LuaState* state, BindSlots slots, co
     return true;
 }
 
-bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
-    const LuaApi& api = st.api;
+struct ProxyBackingSpec {
+    int nrec = 0;
+    int blacklist_idx = 0;
+};
+
+template <std::size_t N>
+bool init_proxy_backing(const LuaApi& api, LuaState* state, ProxyBackingSpec cfg, const std::array<PrimEntry, N>& list,
+                        BindSlots& out_slots) {
     if (api.checkstack(state, 12) == 0) {
         return false;
     }
+    api.createtable(state, 0, cfg.nrec);
+    out_slots = {.backing = api.gettop(state), .blacklist = cfg.blacklist_idx};
+    return bind_primitive_list(api, state, out_slots, list);
+}
+
+bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
     const int nrec = static_cast<int>(kPrimitives.size() + (has_carryover(st) ? kCarryoverPrimitives.size() : 0U));
-    api.createtable(state, 0, nrec);
-    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
-    if (!bind_primitive_list(api, state, slots, kPrimitives)) {
+    BindSlots slots{};
+    if (!init_proxy_backing(st.api, state, {.nrec = nrec, .blacklist_idx = blacklist_idx}, kPrimitives, slots)) {
         return false;
     }
-    if (has_carryover(st) && !bind_primitive_list(api, state, slots, kCarryoverPrimitives)) {
+    if (has_carryover(st) && !bind_primitive_list(st.api, state, slots, kCarryoverPrimitives)) {
         return false;
     }
-    return wrap_readonly_proxy(api, state, slots, "V2Engine");
+    return wrap_readonly_proxy(st.api, state, slots, "V2Engine");
 }
 
 bool push_tgwv2_graphics_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
-    const LuaApi& api = st.api;
-    if (api.checkstack(state, 12) == 0) {
+    BindSlots slots{};
+    const ProxyBackingSpec cfg{.nrec = static_cast<int>(kGraphicsPrimitives.size()), .blacklist_idx = blacklist_idx};
+    if (!init_proxy_backing(st.api, state, cfg, kGraphicsPrimitives, slots)) {
         return false;
     }
-    api.createtable(state, 0, static_cast<int>(kGraphicsPrimitives.size()));
-    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
-    if (!bind_primitive_list(api, state, slots, kGraphicsPrimitives)) {
-        return false;
-    }
-    return wrap_readonly_proxy(api, state, slots, "TGWV2.Graphics");
+    return wrap_readonly_proxy(st.api, state, slots, "TGWV2.Graphics");
 }
 
 bool push_tgwv2_store_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
-    const LuaApi& api = st.api;
-    if (api.checkstack(state, 12) == 0) {
-        return false;
-    }
     const int nrec = static_cast<int>(kStorePrimitives.size()) + (is_client_only(st) ? 1 : 0);
-    api.createtable(state, 0, nrec);
-    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
-    if (!bind_primitive_list(api, state, slots, kStorePrimitives)) {
+    BindSlots slots{};
+    if (!init_proxy_backing(st.api, state, {.nrec = nrec, .blacklist_idx = blacklist_idx}, kStorePrimitives, slots)) {
         return false;
     }
     if (is_client_only(st)) {
         if (!push_tgwv2_graphics_proxy(st, state, blacklist_idx)) {
             return false;
         }
-        api.setfield(state, slots.backing, "Graphics");
+        st.api.setfield(state, slots.backing, "Graphics");
     }
-    return wrap_readonly_proxy(api, state, slots, "TGWV2");
+    return wrap_readonly_proxy(st.api, state, slots, "TGWV2");
 }
 
 struct SandboxSlots {

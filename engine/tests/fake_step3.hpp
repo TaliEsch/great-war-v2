@@ -1264,7 +1264,7 @@ inline int invoke_tgwv2_graphics(FakeVm& vm, std::string_view name, const FakeVa
     for (int i = 0; i < nargs; ++i) {
         push_val(&vm, args[i]);
     }
-    return fake_lua_pcall(as_lua(&vm), nargs, static_cast<int>(nres), 0);
+    return fake_lua_pcall(as_lua(&vm), nargs, nres, 0);
 }
 
 struct GfxCapsExpect {
@@ -1321,6 +1321,30 @@ inline bool expect_gfx_set(FakeVm& vm, const FakeVal* arg, int nargs, bool want_
     return got.type == kLuaTBoolean && (got.bool_val != 0) == want_ok;
 }
 
+struct StaleWriteExpect {
+    std::string_view stale_json;
+    std::string_view must_contain_look;
+    std::string_view must_contain_other;
+};
+
+inline bool check_stale_settings_write_preserves(FakeVm& vm, const StaleWriteExpect& req) {
+    const FakeVal stale = make_str(req.stale_json);
+    if (!expect_tgwv2_bool(vm, "Settings_Write", &stale, LuaNResults::kOne, 1)) {
+        return false;
+    }
+    if (invoke_tgwv2(vm, "Settings_Read", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal saved = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (saved.type != kLuaTString) {
+        return false;
+    }
+    const std::string_view sv(saved.str.data(), saved.str_len);
+    return sv.find(req.must_contain_look) != std::string_view::npos &&
+           sv.find(req.must_contain_other) != std::string_view::npos;
+}
+
 inline bool check_gfx_look_boot1(FakeVm& vm) {
     if (!expect_gfx_caps(vm,
                          {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
@@ -1337,23 +1361,13 @@ inline bool check_gfx_look_boot1(FakeVm& vm) {
     if (!expect_gfx_set(vm, &neutral, 1, true) || !expect_gfx_look(vm, "neutral_daylight")) {
         return false;
     }
-    const FakeVal stale =
-        make_str(R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"warm"},"mods":{"m":1}})");
-    if (!expect_tgwv2_bool(vm, "Settings_Write", &stale, LuaNResults::kOne, 1)) {
-        return false;
-    }
-    if (invoke_tgwv2(vm, "Settings_Read", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
-        return false;
-    }
-    const FakeVal saved = read_slot(&vm, -1);
-    vm.top -= 1;
-    if (saved.type != kLuaTString) {
-        return false;
-    }
-    const std::string_view sv(saved.str.data(), saved.str_len);
-    return sv.find(R"("colour_look":"neutral_daylight")") != std::string_view::npos &&
-           sv.find(R"("do_not_show_dll_warning":true)") != std::string_view::npos &&
-           sv.find(R"("m":1)") != std::string_view::npos;
+    return check_stale_settings_write_preserves(
+        vm,
+        {
+            .stale_json = R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"warm"},"mods":{"m":1}})",
+            .must_contain_look = R"("colour_look":"neutral_daylight")",
+            .must_contain_other = R"("do_not_show_dll_warning":true)",
+        });
 }
 
 inline bool check_gfx_look_boot2(FakeVm& vm) {
@@ -1366,21 +1380,12 @@ inline bool check_gfx_look_boot2(FakeVm& vm) {
     if (!expect_gfx_set(vm, &warm, 1, true) || !expect_gfx_look(vm, "warm")) {
         return false;
     }
-    const FakeVal stale = make_str(R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"m":2}})");
-    if (!expect_tgwv2_bool(vm, "Settings_Write", &stale, LuaNResults::kOne, 1)) {
-        return false;
-    }
-    if (invoke_tgwv2(vm, "Settings_Read", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
-        return false;
-    }
-    const FakeVal saved = read_slot(&vm, -1);
-    vm.top -= 1;
-    if (saved.type != kLuaTString) {
-        return false;
-    }
-    const std::string_view sv(saved.str.data(), saved.str_len);
-    return sv.find(R"("colour_look":"warm")") != std::string_view::npos &&
-           sv.find(R"("m":2)") != std::string_view::npos;
+    return check_stale_settings_write_preserves(
+        vm, {
+                .stale_json = R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"m":2}})",
+                .must_contain_look = R"("colour_look":"warm")",
+                .must_contain_other = R"("m":2)",
+            });
 }
 
 inline bool check_gfx_look_disabled_case(FakeVm& vm, const GfxCapsExpect& caps) {

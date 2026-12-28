@@ -693,6 +693,10 @@ bool host_graphics_live_switch_allowed() {
     return host_state().graphics_live_switch_allowed.load(std::memory_order_acquire);
 }
 
+bool dx12_live_non_faulted(const GraphicsBridgeAtomicBlock& blk) {
+    return blk.dx12_active.load(std::memory_order_acquire) != 0U && blk.faulted.load(std::memory_order_acquire) == 0U;
+}
+
 bool host_set_colour_look(const char* mode, DWORD length) {
     if (mode == nullptr || length == 0UL) {
         return false;
@@ -706,15 +710,12 @@ bool host_set_colour_look(const char* mode, DWORD length) {
     const bool pre_ok = state.is_client_host && state.workshop_spec_ok && !state.workshop_dry_run &&
                         !state.graphics_crash_stopped &&
                         state.graphics_live_switch_allowed.load(std::memory_order_acquire) &&
-                        state.graphics_bridge.dx12_active.load(std::memory_order_acquire) != 0U &&
-                        state.graphics_bridge.faulted.load(std::memory_order_acquire) == 0U;
+                        dx12_live_non_faulted(state.graphics_bridge);
     bool ok = false;
-    if (pre_ok && write_colour_look(spec_store_dir(state.workshop_spec), look) == StoreErr::kOk) {
-        if (state.graphics_bridge.dx12_active.load(std::memory_order_acquire) != 0U &&
-            state.graphics_bridge.faulted.load(std::memory_order_acquire) == 0U) {
-            store_colour_look_to_bridge(state.graphics_bridge, look);
-            ok = true;
-        }
+    if (pre_ok && write_colour_look(spec_store_dir(state.workshop_spec), look) == StoreErr::kOk &&
+        dx12_live_non_faulted(state.graphics_bridge)) {
+        store_colour_look_to_bridge(state.graphics_bridge, look);
+        ok = true;
     }
     ReleaseSRWLockExclusive(&state.store_lock);
     return ok;
@@ -1254,6 +1255,12 @@ void arm_client_plugin_slot(const ClientArmContext& ctx, const ClientPluginDesc&
     invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = false}, rec, last_err);
 }
 
+bool can_enable_live_colour_look(const ClientArmContext& ctx) {
+    const bool host_live = ctx.args->client_host_layout->log_only == 0UL && ctx.state->workshop_spec_ok &&
+                           !ctx.state->workshop_dry_run && !ctx.graphics_disabled;
+    return host_live && graphics_spec_allows_live_look();
+}
+
 void seed_live_colour_look_from_store(HostState& state) {
     AcquireSRWLockExclusive(&state.store_lock);
     const ColourLook initial_look = read_colour_look_default_warm(spec_store_dir(state.workshop_spec));
@@ -1295,9 +1302,7 @@ void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec
         rec.reason = "module_missing";
         return;
     }
-    const bool host_live = ctx.args->client_host_layout->log_only == 0UL && ctx.state->workshop_spec_ok &&
-                           !ctx.state->workshop_dry_run && !ctx.graphics_disabled;
-    const bool can_live_look = host_live && graphics_spec_allows_live_look();
+    const bool can_live_look = can_enable_live_colour_look(ctx);
     invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = true}, rec, last_err);
     if (rec.armed == 1UL && can_live_look) {
         seed_live_colour_look_from_store(*ctx.state);

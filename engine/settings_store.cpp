@@ -426,15 +426,25 @@ StoreErr splice_inside_ui_object(std::string_view existing_json, const ObjectSca
     if (cl_scan.status == MemberFindStatus::kFound) {
         const std::size_t abs_start = ui_scan.val_start + cl_scan.val_start;
         const std::size_t abs_end = ui_scan.val_start + cl_scan.val_end;
-        return assemble_validated_json({sv_slice(existing_json, {.pos = 0U, .count = abs_start}), "\"", tok, "\"",
-                                        sv_slice(existing_json, {.pos = abs_end})},
-                                       out_buf);
+        const std::array<std::string_view, 5> parts{
+            sv_slice(existing_json, {.pos = 0U, .count = abs_start}),
+            "\"",
+            tok,
+            "\"",
+            sv_slice(existing_json, {.pos = abs_end}),
+        };
+        return assemble_validated_json(parts, out_buf);
     }
     const std::size_t insert_pos = ui_scan.val_start + cl_scan.close_brace_pos;
     const std::string_view prefix = cl_scan.empty_object ? R"("colour_look":")" : R"(,"colour_look":")";
-    return assemble_validated_json({sv_slice(existing_json, {.pos = 0U, .count = insert_pos}), prefix, tok, "\"",
-                                    sv_slice(existing_json, {.pos = insert_pos})},
-                                   out_buf);
+    const std::array<std::string_view, 5> parts{
+        sv_slice(existing_json, {.pos = 0U, .count = insert_pos}),
+        prefix,
+        tok,
+        "\"",
+        sv_slice(existing_json, {.pos = insert_pos}),
+    };
+    return assemble_validated_json(parts, out_buf);
 }
 
 StoreErr build_default_colour_look_json(ColourLook look, JsonBuffer& out_buf) {
@@ -630,6 +640,18 @@ StoreErr read_handle_bounded(HANDLE handle, JsonBuffer& out_buf) {
     }
     out_buf.len = got;
     return StoreErr::kOk;
+}
+
+template <typename Fn> StoreErr with_mod_settings_lock(std::wstring_view base_dir, const Fn& fn) {
+    StoreDirMutexGuard dir_guard{};
+    if (!dir_guard.acquire(base_dir)) {
+        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
+    }
+    ModSettingsScratch& scratch = mod_settings_scratch();
+    AcquireSRWLockExclusive(&scratch.lock);
+    const StoreErr res = fn(scratch);
+    ReleaseSRWLockExclusive(&scratch.lock);
+    return res;
 }
 
 } // namespace
@@ -897,10 +919,14 @@ StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look
         return splice_inside_ui_object(existing_json, ui_scan, look, out_buf);
     }
     const std::string_view prefix = ui_scan.empty_object ? R"("ui":{"colour_look":")" : R"(,"ui":{"colour_look":")";
-    return assemble_validated_json({sv_slice(existing_json, {.pos = 0U, .count = ui_scan.close_brace_pos}), prefix,
-                                    colour_look_token(look), R"("})",
-                                    sv_slice(existing_json, {.pos = ui_scan.close_brace_pos})},
-                                   out_buf);
+    const std::array<std::string_view, 5> parts{
+        sv_slice(existing_json, {.pos = 0U, .count = ui_scan.close_brace_pos}),
+        prefix,
+        colour_look_token(look),
+        R"("})",
+        sv_slice(existing_json, {.pos = ui_scan.close_brace_pos}),
+    };
+    return assemble_validated_json(parts, out_buf);
 }
 
 ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
@@ -918,23 +944,16 @@ ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
 }
 
 StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
-    StoreDirMutexGuard dir_guard{};
-    if (!dir_guard.acquire(base_dir)) {
-        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
-    }
-    ModSettingsScratch& scratch = mod_settings_scratch();
-    AcquireSRWLockExclusive(&scratch.lock);
-    StoreErr res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
-    if (res == StoreErr::kNotFound) {
-        res = build_default_colour_look_json(look, scratch.write_buf);
-    } else if (res == StoreErr::kOk) {
-        res = splice_colour_look_json(buf_view(scratch.read_buf), look, scratch.write_buf);
-    }
-    if (res == StoreErr::kOk) {
-        res = write_store_json(base_dir, StoreFile::kModSettings, buf_view(scratch.write_buf));
-    }
-    ReleaseSRWLockExclusive(&scratch.lock);
-    return res;
+    return with_mod_settings_lock(base_dir, [&](ModSettingsScratch& scratch) {
+        StoreErr res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+        if (res == StoreErr::kNotFound) {
+            res = build_default_colour_look_json(look, scratch.write_buf);
+        } else if (res == StoreErr::kOk) {
+            res = splice_colour_look_json(buf_view(scratch.read_buf), look, scratch.write_buf);
+        }
+        return res == StoreErr::kOk ? write_store_json(base_dir, StoreFile::kModSettings, buf_view(scratch.write_buf))
+                                    : res;
+    });
 }
 
 StoreErr write_mod_settings_preserving_colour_look(std::wstring_view base_dir, std::string_view incoming_json) {
@@ -944,32 +963,24 @@ StoreErr write_mod_settings_preserving_colour_look(std::wstring_view base_dir, s
     if (!is_valid_json_object(incoming_json)) {
         return StoreErr::kInvalidJson;
     }
-    StoreDirMutexGuard dir_guard{};
-    if (!dir_guard.acquire(base_dir)) {
-        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
-    }
-    ModSettingsScratch& scratch = mod_settings_scratch();
-    AcquireSRWLockExclusive(&scratch.lock);
-    StoreErr res = StoreErr::kOk;
-    std::string_view to_write = incoming_json;
-    const StoreErr read_res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
-    if (read_res != StoreErr::kOk && read_res != StoreErr::kNotFound) {
-        res = read_res;
-    } else if (read_res == StoreErr::kOk) {
-        const std::string_view disk_sv = buf_view(scratch.read_buf);
-        ColourLook disk_look = ColourLook::kWarm;
-        if (!is_valid_json_object(disk_sv)) {
-            res = StoreErr::kInvalidJson;
-        } else if (extract_colour_look_from_json(disk_sv, disk_look)) {
-            res = splice_colour_look_json(incoming_json, disk_look, scratch.write_buf);
-            to_write = buf_view(scratch.write_buf);
+    return with_mod_settings_lock(base_dir, [&](ModSettingsScratch& scratch) {
+        StoreErr res = StoreErr::kOk;
+        std::string_view to_write = incoming_json;
+        const StoreErr read_res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+        if (read_res != StoreErr::kOk && read_res != StoreErr::kNotFound) {
+            res = read_res;
+        } else if (read_res == StoreErr::kOk) {
+            const std::string_view disk_sv = buf_view(scratch.read_buf);
+            ColourLook disk_look = ColourLook::kWarm;
+            if (!is_valid_json_object(disk_sv)) {
+                res = StoreErr::kInvalidJson;
+            } else if (extract_colour_look_from_json(disk_sv, disk_look)) {
+                res = splice_colour_look_json(incoming_json, disk_look, scratch.write_buf);
+                to_write = buf_view(scratch.write_buf);
+            }
         }
-    }
-    if (res == StoreErr::kOk) {
-        res = write_store_json(base_dir, StoreFile::kModSettings, to_write);
-    }
-    ReleaseSRWLockExclusive(&scratch.lock);
-    return res;
+        return res == StoreErr::kOk ? write_store_json(base_dir, StoreFile::kModSettings, to_write) : res;
+    });
 }
 
 StoreErr append_loader_report(std::wstring_view base_dir, std::string_view line) {
@@ -1006,6 +1017,18 @@ StoreErr append_loader_report(std::wstring_view base_dir, std::string_view line)
     const bool wrote = write_all_flushed(h, std::string_view(rec.data(), n));
     const bool closed = CloseHandle(h) != 0;
     return (wrote && closed) ? StoreErr::kOk : StoreErr::kIoFailed;
+}
+
+template <typename Fn> StoreErr with_mod_settings_lock(std::wstring_view base_dir, const Fn& fn) {
+    StoreDirMutexGuard dir_guard{};
+    if (!dir_guard.acquire(base_dir)) {
+        return base_dir.empty() ? StoreErr::kNoBaseDir : StoreErr::kIoFailed;
+    }
+    ModSettingsScratch& scratch = mod_settings_scratch();
+    AcquireSRWLockExclusive(&scratch.lock);
+    const StoreErr res = fn(scratch);
+    ReleaseSRWLockExclusive(&scratch.lock);
+    return res;
 }
 
 } // namespace tgwv2
