@@ -129,23 +129,36 @@ local function test_scars_look_full_lifecycle()
     check(corpses == 6, 'stages 6 fallen soldiers (within 5-8 range)')
     check(live_trees == 3, 'stages 3 seasonal Attachment tree clusters')
 
-    -- Observers ignore V2_TEST_Scar_* and log stock artillery spells & kills.
-    check(type(c.signals.ServerObjectCreationEvent) == 'function', 'binds ServerObjectCreationEvent')
-    check(type(c.signals.ObjectKilled) == 'function', 'binds ObjectKilled')
+    -- Teardown hook registers as soon as the first deploy timer is tracked (even before t=+2s).
+    check(#c.cache_cbs == 1, 'registers cache teardown callback on first timer')
+    -- Combat observers wait until GAME_PHASE_TACTICAL_BATTLE so Deployment spawns cannot starve Q4.
+    check(c.signals.ServerObjectCreationEvent == nil, 'defers ServerObjectCreationEvent until battle')
+    check(c.signals.ObjectKilled == nil, 'defers ObjectKilled until battle')
+
+    -- Battle start binds combat observers and runs 100 -> 250 -> 450 chunked FPS tiers (450 + 19 = 469).
+    check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }) == 'phase_ok')
+    check(type(c.signals.ServerObjectCreationEvent) == 'function', 'binds ServerObjectCreationEvent at battle')
+    check(type(c.signals.ObjectKilled) == 'function', 'binds ObjectKilled at battle')
+
+    -- Observers ignore V2_TEST_Scar_*, cap repeated types (preventing infantry starvation), and log barrage spells.
     c.signals.ServerObjectCreationEvent({ Object = { kind = 'V2_TEST_Scar_Spell_Belt', x = 0, y = 0 } })
+    for _ = 1, 70 do
+        c.signals.ServerObjectCreationEvent({ Object = { kind = 'COMPANY_Infantry_Allied', x = 100, y = 200 } })
+    end
     c.signals.ServerObjectCreationEvent({
-        Object = { kind = 'Siege_Barrage_Artillery_Explosion_Spell_Object', x = 2800, y = 3400 },
+        Object = { kind = 'Artillery_Area_Barrage_Shell_Explosion_Spell_Object', x = 2800, y = 4400 },
     })
     c.signals.ObjectKilled({ Object = { kind = 'COMPANY_Infantry_German', x = 2600, y = 3200 } })
     check(not has_log(c.logs, 'V2_TEST_Scar_Spell_Belt'), 'filters self-spawned scar spells from sig log')
     check(
-        has_log(c.logs, 'SCARS LOOK sig event=created n=1 type=Siege_Barrage_Artillery_Explosion_Spell_Object'),
-        'logs stock artillery spell creation'
+        has_log(
+            c.logs,
+            'SCARS LOOK sig event=created n=3 type=Artillery_Area_Barrage_Shell_Explosion_Spell_Object'
+        ),
+        'logs stock artillery spell creation despite 70 repeated infantry spawns'
     )
-    check(has_log(c.logs, 'SCARS LOOK sig event=killed n=2 type=COMPANY_Infantry_German'), 'logs combat kills')
+    check(has_log(c.logs, 'SCARS LOOK sig event=killed n=4 type=COMPANY_Infantry_German'), 'logs combat kills')
 
-    -- Battle start runs 100 -> 250 -> 450 chunked FPS tiers (450 decals + 19 props = 469 total).
-    check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }) == 'phase_ok')
     drain_timers(c)
     check(has_log(c.logs, 'SCARS LOOK battle_begin decals_carried=18'))
     check(has_log(c.logs, 'SCARS LOOK tier_done target=100 total=100'))
@@ -154,11 +167,20 @@ local function test_scars_look_full_lifecycle()
     check(#c.spawns == 469, 'exact 450 cumulative decals + 19 scene props')
 
     -- Cache teardown stops all tracked timers cleanly.
-    check(#c.cache_cbs == 1, 'registers cache teardown callback')
     c.cache_cbs[1]()
     for i = 1, #c.timers do
         check(c.timers[i].stopped == true, 'cache teardown stops all timers')
     end
+end
+
+local function test_early_teardown_before_deploy_timer()
+    local c = make_env()
+    check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' }) == 'phase_ok')
+    check(#c.cache_cbs == 1, 'early teardown hook bound before deploy timer completes')
+    c.cache_cbs[1]()
+    check(c.timers[1].stopped == true, 'early teardown stops pending deploy timer')
+    drain_timers(c)
+    check(#c.spawns == 0, 'early teardown prevents late deploy scene spawns')
 end
 
 local function test_scars_look_negative_guards()
@@ -178,5 +200,6 @@ local function test_scars_look_negative_guards()
 end
 
 test_scars_look_full_lifecycle()
+test_early_teardown_before_deploy_timer()
 test_scars_look_negative_guards()
 print('test_scars_look_kit: PASS')

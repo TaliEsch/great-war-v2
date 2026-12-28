@@ -15,9 +15,10 @@ local DEPLOY_DELAY_S = 2.0
 local CHUNK_SIZE = 20
 local CHUNK_STEP_S = 0.25
 local MAX_SIG_LOGS = 64
+local MAX_SIG_PER_TYPE = 2
 
--- 18 silent SpellObject ground patches (stock ShadowBlobMtl, spaced >= 480 u apart) forming a
--- continuous churned shell belt and scorched wood edge centered near (2800, 3400).
+-- 18 silent SpellObject ground patches (stock ShadowBlobMtl, adjacent patch centers spaced ~380-650 u
+-- apart) forming a continuous churned shell belt and scorched wood edge centered near (2800, 3400).
 local SCENE_DECALS = {
     { kind = 'V2_TEST_Scar_Spell_Belt', x = 1800, y = 2650, a = 15 },
     { kind = 'V2_TEST_Scar_Spell_Belt', x = 2350, y = 2900, a = 72 },
@@ -82,7 +83,9 @@ local TIER_PLAN = {
 local deploy_done = false
 local battle_started = false
 local signals_bound = false
+local teardown_bound = false
 local sig_logged = 0
+local sig_type_counts = {}
 local total_decals = 0
 local planned_decals = 0
 local tier_grid_index = 0
@@ -107,11 +110,32 @@ local function in_bounds(x, y)
     return type(x) == 'number' and type(y) == 'number' and math.abs(x) <= CLEAR_X and math.abs(y) <= CLEAR_Y
 end
 
+local function stop_all_timers()
+    stopped = true
+    if type(Stop_Timer) == 'function' then
+        for i = 1, #active_timers do
+            pcall(Stop_Timer, active_timers[i])
+        end
+    end
+    active_timers = {}
+end
+
+local function ensure_teardown_hook()
+    if teardown_bound then
+        return
+    end
+    if type(V2Engine) == 'table' and type(V2Engine.On_Before_Cache_Tactical) == 'function' then
+        teardown_bound = true
+        pcall(V2Engine.On_Before_Cache_Tactical, stop_all_timers)
+    end
+end
+
 local function track_timer(delay_s, fn)
     if type(Create_Timer) ~= 'function' or type(Start_Timer) ~= 'function' then
         fail_stop('timer_api', 'Create_Timer/Start_Timer', 'missing')
         return nil
     end
+    ensure_teardown_hook()
     local t = Create_Timer()
     local fired = false
     active_timers[#active_timers + 1] = t
@@ -129,16 +153,6 @@ local function track_timer(delay_s, fn)
         end
     end)
     return t
-end
-
-local function stop_all_timers()
-    stopped = true
-    if type(Stop_Timer) == 'function' then
-        for i = 1, #active_timers do
-            pcall(Stop_Timer, active_timers[i])
-        end
-    end
-    active_timers = {}
 end
 
 local function check_context()
@@ -178,14 +192,21 @@ local function spawn_item(owner, kind, x, y, angle)
 end
 
 local function log_combat_signal(ev_name, data)
-    if sig_logged >= MAX_SIG_LOGS or type(data) ~= 'table' or not data.Object then
+    if not battle_started or sig_logged >= MAX_SIG_LOGS or type(data) ~= 'table' or not data.Object then
         return
     end
     local ok_t, kind = pcall(PGGame.Get_Object_Type_Name, data.Object)
     if not ok_t or type(kind) ~= 'string' or kind:sub(1, 13) == 'V2_TEST_Scar_' then
         return
     end
-    local x, y = Get_Object_X(data.Object), Get_Object_Y(data.Object)
+    local bucket = ev_name .. ':' .. kind
+    local seen = sig_type_counts[bucket] or 0
+    if seen >= MAX_SIG_PER_TYPE then
+        return
+    end
+    sig_type_counts[bucket] = seen + 1
+    local ok_x, x = pcall(Get_Object_X, data.Object)
+    local ok_y, y = pcall(Get_Object_Y, data.Object)
     sig_logged = sig_logged + 1
     emit(
         string.format(
@@ -193,26 +214,25 @@ local function log_combat_signal(ev_name, data)
             ev_name,
             sig_logged,
             kind,
-            tostring(x),
-            tostring(y)
+            ok_x and tostring(x) or 'err',
+            ok_y and tostring(y) or 'err'
         )
     )
 end
 
-local function bind_observers()
+local function bind_combat_observers()
     if signals_bound or type(Register_Global_Signal) ~= 'function' then
         return
     end
     signals_bound = true
+    sig_logged = 0
+    sig_type_counts = {}
     pcall(Register_Global_Signal, 'ServerObjectCreationEvent', function(data)
         log_combat_signal('created', data)
     end)
     pcall(Register_Global_Signal, 'ObjectKilled', function(data)
         log_combat_signal('killed', data)
     end)
-    if type(V2Engine) == 'table' and type(V2Engine.On_Before_Cache_Tactical) == 'function' then
-        pcall(V2Engine.On_Before_Cache_Tactical, stop_all_timers)
-    end
 end
 
 local function stage_deploy_scene()
@@ -248,11 +268,10 @@ local function stage_deploy_scene()
             #SCENE_PROPS
         )
     )
-    bind_observers()
 end
 
--- Deterministic southern open-field coordinates (y in [-9600..-3600], x in [-3000..+3600], 600 u
--- spacing with stagger) completely clear of the northern showcase scene and trenches.
+-- Deterministic southern open-field coordinates (y in [-9600..-3600], x in [-3000..+3600], 300 u
+-- grid spacing with 150 u row stagger) completely clear of the northern showcase scene and trenches.
 local function next_tier_point()
     local idx = tier_grid_index
     tier_grid_index = idx + 1
@@ -317,6 +336,7 @@ if type(stock_phase) == 'function' then
             track_timer(DEPLOY_DELAY_S, stage_deploy_scene)
         elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and not battle_started then
             battle_started = true
+            bind_combat_observers()
             schedule_fps_tiers()
         end
         return stock_phase(data, ...)

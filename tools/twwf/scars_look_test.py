@@ -64,11 +64,9 @@ def _surface_fx_xml():
     root = ET.Element("SurfaceEffects")
     for stock_name in STOCK_LASTING_FX:
         ev = ET.SubElement(root, "SurfaceFXEventClass", Name=stock_name, Modify="")
-        val = ET.SubElement(ET.SubElement(ET.SubElement(ev, "Settings"), "Entry"), "Value")
-        ET.SubElement(ev.find("Settings/Entry"), "Key").text = "DEFAULT"
-        # Keep Key before Value for readability and stock parity.
-        entry = ev.find("Settings/Entry")
-        entry[:] = [entry.find("Key"), val]
+        entry = ET.SubElement(ET.SubElement(ev, "Settings"), "Entry")
+        ET.SubElement(entry, "Key").text = "DEFAULT"
+        val = ET.SubElement(entry, "Value")
         ET.SubElement(ET.SubElement(val, "TerrainBlob"), "FadeoutTime").text = "0"
     for _, fx_name, mtl, intensity, size, var in SCAR_PATCH_SPECS:
         ev = ET.SubElement(root, "SurfaceFXEventClass", Name=fx_name)
@@ -88,7 +86,7 @@ def _surface_fx_xml():
 
 
 def _effects_xml():
-    root = ET.Element("Effects")
+    root = ET.Element("ObjectTypeList")
     for tag, fx_name, *_ in SCAR_PATCH_SPECS:
         eff_name = f"V2_TEST_Scar_{tag}_Effect"
         gen_name = f"V2_TEST_Scar_{tag}_Generator"
@@ -139,9 +137,6 @@ def _objects_xml():
         pos = ET.SubElement(obj, "PositionComponent")
         ET.SubElement(pos, "TrackPassability").text = "False"
         ET.SubElement(pos, "PlaceableByEditor").text = "False"
-        model = ET.SubElement(obj, "ModelComponent")
-        ET.SubElement(model, "AssetName").text = asset
-        ET.SubElement(model, "Scale").text = scale
         anim = ET.SubElement(obj, "ActorAnimationComponent")
         ET.SubElement(anim, "AssetName").text = asset
         ET.SubElement(anim, "Scale").text = scale
@@ -170,7 +165,7 @@ def payload(rev, bellicourt):
     mod_cfg = config.find("ModConfig")
     pkg.require(mod_cfg is not None)
     bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalSurfaceFXXMLFiles", Path(SURFACE_FX_XML).name)
-    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalEffectClassesXMLFiles", Path(EFFECTS_XML).name)
+    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(EFFECTS_XML).name)
     bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(OBJECTS_XML).name)
     files[pkg.CONFIG] = pkg.xml_bytes(config)
     bellicourt_grid_test.retarget_bellicourt_script(files, HELPER)

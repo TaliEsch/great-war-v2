@@ -101,7 +101,6 @@ LISTS = {
     "AdditionalObjectStateXMLFiles": "file:ObjectStates",
     "AdditionalMusicEventXMLFiles": "file:MusicEvents",
     "AdditionalSurfaceFXXMLFiles": "file:SurfaceEffects",
-    "AdditionalEffectClassesXMLFiles": "file:Effects",
 }
 # Unknown vocabulary is not implicitly a scalar. Extend alongside new features.
 STRUCTURE = {
@@ -241,7 +240,6 @@ STRUCTURE = {
     "TrackPassability",
     "TrackInBrush",
     "ActorAnimationComponent",
-    "ModelComponent",
     "EnvironmentAssetNames",
     "SelfDestructComponent",
     "Delay",

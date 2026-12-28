@@ -3793,13 +3793,10 @@ class SpecialistAudioTest(unittest.TestCase):
                 ["V2_TESTScarsSurfaceFX.xml"],
             )
             self.assertEqual(
-                [e.text for e in cfg.findall("ModConfig/AdditionalEffectClassesXMLFiles/Entry")],
-                ["V2_TESTScarsEffects.xml"],
-            )
-            self.assertEqual(
                 [e.text for e in cfg.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")],
-                ["V2_TESTScarsObjects.xml"],
+                ["V2_TESTScarsEffects.xml", "V2_TESTScarsObjects.xml"],
             )
+            self.assertIsNone(cfg.find("ModConfig/AdditionalEffectClassesXMLFiles"))
             self.assertEqual(
                 ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
                 r"lua\MapScripts\V2_TESTScarsLook.lua",
@@ -3808,9 +3805,11 @@ class SpecialistAudioTest(unittest.TestCase):
             self.assertEqual(meta.findtext("Name"), "V2_TEST scars-look")
             self.assertEqual(meta.findtext("VersionLow"), "1")
             self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
-            # Zero Decoration objects in the generated XMLs (prevents G4 crash).
+            self.assertEqual(ET.fromstring(files[scars_look_test.EFFECTS_XML]).tag, "ObjectTypeList")
+            # Zero Decoration objects or redundant ModelComponent in the generated XMLs.
             objs_root = ET.fromstring(files[scars_look_test.OBJECTS_XML])
             self.assertTrue(all(n.get("Classification") == "Attachment" for n in objs_root))
+            self.assertIsNone(objs_root.find(".//ModelComponent"))
             root = Path(tmp) / "V2"
             stage(root, files)
             game_data.check_xml(root, None)
