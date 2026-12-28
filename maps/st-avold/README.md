@@ -24,9 +24,13 @@ road. Use the inner corridor wood survey rather than the old opening masks.
 Lambert 93 origin 961298.469 E, 6888151.287 N. État-major `77e39fc2c770`,
 RGE ALTI `da042367047f`. Surveys 11 / 3: `577923ce10d0`, `dd7e5a62ff73`.
 Wood masks `9d6ab0b31e5e`, `b619393d4fa1`. Modern comparison `50a3a49bafbf`.
-Keep the bend in Rue de Puttlingen between the château road and the river.
-It carries through to the second field. Cutting it straight would move the
-approach off the crossing.
+
+Rue de Puttlingen curves into the château road at (−8040, 5220).
+The junction and the bend beyond it stay on the first field. The crossing
+at (−9800, 8020) carries over. In the next valley, follow R12 across the
+Nied into the riverside pocket and back out at (6560, 3980). This second
+bridge is behind the German line. The eastern reinforcement road must work
+even with the river closed all the way to the edge of the map.
 
 Survey elevations including the rim: 235.89–279.38 m on D0 and 235.89–345.84 m on D1.
 Use one vertical datum for both fields and leave at least ten game units
@@ -39,7 +43,7 @@ below the lowest point on either sheet.
 | Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
 |---|---:|---:|---:|---:|
 | D0 · The Créhange road | 24,077 | 5,832 | 140,680 / 148,193 | 6.84% / 2.17% |
-| D1 · The Nied at Faulquemont | 22,482 | 6,145 | 155,058 / 147,072 | 2.17% / 0.50% |
+| D1 · The Nied at Faulquemont | 22,482 | 6,145 | 155,058 / 147,327 | 2.17% / 0.50% |
 
 D0 → D1: the captured HQ moves from (3,380, 11,620) to (3,380, -10,780). Shared centrelines: 4 roads and 2 watercourses.
 

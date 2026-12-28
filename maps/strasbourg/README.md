@@ -22,6 +22,11 @@ Lambert 93 origin 1028777.614 E, 6840930.864 N. État-major `56876522024a`,
 RGE ALTI `7a570ad3cb26`. Surveys 11 / 3: `cf04d984f98e`, `1c6455e065ae`.
 Neither survey records a wood. Modern comparison `43ebae7b9a09`.
 
+On the second field the hill road turns away from the Mossig after the
+crossing at (4280, −20). Cross the outer bend at (10000, 3620), before
+the road reaches the edge strip. Keep both German side entrances on the
+north bank. The eastern one at (11120, 5190) is just ahead of flag Y.
+
 Survey elevations including the rim: 174.51–283.83 m on D0 and 166.30–310.30 m on D1.
 Use one vertical datum for both fields and leave at least ten game units
 below the lowest point on either sheet.
@@ -33,7 +38,7 @@ below the lowest point on either sheet.
 | Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
 |---|---:|---:|---:|---:|
 | D0 · The Balbronn vineyards | 24,923 | 7,062 | 160,976 / 160,271 | 0.00% / 0.00% |
-| D1 · The Scharrachberg | 22,482 | 6,334 | 160,895 / 159,537 | 0.00% / 0.00% |
+| D1 · The Scharrachberg | 22,482 | 6,334 | 160,895 / 159,763 | 0.00% / 0.00% |
 
 D0 → D1: the captured HQ moves from (3,380, 11,620) to (3,380, -10,780). Shared centrelines: 7 roads.
 
