@@ -25,6 +25,7 @@ struct ClientHostSpec {
     unsigned long enable_bridge = 0;
     unsigned long enable_held_ground = 0;
     unsigned long enable_scars = 0;
+    unsigned long enable_graphics = 0;
 };
 
 constexpr std::string_view sha256_view(const ClientHostSpec& spec) {
@@ -71,7 +72,14 @@ constexpr bool parse(std::string_view text, ClientHostSpec& out) {
                           detail::parse_flag(text, "enable_bridge", out.enable_bridge) &&
                           detail::parse_flag(text, "enable_held_ground", out.enable_held_ground) &&
                           detail::parse_flag(text, "enable_scars", out.enable_scars);
-    return ok_flags && text.empty();
+    if (!ok_flags) {
+        return false;
+    }
+    if (text.empty()) {
+        out.enable_graphics = 0UL;
+        return true;
+    }
+    return detail::parse_flag(text, "enable_graphics", out.enable_graphics) && text.empty();
 }
 
 } // namespace tgwv2::client_host_spec
