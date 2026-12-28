@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Open chalk country at Bergnicourt, without deep hedges. No play claim.
 11. 0 traced reaches. Dry downs. Do not add a watercourse.
+
+## Saved field · 28 December 2026
+
+`maps2-rethela`. [Six layer hashes](land.json). Mesh 15: 430,688 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.008513 units.
+The editor moved the bounds by up to 16 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `eeb571bcbce0ed114e28d81a150b0205d8df3c2b55e8f5fa0229f835371c1e23`.
+Raw saved SHARED SOB: `4d252012330a39c9007ed6e8ab939267859bc22246fe90eb2f43af92114c9f2b`.
