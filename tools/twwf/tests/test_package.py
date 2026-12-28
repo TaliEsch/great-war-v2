@@ -4188,6 +4188,55 @@ class UnitOmissionsTest(unittest.TestCase):
         for n in ("Allies", "American", "Australian", "Belgian", "Canadian", "French", "Indian")
     )
 
+    _GERMAN_GUN = "Turret_Mortar_Concrete_German"
+    _BRUSH = "Turret_Mortar_Concrete_German_Brush_Proxy"
+    _HEALTH = "DamageableComponent/MaxHealth/OverrideValue"
+
+    def test_concrete_mortar_matches_allies_without_changing_price_or_spur(self):
+        guns = (self._MORTARS_ALLIES[0], self._GERMAN_GUN, self._BRUSH)
+        # Variant inheritance precedes Modify: the brush starts with the German gun's original value.
+        health = dict.fromkeys(guns, "300")
+        health[guns[0]] = "600"
+        proto = package.WORK / "game/ModTools/src/xml/Objects/Prototype_Test"
+        if proto.is_dir():
+            for side, gun in zip(("Allies", "German"), guns[:2], strict=True):
+                spur = f"Trench_Spur_Mortar_Concrete_{side}"
+                records = {o.get("Name"): o for o in ET.parse(proto / f"{spur}.xml").findall("ObjectTypeClass")}
+                self.assertEqual(records[gun].findtext(self._HEALTH), health[gun])
+                self.assertEqual(records[spur].findtext(self._HEALTH), "2000")
+                self.assertEqual(records[spur].findtext("StructureConstructionComponent/InitialPrice"), "50")
+                if side == "German":
+                    self.assertEqual(records[self._BRUSH].get("Variant"), gun)
+                    self.assertIsNone(records[self._BRUSH].find(self._HEALTH))
+        root = ET.fromstring(stock_fixes.unit_omissions_xml())
+        for obj in root:
+            name = obj.get("Name")
+            self.assertFalse(name.startswith("Trench_Spur_Mortar"))
+            if name in guns:
+                allowed = {"SelectComponent"}
+                if name != guns[0]:
+                    allowed.add("DamageableComponent")
+                    health[name] = obj.findtext(self._HEALTH)
+                self.assertCountEqual([c.tag for c in obj], allowed)
+        self.assertEqual(health, dict.fromkeys(guns, "600"))
+
+    def test_health_is_not_a_general_unit_override(self):
+        for fault in ("other", "price", "duplicate", "value", "attribute"):
+            root = ET.fromstring(stock_fixes.unit_omissions_xml())
+            gun = root.find(f"ObjectTypeClass[@Name='{self._GERMAN_GUN}']")
+            if fault == "other":
+                gun.set("Name", self._MORTARS_ALLIES[0])
+            elif fault == "price":
+                ET.SubElement(gun.find("DamageableComponent"), "InitialPrice").text = "0"
+            elif fault == "duplicate":
+                gun.append(gun.find("DamageableComponent"))
+            elif fault == "value":
+                gun.find(self._HEALTH).text = "601"
+            else:
+                gun.find(self._HEALTH).set("append", "")
+            with self.subTest(fault=fault), self.assertRaises(ValueError):
+                list(game_data.references(gun, "omissions"))
+
     @staticmethod
     def _arc_keys(arcs: ET.Element | None) -> list[tuple[str, str]]:
         if arcs is None:
@@ -4207,7 +4256,10 @@ class UnitOmissionsTest(unittest.TestCase):
         objs = {n.attrib["Name"]: n for n in root.findall("ObjectTypeClass")}
         for node in objs.values():
             self.assertEqual(node.attrib.get("Modify"), "")
-            self.assertIsNone(node.find("DamageableComponent"))
+            if node.get("Name") in (self._GERMAN_GUN, self._BRUSH):
+                self.assertEqual(node.findtext(self._HEALTH), "600")
+            else:
+                self.assertIsNone(node.find("DamageableComponent"))
         mortar_want = [
             ("AbilityType", "Mortar_Concrete_Attack_Ability"),
             ("AbilityType", "Mortar_Min_Range_Dummy_Attack_Ability"),

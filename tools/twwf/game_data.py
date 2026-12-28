@@ -686,6 +686,23 @@ def attributes(node, path, parent):
         raise ValueError(f"{path}: unsupported {key}={node.get(key)} on {node.tag}")
 
 
+def _mortar_health(node, path):
+    """Only the German concrete gun and its inherited brush may override health."""
+    require(
+        node.tag == OBJECT
+        and node.get("Modify") == ""
+        and node.get("Name") in {"Turret_Mortar_Concrete_German", "Turret_Mortar_Concrete_German_Brush_Proxy"}
+        and len(node.findall("DamageableComponent")) == 1,
+        f"{path}: unexpected DamageableComponent",
+    )
+    part = node.find("DamageableComponent")
+    for tag in ("MaxHealth", "OverrideValue"):
+        require(not part.attrib and not (part.text or "").strip() and len(part) == 1, f"{path}: expected only {tag}")
+        part = part[0]
+        require(part.tag == tag and not (part.tail or "").strip(), f"{path}: invalid {tag}")
+    require(not part.attrib and not len(part) and part.text == "600", f"{path}: expected 600 health")
+
+
 def references(node, path, parent=None):
     """Walk only the supported dialect; reject unknown attributes and empty references."""
     yield from attributes(node, path, parent)
@@ -703,6 +720,9 @@ def references(node, path, parent=None):
             name = child.get("Name")
             require(name.strip() and name.casefold() not in entries, f"{path}: duplicate or empty {tag} {name}")
             entries.add(name.casefold())
+        if tag == "DamageableComponent":
+            _mortar_health(node, path)
+            continue
         if node.tag in LISTS:
             require(tag.lower() == "entry", f"{path}: expected Entry in {node.tag}: {tag}")
             kind = LISTS[node.tag]
