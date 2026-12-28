@@ -17,6 +17,7 @@ local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
 local SitingData, SitingRule, SitingAdapter
 local UnitTraitsData, UnitTraits
+local OTTUnitTraitsData, OTTUnitTraits
 local CheatsBridge
 local deps_ok = stock_ok
 
@@ -81,6 +82,27 @@ local function load_personas_modules()
     end
 end
 
+local function load_ott_unit_traits_module()
+    OTTUnitTraitsData = load_optional_dep(function()
+        return require('V2.Mechanics.ott_unit_traitsData')
+    end)
+    OTTUnitTraits = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_OTTUnitTraits')
+    end)
+    if
+        OTTUnitTraitsData
+        and OTTUnitTraits
+        and type(OTTUnitTraits.set_config) == 'function'
+        and type(OTTUnitTraits.register_if_active) == 'function'
+        and type(UnitTraits.register_startup_hook) == 'function'
+    then
+        OTTUnitTraits.set_config(OTTUnitTraitsData)
+        UnitTraits.register_startup_hook(OTTUnitTraits.register_if_active)
+    else
+        OTTUnitTraitsData, OTTUnitTraits = nil, nil
+    end
+end
+
 local function load_unit_traits_modules()
     UnitTraitsData = load_optional_dep(function()
         return require('V2.Mechanics.unit_traitsData')
@@ -96,6 +118,7 @@ local function load_unit_traits_modules()
         if AttackAdapter and type(AttackAdapter.set_unit_traits) == 'function' then
             AttackAdapter.set_unit_traits(UnitTraits)
         end
+        load_ott_unit_traits_module()
     else
         UnitTraitsData, UnitTraits = nil, nil
     end
@@ -330,6 +353,8 @@ end
 
 init_fresh_state()
 
+local sync_unit_traits_runtime
+
 ---Ensure Save/Load-persisted plain `V2_BestAI_State` is hydrated and validated via `Store.start`.
 ---@return table
 local function ensure_state()
@@ -354,6 +379,9 @@ local function ensure_state()
             s.root = Store.start(HOST.runtime, 0, nil, false)
             HOST.hydrated_root = s.root
             s.attack_fallback = true
+        end
+        if not s.disabled and sync_unit_traits_runtime ~= nil then
+            sync_unit_traits_runtime()
         end
     end
     return s
@@ -701,7 +729,7 @@ local function reset_trait_cache()
     end
 end
 
-local function sync_unit_traits_runtime()
+sync_unit_traits_runtime = function()
     if HOST.UnitTraits == nil then
         return
     end
