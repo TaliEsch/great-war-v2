@@ -17,13 +17,17 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.30 candidate has 66 fixed battlefields in 24 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Tali judges the [summer lighting comparison](docs/tests/graphics-dx12.md) separately. Keep both looks out of the campaign build.
+**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. The menu switch and saved choice still need a game test. Neither look belongs in the next campaign test.
 
 **Next campaign evidence:** Play an Allied defence through the return to campaign. Check the defensive heading and match German rifle damage to the French company under fire. Account for new works against actual Supply spent. After End Turn compare the next-star date on a damaged region with the fresh campaign report. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28 Dec UTC
 
 [24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
+
+28 Dec · **[Trench shock](docs/tests/trench-shock.md#p246a--ridgeline-28-december), P246a · private skirmish.** One British Raider company cost 20 Supply. The Coordinator and Flags matched 22 direct morale hits to the Bavarians at B. The return hits did no direct morale damage. Losses cost the Bavarians more morale than the Raiders did directly. No claim that the change caused the surrender.
+
+28 Dec · **[Next star](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december), offline fix.** In May, Verdun showed no date on either side of the battle. The panel now waits for the stars to have a size and can repeat one unanswered request on first selection. It still needs a fresh campaign report. Check a damaged region after End Turn, not by reopening the same battle.
 
 28 Dec · **[River and Fields](docs/tests/graphics-dx12.md), P243c · stock, Neutral daylight, Warm, stock.** The Coordinator matched four originals (08, 11, 14, 17) to consecutive 15-second phases on the same summer view. The road and curving tracks gained detail. Neutral removed much of the amber and Warm kept it. Gemini checked a second frame in each phase (09, 12, 15, 18). The grass in Neutral looked cooler, not yellow-green. The solid part of the HUD stayed unchanged. Both used two shader swaps and 16× filtering. Only Neutral applied daylight white balance. DirectX 12, GTX 1660 SUPER, 1280×720 full screen, six Ultra High settings, FSR 1.0 off. Both copies returned to stock. All 358 display fields matched. No settings control, performance or release claim.
 
