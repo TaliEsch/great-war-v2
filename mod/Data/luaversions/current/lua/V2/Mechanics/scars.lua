@@ -744,7 +744,7 @@ local function valid_grid_header(grid, data)
 end
 
 ---@param grid ScarGrid
----@param frame ScarFrame
+---@param frame ScarFrameSpec
 ---@param data ScarsData
 ---@return table?
 ---@return string?
