@@ -15,17 +15,27 @@ struct EmbeddedDxbc {
 };
 
 #ifdef TGWV2_EMBEDDED_SHADERS_HEADER
-inline constexpr EmbeddedDxbc kEmbeddedToneMapPs{
-    .data = tgwv2::shaders::kTonemapPsDxbc.data(),
-    .size = tgwv2::shaders::kTonemapPsDxbc.size(),
+inline constexpr EmbeddedDxbc kEmbeddedToneMapCPs{
+    .data = tgwv2::shaders::kTonemapCPsDxbc.data(),
+    .size = tgwv2::shaders::kTonemapCPsDxbc.size(),
 };
-inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaPs{
-    .data = tgwv2::shaders::kTempchromalumaPsDxbc.data(),
-    .size = tgwv2::shaders::kTempchromalumaPsDxbc.size(),
+inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaCPs{
+    .data = tgwv2::shaders::kTempchromalumaCPsDxbc.data(),
+    .size = tgwv2::shaders::kTempchromalumaCPsDxbc.size(),
+};
+inline constexpr EmbeddedDxbc kEmbeddedToneMapBPs{
+    .data = tgwv2::shaders::kTonemapBPsDxbc.data(),
+    .size = tgwv2::shaders::kTonemapBPsDxbc.size(),
+};
+inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaBPs{
+    .data = tgwv2::shaders::kTempchromalumaBPsDxbc.data(),
+    .size = tgwv2::shaders::kTempchromalumaBPsDxbc.size(),
 };
 #else
-inline constexpr EmbeddedDxbc kEmbeddedToneMapPs{};
-inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaPs{};
+inline constexpr EmbeddedDxbc kEmbeddedToneMapCPs{};
+inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaCPs{};
+inline constexpr EmbeddedDxbc kEmbeddedToneMapBPs{};
+inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaBPs{};
 #endif
 
 } // namespace tgwv2::gfx
