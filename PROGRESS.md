@@ -156,7 +156,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Private checks still needed:** check [marks from ordinary shell fire](docs/tests/scars-look.md) on a stock late-war field, without a scripted scene. A stock skirmish cannot verify persistence or campaign AI.
 
-**Next campaign evidence:** On a normal campaign return to custom ground, read the full role, region and battlefield beside the four-company limit. Match Supply and works to actual orders. Do not repeat the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** Read **Attacking/Defending Region: Battlefield** beside the four-company limit on a normal return. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the star return date if available. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
