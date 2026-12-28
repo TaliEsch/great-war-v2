@@ -20,9 +20,11 @@ before Begin, interpolate between phases or choose a different scenario.
 
 1. Seal `python3 -B -m tools.finish --TEST rain-showers` on the reviewed squash. Only after
    clearance, verify **V2_TEST rain-showers** alone and its Loaded state on the disposable copy.
-2. Choose Spring in an ordinary local stock skirmish. Show the selected season and field.
-   The stock tactical script requests rain and summer ground at `map_weather_index=0`.
-   It does not identify the native scenario by name.
+2. Choose Spring on River and Fields, Late War, in a local stock skirmish. Show the lobby.
+   In build 17044257 the field inherits the same weather script as the earlier war version.
+   Running its `Check_Weather` with the [lobby controls](../../tools/lua/lobby.lua) gave rain and
+   summer ground on all 16 Spring cases (`map_weather_index=0`) out of 64 cases. The script sets
+   the rain penalties for both sides but does not identify the native scenario by name.
 3. At normal speed, keep one readable view over dark ground through a wet spell, a lull and a
    second shower. Record clock times and separate original pictures. Look for streaks against the
    same background, not fog, shadows or the rain icon. Stop after four minutes of observation.
@@ -33,5 +35,7 @@ before Begin, interpolate between phases or choose a different scenario.
 
 Check that the archive loaded without XML errors. Require visible rain, a clear lull and renewed
 rain, with no observed flash. If precipitation is indistinct or stays steady, leave the result open.
+Even a clear sequence shows only what the player saw. Unchanged `Rain_Random` can also produce
+showers. Without a separate record of which scenario ran, do not credit the override for the change.
 A pause in the rain is not proof that aircraft can fly again. Seasonal penalties still come from
 the battle script. Snow and clear scenarios are checked offline, not by a second launch.
