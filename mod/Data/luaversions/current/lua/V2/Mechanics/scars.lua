@@ -928,6 +928,27 @@ function scars.open_book(saved, data, on_drop)
     return book
 end
 
+---Return the last closing ScarGrid for the actual (region, depth), ignoring battle_count.
+---Returns nil (clean stock ground fallback) when absent or unreadable.
+---@param book? ScarBook
+---@param region integer
+---@param depth integer
+---@return ScarGrid?
+function scars.resolve_field(book, region, depth)
+    if type(book) ~= 'table' or type(book.fields) ~= 'table' then
+        return nil
+    end
+    if not is_finite(region) or not is_finite(depth) then
+        return nil
+    end
+    local r_id, d_id = math.floor(region), math.floor(depth)
+    local grid = book.fields[scars.address(r_id, d_id)]
+    if type(grid) ~= 'table' or grid.region ~= r_id or grid.depth ~= d_id then
+        return nil
+    end
+    return grid
+end
+
 ---Serialize a ScarBook into a V2/Util.copy-safe plain table of <=120 B chunk arrays (omitting empty grids).
 ---@param book ScarBook
 ---@param data ScarsData
@@ -1040,10 +1061,29 @@ local function crater_material(season, data)
     return data.materials.crater
 end
 
+local CARDINAL = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+
+local function has_clean_neighbor(grid, c, r)
+    for i = 1, 4 do
+        local nc = c + CARDINAL[i][1]
+        local nr = r + CARDINAL[i][2]
+        if nc < 0 or nc >= grid.cols or nr < 0 or nr >= grid.rows then
+            return true
+        end
+        local nb = grid.cells[cell_key(nc, nr)]
+        if not nb or math.max(0, nb.shell - grid.baked_baseline) <= 0 then
+            return true
+        end
+    end
+    return false
+end
+
 local function plan_ground_and_woods(plan, grid, item, rng, budget, season, data, forbidden)
     local c, r, cell = item.c, item.r, item.cell
     local eff_shell = math.max(0, cell.shell - grid.baked_baseline)
-    if eff_shell > 0 then
+    -- Approved Picture 1 look: churned late-war patches in fought core cells (eff_shell >= 2),
+    -- single shell holes only at outer edges (light fringe eff_shell == 1 or bordering clean ground).
+    if eff_shell >= 2 then
         local sz = eff_shell >= 4 and 920 or 740
         append_clear(
             plan.patches,
@@ -1059,7 +1099,7 @@ local function plan_ground_and_woods(plan, grid, item, rng, budget, season, data
             sz
         )
     end
-    if eff_shell >= 2 then
+    if eff_shell == 1 or (eff_shell >= 2 and has_clean_neighbor(grid, c, r)) then
         append_clear(
             plan.craters,
             budget.max_craters,
@@ -1071,7 +1111,7 @@ local function plan_ground_and_woods(plan, grid, item, rng, budget, season, data
             data,
             forbidden,
             crater_material(season, data),
-            340
+            320
         )
     end
     if cell.wood > 0 then
@@ -1123,6 +1163,8 @@ local function plan_dead_and_debris(plan, grid, item, rng, budget, data, opts)
 end
 
 ---Deterministically build budget-capped, forbidden-ground-clean placements for a ScarGrid.
+---Emits approved ground patches, edge shell holes, and woods by default; fallen/wrecks/crosses
+---remain gated off until opts.include_props == true (held pending separate owner picture approval).
 ---@param grid ScarGrid
 ---@param data ScarsData
 ---@param opts? table
@@ -1138,7 +1180,9 @@ function scars.plan_placements(grid, data, opts)
         local item = items[i]
         local rng = make_rng(seed, grid.region, item.c, grid.world_row_offset + item.r)
         plan_ground_and_woods(plan, grid, item, rng, budget, season, data, cfg.forbidden)
-        plan_dead_and_debris(plan, grid, item, rng, budget, data, cfg)
+        if cfg.include_props == true then
+            plan_dead_and_debris(plan, grid, item, rng, budget, data, cfg)
+        end
     end
     return plan
 end

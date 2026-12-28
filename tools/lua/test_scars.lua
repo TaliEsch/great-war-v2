@@ -188,6 +188,18 @@ local function test_chunked_save_strict_decode_and_fault_isolation()
     check(dropped['19:1'] == 'bad_checksum', 'reports bad_checksum on dropped field')
     check(assert(scars.encode_grid(book.fields['32:2'], data)) == flat, 'chunk roundtrip byte-exact')
 
+    -- Battle-count-agnostic last-closing-record lookup by actual (region, depth), with clean nil fallback.
+    check(
+        scars.resolve_field(book, 32, 2) == book.fields['32:2'],
+        'resolves last closing record by region/depth'
+    )
+    check(scars.resolve_field(book, 19, 1) == nil, 'dropped field falls back cleanly to nil')
+    check(scars.resolve_field(nil, 32, 2) == nil, 'nil book falls back cleanly to nil')
+    local high_count = scars.copy_grid(book.fields['32:2'])
+    high_count.battles = 99
+    local high_book = { version = 1, fields = { ['32:2'] = high_count } }
+    check(scars.resolve_field(high_book, 32, 2) == high_count, 'never refuses return over battle_count')
+
     -- Strict decode rejects signed hex and out-of-range headers even with valid checksums,
     -- and open_book enforces max_fields deterministically in sorted order with on_drop notification.
     local bad_hex = flat:sub(1, -17) .. '-1000001' .. flat:sub(-9)
@@ -203,6 +215,48 @@ local function test_chunked_save_strict_decode_and_fault_isolation()
     check(cap_drops['32:2'] == 'cap_exceeded', 'notifies on_drop on cap overflow')
 end
 
+local function test_picture1_ground_and_woods_default()
+    -- Picture 1 distribution rule: 3x3 fought core gets churned patches in all 9 cells, while
+    -- single shell holes appear ONLY on the 8 outer edge cells (never the interior center cell)
+    -- plus any eff_shell == 1 fringe cell. Default plan_placements emits ground + woods ONLY.
+    local p1 = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
+    local p1_impacts, p1_deaths = {}, {}
+    for x = -1600, 1600, 1600 do
+        for y = -1600, 1600, 1600 do
+            p1_impacts[#p1_impacts + 1] = { x = x, y = y, weight = 14, in_wood = true }
+            p1_deaths[#p1_deaths + 1] = { x = x, y = y, count = 6, side = 'F1' }
+        end
+    end
+    p1_impacts[#p1_impacts + 1] = { x = 6400, y = 0, weight = 1, in_wood = false }
+    p1 = scars.record_battle(p1, p1_impacts, p1_deaths, data, { month = 6 })
+    local center_c, center_r = scars.world_to_cell(p1, 0, 0, data)
+    local fringe_c, fringe_r = scars.world_to_cell(p1, 6400, 0, data)
+    local p1_default = scars.plan_placements(p1, data, { campaign_seed = 19, profile = 'normal' })
+    check(#p1_default.patches == 9, 'churned patches cover all 9 core fought cells only')
+    check(#p1_default.craters == 9, 'single shell holes on 8 outer edge cells + 1 fringe cell only')
+    check(#p1_default.woods == 9, 'woods planned for all 9 shelled wood cells')
+    check(
+        #p1_default.remains == 0
+            and #p1_default.graves == 0
+            and #p1_default.debris == 0
+            and #p1_default.wrecks == 0,
+        'unapproved fallen/wrecks/crosses gated off by default'
+    )
+    local saw_fringe_crater = false
+    for i = 1, #p1_default.craters do
+        local cr = p1_default.craters[i]
+        check(not (cr.c == center_c and cr.r == center_r), 'no single crater in interior core cell')
+        if cr.c == fringe_c and cr.r == fringe_r then
+            saw_fringe_crater = true
+        end
+    end
+    check(saw_fringe_crater, 'light fringe cell receives single shell hole only')
+    for i = 1, #p1_default.patches do
+        local pt = p1_default.patches[i]
+        check(not (pt.c == fringe_c and pt.r == fringe_r), 'light fringe cell gets no churned patch')
+    end
+end
+
 local function test_placement_rear_graves_and_fifo_ring()
     local g = assert(scars.new_grid(32, 2, 'standard', data, { era = 1916 }))
     local impacts, deaths = {}, {}
@@ -214,13 +268,14 @@ local function test_placement_rear_graves_and_fifo_ring()
     end
     g = scars.record_battle(g, impacts, deaths, data, { month = 6 })
 
-    -- Quiet month 3 on a standing front (front_passed == false): rear/own-trench cells get graves
-    -- while no man's land cells still show remains (never graves in standing no man's land).
+    -- Quiet month 3 on a standing front (front_passed == false) with include_props opt-in:
+    -- rear/own-trench cells get graves while no man's land cells still show remains.
     local g_q3 = scars.age_grid(g, 3, 'Winter', data)
     local p_q3 = scars.plan_placements(g_q3, data, {
         campaign_seed = 77,
         profile = 'normal',
         season = 'Winter',
+        include_props = true,
         is_rear_cell = function(_, r)
             return r <= 2
         end,
@@ -237,6 +292,7 @@ local function test_placement_rear_graves_and_fifo_ring()
         campaign_seed = 77,
         profile = 'normal',
         season = 'Winter',
+        include_props = true,
         forbidden = { { x = 0, y = 0, r = 2000 } },
     })
     check(#p_stand.graves == 0 and #p_stand.remains == 0, 'zero graves or remains in quiet standing NML')
@@ -249,10 +305,18 @@ local function test_placement_rear_graves_and_fifo_ring()
         check(pt.material == data.materials.mud, 'winter selects stock mud crater material')
     end
 
-    -- Once front_passed == true, quiet graves appear cleanly up to weak budget and stay deterministic.
+    -- Once front_passed == true (include_props opt-in), quiet graves appear up to weak budget.
     g_aged.front_passed = true
-    local p_passed = scars.plan_placements(g_aged, data, { campaign_seed = 77, profile = 'weak' })
-    local p_repeat = scars.plan_placements(g_aged, data, { campaign_seed = 77, profile = 'weak' })
+    local p_passed = scars.plan_placements(g_aged, data, {
+        campaign_seed = 77,
+        profile = 'weak',
+        include_props = true,
+    })
+    local p_repeat = scars.plan_placements(g_aged, data, {
+        campaign_seed = 77,
+        profile = 'weak',
+        include_props = true,
+    })
     check(#p_passed.graves > 0 and #p_passed.graves <= data.budgets.weak.max_graves, 'front_passed graves')
     check(#p_passed.patches <= data.budgets.weak.max_patches, 'weak budget enforced')
     check(
@@ -353,6 +417,7 @@ test_pack_unpack_and_keys()
 test_record_age_monthly_equivalence_and_years()
 test_signed_shifts_non_doubling_and_guards()
 test_chunked_save_strict_decode_and_fault_isolation()
+test_picture1_ground_and_woods_default()
 test_placement_rear_graves_and_fifo_ring()
 test_v2_core_and_store_lifecycle()
 print('test_scars: PASS')
