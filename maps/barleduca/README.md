@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: High road across the hollow between limestone spurs. No play claim.
 11. 1 traced reaches. The Belrain brook is passable.
+
+## Saved field · 28 December 2026
+
+`maps2-barleduca`. [Six layer hashes](land.json). Mesh 15: 477,714 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009146 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `4cd97fb83e29ee761190a2a78b920d8bdb6f48ae7474416a22333a04be82b819`.
+Raw saved SHARED SOB: `f32579a4711a8fdf81462d526b11b077a986620986f977ee9c2a19aef36ec1e7`.

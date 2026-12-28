@@ -1595,12 +1595,15 @@ def run_client_host_self_test(pe: PEImage, ch_text: str, expected_log_only: int 
     errs: list[str] = []
     base_lines = [ln for ln in ch_text.splitlines() if not ln.startswith("enable_graphics=")]
     base = "\n".join(base_lines) + "\n"
-    if not verify_client_host_spec(pe, base + "enable_graphics=2\n", expected_log_only).errors:
+    rep_flag = verify_client_host_spec(pe, base + "enable_graphics=2\n", expected_log_only)
+    if "client_host.enable_graphics:flag_invalid" not in rep_flag.errors:
         errs.append("self_test:client_host_bad_enable_graphics_accepted")
-    if not verify_client_host_spec(pe, base + "unexpected_key=0\n", expected_log_only).errors:
+    rep_unknown = verify_client_host_spec(pe, base + "unexpected_key=0\n", expected_log_only)
+    if "client_host:key_order_or_set_mismatch" not in rep_unknown.errors:
         errs.append("self_test:client_host_unknown_trailing_key_accepted")
     reordered = "\n".join([*base_lines[:-1], "enable_graphics=0", base_lines[-1]]) + "\n"
-    if not verify_client_host_spec(pe, reordered, expected_log_only).errors:
+    rep_order = verify_client_host_spec(pe, reordered, expected_log_only)
+    if "client_host:key_order_or_set_mismatch" not in rep_order.errors:
         errs.append("self_test:client_host_out_of_order_enable_graphics_accepted")
     return errs
 
