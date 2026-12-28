@@ -433,7 +433,9 @@ EXTERNAL = {
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
-    "SurfaceFXEventClass": "SURFACEFX_GENERIC_ARTILLERY_HIT_MD SURFACEFX_ROLLING_BARRAGE_HIT",
+    "SurfaceFXEventClass": "SURFACEFX_Alt_Generic_Artillrey SURFACEFX_Alt_Muddy_Artillery "
+    "SURFACEFX_Artillrey_Suppressed SURFACEFX_Artillrey_Suppressed_Muddy "
+    "SURFACEFX_GENERIC_ARTILLERY_HIT_MD SURFACEFX_ROLLING_BARRAGE_HIT",
     "ShadowBlobMtl": "Shadowblob_Strategic_Map_Frontline_Craters Shadowblob_Bump_Crater_01 "
     "Shadowblob_Bump_Crater_Mud_00 Shadowblob_Generic_Scortch_Mark Shadowblob_Bump_Test",
     STATE: "Insignificant Structure DamageInvulnerable NotTargetable AirPatrolCompany Veteran",

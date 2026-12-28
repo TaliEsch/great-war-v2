@@ -21,6 +21,10 @@ EXPECTED_FILES = tuple(
 
 # Stock barrage overrides (Q1: lasting in-battle marks) + 4 silent stock-material patches (Q2/Q3).
 STOCK_LASTING_FX = (
+    "SURFACEFX_Alt_Generic_Artillrey",
+    "SURFACEFX_Alt_Muddy_Artillery",
+    "SURFACEFX_Artillrey_Suppressed",
+    "SURFACEFX_Artillrey_Suppressed_Muddy",
     "SURFACEFX_GENERIC_ARTILLERY_HIT_MD",
     "SURFACEFX_ROLLING_BARRAGE_HIT",
 )
