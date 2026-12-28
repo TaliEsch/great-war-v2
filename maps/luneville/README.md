@@ -14,7 +14,7 @@ Heights in metres NGF from IGN RGE ALTI, not engine Z. The valley readings are p
 
 Use [the field recipe](../production.md#surveyed-french-valleys) with the corridor geography index, the reviewed south-first masks by map ID, and the preceding `clean/` as parent on each advance. No stock predecessor. The 838×683 river-country style is compatible with `FAR_20X25_MAP_05_1916` for appearance only.
 
-Use one scale on all three fields: `Z = 5.8 × metres NGF − 1375.375` before grading. The fifth percentile of the opening ground is about Z 80. Keep that datum through both advances. Use the lighter river-country scatter (800 small pits on the first field, 650 on new ground, four large pits and four medium pockets). The offline layouts leave room for a paid Basic on each bank with the reserve lanes clear. Check the crossing approaches and the final starts again on the editor saves.
+Use one scale on all three fields: `Z = 5.8 × metres NGF − 1375.375` before grading. The fifth percentile of the opening ground is about Z 80. Keep that datum through both advances. Use the lighter river-country scatter (800 small pits on the first field, 650 on new ground, four large pits and four medium pockets). Check the paid starts, reserve lanes and crossings on the finished ground and again after an editor save.
 
 | Layout | Explicit `--places` | Closest HQ–flag (units) | Buildable ratio |
 |---|---|---:|---:|
@@ -22,7 +22,11 @@ Use one scale on all three fields: `Z = 5.8 × metres NGF − 1375.375` before g
 | [D1](luneville-d1.json) | [Emberménil and Mont Laval](d1-places.json) | N–X 6,251 | 1.000 |
 | [D2](luneville-d2.json) | [Laneuveville outskirts](d2-places.json) | S–A 6,658 | 1.024 |
 
-Each `firing_banks` pair is the centre of a horizontal Basic in that flag’s sector, not the flag position. Reserve ±46 columns and ±22 rows inclusive, both halves together. All 12 paper rectangles are free of dense and open trees; the closest wet bed is seven cells away. Recheck after scenery placement. The place anchors are search origins, never instructions to move a bank or grade the land.
+`firing_banks` are horizontal Basic centres in sector order: A, B south (F2); X, Y north (F1). Measure obstacle gaps from the nearest point of the 1,920-unit connector, not its centre. The [paid-start rule](../../tools/maps/mapformat/defence.py) requires 1,350 units to every flag, 2,700 to commands and 1,200 to entrances. Its footprint is 69 × 21 cells, including both ends.
+
+`woodland_clearings` are the original paper openings, **not** deployment sites. Keep their ±46 columns and ±22 rows free of dense and open trees across the joined corridor. They include clearance for tree scatter and need not be centred on a Basic. The place anchors are search origins only.
+
+Replaying the joined selection changed no blocking, context or open-tree cells. On retained clean ground the paid-start test accepted all 12 centres in their numbered sectors with arrival lanes protected. The nearest flag clearance was 1,390 units (D1 B). No footprint contained trees, blocked cells or ground at or below the water plane. This is not a five-cell setback from every mapped brook: the open shallow survey touches D0 A and B (4 and 23 cells) and D2 X (63 cells). Recheck those three on the finished wet ground. The larger clearing boxes, not the paid sites, keep the seven-cell minimum from the paper beds.
 
 ## Crossings to verify on finished ground
 
@@ -45,11 +49,11 @@ All brooks are open, not Pit. Widths below are **bed / road in game units**, not
 8. **Access.** Four entrances per side with spawn zones, two rear and two lateral. Front gap 5,760; back strip 1,040, side strips 1,360. Vehicle / infantry midfield x near −5100 / 2840, −8000 / 3280, −8300 / 3880. Paper connectivity only, subject to the crossings above.
 9. **Works.** D1 retains 4,663 of 5,716 paper candidates whole; D2 retains 4,260 of 5,307. Leave the others whole on the earlier map. Both commands fit; no wire or emplacements carried.
 10. **Overlay.** Compared all three layouts to the corrected sheet. Preserve the Parroy tongue through the scan seam; blue-green meadow is not wood. Repeat on finished land.
-11. **Water.** At y=15520 → −6880 the 80-unit Amis intersects the first join at x=−11656.7 and 4193.4 (headwater bend), the second at −12134.9. Emberménil brook crosses the first at −2843.6, width 40. Translated reaches agree; inland sources are identified individually.
+11. **Water.** At y=15520 → −6880 the 80-unit Amis intersects the first join at x=−11656.7 and 4193.4 (headwater bend), the second at −12134.9. Emberménil brook crosses the first at −2843.6, width 40. D1 records two separate Amis reaches: the water leaves at (0, −16760) and returns at (−9912.6, −16760) after looping across D0. The split removes 246 false shallow cells on row zero without changing playable water or either join. Inland sources are identified individually.
 
 ## Woodland selection
 
-Use the corrected sheet `2f09260ea9d9` and `wood_em` masks `c3c954cd3d60`, `0d3ff1e08a60`, `4d67d36de90d` (SHA-256 prefixes). Stack south first at rows 0, 560 and 1120. Reserve roads, water, both routes, commands, flags, arrivals and firing banks across the whole corridor before `copse.select`. Keep dense stands of at least 60 cells, use remaining surveyed trees as open canopy, favouring contiguous high ground. Cut the windows only afterwards. Largest dense stand 22.4 ha.
+Use the corrected sheet `2f09260ea9d9` and `wood_em` masks `c3c954cd3d60`, `0d3ff1e08a60`, `4d67d36de90d` (SHA-256 prefixes). Stack south first at rows 0, 560 and 1120. Reserve roads, water, both routes, commands, flags, arrivals and woodland clearings across the whole corridor before `copse.select`. Keep dense stands of at least 60 cells, use remaining surveyed trees as open canopy, favouring contiguous high ground. Cut the windows only afterwards. Largest dense stand 22.4 ha.
 
 | Area | D0 real / blocking / open % | D1 | D2 |
 |---|---:|---:|---:|
