@@ -6,9 +6,12 @@ Runs under tools/check tools and GitHub Actions CI with zero Wine invocations an
 
 from __future__ import annotations
 
+import math
+import re
 import struct
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 from tools.engine import dxbc
@@ -179,6 +182,79 @@ class DxbcTests(unittest.TestCase):
             script = (REPO_ROOT / script_rel).read_text(encoding="utf-8")
             self.assertIn("--git-common-dir", script)
             self.assertIn("! -L", script)
+
+    def test_kelvin_tint_hlsl_6500_to_6601_numeric_regression(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_neutral_tempchromaluma_ps.hlsl").read_text(encoding="utf-8")
+        evaluator = _parse_hlsl_kelvin_tint(hlsl)
+        rgb_6500 = evaluator(6500.0)
+        rgb_6600 = evaluator(6600.0)
+        rgb_6601 = evaluator(6601.0)
+        rgb_5500 = evaluator(5500.0)
+        rgb_8000 = evaluator(8000.0)
+
+        self.assertAlmostEqual(rgb_6500[0], 1.0, places=4)
+        self.assertAlmostEqual(rgb_6500[1], 0.9965, delta=0.005)
+        self.assertAlmostEqual(rgb_6500[2], 0.9806, delta=0.005)
+        for ch in rgb_6600:
+            self.assertAlmostEqual(ch, 1.0, delta=0.005)
+        self.assertAlmostEqual(rgb_6601[0], 1.0, places=4)
+        self.assertAlmostEqual(rgb_6601[1], 0.9869, delta=0.005)
+        self.assertAlmostEqual(rgb_6601[2], 1.0, places=4)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(rgb_6600, rgb_6601, strict=True)), 0.02)
+        self.assertGreater(rgb_5500[0], rgb_5500[1])
+        self.assertGreater(rgb_5500[1], rgb_5500[2])
+        self.assertGreater(rgb_5500[2], 0.80)
+        self.assertGreater(rgb_8000[2], rgb_8000[1])
+        self.assertGreater(rgb_8000[1], rgb_8000[0])
+        self.assertGreater(rgb_8000[0], 0.80)
+
+
+KELVIN_MID = 6600.0
+KELVIN_BLUE_MIN = 1900.0
+
+
+def _parse_hlsl_kelvin_tint(hlsl: str) -> Callable[[float], tuple[float, float, float]]:
+    m_fn = re.search(r"float3\s+kelvin_tint\s*\(float\s+kelvin\)\s*\{(?P<body>.*?)\n\}", hlsl, re.S)
+    if m_fn is None:
+        raise AssertionError("kelvin_tint function not found in TempChromaLuma HLSL")
+    body = m_fn.group("body")
+    if re.search(r"\blog\s*\(", body) is not None:
+        raise AssertionError("natural log() must not be used with base-2 Kelvin constants")
+    m_g_lo = re.search(r"g\s*=\s*min\(\s*([0-9.]+)f\s*\*\s*(log2|log)\(max\(t,\s*1\.0f\)\)\s*-\s*([0-9.]+)f", body)
+    m_r_hi = re.search(r"r\s*=\s*min\(\s*([0-9.]+)f\s*\*\s*safe_pow_pos\(tm60,\s*(-?[0-9.]+)f\)", body)
+    m_g_hi = re.search(r"g\s*=\s*min\(\s*([0-9.]+)f\s*\*\s*safe_pow_pos\(tm60,\s*(-?[0-9.]+)f\)", body)
+    m_b_lo = re.search(
+        r"b\s*=\s*saturate\(\s*([0-9.]+)f\s*\*\s*(log2|log)\(max\(t\s*-\s*10\.0f,\s*1e-4f\)\)\s*-\s*([0-9.]+)f",
+        body,
+    )
+    if m_g_lo is None or m_r_hi is None or m_g_hi is None or m_b_lo is None:
+        raise AssertionError("Failed to parse kelvin_tint coefficients from HLSL source")
+
+    g_lo_a, g_lo_fn, g_lo_b = float(m_g_lo.group(1)), m_g_lo.group(2), float(m_g_lo.group(3))
+    r_hi_a, r_hi_p = float(m_r_hi.group(1)), float(m_r_hi.group(2))
+    g_hi_a, g_hi_p = float(m_g_hi.group(1)), float(m_g_hi.group(2))
+    b_lo_a, b_lo_fn, b_lo_b = float(m_b_lo.group(1)), m_b_lo.group(2), float(m_b_lo.group(3))
+    log_g = math.log2 if g_lo_fn == "log2" else math.log
+    log_b = math.log2 if b_lo_fn == "log2" else math.log
+
+    def evaluate(kelvin: float) -> tuple[float, float, float]:
+        k = max(1000.0, min(40000.0, kelvin))
+        t = k * 0.01
+        r, g = 1.0, 1.0
+        if k <= KELVIN_MID:
+            g = min(g_lo_a * log_g(max(t, 1.0)) - g_lo_b, 1.0)
+        else:
+            tm60 = max(t - 60.0, 1e-4)
+            r = min(r_hi_a * (tm60**r_hi_p), 1.0)
+            g = min(g_hi_a * (tm60**g_hi_p), 1.0)
+        b = 1.0
+        if k <= KELVIN_BLUE_MIN:
+            b = 0.0
+        elif k < KELVIN_MID:
+            b = max(0.0, min(1.0, b_lo_a * log_b(max(t - 10.0, 1e-4)) - b_lo_b))
+        return (max(r, 0.0), max(g, 0.0), b)
+
+    return evaluate
 
 
 if __name__ == "__main__":
