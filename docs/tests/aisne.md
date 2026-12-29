@@ -1,0 +1,24 @@
+# The attack from Laon · P250a, 29 December
+
+Could Germany take a position at Soissons with both French infantry bonuses set to +50%? The run stopped in battle. There was no ordinary exit, no confirmed settlement and no June visit. Do not repeat the attack for missing evidence.
+
+## What the switches bought
+
+Coordinator and Gemini independently matched the integrated archive, engine and tactical logs to the original pictures. The Soldier campaign opened with all four selectors at Difficulty Default and the four boxes off (11, 21). The player changed only AI Unit Health and AI Unit Damage. Both read +50% on reopening the page (24–25). The strategic script wrote `v2.ai_cheats` twice at 07:05:46. Neither the write nor the tactical script loading proves that the French received the bonuses.
+
+- **Health.** At the first recorded opposing rifle hit on each of 1,092 French `UNIT_INF_FRENCH_00` soldiers, every target had 5 health, not 7.5. For example, German 14319 hit French 9303 at 07:13:29, dropping him from 5 to 1. The 150 German targets also started those hits at 5. This is a reading before a hit, not a direct maximum-health measurement.
+- **Damage.** Coordinator matched all 2,323 opposing hits to both soldiers and their armies. The 150 hits from 114 French shooters recorded 5 before and after attacker modifiers. For example, at 07:13:45 soldier 7241 hit 11821: 5 after the type matchup, 5 after attacker changes, no critical, 5 to 0. Every hit was lethal. The final loss alone could not distinguish 5 from overkill. In the opposite direction, 2,051 hits did 4 and 122 did 3 after a ×0.75 reduction. The cause of the reduction is unconfirmed. The opposite direction is not a matched control.
+
+The last picture is not the end of the log. Up to that picture the same pattern held for 596 French targets and 92 French shots. Coordinator traced French hits to 07:20:52 and German hits to 07:21:00, before the client exited.
+
+Neither named bonus appeared in the logs Gemini searched. Missing names alone do not establish where application stopped. Keep the two effect questions open, separate from the menu readback.
+
+## At Pargny
+
+The player attacked from Laon. Soissons had three stars of four. The Germans advanced from the bottom on the second field, `V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916`. The preview showed 600 + 400 Supply and an attack cost of 100 (33). The balance fell from 2,000 to 1,900. Deployment showed 750 + 250, with 1,000 still available at Begin. The Germans spent nothing in deployment, the French 94. The opening record had two headquarters and two bunkers, no paid trench. The player bought three German infantry companies for 10 each. The counter reached 3/30 with 970 Supply (49). Rifles fired in both directions. At the last tooltip the counter was 2/30; the next picture still showed the battle, not a settlement. No closing census, return or star date to judge.
+
+## Where the record ends
+
+Tester1 used the integrated campaign at `4bbf0a97` on Copy 1. The new May row appeared at 07:05:44 UTC (picture 28). That is not a recovery point: the runner never sealed `P250-AISNE`.
+
+The instruction was to try a cease-fire once. The phase record lists two clicks, no acceptance and no explicit `SETTLED` or `STOP`. The last recorded step was the Cease Fire prompt at 07:17:15 (53). A later picture (54) has no corresponding progress entry. After 225 seconds without progress the guard ordered shutdown (status 75). The final wrapper exit code was not recorded. The client drained, the runner removed V2 and its additions and confirmed restoration. This happened **before** the session service restarted. The record cannot tell us why the operator went quiet. There was no second launch.

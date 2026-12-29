@@ -19,9 +19,11 @@
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
-**Next campaign evidence:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. In the proposed German attack from Laon, check whether stronger French infantry actually take and deal different damage. If June arrives, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. Find where the two +50% choices stop between the menu and French infantry. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
+
+29 Dec · **[The attack from Laon](docs/tests/aisne.md), P250a.** Both +50% choices stayed selected. Gemini found 5 health before the first rifle hit on each of 1,092 French soldiers, and 5 after attacker modifiers on all 150 French hits. No increase shown. The progress guard stopped play at Pargny before a result. No sealed checkpoint, closing works or June. No repeat.
 
 29 Dec · **[Changing the light at deployment](docs/tests/graphics-dx12.md#p243d-2026-12-29), P243d.** The player changed the light both ways without leaving the field. Both choices returned on cold starts. The first shader swap during loading did not yet show daylight correction. Private trial only.
 
