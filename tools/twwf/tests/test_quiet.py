@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from tools.runner import quiet as q
+from tools.twwf.tests import registered
 
 
 class LeaseTests(unittest.TestCase):
@@ -60,3 +61,6 @@ class LeaseTests(unittest.TestCase):
         gate.chmod(0o644)
         with self.assertRaises(ValueError), self.scheduler.gate():
             self.fail("loose gate")
+
+
+load_tests = registered(LeaseTests)

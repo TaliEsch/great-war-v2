@@ -1,0 +1,90 @@
+"""Atomic direct orders. Board headers alone cannot grant an admission."""
+
+import os
+import re
+import runpy
+import stat
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+Q = runpy.run_path(str(HERE / "quiet.py"))
+P = runpy.run_path(str(HERE / "progress.py"))
+require = Q["require"]
+LIMIT = 32 << 20
+
+
+def entries(active, run):
+    require(re.fullmatch(P["RUN"], run))
+    # Every issuer, old and new, including an otherwise malformed or misaddressed GO.
+    pattern = rb"(?m)^- [^\n]*?:[ \t]*(?:\[NOW\][ \t]+)?GO[ \t]+" + run.encode() + rb"\b[^\n]*$"
+    return list(re.finditer(pattern, active, re.I))
+
+
+def line_for(ticket, stamp, receipt):
+    seat, run = ticket["seat"], ticket["run"]
+    require(ticket == Q["lease"](seat, run, ticket["clearance"], 0, "start"))
+    require(re.fullmatch("[a-f0-9]{64}", receipt))
+    return (
+        f"- {datetime.fromtimestamp(stamp, UTC):%Y-%m-%d %H:%M} UTC Prep{seat} → Tester{seat}/lead/Coordinator: "
+        f"[NOW] GO {run} Tester{seat} ONCE receipt={receipt} clearance={ticket['clearance']} "
+        "Use only your approved seat, current GUIDE and guarded windows. Emergency STOP immediately."
+    ).encode()
+
+
+def validate(active, expected, run):
+    (order,) = entries(active, run)
+    require(order.group() == expected)
+    return active[order.start() :]
+
+
+class Posts:
+    """Use only under DLL-HANDOFF.md.lock, never start the game or notify via a subprocess."""
+
+    def __init__(self, root):
+        self.path = root / "DLL-HANDOFF.md"
+        self.original = self.path.lstat()
+        self.raw = self.read()
+        self.active, _, self.archive = self.raw.partition(P["EDGE"])
+        self.unchanged()
+
+    def read(self):
+        raw = Q["FILES"]["regular"](self.path, LIMIT)
+        require(raw.count(P["EDGE"]) == 1)
+        return raw
+
+    def unchanged(self):
+        now = self.path.lstat()
+        require(os.path.samestat(now, self.original) and now.st_ctime_ns == self.original.st_ctime_ns)
+
+    def append(self, line):
+        require(b"\n" not in line and b"\r" not in line and P["POST"].fullmatch(line.decode()))
+        content = self.active.rstrip(b"\n") + b"\n" + line + b"\n" + P["EDGE"] + self.archive
+        require(len(content) <= LIMIT)
+        scratch = self.path.with_name(f".order-{os.getpid()}-{time.monotonic_ns()}")
+        Q["create"](scratch, content)
+        mode = stat.S_IMODE(self.original.st_mode)
+        require(mode & ~0o664 == 0)
+        scratch.chmod(mode)
+        self.unchanged()
+        os.replace(scratch, self.path)
+        Q["FILES"]["sync"](self.path.parent)
+        require(self.read() == content)
+
+
+def consume(board, raw, start, expected):
+    # Replacement for Board.consume in the reviewed successor only. The exact claim
+    # remains necessary even if an operator omitted an old board post in a handover.
+    require(raw.count(P["EDGE"]) == 1)
+    run = board.go.split()[2]
+    tail = validate(raw.partition(P["EDGE"])[0], expected, run)
+    require(tail.startswith(board.history))
+    post = P["POST"].fullmatch(expected.decode())
+    require(board.addressed(post) and post[2] == "Prep" + board.who[-1])
+    require(0 <= start - datetime.fromisoformat(post[1] + "Z").timestamp() < P["EXPIRE"])
+    for line in tail.decode().splitlines()[1:]:
+        post = P["POST"].fullmatch(line)
+        if board.addressed(post) and board.stop.match(post[4]):
+            raise ValueError("operator STOP")
+    board.history = tail

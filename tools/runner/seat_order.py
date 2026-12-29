@@ -1,0 +1,89 @@
+"""Serialize new direct orders with CPU admission, operator replacement and board writers."""
+
+import runpy
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+B = runpy.run_path(str(HERE / "release_board.py"))
+T = runpy.run_path(str(HERE / "seat_ticket.py"))
+Q, origin = T["Q"], T["ORIGIN"]
+require, digest = T["require"], T["digest"]
+REFRESH = "fa1a62594d01b9fe2e6fe4ee0d1af52a50a8b3ec45603e85d653b45bf87ff441"
+LIMIT = 3
+
+
+def generation(home, job, posts):
+    path = home / "setup/tester-refresh.py"
+    require(digest(Q["FILES"]["regular"](path, 65536)) == REFRESH)
+    refresh = runpy.run_path(str(path))
+    require(digest(Q["FILES"]["regular"](path, 65536)) == REFRESH)
+    seat = int(job.seat)
+    gen = refresh["generation"](seat)
+    since = time.time() - time.monotonic() + gen[1] / 1_000_000
+    done, pending = refresh["completed"](job.root, seat, since, posts.raw.decode())
+    require(pending is None and len(done) < LIMIT)
+    main, group = origin["service"](job.seat)
+    require(main == int(gen[0]) and refresh["generation"](seat) == gen)
+    return origin["ancestry"](Path("/proc"), main, main, group)
+
+
+def body(job, provenance, now):
+    ready = Q["read"](job.path / "ready")
+    return dict(ticket=job.ticket, ready=digest(ready), provenance=list(provenance), issued=now)
+
+
+def header(job, raw):
+    issued = T["load"](job.path / "issued")
+    require(raw == Q["encode"](body(job, issued["provenance"], issued["issued"])))
+    return B["line_for"](job.ticket, issued["issued"], digest(raw))
+
+
+def command(job):
+    return f"python3 -IB ~/Tali/AI/GreatWar/seat.py issue {job.seat} {job.run} {job.ticket['clearance']}"
+
+
+def issue(home, job, check):
+    """False is a queued window, never an approval. A failed publication still consumes the ID."""
+    role = "prep" + job.seat
+    authorization = origin["authenticate"](home, role, command(job))
+    setup = home / "setup"
+    with (
+        job.schedule.gate(),
+        Q["locked"](setup / f"tester{job.seat}.refresh.lock"),
+        Q["locked"](job.root / "DLL-HANDOFF.md.lock"),
+    ):
+        posts = B["Posts"](job.root)
+        require(not B["entries"](posts.active, job.run))
+        job.check(time.time())
+        job.fresh()
+        operator = generation(home, job, posts)
+        job.confirm(operator)
+        check(job)
+        if not job.schedule.reserve(job.ticket):
+            return False
+        require(authorization == origin["authenticate"](home, role, command(job)))
+        job.check(time.time())
+        job.confirm(generation(home, job, posts))
+        raw = Q["encode"](body(job, authorization, time.time()))
+        Q["create"](job.path / "issued", raw)
+        posts.append(header(job, raw))
+        return True
+
+
+def spend(job, args):
+    with job.schedule.gate():
+        require(job.arguments == args and Q["read"](job.schedule.quiet) == Q["encode"](job.ticket))
+        job.confirm(origin["operator"](job.seat))
+        order = Q["read"](job.path / "issued")
+        board = B["Posts"](job.root)
+        expected = header(job, order)
+        B["validate"](board.active, expected, job.run)
+        issued = T["load"](job.path / "issued")["issued"]
+        now = time.time()
+        require(0 <= now - issued < B["P"]["EXPIRE"])
+        record = B["P"]["Record"](job.root, job.seat, job.run)
+        stamp, last = record.observations(Q["FILES"]["regular"](record.path, B["P"]["LIMIT"]), now)
+        require(issued <= stamp <= last <= now)
+        B["consume"](record.board, board.raw, stamp, expected)
+        Q["create"](job.path / "spent", Q["encode"](dict(ids=record.ids, order=digest(order))))

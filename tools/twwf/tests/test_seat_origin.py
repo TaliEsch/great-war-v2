@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from tools.runner import seat_origin as origin
+from tools.twwf.tests import registered
 
 
 class Attribution(unittest.TestCase):
@@ -60,3 +61,6 @@ class Attribution(unittest.TestCase):
         (self.root / "11/cgroup").write_text("0::/user.slice/tester2-live.service\n")
         with self.assertRaises(ValueError):
             origin.ancestry(self.root, 12, 10, group)
+
+
+load_tests = registered(Attribution)
