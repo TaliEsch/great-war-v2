@@ -938,12 +938,12 @@ end
 local COLOUR_LOOK = {
     key = 'colour_look',
     type = 'enum',
-    default = 'warm',
+    default = 'neutral_daylight',
     label = 'Colour look',
     tooltip = 'Warm keeps the golden light. Neutral daylight cools it.',
     choices = {
-        { id = 'warm', label = 'Warm' },
         { id = 'neutral_daylight', label = 'Neutral daylight' },
+        { id = 'warm', label = 'Warm' },
     },
 }
 
