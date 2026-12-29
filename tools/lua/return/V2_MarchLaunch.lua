@@ -58,14 +58,10 @@ function V2_ReturnRoute(phase, link, state, env, seat)
             link.clear = clear
             link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')
             V2_FieldReader(link)
-            if
-                PGGame
-                and PGGame.Register_Network_Message_Handler
-                and link.region_state
-                and rules.depthData
-                and rules.depthData.fixedBanks
-            then
-                pcall(PGGame.Register_Network_Message_Handler, V2_FieldMessage)
+            if link.region_state and rules.depthData and rules.depthData.fixedBanks then
+                pcall(function()
+                    PGGame.Register_Network_Message_Handler(V2_FieldMessage)
+                end)
             end
             rules.resume = rules.standing.resume
         end

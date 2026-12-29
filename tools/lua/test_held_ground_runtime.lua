@@ -1727,6 +1727,7 @@ local function test_march_launch_region_state()
                 check(name == 'MapScripts.V2_Return')
             end,
             assert = assert,
+            pcall = pcall, -- No PGGame: a missing preview handler must leave Standing intact.
         }
         local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
         setfenv(chunk, frame)
