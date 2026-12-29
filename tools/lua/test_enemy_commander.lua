@@ -2979,34 +2979,12 @@ local function test_tank_patrol_delay_and_trench()
     local cp_a = { x = 0, y = 0, owner = 1 }
     local cp_b = { x = 0, y = 4000, owner = 1 }
     local tank_g = { id = 77 }
-    local moves = {}
     local ca_fallbacks = 0
     local in_trench = false
-    local game = {
-        Is_Object_Valid = function(o)
-            return o ~= nil
-        end,
-        Get_Object_X = function(o)
-            return o.x
-        end,
-        Get_Object_Y = function(o)
-            return o.y
-        end,
-        Get_Object_Owner_Player = function(o)
-            return o.owner
-        end,
-    }
-    local misc = {
-        IsObjectValid = function(o)
-            return o ~= nil
-        end,
-        MoveToAdjustedPosition = function(md)
-            moves[#moves + 1] = md
-        end,
-        IsCompanyInTrench = function(_)
-            return in_trench
-        end,
-    }
+    local game, misc, moves = make_behavior_move_harness()
+    misc.IsCompanyInTrench = function(_)
+        return in_trench
+    end
     local orig_ca = function(_, _)
         ca_fallbacks = ca_fallbacks + 1
     end
