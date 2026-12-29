@@ -343,6 +343,9 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     local pilot = env.ground.open(env)
     pilot.record(north.there, north.second)
     local prior, mailbox = rearm(env, transport, standing, pilot)
+    for key in pairs(mailbox.rules) do
+        confirm(not key:match('^32:1:'))
+    end
     confirm(not pcall(standing.plan, env, mailbox.api, prior.ticket, north.target))
     refusals(confirm, env, transport, standing, north)
     deeper(confirm, env, transport, standing, north, deep)
