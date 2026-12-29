@@ -438,9 +438,13 @@ class CombinedTrialTest(DailyPair):
         lua, _ = pilot.replay_inputs(package.ROOT, None)
         rule = files[package.LUA + "V2/Mechanics/held_ground.lua"]
         script = b"local function rule()\n" + rule + b"\nend\n"
-        script += b"io.write(rule().notice_text({flag=true}, {cp_order={'flag'}}))"
-        limit = subprocess.run([lua, "-"], input=script, capture_output=True, check=True).stdout.decode()
-        combined = {key + "_HELD": [limit + " | " + value for value in values] for key, values in expected.items()}
+        combined = {}
+        for suffix, full in (("_HELD", b"false"), ("_FULL", b"true")):
+            test = script + b"io.write(rule().notice_text({flag=true}, {cp_order={'flag'}}, " + full + b"))"
+            limit = subprocess.run([lua, "-"], input=test, capture_output=True, check=True).stdout.decode()
+            combined.update(
+                {key + suffix: [limit + " | " + value for value in values] for key, values in expected.items()}
+            )
         self.assertEqual(
             {r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_FIELD_")}, expected | combined
         )

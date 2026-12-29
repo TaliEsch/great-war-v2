@@ -1460,13 +1460,17 @@ end
 -- Plain-English Pre-Battle HUD line (<= 38 chars) explaining carried-flag build and unit limits.
 ---@param carried table<string, 'F1'|'F2'>?
 ---@param data HeldGroundData
+---@param full boolean?
 ---@return string?
-function rule.notice_text(carried, data)
+function rule.notice_text(carried, data, full)
     if type(carried) ~= 'table' or next(carried) == nil then
         return nil
     end
     for _, cp_name in ipairs(data.cp_order) do
         if carried[cp_name] then
+            if full then
+                return 'Held: 4/4 infantry, no works or tanks'
+            end
             return 'Held: no works, 4 infantry, no tanks'
         end
     end

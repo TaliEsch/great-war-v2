@@ -1234,6 +1234,12 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     )
     verify_paid_turn_gate(d)
 
+    for i = 1, 4 do
+        w.add_company(830 + i, w.p_f1, 'INFANTRY', 3500 + i, 4000, 16)
+    end
+    d.on_company()
+    check(#w.shown_notices == 1, 'one full flag must not imply both are full')
+
     -- HUD notice clears cleanly on entering live battle
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(#w.hidden_notices == 1, 'Pre-Battle HUD notice hidden at battle start')
@@ -1275,7 +1281,9 @@ local function test_deferred_nobuild_during_deep_front_restore()
     -- Failing HUD notice logs a one-shot fault without breaking cap, magnet lock, no-build, or paid-turn rules
     local logs_fb, senv_fb, _, _, w_fb = make_verdun_g1_case(15, true)
     w_fb.add_magnet(901, 2300, 4200, 16, w_fb.p_f2)
+    local attempts = 0
     w_fb.host.show_notice = function()
+        attempts = attempts + 1
         error('hud unavailable')
     end
     local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'notice-fault runtime still opens')
@@ -1290,6 +1298,8 @@ local function test_deferred_nobuild_during_deep_front_restore()
     local sneaky_fb = w_fb.add_building(902, w_fb.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
     d_fb.on_work({ Object = sneaky_fb })
     check(#w_fb.removed_works == 1 and w_fb.removed_works[1] == 902, 'script veto still active on notice fault')
+    d_fb.on_tick(1)
+    check(attempts == 1, 'failed HUD write is not retried on the next audit')
     d_fb.on_close()
     check(#logs >= 1, 'restore logs recorded')
 end
@@ -2089,6 +2099,64 @@ end
 
 local held_limit = 'Held: no works, 4 infantry, no tanks'
 local held_verdun = held_limit .. ' | Attacking Verdun: Bois des Caures'
+
+local function test_held_limit_before_fifth_order()
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        defender = 'Faction1_Strategic',
+    }
+    local full = 'Held: 4/4 infantry, no works or tanks'
+    for _, mode in ipairs({ 'human', 'opponent', 'accent', 'attacker' }) do
+        local ours = mode ~= 'opponent'
+        local attacker = mode == 'attacker'
+        local c = make_hud_march_case(field, true, ours and not attacker, attacker)
+        if attacker then
+            -- P233f: a German human held A1, the French AI held G1.
+            c.link.kv[HG.kv_key(19, 2, HGData)] = HG.encode_packet(c.ticket, {
+                region = 19,
+                depth = 2,
+                instance = VERDUN_D1,
+                previous = 0,
+                hq_fell = false,
+                flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2', CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+            }, HGData)
+        end
+        if mode == 'accent' then
+            local data = c.senv.depthData
+            data.sites[data.routes[19].sites[2]].title = 'Test: Étrépilly'
+        end
+        local d = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+        local start = assert(c.spy.row1)
+        local calls = c.spy.calls
+        local troops = {}
+        for i = 1, 4 do
+            if attacker then
+                troops[i] = c.w.add_company(600 + i, c.w.p_f2, 'PIONEERS', -2100 - i, -4000, 0)
+            else
+                troops[i] = c.w.add_company(600 + i, c.w.p_f1, 'INFANTRY', 2100 + i, 4000, 16)
+            end
+            d.on_company()
+            if i < 4 or not ours then
+                check(c.spy.calls == calls and c.spy.row1 == start, 'no early warning or enemy count')
+            end
+        end
+        local expected = mode == 'accent' and 'TEXT_V2_FIELD_DEFEND_19_2_FULL'
+            or (attacker and full .. ' | Attacking Verdun: Bois des Caures')
+            or (ours and full .. ' | Defending Verdun: Bois des Caures' or start)
+        check(c.spy.row1 == expected and not c.spy.row2, 'warn on fourth company, before paying for fifth')
+        calls = c.spy.calls
+        d.on_tick(1)
+        check(c.spy.calls == calls, 'unchanged limit does not repaint')
+        troops[4].x, troops[4].y = -7000, -7000
+        d.on_tick(1)
+        check(c.spy.row1 == start, 'ordinary limit returns when a forward slot opens')
+        d.on_close()
+        check(not c.spy.visible, 'no lingering deployment notice')
+    end
+end
 
 local function test_march_orders_held_hud_contract()
     -- Survey supplies field.defender; field.holder identifies a retaken sector.
@@ -3687,6 +3755,7 @@ test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
+test_held_limit_before_fifth_order()
 test_march_orders_held_hud_contract()
 test_held_before_native_title()
 test_march_orders_held_march_hud()
