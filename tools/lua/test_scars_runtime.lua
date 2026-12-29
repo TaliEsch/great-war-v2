@@ -173,6 +173,9 @@ local function make_hook_recorder(mode)
         if mode == 'decline_patch_2' and #calls.patches >= 1 then
             return false
         end
+        if mode == 'nil_patch_err' then
+            return nil, 'ERR_LOG_ONLY'
+        end
         calls.patches[#calls.patches + 1] = {
             battle_id = battle_id,
             x = x,
@@ -1437,14 +1440,14 @@ local function test_opening_batch_void_on_refusal()
     local env = make_standing_env({})
     local box = make_kv_mailbox(320, 16384)
     publish_two_open_cells(env, box, 'DF_BAT_1')
+    local field_bat1 = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local function open_bat1()
+        return assert(scars_rt.open(env, { link = box.api, ticket = 'DF_BAT_1', field = field_bat1 }))
+    end
 
     -- Mid-batch Apply_Patch refusal stops immediately and voids the batch with ZERO Scars_End calls.
     local dec_p_calls = install_hooks(box, 'decline_patch_2')
-    local drv_dp = assert(scars_rt.open(env, {
-        link = box.api,
-        ticket = 'DF_BAT_1',
-        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
-    }))
+    local drv_dp = open_bat1()
     local st_dp = drv_dp.stats()
     check(
         st_dp.hook_active == false and st_dp.batch_committed == false and st_dp.batch_status == 'voided',
@@ -1457,24 +1460,13 @@ local function test_opening_batch_void_on_refusal()
     check(drv_dp.on_begin() and drv_dp.on_impact(200, 200, 6, false) and drv_dp.on_close() == true, 'closes OK')
     check(#dec_p_calls.ended == 0, 'battle close never calls Scars_End for a voided batch')
 
-    -- Throwing Apply_Patch and declined Apply_Crater both void cleanly with zero Scars_End calls.
-    local thr_calls = install_hooks(box, 'patch')
-    local drv_thr = assert(scars_rt.open(env, {
-        link = box.api,
-        ticket = 'DF_BAT_1',
-        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
-    }))
-    check(drv_thr.stats().batch_status == 'voided' and #thr_calls.ended == 0, 'throwing patch voids')
-    check(drv_thr.on_close() == true and #thr_calls.ended == 0, 'throwing patch never calls Scars_End')
-
-    local dec_c_calls = install_hooks(box, 'decline_crater')
-    local drv_dc = assert(scars_rt.open(env, {
-        link = box.api,
-        ticket = 'DF_BAT_1',
-        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
-    }))
-    check(drv_dc.stats().batch_status == 'voided' and #dec_c_calls.ended == 0, 'crater refusal voids')
-    check(drv_dc.on_close() == true and #dec_c_calls.ended == 0, 'crater refusal never calls Scars_End')
+    -- Throwing Apply_Patch, declined Apply_Crater, and (nil, 'ERR_*') all void with zero Scars_End calls.
+    for _, mode in ipairs({ 'patch', 'decline_crater', 'nil_patch_err' }) do
+        local m_calls = install_hooks(box, mode)
+        local drv_m = open_bat1()
+        check(drv_m.stats().batch_status == 'voided' and #m_calls.ended == 0, mode .. ' voids')
+        check(drv_m.on_close() == true and #m_calls.ended == 0, mode .. ' never calls Scars_End')
+    end
 end
 
 local function test_opening_batch_nonempty_to_empty_clear()

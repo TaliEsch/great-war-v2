@@ -624,8 +624,8 @@ local function call_optional_hook(link, fn_name, ...)
     if type(link) ~= 'table' or type(link[fn_name]) ~= 'function' then
         return false
     end
-    local ok, res = pcall(link[fn_name], ...)
-    return ok and res ~= false
+    local ok, res, why = pcall(link[fn_name], ...)
+    return ok and res == true and why == nil
 end
 
 ---@param env table
