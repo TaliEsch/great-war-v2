@@ -21,3 +21,9 @@ Both guards went through independent review before use. The first copy blocked a
 All eight mods showed **Not Loaded** (03). The British faced the Central Powers on Ridgeline, Mid War, Summer. The battle conditions box was blank, so the weather is unknown. The starting layout showed a possible firing trench at the bend by the British HQ flag (27). Setup took 26 minutes. Rather than risk a late exit, the tester left before Begin. No company left or re-entered the trench. This tells us nothing about cover.
 
 The tester reached the skirmish menu (33) and confirmed exit (38). Two gaps between written observations lasted 143 and 198 seconds. Neither reached the automatic cutoff, but neither has a recorded investigation at 120 seconds. Exit actions do not replace that check. The monitor reported normal closure at 13:00:48 UTC with zero programs left. The final raw count was also zero.
+
+## Town and Country · P260a
+
+**The British infantry lost the cover icon on open ground.** The company card showed 40% in the firing trench (51–52). After one order onto bare ground clear of the trench, pond and trees, the icon was crossed out and the card showed 0% (53). It stayed there once the formation stopped (54–55). Strength stayed at 225/225 and morale at 94%. Hovering added no explanation.
+
+The Central Powers took A before the tester could order the company into the wood (56). The result showed a Great Loss, 10 points to 2,920 and no Allied casualties (58). This measures the displayed cover on bare ground, not protection from fire or a woodland bonus. The skirmish used the Mid War field in summer with all eight mods off (05). The battle conditions box was blank. Do not infer campaign weather or mod behaviour.

@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Town and Country](docs/tests/secluded-copse.md#town-and-country--p260a), P260a.** A British company showed 40% cover in the firing trench and 0% on bare ground. The battle ended before the company could enter the wood. Stock skirmish only, no woodland or damage comparison.
+
 29 Dec · **[Waiting for permission](docs/tests/aisne.md#waiting-for-permission--p251d), P251d.** The tester missed the reply before Begin Campaign. The guard closed the game after 225 seconds without an observation. No campaign orders or checkpoint.
 
 29 Dec · **[Ridgeline](docs/tests/secluded-copse.md#ridgeline--p259a), P259a.** With all mods off, the British starting layout showed a rear trench by HQ. The tester left before Begin. No sortie or cover measurement. Normal exit, but two overdue checks during shutdown.
