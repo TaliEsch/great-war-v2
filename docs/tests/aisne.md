@@ -40,7 +40,6 @@ Both wrappers returned 75. The runner confirmed client drain, removal and restor
 
 The automatic `step4` regrade failed on **both** starts with `MALFORMED_LOADER_LOG`. Each runner recorded thirteen file observations and no Lua errors. Those are separate checks, not a loader pass. The same discrepancy appeared at [Signal](signal.md#evidence-boundary).
 
-
 ## On the May map · P251c
 
 The same build reached the Allied campaign. Picture 06 shows the mod loaded alone, 07–08 the hover and successful return from Mod Manager, and 18 the standard Elite choice. The opening map in 24 shows the Allied 1916 prompt, both national wills at 580, 6,000 Gold, 2,000 Supply and one research point. No campaign order, save, battle or difficulty change followed. This says nothing about German health or damage.
