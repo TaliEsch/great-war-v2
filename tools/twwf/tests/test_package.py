@@ -434,6 +434,13 @@ class CombinedTrialTest(DailyPair):
             if site
             for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending"))
         }
+        places = {
+            f"TEXT_V2_SITE_{region}_{level}": [site.split(": ")[1]] * len(package.LANGUAGES)
+            for region, titles in sites.items()
+            for level, site in enumerate(titles, 1)
+            if site and not site.partition(": ")[2].isascii()
+        }
+        self.assertEqual({r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_SITE_")}, places)
         # Use the shipped rule, not a second copy of the assembler's prefix.
         lua, _ = pilot.replay_inputs(package.ROOT, None)
         rule = files[package.LUA + "V2/Mechanics/held_ground.lua"]
