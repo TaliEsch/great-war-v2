@@ -9,7 +9,7 @@ B = runpy.run_path(str(HERE / "release_board.py"))
 T = runpy.run_path(str(HERE / "seat_ticket.py"))
 Q, origin = T["Q"], T["ORIGIN"]
 require, digest = T["require"], T["digest"]
-REFRESH = "e1c5716f3c7dd25809aafb950a521e846932e3237df92dde40d0e59ebff1deb4"
+REFRESH = "09f950f178b5717d177122e7997aee281123d440873fda81ce38b30742e0aecd"
 LIMIT = 3
 
 
