@@ -74,7 +74,7 @@ zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
     "$TWWF_CHECK_ENV/bin/python3" -IB -m ziglang)
 [[ $("${zig[@]}" version) == 0.17.1 ]] || fail 'expected ziglang 0.17.1'
 
-# 1. Compile authored HLSL shaders (Mode C + Mode B) to verified ps_5_0 DXBC + C++ headers under private scratch.
+# 1. Compile authored HLSL shaders (Drop 1 Mode C/B + Drop 2 XeGTAO/ShadowMask) to verified ps_5_0 DXBC headers.
 shader_out="$scratch/shaders"
 mkdir -m 700 -- "$shader_out"
 bash "$root/tools/engine/compile-shaders" \
@@ -93,12 +93,22 @@ bash "$root/tools/engine/compile-shaders" \
     "$scratch" \
     "$root/engine/graphics/shaders/ww1_neutral_tempchromaluma_ps.hlsl" \
     ps_main_b ps_5_0 tempchromaluma_b_ps "$shader_out/tempchromaluma_b_ps.hpp"
+bash "$root/tools/engine/compile-shaders" \
+    "$scratch" \
+    "$root/engine/graphics/shaders/ww1_xegtao_ps.hlsl" \
+    ps_main ps_5_0 xegtao_ps "$shader_out/xegtao_ps.hpp"
+bash "$root/tools/engine/compile-shaders" \
+    "$scratch" \
+    "$root/engine/graphics/shaders/ww1_shadow_mask_ps.hlsl" \
+    ps_main ps_5_0 shadow_mask_ps "$shader_out/shadow_mask_ps.hpp"
 
 cat > "$shader_out/embedded_shaders_gen.hpp" << 'EOF'
 #include "tonemap_c_ps.hpp"
 #include "tempchromaluma_c_ps.hpp"
 #include "tonemap_b_ps.hpp"
 #include "tempchromaluma_b_ps.hpp"
+#include "xegtao_ps.hpp"
+#include "shadow_mask_ps.hpp"
 EOF
 
 # 2. Extract only committed engine sources into scratch and build TGWV2_ClientGraphics.dll.

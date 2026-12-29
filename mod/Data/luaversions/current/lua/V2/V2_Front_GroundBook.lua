@@ -253,14 +253,30 @@ local function base(env, target, visit)
     }
 end
 
+-- An opening can begin one star short. After recovery the only record
+-- touching an unvisited outer field may be the next field inland.
+---@param env table
+---@param session table
+---@param region number
+---@param depth number
+---@return table?,table?
+function book.source(env, session, region, depth)
+    local here = session.visit(region, depth)
+    local from = here or session.visit(region, depth - 1)
+    if not from and env.depthData.fixedBanks == true then
+        from = session.visit(region, depth + 1)
+    end
+    return from, here
+end
+
 local function plan(env, session, field)
     local region, depth = field.region, field.depth
     local target = binding(env, region, depth, field.age, field.previous)
     assert(target.instance == field.instance and field.ordinary, 'wrong landing field')
-    local here = session.visit(region, depth)
+    local from, here = book.source(env, session, region, depth)
     local prior = session.latest(region)
     assert(depth ~= prior, 'native hold')
-    assert(here or session.visit(region, depth - 1), 'no previous battlefield')
+    assert(from, 'no previous battlefield')
     local report, captured = base(env, target, here), {}
     -- Only a newer neighbour can supersede this field's shared strip.
     -- Two newer neighbours replace disjoint ends, never the central ground.

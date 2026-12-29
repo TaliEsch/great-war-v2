@@ -18,21 +18,27 @@ CLEAR = b"utc=2026-12-28T21:48:57Z event=gfx_latch_cleared frames=3\r\n"
 
 def predecessor():
     """Supply just the DX12 and parser contracts added after the menu guard."""
-    source = (
-        menu.menu_host().decode().replace("set(SLOTS) if expect_installed", "set((*SLOTS, OPTION)) if expect_installed")
-    )
     option = picture_guard.PICTURE.split("def picture_pull")[0]
-    source = source.replace("def main(argv):", option + "def main(argv):")
+    source = menu.menu_host().decode().replace("def main(argv):", option + "def main(argv):")
     source = source.replace(
-        "    args = parser.parse_args(argv)",
-        """    pins.add_argument("--graphics-pin-sha256")
-    args = parser.parse_args(argv)""",
+        "    require(set(p.name for p in tree.iterdir()) == (set(SLOTS) if expect_installed else set()))",
+        """    picture_option(tree, json.loads(regular(STATE_FILE, 1 << 20)) if expect_installed else None)
+    require({p.name for p in tree.iterdir()} - {OPTION} == (set(SLOTS) if expect_installed else set()))""",
     )
-    return source.replace(
-        "        if args.module_pin_sha256 is not None:",
-        """        require((args.run_id == PICTURE_RUN) == (args.graphics_pin_sha256 is not None))
-        if args.module_pin_sha256 is not None:""",
-    ).encode()
+    source = source.replace(",'--bridge-pin-sha256'", "").replace(
+        "    args = parser.parse_args(argv)",
+        """    ins.add_argument("--bridge-pin-sha256")
+    sub.add_parser("verify")
+    args = parser.parse_args(argv)
+
+    if args.cmd == "install":
+        if args.bridge_pin_sha256 is not None:
+            require(args.loader_only and SHA256_RE.fullmatch(args.bridge_pin_sha256))
+            require(args.bundle == args.bundle.resolve(strict=True))
+    if args.cmd == "verify":
+        return cmd_verify()""",
+    )
+    return picture_guard.admission(source).encode()
 
 
 def payload(root, base):
@@ -79,6 +85,85 @@ class ColourVisits(menu.MenuCase):
             (self.log / f"step4-{pid + 3}.log").write_bytes(b"inert server")
         return ["colour-checkpoint", str(visit)]
 
+    def test_spec_drift_before_render(self):
+        for leaf, key in (
+            ("bridge", b"log_only=1"),
+            ("carryover", b"log_only=1"),
+            ("client_host", b"enable_bridge=1"),
+            ("client_host", b"enable_held_ground=0"),
+            ("client_host", b"enable_scars=0"),
+            ("client_graphics", b"trial_toggle_vk=0x0"),
+            ("client_graphics", b"trial_cycle_ms=0"),
+        ):
+            name = leaf + ".spec"
+            data = (Path("engine/specs") / name).read_bytes()
+            self.assertRaises(ValueError, colour_guard._spec, name, data.replace(key, key + b"1"))
+        host = "client_host.spec"
+        data = (Path("engine/specs") / host).read_bytes()
+        for raw in (data.rstrip(), data + b"enable_graphics=1\n"):
+            self.assertRaises(ValueError, colour_guard._spec, host, raw)
+
+    def test_install_preflight(self):
+        with patch.dict(self.main.__globals__, grid_install=self.fail):
+            self.assertRaises(ValueError, self.main, [*self.args, "--loader-only"])
+            self.assertRaises(ValueError, self.main, [*self.args, "--bridge-pin-sha256", self.args[-1]])
+            self.assertRaises(ValueError, self.main, [*self.args[:2], "P243a", *self.args[3:]])
+        self.stager.stock()
+
+    def test_publish_rollback_after_option_move(self):
+        with (
+            self.stager.interrupt(self.option.name, self.option.parent),
+            self.assertRaisesRegex(OSError, "interrupted"),
+        ):
+            self.main(self.args)
+        self.stager.stock()
+
+    def test_interrupted_option_withdrawal(self):
+        self.assertEqual(self.main(self.args), 0)
+        with (
+            self.stager.interrupt(self.option.name, self.api["STAGE_DIR"]),
+            self.assertRaisesRegex(OSError, "interrupted"),
+        ):
+            self.main(["uninstall"])
+        self.assertFalse((self.option.parent / self.api["ENTRY"]).exists())
+        self.assertFalse(self.option.exists())
+        self.assertTrue(self.api["STATE_FILE"].exists())
+        self.assertEqual(self.main(["uninstall"]), 0)
+        self.stager.stock()
+
+    def test_option_collisions_and_tamper(self):
+        alias = self.option.with_name("commandLINE.txt. ")
+        for path in (alias, self.option):
+            path.write_bytes(b"DX12\n")
+            self.assertRaises(ValueError, self.main, self.args)
+            self.assertEqual(path.read_bytes(), b"DX12\n")
+            path.unlink()
+            self.stager.stock()
+        self.assertEqual(self.main(self.args), 0)
+        alias.write_bytes(b"DX12\n")
+        self.assertRaises(ValueError, self.main, ["verify"])
+        alias.unlink()
+        self.option.write_bytes(b"DX11\n")
+        self.assertRaises(ValueError, self.main, ["verify"])
+        self.assertRaises(ValueError, self.main, self.record(1))
+
+    def test_visits_require_order_and_exact_enabled_count(self):
+        self.assertEqual(self.main(self.args), 0)
+        for visit in (1, 2, 3):
+            if visit != FINAL_VISIT:
+                self.assertRaises(ValueError, self.main, self.record(visit + 1))
+                for path in self.log.iterdir():
+                    path.unlink()
+            args = self.record(visit)
+            reg = self.stager.registry
+            active = fixture.FRONT + fixture.ON + fixture.BACK
+            reg.write_bytes(active if visit == FINAL_VISIT else self.stager.off)
+            self.assertRaises(ValueError, self.main, args)
+            self.assertFalse((self.base / f"visit{visit}").exists())
+            reg.write_bytes(self.stager.off if visit == FINAL_VISIT else active)
+            self.assertEqual(self.main(args), 0)
+            self.assertRaises(ValueError, self.main, ["verify"])
+
     def test_unrendered_kit_has_no_approved_specs(self):
         args = (self.root, fixture.SERVER, self.base, self.args[-3], self.args[-1])
         self.assertRaises(ValueError, colour_kit.colour_source, *args)
@@ -88,6 +173,7 @@ class ColourVisits(menu.MenuCase):
 
     def test_receipt_requires_a_complete_server_pair(self):
         self.assertRaises(ValueError, colour_visit.colour_preference, 0)
+        self.assertRaises(ValueError, colour_visit.colour_logs, self.log, {"step4-1.log"}, 0)
         self.assertEqual(self.main(self.args), 0)
         self.record(1)
         self.assertEqual((self.store / PREF).read_bytes(), colour_visit.colour_preference(1))

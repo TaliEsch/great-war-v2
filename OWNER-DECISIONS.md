@@ -2,6 +2,54 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 18:58 UTC. Ask before restricting testers.** Get Tali’s explicit approval before adding or tightening any tester restriction in instructions or code. This includes temporary rules, launch prerequisites, retries, mandatory checks, dependencies and stop conditions. Fix the specific problem or use a safe workaround. Continue testing safely while awaiting a decision. Existing emergency stops stand. Ordinary fixes and launches need no new sign-off.
+
+- **29 Dec · Tali via Coordinator, 18:37–45 UTC. Independent play.** “Remove the solo testing rule” and “Then just let them share the settings file and launch P254c now alongside P261b”. The latter supersedes the separate-file request. Do not change settings or restore over a live peer. Keep separate authority, isolated sessions, staggered loads, resource checks and independent shutdown. Reuse unchanged payloads by hash. A new evidence folder needs a fresh order, not another build or warm-up.
+
+  Either tester may dismiss the opening movie with one guarded primary click. Verify the film visually after hover on a fresh native picture and check the transition. No blind clicks, keys or repeat clicks. This does not apply to a warning, a loading screen or a campaign cinematic.
+
+- **29 Dec · Tali via Coordinator, 18:24 UTC. Correct harmless mistakes.** On shutting down a test for every error and forbidding corrections: “Remove that immediately”.
+
+  On both copies, an error code alone does not end the run. End the failed call and keep the evidence. If a typo, usage or path error was harmless and nothing was sent, recheck the board, full phase log, safety and permission before a separate guarded correction. Never repeat a sent or uncertain input, bypass a guard or clear a stop. Genuine emergencies still require immediate shutdown. This supersedes conflicting instructions even in a sealed brief or launch order.
+
+- **29 Dec · Tali via Coordinator, 18:01–02 UTC. Keep testing.** “Please ask me in future before pausing the testers. You do not do this yourself as you cannot be trusted. Resume the test immediately. Do not emergency stop a test for something so simple”
+
+  Ask Tali through the Coordinator **before any discretionary pause**. Continue safe testing while awaiting the decision. Quiet reserves a load against other work. Testers may take occasional guarded progress pictures and inspect them by eye. An early picture, the expected warning, film or loading screen is not an emergency. Wait without input or settlement. Confirm the actual destination in both the phase log and the board before releasing the window. Genuine safety stops still take effect immediately. Do not wait for a new detector or a change of issuer.
+
+- **29 Dec · Tali via Coordinator, 14:10–12 UTC. Remove unnecessary waits.** “I want to remove some cross dependence where it doesn’t make sense.” “Do all of those 5 things!”
+
+  Each prep chat keeps three useful tests ranked by readiness. Substitute a ready test for a blocked one, not a repeat. After the guarded switch, Prep1 alone issues Tester1’s one-use start order and Prep2 alone issues Tester2’s. Reserve quiet loads and exits automatically. Release a load only on verified settlement, an exit only on verified closure. Stop immediately in emergencies. Automate CPU grants, reuse proven unchanged files by hash and refresh idle testers after three real runs. Never transfer or reissue an order. Keep the current lead route for bound jobs until the replacement is verified. The lead resolves real conflicts.
+
+- **29 Dec · Tali via Coordinator, 14:06 UTC. Launch checks belong to the prep chats.** “Don’t we have separate chats handleing all launch checks” · “Remove whatever memory tells you, you have to do it yourself”
+
+  Prep1 independently checks and clears Copy 1. Prep2 does the same for Copy 2. Their verdicts need no second Coordinator review. Keep pin approval separate from final clearance, Gemini in charge of pins, and the lead in charge of grants and each GO. Testers play. Independent evaluators grade.
+
+- **29 Dec · Tali via Coordinator, 14:02–03 UTC. Independent testers.** “What is tester 1 waiting for?” “Tester 1 and 2 should be completely independent” · “When? When did this happen?” “Right so ages ago and then we fixed that. Get both testers running work as efficiently as possible. Remove that memory or note.”
+
+  Either isolated copy may go first. Prepare, review, clear and release each job independently. Do not hold a ready tester for another job’s paperwork. Coordinate actual loads, shared settings and cleanup. Keep each live clearance intact and verify isolation before allowing overlap. This supersedes the start order in the earlier parallel-play ruling.
+
+- **29 Dec · Tali via Coordinator, 13:50 UTC. One early Coordinator handover.** Change the current Coordinator as soon as ready. The successor took over at 14:01 UTC while Town and Country was settled. This exception applies once to the outgoing chat only. Keep the verified takeover and archive rules. The next interval is still at least ten hours.
+
+- **29 Dec · Tali via Coordinator, 12:10–12 UTC. Keep both testers playing.** “I really do not care start it up” · “This is a categorical error on your behalf do not let this happen again” · “The tests can run simultaneously” · “So get tester 2 running now alongside tester 1 and let me know when it’s actually running”.
+
+  Plan useful jobs for both copies together. Stagger loads and confirm actual play, not just readiness. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
+
+- **29 Dec · Tali, 10:47–48 UTC. Coordinator continuity and tester priority.** “Please switch handover to be a minimum of 10 hours apart and then autonarchive old chats. Is all running well? Any screenshots for me to see? Did the testers blockage get fixed?” “The testers need to be running asap”
+
+  Leave at least ten hours between Coordinator handovers. After the replacement has taken over and completed its first turn in charge, archive the idle outgoing Coordinator chat and preserve its history. Prioritise the remaining tester checks and start each ready copy with its own clearance and lead approval.
+
+- **29 Dec · Tali via the previous Coordinator, 09:38 UTC. Prioritise the automatic Copy 2 safety guard.** “Can you please prioritise that then. What was the emergency stop for?” In P255a the tester went 54 seconds without a progress update during startup, exceeding the 45-second limit. The stop order reached the tester after the lead closed Copy 2. The lead will implement and test a guard that can stop Copy 2 independently of the chat queue. Keep Copy 2 closed until independent verification.
+
+- **29 Dec · Tali via the previous Coordinator, 08:07 UTC. Archive the outgoing chat.** “Okay pass it over asap. Could you update the refresh script to auto archive the old chat.” Automatically archive only the outgoing Coordinator chat after a successful, verified handover. Keep the new chat active and preserve the history.
+
+- **29 Dec · Tali, 07:57 UTC. Two chats for test preparation.** “Okay please start a two new Astra chat via open chamber on lean. It is dedicated to creating this stuff to unblock us the lead doesn’t have to do it anymore. Anyone should be able to book them via the board. They should sleep until a message wakes them. They should work in parallel. Do this now.” Prep1 and Prep2 handle the route, stop conditions, evidence plan and compatibility checks for upcoming tests. The lead keeps integration and start orders.
+
+- **29 Dec · Tali via the previous Coordinator, 07:53 UTC. Keep both testers working.** “Okay in future please handle this automatically there is no reason to not continue use it. We have capacity to run the two testers at once. I need you to optimise workflows so we chip at that backlog. Keep those testers running.” The Coordinator manages tester refresh and keeps an independent job ready for each copy. Overlap play when compatible under the [two-copy rules](docs/SANITY.md#side-job). Every start still needs its own clearance and lead GO.
+
+- **29 Dec · Tali via the previous Coordinator, 09:41 UTC. Progress checks for both testers.** Tali asked “Was this an actuall issue though. Why limit to 45 seconds that’s quite low”. The previous Coordinator proposed “45 seconds: progress reminder. 120 seconds: investigate inactivity. 225 seconds: automatic shutdown, matching Tester1’s existing timeout. Explicit emergency stop: immediate enforcement regardless of timing.” Tali replied “Okay please make those changes for both testers and get them back to working through the backlog.”
+
+  Apply this to both copies from startup through shutdown, including P251a. The old 45-second stop is retired. Measure inactivity from genuine observations. A reminder or investigation alone cannot reset the clock. A late entry cannot erase a timeout. Enforce explicit stops independently of chat delivery. Keep all other safeguards and resume each eligible test after independent verification, clearance and a fresh lead GO.
+
 - **28 Dec · Graphics colour confirmed after P243c.** Recorded at 22:08 UTC. After showing Tali the three summer views, Claude asked “Are B as the default and C as the option still what you want?” Tali replied “Yes”. Keep Warm (B) as the default and offer Neutral daylight (C) under Options → Mods. The timed comparison showed both looks. Menu switching, saving the choice and restart behaviour still need testing.
 
 - **28 Dec · Tali via Claude, 18:39 UTC. Graphics colour.** “How about C and B. With B default and C enableable in the mod settings”. Warm (B) is the graphics add-on’s default. Neutral daylight (C) goes under Options → Mods if it works in play. Use one summer view for stock and both looks. Verify daylight white balance before launch. Say whether a change needs a restart. Allow for both looks in Drop 2. If neutral fails, keep Warm only and hide the setting. Leave the normal player build alone until Tali has seen the originals.

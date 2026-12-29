@@ -96,6 +96,7 @@ PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const P
         // State transitioned back to OFF: force Apply_PSO to re-bind the cached stock PSO immediately.
         ctx_bytes[offs.off_dirty] = 1U;
         entry.last_look = LookMode::kOff;
+        guard.restored = true;
     }
     return guard;
 }
