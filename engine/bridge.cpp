@@ -63,6 +63,9 @@ enum class PrimId : std::uint8_t {
     kGetRegionState = 29,
     kModCall = 30,
     kCoreResetCrashStop = 31,
+    kGraphicsGetCapabilities = 32,
+    kGraphicsGetColourLook = 33,
+    kGraphicsSetColourLook = 34,
 };
 
 struct PrimEntry {
@@ -113,6 +116,14 @@ constexpr std::array<PrimEntry, 7> kStorePrimitives = {
         {.name = "Request_Restart", .id = PrimId::kRequestRestart},
         {.name = "Mod_Call", .id = PrimId::kModCall},
         {.name = "Core_Reset_Crash_Stop", .id = PrimId::kCoreResetCrashStop},
+    },
+};
+
+constexpr std::array<PrimEntry, 3> kGraphicsPrimitives = {
+    {
+        {.name = "Get_Capabilities", .id = PrimId::kGraphicsGetCapabilities},
+        {.name = "Get_Colour_Look", .id = PrimId::kGraphicsGetColourLook},
+        {.name = "Set_Colour_Look", .id = PrimId::kGraphicsSetColourLook},
     },
 };
 
@@ -1301,6 +1312,106 @@ int handle_core_reset_crash_stop(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+struct GraphicsCapsSnapshot {
+    bool dx12_active = false;
+    bool faulted = false;
+    bool crash_stopped = false;
+    bool live_look_switch = false;
+};
+
+GraphicsCapsSnapshot read_graphics_caps(const BridgeState& st) {
+    GraphicsCapsSnapshot caps{};
+    if (!is_client_only(st)) {
+        return caps;
+    }
+    const bool has_bridge = has_observe_graphics_bridge(&st.host);
+    if (has_bridge) {
+        caps.dx12_active = st.host.graphics_bridge->dx12_active.load(std::memory_order_acquire) != 0U;
+        caps.faulted = st.host.graphics_bridge->faulted.load(std::memory_order_acquire) != 0U;
+    }
+    if (has_workshop_graphics_ops(st.host.workshop_ext)) {
+        caps.crash_stopped = st.host.workshop_ext->graphics_crash_stopped();
+    }
+    const bool host_allowed =
+        has_workshop_colour_look_ops(st.host.workshop_ext) && st.host.workshop_ext->graphics_live_switch_allowed();
+    caps.live_look_switch = has_bridge && host_allowed && !caps.crash_stopped && caps.dx12_active && !caps.faulted;
+    return caps;
+}
+
+int handle_graphics_get_capabilities(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (api.checkstack(state, 6) == 0) {
+        api.pushnil(state);
+        return 1;
+    }
+    const GraphicsCapsSnapshot caps = read_graphics_caps(st);
+    api.createtable(state, 0, 6);
+    api.pushboolean(state, caps.dx12_active ? 1 : 0);
+    api.setfield(state, -2, "dx12_active");
+    api.pushboolean(state, caps.faulted ? 1 : 0);
+    api.setfield(state, -2, "faulted");
+    api.pushboolean(state, caps.crash_stopped ? 1 : 0);
+    api.setfield(state, -2, "crash_stopped");
+    api.pushboolean(state, caps.live_look_switch ? 1 : 0);
+    api.setfield(state, -2, "live_look_switch");
+    api.pushboolean(state, caps.live_look_switch ? 1 : 0);
+    api.setfield(state, -2, "supported");
+    api.createtable(state, 2, 0);
+    api.pushstring(state, "warm");
+    api.rawseti(state, -2, 1);
+    api.pushstring(state, "neutral_daylight");
+    api.rawseti(state, -2, 2);
+    api.setfield(state, -2, "looks");
+    return 1;
+}
+
+int handle_graphics_get_colour_look(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    const GraphicsCapsSnapshot caps = read_graphics_caps(st);
+    if (!caps.live_look_switch) {
+        api.pushnil(state);
+        return 1;
+    }
+    const GraphicsBridgeAtomicBlock& blk = *st.host.graphics_bridge;
+    const std::uint32_t master = blk.master_enabled.load(std::memory_order_acquire);
+    const std::uint32_t neutral = blk.neutral_tonemap.load(std::memory_order_acquire);
+    const std::uint32_t wb = blk.light_wb.load(std::memory_order_acquire);
+    const bool still_live =
+        blk.dx12_active.load(std::memory_order_acquire) != 0U && blk.faulted.load(std::memory_order_acquire) == 0U;
+    if (!still_live || master == 0U) {
+        api.pushnil(state);
+        return 1;
+    }
+    if (neutral != 0U && wb != 0U) {
+        api.pushstring(state, "neutral_daylight");
+        return 1;
+    }
+    if (neutral == 0U && wb == 0U) {
+        api.pushstring(state, "warm");
+        return 1;
+    }
+    api.pushnil(state);
+    return 1;
+}
+
+int handle_graphics_set_colour_look(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    const GraphicsCapsSnapshot caps = read_graphics_caps(st);
+    if (!caps.live_look_switch || api.gettop(state) != 1 || api.type(state, 1) != kLuaTString) {
+        api.pushboolean(state, 0);
+        return 1;
+    }
+    std::size_t len = 0;
+    const char* raw = api.tolstring(state, 1, &len);
+    if (raw == nullptr || len == 0U || len > 32U) {
+        api.pushboolean(state, 0);
+        return 1;
+    }
+    const bool ok = st.host.workshop_ext->set_colour_look(raw, static_cast<DWORD>(len));
+    api.pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
 struct ModCallArgs {
     const char* mod_id = nullptr;
     std::size_t mod_len = 0;
@@ -1461,6 +1572,12 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_mod_call(*st, state);
     case PrimId::kCoreResetCrashStop:
         return handle_core_reset_crash_stop(*st, state);
+    case PrimId::kGraphicsGetCapabilities:
+        return handle_graphics_get_capabilities(*st, state);
+    case PrimId::kGraphicsGetColourLook:
+        return handle_graphics_get_colour_look(*st, state);
+    case PrimId::kGraphicsSetColourLook:
+        return handle_graphics_set_colour_look(*st, state);
     }
     return push_err(api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
 }
@@ -1586,34 +1703,56 @@ bool wrap_readonly_proxy(const LuaApi& api, LuaState* state, BindSlots slots, co
     return true;
 }
 
-bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
-    const LuaApi& api = st.api;
+struct ProxyBackingSpec {
+    int nrec = 0;
+    int blacklist_idx = 0;
+};
+
+template <std::size_t N>
+bool init_proxy_backing(const LuaApi& api, LuaState* state, ProxyBackingSpec cfg, const std::array<PrimEntry, N>& list,
+                        BindSlots& out_slots) {
     if (api.checkstack(state, 12) == 0) {
         return false;
     }
+    api.createtable(state, 0, cfg.nrec);
+    out_slots = {.backing = api.gettop(state), .blacklist = cfg.blacklist_idx};
+    return bind_primitive_list(api, state, out_slots, list);
+}
+
+bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
     const int nrec = static_cast<int>(kPrimitives.size() + (has_carryover(st) ? kCarryoverPrimitives.size() : 0U));
-    api.createtable(state, 0, nrec);
-    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
-    if (!bind_primitive_list(api, state, slots, kPrimitives)) {
+    BindSlots slots{};
+    if (!init_proxy_backing(st.api, state, {.nrec = nrec, .blacklist_idx = blacklist_idx}, kPrimitives, slots)) {
         return false;
     }
-    if (has_carryover(st) && !bind_primitive_list(api, state, slots, kCarryoverPrimitives)) {
+    if (has_carryover(st) && !bind_primitive_list(st.api, state, slots, kCarryoverPrimitives)) {
         return false;
     }
-    return wrap_readonly_proxy(api, state, slots, "V2Engine");
+    return wrap_readonly_proxy(st.api, state, slots, "V2Engine");
+}
+
+bool push_tgwv2_graphics_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
+    BindSlots slots{};
+    const ProxyBackingSpec cfg{.nrec = static_cast<int>(kGraphicsPrimitives.size()), .blacklist_idx = blacklist_idx};
+    if (!init_proxy_backing(st.api, state, cfg, kGraphicsPrimitives, slots)) {
+        return false;
+    }
+    return wrap_readonly_proxy(st.api, state, slots, "TGWV2.Graphics");
 }
 
 bool push_tgwv2_store_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
-    const LuaApi& api = st.api;
-    if (api.checkstack(state, 12) == 0) {
+    const int nrec = static_cast<int>(kStorePrimitives.size()) + (is_client_only(st) ? 1 : 0);
+    BindSlots slots{};
+    if (!init_proxy_backing(st.api, state, {.nrec = nrec, .blacklist_idx = blacklist_idx}, kStorePrimitives, slots)) {
         return false;
     }
-    api.createtable(state, 0, static_cast<int>(kStorePrimitives.size()));
-    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
-    if (!bind_primitive_list(api, state, slots, kStorePrimitives)) {
-        return false;
+    if (is_client_only(st)) {
+        if (!push_tgwv2_graphics_proxy(st, state, blacklist_idx)) {
+            return false;
+        }
+        st.api.setfield(state, slots.backing, "Graphics");
     }
-    return wrap_readonly_proxy(api, state, slots, "TGWV2");
+    return wrap_readonly_proxy(st.api, state, slots, "TGWV2");
 }
 
 struct SandboxSlots {

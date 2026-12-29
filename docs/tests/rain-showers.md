@@ -41,3 +41,24 @@ Even a clear sequence shows only what the player saw. Unchanged `Rain_Random` ca
 showers. Without a separate record of which scenario ran, do not credit the override for the change.
 A pause in the rain is not proof that aircraft can fly again. Seasonal penalties still come from
 the battle script. Snow and clear scenarios are checked offline, not by a second launch.
+
+## P248a · River and Fields, 29 December
+
+Rain was visible. The reviewers disagreed on whether it stopped. The four-file trial on
+`4b749158` loaded alone. The game opened the weather override on a late-war Spring skirmish
+with Allied and Central infantry. It reported no XML or Lua errors and closed normally.
+
+From one fixed rear view at 1280×720, the dark barn roof gave the clearest contrast.
+Gemini and Flags saw streaks in pair 02, none in pairs 03 and 04, then streaks again in
+05–08. The Coordinator saw rain too, but did not find a sustained dry spell established.
+The four quiet samples span 20.23 seconds, with a 16.77-second gap. None of the reviewers
+saw lightning in the samples.
+
+Both pictures in pair 03 already showed 18:42, before troops appeared near headquarters
+in 04. The display stayed there while troops moved and the position fell. The game logged active play
+and advancing simulation time. We do not know why the display stopped.
+The four-minute window covers 20 live pictures, separate from deployment. Both pictures in
+pair 10 fell outside it. The second showed the rout screen. Exclude both.
+
+The field lists `Rain_Constant` as its only rain slot, but the game did not name the active
+scenario. We cannot distinguish these showers from stock weather. No repeat or player change.
