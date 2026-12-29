@@ -2,13 +2,17 @@
 
 ## Active rules
 
+- **29 Dec · Tali, 20:06 UTC. Skip the intro.** “Let them click again or press Escape to skip the intro.” While the opening movie is still playing, either tester may click again or press Escape. No click limit. This supersedes earlier instructions and applies during play, without another launch or order.
+
+- **29 Dec · Tali, 20:02 UTC. Use Gemini’s results.** “Stop repeating checks Gemini has already done and get the graphics test launched.” For both copies, use Gemini’s matching verified results directly. Prep handles only outstanding readiness, changes and gaps. No repeat check or countersignature. Keep automatic safeguards and one-use start orders.
+
 - **29 Dec · Tali via Coordinator, 19:13 UTC. New work first.** “Please prioritise new the development leave the verification for old stuff to when we have idle testers”. Give both testers work that advances new development. Check older work only when that tester would otherwise be idle and it will not delay new work. Finish the live two-front survey normally. The new shadow comparison comes first on Copy 2. Prioritise graphics, battle scars and map production. Deep Front and the original six AI stages are complete. Scars, battlefield names and recovery dates are separate work.
 
 - **29 Dec · Tali via Coordinator, 18:58 UTC. Ask before restricting testers.** Get Tali’s explicit approval before adding or tightening any tester restriction in instructions or code. This includes temporary rules, launch prerequisites, retries, mandatory checks, dependencies and stop conditions. Fix the specific problem or use a safe workaround. Continue testing safely while awaiting a decision. Existing emergency stops stand. Ordinary fixes and launches need no new sign-off.
 
 - **29 Dec · Tali via Coordinator, 18:37–45 UTC. Independent play.** “Remove the solo testing rule” and “Then just let them share the settings file and launch P254c now alongside P261b”. The latter supersedes the separate-file request. Do not change settings or restore over a live peer. Keep separate authority, isolated sessions, staggered loads, resource checks and independent shutdown. Reuse unchanged payloads by hash. A new evidence folder needs a fresh order, not another build or warm-up.
 
-  Either tester may dismiss the opening movie with one guarded primary click. Verify the film visually after hover on a fresh native picture and check the transition. No blind clicks, keys or repeat clicks. This does not apply to a warning, a loading screen or a campaign cinematic.
+  The 20:06 ruling replaces the earlier single-click instruction for the opening movie.
 
 - **29 Dec · Tali via Coordinator, 18:24 UTC. Correct harmless mistakes.** On shutting down a test for every error and forbidding corrections: “Remove that immediately”.
 
