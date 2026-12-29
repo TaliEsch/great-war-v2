@@ -1,31 +1,31 @@
-# Maps desk · 28 December · daily handoff
+# Maps desk · 29 December · daily handoff
 
-- Maps owns 104 fields by whole region. Twenty saved in two batches, not individually play-tested.
-- First sheet reviewed; both six-file-per-field archives backed up. Pins merged in #974 and #1005.
-- Lead owns bindings, games and editor init. Private 0.30 archive confirmed at #1016, not released.
-- Batch 3 (#1000, `abf5d972`): ten offline receipts, forty paid starts verified. **No recipes written or saves authorized.**
-- Tracker and plan current at 17:17 UTC. Read private `../production-24/maps27/NEXT.md` and the live board before starting.
+- Maps has saved 28 of its 104 fields. Both desks: 68 of 248 (46 advances and 22 opening fields).
+- Batch 3: eight saves backed up, pins merged (#1036). Lead bound them for campaign checks, not field play.
+- Batch 4: Mazerny, Charleroi, Haguenau and Laon. Nine fields, 36 unchanged paid starts signed on #1045 (`bec6cdba`).
+- `room-hanau2/checks` is a draft. No input seal, generated recipes, editor booking or additional saves.
+- Read `../production-24/maps27/NEXT.md` and the live board. The last stop order cancelled the generation slot.
 
-## Decisions
+## Decisions since 28 December
 
-- Keep one battlefield per region and depth for both sides. Use the [layout rules](docs/designs/map-layout.md) and [shared recipes](maps/production.md), never field-specific code or weaker limits.
-- Above 50% surveyed forest, send Claude the final view only if the middle has under 9% blocking wood or a lane closes. Show dark blocking wood and light open trees beside the plain view.
-- Keep quiet-ground comparison results only for Mazerny, St. Avold and Laon. Retain all controls. No baked combat scars. Arras’s recorded exception applies nowhere else.
-- One isolated editor per agreed window, about ten fields together. Never overlap a game load; keep exclusive windows until guards and lead explicitly permit otherwise. Game sample at the end only.
+- The corrected Loches road junction clears Mazerny. Haguenau replaces the entire Sarrewerden corridor. Keep parents before children.
+- Keep the same ground across sides and years. No pre-battle shell damage, per-field tuning or weaker limits. Preserve Laon’s natural scarp.
+- One editor. The owner allows a running game alongside it, but lead controls loading times, guard and initialization. Sample games only at the end.
+- Coordinator receives the finished folder for backup. Lead alone binds maps. Keep the [layout rules](docs/designs/map-layout.md) and [save checks](maps/first-saves.md).
 
-## Workers and open faults
+## Workers and faults
 
-- None in flight. M1–M4 merged and retired. `lead/maps-wave3` is an empty recipe workspace, not an editor booking. No slot transfers.
-- Mazerny D1: TED spline 9 ends at (−160, 4020). R10 meets R08 **on paper**; actual smoothed pavement not proven. Only interior tip in ten. No unexplained stream ends. Hold both fields.
-- Vervins, Montdidier and Luxembourg have wholly inherited river reaches. Calais D1 west rear entrance fails slope. Paris native overlap disputed. Do not project through these holds.
+- None in flight. M1–M4 retired. `lead/maps-hanaupaper` is an empty drafting branch, not a reservation. No slot transfers.
+- Sarrewerden: Pit cuts off same-bank access to headquarters on all three fields. Require evidence for crossings and correct the R04 source. Keep the failed controls.
+- Hold Florennes and the three unapproved relief trials. Keep inherited river holds, Calais rear slope and disputed Paris overlap out of production.
 
-## Next actions after GO
+## After fresh GO
 
-1. Ask lead for a fresh native minute. On detached `abf5d972`, run the private `scripts/rides-tip` as directed in NEXT. Report knot distance, pavement overlap and stream evidence. No waiver.
-2. If disconnected, re-survey the Loches junction with the existing `meet` recipe and rebuild both fields. Renew merged proofs, sheet, roster and paid review. Laon is a reserve, not admitted.
-3. Only then register the ten, agree a fresh [save window](maps/first-saves.md), verify all 13 meshes, archive and send Claude the folder and lead the binding evidence.
-4. Batch 4 papers ready: Haguenau, Charleroi, Sarrewerden and Bastogne. Update `../MAP-TRACKER.csv` via the private update wrapper and `../MAP-PRODUCTION-PLAN.md` as work advances.
+1. Ask lead for a new native slot. Bring the clean drafting branch up to master. Check the three signed hashes against board 10347.
+2. Seal the inputs and run `loches/north-paper` once as in NEXT. Inspect all nine Save As recipes, notes and registry entries. Report the first failure before changing anything.
+3. Commit only reviewed files. Request separate scheduled checks and guarded PR submission. Wait for squash before preparing a fresh physical editor desk.
+4. Agree the joint window. Verify each save, including all 13 meshes, joins and starts, before the next. Send backup and binding evidence, then publish the pins through review.
 
 ## Gotchas
 
-Use durable physical private folders, never temporary storage or `work` links. Never reuse signed rooms. One explicitly assigned scheduled core; three checks total across desks. Track D0 in depth-one notes. The tracker counts both desks’ advances, not the 104-field split.
+Use durable private folders, never `work` links. Preserve the failed transfer and all signed rooms. Use only an assigned scheduled core. Track opening fields in depth-one notes; the tracker counts advances across both desks.
