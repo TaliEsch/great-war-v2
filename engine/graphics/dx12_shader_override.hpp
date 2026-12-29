@@ -29,6 +29,7 @@ struct PsoOffsets {
 
 struct PsoSwapGuard {
     bool swapped = false;
+    bool restored = false;
     OverrideSlot slot = OverrideSlot::kNone;
     d3d12::ShaderBytecode saved_ps{};
 };

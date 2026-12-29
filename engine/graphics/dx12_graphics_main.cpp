@@ -67,6 +67,7 @@ struct GraphicsState {
     std::uint32_t frame_pso_swaps = 0U;
     std::uint32_t frame_ssao_swaps = 0U;
     std::uint32_t frame_shadow_swaps = 0U;
+    std::uint32_t frame_pso_restores = 0U;
     std::uint32_t last_gpu_us = 0U;
     std::uint32_t width = 0U;
     std::uint32_t height = 0U;
@@ -160,14 +161,15 @@ void log_gfx_state(GraphicsState& st, const char* event_name) {
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
                            "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
-                           "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u",
+                           "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u "
+                           "pso_restores=%u",
                            event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
                            static_cast<unsigned long long>(st.frame_count),
                            static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
                            static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
                            st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
                            st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us, st.frame_ssao_swaps,
-                           st.frame_shadow_swaps));
+                           st.frame_shadow_swaps, st.frame_pso_restores));
 }
 
 void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
@@ -669,6 +671,7 @@ void __fastcall detour_h03_begin_frame(void* self) {
     st.frame_pso_swaps = 0U;
     st.frame_ssao_swaps = 0U;
     st.frame_shadow_swaps = 0U;
+    st.frame_pso_restores = 0U;
     st.frame_wb_applied = false;
     st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
@@ -769,6 +772,8 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
         } else if (guard.slot == OverrideSlot::kShadowMask) {
             st.frame_shadow_swaps += 1U;
         }
+    } else if (guard.restored) {
+        st.frame_pso_restores += 1U;
     }
 }
 

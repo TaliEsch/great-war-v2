@@ -1033,13 +1033,14 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     const bool off_ok = cap_off.ssao_ptr == env.stock_ssao_dxbc.data() &&
                         cap_off.shadow_ptr == env.stock_shadow_dxbc.data() && cap_off.ssao_dirty &&
                         cap_off.shadow_dirty;
-    constexpr std::array<const char*, 6> kDrop2Needles = {
+    constexpr std::array<const char*, 7> kDrop2Needles = {
         "shaders=6",
         "event=gfx_present_state state=1 look=c",
         "pso_swaps=4 wb_applied=1 wb_uploads=1 af_16x=1",
-        "ssao_swaps=1 shadow_swaps=1",
+        "ssao_swaps=1 shadow_swaps=1 pso_restores=0",
         "event=gfx_present_state state=2 look=b",
-        "ssao_swaps=0 shadow_swaps=0",
+        "ssao_swaps=0 shadow_swaps=0 pso_restores=2",
+        "event=gfx_present_state state=0 look=off",
     };
     if (!active_ok || !off_ok || !logs_contain_all(env.logs, kDrop2Needles)) {
         static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 SSAO/ShadowMask swap check (active=%d off=%d)\n",
