@@ -75,6 +75,18 @@ Mat4 mat4_from_d(const Mat4D& m) {
     return out;
 }
 
+// Applies T(+eye) * vp in double so camera-relative points (p - eye) project identically to world points p.
+Mat4D shift_vp_by_eye(const Vec3& eye, const Mat4D& vp) {
+    Mat4D out = vp;
+    const auto ex = static_cast<double>(eye[0]);
+    const auto ey = static_cast<double>(eye[1]);
+    const auto ez = static_cast<double>(eye[2]);
+    for (std::size_t col = 0U; col < 4U; ++col) {
+        out[12U + col] = (ex * vp[0U + col]) + (ey * vp[4U + col]) + (ez * vp[8U + col]) + vp[12U + col];
+    }
+    return out;
+}
+
 Mat4D mat4_mul_d(const Mat4& lhs, const Mat4& rhs) {
     Mat4D out{};
     for (std::size_t row = 0U; row < 4U; ++row) {
@@ -377,13 +389,9 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         return false;
     }
     const Mat4D curr_vp_d = mat4_mul_d(in.view, in.proj);
-    Mat4 inv_curr_vp{};
-    if (!mat4_invert_d(curr_vp_d, inv_curr_vp)) {
-        ++camera_reject_count_;
-        return false;
-    }
-    const Mat4 curr_vp = mat4_from_d(curr_vp_d);
-    if (!all_finite(curr_vp)) {
+    const Mat4D curr_rel_d = shift_vp_by_eye(in.eye_pos, curr_vp_d);
+    Mat4 inv_curr_rel{};
+    if (!mat4_invert_d(curr_rel_d, inv_curr_rel)) {
         ++camera_reject_count_;
         return false;
     }
@@ -393,6 +401,11 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         state_changed ||
         camera_jumped(
             {.prev_eye = prev_eye_, .curr_eye = in.eye_pos, .prev_fwd = prev_fwd_, .curr_fwd = in.forward_dir});
+    const Mat4 prev_rel = mat4_from_d(reset ? curr_rel_d : shift_vp_by_eye(in.eye_pos, prev_view_proj_d_));
+    if (!all_finite(prev_rel)) {
+        ++camera_reject_count_;
+        return false;
+    }
     if (reset) {
         frame_index_ = 0U;
         ++reset_count_;
@@ -404,12 +417,11 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         .x = jitter_px.x / static_cast<float>(in.render_w),
         .y = jitter_px.y / static_cast<float>(in.render_h),
     };
-    const Mat4& prev_vp = reset ? curr_vp : prev_view_proj_;
     fill_frame_state(
         {
             .in = &in,
-            .inv_curr_vp = &inv_curr_vp,
-            .prev_vp = &prev_vp,
+            .inv_curr_vp = &inv_curr_rel,
+            .prev_vp = &prev_rel,
             .jitter_px = jitter_px,
             .curr_jitter_uv = curr_jitter_uv,
             .prev_jitter_uv = reset ? curr_jitter_uv : prev_jitter_uv_,
@@ -424,7 +436,7 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
     display_w_ = in.display_w;
     display_h_ = in.display_h;
     mode_ = in.mode;
-    prev_view_proj_ = curr_vp;
+    prev_view_proj_d_ = curr_vp_d;
     prev_eye_ = in.eye_pos;
     prev_fwd_ = in.forward_dir;
     prev_jitter_uv_ = curr_jitter_uv;

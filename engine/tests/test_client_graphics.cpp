@@ -1182,17 +1182,35 @@ struct ProjectedSample {
     float v = 0.0F;
 };
 
-ProjectedSample project_world_sample(const Vec4& world_pt, const tgwv2::gfx::Mat4& vp) {
-    const Vec4 clip = mul_vec4_mat4(world_pt, vp);
-    const float ndc_x = clip.x / clip.w;
-    const float ndc_y = clip.y / clip.w;
-    const float ndc_z = clip.z / clip.w;
+struct ViewProjPair {
+    const tgwv2::gfx::Mat4* view = nullptr;
+    const tgwv2::gfx::Mat4* proj = nullptr;
+};
+
+ProjectedSample project_world_sample(const Vec4& world_pt, const ViewProjPair& vp) {
+    const tgwv2::gfx::Mat4& view = *vp.view;
+    const tgwv2::gfx::Mat4& proj = *vp.proj;
+    std::array<double, 4U> vpos{};
+    for (std::size_t col = 0U; col < 4U; ++col) {
+        vpos[col] = (static_cast<double>(world_pt.x) * static_cast<double>(view[0U + col])) +
+                    (static_cast<double>(world_pt.y) * static_cast<double>(view[4U + col])) +
+                    (static_cast<double>(world_pt.z) * static_cast<double>(view[8U + col])) +
+                    (static_cast<double>(world_pt.w) * static_cast<double>(view[12U + col]));
+    }
+    std::array<double, 4U> clip{};
+    for (std::size_t col = 0U; col < 4U; ++col) {
+        clip[col] = (vpos[0] * static_cast<double>(proj[0U + col])) + (vpos[1] * static_cast<double>(proj[4U + col])) +
+                    (vpos[2] * static_cast<double>(proj[8U + col])) + (vpos[3] * static_cast<double>(proj[12U + col]));
+    }
+    const double ndc_x = clip[0] / clip[3];
+    const double ndc_y = clip[1] / clip[3];
+    const double ndc_z = clip[2] / clip[3];
     return {
-        .ndc_x = ndc_x,
-        .ndc_y = ndc_y,
-        .ndc_z = ndc_z,
-        .u = 0.5F + (0.5F * ndc_x),
-        .v = 0.5F - (0.5F * ndc_y),
+        .ndc_x = static_cast<float>(ndc_x),
+        .ndc_y = static_cast<float>(ndc_y),
+        .ndc_z = static_cast<float>(ndc_z),
+        .u = static_cast<float>(0.5 + (0.5 * ndc_x)),
+        .v = static_cast<float>(0.5 - (0.5 * ndc_y)),
     };
 }
 
@@ -1277,7 +1295,7 @@ bool check_upscale_matrices_and_proj_jitter() {
         static_cast<void>(std::fprintf(stderr, "FAIL: projection filter mismatch\n"));
         return false;
     }
-    const Mat4 vp0 = mat4_mul(make_translation_view(1000.0F, 500.0F, 600.0F), rh_persp);
+    const Mat4 vp0 = mat4_mul(make_translation_view(10.0F, 5.0F, 6.0F), rh_persp);
     Mat4 inv_vp0{};
     if (!mat4_invert(vp0, inv_vp0)) {
         static_cast<void>(std::fprintf(stderr, "FAIL: mat4_invert failed on valid VP\n"));
@@ -1340,13 +1358,13 @@ bool check_rotated_far_world_roundtrip() {
         static_cast<void>(std::fprintf(stderr, "FAIL: far-world static camera setup failed\n"));
         return false;
     }
-    const Mat4 vp0 = mat4_mul(cam0.view, persp);
-    const ProjectedSample p0 = project_world_sample(world_pt, vp0);
+    const ProjectedSample p0 = project_world_sample(world_pt, {.view = &cam0.view, .proj = &persp});
     const ReprojResult r_static = reproject_via_cb(s1.cb, p0);
-    const bool world_ok = std::fabs(r_static.world_rec.x - world_pt.x) < 0.05F &&
-                          std::fabs(r_static.world_rec.y - world_pt.y) < 0.05F &&
-                          std::fabs(r_static.world_rec.z - world_pt.z) < 0.05F;
-    const bool static_mv_ok = std::fabs(r_static.prev_u - p0.u) < 1e-4F && std::fabs(r_static.prev_v - p0.v) < 1e-4F;
+    // MotionVectorConstants uses camera-relative space (p - curr_eye), keeping float32 reprojection sub-millipixel.
+    const bool world_ok = std::fabs((r_static.world_rec.x + eye0[0]) - world_pt.x) < 0.01F &&
+                          std::fabs((r_static.world_rec.y + eye0[1]) - world_pt.y) < 0.01F &&
+                          std::fabs((r_static.world_rec.z + eye0[2]) - world_pt.z) < 0.01F;
+    const bool static_mv_ok = std::fabs(r_static.prev_u - p0.u) < 1e-5F && std::fabs(r_static.prev_v - p0.v) < 1e-5F;
 
     const Vec3 eye2{eye0[0] + 15.0F, eye0[1], eye0[2] - 10.0F};
     const RotatedCamBasis cam2 = make_rotated_rh_cam({.eye = eye2, .yaw_rad = 0.65F, .pitch_rad = -0.82F});
@@ -1357,14 +1375,14 @@ bool check_rotated_far_world_roundtrip() {
         static_cast<void>(std::fprintf(stderr, "FAIL: far-world pan frame failed\n"));
         return false;
     }
-    const ProjectedSample p2 = project_world_sample(world_pt, mat4_mul(cam2.view, persp));
+    const ProjectedSample p2 = project_world_sample(world_pt, {.view = &cam2.view, .proj = &persp});
     const ReprojResult r_pan = reproject_via_cb(s2.cb, p2);
     const float mv_u = r_pan.prev_u - p2.u;
     const float mv_v = r_pan.prev_v - p2.v;
     const float want_u = p0.u - p2.u;
     const float want_v = p0.v - p2.v;
-    const bool pan_ok = (std::fabs(want_u) > 1e-3F || std::fabs(want_v) > 1e-3F) && std::fabs(mv_u - want_u) < 1e-4F &&
-                        std::fabs(mv_v - want_v) < 1e-4F;
+    const bool pan_ok = (std::fabs(want_u) > 1e-3F || std::fabs(want_v) > 1e-3F) && std::fabs(mv_u - want_u) < 1e-5F &&
+                        std::fabs(mv_v - want_v) < 1e-5F;
     if (!world_ok || !static_mv_ok || !pan_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: far-world rotated round-trip (world=%d static=%d pan=%d)\n",
                                        static_cast<int>(world_ok), static_cast<int>(static_mv_ok),
@@ -1443,15 +1461,15 @@ bool check_upscale_camera_tracker() {
     CameraFrameInput ortho_in = in;
     ortho_in.proj = ortho;
     const bool ortho_rejected = !tracker.begin_scene_camera(ortho_in, s_ortho);
-    const Mat4 vp0 = mat4_mul(in.view, persp);
+    const Mat4 view0 = in.view;
     in.eye_pos = {1012.0F, 500.0F, 600.0F};
     in.view = make_translation_view(1012.0F, 500.0F, 600.0F);
     in.forward_dir = {0.0F, 0.0F, -2.5F};
     const bool ok1 = tracker.begin_scene_camera(in, s1) && !s1.reset && s1.jitter_index == 1U &&
                      check_cb_fields_and_jitter(s1, in, {.x = s0.cb.jitter_uv[0], .y = s0.cb.jitter_uv[1]});
     const Vec4 sample_pt{.x = 1050.0F, .y = 480.0F, .z = 200.0F, .w = 1.0F};
-    const ProjectedSample p0 = project_world_sample(sample_pt, vp0);
-    const ProjectedSample p1 = project_world_sample(sample_pt, mat4_mul(in.view, persp));
+    const ProjectedSample p0 = project_world_sample(sample_pt, {.view = &view0, .proj = &persp});
+    const ProjectedSample p1 = project_world_sample(sample_pt, {.view = &in.view, .proj = &persp});
     const ReprojResult r1 = reproject_via_cb(s1.cb, p1);
     const bool reproj_ok = std::fabs((r1.prev_u - p1.u) - (p0.u - p1.u)) < 1e-4F &&
                            std::fabs((r1.prev_v - p1.v) - (p0.v - p1.v)) < 1e-4F && std::fabs(p0.u - p1.u) > 1e-3F;
