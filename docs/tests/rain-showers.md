@@ -51,11 +51,12 @@ with Allied and Central infantry. It reported no XML or Lua errors and closed no
 From one fixed rear view at 1280×720, the dark barn roof gave the clearest contrast.
 Gemini and Flags saw streaks in pair 02, none in pairs 03 and 04, then streaks again in
 05–08. The Coordinator saw rain too, but did not find a sustained dry spell established.
-Four pictures about 20 seconds apart from first to last leave gaps. None of the reviewers
+The four quiet samples span 20.23 seconds, with a 16.77-second gap. None of the reviewers
 saw lightning in the samples.
 
 Both pictures in pair 03 already showed 18:42, before troops appeared near headquarters
-in 04. The clock stayed there while troops moved and the position fell. We do not know why.
+in 04. The display stayed there while troops moved and the position fell. The game logged active play
+and advancing simulation time. We do not know why the display stopped.
 Pair 10 fell outside the four-minute window and ended on the rout screen. Exclude it.
 
 The field lists `Rain_Constant` as its only rain slot, but the game did not name the active
