@@ -78,7 +78,11 @@ zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
     "$py" -IB -m ziglang)
 "${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -I"$root/engine" -O2 -g0 -fno-exceptions -fno-rtti \
     -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror \
-    "$root/engine/tests/test_client_graphics.cpp" -o "$scratch/test_client_graphics.exe"
+    "$root/engine/tests/test_client_graphics.cpp" \
+    "$root/engine/graphics/dx12_upscale_base.cpp" \
+    "$root/engine/graphics/dx12_sampler_af.cpp" \
+    "$root/engine/graphics/d3d12_abi.cpp" \
+    -o "$scratch/test_client_graphics.exe"
 
 dll_win="Z:${scratch//\//\\}\\stage\\tgwv2_modules\\TGWV2_ClientGraphics.dll"
 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \

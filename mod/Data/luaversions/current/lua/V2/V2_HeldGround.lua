@@ -984,6 +984,7 @@ local function hide_held_notice(host, state)
         return
     end
     state.notice_shown = false
+    state.notice_text = nil
     if type(host.hide_notice) ~= 'function' then
         return
     end

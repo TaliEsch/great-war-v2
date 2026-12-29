@@ -9,6 +9,33 @@ local MAX_KV_BYTES = 16384
 local MAX_KV_BUCKETS = 16
 local MIN_SPARE_KV_SLOTS = 8
 local MAX_BATTLE_IMPACTS = 4096
+local MAX_SCAN_OBJECTS_PER_TICK = 128
+
+-- Experimental ground-explosive SpellObject allowlist (hypothesis pending one real battle receipt).
+-- Excludes *_TARGET_LOCATION_SPELL_OBJECT, radar blips, smoke, gas, PREBATTLE_*, and airburst.
+local GROUND_EXPLOSIVE_WEIGHTS = {
+    ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 4,
+    SUPPRESSION_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 2,
+    ARTILLERY_ROLLING_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 3,
+    ROLLING_BARRAGE_EXPLOSION_SPELL_OBJECT = 3,
+    SIEGE_BARRAGE_ARTILLERY_EXPLOSION_SPELL_OBJECT = 6,
+    MORTAR_GERMAN_EXPLOSION_SPELL_OBJECT = 2,
+    MORTAR_BRITISH_EXPLOSION_SPELL_OBJECT = 2,
+}
+
+local AIRBURST_SPELL_TYPES = {
+    AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT = true,
+}
+
+local SCAN_GAME_METHODS = {
+    'Create_ObjectSet',
+    'Collect_Objects_By_Classification',
+    'ObjectSet_Values',
+    'Get_Object_ID',
+    'Get_Object_Type_Name',
+    'Get_Object_X',
+    'Get_Object_Y',
+}
 
 ---@param v any
 ---@return boolean
@@ -170,44 +197,99 @@ function runtime.decode_kv(env, raw, expected_ticket)
     return grid, mode
 end
 
----Probe whether at least `need` free KV slots exist without keeping any probe key.
+---Probe free KV slots once up to `limit` without retaining probe keys.
+---Returns proved free slots before cleanup and any probe keys that failed to delete.
 ---@param link table
----@param need integer
+---@param limit integer
 ---@param data table?
----@return boolean
-local function has_spare_kv_slots(link, need, data)
+---@return integer
+---@return integer
+local function probe_free_kv_slots(link, limit, data)
     local prefix = kv_prefix(data) .. '._r'
     local created = {}
-    local ok_all = true
-    for i = 1, need do
+    local stuck = 0
+    for i = 1, limit do
         local pkey = prefix .. tostring(i)
         if kv_put(link, pkey, '1') then
             created[#created + 1] = pkey
         else
-            ok_all = false
+            if kv_get(link, pkey) ~= nil and not kv_del(link, pkey) then
+                stuck = stuck + 1
+            end
             break
         end
     end
     for i = #created, 1, -1 do
-        kv_del(link, created[i])
+        if not kv_del(link, created[i]) then
+            stuck = stuck + 1
+        end
     end
-    return ok_all
+    return #created, stuck
 end
 
----Verify headroom and write one packed bucket without ever intruding on reserved spare slots.
 ---@param link table
----@param key string
----@param wire string
----@param spare integer
+---@param from_idx integer
+---@param to_idx integer
 ---@param data table?
----@return boolean
-local function put_bucket_with_headroom(link, key, wire, spare, data)
-    local existed = kv_get(link, key) ~= nil
-    local need = existed and spare or (spare + 1)
-    if not has_spare_kv_slots(link, need, data) then
-        return false
+local function delete_bucket_range(link, from_idx, to_idx, data)
+    for i = from_idx, to_idx do
+        local key = runtime.bucket_key(i, data)
+        if kv_get(link, key) ~= nil then
+            kv_del(link, key)
+        end
     end
-    return kv_put(link, key, wire)
+end
+
+---Keep the contiguous existing prefix within `1..want` for zero-slot in-place replacement
+---and delete all trailing or non-contiguous stale buckets before probing headroom.
+---@param link table
+---@param want integer
+---@param data table?
+---@return integer
+local function prepare_existing_buckets(link, want, data)
+    local prefix = 0
+    for i = 1, want do
+        if kv_get(link, runtime.bucket_key(i, data)) ~= nil then
+            prefix = i
+        else
+            break
+        end
+    end
+    delete_bucket_range(link, prefix + 1, MAX_KV_BUCKETS, data)
+    return prefix
+end
+
+---Compute how many of `1..want` buckets may be written while preserving `MIN_SPARE_KV_SLOTS`.
+---Probes free KV headroom once for projected net-new writes and reclaims existing tail buckets
+---if KV is already in headroom deficit (e.g. external growth or undeleted keys).
+---@param link table
+---@param want integer
+---@param keep_existing integer
+---@param data table?
+---@return integer
+---@return integer
+local function plan_bucket_budget(link, want, keep_existing, data)
+    local net_new_needed = want - keep_existing
+    local free_slots, stuck = probe_free_kv_slots(link, MIN_SPARE_KV_SLOTS + net_new_needed, data)
+    local usable_free = free_slots - stuck
+    if usable_free < MIN_SPARE_KV_SLOTS then
+        local deficit = MIN_SPARE_KV_SLOTS - usable_free
+        for i = keep_existing, 1, -1 do
+            keep_existing = i - 1
+            if kv_del(link, runtime.bucket_key(i, data)) then
+                deficit = deficit - 1
+                if deficit == 0 then
+                    break
+                end
+            end
+        end
+        if deficit > 0 then
+            return 0, 0
+        end
+        return keep_existing, keep_existing
+    end
+    local net_new_budget = usable_free - MIN_SPARE_KV_SLOTS
+    return math.min(want, keep_existing + net_new_budget), keep_existing
 end
 
 ---@param env table
@@ -460,6 +542,8 @@ end
 
 ---Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
 ---guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
+---Probes free KV headroom once for projected net-new writes (existing bucket replacement
+---consumes zero free slots) and cleans up partial failures without intruding on headroom.
 ---@param env table
 ---@param link table
 ---@param ticket string
@@ -471,30 +555,37 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
     end
     local data = env.scarsData
     kv_del(link, runtime.end_key(data))
-    for i = 1, MAX_KV_BUCKETS do
-        kv_del(link, runtime.bucket_key(i, data))
-    end
     local book = env.scars.open_book(saved_scars, data)
     local items = collect_publish_packets(env, book)
     local bodies = pack_buckets(ticket, items, MAX_KV_BUCKETS)
+    if #bodies == 0 then
+        delete_bucket_range(link, 1, MAX_KV_BUCKETS, data)
+        return 0
+    end
+    local keep_existing = prepare_existing_buckets(link, #bodies, data)
+    local target_count, active_existing = plan_bucket_budget(link, #bodies, keep_existing, data)
     local written = 0
-    for i = 1, #bodies do
+    for i = 1, target_count do
+        local key = runtime.bucket_key(i, data)
         local wire = ticket .. '\n' .. bodies[i]
-        if put_bucket_with_headroom(link, runtime.bucket_key(i, data), wire, MIN_SPARE_KV_SLOTS, data) then
+        if kv_put(link, key, wire) then
             written = i
         else
-            emit_log(
-                env,
-                'Scars publish paused at bucket '
-                    .. tostring(i)
-                    .. '/'
-                    .. tostring(#bodies)
-                    .. ' preserving '
-                    .. tostring(MIN_SPARE_KV_SLOTS)
-                    .. ' spare KV slots'
-            )
+            delete_bucket_range(link, i, math.max(i, active_existing), data)
             break
         end
+    end
+    if written < #bodies then
+        emit_log(
+            env,
+            'Scars publish paused at bucket '
+                .. tostring(written + 1)
+                .. '/'
+                .. tostring(#bodies)
+                .. ' preserving '
+                .. tostring(MIN_SPARE_KV_SLOTS)
+                .. ' spare KV slots'
+        )
     end
     return written
 end
@@ -597,8 +688,66 @@ local function call_optional_hook(link, fn_name, ...)
     if type(link) ~= 'table' or type(link[fn_name]) ~= 'function' then
         return false
     end
-    local ok, res = pcall(link[fn_name], ...)
-    return ok and res ~= false
+    local ok, res, why = pcall(link[fn_name], ...)
+    return ok and res == true and why == nil
+end
+
+---@param env table
+---@param stats table
+---@param reason string
+---@return table
+local function void_plan_batch(env, stats, reason)
+    stats.hook_active = false
+    stats.batch_committed = false
+    stats.batch_status = 'voided'
+    emit_log(env, 'Scars opening batch voided: ' .. reason)
+    return stats
+end
+
+---@param env table
+---@param link table?
+---@param battle_id string
+---@param plan table
+---@param ring table
+---@param stats table
+---@return boolean
+---@return string?
+local function dispatch_plan_items(env, link, battle_id, plan, ring, stats)
+    for i = 1, #plan.patches do
+        local p = plan.patches[i]
+        local ok =
+            call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.angle, p.material)
+        if not ok then
+            return false, 'patch_' .. tostring(i)
+        end
+        env.scars.fifo_push_decal(ring, { kind = 'patch', i = i })
+        stats.patches_sent = stats.patches_sent + 1
+    end
+    for i = 1, #plan.craters do
+        local c = plan.craters[i]
+        local ok =
+            call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.angle, c.material)
+        if not ok then
+            return false, 'crater_' .. tostring(i)
+        end
+        env.scars.fifo_push_decal(ring, { kind = 'crater', i = i })
+        stats.craters_sent = stats.craters_sent + 1
+    end
+    for i = 1, #plan.woods do
+        local w = plan.woods[i]
+        if not call_optional_hook(link, 'Scars_Apply_Wood', battle_id, w.x, w.y, w.stage, w.scrub) then
+            return false, 'wood_' .. tostring(i)
+        end
+        stats.woods_sent = stats.woods_sent + 1
+    end
+    if
+        stats.patches_sent ~= #plan.patches
+        or stats.craters_sent ~= #plan.craters
+        or stats.woods_sent ~= #plan.woods
+    then
+        return false, 'incomplete_counts'
+    end
+    return true, nil
 end
 
 ---@param env table
@@ -610,9 +759,10 @@ end
 ---@param budget table
 ---@return table
 local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, budget)
-    local ring = env.scars.new_decal_ring(budget.max_active_decals)
     local stats = {
         hook_active = false,
+        batch_committed = false,
+        batch_status = 'declined',
         patches_sent = 0,
         craters_sent = 0,
         woods_sent = 0,
@@ -630,28 +780,21 @@ local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, bu
         emit_log(env, 'Scars hooks absent or declined; running fail-open record-only')
         return stats
     end
-    stats.hook_active = true
-    for i = 1, #plan.patches do
-        local p = plan.patches[i]
-        if call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.angle, p.material) then
-            env.scars.fifo_push_decal(ring, { kind = 'patch', i = i })
-            stats.patches_sent = stats.patches_sent + 1
-        end
+    if meta.patches == 0 and meta.craters == 0 and meta.woods == 0 then
+        stats.hook_active = true
+        stats.batch_committed = true
+        stats.batch_status = 'empty_cleared'
+        return stats
     end
-    for i = 1, #plan.craters do
-        local c = plan.craters[i]
-        if call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.angle, c.material) then
-            env.scars.fifo_push_decal(ring, { kind = 'crater', i = i })
-            stats.craters_sent = stats.craters_sent + 1
-        end
-    end
-    for i = 1, #plan.woods do
-        local w = plan.woods[i]
-        if call_optional_hook(link, 'Scars_Apply_Wood', battle_id, w.x, w.y, w.stage, w.scrub) then
-            stats.woods_sent = stats.woods_sent + 1
-        end
-    end
+    local ring = env.scars.new_decal_ring(budget.max_active_decals)
+    local ok_items, fail_why = dispatch_plan_items(env, link, battle_id, plan, ring, stats)
     stats.evicted = ring.evicted
+    if not ok_items then
+        return void_plan_batch(env, stats, fail_why or 'apply_failed')
+    end
+    stats.hook_active = true
+    stats.batch_committed = true
+    stats.batch_status = 'committed'
     return stats
 end
 
@@ -903,7 +1046,7 @@ function runtime.open(env, host)
         if wire then
             state.closing_written = kv_put(host.link, runtime.end_key(data), wire)
         end
-        if hook_stats.hook_active then
+        if hook_stats.hook_active and hook_stats.batch_committed then
             call_optional_hook(
                 host.link,
                 'Scars_End',
@@ -951,6 +1094,8 @@ function runtime.open(env, host)
             dropped_impacts = state.dropped_impacts,
             closing_written = state.closing_written,
             hook_active = hook_stats.hook_active,
+            batch_committed = hook_stats.batch_committed,
+            batch_status = hook_stats.batch_status,
             patches_sent = hook_stats.patches_sent,
             craters_sent = hook_stats.craters_sent,
             woods_sent = hook_stats.woods_sent,
@@ -961,7 +1106,505 @@ function runtime.open(env, host)
     return driver, nil
 end
 
+---Classify a SpellObject type name into 'ground', 'airburst', or 'ignore' plus shell weight.
+---Airburst is classified separately so it never produces ground crater holes.
+---@param raw_name any
+---@return string
+---@return integer
+function runtime.classify_spell_type(raw_name)
+    if type(raw_name) ~= 'string' or #raw_name == 0 then
+        return 'ignore', 0
+    end
+    local upper = raw_name:upper()
+    local weight = GROUND_EXPLOSIVE_WEIGHTS[upper]
+    if weight then
+        return 'ground', weight
+    end
+    if AIRBURST_SPELL_TYPES[upper] then
+        return 'airburst', 0
+    end
+    return 'ignore', 0
+end
+
+---Create a bounded live-set tracker for experimental SpellObject impact scanning.
+---@return table
+function runtime.new_impact_tracker()
+    return {
+        live = {},
+        scans = 0,
+        recorded = 0,
+        airburst_ignored = 0,
+        truncated_ticks = 0,
+        failed_reads = 0,
+    }
+end
+
+---@param game any
+---@return boolean
+local function has_scan_api(game)
+    if type(game) ~= 'table' then
+        return false
+    end
+    for i = 1, #SCAN_GAME_METHODS do
+        if type(game[SCAN_GAME_METHODS[i]]) ~= 'function' then
+            return false
+        end
+    end
+    return true
+end
+
+---@param iter function
+---@param iter_state any
+---@param ctrl any
+---@return string, table?
+local function drain_spell_iterator(iter, iter_state, ctrl)
+    local objs = {}
+    while true do
+        local ok_step, val = pcall(iter, iter_state, ctrl)
+        if not ok_step then
+            return 'fail', nil
+        end
+        if val == nil then
+            return 'ok', objs
+        end
+        ctrl = val
+        if #objs >= MAX_SCAN_OBJECTS_PER_TICK then
+            return 'truncated', nil
+        end
+        objs[#objs + 1] = val
+    end
+end
+
+---@param game table?
+---@return string, table?
+local function collect_spell_objects(game)
+    if not has_scan_api(game) then
+        return 'fail', nil
+    end
+    ---@cast game table
+    local ok_s, obj_set = pcall(game.Create_ObjectSet)
+    if not ok_s or not obj_set then
+        return 'fail', nil
+    end
+    local ok_c, c_res = pcall(game.Collect_Objects_By_Classification, obj_set, 'SpellObject')
+    if not ok_c or (c_res ~= nil and c_res ~= true) then
+        return 'fail', nil
+    end
+    local ok_v, iter, iter_state, ctrl = pcall(game.ObjectSet_Values, obj_set)
+    if not ok_v or type(iter) ~= 'function' then
+        return 'fail', nil
+    end
+    return drain_spell_iterator(iter, iter_state, ctrl)
+end
+
+---@param oid any
+---@param tname any
+---@return boolean
+local function valid_spell_identity(oid, tname)
+    return is_finite(oid) and math.floor(oid) == oid and type(tname) == 'string' and #tname > 0
+end
+
+---@param game table
+---@param obj any
+---@return string, table?
+local function read_spell_entry(game, obj)
+    if type(game.Is_Object_Valid) == 'function' then
+        local ok_v, valid = pcall(game.Is_Object_Valid, obj)
+        if not ok_v then
+            return 'fail', nil
+        end
+        if valid ~= true then
+            return 'skip', nil
+        end
+    end
+    local ok_id, oid = pcall(game.Get_Object_ID, obj)
+    local ok_t, tname = pcall(game.Get_Object_Type_Name, obj)
+    if not (ok_id and ok_t and valid_spell_identity(oid, tname)) then
+        return 'fail', nil
+    end
+    ---@cast oid integer
+    ---@cast tname string
+    local upper = tname:upper()
+    local cls, weight = runtime.classify_spell_type(upper)
+    if cls == 'ignore' then
+        return 'skip', nil
+    end
+    local ok_x, x = pcall(game.Get_Object_X, obj)
+    local ok_y, y = pcall(game.Get_Object_Y, obj)
+    if not (ok_x and ok_y and is_finite(x) and is_finite(y)) then
+        return 'fail', nil
+    end
+    return 'ok', { oid = oid, upper = upper, cls = cls, weight = weight, x = x, y = y }
+end
+
+---@param game table
+---@param objs table
+---@return table?
+local function read_complete_spell_snapshot(game, objs)
+    local readings = {}
+    for i = 1, #objs do
+        local status, item = read_spell_entry(game, objs[i])
+        if status == 'fail' then
+            return nil
+        end
+        if status == 'ok' and item then
+            readings[#readings + 1] = item
+        end
+    end
+    return readings
+end
+
+---@param prev table?
+---@param kind string
+---@param rx integer
+---@param ry integer
+---@return boolean
+local function same_live_entry(prev, kind, rx, ry)
+    return type(prev) == 'table' and prev.kind == kind and prev.x == rx and prev.y == ry
+end
+
+---@param prev_live table
+---@param next_live table
+---@param tracker table
+---@param driver table
+---@param item table
+---@return integer
+local function apply_spell_reading(prev_live, next_live, tracker, driver, item)
+    local rx = math.floor(item.x + 0.5)
+    local ry = math.floor(item.y + 0.5)
+    next_live[item.oid] = { kind = item.upper, x = rx, y = ry }
+    if same_live_entry(prev_live[item.oid], item.upper, rx, ry) then
+        return 0
+    end
+    if item.cls == 'airburst' then
+        tracker.airburst_ignored = tracker.airburst_ignored + 1
+        return 0
+    end
+    if driver.on_impact(item.x, item.y, item.weight, nil) then
+        tracker.recorded = tracker.recorded + 1
+        return 1
+    end
+    return 0
+end
+
+---@param tracker any
+---@param driver any
+---@return boolean
+local function can_scan_driver(tracker, driver)
+    if type(driver) ~= 'table' or type(tracker) ~= 'table' then
+        return false
+    end
+    local st = driver.stats()
+    return not st.closed and st.phase == 'BATTLE' and st.impacts < MAX_BATTLE_IMPACTS
+end
+
+---Poll live SpellObjects during BATTLE phase with bounded per-tick work and reused-ID tracking.
+---Over-cap (>128) or partially unreadable ticks skip cleanly without replacing tracker.live so
+---persistent explosions and already-recorded IDs are never double-counted on recovery.
+---Experimental capture hypothesis (not claimed as observed stock proof until live receipt).
+---@param game table?
+---@param tracker table
+---@param driver table?
+---@return integer
+function runtime.scan_impacts(game, tracker, driver)
+    if not can_scan_driver(tracker, driver) then
+        return 0
+    end
+    ---@cast driver table
+    local status, objs = collect_spell_objects(game)
+    if status == 'fail' then
+        tracker.failed_reads = tracker.failed_reads + 1
+        return 0
+    end
+    tracker.scans = tracker.scans + 1
+    if status == 'truncated' or not objs then
+        tracker.truncated_ticks = tracker.truncated_ticks + 1
+        return 0
+    end
+    ---@cast game table
+    local readings = read_complete_spell_snapshot(game, objs)
+    if not readings then
+        tracker.failed_reads = tracker.failed_reads + 1
+        return 0
+    end
+    local prev_live = tracker.live
+    local next_live = {}
+    local added = 0
+    for i = 1, #readings do
+        added = added + apply_spell_reading(prev_live, next_live, tracker, driver, readings[i])
+    end
+    tracker.live = next_live
+    return added
+end
+
+---@param val any
+---@return any
+local function eval_opt(val)
+    if type(val) == 'function' then
+        local ok, res = pcall(val)
+        return ok and res or nil
+    end
+    return val
+end
+
+---@param tbl table?
+---@return integer
+local function count_entries(tbl)
+    if type(tbl) ~= 'table' then
+        return 0
+    end
+    local n = 0
+    for _ in pairs(tbl) do
+        n = n + 1
+    end
+    return n
+end
+
+---@param register_fn any
+---@param callback any
+---@return boolean, any, any
+local function call_cache_register(register_fn, callback)
+    if type(register_fn) ~= 'function' then
+        return false, nil, 'ERR_NO_REGISTER'
+    end
+    local ok, res, err = pcall(register_fn, callback)
+    if not ok then
+        return false, nil, res
+    end
+    if res == true and err == nil then
+        return true, res, err
+    end
+    return false, res, err
+end
+
+---@param spec table
+---@param link table?
+---@param env table
+---@param ticket string?
+---@return table?
+local function build_attach_host(spec, link, env, ticket)
+    if type(spec.locate) ~= 'function' then
+        return nil
+    end
+    local ok_l, locate_fn = pcall(spec.locate, env)
+    if not ok_l or type(locate_fn) ~= 'function' then
+        return nil
+    end
+    local ok_f, field = pcall(locate_fn)
+    if not ok_f or type(field) ~= 'table' then
+        return nil
+    end
+    return {
+        link = link,
+        ticket = ticket,
+        field = field,
+        frame = eval_opt(spec.frame),
+        session_id = eval_opt(spec.session_id),
+        campaign_seed = eval_opt(spec.campaign_seed),
+        profile = eval_opt(spec.profile),
+        season = eval_opt(spec.season),
+        forbidden = eval_opt(spec.forbidden),
+        wood_at = type(spec.wood_at) == 'function' and spec.wood_at or nil,
+    }
+end
+
+---@param spec table
+---@return table?, table?
+local function resolve_attach_context(spec)
+    if type(spec.bridge) ~= 'function' or type(spec.env) ~= 'function' then
+        return nil, nil
+    end
+    local ok_b, link = pcall(spec.bridge)
+    if not ok_b or type(link) ~= 'table' then
+        return nil, nil
+    end
+    local ok_e, env = pcall(spec.env, link)
+    if not ok_e or type(env) ~= 'table' then
+        return nil, nil
+    end
+    return link, env
+end
+
+---Thin tactical lifecycle controller mirroring V2_HeldGround.attach so return adapters stay minimal.
+---Handles early ticket peeking, Pre-Battle open, Battle-only bounded SpellObject scanning, and
+---single-slot On_Before_Cache_Tactical chaining or fallback registration at BATTLE start.
+---@param spec table
+---@return table
+function runtime.attach(spec)
+    local driver = nil
+    local ticket = nil
+    local in_battle = false
+    local closed = false
+    local cache_armed = false
+    local tracker = runtime.new_impact_tracker()
+
+    local function is_reload()
+        return type(spec.is_load) == 'function' and eval_opt(spec.is_load) == true
+    end
+
+    local function peek_ticket(link)
+        if ticket then
+            return ticket
+        end
+        local explicit = eval_opt(spec.ticket)
+        if valid_ticket(explicit) then
+            ticket = explicit
+            return ticket
+        end
+        local target = link
+        if type(target) ~= 'table' and type(spec.bridge) == 'function' then
+            local ok_b, bridged = pcall(spec.bridge)
+            if ok_b and type(bridged) == 'table' then
+                target = bridged
+            end
+        end
+        local val = kv_get(target, 'df.in')
+        if valid_ticket(val) then
+            ticket = val
+        end
+        return ticket
+    end
+
+    local function close_driver()
+        if closed then
+            return
+        end
+        closed = true
+        in_battle = false
+        tracker.live = {}
+        if driver then
+            pcall(driver.on_close)
+        end
+    end
+
+    local function arm_cache()
+        if cache_armed or type(spec.register_cache) ~= 'function' then
+            return false
+        end
+        local ok_r = call_cache_register(spec.register_cache, close_driver)
+        if ok_r then
+            cache_armed = true
+        end
+        return ok_r
+    end
+
+    local function ensure_open()
+        if driver or closed or is_reload() then
+            return driver
+        end
+        local link, env = resolve_attach_context(spec)
+        if not link or not env then
+            return nil
+        end
+        local host = build_attach_host(spec, link, env, peek_ticket(link))
+        if not host then
+            return nil
+        end
+        local open_fn = type(spec.open) == 'function' and spec.open or runtime.open
+        local ok_o, opened = pcall(open_fn, env, host)
+        if ok_o and type(opened) == 'table' then
+            driver = opened
+        end
+        return driver
+    end
+
+    local ctrl = {}
+
+    function ctrl.peek()
+        if closed then
+            return ticket
+        end
+        return peek_ticket(nil)
+    end
+
+    function ctrl.on_phase(phase_name, armed)
+        if closed or is_reload() then
+            return
+        end
+        if phase_name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
+            in_battle = false
+            ensure_open()
+        elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
+            local opened = ensure_open()
+            if opened then
+                local ok_b, begun = pcall(opened.on_begin)
+                in_battle = ok_b and begun == true
+                if in_battle and not armed and not cache_armed then
+                    arm_cache()
+                end
+            else
+                in_battle = false
+            end
+        else
+            in_battle = false
+        end
+    end
+
+    function ctrl.on_tick()
+        if not in_battle or closed or not driver or type(spec.bridge) ~= 'function' then
+            return 0
+        end
+        local ok_b, _, game = pcall(spec.bridge)
+        if not ok_b then
+            return 0
+        end
+        local ok_s, added = pcall(runtime.scan_impacts, game, tracker, driver)
+        return ok_s and added or 0
+    end
+
+    function ctrl.wrap_cache(register_fn)
+        return function(cb)
+            if type(cb) ~= 'function' then
+                local ok_c, res_c, err_c = call_cache_register(register_fn, cb)
+                if cb == nil and ok_c then
+                    cache_armed = false
+                end
+                return res_c, err_c
+            end
+            local ok_r, res_r, err_r = call_cache_register(register_fn, function(...)
+                close_driver()
+                return cb(...)
+            end)
+            if ok_r then
+                cache_armed = true
+            end
+            return res_r, err_r
+        end
+    end
+
+    function ctrl.on_close()
+        close_driver()
+    end
+
+    function ctrl.close()
+        close_driver()
+        driver = nil
+    end
+
+    function ctrl.stats()
+        return {
+            opened = driver ~= nil,
+            in_battle = in_battle,
+            closed = closed,
+            cache_armed = cache_armed,
+            ticket = ticket,
+            driver = driver and driver.stats() or nil,
+            scanner = {
+                scans = tracker.scans,
+                recorded = tracker.recorded,
+                airburst_ignored = tracker.airburst_ignored,
+                truncated_ticks = tracker.truncated_ticks,
+                failed_reads = tracker.failed_reads,
+                live_count = count_entries(tracker.live),
+            },
+        }
+    end
+
+    return ctrl
+end
+
 runtime.MAX_KV_BUCKETS = MAX_KV_BUCKETS
 runtime.MIN_SPARE_KV_SLOTS = MIN_SPARE_KV_SLOTS
+runtime.MAX_SCAN_OBJECTS_PER_TICK = MAX_SCAN_OBJECTS_PER_TICK
 
 return runtime

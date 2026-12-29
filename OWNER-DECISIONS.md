@@ -2,6 +2,14 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 21:15 UTC. Early handover after a repeated error.** If an existing check shows that the same chat repeated an error after correction, rotate that role at its next idle handback. Record both references and the correction once. Do not count one-offs, retries, changed evidence, waiting or tool failures. No new checks or pauses. Keep normal intervals, including the Coordinator’s ten-hour minimum. This rule does not apply to direct chat.
+
+- **29 Dec · Tali via Coordinator, 20:40 UTC. Neutral daylight by default.** After seeing the summer comparison, Tali chose Neutral daylight (C) for an unset graphics look. Keep Warm (B) as an option. Preserve explicit choices. This supersedes the 28 Dec default, not the separation of graphics from the campaign.
+
+- **29 Dec · Tali via Coordinator, 20:30 UTC. Allow simultaneous loads.** No load scheduling, permission, acknowledgement, staggering or waiting for the other game to settle. Keep independent single-use start orders, resource safeguards, isolation and coordinated exits. This supersedes earlier quiet-load rules, including the load part of the 14:10 decision.
+
+- **29 Dec · Tali, 20:22–24 UTC. Use checked macros.** “In future please use the macros dont interrupt the current tests”. Both testers use [checked playback](#17-dec--checked-macro) by default for known setup. Hand unfamiliar screens and measurements to the tester. Repair a missing reference or hand off that step. The lead cannot impose a blanket restriction, even temporarily. These changes apply after the current test.
+
 - **29 Dec · Tali, 20:18 UTC. Resume interrupted tests promptly.** “In future if something breaks a test like this just relaunch like we did now”. Correct recoverable mistakes in place. If the run ends before its goal, keep the evidence, finish cleanup and resolve the actual blocker. Relaunch the same test promptly with the same tester, setup and matching verified results. Use a fresh run ID and launch order. Do not wait for Tali to ask or repeat completed work. Applies to both copies.
 
 - **29 Dec · Tali, 20:13 UTC. Correct missed clicks.** “Let them correct their mistakes and carry on.” On either copy, if a click misses, hits the wrong control or produces no expected change, inspect the current screen, correct the mistake with normal controls and continue. No click limit, shutdown, special permission or restart for a miss. This supersedes conflicting retry bans, including in existing orders. Genuine safety faults and existing stops still apply.
@@ -14,7 +22,7 @@
 
 - **29 Dec · Tali via Coordinator, 18:58 UTC. Ask before restricting testers.** Get Tali’s explicit approval before adding or tightening any tester restriction in instructions or code. This includes temporary rules, launch prerequisites, retries, mandatory checks, dependencies and stop conditions. Fix the specific problem or use a safe workaround. Continue testing safely while awaiting a decision. Existing emergency stops stand. Ordinary fixes and launches need no new sign-off.
 
-- **29 Dec · Tali via Coordinator, 18:37–45 UTC. Independent play.** “Remove the solo testing rule” and “Then just let them share the settings file and launch P254c now alongside P261b”. The latter supersedes the separate-file request. Do not change settings or restore over a live peer. Keep separate authority, isolated sessions, staggered loads, resource checks and independent shutdown. Reuse unchanged payloads by hash. A new evidence folder needs a fresh order, not another build or warm-up.
+- **29 Dec · Tali via Coordinator, 18:37–45 UTC. Independent play.** “Remove the solo testing rule” and “Then just let them share the settings file and launch P254c now alongside P261b”. The latter supersedes the separate-file request. Do not change settings or restore over a live peer. Keep separate authority, isolated sessions, resource checks and independent shutdown. Reuse unchanged payloads by hash. A new evidence folder needs a fresh order, not another build or warm-up.
 
   The 20:06 ruling replaces the earlier single-click instruction for the opening movie.
 
@@ -28,7 +36,7 @@
 
 - **29 Dec · Tali via Coordinator, 14:10–12 UTC. Remove unnecessary waits.** “I want to remove some cross dependence where it doesn’t make sense.” “Do all of those 5 things!”
 
-  Each prep chat keeps three useful tests ranked by readiness. Substitute a ready test for a blocked one, not a repeat. After the guarded switch, Prep1 alone issues Tester1’s one-use start order and Prep2 alone issues Tester2’s. Reserve quiet loads and exits automatically. Release a load only on verified settlement, an exit only on verified closure. Stop immediately in emergencies. Automate CPU grants, reuse proven unchanged files by hash and refresh idle testers after three real runs. Never transfer or reissue an order. Keep the current lead route for bound jobs until the replacement is verified. The lead resolves real conflicts.
+  Each prep chat keeps three useful tests ranked by readiness. Substitute a ready test for a blocked one, not a repeat. After the guarded switch, Prep1 alone issues Tester1’s one-use start order and Prep2 alone issues Tester2’s. Reserve exits automatically and release on verified closure. The load reservation was rescinded at 20:30. Stop immediately in emergencies. Automate CPU grants, reuse proven unchanged files by hash and refresh idle testers after three real runs. Never transfer or reissue an order. Keep the current lead route for bound jobs until the replacement is verified. The lead resolves real conflicts.
 
 - **29 Dec · Tali via Coordinator, 14:06 UTC. Launch checks belong to the prep chats.** “Don’t we have separate chats handleing all launch checks” · “Remove whatever memory tells you, you have to do it yourself”
 
@@ -36,13 +44,13 @@
 
 - **29 Dec · Tali via Coordinator, 14:02–03 UTC. Independent testers.** “What is tester 1 waiting for?” “Tester 1 and 2 should be completely independent” · “When? When did this happen?” “Right so ages ago and then we fixed that. Get both testers running work as efficiently as possible. Remove that memory or note.”
 
-  Either isolated copy may go first. Prepare, review, clear and release each job independently. Do not hold a ready tester for another job’s paperwork. Coordinate actual loads, shared settings and cleanup. Keep each live clearance intact and verify isolation before allowing overlap. This supersedes the start order in the earlier parallel-play ruling.
+  Either isolated copy may go first. Prepare, review, clear and release each job independently. Do not hold a ready tester for another job’s paperwork. Coordinate shared settings and cleanup. Keep each live clearance intact and verify isolation before allowing overlap. This supersedes the start order in the earlier parallel-play ruling.
 
 - **29 Dec · Tali via Coordinator, 13:50 UTC. One early Coordinator handover.** Change the current Coordinator as soon as ready. The successor took over at 14:01 UTC while Town and Country was settled. This exception applies once to the outgoing chat only. Keep the verified takeover and archive rules. The next interval is still at least ten hours.
 
 - **29 Dec · Tali via Coordinator, 12:10–12 UTC. Keep both testers playing.** “I really do not care start it up” · “This is a categorical error on your behalf do not let this happen again” · “The tests can run simultaneously” · “So get tester 2 running now alongside tester 1 and let me know when it’s actually running”.
 
-  Plan useful jobs for both copies together. Stagger loads and confirm actual play, not just readiness. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
+  Plan useful jobs for both copies together. Confirm actual play, not just readiness. The staggering requirement was rescinded at 20:30. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
 
 - **29 Dec · Tali, 10:47–48 UTC. Coordinator continuity and tester priority.** “Please switch handover to be a minimum of 10 hours apart and then autonarchive old chats. Is all running well? Any screenshots for me to see? Did the testers blockage get fixed?” “The testers need to be running asap”
 
