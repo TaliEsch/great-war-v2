@@ -101,7 +101,8 @@ def ticket(root, folder, seat):
     return job
 
 
-def snapshot(root, folder, seat, run, allowed):
+def snapshot(root, folder, identity, allowed, *, closing=False):
+    seat, run = identity
     peer = "1" if seat == "2" else "2"
     other = ticket(root, folder, peer)
     if not other:
@@ -109,20 +110,29 @@ def snapshot(root, folder, seat, run, allowed):
     else:
         require(other.run == allowed and other.data["pair"] == run)
         C["verify_owner"](other)
-        C["WINDOW"]["live"](other)
         require(not Q["present"](other.path / "drain"))
+        if closing and not Q["present"](other.path / "spent"):
+            # Only a handback under the exit lock can see an unspent peer as
+            # idle. Authenticate its reciprocal receipt; leave its slot intact.
+            C["ORDER"]["header"](other, Q["read"](other.path / "issued"))
+            previous = T["load"](other.path / "peer")
+            require(previous["run"] == run and previous["peer"] == seat)
+            require(not Q["present"](other.path / "closed"))
+            peer, allowed, other = "", "", None
+        else:
+            C["WINDOW"]["live"](other)
     first = sample(root, allowed, peer)
     require(first == sample(root, allowed, peer))
     return dict(peer=peer, run=allowed if other else "", identity=first)
 
 
-def inspect_peer(job):
-    return Q["encode"](snapshot(job.root, job.schedule.folder, job.seat, job.run, job.data["pair"]))
+def inspect_peer(job, *, closing=False):
+    return Q["encode"](snapshot(job.root, job.schedule.folder, (job.seat, job.run), job.data["pair"], closing=closing))
 
 
 def returned(job):
     before = T["load"](job.path / "peer")
-    after = inspect_peer(job)
+    after = inspect_peer(job, closing=True)
     if before["peer"] and after != Q["encode"](before):
         closed = T["load"](job.orders / before["run"] / "closed")
         require(closed["lease"]["run"] == before["run"] and closed["lease"]["seat"] == before["peer"])

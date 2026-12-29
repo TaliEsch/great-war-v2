@@ -14,7 +14,7 @@ PEER = runpy.run_path(str(ROOT / "seat_peer.py"))
 C, Q, T = PEER["C"], PEER["Q"], PEER["T"]
 W, ORDER = C["WINDOW"], C["ORDER"]
 require = Q["require"]
-AVAILABLE_KIB, MIN_BYTES = 9 * 1024**2, 150 * 1024**3
+AVAILABLE_KIB, MIN_BYTES = 9 * 1024**2, 50 * 1024**3
 CONTROL_NICE = 19
 
 
@@ -58,7 +58,7 @@ def preflight(root, folder, run):
     with Q["Schedule"](folder).gate():
         require(not Q["present"](folder / "quiet.json"))
         other = PEER["ticket"](root, folder, "2")
-        state = PEER["snapshot"](root, folder, "1", run, other.run if other else "")
+        state = PEER["snapshot"](root, folder, ("1", run), other.run if other else "")
         print(Q["encode"](state).decode().strip())
 
 

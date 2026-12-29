@@ -34,10 +34,9 @@ class PeerProof(unittest.TestCase):
             seat=seat, run=run, data={"pair": "P402b"}, orders=self.files, path=folder, ticket=lease
         )
         p.Q["create"](self.files / ("active-" + seat), p.Q["encode"](lease))
-        p.Q["create"](folder / "settled-0", p.Q["encode"](dict(ticket=lease)))
 
     def check(self, seat, allowed="P401a"):
-        return p.snapshot(self.root, self.root, seat, "P402b", allowed)
+        return p.snapshot(self.root, self.root, (seat, "P402b"), allowed)
 
     def test_cold_requires_no_unattributed_process_or_socket(self):
         self.assertEqual(self.check("2")["peer"], "")
@@ -136,12 +135,37 @@ class PeerProof(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check("2")
         self.peer.return_value.data["pair"] = "P402b"
-        (self.files / "P401a/settled-0").unlink()
         with patch.object(p, "sample", return_value={"scope": 44}):
             self.assertEqual(self.check("2")["peer"], "1")
             p.Q["create"](self.files / "P401a/drain", b"closed")
             with self.assertRaises(ValueError):
                 self.check("2")
+
+    def test_unspent_peer_can_only_be_idle_on_return(self):
+        self.assign("1", "P401a")
+        folder = self.files / "P401a"
+        p.Q["create"](folder / "issued", b"issued")
+        p.Q["create"](folder / "peer", p.Q["encode"](dict(peer="2", run="P402b")))
+        self.enterContext(patch.dict(p.C["ORDER"], header=Mock()))
+        self.enterContext(patch.dict(p.C["WINDOW"], live=Mock(side_effect=FileNotFoundError)))
+        with self.assertRaises(FileNotFoundError):
+            self.check("2")
+
+        def closing():
+            return p.snapshot(self.root, self.root, ("2", "P402b"), "P401a", closing=True)
+
+        self.assertEqual(closing(), dict(peer="", run="", identity={}))
+        self.scopes.side_effect = [(None, (), ()), (None, (30,), ())]
+        with self.assertRaises(ValueError):
+            closing()
+        self.scopes.side_effect = None
+        (folder / "peer").write_bytes(p.Q["encode"](dict(peer="2", run="P402c")))
+        with self.assertRaises(ValueError):
+            closing()
+        (folder / "peer").write_bytes(p.Q["encode"](dict(peer="2", run="P402b")))
+        p.Q["create"](folder / "drain", b"drained")
+        with self.assertRaises(ValueError):
+            closing()
 
     def test_replaced_peer_and_missing_handback_block_exit(self):
         before = dict(peer="1", run="P401a", identity={"scope": 44, "tick": 51})

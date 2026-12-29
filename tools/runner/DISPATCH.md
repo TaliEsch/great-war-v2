@@ -51,7 +51,8 @@ priority. Never hold a CPU job's shared lock while asking for exclusive quiet.
    **before** publishing one addressed GO. Match both hashes, minutes and any
    fixture. Only the pilot starts the approved guarded command. Record genuine
    `LOAD_START P …` after GO within 225 seconds of its printed UTC minute.
-   The launcher spends that exact order before starting a process.
+   The launcher spends that exact order before starting a process. Only brief
+   lock acquisition conflicts are retried, never a transaction or a start.
 3. Use checked playback for known setup, with a human taking over unfamiliar
    steps and measurements. Report real progress during loading. There is no
    load reservation, acknowledgment, settlement command or wait for the peer.
@@ -62,7 +63,9 @@ priority. Never hold a CPU job's shared lock while asking for exclusive quiet.
    attributed peer. Post exactly `DRAINED P CLOSED programs left 0` as the
    pilot. Then `handback N P 1`. The guard needs both
    proofs. Only confirmation releases the seat. Report handback and preserve
-   every receipt; finish the pilot turn only then.
+   every receipt; finish the pilot turn only then. If the other pilot has an
+   unspent reciprocal GO, verify both copies idle twice. Keep the unused order
+   and its active slot for reconciliation, not as evidence of a live peer.
 
 `WAIT` means **no permission**, even with exit status zero. For clean contention
 only, observe progress and retry the identical unconfirmed request. Never repeat
@@ -82,6 +85,8 @@ no lease times out. Escalate to the lead for separate idle reconciliation.
   both pilot identities, both prep origins, CPU exclusion, refresh and addressed
   delivery. Review **all** bytes from `release_guard.render`, both session
   variants, operator guards, clearance and the private scheduler dependencies.
+  Under the same gate every CPU admission path must defer on publication
+  through handback, even before the runner creates its first marker.
 - Coordinator independently approves the exact rendering before PR. After
   gated squash, repeat from the clean squash and compare bytes and replay.
   Require a separate deployment decision, idle pilots, drained reservations,

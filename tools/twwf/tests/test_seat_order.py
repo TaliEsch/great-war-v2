@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from tools.runner import seat, seat_peer, seat_ticket
+from tools.runner import seat, seat_peer
 from tools.runner import seat_close as c
 from tools.runner import seat_order as o
 from tools.runner import seat_window as w
@@ -46,9 +46,9 @@ class DirectDispatch(unittest.TestCase):
         for origin in (o.origin, c.ORDER["origin"]):
             self.enterContext(patch.dict(origin, launcher=self.parent))
         self.check = Mock(return_value=b"{}\n")
-        self.job = self.new("1", "P351a")
+        self.job = self.new("1", "P351a", pair="P352a")
 
-    def new(self, seat, run, *, ready=True):
+    def new(self, seat, run, *, ready=True, pair=""):
         path = self.folder / "orders" / run
         path.mkdir(mode=0o700)
         Q["create"](path / "proof", b"final")
@@ -61,11 +61,12 @@ class DirectDispatch(unittest.TestCase):
                 extra=extra,
                 proof=o.digest(b"final"),
                 approved=int(time.time()),
-                pair="",
+                pair=pair,
             )
         )
         Q["create"](path / "clearance.json", raw)
-        job = seat_ticket.Ticket(self.home, self.folder, seat, run, o.digest(raw))
+        # Use the same ticket and lock exception as the dispatch CLI.
+        job = o.T["Ticket"](self.home, self.folder, seat, run, o.digest(raw))
         job.evidence.mkdir(mode=0o700)
         if ready:
             job.ready(OP)
@@ -278,6 +279,41 @@ class DirectDispatch(unittest.TestCase):
         for file in (self.job.schedule.quiet, self.job.path / "issued", self.job.path / "peer"):
             self.assertFalse(Q["present"](file))
 
+    def test_transient_cpu_and_gate_contention_retries_only_acquisition(self):
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        self.start(self.job)
+        self.check.reset_mock()
+        with (self.folder / "gate.lock").open() as gate, (self.folder / "cpu.lock").open() as cpu:
+            fcntl.flock(gate, fcntl.LOCK_EX)
+            fcntl.flock(cpu, fcntl.LOCK_SH)
+            locks = iter((gate, cpu))
+
+            def release(_delay):
+                self.assertFalse(Q["present"](self.job.path / "spent"))
+                fcntl.flock(next(locks), fcntl.LOCK_UN)
+
+            with patch.object(o.time, "sleep", side_effect=release) as wait:
+                o.spend(self.job, self.job.arguments, self.check)
+            self.assertEqual(wait.call_count, 2)
+        self.check.assert_called_once_with(self.job)
+        self.assertTrue(Q["present"](self.job.path / "spent"))
+
+    def test_contention_never_repeats_a_failed_transaction(self):
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        self.start(self.job)
+        with (
+            patch.object(o.time, "sleep") as wait,
+            Q["locked"](self.folder / "cpu.lock"),
+            self.assertRaises(BlockingIOError),
+        ):
+            o.spend(self.job, self.job.arguments, self.check)
+        self.assertEqual(wait.call_count, 40)
+        check = Mock(side_effect=Q["BusyError"]("probe"))
+        with self.assertRaises(BlockingIOError):
+            o.spend(self.job, self.job.arguments, check)
+        check.assert_called_once_with(self.job)
+        self.assertFalse(Q["present"](self.job.path / "spent"))
+
     def test_other_exit_remains_intact_on_start(self):
         ticket = Q["lease"]("2", "P458a", "f" * 64, 1, "exit")
         self.assertTrue(self.job.schedule.reserve(ticket))
@@ -338,6 +374,27 @@ class DirectDispatch(unittest.TestCase):
         with self.job.refresh_lock(), self.assertRaises(BlockingIOError):
             c.handback(self.job, 1, self.check)
         self.finish_held_exit()
+
+    def test_exit_outpaces_an_unspent_second_order(self):
+        self.check.return_value = Q["encode"](dict(peer="", run="", identity={}))
+        self.active()
+        second = self.new("2", "P352a", pair="P351a")
+        proof = Q["encode"](dict(peer="1", run="P351a", identity={"scope": 44}))
+        self.assertTrue(o.issue(self.home, second, Mock(return_value=proof)))
+        self.enterContext(patch.dict(c.ORDER["origin"], operator=Mock(return_value=OP)))
+        self.assertTrue(w.reserve(self.job, 1, "exit"))
+        with self.assertRaises(ValueError):
+            o.spend(second, second.arguments, Mock(return_value=proof))
+        c.finished(self.job)
+        self.post("DRAINED P351a CLOSED programs left 0")
+        with patch.object(seat_peer, "sample", return_value={}) as sample:
+            c.handback(self.job, 1, seat_peer.returned)
+        self.assertEqual(sample.call_count, 2)
+        sample.assert_called_with(self.home, "", "")
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
+        self.assertFalse(Q["present"](self.job.orders / "active-1"))
+        self.assertTrue(Q["present"](second.orders / "active-2"))
+        self.assertFalse(Q["present"](second.path / "spent"))
 
     def test_handback_requires_both_proofs_and_idle(self):
         self.exiting()

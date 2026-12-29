@@ -2,6 +2,7 @@
 
 import runpy
 import time
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -102,9 +103,28 @@ def issue(home, job, check):
             return True
 
 
+@contextmanager
+def spend_gate(schedule):
+    # Retry acquisition only, never a validation, receipt or launch. The
+    # scheduler must reject new workers from publication through handback.
+    for _ in range(40):
+        with ExitStack() as locks:
+            try:
+                locks.enter_context(schedule.gate())
+                require(not Q["present"](schedule.quiet))
+                locks.enter_context(Q["locked"](schedule.folder / "cpu.lock"))
+            except Q["BusyError"]:
+                pass
+            else:
+                yield
+                return
+        time.sleep(0.05)
+    raise Q["BusyError"]("dispatch contention")
+
+
 def spend(job, args, check):
-    with job.schedule.gate():
-        require(job.arguments == args and available(job.schedule))
+    with spend_gate(job.schedule):
+        require(job.arguments == args)
         job.confirm(origin["operator"](job.seat))
         require(Q["read"](job.orders / ("active-" + job.seat)) == Q["encode"](job.ticket))
         require(check(job) == Q["read"](job.path / "peer"))

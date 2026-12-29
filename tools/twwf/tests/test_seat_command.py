@@ -15,11 +15,10 @@ class Commands(unittest.TestCase):
         self.job = Mock(seat="2", run="P412c")
         self.grant = Mock(return_value=False)
         self.consume = Mock()
-        self.settle = Mock()
         self.finish = Mock()
         self.enterContext(patch.dict(seat.PEER, ticket=Mock(return_value=self.job)))
         self.enterContext(patch.dict(seat.ORDER, spend=self.consume))
-        self.enterContext(patch.dict(seat.W, reserve=self.grant, settled=self.settle))
+        self.enterContext(patch.dict(seat.W, reserve=self.grant))
         self.enterContext(patch.dict(seat.C, handback=self.finish))
 
     def call(self, *args):
@@ -31,7 +30,6 @@ class Commands(unittest.TestCase):
         for command in ("load", "settled"):
             with self.assertRaises(ValueError):
                 self.call(command, "2", "P412c", "1")
-        self.settle.assert_not_called()
         self.grant.return_value = True
         self.assertTrue(self.call("exit", "2", "P412c", "1"))
         self.assertTrue(self.call("handback", "2", "P412c", "1"))
@@ -52,7 +50,7 @@ class Commands(unittest.TestCase):
         ]:
             with self.subTest(args=args), self.assertRaises(ValueError):
                 self.call(*args)
-        for call in (self.consume, self.grant, self.settle, self.finish):
+        for call in (self.consume, self.grant, self.finish):
             call.assert_not_called()
 
     def test_only_admission_contention_can_report_wait(self):
@@ -102,11 +100,11 @@ class Commands(unittest.TestCase):
         ):
             seat.PEER["ticket"].return_value = None
             seat.preflight(self.home, self.home, "P43a")
-            probe.assert_called_once_with(self.home, self.home, "1", "P43a", "")
+            probe.assert_called_once_with(self.home, self.home, ("1", "P43a"), "")
             output.assert_called_once_with('{"peer":""}')
             seat.PEER["ticket"].return_value = self.job
             seat.preflight(self.home, self.home, "P43a")
-            probe.assert_called_with(self.home, self.home, "1", "P43a", "P412c")
+            probe.assert_called_with(self.home, self.home, ("1", "P43a"), "P412c")
             seat.Q["present"].return_value = True
             with self.assertRaises(ValueError):
                 seat.preflight(self.home, self.home, "P43a")
@@ -116,7 +114,7 @@ class Commands(unittest.TestCase):
         read = Mock()
         window = Mock(return_value="window")
         thermal = dict(sensor=lambda: "path", Window=window, read=read)
-        drive = Mock(free=seat.MIN_BYTES)
+        drive = Mock(free=53_687_091_200)
         with (
             patch.object(seat.runpy, "run_path", return_value=thermal),
             patch.object(Path, "read_text", return_value="MemAvailable: 9437184 kB\n") as memory,
@@ -137,6 +135,8 @@ class Commands(unittest.TestCase):
             drive.free -= 1
             with self.assertRaises(ValueError):
                 seat.capacity(self.home)
+            drive.free += 2
+            seat.capacity(self.home)
 
 
 load_tests = registered(Commands)
