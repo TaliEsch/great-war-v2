@@ -12,6 +12,7 @@ def colour_preference(visit):
 
 
 def colour_logs(folder, names, visit):
+    require(visit in (1, 2, 3))
     # Different PIDs on each side of a game are normal. A single clear cannot cover a reload.
     clients = 0
     sums = {}

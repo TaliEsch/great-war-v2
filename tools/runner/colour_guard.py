@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from tools.runner.bridge_baseline import BRIDGE_FIELDS, bridge_spec
 from tools.runner.bridge_guard import splice
 from tools.runner.guard_files import digest, require
 
@@ -52,16 +53,25 @@ def grid_members(record):
 """
 
 
+def _spec(name, data):
+    fields = dict(BRIDGE_FIELDS.get(name, {}))
+    if name == "client_graphics.spec":
+        fields = {"schema": "1", "log_only": "1", "trial_toggle_vk": "0x0", "trial_cycle_ms": "0"}
+    bridge_spec(data, fields)
+    if name.startswith("client_"):
+        fields["log_only"] = "0"
+        data = data.replace(b"\nlog_only=1\n", b"\nlog_only=0\n")
+    if name == "client_host.spec":
+        fields["enable_graphics"] = "1"
+        data += b"enable_graphics=1\n"
+    bridge_spec(data, fields)
+    return digest(data)
+
+
 def _payload():
-    specs = {}
-    for leaf in ("step2", "bridge", "carryover", "client_host", "client_bridge", "client_graphics"):
-        data = (HERE.parents[1] / "engine/specs" / f"{leaf}.spec").read_bytes()
-        if leaf.startswith("client_"):
-            require(data.count(b"\nlog_only=1\n") == 1)
-            data = data.replace(b"\nlog_only=1\n", b"\nlog_only=0\n")
-        if leaf == "client_host":
-            data += b"enable_graphics=1\n"
-        specs[leaf + ".spec"] = digest(data)
+    folder = HERE.parents[1] / "engine/specs"
+    names = ("step2", "bridge", "carryover", "client_host", "client_bridge", "client_graphics")
+    specs = {name: _spec(name, (folder / name).read_bytes()) for name in (f"{leaf}.spec" for leaf in names)}
     kit = (HERE / "colour_kit.py").read_text()
     visit = (HERE / "colour_visit.py").read_text()
     source = kit[kit.index("COLOUR_RUN =") :] + "\n\n" + visit[visit.index("def colour_preference") :]
