@@ -31,11 +31,21 @@ inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaBPs{
     .data = tgwv2::shaders::kTempchromalumaBPsDxbc.data(),
     .size = tgwv2::shaders::kTempchromalumaBPsDxbc.size(),
 };
+inline constexpr EmbeddedDxbc kEmbeddedXegtaoPs{
+    .data = tgwv2::shaders::kXegtaoPsDxbc.data(),
+    .size = tgwv2::shaders::kXegtaoPsDxbc.size(),
+};
+inline constexpr EmbeddedDxbc kEmbeddedShadowMaskPs{
+    .data = tgwv2::shaders::kShadowMaskPsDxbc.data(),
+    .size = tgwv2::shaders::kShadowMaskPsDxbc.size(),
+};
 #else
 inline constexpr EmbeddedDxbc kEmbeddedToneMapCPs{};
 inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaCPs{};
 inline constexpr EmbeddedDxbc kEmbeddedToneMapBPs{};
 inline constexpr EmbeddedDxbc kEmbeddedTempChromaLumaBPs{};
+inline constexpr EmbeddedDxbc kEmbeddedXegtaoPs{};
+inline constexpr EmbeddedDxbc kEmbeddedShadowMaskPs{};
 #endif
 
 } // namespace tgwv2::gfx

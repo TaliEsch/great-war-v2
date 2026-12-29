@@ -460,7 +460,7 @@ CLIENT_GFX_OFFSETS = (
     "off_cb_wet_params",
     "off_cb_dirty",
 )
-CLIENT_GFX_DIGESTS = ("tonemap_ps_md5", "tempchromaluma_ps_md5")
+CLIENT_GFX_DIGESTS = ("tonemap_ps_md5", "tempchromaluma_ps_md5", "ssao_ps_md5", "shadow_mask_ps_md5")
 
 MAX_CLIENT_HG_BYTES = 4096
 CLIENT_HG_MAX_OFFSET = 0x1000

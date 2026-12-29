@@ -75,6 +75,8 @@ struct ClientGraphicsSpec {
     std::array<unsigned long, static_cast<std::size_t>(OffId::kCount)> offs{};
     std::array<unsigned char, kDxbcDigestBytes> tonemap_ps_md5{};
     std::array<unsigned char, kDxbcDigestBytes> tempchromaluma_ps_md5{};
+    std::array<unsigned char, kDxbcDigestBytes> ssao_ps_md5{};
+    std::array<unsigned char, kDxbcDigestBytes> shadow_mask_ps_md5{};
 };
 
 constexpr const bridge_spec::HookSpec& hook(const ClientGraphicsSpec& s, HookId id) {
@@ -225,7 +227,9 @@ inline bool load_globals_and_offs(const ClientHostApi& host, ClientGraphicsSpec&
         }
     }
     return read_digest16(host, "tonemap_ps_md5", out.tonemap_ps_md5) &&
-           read_digest16(host, "tempchromaluma_ps_md5", out.tempchromaluma_ps_md5);
+           read_digest16(host, "tempchromaluma_ps_md5", out.tempchromaluma_ps_md5) &&
+           read_digest16(host, "ssao_ps_md5", out.ssao_ps_md5) &&
+           read_digest16(host, "shadow_mask_ps_md5", out.shadow_mask_ps_md5);
 }
 
 } // namespace detail

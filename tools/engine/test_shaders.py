@@ -208,6 +208,205 @@ class DxbcTests(unittest.TestCase):
         self.assertGreater(rgb_8000[1], rgb_8000[0])
         self.assertGreater(rgb_8000[0], 0.80)
 
+    def test_xegtao_hlsl_contract(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        for needle in (
+            "register(t0)",
+            "register(t5)",
+            "register(t6)",
+            "register(s3)",
+            "register(s10)",
+            "register(b0)",
+            "register(b1)",
+            "register(b4)",
+            "float4 g_pf_pad0[34];",
+            "float4 g_pf_pad36[16];",
+            "float4 g_pd_pad0[28];",
+            "SV_POSITION",
+            "TEXCOORD0",
+            "TEXCOORD1",
+            "SV_TARGET0",
+            "lerp(1.0f, ao, fow_alpha)",
+        ):
+            self.assertIn(needle, hlsl)
+        self.assertNotIn(".Sample(", hlsl)
+        for forbidden in ("SHADERS.MEG", "ClientG64", "Intel", "XeGTAO.hlsli"):
+            self.assertNotIn(forbidden, hlsl)
+
+        ps_body = hlsl.split("float4 ps_main(", 1)[1]
+        first_if = ps_body.index("if (")
+        for deriv in ("ddx(input.uv)", "ddy(input.uv)", "ddx(input.view_ray)", "ddy(input.view_ray)"):
+            self.assertLess(ps_body.index(deriv), first_if)
+
+        # Verify GlyphX world-unit AORadius upper clamp covers real map radii (> 200 world units).
+        m_rad = re.search(r"float radius_w = clamp\(g_ao_radius,\s*([0-9.]+)f,\s*([0-9.]+)f\);", hlsl)
+        if m_rad is None:
+            self.fail("radius_w clamp not found in XeGTAO HLSL")
+        self.assertGreaterEqual(float(m_rad.group(2)), 200.0)
+
+    def test_xegtao_hlsl_arc_integral_regression(self) -> None:
+        # Parse and evaluate the actual gtao_arc_integral formula from the HLSL source.
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        arc_fn = _parse_hlsl_gtao_arc_integral(hlsl)
+        half_pi = math.pi * 0.5
+        quarter_pi = math.pi * 0.25
+        self.assertAlmostEqual(arc_fn(-half_pi, 0.0) + arc_fn(half_pi, 0.0), 1.0, places=6)
+        self.assertAlmostEqual(
+            arc_fn(-quarter_pi, quarter_pi) + arc_fn(half_pi, quarter_pi),
+            0.25 * math.sqrt(2.0) * (2.0 + quarter_pi),
+            places=6,
+        )
+        for n_deg in (-80, -45, -15, 0, 15, 45, 80):
+            n_angle = math.radians(n_deg)
+            h1_max = max(n_angle - half_pi, -half_pi)
+            h2_max = min(n_angle + half_pi, half_pi)
+            unocc = arc_fn(h1_max, n_angle) + arc_fn(h2_max, n_angle)
+            unocc_sym = arc_fn(max(-n_angle - half_pi, -half_pi), -n_angle) + arc_fn(
+                min(-n_angle + half_pi, half_pi), -n_angle
+            )
+            self.assertGreater(unocc, 0.05)
+            self.assertAlmostEqual(unocc, unocc_sym, places=6)
+            self.assertAlmostEqual((arc_fn(0.0, n_angle) + arc_fn(0.0, n_angle)) / unocc, 0.0, places=6)
+            mid_vis = (arc_fn(h1_max * 0.5, n_angle) + arc_fn(h2_max * 0.5, n_angle)) / unocc
+            self.assertGreater(mid_vis, 0.0)
+            self.assertLess(mid_vis, 1.0)
+        self.assertAlmostEqual(
+            (arc_fn(-half_pi, 0.0) + arc_fn(0.0, 0.0)) / (arc_fn(-half_pi, 0.0) + arc_fn(half_pi, 0.0)),
+            0.5,
+            places=6,
+        )
+
+    def test_shadow_mask_hlsl_contract(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_shadow_mask_ps.hlsl").read_text(encoding="utf-8")
+        for needle in (
+            "register(t3)",
+            "register(t5)",
+            "register(t6)",
+            "register(s3)",
+            "register(b0)",
+            "register(b4)",
+            "float4 g_pf_pad0[3];",
+            "float4 g_pf_pad4[35];",
+            "float4 g_pf_pad43[8];",
+            "float4 g_pd_pad0[4];",
+            "float4 g_pd_pad8[16];",
+            "float4 g_pd_pad32[4];",
+            "TEXCOORD0",
+            "TEXCOORD1",
+            "TEXCOORD2",
+            "SV_TARGET0",
+            "float3 to_sun_w = (raw_light_w.z >= 0.0f) ? raw_light_w : -raw_light_w;",
+            "biased_w.xy += to_sun_w.xy *",
+            "if (proj_w > 1e-5f)",
+            "float sm_z = saturate(dot(pw4, g_world_to_shadow2) * inv_w);",
+            "float direct_vis = min(pcf_vis, contact_vis);",
+            "float out_vis = lerp(shadow_floor, 1.0f, direct_vis);",
+        ):
+            self.assertIn(needle, hlsl)
+        self.assertNotIn(".Sample(", hlsl)
+        self.assertNotIn("(-light_w.xy)", hlsl)
+        self.assertNotIn("(-to_sun_w.xy)", hlsl)
+        self.assertNotIn("abs(proj_w)", hlsl)
+        ps_body = hlsl.split("float4 ps_main(", 1)[1]
+        self.assertLess(ps_body.index("ddx(input.view_ray)"), ps_body.index("if ("))
+
+    def test_shadow_mask_hlsl_vogel_regression(self) -> None:
+        # Parse and verify vogel_disk_offset directly from the HLSL source.
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_shadow_mask_ps.hlsl").read_text(encoding="utf-8")
+        vogel_fn, golden = _parse_hlsl_vogel_disk(hlsl)
+        self.assertAlmostEqual(golden, math.pi * (3.0 - math.sqrt(5.0)), delta=1e-5)
+        taps = 16
+        prev_r = 0.0
+        sx, sy = 0.0, 0.0
+        for idx in range(taps):
+            ox, oy = vogel_fn(idx, taps, 0.0)
+            r = math.hypot(ox, oy)
+            self.assertGreater(r, prev_r)
+            self.assertLess(r, 1.0)
+            prev_r = r
+            sx += ox
+            sy += oy
+        self.assertLess(math.hypot(sx / taps, sy / taps), 0.12)
+
+    def test_shadow_mask_contact_shadow_world_scale(self) -> None:
+        # Parse contact-shadow GlyphX world-unit constants from HLSL and verify play-height scaling.
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_shadow_mask_ps.hlsl").read_text(encoding="utf-8")
+        cfg = _parse_hlsl_contact_shadow_cfg(hlsl)
+        for world_per_px in (0.5, 3.0, 6.0, 10.0, 12.0):
+            march_len = max(cfg["march_min"], min(cfg["march_max"], world_per_px * cfg["march_px"]))
+            thickness = max(cfg["thick_min"], march_len * cfg["thick_ratio"])
+            start_bias = max(cfg["start_min"], world_per_px * cfg["start_px"])
+            mid_depth_bias = max(cfg["depth_min"], 0.5 * march_len * cfg["depth_step"] + world_per_px * cfg["depth_px"])
+            hit_ramp = max(cfg["ramp_min"], thickness * cfg["ramp_ratio"])
+            self.assertGreaterEqual(march_len / world_per_px, 12.0)
+            self.assertGreater(thickness, start_bias + mid_depth_bias)
+            self.assertLess(mid_depth_bias + hit_ramp, thickness * 0.65)
+
+
+def _parse_hlsl_gtao_arc_integral(hlsl: str) -> Callable[[float, float], float]:
+    m_fn = re.search(
+        r"float\s+gtao_arc_integral\s*\(float\s+h,\s*float\s+n_angle\)\s*\{\s*"
+        r"return\s+([0-9.]+)f\s*\*\s*\(-cos\(([0-9.]+)f\s*\*\s*h\s*-\s*n_angle\)\s*\+\s*"
+        r"cos\(n_angle\)\s*\+\s*([0-9.]+)f\s*\*\s*h\s*\*\s*sin\(n_angle\)\);\s*\}",
+        hlsl,
+        re.S,
+    )
+    if m_fn is None:
+        raise AssertionError("gtao_arc_integral formula not matched in XeGTAO HLSL")
+    scale, c_cos, c_sin = float(m_fn.group(1)), float(m_fn.group(2)), float(m_fn.group(3))
+
+    def evaluate(h: float, n_angle: float) -> float:
+        return scale * (-math.cos(c_cos * h - n_angle) + math.cos(n_angle) + c_sin * h * math.sin(n_angle))
+
+    return evaluate
+
+
+def _parse_hlsl_vogel_disk(hlsl: str) -> tuple[Callable[[int, int, float], tuple[float, float]], float]:
+    m_gold = re.search(r"static const float kGoldenAngle = ([0-9.]+)f;", hlsl)
+    m_fn = re.search(
+        r"float2\s+vogel_disk_offset\s*\(int\s+tap_idx,\s*int\s+tap_count,\s*float\s+rot_angle\)\s*\{\s*"
+        r"float\s+r\s*=\s*sqrt\(\(float\(tap_idx\)\s*\+\s*([0-9.]+)f\)\s*/\s*float\(tap_count\)\);\s*"
+        r"float\s+theta\s*=\s*float\(tap_idx\)\s*\*\s*kGoldenAngle\s*\+\s*rot_angle;\s*"
+        r"return\s+float2\(cos\(theta\),\s*sin\(theta\)\)\s*\*\s*r;\s*\}",
+        hlsl,
+        re.S,
+    )
+    if m_gold is None or m_fn is None:
+        raise AssertionError("vogel_disk_offset / kGoldenAngle not matched in shadow mask HLSL")
+    golden = float(m_gold.group(1))
+    bias = float(m_fn.group(1))
+
+    def evaluate(tap_idx: int, tap_count: int, rot_angle: float) -> tuple[float, float]:
+        r = math.sqrt((tap_idx + bias) / tap_count)
+        theta = tap_idx * golden + rot_angle
+        return (math.cos(theta) * r, math.sin(theta) * r)
+
+    return evaluate, golden
+
+
+def _parse_hlsl_contact_shadow_cfg(hlsl: str) -> dict[str, float]:
+    names = {
+        "march_px": "kContactMarchPx",
+        "march_min": "kContactMarchMinW",
+        "march_max": "kContactMarchMaxW",
+        "start_px": "kContactStartBiasPx",
+        "start_min": "kContactStartBiasMinW",
+        "thick_ratio": "kContactThicknessRatio",
+        "thick_min": "kContactThicknessMinW",
+        "depth_px": "kContactDepthBiasPx",
+        "depth_step": "kContactDepthBiasStep",
+        "depth_min": "kContactDepthBiasMinW",
+        "ramp_ratio": "kContactRampRatio",
+        "ramp_min": "kContactRampMinW",
+    }
+    out: dict[str, float] = {}
+    for key, const_name in names.items():
+        m = re.search(rf"static const float {const_name} = ([0-9.]+)f;", hlsl)
+        if m is None:
+            raise AssertionError(f"{const_name} not found in shadow mask HLSL")
+        out[key] = float(m.group(1))
+    return out
+
 
 KELVIN_MID = 6600.0
 KELVIN_BLUE_MIN = 1900.0
