@@ -1293,8 +1293,8 @@ inline bool expect_gfx_caps(FakeVm& vm, const GfxCapsExpect& want) {
     }
     const FakeVal l1 = table_get_int(&vm, {.tid = looks.table_id, .index = 1});
     const FakeVal l2 = table_get_int(&vm, {.tid = looks.table_id, .index = 2});
-    const bool looks_ok = l1.type == kLuaTString && std::string_view(l1.str.data(), l1.str_len) == "warm" &&
-                          l2.type == kLuaTString && std::string_view(l2.str.data(), l2.str_len) == "neutral_daylight";
+    const bool looks_ok = l1.type == kLuaTString && std::string_view(l1.str.data(), l1.str_len) == "neutral_daylight" &&
+                          l2.type == kLuaTString && std::string_view(l2.str.data(), l2.str_len) == "warm";
     return looks_ok && bool_eq("dx12_active", want.dx12_active) && bool_eq("faulted", want.faulted) &&
            bool_eq("crash_stopped", want.crash_stopped) && bool_eq("live_look_switch", want.live_look_switch) &&
            bool_eq("supported", want.live_look_switch);
@@ -1348,32 +1348,13 @@ inline bool check_stale_settings_write_preserves(FakeVm& vm, const StaleWriteExp
 inline bool check_gfx_look_boot1(FakeVm& vm) {
     if (!expect_gfx_caps(vm,
                          {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
-        !expect_gfx_look(vm, "warm")) {
+        !expect_gfx_look(vm, "neutral_daylight")) {
         return false;
     }
     const FakeVal bad_str = make_str("invalid");
     const FakeVal bad_num{.type = kLuaTNumber, .num_val = 42.0};
     if (!expect_gfx_set(vm, &bad_str, 1, false) || !expect_gfx_set(vm, nullptr, 0, false) ||
-        !expect_gfx_set(vm, &bad_num, 1, false) || !expect_gfx_look(vm, "warm")) {
-        return false;
-    }
-    const FakeVal neutral = make_str("neutral_daylight");
-    if (!expect_gfx_set(vm, &neutral, 1, true) || !expect_gfx_look(vm, "neutral_daylight")) {
-        return false;
-    }
-    return check_stale_settings_write_preserves(
-        vm,
-        {
-            .stale_json = R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"warm"},"mods":{"m":1}})",
-            .must_contain_look = R"("colour_look":"neutral_daylight")",
-            .must_contain_other = R"("do_not_show_dll_warning":true)",
-        });
-}
-
-inline bool check_gfx_look_boot2(FakeVm& vm) {
-    if (!expect_gfx_caps(vm,
-                         {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
-        !expect_gfx_look(vm, "neutral_daylight")) {
+        !expect_gfx_set(vm, &bad_num, 1, false) || !expect_gfx_look(vm, "neutral_daylight")) {
         return false;
     }
     const FakeVal warm = make_str("warm");
@@ -1381,9 +1362,29 @@ inline bool check_gfx_look_boot2(FakeVm& vm) {
         return false;
     }
     return check_stale_settings_write_preserves(
+        vm,
+        {
+            .stale_json =
+                R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"neutral_daylight"},"mods":{"m":1}})",
+            .must_contain_look = R"("colour_look":"warm")",
+            .must_contain_other = R"("do_not_show_dll_warning":true)",
+        });
+}
+
+inline bool check_gfx_look_boot2(FakeVm& vm) {
+    if (!expect_gfx_caps(vm,
+                         {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
+        !expect_gfx_look(vm, "warm")) {
+        return false;
+    }
+    const FakeVal neutral = make_str("neutral_daylight");
+    if (!expect_gfx_set(vm, &neutral, 1, true) || !expect_gfx_look(vm, "neutral_daylight")) {
+        return false;
+    }
+    return check_stale_settings_write_preserves(
         vm, {
-                .stale_json = R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"m":2}})",
-                .must_contain_look = R"("colour_look":"warm")",
+                .stale_json = R"({"schema":1,"ui":{"colour_look":"warm"},"mods":{"m":2}})",
+                .must_contain_look = R"("colour_look":"neutral_daylight")",
                 .must_contain_other = R"("m":2)",
             });
 }
@@ -1407,9 +1408,10 @@ inline bool check_gfx_look_negative_mode(FakeVm& vm, std::string_view mode) {
         return check_gfx_look_disabled_case(vm, {.crash_stopped = true});
     }
     if (mode == "client-gfx-look-corrupt") {
-        const FakeVal neutral = make_str("neutral_daylight");
-        return expect_gfx_caps(vm, {.dx12_active = true, .live_look_switch = true}) && expect_gfx_look(vm, "warm") &&
-               expect_gfx_set(vm, &neutral, 1, false) && expect_gfx_look(vm, "warm");
+        const FakeVal warm = make_str("warm");
+        return expect_gfx_caps(vm, {.dx12_active = true, .live_look_switch = true}) &&
+               expect_gfx_look(vm, "neutral_daylight") && expect_gfx_set(vm, &warm, 1, false) &&
+               expect_gfx_look(vm, "neutral_daylight");
     }
     return false;
 }
@@ -1422,7 +1424,8 @@ inline bool dispatch_gfx_look_mode(FakeVm& vm, std::string_view mode) {
         return check_gfx_look_boot2(vm);
     }
     if (mode == "client-gfx-look-boot3") {
-        return expect_gfx_caps(vm, {.dx12_active = true, .live_look_switch = true}) && expect_gfx_look(vm, "warm");
+        return expect_gfx_caps(vm, {.dx12_active = true, .live_look_switch = true}) &&
+               expect_gfx_look(vm, "neutral_daylight");
     }
     return check_gfx_look_negative_mode(vm, mode);
 }
