@@ -16,7 +16,7 @@ Use original pictures and the actual load log. Separate the two gun types in the
 
 ## P249a · Ridgeline, 29 December
 
-Coordinator matched the seven-file trial on `246f7e0f` to the loaded mod, roster, pictures and server records. The British side spent 100 on one Indian Infantry Corps and nothing else. Each battery used its only available slot. No British company supplied the guns. Both groups flew Union Jacks.
+Coordinator and Gemini independently matched the seven-file trial on `246f7e0f` to the loaded mod, roster, pictures and server records. The British side spent 100 on one Indian Infantry Corps and nothing else. Each battery used its only available slot. No British company supplied the guns. Both groups flew Union Jacks.
 
 - **Light, left.** Supply fell from 11,750 to 11,680. The server created the Indian light company and five Indian light guns (`InstanceLog_16000`, lines 212383–93). Suppression cost 6. The camera missed the muzzles at the moment of firing.
 - **Heavy, right.** Supply fell to 11,590. The server created the Indian heavy company and five Indian heavy guns (212409–19). The second barrage cost 8, leaving 11,576. The barrels pointed up and to the left. Smoke appeared beside them.
