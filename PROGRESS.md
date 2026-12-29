@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Shadows on River and Fields](docs/tests/graphics-dx12.md#p254a-2026-12-29), P254a.** The guard refused an extra argument before the Start click. No field pictures. Both copies returned to stock. Only two launcher thread fields differed, not the display settings.
+
 29 Dec · **[The rear firing trench](docs/tests/secluded-copse.md#the-rear-firing-trench--p259b), P259b.** One British company took the slot by HQ for five Supply. The first live picture showed 0/30 before any orders. After surrender the report listed all 225 as casualties. No movement order or evidence of the cause. Stock only.
 
 29 Dec · **[Choosing 1916](docs/tests/aisne.md#choosing-1916--p251e), P251e.** A click above the year button left December 1914 selected. The tester stopped without starting a campaign. The loader review separates an old log format check from five real interrupted exits.
