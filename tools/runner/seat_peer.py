@@ -1,6 +1,7 @@
 """Positive peer attribution in either launch order. No arguments, environments or user files."""
 
 import os
+import re
 import runpy
 import subprocess
 from pathlib import Path
@@ -58,7 +59,7 @@ def second(root, run, launchers, scopes, proc=Path("/proc")):
     # environment read: a replaced file no longer has this device/inode/ctime.
     info = P["private"](Path.home() / "setup/gw-second.env")
     version = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode()
-    require(screen.startswith(version))
+    require(screen.startswith(version) and re.fullmatch(S["SCREEN"], screen[len(version) :]))
     return dict(scope=scope, tick=tick, main=leader, watch=watch, screen=T["digest"](screen))
 
 

@@ -31,7 +31,7 @@ def session(source, expected):
     before = "operator_socket=$evidence/.operator.sock"
     claim = 'python3 -IB "$D/seat.py" spend 1 "${run##*/}" "$minutes" "$zip" "$expected" "$mode" "$name" || exit 75'
     after = '    rm -- "$proof" "$flag" || exit 75'
-    done = '    python3 -IB "$D/seat.py" drain 1 "${run##*/}" || exit 75'
+    done = '    (( rc == 0 )) || exit "$rc"\n    python3 -IB "$D/seat.py" drain 1 "${run##*/}" || exit 75'
     return splice(source.decode(), [(before, claim + "\n" + before), (after, after + "\n" + done)]).encode()
 
 

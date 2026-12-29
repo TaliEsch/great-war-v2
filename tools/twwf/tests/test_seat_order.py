@@ -103,6 +103,18 @@ class DirectDispatch(unittest.TestCase):
             o.issue(self.home, self.job, self.check)
         self.assertNotIn(b"GO", self.board.read_bytes())
 
+    def test_emergency_writer_not_blocked_by_peer_probe(self):
+        def post(_job):
+            with Q["locked"](self.home / "DLL-HANDOFF.md.lock"):
+                self.post("status updated while observing peer")
+            return b"{}\n"
+
+        self.assertFalse(o.issue(self.home, self.job, post))
+        self.assertFalse(Q["present"](self.job.path / "issued"))
+        self.assertFalse(Q["present"](self.job.path / "peer"))
+        self.assertNotIn(b"GO", self.board.read_bytes())
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+
     def test_legacy_go_bad_receipt_and_stale(self):
         old = self.board.read_bytes()
         line = b"- 2000-12-21 00:00 UTC lead: [NOW] GO P351a Tester2\n"
@@ -202,6 +214,33 @@ class DirectDispatch(unittest.TestCase):
         self.assertFalse(Q["present"](self.job.orders / "active-1"))
         with self.assertRaises(ValueError):
             c.handback(self.job, 1, self.check)
+
+    def test_failed_or_unscheduled_exit_cannot_unlock_the_gate(self):
+        self.active()
+        with self.assertRaises(ValueError):
+            c.finished(self.job)
+        self.observed(0)
+        w.settled(self.job, 0)
+        self.assertTrue(w.reserve(self.job, 1, "exit"))
+        with (self.job.evidence / "phase.log").open("a") as log:
+            log.write("STOP\n")
+        with self.assertRaisesRegex(ValueError, "operator STOP"):
+            c.finished(self.job)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+        self.assertFalse(Q["present"](self.job.path / "drain"))
+
+    def test_no_advance_report_or_concealed_stop(self):
+        self.exiting()
+        report = "DRAINED P351a CLOSED programs left 0"
+        self.post(report)
+        c.finished(self.job)
+        with self.assertRaises(ValueError):
+            c.handback(self.job, 1, self.check)
+        o.B["Posts"](self.home).append("- 2026-12-29 09:12 UTC lead → Tester1: [NOW] STOP P351a".encode())
+        self.post(report)
+        with self.assertRaisesRegex(ValueError, "operator STOP"):
+            c.handback(self.job, 1, self.check)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
 
     def test_other_shell_cannot_write_runner_drain(self):
         self.exiting()

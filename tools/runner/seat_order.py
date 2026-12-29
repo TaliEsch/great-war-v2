@@ -59,7 +59,6 @@ def issue(home, job, check):
     with (
         job.schedule.gate(),
         Q["locked"](setup / f"tester{job.seat}.refresh.lock"),
-        Q["locked"](job.root / "DLL-HANDOFF.md.lock"),
     ):
         posts = B["Posts"](job.root)
         require(not B["entries"](posts.active, job.run))
@@ -75,12 +74,21 @@ def issue(home, job, check):
         job.check(time.time())
         job.confirm(generation(home, job, posts))
         peer = check(job)
-        Q["create"](job.path / "peer", peer)
-        raw = Q["encode"](body(job, authorization, time.time()))
-        Q["create"](job.path / "issued", raw)
-        Q["create"](slot, Q["encode"](job.ticket))
-        posts.append(header(job, raw))
-        return True
+        # Systemd, session authentication and peer probes may stall. Never
+        # hold up emergency board posts during those calls. A parallel board
+        # update invalidates this snapshot, not the pilot's right to requeue.
+        with Q["locked"](job.root / "DLL-HANDOFF.md.lock"):
+            if posts.read() != posts.raw:
+                return False
+            posts.unchanged()
+            job.check(time.time())
+            job.fresh()
+            Q["create"](job.path / "peer", peer)
+            raw = Q["encode"](body(job, authorization, time.time()))
+            Q["create"](job.path / "issued", raw)
+            Q["create"](slot, Q["encode"](job.ticket))
+            posts.append(header(job, raw))
+            return True
 
 
 def spend(job, args, check):

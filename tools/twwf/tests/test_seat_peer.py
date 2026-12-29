@@ -84,6 +84,11 @@ class PeerProof(unittest.TestCase):
         self.assertEqual(self.check("1")["identity"]["tick"], 200)
         unit.assert_any_call("copy2-game.service", "P401a")
         self.permit.assert_called_with(self.root, "2", "P401a", 33)
+        screen = self.root / "operator.screen"
+        screen.write_bytes(b"1:2:3 junk")
+        with self.assertRaises(ValueError):
+            self.check("1")
+        screen.write_bytes(b"1:2:3 :42 gamescope-2")
         info.st_ctime_ns = 4
         with self.assertRaises(ValueError):
             self.check("1")
