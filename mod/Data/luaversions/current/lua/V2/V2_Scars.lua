@@ -629,18 +629,14 @@ local function call_optional_hook(link, fn_name, ...)
 end
 
 ---@param env table
----@param link table?
----@param battle_id string
----@param grid table
 ---@param stats table
 ---@param reason string
 ---@return table
-local function abort_plan_batch(env, link, battle_id, grid, stats, reason)
+local function void_plan_batch(env, stats, reason)
     stats.hook_active = false
     stats.batch_committed = false
-    stats.batch_status = 'aborted'
-    call_optional_hook(link, 'Scars_End', battle_id, grid.region, grid.depth, 0)
-    emit_log(env, 'Scars opening batch discarded: ' .. reason)
+    stats.batch_status = 'voided'
+    emit_log(env, 'Scars opening batch voided: ' .. reason)
     return stats
 end
 
@@ -706,24 +702,6 @@ local function dispatch_plan_items(env, link, battle_id, plan, ring, stats)
     return true, nil
 end
 
----@param link table?
----@param battle_id string
----@param stats table
----@return boolean
-local function commit_plan_batch(link, battle_id, stats)
-    if type(link) == 'table' and type(link.Scars_Commit) == 'function' then
-        return call_optional_hook(
-            link,
-            'Scars_Commit',
-            battle_id,
-            stats.patches_sent,
-            stats.craters_sent,
-            stats.woods_sent
-        )
-    end
-    return true
-end
-
 ---@param env table
 ---@param link table?
 ---@param battle_id string
@@ -736,15 +714,12 @@ local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, bu
     local stats = {
         hook_active = false,
         batch_committed = false,
-        batch_status = 'empty',
+        batch_status = 'declined',
         patches_sent = 0,
         craters_sent = 0,
         woods_sent = 0,
         evicted = 0,
     }
-    if #plan.patches + #plan.craters + #plan.woods == 0 then
-        return stats
-    end
     local meta = {
         frame = grid.frame,
         era = grid.era,
@@ -754,18 +729,20 @@ local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, bu
         woods = #plan.woods,
     }
     if not call_optional_hook(link, 'Scars_Begin', battle_id, session_id, grid.region, grid.depth, meta) then
-        stats.batch_status = 'declined'
         emit_log(env, 'Scars hooks absent or declined; running fail-open record-only')
+        return stats
+    end
+    if meta.patches == 0 and meta.craters == 0 and meta.woods == 0 then
+        stats.hook_active = true
+        stats.batch_committed = true
+        stats.batch_status = 'empty_cleared'
         return stats
     end
     local ring = env.scars.new_decal_ring(budget.max_active_decals)
     local ok_items, fail_why = dispatch_plan_items(env, link, battle_id, plan, ring, stats)
     stats.evicted = ring.evicted
     if not ok_items then
-        return abort_plan_batch(env, link, battle_id, grid, stats, fail_why or 'apply_failed')
-    end
-    if not commit_plan_batch(link, battle_id, stats) then
-        return abort_plan_batch(env, link, battle_id, grid, stats, 'commit_declined')
+        return void_plan_batch(env, stats, fail_why or 'apply_failed')
     end
     stats.hook_active = true
     stats.batch_committed = true
