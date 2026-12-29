@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).parent.resolve(strict=True)
 P = runpy.run_path(str(ROOT / "progress.py"))
 require = P["require"]
 CONTROL = Path.home() / "setup" / "copy2.sh"
@@ -293,5 +293,7 @@ if __name__ == "__main__":
     try:
         main(ROOT, sys.argv[1:])
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f"stop reason=operator need=active got={type(error).__name__}", flush=True)
+        known = {"operator STOP": "STOP", "operator progress expired": "expired"}
+        reason = known.get(str(error), type(error).__name__)
+        print(f"stop reason=operator need=active got={reason}", flush=True)
         sys.exit(75)
