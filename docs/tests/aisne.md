@@ -47,3 +47,11 @@ The same build reached the Allied campaign. Picture 06 shows the mod loaded alon
 The tester tried to locate Continue by measuring part of the picture. The search found no text in that rectangle and the local script exited 1. The tester stopped immediately. The client exited at 12:14:31 UTC. The runner returned 75 and confirmed drain and restoration. The thirteen file observations and zero Lua errors do not certify the loader. The campaign load also lacks an explicit settlement report. No second copy started during it.
 
 Inspect the native picture by eye. Hover, then confirm the control on a fresh picture before any click. Never run a separate measuring script during play.
+
+## Waiting for permission · P251d
+
+Picture 20 shows the highlighted Begin Campaign button for standard Allied Elite in May 1916. At 13:33:24 UTC the tester recorded the hover and asked for the load window. Permission was on the board fourteen seconds later. The tester had ended the turn to wait for a notification. No one clicked Begin Campaign. No second game started.
+
+The runner requested an investigation at 120 seconds. With no new observation it stopped the client at 13:37:09, after 225 seconds. The runner returned 75, confirmed drain and restored the test copy. The passive check at 13:38:27 found no remaining process. No checkpoint or battle resulted.
+
+Both operators rehearsed the same missed reply. Stay in the turn through shutdown. Check the board directly between short waits, check the whole progress record and report what the guard actually shows. A reminder is not an observation. No reply means no load.
