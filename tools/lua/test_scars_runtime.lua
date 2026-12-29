@@ -1530,15 +1530,19 @@ local function test_attach_stale_ticket_advance_and_reload()
     check(ctrl_reload.stats().cache_armed == true, 'successful wrap_cache marks cache_armed')
 end
 
-local function test_attach_peek_ticket_and_phase_guards()
+local function setup_attach_return_fixture(spells)
     local env, _, set_return = make_standing_env({})
     local box = make_kv_mailbox(320, 16384)
     local state2 = run_attach_battle1(env, box, set_return)
     local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
-    local spells = { make_ground_shell(501, 200, 200) }
     local game = make_spell_game(function()
         return spells
     end)
+    return env, box, state2, field, game
+end
+
+local function test_attach_peek_ticket_and_phase_guards()
+    local env, box, state2, field, game = setup_attach_return_fixture({ make_ground_shell(501, 200, 200) })
 
     -- Early ctrl.peek() preserves df.in ticket even when Survey.open deletes df.in before PRE_BATTLE.
     local spec_p, _, reg_count_p = make_simple_attach_spec(env, box, game, field)
@@ -1570,13 +1574,7 @@ local function test_attach_peek_ticket_and_phase_guards()
 end
 
 local function test_attach_cache_slot_and_failure_guards()
-    local env, _, set_return = make_standing_env({})
-    local box = make_kv_mailbox(320, 16384)
-    local state2 = run_attach_battle1(env, box, set_return)
-    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
-    local game = make_spell_game(function()
-        return {}
-    end)
+    local env, box, state2, field, game = setup_attach_return_fixture({})
 
     -- Failed register_cache (nil, false, nil+ERR, throw) in wrap_cache and BATTLE arm_cache never marks armed.
     local fail_fns = {
