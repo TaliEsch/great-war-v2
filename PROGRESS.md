@@ -8,6 +8,10 @@
 
 ## Active slots
 
+**New work first.** Advance the graphics comparison on Copy 2, produce the next fields and connect real impacts to the marks seen on return. Finish the live two-front survey on Copy 1. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+
+**Completed development, not a campaign grade:**
+
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. The [hospital orders and commander personalities](docs/tests/ai-stage6.md) and [French defence at Nancy](docs/tests/nancy.md#p232c--fort-overlook) have separate grades. The [attack from Rethel](docs/tests/first-defence.md) reached the French line, but the player surrendered before the damage records showed a German rifle hit on a French unit. In [P247b](docs/tests/signal.md), both points fell and the damage records match German rifles to French defenders. Claude verified `better_ai` in [E232](docs/tests/enemy-commander.md). Unit effects, balance, Over the Top units and `fair_difficulty` remain open.
 
@@ -19,9 +23,17 @@
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
-**Next campaign evidence:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
+
+29 Dec · **[Finding Late War](docs/tests/graphics-dx12.md#p254c-2026-12-29), P254c.** The tester corrected two clicks above the arrows. The lead stopped the visit under the old rule. No deployment evidence. Both copies returned to stock. Tali now wants testers to correct missed clicks and carry on.
+
+29 Dec · **[First picture](docs/tests/graphics-dx12.md#p254b-2026-12-29), P254b.** The destination was outside the run directory. No image saved. Both copies returned to stock. Only the launcher thread field differed.
+
+29 Dec · **[Before the two reports](docs/tests/intel.md#before-the-two-reports--p261a-29-december), P261a.** The tester took a picture during the opening warning. The lead stopped the visit before any campaign input. No checkpoint or test of Agent Housing. The runner confirmed restoration.
+
+29 Dec · **[Shadows on River and Fields](docs/tests/graphics-dx12.md#p254a-2026-12-29), P254a.** The guard refused an extra argument before the Start click. No field pictures. Both copies returned to stock. Only two launcher thread fields differed, not the display settings.
 
 29 Dec · **[The rear firing trench](docs/tests/secluded-copse.md#the-rear-firing-trench--p259b), P259b.** One British company took the slot by HQ for five Supply. The first live picture showed 0/30 before any orders. After surrender the report listed all 225 as casualties. No movement order or evidence of the cause. Stock only.
 
@@ -52,8 +64,6 @@
 29 Dec · **[Indian batteries at Ridgeline](docs/tests/indian-crews.md#p249a--ridgeline-29-december), P249a.** Each company drew five Indian guns and activated a barrage. The pictures do not identify the crews. The tester continued manually after a playback stop. Private trial only.
 
 29 Dec · **[Rain over River and Fields](docs/tests/rain-showers.md#p248a--river-and-fields-29-december), P248a.** All three reviewers saw rain. Two saw a break before it returned. The third found too little evidence of a sustained lull. No sampled flash, no proof the override changed the weather. Private trial only.
-
-[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
 
 29 Dec · **[The defence of Signal](docs/tests/signal.md), P247b.** The defensive heading named Signal. Four trenches and eight French companies cost 32 local Supply. The Germans took both points. Châtillon lost a star. The carts brought 50 Supply in June, separately from the battle award. No star date appeared. Coordinator matched German rifle hits to French targets. No persistence verdict. P247a stopped before launch.
 
@@ -95,6 +105,8 @@
 
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
+[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
+
 ## Roadmap · order, not deadlines
 
 [Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville Depth 1 (internal 2)](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The early limited AI trial ended without promotion. The later [campaign evidence](docs/tests/enemy-commander.md) earned credit for Enemy Commander alone. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Do not revisit those controls for a new AI grade.
@@ -115,6 +127,8 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- Copy 2 shutdown, 29 Dec review of `229fda3e` (low). The `second_watch.py` comment says immediate exit. In fact a watch failure requests closure and waits for drain. Correct the comment with the next reviewed guard change rather than change installed bytes for prose.
 
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.

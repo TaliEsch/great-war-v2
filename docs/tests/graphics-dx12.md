@@ -204,3 +204,59 @@ the pictures. All 358 display controls matched at each exit.
 **After withdrawal.** Gemini confirmed both copies back to stock, no active mod on
 Copy 2 and all 358 display controls unchanged. Private summer trial only. No claim for
 other lighting, performance, crash recovery, a campaign build or release readiness.
+
+## P254a (2026-12-29)
+
+**No field pictures.** The question was whether a trench lip and a building cast more
+convincing shadows without losing detail. The private trial used `05f52534` and a
+one-minute timer per look. On River and Fields the player selected Late War, Summer,
+Soldier and British Infantry. All eight mod rows read Not Loaded. The last of the 20
+pictures showed **Start** highlighted, not deployment. Summer alone does not prove sun.
+
+The tester added a button name to the primary click. The guard expects four arguments
+including the verb and refused five before moving or clicking. The tester recorded STOP,
+made no further input or pictures and confirmed closure with zero processes. An earlier
+121.779-second gap during inspection of picture 15 prompted a late investigation report.
+It did not trigger the refusal. Check the argument count again after a load acknowledgement
+and record observations promptly, including intermediate inspections.
+
+**Withdrawal.** Both copies returned to stock, no mod enabled. The settings backup matched.
+The comparison returned 1: 356 of 358 fields matched. Only `Launcher/GameThread` and
+`Launcher/LauncherThread` differed. The resolution (1280×720 full screen), six Ultra High
+detail settings and FSR 1.0 off were unchanged. No shadow, lighting or in-battle restoration
+result. Do not reuse this start.
+
+## P254b (2026-12-29)
+
+**No pictures.** The first picture request, during the opening movie, gave a filename
+without the run directory. From the tester’s working directory that would put the file
+one level above its permitted destination. That alone would cause a refusal. The generic
+error did not identify which check ran first. It says nothing about the graphics module
+or the readiness of the scene.
+
+The tester stopped immediately under the rule then in force. No retry, no input after
+the refusal and zero processes left. Both copies returned to stock with no mods enabled.
+The settings backup matched. The separate display comparison returned 1: 357 of 358 fields
+matched. Only `Launcher/LauncherThread` differed. Neither this check nor the presence of
+loader logs shows what the shadows looked like.
+
+Use the full destination for the picture. The run ID alone does not supply the directory.
+Under the [later ruling](../../OWNER-DECISIONS.md#active-rules), a confirmed harmless,
+unsent mistake can be corrected after rechecking the state. For a missed click, inspect the screen,
+correct the mistake and keep playing. Never clear a stop.
+
+## P254c (2026-12-29)
+
+**Setup only.** Two clicks landed in the gap above Destruction Level. The tester
+corrected the aim: pictures 18, 20 and 21 show Early, Mid and Late War. The right
+triangle sits level with **War**, between Faction and Season. The lead stopped the
+visit under the rule then in force. The tester had read only as far as an older
+board entry and continued to Next. The guard refused picture 23. Keep the 22
+originals as setup evidence, not a shadow comparison.
+
+The client closed with no processes left. Both copies returned to stock. The shared
+settings file matched the backup. In the separate display comparison only
+`Launcher/LauncherThread` differed (357 of 358 matched). Tali [changed the
+rule](../../OWNER-DECISIONS.md#active-rules): correct misses on the current screen
+and carry on. If interrupted, relaunch promptly with the same tester and setup,
+not a new build. P254d used the same eleven files and a fresh run ID.
