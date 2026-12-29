@@ -108,9 +108,9 @@ bool valid_camera_input(const CameraFrameInput& in) {
 }
 
 struct FrameFillArgs {
-    const CameraFrameInput& in;
-    const Mat4& inv_curr_vp;
-    const Mat4& prev_vp;
+    const CameraFrameInput* in = nullptr;
+    const Mat4* inv_curr_vp = nullptr;
+    const Mat4* prev_vp = nullptr;
     JitterOffset jitter_px{};
     JitterOffset curr_jitter_uv{};
     JitterOffset prev_jitter_uv{};
@@ -120,27 +120,27 @@ struct FrameFillArgs {
 };
 
 void fill_frame_state(const FrameFillArgs& args, UpscaleFrameState& out) {
+    const CameraFrameInput& in = *args.in;
     out.valid = true;
     out.reset = args.reset;
     out.jitter_phase_count = args.phases;
     out.jitter_index = (args.phases > 0U) ? (args.frame_index % args.phases) : 0U;
     out.jitter_px = args.jitter_px;
-    out.mip_lod_bias = compute_mip_lod_bias(args.in.mode, args.in.render_w, args.in.display_w);
-    out.jittered_proj = args.in.proj;
+    out.mip_lod_bias = compute_mip_lod_bias(in.mode, in.render_w, in.display_w);
+    out.jittered_proj = in.proj;
     if (args.phases > 0U) {
-        static_cast<void>(
-            apply_projection_jitter(out.jittered_proj, args.jitter_px, args.in.render_w, args.in.render_h));
+        static_cast<void>(apply_projection_jitter(out.jittered_proj, args.jitter_px, in.render_w, in.render_h));
     }
-    out.cb.inv_view_proj_curr = args.inv_curr_vp;
-    out.cb.view_proj_prev = args.prev_vp;
+    out.cb.inv_view_proj_curr = *args.inv_curr_vp;
+    out.cb.view_proj_prev = *args.prev_vp;
     out.cb.viewport_size = {
-        static_cast<float>(args.in.render_w),
-        static_cast<float>(args.in.render_h),
-        1.0F / static_cast<float>(args.in.render_w),
-        1.0F / static_cast<float>(args.in.render_h),
+        static_cast<float>(in.render_w),
+        static_cast<float>(in.render_h),
+        1.0F / static_cast<float>(in.render_w),
+        1.0F / static_cast<float>(in.render_h),
     };
     out.cb.jitter_uv = {args.curr_jitter_uv.x, args.curr_jitter_uv.y, args.prev_jitter_uv.x, args.prev_jitter_uv.y};
-    out.cb.near_far_params = {args.in.near_z, args.in.far_z, kDefaultParticleThresh, 1.0F};
+    out.cb.near_far_params = {in.near_z, in.far_z, kDefaultParticleThresh, 1.0F};
 }
 
 } // namespace
@@ -183,13 +183,13 @@ std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t d
     return std::clamp(ceiled, kBaseJitterPhases, kMaxJitterPhases);
 }
 
-float halton_radical_inverse(std::uint32_t index, std::uint8_t base) {
-    if (base < 2U) {
+float halton_radical_inverse(std::uint32_t index, HaltonBase base) {
+    const auto base_u32 = static_cast<std::uint32_t>(base);
+    if (base_u32 < 2U) {
         return 0.0F;
     }
     float f = 1.0F;
     float r = 0.0F;
-    const auto base_u32 = static_cast<std::uint32_t>(base);
     const float inv_base = 1.0F / static_cast<float>(base_u32);
     std::uint32_t i = index;
     while (i > 0U) {
@@ -206,8 +206,8 @@ JitterOffset compute_jitter_offset(std::uint32_t frame_index, std::uint32_t phas
     }
     const std::uint32_t halton_idx = (frame_index % phase_count) + 1U;
     return {
-        .x = halton_radical_inverse(halton_idx, static_cast<std::uint8_t>(2U)) - 0.5F,
-        .y = halton_radical_inverse(halton_idx, static_cast<std::uint8_t>(3U)) - 0.5F,
+        .x = halton_radical_inverse(halton_idx, HaltonBase::kBase2) - 0.5F,
+        .y = halton_radical_inverse(halton_idx, HaltonBase::kBase3) - 0.5F,
     };
 }
 
@@ -339,11 +339,12 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         .x = jitter_px.x / static_cast<float>(in.render_w),
         .y = jitter_px.y / static_cast<float>(in.render_h),
     };
+    const Mat4& prev_vp = reset ? curr_vp : prev_view_proj_;
     fill_frame_state(
         {
-            .in = in,
-            .inv_curr_vp = inv_curr_vp,
-            .prev_vp = reset ? curr_vp : prev_view_proj_,
+            .in = &in,
+            .inv_curr_vp = &inv_curr_vp,
+            .prev_vp = &prev_vp,
             .jitter_px = jitter_px,
             .curr_jitter_uv = curr_jitter_uv,
             .prev_jitter_uv = reset ? curr_jitter_uv : prev_jitter_uv_,
