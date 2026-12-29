@@ -4,7 +4,7 @@ Could a French line hold the German advance from Rethel? [The earlier defence](f
 
 ## The turn
 
-Tester1 played. Coordinator checked the originals and matched the orders, unit creation and damage records to this attack. The numbers refer to original pictures in the private P247b record.
+Tester1 played. Coordinator, Gemini and Flags checked the originals and matched the orders, unit creation and damage records to this attack. The numbers refer to original pictures in the private P247b record.
 
 - **May, 17–23.** At Amiens the player hired carts. Gold fell from 6,000 to 5,600. National Supply stayed at 2,000. The May checkpoint `P247-LINE` was registered before End Turn. No reload.
 - **Order, 29–32.** Germany sent eight corps from Rethel (62) to Châtillon-sur-Marne (15). The estimate was Minor Loss. At two stars out of two the route starts on Signal. The deployment heading read **Defending Châtillon-sur-Marne: Signal**. The internal name ends in `D0_JONQUERY_1916`. A deployment heading is not a strategic preview.
@@ -15,12 +15,12 @@ Tester1 played. Coordinator checked the originals and matched the orders, unit c
 
 ## Who fired?
 
-The first defence left this unanswered. Here the creation records identify German infantry 25368 and French infantry 8788. At 00:29:11.839 UTC the German rifle hit for four before protection and three after it. The French target’s health fell from five to two. Coordinator found at least thirteen distinct German–French pairs with positive rifle damage, excluding shells and melee. This answers the rifle question, not whether the sides are balanced.
+The first defence left this unanswered. Here the creation records identify German infantry 25368 and French infantry 8788. At 00:29:11.839 UTC the German rifle hit for four before protection and three after it. The French target’s health fell from five to two. The thirteen matched German rifle hits caused 49 damage, excluding shells, grenades and melee. This answers the rifle question, not whether the sides are balanced.
 
 ## What carried over?
 
-The protected sector list was empty when the player surrendered. The closing census was invalid at 00:33:50 and the return at 00:34:44 found no record in `DF_7_2`. A star lost is not proof that the trenches or scars survived. The map record at 00:36:12 shows Châtillon was not surrounded. It does not show the attacked flag or a fresh June forecast. The client found the Lua files, but the archived logs contain no selection trace.
+The protected sector list was empty when the player surrendered. The closing census was invalid at 00:33:50 and the return at 00:34:44 found no record in `DF_7_2`. A star lost is not proof that the trenches or scars survived. The map record at 00:36:12 shows Châtillon was not surrounded. The German heat map scored the damaged region in round 19 at 00:36:12. That does not show the attacked flag or prove a complete forecast reached the panel. The client found the Lua files, but the archived logs contain no selection trace.
 
 ## Evidence boundary
 
-The integrated 0.30 archive was built from `a03498da` (ZIP SHA-256 `0e80cba27c8185e9610736d493f940e2f571448ae67cca4d499666462adb722d`). One normal activation restart. No second May, protected-sector drill, update test, promotion or release. The runner recorded all twelve engine files and the activation marker. [P247a](../rules/run-game-test.md) stopped before launch and supplies no gameplay evidence.
+The integrated 0.30 archive was built from `a03498da` (ZIP SHA-256 `0e80cba27c8185e9610736d493f940e2f571448ae67cca4d499666462adb722d`). One normal activation restart. Tester1 made all six Soldier start inputs by hand instead of using the matching replay route. No mismatch blocked replay. This is a procedure exception, not evidence for the replay or grounds to repeat the battle. No second May, protected-sector drill, update test, promotion or release. The runner recorded all twelve engine files and the activation marker. [P247a](../rules/run-game-test.md) stopped before launch and supplies no gameplay evidence.
