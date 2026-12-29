@@ -31,7 +31,7 @@ DIGESTS = {
     "P14/Q02e": "3bc13ebc16fc30803cbdf66a12ce756be98403e515fb53674759942c1127c092",
     "P14/Q02f": "a147065b837bd029bb95aa5ad090ea4fd67a57cb2ba39fab6b9c0fa72d93b5f0",
     "P17/R01h": "94ee1276b8d39c9d1eb44023a6110e5eff1f6662c50a2385771c4ad3af85caf7",
-    "P19/R01j": "9512d36bf1cb78d4af6143c3f626b152c02f53ca9cf8f8f1da153f8da5e314e1",
+    "P247b/02_menu": "6fc31a39b79936396577f687558c341d02142bfad971c595cc63b8b3a4916be1",
     "P19/R01k": "8ccdb6b3315299773e6f18881a922056b3a6fd20c14414992b91a0f1e4503a96",
     "P19/R01l": "e2e65c0c3562e75798635507bce452836ec5c16eb7267b913954c298f5aa6c3e",
     "P19/R02b": "0c48ccb1a921e9c7225eb864ce57c0eee45cea33a13dcfc2c17a3106a705370a",
@@ -153,7 +153,7 @@ PENDING = (((312, 584, 960, 712), 9), DATE, ((683, 493, 753, 516), 4))
 CONTINUE = (((1007, 644, 1250, 695), 3),)
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
-    "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
+    "manager": (Step("P247b/02_menu", ("game-click", "97", "40"), 18, 8),),
     "belleau": (
         # Manager layout alone matches both campaign and disabled kits.
         Step("P22/S01p", ("game-click", "267", "587"), 7, 8, (((920, 420, 1040, 460), 7), ((1120, 480, 1200, 520), 8))),

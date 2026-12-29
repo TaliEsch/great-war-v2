@@ -436,6 +436,18 @@ class Replay(unittest.TestCase):
             self.replay("P99b", "notice")
         self.assertFalse(self.inputs())
 
+    def test_notice_and_manager_require_the_same_verified_menu_before_observing(self):
+        (menu,) = self.env["ROUTES"]["manager"]
+        self.assertIn(menu, self.env["PAST_NOTICE"])
+        path = self.evidence / (menu.reference + ".png")
+        path.unlink()
+        for error in (FileNotFoundError, ValueError):
+            for route in ("notice", "manager"):
+                with self.subTest(route=route, error=error), self.assertRaises(error):
+                    self.replay("P99b", route)
+            self.commands.assert_not_called()
+            path.write_bytes(b"not the pinned frame")
+
     def test_require_guard_and_fixed_references(self):
         for name in ("P21/auto-notice-1.png", "P17/R01h.png"):
             path = self.evidence / name
