@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from tools.runner import shadow_guard
 from tools.runner.guard_files import digest
+from tools.twwf.tests import registered
 from tools.twwf.tests import test_picture_guard as picture
 
 RUN = "P254a"
@@ -28,13 +29,17 @@ class ShadowGuard(unittest.TestCase):
         self.assertIn(shadow_guard.SPEC.encode(), code)
         self.assertIn(b'"trial_cycle_ms": "60000"', code)
 
-    def test_old_clock_retired_job_and_resealed_spec(self):
+    def comparison(self):
         kit = picture.PictureGuard()
         self.addCleanup(kit.doCleanups)
         with patch.object(picture, "rendered", return_value=candidate(self.base)):
             kit.setUp()
         kit.configure()
         kit.args[-1] = RUN
+        return kit
+
+    def test_old_clock_retired_job_and_resealed_spec(self):
+        kit = self.comparison()
         with patch.object(picture, "RUN", RUN):
             self.assertRaises(ValueError, kit.run_cli, kit.reseal())
             spec = kit.kit.folder / picture.GRAPHICS
@@ -52,12 +57,7 @@ class ShadowGuard(unittest.TestCase):
             )
         live = raw.replace(b"log_only=1\n", b"log_only=0\n").replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=60000\n")
         self.assertEqual(digest(live), shadow_guard.SPEC)
-        kit = picture.PictureGuard()
-        self.addCleanup(kit.doCleanups)
-        with patch.object(picture, "rendered", return_value=candidate(self.base)):
-            kit.setUp()
-        kit.configure()
-        kit.args[-1] = RUN
+        kit = self.comparison()
         (kit.kit.folder / picture.GRAPHICS).write_bytes(live)
         with patch.object(picture, "RUN", RUN):
             self.assertEqual(kit.run_cli(kit.reseal()), 0)
@@ -65,3 +65,6 @@ class ShadowGuard(unittest.TestCase):
         kit.api["withdraw"]()
         self.assertFalse(any(kit.api["game"].iterdir()))
         self.assertEqual(kit.api["settings_path"].read_bytes(), b"initial")
+
+
+load_tests = registered(ShadowGuard)
