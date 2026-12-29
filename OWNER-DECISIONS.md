@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **29 Dec · Tali via the previous Coordinator, 09:38 UTC. Prioritise the automatic Copy 2 safety guard.** “Can you please prioritise that then. What was the emergency stop for?” In P255a the tester went 54 seconds without a progress update during startup, exceeding the 45-second limit. The stop order reached the tester after the lead closed Copy 2. The lead will implement and test a guard that can stop Copy 2 independently of the chat queue. Keep Copy 2 closed until independent verification.
+
+- **29 Dec · Tali via the previous Coordinator, 08:07 UTC. Archive the outgoing chat.** “Okay pass it over asap. Could you update the refresh script to auto archive the old chat.” Automatically archive only the outgoing Coordinator chat after a successful, verified handover. Keep the new chat active and preserve the history.
+
 - **29 Dec · Tali, 07:57 UTC. Two chats for test preparation.** “Okay please start a two new Astra chat via open chamber on lean. It is dedicated to creating this stuff to unblock us the lead doesn’t have to do it anymore. Anyone should be able to book them via the board. They should sleep until a message wakes them. They should work in parallel. Do this now.” Prep1 and Prep2 handle the route, stop conditions, evidence plan and compatibility checks for upcoming tests. The lead keeps integration and start orders.
 
 - **29 Dec · Tali via the previous Coordinator, 07:53 UTC. Keep both testers working.** “Okay in future please handle this automatically there is no reason to not continue use it. We have capacity to run the two testers at once. I need you to optimise workflows so we chip at that backlog. Keep those testers running.” The Coordinator manages tester refresh and keeps an independent job ready for each copy. Overlap play when compatible under the [two-copy rules](docs/SANITY.md#side-job). Every start still needs its own clearance and lead GO.
