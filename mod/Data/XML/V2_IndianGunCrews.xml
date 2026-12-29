@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artillery trial only. Keep the British batteries and gun animations; change the crew models. -->
+<ObjectTypeList>
+  <ObjectTypeClass Name="Unit_ARTY_Heavy_Indian_Variant_00" Variant="Unit_ARTY_Heavy_British_Variant_00" Classification="Building">
+    <ActorAnimationComponent>
+      <AssetName>Unit_ARTY_Heavy_Indian_Variant_00.ALO</AssetName>
+    </ActorAnimationComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_ARTY_Light_Indian_Variant_00" Variant="Unit_ARTY_Light_British_Variant_00" Classification="Building">
+    <ActorAnimationComponent>
+      <AssetName>Unit_ARTY_Light_Indian_Variant_00.ALO</AssetName>
+    </ActorAnimationComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_ARTY_Indian_Heavy" Variant="COMPANY_ARTY_British_Heavy" Classification="Company">
+    <CompanyComponent>
+      <StartingUnitCounts overwrite="">
+        <entry><key>Unit_ARTY_Heavy_Indian_Variant_00</key><value>5</value></entry>
+      </StartingUnitCounts>
+    </CompanyComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_ARTY_Indian_Light" Variant="COMPANY_ARTY_British_Light" Classification="Company">
+    <CompanyComponent>
+      <StartingUnitCounts overwrite="">
+        <entry><key>Unit_ARTY_Light_Indian_Variant_00</key><value>5</value></entry>
+      </StartingUnitCounts>
+    </CompanyComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
