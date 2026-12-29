@@ -922,6 +922,8 @@ local function test_merge_delta_saturation_fresh_and_wood()
 end
 
 local function test_stale_buckets_reclaimed_before_headroom_probe()
+test_single_pass_headroom_and_inplace_replace()
+test_headroom_preserved_through_partial_failures()
     -- Pre-fill 308 works/HG keys + 8 stale df.sc.b1..b8 buckets (316/320 used, only 4 free).
     -- Clearing stale df.sc.b* before probing frees 12 slots so publishing 3 buckets succeeds
     -- with 9 >= 8 spare slots remaining.
@@ -953,6 +955,123 @@ local function test_stale_buckets_reclaimed_before_headroom_probe()
         'spare >= 8'
     )
     assert_prefix_intact(box.store, 'bg.s.', 308)
+end
+
+local function wrap_kv_probe_spy(box, fault)
+    local counts = { probe_sets = 0, probe_dels = 0 }
+    local api = {
+        KV_Get = box.api.KV_Get,
+        clear = box.api.clear,
+        rule = box.api.rule,
+    }
+    function api.KV_Set(k, v)
+        if type(k) == 'string' and k:match('^df%.sc%._r') then
+            counts.probe_sets = counts.probe_sets + 1
+        end
+        if fault and fault.fail_set == k then
+            return nil, 'ERR_IO'
+        end
+        return box.api.KV_Set(k, v)
+    end
+    function api.KV_Del(k)
+        if type(k) == 'string' and k:match('^df%.sc%._r') then
+            counts.probe_dels = counts.probe_dels + 1
+        end
+        if fault and fault.fail_del == k then
+            return false, 'ERR_DEL'
+        end
+        return box.api.KV_Del(k)
+    end
+    return api, counts
+end
+
+local function test_single_pass_headroom_and_inplace_replace()
+    local env = make_standing_env({})
+    local saved_scars = build_80_scarred_fields(env)
+    local box = make_kv_mailbox(320, 16384)
+    local api, counts = wrap_kv_probe_spy(box, nil)
+    for i = 1, 309 do
+        assert(box.api.KV_Set('bg.o.' .. tostring(i), 'v'))
+    end
+
+    -- 1) Fresh multi-bucket publish probes KV headroom ONCE (8 + net_new), never per-bucket.
+    local nb = scars_rt.standing_publish(env, api, 'DF_ONCE_1', saved_scars)
+    check(nb >= 2 and nb <= 3, 'fresh publish packs into 2..3 buckets')
+    check(counts.probe_sets == scars_rt.MIN_SPARE_KV_SLOTS + nb, 'single-pass probe on fresh publish')
+    check(counts.probe_dels == counts.probe_sets, 'every fresh probe key deleted')
+    check(box.used() == 309 + nb and 320 - box.used() >= scars_rt.MIN_SPARE_KV_SLOTS, 'fresh headroom ok')
+
+    -- 2) Exact 312/320 boundary: replacing existing buckets in place consumes ZERO free slots.
+    local extra = 312 - box.used()
+    for i = 1, extra do
+        assert(box.api.KV_Set('bg.top.' .. tostring(i), 'v'))
+    end
+    check(box.used() == 312, 'exact 312/320 occupied with 8 free slots')
+    counts.probe_sets, counts.probe_dels = 0, 0
+    local rep = scars_rt.standing_publish(env, api, 'DF_ONCE_2', saved_scars)
+    check(rep == nb and box.used() == 312, 'in-place replace keeps all buckets and all 8 free slots')
+    check(box.store['df.sc.b1']:sub(1, 10) == 'DF_ONCE_2\n', 'in-place replace updated ticket')
+    check(counts.probe_sets == scars_rt.MIN_SPARE_KV_SLOTS, 'zero net-new probes exactly MIN_SPARE_KV_SLOTS')
+    check(counts.probe_dels == scars_rt.MIN_SPARE_KV_SLOTS, 'all in-place probe keys deleted')
+
+    -- 3) Growth at exact 312/320: existing prefix replaces in place while net-new tail pauses.
+    assert(box.api.KV_Del('df.sc.b' .. tostring(nb)))
+    assert(box.api.KV_Set('bg.grow.1', 'v'))
+    check(box.used() == 312, 'exact 312/320 with nb-1 existing buckets')
+    counts.probe_sets, counts.probe_dels = 0, 0
+    local grown = scars_rt.standing_publish(env, api, 'DF_ONCE_3', saved_scars)
+    check(grown == nb - 1 and box.used() == 312, 'prefix replaced in place; net-new bucket paused at 312/320')
+    check(box.store['df.sc.b' .. tostring(nb)] == nil, 'net-new tail bucket not written')
+    check(counts.probe_sets == scars_rt.MIN_SPARE_KV_SLOTS + 1, 'single probe attempted 8+1 once')
+    check(counts.probe_dels == scars_rt.MIN_SPARE_KV_SLOTS, '8 created probe keys cleaned up')
+
+    -- 4) Empty publish clears existing buckets with ZERO probe calls.
+    counts.probe_sets, counts.probe_dels = 0, 0
+    check(scars_rt.standing_publish(env, api, 'DF_ONCE_4', nil) == 0, 'empty publish writes 0 buckets')
+    check(counts.probe_sets == 0 and counts.probe_dels == 0, 'empty publish skips headroom probing')
+    check(box.store['df.sc.b1'] == nil, 'empty publish cleared old buckets')
+    assert_prefix_intact(box.store, 'bg.o.', 309)
+end
+
+local function seed_kv_with_buckets(bg_prefix, bg_count, bucket_count)
+    local box = make_kv_mailbox(320, 16384)
+    for i = 1, bg_count do
+        assert(box.api.KV_Set(bg_prefix .. tostring(i), 'v'))
+    end
+    for i = 1, bucket_count do
+        assert(box.api.KV_Set('df.sc.b' .. tostring(i), 'OLD_T\nstale' .. tostring(i)))
+    end
+    return box
+end
+
+local function test_headroom_preserved_through_partial_failures()
+    local env = make_standing_env({})
+    local saved_scars = build_80_scarred_fields(env)
+
+    -- A) Mid-publish KV_Set failure on b2 deletes stale b2.. and keeps >= 8 spare slots.
+    local box_a = seed_kv_with_buckets('bg.a.', 308, 3)
+    local api_a = wrap_kv_probe_spy(box_a, { fail_set = 'df.sc.b2' })
+    local wa = scars_rt.standing_publish(env, api_a, 'DF_FAIL_A', saved_scars)
+    check(wa == 1 and box_a.store['df.sc.b1']:sub(1, 10) == 'DF_FAIL_A\n', 'b1 kept after b2 write fail')
+    check(box_a.store['df.sc.b2'] == nil and box_a.store['df.sc.b3'] == nil, 'stale b2..b3 cleared on fail')
+    check(320 - box_a.used() >= scars_rt.MIN_SPARE_KV_SLOTS, 'mid-publish fail preserves >= 8 free slots')
+    assert_prefix_intact(box_a.store, 'bg.a.', 308)
+
+    -- B) Stuck probe key (KV_Del failure on _r1) reclaims existing tail bucket to keep 8 free slots.
+    local box_b = seed_kv_with_buckets('bg.b.', 310, 2)
+    local api_b = wrap_kv_probe_spy(box_b, { fail_del = 'df.sc._r1' })
+    local wb = scars_rt.standing_publish(env, api_b, 'DF_FAIL_B', saved_scars)
+    check(wb == 1 and box_b.store['df.sc.b1']:sub(1, 10) == 'DF_FAIL_B\n', 'b1 replaced after stuck probe')
+    check(box_b.store['df.sc.b2'] == nil, 'b2 reclaimed to offset stuck probe key')
+    check(320 - box_b.used() == scars_rt.MIN_SPARE_KV_SLOTS, 'stuck probe still leaves exact 8 free slots')
+    check(box_b.store['bg.b.1'] == 'v' and box_b.store['bg.b.310'] == 'v', 'bg keys untouched on stuck probe')
+
+    -- C) Headroom deficit (313/320) with KV_Del failure on b2 reclaims b1 to restore 8 free slots.
+    local box_c = seed_kv_with_buckets('bg.c.', 311, 2)
+    local api_c = wrap_kv_probe_spy(box_c, { fail_del = 'df.sc.b2' })
+    local wc = scars_rt.standing_publish(env, api_c, 'DF_FAIL_C', saved_scars)
+    check(wc == 0 and box_c.store['df.sc.b1'] == nil, 'reclaimed b1 when b2 failed to delete under deficit')
+    check(320 - box_c.used() == scars_rt.MIN_SPARE_KV_SLOTS, 'deficit + failed delete restores 8 free slots')
 end
 
 local function publish_two_open_cells(env, box, ticket)
@@ -1777,6 +1896,8 @@ test_shared_kv_trailing_bucket_damaged_tag_and_replace()
 test_shared_kv_313_zero_bucket_pause()
 test_merge_delta_saturation_fresh_and_wood()
 test_stale_buckets_reclaimed_before_headroom_probe()
+test_single_pass_headroom_and_inplace_replace()
+test_headroom_preserved_through_partial_failures()
 test_season_and_forbidden_forwarding()
 test_declined_hooks_and_invalid_field()
 test_spell_scanner_filters_reuse_and_bounds()
