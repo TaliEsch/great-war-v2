@@ -15,6 +15,140 @@ CONTROL = Path.home() / "setup" / "copy2.sh"
 START_SECONDS = 15
 DRAIN_SECONDS = 180
 PAIRED_HOT = 88_000
+START_TICK = 19  # /proc/PID/stat, indexed after the closing parenthesis
+
+
+def receipt(path, data):
+    with path.open("xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def identity(record):
+    return (":".join(map(str, record.ids)) + "\n").encode("ascii")
+
+
+def bound(root, name):
+    record = P["Record"](root, "2", name)
+    path = record.folder / "operator.started"
+    info = P["private"](path)
+    require(P["regular"](path, 256) == identity(record))
+    return record, info.st_mtime_ns
+
+
+def private_screen(path, pattern):
+    info = P["private"](path)
+    result = re.fullmatch(pattern, P["regular"](path, 128))
+    require(result and path.lstat().st_ctime_ns == info.st_ctime_ns)
+    require(int(result[1][1:]) > 1)
+    return result.groups(), info
+
+
+SCREEN = rb"(:[1-9][0-9]*) (gamescope-(?:0|[1-9][0-9]*))"
+
+
+def other(root):
+    path = root / ".game-session-screen"
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        try:
+            (root / ".game-run-active").lstat()
+        except FileNotFoundError:
+            return None
+        raise ValueError("missing paired screen") from None
+    return private_screen(path, SCREEN + rb" ([1-9][0-9]{0,9})\n")[0]
+
+
+def screen(root, name, pid):
+    record, since = bound(root, name)
+    path = Path.home() / "setup/gw-second.env"
+    (x, wayland), info = private_screen(path, SCREEN + rb"\n")
+    require(since <= info.st_mtime_ns <= time.time_ns())
+    pair = other(root)
+    require(not pair or (x != pair[0] and wayland != pair[1]))
+    key = record.folder / "operator.screen"
+    version = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode() + x + b" " + wayland
+    try:
+        receipt(key, version)
+    except FileExistsError:
+        P["private"](key)
+        require(P["regular"](key, 256) == version)
+    P["permit"](root, "2", name, pid)
+    require(path.lstat().st_ctime_ns == info.st_ctime_ns and other(root) == pair)
+    print(x.decode("ascii"), wayland.decode("ascii"))
+
+
+def process(pid, proc):
+    folder = proc / str(pid)
+    require(pid > 1 and folder.stat().st_uid == os.getuid())
+    row = (folder / "stat").read_bytes()
+    head, sep, rest = row.rpartition(b") ")
+    fields = rest.split()
+    require(sep and len(fields) > START_TICK and fields[0] not in (b"Z", b"X"))
+    return head, int(fields[1]), int(fields[3]), int(fields[START_TICK])
+
+
+def paired(root, proc=Path("/proc")):
+    """Attribute only the live ancestor of Copy 1's pinned isolated network anchor."""
+    pair = other(root)
+    net = root / ".game-session-net"
+    if pair is None:
+        try:
+            net.lstat()
+        except FileNotFoundError:
+            return None
+        raise ValueError("orphaned network marker")
+    marks = []
+    for path in (root / ".game-run-active", root / ".game-session-screen", net):
+        info = P["private"](path)
+        marks.append((info.st_dev, info.st_ino, info.st_ctime_ns))
+    raw = P["regular"](net, 128)
+    require(re.fullmatch(rb"[1-9][0-9]* [1-9][0-9]* [1-9][0-9]*\n", raw))
+    anchor, start, ino = map(int, raw.split())
+    require((proc / str(anchor) / "ns/net").stat().st_ino == ino != (proc / "self/ns/net").stat().st_ino)
+    gs = int(pair[2])
+    head, _, sid, born = process(gs, proc)
+    require(head == f"{gs} (gamescope".encode() and sid > 1 and born <= start)
+    current = anchor
+    for _ in range(16):
+        _, parent, group, tick = process(current, proc)
+        require(group == sid and (current != anchor or tick == start))
+        if parent == gs:
+            return gs, born, sid, anchor, start, ino, marks, pair
+        current = parent
+    raise ValueError("orphaned display")
+
+
+def members(pattern):
+    result = subprocess.run(
+        ["pgrep", "-u", str(os.getuid()), "-f", pattern], capture_output=True, timeout=1, check=False
+    )
+    if result.returncode == 1 and not result.stdout and not result.stderr:
+        return ()
+    require(result.returncode == 0 and not result.stderr and re.fullmatch(rb"(?:[1-9][0-9]*\n)+", result.stdout))
+    return tuple(sorted(map(int, result.stdout.split())))
+
+
+def sample(root):
+    pair = paired(root)
+    launchers = members(r"gw-secon[d]|steam-link.p[y]")
+    scopes = members(r"gamescop[e] ")
+    return pair, launchers, scopes
+
+
+def inventory(root):
+    before = sample(root)
+    require(sample(root) == before)
+    pair, launchers, scopes = before
+    raw = len(launchers) + len(scopes)
+    owner = None
+    if pair:
+        require(scopes.count(pair[0]) == 1)
+        owner = pair[0]
+    print(f"programs left: {raw - int(owner is not None)}")
+    print(f"raw: {raw} Copy 1 PID: {owner or 'none'}")
 
 
 def game_state():
@@ -79,7 +213,9 @@ class Lifetime:
 
     def sample(self):
         # Preserve the game's own paired, memory and time caps. Reject a bad sensor or 95°C now.
-        value = int(self.thermal["sensor"]().read_text())
+        raw = self.thermal["sensor"]().read_text()
+        require(re.fullmatch(r"[1-9][0-9]{0,5}\n?", raw))
+        value = int(raw)
         if value > self.peak:
             print(f"Copy 2 peak Tctl {value}", flush=True)
             self.peak = value
@@ -112,7 +248,7 @@ class Lifetime:
 def watch(root, name):
     record = P["Record"](root, "2", name)
     # A successful or interrupted start spends this job. Do not unlink even on failure.
-    (record.folder / "operator.started").touch(mode=0o600, exist_ok=False)
+    receipt(record.folder / "operator.started", identity(record))
     try:
         record.check()
         thermal = runpy.run_path(str(root / "thermal.py"))
@@ -131,18 +267,26 @@ def watch(root, name):
 
 def main(root, args):
     os.umask(0o077)
+    if args == ["inventory"]:
+        inventory(root)
+        return
     mode, name, *extra = args
     require(re.fullmatch(P["RUN"], name))
-    require(not extra or mode == "permit")
-    if mode == "watch":
+    require(not extra or mode in ("permit", "screen"))
+    if mode == "idle":
+        require(status() == (False, True))
+    elif mode == "watch":
         watch(root, name)
     elif mode == "flush":
-        P["Record"](root, "2", name).stop()
+        bound(root, name)[0].stop()
     else:
-        require(mode == "permit")
+        require(mode in ("permit", "screen"))
         (pid,) = extra
         require(int(pid) > 1)
-        P["permit"](root, "2", name, int(pid))
+        if mode == "screen":
+            screen(root, name, int(pid))
+        else:
+            P["permit"](root, "2", name, int(pid))
 
 
 if __name__ == "__main__":

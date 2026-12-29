@@ -29,7 +29,14 @@ reject(){
 [[ $1 = status ]] || {
   job=${!#}; [[ $job =~ ^P[1-9][0-9]*[a-z]?$ ]] || reject
 }
-permit(){ current && up && ready || reject; }
+permit(){
+  local pid target
+  current && up || reject
+  pid=$(systemctl --user show -p MainPID --value copy2-watch.service) || reject
+  [[ $pid =~ ^[1-9][0-9]*$ ]] || reject
+  target=$(timeout -k 1 2 python3 -IB "$W" screen "$job" "$pid") || reject
+  read -r d g <<<"$target" && [[ -n $d && -n $g ]] || reject
+}
 ready(){
   local pid
   pid=$(systemctl --user show -p MainPID --value copy2-watch.service) || reject
@@ -44,7 +51,7 @@ current(){
 
 ARM = r"""[[ $# = 3 && $2 =~ ^[1-9][0-9]{0,2}$ ]] || reject
   serial
-  [[ $(state) = CLOSED ]] || reject
+  [[ $(state) = CLOSED ]] && timeout -k 1 5 python3 -IB "$W" idle "$job" || reject
   M=$2"""
 
 LAUNCH = r"""[[ ! -e $D/tester2/.operator.sock && ! -L $D/tester2/.operator.sock ]] || reject
@@ -69,9 +76,16 @@ STOP = r"""[[ $# = 2 ]] || reject
   "$0" status; exit;;"""
 
 STATUS = r"""[[ $# = 1 ]] || reject
-  state || exit 75
-  rc=0; n=$(pgrep -u "$UID" -fc 'gw-secon[d]|gamescop[e] |steam-link.p[y]') || rc=$?
-  [[ ( $rc = 0 && $n =~ ^[1-9][0-9]*$ ) || ( $rc = 1 && $n = 0 ) ]] || reject"""
+  state_now=$(state) || exit 75
+  echo "$state_now"
+  if [[ $state_now = CLOSED ]]; then
+    timeout -k 1 5 python3 -IB "$W" inventory || reject
+    [[ $(state) = CLOSED ]] || reject
+  else
+    rc=0; n=$(pgrep -u "$UID" -fc 'gw-secon[d]|gamescop[e] |steam-link.p[y]') || rc=$?
+    [[ ( $rc = 0 && $n =~ ^[1-9][0-9]*$ ) || ( $rc = 1 && $n = 0 ) ]] || reject
+    echo "programs left: $n"
+  fi"""
 
 ACTIONS = r"""case $1 in
 shot)
@@ -118,9 +132,9 @@ def controls(data):
         ("copy2-run.sh $M", 'copy2-run.sh "$M" "$job"'),
         ('echo "start failed, try once more"; exit 1;', "reject;"),
         (lines[7], "stop) " + STOP + "\n"),
-        (lines[8].split('; echo "programs left')[0], "status) " + STATUS),
-        (lines[9], "current && up || reject; armed=yes; read -r d g < ~/setup/gw-second.env || reject\n"),
-        (lines[10], "[[ $d =~ ^:[1-9][0-9]*$ && $d != :1 && -n $g ]] || reject\n"),
+        (lines[8].split("; free -m")[0], "status) " + STATUS),
+        (lines[9], "current && up || reject; armed=yes\n"),
+        (lines[10], ""),
         ("".join(lines[11:]), ACTIONS),
     ]
     return splice(data.decode(), changes).encode()
@@ -145,6 +159,7 @@ watching "$@"
             '  else memory_risk "$m" "$s" "$p"; fi; }\nmemory_risk() { local m=$1 s=$2 p=$3; if (( m < 700 ));',
         ),
         ("LIM=${1:-15}", before + "LIM=${1:-15}"),
+        ("rm -f ~/setup/gw-second.env;", "umask 077; rm -f ~/setup/gw-second.env || exit 75;"),
         (lines[12].split("read -r m s")[0], '  watching "$@"; '),
         ('w=$(risk "$t" "$m" "$s" "$p")', 'w=$(memory_risk "$m" "$s" "$p")'),
         (lines[15], "  # Five consecutive memory readings. A brief dip does not stop play.\n"),
