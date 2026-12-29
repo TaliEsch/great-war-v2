@@ -384,6 +384,63 @@ local function make_ui_harness()
     return h, pggame
 end
 
+-- Approximate visible edges from Signal at 1280x720, not game component dumps.
+-- A fresh eligible row is a test input: picture 69 cannot establish receipt or eligibility.
+local function test_signal_header_gap()
+    local env = getfenv(0)
+    local original = env.PGGame
+    local h, api = make_ui_harness()
+    local scene, info = h.make_strategic_scene()
+    local function box(x, y, width, height)
+        return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
+    end
+    info.world_rect = box(310, 592, 659, 128)
+    local kids = info.kids
+    kids.TerritoryTitle_Text.world_rect = box(351, 595, 168, 24)
+    kids.Stars_Group.world_rect = box(520, 596, 47, 22)
+    kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
+    kids.InfopanelMorale_Group.world_rect = box(688, 592, 100, 31)
+    kids.InfopanelSupply_Group = h.new_widget('supply', box(794, 592, 124, 31))
+    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
+    env.PGGame = api
+    h.round = 19
+    StarUI._reset_for_test()
+    expect(StarUI.attach(scene, { lazy = api, trace = h.trace }), 'bind short header')
+    local select_region = h.signals.StrategicRegionSelected
+    local data = { Object = { type_name = 'STRATEGIC_REGION_15' } }
+    select_region(data)
+    local function deliver(attacked)
+        local row = { region_id = 15, cur_stars = 1, max_stars = 2, attacked = attacked, surrounded = false }
+        h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 6, { row }))
+    end
+    deliver(false)
+    local state = assert(StarUI.get_active_state())
+    local label = assert(state.label, 'clear strip between stars and morale must be usable')
+    local x, _, width = unpack(label.rect)
+    expect(310 + x * 659 > 567 and 310 + (x + width) * 659 < 688, 'clear of stars and morale')
+    expect(
+        not label.hidden and not label.mouse and label.fmt_id == StarRecovery.TEXT_COMPACT,
+        'inert short date'
+    )
+    expect(label.fmt_args[1] == 'Jul' and label.fmt_args[2] == '1916', 'short quiet forecast')
+    deliver(true)
+    expect(label.fmt_args[1] == 'Aug' and label.fmt_args[2] == '1916', 'short attacked forecast')
+    kids.InfopanelMorale_Group.world_rect = box(663, 592, 100, 31)
+    select_region(data)
+    expect(label.hidden, 'do not squeeze or overlap when the gap shrinks')
+    kids.InfopanelMorale_Group.world_rect = box(663, 592, 100, 26)
+    kids.InfopanelSupply_Group.world_rect = box(794, 592, 124, 26)
+    kids.Infopanel_TerritoryTab_Button.world_rect = box(354, 660, 149, 35)
+    select_region(data)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_EARLIEST_QUIET,
+        'full wording when space returns'
+    )
+    expect(h.clone_calls == 1 and not label.event_src, 'reuse the inert label')
+    StarUI._reset_for_test()
+    env.PGGame = original
+end
+
 local function check_first_forecasts(h, st)
     -- Deliver fresh snapshot for round 16 (Mar 1916): 19 quiet (3/4), 42 attacked (1/3), 55 surrounded (2/4).
     local wire = StarRecovery.encode_snapshot(16, 1916, 3, {
@@ -1170,6 +1227,7 @@ test_compute_rules()
 test_codec_and_heatmap_proxy()
 test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
+test_signal_header_gap()
 test_client_ui_lifecycle_visibility_and_invalidation()
 test_retry_refused_region_signal()
 test_inline_reply_and_rejected_label_move()

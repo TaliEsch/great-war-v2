@@ -24,3 +24,7 @@ The protected sector list was empty when the player surrendered. The closing cen
 ## Evidence boundary
 
 The integrated 0.30 archive was built from `a03498da` (ZIP SHA-256 `0e80cba27c8185e9610736d493f940e2f571448ae67cca4d499666462adb722d`). One normal activation restart. Tester1 made all six Soldier start inputs by hand instead of using the matching replay route. No mismatch blocked replay. This is a procedure exception, not evidence for the replay or grounds to repeat the battle. No second May, protected-sector drill, update test, promotion or release. The runner recorded all twelve engine files and the activation marker. [P247a](../rules/run-game-test.md) stopped before launch and supplies no gameplay evidence.
+
+## The gap beside the stars · offline
+
+In picture 69 the stars end near x=567 and morale starts near x=688 at 1280×720. A label stretching to the right edge would cross morale. The tabs below and the panel edge above leave no full line. [The panel test](../../tools/lua/test_star_recovery.lua) approximates those edges and supplies an eligible June row. It checks a tentative July date, August if attacked, no date in a tighter gap and the full sentence if space returns. These are not measured widget bounds. Neither the row nor its delivery is proved for this visit. Check the date during the next normal campaign, not by replaying Signal.
