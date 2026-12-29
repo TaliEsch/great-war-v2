@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Before the two reports](docs/tests/intel.md#before-the-two-reports--p261a-29-december), P261a.** The tester took a picture during the opening warning. The lead stopped the visit before any campaign input. No checkpoint or test of Agent Housing. The runner confirmed restoration.
+
 29 Dec · **[Shadows on River and Fields](docs/tests/graphics-dx12.md#p254a-2026-12-29), P254a.** The guard refused an extra argument before the Start click. No field pictures. Both copies returned to stock. Only two launcher thread fields differed, not the display settings.
 
 29 Dec · **[The rear firing trench](docs/tests/secluded-copse.md#the-rear-firing-trench--p259b), P259b.** One British company took the slot by HQ for five Supply. The first live picture showed 0/30 before any orders. After surrender the report listed all 225 as casualties. No movement order or evidence of the cause. Stock only.
