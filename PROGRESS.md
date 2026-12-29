@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Shadows on River and Fields](docs/tests/graphics-dx12.md#p254a-2026-12-29), P254a.** The guard refused an extra argument before the Start click. No field pictures. Both copies returned to stock. Only two launcher thread fields differed, not the display settings.
+
 29 Dec · **[The rear firing trench](docs/tests/secluded-copse.md#the-rear-firing-trench--p259b), P259b.** One British company took the slot by HQ for five Supply. The first live picture showed 0/30 before any orders. After surrender the report listed all 225 as casualties. No movement order or evidence of the cause. Stock only.
 
 29 Dec · **[Choosing 1916](docs/tests/aisne.md#choosing-1916--p251e), P251e.** A click above the year button left December 1914 selected. The tester stopped without starting a campaign. The loader review separates an old log format check from five real interrupted exits.
@@ -116,6 +118,7 @@
 
 ## Known debt
 
+- [Shadow guard](tools/twwf/tests/test_shadow_guard.py), PR #1085 (low). The isolated unit fixture starts before the colour switch. The private rehearsal used the real successor, but the public tests do not exercise both changes together. When a play defect next opens this guard, check that the combined fixture still admits the P243d route and refuses P243c. Do not reuse either run ID.
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.
 - [Bezonvaux](maps/bezonvaux/README.md), Thionville depth 1. Next time this field changes, check the 3,842 open wet cells outside the reserve on the Allied bank. Start at (+8240, −14020). Block deep water and slow the shallows as at Ornes. Check the joins and paid starts again before replacing the field.
