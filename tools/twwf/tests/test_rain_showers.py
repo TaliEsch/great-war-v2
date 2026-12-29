@@ -192,14 +192,19 @@ class RainShowersTest(unittest.TestCase):
             self.assertEqual(rel.name, f"V2-TEST-rain-showers-{rev[:12]}.zip")
             archive = work / rel
             self.assertEqual(pkg.digest(archive.read_bytes()), digest)
-            xml_mock.assert_called_once_with(archive.parent / "V2_TEST", work / "game/ModTools/src")
+            extracted = archive.parent / "V2_TEST"
+            xml_mock.assert_called_once_with(extracted, work / "game/ModTools/src")
+            expected = rain_showers_test.patch_weather_scenarios(stock_bytes)
+            self.assertEqual((extracted / rain_showers_test.XML_PATH).read_bytes(), expected)
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), (ROOT / rain_showers_test.GUIDE).read_bytes())
                 self.assertEqual(
                     ET.fromstring(bundle.read("V2_TEST/" + pkg.META)).findtext("ModInfo/Name"),
                     "V2_TEST rain-showers",
                 )
-                rain_showers_test.check_rule(bundle.read("V2_TEST/" + rain_showers_test.XML_PATH), stock_bytes)
+                sealed = bundle.read("V2_TEST/" + rain_showers_test.XML_PATH)
+                self.assertEqual(sealed, expected)
+                rain_showers_test.check_rule(sealed, stock_bytes)
 
 
 load_tests = registered(RainShowersTest)
