@@ -1,6 +1,7 @@
 """Verify strict operator command routing without a session, units, CPU jobs or a board."""
 
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -25,14 +26,16 @@ class Commands(unittest.TestCase):
         return seat.dispatch(self.home, self.home / "game", list(args))
 
     def test_only_true_reservations_authorize_actions(self):
-        self.assertFalse(self.call("load", "2", "P412c", "1"))
-        self.grant.assert_called_once_with(self.job, 1, "load")
-        self.assertTrue(self.call("settled", "2", "P412c", "0"))
-        self.settle.assert_called_once_with(self.job, 0)
+        self.assertFalse(self.call("exit", "2", "P412c", "1"))
+        self.grant.assert_called_once_with(self.job, 1, "exit")
+        for command in ("load", "settled"):
+            with self.assertRaises(ValueError):
+                self.call(command, "2", "P412c", "1")
+        self.settle.assert_not_called()
         self.grant.return_value = True
-        self.assertTrue(self.call("exit", "2", "P412c", "2"))
-        self.assertTrue(self.call("handback", "2", "P412c", "2"))
-        self.finish.assert_called_once_with(self.job, 2, seat.PEER["returned"])
+        self.assertTrue(self.call("exit", "2", "P412c", "1"))
+        self.assertTrue(self.call("handback", "2", "P412c", "1"))
+        self.finish.assert_called_once_with(self.job, 1, seat.PEER["returned"])
         self.assertTrue(self.call("spend", "2", "P412c", "60"))
         self.consume.assert_called_once_with(self.job, ["60"], seat.check)
 
@@ -60,9 +63,9 @@ class Commands(unittest.TestCase):
             patch("builtins.print") as output,
             patch.object(seat, "dispatch", side_effect=seat.Q["BusyError"]()) as launch,
         ):
-            for command in ("load", "issue", "spend", "drain"):
+            for command in ("exit", "issue", "spend", "drain"):
                 with patch.object(seat.sys, "argv", ["seat.py", command]):
-                    if command in ("load", "issue"):
+                    if command in ("exit", "issue"):
                         seat.main()
                         self.assertTrue(output.call_args.args[0].startswith("WAIT:"))
                     else:
@@ -88,21 +91,45 @@ class Commands(unittest.TestCase):
             lower.assert_called_with(seat.os.PRIO_PROCESS, 0, 19)
             issue.assert_called_once()
 
+    def test_preflight_reports_only_the_exact_optional_peer(self):
+        schedule = Mock()
+        schedule.gate.return_value = nullcontext()
+        probe = Mock(return_value={"peer": ""})
+        with (
+            patch.dict(seat.Q, Schedule=Mock(return_value=schedule), present=Mock(return_value=False)),
+            patch.dict(seat.PEER, snapshot=probe),
+            patch("builtins.print") as output,
+        ):
+            seat.PEER["ticket"].return_value = None
+            seat.preflight(self.home, self.home, "P43a")
+            probe.assert_called_once_with(self.home, self.home, "1", "P43a", "")
+            output.assert_called_once_with('{"peer":""}')
+            seat.PEER["ticket"].return_value = self.job
+            seat.preflight(self.home, self.home, "P43a")
+            probe.assert_called_with(self.home, self.home, "1", "P43a", "P412c")
+            seat.Q["present"].return_value = True
+            with self.assertRaises(ValueError):
+                seat.preflight(self.home, self.home, "P43a")
+            self.assertEqual(probe.call_count, 2)
+
     def test_admission_rechecks_memory_temperature_and_disk(self):
-        reading = Mock()
-        reading.read_text.return_value = "64000"
+        read = Mock()
+        window = Mock(return_value="window")
+        thermal = dict(sensor=lambda: "path", Window=window, read=read)
         drive = Mock(free=seat.MIN_BYTES)
         with (
-            patch.object(seat.runpy, "run_path", return_value={"sensor": lambda: reading}),
+            patch.object(seat.runpy, "run_path", return_value=thermal),
             patch.object(Path, "read_text", return_value="MemAvailable: 9437184 kB\n") as memory,
             patch.object(seat.shutil, "disk_usage", return_value=drive),
         ):
             seat.capacity(self.home)
-            for bad in ["0", "85000", "unknown"]:
-                reading.read_text.return_value = bad
-                with self.assertRaises(ValueError):
+            read.assert_called_once_with("path", "window")
+            window.assert_called_once_with("clear")
+            for bad in (ValueError, RuntimeError, OSError):
+                read.side_effect = bad
+                with self.assertRaises(bad):
                     seat.capacity(self.home)
-            reading.read_text.return_value = "84999"
+            read.side_effect = None
             memory.return_value = "MemAvailable: 9437183 kB\n"
             with self.assertRaises(ValueError):
                 seat.capacity(self.home)

@@ -1,9 +1,9 @@
 """Positive peer attribution in either launch order. No arguments, environments or user files."""
 
 import os
-import re
 import runpy
 import subprocess
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,13 +53,16 @@ def second(root, run, launchers, scopes, proc=Path("/proc")):
     head, _, _, tick = S["process"](scope, proc)
     require(head == f"{scope} (gamescope".encode() and tick >= leader[1])
     P["permit"](root, "2", run, watcher)
-    record, _ = S["bound"](root, run)
-    screen = Q["read"](record.folder / "operator.screen")
-    # The monitor already bound the display in the first shot. No second
-    # environment read: a replaced file no longer has this device/inode/ctime.
-    info = P["private"](Path.home() / "setup/gw-second.env")
-    version = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode()
-    require(screen.startswith(version) and re.fullmatch(S["SCREEN"], screen[len(version) :]))
+    record, since = S["bound"](root, run)
+    # A second game can start before the first screenshot. Use the same
+    # private display and freshness check as the watcher, without writing.
+    path = Path.home() / "setup/gw-second.env"
+    (x, wayland), info = S["private_screen"](path, S["SCREEN"] + rb"\n")
+    require(since <= info.st_mtime_ns <= time.time_ns())
+    screen = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode() + x + b" " + wayland
+    key = record.folder / "operator.screen"
+    if Q["present"](key):
+        require(Q["read"](key) == screen)
     return dict(scope=scope, tick=tick, main=leader, watch=watch, screen=T["digest"](screen))
 
 
@@ -67,6 +70,7 @@ def sample(root, run, seat):
     pair, launchers, scopes = S["sample"](root)
     if seat == "2":
         require(pair is None and S["game_state"]() == "open")
+        require(not Q["present"](P["endpoint"](root, "1")))
         return second(root, run, launchers, scopes)
     require(not launchers and S["game_state"]() == "closed")
     require(not Q["present"](P["endpoint"](root, "2")))
@@ -106,8 +110,7 @@ def snapshot(root, folder, seat, run, allowed):
         require(other.run == allowed and other.data["pair"] == run)
         C["verify_owner"](other)
         C["WINDOW"]["live"](other)
-        proof = T["load"](other.path / "settled-0")
-        require(proof["ticket"] == other.ticket and not Q["present"](other.path / "drain"))
+        require(not Q["present"](other.path / "drain"))
     first = sample(root, allowed, peer)
     require(first == sample(root, allowed, peer))
     return dict(peer=peer, run=allowed if other else "", identity=first)

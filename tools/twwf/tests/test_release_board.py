@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.runner import release_board as rb
 from tools.twwf.tests import registered
@@ -23,6 +24,33 @@ class OrderBoard(unittest.TestCase):
     def add(self, message):
         rb.Posts(self.root).append(message)
         return self.path.read_bytes()
+
+    def test_parallel_board_replacement_retries_only_changed_revisions(self):
+        other = self.root / "new"
+        original = rb.Posts.read
+
+        def revised(posts):
+            data = original(posts)
+            other.write_bytes(b"# updated\n" + data)
+            other.replace(self.path)
+            return data
+
+        with patch.object(rb.Posts, "read", autospec=True) as read:
+            read.side_effect = lambda posts: revised(posts) if read.call_count == 1 else original(posts)
+            self.assertEqual(rb.Posts(self.root).raw, self.path.read_bytes())
+            self.assertEqual(read.call_count, 2)
+        with (
+            patch.object(rb.Posts, "read", autospec=True, side_effect=revised) as read,
+            self.assertRaisesRegex(ValueError, "unstable board"),
+        ):
+            rb.Posts(self.root)
+        self.assertEqual(read.call_count, 4)
+        with (
+            patch.object(rb.Posts, "read", side_effect=ValueError("bad content")) as read,
+            self.assertRaisesRegex(ValueError, "bad content"),
+        ):
+            rb.Posts(self.root)
+        read.assert_called_once()
 
     def test_append_exact_then_no_retraction(self):
         raw = self.add(self.line)

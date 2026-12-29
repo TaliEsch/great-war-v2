@@ -1,4 +1,4 @@
-"""Advance a single load or exit; never resume CPU work on elapsed time or lost custody."""
+"""Coordinate exits only; never resume CPU work on elapsed time or lost custody."""
 
 import runpy
 import time
@@ -46,14 +46,11 @@ def live(job):
 
 
 def previous(job, index):
-    require(type(index) is int and 0 <= index <= Q["LAST"])
-    if index:
-        require(Q["present"](job.path / f"settled-{index - 1}"))
-    require(not Q["present"](job.path / f"settled-{index}") and not Q["present"](job.path / "closed"))
+    require(type(index) is int and index == 1 and not Q["present"](job.path / "closed"))
 
 
 def reserve(job, index, kind):
-    require(index > 0)
+    require(kind == "exit")
     with job.schedule.gate():
         job.confirm(ORDER["origin"]["operator"](job.seat))
         previous(job, index)
@@ -73,37 +70,3 @@ def reserve(job, index, kind):
         )
         Q["create"](job.path / f"window-{index}", Q["encode"](raw))
         return True
-
-
-def proof(job, index, ticket):
-    history, data = live(job)
-    if index:
-        prior = T["load"](job.path / f"window-{index}")
-        require(ticket == prior["lease"])
-        position = prior["after"]
-        require(ORDER["digest"](data[:position]) == prior["phase"])
-        require(ORDER["digest"](history[: prior["board"]]) == prior["posts"])
-        history = history[prior["board"] :]
-        data = data[position:]
-    mark = f"SETTLED {job.run} {index} "
-    require(data and data.endswith(b"\n"))
-    stamp, text = P["observation"](data.decode().splitlines()[-1])
-    require(text and text.startswith(mark) and text[len(mark) :].strip())
-    matches = []
-    for line in history.decode().splitlines():
-        post = P["POST"].fullmatch(line)
-        if post and post[2] == "Tester" + job.seat and post[4] == text:
-            matches.append(line)
-    (entry,) = matches
-    return dict(ticket=ticket, stamp=stamp, observed=entry)
-
-
-def settled(job, index):
-    with job.schedule.gate():
-        job.confirm(ORDER["origin"]["operator"](job.seat))
-        previous(job, index)
-        ticket = Q["lease"](job.seat, job.run, job.ticket["clearance"], index, "load" if index else "start")
-        require(Q["read"](job.schedule.quiet) == Q["encode"](ticket))
-        evidence = proof(job, index, ticket)
-        Q["create"](job.path / f"settled-{index}", Q["encode"](evidence))
-        job.schedule.release(ticket)

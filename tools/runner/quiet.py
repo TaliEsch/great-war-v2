@@ -11,7 +11,7 @@ from pathlib import Path
 
 FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
 require = FILES["require"]
-FOLDER, PRIVATE, LAST = 0o700, 0o600, 999
+FOLDER, PRIVATE = 0o700, 0o600
 
 
 def present(path):
@@ -77,8 +77,7 @@ def locked(path):
 def lease(seat, run, clearance, index, kind):
     require(seat in ("1", "2") and re.fullmatch(r"P[1-9][0-9]*[a-z]?", run))
     require(re.fullmatch("[0-9a-f]{64}", clearance))
-    require(type(index) is int and 0 <= index <= LAST)
-    require(kind in ("start", "load", "exit") and (kind == "start") == (index == 0))
+    require(type(index) is int and (kind, index) in (("start", 0), ("exit", 1)))
     return dict(seat=seat, run=run, clearance=clearance, index=index, kind=kind)
 
 
@@ -96,7 +95,8 @@ class Schedule:
             yield
 
     def reserve(self, ticket):
-        # Publish before checking cpu.lock so a stream of jobs cannot starve a load.
+        # Publish before checking cpu.lock so a stream of jobs cannot starve an exit.
+        require(ticket["kind"] == "exit")
         payload = encode(lease(**ticket))
         if not present(self.quiet):
             create(self.quiet, payload)
@@ -109,7 +109,8 @@ class Schedule:
             return False
 
     def release(self, ticket):
-        # Caller proves a fresh SETTLED or verified closure; elapsed time never suffices.
+        # Only verified closure can release an exit.
+        require(ticket["kind"] == "exit")
         require(read(self.quiet) == encode(lease(**ticket)))
         self.quiet.unlink()
         FILES["sync"](self.folder)

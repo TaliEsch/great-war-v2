@@ -29,6 +29,7 @@ def custody(job):
 
 def closing(job):
     require(not Q["present"](job.path / "closed"))
+    require(Q["present"](job.schedule.quiet))
     lease = T["load"](job.schedule.quiet)
     index = lease["index"]
     require(lease == Q["lease"](job.seat, job.run, job.ticket["clearance"], index, "exit"))
@@ -55,7 +56,11 @@ def receipt(job):
     require(data.endswith(b"\n"))
     for line in data.decode().splitlines():
         P["observation"](line)
-    return history(job, expected), proof
+    tail = history(job, expected)
+    prior = T["load"](job.path / "window-1")
+    require(T["digest"](data[: prior["after"]]) == prior["phase"])
+    require(T["digest"](tail[: prior["board"]]) == prior["posts"])
+    return tail, proof
 
 
 def finished(job):

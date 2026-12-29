@@ -78,9 +78,22 @@ class PeerProof(unittest.TestCase):
         self.enterContext(patch.dict(p.S, process=proc, bound=binding))
         walk = Mock(side_effect=lambda path, pid, main, group: (main, 150, group))
         self.enterContext(patch.dict(p.T["ORIGIN"], ancestry=walk))
-        info = SimpleNamespace(st_dev=1, st_ino=2, st_ctime_ns=3)
-        self.enterContext(patch.dict(p.P, private=Mock(return_value=info)))
+        info = SimpleNamespace(st_dev=1, st_ino=2, st_ctime_ns=3, st_mtime_ns=110)
+        self.enterContext(patch.dict(p.S, private_screen=Mock(return_value=((b":42", b"gamescope-2"), info))))
+        # Prove the isolated display during loading, even before the first shot.
+        early = self.check("1")
+        info.st_mtime_ns = 99
+        with self.assertRaises(ValueError):
+            self.check("1")
+        info.st_mtime_ns = 110
+        socket = p.P["endpoint"](self.root, "1")
+        socket.parent.mkdir()
+        socket.symlink_to("stale")
+        with self.assertRaises(ValueError):
+            self.check("1")
+        socket.unlink()
         p.Q["create"](self.root / "operator.screen", b"1:2:3 :42 gamescope-2")
+        self.assertEqual(early, self.check("1"))
         self.assertEqual(self.check("1")["identity"]["tick"], 200)
         unit.assert_any_call("copy2-game.service", "P401a")
         self.permit.assert_called_with(self.root, "2", "P401a", 33)
@@ -115,7 +128,7 @@ class PeerProof(unittest.TestCase):
             p.witness(job)
             p.C["finished"].assert_called_once_with(job)
 
-    def test_requires_both_clearances_and_settlement(self):
+    def test_requires_both_clearances_but_not_settlement(self):
         self.assign("1", "P401a")
         with self.assertRaises(ValueError):
             self.check("2", "P401b")
@@ -124,8 +137,11 @@ class PeerProof(unittest.TestCase):
             self.check("2")
         self.peer.return_value.data["pair"] = "P402b"
         (self.files / "P401a/settled-0").unlink()
-        with self.assertRaises(FileNotFoundError):
-            self.check("2")
+        with patch.object(p, "sample", return_value={"scope": 44}):
+            self.assertEqual(self.check("2")["peer"], "1")
+            p.Q["create"](self.files / "P401a/drain", b"closed")
+            with self.assertRaises(ValueError):
+                self.check("2")
 
     def test_replaced_peer_and_missing_handback_block_exit(self):
         before = dict(peer="1", run="P401a", identity={"scope": 44, "tick": 51})

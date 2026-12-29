@@ -47,7 +47,7 @@ def control(source):
 def clearance(source):
     require(digest(source) == CLEAR)
     old = '"$HOME/setup/copy2.sh" status 2>&1 | grep -q \'^CLOSED\'; say $? "copy 2 closed"'
-    new = 'python3 -IB "$G/seat.py" preflight 1 "$run"; say $? "Copy 2 absent or paired, settled and attributed"'
+    new = 'python3 -IB "$G/seat.py" preflight 1 "$run"; say $? "Copy 2 absent or paired and attributed"'
     return splice(source.decode(), [(old, new)]).encode()
 
 

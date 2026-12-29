@@ -37,6 +37,7 @@ class DirectDispatch(unittest.TestCase):
         Q["create"](self.home / "DLL-HANDOFF.md.lock", b"")
         self.board = self.home / "DLL-HANDOFF.md"
         self.board.write_bytes(b"# Holds\n" + o.B["P"]["EDGE"])
+        self.generation = o.generation
         self.actor = Mock(return_value=OP)
         self.enterContext(patch.object(o, "generation", self.actor))
         self.auth = Mock(return_value=("ses_A", "msg_X:1", 123))
@@ -77,11 +78,58 @@ class DirectDispatch(unittest.TestCase):
         self.enterContext(patch.object(o.time, "time", return_value=issued + 0.02))
         Q["create"](job.evidence / "phase.log", f"{stamp} LOAD_START {job.run} quiet\n".encode())
 
+    def test_refresh_clock_limits_and_identity(self):
+        path = self.setup / "tester-refresh.py"
+        source = b"# not executed"
+        Q["create"](path, source)
+        posts = o.B["Posts"](self.home)
+        gen = Mock(return_value=("125", 1500000))
+        completed = Mock(return_value=(["p", "q"], None))
+        with (
+            patch.object(o.runpy, "run_path", return_value=dict(generation=gen, completed=completed)) as load,
+            patch.object(o.time, "time", return_value=200),
+            patch.object(o.time, "monotonic", return_value=4),
+            patch.dict(o.origin, service=lambda seat: (125, "/tester"), ancestry=Mock(return_value=OP)),
+        ):
+
+            def read():
+                return self.generation(self.home, self.job, posts)
+
+            with self.assertRaises(ValueError):
+                read()
+            load.assert_not_called()
+            with patch.object(o, "REFRESH", o.digest(source)):
+                self.assertEqual(read(), OP)
+                completed.assert_called_once_with(self.home, 1, 197.5, posts.raw.decode())
+                for completed.return_value in [([1, 2, 3], None), ([], "pending")]:
+                    with self.assertRaises(ValueError):
+                        read()
+                completed.return_value = ([], None)
+                gen.return_value = ("500", 1500000)
+                with self.assertRaises(ValueError):
+                    read()
+                gen.side_effect = [("125", 1500000), ("125", 1500001)]
+                with self.assertRaises(ValueError):
+                    read()
+                load.side_effect = lambda _path: path.write_bytes(b"# changed")
+                with self.assertRaises(ValueError):
+                    read()
+
+    def test_rejected_peer_never_reserves_other_seat(self):
+        for probes in [[ValueError()], [b"first", ValueError()], [b"first", b"other"]]:
+            with self.assertRaises(ValueError):
+                o.issue(self.home, self.job, Mock(side_effect=probes))
+            self.assertFalse(self.job.schedule.quiet.exists())
+            self.assertFalse((self.job.path / "issued").exists())
+            self.assertFalse((self.job.path / "peer").exists())
+
     def test_first_claim_either_seat_not_transferable(self):
         first = self.new("2", "P352")
         self.assertTrue(o.issue(self.home, first, self.check))
         self.auth.assert_called_with(self.home, "prep2", o.command(first))
-        self.assertFalse(o.issue(self.home, self.job, self.check))
+        with self.assertRaises(ValueError):
+            o.issue(self.home, self.job, Mock(side_effect=ValueError("unpaired")))
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
         self.assertFalse(Q["present"](self.job.path / "issued"))
         with self.assertRaises(ValueError):
             o.issue(self.home, first, self.check)
@@ -102,14 +150,14 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             o.spend(self.job, self.job.arguments, self.check)
 
-    def test_wait_outlives_clearance_never_clears_quiet(self):
+    def test_wait_outlives_clearance_never_claims_quiet(self):
         with Q["locked"](self.folder / "cpu.lock"):
             self.assertFalse(o.issue(self.home, self.job, self.check))
         with patch.object(o.time, "time", return_value=time.time() + 301), self.assertRaises(ValueError):
             o.issue(self.home, self.job, self.check)
         self.assertNotIn(b"GO", self.board.read_bytes())
         self.assertFalse(Q["present"](self.job.path / "issued"))
-        self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](self.job.ticket))
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
 
     def test_maintenance_blocks_issue_and_spend_without_blocking_drain(self):
         hold = self.folder / "hold"
@@ -129,7 +177,7 @@ class DirectDispatch(unittest.TestCase):
         with patch.object(o.B["Posts"], "append", side_effect=OSError), self.assertRaises(OSError):
             o.issue(self.home, self.job, self.check)
         self.assertTrue(Q["present"](self.job.path / "issued"))
-        self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](self.job.ticket))
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
         with self.assertRaises(ValueError):
             o.issue(self.home, self.job, self.check)
         self.assertNotIn(b"GO", self.board.read_bytes())
@@ -141,7 +189,7 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             o.issue(self.home, self.job, self.check)
         self.assertEqual(self.board.read_bytes().count(b"GO P351a"), 1)
-        self.assertTrue(Q["present"](self.job.schedule.quiet))
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
 
     def test_cpu_and_refresh_locks_then_changed_ready(self):
         gate = self.setup / "tester1.refresh.lock"
@@ -150,7 +198,7 @@ class DirectDispatch(unittest.TestCase):
         with (self.folder / "cpu.lock").open() as cpu:
             fcntl.flock(cpu, fcntl.LOCK_SH)
             self.assertFalse(o.issue(self.home, self.job, self.check))
-            self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](self.job.ticket))
+            self.assertFalse(Q["present"](self.job.schedule.quiet))
         self.actor.return_value = (125, 111, "/tester")
         with self.assertRaises(ValueError):
             o.issue(self.home, self.job, self.check)
@@ -208,27 +256,34 @@ class DirectDispatch(unittest.TestCase):
     def post(self, text):
         o.B["Posts"](self.home).append(("- 2026-12-29 09:12 UTC Tester1 → Prep1: " + text).encode())
 
-    def test_distinct_settlement_per_load_exit_requires_drain(self):
+    def test_simultaneous_loads_do_not_grant_or_release_exit(self):
         self.active()
         self.observed(0, False)
-        with self.assertRaises(ValueError):
-            w.settled(self.job, 0)
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
         self.post("SETTLED P351a 0 HQ visible")
-        w.settled(self.job, 0)
-        with self.assertRaises(ValueError):
-            w.reserve(self.job, 2, "exit")
-        self.assertTrue(w.reserve(self.job, 1, "load"))
-        with self.assertRaises(ValueError):
-            w.reserve(self.job, 1, "load")
-        with self.assertRaises(ValueError):
-            w.settled(self.job, 1)
+        for index, kind in ((2, "exit"), (1, "load"), (0, "start")):
+            with self.assertRaises(ValueError):
+                w.reserve(self.job, index, kind)
         self.observed(1)
-        w.settled(self.job, 1)
-        self.assertTrue(w.reserve(self.job, 2, "exit"))
+        self.assertTrue(w.reserve(self.job, 1, "exit"))
         self.observed(2)
         with self.assertRaises(ValueError):
-            w.settled(self.job, 2)
+            w.reserve(self.job, 1, "exit")
         self.assertTrue(Q["present"](self.job.schedule.quiet))
+
+    def test_unstable_peer_does_not_block_exit_or_publish(self):
+        self.check.side_effect = [b"{}", b"changed"]
+        with self.assertRaises(ValueError):
+            o.issue(self.home, self.job, self.check)
+        for file in (self.job.schedule.quiet, self.job.path / "issued", self.job.path / "peer"):
+            self.assertFalse(Q["present"](file))
+
+    def test_other_exit_remains_intact_on_start(self):
+        ticket = Q["lease"]("2", "P458a", "f" * 64, 1, "exit")
+        self.assertTrue(self.job.schedule.reserve(ticket))
+        self.assertFalse(o.issue(self.home, self.job, self.check))
+        self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](ticket))
+        self.assertFalse(Q["present"](self.job.path / "issued"))
 
     def test_monitor_binds_spent_phase_and_active_seat(self):
         self.active()
@@ -246,18 +301,18 @@ class DirectDispatch(unittest.TestCase):
         self.active()
         self.observed(0)
         with patch.dict(w.P, permit=Mock(side_effect=OSError())), self.assertRaises(OSError):
-            w.settled(self.job, 0)
+            w.reserve(self.job, 1, "exit")
         with (self.job.evidence / "phase.log").open("a") as log:
             log.write("STOP\n")
         self.observed(0, False)
         with self.assertRaisesRegex(ValueError, "operator STOP"):
-            w.settled(self.job, 0)
-        self.assertTrue(Q["present"](self.job.schedule.quiet))
+            w.reserve(self.job, 1, "exit")
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
+        self.assertTrue(Q["present"](self.job.orders / "active-1"))
 
     def exiting(self):
         self.active()
         self.observed(0)
-        w.settled(self.job, 0)
         self.enterContext(patch.dict(c.ORDER["origin"], operator=Mock(return_value=OP)))
         self.assertTrue(w.reserve(self.job, 1, "exit"))
 
@@ -306,7 +361,6 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.finished(self.job)
         self.observed(0)
-        w.settled(self.job, 0)
         self.assertTrue(w.reserve(self.job, 1, "exit"))
         with (self.job.evidence / "phase.log").open("a") as log:
             log.write("STOP\n")
@@ -365,7 +419,6 @@ class DirectDispatch(unittest.TestCase):
     def test_live_seat_cannot_receive_second_order(self):
         self.active()
         self.observed(0)
-        w.settled(self.job, 0)
         other = self.new("1", "P351b", ready=False)
         with self.assertRaises(FileExistsError):
             other.ready(OP)

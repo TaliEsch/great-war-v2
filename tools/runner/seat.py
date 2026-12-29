@@ -6,6 +6,7 @@ import runpy
 import shutil
 import sys
 import time
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -13,7 +14,7 @@ PEER = runpy.run_path(str(ROOT / "seat_peer.py"))
 C, Q, T = PEER["C"], PEER["Q"], PEER["T"]
 W, ORDER = C["WINDOW"], C["ORDER"]
 require = Q["require"]
-MILLIDEGREES, AVAILABLE_KIB, MIN_BYTES = 85000, 9 * 1024**2, 150 * 1024**3
+AVAILABLE_KIB, MIN_BYTES = 9 * 1024**2, 150 * 1024**3
 CONTROL_NICE = 19
 
 
@@ -24,10 +25,11 @@ def control_priority():
 
 
 def capacity(root):
-    sensor = runpy.run_path(str(root / "thermal.py"))["sensor"]()
-    value = int(sensor.read_text())
+    thermal = runpy.run_path(str(root / "thermal.py"))
+    with redirect_stdout(sys.stderr):
+        thermal["read"](thermal["sensor"](), thermal["Window"]("clear"))
     (memory,) = re.findall(r"^MemAvailable: +([0-9]+) kB$", Path("/proc/meminfo").read_text(), re.M)
-    require(0 < value < MILLIDEGREES and int(memory) >= AVAILABLE_KIB)
+    require(int(memory) >= AVAILABLE_KIB)
     require(shutil.disk_usage(root).free >= MIN_BYTES)
 
 
@@ -86,15 +88,11 @@ def active(job, command, params):
         PEER["witness"](job)
     else:
         (raw,) = params
-        require(re.fullmatch("0|[1-9][0-9]{0,2}", raw))
-        number = int(raw)
-        if command in ("load", "exit"):
-            return W["reserve"](job, number, command)
-        if command == "settled":
-            W["settled"](job, number)
-        else:
-            require(command == "handback")
-            C["handback"](job, number, PEER["returned"])
+        require(raw == "1")
+        if command == "exit":
+            return W["reserve"](job, 1, command)
+        require(command == "handback")
+        C["handback"](job, 1, PEER["returned"])
     return True
 
 
@@ -116,7 +114,7 @@ def main():
     except Q["BusyError"]:
         # Contention before an ordinary request is not an operator failure.
         # In particular, never turn a refused launch or failed drain into success.
-        if sys.argv[1] not in ("issue", "load", "exit", "handback", "settled", "ready"):
+        if sys.argv[1] not in ("issue", "exit", "handback", "ready"):
             raise
         result = False
     print("CONFIRMED" if result else "WAIT: no permission, check progress and request again")

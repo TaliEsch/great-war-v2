@@ -51,6 +51,18 @@ def command(job):
     return f"python3 -IB ~/Tali/AI/GreatWar/seat.py issue {job.seat} {job.run} {job.ticket['clearance']}"
 
 
+def available(schedule):
+    # gate.lock excludes new CPU entrants. Probe existing work without
+    # publishing a global lease: even an abandoned GO must not block a peer exit.
+    if Q["present"](schedule.quiet):
+        return False
+    try:
+        with Q["locked"](schedule.folder / "cpu.lock"):
+            return True
+    except Q["BusyError"]:
+        return False
+
+
 def issue(home, job, check):
     """False is a queued window, never an approval. A failed publication still consumes the ID."""
     role = "prep" + job.seat
@@ -65,12 +77,14 @@ def issue(home, job, check):
         require(Q["read"](slot) == Q["encode"](job.ticket))
         operator = generation(home, job, posts)
         job.confirm(operator)
-        if not job.schedule.reserve(job.ticket):
+        before = check(job)
+        if not available(job.schedule):
             return False
         require(authorization == origin["authenticate"](home, role, command(job)))
         job.check(time.time())
         job.confirm(generation(home, job, posts))
         peer = check(job)
+        require(before == peer)
         # Systemd, session authentication and peer probes may stall. Never
         # hold up emergency board posts during those calls. A parallel board
         # update invalidates this snapshot, not the pilot's right to requeue.
@@ -90,7 +104,7 @@ def issue(home, job, check):
 
 def spend(job, args, check):
     with job.schedule.gate():
-        require(job.arguments == args and Q["read"](job.schedule.quiet) == Q["encode"](job.ticket))
+        require(job.arguments == args and available(job.schedule))
         job.confirm(origin["operator"](job.seat))
         require(Q["read"](job.orders / ("active-" + job.seat)) == Q["encode"](job.ticket))
         require(check(job) == Q["read"](job.path / "peer"))

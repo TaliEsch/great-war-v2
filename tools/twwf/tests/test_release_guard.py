@@ -28,6 +28,24 @@ class ReleaseRenderer(unittest.TestCase):
         with patch.object(r, "HELD", r.digest(fake + fake)), self.assertRaises(ValueError):
             r.session(fake + fake, r.HELD)
 
+    def test_copy_two_spends_after_idle_and_clearance_names_partner(self):
+        source = b"""  [[ $(state) = CLOSED ]] && timeout -k 1 5 python3 -IB "$W" idle "$job" || reject
+  M=$2
+  [[ ! -e $D/tester2/.operator.sock && ! -L $D/tester2/.operator.sock ]] || reject
+  systemd-run"""
+        with patch.object(r, "CONTROL", r.digest(source)):
+            rendered = r.control(source)
+        self.assertLess(rendered.index(b"operator.started"), rendered.index(b'idle "$job"'))
+        self.assertLess(rendered.index(b".operator.sock"), rendered.index(b'spend 2 "$job" "$M" || reject'))
+        self.assertLess(rendered.index(b"spend 2"), rendered.index(b"systemd-run"))
+        self.assertEqual(rendered.count(b"spend 2"), 1)
+        clear = b'''"$HOME/setup/copy2.sh" status 2>&1 | grep -q '^CLOSED'; say $? "copy 2 closed"'''
+        with patch.object(r, "CLEAR", r.digest(clear)):
+            self.assertEqual(
+                r.clearance(clear),
+                b'python3 -IB "$G/seat.py" preflight 1 "$run"; say $? "Copy 2 absent or paired and attributed"',
+            )
+
     def test_both_monitors_fail_closed_on_lost_authority(self):
         shared = r.shared()
         watcher = r.watcher()

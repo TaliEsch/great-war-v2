@@ -17,7 +17,7 @@ class LeaseTests(unittest.TestCase):
         for name in ("gate.lock", "cpu.lock"):
             (self.root / name).touch(mode=0o600)
         self.scheduler = q.Schedule(self.root)
-        self.first = q.lease("1", "P251e", "a" * 64, 0, "start")
+        self.first = q.lease("1", "P251e", "a" * 64, 1, "exit")
         self.other = q.lease("2", "P259b", "b" * 64, 1, "exit")
 
     def test_cpu_drains_first_then_exclusive_until_correct_handback(self):
@@ -30,7 +30,7 @@ class LeaseTests(unittest.TestCase):
         with schedule.gate():
             self.assertFalse(schedule.reserve(self.other))
             self.assertTrue(schedule.reserve(self.first))
-            for bad in (self.other, dict(self.first, run="P251f"), dict(self.first, index=1, kind="exit")):
+            for bad in (self.other, dict(self.first, run="P251f"), dict(self.first, index=0, kind="start")):
                 with self.assertRaises(ValueError):
                     schedule.release(bad)
             schedule.release(self.first)
@@ -57,6 +57,9 @@ class LeaseTests(unittest.TestCase):
         for invalid in (dict(index=True), dict(kind="load"), dict(seat="0"), dict(run="P259b\n"), dict(clearance="")):
             with self.assertRaises(ValueError):
                 q.lease(**(self.first | invalid))
+        with self.assertRaises(ValueError):
+            self.scheduler.reserve(dict(self.first, kind="start", index=0))
+        self.assertFalse(self.scheduler.quiet.exists())
         gate = self.root / "gate.lock"
         gate.chmod(0o644)
         with self.assertRaises(ValueError), self.scheduler.gate():

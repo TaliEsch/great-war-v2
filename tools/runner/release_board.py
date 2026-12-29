@@ -57,14 +57,30 @@ def validate(active, expected, run):
 
 
 class Posts:
-    """Use only under DLL-HANDOFF.md.lock, never start the game or notify via a subprocess."""
+    """Stable read snapshot. Only append under DLL-HANDOFF.md.lock."""
 
     def __init__(self, root):
         self.path = root / "DLL-HANDOFF.md"
-        self.original = self.path.lstat()
-        self.raw = self.read()
-        self.active, _, self.archive = self.raw.partition(P["EDGE"])
-        self.unchanged()
+        for _ in range(4):
+            self.original = self.path.lstat()
+            try:
+                self.raw = self.read()
+            except (OSError, ValueError):
+                if self.same_revision():
+                    raise
+                continue
+            if self.same_revision():
+                self.active, _, self.archive = self.raw.partition(P["EDGE"])
+                return
+        raise ValueError("unstable board")
+
+    def same_revision(self):
+        now = self.path.lstat()
+        return (
+            os.path.samestat(now, self.original)
+            and now.st_ctime_ns == self.original.st_ctime_ns
+            and now.st_size == self.original.st_size
+        )
 
     def read(self):
         raw = Q["FILES"]["regular"](self.path, LIMIT)
@@ -72,8 +88,7 @@ class Posts:
         return raw
 
     def unchanged(self):
-        now = self.path.lstat()
-        require(os.path.samestat(now, self.original) and now.st_ctime_ns == self.original.st_ctime_ns)
+        require(self.same_revision())
 
     def append(self, line):
         require(b"\n" not in line and b"\r" not in line and P["POST"].fullmatch(line.decode()))
