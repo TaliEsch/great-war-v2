@@ -39,3 +39,11 @@ Neither start reached a campaign, created a checkpoint or tested a bonus. Both u
 Both wrappers returned 75. The runner confirmed client drain, removal and restoration each time. The test team corrected the guides, checked the control forms without sending them and rehearsed on the original pictures. Leave the intro alone. Use one guarded operation per call, stop on **any** failure and verify each target on a fresh picture after hovering. That rehearsal is not a successful live click.
 
 The automatic `step4` regrade failed on **both** starts with `MALFORMED_LOADER_LOG`. Each runner recorded thirteen file observations and no Lua errors. Those are separate checks, not a loader pass. The same discrepancy appeared at [Signal](signal.md#evidence-boundary).
+
+## On the May map · P251c
+
+The same build reached the Allied campaign. Picture 06 shows the mod loaded alone, 07–08 the hover and successful return from Mod Manager, and 18 the standard Elite choice. The opening map in 24 shows the Allied 1916 prompt, both national wills at 580, 6,000 Gold, 2,000 Supply and one research point. No campaign order, save, battle or difficulty change followed. This says nothing about German health or damage.
+
+The tester tried to locate Continue by measuring part of the picture. The search found no text in that rectangle and the local script exited 1. The tester stopped immediately. The client exited at 12:14:31 UTC. The runner returned 75 and confirmed drain and restoration. The thirteen file observations and zero Lua errors do not certify the loader. The campaign load also lacks an explicit settlement report. No second copy started during it.
+
+Inspect the native picture by eye. Hover, then confirm the control on a fresh picture before any click. Never run a separate measuring script during play.

@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Opening map](docs/tests/aisne.md#on-the-may-map--p251c), P251c.** The Allied Elite campaign opened in May 1916. A local picture check failed before any campaign orders. No checkpoint or combat evidence.
+
 29 Dec · **[Before the attack from Verdun](docs/tests/aisne.md#before-the-attack-from-verdun--p251a-and-p251b), P251a/b.** After a key error the tester continued until the independent guard intervened. On the next start a missed menu click ended play immediately. Neither reached the campaign. No save or result.
 
 29 Dec · **[The fourth company](docs/tests/held-ground.md#the-fourth-company).** The deployment notice now says **4/4** when the player fills their only held flag. Checked offline. The earlier Verdun trial proved the limit, not this warning.
