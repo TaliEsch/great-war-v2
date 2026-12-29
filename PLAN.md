@@ -12,6 +12,8 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Player release on hold.** Never play the two [0.22 archives](docs/FRONT.md) that can spawn the retired markers. Build only from `d4e6032b` or a descendant and check the extraction for both objects and their creation calls. The marker-free [return to Verdun](docs/tests/held-ground.md) ran through Begin. This does not clear a release.
 
+**Book preparation on the board.** Anyone can address Prep1 or Prep2 with JOB, a unique ID, the player question, sources and constraints. They work in parallel and sleep between requests. Send each job to one chat. Prep1 usually takes campaigns and Prep2 skirmishes. Each hands back a private route, stop conditions, evidence criteria and any kit or save conflicts. Evaluators still agree the criteria independently.
+
 **Keep both testers working.** The Coordinator handles idle chat refresh and queues a real follow-up for each tester while the current pair plays. Check existing evidence first. Prepare independent questions, routes, stop conditions and compatible kits in advance. If one job is blocked, move up the next ready job. A fresh chat reads back its own instructions and inherits no start order.
 
 For [paired play](docs/SANITY.md#side-job), clear each kit separately. The lead gives a separate GO for each copy. Start Copy 1 first, including any activation restart. Wait for a settled report and enough free memory before starting Copy 2. Stagger every load and restart. Keep Copy 2 to isolated skirmishes. Record each handback and check restoration before reuse.
