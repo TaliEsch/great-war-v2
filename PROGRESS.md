@@ -17,11 +17,13 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. The conditional menu switch is in source. P243d still needs to show both changes on the field and each choice at the following cold start. Neither look belongs in the next campaign test.
+**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
 **Next campaign evidence:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. In the proposed German attack from Laon, check whether stronger French infantry actually take and deal different damage. If June arrives, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
+
+29 Dec · **[Changing the light at deployment](docs/tests/graphics-dx12.md#p243d-2026-12-29), P243d.** The player changed the light both ways without leaving the field. Both choices returned on cold starts. The first shader swap during loading did not yet show daylight correction. Private trial only.
 
 29 Dec · **Campaign ground, offline.** Of the 74 fields in [0.31](docs/FRONT.md), 68 are saved custom maps and six are stock openings. The next nine from the lead and nine from Maps are not in that count. Survey receipts are not editor saves. The new paper routes do not change the rollback archive or give play credit.
 
@@ -91,8 +93,6 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
-
-- **#1051 · before P243d.** The renderer is in source, not approved for use. The review found that changed engine flags can pass through unchecked, the mock does not exercise the real install branch and an invalid visit is rejected too late. Validate the effective specifications and cover rollback, interrupted removal, aliases, visit order and conflicting switches. The handoff freezes changes before deployment. Require new byte approval and a fresh review.
 
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.
