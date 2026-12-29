@@ -277,6 +277,7 @@ class DxbcTests(unittest.TestCase):
             "TEXCOORD1",
             "TEXCOORD2",
             "SV_TARGET0",
+            "float sm_z = saturate(dot(pw4, g_world_to_shadow2) * inv_w);",
             "float direct_vis = min(pcf_vis, contact_vis);",
             "float out_vis = lerp(shadow_floor, 1.0f, direct_vis);",
         ):

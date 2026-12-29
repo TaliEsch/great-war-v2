@@ -79,8 +79,8 @@ struct FakeD3d12Env {
     GraphicsBridgeAtomicBlock bridge{};
     const char* spec_trial_vk = "0x0";
     const char* spec_trial_cycle_ms = "0";
-    const char* spec_ssao_md5 = nullptr;
-    const char* spec_shadow_mask_md5 = nullptr;
+    const char* spec_ssao_md5 = kTestSsaoMd5Hex;
+    const char* spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
     std::string logs;
     HRESULT removed_reason = S_OK;
     std::uint32_t latch_clears = 0U;
@@ -867,8 +867,8 @@ void seed_bridge_for_boot(bool seed_neutral_c) {
     env.logs.clear();
     env.spec_trial_vk = "0x0";
     env.spec_trial_cycle_ms = "0";
-    env.spec_ssao_md5 = nullptr;
-    env.spec_shadow_mask_md5 = nullptr;
+    env.spec_ssao_md5 = kTestSsaoMd5Hex;
+    env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
     const std::uint32_t want_neutral = seed_neutral_c ? 1U : 0U;
     env.bridge.neutral_tonemap.store(want_neutral);
     env.bridge.light_wb.store(want_neutral);
@@ -1001,12 +1001,14 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     env.spec_ssao_md5 = "bad_digest";
     const bool bad_rejected = arm_fn != nullptr && arm_fn(&host, &err) == 0UL;
     env.spec_ssao_md5 = kTestSsaoMd5Hex;
+    env.spec_shadow_mask_md5 = nullptr;
+    const bool missing_rejected = bad_rejected && arm_fn(&host, &err) == 0UL;
     env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
-    const bool armed_ok = bad_rejected && arm_fn(&host, &err) == 7UL && err == HookErr::kNone &&
-                          invoke_h01_1280x720() == 1U;
+    const bool armed_ok =
+        missing_rejected && arm_fn(&host, &err) == 7UL && err == HookErr::kNone && invoke_h01_1280x720() == 1U;
     if (!armed_ok) {
         static_cast<void>(FreeLibrary(mod));
-        static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 optional spec arm/reject check failed\n"));
+        static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 spec arm/reject check failed\n"));
         return false;
     }
     // Mode C: all 4 slots active.
@@ -1022,8 +1024,8 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     run_one_frame_opts({.do_postfx = true, .do_drop2 = false});
     const Drop2SwapCapture cap_off = capture_drop2_swaps();
     static_cast<void>(FreeLibrary(mod));
-    env.spec_ssao_md5 = nullptr;
-    env.spec_shadow_mask_md5 = nullptr;
+    env.spec_ssao_md5 = kTestSsaoMd5Hex;
+    env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
 
     const bool active_ok = cap_c.ssao_ptr != nullptr && cap_c.ssao_ptr != env.stock_ssao_dxbc.data() &&
                            cap_c.shadow_ptr != nullptr && cap_c.shadow_ptr != env.stock_shadow_dxbc.data() &&

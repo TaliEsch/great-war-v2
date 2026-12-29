@@ -889,13 +889,9 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     st.pso_override.configure(OverrideSlot::kToneMapHdr, spec.tonemap_ps_md5, kEmbeddedToneMapCPs, kEmbeddedToneMapBPs);
     st.pso_override.configure(OverrideSlot::kTempChromaLuma, spec.tempchromaluma_ps_md5, kEmbeddedTempChromaLumaCPs,
                               kEmbeddedTempChromaLumaBPs);
-    if (spec.has_ssao_md5) {
-        st.pso_override.configure(OverrideSlot::kSsao, spec.ssao_ps_md5, kEmbeddedXegtaoPs, kEmbeddedXegtaoPs);
-    }
-    if (spec.has_shadow_mask_md5) {
-        st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
-                                  kEmbeddedShadowMaskPs);
-    }
+    st.pso_override.configure(OverrideSlot::kSsao, spec.ssao_ps_md5, kEmbeddedXegtaoPs, kEmbeddedXegtaoPs);
+    st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
+                              kEmbeddedShadowMaskPs);
     if (!install_all_hooks(st, err)) {
         set_hook_err(hook_err, err);
         return 0UL;

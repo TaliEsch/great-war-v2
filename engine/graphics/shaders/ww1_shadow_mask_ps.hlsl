@@ -80,10 +80,9 @@ float eval_vogel_pcf_shadow(float3 pos_w, float3 n_w, float3 light_w, float dist
     }
     float inv_w = 1.0f / sm_w;
     float2 sm_uv = float2(dot(pw4, g_world_to_shadow0), dot(pw4, g_world_to_shadow1)) * inv_w;
-    float sm_z = dot(pw4, g_world_to_shadow2) * inv_w;
+    float sm_z = saturate(dot(pw4, g_world_to_shadow2) * inv_w);
 
-    if (sm_uv.x <= 0.001f || sm_uv.x >= 0.999f || sm_uv.y <= 0.001f || sm_uv.y >= 0.999f || sm_z <= 0.0f ||
-        sm_z >= 1.0f) {
+    if (sm_uv.x <= 0.001f || sm_uv.x >= 0.999f || sm_uv.y <= 0.001f || sm_uv.y >= 0.999f) {
         return 1.0f;
     }
 
