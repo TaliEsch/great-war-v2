@@ -2,9 +2,17 @@
 
 ## Active rules
 
+- **29 Dec · Tali via the previous Coordinator, 09:38 UTC. Prioritise the automatic Copy 2 safety guard.** “Can you please prioritise that then. What was the emergency stop for?” In P255a the tester went 54 seconds without a progress update during startup, exceeding the 45-second limit. The stop order reached the tester after the lead closed Copy 2. The lead will implement and test a guard that can stop Copy 2 independently of the chat queue. Keep Copy 2 closed until independent verification.
+
+- **29 Dec · Tali via the previous Coordinator, 08:07 UTC. Archive the outgoing chat.** “Okay pass it over asap. Could you update the refresh script to auto archive the old chat.” Automatically archive only the outgoing Coordinator chat after a successful, verified handover. Keep the new chat active and preserve the history.
+
 - **29 Dec · Tali, 07:57 UTC. Two chats for test preparation.** “Okay please start a two new Astra chat via open chamber on lean. It is dedicated to creating this stuff to unblock us the lead doesn’t have to do it anymore. Anyone should be able to book them via the board. They should sleep until a message wakes them. They should work in parallel. Do this now.” Prep1 and Prep2 handle the route, stop conditions, evidence plan and compatibility checks for upcoming tests. The lead keeps integration and start orders.
 
 - **29 Dec · Tali via the previous Coordinator, 07:53 UTC. Keep both testers working.** “Okay in future please handle this automatically there is no reason to not continue use it. We have capacity to run the two testers at once. I need you to optimise workflows so we chip at that backlog. Keep those testers running.” The Coordinator manages tester refresh and keeps an independent job ready for each copy. Overlap play when compatible under the [two-copy rules](docs/SANITY.md#side-job). Every start still needs its own clearance and lead GO.
+
+- **29 Dec · Tali via the previous Coordinator, 09:41 UTC. Progress checks for both testers.** Tali asked “Was this an actuall issue though. Why limit to 45 seconds that’s quite low”. The previous Coordinator proposed “45 seconds: progress reminder. 120 seconds: investigate inactivity. 225 seconds: automatic shutdown, matching Tester1’s existing timeout. Explicit emergency stop: immediate enforcement regardless of timing.” Tali replied “Okay please make those changes for both testers and get them back to working through the backlog.”
+
+  Apply this to both copies from startup through shutdown, including P251a. The old 45-second stop is retired. Measure inactivity from genuine observations. A reminder or investigation alone cannot reset the clock. A late entry cannot erase a timeout. Enforce explicit stops independently of chat delivery. Keep all other safeguards and resume each eligible test after independent verification, clearance and a fresh lead GO.
 
 - **28 Dec · Graphics colour confirmed after P243c.** Recorded at 22:08 UTC. After showing Tali the three summer views, Claude asked “Are B as the default and C as the option still what you want?” Tali replied “Yes”. Keep Warm (B) as the default and offer Neutral daylight (C) under Options → Mods. The timed comparison showed both looks. Menu switching, saving the choice and restart behaviour still need testing.
 
