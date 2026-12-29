@@ -22,3 +22,9 @@ The player attacked from Laon. Soissons had three stars of four. The Germans adv
 Tester1 used the integrated campaign at `4bbf0a97` on Copy 1. The new May row appeared at 07:05:44 UTC (picture 28). That is not a recovery point: the runner never sealed `P250-AISNE`.
 
 The instruction was to try a cease-fire once. The phase record lists two clicks, no acceptance and no explicit `SETTLED` or `STOP`. The last recorded step was the Cease Fire prompt at 07:17:15 (53). A later picture (54) has no corresponding progress entry. After 225 seconds without progress the guard ordered shutdown (status 75). The final wrapper exit code was not recorded. The client drained, the runner removed V2 and its additions and confirmed restoration. This happened **before** the session service restarted. The record cannot tell us why the operator went quiet. There was no second launch.
+
+## Who was there when the settings loaded?
+
+Gemini matched the opening tactical settings messages at 07:07:48.948 to the creation records for French player 5115. The first French infantry company appeared at 07:07:48.960 and the first soldier at 07:07:49.135. The old effects could search before either existed. They did not request another search. The messages do not give a live effect ID, so they cannot show that the game accepted either request.
+
+In `f2bf3bc8` the [health and damage effects](../../mod/Data/XML/V2_AICheats.xml) follow the stock battle fatigue example and ask the game to look again. This change is unverified in play. Neither the cause of every missing bonus nor the way the game combines modifiers is settled.
