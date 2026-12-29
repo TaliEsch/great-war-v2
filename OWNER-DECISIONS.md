@@ -6,6 +6,8 @@
 
   Either isolated copy may go first. Prepare, review, clear and release each job independently. Do not hold a ready tester for another job’s paperwork. Coordinate actual loads, shared settings and cleanup. Keep each live clearance intact and verify isolation before allowing overlap. This supersedes the start order in the earlier parallel-play ruling.
 
+- **29 Dec · Tali via Coordinator, 13:50 UTC. One early Coordinator handover.** Change the current Coordinator as soon as ready. The successor took over at 14:01 UTC while Town and Country was settled. This exception applies once to the outgoing chat only. Keep the verified takeover and archive rules. The next interval is still at least ten hours.
+
 - **29 Dec · Tali via Coordinator, 12:10–12 UTC. Keep both testers playing.** “I really do not care start it up” · “This is a categorical error on your behalf do not let this happen again” · “The tests can run simultaneously” · “So get tester 2 running now alongside tester 1 and let me know when it’s actually running”.
 
   Plan useful jobs for both copies together. Stagger loads and confirm actual play, not just readiness. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
