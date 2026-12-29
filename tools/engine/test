@@ -935,18 +935,18 @@ done
                 printf 'schema=1\nmode=deferred_clear_ok\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
                 write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-boot1 >wine-b1 2>&1 || fail "$name: boot1 ($?)"
-                grep -q '"colour_look":"neutral_daylight"' "$PWD/store/mod_settings.json" || fail "$name: boot1 did not persist neutral_daylight"
-                grep -q 'event=gfx_look_seed source=default look=warm$' "$dir"/client-step4-*.log || fail "$name: boot1 missing seed log"
-                grep -q 'event=gfx_look_set mode=neutral_daylight ok=1$' "$dir"/client-step4-*.log || fail "$name: boot1 missing set log"
+                grep -q '"colour_look":"warm"' "$PWD/store/mod_settings.json" || fail "$name: boot1 did not persist warm"
+                grep -q 'event=gfx_look_seed source=default look=neutral_daylight$' "$dir"/client-step4-*.log || fail "$name: boot1 missing seed log"
+                grep -q 'event=gfx_look_set mode=warm ok=1$' "$dir"/client-step4-*.log || fail "$name: boot1 missing set log"
                 if grep -Eq 'do_not_show_dll_warning|"mods"|"schema"' "$dir"/client-step4-*.log; then fail "$name: boot1 leaked settings content"; fi
                 rm -f "$dir"/*
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-boot2 >wine-b2 2>&1 || fail "$name: boot2 ($?)"
-                grep -q '"colour_look":"warm"' "$PWD/store/mod_settings.json" || fail "$name: boot2 did not persist warm"
-                grep -q 'event=gfx_look_seed source=store look=neutral_daylight$' "$dir"/client-step4-*.log || fail "$name: boot2 missing store seed log"
-                grep -q 'event=gfx_look_set mode=warm ok=1$' "$dir"/client-step4-*.log || fail "$name: boot2 missing set warm log"
+                grep -q '"colour_look":"neutral_daylight"' "$PWD/store/mod_settings.json" || fail "$name: boot2 did not persist neutral_daylight"
+                grep -q 'event=gfx_look_seed source=store look=warm$' "$dir"/client-step4-*.log || fail "$name: boot2 missing store seed log"
+                grep -q 'event=gfx_look_set mode=neutral_daylight ok=1$' "$dir"/client-step4-*.log || fail "$name: boot2 missing set neutral_daylight log"
                 rm -f "$dir"/*
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-boot3 >wine-b3 2>&1 || fail "$name: boot3 ($?)"
-                grep -q 'event=gfx_look_seed source=store look=warm$' "$dir"/client-step4-*.log || fail "$name: boot3 missing store warm seed log" ;;
+                grep -q 'event=gfx_look_seed source=store look=neutral_daylight$' "$dir"/client-step4-*.log || fail "$name: boot3 missing store neutral_daylight seed log" ;;
             client-gfx-look-dx11)
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
                 printf 'schema=1\nmode=dx11_inactive\nlog_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=0\n' > tgwv2_modules/client_graphics.spec
@@ -982,8 +982,8 @@ done
                 write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-gfx-look-corrupt >wine-out 2>&1 || fail "$name: run ($?)"
                 [[ $(cat "$PWD/store/mod_settings.json") == '{corrupt' ]] || fail "$name: corrupt file was altered"
-                grep -q 'event=gfx_look_seed source=fallback look=warm$' "$dir"/client-step4-*.log || fail "$name: corrupt missing fallback seed log"
-                grep -q 'event=gfx_look_set mode=neutral_daylight ok=0$' "$dir"/client-step4-*.log || fail "$name: corrupt missing failed set log"
+                grep -q 'event=gfx_look_seed source=fallback look=neutral_daylight$' "$dir"/client-step4-*.log || fail "$name: corrupt missing fallback seed log"
+                grep -q 'event=gfx_look_set mode=warm ok=0$' "$dir"/client-step4-*.log || fail "$name: corrupt missing failed set log"
                 if grep -q '{corrupt' "$dir"/client-step4-*.log; then fail "$name: corrupt leaked settings content"; fi ;;
             client-gfx-look-crash-stopped)
                 printf '{"graphics":true}\n' > "$PWD/store/graphics_disabled.json"

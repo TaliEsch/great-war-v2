@@ -1357,9 +1357,9 @@ int handle_graphics_get_capabilities(const BridgeState& st, LuaState* state) {
     api.pushboolean(state, caps.live_look_switch ? 1 : 0);
     api.setfield(state, -2, "supported");
     api.createtable(state, 2, 0);
-    api.pushstring(state, "warm");
-    api.rawseti(state, -2, 1);
     api.pushstring(state, "neutral_daylight");
+    api.rawseti(state, -2, 1);
+    api.pushstring(state, "warm");
     api.rawseti(state, -2, 2);
     api.setfield(state, -2, "looks");
     return 1;
