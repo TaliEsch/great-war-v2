@@ -1,6 +1,6 @@
 # V2 plan · 29 December 2026
 
-> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. The Coordinator clears kits. The lead assigns cores and gives the start order. Only testers launch games. No native switch retries, manual installation or publication.
+> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. Prep1 clears Copy 1 and Prep2 clears Copy 2. The lead assigns cores and gives the start order until the guarded switch. After the switch each prep chat issues one-use orders for new jobs on its copy. Only testers launch games. No native switch retries, manual installation or publication.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
