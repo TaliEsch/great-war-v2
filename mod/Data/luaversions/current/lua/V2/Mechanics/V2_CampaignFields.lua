@@ -1030,5 +1030,142 @@ return function(data)
             F2 = { { -6220, 3620 }, { 5780, 4420 } },
         },
     }
+    -- The captured post becomes the southern HQ. Only Montmirail faces a German advance.
+    data.routes[29] = {
+        source = 20,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 4,
+        maximum = 2,
+        year = 1916,
+        sites = { 'stavolda', 'stavoldb' },
+    }
+    data.sites.stavolda = {
+        title = 'Saint-Avold: Créhange',
+        instance = 'V2_ST_AVOLD_D0_CREHANGE_1916',
+        homeX = 1460,
+        homeY = -12380,
+        awayX = 3380,
+        awayY = 11620,
+        relief = {
+            F1 = { { -8620, -3580 }, { 5300, -2780 } },
+            F2 = { { -7660, 4420 }, { 5780, 4420 } },
+        },
+    }
+    data.sites.stavoldb = {
+        title = 'Saint-Avold: Faulquemont',
+        instance = 'V2_ST_AVOLD_D1_FAULQUEMONT_1916',
+        homeX = 3380,
+        homeY = -10780,
+        awayX = 1460,
+        awayY = 11620,
+        relief = {
+            F1 = { { -7660, -3580 }, { 4340, -4380 } },
+            F2 = { { -5260, 3620 }, { 2420, 3620 } },
+        },
+    }
+    data.routes[134] = {
+        source = 16,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 4,
+        maximum = 2,
+        year = 1916,
+        sites = { 'montmiraila', 'montmirailb' },
+    }
+    data.sites.montmiraila = {
+        title = 'Montmirail: Artonges',
+        instance = 'V2_MONTMIRAIL_D0_ARTONGES_1916',
+        homeX = 2420,
+        homeY = 11620,
+        awayX = -4300,
+        awayY = -12380,
+        relief = {
+            F1 = { { -6220, 3620 }, { 5300, 3620 } },
+            F2 = { { -4780, -3580 }, { 3860, -3580 } },
+        },
+    }
+    data.sites.montmirailb = {
+        title = 'Montmirail: Rouge Fossé',
+        instance = 'V2_MONTMIRAIL_D1_ROUGE_FOSSE_1916',
+        homeX = -1420,
+        homeY = 11620,
+        awayX = 2420,
+        awayY = -10780,
+        relief = {
+            F1 = { { -6220, 3620 }, { 7700, 4420 } },
+            F2 = { { -7660, -3580 }, { 8180, -5980 } },
+        },
+    }
+    data.routes[153] = {
+        source = 110,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'strasbourga', 'strasbourgb' },
+    }
+    data.sites.strasbourga = {
+        title = 'Strasbourg: Balbronn',
+        instance = 'V2_STRASBOURG_D0_BALBRONN_1916',
+        homeX = -3340,
+        homeY = -12380,
+        awayX = 3380,
+        awayY = 11620,
+        relief = {
+            F1 = { { -5740, -3580 }, { 9620, -3580 } },
+            F2 = { { -8140, 3620 }, { 7220, 3620 } },
+        },
+    }
+    data.sites.strasbourgb = {
+        title = 'Strasbourg: Scharrachberg',
+        instance = 'V2_STRASBOURG_D1_IRMSTETT_1916',
+        homeX = 3380,
+        homeY = -10780,
+        awayX = 1460,
+        awayY = 11620,
+        relief = {
+            F1 = { { -7660, -3580 }, { 3860, -3580 } },
+            F2 = { { -6220, 3620 }, { 4340, 3620 } },
+        },
+    }
+    data.routes[154] = {
+        source = 155,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 2,
+        maximum = 2,
+        year = 1916,
+        sites = { 'freiburga', 'freiburgb' },
+    }
+    data.sites.freiburga = {
+        title = 'Freiburg: Hardtle',
+        instance = 'V2_FREIBURG_D0_HARDTLE_1916',
+        homeX = -1420,
+        homeY = -12380,
+        awayX = 2420,
+        awayY = 11620,
+        relief = {
+            F1 = { { -8620, -3580 }, { 2900, -3580 } },
+            F2 = { { -3340, 3620 }, { 5300, 3620 } },
+        },
+    }
+    data.sites.freiburgb = {
+        title = 'Freiburg: Tuniberg',
+        instance = 'V2_FREIBURG_D1_TUNIBERG_1916',
+        homeX = 2420,
+        homeY = -10780,
+        awayX = -3340,
+        awayY = 11620,
+        relief = {
+            F1 = { { -7660, -3580 }, { 8660, -3580 } },
+            F2 = { { -8140, 3620 }, { 500, 5220 } },
+        },
+    }
     return data
 end

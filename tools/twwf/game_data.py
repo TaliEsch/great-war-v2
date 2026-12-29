@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import package
+from . import crew_rules, package
 from .validation import require
 
 # Namespaces, not one bag of strings. The CI boundary lists only dependencies
@@ -432,6 +432,8 @@ EXTERNAL = {
     "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
     "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
     "COMPANY_Infantry_Legion_Elite "
+    "Unit_ARTY_Heavy_British_Variant_00 Unit_ARTY_Light_British_Variant_00 "
+    "COMPANY_ARTY_British_Heavy COMPANY_ARTY_British_Light "
     "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
@@ -450,7 +452,7 @@ EXTERNAL = {
     "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
     "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building "
-    "SpellObject Attachment",
+    "Company SpellObject Attachment",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
@@ -878,6 +880,15 @@ def links(path, node):
         require("Modify" not in node.attrib, f"{path}: Modify and Variant {base}")
         require(base.casefold() != node.get("Name").casefold(), f"{path}: self Variant {base}")
         yield node.tag, base
+    if Path(path).name == crew_rules.FILENAME:
+        # _xml_group validates the exact schema before collecting the named references.
+        yield from attributes(node, path, None)
+        for unit in node.findall("CompanyComponent/StartingUnitCounts/entry/key"):
+            yield OBJECT, unit.text
+        for row in node.findall("BrushComponent/CompaniesByNationalityState/Entry"):
+            yield STATE, row.findtext("State")
+            yield OBJECT, row.findtext("AlternativeTypes/Entry")
+        return
     if path.name == "V2_TrenchShock.xml":
         # _xml_group checks the exact record; no new Company tags in the general dialect.
         yield from attributes(node, path, None)
@@ -946,6 +957,8 @@ def _xml_group(paths, names, parity):
     refs = []
     for path in paths:
         root = parse(path)
+        if path.name == crew_rules.FILENAME:
+            crew_rules.check(root, routed=root.find("ObjectTypeClass/BrushComponent") is not None)
         if path.name == "V2_TrenchShock.xml":
             check_trench_shock(root)
         file_key = symbol("file:" + root.tag, path.name)
