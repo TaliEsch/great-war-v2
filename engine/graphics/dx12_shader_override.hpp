@@ -34,7 +34,7 @@ struct PsoSwapGuard {
     d3d12::ShaderBytecode saved_ps{};
 };
 
-// Matches stock PostFX pixel shaders by their 16-byte DXBC header checksum inside
+// Matches stock PostFX, SSAO, and shadow-mask pixel shaders by their 16-byte DXBC header checksum inside
 // Apply_PSO (H07) and temporarily swaps D3D12_GRAPHICS_PIPELINE_STATE_DESC::PS to
 // our static embedded sm_5_0 replacement for the active look (Mode C or Mode B)
 // so the engine's own PSO hash cache builds, caches, and binds stock, C, and B

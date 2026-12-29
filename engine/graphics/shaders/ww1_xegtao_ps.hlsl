@@ -171,11 +171,11 @@ float4 ps_main(PsInput input) : SV_TARGET0 {
     float3 n_v = raw_n * rsqrt(n_len2);
     float3 view_dir = normalize(-pos_v);
 
-    // Respect map AORadius while bounding screen radius to preserve texture-cache locality
-    // and consistent detail across zoomed-out play camera and close-up views.
+    // Respect map AORadius in GlyphX world units (terrain cell = 40, stock AO fades across
+    // 3000..12000 world units) while bounding screen radius to [4, 36] px for cache locality.
     float far_z = max(g_near_far.y, 1.0f);
     float world_per_px = max(length(ray_dx) * d0, far_z * 1e-6f);
-    float radius_w = clamp(g_ao_radius, 0.75f, 24.0f);
+    float radius_w = clamp(g_ao_radius, 4.0f, 400.0f);
     float radius_px = clamp(radius_w / world_per_px, 4.0f, 36.0f);
     float effective_radius_w = max(radius_px * world_per_px, 0.25f);
 
