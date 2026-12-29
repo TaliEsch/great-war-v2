@@ -1,0 +1,62 @@
+"""Job provenance, using a private synthetic command index and service process tree."""
+
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.runner import seat_origin as origin
+
+
+class Attribution(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.root = Path(home.name)
+        self.db = self.root / "index"
+        self.conn = sqlite3.connect(self.db)
+        self.addCleanup(self.conn.close)
+        self.conn.executescript("""
+        create table session_message(session_id,id,type);
+        create table session_part(session_id,message_id,type,ordinal,time_created,data);
+        insert into session_message values('ses_A','msg_test','assistant');
+        insert into session_part values('ses_A','msg_test','tool',1,20000,
+         '{"name":"shell","state":{"input":{"command":"dispatch"},"status":"running"}}');
+        """)
+
+    def test_exact_active_invocation_only(self):
+        self.assertEqual(origin.origin(self.db, "ses_A", "dispatch", 21000), ("msg_test:1", 20000))
+        for wrong in [
+            ("ses_B", "dispatch", 21000),
+            ("ses_A", "dispatch ", 21000),
+            ("ses_A", "dispatch", 19999),
+            ("ses_A", "dispatch", 50001),
+        ]:
+            with self.assertRaises(ValueError):
+                origin.origin(self.db, *wrong)
+        for sql in [
+            "update session_message set type='user'",
+            "update session_message set session_id='ses_B'",
+            "update session_part set data=replace(data,'running','completed')",
+            "insert into session_part select * from session_part",
+        ]:
+            self.conn.execute("create temp table if not exists original as select * from session_part")
+            self.conn.execute("update session_message set type='assistant', session_id='ses_A'")
+            self.conn.execute("delete from session_part")
+            self.conn.execute("insert into session_part select * from original")
+            self.conn.execute(sql)
+            self.conn.commit()
+            with self.assertRaises(ValueError):
+                origin.origin(self.db, "ses_A", "dispatch", 21000)
+
+    def test_exact_ancestry(self):
+        group = "/user.slice/tester1-live.service"
+        for pid in (10, 11, 12):
+            d = self.root / str(pid)
+            d.mkdir()
+            (d / "stat").write_text(f"{pid} (operator) ) S {pid - 1} " + "0 " * 17 + "234\n")
+            (d / "cgroup").write_text("0::" + group + "\n")
+        self.assertEqual(origin.ancestry(self.root, 12, 10, group), (10, 234, group))
+        (self.root / "11/cgroup").write_text("0::/user.slice/tester2-live.service\n")
+        with self.assertRaises(ValueError):
+            origin.ancestry(self.root, 12, 10, group)
