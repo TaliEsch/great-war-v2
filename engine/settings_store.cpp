@@ -888,7 +888,9 @@ std::string_view colour_look_source_token(ColourLookSource source) {
     return source == ColourLookSource::kFallback ? "fallback" : "default";
 }
 
-static ColourLookLoad classify_colour_look_json(std::string_view json_text) {
+namespace {
+
+ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     if (!is_valid_json_object(json_text)) {
         return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
     }
@@ -922,6 +924,8 @@ static ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     }
     return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
 }
+
+} // namespace
 
 bool extract_colour_look_from_json(std::string_view json_text, ColourLook& out_look) {
     const ColourLookLoad res = classify_colour_look_json(json_text);
