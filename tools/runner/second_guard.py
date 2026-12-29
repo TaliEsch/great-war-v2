@@ -52,6 +52,7 @@ current(){
 
 ARM = r"""[[ $# = 3 && $2 =~ ^[1-9][0-9]{0,2}$ ]] || reject
   serial
+  [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
   [[ $(state) = CLOSED ]] && timeout -k 1 5 python3 -IB "$W" idle "$job" || reject
   M=$2"""
 

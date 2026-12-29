@@ -7,13 +7,20 @@ function V2_ReturnRoute(phase, link, state, env, seat)
         local seats =
             { CAMPAIGN_STRATEGIC_ALLIES_01 = 'ALLIED', CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 = 'GERMAN' }
         return seats[link]
-    elseif phase == 'modules' then
+    elseif phase == 'field' or phase == 'modules' then
+        local region = link
+        if phase == 'field' then
+            link = {}
+        end
+        link.region_state = V2Engine.Get_Region_State
+        if phase == 'field' then
+            return link.region_state(region)
+        end
         local rules = require('MapScripts.V2_MarchRules')(link)
         local clear = V2Engine.Clear_Native_Recreate_Rules
         if clear then
             link.clear = clear
             link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')
-            link.region_state = V2Engine.Get_Region_State
             rules.resume = rules.standing.resume
         end
         return rules

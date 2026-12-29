@@ -108,6 +108,11 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
 }
 -- The private march does not inherit the observer or TEST bridge profiles.
 files['tools/lua/return/V2_MarchRules.lua'] = {read_globals = {'require'}}
+files['tools/lua/V2_FieldPost.lua'] = {
+    globals = {'V2_FieldSelection','V2_FieldReply','V2_FieldMessage'},
+    read_globals = {'require','V2_ReturnRoute', PGGame = {fields = {'Get_Campaign_Game_Round',
+        'Get_Instance_Name','Client_Send_Network_Message','Register_Network_Message_Handler'}}}
+}
 files['tools/lua/return/V2_MarchLaunch.lua'] = {
     globals = {'V2_ReturnRoute'},
     read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed',

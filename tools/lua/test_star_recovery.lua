@@ -226,6 +226,7 @@ local function make_ui_harness()
         signals = {},
         gui_signals = {},
         sent_to_server = {},
+        field_requests = {},
         traces = {},
         destroy_calls = 0,
         unregister_calls = 0,
@@ -365,7 +366,8 @@ local function make_ui_harness()
             h.net_handlers[#h.net_handlers + 1] = fn
         end,
         Server_Send_Network_Message = function(msg, payload)
-            h.sent_to_server[#h.sent_to_server + 1] = { msg = msg, payload = payload }
+            local log = msg == 'V2_FIELD_REQUEST' and h.field_requests or h.sent_to_server
+            log[#log + 1] = { msg = msg, payload = payload }
         end,
         Register_Global_Signal = function(sig, fn)
             h.signals[sig] = fn
@@ -382,6 +384,75 @@ local function make_ui_harness()
         end,
     }
     return h, pggame
+end
+
+local function test_selected_field()
+    local atlas = require('V2.Mechanics.depthData')
+    -- As packaged by player_front, without mutating the pilot routes.
+    local banks, borders, sites, routes = atlas.fixedBanks, atlas.newBorders, atlas.sites, atlas.routes
+    local campaign = require('V2.Mechanics.V2_CampaignFields')
+    local base = dofile('mod/Data/luaversions/current/lua/V2/Mechanics/depthData.lua')
+    local fields = campaign(base)
+    atlas.fixedBanks, atlas.newBorders = fields.fixedBanks, fields.newBorders
+    atlas.sites, atlas.routes = fields.sites, fields.routes
+    local env = getfenv(0)
+    local original = env.PGGame
+    local h, api = make_ui_harness()
+    h.round = 18
+    env.PGGame = api
+    StarUI._reset_for_test()
+    local scene, info = h.make_strategic_scene()
+    expect(StarUI.attach(scene, { lazy = api, trace = h.trace }), 'bind May place name')
+    local state = assert(StarUI.get_active_state())
+    local function select_region(id)
+        local count = #h.field_requests
+        h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_' .. id } })
+        expect(#h.field_requests == count + 1, 'one field query per selected destination')
+        return h.field_requests[count + 1].payload
+    end
+    local function reply(request, level)
+        h.net_handlers[1]('V2_FIELD_REPLY', request .. ':' .. level)
+    end
+    local longwy = select_region(85)
+    reply(longwy, 1)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Beuveille', 'Longwy at two stars')
+    local metz = select_region(20)
+    expect(state.label.hidden, 'leave Longwy before Metz answers')
+    reply(longwy, 1)
+    expect(state.label.hidden, 'an earlier answer cannot label Metz')
+    reply(metz, 2)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'Metz at three stars')
+    local first = select_region(32)
+    expect(first:match('^18:32:%d+$') and state.label.hidden, 'no invented full-strength field')
+    select_region(19)
+    local again = select_region(32)
+    reply(first, 3)
+    reply(again, '03')
+    expect(state.label.hidden, 'late and noncanonical replies cannot name a place')
+    reply(again, 3)
+    local label = assert(state.label, 'expected place label')
+    expect(not label.hidden and label.fmt_args[1] == 'Ornes', 'show just the place before a heat map')
+    reply(again, 2)
+    expect(state.field_depth == 3, 'consume a reply once')
+    reply(select_region(32), 1)
+    expect(label.hidden, 'no duplicate region or unqualified name')
+    reply(select_region(32), 4)
+    expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'Grémilly uses localised label')
+    info.kids.Stars_Tooltip_Quad:Set_Hidden(true)
+    reply(select_region(32), 3)
+    expect(label.hidden, 'hidden star strip also hides the place')
+    info.kids.Stars_Tooltip_Quad:Set_Hidden(false)
+    local pending = select_region(32)
+    h.round = 19
+    reply(pending, 3)
+    expect(label.hidden, 'ignore reply from a past turn')
+    local row = { region_id = 32, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
+    h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 6, { row }))
+    reply(select_region(32), 2)
+    expect(not label.hidden and label.fmt_args[1] == 'Jul', 'date takes priority over the field')
+    StarUI._reset_for_test()
+    atlas.fixedBanks, atlas.newBorders, atlas.sites, atlas.routes = banks, borders, sites, routes
+    env.PGGame = original
 end
 
 -- Approximate visible edges from Signal at 1280x720, not game component dumps.
@@ -503,6 +574,10 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     expect(#h.sent_to_server == 2, 'subsequent same-round clicks do not spam sync reqs')
 
+    local routes = require('V2.Mechanics.depthData')
+    local enabled = routes.fixedBanks and routes.newBorders and routes.routes[19]
+    expect(#h.field_requests == (enabled and 2 or 0), 'only packed routes ask for the site on each selection')
+
     check_first_forecasts(h, st)
 
     -- Switch to surrounded region 55 -> hidden (no date, no hidden intel).
@@ -573,7 +648,10 @@ local function test_retry_refused_region_signal()
         return nil
     end
     expect(not StarUI.attach(scene), 'unbound selection signal is not a live campaign panel')
-    expect(not StarUI.get_active_state() and #h.sent_to_server == 0, 'no orphaned forecast request')
+    expect(
+        not StarUI.get_active_state() and #h.sent_to_server == 0 and #h.field_requests == 0,
+        'no orphaned forecast request'
+    )
     api.Register_Global_Signal = register
     expect(StarUI.attach(scene), 'next scene load can bind the signal')
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
@@ -597,7 +675,12 @@ local function test_inline_reply_and_rejected_label_move()
         { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
     })
     local requests = 0
-    api.Server_Send_Network_Message = function()
+    api.Server_Send_Network_Message = function(msg, payload)
+        if msg == 'V2_FIELD_REQUEST' then
+            h.net_handlers[1]('V2_FIELD_REPLY', payload .. ':2')
+            return
+        end
+        expect(msg == StarRecovery.MSG_REQ, 'inline server receives only forecast and site requests')
         requests = requests + 1
         h.net_handlers[1](StarRecovery.MSG_SYNC, wire)
     end
@@ -762,7 +845,10 @@ local function test_hidden_layout_retries_same_click_and_badge_guards()
         StarUI.attach(scene, { lazy = pggame, trace = h.trace }) == true,
         'binds early despite hidden zero bounds and round=0'
     )
-    expect(#h.sent_to_server == 0 and h.has_trace('sync_defer no_round'), 'defers sync while round=0')
+    expect(
+        #h.sent_to_server == 0 and #h.field_requests == 0 and h.has_trace('sync_defer no_round'),
+        'defers sync while round=0'
+    )
 
     -- Save resumes (round=16) and snapshot arrives while panel is still hidden.
     h.round = 16
@@ -1227,6 +1313,7 @@ test_compute_rules()
 test_codec_and_heatmap_proxy()
 test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
+test_selected_field()
 test_signal_header_gap()
 test_client_ui_lifecycle_visibility_and_invalidation()
 test_retry_refused_region_signal()

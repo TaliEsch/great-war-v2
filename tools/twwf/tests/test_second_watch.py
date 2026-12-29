@@ -381,6 +381,19 @@ sleep(){ :; }
             self.assertEqual(invoke("move", "1280", "5").returncode, 75)
             self.assertEqual(invoke("key", "").returncode, 75)
 
+            job = Path(directory) / "Tali/AI/GreatWar/tester2/P255a"
+            job.mkdir()
+            spent = job / "operator.started"
+            spent.touch()
+            for kind in ("file", "dangling symlink"):
+                with self.subTest(kind=kind):
+                    if kind == "dangling symlink":
+                        spent.unlink()
+                        spent.symlink_to("missing")
+                    rejected = invoke("start", "20")
+                    self.assertEqual(rejected.returncode, 75, rejected.stderr)
+                    self.assertEqual(rejected.stdout, "")  # Neither a service submission nor a flush.
+
     def test_main_dispatch(self):
         root = MagicMock()
         with (

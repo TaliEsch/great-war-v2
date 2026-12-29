@@ -6,6 +6,7 @@ local function campaign_script(file)
     return home
         and (
             file == 'MapScripts/V2_MarchLaunch.lua'
+            or file == 'MapScripts/V2_FieldPost.lua'
             or file == 'MapScripts/V2_Return.lua'
             or file == 'MapScripts/V2_MarchRules.lua'
         )
