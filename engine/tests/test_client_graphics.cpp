@@ -14,6 +14,7 @@
 #include "graphics/dx12_light_wb.hpp"
 #include "graphics/dx12_sampler_af.hpp"
 #include "graphics/dx12_trial_cycle.hpp"
+#include "graphics/dx12_upscale_base.hpp"
 #include "step.hpp"
 
 namespace {
@@ -1063,6 +1064,177 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     return true;
 }
 
+struct PerspDesc {
+    float fov_y_rad = 0.78539816F;
+    float aspect = 16.0F / 9.0F;
+    float near_z = 1.0F;
+    float far_z = 12000.0F;
+};
+
+tgwv2::gfx::Mat4 make_rh_persp(const PerspDesc& desc) {
+    const float y_scale = 1.0F / std::tan(desc.fov_y_rad * 0.5F);
+    const float x_scale = y_scale / desc.aspect;
+    const float z_scale = desc.far_z / (desc.near_z - desc.far_z);
+    return {
+        x_scale, 0.0F,  0.0F, 0.0F, 0.0F,
+        y_scale, 0.0F,  0.0F, 0.0F, 0.0F,
+        z_scale, -1.0F, 0.0F, 0.0F, desc.near_z * z_scale,
+        0.0F,
+    };
+}
+
+tgwv2::gfx::Mat4 make_translation_view(float tx, float ty, float tz) {
+    return {
+        1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, -tx, -ty, -tz, 1.0F,
+    };
+}
+
+bool check_upscale_modes_and_jitter() {
+    using namespace tgwv2::gfx;
+    const bool modes_ok = upscale_mode_from_detail(0U) == UpscaleMode::kPerformance &&
+                          upscale_mode_from_detail(1U) == UpscaleMode::kBalanced &&
+                          upscale_mode_from_detail(2U) == UpscaleMode::kQuality &&
+                          upscale_mode_from_detail(3U) == UpscaleMode::kNativeAa &&
+                          upscale_mode_from_detail(4U) == UpscaleMode::kOff &&
+                          upscale_mode_from_detail(99U) == UpscaleMode::kOff;
+    const Resolution2D res_q = compute_render_resolution(1920U, 1080U, UpscaleMode::kQuality);
+    const Resolution2D res_zero = compute_render_resolution(0U, 0U, UpscaleMode::kQuality);
+    const bool res_ok = res_q.width == 1280U && res_q.height == 720U && res_zero.width == 0U && res_zero.height == 0U;
+    const bool phases_ok =
+        compute_jitter_phase_count(1280U, 1280U) == 8U && compute_jitter_phase_count(1280U, 1920U) == 18U &&
+        compute_jitter_phase_count(640U, 1280U) == 32U && compute_jitter_phase_count(0U, 1280U) == 0U;
+    const bool bias_ok = std::fabs(compute_mip_lod_bias(UpscaleMode::kOff, 1280U, 1280U)) < 1e-5F &&
+                         std::fabs(compute_mip_lod_bias(UpscaleMode::kNativeAa, 1280U, 1280U) + 0.50F) < 1e-5F &&
+                         std::fabs(compute_mip_lod_bias(UpscaleMode::kQuality, 1280U, 1920U) + 1.5849625F) < 1e-4F &&
+                         std::fabs(compute_mip_lod_bias(UpscaleMode::kPerformance, 640U, 1280U) + 2.0F) < 1e-4F;
+    if (!modes_ok || !res_ok || !phases_ok || !bias_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: upscale mode/resolution/phase/mip-bias checks\n"));
+        return false;
+    }
+    for (std::uint32_t i = 0U; i < 18U; ++i) {
+        const JitterOffset j = compute_jitter_offset(i, 18U);
+        if (j.x < -0.5F || j.x > 0.5F || j.y < -0.5F || j.y > 0.5F) {
+            static_cast<void>(std::fprintf(stderr, "FAIL: Halton jitter out of bounds at %u\n", i));
+            return false;
+        }
+    }
+    return true;
+}
+
+bool check_upscale_matrices_and_proj_jitter() {
+    using namespace tgwv2::gfx;
+    const Mat4 persp = make_rh_persp({});
+    const Mat4 ortho = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    if (!is_main_scene_perspective_projection(persp, 1280U, 720U) ||
+        is_main_scene_perspective_projection(ortho, 1280U, 720U) ||
+        is_main_scene_perspective_projection(persp, 0U, 0U)) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: projection filter mismatch\n"));
+        return false;
+    }
+    const Mat4 vp0 = mat4_mul(make_translation_view(1000.0F, 500.0F, 600.0F), persp);
+    Mat4 inv_vp0{};
+    if (!mat4_invert(vp0, inv_vp0)) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: mat4_invert failed on valid VP\n"));
+        return false;
+    }
+    const Mat4 id = mat4_mul(vp0, inv_vp0);
+    for (std::size_t idx = 0U; idx < 16U; ++idx) {
+        const float want = ((idx % 5U) == 0U) ? 1.0F : 0.0F;
+        if (std::fabs(id[idx] - want) > 1e-4F) {
+            static_cast<void>(std::fprintf(stderr, "FAIL: mat4 inverse residual too large\n"));
+            return false;
+        }
+    }
+    Mat4 jit_p = persp;
+    const JitterOffset j_test{.x = 0.25F, .y = -0.375F};
+    if (!apply_projection_jitter(jit_p, j_test, 1000U, 500U)) {
+        return false;
+    }
+    const float z_v = -100.0F;
+    const float ndc_x = (z_v * jit_p[8]) / (z_v * jit_p[11]);
+    const float ndc_y = (z_v * jit_p[9]) / (z_v * jit_p[11]);
+    if (std::fabs((ndc_x * 0.5F) - (j_test.x / 1000.0F)) > 1e-6F ||
+        std::fabs((-ndc_y * 0.5F) - (j_test.y / 500.0F)) > 1e-6F) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: RH projection jitter sign/scale mismatch\n"));
+        return false;
+    }
+    return true;
+}
+
+bool check_upscale_camera_tracker() {
+    using namespace tgwv2::gfx;
+    const Mat4 persp = make_rh_persp({});
+    const Mat4 ortho = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    UpscaleCameraTracker tracker{};
+    CameraFrameInput in{
+        .view = make_translation_view(1000.0F, 500.0F, 600.0F),
+        .proj = persp,
+        .eye_pos = {1000.0F, 500.0F, 600.0F},
+        .forward_dir = {0.0F, 0.0F, -1.0F},
+        .near_z = 1.0F,
+        .far_z = 12000.0F,
+        .render_w = 1280U,
+        .render_h = 720U,
+        .display_w = 1920U,
+        .display_h = 1080U,
+        .mode = UpscaleMode::kQuality,
+    };
+    UpscaleFrameState s0{};
+    UpscaleFrameState s1{};
+    UpscaleFrameState s_ortho{};
+    UpscaleFrameState s_jump{};
+    UpscaleFrameState s_res{};
+    const bool ok0 = tracker.begin_scene_camera(in, s0) && s0.reset && s0.jitter_phase_count == 18U;
+    CameraFrameInput ortho_in = in;
+    ortho_in.proj = ortho;
+    const bool ortho_rejected = !tracker.begin_scene_camera(ortho_in, s_ortho);
+    in.eye_pos = {1012.0F, 500.0F, 600.0F};
+    in.view = make_translation_view(1012.0F, 500.0F, 600.0F);
+    const bool ok1 = tracker.begin_scene_camera(in, s1) && !s1.reset && s1.jitter_index == 1U;
+    in.eye_pos = {2500.0F, 500.0F, 600.0F};
+    in.view = make_translation_view(2500.0F, 500.0F, 600.0F);
+    const bool ok_jump = tracker.begin_scene_camera(in, s_jump) && s_jump.reset;
+    tracker.invalidate();
+    const bool ok_inv = tracker.begin_scene_camera(in, s_res) && s_res.reset && tracker.reset_count() == 3ULL &&
+                        tracker.camera_reject_count() == 1ULL && tracker.camera_accept_count() == 4ULL;
+    if (!ok0 || !ortho_rejected || !ok1 || !ok_jump || !ok_inv) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: UpscaleCameraTracker sequence failed\n"));
+        return false;
+    }
+    return true;
+}
+
+bool check_sampler_mip_lod_bias() {
+    auto& env = fake_env();
+    init_fake_image_and_state();
+    std::array<std::uint64_t, tgwv2::gfx::kEngineSamplerCount> gpu_handles{};
+    for (std::size_t i = 0U; i < gpu_handles.size(); ++i) {
+        gpu_handles[i] = kHeapGpuBase + (static_cast<std::uint64_t>(i) * 32ULL);
+    }
+    tgwv2::gfx::SamplerAfController ctrl{};
+    if (!ctrl.capture_stock_table(env.live_samplers.data(), env.live_samplers.size())) {
+        return false;
+    }
+    const tgwv2::gfx::SamplerLiveContext ctx{
+        .device = &env.device,
+        .cmd_queue = &env.queue,
+        .heap_cpu_start = kHeapCpuBase,
+        .heap_gpu_start = kHeapGpuBase,
+        .slot_gpu_handles = gpu_handles.data(),
+    };
+    const bool on_ok = ctrl.set_sampler_state(ctx, true, -1.58F) && env.live_samplers[1].max_anisotropy == 16U &&
+                       std::fabs(env.live_samplers[1].mip_lod_bias + 1.58F) < 1e-4F &&
+                       std::fabs(env.live_samplers[4].mip_lod_bias) < 1e-5F &&
+                       std::fabs(env.live_samplers[10].mip_lod_bias) < 1e-5F;
+    const bool off_ok = ctrl.set_sampler_state(ctx, false, 0.0F) && env.live_samplers[1].max_anisotropy == 1U &&
+                        std::fabs(env.live_samplers[1].mip_lod_bias) < 1e-5F;
+    if (!on_ok || !off_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: sampler negative MIP LOD bias check\n"));
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
@@ -1115,10 +1287,11 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    constexpr std::array<const char*, 10> kBaseNeedles = {
+    constexpr std::array<const char*, 11> kBaseNeedles = {
         "event=gfx_dx12_init",
         "width=1280 height=720",
         "shaders=6",
+        "mv_cs=1",
         "event=gfx_rt_formats",
         "event=gfx_latch_cleared",
         "event=gfx_toggle from=0 to=1 look=c",
@@ -1131,7 +1304,8 @@ int main(int argc, const char* const* argv) {
     static_cast<void>(FreeLibrary(mod));
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
-        !check_drop2_ssao_and_shadow_slots(argv[1], host)) {
+        !check_drop2_ssao_and_shadow_slots(argv[1], host) || !check_upscale_modes_and_jitter() ||
+        !check_upscale_matrices_and_proj_jitter() || !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias()) {
         return 1;
     }
     static_cast<void>(
