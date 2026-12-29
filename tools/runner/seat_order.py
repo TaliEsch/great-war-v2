@@ -55,18 +55,14 @@ def issue(home, job, check):
     """False is a queued window, never an approval. A failed publication still consumes the ID."""
     role = "prep" + job.seat
     authorization = origin["authenticate"](home, role, command(job))
-    setup = home / "setup"
-    with (
-        job.schedule.gate(),
-        Q["locked"](setup / f"tester{job.seat}.refresh.lock"),
-    ):
+    with job.schedule.gate(), job.refresh_lock():
         require(not Q["present"](job.schedule.folder / "hold"))
         posts = B["Posts"](job.root)
         require(not B["entries"](posts.active, job.run))
         job.check(time.time())
         job.fresh()
         slot = job.orders / ("active-" + job.seat)
-        require(not Q["present"](slot))
+        require(Q["read"](slot) == Q["encode"](job.ticket))
         operator = generation(home, job, posts)
         job.confirm(operator)
         if not job.schedule.reserve(job.ticket):
@@ -87,7 +83,7 @@ def issue(home, job, check):
             Q["create"](job.path / "peer", peer)
             raw = Q["encode"](body(job, authorization, time.time()))
             Q["create"](job.path / "issued", raw)
-            Q["create"](slot, Q["encode"](job.ticket))
+            require(Q["read"](slot) == Q["encode"](job.ticket))
             posts.append(header(job, raw))
             return True
 

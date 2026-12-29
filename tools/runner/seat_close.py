@@ -80,7 +80,7 @@ def witnessed(job):
 
 
 def handback(job, index, idle):
-    with job.schedule.gate():
+    with job.schedule.gate(), job.refresh_lock():
         job.confirm(ORDER["origin"]["operator"](job.seat))
         lease = closing(job)
         require(lease["index"] == index)
@@ -88,6 +88,6 @@ def handback(job, index, idle):
         report = witnessed(job)
         owner = verify_owner(job)
         Q["create"](job.path / "closed", Q["encode"](dict(report=report, lease=lease)))
+        job.schedule.release(lease)
         owner.unlink()
         Q["FILES"]["sync"](job.orders)
-        job.schedule.release(lease)

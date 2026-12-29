@@ -87,6 +87,13 @@ def ticket(root, folder, seat):
     raw = T["load"](entry)
     job = T["Ticket"](root, folder, seat, raw["run"], raw["clearance"])
     require(raw == job.ticket)
+    if not Q["present"](job.path / "issued"):
+        # A standby holds the pilot, not a live game. Never mistake a
+        # partial publication, torn receipt or stale process for an idle seat.
+        job.fresh()
+        require(not Q["present"](job.path / "peer"))
+        require(T["load"](job.path / "ready")["ticket"] == job.ticket)
+        return None
     return job
 
 

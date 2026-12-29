@@ -78,8 +78,14 @@ class Ticket:
     def standby(self, operator):
         return dict(ticket=self.ticket, operator=list(operator), evidence=Q["FILES"]["directory"](self.evidence))
 
+    def refresh_lock(self):
+        return Q["locked"](self.schedule.folder.parent / f"tester{self.seat}.refresh.lock")
+
     def ready(self, operator):
+        # Reserve the pilot before publishing readiness. A crash in between
+        # blocks both replacement and authorization, even before the GO.
         self.fresh()
+        Q["create"](self.orders / ("active-" + self.seat), Q["encode"](self.ticket))
         Q["create"](self.path / "ready", Q["encode"](self.standby(operator)))
 
     def confirm(self, operator):

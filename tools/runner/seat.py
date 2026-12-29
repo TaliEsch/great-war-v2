@@ -72,7 +72,7 @@ def inactive(home, root, folder, request, key):
         control_priority()
         return ORDER["issue"](home, job, check)
     require(command == "ready")
-    with job.schedule.gate():
+    with job.schedule.gate(), job.refresh_lock():
         job.check(time.time())
         job.ready(ORDER["origin"]["operator"](seat))
     return True

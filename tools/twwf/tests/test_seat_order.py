@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 from tools.runner import seat_close as c
 from tools.runner import seat_order as o
+from tools.runner import seat_peer
 from tools.runner import seat_window as w
 from tools.twwf.tests import registered
 
@@ -46,7 +47,7 @@ class DirectDispatch(unittest.TestCase):
         self.check = Mock(return_value=b"{}\n")
         self.job = self.new("1", "P351a")
 
-    def new(self, seat, run):
+    def new(self, seat, run, *, ready=True):
         path = self.folder / "orders" / run
         path.mkdir(mode=0o700)
         Q["create"](path / "proof", b"final")
@@ -65,7 +66,8 @@ class DirectDispatch(unittest.TestCase):
         Q["create"](path / "clearance.json", raw)
         job = o.T["Ticket"](self.home, self.folder, seat, run, o.digest(raw))
         job.evidence.mkdir(mode=0o700)
-        job.ready(OP)
+        if ready:
+            job.ready(OP)
         return job
 
     def start(self, job):
@@ -247,6 +249,26 @@ class DirectDispatch(unittest.TestCase):
         self.enterContext(patch.dict(c.ORDER["origin"], operator=Mock(return_value=OP)))
         self.assertTrue(w.reserve(self.job, 1, "exit"))
 
+    def test_standby_blocks_rotation_without_blocking_the_other_cold_seat(self):
+        slot = self.job.orders / "active-1"
+        self.assertEqual(Q["read"](slot), Q["encode"](self.job.ticket))
+        self.assertIsNone(seat_peer.ticket(self.home, self.folder, "1"))
+        with self.assertRaises(FileExistsError):
+            self.new("1", "P351c")
+        Q["create"](self.job.path / "peer", b"partial")
+        with self.assertRaises(ValueError):
+            seat_peer.ticket(self.home, self.folder, "1")
+
+    def test_refresh_contention_leaves_exit_and_pilot_reserved(self):
+        self.exiting()
+        c.finished(self.job)
+        self.post("DRAINED P351a CLOSED programs left 0")
+        with self.job.refresh_lock(), self.assertRaises(BlockingIOError):
+            c.handback(self.job, 1, self.check)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+        self.assertTrue(Q["present"](self.job.orders / "active-1"))
+        c.handback(self.job, 1, self.check)
+
     def test_handback_requires_both_proofs_and_idle(self):
         self.exiting()
         with self.assertRaises(FileNotFoundError):
@@ -331,7 +353,9 @@ class DirectDispatch(unittest.TestCase):
         self.active()
         self.observed(0)
         w.settled(self.job, 0)
-        other = self.new("1", "P351b")
+        other = self.new("1", "P351b", ready=False)
+        with self.assertRaises(FileExistsError):
+            other.ready(OP)
         with self.assertRaises(ValueError):
             o.issue(self.home, other, self.check)
         self.assertFalse(Q["present"](other.path / "issued"))
