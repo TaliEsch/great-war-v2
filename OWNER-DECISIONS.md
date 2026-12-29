@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **29 Dec · Tali, 10:47–48 UTC. Coordinator continuity and tester priority.** “Please switch handover to be a minimum of 10 hours apart and then autonarchive old chats. Is all running well? Any screenshots for me to see? Did the testers blockage get fixed?” “The testers need to be running asap”
+
+  Leave at least ten hours between Coordinator handovers. After the replacement has taken over and completed its first turn in charge, archive the idle outgoing Coordinator chat and preserve its history. Prioritise the remaining tester checks and start each ready copy with its own clearance and lead approval.
+
 - **29 Dec · Tali via the previous Coordinator, 09:38 UTC. Prioritise the automatic Copy 2 safety guard.** “Can you please prioritise that then. What was the emergency stop for?” In P255a the tester went 54 seconds without a progress update during startup, exceeding the 45-second limit. The stop order reached the tester after the lead closed Copy 2. The lead will implement and test a guard that can stop Copy 2 independently of the chat queue. Keep Copy 2 closed until independent verification.
 
 - **29 Dec · Tali via the previous Coordinator, 08:07 UTC. Archive the outgoing chat.** “Okay pass it over asap. Could you update the refresh script to auto archive the old chat.” Automatically archive only the outgoing Coordinator chat after a successful, verified handover. Keep the new chat active and preserve the history.
