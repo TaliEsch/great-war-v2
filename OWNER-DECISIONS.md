@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 13:50 UTC. One early Coordinator handover.** Change the current Coordinator as soon as ready, in the first safe gap after the Town and Country run. This exception applies once to the outgoing chat only. Keep the verified takeover and archive rules. The next interval is still at least ten hours.
+
 - **29 Dec · Tali via Coordinator, 12:10–12 UTC. Keep both testers playing.** “I really do not care start it up” · “This is a categorical error on your behalf do not let this happen again” · “The tests can run simultaneously” · “So get tester 2 running now alongside tester 1 and let me know when it’s actually running”.
 
   Plan useful jobs for both copies together. Start Copy 1 first, stagger loads and confirm actual play, not just readiness. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
