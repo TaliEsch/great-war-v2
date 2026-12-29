@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 18:01–02 UTC. Keep testing.** “Please ask me in future before pausing the testers. You do not do this yourself as you cannot be trusted. Resume the test immediately. Do not emergency stop a test for something so simple”
+
+  Ask Tali through the Coordinator **before any discretionary pause**. Continue safe testing while awaiting the decision. Quiet reserves a load against other work. Testers may take occasional guarded progress pictures and inspect them by eye. An early picture, the expected warning, film or loading screen is not an emergency. Wait without input or settlement. Confirm the actual destination in both the phase log and the board before releasing the window. Genuine safety stops still take effect immediately. Do not wait for a new detector or a change of issuer.
+
 - **29 Dec · Tali via Coordinator, 14:10–12 UTC. Remove unnecessary waits.** “I want to remove some cross dependence where it doesn’t make sense.” “Do all of those 5 things!”
 
   Each prep chat keeps three useful tests ranked by readiness. Substitute a ready test for a blocked one, not a repeat. After the guarded switch, Prep1 alone issues Tester1’s one-use start order and Prep2 alone issues Tester2’s. Reserve quiet loads and exits automatically. Release a load only on verified settlement, an exit only on verified closure. Stop immediately in emergencies. Automate CPU grants, reuse proven unchanged files by hash and refresh idle testers after three real runs. Never transfer or reissue an order. Keep the current lead route for bound jobs until the replacement is verified. The lead resolves real conflicts.
