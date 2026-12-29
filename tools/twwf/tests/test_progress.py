@@ -2,8 +2,11 @@
 
 import os
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -11,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from tools.runner import named_slot, sector_campaign
 from tools.runner import progress as p
 from tools.runner import progress_guard as guard
 from tools.twwf.tests import registered, test_runner_input
@@ -194,6 +198,74 @@ class Progress(unittest.TestCase):
                 self.append(stamp(120, "boot") + stamp(226, "actual view"))
             with self.assertRaises(ValueError):
                 record.check()
+
+    def test_delayed_observation_across_second_boundary(self):
+        self.clock.return_value = START + 0.916
+        self.record.check()
+        self.append(stamp(0.904, "troops visible"))
+        self.clock.return_value += 0.005
+        self.record.check()
+        self.assertEqual(self.record.last, START + 0.904)
+        self.clock.return_value = START + 9
+        self.record.check()
+        self.append(stamp(4, "weather visible"))
+        self.record.check()
+        self.clock.return_value = START + 10
+        self.record.check()
+        self.append(stamp(4.999, "outside tolerance"))
+        with self.assertRaises(ValueError):
+            self.record.check()
+
+    def test_in_place_board_growth(self):
+        def read(path, limit):
+            raw = p.FILES["regular"](path, limit)
+            if path == self.board and b"amended" not in raw:
+                path.write_bytes(raw.replace(p.EDGE, b"amended\n" + p.EDGE))
+                raise ValueError("size changed")
+            return raw
+
+        with patch.object(p, "regular", read):
+            self.record.check()
+        self.assertIn(b"amended", self.record.board.history)
+
+    def test_both_pinned_sessions_and_all_cleanup_paths(self):
+        with patch.object(named_slot, "SESSION", guard.digest(b"inert")):
+            standard = named_slot.session(b"inert")
+        held = sector_campaign.session(standard)
+        for original, pin in ((standard, guard.STANDARD), (held, guard.HELD)):
+            self.assertEqual(guard.digest(original), pin)
+            script = guard.session(original)
+            subprocess.run(["bash", "-n"], input=script, check=True, timeout=5)
+            self.assertEqual(script.count(guard.START.encode()), 1)
+            self.assertEqual(script.count(guard.CHECK.encode()), 1)
+            self.assertLess(script.index(b"trap finish_operator EXIT"), script.index(b"trap cleanup EXIT"))
+            self.assertEqual(script.count(b"finish_operator; echo 'BLOCKED: game closure unconfirmed"), 2)
+            self.assertIn(b"finish_operator; echo 'BLOCKED: snapshot incomplete'", script)
+            self.assertLess(
+                script.index(b"    finish_operator\n    if (( observing ))"), script.index(b'"$D/game-logs"')
+            )
+
+    def test_symlinked_monitor_clean_term(self):
+        tool = self.root / "progress.py"
+        tool.symlink_to(guard.HERE / tool.name)
+        now = datetime.now(UTC)
+        self.board.write_text(f"- {now:%Y-%m-%d %H:%M} UTC lead → Tester1: {GO}\n\n## Answers from Gemini\n")
+        line = f"{now:%Y-%m-%d %H:%M:%S}Z LOAD_START {NAME} idle\n"
+        self.phase.write_text(line)
+        sock = p.endpoint(self.root, "1")
+        with subprocess.Popen([sys.executable, "-IB", tool, "watch", "1", NAME, str(os.getpid())]) as child:
+            try:
+                until = time.monotonic() + 5
+                while not sock.exists() and child.poll() is None and time.monotonic() < until:
+                    time.sleep(0.01)
+                self.assertEqual(p.permit(self.root, "1", NAME, child.pid), NAME)
+                child.terminate()
+                self.assertEqual(child.wait(timeout=3), 0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+        self.assertFalse(sock.exists())
+        self.assertEqual(self.phase.read_text(), line)
 
     def test_truncated_seconds_and_lowercase_stop(self):
         self.clock.return_value += 12.87

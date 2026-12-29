@@ -22,6 +22,7 @@ PRIVATE = 0o600
 FOLDER = 0o700
 LIMIT = 1 << 20
 REMIND, INVESTIGATE, EXPIRE = 45, 120, 225
+WRITE_SKEW = 5
 RUN = r"P[1-9][0-9]*[a-z]?"
 EDGE = b"\n## Answers from Gemini"
 POST = re.compile(r"^- (\d{4}-\d\d-\d\d \d\d:\d\d) UTC (.+?) → ([^:]+): (.*)$")
@@ -66,19 +67,22 @@ class Board:
         self.history = b""
         self.version = None
 
+    def revision(self):
+        info = self.path.lstat()
+        return info.st_dev, info.st_ino, info.st_ctime_ns, info.st_size
+
     def read(self, start):
         for _ in range(4):
-            info = self.path.lstat()
-            version = info.st_dev, info.st_ino, info.st_ctime_ns, info.st_size
+            version = self.revision()
             if version == self.version:
                 return
             try:
                 raw = regular(self.path, 32 << 20)
             except (OSError, ValueError):
-                if os.path.samestat(info, self.path.lstat()):
+                if version == self.revision():
                     raise
                 continue
-            if os.path.samestat(info, self.path.lstat()):
+            if version == self.revision():
                 self.consume(raw, start)
                 self.version = version
                 return
@@ -144,8 +148,8 @@ class Record:
                 start = stamp
             else:
                 level(stamp - last)
-            # A UTC timestamp truncated to whole seconds may share the previous poll's second.
-            require(stamp <= now and (self.checked is None or stamp >= int(self.checked)))
+            # Timestamping can precede the write. Never move the deadline to the write time.
+            require(stamp <= now and (self.checked is None or stamp >= self.checked - WRITE_SKEW))
             last = stamp
         require(start is not None)
         if not self.previous:
@@ -286,4 +290,4 @@ def main(root, args):
 
 
 if __name__ == "__main__":
-    main(Path(__file__).resolve().parent, sys.argv[1:])
+    main(Path(__file__).parent.resolve(strict=True), sys.argv[1:])
