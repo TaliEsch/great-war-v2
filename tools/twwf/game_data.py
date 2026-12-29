@@ -180,6 +180,8 @@ STRUCTURE = {
     "IsEventEffect",
     "EffectSystemComponent",
     "ActivationTrackingUndoDirective",
+    "TargetReevaluationFrequency",
+    "ReevaluationAlwaysChecksActivationConditions",
     "StartsActive",
     "GeneratorEntryTypes",
     "TargetGatheringMask",
