@@ -147,6 +147,7 @@ local function make_hook_recorder(mode)
         patches = {},
         craters = {},
         woods = {},
+        committed = {},
         ended = {},
     }
     local hooks = {}
@@ -170,6 +171,9 @@ local function make_hook_recorder(mode)
         if mode == 'patch' then
             error('simulated patch error')
         end
+        if mode == 'decline_patch_2' and #calls.patches >= 1 then
+            return false
+        end
         calls.patches[#calls.patches + 1] = {
             battle_id = battle_id,
             x = x,
@@ -181,6 +185,9 @@ local function make_hook_recorder(mode)
         return true
     end
     function hooks.Scars_Apply_Crater(battle_id, x, y, size, angle, material)
+        if mode == 'decline_crater' then
+            return false
+        end
         calls.craters[#calls.craters + 1] = {
             battle_id = battle_id,
             x = x,
@@ -198,6 +205,18 @@ local function make_hook_recorder(mode)
             y = y,
             stage = stage,
             scrub = scrub,
+        }
+        return true
+    end
+    function hooks.Scars_Commit(battle_id, patches, craters, woods)
+        if mode == 'decline_commit' then
+            return false
+        end
+        calls.committed[#calls.committed + 1] = {
+            battle_id = battle_id,
+            patches = patches,
+            craters = craters,
+            woods = woods,
         }
         return true
     end
@@ -466,10 +485,14 @@ local function test_fault_isolation_and_refusals()
     state = after_corrupt
 
     -- Throwing injected Scars_* hooks fail open without blocking live shelling recording,
-    -- df.sc.end close, or spuriously calling Scars_End.
+    -- df.sc.end close, or spuriously calling Scars_End (on a real non-empty published 19:2 grid).
+    standing.arm(env, box.api, state)
     local bad_calls = install_hooks(box, 'begin')
     local drv_err = open19(state.ticket)
-    check(drv_err.stats().hook_active == false, 'throwing Scars_Begin fails open')
+    check(
+        drv_err.stats().hook_active == false and drv_err.stats().batch_status == 'declined',
+        'throwing Scars_Begin fails open with declined status'
+    )
     check(
         drv_err.on_begin() and drv_err.on_impact(0, 0, 10, false) and drv_err.on_close(),
         'still records & closes'
@@ -1255,7 +1278,13 @@ local function test_attach_battle1_to_battle2_matched_return()
     ctrl2.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
     local st2 = ctrl2.stats()
     check(st2.opened and st2.driver.load_mode == 'matched', 'Battle 2 matched return loads saved 32:1')
-    check(st2.driver.hook_active == true, 'Battle 2 activates injected visual hooks')
+    check(
+        st2.driver.hook_active == true
+            and st2.driver.batch_committed == true
+            and st2.driver.batch_status == 'committed',
+        'Battle 2 commits opening visual batch during Pre-Battle'
+    )
+    check(#calls.committed == 1 and #calls.ended == 0, 'opening batch commits before first display, not at End')
     assert_attach_hooks_typed(calls)
     ctrl2.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     fire_cache2()
@@ -1281,8 +1310,13 @@ local function test_attach_stale_ticket_advance_and_reload()
     local ctrl_stale = scars_rt.attach(spec_stale)
     ctrl_stale.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
     check(ctrl_stale.stats().driver.load_mode == 'fresh', 'stale df.in ticket refuses df.sc.b1')
+    check(
+        ctrl_stale.stats().driver.batch_status == 'empty' and #stale_calls.begin == 0,
+        'zero plan explicitly skips Scars_Begin'
+    )
     check(#stale_calls.patches == 0 and #stale_calls.craters == 0, 'stale ticket applies zero scars')
     ctrl_stale.close()
+    check(#stale_calls.ended == 0, 'zero plan never invokes Scars_End on close')
 
     -- Unshifted advance to depth 2 stays isolated from depth 1 scars.
     box.api.KV_Set('df.in', state2.ticket)
@@ -1317,6 +1351,79 @@ local function test_attach_stale_ticket_advance_and_reload()
     check(chained and ctrl_reload.stats().closed, 'wrap_cache closes controller and chains callback')
 end
 
+local function test_opening_batch_abort_and_discard()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    publish_two_open_cells(env, box, 'DF_BAT_1')
+
+    -- Mid-batch Apply_Patch decline aborts immediately without attempting remaining patches/craters/woods
+    -- and discards the incomplete batch once via Scars_End(..., 0); battle close does not re-call Scars_End.
+    local dec_p_calls = install_hooks(box, 'decline_patch_2')
+    local drv_dp = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_BAT_1',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    local st_dp = drv_dp.stats()
+    check(
+        st_dp.hook_active == false and st_dp.batch_committed == false and st_dp.batch_status == 'aborted',
+        'mid-batch Apply_Patch decline marks batch aborted'
+    )
+    check(
+        #dec_p_calls.patches == 1 and #dec_p_calls.craters == 0 and #dec_p_calls.committed == 0,
+        'aborted patch stops remaining Apply and Commit calls'
+    )
+    check(
+        #dec_p_calls.ended == 1 and dec_p_calls.ended[1].cell_count == 0,
+        'aborted patch discards once via Scars_End(..., 0)'
+    )
+    check(drv_dp.on_begin() and drv_dp.on_impact(200, 200, 6, false) and drv_dp.on_close() == true, 'closes OK')
+    check(#dec_p_calls.ended == 1, 'battle close does not call Scars_End again after abort')
+
+    -- Mid-batch Apply_Crater decline discards cleanly too.
+    local dec_c_calls = install_hooks(box, 'decline_crater')
+    local drv_dc = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_BAT_1',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    check(drv_dc.stats().batch_status == 'aborted' and #dec_c_calls.committed == 0, 'crater decline aborts')
+    check(#dec_c_calls.ended == 1 and dec_c_calls.ended[1].cell_count == 0, 'crater decline discards once')
+end
+
+local function test_opening_batch_commit_decline_and_empty_plan()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    publish_two_open_cells(env, box, 'DF_BAT_2')
+
+    -- Declined optional Scars_Commit discards the staged batch cleanly.
+    local dec_k_calls = install_hooks(box, 'decline_commit')
+    local drv_dk = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_BAT_2',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    local st_dk = drv_dk.stats()
+    check(st_dk.batch_status == 'aborted' and st_dk.batch_committed == false, 'commit decline aborts batch')
+    check(#dec_k_calls.ended == 1 and dec_k_calls.ended[1].cell_count == 0, 'commit decline discards once')
+    check(drv_dk.on_close() == true and #dec_k_calls.ended == 1, 'no second Scars_End on close')
+
+    -- Explicit zero-plan handling: clean field with active hooks sends zero hook calls.
+    local empty_calls = install_hooks(box, nil)
+    local drv_empty = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_BAT_2',
+        field = { region = 19, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    check(
+        drv_empty.stats().batch_status == 'empty'
+            and drv_empty.stats().batch_committed == false
+            and #empty_calls.begin == 0,
+        'zero plan skips Scars_Begin cleanly'
+    )
+    check(drv_empty.on_close() == true and #empty_calls.ended == 0, 'zero plan never calls Scars_End')
+end
+
 test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
@@ -1331,4 +1438,6 @@ test_declined_hooks_and_invalid_field()
 test_spell_scanner_filters_reuse_and_bounds()
 test_attach_battle1_to_battle2_matched_return()
 test_attach_stale_ticket_advance_and_reload()
+test_opening_batch_abort_and_discard()
+test_opening_batch_commit_decline_and_empty_plan()
 print('test_scars_runtime: PASS')

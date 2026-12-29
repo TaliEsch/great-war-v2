@@ -631,20 +631,102 @@ end
 ---@param env table
 ---@param link table?
 ---@param battle_id string
+---@param grid table
+---@param stats table
+---@param reason string
+---@return table
+local function abort_plan_batch(env, link, battle_id, grid, stats, reason)
+    stats.hook_active = false
+    stats.batch_committed = false
+    stats.batch_status = 'aborted'
+    call_optional_hook(link, 'Scars_End', battle_id, grid.region, grid.depth, 0)
+    emit_log(env, 'Scars opening batch discarded: ' .. reason)
+    return stats
+end
+
+---@param env table
+---@param link table?
+---@param battle_id string
+---@param plan table
+---@param ring table
+---@param stats table
+---@return boolean
+---@return string?
+local function dispatch_plan_items(env, link, battle_id, plan, ring, stats)
+    for i = 1, #plan.patches do
+        local p = plan.patches[i]
+        local ok = call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.angle, p.material)
+        if not ok then
+            return false, 'patch_' .. tostring(i)
+        end
+        env.scars.fifo_push_decal(ring, { kind = 'patch', i = i })
+        stats.patches_sent = stats.patches_sent + 1
+    end
+    for i = 1, #plan.craters do
+        local c = plan.craters[i]
+        local ok = call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.angle, c.material)
+        if not ok then
+            return false, 'crater_' .. tostring(i)
+        end
+        env.scars.fifo_push_decal(ring, { kind = 'crater', i = i })
+        stats.craters_sent = stats.craters_sent + 1
+    end
+    for i = 1, #plan.woods do
+        local w = plan.woods[i]
+        if not call_optional_hook(link, 'Scars_Apply_Wood', battle_id, w.x, w.y, w.stage, w.scrub) then
+            return false, 'wood_' .. tostring(i)
+        end
+        stats.woods_sent = stats.woods_sent + 1
+    end
+    if
+        stats.patches_sent ~= #plan.patches
+        or stats.craters_sent ~= #plan.craters
+        or stats.woods_sent ~= #plan.woods
+    then
+        return false, 'incomplete_counts'
+    end
+    return true, nil
+end
+
+---@param link table?
+---@param battle_id string
+---@param stats table
+---@return boolean
+local function commit_plan_batch(link, battle_id, stats)
+    if type(link) == 'table' and type(link.Scars_Commit) == 'function' then
+        return call_optional_hook(
+            link,
+            'Scars_Commit',
+            battle_id,
+            stats.patches_sent,
+            stats.craters_sent,
+            stats.woods_sent
+        )
+    end
+    return true
+end
+
+---@param env table
+---@param link table?
+---@param battle_id string
 ---@param session_id string
 ---@param grid table
 ---@param plan table
 ---@param budget table
 ---@return table
 local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, budget)
-    local ring = env.scars.new_decal_ring(budget.max_active_decals)
     local stats = {
         hook_active = false,
+        batch_committed = false,
+        batch_status = 'empty',
         patches_sent = 0,
         craters_sent = 0,
         woods_sent = 0,
         evicted = 0,
     }
+    if #plan.patches + #plan.craters + #plan.woods == 0 then
+        return stats
+    end
     local meta = {
         frame = grid.frame,
         era = grid.era,
@@ -654,31 +736,22 @@ local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, bu
         woods = #plan.woods,
     }
     if not call_optional_hook(link, 'Scars_Begin', battle_id, session_id, grid.region, grid.depth, meta) then
+        stats.batch_status = 'declined'
         emit_log(env, 'Scars hooks absent or declined; running fail-open record-only')
         return stats
     end
-    stats.hook_active = true
-    for i = 1, #plan.patches do
-        local p = plan.patches[i]
-        if call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.angle, p.material) then
-            env.scars.fifo_push_decal(ring, { kind = 'patch', i = i })
-            stats.patches_sent = stats.patches_sent + 1
-        end
-    end
-    for i = 1, #plan.craters do
-        local c = plan.craters[i]
-        if call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.angle, c.material) then
-            env.scars.fifo_push_decal(ring, { kind = 'crater', i = i })
-            stats.craters_sent = stats.craters_sent + 1
-        end
-    end
-    for i = 1, #plan.woods do
-        local w = plan.woods[i]
-        if call_optional_hook(link, 'Scars_Apply_Wood', battle_id, w.x, w.y, w.stage, w.scrub) then
-            stats.woods_sent = stats.woods_sent + 1
-        end
-    end
+    local ring = env.scars.new_decal_ring(budget.max_active_decals)
+    local ok_items, fail_why = dispatch_plan_items(env, link, battle_id, plan, ring, stats)
     stats.evicted = ring.evicted
+    if not ok_items then
+        return abort_plan_batch(env, link, battle_id, grid, stats, fail_why or 'apply_failed')
+    end
+    if not commit_plan_batch(link, battle_id, stats) then
+        return abort_plan_batch(env, link, battle_id, grid, stats, 'commit_declined')
+    end
+    stats.hook_active = true
+    stats.batch_committed = true
+    stats.batch_status = 'committed'
     return stats
 end
 
@@ -930,7 +1003,7 @@ function runtime.open(env, host)
         if wire then
             state.closing_written = kv_put(host.link, runtime.end_key(data), wire)
         end
-        if hook_stats.hook_active then
+        if hook_stats.hook_active and hook_stats.batch_committed then
             call_optional_hook(
                 host.link,
                 'Scars_End',
@@ -978,6 +1051,8 @@ function runtime.open(env, host)
             dropped_impacts = state.dropped_impacts,
             closing_written = state.closing_written,
             hook_active = hook_stats.hook_active,
+            batch_committed = hook_stats.batch_committed,
+            batch_status = hook_stats.batch_status,
             patches_sent = hook_stats.patches_sent,
             craters_sent = hook_stats.craters_sent,
             woods_sent = hook_stats.woods_sent,
