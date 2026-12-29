@@ -336,9 +336,7 @@ class DxbcTests(unittest.TestCase):
             march_len = max(cfg["march_min"], min(cfg["march_max"], world_per_px * cfg["march_px"]))
             thickness = max(cfg["thick_min"], march_len * cfg["thick_ratio"])
             start_bias = max(cfg["start_min"], world_per_px * cfg["start_px"])
-            mid_depth_bias = max(
-                cfg["depth_min"], 0.5 * march_len * cfg["depth_step"] + world_per_px * cfg["depth_px"]
-            )
+            mid_depth_bias = max(cfg["depth_min"], 0.5 * march_len * cfg["depth_step"] + world_per_px * cfg["depth_px"])
             hit_ramp = max(cfg["ramp_min"], thickness * cfg["ramp_ratio"])
             self.assertGreaterEqual(march_len / world_per_px, 12.0)
             self.assertGreater(thickness, start_bias + mid_depth_bias)
