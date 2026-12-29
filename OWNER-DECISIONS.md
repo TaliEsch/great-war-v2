@@ -2,9 +2,13 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 14:02–03 UTC. Independent testers.** “What is tester 1 waiting for?” “Tester 1 and 2 should be completely independent” · “When? When did this happen?” “Right so ages ago and then we fixed that. Get both testers running work as efficiently as possible. Remove that memory or note.”
+
+  Either isolated copy may go first. Prepare, review, clear and release each job independently. Do not hold a ready tester for another job’s paperwork. Coordinate actual loads, shared settings and cleanup. Keep each live clearance intact and verify isolation before allowing overlap. This supersedes the start order in the earlier parallel-play ruling.
+
 - **29 Dec · Tali via Coordinator, 12:10–12 UTC. Keep both testers playing.** “I really do not care start it up” · “This is a categorical error on your behalf do not let this happen again” · “The tests can run simultaneously” · “So get tester 2 running now alongside tester 1 and let me know when it’s actually running”.
 
-  Plan useful jobs for both copies together. Start Copy 1 first, stagger loads and confirm actual play, not just readiness. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
+  Plan useful jobs for both copies together. Stagger loads and confirm actual play, not just readiness. The [two-copy safety rules](docs/SANITY.md#side-job) still apply. Prepare replacement controls offline while the approved route is available. Before switching, confirm a reviewer is present, a rollback is ready and both testers have a next job. Follow up directly on a missing acknowledgement. If a seat is blocked, name the affected route, the quickest safe alternative and who will restore it.
 
 - **29 Dec · Tali, 10:47–48 UTC. Coordinator continuity and tester priority.** “Please switch handover to be a minimum of 10 hours apart and then autonarchive old chats. Is all running well? Any screenshots for me to see? Did the testers blockage get fixed?” “The testers need to be running asap”
 
