@@ -242,5 +242,21 @@ loader logs shows what the shadows looked like.
 
 Use the full destination for the picture. The run ID alone does not supply the directory.
 Under the [later ruling](../../OWNER-DECISIONS.md#active-rules), a confirmed harmless,
-unsent mistake can be corrected after rechecking the state. Never repeat uncertain input
-or clear a stop.
+unsent mistake can be corrected after rechecking the state. For a missed click, inspect the screen,
+correct the mistake and keep playing. Never clear a stop.
+
+## P254c (2026-12-29)
+
+**Setup only.** Two clicks landed in the gap above Destruction Level. The tester
+corrected the aim: pictures 18, 20 and 21 show Early, Mid and Late War. The right
+triangle sits level with **War**, between Faction and Season. The lead stopped the
+visit under the rule then in force. The tester had read only as far as an older
+board entry and continued to Next. The guard refused picture 23. Keep the 22
+originals as setup evidence, not a shadow comparison.
+
+The client closed with no processes left. Both copies returned to stock. The shared
+settings file matched the backup. In the separate display comparison only
+`Launcher/LauncherThread` differed (357 of 358 matched). Tali [changed the
+rule](../../OWNER-DECISIONS.md#active-rules): correct misses on the current screen
+and carry on. If interrupted, relaunch promptly with the same tester and setup,
+not a new build. P254d used the same eleven files and a fresh run ID.
