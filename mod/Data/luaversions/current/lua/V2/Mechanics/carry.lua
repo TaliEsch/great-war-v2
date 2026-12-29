@@ -237,37 +237,31 @@ end
 ---@param report V2CarryReport
 ---@param cfg V2CarryData
 ---@param util V2Util
----@param works? V2CarryWork[]
----@return boolean
-local function complete(report, cfg, util, works)
-    if
-        type(report) ~= 'table'
-        or type(report.rows) ~= 'table'
-        or not util.integer(report.count, 1, cfg.limit)
-    then
-        return false
-    end
-    if not identity(report, cfg) then
-        return false
-    end
-    works = works or {}
+---@param works V2CarryWork[]
+local function validate_census(report, cfg, util, works)
+    assert(type(report) == 'table' and type(report.rows) == 'table', 'missing census rows')
+    assert(util.integer(report.count, 1, cfg.limit), 'invalid work count')
+    assert(identity(report, cfg), 'wrong field identity')
     local seen, places, count = {}, {}, 0
     for index, line in pairs(report.rows) do
-        local ok, work, point = pcall(check, line, cfg, util)
-        if
-            not ok
-            or not work
-            or seen[work.id]
-            or not point
-            or places[point]
-            or not util.integer(index, 1, report.count)
-        then
-            return false
-        end
+        assert(util.integer(index, 1, report.count), 'invalid work index')
+        local work, point = check(line, cfg, util)
+        assert(work and point, 'invalid work row')
+        assert(not seen[work.id], 'duplicate work')
+        assert(not places[point], 'duplicate centre')
         count, seen[work.id], places[point] = count + 1, true, true
         works[index] = work
     end
-    return count == report.count and (not cfg.roster or pcall(network, works, util, cfg))
+    assert(count == report.count, 'missing work row')
+    if cfg.roster then
+        network(works, util, cfg)
+    end
+end
+
+-- State and deployment checks need only a verdict. When mailing a packet,
+-- let Survey distinguish a broken joint from a missing command or bad row.
+local function complete(report, cfg, util, works)
+    return (pcall(validate_census, report, cfg, util, works or {}))
 end
 
 local function shared(cfg, util)
@@ -602,7 +596,8 @@ end
 ---@param util V2Util
 ---@return string
 function rule.encode(report, ticket, cfg, util)
-    assert(configured(cfg, util) and complete(report, cfg, util), 'invalid census')
+    assert(configured(cfg, util), 'invalid census configuration')
+    validate_census(report, cfg, util, {})
     local body = table.concat(report.rows, '\n') .. '\n'
     local text = header(report, ticket, body) .. '\n' .. body
     assert(#text <= 16384, 'packet too large')
