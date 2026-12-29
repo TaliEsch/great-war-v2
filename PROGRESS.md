@@ -23,6 +23,10 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[The fourth company](docs/tests/held-ground.md#the-fourth-company).** The deployment notice now says **4/4** when the player fills their only held flag. Checked offline. The earlier Verdun trial proved the limit, not this warning.
+
+29 Dec · **[Secluded Copse](docs/tests/secluded-copse.md), P255a.** The stop order reached the tester after emergency closure. Both copies returned to stock. No cover measurement. Both guards must enforce emergency stops without waiting for chat delivery.
+
 29 Dec · **[The road through Crossing Y](docs/tests/canal-road.md), P252a.** British infantry reached the western approach at Bellicourt. The company disappeared from the count before anyone could confirm passage. A missed menu click was retried instead of stopping. No verdict on the road, no repeat.
 
 29 Dec · **[The attack from Laon](docs/tests/aisne.md), P250a.** Both +50% choices stayed selected. Gemini found 5 health before the first rifle hit on each of 1,092 French soldiers, and 5 after attacker modifiers on all 150 French hits. No increase shown. The progress guard stopped play at Pargny before a result. No sealed checkpoint, closing works or June. No repeat.
