@@ -8,7 +8,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## What to do next · new fields and the marks of fighting
 
-**New development first.** Deep Front and the original six stages of Enemy Commander are complete. Make the next maps playable and bring back the marks of fighting on ground the player revisits. Battlefield names and recovery dates are separate changes, not missing Deep Front milestones. On Copy 2, first compare the new shadows on a sunlit battlefield. On Copy 1, finish the two-front intelligence decision. Give both testers the next useful new work before any older verification. Check older work only in an otherwise idle slot that will not delay a new test.
+**New development first.** Deep Front and the original six stages of Enemy Commander are complete. Make the next maps playable and bring back the marks of fighting on ground the player revisits. Battlefield names and recovery dates are separate changes, not missing Deep Front milestones. On Copy 2, first compare the new shadows on a sunlit battlefield. Copy 1 finished the [two-front decision](docs/tests/intel.md#noyon-or-rethel--p261b-29-december). Take the first playable map or scar change next. Give both testers the next useful new work before any older verification. Check older work only in an otherwise idle slot that will not delay a new test.
 
 **Evidence.** The [ledger](PROGRESS.md) records nine mechanics verified in play, not a verified campaign. Keep Day 10 as a separate control. For past runs, cuts and older proposals see the [28 December record](docs/archive/PLAN-dec28.md).
 
