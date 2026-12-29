@@ -3,7 +3,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.runner import colour_guard, colour_kit, picture_guard
+from tools.runner import colour_guard, colour_kit, colour_visit, picture_guard
 from tools.runner.guard_files import digest
 from tools.twwf.tests import registered
 from tools.twwf.tests import test_grid_bundle as fixture
@@ -78,6 +78,22 @@ class ColourVisits(menu.MenuCase):
             (self.log / f"client-step4-{pid + 1}.log").write_bytes(CLEAR)
             (self.log / f"step4-{pid + 3}.log").write_bytes(b"inert server")
         return ["colour-checkpoint", str(visit)]
+
+    def test_unrendered_kit_has_no_approved_specs(self):
+        args = (self.root, fixture.SERVER, self.base, self.args[-3], self.args[-1])
+        self.assertRaises(ValueError, colour_kit.colour_source, *args)
+        with patch.object(colour_kit, "COLOUR_SPECS", self.api["COLOUR_SPECS"]):
+            files = colour_kit.colour_source(*args)
+            self.assertEqual({key: digest(data) for key, data in files.items()}, self.hashes)
+
+    def test_receipt_requires_a_complete_server_pair(self):
+        self.assertRaises(ValueError, colour_visit.colour_preference, 0)
+        self.assertEqual(self.main(self.args), 0)
+        self.record(1)
+        self.assertEqual((self.store / PREF).read_bytes(), colour_visit.colour_preference(1))
+        names = {p.name for p in self.log.iterdir()}
+        self.assertEqual(set(colour_visit.colour_logs(self.log, names, 1)), names)
+        self.assertRaises(ValueError, colour_visit.colour_logs, self.log, names - {"step4-3.log"}, 1)
 
     def test_two_reloads_and_one_uninterrupted_visit(self):
         self.assertEqual(self.main(self.args), 0)

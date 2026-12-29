@@ -28,8 +28,8 @@ def colour_order(server):
 def colour_source(root, server, base, archive, approved):
     order = colour_order(server)
     bridge_directory(root, {BRIDGE_ENTRY, BRIDGE_MODULES, "pin", "examples"})
-    bridge_directory(root / "examples", set())
     bridge_directory(root / BRIDGE_MODULES, bridge_names(order))
+    bridge_directory(root / "examples", set())
     files = {path: bridge_read(root / path) for path in order}
     require(all(raw.startswith(b"MZ") for path, raw in files.items() if path.endswith(".dll")))
     require(files[MODULE_SPEC] == module_spec(base))
