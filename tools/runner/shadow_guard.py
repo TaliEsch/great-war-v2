@@ -29,3 +29,20 @@ def render(previous):
     )
     compile(code, "copy2-stage", "exec")
     return code.encode("ascii")
+
+
+FIRST = "93fa5250609d1524a2fea6d45adf2c31445cb696561480f41e2273a66007c5ac"
+
+
+def render_field(previous):
+    """Retire the spent setup job even on the unpinned loader path."""
+    require(digest(previous) == FIRST)
+    code = splice(
+        previous.decode("ascii"),
+        (
+            ('PICTURE_RUN = "P254a"', 'PICTURE_RUN = "P254b"'),
+            ('require(args.run_id != "P243c")', 'require(args.run_id not in ("P243c", "P254a"))'),
+        ),
+    )
+    compile(code, "copy2-stage", "exec")
+    return code.encode("ascii")
