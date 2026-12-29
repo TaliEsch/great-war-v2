@@ -13,7 +13,7 @@
 5. [Enemy Commander](#better-ai-and-fair-difficulty) runs through separate tactical and strategic entries in the integrated archive. P124b stopped the old reserve sample, not this work.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
-8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. Tester1 plays copy 1. Tester2 plays only copy 2. Agree independent graders first. The Coordinator clears the kit. Gemini handles DLLs and pins.
+8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. Tester1 plays copy 1. Tester2 plays only copy 2. Agree independent graders first. The assigned prep chat clears the kit. Gemini handles DLLs and pins.
 9. The author runs [one full local check](#check-environment) before submission; exact-tip review and CI precede squash, never replace play evidence.
 10. Update both overviews as decisions change. Start with [active rules](OWNER-DECISIONS.md#active-rules); use the rest as reference.
 
@@ -528,7 +528,7 @@ Keep tests with their subject; shared controls live in `tools/twwf/tests/`. `too
 
 ## Runner ownership and migration
 
-**29 Dec routing.** Prep1 clears Copy 1. Prep2 clears Copy 2. Gemini owns pins. The Coordinator switches reviewed guards. Testers alone play. Either isolated copy can start first. Verify isolation and settlement before overlap. Permit normal play on a settled field while the other loads. Never stage or withdraw a kit during play. No editor beside a game.
+**29 Dec routing.** [Direct orders](tools/runner/DISPATCH.md) bind one pilot from READY through handback. Until the verified switch, the lead issues starts. Prep1 clears Copy 1. Prep2 clears Copy 2. Gemini owns pins. The Coordinator switches reviewed guards. Testers alone play. Either isolated copy can start first. Verify isolation and settlement before overlap. Permit normal play on a settled field while the other loads. Never stage or withdraw a kit during play. No editor beside a game.
 
 **Dispatch transition, not live authority.** Until the verified switch, the lead still gives each GO and confirms the next quiet window. The replacement must bind one clearance, issuer, tester and run. Reject duplicate or stale orders. Keep a quiet window through the load, release on confirmed settlement, and keep the exit window through verified drain. An old or unreadable reservation blocks new work. Never delay an emergency stop. The Coordinator owns automatic CPU allocation, verified reuse by hash and idle refresh. Reusing a file is not reusing a clearance.
 

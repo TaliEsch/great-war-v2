@@ -1,5 +1,6 @@
 # Private host runner · migration contract
 ## Interface
+- [Direct orders and quiet windows](DISPATCH.md) are an offline candidate. No issuer change for an existing job.
 - Read `../../../RUNNER-SAFETY.md` on the host and the [owner rules](../../OWNER-DECISIONS.md#evening-16-dec-2026--lead-owns-runner-and-testing).
 - `../real-game-run --mod <pinned ZIP> [fixture option] [minutes]` owns game.lock and both editor slots. `game-session` is internal. Minutes: 1–120 for every run (default 15). This is a stop for a stuck run, not a target: no extension, no idle time.
 - `game-ready` requires a resident Steam client (not its transient launch wrappers), current-session offline UI startup including Success, Logged Off connection history without reconnect, no contradictory sync flags, owner pause clear and a safe sample from pinned `thermal.py`. Steam's `AC Launch` sync-record check (`--launched`) is removed per [owner decision](../../OWNER-DECISIONS.md#active-rules) with no replacement. Only a dispatched tester runs a cleared test. The lead coordinates; only the independent evaluator grades and promotes.
