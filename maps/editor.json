@@ -191,7 +191,16 @@
     "strasbourga": "V2_STRASBOURG_D0_BALBRONN_1916",
     "strasbourgb": "V2_STRASBOURG_D1_IRMSTETT_1916",
     "freiburga": "V2_FREIBURG_D0_HARDTLE_1916",
-    "freiburgb": "V2_FREIBURG_D1_TUNIBERG_1916"
+    "freiburgb": "V2_FREIBURG_D1_TUNIBERG_1916",
+    "mazernya": "V2_MAZERNY_D0_SAINT_LOUP_1916",
+    "mazernyb": "V2_MAZERNY_D1_LOCHES_1916",
+    "charleroia": "V2_CHARLEROI_D0_LAUBAC_1916",
+    "charleroib": "V2_CHARLEROI_D1_SAMBRE_1916",
+    "haguenaua": "V2_HAGUENAU_D0_LIXHAUSEN_1916",
+    "haguenaub": "V2_HAGUENAU_D1_RINGENDORF_1916",
+    "haguenauc": "V2_HAGUENAU_D2_ETTENDORF_1916",
+    "laona": "V2_LAON_D0_LIERVAL_1916",
+    "laonb": "V2_LAON_D1_NOUVION_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -827,6 +836,42 @@
     "freiburgb/save": {
       "mode": "crossing",
       "sha256": "824369d9dd67ce32eda2303d69f5634b686807fe1a9a3861a3c8d3ed4d18b25f"
+    },
+    "mazernya/save": {
+      "mode": "crossing",
+      "sha256": "6825da2f1af383050641448e8c9e7560a8e734748556df88b2b1faeb58ec642f"
+    },
+    "mazernyb/save": {
+      "mode": "crossing",
+      "sha256": "0211f5956eb8d62af13faf03dfdab319e7133d77163069f6a4285ade3dcb2e2c"
+    },
+    "charleroia/save": {
+      "mode": "crossing",
+      "sha256": "5424242ff33395a1f854adad7fff8eb3248759b0db0e59017cbc9b5fc5eaaf78"
+    },
+    "charleroib/save": {
+      "mode": "crossing",
+      "sha256": "14a5b805a499fdc768d5681d4a3a4fa737d728cb08812998fcf5f03aa14cf233"
+    },
+    "haguenaua/save": {
+      "mode": "crossing",
+      "sha256": "100e26d4ccaea169876eee1a155864256ca22252c184ab4723b48b16bf9b9221"
+    },
+    "haguenaub/save": {
+      "mode": "crossing",
+      "sha256": "5bd2e8602232809836fe0c1d10128783832439a3f2c67a1623b28f662d18b219"
+    },
+    "haguenauc/save": {
+      "mode": "crossing",
+      "sha256": "1bc762bc054fec8456412b3d08c9557ab2507e16536736cc09b920ee1d46a0d5"
+    },
+    "laona/save": {
+      "mode": "crossing",
+      "sha256": "67b44c02459d22f661b4864adeb3c35e1eec7df2b18b3d6060d292064f457c40"
+    },
+    "laonb/save": {
+      "mode": "crossing",
+      "sha256": "3941163866b1ef248b8d4b030b09e7499355fe9c967e6d80ae2d2f52f757e22f"
     }
   }
 }
