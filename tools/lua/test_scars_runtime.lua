@@ -1,0 +1,1046 @@
+-- Offline end-to-end runtime tests for V2_Scars + V2_Front_Standing integration.
+-- Covers separate ticket-signed df.sc.* KV alongside a full 16,384-byte df.g.* works packet,
+-- old nil saves, battle shelling recording, battle_count-agnostic returns, empty-record clearing,
+-- same-frame shifts, monthly ageing, year transitions, fault isolation, and fail-open Scars_* hooks.
+local scars = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/scars.lua'))
+local scarsData = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/scarsData.lua'))
+local scars_rt = assert(dofile('mod/Data/luaversions/current/lua/V2/V2_Scars.lua'))
+local standing = assert(dofile('mod/Data/luaversions/current/lua/V2/V2_Front_Standing.lua'))
+local util = assert(dofile('mod/Data/luaversions/current/lua/V2/Util.lua'))
+local carry = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/carry.lua'))
+
+local function check(ok, msg)
+    if not ok then
+        error(msg or 'test_scars_runtime assertion failed', 2)
+    end
+end
+
+local function count_grid_cells(grid)
+    local n = 0
+    for _ in pairs(grid.cells) do
+        n = n + 1
+    end
+    return n
+end
+
+local function make_kv_mailbox(max_entries, max_bytes)
+    local store = {}
+    local count = 0
+    local api = {}
+    function api.KV_Get(k)
+        return store[k], nil
+    end
+    function api.KV_Set(k, v)
+        if type(k) ~= 'string' or #k == 0 or type(v) ~= 'string' or #v > (max_bytes or 16384) then
+            return nil, 'ERR_ARG_VALUE'
+        end
+        if store[k] == nil and count >= (max_entries or 320) then
+            return nil, 'ERR_KV_FULL'
+        end
+        if store[k] == nil then
+            count = count + 1
+        end
+        store[k] = v
+        return true, nil
+    end
+    function api.KV_Del(k)
+        if store[k] == nil then
+            return false, nil
+        end
+        store[k] = nil
+        count = count - 1
+        return true, nil
+    end
+    function api.clear()
+        return true
+    end
+    function api.rule()
+        return true
+    end
+    local function used()
+        return count
+    end
+    return { store = store, api = api, used = used }
+end
+
+local function make_standing_env(opts)
+    opts = opts or {}
+    local logs = {}
+    local ticket_seq = 0
+    local next_return = nil
+    local works_payload = opts.works_payload
+    local env = {
+        scars = scars,
+        scarsData = scarsData,
+        scars_rt = opts.scars_rt ~= nil and opts.scars_rt or scars_rt,
+        carry = {
+            checksum = carry.checksum,
+            encode = function()
+                return works_payload or 'C2:DF_1_1:V2_TEST:32:1:17:0:2:0:0\n1|H|F1|001|1|0|0|0|2000|2000#'
+            end,
+        },
+        depthData = {
+            routes = {
+                [32] = {
+                    attacker = 'ALLIED',
+                    defender = 'GERMAN',
+                    sites = { [1] = 's1', [2] = 's2' },
+                },
+                [19] = {
+                    attacker = 'GERMAN',
+                    defender = 'ALLIED',
+                    sites = { [1] = 's1', [2] = 's2' },
+                },
+            },
+            sites = {
+                s1 = { instance = 'V2_TEST_D1' },
+                s2 = { instance = 'V2_TEST_D2' },
+            },
+        },
+        rt = { config = { enabled = true }, util = util },
+        log = function(msg)
+            logs[#logs + 1] = msg
+        end,
+        ground = {
+            open = function(_, saved_book)
+                local b = saved_book or { visits = {} }
+                local s = {}
+                function s.record(field)
+                    b.visits[field.region .. ':' .. field.depth] = { field = field, serial = 1, report = {} }
+                end
+                function s.visit(r, d)
+                    return b.visits[r .. ':' .. d]
+                end
+                function s.latest()
+                    return nil
+                end
+                function s.save()
+                    return b
+                end
+                return s
+            end,
+        },
+        settlement = {
+            collect = function(_, _, prior, loading)
+                ticket_seq = ticket_seq + 1
+                local t = 'DF_1_' .. tostring(ticket_seq)
+                if next_return then
+                    local r = next_return
+                    next_return = nil
+                    return t, r.field, r.pair, r.phase or 'return'
+                end
+                return t, nil, nil, (loading and prior) and 'load' or 'fresh'
+            end,
+        },
+        held_ground_rt = opts.hg_rt,
+    }
+    return env,
+        logs,
+        function(field, phase)
+            next_return = { field = field, pair = {}, phase = phase }
+        end
+end
+
+local function make_hook_recorder(mode)
+    local calls = {
+        begin = {},
+        patches = {},
+        craters = {},
+        woods = {},
+        ended = {},
+    }
+    local hooks = {}
+    function hooks.Scars_Begin(battle_id, session_id, region, depth, meta)
+        if mode == 'begin' then
+            error('simulated begin error')
+        end
+        calls.begin[#calls.begin + 1] = {
+            battle_id = battle_id,
+            session_id = session_id,
+            region = region,
+            depth = depth,
+            meta = meta,
+        }
+        if mode == 'decline' then
+            return false
+        end
+        return true
+    end
+    function hooks.Scars_Apply_Patch(battle_id, x, y, size, angle, material)
+        if mode == 'patch' then
+            error('simulated patch error')
+        end
+        calls.patches[#calls.patches + 1] = {
+            battle_id = battle_id,
+            x = x,
+            y = y,
+            size = size,
+            angle = angle,
+            material = material,
+        }
+        return true
+    end
+    function hooks.Scars_Apply_Crater(battle_id, x, y, size, angle, material)
+        calls.craters[#calls.craters + 1] = {
+            battle_id = battle_id,
+            x = x,
+            y = y,
+            size = size,
+            angle = angle,
+            material = material,
+        }
+        return true
+    end
+    function hooks.Scars_Apply_Wood(battle_id, x, y, stage, scrub)
+        calls.woods[#calls.woods + 1] = {
+            battle_id = battle_id,
+            x = x,
+            y = y,
+            stage = stage,
+            scrub = scrub,
+        }
+        return true
+    end
+    function hooks.Scars_End(battle_id, region, depth, cell_count)
+        calls.ended[#calls.ended + 1] = {
+            battle_id = battle_id,
+            region = region,
+            depth = depth,
+            cell_count = cell_count,
+        }
+        return true
+    end
+    return hooks, calls
+end
+
+local function install_hooks(box, mode)
+    local hooks, calls = make_hook_recorder(mode)
+    for k, fn in pairs(hooks) do
+        box.api[k] = fn
+    end
+    return calls
+end
+
+local function is_known_material(mtl)
+    if type(mtl) ~= 'string' or #mtl == 0 then
+        return false
+    end
+    for _, v in pairs(scarsData.materials) do
+        if v == mtl then
+            return true
+        end
+    end
+    return false
+end
+
+local function assert_decal_call(call, kind)
+    check(type(call.battle_id) == 'string' and #call.battle_id > 0, kind .. ' battle_id string')
+    check(type(call.x) == 'number' and type(call.y) == 'number', kind .. ' coords numeric')
+    check(type(call.size) == 'number' and call.size > 0, kind .. ' size positive')
+    check(
+        type(call.angle) == 'number'
+            and call.angle >= 0
+            and call.angle < 360
+            and math.floor(call.angle) == call.angle,
+        kind .. ' angle integer 0..359'
+    )
+    check(is_known_material(call.material), kind .. ' material non-nil valid string')
+end
+
+local function assert_wood_call(call)
+    check(type(call.battle_id) == 'string' and #call.battle_id > 0, 'wood battle_id string')
+    check(type(call.x) == 'number' and type(call.y) == 'number', 'wood coords numeric')
+    check(
+        type(call.stage) == 'number' and call.stage >= 1 and call.stage <= scarsData.max_wood,
+        'wood stage 1..max_wood'
+    )
+    check(type(call.scrub) == 'number' and call.scrub >= 0 and call.scrub <= 3, 'wood scrub 0..3')
+end
+
+local function assert_recorded_hooks(calls, region, depth)
+    check(
+        #calls.begin == 2 and calls.begin[1].battle_id ~= calls.begin[2].battle_id,
+        'fresh battle_id per battle'
+    )
+    check(
+        #calls.patches >= 2 and #calls.craters >= 2 and #calls.woods >= 2,
+        'recorded concrete patch, crater, and wood hook invocations'
+    )
+    for i = 1, #calls.patches do
+        assert_decal_call(calls.patches[i], 'patch')
+    end
+    for i = 1, #calls.craters do
+        assert_decal_call(calls.craters[i], 'crater')
+    end
+    for i = 1, #calls.woods do
+        assert_wood_call(calls.woods[i])
+    end
+    check(
+        #calls.ended == 2
+            and calls.begin[1].region == region
+            and calls.begin[1].depth == depth
+            and calls.ended[1].cell_count > 0,
+        'exact hook coords and closing cell_count'
+    )
+end
+
+local function test_coexistence_with_full_16384b_works_and_hg()
+    -- Build an exact 16,384-byte df.g.32.1 works packet to prove df.sc.* coexists cleanly.
+    local header = 'C2:DF_1_1:V2_TEST:32:1:17:0:2:0:0\n'
+    local full_works = header .. string.rep('W', 16384 - #header)
+    check(#full_works == 16384, 'full works packet is exactly 16,384 bytes')
+
+    local hg_stub = {
+        standing_resume = function()
+            return { fields = { ['32:1'] = { count = 1 } } }
+        end,
+        standing_publish = function(_, link, ticket)
+            link.KV_Set('df.hg.32.1', ticket .. '\nHG1:32:1:A1=F2')
+        end,
+    }
+    local env, _, set_return = make_standing_env({ works_payload = full_works, hg_rt = hg_stub })
+    local box = make_kv_mailbox(320, 16384)
+
+    -- Fresh campaign boot (old nil save compatible).
+    local state, phase = standing.resume(env, box.api, nil, false)
+    check(phase == 'fresh' and type(state.scars) == 'table', 'fresh start initializes scars book')
+    standing.arm(env, box.api, state)
+    check(
+        box.store['df.sc.b1'] == nil and box.store['df.sc.end'] == nil,
+        'clean start publishes no scar buckets'
+    )
+
+    -- Battle 1 on 32:1: fresh field, live shelling including woods, close writes df.sc.end.
+    local drv1 = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = state.ticket,
+        session_id = 'camp-1',
+        battle_id = 'b-32-1-first',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 5, battle_count = 0 },
+        wood_at = function(x)
+            return x > 1000
+        end,
+    }))
+    check(
+        drv1.stats().load_mode == 'fresh' and drv1.stats().hook_active == false,
+        'fail-open when hooks absent'
+    )
+    check(not drv1.on_impact(0, 0, 8), 'rejects impacts before on_begin')
+    check(drv1.on_begin(), 'transitions to BATTLE')
+    check(not drv1.on_impact(0 / 0, 0, 8), 'rejects NaN coords')
+    check(not drv1.on_impact(0, 0, 0), 'rejects non-positive weight')
+    for i = 1, 6 do
+        check(drv1.on_impact(200 + i * 20, 200, 6, false), 'records open-ground shelling')
+        check(drv1.on_impact(1800, 200, 6, nil), 'records wood shelling via wood_at callback')
+    end
+    check(drv1.on_close() == true, 'battle 1 close writes ticket-signed df.sc.end')
+    check(drv1.on_close() == true, 'duplicate on_close is idempotent')
+    check(type(box.store['df.sc.end']) == 'string', 'df.sc.end populated')
+
+    -- Strategic return consumes df.sc.end, stores 32:1, and publishes df.sc.32.1 with 16,384 B works & HG.
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 0 }, 'return')
+    local state2, phase2 = standing.resume(env, box.api, state, true)
+    check(
+        phase2 == 'return' and box.store['df.sc.end'] == nil,
+        'strategic return consumes and deletes df.sc.end'
+    )
+    standing.arm(env, box.api, state2)
+    check(#box.store['df.g.32.1'] == 16384, 'full 16,384-byte df.g.32.1 intact')
+    check(type(box.store['df.hg.32.1']) == 'string', 'df.hg.32.1 intact')
+    check(type(box.store['df.sc.b1']) == 'string', 'packed df.sc.b1 published alongside full works & HG')
+
+    -- Battle 2 (battle_count = 0) and Battle 3 (battle_count = 99) never refuse returns over battle_count.
+    local calls = install_hooks(box, nil)
+    for _, bc in ipairs({ 0, 99 }) do
+        local bid = 'b-32-1-ret-' .. tostring(bc)
+        local drv_ret = assert(scars_rt.open(env, {
+            link = box.api,
+            ticket = state2.ticket,
+            session_id = 'camp-1',
+            battle_id = bid,
+            field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6, battle_count = bc },
+            campaign_seed = 42,
+        }))
+        local st = drv_ret.stats()
+        check(st.load_mode == 'matched' and st.hook_active == true, 'restores scars regardless of battle_count')
+        check(
+            st.patches_sent > 0 and st.craters_sent > 0 and st.woods_sent > 0,
+            'delivers Picture 1 ground patches, edge craters & wood stages'
+        )
+        local pl = drv_ret.plan()
+        check(
+            pl.remains == nil and pl.graves == nil and pl.wrecks == nil,
+            'zero unapproved fallen/wrecks/crosses in tactical plan'
+        )
+        check(drv_ret.on_close() == true, 'closes cleanly')
+    end
+    assert_recorded_hooks(calls, 32, 1)
+
+    -- Empty :replace closing record zeros stale 32:1 scars and clears df.sc.b1 on next publish.
+    local empty_grid = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916 }))
+    local empty_pkt = assert(scars.encode_grid(empty_grid, scarsData))
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state2.ticket, empty_pkt, scarsData, 'replace')))
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
+    local state3 = standing.resume(env, box.api, state2, true)
+    standing.arm(env, box.api, state3)
+    check(box.store['df.sc.b1'] == nil, 'empty closing record clears df.sc.b1 on next publish')
+end
+
+local function test_fault_isolation_and_refusals()
+    local env, logs, set_return = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+
+    -- Seed a valid 19:2 scar record first.
+    local state = standing.resume(env, box.api, nil, false)
+    local g19 = assert(scars.new_grid(19, 2, 'standard', scarsData, { era = 1916 }))
+    g19 = scars.record_battle(g19, { { x = 0, y = 0, weight = 12 } }, {}, scarsData, { month = 5 })
+    local pkt19 = assert(scars.encode_grid(g19, scarsData))
+    local nil_wire, nil_err = scars_rt.encode_kv(state.ticket, pkt19, scarsData, nil)
+    local bad_wire, bad_err = scars_rt.encode_kv(state.ticket, pkt19, scarsData, 'bogus')
+    check(nil_wire == nil and nil_err == 'bad_mode', 'encode_kv rejects missing mode')
+    check(bad_wire == nil and bad_err == 'bad_mode', 'encode_kv rejects invalid mode')
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, pkt19, scarsData, 'replace')))
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 0 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+    standing.arm(env, box.api, state)
+    check(type(box.store['df.sc.b1']) == 'string', '19:2 published into df.sc.b1')
+
+    -- Wrong ticket, corrupt checksum, bare-ticket closing packet, and mismatched (region, depth) are ignored.
+    local wrong_ticket = assert(scars_rt.encode_kv('OTHER_TICKET', pkt19, scarsData, 'replace'))
+    box.api.KV_Set('df.sc.end', wrong_ticket)
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 1 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+    check(box.store['df.sc.end'] == nil, 'wrong-ticket df.sc.end deleted')
+
+    box.api.KV_Set('df.sc.end', state.ticket .. ':replace\nSCAR1:19:2:standard:tampered:00000000')
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 2 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+
+    -- Bare-ticket closing packet (same wire shape as an outbound one-grid bucket) with correct field
+    -- and valid empty grid MUST be rejected instead of upgrading to :replace and erasing 19:2.
+    local empty19 = assert(scars.new_grid(19, 2, 'standard', scarsData, { era = 1916 }))
+    local empty19_pkt = assert(scars.encode_grid(empty19, scarsData))
+    local bare_wire = state.ticket .. '\n' .. empty19_pkt
+    local bare_grid, bare_err = scars_rt.decode_kv(env, bare_wire, state.ticket)
+    check(bare_grid == nil and bare_err == 'bad_mode', 'decode_kv rejects bare-ticket closing packet')
+    box.api.KV_Set('df.sc.end', bare_wire)
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 3 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+
+    local g32 = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916 }))
+    local pkt32 = assert(scars.encode_grid(g32, scarsData))
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, pkt32, scarsData, 'replace')))
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 4 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+
+    local reopened = scars.open_book(state.scars, scarsData)
+    local kept19 = assert(scars.resolve_field(reopened, 19, 2))
+    check(
+        next(kept19.cells) ~= nil,
+        'valid 19:2 survives wrong-ticket, corrupt, bare-ticket, and mismatched closing packets'
+    )
+
+    -- Corrupt df.sc.b1 on tactical open falls back cleanly to a fresh delta-only grid, and an empty
+    -- close never erases previously persisted scars for 19:2 on return.
+    local field19 = { region = 19, depth = 2, frame = 'standard', era = 1916, month = 6 }
+    local function open19(tk)
+        return assert(scars_rt.open(env, { link = box.api, ticket = tk, field = field19 }))
+    end
+    local before19_cells = count_grid_cells(kept19)
+    box.api.KV_Set('df.sc.b1', state.ticket .. '\nSCAR1:19:2:standard:corrupt:00000000')
+    local drv_fb = open19(state.ticket)
+    check(
+        drv_fb.stats().load_mode == 'fresh' and drv_fb.stats().close_mode == 'delta',
+        'corrupt KV falls back cleanly to fresh delta-only grid'
+    )
+    check(drv_fb.on_begin() and drv_fb.on_close() == true, 'corrupt fallback closes in delta mode')
+    set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 4 }, 'return')
+    local after_corrupt = standing.resume(env, box.api, state, true)
+    check(box.store['df.sc.end'] == nil, 'corrupt fallback df.sc.end consumed')
+    local kept19_after = assert(scars.resolve_field(scars.open_book(after_corrupt.scars, scarsData), 19, 2))
+    local after19_cells = count_grid_cells(kept19_after)
+    check(
+        after19_cells == before19_cells and after19_cells > 0,
+        'empty delta close after corrupt KV preserves saved 19:2 scars'
+    )
+    state = after_corrupt
+
+    -- Throwing injected Scars_* hooks fail open without blocking live shelling recording,
+    -- df.sc.end close, or spuriously calling Scars_End.
+    local bad_calls = install_hooks(box, 'begin')
+    local drv_err = open19(state.ticket)
+    check(drv_err.stats().hook_active == false, 'throwing Scars_Begin fails open')
+    check(
+        drv_err.on_begin() and drv_err.on_impact(0, 0, 10, false) and drv_err.on_close(),
+        'still records & closes'
+    )
+    check(
+        #bad_calls.patches == 0 and #bad_calls.craters == 0 and #bad_calls.ended == 0,
+        'throwing Scars_Begin never calls apply hooks or Scars_End'
+    )
+
+    -- Throwing scars_rt inside V2_Front_Standing.resume and arm never breaks Deep Front book/standing.
+    local broken_rt = {
+        standing_resume = function()
+            error('simulated scars resume crash')
+        end,
+        standing_publish = function()
+            error('simulated scars publish crash')
+        end,
+    }
+    local env_bad, bad_logs = make_standing_env({ scars_rt = broken_rt })
+    local kept_state = standing.resume(env_bad, box.api, state, true)
+    check(
+        kept_state.version == 3 and kept_state.scars == state.scars,
+        'V2_Front_Standing preserves book & scars'
+    )
+    standing.arm(env_bad, box.api, kept_state)
+    check(#bad_logs >= 2 and #logs >= 3, 'fault-isolated warnings logged cleanly')
+end
+
+local function test_shift_age_and_year_transitions()
+    local env = make_standing_env({})
+    local g1 = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916 }))
+    g1 = scars.record_battle(
+        g1,
+        { { x = 0, y = 11200, weight = 12, in_wood = true } },
+        {},
+        scarsData,
+        { month = 1 }
+    )
+    local book = scars.open_book(nil, scarsData)
+    assert(scars.apply_closing_record(book, 32, 1, g1, 'init-32-1', scarsData))
+    local saved = scars.save_book(book, scarsData)
+
+    -- Verified same-frame +22,400 u advance shifts overlap from 32:1 to 32:2.
+    local shifted_saved, ok_sh, err_sh = scars_rt.standing_shift(env, saved, 32, 1, 32, 2, 'standard', 22400)
+    check(ok_sh and err_sh == nil, 'same-frame +22,400 shift succeeds')
+    local b_sh = scars.open_book(shifted_saved, scarsData)
+    local g2 = assert(scars.resolve_field(b_sh, 32, 2))
+    check(next(g2.cells) ~= nil and g2.front_passed == true, 'overlap cells carried onto 32:2')
+
+    -- Cross-frame or cross-region shift refused cleanly without mutating book.
+    local _, ok_bad_f, why_f = scars_rt.standing_shift(env, shifted_saved, 32, 1, 32, 2, 'wide', 22400)
+    local _, ok_bad_r, why_r = scars_rt.standing_shift(env, shifted_saved, 32, 1, 19, 2, 'standard', 22400)
+    check(not ok_bad_f and why_f == 'geo_mismatch_frame', 'refuses cross-frame shift')
+    check(not ok_bad_r and why_r == 'geo_mismatch_region', 'refuses cross-region shift')
+
+    -- Monthly ageing + war-year transition preserve destroyed woods and update era/baseline.
+    local aged_saved = scars_rt.standing_age(env, shifted_saved, 12, 'Spring')
+    local yr_saved, ok_yr = scars_rt.standing_transition_year(env, aged_saved, 32, 2, 1918, 2)
+    check(ok_yr, 'year transition succeeds')
+    local b_yr = scars.open_book(yr_saved, scarsData)
+    local g2_yr = assert(scars.resolve_field(b_yr, 32, 2))
+    check(g2_yr.era == 1918 and g2_yr.baked_baseline == 2, 'updated era & baked_baseline persisted')
+end
+
+local function test_old_save_without_scars_field()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local old_save = { version = 3, ticket = 'DF_OLD_1', book = { visits = {} } }
+    local state = standing.resume(env, box.api, old_save, true)
+    check(
+        type(state.scars) == 'table' and next(state.scars.fields) == nil,
+        'old save without .scars loads clean'
+    )
+    standing.arm(env, box.api, state)
+    check(box.store['df.in'] == state.ticket, 'old save arms cleanly')
+end
+
+local function build_80_scarred_fields(env)
+    env.depthData.routes = {}
+    local book = scars.open_book(nil, scarsData)
+    for r = 1, 40 do
+        env.depthData.routes[r] =
+            { attacker = 'ALLIED', defender = 'GERMAN', sites = { [1] = 's1', [2] = 's2' } }
+        for d = 1, 2 do
+            local g = assert(scars.new_grid(r, d, 'standard', scarsData, { era = 1916 }))
+            local imps = {}
+            for k = 1, 30 do
+                imps[#imps + 1] = {
+                    x = -12000 + ((k * 900) % 24000),
+                    y = -10000 + math.floor(k / 6) * 3200 + d * 800,
+                    weight = 8,
+                }
+            end
+            g = scars.record_battle(g, imps, {}, scarsData, { month = r * 2 + d })
+            assert(scars.apply_closing_record(book, r, d, g, 'p-' .. r .. '-' .. d, scarsData))
+        end
+    end
+    local saved_scars = scars.save_book(book, scarsData)
+    local orig_1_1 = assert(scars.resolve_field(scars.open_book(saved_scars, scarsData), 1, 1))
+    local orig_1_1_cells = count_grid_cells(orig_1_1)
+    check(orig_1_1_cells > 0, 'oldest field 1:1 starts with persisted scars')
+    return saved_scars, orig_1_1, orig_1_1_cells
+end
+
+local function assert_prefix_intact(store, prefix, count)
+    for i = 1, count do
+        check(store[prefix .. tostring(i)] == 'v', 'zero works/HG slots touched under pressure')
+    end
+    for k in pairs(store) do
+        check(not k:match('^df%.sc%._r'), 'zero probe keys left behind in KV')
+    end
+end
+
+local function assert_cells_preserved(orig_grid, merged_grid)
+    for k, old_c in pairs(orig_grid.cells) do
+        check(
+            merged_grid.cells[k] ~= nil and merged_grid.cells[k].shell >= old_c.shell,
+            'every prior 1:1 cell preserved after delta merge'
+        )
+    end
+end
+
+local function test_shared_kv_paused_bucket_and_delta_merge()
+    -- Simulate heavy shared KV pressure (248 works + 62 HG/other = 310/320 occupied) with 80
+    -- scarred fields spanning multiple buckets in saved.scars. Scars MUST preserve >= 8 spare slots
+    -- before df.in, leave zero probe keys behind, never touch works/HG keys, never fail standing.arm,
+    -- and preserve/merge omitted fields via :delta without erasing prior saved scars.
+    local env, _, set_return = make_standing_env({})
+    local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
+    local box = make_kv_mailbox(320, 16384)
+    for i = 1, 310 do
+        assert(box.api.KV_Set('bg.k.' .. tostring(i), 'v'))
+    end
+    check(box.used() == 310, 'pre-filled 310/320 shared KV slots')
+
+    local state = { version = 3, ticket = 'DF_PRESS_1', book = { visits = {} }, scars = saved_scars }
+    standing.arm(env, box.api, state)
+    check(box.store['df.in'] == 'DF_PRESS_1', 'df.in ALWAYS succeeds under 310/320 pressure')
+    check(box.store['df.g'] ~= nil, 'df.g ALWAYS succeeds under pressure')
+    check(box.used() <= 320 - scars_rt.MIN_SPARE_KV_SLOTS + 1, 'guaranteed spare headroom preserved')
+    assert_prefix_intact(box.store, 'bg.k.', 310)
+    check(
+        type(box.store['df.sc.b1']) == 'string' and box.store['df.sc.b1']:sub(1, 11) == 'DF_PRESS_1\n',
+        'paused multi-bucket publish writes plain ticket-signed df.sc.b1'
+    )
+    local drv = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_PRESS_1',
+        field = { region = 40, depth = 2, frame = 'standard', era = 1916, month = 83 },
+    }))
+    check(
+        drv.stats().load_mode == 'matched' and drv.stats().close_mode == 'replace',
+        'hottest scarred front packed into df.sc.b1 matched in replace mode'
+    )
+    check(
+        drv.on_begin() and drv.on_impact(0, 0, 8, false) and drv.on_close() == true,
+        'df.sc.end write succeeds'
+    )
+
+    -- Omitted oldest field (1:1) after headroom pause opens in delta mode: empty close preserves
+    -- prior scars, and new shelling merges additively onto prior scars without erasing anything.
+    box.api.KV_Del('df.sc.end')
+    local drv_omit_empty = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_PRESS_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 84 },
+    }))
+    check(
+        drv_omit_empty.stats().load_mode == 'fresh' and drv_omit_empty.stats().close_mode == 'delta',
+        'omitted 1:1 after headroom pause opens in delta mode'
+    )
+    check(drv_omit_empty.on_begin() and drv_omit_empty.on_close() == true, 'omitted 1:1 empty delta closes')
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
+    local after_omit_empty = standing.resume(env, box.api, state, true)
+    check(box.store['df.sc.end'] == nil, 'omitted 1:1 empty delta df.sc.end consumed')
+    local kept_omit = assert(scars.resolve_field(scars.open_book(after_omit_empty.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(kept_omit) == orig_1_1_cells,
+        'empty delta close for omitted 1:1 preserves all prior scars'
+    )
+
+    standing.arm(env, box.api, after_omit_empty)
+    local drv_omit_add = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = after_omit_empty.ticket,
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 85 },
+    }))
+    check(
+        drv_omit_add.stats().close_mode == 'delta'
+            and drv_omit_add.on_begin()
+            and drv_omit_add.on_impact(10000, 9600, 12, false)
+            and drv_omit_add.on_close() == true,
+        'omitted 1:1 new shelling closes in delta mode'
+    )
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 2 }, 'return')
+    local after_omit_add = standing.resume(env, box.api, after_omit_empty, true)
+    check(box.store['df.sc.end'] == nil, 'omitted 1:1 delta merge df.sc.end consumed')
+    local merged_omit = assert(scars.resolve_field(scars.open_book(after_omit_add.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(merged_omit) > orig_1_1_cells,
+        'new shelling on omitted 1:1 merges additively onto prior scars'
+    )
+    assert_cells_preserved(orig_1_1, merged_omit)
+end
+
+local function test_shared_kv_trailing_bucket_damaged_tag_and_replace()
+    local env, logs, set_return = make_standing_env({})
+    local saved_scars, _, orig_1_1_cells = build_80_scarred_fields(env)
+
+    local roomy = make_kv_mailbox(320, 16384)
+    local nb = scars_rt.standing_publish(env, roomy.api, 'DF_ROOMY_1', saved_scars)
+    check(nb >= 2 and nb <= scars_rt.MAX_KV_BUCKETS and roomy.used() == nb, '80 fields pack into 2..16 buckets')
+    check(roomy.store['df.sc.b1']:sub(1, 11) == 'DF_ROOMY_1\n', 'bucket header is plain ticket-signed')
+    local drv_old = assert(scars_rt.open(env, {
+        link = roomy.api,
+        ticket = 'DF_ROOMY_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 5 },
+    }))
+    check(
+        drv_old.stats().load_mode == 'matched' and drv_old.stats().close_mode == 'replace' and #logs >= 1,
+        'earliest front matched in replace mode in roomy KV'
+    )
+    -- Missing trailing bucket (df.sc.b2 dropped after valid df.sc.b1): 1:1 opens fresh/delta,
+    -- so empty close preserves 1:1 untouched without erasing prior cells.
+    roomy.api.KV_Del('df.sc.b2')
+    local drv_drop_b2 = assert(scars_rt.open(env, {
+        link = roomy.api,
+        ticket = 'DF_ROOMY_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 88 },
+    }))
+    check(
+        drv_drop_b2.stats().load_mode == 'fresh'
+            and drv_drop_b2.stats().close_mode == 'delta'
+            and drv_drop_b2.on_begin()
+            and drv_drop_b2.on_close() == true,
+        'missing trailing df.sc.b2 after valid df.sc.b1 closes 1:1 in delta mode'
+    )
+    local b2_state = { version = 3, ticket = 'DF_ROOMY_1', book = { visits = {} }, scars = saved_scars }
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 2 }, 'return')
+    local after_drop_b2 = standing.resume(env, roomy.api, b2_state, true)
+    local kept_b2 = assert(scars.resolve_field(scars.open_book(after_drop_b2.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(kept_b2) == orig_1_1_cells,
+        'empty delta close after missing trailing df.sc.b2 preserves all prior 1:1 scars'
+    )
+
+    -- Damaged field tag inside an otherwise valid bucket: 40:2 opens fresh/delta and preserves saved scars.
+    local orig_40_2 = assert(scars.resolve_field(scars.open_book(saved_scars, scarsData), 40, 2))
+    local orig_40_2_cells = count_grid_cells(orig_40_2)
+    roomy.api.KV_Set('df.sc.b1', (roomy.store['df.sc.b1']:gsub('SCAR1:40:2:', 'SCARX:40:2:', 1)))
+    local drv_bad_tag = assert(scars_rt.open(env, {
+        link = roomy.api,
+        ticket = 'DF_ROOMY_1',
+        field = { region = 40, depth = 2, frame = 'standard', era = 1916, month = 89 },
+    }))
+    check(
+        drv_bad_tag.stats().load_mode == 'fresh'
+            and drv_bad_tag.stats().close_mode == 'delta'
+            and drv_bad_tag.on_begin()
+            and drv_bad_tag.on_close() == true,
+        'damaged field tag inside valid df.sc.b1 falls back to delta mode'
+    )
+    set_return({ region = 40, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 2 }, 'return')
+    local after_bad_tag = standing.resume(env, roomy.api, b2_state, true)
+    local kept_40_2 = assert(scars.resolve_field(scars.open_book(after_bad_tag.scars, scarsData), 40, 2))
+    check(
+        count_grid_cells(kept_40_2) == orig_40_2_cells,
+        'empty delta close after damaged field tag preserves all prior 40:2 scars'
+    )
+
+    -- Legitimate empty :replace close on a positively matched field still clears stale scars cleanly.
+    local empty_1_1 = assert(scars.new_grid(1, 1, 'standard', scarsData, { era = 1916 }))
+    local empty_wire = assert(
+        scars_rt.encode_kv('DF_ROOMY_1', assert(scars.encode_grid(empty_1_1, scarsData)), scarsData, 'replace')
+    )
+    roomy.api.KV_Set('df.sc.end', empty_wire)
+    local roomy_state = { version = 3, ticket = 'DF_ROOMY_1', book = { visits = {} }, scars = saved_scars }
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 3 }, 'return')
+    local after_replace = standing.resume(env, roomy.api, roomy_state, true)
+    local cleared_1_1 = scars.resolve_field(scars.open_book(after_replace.scars, scarsData), 1, 1)
+    check(cleared_1_1 == nil, 'legitimate empty :replace close still clears 1:1 cleanly')
+end
+
+local function test_shared_kv_313_zero_bucket_pause()
+    local env, _, set_return = make_standing_env({})
+    local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
+
+    -- Extreme 313/320 pressure: scars yields 0 buckets (reclaiming any prior df.sc.b1) so df.in never fails,
+    -- works/HG stay 100% untouched, and omitted 1:1 preserves/merges scars via :delta on return.
+    local tight = make_kv_mailbox(320, 16384)
+    for i = 1, 312 do
+        assert(tight.api.KV_Set('bg.t.' .. tostring(i), 'v'))
+    end
+    assert(tight.api.KV_Set('df.sc.b1', 'stale'))
+    local t_state = { version = 3, ticket = 'DF_TIGHT_1', book = { visits = {} }, scars = saved_scars }
+    standing.arm(env, tight.api, t_state)
+    check(
+        tight.store['df.in'] == 'DF_TIGHT_1' and tight.store['df.sc.b1'] == nil,
+        'reclaims old bucket at 313/320'
+    )
+    assert_prefix_intact(tight.store, 'bg.t.', 312)
+    local drv_t0 = assert(scars_rt.open(env, {
+        link = tight.api,
+        ticket = 'DF_TIGHT_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 86 },
+    }))
+    check(
+        drv_t0.stats().load_mode == 'fresh'
+            and drv_t0.stats().close_mode == 'delta'
+            and drv_t0.on_begin()
+            and drv_t0.on_close() == true,
+        '313/320 zero-bucket pause closes omitted 1:1 in delta mode'
+    )
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 4 }, 'return')
+    local t_after0 = standing.resume(env, tight.api, t_state, true)
+    check(tight.store['df.sc.end'] == nil, '313/320 empty delta df.sc.end consumed')
+    local t_kept = assert(scars.resolve_field(scars.open_book(t_after0.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(t_kept) == orig_1_1_cells,
+        '313/320 zero-bucket empty close preserves all prior 1:1 scars'
+    )
+    standing.arm(env, tight.api, t_after0)
+    local drv_t1 = assert(scars_rt.open(env, {
+        link = tight.api,
+        ticket = t_after0.ticket,
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 87 },
+    }))
+    check(
+        drv_t1.on_begin() and drv_t1.on_impact(-10000, 9600, 12, false) and drv_t1.on_close() == true,
+        '313/320 zero-bucket new shelling closes in delta mode'
+    )
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 5 }, 'return')
+    local t_after1 = standing.resume(env, tight.api, t_after0, true)
+    check(tight.store['df.sc.end'] == nil, '313/320 delta merge df.sc.end consumed')
+    local t_merged = assert(scars.resolve_field(scars.open_book(t_after1.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(t_merged) > orig_1_1_cells,
+        '313/320 zero-bucket new shelling merges additively onto prior 1:1 scars'
+    )
+    assert_cells_preserved(orig_1_1, t_merged)
+end
+
+local function seed_saturated_aged_field(env, box, set_return)
+    local state = standing.resume(env, box.api, nil, false)
+    local g = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916, last_month = 20 }))
+    g = scars.record_battle(g, {
+        { x = 200, y = 200, weight = 12, in_wood = false },
+        { x = 1800, y = 200, weight = 3, in_wood = true },
+    }, {}, scarsData, { month = 20 })
+    g = scars.age_grid(g, 12, 'Spring', scarsData)
+    g.battles = 255
+    local open_k, wood_k
+    for k, cell in pairs(g.cells) do
+        if cell.wood > 0 then
+            wood_k = k
+        else
+            open_k = k
+        end
+    end
+    check(open_k ~= nil and wood_k ~= nil, 'seeded distinct open-ground and wooded cells')
+    check(g.cells[open_k].fresh == 0 and g.cells[wood_k].wood == 1, 'aged open fresh=0 and wood=1')
+    local seed_pkt = assert(scars.encode_grid(g, scarsData))
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv(state.ticket, seed_pkt, scarsData, 'replace')))
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 255 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+    local seeded = assert(scars.resolve_field(scars.open_book(state.scars, scarsData), 32, 1))
+    check(seeded.battles == 255, 'saturated battles=255 stored cleanly')
+    return state, open_k, wood_k
+end
+
+local function has_patch_material(plan, mtl)
+    for i = 1, #plan.patches do
+        if plan.patches[i].material == mtl then
+            return true
+        end
+    end
+    return false
+end
+
+local function test_merge_delta_saturation_fresh_and_wood()
+    local env, _, set_return = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local state, open_k, wood_k = seed_saturated_aged_field(env, box, set_return)
+
+    -- Omitted transport -> delta battle re-shells both cells on a battles == 255 field.
+    local drv_d = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = state.ticket,
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 35 },
+    }))
+    check(drv_d.stats().close_mode == 'delta', 'omitted bucket uses delta close mode')
+    check(
+        drv_d.on_begin()
+            and drv_d.on_impact(200, 200, 6, false)
+            and drv_d.on_impact(1800, 200, 3, true)
+            and drv_d.on_close() == true,
+        'delta battle records re-shelling and closes'
+    )
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 255 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+    check(box.store['df.sc.end'] == nil, 'delta closing packet consumed')
+    local merged = assert(scars.resolve_field(scars.open_book(state.scars, scarsData), 32, 1))
+    check(merged.battles == 255 and merged.last_month == 35, 'delta clamps battles=255 and advances month')
+    check(
+        merged.cells[open_k].fresh == 3 and merged.cells[open_k].quiet == 0 and merged.cells[open_k].scrub == 0,
+        're-shelled open cell resets to fresh=3, quiet=0, scrub=0'
+    )
+    check(
+        merged.cells[wood_k].wood == 2 and merged.cells[wood_k].fresh == 3 and merged.cells[wood_k].scrub == 0,
+        're-shelled wooded cell accumulates wood wear (1+1=2) and fresh=3'
+    )
+    local summer_plan = scars.plan_placements(merged, scarsData, { season = 'Summer', campaign_seed = 7 })
+    check(has_patch_material(summer_plan, scarsData.materials.belt), 're-shelled open cell selects fresh belt')
+
+    -- Matched (:replace) revisit on battles == 255 field also stays clamped and persists cleanly.
+    standing.arm(env, box.api, state)
+    local drv_m = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = state.ticket,
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 36 },
+    }))
+    check(
+        drv_m.stats().load_mode == 'matched'
+            and drv_m.stats().close_mode == 'replace'
+            and drv_m.on_begin()
+            and drv_m.on_impact(1800, 200, 3, true)
+            and drv_m.on_close() == true,
+        'matched saturated revisit closes cleanly'
+    )
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 255 }, 'return')
+    state = standing.resume(env, box.api, state, true)
+    local sat_after = assert(scars.resolve_field(scars.open_book(state.scars, scarsData), 32, 1))
+    check(sat_after.battles == 255 and sat_after.cells[wood_k].wood == 3, 'matched saturated visit persists')
+end
+
+local function test_stale_buckets_reclaimed_before_headroom_probe()
+    -- Pre-fill 308 works/HG keys + 8 stale df.sc.b1..b8 buckets (316/320 used, only 4 free).
+    -- Clearing stale df.sc.b* before probing frees 12 slots so publishing 3 buckets succeeds
+    -- with 9 >= 8 spare slots remaining.
+    local env = make_standing_env({})
+    local saved_scars = build_80_scarred_fields(env)
+    local probe_box = make_kv_mailbox(320, 16384)
+    local expected_buckets = scars_rt.standing_publish(env, probe_box.api, 'DF_STALE_1', saved_scars)
+    check(expected_buckets >= 2 and expected_buckets <= 3, '80 scarred fields pack into 2..3 buckets')
+
+    local box = make_kv_mailbox(320, 16384)
+    for i = 1, 308 do
+        assert(box.api.KV_Set('bg.s.' .. tostring(i), 'v'))
+    end
+    for i = 1, 8 do
+        assert(box.api.KV_Set('df.sc.b' .. tostring(i), 'OLD_TICKET\nstale'))
+    end
+    check(box.used() == 316, '308 background + 8 stale buckets = 316/320 occupied')
+
+    local written = scars_rt.standing_publish(env, box.api, 'DF_STALE_1', saved_scars)
+    check(
+        written == expected_buckets,
+        'reclaiming stale df.sc.b1..b8 first lets all new buckets publish cleanly'
+    )
+    for i = expected_buckets + 1, 8 do
+        check(box.store['df.sc.b' .. tostring(i)] == nil, 'stale trailing bucket deleted')
+    end
+    check(
+        box.used() == 308 + expected_buckets and 320 - box.used() >= scars_rt.MIN_SPARE_KV_SLOTS,
+        'spare >= 8'
+    )
+    assert_prefix_intact(box.store, 'bg.s.', 308)
+end
+
+local function publish_two_open_cells(env, box, ticket)
+    local g = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916, last_month = 5 }))
+    g = scars.record_battle(g, {
+        { x = 200, y = 200, weight = 12, in_wood = false },
+        { x = -6000, y = -6000, weight = 12, in_wood = false },
+    }, {}, scarsData, { month = 5 })
+    local book = scars.open_book(nil, scarsData)
+    assert(scars.apply_closing_record(book, 32, 1, g, 'sf-32-1', scarsData))
+    check(
+        scars_rt.standing_publish(env, box.api, ticket, scars.save_book(book, scarsData)) == 1,
+        'published 32:1'
+    )
+end
+
+local function test_season_and_forbidden_forwarding()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    publish_two_open_cells(env, box, 'DF_SF_1')
+
+    local rain_calls = install_hooks(box, nil)
+    local drv_rain = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_SF_1',
+        season = 'Rain',
+        campaign_seed = 11,
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    check(#rain_calls.patches >= 2 and #rain_calls.craters >= 2, 'rain delivers patches and craters')
+    for i = 1, #rain_calls.patches do
+        assert_decal_call(rain_calls.patches[i], 'rain_patch')
+        check(rain_calls.patches[i].material == scarsData.materials.mud, 'Rain season selects mud patches')
+    end
+    for i = 1, #rain_calls.craters do
+        assert_decal_call(rain_calls.craters[i], 'rain_crater')
+        check(rain_calls.craters[i].material == scarsData.materials.mud, 'Rain season selects mud craters')
+    end
+    check(drv_rain.on_close() == true and #rain_calls.ended == 1, 'active hook closes with Scars_End')
+
+    local forb_calls = install_hooks(box, nil)
+    local drv_forb = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_SF_1',
+        campaign_seed = 11,
+        forbidden = { { x = 200, y = 200, r = 2000 } },
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6, season = 'Winter' },
+    }))
+    check(#forb_calls.patches == 1 and #forb_calls.craters == 1, 'forbidden circle excludes covered cell only')
+    for _, list in ipairs({ forb_calls.patches, forb_calls.craters }) do
+        local item = list[1]
+        assert_decal_call(item, 'forb')
+        check(item.material == scarsData.materials.mud, 'field.season Winter fallback selects mud')
+        local dx, dy = item.x - 200, item.y - 200
+        check(dx * dx + dy * dy > 2000 * 2000, 'all surviving placements lie outside forbidden circle')
+    end
+    check(drv_forb.on_close() == true, 'forbidden driver closes cleanly')
+end
+
+local function test_declined_hooks_and_invalid_field()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    publish_two_open_cells(env, box, 'DF_SF_2')
+
+    local dec_calls = install_hooks(box, 'decline')
+    local drv_dec = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_SF_2',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    check(drv_dec.stats().hook_active == false, 'declined Scars_Begin marks hook_active=false')
+    check(drv_dec.on_begin() and drv_dec.on_close() == true, 'declined driver closes record-only')
+    check(
+        #dec_calls.begin == 1
+            and #dec_calls.patches == 0
+            and #dec_calls.craters == 0
+            and #dec_calls.woods == 0
+            and #dec_calls.ended == 0,
+        'declined Scars_Begin never calls apply hooks or Scars_End'
+    )
+
+    local bad_cases = {
+        { field = { region = 0, depth = 1, frame = 'standard' }, err = 'bad_region' },
+        { field = { region = 1000, depth = 1, frame = 'standard' }, err = 'bad_region' },
+        { field = { region = 'bad', depth = 1, frame = 'standard' }, err = 'bad_region' },
+        { field = { region = 32, depth = -1, frame = 'standard' }, err = 'bad_depth' },
+        { field = { region = 32, depth = 10, frame = 'standard' }, err = 'bad_depth' },
+    }
+    for i = 1, #bad_cases do
+        local c = bad_cases[i]
+        local drv_bad, err_bad = scars_rt.open(env, { link = box.api, ticket = 'DF_SF_2', field = c.field })
+        check(drv_bad == nil and err_bad == c.err, 'invalid region/depth returns nil, ' .. c.err)
+    end
+end
+
+test_coexistence_with_full_16384b_works_and_hg()
+test_fault_isolation_and_refusals()
+test_shift_age_and_year_transitions()
+test_old_save_without_scars_field()
+test_shared_kv_paused_bucket_and_delta_merge()
+test_shared_kv_trailing_bucket_damaged_tag_and_replace()
+test_shared_kv_313_zero_bucket_pause()
+test_merge_delta_saturation_fresh_and_wood()
+test_stale_buckets_reclaimed_before_headroom_probe()
+test_season_and_forbidden_forwarding()
+test_declined_hooks_and_invalid_field()
+print('test_scars_runtime: PASS')

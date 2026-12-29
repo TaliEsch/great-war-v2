@@ -1,4 +1,4 @@
-# V2 plan · 28 December 2026
+# V2 plan · 29 December 2026
 
 > **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. The Coordinator clears kits. The lead assigns cores and gives the start order. Only testers launch games. No native switch retries, manual installation or publication.
 
@@ -83,7 +83,7 @@ Try five changes separately before including any in a player build:
 2. [Winter fog](docs/tests/winter-fog.md) drew 11 markers in P245a. No clicked region showed Heavy Fog. On an ordinary winter turn, use a full map refresh to find the tooltip. Check balloon restrictions only in an eligible battle. No repeat.
 3. In [P246a](docs/tests/trench-shock.md#p246a--ridgeline-28-december) one British Raider company dealt 4.4 points of direct morale damage. The Bavarians dealt none back. Keep the trial separate from any decision on balance.
 4. [P248a](docs/tests/rain-showers.md#p248a--river-and-fields-29-december) showed rain over the barn. Reviewers disagreed on the dry spell. Keep the trial private: the game did not name the active weather pattern. No repeat.
-5. Give Indian guns Indian crews. Use an Indian-only roster. Check the men at light and heavy guns separately, including how they move and reload.
+5. [P249a](docs/tests/indian-crews.md) gave an Indian corps both Indian gun types. Check the men and the reload at close range before judging the models. Keep the guns out of campaign.
 
 **Optional DirectX 12 graphics.** Natural light and sharp ground first, contact shadows second, then the shared base for new FSR and DLSS. Leave DirectX 11 and the stock look untouched. No film look or new textures.
 

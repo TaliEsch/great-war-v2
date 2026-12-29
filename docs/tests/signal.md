@@ -24,3 +24,5 @@ The protected sector list was empty when the player surrendered. The closing cen
 ## Evidence boundary
 
 The integrated 0.30 archive was built from `a03498da` (ZIP SHA-256 `0e80cba27c8185e9610736d493f940e2f571448ae67cca4d499666462adb722d`). One normal activation restart. Tester1 made all six Soldier start inputs by hand and did not attempt replay. A later audit found 47 of 56 reference pictures missing, including the manager and Soldier start references. Those routes would have refused before input. This visit neither tests replay nor warrants another battle. No second May, protected-sector drill, update test, promotion or release. The runner recorded all twelve engine files and the activation marker. [P247a](../rules/run-game-test.md) stopped before launch and supplies no gameplay evidence.
+
+The loader checks disagree. Gemini matched `client-step4-704.log` and `step4-712.log` by hand to build 17044257 and `a03498da` and passed the paired read. The later `dll-regrade` check at 02:41 UTC failed with `MALFORMED_LOADER_LOG`. Keep both verdicts. The manual read does not make the automatic check pass, and that check does not grade the orders or rifle hits.
