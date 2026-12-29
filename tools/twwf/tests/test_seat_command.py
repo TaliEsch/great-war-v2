@@ -72,6 +72,22 @@ class Commands(unittest.TestCase):
             with patch.object(seat.sys, "argv", ["seat.py", "issue"]), self.assertRaises(BlockingIOError):
                 seat.main()
 
+    def test_issue_checks_actual_niceness_before_transition(self):
+        issue = Mock(return_value=True)
+        with (
+            patch.object(seat.os, "setpriority") as lower,
+            patch.object(seat.os, "getpriority", return_value=18) as actual,
+            patch.dict(seat.T, Ticket=Mock(return_value=self.job)),
+            patch.dict(seat.ORDER, issue=issue),
+        ):
+            with self.assertRaises(ValueError):
+                self.call("issue", "2", "P412c", "a" * 64)
+            issue.assert_not_called()
+            actual.return_value = 19
+            self.assertTrue(self.call("issue", "2", "P412c", "a" * 64))
+            lower.assert_called_with(seat.os.PRIO_PROCESS, 0, 19)
+            issue.assert_called_once()
+
     def test_admission_rechecks_memory_temperature_and_disk(self):
         reading = Mock()
         reading.read_text.return_value = "64000"

@@ -14,6 +14,13 @@ C, Q, T = PEER["C"], PEER["Q"], PEER["T"]
 W, ORDER = C["WINDOW"], C["ORDER"]
 require = Q["require"]
 MILLIDEGREES, AVAILABLE_KIB, MIN_BYTES = 85000, 9 * 1024**2, 150 * 1024**3
+CONTROL_NICE = 19
+
+
+def control_priority():
+    # The exclusive transition must never be nested inside a CPU job's shared lease.
+    os.setpriority(os.PRIO_PROCESS, 0, CONTROL_NICE)
+    require(os.getpriority(os.PRIO_PROCESS, 0) == CONTROL_NICE)
 
 
 def capacity(root):
@@ -62,6 +69,7 @@ def inactive(home, root, folder, request, key):
     (clearance,) = key
     job = T["Ticket"](root, folder, seat, run, clearance)
     if command == "issue":
+        control_priority()
         return ORDER["issue"](home, job, check)
     require(command == "ready")
     with job.schedule.gate():

@@ -60,6 +60,7 @@ def issue(home, job, check):
         job.schedule.gate(),
         Q["locked"](setup / f"tester{job.seat}.refresh.lock"),
     ):
+        require(not Q["present"](job.schedule.folder / "hold"))
         posts = B["Posts"](job.root)
         require(not B["entries"](posts.active, job.run))
         job.check(time.time())
@@ -97,6 +98,7 @@ def spend(job, args, check):
         job.confirm(origin["operator"](job.seat))
         require(Q["read"](job.orders / ("active-" + job.seat)) == Q["encode"](job.ticket))
         require(check(job) == Q["read"](job.path / "peer"))
+        require(not Q["present"](job.schedule.folder / "hold"))
         order = Q["read"](job.path / "issued")
         board = B["Posts"](job.root)
         expected = header(job, order)

@@ -109,6 +109,20 @@ class DirectDispatch(unittest.TestCase):
         self.assertFalse(Q["present"](self.job.path / "issued"))
         self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](self.job.ticket))
 
+    def test_maintenance_blocks_issue_and_spend_without_blocking_drain(self):
+        hold = self.folder / "hold"
+        hold.symlink_to("missing")
+        with self.assertRaises(ValueError):
+            o.issue(self.home, self.job, self.check)
+        self.assertNotIn(b"GO", self.board.read_bytes())
+        hold.unlink()
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        self.start(self.job)
+        hold.touch()
+        with self.assertRaises(ValueError):
+            o.spend(self.job, self.job.arguments, self.check)
+        self.assertFalse(Q["present"](self.job.path / "spent"))
+
     def test_uncertain_publication_irrevocable(self):
         with patch.object(o.B["Posts"], "append", side_effect=OSError), self.assertRaises(OSError):
             o.issue(self.home, self.job, self.check)
