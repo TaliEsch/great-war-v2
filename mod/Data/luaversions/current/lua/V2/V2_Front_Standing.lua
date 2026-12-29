@@ -60,8 +60,7 @@ end
 -- A known empty or unbuildable archive must not suppress the stock field.
 -- This preflight never replaces the live placement and relief decisions.
 local function possible(env, session, region, depth)
-    local here = session.visit(region, depth)
-    local from = here or session.visit(region, depth - 1)
+    local from = env.ground.source(env, session, region, depth)
     if not from then
         return false
     end
