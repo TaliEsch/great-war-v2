@@ -65,7 +65,7 @@ function Load_User_UI_File(file_name, ...)
         elseif file_name == 'Strategic_UI' then
             local ui = get_star_recovery_ui()
             if ui and type(ui.attach) == 'function' then
-                pcall(ui.attach, (...), { lazy = Lazy })
+                pcall(ui.attach, (...), { lazy = Lazy, trace = print })
             end
         end
     else

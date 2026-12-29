@@ -10,12 +10,23 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field info_ref any
 ---@field info_scene any
 ---@field stars_anchor any
+---@field stars_signal_bound boolean
+---@field badge_signals_bound table<string, boolean>
 ---@field label any
+---@field last_rect table?
 ---@field selected_region integer?
 ---@field last_req_round integer?
+---@field attach_req_round integer?
+---@field select_retry_round integer?
+---@field trace_count integer
+---@field last_trace string?
+---@field trace_seen table<string, boolean>
 ---@field closed boolean
 
 local M = {}
+
+local MAX_TRACES = 24
+local RECT_EPS = 0.0005
 
 local OBSTACLE_NAMES = {
     'TerritoryTitle_Text',
@@ -43,6 +54,11 @@ local ANCHOR_NAMES = {
     'Stars_Group',
 }
 
+local DYNAMIC_BADGE_NAMES = {
+    'CutOff_Quad',
+    'Disunity_Quad',
+}
+
 ---@type StarRecoveryUIState?
 local active_state = nil
 ---@type StarRecoverySnapshot?
@@ -50,6 +66,40 @@ local cached_snapshot = nil
 local net_handler_registered = false
 local region_signal_registered = false
 local cached_net_api = nil
+
+-- The setup script owns the optional diagnostic sink. Never require a UI console.
+---@type (fun(line: string))?
+local trace_sink = nil
+local attach_failures = {}
+
+---@param line string
+local function emit_trace(line)
+    if trace_sink then
+        pcall(trace_sink, line)
+    end
+end
+
+---@param state StarRecoveryUIState?
+---@param code string
+---@param detail string?
+local function trace_reason(state, code, detail)
+    local prefix = '[V2_StarRecoveryUI] ' .. code
+    local line = detail and (prefix .. ' ' .. detail) or prefix
+    if not state then
+        if not attach_failures[line] then
+            attach_failures[line] = true
+            emit_trace(line)
+        end
+        return
+    end
+    if state.trace_count >= MAX_TRACES or state.last_trace == line or state.trace_seen[line] then
+        return
+    end
+    state.trace_count = state.trace_count + 1
+    state.last_trace = line
+    state.trace_seen[line] = true
+    emit_trace(line)
+end
 
 ---@param obj any
 ---@param name string
@@ -99,6 +149,42 @@ local function is_widget_hidden(widget)
     return (not ok) or (hidden == true)
 end
 
+---@param r any
+---@return table?
+local function valid_live_rect(r)
+    return StarRecovery.valid_rect(r) and r or nil
+end
+
+---@param widget any
+---@return table?
+local function get_live_world_rect(widget)
+    if not widget then
+        return nil
+    end
+    if type(widget.Get_World_Bounds) == 'function' then
+        local ok, wb = pcall(widget.Get_World_Bounds, widget)
+        return ok and valid_live_rect(wb) or nil
+    end
+    if type(widget.Get_Bounds) == 'function' then
+        local ok, b = pcall(widget.Get_Bounds, widget)
+        return ok and valid_live_rect(b) or nil
+    end
+    return nil
+end
+
+---@param a table?
+---@param b table?
+---@return boolean
+local function rects_close(a, b)
+    if not (a and b) then
+        return false
+    end
+    return math.abs(a.x - b.x) <= RECT_EPS
+        and math.abs(a.y - b.y) <= RECT_EPS
+        and math.abs(a.width - b.width) <= RECT_EPS
+        and math.abs(a.height - b.height) <= RECT_EPS
+end
+
 ---@return table?
 local function resolve_game_api()
     if type(PGGame) == 'table' then
@@ -137,91 +223,351 @@ local function localize_month(key, fallback)
     return fallback
 end
 
----@param state StarRecoveryUIState
+---@param state StarRecoveryUIState?
 local function hide_label(state)
     if state and state.label and type(state.label.Set_Hidden) == 'function' then
         pcall(state.label.Set_Hidden, state.label, true)
     end
 end
 
----@param state StarRecoveryUIState
----@param cur_round integer
-local function maybe_request_sync(state, cur_round)
-    if state.last_req_round == cur_round then
+---@param node any
+local function inert_hide_widget(node)
+    if not node then
         return
     end
-    local api = resolve_game_api()
-    if api and type(api.Server_Send_Network_Message) == 'function' then
-        state.last_req_round = cur_round
-        pcall(api.Server_Send_Network_Message, StarRecovery.MSG_REQ, '')
+    if type(node.Set_Hidden) == 'function' then
+        pcall(node.Set_Hidden, node, true)
+    end
+    if type(node.Enable_Mouse_Collision) == 'function' then
+        pcall(node.Enable_Mouse_Collision, node, false)
+    end
+    if type(node.Set_Is_Event_Source) == 'function' then
+        pcall(node.Set_Is_Event_Source, node, false)
+    end
+    if type(node.Set_Is_Automated) == 'function' then
+        pcall(node.Set_Is_Automated, node, false)
     end
 end
 
 ---@param state StarRecoveryUIState
+---@param cur_round integer
+---@param source string
+local function send_sync_request(state, cur_round, source)
+    local api = resolve_game_api()
+    if not (api and type(api.Server_Send_Network_Message) == 'function') then
+        trace_reason(state, 'sync_defer', 'no_send_api')
+        return
+    end
+    local ok_send, res = pcall(api.Server_Send_Network_Message, StarRecovery.MSG_REQ, '')
+    if not ok_send or res == false then
+        trace_reason(state, 'sync_defer', 'send_failed round=' .. tostring(cur_round))
+        return
+    end
+    state.last_req_round = cur_round
+    if source == 'attach' then
+        state.attach_req_round = cur_round
+    elseif source == 'select_retry' then
+        state.select_retry_round = cur_round
+    end
+    trace_reason(state, 'sync_req', 'round=' .. tostring(cur_round) .. ' src=' .. source)
+end
+
+---@param state StarRecoveryUIState
+---@param cur_round integer
+---@param source string
+local function maybe_request_sync(state, cur_round, source)
+    if state.last_req_round ~= cur_round then
+        send_sync_request(state, cur_round, source)
+        return
+    end
+    if source == 'select' and state.attach_req_round == cur_round and state.select_retry_round ~= cur_round then
+        send_sync_request(state, cur_round, 'select_retry')
+    end
+end
+
+---@param state StarRecoveryUIState
+---@param source string
 ---@return StarRecoverySnapshot?
-local function resolve_fresh_snapshot(state)
+local function resolve_fresh_snapshot(state, source)
     local cur_round = live_campaign_round()
     if not cur_round then
+        trace_reason(state, 'sync_defer', 'no_round')
         return nil
     end
     local snap = cached_snapshot
     if snap and not snap.cleared and snap.round == cur_round then
         return snap
     end
-    if not (snap and snap.cleared and snap.round == cur_round) then
-        maybe_request_sync(state, cur_round)
+    if snap and snap.cleared and snap.round == cur_round then
+        trace_reason(state, 'hide', 'dirty_cleared round=' .. tostring(cur_round))
+        return nil
+    end
+    -- A local relay can reply before the request returns. Don't hide that
+    -- reply with the stale snapshot captured before the request.
+    if source ~= 'network' then
+        maybe_request_sync(state, cur_round, source)
+        snap = cached_snapshot
+        if snap and not snap.cleared and snap.round == cur_round then
+            return snap
+        end
+    end
+    if snap then
+        trace_reason(
+            state,
+            'hide',
+            'stale_snapshot snap_round=' .. tostring(snap.round) .. ' cur_round=' .. tostring(cur_round)
+        )
+    else
+        trace_reason(state, 'hide', 'no_snapshot round=' .. tostring(cur_round))
     end
     return nil
 end
 
+---@param info_scene any
+---@return table[]
+local function collect_obstacle_rects(info_scene)
+    local obstacles = {}
+    for i = 1, #OBSTACLE_NAMES do
+        local comp = get_child(info_scene, OBSTACLE_NAMES[i])
+        if comp then
+            local wb = get_live_world_rect(comp)
+            if wb then
+                obstacles[#obstacles + 1] = wb
+            end
+        end
+    end
+    return obstacles
+end
+
+---@param info_scene any
+---@param info_wb table
+---@param stars_wb table
+---@return table?
+local function pick_live_local_rect(info_scene, info_wb, stars_wb)
+    local chosen = StarRecovery.choose_label_rect(info_wb, stars_wb, collect_obstacle_rects(info_scene))
+    return chosen and UiCommon.to_parent_local(chosen, info_wb) or nil
+end
+
+---@param state StarRecoveryUIState
+---@return boolean
+local function find_or_clone_label(state)
+    if state.label then
+        return true
+    end
+    local existing = get_child(state.info_scene, 'V2StarRecovery_Text')
+    if existing ~= nil then
+        inert_hide_widget(existing)
+        state.label = existing
+        return true
+    end
+    local tpl = first_child(state.info_scene, TEMPLATE_NAMES)
+    if not tpl then
+        trace_reason(state, 'layout_fail', 'no_template')
+        return false
+    end
+    local ok_spawn, label = pcall(function()
+        local node = UiCommon.clone_leaf(tpl, state.info_scene, 'V2StarRecovery_Text', nil)
+        if not node then
+            error('clone_failed')
+        end
+        inert_hide_widget(node)
+        return node
+    end)
+    if not ok_spawn or not label then
+        trace_reason(state, 'layout_fail', 'clone_failed')
+        return false
+    end
+    state.label = label
+    trace_reason(state, 'label', 'cloned')
+    return true
+end
+
+---@param state StarRecoveryUIState
+---@return boolean
+local function ensure_label_ready(state)
+    local info_wb = get_live_world_rect(state.info_scene)
+    local stars_wb = get_live_world_rect(state.stars_anchor)
+    if not (info_wb and stars_wb) then
+        trace_reason(state, 'layout_defer', 'zero_bounds')
+        return false
+    end
+    local local_r = pick_live_local_rect(state.info_scene, info_wb, stars_wb)
+    if not local_r then
+        trace_reason(state, 'layout_fail', 'no_fit')
+        return false
+    end
+    if not find_or_clone_label(state) then
+        return false
+    end
+    if rects_close(state.last_rect, local_r) then
+        return true
+    end
+    -- If a badge displaces the label, a failed move must not reveal text in the old slot.
+    state.last_rect = nil
+    local ok, result = pcall(function()
+        return state.label:Set_Bounds(local_r.x, local_r.y, local_r.width, local_r.height)
+    end)
+    if not ok or result == false then
+        trace_reason(state, 'layout_defer', 'bounds_rejected')
+        return false
+    end
+    state.last_rect = local_r
+    trace_reason(state, 'layout_ok', 'placed')
+    return true
+end
+
 ---@param state StarRecoveryUIState
 ---@param info StarRecoveryDisplay
-local function apply_display_text(state, info)
-    if
-        not (
-            info.show
-            and info.text_id
-            and info.month
-            and info.year
-            and state.label
-            and type(state.label.Set_Formatted_Text) == 'function'
-        )
-    then
+---@param snap StarRecoverySnapshot
+---@param row StarRecoveryRegion
+local function apply_display_text(state, info, snap, row)
+    local month = info.month
+    if not (state.label and info.text_id and month and info.year) then
         hide_label(state)
         return
     end
-    local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[info.month] or '')
-    local ok_set = pcall(function()
-        state.label:Set_Formatted_Text(info.text_id, month_str, tostring(info.year))
-        state.label:Set_Hidden(false)
-    end)
-    if not ok_set then
+    if type(state.label.Set_Formatted_Text) ~= 'function' then
         hide_label(state)
+        trace_reason(state, 'hide', 'missing_set_formatted_text')
+        return
+    end
+    local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
+    local ok_set, shown = pcall(function()
+        if state.label:Set_Formatted_Text(info.text_id, month_str, tostring(info.year)) == false then
+            return false
+        end
+        return state.label:Set_Hidden(false) ~= false
+    end)
+    if not ok_set or not shown then
+        hide_label(state)
+        trace_reason(state, 'hide', 'set_formatted_text_error')
+        return
+    end
+    -- Keep the selected source and result together in the existing bounded trace.
+    -- No unselected rows, unsuccessful displays or guesses from the campaign calendar.
+    trace_reason(
+        state,
+        'show',
+        string.format(
+            'round=%d region=%d date=%d/%d from=%d/%d stars=%d/%d attacked=%s surrounded=%s',
+            snap.round,
+            row.region_id,
+            month,
+            info.year,
+            snap.month,
+            snap.year,
+            row.cur_stars,
+            row.max_stars,
+            tostring(row.attacked),
+            tostring(row.surrounded)
+        )
+    )
+end
+
+---@type fun(state: StarRecoveryUIState?, source?: string)
+local refresh_display
+
+---@param state StarRecoveryUIState
+local function bind_stars_anchor_signal(state)
+    if state.stars_signal_bound or not state.stars_anchor then
+        return
+    end
+    state.stars_signal_bound = true
+    UiCommon.bind_signal('Component_Unhidden', state.stars_anchor, function()
+        if active_state == state and UiCommon.is_scene_alive(state) then
+            refresh_display(state, 'unhidden')
+        end
+    end)
+end
+
+---@param state StarRecoveryUIState
+local function bind_dynamic_badge_signals(state)
+    for i = 1, #DYNAMIC_BADGE_NAMES do
+        local name = DYNAMIC_BADGE_NAMES[i]
+        if not state.badge_signals_bound[name] then
+            local badge = get_child(state.info_scene, name)
+            if badge then
+                state.badge_signals_bound[name] = true
+                UiCommon.bind_signal('Component_Unhidden', badge, function()
+                    if active_state == state and UiCommon.is_scene_alive(state) then
+                        refresh_display(state, 'badge_unhidden')
+                    end
+                end)
+            end
+        end
     end
 end
 
+---@param state StarRecoveryUIState
+---@return boolean
+local function resolve_visible_anchor(state)
+    if not state.stars_anchor then
+        state.stars_anchor = first_child(state.info_scene, ANCHOR_NAMES)
+        bind_stars_anchor_signal(state)
+    end
+    if not state.stars_anchor then
+        trace_reason(state, 'layout_defer', 'no_anchor')
+        return false
+    end
+    if is_widget_hidden(state.stars_anchor) then
+        trace_reason(state, 'hide', 'stars_hidden')
+        return false
+    end
+    return true
+end
+
 ---@param state StarRecoveryUIState?
-local function refresh_display(state)
+---@param source string?
+refresh_display = function(state, source)
     if not state or not UiCommon.is_scene_alive(state) then
         return
     end
-    -- Respect stock panel & star-strip visibility strictly (show zero hidden intel).
-    if
-        state.selected_region == nil
-        or is_widget_hidden(state.info_ref)
-        or is_widget_hidden(state.info_scene)
-        or is_widget_hidden(state.stars_anchor)
-    then
+    if state.selected_region == nil then
         hide_label(state)
         return
     end
-    local snap = resolve_fresh_snapshot(state)
+    local snap = resolve_fresh_snapshot(state, source or 'refresh')
+    -- Respect stock panel & star-strip visibility strictly (show zero hidden intel).
+    if is_widget_hidden(state.info_ref) or is_widget_hidden(state.info_scene) then
+        hide_label(state)
+        trace_reason(state, 'hide', 'panel_hidden')
+        return
+    end
+    if not resolve_visible_anchor(state) then
+        hide_label(state)
+        return
+    end
+    bind_dynamic_badge_signals(state)
     if not snap then
         hide_label(state)
         return
     end
-    local info = StarRecovery.compute_next_star(snap.regions[state.selected_region], snap.year, snap.month)
-    apply_display_text(state, info)
+    local row = snap.regions[state.selected_region]
+    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
+    if not (row and info.show and info.text_id and info.month and info.year) then
+        hide_label(state)
+        trace_reason(
+            state,
+            'hide',
+            'no_forecast round=' .. tostring(snap.round) .. ' region=' .. tostring(state.selected_region)
+        )
+        return
+    end
+    if not ensure_label_ready(state) then
+        hide_label(state)
+        return
+    end
+    apply_display_text(state, info, snap, row)
+end
+
+---@param regions table<integer, StarRecoveryRegion>
+---@return integer
+local function count_regions(regions)
+    local n = 0
+    for _ in pairs(regions) do
+        n = n + 1
+    end
+    return n
 end
 
 ---@param msg any
@@ -231,16 +577,26 @@ local function on_network_message(msg, param)
         return
     end
     local decoded = StarRecovery.decode_snapshot(param)
-    if not decoded then
+    if not decoded or decoded.cleared ~= (msg == StarRecovery.MSG_CLEAR) then
         cached_snapshot = nil
         if active_state then
             hide_label(active_state)
+            trace_reason(active_state, 'snapshot_drop', 'decode_fail')
         end
         return
     end
     cached_snapshot = decoded
     if active_state then
-        refresh_display(active_state)
+        if decoded.cleared then
+            trace_reason(active_state, 'snapshot_rx', 'round=' .. tostring(decoded.round) .. ' clear=true')
+        else
+            trace_reason(
+                active_state,
+                'snapshot_rx',
+                'round=' .. tostring(decoded.round) .. ' rows=' .. tostring(count_regions(decoded.regions))
+            )
+        end
+        refresh_display(active_state, 'network')
     end
 end
 
@@ -265,7 +621,7 @@ local function on_region_selected(data)
     local ok_t, type_name = pcall(api.Get_Object_Type_Name, obj)
     local rid = ok_t and StarRecovery.parse_region_type_id(type_name) or nil
     state.selected_region = rid
-    refresh_display(state)
+    refresh_display(state, 'select')
 end
 
 ---@param lazy_api table?
@@ -285,84 +641,20 @@ function M.init_client(lazy_api)
     end
 end
 
----@param info_scene any
----@return table[]
-local function collect_obstacle_rects(info_scene)
-    local obstacles = {}
-    for i = 1, #OBSTACLE_NAMES do
-        local comp = get_child(info_scene, OBSTACLE_NAMES[i])
-        if comp then
-            local wb = UiCommon.get_world_rect(comp)
-            if wb then
-                obstacles[#obstacles + 1] = wb
-            end
-        end
-    end
-    return obstacles
-end
-
----@param node any
-local function inert_hide_widget(node)
-    if not node then
-        return
-    end
-    if type(node.Set_Hidden) == 'function' then
-        pcall(node.Set_Hidden, node, true)
-    end
-    if type(node.Enable_Mouse_Collision) == 'function' then
-        pcall(node.Enable_Mouse_Collision, node, false)
-    end
-    if type(node.Set_Is_Event_Source) == 'function' then
-        pcall(node.Set_Is_Event_Source, node, false)
-    end
-    if type(node.Set_Is_Automated) == 'function' then
-        pcall(node.Set_Is_Automated, node, false)
-    end
-end
-
----@param info_scene any
----@return any?, any?
-local function spawn_hidden_label(info_scene)
-    local tpl = first_child(info_scene, TEMPLATE_NAMES)
-    local stars_anchor = first_child(info_scene, ANCHOR_NAMES)
-    if not (tpl and stars_anchor) then
-        return nil, nil
-    end
-    local info_wb = UiCommon.get_world_rect(info_scene)
-    local stars_wb = UiCommon.get_world_rect(stars_anchor)
-    local chosen_wb = StarRecovery.choose_label_rect(info_wb, stars_wb, collect_obstacle_rects(info_scene))
-    local local_r = chosen_wb and UiCommon.to_parent_local(chosen_wb, info_wb) or nil
-    if not local_r then
-        return nil, nil
-    end
-    local ok_spawn, label = pcall(function()
-        local node = UiCommon.clone_leaf(tpl, info_scene, 'V2StarRecovery_Text', local_r)
-        if not node then
-            error('clone_failed')
-        end
-        inert_hide_widget(node)
-        return node
-    end)
-    if not ok_spawn or not label then
-        return nil, nil
-    end
-    return label, stars_anchor
-end
-
 ---@return boolean
 local function ensure_region_signal_bound()
     if region_signal_registered then
         return true
     end
     local api = resolve_game_api()
-    local ok_sig = api
-        and type(api.Register_Global_Signal) == 'function'
-        and pcall(api.Register_Global_Signal, 'StrategicRegionSelected', on_region_selected)
-    if ok_sig then
-        region_signal_registered = true
-        return true
+    if not api or type(api.Register_Global_Signal) ~= 'function' then
+        return false
     end
-    return false
+    -- GameSignals returns a registration reference (also when queued) or nil on refusal.
+    -- Don't latch an early failed bind and lose every selection after the next attach.
+    local ok, ref = pcall(api.Register_Global_Signal, 'StrategicRegionSelected', on_region_selected)
+    region_signal_registered = ok and not not ref
+    return region_signal_registered
 end
 
 ---@param info_ref any
@@ -385,43 +677,44 @@ end
 local function bind_unhidden_signals(state)
     local function on_unhidden()
         if active_state == state and UiCommon.is_scene_alive(state) then
-            refresh_display(state)
+            refresh_display(state, 'unhidden')
         end
     end
     UiCommon.bind_signal('Component_Unhidden', state.info_ref, on_unhidden)
     if state.info_scene ~= state.info_ref then
         UiCommon.bind_signal('Component_Unhidden', state.info_scene, on_unhidden)
     end
-    UiCommon.bind_signal('Component_Unhidden', state.stars_anchor, on_unhidden)
+    bind_stars_anchor_signal(state)
+    bind_dynamic_badge_signals(state)
 end
 
 ---@param scene any
----@param opts? { lazy?: table }
+---@param opts? { lazy?: table, trace?: fun(line: string) }
 ---@return boolean
 function M.attach(scene, opts)
+    trace_sink = type(opts) == 'table' and type(opts.trace) == 'function' and opts.trace or nil
     if not scene then
+        trace_reason(nil, 'attach_fail', 'no_scene')
         return false
     end
     M.init_client(type(opts) == 'table' and opts.lazy or nil)
     local info_ref = get_child(scene, 'RegionInfopanel_Scene')
+    if not info_ref then
+        trace_reason(nil, 'attach_fail', 'no_info_ref')
+        return false
+    end
     local info_scene = unwrap_info_scene(info_ref)
     if not info_scene then
+        trace_reason(nil, 'attach_fail', 'no_info_scene')
         return false
     end
-    -- Refuse duplicate clone on repeat attach to the same live scene.
-    if get_child(info_scene, 'V2StarRecovery_Text') ~= nil then
-        if active_state and active_state.scene == scene and UiCommon.is_scene_alive(active_state) then
-            refresh_display(active_state)
-            return true
-        end
-        return false
-    end
-    local label, stars_anchor = spawn_hidden_label(info_scene)
-    if not label then
-        return false
+    -- Repeat attach to the same live scene is idempotent (no duplicate clone).
+    if active_state and active_state.scene == scene and UiCommon.is_scene_alive(active_state) then
+        refresh_display(active_state, 'attach')
+        return true
     end
     if not ensure_region_signal_bound() then
-        inert_hide_widget(label)
+        trace_reason(nil, 'attach_fail', 'no_region_signal')
         return false
     end
     -- Invalidate any prior session/campaign snapshot before binding the new Strategic_UI scene.
@@ -430,16 +723,31 @@ function M.attach(scene, opts)
         scene = scene,
         info_ref = info_ref,
         info_scene = info_scene,
-        stars_anchor = stars_anchor,
-        label = label,
+        stars_anchor = first_child(info_scene, ANCHOR_NAMES),
+        stars_signal_bound = false,
+        badge_signals_bound = {},
+        label = nil,
+        last_rect = nil,
         selected_region = nil,
         last_req_round = nil,
+        attach_req_round = nil,
+        select_retry_round = nil,
+        trace_count = 0,
+        last_trace = nil,
+        trace_seen = {},
         closed = false,
     }
     bind_unhidden_signals(active_state)
     local cur_round = live_campaign_round()
+    trace_reason(
+        active_state,
+        'attach_ok',
+        'hidden=' .. tostring(is_widget_hidden(info_ref)) .. ' round=' .. tostring(cur_round or 0)
+    )
     if cur_round then
-        maybe_request_sync(active_state, cur_round)
+        maybe_request_sync(active_state, cur_round, 'attach')
+    else
+        trace_reason(active_state, 'sync_defer', 'no_round')
     end
     return true
 end
@@ -455,6 +763,8 @@ function M.get_cached_snapshot()
 end
 
 function M._reset_for_test()
+    trace_sink = nil
+    attach_failures = {}
     active_state = nil
     cached_snapshot = nil
     net_handler_registered = false
