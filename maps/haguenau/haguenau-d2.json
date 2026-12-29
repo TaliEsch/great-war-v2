@@ -1,0 +1,473 @@
+{
+  "schema_version": "1.1",
+  "map_id": "haguenau-d2",
+  "leaf": "V2_HAGUENAU_D2_ETTENDORF_1916",
+  "region": {
+    "slug": "haguenau",
+    "name": "Haguenau",
+    "region_id": 122,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 60.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "Beyond Ettendorf",
+  "previous_map": "haguenau-d1",
+  "battle_summary": "From the stream crossings the road climbs past two small woods. The open ridge beyond overlooks both the railway and the far road to Ringeldorf.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [1034060.272, 6864618.191]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -10780],
+      "reason": "The position on the old approach to the railway valley.",
+      "elevation_m": 195.33
+    },
+    "N": {
+      "xy": [-5260, 11620],
+      "reason": "On the sheltered side towards Ringeldorf, away from the summit.",
+      "elevation_m": 238.42
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6160, -5030],
+        "reason": "Just past the Ettendorf bridges.",
+        "elevation_m": 205.7
+      },
+      "B": {
+        "xy": [7690, -4380],
+        "reason": "The approach to the hillside woods.",
+        "elevation_m": 194.87
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8120, 6010],
+        "reason": "Above the open route towards Ringeldorf.",
+        "elevation_m": 239.18
+      },
+      "Y": {
+        "xy": [4780, 5060],
+        "reason": "The hill shoulder just east of the highest point.",
+        "elevation_m": 274.65
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2970, 2790],
+    [-9600, -2740, 3020],
+    [-6400, -2610, 3150],
+    [-3200, -2830, 2930],
+    [0, -3120, 2640],
+    [3200, -3140, 2620],
+    [6400, -2870, 2890],
+    [9600, -2610, 3150],
+    [12440, -2760, 3000]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-4120, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6520, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3810],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3650],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8430, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [3780, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4230],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4070],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R02",
+      "name": "Ettendorf road",
+      "width_u": 310,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2282.5263671875, -16760],
+        [902.7998046875, -15520],
+        [480, -15140],
+        [-2440, -12500],
+        [-5440, -10220],
+        [-6120, -7700],
+        [-6089.099609375, -6880],
+        [-6040, -5580],
+        [-5480, -2700],
+        [-4880, -1300],
+        [-3840, 20],
+        [-3120, 1740],
+        [-4560, 3700],
+        [-4800, 6060],
+        [-4440, 9540],
+        [-3880, 11700],
+        [-3720, 14860],
+        [-3332.962890625, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Across the Minversheimerbach",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -1387.2724609375],
+        [-11240, -1860],
+        [-9880, -3380],
+        [-8200, -4540],
+        [-6360, -5620],
+        [-4320, -6860],
+        [-1640, -6620],
+        [680, -6260],
+        [2840, -6300],
+        [4580, -6880],
+        [5240, -7100],
+        [7120, -8060],
+        [8875.599609375, -6880],
+        [9560, -6420]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Ettendorf high road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -15073.3330078125],
+        [-11295, -15520],
+        [-10560, -15660],
+        [-7360, -16060],
+        [-5200, -15520],
+        [-5120, -15500],
+        [-3760, -15520],
+        [-2400, -15540],
+        [-2256, -15520],
+        [480, -15140],
+        [2960, -14340],
+        [5880, -11820],
+        [8720, -10540],
+        [11880, -11140],
+        [13640, -11837.3583984375]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Gully path",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5246, -16760],
+        [-5122, -15520],
+        [-5120, -15500],
+        [-5440, -10220]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "From the eastern fields",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [9965.55859375, -16760],
+        [11182.599609375, -15520],
+        [11320, -15380],
+        [11880, -11140],
+        [10480, -8460],
+        [9767.5, -6880],
+        [9560, -6420],
+        [9880, -3060],
+        [11400, 820],
+        [12400, 3500],
+        [13640, 5031.7646484375]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Lower Ettendorf road",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -12521.0166015625],
+        [-11600, -11380],
+        [-9320, -9460],
+        [-7640, -8140],
+        [-6120, -7700],
+        [-3800, -8420],
+        [-160, -9180],
+        [2400, -9980],
+        [5880, -11820]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Foothill lane",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -4760.2529296875],
+        [-10760, -5380],
+        [-8200, -4540],
+        [-7200, -2380],
+        [-7080, 60],
+        [-8280, 2820],
+        [-9240, 4620],
+        [-9960, 6820],
+        [-10160, 9300],
+        [-12160, 11460],
+        [-13640, 12742.6669921875]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Ringeldorf road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 11666.51171875],
+        [-12160, 11460],
+        [-8840, 11100],
+        [-6320, 10180],
+        [-4440, 9540],
+        [-2120, 9020],
+        [360, 7140],
+        [3720, 5940],
+        [6000, 4700],
+        [9400, 3420],
+        [12400, 3500],
+        [13640, 3996]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "The far ridge",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5480, -2700],
+        [-2400, -2820],
+        [-200, -2260],
+        [1120, -100],
+        [2480, 3100],
+        [3720, 5940],
+        [5880, 8540],
+        [7400, 10540],
+        [10480, 11540],
+        [13640, 12297.0830078125]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Along the lower wood",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7080, 60],
+        [-6040, 500],
+        [-4800, 1260],
+        [-3120, 1740]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Upper Ringeldorf lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 15888],
+        [-11480, 15420],
+        [-8120, 14980],
+        [-6000, 15340],
+        [-3720, 14860],
+        [-960, 13060],
+        [2160, 12100],
+        [4120, 10580],
+        [5880, 8540]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Between the villages",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8280, 2820],
+        [-10800, 2380],
+        [-13640, 941.55859375]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Below the coppice",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2840, -6300],
+        [3760, -3380],
+        [4320, -1420],
+        [6000, 940],
+        [9400, 3420]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Minversheimerbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [-13640, -8303.8095703125],
+        [-11440, -7780],
+        [-10360, -7940],
+        [-7520, -8580],
+        [-6000, -8500],
+        [-4840, -7820],
+        [-3840, -7660],
+        [-1880, -7060],
+        [-500, -6880],
+        [880, -6700],
+        [3040, -6860],
+        [3089, -6880],
+        [5000, -7660],
+        [7080, -8660],
+        [8640, -9460],
+        [10520, -9820],
+        [13000, -10100],
+        [13640, -10153.3330078125]
+      ]
+    },
+    {
+      "name": "Schweinbachgraben",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 95,
+      "pts_xy": [
+        [5880, 7460],
+        [6680, 7700],
+        [8000, 7700],
+        [9720, 8140],
+        [11320, 8220],
+        [13000, 7740],
+        [13640, 7863.0771484375]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [5880, 7460],
+      "kind": "marsh",
+      "evidence": "Upper limit of the mapped channel in the low strip near the wooded flank."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 4.467,
+    "kept_blocking_wood_pct": 3.105,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Ettendorf",
+      "xy": [-7659, -7380],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Ringeldorf",
+      "xy": [-11055, 14873],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5740, -3580],
+    "B": [5300, -4380],
+    "X": [-7660, 4420],
+    "Y": [5300, 3620]
+  }
+}
