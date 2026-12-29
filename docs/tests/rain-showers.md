@@ -57,7 +57,8 @@ saw lightning in the samples.
 Both pictures in pair 03 already showed 18:42, before troops appeared near headquarters
 in 04. The display stayed there while troops moved and the position fell. The game logged active play
 and advancing simulation time. We do not know why the display stopped.
-Pair 10 fell outside the four-minute window and ended on the rout screen. Exclude it.
+The four-minute window covers 20 live pictures, separate from deployment. Both pictures in
+pair 10 fell outside it. The second showed the rout screen. Exclude both.
 
 The field lists `Rain_Constant` as its only rain slot, but the game did not name the active
 scenario. We cannot distinguish these showers from stock weather. No repeat or player change.
