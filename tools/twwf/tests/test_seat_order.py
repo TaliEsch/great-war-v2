@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from tools.runner import seat_order as o
+from tools.runner import seat_window as w
 from tools.twwf.tests import registered
 
 Q = o.Q
@@ -64,7 +65,10 @@ class DirectDispatch(unittest.TestCase):
         return job
 
     def start(self, job):
-        stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + "Z"
+        # Deterministic millisecond resolution, never flaky on a fast filesystem.
+        issued = o.T["load"](job.path / "issued")["issued"]
+        stamp = datetime.fromtimestamp(issued + 0.01, UTC).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + "Z"
+        self.enterContext(patch.object(o.time, "time", return_value=issued + 0.02))
         Q["create"](job.evidence / "phase.log", f"{stamp} LOAD_START {job.run} quiet\n".encode())
 
     def test_first_claim_either_seat_not_transferable(self):
@@ -116,6 +120,58 @@ class DirectDispatch(unittest.TestCase):
             o.spend(self.job, self.job.arguments)
         with self.assertRaises(ValueError):
             o.issue(self.home, self.job, self.check)
+
+    def active(self):
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        self.start(self.job)
+        o.spend(self.job, self.job.arguments)
+        self.enterContext(patch.dict(w.ORDER["origin"], operator=Mock(return_value=OP)))
+        self.enterContext(patch.dict(w.P, permit=Mock(return_value=self.job.run)))
+
+    def observed(self, index, report=True):
+        text = f"SETTLED P351a {index} HQ visible"
+        stamp = datetime.fromtimestamp(time.time(), UTC).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + "Z"
+        with (self.job.evidence / "phase.log").open("a") as log:
+            log.write(f"{stamp} {text}\n")
+        if report:
+            self.post(text)
+
+    def post(self, text):
+        o.B["Posts"](self.home).append(("- 2026-12-29 09:12 UTC Tester1 → Prep1: " + text).encode())
+
+    def test_distinct_settlement_per_load_exit_requires_drain(self):
+        self.active()
+        self.observed(0, False)
+        with self.assertRaises(ValueError):
+            w.settled(self.job, 0)
+        self.post("SETTLED P351a 0 HQ visible")
+        w.settled(self.job, 0)
+        with self.assertRaises(ValueError):
+            w.reserve(self.job, 2, "exit")
+        self.assertTrue(w.reserve(self.job, 1, "load"))
+        with self.assertRaises(ValueError):
+            w.reserve(self.job, 1, "load")
+        with self.assertRaises(ValueError):
+            w.settled(self.job, 1)
+        self.observed(1)
+        w.settled(self.job, 1)
+        self.assertTrue(w.reserve(self.job, 2, "exit"))
+        self.observed(2)
+        with self.assertRaises(ValueError):
+            w.settled(self.job, 2)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+
+    def test_lost_monitor_buried_stop_no_release(self):
+        self.active()
+        self.observed(0)
+        with patch.dict(w.P, permit=Mock(side_effect=OSError())), self.assertRaises(OSError):
+            w.settled(self.job, 0)
+        with (self.job.evidence / "phase.log").open("a") as log:
+            log.write("STOP\n")
+        self.observed(0, False)
+        with self.assertRaisesRegex(ValueError, "operator STOP"):
+            w.settled(self.job, 0)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
 
 
 load_tests = registered(DirectDispatch)
