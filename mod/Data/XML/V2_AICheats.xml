@@ -16,12 +16,15 @@
         <DurationFormula>-1</DurationFormula>
         <TargetGatheringMask>PlayerAll</TargetGatheringMask>
         <TargetFilter>Common_Target_Filter_Own_Non_Structure</TargetFilter>
+        <TargetReevaluationFrequency>2</TargetReevaluationFrequency>
+        <ReevaluationAlwaysChecksActivationConditions>True</ReevaluationAlwaysChecksActivationConditions>
       </Entry>
     </GeneratorEntryTypes>
   </EffectGeneratorTypeClass>
 
   <EffectTypeClass Name="V2_AI_Cheat_Health_P50_Effect">
     <Class>AlwaysEffectClass</Class>
+    <ShouldClientBeAware>True</ShouldClientBeAware>
     <ComponentTypes>
       <Entry network="server" type="AttributeModifierEffectComponentTypeClass">
         <Attribute>MaxHealth</Attribute>
@@ -40,12 +43,15 @@
         <DurationFormula>-1</DurationFormula>
         <TargetGatheringMask>PlayerAll</TargetGatheringMask>
         <TargetFilter>Common_Target_Filter_Own</TargetFilter>
+        <TargetReevaluationFrequency>2</TargetReevaluationFrequency>
+        <ReevaluationAlwaysChecksActivationConditions>True</ReevaluationAlwaysChecksActivationConditions>
       </Entry>
     </GeneratorEntryTypes>
   </EffectGeneratorTypeClass>
 
   <EffectTypeClass Name="V2_AI_Cheat_Damage_P50_Effect">
     <Class>AlwaysEffectClass</Class>
+    <ShouldClientBeAware>True</ShouldClientBeAware>
     <ComponentTypes>
       <Entry network="server" type="AddDamageModificationEffectComponentTypeClass">
         <DamageModification ModificationName="V2_AI_Cheat_Damage_P50_Mod">
