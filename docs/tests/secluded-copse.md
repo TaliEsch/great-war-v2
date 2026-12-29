@@ -27,3 +27,11 @@ The tester reached the skirmish menu (33) and confirmed exit (38). Two gaps betw
 **The British infantry lost the cover icon on open ground.** The company card showed 40% in the firing trench (51–52). After one order onto bare ground clear of the trench, pond and trees, the icon was crossed out and the card showed 0% (53). It stayed there once the formation stopped (54–55). Strength stayed at 225/225 and morale at 94%. Hovering added no explanation.
 
 The Central Powers took A before the tester could order the company into the wood (56). The result showed a Great Loss, 10 points to 2,920 and no Allied casualties (58). This measures the displayed cover on bare ground, not protection from fire or a woodland bonus. The skirmish used the Mid War field in summer with all eight mods off (05). The battle conditions box was blank. Do not infer campaign weather or mod behaviour.
+
+## The rear firing trench · P259b
+
+**One company fitted. It was no longer there when the tester could give an order.** The British had 6,550 Supply and no deployed companies at the bend by HQ (28). The regular infantry card offered 160 companies at five Supply apiece (31). One firing slot lit up beside the junction (32). After placement, the card showed 225 men. The count rose to 1/30, the reserve fell to 159 and Supply fell to 6,545 (33).
+
+After Begin and Continue, the first live picture showed dust over the slot, no company card and 0/30 at 19:40 (39). At 18:46 the dust had cleared and the slot was empty (40). Supply still read 6,545. The tester gave no movement order. After surrender the Great Loss report listed 225 Basic Infantry as Allied casualties (20 points) and six trenches destroyed (120 points). It did not name a weapon or identify which trenches fell (45). This answers the placement question from P259a, not whether the company could leave the trench or regain its slot.
+
+All eight mods were off (04). Ridgeline showed Mid War and a blank battle conditions box (22). This was a stock skirmish, not evidence about V2 garrisons.
