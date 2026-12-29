@@ -2192,6 +2192,7 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
         { x = 400, y = -800, weight = 4, in_wood = false },
         { x = 2000, y = 2000, weight = 3, in_wood = true },
         { x = 5200, y = 2000 },
+        { x = 5200, y = 2000 },
         { x = 0 / 0, y = 100, weight = 4, in_wood = false },
         { x = 3600, y = -800, weight = 0 / 0 },
         { x = 3600, y = -800, weight = math.huge },
@@ -2203,8 +2204,8 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
         { x = 3600, y = -800, weight = 2, in_wood = 1 },
         'bad_entry',
     }
-    check(ctrl_dr.on_tick() == 3, 'drain_impacts accepts only valid false/true/omitted entries')
-    check(wood_calls == 1, 'wood_at called ONLY for omitted in_wood, never for explicit false/true/invalid')
+    check(ctrl_dr.on_tick() == 4, 'drain_impacts accepts only valid false/true/omitted entries')
+    check(wood_calls == 2, 'wood_at called ONLY for omitted in_wood, never for explicit false/true/invalid')
     check(ctrl_dr.stats().scanner.scans == 0, 'drain_impacts bypasses SpellObject scanner')
     ctrl_dr.on_close()
     local dec_dr = assert(scars_rt.decode_kv(env2, box_dr.store['df.sc.end'], 'DF_DRAIN_1'), 'decode grid')
@@ -2218,7 +2219,7 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
     check(count_grid_cells(dec_dr) == 3, 'exactly 3 valid cells recorded, zero malformed entries')
     check(cell_false ~= nil and cell_false.wood == 0 and cell_false.shell > 0, 'explicit false skips wood_at')
     check(cell_true ~= nil and cell_true.wood == 1, 'explicit true records wood without calling wood_at')
-    check(cell_nil ~= nil and cell_nil.wood == 1 and cell_nil.shell > 0, 'nil in_wood+weight uses wood_at/1')
+    check(cell_nil ~= nil and cell_nil.wood == 1 and cell_nil.shell == 1, 'nil in_wood+weight uses wood_at/1')
 end
 
 local function assert_wood_refusal_voids(env, box, field)
