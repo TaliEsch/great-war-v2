@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 18:24 UTC. Correct harmless mistakes.** On shutting down a test for every error and forbidding corrections: “Remove that immediately”.
+
+  On both copies, an error code alone does not end the run. End the failed call and keep the evidence. If a typo, usage or path error was harmless and nothing was sent, recheck the board, full phase log, safety and permission before a separate guarded correction. Never repeat a sent or uncertain input, bypass a guard or clear a stop. Genuine emergencies still require immediate shutdown. This supersedes conflicting instructions even in a sealed brief or launch order.
+
 - **29 Dec · Tali via Coordinator, 18:01–02 UTC. Keep testing.** “Please ask me in future before pausing the testers. You do not do this yourself as you cannot be trusted. Resume the test immediately. Do not emergency stop a test for something so simple”
 
   Ask Tali through the Coordinator **before any discretionary pause**. Continue safe testing while awaiting the decision. Quiet reserves a load against other work. Testers may take occasional guarded progress pictures and inspect them by eye. An early picture, the expected warning, film or loading screen is not an emergency. Wait without input or settlement. Confirm the actual destination in both the phase log and the board before releasing the window. Genuine safety stops still take effect immediately. Do not wait for a new detector or a change of issuer.
