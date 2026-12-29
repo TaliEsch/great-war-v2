@@ -26,6 +26,9 @@ struct JitterOffset {
     float y = 0.0F;
 };
 
+// Row-major 4x4 matrix stored for row-vector multiplication (v * M, matching ww1_motion_vectors_cs.hlsl).
+// Stock PerDrawCB matrices read by ww1_xegtao_ps.hlsl / ww1_shadow_mask_ps.hlsl use column-vector (M * v)
+// layout, so Drop 3B callers feeding PerDrawCB matrices here must transpose them explicitly.
 using Mat4 = std::array<float, 16U>;
 using Vec3 = std::array<float, 3U>;
 
@@ -40,6 +43,7 @@ struct alignas(16) MotionVectorConstants {
 
 static_assert(sizeof(MotionVectorConstants) == 176U, "MotionVectorConstants must match HLSL MotionVectorCB");
 
+// Unjittered scene camera input; view and proj must use row-major / row-vector (v * M) convention.
 struct CameraFrameInput {
     Mat4 view{};
     Mat4 proj{};

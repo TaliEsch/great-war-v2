@@ -27,7 +27,8 @@ d3d12::SamplerDesc build_wrap_sampler_desc(const d3d12::SamplerDesc& stock, bool
         desc.max_anisotropy = kTargetAnisotropy;
     }
     if (clamped_bias < 0.0F) {
-        desc.mip_lod_bias = std::clamp(desc.mip_lod_bias + clamped_bias, kMinSamplerMipLodBias, desc.mip_lod_bias);
+        const float base_bias = finite_bias(desc.mip_lod_bias) ? desc.mip_lod_bias : 0.0F;
+        desc.mip_lod_bias = std::max(base_bias + clamped_bias, kMinSamplerMipLodBias);
     }
     return desc;
 }

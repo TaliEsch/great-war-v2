@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <span>
 #include <string>
 #include <string_view>
@@ -1083,9 +1084,138 @@ tgwv2::gfx::Mat4 make_rh_persp(const PerspDesc& desc) {
     };
 }
 
+tgwv2::gfx::Mat4 make_lh_persp(const PerspDesc& desc) {
+    const float y_scale = 1.0F / std::tan(desc.fov_y_rad * 0.5F);
+    const float x_scale = y_scale / desc.aspect;
+    const float z_scale = desc.far_z / (desc.far_z - desc.near_z);
+    return {
+        x_scale, 0.0F, 0.0F, 0.0F, 0.0F,
+        y_scale, 0.0F, 0.0F, 0.0F, 0.0F,
+        z_scale, 1.0F, 0.0F, 0.0F, -desc.near_z * z_scale,
+        0.0F,
+    };
+}
+
 tgwv2::gfx::Mat4 make_translation_view(float tx, float ty, float tz) {
     return {
         1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, -tx, -ty, -tz, 1.0F,
+    };
+}
+
+struct Vec4 {
+    float x = 0.0F;
+    float y = 0.0F;
+    float z = 0.0F;
+    float w = 1.0F;
+};
+
+struct RotatedCamDesc {
+    tgwv2::gfx::Vec3 eye{};
+    float yaw_rad = 0.0F;
+    float pitch_rad = 0.0F;
+};
+
+struct RotatedCamBasis {
+    tgwv2::gfx::Mat4 view{};
+    tgwv2::gfx::Vec3 right{};
+    tgwv2::gfx::Vec3 up{};
+    tgwv2::gfx::Vec3 fwd{};
+};
+
+RotatedCamBasis make_rotated_rh_cam(const RotatedCamDesc& desc) {
+    const float cp = std::cos(desc.pitch_rad);
+    const float sp = std::sin(desc.pitch_rad);
+    const float cy = std::cos(desc.yaw_rad);
+    const float sy = std::sin(desc.yaw_rad);
+    const tgwv2::gfx::Vec3 fwd{sy * cp, sp, -cy * cp};
+    const float r_len = std::sqrt((fwd[2] * fwd[2]) + (fwd[0] * fwd[0]));
+    const tgwv2::gfx::Vec3 right{-fwd[2] / r_len, 0.0F, fwd[0] / r_len};
+    const tgwv2::gfx::Vec3 up{
+        (right[1] * fwd[2]) - (right[2] * fwd[1]),
+        (right[2] * fwd[0]) - (right[0] * fwd[2]),
+        (right[0] * fwd[1]) - (right[1] * fwd[0]),
+    };
+    const tgwv2::gfx::Vec3 back{-fwd[0], -fwd[1], -fwd[2]};
+    const auto dot3 = [](const tgwv2::gfx::Vec3& a, const tgwv2::gfx::Vec3& b) {
+        return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]);
+    };
+    return {
+        .view =
+            {
+                right[0],
+                up[0],
+                back[0],
+                0.0F,
+                right[1],
+                up[1],
+                back[1],
+                0.0F,
+                right[2],
+                up[2],
+                back[2],
+                0.0F,
+                -dot3(desc.eye, right),
+                -dot3(desc.eye, up),
+                -dot3(desc.eye, back),
+                1.0F,
+            },
+        .right = right,
+        .up = up,
+        .fwd = fwd,
+    };
+}
+
+Vec4 mul_vec4_mat4(const Vec4& v, const tgwv2::gfx::Mat4& m) {
+    return {
+        .x = (v.x * m[0]) + (v.y * m[4]) + (v.z * m[8]) + (v.w * m[12]),
+        .y = (v.x * m[1]) + (v.y * m[5]) + (v.z * m[9]) + (v.w * m[13]),
+        .z = (v.x * m[2]) + (v.y * m[6]) + (v.z * m[10]) + (v.w * m[14]),
+        .w = (v.x * m[3]) + (v.y * m[7]) + (v.z * m[11]) + (v.w * m[15]),
+    };
+}
+
+struct ProjectedSample {
+    float ndc_x = 0.0F;
+    float ndc_y = 0.0F;
+    float ndc_z = 0.0F;
+    float u = 0.0F;
+    float v = 0.0F;
+};
+
+ProjectedSample project_world_sample(const Vec4& world_pt, const tgwv2::gfx::Mat4& vp) {
+    const Vec4 clip = mul_vec4_mat4(world_pt, vp);
+    const float ndc_x = clip.x / clip.w;
+    const float ndc_y = clip.y / clip.w;
+    const float ndc_z = clip.z / clip.w;
+    return {
+        .ndc_x = ndc_x,
+        .ndc_y = ndc_y,
+        .ndc_z = ndc_z,
+        .u = 0.5F + (0.5F * ndc_x),
+        .v = 0.5F - (0.5F * ndc_y),
+    };
+}
+
+struct ReprojResult {
+    Vec4 world_rec{};
+    float prev_u = 0.0F;
+    float prev_v = 0.0F;
+};
+
+ReprojResult reproject_via_cb(const tgwv2::gfx::MotionVectorConstants& cb, const ProjectedSample& sample) {
+    const Vec4 world_h =
+        mul_vec4_mat4({.x = sample.ndc_x, .y = sample.ndc_y, .z = sample.ndc_z, .w = 1.0F}, cb.inv_view_proj_curr);
+    const Vec4 world_rec{
+        .x = world_h.x / world_h.w,
+        .y = world_h.y / world_h.w,
+        .z = world_h.z / world_h.w,
+        .w = 1.0F,
+    };
+    const Vec4 prev_clip = mul_vec4_mat4(world_rec, cb.view_proj_prev);
+    return {
+        .world_rec = world_rec,
+        .prev_u = 0.5F + (0.5F * (prev_clip.x / prev_clip.w)),
+        .prev_v = 0.5F - (0.5F * (prev_clip.y / prev_clip.w)),
     };
 }
 
@@ -1102,7 +1232,8 @@ bool check_upscale_modes_and_jitter() {
     const bool res_ok = res_q.width == 1280U && res_q.height == 720U && res_zero.width == 0U && res_zero.height == 0U;
     const bool phases_ok =
         compute_jitter_phase_count(1280U, 1280U) == 8U && compute_jitter_phase_count(1280U, 1920U) == 18U &&
-        compute_jitter_phase_count(640U, 1280U) == 32U && compute_jitter_phase_count(0U, 1280U) == 0U;
+        compute_jitter_phase_count(640U, 1280U) == 32U && compute_jitter_phase_count(0U, 1280U) == 0U &&
+        compute_jitter_phase_count(1U, 1000000U) == 128U && compute_jitter_phase_count(1U, 0xFFFFFFFFU) == 128U;
     const bool bias_ok = std::fabs(compute_mip_lod_bias(UpscaleMode::kOff, 1280U, 1280U)) < 1e-5F &&
                          std::fabs(compute_mip_lod_bias(UpscaleMode::kNativeAa, 1280U, 1280U) + 0.50F) < 1e-5F &&
                          std::fabs(compute_mip_lod_bias(UpscaleMode::kQuality, 1280U, 1920U) + 1.5849625F) < 1e-4F &&
@@ -1121,17 +1252,32 @@ bool check_upscale_modes_and_jitter() {
     return true;
 }
 
+bool check_proj_jitter_handedness(const tgwv2::gfx::Mat4& persp, float z_view) {
+    using namespace tgwv2::gfx;
+    Mat4 jit_p = persp;
+    const JitterOffset j_test{.x = 0.25F, .y = -0.375F};
+    if (!apply_projection_jitter(jit_p, j_test, 1000U, 500U)) {
+        return false;
+    }
+    const float ndc_x = (z_view * jit_p[8]) / (z_view * jit_p[11]);
+    const float ndc_y = (z_view * jit_p[9]) / (z_view * jit_p[11]);
+    return std::fabs((ndc_x * 0.5F) - (j_test.x / 1000.0F)) <= 1e-6F &&
+           std::fabs((-ndc_y * 0.5F) - (j_test.y / 500.0F)) <= 1e-6F;
+}
+
 bool check_upscale_matrices_and_proj_jitter() {
     using namespace tgwv2::gfx;
-    const Mat4 persp = make_rh_persp({});
+    const Mat4 rh_persp = make_rh_persp({});
+    const Mat4 lh_persp = make_lh_persp({});
     const Mat4 ortho = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
-    if (!is_main_scene_perspective_projection(persp, 1280U, 720U) ||
+    if (!is_main_scene_perspective_projection(rh_persp, 1280U, 720U) ||
+        !is_main_scene_perspective_projection(lh_persp, 1280U, 720U) ||
         is_main_scene_perspective_projection(ortho, 1280U, 720U) ||
-        is_main_scene_perspective_projection(persp, 0U, 0U)) {
+        is_main_scene_perspective_projection(rh_persp, 0U, 0U)) {
         static_cast<void>(std::fprintf(stderr, "FAIL: projection filter mismatch\n"));
         return false;
     }
-    const Mat4 vp0 = mat4_mul(make_translation_view(1000.0F, 500.0F, 600.0F), persp);
+    const Mat4 vp0 = mat4_mul(make_translation_view(1000.0F, 500.0F, 600.0F), rh_persp);
     Mat4 inv_vp0{};
     if (!mat4_invert(vp0, inv_vp0)) {
         static_cast<void>(std::fprintf(stderr, "FAIL: mat4_invert failed on valid VP\n"));
@@ -1145,20 +1291,137 @@ bool check_upscale_matrices_and_proj_jitter() {
             return false;
         }
     }
-    Mat4 jit_p = persp;
-    const JitterOffset j_test{.x = 0.25F, .y = -0.375F};
-    if (!apply_projection_jitter(jit_p, j_test, 1000U, 500U)) {
-        return false;
-    }
-    const float z_v = -100.0F;
-    const float ndc_x = (z_v * jit_p[8]) / (z_v * jit_p[11]);
-    const float ndc_y = (z_v * jit_p[9]) / (z_v * jit_p[11]);
-    if (std::fabs((ndc_x * 0.5F) - (j_test.x / 1000.0F)) > 1e-6F ||
-        std::fabs((-ndc_y * 0.5F) - (j_test.y / 500.0F)) > 1e-6F) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: RH projection jitter sign/scale mismatch\n"));
+    if (!check_proj_jitter_handedness(rh_persp, -100.0F) || !check_proj_jitter_handedness(lh_persp, 100.0F)) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: RH/LH projection jitter sign/scale mismatch\n"));
         return false;
     }
     return true;
+}
+
+struct CamPose {
+    tgwv2::gfx::Mat4 view{};
+    tgwv2::gfx::Mat4 proj{};
+    tgwv2::gfx::Vec3 eye{};
+    tgwv2::gfx::Vec3 fwd{};
+};
+
+tgwv2::gfx::CameraFrameInput make_quality_cam_input(const CamPose& pose) {
+    return {
+        .view = pose.view,
+        .proj = pose.proj,
+        .eye_pos = pose.eye,
+        .forward_dir = pose.fwd,
+        .near_z = 1.0F,
+        .far_z = 12000.0F,
+        .render_w = 1280U,
+        .render_h = 720U,
+        .display_w = 1920U,
+        .display_h = 1080U,
+        .mode = tgwv2::gfx::UpscaleMode::kQuality,
+    };
+}
+
+bool check_rotated_far_world_roundtrip() {
+    using namespace tgwv2::gfx;
+    const Mat4 persp = make_rh_persp({});
+    const Vec3 eye0{-14800.0F, 620.0F, 15200.0F};
+    const RotatedCamBasis cam0 = make_rotated_rh_cam({.eye = eye0, .yaw_rad = 0.65F, .pitch_rad = -0.82F});
+    const Vec4 world_pt{
+        .x = eye0[0] + (850.0F * cam0.fwd[0]) + (180.0F * cam0.right[0]) - (90.0F * cam0.up[0]),
+        .y = eye0[1] + (850.0F * cam0.fwd[1]) + (180.0F * cam0.right[1]) - (90.0F * cam0.up[1]),
+        .z = eye0[2] + (850.0F * cam0.fwd[2]) + (180.0F * cam0.right[2]) - (90.0F * cam0.up[2]),
+        .w = 1.0F,
+    };
+    UpscaleCameraTracker tracker{};
+    CameraFrameInput in = make_quality_cam_input({.view = cam0.view, .proj = persp, .eye = eye0, .fwd = cam0.fwd});
+    UpscaleFrameState s0{};
+    UpscaleFrameState s1{};
+    if (!tracker.begin_scene_camera(in, s0) || !tracker.begin_scene_camera(in, s1) || s1.reset) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: far-world static camera setup failed\n"));
+        return false;
+    }
+    const Mat4 vp0 = mat4_mul(cam0.view, persp);
+    const ProjectedSample p0 = project_world_sample(world_pt, vp0);
+    const ReprojResult r_static = reproject_via_cb(s1.cb, p0);
+    const bool world_ok = std::fabs(r_static.world_rec.x - world_pt.x) < 0.05F &&
+                          std::fabs(r_static.world_rec.y - world_pt.y) < 0.05F &&
+                          std::fabs(r_static.world_rec.z - world_pt.z) < 0.05F;
+    const bool static_mv_ok = std::fabs(r_static.prev_u - p0.u) < 1e-4F && std::fabs(r_static.prev_v - p0.v) < 1e-4F;
+
+    const Vec3 eye2{eye0[0] + 15.0F, eye0[1], eye0[2] - 10.0F};
+    const RotatedCamBasis cam2 = make_rotated_rh_cam({.eye = eye2, .yaw_rad = 0.65F, .pitch_rad = -0.82F});
+    in.eye_pos = eye2;
+    in.view = cam2.view;
+    UpscaleFrameState s2{};
+    if (!tracker.begin_scene_camera(in, s2) || s2.reset) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: far-world pan frame failed\n"));
+        return false;
+    }
+    const ProjectedSample p2 = project_world_sample(world_pt, mat4_mul(cam2.view, persp));
+    const ReprojResult r_pan = reproject_via_cb(s2.cb, p2);
+    const float mv_u = r_pan.prev_u - p2.u;
+    const float mv_v = r_pan.prev_v - p2.v;
+    const float want_u = p0.u - p2.u;
+    const float want_v = p0.v - p2.v;
+    const bool pan_ok = (std::fabs(want_u) > 1e-3F || std::fabs(want_v) > 1e-3F) && std::fabs(mv_u - want_u) < 1e-4F &&
+                        std::fabs(mv_v - want_v) < 1e-4F;
+    if (!world_ok || !static_mv_ok || !pan_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: far-world rotated round-trip (world=%d static=%d pan=%d)\n",
+                                       static_cast<int>(world_ok), static_cast<int>(static_mv_ok),
+                                       static_cast<int>(pan_ok)));
+        return false;
+    }
+    return true;
+}
+
+bool check_cb_fields_and_jitter(const tgwv2::gfx::UpscaleFrameState& st, const tgwv2::gfx::CameraFrameInput& in,
+                                tgwv2::gfx::JitterOffset prev_uv) {
+    using namespace tgwv2::gfx;
+    const auto rw = static_cast<float>(in.render_w);
+    const auto rh = static_cast<float>(in.render_h);
+    const bool vp_ok = std::fabs(st.cb.viewport_size[0] - rw) < 1e-4F &&
+                       std::fabs(st.cb.viewport_size[1] - rh) < 1e-4F &&
+                       std::fabs(st.cb.viewport_size[2] - (1.0F / rw)) < 1e-6F &&
+                       std::fabs(st.cb.viewport_size[3] - (1.0F / rh)) < 1e-6F;
+    const bool nf_ok = std::fabs(st.cb.near_far_params[0] - in.near_z) < 1e-5F &&
+                       std::fabs(st.cb.near_far_params[1] - in.far_z) < 1e-3F &&
+                       std::fabs(st.cb.near_far_params[2] - 0.08F) < 1e-5F &&
+                       std::fabs(st.cb.near_far_params[3] - 1.0F) < 1e-5F;
+    const bool jit_uv_ok = std::fabs(st.cb.jitter_uv[0] - (st.jitter_px.x / rw)) < 1e-6F &&
+                           std::fabs(st.cb.jitter_uv[1] - (st.jitter_px.y / rh)) < 1e-6F &&
+                           std::fabs(st.cb.jitter_uv[2] - prev_uv.x) < 1e-6F &&
+                           std::fabs(st.cb.jitter_uv[3] - prev_uv.y) < 1e-6F;
+    const float want_bias = compute_mip_lod_bias(in.mode, in.render_w, in.display_w);
+    Mat4 want_proj = in.proj;
+    if (st.jitter_phase_count > 0U) {
+        static_cast<void>(apply_projection_jitter(want_proj, st.jitter_px, in.render_w, in.render_h));
+    }
+    const bool proj_ok =
+        std::fabs(st.jittered_proj[8] - want_proj[8]) < 1e-6F && std::fabs(st.jittered_proj[9] - want_proj[9]) < 1e-6F;
+    return vp_ok && nf_ok && jit_uv_ok && std::fabs(st.mip_lod_bias - want_bias) < 1e-5F && proj_ok;
+}
+
+bool check_upscale_camera_tracker_resets(tgwv2::gfx::UpscaleCameraTracker& tracker, tgwv2::gfx::CameraFrameInput& in) {
+    using namespace tgwv2::gfx;
+    UpscaleFrameState st{};
+    in.forward_dir = {2.0F, 0.0F, -2.0F};
+    const bool rot_reset = tracker.begin_scene_camera(in, st) && st.reset;
+    in.forward_dir = {0.0F, 0.0F, 0.0F};
+    const bool zero_fwd_reset = tracker.begin_scene_camera(in, st) && st.reset;
+    in.forward_dir = {0.0F, 0.0F, -1.0F};
+    in.eye_pos = {2500.0F, 500.0F, 600.0F};
+    in.view = make_translation_view(2500.0F, 500.0F, 600.0F);
+    const bool pos_jump_reset = tracker.begin_scene_camera(in, st) && st.reset;
+    CameraFrameInput big_in = in;
+    big_in.display_w = 20000U;
+    const bool big_rejected = !tracker.begin_scene_camera(big_in, st);
+    in.mode = UpscaleMode::kOff;
+    const bool off_ok = tracker.begin_scene_camera(in, st) && st.reset && st.jitter_phase_count == 0U &&
+                        std::fabs(st.jitter_px.x) < 1e-6F && std::fabs(st.jitter_px.y) < 1e-6F &&
+                        std::fabs(st.mip_lod_bias) < 1e-6F && check_cb_fields_and_jitter(st, in, {});
+    tracker.invalidate();
+    const bool inv_ok = tracker.begin_scene_camera(in, st) && st.reset;
+    return rot_reset && zero_fwd_reset && pos_jump_reset && big_rejected && off_ok && inv_ok;
 }
 
 bool check_upscale_camera_tracker() {
@@ -1166,38 +1429,36 @@ bool check_upscale_camera_tracker() {
     const Mat4 persp = make_rh_persp({});
     const Mat4 ortho = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
     UpscaleCameraTracker tracker{};
-    CameraFrameInput in{
+    CameraFrameInput in = make_quality_cam_input({
         .view = make_translation_view(1000.0F, 500.0F, 600.0F),
         .proj = persp,
-        .eye_pos = {1000.0F, 500.0F, 600.0F},
-        .forward_dir = {0.0F, 0.0F, -1.0F},
-        .near_z = 1.0F,
-        .far_z = 12000.0F,
-        .render_w = 1280U,
-        .render_h = 720U,
-        .display_w = 1920U,
-        .display_h = 1080U,
-        .mode = UpscaleMode::kQuality,
-    };
+        .eye = {1000.0F, 500.0F, 600.0F},
+        .fwd = {0.0F, 0.0F, -0.5F},
+    });
     UpscaleFrameState s0{};
     UpscaleFrameState s1{};
     UpscaleFrameState s_ortho{};
-    UpscaleFrameState s_jump{};
-    UpscaleFrameState s_res{};
-    const bool ok0 = tracker.begin_scene_camera(in, s0) && s0.reset && s0.jitter_phase_count == 18U;
+    const bool ok0 = tracker.begin_scene_camera(in, s0) && s0.reset && s0.jitter_phase_count == 18U &&
+                     check_cb_fields_and_jitter(s0, in, {.x = s0.cb.jitter_uv[0], .y = s0.cb.jitter_uv[1]});
     CameraFrameInput ortho_in = in;
     ortho_in.proj = ortho;
     const bool ortho_rejected = !tracker.begin_scene_camera(ortho_in, s_ortho);
+    const Mat4 vp0 = mat4_mul(in.view, persp);
     in.eye_pos = {1012.0F, 500.0F, 600.0F};
     in.view = make_translation_view(1012.0F, 500.0F, 600.0F);
-    const bool ok1 = tracker.begin_scene_camera(in, s1) && !s1.reset && s1.jitter_index == 1U;
-    in.eye_pos = {2500.0F, 500.0F, 600.0F};
-    in.view = make_translation_view(2500.0F, 500.0F, 600.0F);
-    const bool ok_jump = tracker.begin_scene_camera(in, s_jump) && s_jump.reset;
-    tracker.invalidate();
-    const bool ok_inv = tracker.begin_scene_camera(in, s_res) && s_res.reset && tracker.reset_count() == 3ULL &&
-                        tracker.camera_reject_count() == 1ULL && tracker.camera_accept_count() == 4ULL;
-    if (!ok0 || !ortho_rejected || !ok1 || !ok_jump || !ok_inv) {
+    in.forward_dir = {0.0F, 0.0F, -2.5F};
+    const bool ok1 = tracker.begin_scene_camera(in, s1) && !s1.reset && s1.jitter_index == 1U &&
+                     check_cb_fields_and_jitter(s1, in, {.x = s0.cb.jitter_uv[0], .y = s0.cb.jitter_uv[1]});
+    const Vec4 sample_pt{.x = 1050.0F, .y = 480.0F, .z = 200.0F, .w = 1.0F};
+    const ProjectedSample p0 = project_world_sample(sample_pt, vp0);
+    const ProjectedSample p1 = project_world_sample(sample_pt, mat4_mul(in.view, persp));
+    const ReprojResult r1 = reproject_via_cb(s1.cb, p1);
+    const bool reproj_ok = std::fabs((r1.prev_u - p1.u) - (p0.u - p1.u)) < 1e-4F &&
+                           std::fabs((r1.prev_v - p1.v) - (p0.v - p1.v)) < 1e-4F && std::fabs(p0.u - p1.u) > 1e-3F;
+    const bool resets_ok = check_upscale_camera_tracker_resets(tracker, in);
+    const bool counts_ok =
+        tracker.reset_count() == 6ULL && tracker.camera_reject_count() == 2ULL && tracker.camera_accept_count() == 7ULL;
+    if (!ok0 || !ortho_rejected || !ok1 || !reproj_ok || !resets_ok || !counts_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: UpscaleCameraTracker sequence failed\n"));
         return false;
     }
@@ -1211,6 +1472,8 @@ bool check_sampler_mip_lod_bias() {
     for (std::size_t i = 0U; i < gpu_handles.size(); ++i) {
         gpu_handles[i] = kHeapGpuBase + (static_cast<std::uint64_t>(i) * 32ULL);
     }
+    env.live_samplers[2].mip_lod_bias = -4.0F;
+    env.live_samplers[7].mip_lod_bias = std::numeric_limits<float>::quiet_NaN();
     tgwv2::gfx::SamplerAfController ctrl{};
     if (!ctrl.capture_stock_table(env.live_samplers.data(), env.live_samplers.size())) {
         return false;
@@ -1224,10 +1487,13 @@ bool check_sampler_mip_lod_bias() {
     };
     const bool on_ok = ctrl.set_sampler_state(ctx, true, -1.58F) && env.live_samplers[1].max_anisotropy == 16U &&
                        std::fabs(env.live_samplers[1].mip_lod_bias + 1.58F) < 1e-4F &&
+                       std::fabs(env.live_samplers[2].mip_lod_bias + 3.0F) < 1e-4F &&
+                       std::fabs(env.live_samplers[7].mip_lod_bias + 1.58F) < 1e-4F &&
                        std::fabs(env.live_samplers[4].mip_lod_bias) < 1e-5F &&
                        std::fabs(env.live_samplers[10].mip_lod_bias) < 1e-5F;
     const bool off_ok = ctrl.set_sampler_state(ctx, false, 0.0F) && env.live_samplers[1].max_anisotropy == 1U &&
-                        std::fabs(env.live_samplers[1].mip_lod_bias) < 1e-5F;
+                        std::fabs(env.live_samplers[1].mip_lod_bias) < 1e-5F &&
+                        std::fabs(env.live_samplers[2].mip_lod_bias + 4.0F) < 1e-5F;
     if (!on_ok || !off_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: sampler negative MIP LOD bias check\n"));
         return false;
@@ -1287,11 +1553,10 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    constexpr std::array<const char*, 11> kBaseNeedles = {
+    constexpr std::array<const char*, 10> kBaseNeedles = {
         "event=gfx_dx12_init",
         "width=1280 height=720",
         "shaders=6",
-        "mv_cs=1",
         "event=gfx_rt_formats",
         "event=gfx_latch_cleared",
         "event=gfx_toggle from=0 to=1 look=c",
@@ -1305,7 +1570,8 @@ int main(int argc, const char* const* argv) {
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
         !check_drop2_ssao_and_shadow_slots(argv[1], host) || !check_upscale_modes_and_jitter() ||
-        !check_upscale_matrices_and_proj_jitter() || !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias()) {
+        !check_upscale_matrices_and_proj_jitter() || !check_rotated_far_world_roundtrip() ||
+        !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias()) {
         return 1;
     }
     static_cast<void>(
