@@ -651,16 +651,8 @@ end
 local function dispatch_plan_items(env, link, battle_id, plan, ring, stats)
     for i = 1, #plan.patches do
         local p = plan.patches[i]
-        local ok = call_optional_hook(
-            link,
-            'Scars_Apply_Patch',
-            battle_id,
-            p.x,
-            p.y,
-            p.size,
-            p.angle,
-            p.material
-        )
+        local ok =
+            call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.angle, p.material)
         if not ok then
             return false, 'patch_' .. tostring(i)
         end
@@ -669,16 +661,8 @@ local function dispatch_plan_items(env, link, battle_id, plan, ring, stats)
     end
     for i = 1, #plan.craters do
         local c = plan.craters[i]
-        local ok = call_optional_hook(
-            link,
-            'Scars_Apply_Crater',
-            battle_id,
-            c.x,
-            c.y,
-            c.size,
-            c.angle,
-            c.material
-        )
+        local ok =
+            call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.angle, c.material)
         if not ok then
             return false, 'crater_' .. tostring(i)
         end
