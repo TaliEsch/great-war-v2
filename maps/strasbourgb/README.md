@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Keep both villages in the captured strip below the Scharrachberg. No play claim.
 11. 1 traced reach. Check the crossings of the Mossig as far as the outer bend. Both German side entrances stay on the north bank.
+
+## Saved field · 28 December 2026
+
+`maps3-strasbourgb`. [Six layer hashes](land.json). Mesh 15: 471,238 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009924 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `1c7428b96a96d055b39cd6dfd60cade53c17e43ea858bded30a445a8ec3474ca`.
+Raw saved SHARED SOB: `ad04a5158770bf4ed673cdd3b74743b2506cd5c8b922f6d11441bbaf6afcbef9`.
