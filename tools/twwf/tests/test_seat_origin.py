@@ -52,6 +52,20 @@ class Attribution(unittest.TestCase):
             with self.assertRaises(ValueError):
                 origin.origin(self.db, "ses_A", "dispatch", 21000)
 
+    def test_issuer_must_remain_assigned_through_query(self):
+        db = self.root / ".local/share/opencode/opencode.db"
+        db.parent.mkdir(parents=True)
+        self.db.rename(db)
+        with (
+            patch.object(origin.os, "environ", {"OPENCODE_SESSION_ID": "ses_A"}),
+            patch.object(origin.time, "time_ns", return_value=21_000_000_000),
+            patch.object(origin, "agent", return_value="ses_A") as assigned,
+        ):
+            self.assertEqual(origin.authenticate(self.root, "prep1", "dispatch"), ("ses_A", "msg_test:1", 20000))
+            assigned.side_effect = ["ses_A", "ses_B"]
+            with self.assertRaises(ValueError):
+                origin.authenticate(self.root, "prep1", "dispatch")
+
     def test_exact_session_parent_and_output_file(self):
         node = self.root / "21"
         (node / "fd").mkdir(parents=True)

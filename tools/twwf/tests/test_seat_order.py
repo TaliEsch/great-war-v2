@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tools.runner import seat, seat_peer, seat_ticket
 from tools.runner import seat_close as c
 from tools.runner import seat_order as o
-from tools.runner import seat_peer
 from tools.runner import seat_window as w
 from tools.twwf.tests import registered
 
@@ -64,7 +64,7 @@ class DirectDispatch(unittest.TestCase):
             )
         )
         Q["create"](path / "clearance.json", raw)
-        job = o.T["Ticket"](self.home, self.folder, seat, run, o.digest(raw))
+        job = seat_ticket.Ticket(self.home, self.folder, seat, run, o.digest(raw))
         job.evidence.mkdir(mode=0o700)
         if ready:
             job.ready(OP)
@@ -230,6 +230,18 @@ class DirectDispatch(unittest.TestCase):
             w.settled(self.job, 2)
         self.assertTrue(Q["present"](self.job.schedule.quiet))
 
+    def test_monitor_binds_spent_phase_and_active_seat(self):
+        self.active()
+        ids = o.T["load"](self.job.path / "spent")["ids"]
+        with patch.object(Path, "home", return_value=self.home):
+            exact = seat.check_claim(self.home, "1", self.job.run, ids)
+            self.assertIn(exact, self.board.read_bytes())
+            with self.assertRaises(ValueError):
+                seat.check_claim(self.home, "1", self.job.run, [*ids, 1])
+            Q["create"](self.job.path / "closed", b"closed")
+            with self.assertRaises(ValueError):
+                seat.check_claim(self.home, "1", self.job.run, ids)
+
     def test_lost_monitor_buried_stop_no_release(self):
         self.active()
         self.observed(0)
@@ -259,15 +271,18 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             seat_peer.ticket(self.home, self.folder, "1")
 
+    def finish_held_exit(self):
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+        self.assertTrue(Q["present"](self.job.orders / "active-1"))
+        c.handback(self.job, 1, self.check)
+
     def test_refresh_contention_leaves_exit_and_pilot_reserved(self):
         self.exiting()
         c.finished(self.job)
         self.post("DRAINED P351a CLOSED programs left 0")
         with self.job.refresh_lock(), self.assertRaises(BlockingIOError):
             c.handback(self.job, 1, self.check)
-        self.assertTrue(Q["present"](self.job.schedule.quiet))
-        self.assertTrue(Q["present"](self.job.orders / "active-1"))
-        c.handback(self.job, 1, self.check)
+        self.finish_held_exit()
 
     def test_handback_requires_both_proofs_and_idle(self):
         self.exiting()
@@ -280,9 +295,7 @@ class DirectDispatch(unittest.TestCase):
         self.post("DRAINED P351a CLOSED programs left 0")
         with self.assertRaises(OSError):
             c.handback(self.job, 1, Mock(side_effect=OSError()))
-        self.assertTrue(Q["present"](self.job.schedule.quiet))
-        self.assertTrue(Q["present"](self.job.orders / "active-1"))
-        c.handback(self.job, 1, self.check)
+        self.finish_held_exit()
         self.assertFalse(Q["present"](self.job.schedule.quiet))
         self.assertFalse(Q["present"](self.job.orders / "active-1"))
         with self.assertRaises(ValueError):
