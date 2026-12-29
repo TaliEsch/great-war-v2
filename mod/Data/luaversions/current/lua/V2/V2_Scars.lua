@@ -1089,26 +1089,48 @@ local function has_scan_api(game)
     return true
 end
 
+---@param iter function
+---@param iter_state any
+---@param ctrl any
+---@return string, table?
+local function drain_spell_iterator(iter, iter_state, ctrl)
+    local objs = {}
+    while true do
+        local ok_step, val = pcall(iter, iter_state, ctrl)
+        if not ok_step then
+            return 'fail', nil
+        end
+        if val == nil then
+            return 'ok', objs
+        end
+        ctrl = val
+        if #objs >= MAX_SCAN_OBJECTS_PER_TICK then
+            return 'truncated', nil
+        end
+        objs[#objs + 1] = val
+    end
+end
+
 ---@param game table?
----@return table?
+---@return string, table?
 local function collect_spell_objects(game)
     if not has_scan_api(game) then
-        return nil
+        return 'fail', nil
     end
     ---@cast game table
     local ok_s, obj_set = pcall(game.Create_ObjectSet)
     if not ok_s or not obj_set then
-        return nil
+        return 'fail', nil
     end
-    local ok_c = pcall(game.Collect_Objects_By_Classification, obj_set, 'SpellObject')
-    if not ok_c then
-        return nil
+    local ok_c, c_res = pcall(game.Collect_Objects_By_Classification, obj_set, 'SpellObject')
+    if not ok_c or (c_res ~= nil and c_res ~= true) then
+        return 'fail', nil
     end
-    local ok_v, objs = pcall(game.ObjectSet_Values, obj_set)
-    if not ok_v or type(objs) ~= 'table' then
-        return nil
+    local ok_v, iter, iter_state, ctrl = pcall(game.ObjectSet_Values, obj_set)
+    if not ok_v or type(iter) ~= 'function' then
+        return 'fail', nil
     end
-    return objs
+    return drain_spell_iterator(iter, iter_state, ctrl)
 end
 
 ---@param oid any
@@ -1225,13 +1247,13 @@ function runtime.scan_impacts(game, tracker, driver)
         return 0
     end
     ---@cast driver table
-    local objs = collect_spell_objects(game)
-    if not objs then
+    local status, objs = collect_spell_objects(game)
+    if status == 'fail' then
         tracker.failed_reads = tracker.failed_reads + 1
         return 0
     end
     tracker.scans = tracker.scans + 1
-    if #objs > MAX_SCAN_OBJECTS_PER_TICK then
+    if status == 'truncated' or not objs then
         tracker.truncated_ticks = tracker.truncated_ticks + 1
         return 0
     end
@@ -1274,14 +1296,34 @@ local function count_entries(tbl)
     return n
 end
 
+---@param register_fn any
+---@param callback any
+---@return boolean, any, any
+local function call_cache_register(register_fn, callback)
+    if type(register_fn) ~= 'function' then
+        return false, nil, 'ERR_NO_REGISTER'
+    end
+    local ok, res, err = pcall(register_fn, callback)
+    if not ok then
+        return false, nil, res
+    end
+    if res == true and err == nil then
+        return true, res, err
+    end
+    return false, res, err
+end
+
 ---@param spec table
 ---@param link table?
 ---@param env table
 ---@param ticket string?
 ---@return table?
 local function build_attach_host(spec, link, env, ticket)
-    local locate_fn = type(spec.locate) == 'function' and spec.locate(env) or nil
-    if type(locate_fn) ~= 'function' then
+    if type(spec.locate) ~= 'function' then
+        return nil
+    end
+    local ok_l, locate_fn = pcall(spec.locate, env)
+    if not ok_l or type(locate_fn) ~= 'function' then
         return nil
     end
     local ok_f, field = pcall(locate_fn)
@@ -1320,7 +1362,8 @@ local function resolve_attach_context(spec)
 end
 
 ---Thin tactical lifecycle controller mirroring V2_HeldGround.attach so return adapters stay minimal.
----Handles Pre-Battle open, Battle-only bounded SpellObject impact scanning, and On_Before_Cache_Tactical close.
+---Handles early ticket peeking, Pre-Battle open, Battle-only bounded SpellObject scanning, and
+---single-slot On_Before_Cache_Tactical chaining or fallback registration at BATTLE start.
 ---@param spec table
 ---@return table
 function runtime.attach(spec)
@@ -1339,7 +1382,19 @@ function runtime.attach(spec)
         if ticket then
             return ticket
         end
-        local val = kv_get(link, 'df.in')
+        local explicit = eval_opt(spec.ticket)
+        if valid_ticket(explicit) then
+            ticket = explicit
+            return ticket
+        end
+        local target = link
+        if type(target) ~= 'table' and type(spec.bridge) == 'function' then
+            local ok_b, bridged = pcall(spec.bridge)
+            if ok_b and type(bridged) == 'table' then
+                target = bridged
+            end
+        end
+        local val = kv_get(target, 'df.in')
         if valid_ticket(val) then
             ticket = val
         end
@@ -1359,10 +1414,14 @@ function runtime.attach(spec)
     end
 
     local function arm_cache()
-        if not cache_armed and type(spec.register_cache) == 'function' then
-            cache_armed = true
-            pcall(spec.register_cache, close_driver)
+        if cache_armed or type(spec.register_cache) ~= 'function' then
+            return false
         end
+        local ok_r = call_cache_register(spec.register_cache, close_driver)
+        if ok_r then
+            cache_armed = true
+        end
+        return ok_r
     end
 
     local function ensure_open()
@@ -1377,28 +1436,43 @@ function runtime.attach(spec)
         if not host then
             return nil
         end
-        local ok_o, opened = pcall(runtime.open, env, host)
+        local open_fn = type(spec.open) == 'function' and spec.open or runtime.open
+        local ok_o, opened = pcall(open_fn, env, host)
         if ok_o and type(opened) == 'table' then
             driver = opened
-            arm_cache()
         end
         return driver
     end
 
     local ctrl = {}
 
-    function ctrl.on_phase(phase_name)
+    function ctrl.peek()
+        if closed then
+            return ticket
+        end
+        return peek_ticket(nil)
+    end
+
+    function ctrl.on_phase(phase_name, armed)
         if closed or is_reload() then
             return
         end
         if phase_name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
+            in_battle = false
             ensure_open()
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
             local opened = ensure_open()
             if opened then
-                pcall(opened.on_begin)
-                in_battle = true
+                local ok_b, begun = pcall(opened.on_begin)
+                in_battle = ok_b and begun == true
+                if in_battle and not armed and not cache_armed then
+                    arm_cache()
+                end
+            else
+                in_battle = false
             end
+        else
+            in_battle = false
         end
     end
 
@@ -1416,16 +1490,21 @@ function runtime.attach(spec)
 
     function ctrl.wrap_cache(register_fn)
         return function(cb)
-            cache_armed = true
-            if type(register_fn) ~= 'function' then
-                return nil
-            end
-            return register_fn(function(...)
-                close_driver()
-                if type(cb) == 'function' then
-                    return cb(...)
+            if type(cb) ~= 'function' then
+                local ok_c, res_c, err_c = call_cache_register(register_fn, cb)
+                if cb == nil and ok_c then
+                    cache_armed = false
                 end
+                return res_c, err_c
+            end
+            local ok_r, res_r, err_r = call_cache_register(register_fn, function(...)
+                close_driver()
+                return cb(...)
             end)
+            if ok_r then
+                cache_armed = true
+            end
+            return res_r, err_r
         end
     end
 
@@ -1443,6 +1522,7 @@ function runtime.attach(spec)
             opened = driver ~= nil,
             in_battle = in_battle,
             closed = closed,
+            cache_armed = cache_armed,
             ticket = ticket,
             driver = driver and driver.stats() or nil,
             scanner = {
