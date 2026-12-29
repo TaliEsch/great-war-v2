@@ -65,6 +65,9 @@ struct GraphicsState {
     bool frame_wb_applied = false;
     std::uint32_t frame_wb_uploads = 0U;
     std::uint32_t frame_pso_swaps = 0U;
+    std::uint32_t frame_ssao_swaps = 0U;
+    std::uint32_t frame_shadow_swaps = 0U;
+    std::uint32_t frame_pso_restores = 0U;
     std::uint32_t last_gpu_us = 0U;
     std::uint32_t width = 0U;
     std::uint32_t height = 0U;
@@ -154,17 +157,19 @@ template <std::size_t N> void emit_gfx_buf(GraphicsState& st, const std::array<c
 }
 
 void log_gfx_state(GraphicsState& st, const char* event_name) {
-    std::array<char, 256> body{};
+    std::array<char, 320> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
                            "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
-                           "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u",
+                           "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u "
+                           "pso_restores=%u",
                            event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
                            static_cast<unsigned long long>(st.frame_count),
                            static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
                            static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
                            st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
-                           st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us));
+                           st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us, st.frame_ssao_swaps,
+                           st.frame_shadow_swaps, st.frame_pso_restores));
 }
 
 void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
@@ -178,6 +183,7 @@ void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
         st.host.graphics_bridge->master_enabled.store(0U, std::memory_order_release);
         st.host.graphics_bridge->neutral_tonemap.store(0U, std::memory_order_release);
         st.host.graphics_bridge->light_wb.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->af16.store(0U, std::memory_order_release);
         st.host.graphics_bridge->af_active.store(1U, std::memory_order_release);
     }
     st.timer.release();
@@ -535,7 +541,8 @@ void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t wi
     }
     const std::uint32_t embedded_cnt =
         (kEmbeddedToneMapCPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaCPs.size >= 32U ? 1U : 0U) +
-        (kEmbeddedToneMapBPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaBPs.size >= 32U ? 1U : 0U);
+        (kEmbeddedToneMapBPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaBPs.size >= 32U ? 1U : 0U) +
+        (kEmbeddedXegtaoPs.size >= 32U ? 1U : 0U) + (kEmbeddedShadowMaskPs.size >= 32U ? 1U : 0U);
     std::array<char, 256> body{};
     emit_gfx_buf(
         st, body,
@@ -663,6 +670,9 @@ void __fastcall detour_h03_begin_frame(void* self) {
         return;
     }
     st.frame_pso_swaps = 0U;
+    st.frame_ssao_swaps = 0U;
+    st.frame_shadow_swaps = 0U;
+    st.frame_pso_restores = 0U;
     st.frame_wb_applied = false;
     st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
@@ -732,6 +742,22 @@ void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint
     st.frame_wb_uploads += 1U;
 }
 
+void finish_pso_swap(GraphicsState& st, unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) {
+    if (guard.swapped) {
+        PsoOverrideTable::end_apply_pso(ctx_bytes, off_ps, guard);
+        st.frame_pso_swaps += 1U;
+        if (guard.slot == OverrideSlot::kSsao) {
+            st.frame_ssao_swaps += 1U;
+        } else if (guard.slot == OverrideSlot::kShadowMask) {
+            st.frame_shadow_swaps += 1U;
+        }
+        return;
+    }
+    if (guard.restored) {
+        st.frame_pso_restores += 1U;
+    }
+}
+
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
@@ -755,10 +781,7 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
     if (orig != nullptr) {
         orig(ctx);
     }
-    if (guard.swapped) {
-        PsoOverrideTable::end_apply_pso(ctx_bytes, pso_offs.off_ps, guard);
-        st.frame_pso_swaps += 1U;
-    }
+    finish_pso_swap(st, ctx_bytes, pso_offs.off_ps, guard);
 }
 
 void __fastcall detour_h03b_end_frame(void* self) {
@@ -869,9 +892,13 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     GraphicsState& st = gfx_state();
     st.host = *host;
     st.spec = spec;
+    st.pso_override = {};
     st.pso_override.configure(OverrideSlot::kToneMapHdr, spec.tonemap_ps_md5, kEmbeddedToneMapCPs, kEmbeddedToneMapBPs);
     st.pso_override.configure(OverrideSlot::kTempChromaLuma, spec.tempchromaluma_ps_md5, kEmbeddedTempChromaLumaCPs,
                               kEmbeddedTempChromaLumaBPs);
+    st.pso_override.configure(OverrideSlot::kSsao, spec.ssao_ps_md5, kEmbeddedXegtaoPs, kEmbeddedXegtaoPs);
+    st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
+                              kEmbeddedShadowMaskPs);
     if (!install_all_hooks(st, err)) {
         set_hook_err(hook_err, err);
         return 0UL;
