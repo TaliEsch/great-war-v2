@@ -565,13 +565,24 @@ bool is_client_hg_mode(std::string_view mode) {
            mode == "client-hg-multiplayer";
 }
 
+bool is_client_gfx_look_mode(std::string_view mode) {
+    return mode == "client-gfx-look-boot1" || mode == "client-gfx-look-boot2" || mode == "client-gfx-look-boot3" ||
+           mode == "client-gfx-look-dx11" || mode == "client-gfx-look-faulted" || mode == "client-gfx-look-trial" ||
+           mode == "client-gfx-look-dryrun" || mode == "client-gfx-look-corrupt" ||
+           mode == "client-gfx-look-crash-stopped";
+}
+
 bool is_step3_only_mode(std::string_view mode) {
     return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
            mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes" ||
-           mode == "client-core-disabled" || mode == "client-stale-latch" || mode == "client-stale-latch-reset";
+           mode == "client-core-disabled" || mode == "client-stale-latch" || mode == "client-stale-latch-reset" ||
+           is_client_gfx_look_mode(mode);
 }
 
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
+    if (is_client_gfx_look_mode(mode)) {
+        return tgwv2::fake_step3::verify_client_graphics_bridge(step3_base.orig_cg, step3_base.orig_lc, mode);
+    }
     if (mode == "client-positive" || mode == "client-writes" || mode == "client-core-disabled" ||
         mode == "client-stale-latch" || mode == "client-stale-latch-reset") {
         const bool is_stale = mode == "client-stale-latch" || mode == "client-stale-latch-reset";

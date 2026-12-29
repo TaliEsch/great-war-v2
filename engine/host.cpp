@@ -38,6 +38,7 @@ struct HostState {
     bool graphics_crash_stopped = false;
     bool graphics_latch_armed = false;
     std::atomic<bool> graphics_latch_cleared{true};
+    std::atomic<bool> graphics_live_switch_allowed{false};
     GraphicsBridgeAtomicBlock graphics_bridge{};
     bool is_client_host = false;
     bool client_arming_active = false;
@@ -482,7 +483,7 @@ StoreBridgeErr host_settings_read(StoreOut* out) {
 
 StoreBridgeErr host_settings_write(const char* json, DWORD length) {
     return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
-        return write_store_json(spec_store_dir(spec), StoreFile::kModSettings, view);
+        return write_mod_settings_preserving_colour_look(spec_store_dir(spec), view);
     });
 }
 
@@ -657,6 +658,83 @@ void host_clear_graphics_latch() {
     ReleaseSRWLockExclusive(&state.store_lock);
 }
 
+void store_colour_look_to_bridge(GraphicsBridgeAtomicBlock& block, ColourLook look) {
+    const std::uint32_t neutral = (look == ColourLook::kNeutralDaylight) ? 1U : 0U;
+    block.neutral_tonemap.store(neutral, std::memory_order_release);
+    block.light_wb.store(neutral, std::memory_order_release);
+    block.af16.store(1U, std::memory_order_release);
+    block.master_enabled.store(1U, std::memory_order_release);
+}
+
+bool graphics_spec_allows_live_look() {
+    static std::array<char, kMaxPluginSpecBytes> buf{};
+    DWORD read_n = 0UL;
+    if (!read_sibling_spec_bytes("client_graphics.spec", buf, read_n)) {
+        return false;
+    }
+    const std::string_view text{buf.data(), read_n};
+    std::string_view log_sv{};
+    std::string_view vk_sv{};
+    std::string_view cycle_sv{};
+    unsigned long log_only = 1UL;
+    unsigned long trial_vk = 1UL;
+    unsigned long trial_cycle_ms = 1UL;
+    if (!find_spec_value({.text = text, .key = "log_only"}, log_sv) ||
+        !find_spec_value({.text = text, .key = "trial_toggle_vk"}, vk_sv) ||
+        !find_spec_value({.text = text, .key = "trial_cycle_ms"}, cycle_sv)) {
+        return false;
+    }
+    return spec::detail::parse_dec(log_sv, log_only) && spec::detail::parse_hex32(vk_sv, trial_vk) &&
+           spec::detail::parse_dec(cycle_sv, trial_cycle_ms) && log_only == 0UL && trial_vk == 0UL &&
+           trial_cycle_ms == 0UL;
+}
+
+bool host_graphics_live_switch_allowed() {
+    return host_state().graphics_live_switch_allowed.load(std::memory_order_acquire);
+}
+
+bool dx12_live_non_faulted(const GraphicsBridgeAtomicBlock& blk) {
+    return blk.dx12_active.load(std::memory_order_acquire) != 0U && blk.faulted.load(std::memory_order_acquire) == 0U;
+}
+
+void emit_colour_look_set_event(std::string_view mode_tok, bool ok) {
+    std::array<char, 96> body{};
+    const int n = _snprintf(body.data(), body.size(), "event=gfx_look_set mode=%.*s ok=%u",
+                            static_cast<int>(mode_tok.size()), mode_tok.data(), ok ? 1U : 0U);
+    if (n > 0 && std::cmp_less(n, body.size())) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+bool host_set_colour_look(const char* mode, DWORD length) {
+    if (mode == nullptr || length == 0UL) {
+        return false;
+    }
+    ColourLook look = ColourLook::kWarm;
+    if (!parse_colour_look_token({mode, length}, look)) {
+        return false;
+    }
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    const bool pre_ok = state.is_client_host && state.workshop_spec_ok && !state.workshop_dry_run &&
+                        !state.graphics_crash_stopped &&
+                        state.graphics_live_switch_allowed.load(std::memory_order_acquire) &&
+                        dx12_live_non_faulted(state.graphics_bridge);
+    const bool log_attempt = state.is_client_host && state.graphics_live_switch_allowed.load(std::memory_order_acquire);
+    bool ok = false;
+    if (pre_ok && write_colour_look(spec_store_dir(state.workshop_spec), look) == StoreErr::kOk &&
+        dx12_live_non_faulted(state.graphics_bridge)) {
+        store_colour_look_to_bridge(state.graphics_bridge, look);
+        ok = true;
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+    if (log_attempt) {
+        emit_colour_look_set_event(colour_look_token(look), ok);
+    }
+    return ok;
+}
+
 const WorkshopBridgeOps* workshop_bridge_ops() {
     static constexpr WorkshopBridgeOps kOps{
         .abi = kAbi,
@@ -670,6 +748,8 @@ const WorkshopBridgeOps* workshop_bridge_ops() {
         .invoke_mod_hook = &host_invoke_mod_hook,
         .graphics_crash_stopped = &host_graphics_crash_stopped,
         .reset_graphics_crash_stop = &host_reset_graphics_crash_stop,
+        .graphics_live_switch_allowed = &host_graphics_live_switch_allowed,
+        .set_colour_look = &host_set_colour_look,
     };
     return &kOps;
 }
@@ -1189,7 +1269,43 @@ void arm_client_plugin_slot(const ClientArmContext& ctx, const ClientPluginDesc&
     invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = false}, rec, last_err);
 }
 
-void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err) {
+bool can_enable_live_colour_look(const ClientArmContext& ctx) {
+    const bool host_live = ctx.args->client_host_layout->log_only == 0UL && ctx.state->workshop_spec_ok &&
+                           !ctx.state->workshop_dry_run && !ctx.graphics_disabled;
+    return host_live && graphics_spec_allows_live_look();
+}
+
+struct SeedRecord {
+    bool seeded = false;
+    ColourLookLoad info{};
+};
+
+ColourLookLoad seed_live_colour_look_from_store(HostState& state) {
+    AcquireSRWLockExclusive(&state.store_lock);
+    const ColourLookLoad loaded = load_colour_look_with_source(spec_store_dir(state.workshop_spec));
+    store_colour_look_to_bridge(state.graphics_bridge, loaded.look);
+    state.graphics_live_switch_allowed.store(true, std::memory_order_release);
+    ReleaseSRWLockExclusive(&state.store_lock);
+    return loaded;
+}
+
+void emit_colour_look_seed_locked(const SeedRecord& seed) {
+    if (!seed.seeded) {
+        return;
+    }
+    const std::string_view src = colour_look_source_token(seed.info.source);
+    const std::string_view tok = colour_look_token(seed.info.look);
+    std::array<char, 128> body{};
+    const int n = _snprintf(body.data(), body.size(), "event=gfx_look_seed source=%.*s look=%.*s",
+                            static_cast<int>(src.size()), src.data(), static_cast<int>(tok.size()), tok.data());
+    if (n > 0 && std::cmp_less(n, body.size())) {
+        const ObserveHost log_host{.write_log = &write_log_locked};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err,
+                              SeedRecord& seed_out) {
     rec.name = "graphics";
     rec.enabled = 1UL;
     if (ctx.graphics_disabled) {
@@ -1222,7 +1338,11 @@ void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec
         rec.reason = "module_missing";
         return;
     }
+    const bool can_live_look = can_enable_live_colour_look(ctx);
     invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = true}, rec, last_err);
+    if (rec.armed == 1UL && can_live_look) {
+        seed_out = {.seeded = true, .info = seed_live_colour_look_from_store(*ctx.state)};
+    }
     // Clear the deferred graphics latch only on a clean arm refusal with zero partial hooks installed.
     if (rec.armed == 0UL && ctx.state->hook_count == hooks_before) {
         host_clear_graphics_latch();
@@ -1328,11 +1448,12 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
         .spec_leaf = L"client_scars.spec",
         .enabled = args.client_host_layout->enable_scars != 0UL,
     };
+    SeedRecord gfx_seed{};
     set_client_arming_active(state, true);
     arm_client_plugin_slot(ctx, hg_desc, slots[1], last_err);
     arm_client_plugin_slot(ctx, scars_desc, slots[2], last_err);
     if (gfx_enabled) {
-        arm_client_graphics_slot(ctx, slots[3], last_err);
+        arm_client_graphics_slot(ctx, slots[3], last_err, gfx_seed);
     }
     set_client_arming_active(state, false);
     const std::size_t slot_count = gfx_enabled ? 4U : 3U;
@@ -1346,6 +1467,7 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
     }
     write_armed_header(args, total_hooks);
     emit_client_module_records_locked(slots, slot_count);
+    emit_colour_look_seed_locked(gfx_seed);
     ReleaseSRWLockExclusive(&state.lock);
     return {
         .module = 1,
@@ -1426,6 +1548,7 @@ void init_workshop_state(const ObserveArgs& args) {
     state.graphics_crash_stopped = false;
     state.graphics_latch_armed = false;
     state.graphics_latch_cleared.store(true, std::memory_order_release);
+    state.graphics_live_switch_allowed.store(false, std::memory_order_release);
     reset_graphics_bridge(state.graphics_bridge);
     state.is_client_host = (args.mode == RunMode::kClientHost);
     HMODULE host = nullptr;
