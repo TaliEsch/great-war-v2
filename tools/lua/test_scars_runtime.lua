@@ -922,8 +922,6 @@ local function test_merge_delta_saturation_fresh_and_wood()
 end
 
 local function test_stale_buckets_reclaimed_before_headroom_probe()
-test_single_pass_headroom_and_inplace_replace()
-test_headroom_preserved_through_partial_failures()
     -- Pre-fill 308 works/HG keys + 8 stale df.sc.b1..b8 buckets (316/320 used, only 4 free).
     -- Clearing stale df.sc.b* before probing frees 12 slots so publishing 3 buckets succeeds
     -- with 9 >= 8 spare slots remaining.
