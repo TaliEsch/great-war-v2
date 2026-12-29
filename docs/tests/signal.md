@@ -4,14 +4,22 @@ Could a French line hold the German advance from Rethel? [The earlier defence](f
 
 ## The turn
 
-Tester1’s record, pending independent review. The numbers refer to original pictures in the private P247b record.
+Tester1 played. Coordinator checked the originals and matched the orders, unit creation and damage records to this attack. The numbers refer to original pictures in the private P247b record.
 
 - **May, 17–23.** At Amiens the player hired carts. Gold fell from 6,000 to 5,600. National Supply stayed at 2,000. The May checkpoint `P247-LINE` was registered before End Turn. No reload.
-- **Order, 29–32.** Germany attacked Châtillon-sur-Marne from Rethel. The estimate was Minor Loss. At two stars out of two the route starts on Signal. The deployment heading read **Defending Châtillon-sur-Marne: Signal**. The internal name ends in `D0_JONQUERY_1916`. A deployment heading is not a strategic preview.
+- **Order, 29–32.** Germany sent eight corps from Rethel (62) to Châtillon-sur-Marne (15). The estimate was Minor Loss. At two stars out of two the route starts on Signal. The deployment heading read **Defending Châtillon-sur-Marne: Signal**. The internal name ends in `D0_JONQUERY_1916`. A deployment heading is not a strategic preview.
 - **Deployment, 32–39.** Of the 760 local Supply, 570 was available at deployment and 190 held back. Two connected firing trenches at B cost four. Four French companies cost twelve. The same orders at A brought the available balance to 538. That is 32 spent, with eight companies on the field and 32 still in stock.
-- **Fighting, 45–60.** The Germans took B, then A. The player surrendered with 20:40 on the clock. The result was Great Loss. Melee, a barrage and a broken line do not identify who shot whom.
-- **Return, 63–67.** Châtillon fell to one star. National Supply had already reached 2,100 before the carts arrived. June income added 1,200 Gold and two research points. The separate Amiens delivery added 50 Supply, taking it to 2,150. The battle award was not part of the delivery.
+- **Fighting, 45–60.** The Germans took B, then A. The player surrendered with 20:40 on the clock. The result was Great Loss. B fell at 136 seconds and A at 274. The surrender came at 299, before the German advance took the headquarters. No Cease Fire.
+- **Return, 63–67.** Châtillon fell to one star. National Supply had already reached 2,100 before the carts arrived. June income added 1,200 Gold and two research points. The separate Amiens delivery added 50 Supply, taking it to 2,150. The battle award was not part of the delivery. Replenishment took 169 Gold (169.5 on the tally) before June income brought the balance to 6,631.
 - **Region panels, 69–71.** No recovery date appeared on Châtillon at one star out of two. Neither full neighbour showed one. A missing date alone cannot tell us whether there was a current, complete report for the damaged region.
+
+## Who fired?
+
+The first defence left this unanswered. Here the creation records identify German infantry 25368 and French infantry 8788. At 00:29:11.839 UTC the German rifle hit for four before protection and three after it. The French target’s health fell from five to two. Coordinator found at least thirteen distinct German–French pairs with positive rifle damage, excluding shells and melee. This answers the rifle question, not whether the sides are balanced.
+
+## What carried over?
+
+The protected sector list was empty when the player surrendered. The closing census was invalid at 00:33:50 and the return at 00:34:44 found no record in `DF_7_2`. A star lost is not proof that the trenches or scars survived. The map record at 00:36:12 shows Châtillon was not surrounded. It does not show the attacked flag or a fresh June forecast. The client found the Lua files, but the archived logs contain no selection trace.
 
 ## Evidence boundary
 
