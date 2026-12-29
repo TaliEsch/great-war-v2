@@ -28,6 +28,8 @@ For [paired play](docs/SANITY.md#side-job), clear each kit separately. The lead 
 2. The **whole protected sector** showed in P241b. Outside both circles the client stopped a real order without charging Supply. An allowed trench cost two. No server veto claim. Keep the sector, the click beyond the old 2,200 radius and Supply before and after together in the evidence. Do not replay passed steps.
 3. Keep playing for a normal reason. Record field, depth, side, surviving damage and what the player paid for. Check the actual destination before building. A wrong map is a stop, not permission to change depth. Do not book another visit just for a heading, a setting or a second win.
 
+**When a held flag fills.** At [Verdun](docs/tests/held-ground.md#the-fourth-company) the fifth company cost Supply but went back to HQ. Check for **4/4** at the fourth company if a player fills their only held flag in an ordinary deployment. Do not buy a fifth for the test.
+
 **Cease Fire after recapture.** At Verdun both armies had recovered their home flags by the time the player could stop. The decision cleared both old away flags. If away flags survive a later cease-fire, compare the decision with the return. No repeat visit.
 
 **Check an update during the final campaign.** Use a disposable save from an earlier *player* version, not a TEST campaign. With separate clearance for this exception, record the versions, the disabled Load button and the game’s mismatch checkbox. Try the override once. Compare the turn, balances, orders and surviving works before and after continuing. No extra launch now. The [Held Ground return](docs/tests/sector-preview.md) must match the saved mod exactly and cannot prove player upgrades.
