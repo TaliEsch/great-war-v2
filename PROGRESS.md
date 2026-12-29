@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[First picture](docs/tests/graphics-dx12.md#p254b-2026-12-29), P254b.** The destination was outside the run directory. No image saved. Both copies returned to stock. Only the launcher thread field differed.
+
 29 Dec · **[Before the two reports](docs/tests/intel.md#before-the-two-reports--p261a-29-december), P261a.** The tester took a picture during the opening warning. The lead stopped the visit before any campaign input. No checkpoint or test of Agent Housing. The runner confirmed restoration.
 
 29 Dec · **[Shadows on River and Fields](docs/tests/graphics-dx12.md#p254a-2026-12-29), P254a.** The guard refused an extra argument before the Start click. No field pictures. Both copies returned to stock. Only two launcher thread fields differed, not the display settings.
