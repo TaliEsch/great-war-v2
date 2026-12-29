@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[The rear firing trench](docs/tests/secluded-copse.md#the-rear-firing-trench--p259b), P259b.** One British company took the slot by HQ for five Supply. The first live picture showed 0/30 before any orders. No evidence of why the slot emptied or whether the men could return. Stock only.
+
 29 Dec · **[Choosing 1916](docs/tests/aisne.md#choosing-1916--p251e), P251e.** A click above the year button left December 1914 selected. The tester stopped without starting a campaign. The loader review separates an old log format check from five real interrupted exits.
 
 29 Dec · **[Town and Country](docs/tests/secluded-copse.md#town-and-country--p260a), P260a.** A British company showed 40% cover in the firing trench and 0% on bare ground. The battle ended before the company could enter the wood. Stock skirmish only, no woodland or damage comparison.
