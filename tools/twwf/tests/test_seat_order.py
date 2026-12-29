@@ -12,6 +12,7 @@ from tools.runner import seat, seat_peer
 from tools.runner import seat_close as c
 from tools.runner import seat_order as o
 from tools.runner import seat_window as w
+from tools.runner.seat_ticket import Ticket
 from tools.twwf.tests import registered
 
 Q = o.Q
@@ -71,6 +72,19 @@ class DirectDispatch(unittest.TestCase):
         if ready:
             job.ready(OP)
         return job
+
+    def test_canonical_clearance_cannot_be_retargeted(self):
+        job = self.job
+        digest = job.ticket["clearance"]
+        restored = Ticket(self.home, self.folder, job.seat, job.run, digest)
+        self.assertEqual(restored.arguments, job.arguments)
+        self.assertEqual(restored.ticket, job.ticket)
+        with self.assertRaises(ValueError):
+            Ticket(self.home, self.folder, "2", job.run, digest)
+        path = job.path / "clearance.json"
+        path.write_bytes(Q["encode"](dict(job.data, minutes=46)))
+        with self.assertRaises(ValueError):
+            Ticket(self.home, self.folder, job.seat, job.run, digest)
 
     def start(self, job):
         # Deterministic millisecond resolution, never flaky on a fast filesystem.
