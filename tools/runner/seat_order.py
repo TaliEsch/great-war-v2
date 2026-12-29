@@ -9,7 +9,7 @@ B = runpy.run_path(str(HERE / "release_board.py"))
 T = runpy.run_path(str(HERE / "seat_ticket.py"))
 Q, origin = T["Q"], T["ORIGIN"]
 require, digest = T["require"], T["digest"]
-REFRESH = "fa1a62594d01b9fe2e6fe4ee0d1af52a50a8b3ec45603e85d653b45bf87ff441"
+REFRESH = "e1c5716f3c7dd25809aafb950a521e846932e3237df92dde40d0e59ebff1deb4"
 LIMIT = 3
 
 
@@ -44,7 +44,7 @@ def header(job, raw):
     require(issued.keys() == {"ticket", "ready", "peer", "provenance", "issued"})
     require(type(issued["issued"]) is float and isinstance(issued["provenance"], list))
     require(raw == Q["encode"](body(job, issued["provenance"], issued["issued"])))
-    return B["line_for"](job.ticket, issued["issued"], digest(raw))
+    return B["line_for"](job.ticket, issued["issued"], digest(raw), job.arguments)
 
 
 def command(job):

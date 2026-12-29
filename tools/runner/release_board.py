@@ -22,14 +22,31 @@ def entries(active, run):
     return list(re.finditer(pattern, active, re.I))
 
 
-def line_for(ticket, stamp, receipt):
+def instruction(seat, arguments):
+    # Arguments came through Ticket.argument_list. Never copy a private path to the board.
+    minutes, *extra = arguments
+    require(re.fullmatch(r"(?:[1-9][0-9]?|1[01][0-9]|120)", minutes))
+    if seat == "2":
+        require(not extra)
+        return f"minutes={minutes}"
+    _, _, mode, name = extra
+    if mode:
+        require(mode in ("--carryover-load", "--carryover-capture", "--capture-fixture", "--save-fixture"))
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,47}", name))
+        return f"minutes={minutes} {mode} {name}"
+    require(not name)
+    return f"minutes={minutes} no fixture"
+
+
+def line_for(ticket, stamp, receipt, arguments):
     seat, run = ticket["seat"], ticket["run"]
     require(ticket == Q["lease"](seat, run, ticket["clearance"], 0, "start"))
     require(re.fullmatch("[a-f0-9]{64}", receipt))
     return (
         f"- {datetime.fromtimestamp(stamp, UTC):%Y-%m-%d %H:%M} UTC Prep{seat} → Tester{seat}/lead/Coordinator: "
         f"[NOW] GO {run} Tester{seat} ONCE receipt={receipt} clearance={ticket['clearance']} "
-        "Use only your approved seat, current GUIDE and guarded windows. Emergency STOP immediately."
+        f"{instruction(seat, arguments)}. Use only your approved seat, current GUIDE and guarded windows. "
+        "Emergency STOP immediately."
     ).encode()
 
 

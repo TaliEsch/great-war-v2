@@ -90,6 +90,43 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             o.spend(first, ["45"], self.check)
 
+    def test_checkpoint_and_receipt_without_private_path(self):
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        post = self.board.read_bytes()
+        self.assertIn(b"minutes=45 --carryover-capture P351-INTEL", post)
+        self.assertNotIn(b"/kit.zip", post)
+        self.board.write_bytes(post.replace(b"P351-INTEL", b"P351-OTHER"))
+        self.start(self.job)
+        with self.assertRaises(ValueError):
+            o.spend(self.job, self.job.arguments, self.check)
+
+    def test_wait_outlives_clearance_never_clears_quiet(self):
+        with Q["locked"](self.folder / "cpu.lock"):
+            self.assertFalse(o.issue(self.home, self.job, self.check))
+        with patch.object(o.time, "time", return_value=time.time() + 301), self.assertRaises(ValueError):
+            o.issue(self.home, self.job, self.check)
+        self.assertNotIn(b"GO", self.board.read_bytes())
+        self.assertFalse(Q["present"](self.job.path / "issued"))
+        self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](self.job.ticket))
+
+    def test_uncertain_publication_irrevocable(self):
+        with patch.object(o.B["Posts"], "append", side_effect=OSError), self.assertRaises(OSError):
+            o.issue(self.home, self.job, self.check)
+        self.assertTrue(Q["present"](self.job.path / "issued"))
+        self.assertEqual(Q["read"](self.job.schedule.quiet), Q["encode"](self.job.ticket))
+        with self.assertRaises(ValueError):
+            o.issue(self.home, self.job, self.check)
+        self.assertNotIn(b"GO", self.board.read_bytes())
+
+    def test_lost_delivery_cannot_start_late_or_issue_again(self):
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        with patch.object(o.time, "time", return_value=time.time() + 226), self.assertRaises(ValueError):
+            o.spend(self.job, self.job.arguments, self.check)
+        with self.assertRaises(ValueError):
+            o.issue(self.home, self.job, self.check)
+        self.assertEqual(self.board.read_bytes().count(b"GO P351a"), 1)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+
     def test_cpu_and_refresh_locks_then_changed_ready(self):
         gate = self.setup / "tester1.refresh.lock"
         with Q["locked"](gate), self.assertRaises(BlockingIOError):

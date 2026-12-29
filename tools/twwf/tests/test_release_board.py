@@ -17,7 +17,7 @@ class OrderBoard(unittest.TestCase):
         self.path.write_bytes(b"# Active\n" + rb.P["EDGE"] + b"\narchived\n")
         self.path.chmod(0o664)
         self.ticket = rb.Q["lease"]("1", "P333", "a" * 64, 0, "start")
-        self.line = rb.line_for(self.ticket, 120, "b" * 64)
+        self.line = rb.line_for(self.ticket, 120, "b" * 64, ["120", "/x.zip", "c" * 64, "", ""])
         self.board = rb.P["Board"](self.root, "1", "P333")
 
     def add(self, message):
