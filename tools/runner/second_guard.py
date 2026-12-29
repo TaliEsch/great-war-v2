@@ -36,6 +36,7 @@ permit(){
   [[ $pid =~ ^[1-9][0-9]*$ ]] || reject
   target=$(timeout -k 1 2 python3 -IB "$W" screen "$job" "$pid") || reject
   read -r d g <<<"$target" && [[ -n $d && -n $g ]] || reject
+  armed=yes
 }
 ready(){
   local pid
@@ -62,18 +63,17 @@ LAUNCH = r"""[[ ! -e $D/tester2/.operator.sock && ! -L $D/tester2/.operator.sock
     sleep .02
   done
   armed=yes; ready
-  systemd-run --user -q --unit=${U%.service} --description="Copy2-$job" \
+  systemd-run --user -q --unit=${U%.service} --no-block --description="Copy2-$job" \
     -p BindsTo=copy2-watch.service -p After=copy2-watch.service"""
 
 STOP = r"""[[ $# = 2 ]] || reject
   serial
   if [[ $(state) != CLOSED ]]; then
     current || reject
-    timeout -k 1 2 python3 -IB "$W" flush "$job" || echo 'stop reason=operator need=record got=unwritable' >&2
-    case $(state) in CLOSED|DRAINING) ;; *) systemctl --user stop "$U" || reject;; esac
+    case $(state) in CLOSED|DRAINING) ;; *) systemctl --user stop --no-block "$U" || reject;; esac
   fi
   exec 9>&-
-  "$0" status; exit;;"""
+  echo "stop requested; check status for drain"; exit;;"""
 
 STATUS = r"""[[ $# = 1 ]] || reject
   state_now=$(state) || exit 75
@@ -82,7 +82,7 @@ STATUS = r"""[[ $# = 1 ]] || reject
     timeout -k 1 5 python3 -IB "$W" inventory || reject
     [[ $(state) = CLOSED ]] || reject
   else
-    rc=0; n=$(pgrep -u "$UID" -fc 'gw-secon[d]|gamescop[e] |steam-link.p[y]') || rc=$?
+    rc=0; n=$(pgrep -u "$UID" -fc 'gw-secon[d]|gamescop[e] |steam-link\.p[y]') || rc=$?
     [[ ( $rc = 0 && $n =~ ^[1-9][0-9]*$ ) || ( $rc = 1 && $n = 0 ) ]] || reject
     echo "programs left: $n"
   fi"""
@@ -129,11 +129,11 @@ def controls(data):
         (lines[3], lines[3] + SETUP),
         ("M=${2:-15}", ARM),
         (launch, LAUNCH),
-        ("copy2-run.sh $M", 'copy2-run.sh "$M" "$job"'),
+        ("copy2-run.sh $M", 'copy2-run.sh "$M" "$job" && exec 9>&-'),
         ('echo "start failed, try once more"; exit 1;', "reject;"),
         (lines[7], "stop) " + STOP + "\n"),
         (lines[8].split("; free -m")[0], "status) " + STATUS),
-        (lines[9], "current && up || reject; armed=yes\n"),
+        (lines[9], "current && up || reject\n"),
         (lines[10], ""),
         ("".join(lines[11:]), ACTIONS),
     ]

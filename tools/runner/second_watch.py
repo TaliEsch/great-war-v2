@@ -3,6 +3,7 @@
 import os
 import re
 import runpy
+import signal
 import subprocess
 import sys
 import time
@@ -133,7 +134,7 @@ def members(pattern):
 
 def sample(root):
     pair = paired(root)
-    launchers = members(r"gw-secon[d]|steam-link.p[y]")
+    launchers = members(r"gw-secon[d]|steam-link\.p[y]")
     scopes = members(r"gamescop[e] ")
     return pair, launchers, scopes
 
@@ -142,10 +143,10 @@ def inventory(root):
     before = sample(root)
     require(sample(root) == before)
     pair, launchers, scopes = before
-    raw = len(launchers) + len(scopes)
+    raw = len(set(launchers) | set(scopes))
     owner = None
     if pair:
-        require(scopes.count(pair[0]) == 1)
+        require(scopes.count(pair[0]) == 1 and pair[0] not in launchers)
         owner = pair[0]
     print(f"programs left: {raw - int(owner is not None)}")
     print(f"raw: {raw} Copy 1 PID: {owner or 'none'}")
@@ -172,7 +173,7 @@ def game_state():
 
 
 def status():
-    result = subprocess.run([CONTROL, "status"], check=True, capture_output=True, text=True, timeout=4)
+    result = subprocess.run([CONTROL, "status"], check=True, capture_output=True, text=True, timeout=7)
     state, count, *_ = result.stdout.splitlines()
     require(state in ("OPEN", "STARTING", "DRAINING", "CLOSED") and re.fullmatch(r"programs left: [0-9]+", count))
     return state == "OPEN", state == "CLOSED" and count == "programs left: 0"
@@ -180,9 +181,7 @@ def status():
 
 def close(name):
     # The same run-bound, serialized stop as the operator. No second attempt.
-    result = subprocess.run([CONTROL, "stop", name], timeout=20, check=False)
-    if result.returncode:
-        print("stop reason=operator need=shutdown got=unconfirmed", flush=True)
+    subprocess.run([CONTROL, "stop", name], timeout=12, check=True)
 
 
 def drain(record=None):
@@ -190,7 +189,12 @@ def drain(record=None):
     while time.monotonic() < until:
         if record:
             record.check()
-        if status() == (False, True):
+        try:
+            closed = status() == (False, True)
+        except subprocess.CalledProcessError:
+            # Processes can disappear between the two inventory samples.
+            closed = False
+        if closed:
             if record:
                 record.check()
             print("CLOSED programs left: 0", flush=True)
@@ -245,10 +249,15 @@ class Lifetime:
         return True
 
 
+def terminate(*_args):
+    raise ValueError("monitor terminated")
+
+
 def watch(root, name):
     record = P["Record"](root, "2", name)
     # A successful or interrupted start spends this job. Do not unlink even on failure.
     receipt(record.folder / "operator.started", identity(record))
+    previous = signal.signal(signal.SIGTERM, terminate)
     try:
         record.check()
         thermal = runpy.run_path(str(root / "thermal.py"))
@@ -258,11 +267,12 @@ def watch(root, name):
         try:
             record.stop()
         finally:
-            try:
-                close(name)
-            finally:
-                drain()
+            # On failure exit immediately: BindsTo must tear down the game unit.
+            close(name)
+            drain()
         raise
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def main(root, args):

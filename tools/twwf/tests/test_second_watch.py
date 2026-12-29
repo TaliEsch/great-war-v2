@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import os
 import subprocess
 import tempfile
 import unittest
@@ -228,4 +229,221 @@ class Attribution(unittest.TestCase):
             w.inventory(self.root)
 
 
-load_tests = registered(SecondWatch, Attribution)
+class Screen(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.enterContext(patch.object(Path, "home", return_value=self.root))
+        self.enterContext(patch.dict(w.P, permit=Mock()))
+        self.name = "P255a"
+        self.job = self.root / "tester2" / self.name
+        for path in (self.job.parent, self.job, self.root / "setup"):
+            path.mkdir(mode=0o700)
+        self.file = self.root / "setup/gw-second.env"
+        self.mate = self.root / ".game-session-screen"
+        self.phase = self.job / "phase.log"
+        self.write(self.phase, "initial")
+        self.write(self.job / "operator.started", w.identity(w.P["Record"](self.root, "2", self.name)).decode())
+        self.write(self.file, ":70 gamescope-5\n")
+
+    @staticmethod
+    def write(path, data):
+        path.write_text(data)
+        path.chmod(0o600)
+
+    def screen(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            w.screen(self.root, self.name, 33)
+        return out.getvalue()
+
+    def test_pin_and_recheck(self):
+        for _ in range(2):
+            self.assertEqual(self.screen(), ":70 gamescope-5\n")
+        w.P["permit"].assert_called_with(self.root, "2", self.name, 33)
+        self.assertTrue((self.job / "operator.screen").read_bytes().endswith(b" :70 gamescope-5"))
+        self.write(self.file, ":71 gamescope-6\n")
+        with self.assertRaises(ValueError):
+            self.screen()
+
+    def test_stale_screen_and_replaced_record(self):
+        os.utime(self.file, ns=(1, 1))
+        with self.assertRaises(ValueError):
+            self.screen()
+        self.phase.rename(self.job / "old")
+        self.write(self.phase, "replacement")
+        with self.assertRaises(ValueError):
+            w.bound(self.root, self.name)
+        w.P["permit"].assert_not_called()
+
+    def test_missing_or_shared_display(self):
+        (self.root / ".game-run-active").touch()
+        with self.assertRaises(ValueError):
+            self.screen()
+        for mate in (":70 gamescope-4", ":69 gamescope-5", ":1 gamescope-1"):
+            self.write(self.mate, mate + " 77\n")
+            with self.assertRaises(ValueError):
+                self.screen()
+        w.P["permit"].assert_not_called()
+
+    def test_display_changed_during_permit(self):
+        w.P["permit"].side_effect = lambda *_: self.write(self.mate, ":69 gamescope-4 77\n")
+        with self.assertRaises(ValueError):
+            self.screen()
+        w.P["permit"].side_effect = lambda *_: self.write(self.file, ":72 gamescope-7\n")
+        with self.assertRaises(ValueError):
+            self.screen()
+
+
+class Controls(unittest.TestCase):
+    def test_synthetic_predecessors(self):
+        ctl = b"""#!/bin/bash
+# old control
+U=fake.service; L=/dev/null
+up(){ return 0; }
+case $1 in
+start) M=${2:-15};
+  systemd-run --user -q --unit=${U%.service} copy2-run.sh $M || { echo "start failed, try once more"; exit 1; }; exit;;
+stop) exit;;
+status) echo status; free -m; exit;; esac
+# old up
+# old screen
+# old actions
+"""
+        service = b"""#!/bin/bash
+# old service
+# old risk
+# caps
+risk(){ local t=$1 m=$2 s=$3 p=$4
+ if [[ ! $t ]];then echo missing
+  elif (( m < 700 ));then echo low
+  elif (( s < 50 ));then echo swap
+  else :; fi; }
+# diagnostic
+LIM=${1:-15}; rm -f ~/setup/gw-second.env;
+while false; do
+  t=1; read -r m s
+  p=1
+  w=$(risk "$t" "$m" "$s" "$p")
+  # old comment
+  :
+  :
+done
+"""
+        with patch.object(guard, "CONTROL", guard.digest(ctl)), patch.object(guard, "SERVICE", guard.digest(service)):
+            files = guard.render(ctl, service)
+        for name in ("copy2.sh", "copy2-run.sh"):
+            subprocess.run(["bash", "-n"], input=files[name], check=True)
+        body = files["copy2.sh"].decode()
+        self.assertIn('copy2-run.sh "$M" "$job" && exec 9>&-', body)
+        self.assertIn("BindsTo=copy2-watch.service", body)
+        self.assertIn("stop --no-block", body)
+        self.assertNotIn("flush", guard.STOP)
+        self.assertIn('watching "$@"; read', files["copy2-run.sh"].decode())
+        self.assertIn(b"def watch(", files["second_watch.py"])
+        with tempfile.TemporaryDirectory() as directory:
+            # No bus or display: only shell functions are visible to the rendered commands.
+            (Path(directory) / "Tali/AI/GreatWar/tester2").mkdir(parents=True)
+            prelude = """set -eu
+op=$1
+systemctl(){
+ case $2 in
+  is-active) if [[ $op = start ]]; then echo inactive;return 3;fi;echo active;;
+  stop) echo "$*";;
+  show) [[ $4 = Description ]] && echo Copy2-P255a || echo 123;;
+ esac
+}
+systemd-run(){ echo "$*"; }
+flock(){ :; }
+timeout(){ if [[ "$*" = *screen* ]];then echo ':66 gamescope-4';else echo "${@:5}";fi; }
+sleep(){ :; }
+"""
+
+            def invoke(*args):
+                return subprocess.run(
+                    ["/bin/bash", "-c", prelude + body, "stub", *args, "P255a"],
+                    check=False,
+                    env={"PATH": "", "HOME": directory},
+                    capture_output=True,
+                    text=True,
+                )
+
+            start = invoke("start", "20")
+            self.assertEqual(start.returncode, 0, start.stderr)
+            self.assertIn("copy2-run.sh 20 P255a", start.stdout)
+            stop = invoke("stop")
+            self.assertEqual(stop.returncode, 0, stop.stderr)
+            self.assertEqual(
+                stop.stdout.splitlines(),
+                ["--user stop --no-block fake.service", "stop requested; check status for drain"],
+            )
+            self.assertEqual(invoke("click", "11", "44").stdout.splitlines(), ["mousemove 11 44", "click 1"])
+            self.assertEqual(invoke("move", "1280", "5").returncode, 75)
+            self.assertEqual(invoke("key", "").returncode, 75)
+
+    def test_main_dispatch(self):
+        root = MagicMock()
+        with (
+            patch.object(w.os, "umask"),
+            patch.object(w, "watch") as watch,
+            patch.object(w, "screen") as screen,
+            patch.object(w, "status", return_value=(False, True)),
+            patch.object(w, "inventory") as inventory,
+        ):
+            w.main(root, ["watch", "P255a"])
+            watch.assert_called_once_with(root, "P255a")
+            w.main(root, ["screen", "P255a", "44"])
+            screen.assert_called_once_with(root, "P255a", 44)
+            w.main(root, ["idle", "P255a"])
+            w.main(root, ["inventory"])
+            inventory.assert_called_once_with(root)
+            for args in (["watch", "../P255a"], ["flush", "P255a", "n"], ["permit", "P255a", "0"]):
+                with self.assertRaises(ValueError):
+                    w.main(root, args)
+
+    def test_close_failure_does_not_wait_in_drain(self):
+        record = MagicMock()
+        record.check.side_effect = ValueError
+        with (
+            patch.object(w, "receipt"),
+            patch.dict(w.P, Record=Mock(return_value=record)),
+            patch.object(w.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "stub")) as run,
+            patch.object(w, "drain") as drain,
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            w.watch(None, "P255a")
+        run.assert_called_once_with([w.CONTROL, "stop", "P255a"], timeout=12, check=True)
+        record.stop.assert_called_once()
+        drain.assert_not_called()
+
+    def test_transient_inventory_failure_not_a_progress_retry(self):
+        record = MagicMock()
+        with (
+            patch.object(w, "status", side_effect=[subprocess.CalledProcessError(75, "stub"), (False, True)]) as status,
+            patch.object(w.time, "sleep"),
+        ):
+            w.drain(record)
+            self.assertEqual(status.call_count, 2)
+            record.check.side_effect = ValueError
+            with self.assertRaises(ValueError):
+                w.drain(record)
+            self.assertEqual(status.call_count, 2)
+        with self.assertRaises(ValueError):
+            w.terminate()
+
+    def test_unique_members_only(self):
+        res = Mock(returncode=0, stdout=b"55\n22\n", stderr=b"")
+        with (
+            patch.object(w.subprocess, "run", return_value=res) as run,
+            patch.object(w, "paired", return_value=None),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            self.assertEqual(w.members("fake"), (22, 55))
+            w.inventory(None)
+            self.assertIn("programs left: 2\n", out.getvalue())
+            self.assertIn(r"steam-link\.p[y]", run.call_args_list[1].args[0][-1])
+            with patch.object(w, "paired", return_value=(55,)), self.assertRaises(ValueError):
+                w.inventory(None)
+
+
+load_tests = registered(SecondWatch, Attribution, Screen, Controls)
