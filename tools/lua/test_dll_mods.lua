@@ -2111,7 +2111,7 @@ local function test_ui_error_sanitation_and_persistence()
     -- record_ui_error preserves existing do_not_show_dll_warning & mods and never touches enabled_dlls.json.
     local init_blob = ModStore.json_encode({
         schema = 1,
-        ui = { do_not_show_dll_warning = true },
+        ui = { do_not_show_dll_warning = true, colour_look = 'neutral_daylight' },
         mods = { keep_me = { volume = 80 } },
     })
     local bridge = make_mock_bridge(init_blob, nil)
@@ -2124,6 +2124,7 @@ local function test_ui_error_sanitation_and_persistence()
     expect(
         doc
             and doc.ui.do_not_show_dll_warning == true
+            and doc.ui.colour_look == 'neutral_daylight'
             and doc.ui.last_ui_error == msg
             and doc.mods.keep_me.volume == 80,
         'record_ui_error preserved existing ui prefs and mods'
@@ -2134,11 +2135,22 @@ local function test_ui_error_sanitation_and_persistence()
     local doc2 = ModStore.json_decode(bridge.settings_json)
     expect(doc2 and doc2.ui.last_ui_error == msg, 'save_settings preserved recorded last_ui_error')
 
+    expect(doc2 and doc2.ui.colour_look == 'neutral_daylight', 'warning save preserved local colour')
+    bridge.settings_json = '{"schema":1,"ui":{"colour_look":"cycle"},"mods":{}}'
+    expect(ModStore.save_ui_prefs({ do_not_show_dll_warning = false }), 'unrelated preferences still save')
+    local sanitized = ModStore.json_decode(bridge.settings_json)
+    expect(sanitized and sanitized.ui.colour_look == nil, 'experimental colour not persisted')
+
     -- Corrupt JSON in Settings_Read fails safe without clobbering mod_settings.json.
     bridge.settings_json = '{corrupt'
     local writes_before = bridge.settings_writes
     local ok_bad = ModStore.record_ui_error('step_bad', 'boom')
     expect(ok_bad == false and bridge.settings_writes == writes_before, 'corrupt settings not clobbered')
+    expect(
+        not ModStore.save_ui_prefs({ do_not_show_dll_warning = true }),
+        'do not replace unreadable preferences'
+    )
+    expect(bridge.settings_writes == writes_before, 'warning save left corrupt settings untouched')
     ModStore.set_bridge(nil)
 end
 
