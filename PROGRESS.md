@@ -128,6 +128,8 @@
 
 ## Known debt
 
+- #1093: keep withdrawal after both games close. An accidental attempt beside Copy 1 can leave an empty staging directory. Verification then refuses until an idle withdrawal completes. Move that check before directory creation and correct the old P254a module description on the next approved guard change. No change to reviewed bytes during the shadow trial.
+
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.
 - [Bezonvaux](maps/bezonvaux/README.md), Thionville depth 1. Next time this field changes, check the 3,842 open wet cells outside the reserve on the Allied bank. Start at (+8240, −14020). Block deep water and slow the shallows as at Ornes. Check the joins and paid starts again before replacing the field.
