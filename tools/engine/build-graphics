@@ -74,7 +74,7 @@ zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
     "$TWWF_CHECK_ENV/bin/python3" -IB -m ziglang)
 [[ $("${zig[@]}" version) == 0.17.1 ]] || fail 'expected ziglang 0.17.1'
 
-# 1. Compile authored HLSL shaders (Drop 1 Mode C/B + Drop 2 XeGTAO/ShadowMask) to verified ps_5_0 DXBC headers.
+# 1. Compile authored HLSL shaders (Drop 1 Mode C/B, Drop 2 XeGTAO/ShadowMask, Drop 3A MotionVectors) to verified sm_5_0 DXBC headers.
 shader_out="$scratch/shaders"
 mkdir -m 700 -- "$shader_out"
 bash "$root/tools/engine/compile-shaders" \
@@ -101,6 +101,10 @@ bash "$root/tools/engine/compile-shaders" \
     "$scratch" \
     "$root/engine/graphics/shaders/ww1_shadow_mask_ps.hlsl" \
     ps_main ps_5_0 shadow_mask_ps "$shader_out/shadow_mask_ps.hpp"
+bash "$root/tools/engine/compile-shaders" \
+    "$scratch" \
+    "$root/engine/graphics/shaders/ww1_motion_vectors_cs.hlsl" \
+    cs_main cs_5_0 motion_vectors_cs "$shader_out/motion_vectors_cs.hpp"
 
 cat > "$shader_out/embedded_shaders_gen.hpp" << 'EOF'
 #include "tonemap_c_ps.hpp"
@@ -109,6 +113,7 @@ cat > "$shader_out/embedded_shaders_gen.hpp" << 'EOF'
 #include "tempchromaluma_b_ps.hpp"
 #include "xegtao_ps.hpp"
 #include "shadow_mask_ps.hpp"
+#include "motion_vectors_cs.hpp"
 EOF
 
 # 2. Extract only committed engine sources into scratch and build TGWV2_ClientGraphics.dll.
@@ -134,6 +139,8 @@ git archive "$revision" -- \
     engine/graphics/dx12_shader_override.hpp \
     engine/graphics/dx12_shader_override.cpp \
     engine/graphics/dx12_trial_cycle.hpp \
+    engine/graphics/dx12_upscale_base.hpp \
+    engine/graphics/dx12_upscale_base.cpp \
     engine/graphics/dx12_graphics_main.cpp \
     engine/graphics/embedded_shaders.hpp |
     tar -xf - -C "$scratch"
@@ -146,7 +153,7 @@ git archive "$revision" -- \
         -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror
         "-DTGWV2_GIT_SHA=\"$revision\""
     )
-    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_sampler_af graphics/dx12_shader_override; do
+    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_sampler_af graphics/dx12_shader_override graphics/dx12_upscale_base; do
         "${zig[@]}" c++ "${cxx_flags[@]}" -c "engine/$unit.cpp" -o "${unit##*/}.o"
     done
     "${zig[@]}" c++ "${cxx_flags[@]}" \
@@ -154,7 +161,7 @@ git archive "$revision" -- \
         -c engine/graphics/dx12_graphics_main.cpp -o dx12_graphics_main.o
     "${zig[@]}" cc -target x86_64-windows-gnu -s -shared -nostdlib -lkernel32 -lntdllcrt -Wl,--entry,DllMain \
         -o TGWV2_ClientGraphics.dll \
-        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_sampler_af.o dx12_shader_override.o dx12_graphics_main.o
+        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_sampler_af.o dx12_shader_override.o dx12_upscale_base.o dx12_graphics_main.o
 
     # 3. Run the same PE audit checks enforced by tools/engine/audit.
     objdump -p TGWV2_ClientGraphics.dll > pe

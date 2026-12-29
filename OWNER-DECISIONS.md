@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 21:15 UTC. Early handover after a repeated error.** If an existing check shows that the same chat repeated an error after correction, rotate that role at its next idle handback. Record both references and the correction once. Do not count one-offs, retries, changed evidence, waiting or tool failures. No new checks or pauses. Keep normal intervals, including the Coordinator’s ten-hour minimum. This rule does not apply to direct chat.
+
 - **29 Dec · Tali via Coordinator, 20:40 UTC. Neutral daylight by default.** After seeing the summer comparison, Tali chose Neutral daylight (C) for an unset graphics look. Keep Warm (B) as an option. Preserve explicit choices. This supersedes the 28 Dec default, not the separation of graphics from the campaign.
 
 - **29 Dec · Tali via Coordinator, 20:30 UTC. Allow simultaneous loads.** No load scheduling, permission, acknowledgement, staggering or waiting for the other game to settle. Keep independent single-use start orders, resource safeguards, isolation and coordinated exits. This supersedes earlier quiet-load rules, including the load part of the 14:10 decision.
