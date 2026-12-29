@@ -535,6 +535,12 @@ local function install()
         })
         return ok_sc and type(ctrl) == 'table' and ctrl or nil
     end
+    local function cache_register_for_hg()
+        if sc and type(sc.wrap_cache) == 'function' then
+            return sc.wrap_cache(V2Engine.On_Before_Cache_Tactical)
+        end
+        return V2Engine.On_Before_Cache_Tactical
+    end
     return function(march, rules, returning, suppressed, held_ground, scars)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
         assert(type(rules) == 'function', 'missing module check')
@@ -548,10 +554,6 @@ local function install()
         }
         sc = bind_scars(scars)
         if type(held_ground) == 'function' then
-            local hg_register = V2Engine.On_Before_Cache_Tactical
-            if sc and type(sc.wrap_cache) == 'function' then
-                hg_register = sc.wrap_cache(hg_register)
-            end
             hg = held_ground({
                 bridge = make_bridge,
                 region = PGServer.Get_Current_Defender_Strategic_Region,
@@ -560,7 +562,7 @@ local function install()
                 end,
                 env = ensure_env,
                 locate = make_locate,
-                register_cache = hg_register,
+                register_cache = cache_register_for_hg(),
             })
         end
         return function()

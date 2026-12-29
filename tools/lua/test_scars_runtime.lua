@@ -1887,10 +1887,21 @@ local function load_first_field_sandbox(box, game, env, opts)
                 nil
         end,
     }
-    local sb = {}
-    for k, v in pairs(_G) do
-        sb[k] = v
-    end
+    local sb = {
+        assert = assert,
+        error = error,
+        ipairs = ipairs,
+        pairs = pairs,
+        pcall = pcall,
+        print = print,
+        select = select,
+        tostring = tostring,
+        type = type,
+        unpack = unpack,
+        math = math,
+        string = string,
+        table = table,
+    }
     sb.PG = { IsLoad = cfg.is_load == true }
     sb.MapData = { SideAInfo = { PlayerRef = 'A' }, SideBInfo = { PlayerRef = 'B' } }
     sb.PGGame = game
@@ -1920,7 +1931,7 @@ local function load_first_field_sandbox(box, game, env, opts)
     end
     sb.SpawnPlayerAssetsCount = function() end
     sb.FillTrenchDataByInstance = function() end
-    sb.GamePhaseStarted_Handler = function() end
+    sb.GamePhaseStarted_Handler = function(_) end
     sb.SetObjectiveText = function() end
     sb.CTrenchPauseTimer = function() end
     local mods = {
@@ -2009,22 +2020,15 @@ local function run_first_field_case(opts)
             return sc_ctrl
         end
     end
-    bind(
-        function() end,
-        rules,
-        function()
-            return true
-        end,
-        nil,
-        hg_arg,
-        sc_arg
-    )
+    bind(function() end, rules, function()
+        return true
+    end, nil, hg_arg, sc_arg)
     sb.FillTrenchDataByInstance()
     sb.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
     sb.SetObjectiveText()
     sb.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' })
     sb.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    return box, state2, cache_slot, hg_st, sc_ctrl, tstate, sb
+    return box, state2, cache_slot, hg_st, assert(sc_ctrl, 'scars controller bound'), tstate, sb
 end
 
 local function test_first_field_three_way_cache_and_timer()
@@ -2033,13 +2037,13 @@ local function test_first_field_three_way_cache_and_timer()
     check(slot3.count == 1 and sc3.stats().cache_armed, '3-way shares single On_Before_Cache_Tactical slot')
     check(sc3.stats().driver.load_mode == 'matched', 'early peek preserves df.in for matched Battle 2 load')
     check(sc3.stats().in_battle and sc3.stats().timer_active, 'BATTLE starts scars timer')
-    ts3.cb()
+    assert(ts3.cb, 'battle timer callback')()
     check(sc3.stats().scanner.recorded == 1, 'BATTLE timer records SpellObject impact')
     sb3.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     check(sc3.stats().in_battle, 'duplicate BATTLE phase keeps in_battle active')
     sb3.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_POST_BATTLE' })
     check(not sc3.stats().in_battle and not sc3.stats().timer_active, 'post-battle clears in_battle and timer')
-    slot3.cb()
+    assert(slot3.cb, 'shared 3-way cache callback')()
     check(hg3.closed and sc3.stats().closed, 'single callback closes HG and Scars')
     check(type(box3.store['df.end']) == 'string', 'single callback runs Survey closing observer')
     check(type(box3.store['df.sc.end']) == 'string', 'Scars writes df.sc.end on shared close')
@@ -2050,23 +2054,143 @@ local function test_first_field_fallbacks_and_gates()
     local box2, _, slot2, hg2, sc2 = run_first_field_case({ no_survey_arm = true, arm_hg = true })
     check(slot2.count == 1 and hg2.arms == 1, '2-way HG+Scars uses one cache slot')
     check(sc2.stats().cache_armed, '2-way HG+Scars marks scars cache_armed')
-    slot2.cb()
+    assert(slot2.cb, '2-way cache callback')()
     check(hg2.closed and sc2.stats().closed, '2-way closes both HG and Scars')
     check(type(box2.store['df.sc.end']) == 'string', '2-way Scars writes df.sc.end')
 
     -- 1-way Scars fallback when neither Survey nor HG arms.
     local box1, _, slot1, _, sc1 = run_first_field_case({ no_survey_arm = true, no_hg = true })
     check(slot1.count == 1 and sc1.stats().cache_armed, 'Scars alone arms fallback cache slot at BATTLE')
-    slot1.cb()
+    assert(slot1.cb, '1-way fallback cache callback')()
     check(sc1.stats().closed and type(box1.store['df.sc.end']) == 'string', 'Scars fallback writes df.sc.end')
 
     -- Disabled gate & reload (save tests): scars stays completely inert while Survey/HG still run cleanly.
     local box_off, _, slot_off, hg_off, sc_off = run_first_field_case({ scars_enabled = false })
     check(slot_off.count == 1 and not sc_off.stats().opened, 'enabled=false keeps scars inert')
-    slot_off.cb()
+    assert(slot_off.cb, 'disabled cache callback')()
     check(hg_off.closed and box_off.store['df.sc.end'] == nil, 'disabled scars writes no df.sc.end')
     local box_ld, _, _, _, sc_ld = run_first_field_case({ is_load = true, no_survey_arm = true })
     check(not sc_ld.stats().opened and box_ld.store['df.sc.end'] == nil, 'PG.IsLoad=true skips scars')
+end
+
+local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
+    -- 1) 64-byte ID cap aligned with bridge scars::kMaxIdBytes=64U (even on a 64-byte ticket).
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local id64 = string.rep('a', 64)
+    local id65 = string.rep('b', 65)
+    local drv64 = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = id64,
+        battle_id = id64,
+        session_id = id64,
+        field = field,
+    }))
+    check(drv64.stats().battle_id == id64 and drv64.stats().session_id == id64, '64-byte IDs accepted')
+    local drv_over = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = id64,
+        battle_id = id65,
+        session_id = id65,
+        field = field,
+    }))
+    check(
+        #drv_over.stats().battle_id <= 64 and drv_over.stats().battle_id:sub(-5) == ':32:1',
+        '65-byte battle_id falls back to bounded <= 64-byte auto ID'
+    )
+    check(drv_over.stats().session_id == id64, '65-byte session_id falls back to 64-byte ticket')
+
+    -- 2) wrap_cache runs chained Survey/HG callback BEFORE closing scars, preserving returns & errors.
+    local order = {}
+    local slot_fn = nil
+    local env2, box2, _, field2, game2 = setup_attach_return_fixture({})
+    local orig_kv_set = box2.api.KV_Set
+    box2.api.KV_Set = function(k, v)
+        if k == 'df.sc.end' then
+            order[#order + 1] = 'scars_end'
+        end
+        return orig_kv_set(k, v)
+    end
+    ---@param drain_fn function?
+    local function open_battle_ctrl(drain_fn)
+        local sp = make_attach_spec(env2, box2, game2, function()
+            return field2
+        end, function()
+            return false
+        end, {})
+        sp.drain_impacts = drain_fn
+        local ct = scars_rt.attach(sp)
+        ct.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+        ct.on_phase('GAME_PHASE_TACTICAL_BATTLE', true)
+        return ct
+    end
+
+    local ctrl2 = open_battle_ctrl(nil)
+    local wrapped = ctrl2.wrap_cache(function(fn)
+        slot_fn = fn
+        return true
+    end)
+    check(wrapped(function(tag)
+        order[#order + 1] = 'cb:' .. tostring(tag)
+        return 11, nil, 33
+    end) == true, 'wrap_cache registered callback')
+    local r1, r2, r3 = assert(slot_fn, 'wrapped cache callback')('first')
+    check(r1 == 11 and r2 == nil and r3 == 33, 'wrap_cache preserves nil-containing return list')
+    check(order[1] == 'cb:first' and order[2] == 'scars_end', 'cb runs before scars close')
+
+    -- Error inside cb still closes scars and re-raises cb error cleanly.
+    local slot_err = nil
+    local ctrl_err = open_battle_ctrl(nil)
+    ctrl_err.wrap_cache(function(fn)
+        slot_err = fn
+        return true
+    end)(function()
+        error('cb_boom', 0)
+    end)
+    local ok_e, msg_e = pcall(assert(slot_err, 'error cache callback'))
+    check(not ok_e and msg_e == 'cb_boom' and ctrl_err.stats().closed, 'cb error propagates after scars close')
+
+    -- Tight KV (319/320 full): Survey/HG closing callback takes the last free slot ahead of df.sc.end.
+    local box_t = seed_kv_with_buckets('bg.w.', 319, 0)
+    local sp_t = make_attach_spec(env2, box_t, game2, function()
+        return field2
+    end, function()
+        return false
+    end, { ticket = 'DF_TIGHT_WRAP' })
+    local ctrl_t = scars_rt.attach(sp_t)
+    ctrl_t.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    ctrl_t.on_phase('GAME_PHASE_TACTICAL_BATTLE', true)
+    local slot_t = nil
+    ctrl_t.wrap_cache(function(fn)
+        slot_t = fn
+        return true
+    end)(function()
+        assert(box_t.api.KV_Set('df.end', 'TRENCH_PRIORITY'), 'Survey/HG takes final KV slot')
+    end)
+    assert(slot_t, 'tight KV cache callback')()
+    check(
+        box_t.store['df.end'] == 'TRENCH_PRIORITY' and box_t.store['df.sc.end'] == nil and ctrl_t.stats().closed,
+        'tight KV: Survey/HG takes final slot ahead of df.sc.end'
+    )
+
+    -- 3) Optional spec.drain_impacts records finite reported coordinates only (zero speculative hits).
+    local queue = {}
+    local ctrl_dr = open_battle_ctrl(function()
+        local out = queue
+        queue = {}
+        return out
+    end)
+    check(ctrl_dr.on_tick() == 0, 'empty drain_impacts records 0 speculative hits')
+    queue = {
+        { x = 400, y = -800, weight = 4, in_wood = false },
+        { x = 0 / 0, y = 100, weight = 4, in_wood = false },
+        'bad_entry',
+        { x = 2000, y = 2000, weight = 3, in_wood = true },
+    }
+    check(ctrl_dr.on_tick() == 2, 'drain_impacts records 2 finite entries and skips malformed/NaN')
+    check(ctrl_dr.stats().scanner.scans == 0, 'drain_impacts bypasses SpellObject scanner')
+    ctrl_dr.on_close()
 end
 
 local function assert_wood_refusal_voids(env, box, field)
@@ -2188,6 +2312,7 @@ test_attach_cache_slot_and_failure_guards()
 test_attach_enabled_gate_and_battle_timers()
 test_first_field_three_way_cache_and_timer()
 test_first_field_fallbacks_and_gates()
+test_host_boundary_id_cap_wrap_order_and_drain_impacts()
 test_opening_batch_void_on_refusal()
 test_opening_batch_nonempty_to_empty_clear()
 print('test_scars_runtime: PASS')

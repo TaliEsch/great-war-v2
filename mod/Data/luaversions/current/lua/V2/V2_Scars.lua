@@ -8,6 +8,7 @@ local runtime = { module = 'V2_Scars' }
 local MAX_KV_BYTES = 16384
 local MAX_KV_BUCKETS = 16
 local MIN_SPARE_KV_SLOTS = 8
+local MAX_ID_BYTES = 64
 local MAX_BATTLE_IMPACTS = 4096
 local MAX_SCAN_OBJECTS_PER_TICK = 128
 
@@ -52,7 +53,7 @@ end
 ---@param v any
 ---@return boolean
 local function valid_id(v)
-    return type(v) == 'string' and #v > 0 and #v <= 96 and v:match('^[%w_%-:.]+$') ~= nil
+    return type(v) == 'string' and #v > 0 and #v <= MAX_ID_BYTES and v:match('^[%w_%-:.]+$') ~= nil
 end
 
 ---@param env table
@@ -923,8 +924,12 @@ end
 ---@return string, string
 local function resolve_ids(host)
     local t = valid_ticket(host.ticket) and host.ticket or nil
-    local battle_id = valid_id(host.battle_id) and host.battle_id
-        or ((t or 'B0') .. ':' .. tostring(host.field.region) .. ':' .. tostring(host.field.depth))
+    local suffix = ':' .. tostring(host.field.region) .. ':' .. tostring(host.field.depth)
+    local stem = t or 'B0'
+    if #stem + #suffix > MAX_ID_BYTES then
+        stem = stem:sub(1, math.max(1, MAX_ID_BYTES - #suffix))
+    end
+    local battle_id = valid_id(host.battle_id) and host.battle_id or (stem .. suffix)
     local session_id = valid_id(host.session_id) and host.session_id or (t or 'S0')
     return battle_id, session_id
 end
@@ -1425,6 +1430,41 @@ local function resolve_attach_context(spec)
     return link, env
 end
 
+---@param fn function
+---@param ... any
+---@return boolean
+---@return table
+---@return integer
+local function pcall_capture(fn, ...)
+    local function pack(ok, ...)
+        return ok, { ... }, select('#', ...)
+    end
+    return pack(pcall(fn, ...))
+end
+
+---@param drain_fn function
+---@param driver table
+---@return integer
+local function drain_reported_impacts(drain_fn, driver)
+    local ok_d, list = pcall(drain_fn)
+    if not ok_d or type(list) ~= 'table' then
+        return 0
+    end
+    local count = math.min(#list, MAX_SCAN_OBJECTS_PER_TICK)
+    local added = 0
+    for i = 1, count do
+        local item = list[i]
+        if type(item) == 'table' and is_finite(item.x) and is_finite(item.y) then
+            local w = is_finite(item.weight) and item.weight or 1
+            local ok_i, rec = pcall(driver.on_impact, item.x, item.y, w, item.in_wood == true)
+            if ok_i and rec == true then
+                added = added + 1
+            end
+        end
+    end
+    return added
+end
+
 ---Thin tactical lifecycle controller mirroring V2_HeldGround.attach so return adapters stay minimal.
 ---Handles early ticket peeking, Pre-Battle open, Battle-only bounded SpellObject scanning, and
 ---single-slot On_Before_Cache_Tactical chaining or fallback registration at BATTLE start.
@@ -1578,7 +1618,13 @@ function runtime.attach(spec)
     end
 
     function ctrl.on_tick()
-        if not in_battle or closed or not driver or type(spec.bridge) ~= 'function' then
+        if not in_battle or closed or not driver then
+            return 0
+        end
+        if type(spec.drain_impacts) == 'function' then
+            return drain_reported_impacts(spec.drain_impacts, driver)
+        end
+        if type(spec.bridge) ~= 'function' then
             return 0
         end
         local ok_b, _, game = pcall(spec.bridge)
@@ -1599,8 +1645,12 @@ function runtime.attach(spec)
                 return res_c, err_c
             end
             local ok_r, res_r, err_r = call_cache_register(register_fn, function(...)
+                local ok_cb, out, n = pcall_capture(cb, ...)
                 close_driver()
-                return cb(...)
+                if not ok_cb then
+                    error(out[1], 0)
+                end
+                return unpack(out, 1, n)
             end)
             if ok_r then
                 cache_armed = true
