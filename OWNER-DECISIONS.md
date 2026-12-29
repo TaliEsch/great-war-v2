@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 14:06 UTC. Launch checks belong to the prep chats.** “Don’t we have separate chats handleing all launch checks” · “Remove whatever memory tells you, you have to do it yourself”
+
+  Prep1 independently checks and clears Copy 1. Prep2 does the same for Copy 2. Their verdicts need no second Coordinator review. Keep pin approval separate from final clearance, Gemini in charge of pins, and the lead in charge of grants and each GO. Testers play. Independent evaluators grade.
+
 - **29 Dec · Tali via Coordinator, 14:02–03 UTC. Independent testers.** “What is tester 1 waiting for?” “Tester 1 and 2 should be completely independent” · “When? When did this happen?” “Right so ages ago and then we fixed that. Get both testers running work as efficiently as possible. Remove that memory or note.”
 
   Either isolated copy may go first. Prepare, review, clear and release each job independently. Do not hold a ready tester for another job’s paperwork. Coordinate actual loads, shared settings and cleanup. Keep each live clearance intact and verify isolation before allowing overlap. This supersedes the start order in the earlier parallel-play ruling.
