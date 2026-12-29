@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Keep the paths round the Hardtle and the open way through Gündlingen. No play claim.
 11. 0 traced reaches. No closed river across the plain.
+
+## Saved field · 28 December 2026
+
+`maps3r2-freiburga`. [Six layer hashes](land.json). Mesh 15: 462,562 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009688 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `de15aef8c4116de865061289118e194130e1d31e509bf7eef68591f8ccb2e40f`.
+Raw saved SHARED SOB: `c775265f37ea474af34918700e436f708b3533caafac28c6eae76e5618d09b9a`.
