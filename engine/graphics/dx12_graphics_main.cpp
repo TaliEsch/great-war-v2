@@ -183,6 +183,7 @@ void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
         st.host.graphics_bridge->master_enabled.store(0U, std::memory_order_release);
         st.host.graphics_bridge->neutral_tonemap.store(0U, std::memory_order_release);
         st.host.graphics_bridge->light_wb.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->af16.store(0U, std::memory_order_release);
         st.host.graphics_bridge->af_active.store(1U, std::memory_order_release);
     }
     st.timer.release();

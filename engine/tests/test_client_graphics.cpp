@@ -752,12 +752,13 @@ bool check_off_restore_and_fault() {
     }
     env.bridge.neutral_tonemap.store(1U);
     env.bridge.light_wb.store(1U);
+    env.bridge.af16.store(1U);
     env.bridge.master_enabled.store(1U);
     env.removed_reason = tgwv2::d3d12::kDxgiErrorDeviceRemoved;
     run_one_frame(false);
     const bool fault_clean = env.bridge.faulted.load() == 1U && env.bridge.master_enabled.load() == 0U &&
                              env.bridge.neutral_tonemap.load() == 0U && env.bridge.light_wb.load() == 0U &&
-                             env.bridge.af_active.load() == 1U;
+                             env.bridge.af16.load() == 0U && env.bridge.af_active.load() == 1U;
     if (!fault_clean) {
         static_cast<void>(std::fprintf(stderr, "FAIL: DEVICE_REMOVED fail-closed latch left stale fields\n"));
         return false;
