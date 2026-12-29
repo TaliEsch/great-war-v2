@@ -27,7 +27,7 @@ end
 local function write_title(row, text)
     Misc.ListBoxText_Set_Text('designerTextListBox', row, text, text:find('^TEXT_V2_FIELD_') ~= nil)
 end
-local function first_line(held, title)
+local function first_line(held, title, full)
     -- Only the first two rows painted in P241b. Put the rule first so even
     -- a narrow viewport leaves the deployment limit intact. Keep the goal.
     local row = 'designerTextListBoxrow1'
@@ -35,7 +35,8 @@ local function first_line(held, title)
     if held and title then
         -- A rejected combined caption must leave the rule in place. A key
         -- cannot be concatenated with raw text; translate the complete line.
-        local both = title:find('^TEXT_V2_FIELD_') and title .. '_HELD' or held .. ' | ' .. title
+        local both = title:find('^TEXT_V2_FIELD_') and title .. (full and '_FULL' or '_HELD')
+            or held .. ' | ' .. title
         pcall(write_title, row, both)
     end
 end
@@ -54,7 +55,7 @@ local function make_hud()
         local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
-            first_line(state.held, state.native or state.title)
+            first_line(state.held, state.native or state.title, state.full)
         end
         if state.march ~= nil then
             assert(type(state.march) == 'string', 'HUD')
@@ -114,18 +115,18 @@ local function make_hud()
                 render()
             end
         end,
-        show_held = function(text, title)
+        show_held = function(text, title, full)
             if type(text) ~= 'string' or #text == 0 or #text > 38 then
                 return false
             end
-            local prev_title, prev_held = state.title, state.held
+            local prev_title, prev_held, prev_full = state.title, state.held, state.full
             if state.title == nil and type(title) == 'string' and #title > 0 then
                 state.title = title
             end
-            state.held = text
+            state.held, state.full = text, full
             local ok, err = pcall(render)
             if not ok then
-                state.title, state.held = prev_title, prev_held
+                state.title, state.held, state.full = prev_title, prev_held, prev_full
                 error(err)
             end
             return true
@@ -134,7 +135,7 @@ local function make_hud()
             if state.held == nil and force ~= true then
                 return
             end
-            state.held = nil
+            state.held, state.full = nil, nil
             -- Only a setup reload invalidates the survey. A flag can flip
             -- before a bound March driver receives its first selection.
             if force == true and state.march == nil then
@@ -559,8 +560,8 @@ local function install()
             register_capture = register_capture,
             register_state = register_state,
             unregister_signal = unregister_signal,
-            show_notice = function(text)
-                return hud.show_held(text, title)
+            show_notice = function(text, full)
+                return hud.show_held(text, title, full)
             end,
             hide_notice = hud.hide_held,
         }
