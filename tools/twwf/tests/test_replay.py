@@ -40,13 +40,25 @@ class Replay(unittest.TestCase):
         fcntl.flock(self.lock, fcntl.LOCK_EX)
         for name in (".game-run-active", ".game-session-snapshot.ok"):
             (self.host / name).touch()
+        self.second = self.host / "tester2"
+        self.second.mkdir(mode=0o700)
+        self.run2 = self.second / "P99b"
+        self.run2.mkdir(mode=0o700)
+        (self.run2 / "phase.log").touch(mode=0o600)
         for ref in self.env["DIGESTS"]:
-            path = self.evidence / (ref + ".png")
+            root = self.second if ref.startswith("P254d/") else self.evidence
+            path = root / (ref + ".png")
             path.parent.mkdir(exist_ok=True)
             self.image.save(path)
             self.env["DIGESTS"][ref] = hashlib.sha256(path.read_bytes()).hexdigest()
 
     def fake(self, tool, *args):
+        if tool == Path.home() / "setup/copy2.sh":
+            self.assertEqual(args[-1], "P99b")
+            if args[0] != "shot":
+                return
+            self.assertEqual(args[1].parent, self.run2)
+            tool, args = "game-shot", args[1:]
         if tool == "game-shot":
             with args[0].open("xb") as stream:
                 self.image.save(stream, format="PNG")
@@ -59,6 +71,69 @@ class Replay(unittest.TestCase):
         self.assertEqual(len(frames), 5)
         for frame in frames:
             frame.unlink()
+
+    def test_second_helpers_never_start_or_cross_seats(self):
+        for route in ("river-manager", "river-map", "river-late", "river-infantry"):
+            self.assertEqual(self.env["main"](["game-replay", "P99b", route]), 0)
+        points = [(88, 40), (130, 369), (360, 293), (971, 572), (971, 572), (813, 665), (334, 234), (230, 278)]
+        actions = []
+        for command in self.commands.call_args_list:
+            self.assertEqual(command.args[0], Path.home() / "setup/copy2.sh")
+            if command.args[1] != "shot":
+                actions.append(command.args[1:])
+        self.assertEqual(actions, [(tool, str(x), str(y), "P99b") for x, y in points for tool in ("move", "click")])
+        self.assertFalse(list(self.run_dir.glob("*.png")))
+
+    def test_unavailable_hands_back_before_a_helper_but_changed_or_linked_is_error(self):
+        path = self.second / "P254d/19_player_inf.png"
+        args = ["game-replay", "P99b", "river-infantry"]
+        path.unlink()
+        self.assertEqual(self.env["main"](args), 1)
+        path.write_bytes(b"changed")
+        self.assertEqual(self.env["main"](args), 3)
+        path.unlink()
+        path.symlink_to("absent")
+        self.assertEqual(self.env["main"](args), 3)
+        self.commands.assert_not_called()
+
+    def test_exact_replica_only_after_absence(self):
+        for name, alt in self.env["REPLICAS"].items():
+            primary = self.evidence / (name + ".png")
+            replica = self.evidence / (alt + ".png")
+            replica.parent.mkdir(exist_ok=True)
+            self.image.save(replica)
+            primary.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                self.env["recorded"](name)
+            primary.unlink()
+            self.assertEqual(self.env["recorded"](name), self.image)
+            replica.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                self.env["recorded"](name)
+
+    def test_second_abort_after_motion_or_label_mismatch(self):
+        def interrupted(tool, *args):
+            if args[0] == "move":
+                (self.run2 / "phase.log").write_text("STOP\n")
+            self.fake(tool, *args)
+
+        self.commands.side_effect = interrupted
+        self.assertEqual(self.env["main"](["game-replay", "P99b", "river-infantry"]), 3)
+        self.assertEqual([item.args[1] for item in self.commands.call_args_list], ["shot", "move"])
+        self.commands.reset_mock(side_effect=True)
+        self.commands.side_effect = self.fake
+        (self.run2 / "phase.log").write_bytes(b"")
+        self.image.paste("black", (860, 557, 917, 575))
+        self.assertEqual(self.replay("P99b", "river-late"), 1)
+        self.assertTrue(all(item.args[1] == "shot" for item in self.commands.call_args_list))
+
+    def test_may_hovers_clicks_and_hands_back_before_begin(self):
+        for route in ("may-allied", "may-elite", "may-central"):
+            self.assertEqual(self.env["main"](["game-replay", "P99b", route]), 0)
+        points = [(130, 190), (380, 225), (1034, 510), *[(1122, 572)] * 3, (130, 190), (638, 228), (1047, 514)]
+        self.assertEqual(
+            self.inputs(), [call("game-click", *args, str(x), str(y)) for x, y in points for args in [("--hover",), ()]]
+        )
 
     def test_shift_then_match_sends_once(self):
         def shifted(tool, *args):
