@@ -1,5 +1,6 @@
 """The timed shadow comparison is an exclusive, pinned loader-only job."""
 
+import json
 import os
 import re
 import runpy
@@ -22,6 +23,47 @@ def candidate(previous):
         return shadow_guard.render(previous)
 
 
+def paired_stage(previous):
+    # Model the real predecessor's settings journal and copy status rather than
+    # the single-seat picture fixture's unconditional restore on withdrawal.
+    source = previous.decode().replace(
+        "    picture_idle(run_id)\n    if bridge_pin_sha is None:",
+        """    ensure_copy2_idle()
+    game, mods_dir = verify_copy2_targets()
+    before_stock = check_stock_inventory(game, expect_installed=False)
+    picture_idle(run_id)
+    if bridge_pin_sha is None:""",
+    )
+    source = source.replace("    c1_idle = True", "    c1_idle, _ = copy1_idle_status()")
+    source = source.replace(
+        "    if c1_idle: restore()", '    if c1_idle:\n        restored_sha = restore_settings(record["settings"])'
+    )
+    source = source.replace("    STATE_FILE.unlink()\n    SETTINGS_BACKUP.unlink()", "    STATE_FILE.unlink()")
+    source = source.replace(
+        "    settings_meta = backup_settings()",
+        """    backup_settings()
+    raw = settings_path.read_bytes()
+    settings_meta = dict(path=str(settings_path), backup=str(SETTINGS_BACKUP), size=len(raw), sha256=digest(raw))""",
+    )
+    source = source.replace(
+        "record = dict(files=staged_loader", "record = dict(settings=settings_meta, files=staged_loader"
+    )
+    source += """
+import runpy, subprocess
+HOST = ROOT
+def ensure_copy2_idle(): pass
+def verify_copy2_targets(): return game, mods_dir
+def verify_settings_path(): return settings_path
+def restore_settings(meta):
+    restore()
+    SETTINGS_BACKUP.unlink()
+    return meta["sha256"]
+"""
+    data = source.encode()
+    with patch.object(shadow_guard, "FIELD", digest(data)):
+        return shadow_guard.render_capture(data)
+
+
 class ShadowGuard(unittest.TestCase):
     def setUp(self):
         self.base = picture.rendered(picture.synthetic()).replace(b"P42a|P243c", b"P42a|P243c|P254a|P254b|P254c")
@@ -34,7 +76,7 @@ class ShadowGuard(unittest.TestCase):
         self.assertIn(shadow_guard.SPEC.encode(), code)
         self.assertIn(b'"trial_cycle_ms": "60000"', code)
 
-    def comparison(self, run=RUN):
+    def comparison(self, run=RUN, *, bridge=False):
         kit = picture.PictureGuard()
         self.addCleanup(kit.doCleanups)
         code = candidate(self.base)
@@ -42,11 +84,14 @@ class ShadowGuard(unittest.TestCase):
             with patch.object(shadow_guard, "FIRST", digest(code)):
                 code = shadow_guard.render_field(code)
         if run == "P254c":
-            with patch.object(shadow_guard, "FIELD", digest(code)):
-                code = shadow_guard.family(code.decode()).encode()
+            code = paired_stage(code)
         with patch.object(picture, "rendered", return_value=code):
             kit.setUp()
-        kit.configure()
+        if run == "P254c":
+            env = kit.run_cli.__globals__
+            env["shadow_peer"] = Mock(side_effect=env["grid_idle"])
+        if not bridge:
+            kit.configure()
         kit.args[-1] = run
         return kit
 
@@ -78,8 +123,7 @@ class ShadowGuard(unittest.TestCase):
                 field = shadow_guard.render_field(first)
             if run == "P254b":
                 return field
-            with patch.object(shadow_guard, "FIELD", digest(field)):
-                return shadow_guard.family(field.decode()).encode()
+            return shadow_guard.family(field.decode()).encode()
 
         kit = colours.ColourVisits()
         self.addCleanup(kit.doCleanups)
@@ -113,7 +157,7 @@ class ShadowGuard(unittest.TestCase):
         self.assertRaises(ValueError, shadow_guard.render_capture, successor)
         with patch.object(shadow_guard, "FIELD", digest(successor)):
             self.assertRaises(ValueError, shadow_guard.render_capture, successor)
-            final = shadow_guard.family(successor.decode()).encode()
+            final = paired_stage(successor)
             self.assertRaises(ValueError, shadow_guard.render_capture, first)
             self.assertRaises(ValueError, shadow_guard.render_capture, final)
         self.assertIn(shadow_guard.SPEC.encode(), final)
@@ -122,7 +166,9 @@ class ShadowGuard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             host = Path(folder)
             sensor = Mock()
-            sensor.run.return_value = Mock(returncode=0, stdout=b"51\n", stderr=b"")
+            service = Mock(returncode=3, stdout="inactive", stderr="")
+            server = Mock(returncode=0, stdout=b"51\n", stderr=b"")
+            sensor.run.side_effect = lambda args, **_: service if args[-1] == "copy2-watch.service" else server
             namespace = host / "51/ns/net"
             namespace.parent.mkdir(parents=True)
             namespace.touch()
@@ -148,6 +194,10 @@ class ShadowGuard(unittest.TestCase):
             read = api["shadow_sample"]
             self.assertEqual(read(watch), (peer, "P1a", b"51\n"))
             witness.assert_called_once_with(host, "1")
+            for state in ("activating", "deactivating", "active"):
+                service.stdout = state
+                self.assertRaises(ValueError, read, watch)
+            service.stdout = "inactive"
             for bad in (
                 (peer, (4,), (123,)),
                 (peer, (), (124,)),
@@ -163,7 +213,100 @@ class ShadowGuard(unittest.TestCase):
             watch["game_state"].return_value = "draining"
             self.assertRaises(ValueError, read, watch)
 
-    def test_full_private_spec_admitted_and_removed(self):
+    def test_peer_pins(self):
+        kit = self.comparison("P254c")
+        read = kit.api["shadow_peer"]
+        env = read.__globals__
+        host = env["HOST"]
+        loader, sample = Mock(), Mock(return_value=None)
+        env.update(runpy=loader, shadow_sample=sample)
+        for name in ("second_watch.py", "progress.py"):
+            (host / name).write_bytes((Path("tools/runner") / name).read_bytes())
+        for name in ("second_watch.py", "progress.py"):
+            source = host / name
+            raw = source.read_bytes()
+            source.write_bytes(raw + b" ")
+            self.assertRaises(ValueError, read)
+            loader.run_path.assert_not_called()
+            source.write_bytes(raw)
+        self.assertIsNone(read())
+        loader.run_path.assert_called_once_with(str(host / "second_watch.py"))
+        sample.side_effect = [None, ((123,), "P1a", b"11")]
+        self.assertRaises(ValueError, read)
+
+    def test_bridge_still_restores_in_idle(self):
+        kit = self.comparison("P254c", bridge=True)
+        env = kit.run_cli.__globals__
+        args = [*kit.args[:-1], picture.baseline.RUN, "--bridge-pin-sha256", kit.kit.approval]
+        idle = Mock(return_value=(False, "busy"))
+        env.update(copy1_idle_status=idle, restore_settings=Mock(wraps=env["restore_settings"]))
+        self.assertRaises(ValueError, kit.run_cli, args)
+        idle.return_value = True, ""
+        self.assertEqual(kit.run_cli(args), 0)
+        idle.return_value = False, "busy"
+        self.assertRaises(ValueError, env["cmd_verify"])
+        idle.return_value = True, ""
+        env["settings_path"].write_bytes(b"changed")
+        env["withdraw"]()
+        env["restore_settings"].assert_called_once()
+        env["shadow_peer"].assert_not_called()
+        self.assertEqual(env["settings_path"].read_bytes(), b"initial")
+
+    def install_paired(self):
+        kit = self.comparison("P254c")
+        env = kit.run_cli.__globals__
+        peer = Mock(return_value=(100, 45))
+        env.update(shadow_peer=peer, copy1_idle_status=lambda: (peer.return_value is None, ""))
+        (kit.kit.folder / picture.GRAPHICS).write_bytes(self.live_spec())
+        with patch.object(picture, "RUN", "P254c"):
+            self.assertEqual(kit.run_cli(kit.reseal()), 0)
+        env["cmd_verify"]()
+        return env
+
+    def test_paired_drift_and_idle_withdrawal(self):
+        env = self.install_paired()
+        peer = env["shadow_peer"]
+        peer.return_value = (100, 46)
+        self.assertRaises(ValueError, env["cmd_verify"])
+        peer.return_value = (100, 45)
+        env["settings_path"].write_bytes(b"player")
+        self.assertRaises(ValueError, env["cmd_verify"])
+        self.assertRaises(ValueError, env["withdraw"])
+        self.assertTrue((env["game"] / env["ENTRY"]).exists())
+        self.assertTrue(env["SETTINGS_BACKUP"].exists())
+        peer.return_value = None
+        env["withdraw"]()
+        self.assertEqual(env["settings_path"].read_bytes(), b"player")
+        self.assertEqual(env["SETTINGS_BACKUP"].with_suffix(".P254c").read_bytes(), b"initial")
+
+    def test_recover_interruption_at_backup_retirement(self):
+        for live in (b"initial", b"other"):
+            with self.subTest(live=live):
+                env = self.install_paired()
+                env["shadow_peer"].return_value = None
+                env["settings_path"].write_bytes(live)
+                record = json.loads(env["STATE_FILE"].read_bytes())
+                finish = env["shadow_finish"]
+
+                def interrupted(record, finish=finish):
+                    finish(record)
+                    raise InterruptedError
+
+                with patch.dict(env, shadow_finish=interrupted):
+                    self.assertRaises(InterruptedError, env["withdraw"])
+                self.assertFalse(env["SETTINGS_BACKUP"].exists())
+                target = env["SETTINGS_BACKUP"].with_suffix(".P254c")
+                evidence = target if live != b"initial" else env["settings_path"]
+                self.assertEqual(evidence.read_bytes(), b"initial")
+                evidence.write_bytes(b"bad")
+                self.assertRaises(ValueError, finish, record)
+                evidence.write_bytes(b"initial")
+                env["withdraw"]()
+                self.assertEqual(env["settings_path"].read_bytes(), live)
+                self.assertEqual(target.exists(), live != b"initial")
+                self.assertFalse(env["STATE_FILE"].exists())
+
+    def live_spec(self):
         raw = Path("engine/specs/client_graphics.spec").read_bytes()
         # The two new digests may land before or after this independent guard.
         if b"ssao_ps_md5=" not in raw:
@@ -172,13 +315,20 @@ class ShadowGuard(unittest.TestCase):
             )
         live = raw.replace(b"log_only=1\n", b"log_only=0\n").replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=60000\n")
         self.assertEqual(digest(live), shadow_guard.SPEC)
+        return live
+
+    def test_full_private_spec_admitted_and_removed(self):
+        live = self.live_spec()
         for run in (RUN, "P254b", "P254c"):
             with self.subTest(run=run):
                 kit = self.comparison(run)
                 (kit.kit.folder / picture.GRAPHICS).write_bytes(live)
                 with patch.object(picture, "RUN", run):
                     self.assertEqual(kit.run_cli(kit.reseal()), 0)
-                self.assertEqual(kit.api["checks"], ["idle", "off"] * 3)
+                checks = ["idle", "off"] * 3
+                if run == "P254c":
+                    checks = ["idle", *checks[:4], "idle", "idle", *checks[4:]]
+                self.assertEqual(kit.api["checks"], checks)
                 kit.api["withdraw"]()
                 self.assertFalse(any(kit.api["game"].iterdir()))
                 self.assertEqual(kit.api["settings_path"].read_bytes(), b"initial")

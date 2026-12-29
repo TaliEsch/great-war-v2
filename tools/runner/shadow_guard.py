@@ -108,6 +108,11 @@ def paired(source):
                 'require(shadow_ready(record["run_id"], record) and not any(mods_dir.iterdir()))',
             ),
             (
+                "    # Withdraw version.dll FIRST",
+                '    if record["run_id"] in PICTURE_RUNS:\n        require(copy1_idle_status()[0])\n'
+                "    # Withdraw version.dll FIRST",
+            ),
+            (
                 '    if c1_idle:\n        restored_sha = restore_settings(record["settings"])',
                 """    if record["run_id"] in PICTURE_RUNS:
         require(baseline and c1_idle)

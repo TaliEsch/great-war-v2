@@ -1,7 +1,13 @@
 """Inert source for the Copy 2 stager. Only the reviewed render runs on the host."""
 
+# Match the deployed pair, not whichever source happens to be current at render time.
+# test_peer_pins checks both digests before a new release.
 PEER = """def shadow_sample(watch):
     require(watch["game_state"]() == "closed")
+    service = subprocess.run(["systemctl", "--user", "is-active", "copy2-watch.service"],
+                             capture_output=True, text=True, check=False, timeout=1)
+    require(not service.stderr and (service.returncode, service.stdout.strip()) in
+            ((3, "inactive"), (3, "failed"), (4, "unknown"), (4, "inactive")))
     require(not os.path.lexists(HOST / "tester2/.operator.sock"))
     pair, launchers, scopes = watch["sample"](HOST)
     require(not launchers)
@@ -32,24 +38,31 @@ def shadow_peer():
 
 
 """
-SETTINGS = """def shadow_baseline(record):
+SETTINGS = """def shadow_match(record, source):
     meta = record["settings"]
     path = verify_settings_path()
     require(str(path) == meta["path"] and str(SETTINGS_BACKUP) == meta["backup"])
-    raw = regular(SETTINGS_BACKUP, MAX_SETTINGS_BYTES)
+    raw = regular(source, MAX_SETTINGS_BYTES)
     require(len(raw) == meta["size"] and digest(raw) == meta["sha256"])
     return regular(path, MAX_SETTINGS_BYTES) == raw
 
 
 def shadow_finish(record):
-    # Never restore over the shared file, even after both copies have closed.
-    same = shadow_baseline(record)
+    # Never restore over the shared file. A prior attempt may have retired the backup.
     target = SETTINGS_BACKUP.with_name(SETTINGS_BACKUP.name + "." + record["run_id"])
-    if same:
-        SETTINGS_BACKUP.unlink()
-    else:
+    if os.path.lexists(SETTINGS_BACKUP):
         require(not os.path.lexists(target))
-        move(SETTINGS_BACKUP, target)
+        same = shadow_match(record, SETTINGS_BACKUP)
+        if same:
+            SETTINGS_BACKUP.unlink()
+        else:
+            move(SETTINGS_BACKUP, target)
+    elif os.path.lexists(target):
+        shadow_match(record, target)
+        same = False
+    else:
+        same = shadow_match(record, verify_settings_path())
+        require(same)
     sync(SETTINGS_BACKUP.parent)
     return "shared settings unchanged" if same else "shared settings changed; backup retained: " + target.name
 
@@ -57,7 +70,8 @@ def shadow_finish(record):
 def shadow_ready(run, record):
     if run not in PICTURE_RUNS:
         return copy1_idle_status()[0]
-    return digest(repr(shadow_peer()).encode("ascii")) == record["shadow_peer"] and shadow_baseline(record)
+    same = digest(repr(shadow_peer()).encode("ascii")) == record["shadow_peer"]
+    return same and shadow_match(record, SETTINGS_BACKUP)
 
 
 """
