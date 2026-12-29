@@ -1,0 +1,368 @@
+{
+  "schema_version": "1.1",
+  "map_id": "haguenau-d0",
+  "leaf": "V2_HAGUENAU_D0_LIXHAUSEN_1916",
+  "region": {
+    "slug": "haguenau",
+    "name": "Haguenau",
+    "region_id": 122,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 60.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Bachgraben road",
+  "previous_map": null,
+  "battle_summary": "From the two villages the roads meet in open country. The Bachgraben cuts the low ground before the climb towards Lixhausen and the ridge.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [1034060.272, 6864618.191]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-1420, -12380],
+      "reason": "Between Zœbersdorf and Wickersheim on the first slope.",
+      "elevation_m": 212.75
+    },
+    "N": {
+      "xy": [-3340, 11620],
+      "reason": "On the way past Lixhausen towards the long spur.",
+      "elevation_m": 195.58
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6110, -4760],
+        "reason": "Above the D7 crossing on the Zœbersdorf road.",
+        "elevation_m": 189.15
+      },
+      "B": {
+        "xy": [6710, -5820],
+        "reason": "Towards the brook from Wickersheim.",
+        "elevation_m": 199.76
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7740, 5690],
+        "reason": "Below the high approach to Ringendorf.",
+        "elevation_m": 193.36
+      },
+      "Y": {
+        "xy": [3630, 5080],
+        "reason": "The east flank of the climb to Lixhausen.",
+        "elevation_m": 170.4
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2740, 3020],
+    [-9600, -2620, 3140],
+    [-6400, -2810, 2950],
+    [-3200, -3090, 2670],
+    [0, -3110, 2650],
+    [3200, -2730, 3030],
+    [6400, -2630, 3130],
+    [9600, -2840, 2920],
+    [12440, -2980, 2780]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-9660, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7480, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3870],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4120],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8270, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [5290, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4010],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3740],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Ringendorf to the heights",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 12254.482421875],
+        [-11520, 14740],
+        [-9242.400390625, 15520],
+        [-8600, 15740],
+        [-6441.3955078125, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Lixhausen village road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9714.5986328125, -16760],
+        [-8000, -11540],
+        [-6240, -9300],
+        [-4080, -5500],
+        [-3280, -2180],
+        [-1200, 2100],
+        [760, 6100],
+        [1234.2998046875, 6880],
+        [2560, 9060],
+        [4080, 12300],
+        [6480, 14740],
+        [7462.2001953125, 15520],
+        [7840, 15820]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R07."
+    },
+    {
+      "id": "R05",
+      "name": "Bachgraben crossing",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -644],
+        [-9840, -340],
+        [-6880, -300],
+        [-4160, -300],
+        [-1200, 2100],
+        [1920, 3900],
+        [4600, 4660],
+        [7520, 4980],
+        [10500.400390625, 6880],
+        [10720, 7020],
+        [13640, 8016.2353515625]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Road through Wickersheim",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8000, -11540],
+        [-5560, -12420],
+        [-2680, -12820],
+        [240, -11460],
+        [2720, -9460],
+        [5240, -9260],
+        [6680, -9580],
+        [9280, -8060],
+        [13640, -4184.4443359375]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Wickersheim to the low ford",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2922.6318359375, -16760],
+        [4920, -12620],
+        [6680, -9580],
+        [9280, -5060],
+        [10000, -1460],
+        [8960, 2740],
+        [7520, 4980],
+        [7483.099609375, 6880],
+        [7440, 9100],
+        [8240, 12300],
+        [7874.099609375, 15520],
+        [7840, 15820],
+        [7556.8671875, 16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Western approach to Ringendorf",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11520, 14740],
+        [-9800, 12140],
+        [-8280, 8700],
+        [-7776.2001953125, 6880],
+        [-7040, 4220],
+        [-6880, -300],
+        [-6800, -3700],
+        [-6240, -9300]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "The upper fields",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6240, -9300],
+        [-2120, -10340],
+        [240, -11460],
+        [3320, -13060],
+        [5880, -14540],
+        [7302.1875, -16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Gully path",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8600, 15740],
+        [-8461.6953125, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Bachgraben",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [-13640, 242.22265625],
+        [-12520, 180],
+        [-10760, -100],
+        [-6920, 60],
+        [-4800, -20],
+        [-3720, -1020],
+        [-3200, -1020],
+        [-960, 100],
+        [120, 1500],
+        [1160, 2700],
+        [2960, 5940],
+        [4320, 6780],
+        [5520, 6700],
+        [6312, 6880],
+        [6400, 6900],
+        [7940, 6880],
+        [9480, 6860],
+        [9575, 6880],
+        [11000, 7180],
+        [12225, 6880],
+        [12960, 6700],
+        [13369.099609375, 6880],
+        [13640, 6999.1982421875]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Zœbersdorf",
+      "xy": [-7565, -11394],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Wickersheim",
+      "xy": [5127, -12403],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Lixhausen",
+      "xy": [1314, 6028],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Ringendorf",
+      "xy": [-10463, 15335],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-8620, -3580],
+    "B": [6260, -4380],
+    "X": [-9100, 3620],
+    "Y": [4340, 3620]
+  }
+}
