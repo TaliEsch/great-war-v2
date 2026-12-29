@@ -973,10 +973,6 @@ ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir) {
     return result;
 }
 
-ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
-    return load_colour_look_with_source(base_dir).look;
-}
-
 StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
     return with_mod_settings_lock(base_dir, [&](ModSettingsScratch& scratch) {
         StoreErr res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);

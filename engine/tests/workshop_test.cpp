@@ -150,12 +150,12 @@ void test_colour_look_precedence(std::wstring_view dir) {
             R"({"schema":1,"ui":{"do_not_show_dll_warning":false,"colour_look":"warm"},"mods":{"srv":{"k":2}}})") ==
             tgwv2::StoreErr::kOk,
         "preserve colour_look on stale warm write");
-    require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kNeutralDaylight,
+    require_true(tgwv2::load_colour_look_with_source(dir).look == tgwv2::ColourLook::kNeutralDaylight,
                  "stale warm write cannot revert neutral_daylight");
     require_true(tgwv2::write_mod_settings_preserving_colour_look(dir, R"({"schema":1,"mods":{"srv":{"k":3}}})") ==
                      tgwv2::StoreErr::kOk,
                  "preserve colour_look when ui omitted");
-    require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kNeutralDaylight,
+    require_true(tgwv2::load_colour_look_with_source(dir).look == tgwv2::ColourLook::kNeutralDaylight,
                  "omitted ui write cannot erase neutral_daylight");
     require_true(tgwv2::write_colour_look(dir, tgwv2::ColourLook::kWarm) == tgwv2::StoreErr::kOk, "switch to warm");
     require_true(tgwv2::read_store_file(dir, tgwv2::StoreFile::kModSettings, buf) == tgwv2::StoreErr::kOk &&
@@ -165,7 +165,7 @@ void test_colour_look_precedence(std::wstring_view dir) {
                      dir, R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"srv":{"k":4}}})") ==
                      tgwv2::StoreErr::kOk,
                  "stale neutral_daylight write after warm");
-    require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kWarm,
+    require_true(tgwv2::load_colour_look_with_source(dir).look == tgwv2::ColourLook::kWarm,
                  "stale neutral_daylight cannot revert warm");
 }
 
