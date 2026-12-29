@@ -226,6 +226,7 @@ local function make_ui_harness()
         signals = {},
         gui_signals = {},
         sent_to_server = {},
+        field_requests = {},
         traces = {},
         destroy_calls = 0,
         unregister_calls = 0,
@@ -365,7 +366,8 @@ local function make_ui_harness()
             h.net_handlers[#h.net_handlers + 1] = fn
         end,
         Server_Send_Network_Message = function(msg, payload)
-            h.sent_to_server[#h.sent_to_server + 1] = { msg = msg, payload = payload }
+            local log = msg == 'V2_FIELD_REQUEST' and h.field_requests or h.sent_to_server
+            log[#log + 1] = { msg = msg, payload = payload }
         end,
         Register_Global_Signal = function(sig, fn)
             h.signals[sig] = fn
@@ -403,8 +405,10 @@ local function test_selected_field()
     expect(StarUI.attach(scene, { lazy = api, trace = h.trace }), 'bind May place name')
     local state = assert(StarUI.get_active_state())
     local function select_region(id)
+        local count = #h.field_requests
         h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_' .. id } })
-        return h.sent_to_server[#h.sent_to_server].payload
+        expect(#h.field_requests == count + 1, 'one field query per selected destination')
+        return h.field_requests[count + 1].payload
     end
     local function reply(request, level)
         h.net_handlers[1]('V2_FIELD_REPLY', request .. ':' .. level)
@@ -570,6 +574,10 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     expect(#h.sent_to_server == 2, 'subsequent same-round clicks do not spam sync reqs')
 
+    local routes = require('V2.Mechanics.depthData')
+    local enabled = routes.fixedBanks and routes.newBorders and routes.routes[19]
+    expect(#h.field_requests == (enabled and 2 or 0), 'only packed routes ask for the site on each selection')
+
     check_first_forecasts(h, st)
 
     -- Switch to surrounded region 55 -> hidden (no date, no hidden intel).
@@ -640,7 +648,10 @@ local function test_retry_refused_region_signal()
         return nil
     end
     expect(not StarUI.attach(scene), 'unbound selection signal is not a live campaign panel')
-    expect(not StarUI.get_active_state() and #h.sent_to_server == 0, 'no orphaned forecast request')
+    expect(
+        not StarUI.get_active_state() and #h.sent_to_server == 0 and #h.field_requests == 0,
+        'no orphaned forecast request'
+    )
     api.Register_Global_Signal = register
     expect(StarUI.attach(scene), 'next scene load can bind the signal')
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
@@ -664,7 +675,12 @@ local function test_inline_reply_and_rejected_label_move()
         { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
     })
     local requests = 0
-    api.Server_Send_Network_Message = function()
+    api.Server_Send_Network_Message = function(msg, payload)
+        if msg == 'V2_FIELD_REQUEST' then
+            h.net_handlers[1]('V2_FIELD_REPLY', payload .. ':2')
+            return
+        end
+        expect(msg == StarRecovery.MSG_REQ, 'inline server receives only forecast and site requests')
         requests = requests + 1
         h.net_handlers[1](StarRecovery.MSG_SYNC, wire)
     end
@@ -829,7 +845,10 @@ local function test_hidden_layout_retries_same_click_and_badge_guards()
         StarUI.attach(scene, { lazy = pggame, trace = h.trace }) == true,
         'binds early despite hidden zero bounds and round=0'
     )
-    expect(#h.sent_to_server == 0 and h.has_trace('sync_defer no_round'), 'defers sync while round=0')
+    expect(
+        #h.sent_to_server == 0 and #h.field_requests == 0 and h.has_trace('sync_defer no_round'),
+        'defers sync while round=0'
+    )
 
     -- Save resumes (round=16) and snapshot arrives while panel is still hidden.
     h.round = 16
