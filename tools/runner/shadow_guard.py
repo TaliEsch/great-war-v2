@@ -46,3 +46,23 @@ def render_field(previous):
     )
     compile(code, "copy2-stage", "exec")
     return code.encode("ascii")
+
+
+FIELD = "b594aeb39b23a30524c68de5c048cb2dc195d561adde20b97ff9733e2a412086"
+
+
+def render_capture(previous):
+    """Advance the fixed slot once; never admit a spent ID as a plain loader."""
+    require(digest(previous) == FIELD)
+    code = splice(
+        previous.decode("ascii"),
+        (
+            ('PICTURE_RUN = "P254b"', 'PICTURE_RUN = "P254c"'),
+            (
+                'require(args.run_id not in ("P243c", "P254a"))',
+                'require(args.run_id not in ("P243c", "P254a", "P254b"))',
+            ),
+        ),
+    )
+    compile(code, "copy2-stage", "exec")
+    return code.encode("ascii")

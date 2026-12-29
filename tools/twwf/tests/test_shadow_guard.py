@@ -20,7 +20,7 @@ def candidate(previous):
 
 class ShadowGuard(unittest.TestCase):
     def setUp(self):
-        self.base = picture.rendered(picture.synthetic()).replace(b"P42a|P243c", b"P42a|P243c|P254a|P254b")
+        self.base = picture.rendered(picture.synthetic()).replace(b"P42a|P243c", b"P42a|P243c|P254a|P254b|P254c")
 
     def test_exact_predecessor_and_anchors(self):
         self.assertRaises(ValueError, shadow_guard.render, self.base)
@@ -37,6 +37,9 @@ class ShadowGuard(unittest.TestCase):
         if run != RUN:
             with patch.object(shadow_guard, "FIRST", digest(code)):
                 code = shadow_guard.render_field(code)
+        if run == "P254c":
+            with patch.object(shadow_guard, "FIELD", digest(code)):
+                code = shadow_guard.render_capture(code)
         with patch.object(picture, "rendered", return_value=code):
             kit.setUp()
         kit.configure()
@@ -54,6 +57,11 @@ class ShadowGuard(unittest.TestCase):
         self.assertFalse(kit.api["STATE_FILE"].exists())
 
     def test_followup_keeps_colour_visits_separate(self):
+        for run, retired in (("P254b", ("P243c", "P254a")), ("P254c", ("P243c", "P254a", "P254b"))):
+            with self.subTest(run=run):
+                self.check_colour_visits(run, retired)
+
+    def check_colour_visits(self, run, spent):
         # The colour fixture omits loader-only payload parsing. Supply its spec
         # fragment too, so both CLI edits run on the same inert stage.
         original = colour_guard.render
@@ -62,14 +70,18 @@ class ShadowGuard(unittest.TestCase):
             fragment = b"\n\ndef check_specs(order, payload):\n" + picture_guard.SPECS.encode() + b"\n        pass\n"
             first = candidate(original(previous) + fragment)
             with patch.object(shadow_guard, "FIRST", digest(first)):
-                return shadow_guard.render_field(first)
+                field = shadow_guard.render_field(first)
+            if run == "P254b":
+                return field
+            with patch.object(shadow_guard, "FIELD", digest(field)):
+                return shadow_guard.render_capture(field)
 
         kit = colours.ColourVisits()
         self.addCleanup(kit.doCleanups)
         with patch.object(colour_guard, "render", combined):
             kit.setUp()
-        self.assertEqual(kit.api["PICTURE_RUN"], "P254b")
-        for retired in ("P243c", "P254a"):
+        self.assertEqual(kit.api["PICTURE_RUN"], run)
+        for retired in spent:
             args = ["install", "--run-id", retired, "--bundle", str(kit.root), "--loader-only"]
             self.assertRaises(ValueError, kit.main, args)
             self.assertRaises(ValueError, kit.main, [*args, picture.PIN, "a" * 64])
@@ -89,6 +101,12 @@ class ShadowGuard(unittest.TestCase):
         self.assertIn(shadow_guard.SPEC.encode(), successor)
         self.assertIn(b'"trial_cycle_ms": "60000"', successor)
         self.assertRaises(ValueError, shadow_guard.render_field, successor)
+        self.assertRaises(ValueError, shadow_guard.render_capture, successor)
+        with patch.object(shadow_guard, "FIELD", digest(successor)):
+            final = shadow_guard.render_capture(successor)
+            self.assertRaises(ValueError, shadow_guard.render_capture, first)
+            self.assertRaises(ValueError, shadow_guard.render_capture, final)
+        self.assertIn(shadow_guard.SPEC.encode(), final)
 
     def test_full_private_spec_admitted_and_removed(self):
         raw = Path("engine/specs/client_graphics.spec").read_bytes()
@@ -99,7 +117,7 @@ class ShadowGuard(unittest.TestCase):
             )
         live = raw.replace(b"log_only=1\n", b"log_only=0\n").replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=60000\n")
         self.assertEqual(digest(live), shadow_guard.SPEC)
-        for run in (RUN, "P254b"):
+        for run in (RUN, "P254b", "P254c"):
             with self.subTest(run=run):
                 kit = self.comparison(run)
                 (kit.kit.folder / picture.GRAPHICS).write_bytes(live)
