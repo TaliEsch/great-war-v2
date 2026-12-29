@@ -1,6 +1,6 @@
 # V2 architecture · 29 December 2026
 
-> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear within Deep Front. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. Each prep chat clears its own tester. The lead coordinates shared capacity. Only testers launch games. No native switch retries, manual installation or publication.
+> **[Active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules, map integration, settings UI, runners and the private gameplay trials. Lead and [Maps](MAPS-HANDOFF.md) split regions. Flags owns Held Ground and battle wear. Gemini owns the commander, engine, client bridge and pins. Graphics owns rendering. Each prep chat clears its own tester. The lead coordinates shared capacity. Only testers launch games. No native switch retries, manual installation or publication.
 
 **One Lua runtime per VM, one shared development toolchain, many data sets.** Read with [PLAN.md](PLAN.md). These are the project overview: update both at each change of plan or structure, not only at handoff. The [owner decisions](OWNER-DECISIONS.md) and [SANITY](docs/SANITY.md) bind. [PROGRESS](PROGRESS.md) records which parts have real-game proof.
 
@@ -13,11 +13,13 @@
 5. [Enemy Commander](#better-ai-and-fair-difficulty) runs through separate tactical and strategic entries in the integrated archive. P124b stopped the old reserve sample, not this work.
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
-8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. Tester1 plays copy 1. Tester2 plays only copy 2. Agree independent graders first. The Coordinator clears the kit. Gemini handles DLLs and pins.
+8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. Tester1 plays copy 1. Tester2 plays only copy 2. Agree independent graders first. Prep1 clears Copy 1 and Prep2 clears Copy 2. Gemini handles DLLs and pins.
 9. The author runs [one full local check](#check-environment) before submission; exact-tip review and CI precede squash, never replace play evidence.
 10. Update both overviews as decisions change. Start with [active rules](OWNER-DECISIONS.md#active-rules); use the rest as reference.
 
 ## What exists now
+
+**Development boundary.** Deep Front selects and carries the battlefield. Producing more maps uses that system. Scars need their own impact records and a visible return. A battlefield name identifies the field for the player, and a recovery date explains the campaign clock. Neither changes the selection rule. The original six commander stages are complete. Give new work and its play-tests priority over checking older changes.
 
 | Boundary | Implemented | Does not imply |
 |---|---|---|
@@ -544,7 +546,7 @@ Keep tests with their subject; shared controls live in `tools/twwf/tests/`. `too
 
 **Copy 2.** A separate monitor checks the same progress rules. The game service depends on its monitor. Actions check the current job and screen. A closed service alone is not enough: the guard must also report zero remaining programs. In paired play it identifies the first copy by its session records and process ancestry, not by subtracting one unconditionally. Only issue a fresh job identifier once, even if launch fails.
 
-**Current input boundary.** Use guarded manual actions, not playback. Start each shell call with `set -euo pipefail` and use one operation per call. Let the intro finish. After the panel settles, hover over each target. Check the label, state and bounds by eye on a fresh native 1280×720 picture before clicking once at that point. For a [campaign year](docs/tests/aisne.md#choosing-1916--p251e), verify the filled button and date heading, not the changing preview. No [measurement scripts](docs/tests/aisne.md#on-the-may-map--p251c) during play. Movement invalidates the check. In [P249a](docs/tests/indian-crews.md) a missing reference stopped playback before input. Continuing by hand was a procedure failure. Stop on a refusal, including exit code 3. Never discard a missing reference, substitute an unverified frame or resume from a partial match.
+**Current input boundary.** Use guarded manual actions, not playback. Start each shell call with `set -euo pipefail` and use one operation per call. While the opening intro plays, either tester may click again or press Escape to skip it. After the panel settles, hover over each target. Check the label, state and bounds by eye on a fresh native 1280×720 picture before clicking once at that point. For a [campaign year](docs/tests/aisne.md#choosing-1916--p251e), verify the filled button and date heading, not the changing preview. No [measurement scripts](docs/tests/aisne.md#on-the-may-map--p251c) during play. Movement invalidates the check. In [P249a](docs/tests/indian-crews.md) a missing reference stopped playback before input. Continuing by hand was a procedure failure. An exit code alone is not a stop. [Correct harmless unsent mistakes](OWNER-DECISIONS.md#active-rules) only after fresh checks. Never bypass a guard. Never discard a missing reference, substitute an unverified frame or resume from a partial match.
 
 **Shared setup planned.** Replace per-test startup with a shared path through `game-ready`, `game-replay` and guarded fixtures. Wait for stable focus during startup. Confirm screen and target before input. Use checked saves for setup only, fresh campaigns for final proof. No retry entitlement for current runs. Require separate approval of fault handling and closure before testing any in-slot restart. [22 Dec setup failure rule](OWNER-DECISIONS.md#active-rules) and [safety gates](docs/SANITY.md) apply.
 
