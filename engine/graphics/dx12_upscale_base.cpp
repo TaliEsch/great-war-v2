@@ -186,8 +186,7 @@ bool is_main_scene_perspective_projection(const Mat4& proj, std::uint32_t render
         return false;
     }
     // Require valid non-degenerate perspective projection terms (m00, m11, m23).
-    return abs_f32(proj[0]) >= kMinProjScale && abs_f32(proj[5]) >= kMinProjScale &&
-           abs_f32(proj[11]) >= kMinPerspZToW;
+    return abs_f32(proj[0]) >= kMinProjScale && abs_f32(proj[5]) >= kMinProjScale && abs_f32(proj[11]) >= kMinPerspZToW;
 }
 
 Mat4 mat4_mul(const Mat4& lhs, const Mat4& rhs) {

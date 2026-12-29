@@ -1069,8 +1069,8 @@ tgwv2::gfx::Mat4 make_rh_persp(float fov_y_rad, float aspect, float near_z, floa
     const float x_scale = y_scale / aspect;
     const float z_scale = far_z / (near_z - far_z);
     return {
-        x_scale, 0.0F, 0.0F, 0.0F, 0.0F, y_scale, 0.0F, 0.0F, 0.0F, 0.0F, z_scale, -1.0F, 0.0F, 0.0F,
-        near_z * z_scale, 0.0F,
+        x_scale, 0.0F,    0.0F,  0.0F, 0.0F, y_scale,          0.0F, 0.0F, 0.0F,
+        0.0F,    z_scale, -1.0F, 0.0F, 0.0F, near_z * z_scale, 0.0F,
     };
 }
 
@@ -1091,10 +1091,9 @@ bool check_upscale_modes_and_jitter() {
     const Resolution2D res_q = compute_render_resolution(1920U, 1080U, UpscaleMode::kQuality);
     const Resolution2D res_zero = compute_render_resolution(0U, 0U, UpscaleMode::kQuality);
     const bool res_ok = res_q.width == 1280U && res_q.height == 720U && res_zero.width == 0U && res_zero.height == 0U;
-    const bool phases_ok = compute_jitter_phase_count(1280U, 1280U) == 8U &&
-                           compute_jitter_phase_count(1280U, 1920U) == 18U &&
-                           compute_jitter_phase_count(640U, 1280U) == 32U &&
-                           compute_jitter_phase_count(0U, 1280U) == 0U;
+    const bool phases_ok =
+        compute_jitter_phase_count(1280U, 1280U) == 8U && compute_jitter_phase_count(1280U, 1920U) == 18U &&
+        compute_jitter_phase_count(640U, 1280U) == 32U && compute_jitter_phase_count(0U, 1280U) == 0U;
     const bool bias_ok = std::fabs(compute_mip_lod_bias(UpscaleMode::kOff, 1280U, 1280U)) < 1e-5F &&
                          std::fabs(compute_mip_lod_bias(UpscaleMode::kNativeAa, 1280U, 1280U) + 0.50F) < 1e-5F &&
                          std::fabs(compute_mip_lod_bias(UpscaleMode::kQuality, 1280U, 1920U) + 1.5849625F) < 1e-4F &&
@@ -1214,13 +1213,11 @@ bool check_sampler_mip_lod_bias() {
         .heap_gpu_start = kHeapGpuBase,
         .slot_gpu_handles = gpu_handles.data(),
     };
-    const bool on_ok = ctrl.set_sampler_state(ctx, true, -1.58F) &&
-                       env.live_samplers[1].max_anisotropy == 16U &&
+    const bool on_ok = ctrl.set_sampler_state(ctx, true, -1.58F) && env.live_samplers[1].max_anisotropy == 16U &&
                        std::fabs(env.live_samplers[1].mip_lod_bias + 1.58F) < 1e-4F &&
                        std::fabs(env.live_samplers[4].mip_lod_bias) < 1e-5F &&
                        std::fabs(env.live_samplers[10].mip_lod_bias) < 1e-5F;
-    const bool off_ok = ctrl.set_sampler_state(ctx, false, 0.0F) &&
-                        env.live_samplers[1].max_anisotropy == 1U &&
+    const bool off_ok = ctrl.set_sampler_state(ctx, false, 0.0F) && env.live_samplers[1].max_anisotropy == 1U &&
                         std::fabs(env.live_samplers[1].mip_lod_bias) < 1e-5F;
     if (!on_ok || !off_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: sampler negative MIP LOD bias check\n"));
