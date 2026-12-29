@@ -204,3 +204,24 @@ the pictures. All 358 display controls matched at each exit.
 **After withdrawal.** Gemini confirmed both copies back to stock, no active mod on
 Copy 2 and all 358 display controls unchanged. Private summer trial only. No claim for
 other lighting, performance, crash recovery, a campaign build or release readiness.
+
+## P254a (2026-12-29)
+
+**No field pictures.** The question was whether a trench lip and a building cast more
+convincing shadows without losing detail. The private trial used `05f52534` and a
+one-minute timer per look. On River and Fields the player selected Late War, Summer,
+Soldier and British Infantry. All eight mod rows read Not Loaded. The last of the 20
+pictures showed **Start** highlighted, not deployment. Summer alone does not prove sun.
+
+The tester added a button name to the primary click. The guard expects four arguments
+including the verb and refused five before moving or clicking. The tester recorded STOP,
+made no further input or pictures and confirmed closure with zero processes. An earlier
+121.779-second gap during inspection of picture 15 prompted a late investigation report.
+It did not trigger the refusal. Check the argument count again after a load acknowledgement
+and record observations promptly, including intermediate inspections.
+
+**Withdrawal.** Both copies returned to stock, no mod enabled. The settings backup matched.
+The comparison returned 1: 356 of 358 fields matched. Only `Launcher/GameThread` and
+`Launcher/LauncherThread` differed. The resolution (1280×720 full screen), six Ultra High
+detail settings and FSR 1.0 off were unchanged. No shadow, lighting or in-battle restoration
+result. Do not reuse this start.
