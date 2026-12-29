@@ -1110,6 +1110,7 @@ function runtime.new_impact_tracker()
         recorded = 0,
         airburst_ignored = 0,
         truncated_ticks = 0,
+        failed_reads = 0,
     }
 end
 
@@ -1151,40 +1152,59 @@ end
 
 ---@param oid any
 ---@param tname any
----@param x any
----@param y any
 ---@return boolean
-local function valid_spell_reading(oid, tname, x, y)
-    return is_finite(oid)
-        and math.floor(oid) == oid
-        and type(tname) == 'string'
-        and #tname > 0
-        and is_finite(x)
-        and is_finite(y)
+local function valid_spell_identity(oid, tname)
+    return is_finite(oid) and math.floor(oid) == oid and type(tname) == 'string' and #tname > 0
 end
 
 ---@param game table
 ---@param obj any
----@return integer?, string?, number?, number?
-local function read_spell_object(game, obj)
+---@return string, table?
+local function read_spell_entry(game, obj)
     if type(game.Is_Object_Valid) == 'function' then
         local ok_v, valid = pcall(game.Is_Object_Valid, obj)
-        if not ok_v or valid ~= true then
-            return nil, nil, nil, nil
+        if not ok_v then
+            return 'fail', nil
+        end
+        if valid ~= true then
+            return 'skip', nil
         end
     end
     local ok_id, oid = pcall(game.Get_Object_ID, obj)
     local ok_t, tname = pcall(game.Get_Object_Type_Name, obj)
-    local ok_x, x = pcall(game.Get_Object_X, obj)
-    local ok_y, y = pcall(game.Get_Object_Y, obj)
-    if not (ok_id and ok_t and ok_x and ok_y and valid_spell_reading(oid, tname, x, y)) then
-        return nil, nil, nil, nil
+    if not (ok_id and ok_t and valid_spell_identity(oid, tname)) then
+        return 'fail', nil
     end
     ---@cast oid integer
     ---@cast tname string
-    ---@cast x number
-    ---@cast y number
-    return oid, tname:upper(), x, y
+    local upper = tname:upper()
+    local cls, weight = runtime.classify_spell_type(upper)
+    if cls == 'ignore' then
+        return 'skip', nil
+    end
+    local ok_x, x = pcall(game.Get_Object_X, obj)
+    local ok_y, y = pcall(game.Get_Object_Y, obj)
+    if not (ok_x and ok_y and is_finite(x) and is_finite(y)) then
+        return 'fail', nil
+    end
+    return 'ok', { oid = oid, upper = upper, cls = cls, weight = weight, x = x, y = y }
+end
+
+---@param game table
+---@param objs table
+---@return table?
+local function read_complete_spell_snapshot(game, objs)
+    local readings = {}
+    for i = 1, #objs do
+        local status, item = read_spell_entry(game, objs[i])
+        if status == 'fail' then
+            return nil
+        end
+        if status == 'ok' and item then
+            readings[#readings + 1] = item
+        end
+    end
+    return readings
 end
 
 ---@param prev table?
@@ -1200,27 +1220,20 @@ end
 ---@param next_live table
 ---@param tracker table
 ---@param driver table
----@param oid integer
----@param upper string
----@param x number
----@param y number
+---@param item table
 ---@return integer
-local function process_spell_reading(prev_live, next_live, tracker, driver, oid, upper, x, y)
-    local cls, weight = runtime.classify_spell_type(upper)
-    if cls == 'ignore' then
+local function apply_spell_reading(prev_live, next_live, tracker, driver, item)
+    local rx = math.floor(item.x + 0.5)
+    local ry = math.floor(item.y + 0.5)
+    next_live[item.oid] = { kind = item.upper, x = rx, y = ry }
+    if same_live_entry(prev_live[item.oid], item.upper, rx, ry) then
         return 0
     end
-    local rx = math.floor(x + 0.5)
-    local ry = math.floor(y + 0.5)
-    next_live[oid] = { kind = upper, x = rx, y = ry }
-    if same_live_entry(prev_live[oid], upper, rx, ry) then
-        return 0
-    end
-    if cls == 'airburst' then
+    if item.cls == 'airburst' then
         tracker.airburst_ignored = tracker.airburst_ignored + 1
         return 0
     end
-    if driver.on_impact(x, y, weight, nil) then
+    if driver.on_impact(item.x, item.y, item.weight, nil) then
         tracker.recorded = tracker.recorded + 1
         return 1
     end
@@ -1239,6 +1252,8 @@ local function can_scan_driver(tracker, driver)
 end
 
 ---Poll live SpellObjects during BATTLE phase with bounded per-tick work and reused-ID tracking.
+---Over-cap (>128) or partially unreadable ticks skip cleanly without replacing tracker.live so
+---persistent explosions and already-recorded IDs are never double-counted on recovery.
 ---Experimental capture hypothesis (not claimed as observed stock proof until live receipt).
 ---@param game table?
 ---@param tracker table
@@ -1251,22 +1266,25 @@ function runtime.scan_impacts(game, tracker, driver)
     ---@cast driver table
     local objs = collect_spell_objects(game)
     if not objs then
+        tracker.failed_reads = tracker.failed_reads + 1
         return 0
     end
     tracker.scans = tracker.scans + 1
-    local total = #objs
-    local limit = math.min(total, MAX_SCAN_OBJECTS_PER_TICK)
-    if total > MAX_SCAN_OBJECTS_PER_TICK then
+    if #objs > MAX_SCAN_OBJECTS_PER_TICK then
         tracker.truncated_ticks = tracker.truncated_ticks + 1
+        return 0
+    end
+    ---@cast game table
+    local readings = read_complete_spell_snapshot(game, objs)
+    if not readings then
+        tracker.failed_reads = tracker.failed_reads + 1
+        return 0
     end
     local prev_live = tracker.live
     local next_live = {}
     local added = 0
-    for i = 1, limit do
-        local oid, upper, x, y = read_spell_object(game, objs[i])
-        if oid and upper and x and y then
-            added = added + process_spell_reading(prev_live, next_live, tracker, driver, oid, upper, x, y)
-        end
+    for i = 1, #readings do
+        added = added + apply_spell_reading(prev_live, next_live, tracker, driver, readings[i])
     end
     tracker.live = next_live
     return added
@@ -1471,6 +1489,7 @@ function runtime.attach(spec)
                 recorded = tracker.recorded,
                 airburst_ignored = tracker.airburst_ignored,
                 truncated_ticks = tracker.truncated_ticks,
+                failed_reads = tracker.failed_reads,
                 live_count = count_entries(tracker.live),
             },
         }

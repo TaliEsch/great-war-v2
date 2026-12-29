@@ -1081,6 +1081,9 @@ local function make_spell_game(live_objects, throw_collect)
         return obj.kind
     end
     function game.Get_Object_X(obj)
+        if obj.throw_x then
+            error('simulated Get_Object_X failure')
+        end
         return obj.x
     end
     function game.Get_Object_Y(obj)
@@ -1106,7 +1109,6 @@ local function test_spell_scanner_filters_reuse_and_bounds()
         { id = 105, kind = 'SMOKE_SHOT_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 3400, y = 200 },
         { id = 106, kind = 'CHLORINE_GAS_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 3400, y = 200 },
         { id = 107, kind = 'PREBATTLE_UNDERMINE_MOAB_EXPLOSION_SPELL_OBJECT', x = 3400, y = 200 },
-        { id = 108, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 0 / 0, y = 200 },
         {
             id = 109,
             kind = 'MORTAR_GERMAN_EXPLOSION_SPELL_OBJECT',
@@ -1123,7 +1125,7 @@ local function test_spell_scanner_filters_reuse_and_bounds()
     check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'Pre-Battle never records SpellObject impacts')
     check(tracker.scans == 0 and drv.stats().impacts == 0, 'Pre-Battle skips scan completely')
 
-    -- Battle tick 1: records only valid ground shell 101; ignores airburst/target/blip/smoke/gas/NaN/invalid.
+    -- Battle tick 1: records only valid ground shell 101; ignores airburst/target/blip/smoke/gas/invalid.
     check(drv.on_begin(), 'driver enters BATTLE phase')
     check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'records only valid ground explosive shell')
     check(tracker.airburst_ignored == 1 and tracker.recorded == 1, 'classifies airburst separately')
@@ -1141,33 +1143,114 @@ local function test_spell_scanner_filters_reuse_and_bounds()
     check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'reused ObjectID after expiry records new impact')
     check(drv.stats().impacts == 2, 'two distinct ground impacts recorded')
 
-    -- Flood of 200 SpellObjects in one tick is capped cleanly at MAX_SCAN_OBJECTS_PER_TICK (128).
-    local flood = {}
-    for i = 1, 200 do
-        flood[i] = {
-            id = 5000 + i,
-            kind = 'MORTAR_BRITISH_EXPLOSION_SPELL_OBJECT',
-            x = -8000 + (i % 16) * 800,
-            y = -6000 + math.floor(i / 16) * 800,
-        }
-    end
-    objects = flood
-    local flood_added = scars_rt.scan_impacts(game, tracker, drv)
-    check(
-        flood_added == scars_rt.MAX_SCAN_OBJECTS_PER_TICK and tracker.truncated_ticks == 1,
-        'caps per-tick SpellObject work at 128'
-    )
-
-    -- Throwing PGGame collect fails open cleanly without corrupting driver state.
+    -- Throwing PGGame collect fails open cleanly without corrupting tracker.live.
     local bad_game = make_spell_game(function()
         return {}
     end, true)
     check(scars_rt.scan_impacts(bad_game, tracker, drv) == 0, 'throwing collect fails open')
+    check(tracker.failed_reads == 1 and tracker.live[101] ~= nil, 'failed collect preserves tracker.live')
     check(drv.on_close() == true, 'driver closes cleanly after bounded scan')
     local snap = drv.snapshot()
     for _, cell in pairs(snap.cells) do
         check(cell.wood == 0, 'unknown wood defaults to false without inferring Region_Cover_00')
     end
+end
+
+local function make_shell_list(ids)
+    local out = {}
+    for i = 1, #ids do
+        local id = ids[i]
+        out[i] = {
+            id = id,
+            kind = 'MORTAR_BRITISH_EXPLOSION_SPELL_OBJECT',
+            x = -8000 + (id % 16) * 800,
+            y = -6000 + math.floor(id / 16) * 800,
+        }
+    end
+    return out
+end
+
+local function test_spell_scanner_truncation_rotation_and_transient_read_fail()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local drv = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_SCAN_2',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    check(drv.on_begin(), 'driver enters BATTLE phase')
+    local tracker = scars_rt.new_impact_tracker()
+
+    -- Coordinator 10232 three-tick rotation across 129 persistent explosions:
+    -- [1..128] -> [2..129, 1] (truncated) -> [1..128] MUST NOT double-count ID 1.
+    local ids_128 = {}
+    for i = 1, 128 do
+        ids_128[i] = i
+    end
+    local rot_129 = {}
+    for i = 2, 129 do
+        rot_129[#rot_129 + 1] = i
+    end
+    rot_129[#rot_129 + 1] = 1
+    local cur_objs = make_shell_list(ids_128)
+    local game = make_spell_game(function()
+        return cur_objs
+    end, false)
+
+    check(scars_rt.scan_impacts(game, tracker, drv) == 128, '128 live shells recorded on complete tick')
+    cur_objs = make_shell_list(rot_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'truncated 129-object tick skips without mutation')
+    check(tracker.truncated_ticks == 1, 'truncated_ticks incremented')
+    cur_objs = make_shell_list(ids_128)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'ID 1 not double-counted after truncated rotation')
+
+    -- Pure 3-tick rotation of 129 objects [1..129], [2..129, 1], [1..129] never double-counts.
+    local seq_129 = {}
+    for i = 1, 129 do
+        seq_129[i] = i
+    end
+    cur_objs = make_shell_list(seq_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '129 tick 1 skipped safely')
+    cur_objs = make_shell_list(rot_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '129 tick 2 skipped safely')
+    cur_objs = make_shell_list(seq_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '129 tick 3 skipped safely')
+    check(tracker.truncated_ticks == 4 and tracker.recorded == 128, 'no duplicates across 3-tick 129 rotation')
+
+    -- Lead 10233 transient failed read (throw or NaN) alongside a new ID must not duplicate
+    -- either the previously recorded IDs or the new ID upon recovery.
+    cur_objs = {
+        { id = 201, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 200, y = 200 },
+        { id = 202, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 1800, y = 200 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 2, 'records 201 and 202 cleanly')
+    cur_objs = {
+        { id = 201, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 200, y = 200 },
+        { id = 203, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = -1800, y = 200 },
+        {
+            id = 202,
+            kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT',
+            x = 1800,
+            y = 200,
+            throw_x = true,
+        },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'transient throw aborts tick before recording 203')
+    check(tracker.failed_reads == 1 and tracker.live[202] ~= nil, 'failed read preserves prior snapshot')
+    cur_objs = {
+        { id = 201, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 200, y = 200 },
+        { id = 202, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 0 / 0, y = 200 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'transient NaN coord aborts tick cleanly')
+    check(tracker.failed_reads == 2 and tracker.live[202] ~= nil, 'NaN read preserves prior snapshot')
+    cur_objs = {
+        { id = 201, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 200, y = 200 },
+        { id = 202, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 1800, y = 200 },
+        { id = 203, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = -1800, y = 200 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'recovery records only new ID 203, zero duplicates')
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'subsequent tick duplicates none of 201/202/203')
+    check(tracker.recorded == 131, 'exact total recorded across rotation + transient failure recovery')
 end
 
 local function make_attach_spec(env, box, game, field_ref, is_load_ref)
@@ -1436,6 +1519,7 @@ test_stale_buckets_reclaimed_before_headroom_probe()
 test_season_and_forbidden_forwarding()
 test_declined_hooks_and_invalid_field()
 test_spell_scanner_filters_reuse_and_bounds()
+test_spell_scanner_truncation_rotation_and_transient_read_fail()
 test_attach_battle1_to_battle2_matched_return()
 test_attach_stale_ticket_advance_and_reload()
 test_opening_batch_abort_and_discard()
