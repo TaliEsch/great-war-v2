@@ -57,6 +57,8 @@ def issue(home, job, check):
         require(not B["entries"](posts.active, job.run))
         job.check(time.time())
         job.fresh()
+        slot = job.orders / ("active-" + job.seat)
+        require(not Q["present"](slot))
         operator = generation(home, job, posts)
         job.confirm(operator)
         check(job)
@@ -67,6 +69,7 @@ def issue(home, job, check):
         job.confirm(generation(home, job, posts))
         raw = Q["encode"](body(job, authorization, time.time()))
         Q["create"](job.path / "issued", raw)
+        Q["create"](slot, Q["encode"](job.ticket))
         posts.append(header(job, raw))
         return True
 

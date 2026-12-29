@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tools.runner import seat_close as c
 from tools.runner import seat_order as o
 from tools.runner import seat_window as w
 from tools.twwf.tests import registered
@@ -172,6 +173,57 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "operator STOP"):
             w.settled(self.job, 0)
         self.assertTrue(Q["present"](self.job.schedule.quiet))
+
+    def exiting(self):
+        self.active()
+        self.observed(0)
+        w.settled(self.job, 0)
+        self.enterContext(patch.dict(c.ORDER["origin"], operator=Mock(return_value=OP)))
+        self.assertTrue(w.reserve(self.job, 1, "exit"))
+
+    def test_handback_requires_both_proofs_and_idle(self):
+        self.exiting()
+        with self.assertRaises(FileNotFoundError):
+            c.handback(self.job, 1, self.check)
+        c.finished(self.job)
+        self.post("DRAINED P351a CLOSED programs left 1")
+        with self.assertRaises(ValueError):
+            c.handback(self.job, 1, self.check)
+        self.post("DRAINED P351a CLOSED programs left 0")
+        with self.assertRaises(OSError):
+            c.handback(self.job, 1, Mock(side_effect=OSError()))
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+        self.assertTrue(Q["present"](self.job.orders / "active-1"))
+        c.handback(self.job, 1, self.check)
+        self.assertFalse(Q["present"](self.job.schedule.quiet))
+        self.assertFalse(Q["present"](self.job.orders / "active-1"))
+        with self.assertRaises(ValueError):
+            c.handback(self.job, 1, self.check)
+
+    def test_operator_or_phase_replaced_at_handback(self):
+        self.exiting()
+        c.finished(self.job)
+        self.post("DRAINED P351a CLOSED programs left 0")
+        with (
+            patch.dict(c.ORDER["origin"], operator=Mock(return_value=(125, 112, "/tester"))),
+            self.assertRaises(ValueError),
+        ):
+            c.handback(self.job, 1, self.check)
+        log = self.job.evidence / "phase.log"
+        backup = log.rename(log.with_suffix(".old"))
+        Q["create"](log, backup.read_bytes())
+        with self.assertRaises(ValueError):
+            c.handback(self.job, 1, self.check)
+        self.assertTrue(Q["present"](self.job.schedule.quiet))
+
+    def test_live_seat_cannot_receive_second_order(self):
+        self.active()
+        self.observed(0)
+        w.settled(self.job, 0)
+        other = self.new("1", "P351b")
+        with self.assertRaises(ValueError):
+            o.issue(self.home, other, self.check)
+        self.assertFalse(Q["present"](other.path / "issued"))
 
 
 load_tests = registered(DirectDispatch)
