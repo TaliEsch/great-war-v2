@@ -1436,10 +1436,25 @@ function runtime.attach(spec)
     local in_battle = false
     local closed = false
     local cache_armed = false
+    local battle_timer = nil
     local tracker = runtime.new_impact_tracker()
 
     local function is_reload()
         return type(spec.is_load) == 'function' and eval_opt(spec.is_load) == true
+    end
+
+    local function is_disabled()
+        if spec.enabled == nil then
+            return false
+        end
+        return eval_opt(spec.enabled) ~= true
+    end
+
+    local function stop_battle_timer()
+        if battle_timer ~= nil and type(spec.timers) == 'table' and type(spec.timers.stop) == 'function' then
+            pcall(spec.timers.stop, battle_timer)
+        end
+        battle_timer = nil
     end
 
     local function peek_ticket(link)
@@ -1471,6 +1486,7 @@ function runtime.attach(spec)
         end
         closed = true
         in_battle = false
+        stop_battle_timer()
         tracker.live = {}
         if driver then
             pcall(driver.on_close)
@@ -1489,7 +1505,7 @@ function runtime.attach(spec)
     end
 
     local function ensure_open()
-        if driver or closed or is_reload() then
+        if driver or closed or is_reload() or is_disabled() then
             return driver
         end
         local link, env = resolve_attach_context(spec)
@@ -1510,33 +1526,54 @@ function runtime.attach(spec)
 
     local ctrl = {}
 
+    local function start_battle_timer()
+        if battle_timer ~= nil or type(spec.timers) ~= 'table' then
+            return
+        end
+        if type(spec.timers.start_battle_tick) ~= 'function' then
+            return
+        end
+        local ok_t, handle = pcall(spec.timers.start_battle_tick, function()
+            pcall(ctrl.on_tick)
+        end)
+        if ok_t and handle ~= nil then
+            battle_timer = handle
+        end
+    end
+
     function ctrl.peek()
-        if closed then
+        if closed or is_reload() or is_disabled() then
             return ticket
         end
         return peek_ticket(nil)
     end
 
     function ctrl.on_phase(phase_name, armed)
-        if closed or is_reload() then
+        if closed or is_reload() or is_disabled() then
             return
         end
         if phase_name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
             in_battle = false
+            stop_battle_timer()
             ensure_open()
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
             local opened = ensure_open()
             if opened then
                 local ok_b, begun = pcall(opened.on_begin)
                 in_battle = ok_b and begun == true
+                if in_battle then
+                    start_battle_timer()
+                end
                 if in_battle and not armed and not cache_armed then
                     arm_cache()
                 end
             else
                 in_battle = false
+                stop_battle_timer()
             end
         else
             in_battle = false
+            stop_battle_timer()
         end
     end
 
@@ -1587,6 +1624,7 @@ function runtime.attach(spec)
             in_battle = in_battle,
             closed = closed,
             cache_armed = cache_armed,
+            timer_active = battle_timer ~= nil,
             ticket = ticket,
             driver = driver and driver.stats() or nil,
             scanner = {
