@@ -1,4 +1,4 @@
-# V2 feature ledger · 28 December 2026 · day 10
+# V2 feature ledger · 29 December 2026 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
@@ -19,11 +19,13 @@
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. The menu switch and saved choice still need a game test. Neither look belongs in the next campaign test.
 
-**Next campaign evidence:** Play an Allied defence through the return to campaign. Check the defensive heading and match German rifle damage to the French company under fire. Account for new works against actual Supply spent. After End Turn compare the next-star date on a damaged region with the fresh campaign report. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** Investigate the absent star date on the June return to Châtillon before trying it again. Compare a damaged region with a full neighbour during ordinary play. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
-## Recent results · 28 Dec UTC
+## Recent results · 28–29 Dec UTC
 
 [24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
+
+29 Dec · **[The defence of Signal](docs/tests/signal.md), P247b.** Tester1 reported the long defensive heading, four paid trenches and eight French companies. The Germans took both points. Châtillon lost a star. The carts brought 50 Supply in June, separately from the battle award. No star date appeared. Independent checks pending. P247a stopped before launch.
 
 28 Dec · **[Trench shock](docs/tests/trench-shock.md#p246a--ridgeline-28-december), P246a · private skirmish.** One British Raider company cost 20 Supply. The Coordinator and Flags matched 22 direct morale hits to the Bavarians at B. The return hits did no direct morale damage. Losses cost the Bavarians more morale than the Raiders did directly. No claim that the change caused the surrender.
 
