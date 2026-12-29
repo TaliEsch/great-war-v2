@@ -1,0 +1,459 @@
+{
+  "schema_version": "1.1",
+  "map_id": "charleroi-d0",
+  "leaf": "V2_CHARLEROI_D0_LAUBAC_1916",
+  "region": {
+    "slug": "charleroi",
+    "name": "Charleroi",
+    "region_id": 53,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 114.004151,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Laubac valley",
+  "previous_map": null,
+  "battle_summary": "There are several ways over the brook. Take the plateau above the road through the valley to threaten the next crossing.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [791567.65, 7029332.428]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-1900, -13180],
+      "reason": "Behind the approach to the two southern crossings.",
+      "elevation_m": 192.21
+    },
+    "N": {
+      "xy": [1460, 11620],
+      "reason": "On the plateau short of the road to the Sambre.",
+      "elevation_m": 194.76
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6570, -5520],
+        "reason": "The spur above the Viviers road.",
+        "elevation_m": 193.3
+      },
+      "B": {
+        "xy": [6480, -4670],
+        "reason": "Rise beyond the crossing on the Saint-Roch road.",
+        "elevation_m": 177.88
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5820, 6350],
+        "reason": "Open ground between the village road and the spur on the left.",
+        "elevation_m": 193.97
+      },
+      "Y": {
+        "xy": [8220, 5200],
+        "reason": "The near end of the shoulder above the Laubac.",
+        "elevation_m": 163.26
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2940, 2820],
+    [-9600, -3030, 2730],
+    [-6400, -2830, 2930],
+    [-3200, -2690, 3070],
+    [0, -2520, 3240],
+    [3200, -2670, 3090],
+    [6400, -2890, 2870],
+    [9600, -3070, 2690],
+    [12440, -3000, 2760]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8230, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [5050, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4390],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3920],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7030, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8770, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4050],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4380],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Viviers road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-13640, -8967.2724609375],
+        [-10520, -6060],
+        [-4120, -220],
+        [-1240, 2500],
+        [3823.400390625, 6880],
+        [5280, 8140],
+        [8600, 10980],
+        [9480, 11340],
+        [10680, 11900],
+        [11480, 12540],
+        [11840, 13700],
+        [12960, 13940],
+        [13640, 13916.5517578125]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Laubac road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-13640, -7371.8642578125],
+        [-9320, -6420],
+        [-1880, -4420],
+        [10040, -3940],
+        [13640, -3004]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Lower ford",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-3873.2412109375, -16760],
+        [-7200, -11340],
+        [-8840, -8100],
+        [-9320, -6420]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Saint-Roch road",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [4592.5234375, -16760],
+        [7800, -12860],
+        [10600, -9820],
+        [12880, -8340],
+        [13640, -7702.5810546875]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Eastern lanes",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [13640, 3362.857421875],
+        [13000, 2540],
+        [12840, 380],
+        [12640, -3260],
+        [12880, -8340],
+        [13360, -11100],
+        [12123.0458984375, -16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Western wood edge",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-13640, 5744.67578125],
+        [-10960, 6580],
+        [-10401.5, 6880],
+        [-6120, 9180],
+        [-1720, 11500],
+        [1960, 12500],
+        [3240, 11900],
+        [7240, 12140],
+        [8600, 10980]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Hill road",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-3000, 15020],
+        [-1720, 11500],
+        [240, 7780]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R08 and R17."
+    },
+    {
+      "id": "R08",
+      "name": "Road to the bridge spur",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-13640, 9474.525390625],
+        [-6880, 13100],
+        [-3000, 15020],
+        [-1913.7998046875, 15520],
+        [-480, 16180],
+        [1120, 16380],
+        [2804.2001953125, 15520],
+        [3000, 15420],
+        [4960, 13860],
+        [7240, 12140]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Upper farms",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-6120, 9180],
+        [-5097.7998046875, 6880],
+        [-4680, 5940],
+        [-2800, 3180],
+        [-1240, 2500]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The orchard lane",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-4680, 5940],
+        [-2923.7001953125, 6880],
+        [-1840, 7460],
+        [240, 7780],
+        [2920, 8340],
+        [5280, 8140]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Upstream military bridge and climbs",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-576.6669921875, 16760],
+        [-480, 16180],
+        [-71.400390625, 15520],
+        [560, 14500],
+        [1960, 12500]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Downstream bridge road",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [1120, 16380],
+        [1159.1171875, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R08."
+    },
+    {
+      "id": "R17",
+      "name": "Pontoon below the northern descent",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-5598.3779296875, 16760],
+        [-4760, 16100],
+        [-3814.7998046875, 15520],
+        [-3000, 15020]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R07 and R08."
+    },
+    {
+      "id": "R18",
+      "name": "Bridge above the lower locks",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [4960, 13860],
+        [5560, 15460],
+        [5592.900390625, 15520],
+        [6271.9150390625, 16760]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Viviers pontoon",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [5280, 8140],
+        [7680, 7540],
+        [9165, 6880],
+        [10200, 6420],
+        [12080, 4900],
+        [13000, 2540]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R05."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Laubac",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [-13640, -14381.4287109375],
+        [-11800, -13100],
+        [-10400, -11180],
+        [-8080, -9660],
+        [-6480, -8900],
+        [-2760, -8180],
+        [0, -8460],
+        [2640, -8980],
+        [4200, -9820],
+        [5040, -9940],
+        [5480, -9780],
+        [7360, -7540],
+        [8960, -7540],
+        [10240, -6580],
+        [10760, -5500],
+        [11640, -5620],
+        [13640, -4833.115234375]
+      ]
+    },
+    {
+      "name": "Sambre",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 320,
+      "pts_xy": [
+        [11613.63671875, 16760],
+        [11640, 16740],
+        [12160, 15740],
+        [12243.7998046875, 15520],
+        [13440, 12380],
+        [13360, 9820],
+        [11240, 8100],
+        [10508, 6880],
+        [10280, 6500],
+        [9440, 5860],
+        [9240, 4780],
+        [9560, 3860],
+        [10160, 3220],
+        [10800, 3140],
+        [13640, 3755.9033203125]
+      ],
+      "crossings": [
+        {
+          "road": "R19",
+          "xy": [10200, 6420],
+          "width_u": 1040
+        }
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 18.208,
+    "kept_blocking_wood_pct": 2.072,
+    "open_trees_pct": 0.768
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-5740, -3580],
+    "B": [3860, -5180],
+    "X": [-4300, 3620],
+    "Y": [4340, 5220]
+  }
+}
