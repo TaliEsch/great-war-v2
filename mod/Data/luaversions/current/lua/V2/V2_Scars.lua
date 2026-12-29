@@ -233,6 +233,25 @@ local function merge_bias(a, b)
     return 3
 end
 
+---@param cur table
+---@param dcell table
+---@param data table
+local function merge_delta_cell(cur, dcell, data)
+    cur.shell = math.min(data.max_shell, cur.shell + dcell.shell)
+    cur.wood = math.min(data.max_wood, cur.wood + dcell.wood)
+    cur.dead = math.min(data.max_dead, cur.dead + dcell.dead)
+    cur.bias = merge_bias(cur.bias, dcell.bias)
+    local touched_ground = dcell.shell > 0 or dcell.dead > 0
+    local fresh_delta = touched_ground and 3 or dcell.fresh
+    cur.fresh = math.min(3, math.max(cur.fresh, dcell.fresh, fresh_delta))
+    if touched_ground then
+        cur.quiet = 0
+    end
+    if dcell.shell > 0 or dcell.wood > 0 then
+        cur.scrub = 0
+    end
+end
+
 ---Merge a delta ScarGrid (from an omitted/corrupt-transport tactical run) onto an existing saved grid.
 ---Never erases existing cells; adds new shelling/wood/casualty wear safely within caps.
 ---@param env table
@@ -245,20 +264,14 @@ local function merge_delta_grid(env, existing, delta)
     if existing.frame ~= delta.frame or next(delta.cells) == nil then
         return out
     end
-    out.battles = (out.battles or 0) + math.max(1, delta.battles or 0)
+    out.battles = math.min(255, (out.battles or 0) + math.max(1, delta.battles or 0))
     if (delta.last_month or 0) > (out.last_month or 0) then
-        out.last_month = delta.last_month
+        out.last_month = math.min(255, delta.last_month)
     end
     for k, dcell in pairs(delta.cells) do
         local cur = out.cells[k]
         if cur then
-            cur.shell = math.min(data.max_shell, cur.shell + dcell.shell)
-            cur.wood = math.min(data.max_wood, math.max(cur.wood, dcell.wood))
-            cur.dead = math.min(data.max_dead, cur.dead + dcell.dead)
-            cur.bias = merge_bias(cur.bias, dcell.bias)
-            cur.fresh = 1
-            cur.quiet = 0
-            cur.scrub = 0
+            merge_delta_cell(cur, dcell, data)
         else
             out.cells[k] = {
                 shell = dcell.shell,
@@ -458,6 +471,9 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
     end
     local data = env.scarsData
     kv_del(link, runtime.end_key(data))
+    for i = 1, MAX_KV_BUCKETS do
+        kv_del(link, runtime.bucket_key(i, data))
+    end
     local book = env.scars.open_book(saved_scars, data)
     local items = collect_publish_packets(env, book)
     local bodies = pack_buckets(ticket, items, MAX_KV_BUCKETS)
@@ -479,9 +495,6 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
             )
             break
         end
-    end
-    for i = written + 1, MAX_KV_BUCKETS do
-        kv_del(link, runtime.bucket_key(i, data))
     end
     return written
 end
@@ -620,21 +633,21 @@ local function apply_plan_hooks(env, link, battle_id, session_id, grid, plan, bu
     stats.hook_active = true
     for i = 1, #plan.patches do
         local p = plan.patches[i]
-        if call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.intensity, p.kind) then
+        if call_optional_hook(link, 'Scars_Apply_Patch', battle_id, p.x, p.y, p.size, p.angle, p.material) then
             env.scars.fifo_push_decal(ring, { kind = 'patch', i = i })
             stats.patches_sent = stats.patches_sent + 1
         end
     end
     for i = 1, #plan.craters do
         local c = plan.craters[i]
-        if call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.intensity) then
+        if call_optional_hook(link, 'Scars_Apply_Crater', battle_id, c.x, c.y, c.size, c.angle, c.material) then
             env.scars.fifo_push_decal(ring, { kind = 'crater', i = i })
             stats.craters_sent = stats.craters_sent + 1
         end
     end
     for i = 1, #plan.woods do
         local w = plan.woods[i]
-        if call_optional_hook(link, 'Scars_Apply_Wood', battle_id, w.x, w.y, w.stage) then
+        if call_optional_hook(link, 'Scars_Apply_Wood', battle_id, w.x, w.y, w.stage, w.scrub) then
             stats.woods_sent = stats.woods_sent + 1
         end
     end
@@ -699,8 +712,8 @@ end
 ---@param env table
 ---@param host table
 ---@param frame string
----@return table
----@return string
+---@return table?
+---@return string?
 local function load_tactical_grid(env, host, frame)
     local field = host.field
     local data = env.scarsData
@@ -724,14 +737,31 @@ local function load_tactical_grid(env, host, frame)
     else
         emit_log(env, 'Scars fresh ' .. tostring(field.region) .. ':' .. tostring(field.depth))
     end
-    local fresh = assert(
-        env.scars.new_grid(field.region, field.depth, frame, data, {
-            era = field.era or 1916,
-            last_month = field.month or 0,
-        }),
-        'invalid scars field'
-    )
+    local fresh, new_err = env.scars.new_grid(field.region, field.depth, frame, data, {
+        era = field.era or 1916,
+        last_month = field.month or 0,
+    })
+    if not fresh then
+        return nil, new_err or 'invalid_field'
+    end
     return fresh, 'fresh'
+end
+
+---@param host table
+---@param field table
+---@param profile string
+---@return table
+local function build_plan_opts(host, field, profile)
+    local season = type(host.season) == 'string' and host.season
+        or (type(field.season) == 'string' and field.season or nil)
+    local forbidden = type(host.forbidden) == 'table' and host.forbidden
+        or (type(field.forbidden) == 'table' and field.forbidden or nil)
+    return {
+        campaign_seed = type(host.campaign_seed) == 'number' and host.campaign_seed or 0,
+        profile = profile,
+        season = season,
+        forbidden = forbidden,
+    }
 end
 
 ---@param host table
@@ -791,13 +821,13 @@ function runtime.open(env, host)
     local data = env.scarsData
     local field = host.field
     local grid, load_mode = load_tactical_grid(env, host, frame)
+    if not grid then
+        return nil, load_mode
+    end
     local close_mode = load_mode == 'matched' and 'replace' or 'delta'
     local profile = host.profile == 'weak' and 'weak' or 'normal'
     local budget = data.budgets[profile]
-    local plan = env.scars.plan_placements(grid, data, {
-        campaign_seed = type(host.campaign_seed) == 'number' and host.campaign_seed or 0,
-        profile = profile,
-    })
+    local plan = env.scars.plan_placements(grid, data, build_plan_opts(host, field, profile))
     local hook_stats = apply_plan_hooks(env, host.link, battle_id, session_id, grid, plan, budget)
 
     local state = {
@@ -873,14 +903,16 @@ function runtime.open(env, host)
         if wire then
             state.closing_written = kv_put(host.link, runtime.end_key(data), wire)
         end
-        call_optional_hook(
-            host.link,
-            'Scars_End',
-            battle_id,
-            field.region,
-            field.depth,
-            count_cells(state.grid)
-        )
+        if hook_stats.hook_active then
+            call_optional_hook(
+                host.link,
+                'Scars_End',
+                battle_id,
+                field.region,
+                field.depth,
+                count_cells(state.grid)
+            )
+        end
         emit_log(
             env,
             'Scars close '
