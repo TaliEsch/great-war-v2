@@ -40,7 +40,7 @@ class DirectDispatch(unittest.TestCase):
         self.enterContext(patch.object(o, "generation", self.actor))
         self.auth = Mock(return_value=("ses_A", "msg_X:1", 123))
         self.enterContext(patch.dict(o.origin, authenticate=self.auth, operator=Mock(return_value=OP)))
-        self.check = Mock()
+        self.check = Mock(return_value=b"{}\n")
         self.job = self.new("1", "P351a")
 
     def new(self, seat, run):
@@ -82,10 +82,10 @@ class DirectDispatch(unittest.TestCase):
             o.issue(self.home, first, self.check)
         self.start(first)
         with self.assertRaises(ValueError):
-            o.spend(first, ["46"])
-        o.spend(first, ["45"])
+            o.spend(first, ["46"], self.check)
+        o.spend(first, ["45"], self.check)
         with self.assertRaises(FileExistsError):
-            o.spend(first, ["45"])
+            o.spend(first, ["45"], self.check)
 
     def test_cpu_and_refresh_locks_then_changed_ready(self):
         gate = self.setup / "tester1.refresh.lock"
@@ -118,14 +118,14 @@ class DirectDispatch(unittest.TestCase):
         self.start(self.job)
         o.B["Posts"](self.home).append("- 2026-12-29 09:12 UTC lead → Tester1: [NOW] STOP P351a".encode())
         with self.assertRaisesRegex(ValueError, "operator STOP"):
-            o.spend(self.job, self.job.arguments)
+            o.spend(self.job, self.job.arguments, self.check)
         with self.assertRaises(ValueError):
             o.issue(self.home, self.job, self.check)
 
     def active(self):
         self.assertTrue(o.issue(self.home, self.job, self.check))
         self.start(self.job)
-        o.spend(self.job, self.job.arguments)
+        o.spend(self.job, self.job.arguments, self.check)
         self.enterContext(patch.dict(w.ORDER["origin"], operator=Mock(return_value=OP)))
         self.enterContext(patch.dict(w.P, permit=Mock(return_value=self.job.run)))
 
@@ -215,6 +215,17 @@ class DirectDispatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.handback(self.job, 1, self.check)
         self.assertTrue(Q["present"](self.job.schedule.quiet))
+
+    def test_peer_changed_after_publication_or_substituted_receipt(self):
+        self.assertTrue(o.issue(self.home, self.job, self.check))
+        self.start(self.job)
+        self.check.return_value = b'{"changed":true}\n'
+        with self.assertRaises(ValueError):
+            o.spend(self.job, self.job.arguments, self.check)
+        (self.job.path / "peer").write_bytes(self.check.return_value)
+        with self.assertRaises(ValueError):
+            o.spend(self.job, self.job.arguments, self.check)
+        self.assertFalse(Q["present"](self.job.path / "spent"))
 
     def test_live_seat_cannot_receive_second_order(self):
         self.active()

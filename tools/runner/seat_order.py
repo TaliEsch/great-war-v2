@@ -30,7 +30,13 @@ def generation(home, job, posts):
 
 def body(job, provenance, now):
     ready = Q["read"](job.path / "ready")
-    return dict(ticket=job.ticket, ready=digest(ready), provenance=list(provenance), issued=now)
+    return dict(
+        ticket=job.ticket,
+        ready=digest(ready),
+        peer=digest(Q["read"](job.path / "peer")),
+        provenance=list(provenance),
+        issued=now,
+    )
 
 
 def header(job, raw):
@@ -61,12 +67,13 @@ def issue(home, job, check):
         require(not Q["present"](slot))
         operator = generation(home, job, posts)
         job.confirm(operator)
-        check(job)
         if not job.schedule.reserve(job.ticket):
             return False
         require(authorization == origin["authenticate"](home, role, command(job)))
         job.check(time.time())
         job.confirm(generation(home, job, posts))
+        peer = check(job)
+        Q["create"](job.path / "peer", peer)
         raw = Q["encode"](body(job, authorization, time.time()))
         Q["create"](job.path / "issued", raw)
         Q["create"](slot, Q["encode"](job.ticket))
@@ -74,10 +81,12 @@ def issue(home, job, check):
         return True
 
 
-def spend(job, args):
+def spend(job, args, check):
     with job.schedule.gate():
         require(job.arguments == args and Q["read"](job.schedule.quiet) == Q["encode"](job.ticket))
         job.confirm(origin["operator"](job.seat))
+        require(Q["read"](job.orders / ("active-" + job.seat)) == Q["encode"](job.ticket))
+        require(check(job) == Q["read"](job.path / "peer"))
         order = Q["read"](job.path / "issued")
         board = B["Posts"](job.root)
         expected = header(job, order)
