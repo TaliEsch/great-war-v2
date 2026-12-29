@@ -31,6 +31,8 @@ def finished(job):
     # Only the pinned launcher's successful cleanup branch writes this proof. It is
     # not an admission or a release. A missing proof keeps the reservation blocked.
     _, proof = custody(job)
+    if job.seat == "1":
+        require(ORDER["origin"]["launcher"](job) == proof["spent"]["launcher"])
     Q["create"](job.path / "drain", Q["encode"](proof))
 
 

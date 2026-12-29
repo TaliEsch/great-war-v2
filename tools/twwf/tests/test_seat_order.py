@@ -40,6 +40,9 @@ class DirectDispatch(unittest.TestCase):
         self.enterContext(patch.object(o, "generation", self.actor))
         self.auth = Mock(return_value=("ses_A", "msg_X:1", 123))
         self.enterContext(patch.dict(o.origin, authenticate=self.auth, operator=Mock(return_value=OP)))
+        self.parent = Mock(return_value=[35, 777, "/tester1"])
+        for origin in (o.origin, c.ORDER["origin"]):
+            self.enterContext(patch.dict(origin, launcher=self.parent))
         self.check = Mock(return_value=b"{}\n")
         self.job = self.new("1", "P351a")
 
@@ -199,6 +202,13 @@ class DirectDispatch(unittest.TestCase):
         self.assertFalse(Q["present"](self.job.orders / "active-1"))
         with self.assertRaises(ValueError):
             c.handback(self.job, 1, self.check)
+
+    def test_other_shell_cannot_write_runner_drain(self):
+        self.exiting()
+        self.parent.return_value = [35, 778, "/tester1"]
+        with self.assertRaises(ValueError):
+            c.finished(self.job)
+        self.assertFalse(Q["present"](self.job.path / "drain"))
 
     def test_operator_or_phase_replaced_at_handback(self):
         self.exiting()

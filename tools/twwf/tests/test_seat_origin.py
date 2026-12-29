@@ -4,6 +4,8 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from tools.runner import seat_origin as origin
 from tools.twwf.tests import registered
@@ -49,6 +51,31 @@ class Attribution(unittest.TestCase):
             self.conn.commit()
             with self.assertRaises(ValueError):
                 origin.origin(self.db, "ses_A", "dispatch", 21000)
+
+    def test_exact_session_parent_and_output_file(self):
+        node = self.root / "21"
+        (node / "fd").mkdir(parents=True)
+        (node / "exe").symlink_to("/usr/bin/bash")
+        script = self.root / "game-session"
+        output = self.root / "runner.log"
+        for file, fd in ((script, "255"), (output, "1")):
+            file.touch()
+            (node / "fd" / fd).symlink_to(file)
+        job = SimpleNamespace(seat="1", root=self.root, evidence=self.root)
+        with (
+            patch.object(origin.os, "getppid", return_value=21),
+            patch.object(origin, "service", return_value=(18, "/tester")),
+            patch.object(origin, "ancestry", return_value=(21, 401, "/tester")),
+        ):
+            self.assertEqual(origin.launcher(job, self.root), [21, 401, "/tester"])
+            (node / "fd/1").unlink()
+            (node / "fd/1").symlink_to(script)
+            with self.assertRaises(ValueError):
+                origin.launcher(job, self.root)
+            (node / "fd/255").unlink()
+            (node / "fd/255").symlink_to(output)
+            with self.assertRaises(ValueError):
+                origin.launcher(job, self.root)
 
     def test_exact_ancestry(self):
         group = "/user.slice/tester1-live.service"

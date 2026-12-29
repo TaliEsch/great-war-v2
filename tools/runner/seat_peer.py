@@ -1,5 +1,6 @@
 """Positive peer attribution in either launch order. No arguments, environments or user files."""
 
+import os
 import runpy
 import subprocess
 from pathlib import Path
@@ -28,6 +29,16 @@ def service(unit, name=None):
     return int(info["MainPID"]), info["ControlGroup"]
 
 
+def witness(job):
+    if job.seat == "2":
+        main, group = service("copy2-watch.service")
+        require(main == os.getpid())
+        T["ORIGIN"]["ancestry"](Path("/proc"), main, main, group)
+        S["bound"](job.root, job.run)
+        require(service("copy2-watch.service") == (main, group))
+    C["finished"](job)
+
+
 def second(root, run, launchers, scopes, proc=Path("/proc")):
     (scope,) = scopes
     require(launchers and scope not in launchers)
@@ -43,6 +54,11 @@ def second(root, run, launchers, scopes, proc=Path("/proc")):
     P["permit"](root, "2", run, watcher)
     record, _ = S["bound"](root, run)
     screen = Q["read"](record.folder / "operator.screen")
+    # The monitor already bound the display in the first shot. No second
+    # environment read: a replaced file no longer has this device/inode/ctime.
+    info = P["private"](Path.home() / "setup/gw-second.env")
+    version = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode()
+    require(screen.startswith(version))
     return dict(scope=scope, tick=tick, main=leader, watch=watch, screen=T["digest"](screen))
 
 

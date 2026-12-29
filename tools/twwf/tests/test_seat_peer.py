@@ -78,16 +78,37 @@ class PeerProof(unittest.TestCase):
         self.enterContext(patch.dict(p.S, process=proc, bound=binding))
         walk = Mock(side_effect=lambda path, pid, main, group: (main, 150, group))
         self.enterContext(patch.dict(p.T["ORIGIN"], ancestry=walk))
+        info = SimpleNamespace(st_dev=1, st_ino=2, st_ctime_ns=3)
+        self.enterContext(patch.dict(p.P, private=Mock(return_value=info)))
         p.Q["create"](self.root / "operator.screen", b"1:2:3 :42 gamescope-2")
         self.assertEqual(self.check("1")["identity"]["tick"], 200)
         unit.assert_any_call("copy2-game.service", "P401a")
         self.permit.assert_called_with(self.root, "2", "P401a", 33)
+        info.st_ctime_ns = 4
+        with self.assertRaises(ValueError):
+            self.check("1")
+        info.st_ctime_ns = 3
         proc.return_value = (b"66 (gamescope", 44, 66, 120)
         with self.assertRaises(ValueError):
             self.check("1")
         walk.side_effect = ValueError("wrong cgroup")
         with self.assertRaisesRegex(ValueError, "wrong cgroup"):
             self.check("1")
+
+    def test_only_matched_watcher_can_report_copy_two_closure(self):
+        job = SimpleNamespace(seat="2", root=self.root, run="P401a")
+        with (
+            patch.object(p.os, "getpid", return_value=102),
+            patch.object(p, "service", return_value=(103, "/watch")) as unit,
+            patch.dict(p.T["ORIGIN"], ancestry=Mock()),
+            patch.dict(p.S, bound=Mock()),
+            patch.dict(p.C, finished=Mock()),
+        ):
+            with self.assertRaises(ValueError):
+                p.witness(job)
+            unit.return_value = (102, "/watch")
+            p.witness(job)
+            p.C["finished"].assert_called_once_with(job)
 
     def test_requires_both_clearances_and_settlement(self):
         self.assign("1", "P401a")

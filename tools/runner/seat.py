@@ -75,7 +75,7 @@ def active(job, command, params):
         ORDER["spend"](job, params, check)
     elif command == "drain":
         require(not params)
-        C["finished"](job)
+        PEER["witness"](job)
     else:
         (raw,) = params
         require(re.fullmatch("0|[1-9][0-9]{0,2}", raw))
@@ -103,8 +103,15 @@ def main():
     os.umask(0o077)
     home = Path.home()
     require(home / "Tali/AI/GreatWar" == ROOT and sys.flags.isolated and sys.dont_write_bytecode)
-    result = dispatch(home, ROOT, sys.argv[1:])
-    print("CONFIRMED" if result else "WAIT: reservation only, no permission")
+    try:
+        result = dispatch(home, ROOT, sys.argv[1:])
+    except Q["BusyError"]:
+        # Contention before an ordinary request is not an operator failure.
+        # In particular, never turn a refused launch or failed drain into success.
+        if sys.argv[1] not in ("issue", "load", "exit", "handback", "settled", "ready"):
+            raise
+        result = False
+    print("CONFIRMED" if result else "WAIT: no permission, check progress and request again")
 
 
 if __name__ == "__main__":

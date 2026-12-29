@@ -53,13 +53,20 @@ def create(path, raw):
     FILES["sync"](path.parent)
 
 
+class BusyError(BlockingIOError):
+    """Transition lock not acquired. Nothing inside that transaction ran."""
+
+
 @contextmanager
 def locked(path):
     info = private(path)
     fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         require(os.path.samestat(info, os.fstat(fd)))
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise BusyError(path.name) from exc
         require(os.path.samestat(info, private(path)))
         yield
         require(os.path.samestat(info, private(path)))
@@ -98,7 +105,7 @@ class Schedule:
         try:
             with locked(self.folder / "cpu.lock"):
                 return read(self.quiet) == payload
-        except BlockingIOError:
+        except BusyError:
             return False
 
     def release(self, ticket):

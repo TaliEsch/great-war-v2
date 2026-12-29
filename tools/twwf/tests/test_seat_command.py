@@ -52,6 +52,26 @@ class Commands(unittest.TestCase):
         for call in (self.consume, self.grant, self.settle, self.finish):
             call.assert_not_called()
 
+    def test_only_admission_contention_can_report_wait(self):
+        with (
+            patch.object(seat, "ROOT", Path.home() / "Tali/AI/GreatWar"),
+            patch.object(seat.sys, "flags", Mock(isolated=1, dont_write_bytecode=1)),
+            patch.object(seat.os, "umask"),
+            patch("builtins.print") as output,
+            patch.object(seat, "dispatch", side_effect=seat.Q["BusyError"]()) as launch,
+        ):
+            for command in ("load", "issue", "spend", "drain"):
+                with patch.object(seat.sys, "argv", ["seat.py", command]):
+                    if command in ("load", "issue"):
+                        seat.main()
+                        self.assertTrue(output.call_args.args[0].startswith("WAIT:"))
+                    else:
+                        with self.assertRaises(BlockingIOError):
+                            seat.main()
+            launch.side_effect = BlockingIOError()
+            with patch.object(seat.sys, "argv", ["seat.py", "issue"]), self.assertRaises(BlockingIOError):
+                seat.main()
+
     def test_admission_rechecks_memory_temperature_and_disk(self):
         reading = Mock()
         reading.read_text.return_value = "64000"

@@ -99,3 +99,21 @@ def operator(seat):
     first = ancestry(proc, pid, *service(seat))
     require(first == ancestry(proc, pid, *service(seat)))
     return first
+
+
+def launcher(job, proc=Path("/proc")):
+    """The bash parent still has its original launcher open, not a pilot shell."""
+    pid = os.getppid()
+    expected = job.root / "game-session" if job.seat == "1" else Path.home() / "setup/copy2.sh"
+    main, group = service(job.seat)
+    node = proc / str(pid)
+    first = ancestry(proc, pid, pid, group)
+    require((node / "exe").readlink() == Path("/usr/bin/bash"))
+    fd = node / "fd/255"
+    require(fd.readlink() == expected and os.path.samestat(fd.stat(), expected.lstat()))
+    if job.seat == "1":
+        out = job.evidence / "runner.log"
+        require((node / "fd/1").readlink() == out and os.path.samestat((node / "fd/1").stat(), out.lstat()))
+    ancestry(proc, pid, main, group)
+    require(first == ancestry(proc, pid, pid, group) and service(job.seat) == (main, group))
+    return list(first)

@@ -100,4 +100,6 @@ def spend(job, args, check):
         stamp, last = record.observations(Q["FILES"]["regular"](record.path, B["P"]["LIMIT"]), now)
         require(issued <= stamp <= last <= now)
         B["consume"](record.board, board.raw, stamp, expected)
-        Q["create"](job.path / "spent", Q["encode"](dict(ids=record.ids, order=digest(order))))
+        Q["create"](
+            job.path / "spent", Q["encode"](dict(ids=record.ids, order=digest(order), launcher=origin["launcher"](job)))
+        )
