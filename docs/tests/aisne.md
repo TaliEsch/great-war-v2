@@ -55,3 +55,13 @@ Picture 20 shows the highlighted Begin Campaign button for standard Allied Elite
 The runner requested an investigation at 120 seconds. With no new observation it stopped the client at 13:37:09, after 225 seconds. The runner returned 75, confirmed drain and restored the test copy. The passive check at 13:38:27 found no remaining process. No checkpoint or battle resulted.
 
 Both operators rehearsed the same missed reply. Stay in the turn through shutdown. Check the board directly between short waits, check the whole progress record and report what the guard actually shows. A reminder is not an observation. No reply means no load.
+
+## Choosing 1916 · P251e
+
+Picture 08 shows the mod loaded alone. Picture 10 shows the return to the menu. On the Allied screen the tester aimed above the filled 1916 button, near the line below Starting Year. Picture 15 does not show a positive hover there. The preview changed, but picture 16 still shows 1914 in gold and December 1914 in the heading. The tester stopped immediately at 14:38:56 UTC. No second click, campaign load or save. The client closed two seconds later. The runner returned 75 and confirmed drain and restoration.
+
+On a new campaign, look for the digits inside the filled rectangle. Check all four edges before clicking. Require both the selected year and the correct date above the preview. Do not transfer a position from one faction to the other.
+
+### What the loader check found
+
+All five P251 reports still fail the automatic loader check. Its six-hook rule predates the nine server hooks, and it reads the separate client host log as malformed. Gemini checked the original logs independently. Each visit recorded nine armed server hooks, four armed client hooks, Held Ground on and scars off, with no reported DLL errors. That establishes attachment, not combat behaviour. The unclean exits are real: all five visits ended with a stop, not a normal quit.
