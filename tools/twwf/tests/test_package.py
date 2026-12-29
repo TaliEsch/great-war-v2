@@ -418,12 +418,14 @@ class CombinedTrialTest(DailyPair):
             15: ["Châtillon-sur-Marne: Signal", "Châtillon-sur-Marne: Hollow"],
             16: ["Château-Thierry", "Château-Thierry: Monthiers", "Château-Thierry: Givry", "Château-Thierry: Belleau"],
             24: ["Compiègne: Dives", "Compiègne: Thiescourt", "Compiègne: Ridge 171"],
+            29: ["Saint-Avold: Créhange"],
             32: [None, None, None, "Thionville: Grémilly"],
             40: ["Péronne", "Péronne: Hardécourt", "Péronne: Maurepas", "Péronne: Combles"],
             41: [None, "Arras: Béthune road"],
             91: [None, "Meaux: Étrépilly"],
             104: ["Châlons-sur-Marne: Hurlus", "Châlons-sur-Marne: Roman Rd"],
             105: ["Labuissière: Loos", "Labuissière: Crassier"],
+            134: [None, "Montmirail: Rouge Fossé"],
         }
         expected = {
             f"TEXT_V2_FIELD_{role}_{region}_{level}": [f"{prefix} {site}"] * len(package.LANGUAGES)
