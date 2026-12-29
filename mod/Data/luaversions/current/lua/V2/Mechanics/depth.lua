@@ -252,6 +252,26 @@ function rule.field(cfg, region, depth, age, previous)
     }
 end
 
+-- A campaign panel already names the region. Only offer the distinct place
+-- beneath it, never the stock opening, a depth code or an assumed first field.
+---@param cfg V2DepthData
+---@param region integer
+---@param depth integer
+---@param maximum integer
+---@return string?
+function rule.preview(cfg, region, depth, maximum)
+    if not (cfg.fixedBanks and cfg.newBorders) then
+        return nil
+    end
+    local field = rule.field(cfg, region, depth)
+    if not field or field.maximum ~= maximum then
+        return nil
+    end
+    local site = cfg.sites[cfg.routes[region].sites[depth]]
+    local name = site.title and site.title:match('^[^:]+: ([^:]+)$')
+    return name
+end
+
 -- Only a surveyed fixed opening can identify a previous appearance. Never
 -- use this to accept an unexpected name on the current battle or settlement.
 ---@param cfg V2DepthData

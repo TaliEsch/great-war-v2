@@ -1629,6 +1629,82 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
     check(not d_return.active(), 'returning to 19:2 after 19:3 does not revive stale flags')
 end
 
+-- Use the real packaged atlas. A two-star Thionville is Ornes, but the
+-- region alone, the prior battle and the calendar cannot establish that.
+local function test_field_preview_port()
+    local rules = make_standing_env({})
+    rules.standing = Standing
+    local state = { region = 32, max_stars = 4, cur_stars = 2, depth = 3, holder = 'F2' }
+    local handle, response
+    local reads = 0
+    local frame = {
+        assert = assert,
+        pcall = pcall,
+        type = type,
+        tonumber = tonumber,
+        PGGame = {
+            Get_Instance_Name = function()
+                return 'CAMPAIGN_STRATEGIC_ALLIES_01'
+            end,
+            Get_Campaign_Game_Round = function()
+                return 18
+            end,
+            Register_Network_Message_Handler = function(fn)
+                handle = fn
+            end,
+            Client_Send_Network_Message = function(target, msg, data)
+                response = { target, msg, data }
+            end,
+        },
+        V2Engine = {
+            Clear_Native_Recreate_Rules = function() end,
+            Set_Native_Recreate_Rule = function() end,
+            Get_Region_State = function(region)
+                reads = reads + 1
+                if region == 32 then
+                    return state
+                end
+            end,
+        },
+        require = function(name)
+            if name == 'MapScripts.V2_MarchRules' then
+                return function()
+                    return rules
+                end
+            elseif name == 'V2.Mechanics.depthData' then
+                return rules.depthData
+            elseif name == 'V2.Mechanics.depth' then
+                return Depth
+            end
+            check(name == 'MapScripts.V2_Return')
+        end,
+    }
+    local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
+    setfenv(chunk, frame)
+    chunk()
+    frame.V2_ReturnRoute('modules', {})
+    local post = assert(loadfile('tools/lua/V2_FieldPost.lua'))
+    setfenv(post, frame)
+    post()
+    local msg = 'V2_FIELD_REQUEST'
+    handle('V2_STAR_RECOVERY_REQ', '18:32:7')
+    for _, bad in ipairs({ false, '17:32:7', '18:032:7', '18:32:7.', '18:32:1000000000', '18:999:7' }) do
+        handle(msg, bad)
+    end
+    check(not response and reads == 0, 'stale or noncanonical selections never reach the engine')
+    handle(msg, '18:32:7')
+    check(reads == 1 and response and response[1] == true and response[2] == 'V2_FIELD_REPLY')
+    check(response[3] == '18:32:7:3', 'echo only the selected request and confirmed depth')
+    response = nil
+    state.cur_stars = 3
+    handle(msg, '18:32:8')
+    state.depth, state.region = 2, 19
+    handle(msg, '18:32:9')
+    state = nil
+    handle(msg, '18:32:10')
+    check(reads == 4 and not response, 'silence on inconsistent, shifted or unavailable region state')
+end
+
 -- Replay the real campaign adapter, not just the region_state test port. In particular,
 -- an unavailable read must not leave a packet in the next ticket or erase the trenches.
 local function test_march_launch_region_state()
@@ -1654,10 +1730,14 @@ local function test_march_launch_region_state()
                 check(name == 'MapScripts.V2_Return')
             end,
             assert = assert,
+            pcall = pcall, -- No PGGame: a missing preview handler must leave Standing intact.
         }
         local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
         setfenv(chunk, frame)
         chunk()
+        local post = assert(loadfile('tools/lua/V2_FieldPost.lua'))
+        setfenv(post, frame)
+        post()
         local rules = frame.V2_ReturnRoute('modules', lk.api)
         local next_state = rules.resume(rules, lk.api, Util.copy(seeded), true)
         Standing.arm(rules, lk.api, next_state)
@@ -3755,6 +3835,7 @@ test_restore_failure_latches_and_positive_readiness()
 test_baseline_failure_latches_removal_and_protects_non_trench()
 test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
+test_field_preview_port()
 test_march_launch_region_state()
 test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()

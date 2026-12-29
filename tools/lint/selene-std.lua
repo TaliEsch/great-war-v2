@@ -137,6 +137,7 @@ local signatures = {
     ['PGGame.Get_Campaign_Date_Year'] = '',
     ['PGGame.Get_Campaign_Date_Month'] = '',
     V2_EntryRead = '',
+    V2_ReturnRoute = 'string any',
     ['PGAI.Get_Local_Player'] = '',
     ['PGAI.AIUtilStrategic_Convert_Resources_To_Supply'] = 'number',
     ['PGAI.AIUtilStrategic_Build_Object'] = 'string number',
