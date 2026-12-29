@@ -23,7 +23,7 @@ end
 
 -- Keep the small ordering index separate. A maximum-size C2 packet still
 -- fits a single value. Bind its header, including the body sum, to its slot.
-local function publish(env, link, session, ticket, hg_book)
+local function publish(env, link, session, ticket, hg_book, scars_book)
     local lines = { ticket }
     for region, route in pairs(env.depthData.routes) do
         for depth in pairs(route.sites) do
@@ -46,6 +46,12 @@ local function publish(env, link, session, ticket, hg_book)
         local ok, why = pcall(env.held_ground_rt.standing_publish, env, link, ticket, hg_book)
         if not ok then
             env.log('HG publish skipped: ' .. tostring(why):sub(1, 120))
+        end
+    end
+    if env.scars_rt and env.scars_rt.standing_publish then
+        local ok, why = pcall(env.scars_rt.standing_publish, env, link, ticket, scars_book)
+        if not ok then
+            env.log('Scars publish skipped: ' .. tostring(why):sub(1, 120))
         end
     end
     put(link, 'df.in', ticket)
@@ -114,7 +120,7 @@ local function arm(env, link, state)
             end
         end
     end
-    publish(env, link, session, state.ticket, state.held_ground)
+    publish(env, link, session, state.ticket, state.held_ground, state.scars)
 end
 
 local function resume_held_ground(env, link, saved, prior, ticket, field, phase)
@@ -133,6 +139,23 @@ local function resume_held_ground(env, link, saved, prior, ticket, field, phase)
         if copied then
             return copy_val
         end
+    end
+    return nil
+end
+
+local function resume_scars(env, link, saved, prior, ticket, field, phase)
+    if not (env.scars_rt and env.scars_rt.standing_resume) then
+        return nil
+    end
+    local ok, scars_book = pcall(env.scars_rt.standing_resume, env, link, saved, prior, ticket, field, phase)
+    if ok and type(scars_book) == 'table' then
+        return scars_book
+    end
+    if not ok then
+        env.log('Scars resume skipped: ' .. tostring(scars_book):sub(1, 120))
+    end
+    if type(saved) == 'table' and type(saved.scars) == 'table' then
+        return saved.scars
     end
     return nil
 end
@@ -165,6 +188,7 @@ function standing.resume(env, link, saved, loading)
     end
     local out = { version = 3, ticket = ticket, book = session.save() }
     out.held_ground = resume_held_ground(env, link, saved, prior, ticket, field, phase)
+    out.scars = resume_scars(env, link, saved, prior, ticket, field, phase)
     return out, phase
 end
 

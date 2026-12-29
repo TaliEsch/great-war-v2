@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import package
+from . import crew_rules, package
 from .validation import require
 
 # Namespaces, not one bag of strings. The CI boundary lists only dependencies
@@ -33,6 +33,7 @@ ROOTS = {
     "MusicEvents": {"MusicEvent"},
     "SurfaceEffects": {"SurfaceFXEventClass"},
     "Shadow_Blob_Materials": {"ShadowBlobMtl"},
+    "WeatherScenarios": {"WeatherScenarioClass"},
 }
 DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
@@ -431,6 +432,8 @@ EXTERNAL = {
     "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
     "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
     "COMPANY_Infantry_Legion_Elite "
+    "Unit_ARTY_Heavy_British_Variant_00 Unit_ARTY_Light_British_Variant_00 "
+    "COMPANY_ARTY_British_Heavy COMPANY_ARTY_British_Light "
     "Corpse_INF_Jaeger_Elite_00 Corpse_INF_Jaeger_Elite_01 Corpse_INF_Jaeger_Elite_02 "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
@@ -449,7 +452,7 @@ EXTERNAL = {
     "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
     "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building "
-    "SpellObject Attachment",
+    "Company SpellObject Attachment",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
@@ -645,7 +648,7 @@ def check_ground(node, path):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
-    if node.tag == "AIPersonalityTypeClass" and parent is None:
+    if node.tag in {"AIPersonalityTypeClass", "WeatherScenarioClass"} and parent is None:
         allowed = {"name"}
     if node.tag in {
         "FactionBuildableTypesUnlocked",
@@ -662,7 +665,7 @@ def attributes(node, path, parent):
         "SelectedAbilityFiringArcs",
     }:
         allowed.add("overwrite")
-    if parent is None and node.tag != "AIPersonalityTypeClass":
+    if parent is None and node.tag not in {"AIPersonalityTypeClass", "WeatherScenarioClass"}:
         allowed.update(("Name", "Variant", "Modify"))
     if node.tag == "Instance" and "CanInstantiate" in node.attrib:
         require(
@@ -728,15 +731,45 @@ def check_trench_shock(root):
         )
 
 
-def references(node, path, parent=None):
-    """Walk only the supported dialect; reject unknown attributes and empty references."""
-    yield from attributes(node, path, parent)
+def _weather_record(node, path):
+    """The private weather override has its own closed vocabulary, not new object tags."""
+    shape = ["RandomizePatternSelection", "Patterns"]
+    if node.get("name") != "Default_Always_Clear":
+        shape.insert(0, "EmitterName")
+    require([c.tag for c in node] == shape, f"{path}: unexpected weather scenario fields")
+    phases = node[-1]
+    require(len(phases) > 0, f"{path}: missing weather phases")
+    fields = ["Weather", "EmitterIntensity", "LightningIntensity", "Duration", "EaseOutDuration"]
+    for phase in phases:
+        require(phase.tag == "Phase", f"{path}: unexpected weather pattern")
+        row = [c.tag for c in phase]
+        require(row in (fields, [*fields, "FogPlaneInterpolationAlpha"]), f"{path}: invalid weather phase")
+    for child in node.iter():
+        require(child is node or not child.attrib, f"{path}: unexpected weather attribute")
+        require(not (child.tail or "").strip(), f"{path}: text after {child.tag}")
+        text = (child.text or "").strip()
+        if child.tag in {"WeatherScenarioClass", "Patterns", "Phase"}:
+            require(not text, f"{path}: text in weather group")
+        else:
+            require(text and not len(child), f"{path}: expected literal {child.tag}")
+
+
+def _registration_groups(node, path):
     if node.tag == "ModConfig":
         # A second loader list can replace the first instead of extending it.
         groups = [child.tag for child in node if child.tag in LISTS]
         require(len(groups) == len(set(groups)), f"{path}: duplicate registration group")
     if node.tag in LISTS:
         require(len(node) and not (node.text or "").strip(), f"{path}: expected entries in {node.tag}: {node.text}")
+
+
+def references(node, path, parent=None):
+    """Walk only the supported dialect; reject unknown attributes and empty references."""
+    yield from attributes(node, path, parent)
+    if parent is None and node.tag == "WeatherScenarioClass":
+        _weather_record(node, path)
+        return
+    _registration_groups(node, path)
     entries = set()
     for child in node:
         tag = child.tag
@@ -788,17 +821,17 @@ def records(path, root):
     """Validate the root and yield each top-level record with its optional ID."""
     require(root.tag in ROOTS and len(root), f"{path}: unknown/empty root {root.tag}")
     require(not root.attrib, f"{path}: unsupported attributes on {root.tag}")
-    personalities = set()
+    named = set()
     for node in root:
         require(node.tag in ROOTS[root.tag], f"{path}: unexpected {node.tag}")
-        if node.tag == "AIPersonalityTypeClass":
+        if node.tag in {"AIPersonalityTypeClass", "WeatherScenarioClass"}:
             require(set(node.attrib) == {"name"}, f"{path}: unsupported attributes on {node.tag}")
             name = node.get("name", "")
             require(
-                name.strip() and name == name.strip() and name.casefold() not in personalities,
+                name.strip() and name == name.strip() and name.casefold() not in named,
                 f"{path}: missing/duplicate {node.tag} name {name!r}",
             )
-            personalities.add(name.casefold())
+            named.add(name.casefold())
             yield node, None
         elif node.tag not in {"ModInfo", "ModConfig", "GameConstantsClass"}:
             name = node.get("Name", "")
@@ -847,6 +880,15 @@ def links(path, node):
         require("Modify" not in node.attrib, f"{path}: Modify and Variant {base}")
         require(base.casefold() != node.get("Name").casefold(), f"{path}: self Variant {base}")
         yield node.tag, base
+    if Path(path).name == crew_rules.FILENAME:
+        # _xml_group validates the exact schema before collecting the named references.
+        yield from attributes(node, path, None)
+        for unit in node.findall("CompanyComponent/StartingUnitCounts/entry/key"):
+            yield OBJECT, unit.text
+        for row in node.findall("BrushComponent/CompaniesByNationalityState/Entry"):
+            yield STATE, row.findtext("State")
+            yield OBJECT, row.findtext("AlternativeTypes/Entry")
+        return
     if path.name == "V2_TrenchShock.xml":
         # _xml_group checks the exact record; no new Company tags in the general dialect.
         yield from attributes(node, path, None)
@@ -915,6 +957,8 @@ def _xml_group(paths, names, parity):
     refs = []
     for path in paths:
         root = parse(path)
+        if path.name == crew_rules.FILENAME:
+            crew_rules.check(root, routed=root.find("ObjectTypeClass/BrushComponent") is not None)
         if path.name == "V2_TrenchShock.xml":
             check_trench_shock(root)
         file_key = symbol("file:" + root.tag, path.name)
