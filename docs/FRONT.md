@@ -110,7 +110,7 @@ Watch the **Relief** line: a fight over a point may stop the battle clock while 
 
 Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00. Accept the optional layout once. Locate your own command flag and trenches before deploying. The minimap can be turned halfway around from the preview. Directions below follow the preview.
 
-- **V2 | Bellicourt: Three approaches** — Central east with Village and Crossing, Allies west with Station. Three flags against two including HQs. No playable tunnel. The southern route hasn't been proved passable.
+- **V2 | Bellicourt: Three approaches** — Central east with Village and Crossing, Allies west with Station. Three flags against two including HQs. No playable tunnel. [British infantry reached the western approach](tests/canal-road.md), but passage through Crossing Y is still unconfirmed.
 - **V2 | Setup only: Belleau** — Central north, Allies south. Two points plus a command each. Green paint gives no forest cover.
 
 ## Enemy Commander
