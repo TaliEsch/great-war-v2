@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Ridgeline](docs/tests/secluded-copse.md#ridgeline--p259a), P259a.** With all mods off, the British starting layout showed a rear trench by HQ. The tester left before Begin. No sortie or cover measurement. Normal exit, but two overdue checks during shutdown.
+
 29 Dec · **[Opening map](docs/tests/aisne.md#on-the-may-map--p251c), P251c.** The Allied Elite campaign opened in May 1916. A local picture check failed before any campaign orders. No checkpoint or combat evidence.
 
 29 Dec · **[Before the attack from Verdun](docs/tests/aisne.md#before-the-attack-from-verdun--p251a-and-p251b), P251a/b.** After a key error the tester continued until the independent guard intervened. On the next start a missed menu click ended play immediately. Neither reached the campaign. No save or result.
