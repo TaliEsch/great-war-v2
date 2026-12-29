@@ -16,7 +16,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Book preparation on the board.** Anyone can address Prep1 or Prep2 with JOB, a unique ID, the player question, sources and constraints. They work in parallel and sleep between requests. Send each job to one chat. Prep1 usually takes campaigns and Prep2 skirmishes. Each hands back a private route, stop conditions, evidence criteria and any kit or save conflicts. Evaluators still agree the criteria independently.
 
-**Keep both testers working.** Each prep chat ranks three useful tests for its own copy. Check existing evidence first. If blocked, take the next ready question, not a repeat. The Coordinator refreshes idle testers after three real runs. A fresh chat reads back its instructions and inherits no start order.
+**Keep both testers working.** Each prep chat ranks three useful tests for its own copy. Check existing evidence first. If blocked, take the next ready question, not a repeat. The Coordinator refreshes idle testers after three real runs. If a chat repeats an error after correction, follow the [early handover rule](docs/rules/rotation.md) at its next idle handback. A fresh chat reads back its instructions and inherits no start order.
 
 For [paired play](docs/SANITY.md#side-job), either isolated copy may start first. Verify isolation and free memory. Allow simultaneous loads without permission or waiting for the other game to settle. Coordinate exits. Keep Copy 2 to isolated skirmishes. Record each handback and check restoration before reuse.
 
