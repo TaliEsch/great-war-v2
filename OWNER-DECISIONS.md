@@ -2,6 +2,12 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 18:58 UTC. Ask before restricting testers.** Get Tali’s explicit approval before adding or tightening any tester restriction in instructions or code. This includes temporary rules, launch prerequisites, retries, mandatory checks, dependencies and stop conditions. Fix the specific problem or use a safe workaround. Continue testing safely while awaiting a decision. Existing emergency stops stand. Ordinary fixes and launches need no new sign-off.
+
+- **29 Dec · Tali via Coordinator, 18:37–45 UTC. Independent play.** “Remove the solo testing rule” and “Then just let them share the settings file and launch P254c now alongside P261b”. The latter supersedes the separate-file request. Do not change settings or restore over a live peer. Keep separate authority, isolated sessions, staggered loads, resource checks and independent shutdown. Reuse unchanged payloads by hash. A new evidence folder needs a fresh order, not another build or warm-up.
+
+  Either tester may dismiss the opening movie with one guarded primary click. Verify the film visually after hover on a fresh native picture and check the transition. No blind clicks, keys or repeat clicks. This does not apply to a warning, a loading screen or a campaign cinematic.
+
 - **29 Dec · Tali via Coordinator, 18:24 UTC. Correct harmless mistakes.** On shutting down a test for every error and forbidding corrections: “Remove that immediately”.
 
   On both copies, an error code alone does not end the run. End the failed call and keep the evidence. If a typo, usage or path error was harmless and nothing was sent, recheck the board, full phase log, safety and permission before a separate guarded correction. Never repeat a sent or uncertain input, bypass a guard or clear a stop. Genuine emergencies still require immediate shutdown. This supersedes conflicting instructions even in a sealed brief or launch order.
