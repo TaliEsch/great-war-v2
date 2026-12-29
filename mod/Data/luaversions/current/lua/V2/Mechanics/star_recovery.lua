@@ -29,6 +29,7 @@ M.MSG_SYNC = 'V2_STAR_RECOVERY_SYNC'
 M.MSG_CLEAR = 'V2_STAR_RECOVERY_CLEAR'
 M.MSG_REQ = 'V2_STAR_RECOVERY_REQ'
 
+M.TEXT_COMPACT = 'TEXT_V2_STAR_COMPACT'
 M.TEXT_NEXT_QUIET = 'TEXT_V2_STAR_NEXT_QUIET'
 M.TEXT_EARLIEST_QUIET = 'TEXT_V2_STAR_EARLIEST_QUIET'
 
@@ -382,6 +383,21 @@ local function rect_fits_cleanly(cand, outer, obstacles)
     return true
 end
 
+-- A distant morale/supply group can block the full-width header without touching the
+-- stars. Use only the contiguous space beside them, never a gap beyond another badge.
+local function short_slot(info, slot, gap, obstacles)
+    slot.compact = true
+    for _, obs in ipairs(type(obstacles) == 'table' and obstacles or {}) do
+        if M.valid_rect(obs) and rects_overlap(slot, obs) then
+            slot.width = obs.x - slot.x - gap
+        end
+    end
+    if slot.width >= 0.08 and rect_fits_cleanly(slot, info, obstacles) then
+        return slot
+    end
+    return nil
+end
+
 ---Choose a clean single-line world rect inside `info_wb` near `stars_wb` that does not overlap
 ---any measured stock widget rect. Returns `nil` (fail closed hidden) if no clear slot fits.
 ---@param info_wb table?
@@ -403,10 +419,11 @@ function M.choose_label_rect(info_wb, stars_wb, obstacles)
     local candidates = {}
     -- 1. Right of Stars_Group on the same vertical band.
     local rx = stars_wb.x + stars_wb.width + gap
+    local ry = stars_wb.y + math.max(0, (stars_wb.height - line_h) * 0.5)
     if (right_edge - rx) >= min_w then
         candidates[#candidates + 1] = {
             x = rx,
-            y = stars_wb.y + math.max(0, (stars_wb.height - line_h) * 0.5),
+            y = ry,
             width = right_edge - rx,
             height = line_h,
         }
@@ -434,7 +451,8 @@ function M.choose_label_rect(info_wb, stars_wb, obstacles)
             return candidates[i]
         end
     end
-    return nil
+    local slot = { x = rx, y = ry, width = right_edge - rx, height = line_h }
+    return short_slot(info_wb, slot, gap, obstacles)
 end
 
 return M
