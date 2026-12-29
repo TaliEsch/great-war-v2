@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Indian batteries at Ridgeline](docs/tests/indian-crews.md#p249a--ridgeline-29-december), P249a.** Each company drew five Indian guns and activated a barrage. The pictures do not identify the crews. The tester continued manually after a playback stop. Private trial only.
+
 29 Dec · **[Rain over River and Fields](docs/tests/rain-showers.md#p248a--river-and-fields-29-december), P248a.** All three reviewers saw rain. Two saw a break before it returned. The third found too little evidence of a sustained lull. No sampled flash, no proof the override changed the weather. Private trial only.
 
 [24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
