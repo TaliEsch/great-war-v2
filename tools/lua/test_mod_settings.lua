@@ -631,6 +631,8 @@ local function verify_look_picker(scene, btn, fire, sends)
     check(box.hidden and group.V2ModHdr_1.text == 'TEXT_V2_MODS_EMPTY', 'fault hides stale row')
     check(sends() == before, 'colour change never sends a game setting or sync request')
     ModStore.set_bridge(nil)
+    caps.faulted = false
+    return graphics
 end
 
 local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
@@ -656,7 +658,7 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
         check(hdr.text == expected[i], 'empty mods header text ' .. tostring(i))
     end
 
-    verify_look_picker(empty_scene, empty_btn, fire, sends)
+    local graphics = verify_look_picker(empty_scene, empty_btn, fire, sends)
 
     local dense_settings = {}
     for i = 1, 18 do
@@ -688,6 +690,25 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
         check(hdr ~= nil, 'max_rows cutoff header slot exists ' .. tostring(i))
         check(hdr.hidden == true, 'max_rows cutoff hides Credits row ' .. tostring(i))
     end
+    ModStore.set_bridge({ Graphics = graphics })
+    fire('Button_Clicked', empty_scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', empty_btn)
+    local group = empty_scene.comps.Main_Group.children
+    check(first_hdr.text == 'TEXT_V2_MODS_RAW:Graphics', 'Graphics stays on page one with long mod lists')
+    check(
+        not group.V2ModCmb_1.hidden and group.V2ModCmb_1.combo_selected == 1,
+        'show current daylight on reopen'
+    )
+    check(group.V2ModHdr_2.text == 'TEXT_V2_MODS_RAW:Dense Mod', 'registered controls follow Graphics')
+    local before = sends()
+    fire('Button_Clicked', group.V2ModNext_Button)
+    check(group.V2ModCmb_1.hidden, 'the local combo is hidden on the next page')
+    group.V2ModCmb_1.combo_selected = 0
+    fire('List_Selected_Index_Changed', group.V2ModCmb_1)
+    fire('Button_Clicked', group.V2ModPrev_Button)
+    check(group.V2ModCmb_1.combo_selected == 1, 'paging restores the live selection, not a stale control')
+    check(sends() == before, 'paging through Graphics does not send a gameplay setting')
+    ModStore.set_bridge(nil)
 end
 
 local function run_ui_and_rpc_tests()

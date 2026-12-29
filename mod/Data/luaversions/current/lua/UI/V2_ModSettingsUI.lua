@@ -1029,6 +1029,11 @@ local CREDITS_ROW_IDS = {
 local function build_row_entries(mods)
     local entries = {}
     local look = ModStore.current_look()
+    -- Keep the Graphics heading and its local control together on the first page.
+    if look then
+        entries[#entries + 1] = { kind = 'header', text = 'Graphics' }
+        entries[#entries + 1] = { kind = 'setting', mod_id = '', item = COLOUR_LOOK, look = look }
+    end
     if #mods == 0 and not look then
         entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_MODS_EMPTY' }
     else
@@ -1042,10 +1047,6 @@ local function build_row_entries(mods)
                 entries[#entries + 1] = { kind = 'setting', mod_id = rec.mod_id, item = rec.settings[s] }
             end
         end
-    end
-    if look then
-        entries[#entries + 1] = { kind = 'header', text = 'Graphics' }
-        entries[#entries + 1] = { kind = 'setting', mod_id = '', item = COLOUR_LOOK, look = look }
     end
     for i = 1, #CREDITS_ROW_IDS do
         entries[#entries + 1] = { kind = 'header', text = CREDITS_ROW_IDS[i] }
