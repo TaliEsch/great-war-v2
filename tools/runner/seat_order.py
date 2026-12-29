@@ -41,6 +41,8 @@ def body(job, provenance, now):
 
 def header(job, raw):
     issued = T["load"](job.path / "issued")
+    require(issued.keys() == {"ticket", "ready", "peer", "provenance", "issued"})
+    require(type(issued["issued"]) is float and isinstance(issued["provenance"], list))
     require(raw == Q["encode"](body(job, issued["provenance"], issued["issued"])))
     return B["line_for"](job.ticket, issued["issued"], digest(raw))
 

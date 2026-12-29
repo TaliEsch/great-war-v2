@@ -36,6 +36,13 @@ def lookup(root, folder, seat, run):
     return job
 
 
+def check_claim(root, seat, run, ids):
+    job = lookup(root, Path.home() / "setup/gw-schedule", seat, run)
+    expected, spent = W["current"](job)
+    require(spent["ids"] == list(ids) and not Q["present"](job.path / "closed"))
+    return expected
+
+
 def preflight(root, folder, run):
     # Read-only Copy 1 clearance. The new clearance has not been issued yet;
     # a live Copy 2 must already name this exact prospective Copy 1 partner.
