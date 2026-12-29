@@ -1,4 +1,4 @@
-# The Great War V2 0.30 · Deep Front and campaign orders
+# The Great War V2 0.31 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
@@ -47,6 +47,13 @@ Five more regions have **two stars**. The first field leads straight into the se
 - **Ghent:** from the rise at Aarsele, look for a crossing of the Reigerbeek. On the flat approach to Vinkt the wood commands the open ground.
 - **Rethel:** the front is shorter. Cross the chalk downs at Bergnicourt and make for the cover of the Garenne Saint-Loup.
 - **Morhange:** take the bare ridge at Burlioncourt for a view down the valley. The next fight is at the Petite Seille.
+
+Four two-star regions lie behind the opening front. Lose a neighbouring region and the next attack can reach them.
+
+- **Montmirail:** the Germans push through Artonges. Cross the Dhuys and follow the fork by the meadow to the forest rides at Rouge Fossé.
+- **Saint-Avold:** the Allies advance from the bottom here and on the next two routes. Follow the road to Créhange. At one star, look for another crossing of the Nied near Faulquemont if the road is blocked.
+- **Strasbourg:** descend through the vineyards at Balbronn. The two villages on the way to Irmstett still flank the road when you reach the Scharrachberg.
+- **Freiburg:** cross the plain beside the Hardtle wood. Beyond Gündlingen, choose between the open approach by Streitried and the forest tracks below the Tuniberg.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
