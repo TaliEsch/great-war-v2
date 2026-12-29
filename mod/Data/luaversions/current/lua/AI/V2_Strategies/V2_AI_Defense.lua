@@ -2239,4 +2239,342 @@ function M.sort_demolition_artillery_targets(game, misc, mgr, targets, distance,
     return ordered
 end
 
+local A6V_TO_A7V = {
+    COMPANY_TANK_GERMAN_STURMPANZERWAGENA6V = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V',
+    COMPANY_TANK_GERMAN_FLAKPANZERA6V = 'COMPANY_TANK_GERMAN_FLAKPANZERA7V',
+}
+
+---Fix stock `ATTACK_ALLIES.lua:105-106` & `DEFEND_ALLIES.lua:104-105` typos: copy the
+---misspelt `...A6V` entries in `GameplayData.AttackTargeting` onto the real `...A7V`
+---keys without overwriting any explicit `...A7V` weight already present.
+---@param gd table?
+---@return boolean
+function M.fix_attack_targeting_a7v(gd)
+    local at = type(gd) == 'table' and gd.AttackTargeting or nil
+    if type(at) ~= 'table' then
+        return false
+    end
+    local changed = false
+    for bad_key, good_key in pairs(A6V_TO_A7V) do
+        if at[good_key] == nil and at[bad_key] ~= nil then
+            at[good_key] = at[bad_key]
+            changed = true
+        end
+    end
+    return changed
+end
+
+local function is_finite_num(v)
+    return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function step_toward(cur, target, step)
+    if cur > target then
+        return math.max(target, cur - step)
+    end
+    if cur < target then
+        return math.min(target, cur + step)
+    end
+    return cur
+end
+
+local function is_tank_type(ct)
+    return ct == 'TANK' or ct == 'TANK_LIGHT'
+end
+
+local function is_infantry_type(ct)
+    return ct == 'INFANTRY' or ct == 'INFANTRY_STORMTROOPER'
+end
+
+---Compute a danger-retreat target from `(cx, cy)` toward `(hx, hy)`: clamps both X and Y
+---toward home HQ (never overshooting or marching away when aligned or closer than a full
+---step), fixing stock `CompanyBehaviors.lua:493-496`/`:522-526` where X moved away from `homeX`.
+---@param cx number?
+---@param cy number?
+---@param hx number?
+---@param hy number?
+---@param step_x number?
+---@param step_y number?
+---@return number?, number?
+function M.compute_retreat_step(cx, cy, hx, hy, step_x, step_y)
+    if
+        not (
+            is_finite_num(cx)
+            and is_finite_num(cy)
+            and is_finite_num(hx)
+            and is_finite_num(hy)
+            and is_finite_num(step_x)
+            and is_finite_num(step_y)
+        )
+        or step_x < 0
+        or step_y < 0
+    then
+        return nil, nil
+    end
+    return step_toward(cx, hx, step_x), step_toward(cy, hy, step_y)
+end
+
+---Compute a tank patrol point offset `dist_capture` behind anchor `(ax, ay)` along the
+---rearward unit vector toward home HQ `(hx, hy)` (falling back to enemy HQ `(ex, ey)` ->
+---home HQ when the anchor coincides with home HQ). Accounts for both sides and rotated
+---fronts, fixing stock `CompanyBehaviors.lua:1162` (`targetX = targetX - Distance_Capture`).
+---@param ax number?
+---@param ay number?
+---@param hx number?
+---@param hy number?
+---@param ex number?
+---@param ey number?
+---@param dist_capture number?
+---@return number?, number?
+function M.compute_tank_patrol_offset(ax, ay, hx, hy, ex, ey, dist_capture)
+    if
+        not (
+            is_finite_num(ax)
+            and is_finite_num(ay)
+            and is_finite_num(hx)
+            and is_finite_num(hy)
+            and is_finite_num(dist_capture)
+        ) or dist_capture <= 0
+    then
+        return nil, nil
+    end
+    local dx, dy = hx - ax, hy - ay
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len <= 1 and is_finite_num(ex) and is_finite_num(ey) then
+        dx, dy = hx - ex, hy - ey
+        len = math.sqrt(dx * dx + dy * dy)
+    end
+    if len <= 1 then
+        return nil, nil
+    end
+    return ax + (dx / len) * dist_capture, ay + (dy / len) * dist_capture
+end
+
+local function danger_retreat_kind(self_beh, params, gd)
+    local comp = params.Company
+    local prev_map = type(gd.CompanyPreviousActions) == 'table' and gd.CompanyPreviousActions or nil
+    local prev = prev_map and prev_map[comp] or nil
+    local cur_arty = type(prev) == 'table' and tonumber(prev.artilleryDamage) or 0
+    if is_tank_type(params.CompanyType) and (cur_arty - 1) > 0 then
+        return 'tank', cur_arty
+    end
+    if
+        is_infantry_type(params.CompanyType)
+        and type(self_beh) == 'table'
+        and self_beh.inDangerState ~= nil
+        and self_beh.inDangerState ~= false
+    then
+        return 'infantry', cur_arty
+    end
+    return nil, cur_arty
+end
+
+local function ensure_prev_action(gd, comp)
+    if type(gd.CompanyPreviousActions) ~= 'table' then
+        gd.CompanyPreviousActions = {}
+    end
+    local prev = gd.CompanyPreviousActions[comp]
+    if type(prev) ~= 'table' then
+        prev = {}
+        gd.CompanyPreviousActions[comp] = prev
+    end
+    return prev
+end
+
+---Runtime wrapper for stock `CompanyBehaviors.EngageCombat.CheckForDanger`.
+---Fixes inverted retreat X on tank artillery-damage and infantry `inDangerState` branches
+---while preserving good Y and delegating all other / uncertain cases straight to stock.
+---@param game table?
+---@param misc table?
+---@param self_beh table?
+---@param params table?
+---@param orig_fn fun(self: table?, params: table?): boolean?
+---@return boolean?
+function M.check_for_danger_fixed(game, misc, self_beh, params, orig_fn)
+    if type(params) ~= 'table' then
+        return orig_fn(self_beh, params)
+    end
+    local gd = params.GameplayData
+    if
+        type(gd) ~= 'table'
+        or type(game) ~= 'table'
+        or type(misc) ~= 'table'
+        or type(misc.MoveToAdjustedPosition) ~= 'function'
+        or gd.MyHQTrench == nil
+    then
+        return orig_fn(self_beh, params)
+    end
+    local kind, cur_arty = danger_retreat_kind(self_beh, params, gd)
+    if kind == nil then
+        return orig_fn(self_beh, params)
+    end
+    local hx, hy = M.target_pos(game, gd.MyHQTrench)
+    local cx, cy = M.target_pos(game, params.Company)
+    local step_y = (kind == 'tank') and 500 or 1000
+    local nx, ny = M.compute_retreat_step(cx, cy, hx, hy, 1000, step_y)
+    if nx == nil or ny == nil then
+        return orig_fn(self_beh, params)
+    end
+    local prev = ensure_prev_action(gd, params.Company)
+    prev.artilleryDamage = math.max(cur_arty - 1, 0)
+    misc.MoveToAdjustedPosition({
+        player = gd.AIPlayer,
+        company = params.Company,
+        x = nx,
+        y = ny,
+        GameplayData = gd,
+    })
+    if kind == 'infantry' then
+        prev.isAfraid = true
+    end
+    return true
+end
+
+local function is_valid_owned_cp(game, misc, obj, ai_player)
+    if obj == nil or not misc.IsObjectValid(obj) then
+        return false
+    end
+    return game.Get_Object_Owner_Player(obj) == ai_player
+end
+
+local function find_next_owned_cp(game, misc, cps, start_idx, ai_player)
+    if type(cps) ~= 'table' or #cps == 0 then
+        return nil, nil
+    end
+    local n = #cps
+    local base = tonumber(start_idx) or 0
+    for step = 1, n do
+        local idx = ((base + step - 1) % n) + 1
+        local cand = cps[idx]
+        if is_valid_owned_cp(game, misc, cand, ai_player) then
+            return cand, idx
+        end
+    end
+    return nil, nil
+end
+
+local function pick_tank_patrol_anchor(game, misc, self_beh, params, gd)
+    if not params.Trench then
+        return params.Target, true, nil, nil, false
+    end
+    local old_dest = type(self_beh) == 'table' and self_beh.memorizedDestination or nil
+    local old_idx = type(self_beh) == 'table' and tonumber(self_beh.v2PatrolIdx) or 0
+    local dest = old_dest
+    ---@type number?
+    local next_idx = old_idx
+    if not is_valid_owned_cp(game, misc, dest, gd.AIPlayer) then
+        dest, next_idx = find_next_owned_cp(game, misc, gd.MyControlPoints, old_idx, gd.AIPlayer)
+        if dest == nil then
+            return nil, false, nil, nil, old_dest ~= nil
+        end
+    end
+    if
+        type(misc.CheckProximity) == 'function'
+        and misc.CheckProximity(params.Company, dest, gd.Distance_Combat)
+    then
+        local nxt, nxt_idx = find_next_owned_cp(game, misc, gd.MyControlPoints, next_idx, gd.AIPlayer)
+        if nxt ~= nil and nxt_idx ~= nil then
+            dest, next_idx = nxt, nxt_idx
+        end
+    end
+    return dest, true, dest, next_idx, false
+end
+
+local function tank_control_area_ready(misc, params, gd)
+    if type(params) ~= 'table' or not is_tank_type(params.CompanyType) or type(gd) ~= 'table' then
+        return false
+    end
+    if type(misc) ~= 'table' or type(misc.IsObjectValid) ~= 'function' then
+        return false
+    end
+    if type(misc.MoveToAdjustedPosition) ~= 'function' then
+        return false
+    end
+    if
+        gd.IsNotHistorical
+        and type(misc.IsCompanyInTrench) == 'function'
+        and misc.IsCompanyInTrench(params.Company)
+    then
+        return false
+    end
+    return true
+end
+
+local function resolve_tank_patrol_point(game, anchor, gd, scatter)
+    local ax, ay = M.target_pos(game, anchor)
+    local hx, hy = M.target_pos(game, gd.MyHQTrench)
+    local ehq = type(gd.AttackTargets) == 'table' and gd.AttackTargets.HQTrench or nil
+    local ex, ey = M.target_pos(game, ehq)
+    local tx, ty = M.compute_tank_patrol_offset(ax, ay, hx, hy, ex, ey, tonumber(gd.Distance_Capture))
+    if tx == nil or ty == nil then
+        return nil, nil
+    end
+    local sx = type(scatter) == 'table' and tonumber(scatter.x) or 0
+    local sy = type(scatter) == 'table' and tonumber(scatter.y) or 0
+    return tx + sx, ty + sy
+end
+
+local function commit_patrol_state(self_beh, trench, dest, idx)
+    if trench and type(self_beh) == 'table' then
+        self_beh.memorizedDestination = dest
+        self_beh.v2PatrolIdx = idx
+    end
+end
+
+local function clear_stale_patrol_dest(self_beh, clear_stale)
+    if clear_stale and type(self_beh) == 'table' then
+        self_beh.memorizedDestination = nil
+    end
+end
+
+local function has_active_delay(self_beh)
+    return type(self_beh) == 'table' and (tonumber(self_beh.DelayTimer) or 0) > 0
+end
+
+---Runtime wrapper for stock `CompanyBehaviors.ControlArea.STATE_IDLE.ENTER`.
+---Fixes West-only `targetX - Distance_Capture` for defending tanks across both sides and
+---rotated fronts, delegating infantry and uncertain geometry straight to stock without
+---mutating patrol state before geometry succeeds.
+---@param game table?
+---@param misc table?
+---@param self_beh table?
+---@param params table?
+---@param orig_fn fun(self: table?, params: table?)
+function M.control_area_enter_fixed(game, misc, self_beh, params, orig_fn)
+    if type(game) ~= 'table' or type(misc) ~= 'table' or type(params) ~= 'table' then
+        return orig_fn(self_beh, params)
+    end
+    ---@type table?
+    local gd = params.GameplayData
+    if type(gd) ~= 'table' or not tank_control_area_ready(misc, params, gd) then
+        return orig_fn(self_beh, params)
+    end
+    if not misc.IsObjectValid(params.Company) or not misc.IsObjectValid(params.Target) then
+        return
+    end
+    local prev = ensure_prev_action(gd, params.Company)
+    if prev.isAttacking or prev.isAfraid or has_active_delay(self_beh) then
+        return
+    end
+    local anchor, ok_anchor, commit_dest, commit_idx, clear_stale =
+        pick_tank_patrol_anchor(game, misc, self_beh, params, gd)
+    if not ok_anchor then
+        clear_stale_patrol_dest(self_beh, clear_stale)
+        return
+    end
+    local tx, ty = resolve_tank_patrol_point(game, anchor, gd, params.DestinationScatter)
+    if tx == nil or ty == nil then
+        return orig_fn(self_beh, params)
+    end
+    commit_patrol_state(self_beh, params.Trench, commit_dest, commit_idx)
+    misc.MoveToAdjustedPosition({
+        player = gd.AIPlayer,
+        company = params.Company,
+        x = tx,
+        y = ty,
+        target = params.Target,
+        GameplayData = gd,
+    })
+end
+
 return M

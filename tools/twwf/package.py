@@ -3323,6 +3323,8 @@ def _test_archive(rev, out, files, name, validate):
         "sappers": "docs/tests/sappers.md",
         "scars-look": "docs/tests/scars-look.md",
         "scars-stock": "docs/tests/scars-look-stock.md",
+        "trench-shock": "docs/tests/trench-shock.md",
+        "winter-fog": "docs/tests/winter-fog.md",
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

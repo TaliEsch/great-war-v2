@@ -36,3 +36,119 @@ zero mods, `EnabledModCount=0`, Copy 2 stock skirmish).
   monotonic `GetTickCount64()` timed cycle (`trial_cycle_ms=0` default in committed
   `client_graphics.spec`, fail-closed if combined with `trial_toggle_vk != 0` or `log_only=1`),
   emitting tagged `elapsed_ms`/`phase`/`stalled` receipts on every transition and next present.
+
+## P243b (2026-12-28)
+
+- **Revision / Pin:** `#1020` / `#1021` squash `1de0376cc85a61d80845ac70a9b8e47c8c67e5e7`,
+  11-file `CLIENT_GRAPHICS_PAIR_PIN_ORDER` (`pin` `8301d12f5e4168b604e5d53b65bd228c0e2bbeb9f5d97b11230989d6b9f34e53`).
+- **Capture settings (Copy 2 test tier):** `1280x720` fullscreen, all six detail settings
+  `ULTRA HIGH`, FSR 1.0 off, NVIDIA GTX 1660 SUPER, DirectX 12 (`CommandLine.txt` managed by
+  guarded Copy 2 staging). Stock local skirmish `RIVER AND FIELDS` (`FAR_30X22_MAP_01_1918`),
+  Allies, Late War, Summer, Clear, stationary deployment view (`N00`–`N12` at ~5 s intervals over
+  `60.7 s`, zero keys).
+- **Independent forensic grades (Claude, Gemini, Graphics — 2026-12-28 18:20–18:22 UTC):**
+  - **Grade A — Lifecycle, DX12, Hooks & Hygiene: PASS.**
+    `gfx_dx12_init` logged exact `width=1280 height=720`, `cycle_ms=15000`, `dxr11=0 timer=1
+    shaders=2 af_stock=1 log_only=0`; `normal_rt_fmt=28`, `hdr_rt_fmt=10`; `gfx_latch_cleared
+    frames=3`; `6` `.pgso12` shader globs vs `0` `.pgso`; zero faults or fallback; normal exit
+    `CLOSED 0` at `18:17:29 UTC`; clean withdrawal (`display_compare.py`: `358 fields; IDENTICAL`,
+    both copies `STOCK`).
+  - **Grade B — Cycle & Effects: PASS for timing/PSO/AF; missing `wb_applied=0`.**
+    19 contiguous non-stalled 15 s phases (`reason=cycle vk=0x0`, exact `F -> F+1`
+    `gfx_toggle -> gfx_present_state` receipts) with `pso_swaps=2` and `af_16x=1` ON vs `0`/`0`
+    OFF cleanly reversing across matched triplet `N05` (Phase 14 OFF) → `N08` (Phase 15 ON) →
+    `N11` (Phase 16 OFF) (`gpu_us` ~`12.2–13.1 ms` ON vs ~`12.2–13.0 ms` OFF). However,
+    `wb_applied=0` on every ON frame in the visit.
+  - **Grade C — Visuals: FAIL on colour & contrast (rejected by Claude, Graphics, and Owner).**
+    `af_16x=1` oblique ground sharpening (cart tracks, field furrows) worked cleanly and opaque
+    HUD was untouched (`bottom_left_card MAD=0.000`). However, ON turned grass bright yellow-green
+    (`dRGB = +11.4, +14.7, +2.8`) and flattened earth/shadow contrast (`std 25.30 -> 20.01`, `-21%`;
+    `lap_var 636.9 -> 494.8`, `-22%`).
+- **Offline root-cause diagnosis & Owner ruling (2026-12-28 18:35–18:38 UTC):**
+  1. `ww1_neutral_tonemap_ps` replaced stock `pow(hdr, 1/Exposure) * MaxBright` (`Exposure=0.65`,
+     `MaxBright=3.0` on Summer Clear) with linear scaling, lifting deep shadows 2.5–3× and pulling
+     highlights down.
+  2. `ww1_neutral_tempchromaluma_ps` 1-line passthrough deleted stock `ChromaScale=0.9`,
+     `LumaScale=0.9`, and `Colorize` chroma damping (`0.773×` effective), unleashing acid
+     yellow-green grass (`B 39 -> 32`, `R/G 102 -> 115`).
+  3. `wb_applied=0` had three causes: `g_DayNightFactor` is `0.0` in daytime (zeroing
+     `smoothstep(0.25, 0.75, 0)`), `g_SphLightAll`/`g_SphLightFill` are `float4x4[3]` (`192 B`
+     per-channel matrices, not 9 RGB `float4` bands), and a second draw-time path calls the shared
+     `0x390`-byte CB uploader.
+  4. **Owner direction (`28 Dec 18:4x`):** Build **`C`** (Corrected Neutral Daylight) with **`B`**
+     (Stock Warm Film Enhanced) in the same build as a second switchable look so one visit captures
+     Stock `OFF`, `C`, `B`, and `OFF` reversal (`phase % 3`: `0=OFF -> 1=C -> 2=B -> 0=OFF`); stock
+     stays the default until live pictures are approved; `16× AF` stays on in both looks.
+
+## P243c (2026-12-28)
+
+- **Revision / Pin:** `#1029` squash `ddd9089db4ac5df17d5a5c398970d8bb50dd5f80` (includes
+  `#1028` guard), 11-file `CLIENT_GRAPHICS_PAIR_PIN_ORDER`
+  (`pin` `6f446d34c261ad8665f0281ba532ffd0ff1e7e40730fee1885a60382fc48769e`).
+- **Capture settings (Copy 2 test tier):** `1280×720` fullscreen, all six detail settings
+  `ULTRA HIGH`, FSR 1.0 off, NVIDIA GTX 1660 SUPER, DirectX 12 (`CommandLine.txt` managed by
+  guarded Copy 2 staging). Stock local skirmish `RIVER AND FIELDS` (`FAR_30X22_MAP_01_1918`),
+  Allies, Late War, Summer, Clear only; stationary unmoved deployment view (`N00`–`N18` at ~5 s
+  intervals over `90.7 s`, zero keys, timed cycle only).
+- **Pre-visit offline proof (on `#1029` tip `eb1067cf`):**
+  - *Distinct cycle tests:* controlled `15 s` unit-test boundary and stall checks
+    (`check_controlled_trial_cycle`: non-stalled `stock -> C -> B -> stock` transitions, positive
+    exact one-period-gap stall `46000->61000`, skipped-phase stall, and backwards clock) verified
+    separately from the `1 s` compiled-DLL live cycle (`check_live_timed_cycle`).
+  - *Real daytime `g_DayNightFactor = 0.0` white balance:* `test_client_graphics` verified daytime
+    Summer Clear neutralization (`sun_in=0.8863/0.7216 -> sun_out=0.8466/0.8076`, `sh_all_b33=0.7512`,
+    `sh_fill_b33=0.5364`, per-frame CB upload stamp cleared on both `OFF -> C` and `C -> B`,
+    lossless CB restore), with bright cool sky fill probes, Night (`day_night = 1.0`), cool Winter
+    sun+SH, and Mode `B` untouched.
+  - *Kelvin curve regression:* `test_kelvin_tint_hlsl_6500_to_6601_numeric_regression` parsed and
+    evaluated the actual `log2` Kelvin expression in `ww1_neutral_tempchromaluma_ps.hlsl` across
+    `5500–8000 K` / `6500–6601 K`.
+- **Independent forensic grades (Coordinator, Gemini, Graphics — 2026-12-28 21:57–22:00 UTC):**
+  - **Grade A — Lifecycle, DX12, Hooks & Hygiene: PASS.**
+    `event=client_module name=graphics enabled=1 armed=1 hooks=7 reason=ok` (all other client
+    modules `enabled=0`), `InstanceServerG64` `log_only=1 calls=0`, zero mods. `gfx_dx12_init`
+    logged `dxr11=0 width=1280 height=720 timer=1 shaders=4 af_stock=1 log_only=0 cycle_ms=15000`;
+    `gfx_rt_formats normal_rt_fmt=28 hdr_rt_fmt=10`; `gfx_latch_cleared frames=3` (plugin after 3
+    clean 3D frames, not a persistent latch). `Alamo_Log_0.txt` recorded `556` `.PGSO12` loads vs
+    `0` `.PGSO` (DX12 confirmed, zero fallback). Zero `gfx_fault`, device loss, or store/option
+    residue across `9,000+` frames; normal exit `CLOSED 0` (`21:54:16 UTC`); clean withdrawal to
+    both `STOCK` (`EnabledModCount=0`, `display_compare.py`: `358 fields; IDENTICAL`).
+  - **Grade B — Cycle & Effects: PASS.**
+    All `19/19` `N00`–`N18` SHA-256 hashes verified against `capture_times.txt`; whole-second log
+    UTC paired with ms `elapsed_ms` anchored origin within `133 ms` (`21:48:53.455Z..588Z`). All
+    `21` phases (`phase=1..21`) ran contiguously (`reason=cycle vk=0x0 stalled=0`, `21/21`
+    `gfx_toggle -> gfx_present_state` at `F -> F+1`). Across the capture window (`phases 12–18`;
+    `phase 19` occurred after `N18` prior to quit), every 120-frame `gfx_perf` bracket matched
+    required state (GPU timings omitted — not a benchmark): `OFF` (`phases 12, 15, 18`)
+    `pso_swaps=0 wb_applied=0 wb_uploads=30 af_16x=0`; `C` (`phases 13, 16`) `pso_swaps=2
+    wb_applied=1 wb_uploads=30 af_16x=1`; `B` (`phases 14, 17`) `pso_swaps=2 wb_applied=0
+    wb_uploads=30 af_16x=1`. Boundary straddlers (`N01,N04,N07,N10,N13,N16`) excluded.
+    - *Matched consecutive quartet (`15 s` apart, each `+4.78 s / -9.37 s` inside its phase):*
+      `N08.png` (Stock `OFF`, ph 15; control `N09.png`) → `N11.png` (Mode `C`, Neutral daylight,
+      ph 16; control `N12.png`) → `N14.png` (Mode `B`, Warm, ph 17; control `N15.png`) → `N17.png`
+      (Stock reversal `OFF`, ph 18; control `N18.png`).
+  - **Grade C — Visuals & Reversal (Summer Clear only): PASS.**
+    - *Framing, HUD & reversal:* Identical unmoved framing; solid opaque HUD panels (`bl_card`,
+      `mm_hdr`, `begin`, `botbar`) showed `MAD = 0.0000` across all frames (minimap radar texture
+      `0.1202/255` under `16× AF`, reversing to `0.0000` on `N17`/`N18`). Same-state stock controls
+      (`N08` vs `N09`) showed `4.28/255` scene MAD from drifting cloud shadows and rippling flag
+      (no credit taken for moving light); `N17`/`N18` reversed scene RGB `(101.0, 88.9, 42.9)` and
+      sharpness (`lap_var` `987.0`, earth `716.4`) back to `N08` `(101.5, 89.3, 43.3)` / `987.8` /
+      `714.5`.
+    - *Texture definition (`16× AF`):* Modest sharpening on oblique curving cart tracks, dirt roads,
+      and field furrows in both `C` (scene `lap_var 987.8 -> 1034.9` `+4.8%`, earth `714.5 -> 764.6`
+      `+7.0%`) and `B` (`1049.5` `+6.2%`, earth `809.2` `+13.3%`).
+    - *Mode `C` (Neutral daylight) colour & grass check:* Removed much of the warm amber cast
+      (`earth R/B 2.340 -> 1.793`; stone farmhouse, slate roofs, and soil read more neutral) while
+      preserving contrast (`std 27.53–28.25` vs stock `28.14`). Across `150,874` grass pixels, `C`
+      grass was neither greener nor yellower than stock (`N08` `(90.4, 92.2, 32.7)` `R/B=2.763` vs
+      `N11` `(88.5, 90.3, 38.1)` `R/B=2.324`, `R-B` and `G-B` both `-7.3`).
+    - *Mode `B` (Warm, `N14`):* Preserved the stock warm golden-amber palette (`sceneRGB=(103.1,
+      90.1, 43.1)` vs `(101.5, 89.3, 43.3)`), with observed lighter shadows (`shLuma 47.5 -> 51.0`)
+      and slight micro-contrast lift (`std 28.14 -> 29.03`) alongside `16× AF`. No vignette-removal
+      claim is made from this visit because moving cloud shadows cannot isolate corner vignette.
+- **Owner verdict (relayed `2026-12-28 22:08 UTC`):** After viewing real `P243c` stock, `B`, and
+  `C` pictures, Tali confirmed `"Yes"` to **`B` (Warm) as default** and **`C` (Neutral daylight) as
+  optional under Mods** (per `#1026`). `P243c` demonstrated the timed cycle on Summer Clear only;
+  live settings switching, persistence, and restart behaviour remain to be verified separately
+  before any player integration claims.

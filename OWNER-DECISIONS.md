@@ -2,7 +2,11 @@
 
 ## Active rules
 
-- **28 Dec · Tali via Claude, on the P243b picture with effects on.** “What effects are enabled in that graphics image? It does look off”. Tone mapping, the colour and brightness pass, and 16× filtering were on. Daylight white balance did not run. Tali also asked: “Is there a way to enhance the brown film look without switching to a neautral one”. That is a question, not a choice. Compare the original with clearly labelled calculated previews of a gentle lift in dark areas that keeps the warm colours and a corrected neutral look. No new colour default or game visit before Tali chooses.
+- **28 Dec · Graphics colour confirmed after P243c.** Recorded at 22:08 UTC. After showing Tali the three summer views, Claude asked “Are B as the default and C as the option still what you want?” Tali replied “Yes”. Keep Warm (B) as the default and offer Neutral daylight (C) under Options → Mods. The timed comparison showed both looks. Menu switching, saving the choice and restart behaviour still need testing.
+
+- **28 Dec · Tali via Claude, 18:39 UTC. Graphics colour.** “How about C and B. With B default and C enableable in the mod settings”. Warm (B) is the graphics add-on’s default. Neutral daylight (C) goes under Options → Mods if it works in play. Use one summer view for stock and both looks. Verify daylight white balance before launch. Say whether a change needs a restart. Allow for both looks in Drop 2. If neutral fails, keep Warm only and hide the setting. Leave the normal player build alone until Tali has seen the originals.
+
+- **28 Dec · Tali via Claude, on the P243b picture with effects on.** “What effects are enabled in that graphics image? It does look off”. Tone mapping, the colour and brightness pass, and 16× filtering were on. Daylight white balance did not run. Tali also asked: “Is there a way to enhance the brown film look without switching to a neautral one”. The colour ruling above settles this question.
 - **28 Dec · Tali via Claude, 17:44 UTC. Combine the work.** “Neon and over the top can be closed or ported to astra”. Both chats closed. Lead takes over their open work, winter fog and the star date first. Gemini owns the client host and bridge. Over the Top remains optional.
 - **28 Dec · Tali, 15:24 UTC. German concrete mortar.** Asked whether to raise its health from 300 to 600: “Yes fix the German mother” (voice typing for mortar). Match the Allied turret. Keep the price and the trench unchanged.
 
