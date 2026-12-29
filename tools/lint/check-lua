@@ -902,13 +902,18 @@ for bad in io os debug PGServer PGGame Misc Force_Team_Win V2Engine; do
 done
 forbid 96 'TGWStrategicAI.WEATHER_CHANCE_WINTER_FOG = 1' W122 incorrect_standard_library_use
 
-accept 97 'function V2_FieldSelection(s) return V2_ReturnRoute("field", s) end
-function V2_FieldMessage() PGGame.Client_Send_Network_Message(true,"V2_FIELD_REPLY","18:32:1:3") end
+accept 97 'function V2_FieldSelection(s)
+    return V2_ReturnRoute("field", s)
+end
+function V2_FieldMessage()
+    PGGame.Client_Send_Network_Message(true,"V2_FIELD_REPLY","18:32:1:3")
+end
 PGGame.Register_Network_Message_Handler(V2_FieldMessage)'
 for bad in V2Engine PGServer io os; do
     forbid 97 "return $bad"
 done
 forbid 97 'PGGame.Get_Instance_Name = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return V2_ReturnRoute("field")' check_selene 97 -
 forbid 97 'V2_FieldOrder = 1' W111 unscoped_variables
 
 # Collect both sets of diagnostics even during the initial cleanup.
