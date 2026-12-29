@@ -1,5 +1,6 @@
 """Render the P254a loader-only admission from the approved P243d stage. No installation."""
 
+from tools.runner import shadow_peer
 from tools.runner.bridge_guard import splice
 from tools.runner.guard_files import digest, require
 
@@ -51,18 +52,75 @@ def render_field(previous):
 FIELD = "b594aeb39b23a30524c68de5c048cb2dc195d561adde20b97ff9733e2a412086"
 
 
-def render_capture(previous):
-    """Advance the fixed slot once; never admit a spent ID as a plain loader."""
-    require(digest(previous) == FIELD)
+def family(source):
+    """Keep the approved trial fixed. Give each fresh order its own canonical pin and log."""
     code = splice(
-        previous.decode("ascii"),
+        source,
         (
-            ('PICTURE_RUN = "P254b"', 'PICTURE_RUN = "P254c"'),
+            ('PICTURE_RUN = "P254b"', 'PICTURE_RUNS = tuple("P254" + letter for letter in "cdefghijklmnopqrstuvwxyz")'),
             (
                 'require(args.run_id not in ("P243c", "P254a"))',
                 'require(args.run_id not in ("P243c", "P254a", "P254b"))',
             ),
+            ("require(run != PICTURE_RUN or approved", "require(run not in PICTURE_RUNS or approved"),
         ),
     )
+    code = code.replace("(PICTURE_RUN, COLOUR_RUN)", "(*PICTURE_RUNS, COLOUR_RUN)")
+    code = code.replace("== PICTURE_RUN", "in PICTURE_RUNS")
+    require("PICTURE_RUN" not in code.replace("PICTURE_RUNS", ""))
+    return code
+
+
+def paired(source):
+    """Open just the fixed graphics route to the already monitored campaign peer."""
+    return splice(
+        source,
+        (
+            ("def picture_idle(run):", shadow_peer.PEER + shadow_peer.SETTINGS + "def picture_idle(run):"),
+            ("if run in PICTURE_RUNS:\n        grid_idle()", "if run in PICTURE_RUNS:\n        shadow_peer()"),
+            (
+                "    ensure_copy2_idle()\n    game, mods_dir = verify_copy2_targets()\n"
+                "    before_stock = check_stock_inventory(game, expect_installed=False)\n    picture_idle(run_id)",
+                """    if run_id in PICTURE_RUNS:
+        peer = shadow_peer()
+    else:
+        ensure_copy2_idle()
+    game, mods_dir = verify_copy2_targets()
+    before_stock = check_stock_inventory(game, expect_installed=False)
+    picture_idle(run_id)""",
+            ),
+            (
+                "mod_sha is None and copy1_idle_status()[0]",
+                "mod_sha is None and (run_id in PICTURE_RUNS or copy1_idle_status()[0])",
+            ),
+            (
+                '            write_exclusive(STAGE_DIR / OPTION, DX12, mode=0o600)\n            record["dx12"]',
+                """            record["shadow_peer"] = digest(repr(peer).encode("ascii"))
+            write_exclusive(STAGE_DIR / OPTION, DX12, mode=0o600)
+            record["dx12"]""",
+            ),
+            (
+                "require(not any(mods_dir.iterdir()) and copy1_idle_status()[0])",
+                "require(not any(mods_dir.iterdir()) and shadow_ready(run_id, record))",
+            ),
+            (
+                "require(copy1_idle_status()[0] and not any(mods_dir.iterdir()))",
+                'require(shadow_ready(record["run_id"], record) and not any(mods_dir.iterdir()))',
+            ),
+            (
+                '    if c1_idle:\n        restored_sha = restore_settings(record["settings"])',
+                """    if record["run_id"] in PICTURE_RUNS:
+        require(baseline and c1_idle)
+        settings_note = shadow_finish(record)
+    elif c1_idle:
+        restored_sha = restore_settings(record["settings"])""",
+            ),
+        ),
+    )
+
+
+def render_capture(previous):
+    require(digest(previous) == FIELD)
+    code = paired(family(previous.decode("ascii")))
     compile(code, "copy2-stage", "exec")
     return code.encode("ascii")

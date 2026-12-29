@@ -1,0 +1,63 @@
+"""Inert source for the Copy 2 stager. Only the reviewed render runs on the host."""
+
+PEER = """def shadow_sample(watch):
+    require(watch["game_state"]() == "closed")
+    require(not os.path.lexists(HOST / "tester2/.operator.sock"))
+    pair, launchers, scopes = watch["sample"](HOST)
+    require(not launchers)
+    if pair is None:
+        require(not scopes)
+        grid_idle()
+        return None
+    require(scopes == (pair[0],))
+    run = watch["P"]["permit"](HOST, "1")
+    servers = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "wineserver(32|64)?"],
+                             check=False, capture_output=True, timeout=1)
+    require(servers.returncode == 0 and not servers.stderr)
+    require(re.fullmatch(rb"(?:[1-9][0-9]*\\n)+", servers.stdout))
+    for pid in servers.stdout.split():
+        require((Path("/proc") / pid.decode("ascii") / "ns/net").stat().st_ino == pair[5])
+    return pair, run, servers.stdout
+
+
+def shadow_peer():
+    source = HOST / "second_watch.py"
+    require(digest(regular(source, 65536)) == "ca2eda8fa26c049b8bcaa04a5ef9cc1242aaa4a0e27aaeb67329ba28f1a6eabe")
+    progress = regular(HOST / "progress.py", 65536)
+    require(digest(progress) == "1baf02cf148d47fd6c42867dcef2cb040d1542ef0174fe58ddc0fa8ea02ad6ac")
+    watch = runpy.run_path(str(source))
+    before = shadow_sample(watch)
+    require(shadow_sample(watch) == before)
+    return before[0] if before else None
+
+
+"""
+SETTINGS = """def shadow_baseline(record):
+    meta = record["settings"]
+    path = verify_settings_path()
+    require(str(path) == meta["path"] and str(SETTINGS_BACKUP) == meta["backup"])
+    raw = regular(SETTINGS_BACKUP, MAX_SETTINGS_BYTES)
+    require(len(raw) == meta["size"] and digest(raw) == meta["sha256"])
+    return regular(path, MAX_SETTINGS_BYTES) == raw
+
+
+def shadow_finish(record):
+    # Never restore over the shared file, even after both copies have closed.
+    same = shadow_baseline(record)
+    target = SETTINGS_BACKUP.with_name(SETTINGS_BACKUP.name + "." + record["run_id"])
+    if same:
+        SETTINGS_BACKUP.unlink()
+    else:
+        require(not os.path.lexists(target))
+        move(SETTINGS_BACKUP, target)
+    sync(SETTINGS_BACKUP.parent)
+    return "shared settings unchanged" if same else "shared settings changed; backup retained: " + target.name
+
+
+def shadow_ready(run, record):
+    if run not in PICTURE_RUNS:
+        return copy1_idle_status()[0]
+    return digest(repr(shadow_peer()).encode("ascii")) == record["shadow_peer"] and shadow_baseline(record)
+
+
+"""

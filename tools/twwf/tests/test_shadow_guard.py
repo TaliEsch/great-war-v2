@@ -1,11 +1,15 @@
 """The timed shadow comparison is an exclusive, pinned loader-only job."""
 
+import os
+import re
+import runpy
+import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from tools.runner import colour_guard, picture_guard, shadow_guard
-from tools.runner.guard_files import digest
+from tools.runner import colour_guard, picture_guard, shadow_guard, shadow_peer
+from tools.runner.guard_files import digest, require
 from tools.twwf.tests import registered
 from tools.twwf.tests import test_colour_guard as colours
 from tools.twwf.tests import test_picture_guard as picture
@@ -39,7 +43,7 @@ class ShadowGuard(unittest.TestCase):
                 code = shadow_guard.render_field(code)
         if run == "P254c":
             with patch.object(shadow_guard, "FIELD", digest(code)):
-                code = shadow_guard.render_capture(code)
+                code = shadow_guard.family(code.decode()).encode()
         with patch.object(picture, "rendered", return_value=code):
             kit.setUp()
         kit.configure()
@@ -68,19 +72,24 @@ class ShadowGuard(unittest.TestCase):
 
         def combined(previous):
             fragment = b"\n\ndef check_specs(order, payload):\n" + picture_guard.SPECS.encode() + b"\n        pass\n"
+            fragment += b"\ndef check_pin(run, approved):\n    require(run != PICTURE_RUN or approved is not None)\n"
             first = candidate(original(previous) + fragment)
             with patch.object(shadow_guard, "FIRST", digest(first)):
                 field = shadow_guard.render_field(first)
             if run == "P254b":
                 return field
             with patch.object(shadow_guard, "FIELD", digest(field)):
-                return shadow_guard.render_capture(field)
+                return shadow_guard.family(field.decode()).encode()
 
         kit = colours.ColourVisits()
         self.addCleanup(kit.doCleanups)
         with patch.object(colour_guard, "render", combined):
             kit.setUp()
-        self.assertEqual(kit.api["PICTURE_RUN"], run)
+        if run == "P254b":
+            self.assertEqual(kit.api["PICTURE_RUN"], run)
+        else:
+            self.assertIn(run, kit.api["PICTURE_RUNS"])
+            self.assertNotIn("P254b", kit.api["PICTURE_RUNS"])
         for retired in spent:
             args = ["install", "--run-id", retired, "--bundle", str(kit.root), "--loader-only"]
             self.assertRaises(ValueError, kit.main, args)
@@ -103,10 +112,56 @@ class ShadowGuard(unittest.TestCase):
         self.assertRaises(ValueError, shadow_guard.render_field, successor)
         self.assertRaises(ValueError, shadow_guard.render_capture, successor)
         with patch.object(shadow_guard, "FIELD", digest(successor)):
-            final = shadow_guard.render_capture(successor)
+            self.assertRaises(ValueError, shadow_guard.render_capture, successor)
+            final = shadow_guard.family(successor.decode()).encode()
             self.assertRaises(ValueError, shadow_guard.render_capture, first)
             self.assertRaises(ValueError, shadow_guard.render_capture, final)
         self.assertIn(shadow_guard.SPEC.encode(), final)
+
+    def test_peer_attribution(self):
+        with tempfile.TemporaryDirectory() as folder:
+            host = Path(folder)
+            sensor = Mock()
+            sensor.run.return_value = Mock(returncode=0, stdout=b"51\n", stderr=b"")
+            namespace = host / "51/ns/net"
+            namespace.parent.mkdir(parents=True)
+            namespace.touch()
+            peer = (123, 5, 6, 220, 230, namespace.stat().st_ino)
+            sample = Mock(return_value=(peer, (), (123,)))
+            witness = Mock(return_value="P1a")
+            watch = {"game_state": Mock(return_value="closed"), "sample": sample, "P": {"permit": witness}}
+            script = host / "shadow.py"
+            script.write_text(shadow_peer.PEER)
+            idle = Mock()
+            api = runpy.run_path(
+                str(script),
+                init_globals={
+                    "HOST": host,
+                    "os": os,
+                    "re": re,
+                    "Path": lambda _: host,
+                    "require": require,
+                    "subprocess": sensor,
+                    "grid_idle": idle,
+                },
+            )
+            read = api["shadow_sample"]
+            self.assertEqual(read(watch), (peer, "P1a", b"51\n"))
+            witness.assert_called_once_with(host, "1")
+            for bad in (
+                (peer, (4,), (123,)),
+                (peer, (), (124,)),
+                (peer, (), (123, 124)),
+                (None, (), (123,)),
+                ((*peer[:-1], 0), (), (123,)),
+            ):
+                sample.return_value = bad
+                self.assertRaises(ValueError, read, watch)
+            sample.return_value = None, (), ()
+            self.assertIsNone(read(watch))
+            idle.assert_called_once_with()
+            watch["game_state"].return_value = "draining"
+            self.assertRaises(ValueError, read, watch)
 
     def test_full_private_spec_admitted_and_removed(self):
         raw = Path("engine/specs/client_graphics.spec").read_bytes()
