@@ -52,6 +52,15 @@ constexpr std::array<unsigned char, 16> kToneMapMd5 = {
 constexpr std::array<unsigned char, 16> kTempChromaMd5 = {
     0x31U, 0x9BU, 0x4AU, 0x49U, 0x4EU, 0x2AU, 0xFBU, 0x8CU, 0xFFU, 0x88U, 0x05U, 0xADU, 0x88U, 0x65U, 0xE4U, 0xC6U,
 };
+// Synthetic 16-byte test digests for optional Drop 2 SSAO & ShadowMask override verification.
+constexpr std::array<unsigned char, 16> kTestSsaoMd5 = {
+    0x11U, 0x22U, 0x33U, 0x44U, 0x55U, 0x66U, 0x77U, 0x88U, 0x99U, 0xAAU, 0xBBU, 0xCCU, 0xDDU, 0xEEU, 0xFFU, 0x10U,
+};
+constexpr std::array<unsigned char, 16> kTestShadowMaskMd5 = {
+    0x21U, 0x32U, 0x43U, 0x54U, 0x65U, 0x76U, 0x87U, 0x98U, 0xA9U, 0xBAU, 0xCBU, 0xDCU, 0xEDU, 0xFEU, 0x0FU, 0x20U,
+};
+constexpr const char* kTestSsaoMd5Hex = "112233445566778899aabbccddeeff10";
+constexpr const char* kTestShadowMaskMd5Hex = "2132435465768798a9bacbdcedfe0f20";
 
 struct FakeD3d12Env {
     alignas(64) std::array<unsigned char, kFakeImageSize> image{};
@@ -62,12 +71,16 @@ struct FakeD3d12Env {
     alignas(64) std::array<unsigned char, 0x200> rt_normal{};
     alignas(64) std::array<unsigned char, 0x40> stock_tm_dxbc{};
     alignas(64) std::array<unsigned char, 0x40> stock_tcl_dxbc{};
+    alignas(64) std::array<unsigned char, 0x40> stock_ssao_dxbc{};
+    alignas(64) std::array<unsigned char, 0x40> stock_shadow_dxbc{};
     std::array<std::uint64_t, 6> timestamps{1000ULL, 3500ULL, 2000ULL, 4500ULL, 3000ULL, 5500ULL};
     std::array<SamplerDesc, tgwv2::gfx::kEngineSamplerCount> live_samplers{};
     std::array<void*, 7> detours{};
     GraphicsBridgeAtomicBlock bridge{};
     const char* spec_trial_vk = "0x0";
     const char* spec_trial_cycle_ms = "0";
+    const char* spec_ssao_md5 = nullptr;
+    const char* spec_shadow_mask_md5 = nullptr;
     std::string logs;
     HRESULT removed_reason = S_OK;
     std::uint32_t latch_clears = 0U;
@@ -282,8 +295,21 @@ void clear_fake_latch() {
 bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD out_cap, DWORD* out_len) {
     const auto& env = fake_env();
     const std::string_view want(key);
-    if (want == "trial_toggle_vk" || want == "trial_cycle_ms") {
-        const char* dyn = want == "trial_toggle_vk" ? env.spec_trial_vk : env.spec_trial_cycle_ms;
+    if (want == "trial_toggle_vk" || want == "trial_cycle_ms" || want == "ssao_ps_md5" ||
+        want == "shadow_mask_ps_md5") {
+        const char* dyn = nullptr;
+        if (want == "trial_toggle_vk") {
+            dyn = env.spec_trial_vk;
+        } else if (want == "trial_cycle_ms") {
+            dyn = env.spec_trial_cycle_ms;
+        } else if (want == "ssao_ps_md5") {
+            dyn = env.spec_ssao_md5;
+        } else {
+            dyn = env.spec_shadow_mask_md5;
+        }
+        if (dyn == nullptr) {
+            return false;
+        }
         const std::size_t n = std::strlen(dyn);
         if (n + 1U > out_cap) {
             return false;
@@ -503,9 +529,27 @@ void init_fake_image_and_state() {
     std::memcpy(env.stock_tm_dxbc.data() + 4U, kToneMapMd5.data(), kToneMapMd5.size());
     std::memcpy(env.stock_tcl_dxbc.data(), "DXBC", 4U);
     std::memcpy(env.stock_tcl_dxbc.data() + 4U, kTempChromaMd5.data(), kTempChromaMd5.size());
+    std::memcpy(env.stock_ssao_dxbc.data(), "DXBC", 4U);
+    std::memcpy(env.stock_ssao_dxbc.data() + 4U, kTestSsaoMd5.data(), kTestSsaoMd5.size());
+    std::memcpy(env.stock_shadow_dxbc.data(), "DXBC", 4U);
+    std::memcpy(env.stock_shadow_dxbc.data() + 4U, kTestShadowMaskMd5.data(), kTestShadowMaskMd5.size());
 }
 
-void run_one_frame(bool do_postfx) {
+void apply_stock_ps(const std::array<unsigned char, 0x40>& stock_blob) {
+    auto& env = fake_env();
+    auto* const apply_pso = reinterpret_cast<void(__fastcall*)(void*)>(env.detours[5]);
+    const ShaderBytecode ps{.bytecode = stock_blob.data(), .length = stock_blob.size()};
+    std::memcpy(env.dx12_ctx.data() + kOffPsoPs, &ps, sizeof(ps));
+    env.dx12_ctx[kOffPsoDirty] = 0U;
+    apply_pso(env.dx12_ctx.data());
+}
+
+struct FrameRunOpts {
+    bool do_postfx = true;
+    bool do_drop2 = false;
+};
+
+void run_one_frame_opts(const FrameRunOpts& opts) {
     auto& env = fake_env();
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[2])(nullptr);
     auto* const upload_cb =
@@ -514,20 +558,20 @@ void run_one_frame(bool do_postfx) {
     // Also exercise non-perframe CB pass-through alongside real 0x390 per-frame upload.
     upload_cb(env.dx12_ctx.data(), env.perdraw_cb.data(), 0x2C0U, &gpu_va);
     upload_cb(env.dx12_ctx.data(), env.perframe_cb.data(), tgwv2::gfx::kPerFrameCbSize, &gpu_va);
-    if (do_postfx) {
-        auto* const apply_pso = reinterpret_cast<void(__fastcall*)(void*)>(env.detours[5]);
-        const ShaderBytecode tm_ps{.bytecode = env.stock_tm_dxbc.data(), .length = env.stock_tm_dxbc.size()};
-        std::memcpy(env.dx12_ctx.data() + kOffPsoPs, &tm_ps, sizeof(tm_ps));
-        env.dx12_ctx[kOffPsoDirty] = 0U;
-        apply_pso(env.dx12_ctx.data());
-
-        const ShaderBytecode tcl_ps{.bytecode = env.stock_tcl_dxbc.data(), .length = env.stock_tcl_dxbc.size()};
-        std::memcpy(env.dx12_ctx.data() + kOffPsoPs, &tcl_ps, sizeof(tcl_ps));
-        env.dx12_ctx[kOffPsoDirty] = 0U;
-        apply_pso(env.dx12_ctx.data());
+    if (opts.do_drop2) {
+        apply_stock_ps(env.stock_ssao_dxbc);
+        apply_stock_ps(env.stock_shadow_dxbc);
+    }
+    if (opts.do_postfx) {
+        apply_stock_ps(env.stock_tm_dxbc);
+        apply_stock_ps(env.stock_tcl_dxbc);
     }
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[3])(nullptr);
     reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[6])(nullptr, 1U);
+}
+
+void run_one_frame(bool do_postfx) {
+    run_one_frame_opts({.do_postfx = do_postfx, .do_drop2 = false});
 }
 
 std::uint8_t invoke_h01_1280x720() {
@@ -802,7 +846,7 @@ bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
     static_cast<void>(FreeLibrary(mod));
     constexpr std::array<const char*, 12> kCycleNeedles = {
         "width=1280 height=720",
-        "shaders=4",
+        "shaders=6",
         "cycle_ms=1000",
         "event=gfx_toggle from=0 to=1 look=c",
         "reason=cycle",
@@ -823,6 +867,8 @@ void seed_bridge_for_boot(bool seed_neutral_c) {
     env.logs.clear();
     env.spec_trial_vk = "0x0";
     env.spec_trial_cycle_ms = "0";
+    env.spec_ssao_md5 = nullptr;
+    env.spec_shadow_mask_md5 = nullptr;
     const std::uint32_t want_neutral = seed_neutral_c ? 1U : 0U;
     env.bridge.neutral_tonemap.store(want_neutral);
     env.bridge.light_wb.store(want_neutral);
@@ -914,6 +960,95 @@ bool check_first_frame_seeded_look(const char* dll_path, const ClientHostApi& ho
     return verify_seeded_frame1_logs(env.logs, seed_neutral_c);
 }
 
+struct Drop2SwapCapture {
+    const void* ssao_ptr = nullptr;
+    const void* shadow_ptr = nullptr;
+    bool ssao_restored = false;
+    bool shadow_restored = false;
+    bool ssao_dirty = false;
+    bool shadow_dirty = false;
+};
+
+Drop2SwapCapture capture_drop2_swaps() {
+    const auto& env = fake_env();
+    Drop2SwapCapture cap{};
+    apply_stock_ps(env.stock_ssao_dxbc);
+    cap.ssao_ptr = env.last_applied_ps_ptr;
+    cap.ssao_dirty = env.last_applied_dirty;
+    ShaderBytecode restored{};
+    std::memcpy(&restored, env.dx12_ctx.data() + kOffPsoPs, sizeof(restored));
+    cap.ssao_restored = restored.bytecode == env.stock_ssao_dxbc.data();
+
+    apply_stock_ps(env.stock_shadow_dxbc);
+    cap.shadow_ptr = env.last_applied_ps_ptr;
+    cap.shadow_dirty = env.last_applied_dirty;
+    std::memcpy(&restored, env.dx12_ctx.data() + kOffPsoPs, sizeof(restored));
+    cap.shadow_restored = restored.bytecode == env.stock_shadow_dxbc.data();
+    return cap;
+}
+
+bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi& host) {
+    seed_bridge_for_boot(true);
+    auto& env = fake_env();
+    HMODULE mod = LoadLibraryA(dll_path);
+    if (mod == nullptr) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: reload DLL for Drop 2 check failed\n"));
+        return false;
+    }
+    auto* const arm_fn =
+        reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
+    HookErr err = HookErr::kNone;
+    env.spec_ssao_md5 = "bad_digest";
+    const bool bad_rejected = arm_fn != nullptr && arm_fn(&host, &err) == 0UL;
+    env.spec_ssao_md5 = kTestSsaoMd5Hex;
+    env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
+    const bool armed_ok = bad_rejected && arm_fn(&host, &err) == 7UL && err == HookErr::kNone &&
+                          invoke_h01_1280x720() == 1U;
+    if (!armed_ok) {
+        static_cast<void>(FreeLibrary(mod));
+        static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 optional spec arm/reject check failed\n"));
+        return false;
+    }
+    // Mode C: all 4 slots active.
+    run_one_frame_opts({.do_postfx = true, .do_drop2 = true});
+    const Drop2SwapCapture cap_c = capture_drop2_swaps();
+    // Mode B: both Drop 2 shaders stay active identically alongside Warm look.
+    env.bridge.neutral_tonemap.store(0U);
+    env.bridge.light_wb.store(0U);
+    run_one_frame_opts({.do_postfx = true, .do_drop2 = true});
+    const Drop2SwapCapture cap_b = capture_drop2_swaps();
+    // OFF: transition master off (PostFX restores first), then verify Drop 2 slots restore stock with dirty=1.
+    env.bridge.master_enabled.store(0U);
+    run_one_frame_opts({.do_postfx = true, .do_drop2 = false});
+    const Drop2SwapCapture cap_off = capture_drop2_swaps();
+    static_cast<void>(FreeLibrary(mod));
+    env.spec_ssao_md5 = nullptr;
+    env.spec_shadow_mask_md5 = nullptr;
+
+    const bool active_ok = cap_c.ssao_ptr != nullptr && cap_c.ssao_ptr != env.stock_ssao_dxbc.data() &&
+                           cap_c.shadow_ptr != nullptr && cap_c.shadow_ptr != env.stock_shadow_dxbc.data() &&
+                           cap_c.ssao_ptr != cap_c.shadow_ptr && cap_c.ssao_restored && cap_c.shadow_restored &&
+                           cap_c.ssao_dirty && cap_c.shadow_dirty && cap_b.ssao_ptr == cap_c.ssao_ptr &&
+                           cap_b.shadow_ptr == cap_c.shadow_ptr;
+    const bool off_ok = cap_off.ssao_ptr == env.stock_ssao_dxbc.data() &&
+                        cap_off.shadow_ptr == env.stock_shadow_dxbc.data() && cap_off.ssao_dirty &&
+                        cap_off.shadow_dirty;
+    constexpr std::array<const char*, 6> kDrop2Needles = {
+        "shaders=6",
+        "event=gfx_present_state state=1 look=c",
+        "pso_swaps=4 wb_applied=1 wb_uploads=1 af_16x=1",
+        "ssao_swaps=1 shadow_swaps=1",
+        "event=gfx_present_state state=2 look=b",
+        "ssao_swaps=0 shadow_swaps=0",
+    };
+    if (!active_ok || !off_ok || !logs_contain_all(env.logs, kDrop2Needles)) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 SSAO/ShadowMask swap check (active=%d off=%d)\n",
+                                       static_cast<int>(active_ok), static_cast<int>(off_ok)));
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
@@ -969,7 +1104,7 @@ int main(int argc, const char* const* argv) {
     constexpr std::array<const char*, 10> kBaseNeedles = {
         "event=gfx_dx12_init",
         "width=1280 height=720",
-        "shaders=4",
+        "shaders=6",
         "event=gfx_rt_formats",
         "event=gfx_latch_cleared",
         "event=gfx_toggle from=0 to=1 look=c",
@@ -981,7 +1116,8 @@ int main(int argc, const char* const* argv) {
     const bool base_ok = logs_contain_all(env.logs, kBaseNeedles);
     static_cast<void>(FreeLibrary(mod));
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
-        !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true)) {
+        !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
+        !check_drop2_ssao_and_shadow_slots(argv[1], host)) {
         return 1;
     }
     static_cast<void>(

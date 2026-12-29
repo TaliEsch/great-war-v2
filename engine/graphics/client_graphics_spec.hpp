@@ -75,6 +75,10 @@ struct ClientGraphicsSpec {
     std::array<unsigned long, static_cast<std::size_t>(OffId::kCount)> offs{};
     std::array<unsigned char, kDxbcDigestBytes> tonemap_ps_md5{};
     std::array<unsigned char, kDxbcDigestBytes> tempchromaluma_ps_md5{};
+    bool has_ssao_md5 = false;
+    bool has_shadow_mask_md5 = false;
+    std::array<unsigned char, kDxbcDigestBytes> ssao_ps_md5{};
+    std::array<unsigned char, kDxbcDigestBytes> shadow_mask_ps_md5{};
 };
 
 constexpr const bridge_spec::HookSpec& hook(const ClientGraphicsSpec& s, HookId id) {
@@ -124,6 +128,26 @@ inline bool read_digest16(const ClientHostApi& host, const char* key,
     for (std::size_t i = 0; i < kDxbcDigestBytes; ++i) {
         out[i] = tmp[i];
     }
+    return true;
+}
+
+inline bool read_optional_digest16(const ClientHostApi& host, const char* key,
+                                   std::array<unsigned char, kDxbcDigestBytes>& out, bool& has_out) {
+    has_out = false;
+    std::array<char, 160> storage{};
+    std::string_view sv{};
+    if (!fetch_gfx_key(host, key, storage, sv)) {
+        return true;
+    }
+    std::array<unsigned char, spec::kMaxPrologueBytes> tmp{};
+    unsigned long len = 0UL;
+    if (!spec::detail::parse_hex_bytes(sv, tmp, len) || len != kDxbcDigestBytes) {
+        return false;
+    }
+    for (std::size_t i = 0; i < kDxbcDigestBytes; ++i) {
+        out[i] = tmp[i];
+    }
+    has_out = true;
     return true;
 }
 
@@ -225,7 +249,9 @@ inline bool load_globals_and_offs(const ClientHostApi& host, ClientGraphicsSpec&
         }
     }
     return read_digest16(host, "tonemap_ps_md5", out.tonemap_ps_md5) &&
-           read_digest16(host, "tempchromaluma_ps_md5", out.tempchromaluma_ps_md5);
+           read_digest16(host, "tempchromaluma_ps_md5", out.tempchromaluma_ps_md5) &&
+           read_optional_digest16(host, "ssao_ps_md5", out.ssao_ps_md5, out.has_ssao_md5) &&
+           read_optional_digest16(host, "shadow_mask_ps_md5", out.shadow_mask_ps_md5, out.has_shadow_mask_md5);
 }
 
 } // namespace detail

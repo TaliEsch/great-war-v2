@@ -1,0 +1,203 @@
+// Clean-room authored HLSL (ps_5_0) Ground-Truth Horizon-Integrated Ambient Occlusion
+// (GTAO) replacement for the DX12 LPP SSAO pass (SSAO_LOD_0).
+// Matches exact stock root signature slots (t0, t5, t6, s3, s10, b0, b1, b4) and
+// input/output semantics (SV_POSITION, TEXCOORD0 uv, TEXCOORD1 view_ray -> SV_TARGET0).
+// Uses view-space linear depth + R8G8B8A8_UNORM view-space normals, multi-direction
+// interleaved-gradient-rotated horizon integration with thickness attenuation (no dark
+// foreground halos), exact Fog-of-War alpha masking, and pairs with the engine's
+// downstream 3x3 Gaussian blur pass.
+
+cbuffer PerFrameCB : register(b0) {
+    float4 g_pf_pad0[34];
+    float4 g_fow_tex_u;
+    float4 g_fow_tex_v;
+    float4 g_pf_pad36[16];
+    float4 g_near_far;
+};
+
+cbuffer SsaoGlobals : register(b1) {
+    float g_dummy;
+    float g_ao_radius;
+    float g_ao_intensity;
+    float g_ao_max_occlusion;
+};
+
+cbuffer PerDrawCB : register(b4) {
+    float4 g_pd_pad0[28];
+    float4 g_view_inv0;
+    float4 g_view_inv1;
+    float4 g_view_inv2;
+    float4 g_view_inv3;
+};
+
+Texture2D<float4> g_fow_tex : register(t0);
+Texture2D<float4> g_normal_tex : register(t5);
+Texture2D<float4> g_depth_tex : register(t6);
+
+SamplerState g_point_clamp : register(s3);
+SamplerState g_linear_clamp : register(s10);
+
+struct PsInput {
+    float4 position : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float3 view_ray : TEXCOORD1;
+};
+
+static const float kPi = 3.14159265f;
+static const float kHalfPi = 1.57079633f;
+
+// Interleaved Gradient Noise (Jimenez 2014) in [0, 1) — pairs cleanly with the
+// engine's downstream 3x3 blur pass without temporal history buffers.
+float interleaved_gradient_noise(float2 pixel_pos) {
+    return frac(52.9829189f * frac(dot(pixel_pos, float2(0.06711056f, 0.00583715f))));
+}
+
+// Analytical cosine-weighted horizon visibility antiderivative:
+// g(h, n) = 0.25 * (-cos(2*h - n) + cos(n) + 2*h*sin(n)).
+// For h1 <= 0 <= h2 inside [max(n - pi/2, -pi/2), min(n + pi/2, +pi/2)],
+// g(h1, n) + g(h2, n) equals the exact visible hemisphere integral on the slice.
+float gtao_arc_integral(float h, float n_angle) {
+    return 0.25f * (-cos(2.0f * h - n_angle) + cos(n_angle) + 2.0f * h * sin(n_angle));
+}
+
+float eval_horizon_slice(float2 uv, float2 uv_dx, float2 uv_dy, float3 pos_v, float3 ray_v, float3 ray_dx,
+                         float3 ray_dy, float3 view_dir, float3 n_v, float phi, float radius_px, float radius_w,
+                         float step_jitter) {
+    float2 dir_px = float2(cos(phi), sin(phi));
+    float3 slice_dir_v = dir_px.x * ray_dx + dir_px.y * ray_dy;
+    float3 ortho_raw = slice_dir_v - dot(slice_dir_v, view_dir) * view_dir;
+    float ortho_len2 = dot(ortho_raw, ortho_raw);
+    if (ortho_len2 < 1e-10f) {
+        return 1.0f;
+    }
+    float3 ortho_t = ortho_raw * rsqrt(ortho_len2);
+    float3 plane_axis = normalize(cross(ortho_t, view_dir));
+
+    float3 proj_n = n_v - plane_axis * dot(n_v, plane_axis);
+    float proj_n_len2 = dot(proj_n, proj_n);
+    if (proj_n_len2 < 1e-6f) {
+        return 1.0f;
+    }
+    float3 proj_n_unit = proj_n * rsqrt(proj_n_len2);
+    float cos_n = clamp(dot(proj_n_unit, view_dir), -1.0f, 1.0f);
+    float sin_n = clamp(dot(proj_n_unit, ortho_t), -1.0f, 1.0f);
+    float n_angle = clamp(atan2(sin_n, max(cos_n, 1e-4f)), -kHalfPi + 0.01f, kHalfPi - 0.01f);
+
+    float h1_max = max(n_angle - kHalfPi, -kHalfPi);
+    float h2_max = min(n_angle + kHalfPi, kHalfPi);
+    float cos_h1_init = cos(h1_max);
+    float cos_h2_init = cos(h2_max);
+    float cos_h1 = cos_h1_init;
+    float cos_h2 = cos_h2_init;
+
+    float falloff_scale = 1.0f / max(radius_w * 0.65f, 1e-4f);
+
+    [unroll]
+    for (int s = 0; s < 4; ++s) {
+        float frac_step = (float(s) + 0.25f + 0.5f * step_jitter) * 0.25f;
+        float r_px = max(1.25f, frac_step * frac_step * radius_px);
+        float2 off_px = dir_px * r_px;
+
+        // Positive slice direction (+T)
+        float2 uv_pos = uv + off_px.x * uv_dx + off_px.y * uv_dy;
+        if (uv_pos.x > 0.001f && uv_pos.x < 0.999f && uv_pos.y > 0.001f && uv_pos.y < 0.999f) {
+            float d_pos = g_depth_tex.SampleLevel(g_point_clamp, uv_pos, 0.0f).x;
+            if (d_pos > 1e-5f && d_pos < 0.9999f) {
+                float3 p_pos = (ray_v + off_px.x * ray_dx + off_px.y * ray_dy) * d_pos;
+                float3 delta = p_pos - pos_v;
+                float dist2 = dot(delta, delta);
+                if (dist2 > 1e-6f) {
+                    float inv_dist = rsqrt(dist2);
+                    float dist = dist2 * inv_dist;
+                    float horiz_c = dot(delta, view_dir) * inv_dist - 0.02f;
+                    float falloff = saturate((radius_w - dist) * falloff_scale);
+                    cos_h2 = max(cos_h2, lerp(cos_h2_init, horiz_c, falloff));
+                }
+            }
+        }
+
+        // Negative slice direction (-T)
+        float2 uv_neg = uv - off_px.x * uv_dx - off_px.y * uv_dy;
+        if (uv_neg.x > 0.001f && uv_neg.x < 0.999f && uv_neg.y > 0.001f && uv_neg.y < 0.999f) {
+            float d_neg = g_depth_tex.SampleLevel(g_point_clamp, uv_neg, 0.0f).x;
+            if (d_neg > 1e-5f && d_neg < 0.9999f) {
+                float3 p_neg = (ray_v - off_px.x * ray_dx - off_px.y * ray_dy) * d_neg;
+                float3 delta = p_neg - pos_v;
+                float dist2 = dot(delta, delta);
+                if (dist2 > 1e-6f) {
+                    float inv_dist = rsqrt(dist2);
+                    float dist = dist2 * inv_dist;
+                    float horiz_c = dot(delta, view_dir) * inv_dist - 0.02f;
+                    float falloff = saturate((radius_w - dist) * falloff_scale);
+                    cos_h1 = max(cos_h1, lerp(cos_h1_init, horiz_c, falloff));
+                }
+            }
+        }
+    }
+
+    float h1 = clamp(-acos(clamp(cos_h1, -1.0f, 1.0f)), h1_max, 0.0f);
+    float h2 = clamp(acos(clamp(cos_h2, -1.0f, 1.0f)), 0.0f, h2_max);
+    float unoccluded = gtao_arc_integral(h1_max, n_angle) + gtao_arc_integral(h2_max, n_angle);
+    float visible = gtao_arc_integral(h1, n_angle) + gtao_arc_integral(h2, n_angle);
+    return saturate(visible / max(unoccluded, 1e-4f));
+}
+
+float4 ps_main(PsInput input) : SV_TARGET0 {
+    // Compute screen-space derivatives unconditionally before any dynamic early-out.
+    float2 uv_dx = ddx(input.uv);
+    float2 uv_dy = ddy(input.uv);
+    float3 ray_dx = ddx(input.view_ray);
+    float3 ray_dy = ddy(input.view_ray);
+
+    float d0 = g_depth_tex.SampleLevel(g_point_clamp, input.uv, 0.0f).x;
+    if (d0 <= 1e-5f || d0 >= 0.9999f) {
+        return float4(1.0f, 1.0f, 1.0f, 0.0f);
+    }
+
+    float3 pos_v = input.view_ray * d0;
+    float4 p4 = float4(pos_v, 1.0f);
+    float4 pos_w = float4(dot(p4, g_view_inv0), dot(p4, g_view_inv1), dot(p4, g_view_inv2), dot(p4, g_view_inv3));
+    float2 fow_uv = float2(dot(g_fow_tex_u, pos_w), dot(g_fow_tex_v, pos_w));
+    float fow_alpha = saturate(g_fow_tex.SampleLevel(g_linear_clamp, fow_uv, 0.0f).a);
+    if (fow_alpha <= 1e-3f) {
+        return float4(1.0f, 1.0f, 1.0f, 0.0f);
+    }
+
+    float3 raw_n = g_normal_tex.SampleLevel(g_point_clamp, input.uv, 0.0f).xyz * 2.0f - 1.0f;
+    float n_len2 = dot(raw_n, raw_n);
+    if (n_len2 < 1e-4f) {
+        return float4(1.0f, 1.0f, 1.0f, 0.0f);
+    }
+    float3 n_v = raw_n * rsqrt(n_len2);
+    float3 view_dir = normalize(-pos_v);
+
+    // Respect map AORadius while bounding screen radius to preserve texture-cache locality
+    // and consistent detail across zoomed-out play camera and close-up views.
+    float far_z = max(g_near_far.y, 1.0f);
+    float world_per_px = max(length(ray_dx) * d0, far_z * 1e-6f);
+    float radius_w = clamp(g_ao_radius, 0.75f, 24.0f);
+    float radius_px = clamp(radius_w / world_per_px, 4.0f, 36.0f);
+    float effective_radius_w = max(radius_px * world_per_px, 0.25f);
+
+    float noise_rot = interleaved_gradient_noise(input.position.xy);
+    float noise_step = interleaved_gradient_noise(input.position.xy + float2(17.0f, 31.0f));
+    float base_phi = noise_rot * (kPi / 3.0f);
+
+    float vis_sum = 0.0f;
+    [unroll]
+    for (int slice = 0; slice < 3; ++slice) {
+        float phi = base_phi + float(slice) * (kPi / 3.0f);
+        vis_sum += eval_horizon_slice(input.uv, uv_dx, uv_dy, pos_v, input.view_ray, ray_dx, ray_dy, view_dir, n_v, phi,
+                                      radius_px, effective_radius_w, noise_step);
+    }
+
+    float visibility = saturate(vis_sum * (1.0f / 3.0f));
+    float occ = 1.0f - visibility;
+    float intensity = clamp(g_ao_intensity, 0.35f, 2.0f);
+    float max_occ = clamp(g_ao_max_occlusion, 0.15f, 0.78f);
+    float ao = saturate(1.0f - min(occ * intensity, max_occ));
+
+    // Exact Fog-of-War masking matching stock SSAO_LOD_0 output contract.
+    float ao_masked = lerp(1.0f, ao, fow_alpha);
+    return float4(ao_masked, ao_masked, ao_masked, 0.0f);
+}

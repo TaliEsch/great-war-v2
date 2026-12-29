@@ -17,7 +17,9 @@ enum class OverrideSlot : std::uint8_t {
     kNone = 0,
     kToneMapHdr = 1,
     kTempChromaLuma = 2,
-    kCount = 3,
+    kSsao = 3,
+    kShadowMask = 4,
+    kCount = 5,
 };
 
 struct PsoOffsets {

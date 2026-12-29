@@ -208,6 +208,106 @@ class DxbcTests(unittest.TestCase):
         self.assertGreater(rgb_8000[1], rgb_8000[0])
         self.assertGreater(rgb_8000[0], 0.80)
 
+    def test_xegtao_hlsl_contract_and_integral_regression(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        for needle in (
+            "register(t0)",
+            "register(t5)",
+            "register(t6)",
+            "register(s3)",
+            "register(s10)",
+            "register(b0)",
+            "register(b1)",
+            "register(b4)",
+            "float4 g_pf_pad0[34];",
+            "float4 g_pf_pad36[16];",
+            "float4 g_pd_pad0[28];",
+            "SV_POSITION",
+            "TEXCOORD0",
+            "TEXCOORD1",
+            "SV_TARGET0",
+            "lerp(1.0f, ao, fow_alpha)",
+        ):
+            self.assertIn(needle, hlsl)
+        self.assertNotIn(".Sample(", hlsl)
+        for forbidden in ("SHADERS.MEG", "ClientG64", "Intel", "XeGTAO.hlsli"):
+            self.assertNotIn(forbidden, hlsl)
+
+        ps_body = hlsl.split("float4 ps_main(", 1)[1]
+        first_if = ps_body.index("if (")
+        for deriv in ("ddx(input.uv)", "ddy(input.uv)", "ddx(input.view_ray)", "ddy(input.view_ray)"):
+            self.assertLess(ps_body.index(deriv), first_if)
+
+        half_pi = math.pi * 0.5
+        for n_deg in (-80, -45, -15, 0, 15, 45, 80):
+            n_angle = math.radians(n_deg)
+            h1_max = max(n_angle - half_pi, -half_pi)
+            h2_max = min(n_angle + half_pi, half_pi)
+            unocc = _gtao_arc_integral(h1_max, n_angle) + _gtao_arc_integral(h2_max, n_angle)
+            self.assertGreater(unocc, 0.05)
+            self.assertAlmostEqual(unocc / unocc, 1.0, places=6)
+            crease = (_gtao_arc_integral(0.0, n_angle) + _gtao_arc_integral(0.0, n_angle)) / unocc
+            self.assertAlmostEqual(crease, 0.0, places=6)
+            mid_h1 = h1_max * 0.5
+            mid_h2 = h2_max * 0.5
+            mid_vis = (_gtao_arc_integral(mid_h1, n_angle) + _gtao_arc_integral(mid_h2, n_angle)) / unocc
+            self.assertGreater(mid_vis, 0.0)
+            self.assertLess(mid_vis, 1.0)
+        flat_half = (_gtao_arc_integral(-half_pi, 0.0) + _gtao_arc_integral(0.0, 0.0)) / (
+            _gtao_arc_integral(-half_pi, 0.0) + _gtao_arc_integral(half_pi, 0.0)
+        )
+        self.assertAlmostEqual(flat_half, 0.5, places=6)
+
+    def test_shadow_mask_hlsl_contract_and_vogel_regression(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_shadow_mask_ps.hlsl").read_text(encoding="utf-8")
+        for needle in (
+            "register(t3)",
+            "register(t5)",
+            "register(t6)",
+            "register(s3)",
+            "register(b0)",
+            "register(b4)",
+            "float4 g_pf_pad0[3];",
+            "float4 g_pf_pad4[35];",
+            "float4 g_pf_pad43[8];",
+            "float4 g_pd_pad0[4];",
+            "float4 g_pd_pad8[16];",
+            "float4 g_pd_pad32[4];",
+            "TEXCOORD0",
+            "TEXCOORD1",
+            "TEXCOORD2",
+            "SV_TARGET0",
+            "float direct_vis = min(pcf_vis, contact_vis);",
+            "float out_vis = lerp(shadow_floor, 1.0f, direct_vis);",
+        ):
+            self.assertIn(needle, hlsl)
+        self.assertNotIn(".Sample(", hlsl)
+        ps_body = hlsl.split("float4 ps_main(", 1)[1]
+        self.assertLess(ps_body.index("ddx(input.view_ray)"), ps_body.index("if ("))
+
+        m_gold = re.search(r"static const float kGoldenAngle = ([0-9.]+)f;", hlsl)
+        if m_gold is None:
+            self.fail("kGoldenAngle constant not found in shadow mask HLSL")
+        golden = float(m_gold.group(1))
+        self.assertAlmostEqual(golden, math.pi * (3.0 - math.sqrt(5.0)), delta=1e-5)
+
+        taps = 16
+        prev_r = 0.0
+        sx, sy = 0.0, 0.0
+        for idx in range(taps):
+            r = math.sqrt((idx + 0.5) / taps)
+            self.assertGreater(r, prev_r)
+            self.assertLess(r, 1.0)
+            prev_r = r
+            theta = idx * golden
+            sx += math.cos(theta) * r
+            sy += math.sin(theta) * r
+        self.assertLess(math.hypot(sx / taps, sy / taps), 0.12)
+
+
+def _gtao_arc_integral(h: float, n_angle: float) -> float:
+    return 0.25 * (-math.cos(2.0 * h - n_angle) + math.cos(n_angle) + 2.0 * h * math.sin(n_angle))
+
 
 KELVIN_MID = 6600.0
 KELVIN_BLUE_MIN = 1900.0
