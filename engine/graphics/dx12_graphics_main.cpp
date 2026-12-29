@@ -742,6 +742,22 @@ void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint
     st.frame_wb_uploads += 1U;
 }
 
+void finish_pso_swap(GraphicsState& st, unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) {
+    if (guard.swapped) {
+        PsoOverrideTable::end_apply_pso(ctx_bytes, off_ps, guard);
+        st.frame_pso_swaps += 1U;
+        if (guard.slot == OverrideSlot::kSsao) {
+            st.frame_ssao_swaps += 1U;
+        } else if (guard.slot == OverrideSlot::kShadowMask) {
+            st.frame_shadow_swaps += 1U;
+        }
+        return;
+    }
+    if (guard.restored) {
+        st.frame_pso_restores += 1U;
+    }
+}
+
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
@@ -765,17 +781,7 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
     if (orig != nullptr) {
         orig(ctx);
     }
-    if (guard.swapped) {
-        PsoOverrideTable::end_apply_pso(ctx_bytes, pso_offs.off_ps, guard);
-        st.frame_pso_swaps += 1U;
-        if (guard.slot == OverrideSlot::kSsao) {
-            st.frame_ssao_swaps += 1U;
-        } else if (guard.slot == OverrideSlot::kShadowMask) {
-            st.frame_shadow_swaps += 1U;
-        }
-    } else if (guard.restored) {
-        st.frame_pso_restores += 1U;
-    }
+    finish_pso_swap(st, ctx_bytes, pso_offs.off_ps, guard);
 }
 
 void __fastcall detour_h03b_end_frame(void* self) {

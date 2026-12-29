@@ -292,31 +292,47 @@ void clear_fake_latch() {
     fake_env().latch_clears += 1U;
 }
 
+bool copy_fake_spec_val(const char* val, DWORD out_cap, char* out, DWORD* out_len) {
+    if (val == nullptr) {
+        return false;
+    }
+    const std::size_t n = std::strlen(val);
+    if (n + 1U > out_cap) {
+        return false;
+    }
+    std::memcpy(out, val, n + 1U);
+    *out_len = static_cast<DWORD>(n);
+    return true;
+}
+
+bool find_dynamic_spec_key(const FakeD3d12Env& env, std::string_view want, const char*& out_val) {
+    struct DynKv {
+        std::string_view k;
+        const char* v;
+    };
+    const std::array<DynKv, 4> dyn_table = {
+        {
+            {.k = "trial_toggle_vk", .v = env.spec_trial_vk},
+            {.k = "trial_cycle_ms", .v = env.spec_trial_cycle_ms},
+            {.k = "ssao_ps_md5", .v = env.spec_ssao_md5},
+            {.k = "shadow_mask_ps_md5", .v = env.spec_shadow_mask_md5},
+        },
+    };
+    for (const auto& entry : dyn_table) {
+        if (want == entry.k) {
+            out_val = entry.v;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD out_cap, DWORD* out_len) {
     const auto& env = fake_env();
     const std::string_view want(key);
-    if (want == "trial_toggle_vk" || want == "trial_cycle_ms" || want == "ssao_ps_md5" ||
-        want == "shadow_mask_ps_md5") {
-        const char* dyn = nullptr;
-        if (want == "trial_toggle_vk") {
-            dyn = env.spec_trial_vk;
-        } else if (want == "trial_cycle_ms") {
-            dyn = env.spec_trial_cycle_ms;
-        } else if (want == "ssao_ps_md5") {
-            dyn = env.spec_ssao_md5;
-        } else {
-            dyn = env.spec_shadow_mask_md5;
-        }
-        if (dyn == nullptr) {
-            return false;
-        }
-        const std::size_t n = std::strlen(dyn);
-        if (n + 1U > out_cap) {
-            return false;
-        }
-        std::memcpy(out, dyn, n + 1U);
-        *out_len = static_cast<DWORD>(n);
-        return true;
+    const char* dyn = nullptr;
+    if (find_dynamic_spec_key(env, want, dyn)) {
+        return copy_fake_spec_val(dyn, out_cap, out, out_len);
     }
     struct Kv {
         const char* k;
@@ -380,13 +396,7 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
     };
     for (const auto& kv : kTable) {
         if (want == kv.k) {
-            const std::size_t n = std::strlen(kv.v);
-            if (n + 1U > out_cap) {
-                return false;
-            }
-            std::memcpy(out, kv.v, n + 1U);
-            *out_len = static_cast<DWORD>(n);
-            return true;
+            return copy_fake_spec_val(kv.v, out_cap, out, out_len);
         }
     }
     return false;
