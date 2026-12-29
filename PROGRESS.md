@@ -63,8 +63,6 @@
 
 29 Dec · **[Rain over River and Fields](docs/tests/rain-showers.md#p248a--river-and-fields-29-december), P248a.** All three reviewers saw rain. Two saw a break before it returned. The third found too little evidence of a sustained lull. No sampled flash, no proof the override changed the weather. Private trial only.
 
-[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
-
 29 Dec · **[The defence of Signal](docs/tests/signal.md), P247b.** The defensive heading named Signal. Four trenches and eight French companies cost 32 local Supply. The Germans took both points. Châtillon lost a star. The carts brought 50 Supply in June, separately from the battle award. No star date appeared. Coordinator matched German rifle hits to French targets. No persistence verdict. P247a stopped before launch.
 
 28 Dec · **[Trench shock](docs/tests/trench-shock.md#p246a--ridgeline-28-december), P246a · private skirmish.** One British Raider company cost 20 Supply. The Coordinator and Flags matched 22 direct morale hits to the Bavarians at B. The return hits did no direct morale damage. Losses cost the Bavarians more morale than the Raiders did directly. No claim that the change caused the surrender.
@@ -105,6 +103,8 @@
 
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
+[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
+
 ## Roadmap · order, not deadlines
 
 [Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville Depth 1 (internal 2)](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The early limited AI trial ended without promotion. The later [campaign evidence](docs/tests/enemy-commander.md) earned credit for Enemy Commander alone. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Do not revisit those controls for a new AI grade.
@@ -125,6 +125,8 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- Copy 2 shutdown, 29 Dec review of `229fda3e` (low). The `second_watch.py` comment says immediate exit. In fact a watch failure requests closure and waits for drain. Correct the comment with the next reviewed guard change rather than change installed bytes for prose.
 
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.
