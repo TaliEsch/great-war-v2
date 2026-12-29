@@ -242,5 +242,76 @@ loader logs shows what the shadows looked like.
 
 Use the full destination for the picture. The run ID alone does not supply the directory.
 Under the [later ruling](../../OWNER-DECISIONS.md#active-rules), a confirmed harmless,
-unsent mistake can be corrected after rechecking the state. Never repeat uncertain input
-or clear a stop.
+unsent mistake can be corrected after rechecking the state. For a missed click, inspect the screen,
+correct the mistake and keep playing. Never clear a stop.
+
+## P254c (2026-12-29)
+
+**Setup only.** Two clicks landed in the gap above Destruction Level. The tester
+corrected the aim: pictures 18, 20 and 21 show Early, Mid and Late War. The right
+triangle sits level with **War**, between Faction and Season. The lead stopped the
+visit under the rule then in force. The tester had read only as far as an older
+board entry and continued to Next. The guard refused picture 23. Keep the 22
+originals as setup evidence, not a shadow comparison.
+
+The client closed with no processes left. Both copies returned to stock. The shared
+settings file matched the backup. In the separate display comparison only
+`Launcher/LauncherThread` differed (357 of 358 matched). Tali [changed the
+rule](../../OWNER-DECISIONS.md#active-rules): correct misses on the current screen
+and carry on. If interrupted, relaunch promptly with the same tester and setup,
+not a new build. P254d used the same eleven files and a fresh run ID.
+
+## P254d (2026-12-29)
+
+**Partial Drop 2: ambient occlusion active, zero shadow credit.** Private Copy 2 skirmish
+on `RIVER AND FIELDS` (Allies, Late War, Summer, `20:00`, Soldier, British Infantry vs
+untouched Central Powers Siege/Air; `Battle Conditions` blank on setup; dry sunlit
+deployment before Begin; all eight mod rows Not Loaded). DirectX 12, GTX 1660 SUPER,
+1280×720 full screen, six `Ultra High` settings, FSR 1.0 off. Private build `05f52534`,
+pin `4a9c0e97`, 60-second timed cycle (`OFF → C → B → OFF`), zero pointer, key, or camera
+changes during capture.
+
+**Stationary series & lifecycle.** The client armed cleanly (`hooks=7`, `shaders=6`,
+`normal_rt_fmt=28`, `hdr_rt_fmt=10`, 3-frame battle latch cleared) with 556 `.PGSO12`
+loads, zero `.PGSO` fallback, zero graphics faults or device loss, and 30 contiguous
+non-stalled 60-second phases (`F → F+1` toggle-to-present receipts). Tester2 captured 28
+native 1280×720 originals (`30_deploy_00.png` through `30_deploy_27.png` over 7 minutes),
+giving at least two deep interior originals per consecutive phase (`18` `OFF`, `19` `C`,
+`20` `B`, `21` `OFF`, with boundary frames excluded), then exited normally (`CLOSED 0`).
+Guarded withdrawal returned both copies to `STOCK` with no active mods and unchanged
+shared settings; the separate display comparison returned 1 (`356/358` matched; only
+`Launcher/GameThread` and `Launcher/LauncherThread` differed, preserved).
+
+**Observed draw counters (separate from suspected render path).** Across 460 performance
+samples and 31 present samples, per-frame `(pso_swaps, wb_applied, af_16x, ssao_swaps,
+shadow_swaps)` tuples were `(0, 0, 0, 0, 0)` in `OFF`, `(3, 1, 1, 1, 0)` in `C`, and
+`(3, 0, 1, 1, 0)` in `B`. On all five battle `B → OFF` transitions, `pso_restores=3`
+matched the three active swapped slots (0 on all steady samples), partial against the
+four-slot target because the shadow slot never swapped.
+
+**Independent reading (Coordinator & Gemini).**
+- *Active ambient occlusion vs visual isolation:* Drop 2 ambient occlusion (`SSAO_LOD_0`,
+  `ssao_swaps=1`) ran live in both `C` and `B`. Matched untouched originals (`30_deploy_07`
+  `OFF` → `11` `C` → `15` `B` → `18`/`19` `OFF`) show modest, tight crevice darkening at
+  trench creases, HQ dugout/parapet, farmhouse wall/sandbags, and barn footings with zero
+  broad halo, foreground bleed, or crushed detail; static opaque HUD stayed identical
+  (`MAD = 0.0000`; translucent card and animated minimap varied normally), and `OFF2`
+  reversed cleanly to `OFF1` within normal cloud/foliage motion. Because the timed cycle
+  toggles colour, 16× filtering, and AO together, AO is proven active by draw counters and
+  observed alongside Drop 1, **not** visually isolated on its own.
+- *Missing shadow slot (no PCF or contact-shadow credit):* `shadow_swaps=0` in every
+  sample, and fixed sun-cast roof/wall shadow edges kept unchanged stair-stepping across
+  `OFF`, `C`, `B`, and `OFF`. Startup searches/preloads of `SCENE_SHADOW_MASK_LOD_0`,
+  `LPP_SCENE_SHADOW_MASKING_LOD_0`, and `LIGHT_BUFFER_DIRECTIONAL_LIGHT_LOD_0/1` show
+  shader availability only, not battle draw binding. Determining which shader actually
+  evaluates sun shadows on DX12 Ultra High LPP frames (with the directional-light pass as
+  the leading offline hypothesis) is deferred to offline binary inspection before any
+  follow-up shadow mask is built.
+
+**Owner verdict (2026-12-29 20:40 UTC).** After viewing the `P254d` `OFF`/`C`/`B`/`OFF`
+originals, Tali chose **Neutral daylight (`C`) as the new default** and **Warm (`B`) as
+optional**, superseding the 28 December ruling while preserving explicit saved choices.
+
+**Limits.** Dry sunlit summer view only; zero PCF or contact-shadow credit; AO not
+visually isolated from colour/16× AF; no vignette, performance, restart, menu, weather,
+campaign, or release claims.

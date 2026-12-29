@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Advance the graphics comparison on Copy 2, produce the next fields and connect real impacts to the marks seen on return. Finish the live two-front survey on Copy 1. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, take the first playable change: a field name before commitment, new ground to fight over or the marks of real impacts. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -21,13 +21,17 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. Both choices now work in the private trial. Neither look belongs in the next campaign test.
+**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Neutral daylight as the new graphics default on 29 Dec. Keep Warm available and preserve saved choices. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
 
-29 Dec · **[Noyon or Rethel](docs/tests/intel.md#noyon-or-rethel--p261b-29-december), P261b.** Tester1 bought Agent Housing and a second German report in May. The player still preferred to protect Noyon. Progress expired on exit. The guard restored stock. No registered checkpoint or new grade.
+29 Dec · **[Seven minutes on River and Fields](docs/tests/graphics-dx12.md#p254d-2026-12-29), P254d.** Tali chose Neutral daylight. Ambient occlusion ran in the stationary comparison. The shadow shader never switched. Clean exit.
+
+29 Dec · **[Noyon or Rethel](docs/tests/intel.md#noyon-or-rethel--p261b-29-december), P261b.** Tester1 bought Agent Housing and a second German report in May. The player still preferred to protect Noyon. Progress expired on exit. The guard restored stock. Both evaluators recorded a partial result. No registered checkpoint or growth credit.
+
+29 Dec · **[Finding Late War](docs/tests/graphics-dx12.md#p254c-2026-12-29), P254c.** The tester corrected two clicks above the arrows. The lead stopped the visit under the old rule. No deployment evidence. Both copies returned to stock. Tali now wants testers to correct missed clicks and carry on.
 
 29 Dec · **[First picture](docs/tests/graphics-dx12.md#p254b-2026-12-29), P254b.** The destination was outside the run directory. No image saved. Both copies returned to stock. Only the launcher thread field differed.
 
@@ -64,8 +68,6 @@
 29 Dec · **[Indian batteries at Ridgeline](docs/tests/indian-crews.md#p249a--ridgeline-29-december), P249a.** Each company drew five Indian guns and activated a barrage. The pictures do not identify the crews. The tester continued manually after a playback stop. Private trial only.
 
 29 Dec · **[Rain over River and Fields](docs/tests/rain-showers.md#p248a--river-and-fields-29-december), P248a.** All three reviewers saw rain. Two saw a break before it returned. The third found too little evidence of a sustained lull. No sampled flash, no proof the override changed the weather. Private trial only.
-
-[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
 
 29 Dec · **[The defence of Signal](docs/tests/signal.md), P247b.** The defensive heading named Signal. Four trenches and eight French companies cost 32 local Supply. The Germans took both points. Châtillon lost a star. The carts brought 50 Supply in June, separately from the battle award. No star date appeared. Coordinator matched German rifle hits to French targets. No persistence verdict. P247a stopped before launch.
 
@@ -107,6 +109,8 @@
 
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
+[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
+
 ## Roadmap · order, not deadlines
 
 [Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville Depth 1 (internal 2)](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The early limited AI trial ended without promotion. The later [campaign evidence](docs/tests/enemy-commander.md) earned credit for Enemy Commander alone. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Do not revisit those controls for a new AI grade.
@@ -129,6 +133,8 @@
 ## Known debt
 
 - #1093: keep withdrawal after both games close. An accidental attempt beside Copy 1 can leave an empty staging directory. Verification then refuses until an idle withdrawal completes. Move that check before directory creation and correct the old P254a module description on the next approved guard change. No change to reviewed bytes during the shadow trial.
+
+- Copy 2 shutdown, 29 Dec review of `229fda3e` (low). The `second_watch.py` comment says immediate exit. In fact a watch failure requests closure and waits for drain. Correct the comment with the next reviewed guard change rather than change installed bytes for prose.
 
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.
