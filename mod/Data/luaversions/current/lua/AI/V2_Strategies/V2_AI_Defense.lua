@@ -2528,7 +2528,16 @@ local function clear_stale_patrol_dest(self_beh, clear_stale)
 end
 
 local function has_active_delay(self_beh)
-    return type(self_beh) == 'table' and (tonumber(self_beh.DelayTimer) or 0) > 0
+    if type(self_beh) ~= 'table' then
+        return false
+    end
+    local dt = tonumber(self_beh.DelayTimer) or 0
+    if dt <= 0 then
+        return false
+    end
+    local rem = math.max(0, dt - 1)
+    self_beh.DelayTimer = rem
+    return rem > 0
 end
 
 ---Runtime wrapper for stock `CompanyBehaviors.ControlArea.STATE_IDLE.ENTER`.
