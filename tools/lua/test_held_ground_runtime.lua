@@ -2100,7 +2100,7 @@ end
 local held_limit = 'Held: no works, 4 infantry, no tanks'
 local held_verdun = held_limit .. ' | Attacking Verdun: Bois des Caures'
 
-local function test_held_limit_before_fifth_order()
+local function held_limit_case(mode, ours, attacker)
     local field = {
         region = 19,
         depth = 2,
@@ -2108,35 +2108,40 @@ local function test_held_limit_before_fifth_order()
         previous = 0,
         defender = 'Faction1_Strategic',
     }
+    local c = make_hud_march_case(field, true, ours and not attacker, attacker)
+    if attacker then
+        -- P233f: a German human held A1, the French AI held G1.
+        c.link.kv[HG.kv_key(19, 2, HGData)] = HG.encode_packet(c.ticket, {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2', CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+    end
+    if mode == 'accent' then
+        local data = c.senv.depthData
+        data.sites[data.routes[19].sites[2]].title = 'Test: Étrépilly'
+    end
+    return c
+end
+
+local function test_held_limit_before_fifth_order()
     local full = 'Held: 4/4 infantry, no works or tanks'
     for _, mode in ipairs({ 'human', 'opponent', 'accent', 'attacker' }) do
         local ours = mode ~= 'opponent'
         local attacker = mode == 'attacker'
-        local c = make_hud_march_case(field, true, ours and not attacker, attacker)
-        if attacker then
-            -- P233f: a German human held A1, the French AI held G1.
-            c.link.kv[HG.kv_key(19, 2, HGData)] = HG.encode_packet(c.ticket, {
-                region = 19,
-                depth = 2,
-                instance = VERDUN_D1,
-                previous = 0,
-                hq_fell = false,
-                flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2', CAPTURE_POINT_GERMAN_01_000 = 'F1' },
-            }, HGData)
-        end
-        if mode == 'accent' then
-            local data = c.senv.depthData
-            data.sites[data.routes[19].sites[2]].title = 'Test: Étrépilly'
-        end
+        local c = held_limit_case(mode, ours, attacker)
         local d = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
-        local start = assert(c.spy.row1)
+        local start = assert(c.spy.row1, 'opening limit')
         local calls = c.spy.calls
-        local troops = {}
+        local last
         for i = 1, 4 do
             if attacker then
-                troops[i] = c.w.add_company(600 + i, c.w.p_f2, 'PIONEERS', -2100 - i, -4000, 0)
+                last = c.w.add_company(600 + i, c.w.p_f2, 'PIONEERS', -2100 - i, -4000, 0)
             else
-                troops[i] = c.w.add_company(600 + i, c.w.p_f1, 'INFANTRY', 2100 + i, 4000, 16)
+                last = c.w.add_company(600 + i, c.w.p_f1, 'INFANTRY', 2100 + i, 4000, 16)
             end
             d.on_company()
             if i < 4 or not ours then
@@ -2150,7 +2155,7 @@ local function test_held_limit_before_fifth_order()
         calls = c.spy.calls
         d.on_tick(1)
         check(c.spy.calls == calls, 'unchanged limit does not repaint')
-        troops[4].x, troops[4].y = -7000, -7000
+        last.x, last.y = -7000, -7000
         d.on_tick(1)
         check(c.spy.row1 == start, 'ordinary limit returns when a forward slot opens')
         d.on_close()
