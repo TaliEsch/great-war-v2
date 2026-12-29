@@ -875,7 +875,7 @@ bool verify_seeded_frame1_logs(const std::string& logs, bool seed_neutral_c) {
 bool arm_and_verify_seeded_bridge(HMODULE mod, const ClientHostApi& host, std::uint32_t want_neutral) {
     auto* const arm_fn =
         reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
-    auto& env = fake_env();
+    const auto& env = fake_env();
     HookErr err = HookErr::kBounds;
     if (arm_fn == nullptr || arm_fn(&host, &err) != 7UL || err != HookErr::kNone || invoke_h01_1280x720() != 1U) {
         return false;
