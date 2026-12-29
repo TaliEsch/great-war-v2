@@ -61,10 +61,12 @@ def check_stock(src: Path):
 
 
 def check_rule(xml_bytes: bytes):
+    """Require both gun weights and exactly the isolated dispatch overrides."""
     rules.check(ET.fromstring(xml_bytes), routed=True)
 
 
 def payload(rev: str):
+    """Build the trial XML from the reviewed source, not the player config."""
     source = pkg.snapshot(rev, ["mod/" + pkg.META, "mod/" + XML_PATH])
     root = ET.fromstring(source["mod/" + XML_PATH])
     rules.check(root, routed=False)
@@ -91,11 +93,13 @@ def build() -> tuple[Path, str]:
     rev = pkg.revision(GUIDE)
     src = pkg.WORK / "game/ModTools/src"
     check_stock(src)
-    files = payload(rev)
+    trial_files = payload(rev)
     out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
 
     def validate(root):
+        extracted = (root / XML_PATH).read_bytes()
+        check_rule(extracted)
+        pkg.require(extracted == trial_files[XML_PATH])
         game_data.check_xml(root, src)
-        check_rule((root / XML_PATH).read_bytes())
 
-    return pkg._test_archive(rev, out, files, "indian-crews", validate)
+    return pkg._test_archive(rev, out, trial_files, "indian-crews", validate)

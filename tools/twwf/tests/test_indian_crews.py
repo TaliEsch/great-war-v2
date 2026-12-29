@@ -145,36 +145,43 @@ class IndianGunCrewsTest(unittest.TestCase):
         base_cfg = (ROOT / "mod" / pkg.CONFIG).read_text(encoding="utf-8")
         self.assertNotIn("V2_IndianGunCrews.xml", base_cfg)
 
-        sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            if sample:
-                stock = Path(sample) / "ModTools/src"
-            else:
-                stock = root / "stock"
-                _write_stock_fixture(stock)
-            stage = root / "extracted"
+            stage = Path(tmp) / "extracted"
             pkg.stage(stage, files)
-            refs = game_data.check_xml(stage, stock)
-            self.assertGreaterEqual(refs, 20)
+            indian_crews_test.check_rule((stage / indian_crews_test.XML_PATH).read_bytes())
+            fixture = Path(tmp) / "stock"
+            _write_stock_fixture(fixture)
+            self.assertGreaterEqual(game_data.check_xml(stage, fixture), 20)
+            if sample := os.environ.get("TWWF_SKIRMISH_SAMPLE"):
+                self.assertGreaterEqual(game_data.check_xml(stage, Path(sample) / "ModTools/src"), 20)
 
     def test_seal_indian_crews_via_finish(self):
         rev = "e" * 40
 
         with tempfile.TemporaryDirectory() as tmp:
             fake_root = Path(tmp)
-            _write_stock_fixture(fake_root / "work/game/ModTools/src")
-            with isolated_finish(
-                pkg, fake_root, rev, extra_patches=(patch.object(game_data, "check_xml", wraps=game_data.check_xml),)
-            ) as (work, rev_mock, (xml_mock,)):
+            stock = fake_root / "work/game/ModTools/src"
+            _write_stock_fixture(stock)
+            validate_xml = patch.object(game_data, "check_xml", wraps=game_data.check_xml)
+            with isolated_finish(pkg, fake_root, rev, extra_patches=(validate_xml,)) as (work, rev_mock, (xml_mock,)):
                 rel, digest = finish.build(winner="indian-crews", scale=None)
             rev_mock.assert_called_once_with(indian_crews_test.GUIDE)
             self.assertEqual(rel.name, f"V2-TEST-indian-crews-{rev[:12]}.zip")
             archive = work / rel
-            self.assertEqual(pkg.digest(archive.read_bytes()), digest)
-            xml_mock.assert_called_once_with(archive.parent / "V2_TEST", work / "game/ModTools/src")
+            extracted = archive.parent / "V2_TEST"
+            xml_mock.assert_called_once_with(extracted, stock)
+            self.assertEqual(digest, pkg.digest(archive.read_bytes()))
             with ZipFile(archive) as bundle:
-                self.assertEqual(bundle.read("INSTALL.md"), (ROOT / indian_crews_test.GUIDE).read_bytes())
+                self.assertEqual(
+                    set(bundle.namelist()),
+                    {
+                        "INSTALL.md",
+                        "SHA256SUMS",
+                        "REVISION.txt",
+                        *("V2_TEST/" + name for name in indian_crews_test.EXPECTED_FILES),
+                    },
+                )
+                self.assertEqual((ROOT / indian_crews_test.GUIDE).read_bytes(), bundle.read("INSTALL.md"))
                 self.assertEqual(
                     ET.fromstring(bundle.read("V2_TEST/" + pkg.META)).findtext("ModInfo/Name"),
                     "V2_TEST indian-crews",

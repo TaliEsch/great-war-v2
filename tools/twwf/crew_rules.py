@@ -13,10 +13,12 @@ GUNS = {
 
 
 def unit(tier, nation="Indian"):
+    """Return the unit variant used in the starting gun count."""
     return f"Unit_ARTY_{tier}_{nation}_Variant_00"
 
 
 def company(tier, nation="Indian"):
+    """Name the battery by nation and gun weight."""
     return f"COMPANY_ARTY_{nation}_{tier}"
 
 
@@ -32,6 +34,7 @@ def route(tier, *, fallback=False):
 
 
 def append_brushes(root):
+    """Route Indian corps to the trial companies without changing other nations."""
     for tier, (brush, _) in GUNS.items():
         node = ET.SubElement(root, "ObjectTypeClass", Name=brush, Modify="")
         rows = route(tier)
@@ -45,6 +48,7 @@ def shape(node):
 
 
 def check(root, *, routed):
+    """Reject any change beyond the crew, its company and the requested routing."""
     expected = ET.Element("ObjectTypeList")
     for tier in GUNS:
         node = ET.SubElement(
