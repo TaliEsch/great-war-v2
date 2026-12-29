@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Keep the gap by Streitried, with the summit wood above the vineyards. No play claim.
 11. 1 traced reach. Leave the Scheidgraben passable. The marsh at (-6960, 10420) is a surveyed source.
+
+## Saved field · 28 December 2026
+
+`maps3r2-freiburgb`. [Six layer hashes](land.json). Mesh 15: 446,895 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009688 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `302530fe3c6391485b6b986cdcf44b06be498bed4c973bd43432b976f78629ea`.
+Raw saved SHARED SOB: `16b181ebef4c8a91f7c78a480dc927235f78d7bb706c2d97bc8e1af52e8163c0`.
