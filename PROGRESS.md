@@ -19,9 +19,13 @@
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
-**Next campaign evidence:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the four starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
+
+29 Dec · **[Choosing 1916](docs/tests/aisne.md#choosing-1916--p251e), P251e.** A click above the year button left December 1914 selected. The tester stopped without starting a campaign. The loader review separates an old log format check from five real interrupted exits.
+
+29 Dec · **[Town and Country](docs/tests/secluded-copse.md#town-and-country--p260a), P260a.** A British company showed 40% cover in the firing trench and 0% on bare ground. The battle ended before the company could enter the wood. Stock skirmish only, no woodland or damage comparison.
 
 29 Dec · **[Waiting for permission](docs/tests/aisne.md#waiting-for-permission--p251d), P251d.** The tester missed the reply before Begin Campaign. The guard closed the game after 225 seconds without an observation. No campaign orders or checkpoint.
 

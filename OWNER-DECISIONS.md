@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 14:10–12 UTC. Remove unnecessary waits.** “I want to remove some cross dependence where it doesn’t make sense.” “Do all of those 5 things!”
+
+  Each prep chat keeps three useful tests ranked by readiness. Substitute a ready test for a blocked one, not a repeat. After the guarded switch, Prep1 alone issues Tester1’s one-use start order and Prep2 alone issues Tester2’s. Reserve quiet loads and exits automatically. Release a load only on verified settlement, an exit only on verified closure. Stop immediately in emergencies. Automate CPU grants, reuse proven unchanged files by hash and refresh idle testers after three real runs. Never transfer or reissue an order. Keep the current lead route for bound jobs until the replacement is verified. The lead resolves real conflicts.
+
 - **29 Dec · Tali via Coordinator, 14:06 UTC. Launch checks belong to the prep chats.** “Don’t we have separate chats handleing all launch checks” · “Remove whatever memory tells you, you have to do it yourself”
 
   Prep1 independently checks and clears Copy 1. Prep2 does the same for Copy 2. Their verdicts need no second Coordinator review. Keep pin approval separate from final clearance, Gemini in charge of pins, and the lead in charge of grants and each GO. Testers play. Independent evaluators grade.
