@@ -110,6 +110,18 @@ DWORD dispatch_gfx_mode(const tgwv2::ClientHostApi* host, std::string_view mode,
         }
         return 0UL;
     }
+    if (mode == "dx11_inactive") {
+        host->graphics_bridge->dx12_active.store(0U, std::memory_order_release);
+        host->graphics_bridge->faulted.store(0U, std::memory_order_release);
+        write_err(hook_err, tgwv2::HookErr::kNone);
+        return 1UL;
+    }
+    if (mode == "dx12_faulted") {
+        host->graphics_bridge->dx12_active.store(1U, std::memory_order_release);
+        host->graphics_bridge->faulted.store(1U, std::memory_order_release);
+        write_err(hook_err, tgwv2::HookErr::kNone);
+        return 1UL;
+    }
     host->graphics_bridge->dx12_active.store(1U, std::memory_order_release);
     if (mode == "early_reset_race") {
         if (!invoke_early_reset_race()) {

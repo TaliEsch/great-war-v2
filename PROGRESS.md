@@ -23,6 +23,8 @@
 
 ## Recent results · 28–29 Dec UTC
 
+29 Dec · **[Rain over River and Fields](docs/tests/rain-showers.md#p248a--river-and-fields-29-december), P248a.** All three reviewers saw rain. Two saw a break before it returned. The third found too little evidence of a sustained lull. No sampled flash, no proof the override changed the weather. Private trial only.
+
 [24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
 
 29 Dec · **[The defence of Signal](docs/tests/signal.md), P247b.** The defensive heading named Signal. Four trenches and eight French companies cost 32 local Supply. The Germans took both points. Châtillon lost a star. The carts brought 50 Supply in June, separately from the battle award. No star date appeared. Coordinator matched German rifle hits to French targets. No persistence verdict. P247a stopped before launch.

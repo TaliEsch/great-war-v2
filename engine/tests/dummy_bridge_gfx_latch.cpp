@@ -10,15 +10,17 @@ const tgwv2::WorkshopBridgeOps*& saved_ops() {
 }
 
 bool verify_optional_tail_guards(const tgwv2::ObserveHost* host) {
-    if (tgwv2::has_workshop_graphics_ops(nullptr) || tgwv2::has_observe_graphics_bridge(nullptr)) {
+    if (tgwv2::has_workshop_graphics_ops(nullptr) || tgwv2::has_workshop_colour_look_ops(nullptr) ||
+        tgwv2::has_observe_graphics_bridge(nullptr)) {
         return false;
     }
     const tgwv2::WorkshopBridgeOps tiny_ops{.abi = tgwv2::kAbi, .size = 16UL};
     const tgwv2::ObserveHost tiny_host{.abi = tgwv2::kAbi, .size = 16UL};
-    if (tgwv2::has_workshop_graphics_ops(&tiny_ops) || tgwv2::has_observe_graphics_bridge(&tiny_host)) {
+    if (tgwv2::has_workshop_graphics_ops(&tiny_ops) || tgwv2::has_workshop_colour_look_ops(&tiny_ops) ||
+        tgwv2::has_observe_graphics_bridge(&tiny_host)) {
         return false;
     }
-    return host != nullptr && tgwv2::has_workshop_graphics_ops(host->workshop_ext) &&
+    return host != nullptr && tgwv2::has_workshop_colour_look_ops(host->workshop_ext) &&
            tgwv2::has_observe_graphics_bridge(host);
 }
 
