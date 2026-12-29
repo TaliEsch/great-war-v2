@@ -12,6 +12,10 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Player release on hold.** Never play the two [0.22 archives](docs/FRONT.md) that can spawn the retired markers. Build only from `d4e6032b` or a descendant and check the extraction for both objects and their creation calls. The marker-free [return to Verdun](docs/tests/held-ground.md) ran through Begin. This does not clear a release.
 
+**Keep both testers working.** The Coordinator handles idle chat refresh and queues a real follow-up for each tester while the current pair plays. Check existing evidence first. Prepare independent questions, routes, stop conditions and compatible kits in advance. If one job is blocked, move up the next ready job. A fresh chat reads back its own instructions and inherits no start order.
+
+For [paired play](docs/SANITY.md#side-job), clear each kit separately. The lead gives a separate GO for each copy. Start Copy 1 first, including any activation restart. Wait for a settled report and enough free memory before starting Copy 2. Stagger every load and restart. Keep Copy 2 to isolated skirmishes. Record each handback and check restoration before reuse.
+
 **Before play:** Any agent can book a free tester. Agree criteria before launch, prepare engine files before sealing and rehearse with recorded data, including partial refusals. The Coordinator alone clears the kit. Send only an actual job to its tester, not kit checks or grades. Separate loads, retain the two-copy limit and [retest only what is missing](docs/SANITY.md#new-runs). Name the save before a risky step in both plan and GO. For capture, use `P` plus the run number **without** its letter, a dash and the [label](tools/runner/README.md). For example, for P234b use `P234-RELAY`. Do not put a new name in `kept-saves.txt`. The runner registers the save after sealing it. Only a load needs an existing entry. A passed check is not permission to launch.
 
 ### 1. Deep Front · load the battlefield the players earned

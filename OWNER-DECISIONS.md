@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **29 Dec · Tali via the previous Coordinator, 07:53 UTC. Keep both testers working.** “Okay in future please handle this automatically there is no reason to not continue use it. We have capacity to run the two testers at once. I need you to optimise workflows so we chip at that backlog. Keep those testers running.” The Coordinator manages tester refresh and keeps an independent job ready for each copy. Overlap play when compatible under the [two-copy rules](docs/SANITY.md#side-job). Every start still needs its own clearance and lead GO.
+
 - **28 Dec · Graphics colour confirmed after P243c.** Recorded at 22:08 UTC. After showing Tali the three summer views, Claude asked “Are B as the default and C as the option still what you want?” Tali replied “Yes”. Keep Warm (B) as the default and offer Neutral daylight (C) under Options → Mods. The timed comparison showed both looks. Menu switching, saving the choice and restart behaviour still need testing.
 
 - **28 Dec · Tali via Claude, 18:39 UTC. Graphics colour.** “How about C and B. With B default and C enableable in the mod settings”. Warm (B) is the graphics add-on’s default. Neutral daylight (C) goes under Options → Mods if it works in play. Use one summer view for stock and both looks. Verify daylight white balance before launch. Say whether a change needs a restart. Allow for both looks in Drop 2. If neutral fails, keep Warm only and hide the setting. Leave the normal player build alone until Tali has seen the originals.
