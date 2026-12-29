@@ -543,13 +543,14 @@ void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t wi
         (kEmbeddedToneMapCPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaCPs.size >= 32U ? 1U : 0U) +
         (kEmbeddedToneMapBPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaBPs.size >= 32U ? 1U : 0U) +
         (kEmbeddedXegtaoPs.size >= 32U ? 1U : 0U) + (kEmbeddedShadowMaskPs.size >= 32U ? 1U : 0U);
+    const std::uint32_t mv_cs_embedded = kEmbeddedMotionVectorsCs.size >= 32U ? 1U : 0U;
     std::array<char, 256> body{};
     emit_gfx_buf(
         st, body,
         _snprintf(body.data(), body.size(),
-                  "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u af_stock=%u log_only=%lu "
-                  "cycle_ms=%lu",
-                  dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt,
+                  "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u mv_cs=%u af_stock=%u "
+                  "log_only=%lu cycle_ms=%lu",
+                  dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt, mv_cs_embedded,
                   st.sampler_af.stock_captured() ? 1U : 0U, st.spec.log_only, st.spec.trial_cycle_ms));
 }
 

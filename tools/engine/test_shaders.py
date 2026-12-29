@@ -342,6 +342,63 @@ class DxbcTests(unittest.TestCase):
             self.assertGreater(thickness, start_bias + mid_depth_bias)
             self.assertLess(mid_depth_bias + hit_ramp, thickness * 0.65)
 
+    def test_motion_vectors_hlsl_contract(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_motion_vectors_cs.hlsl").read_text(encoding="utf-8")
+        hpp = (REPO_ROOT / "engine/graphics/dx12_upscale_base.hpp").read_text(encoding="utf-8")
+        for needle in (
+            "cbuffer MotionVectorCB : register(b0)",
+            "row_major float4x4 g_inv_view_proj_curr;",
+            "row_major float4x4 g_view_proj_prev;",
+            "register(t0)",
+            "register(t1)",
+            "register(t2)",
+            "register(t3)",
+            "register(t4)",
+            "register(u0)",
+            "register(u1)",
+            "register(u2)",
+            "[numthreads(8, 8, 1)]",
+            "void cs_main(",
+            "if (prev_clip.w > kMinClipW)",
+        ):
+            self.assertIn(needle, hlsl)
+        self.assertNotIn("abs(prev_clip.w)", hlsl)
+        for forbidden in ("SHADERS.MEG", "ClientG64", "amd_fidelityfx", "nvngx"):
+            self.assertNotIn(forbidden, hlsl)
+        self.assertIn("sizeof(MotionVectorConstants) == 176U", hpp)
+
+    def test_motion_vectors_hlsl_reactive_regression(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_motion_vectors_cs.hlsl").read_text(encoding="utf-8")
+        _, reactive_fn, reactive_max = _parse_hlsl_motion_vectors(hlsl)
+        self.assertLessEqual(reactive_max, 0.90)
+        self.assertAlmostEqual(reactive_fn((0.5, 0.5, 0.5), (0.5, 0.5, 0.5), 0.08), 0.0, places=6)
+        self.assertAlmostEqual(reactive_fn((0.1, 0.1, 0.1), (5.0, 5.0, 5.0), 0.08), reactive_max, places=6)
+
+    def test_motion_vectors_hlsl_reprojection_regression(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_motion_vectors_cs.hlsl").read_text(encoding="utf-8")
+        depth_fn, _, _ = _parse_hlsl_motion_vectors(hlsl)
+        near_z, far_z = 1.0, 12000.0
+        self.assertAlmostEqual(depth_fn(near_z / far_z, near_z, far_z), 0.0, places=6)
+        self.assertAlmostEqual(depth_fn(1.0, near_z, far_z), 1.0, places=6)
+        y_scale = 1.0 / math.tan(math.radians(45.0) * 0.5)
+        x_scale, z_scale = y_scale / (16.0 / 9.0), far_z / (near_z - far_z)
+        for wx, wy, wz in ((120.0, -40.0, -350.0), (-260.0, 90.0, -900.0), (0.0, 0.0, -2400.0)):
+            ndc_z_hlsl = depth_fn((-wz) / far_z, near_z, far_z)
+            self.assertAlmostEqual(ndc_z_hlsl, (wz * z_scale + near_z * z_scale) / (-wz), places=5)
+            rec_z = (near_z * z_scale) / (-ndc_z_hlsl - z_scale)
+            rec_x = (((wx * x_scale) / (-wz)) * (-rec_z)) / x_scale
+            rec_y = (((wy * y_scale) / (-wz)) * (-rec_z)) / y_scale
+            self.assertAlmostEqual(
+                0.5 * (((rec_x + 20.0) * x_scale) / (-rec_z)) + 0.5,
+                0.5 * (((wx + 20.0) * x_scale) / (-wz)) + 0.5,
+                places=5,
+            )
+            self.assertAlmostEqual(
+                0.5 - 0.5 * (((rec_y - 5.0) * y_scale) / (-rec_z)),
+                0.5 - 0.5 * (((wy - 5.0) * y_scale) / (-wz)),
+                places=5,
+            )
+
 
 def _parse_hlsl_gtao_arc_integral(hlsl: str) -> Callable[[float, float], float]:
     m_fn = re.search(
@@ -406,6 +463,42 @@ def _parse_hlsl_contact_shadow_cfg(hlsl: str) -> dict[str, float]:
             raise AssertionError(f"{const_name} not found in shadow mask HLSL")
         out[key] = float(m.group(1))
     return out
+
+
+def _parse_hlsl_motion_vectors(
+    hlsl: str,
+) -> tuple[
+    Callable[[float, float, float], float],
+    Callable[[tuple[float, float, float], tuple[float, float, float], float], float],
+    float,
+]:
+    m_floor = re.search(r"static const float kLumaFloor = ([0-9.]+)f;", hlsl)
+    m_scale = re.search(r"static const float kReactiveScale = ([0-9.]+)f;", hlsl)
+    m_max = re.search(r"static const float kReactiveMax = ([0-9.]+)f;", hlsl)
+    m_depth = re.search(
+        r"float\s+linear_depth_to_ndc_z\s*\(float\s+lin_depth,\s*float\s+near_p,\s*float\s+far_p\)\s*\{\s*"
+        r"float\s+view_z\s*=\s*-lin_depth\s*\*\s*far_p;\s*"
+        r"return\s+saturate\(\(far_p\s*/\s*\(far_p\s*-\s*near_p\)\)\s*\*\s*"
+        r"\(1\.0f\s*\+\s*near_p\s*/\s*min\(view_z,\s*-near_p\)\)\);\s*\}",
+        hlsl,
+        re.S,
+    )
+    if m_floor is None or m_scale is None or m_max is None or m_depth is None:
+        raise AssertionError("Motion-vector HLSL formulas/constants not matched")
+    luma_floor, react_scale, react_max = float(m_floor.group(1)), float(m_scale.group(1)), float(m_max.group(1))
+
+    def depth_to_ndc(lin_depth: float, near_p: float, far_p: float) -> float:
+        view_z = -lin_depth * far_p
+        val = (far_p / (far_p - near_p)) * (1.0 + near_p / min(view_z, -near_p))
+        return max(0.0, min(1.0, val))
+
+    def eval_reactive(pre: tuple[float, float, float], post: tuple[float, float, float], thresh: float) -> float:
+        pre_l = 0.2126 * max(pre[0], 0.0) + 0.7152 * max(pre[1], 0.0) + 0.0722 * max(pre[2], 0.0)
+        post_l = 0.2126 * max(post[0], 0.0) + 0.7152 * max(post[1], 0.0) + 0.0722 * max(post[2], 0.0)
+        delta = abs(post_l - pre_l) / max(pre_l + luma_floor, luma_floor)
+        return max(0.0, min(react_max, (delta - thresh) * react_scale))
+
+    return depth_to_ndc, eval_reactive, react_max
 
 
 KELVIN_MID = 6600.0
