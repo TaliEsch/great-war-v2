@@ -559,7 +559,7 @@ local function verify_look_support(graphics, caps)
         end
         return 'experimental'
     end
-    check(ModStore.current_look() == nil, 'unknown look is not Warm')
+    check(ModStore.current_look() == nil, 'unknown look is not a saved choice')
     lost = true
     check(ModStore.current_look() == nil, 'bridge errors do not break settings')
     graphics.Get_Colour_Look = read
@@ -574,7 +574,7 @@ local function verify_look_picker(scene, btn, fire, sends)
         live_look_switch = true,
         looks = { 'warm', 'neutral_daylight' },
     }
-    local current, writes = 'warm', 0
+    local current, writes = 'neutral_daylight', 0
     local graphics = {
         Get_Capabilities = function()
             return caps
@@ -595,20 +595,23 @@ local function verify_look_picker(scene, btn, fire, sends)
     fire('Button_Clicked', btn)
     local box = group.V2ModCmb_1
     check(group.V2ModHdr_1.text == 'TEXT_V2_MODS_RAW:Graphics', 'graphics section instead of empty message')
-    check(box and box.hidden == false and box.combo_selected == 0 and writes == 0, 'open on Warm without write')
-    check(box.combo_items[1] == 'Warm' and box.combo_items[2] == 'Neutral daylight', 'two named looks')
+    check(box and box.hidden == false and box.combo_selected == 0 and writes == 0, 'open on daylight without write')
+    check(box.combo_items[1] == 'Neutral daylight' and box.combo_items[2] == 'Warm', 'two named looks')
     local before = sends()
     local function select_index(idx)
         box.combo_selected = idx
         fire('List_Selected_Index_Changed', box)
     end
     select_index(1)
-    check(writes == 1 and current == 'neutral_daylight' and box.combo_selected == 1, 'apply daylight once')
+    check(writes == 1 and current == 'warm' and box.combo_selected == 1, 'apply Warm once')
     select_index(1)
     check(writes == 1, 'same choice does not write again')
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', btn)
+    check(writes == 1 and box.combo_selected == 1, 'reopening preserves explicit Warm without write')
     select_index(0)
-    check(writes == 2 and current == 'warm' and box.combo_selected == 0, 'return to Warm')
-    current = 'neutral_daylight'
+    check(writes == 2 and current == 'neutral_daylight' and box.combo_selected == 0, 'return to daylight')
+    current = 'warm'
     select_index(1)
     check(writes == 2 and box.combo_selected == 1, 'stale row refreshes without writing')
     for _, reject in ipairs({
