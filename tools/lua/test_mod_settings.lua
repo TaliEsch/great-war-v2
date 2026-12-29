@@ -595,7 +595,7 @@ local function verify_look_picker(scene, btn, fire, sends)
     fire('Button_Clicked', btn)
     local box = group.V2ModCmb_1
     check(group.V2ModHdr_1.text == 'TEXT_V2_MODS_RAW:Graphics', 'graphics section instead of empty message')
-    check(box and box.hidden == false and box.combo_selected == 0 and writes == 0, 'open on daylight without write')
+    check(box and box.hidden == false and box.combo_selected == 0 and writes == 0, 'opens without writing')
     check(box.combo_items[1] == 'Neutral daylight' and box.combo_items[2] == 'Warm', 'two named looks')
     local before = sends()
     local function select_index(idx)
