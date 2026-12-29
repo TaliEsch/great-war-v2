@@ -81,6 +81,10 @@ local function refusals(confirm, env, transport, standing, north)
         empty.count, empty.rows = 2, { report.rows[1]:match('^.-#'), report.rows[2]:match('^.-#') }
         session.record(field, { opening = empty, report = empty })
     end
+    commands(north.there, north.second.report)
+    local first = bridge(transport)
+    standing.arm(env, first.api, { ticket = 'DF_1_2', book = session.save() })
+    confirm(not next(first.rules))
     commands(north.here, north.first.report)
     commands(north.there, north.second.report)
     standing.arm(env, box.api, { ticket = 'DF_1_3', book = session.save() })
@@ -93,6 +97,37 @@ local function rearm(env, transport, standing, session)
     local cold = standing.resume(env, box.api, state, true)
     standing.arm(env, box.api, cold)
     return cold, box
+end
+
+-- The 1916 campaign can start one star down at Verdun. No tactical
+-- history on the outer field, but its shared strip has already seen action.
+local function recoveredStar(confirm, env, transport, standing, run)
+    local session = env.ground.open(env)
+    session.record(run.there, run.second)
+    local cold, box = rearm(env, transport, standing, session)
+    local prefix = run.here.region .. ':1:'
+    for _, side in ipairs({ 'ALLIED', 'GERMAN' }) do
+        confirm(box.rules[prefix .. side .. ':override'], 'missing outer field ' .. prefix .. side)
+        confirm(not box.rules[run.here.region .. ':2:' .. side .. ':override'])
+    end
+    confirm(not cold.book.fields[run.here.region .. ':1'])
+    local plan = standing.plan(env, box.api, cold.ticket, run.target)
+    confirm(not plan.returning and plan.count == 4)
+    local works = env.carry.census(plan.report, run.target, env.rt.util)
+    local wounded
+    for _, work in ipairs(works) do
+        if work.tag ~= 'H' then
+            confirm(work.side ~= run.side and plan.captured[work.id] == work.side)
+            confirm(#work.peers == 1 and not work.occupied)
+            if work.x == -4700 then
+                wounded = work
+            end
+        end
+    end
+    confirm(wounded and wounded.hp == 317.5 and wounded.tag == 'B03' and wounded.angle == 90)
+    confirm(wounded.rawY == (run.here.region == 19 and -9100 or 9100))
+    box.values['df.g.' .. run.here.region .. '.2'] = nil
+    confirm(not pcall(standing.plan, env, box.api, cold.ticket, run.target))
 end
 
 local function deeper(confirm, env, transport, standing, north, deep)
@@ -285,7 +320,7 @@ local function fullFront(confirm, env, transport, standing, saved)
     end
 end
 
-return function(confirm, env, transport, lib, north, south, deep, campaign)
+return function(confirm, env, transport, lib, north, south, deep, campaign, openings)
     local standing = lib('V2_Front_Standing')
     env.rt.config.enabled = true
     env.settlement = lib('Settlement')
@@ -293,6 +328,10 @@ return function(confirm, env, transport, lib, north, south, deep, campaign)
     local original = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
     freshBorder(confirm, env, transport, standing, north)
+    for _, run in ipairs(openings) do
+        recoveredStar(confirm, env, transport, standing, run)
+        refusals(confirm, env, transport, standing, run)
+    end
     env.held_ground = lib('Mechanics/held_ground')
     env.held_groundData = lib('Mechanics/held_groundData')
     env.held_ground_rt = lib('V2_HeldGround')
@@ -300,6 +339,14 @@ return function(confirm, env, transport, lib, north, south, deep, campaign)
     env.held_ground, env.held_groundData, env.held_ground_rt = nil, nil, nil
     env.depthData = original
     returnTrip(confirm, env, transport, standing)
+    -- The two-date observer has no fixed banks: never arm the reverse opening.
+    local pilot = env.ground.open(env)
+    pilot.record(north.there, north.second)
+    local prior, mailbox = rearm(env, transport, standing, pilot)
+    for key in pairs(mailbox.rules) do
+        confirm(not key:match('^32:1:'))
+    end
+    confirm(not pcall(standing.plan, env, mailbox.api, prior.ticket, north.target))
     refusals(confirm, env, transport, standing, north)
     deeper(confirm, env, transport, standing, north, deep)
     customOpening(confirm, env, transport, standing, north)

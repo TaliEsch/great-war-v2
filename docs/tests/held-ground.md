@@ -95,6 +95,12 @@ Isolated `TEST ONLY` campaign probe built verbatim over the integrated player bu
   1. **Pre-Battle client icon lag:** during Pre-Battle deployment (`hg_cap_relocate.png` and `hg_cap_relocate_after15s.png`), the client company marker remained rendered over Trench 3 until Begin, even though the server vacated Trench 3 and moved unit `2683` to German HQ before `Field begin`. Documented in player guidance; no extra refresh hack added.
   2. **Relocate log accuracy:** in `P233f`, `V2_HeldGround.lua` logged `HG cap relocate` unconditionally after `relocate_company` even if no rear target existed or the engine order call failed. Tightened in the follow-up PR to append `order=no_target|rejected|errored|requested` (with stock void/`nil` returns recorded as `order=requested`, never claiming delivery from the call) and verified across all outcomes offline in `test_held_ground_runtime.lua`.
 
+## The fourth company
+
+In P233f, the fifth Pioneer cost five Supply. Its symbol lingered at the trench, but the company went back to HQ. The ordinary limit told the player how many companies could stay, not whether the flag was already full.
+
+The new line reads **Held: 4/4 infantry, no works or tanks**. It only applies when the player has one held flag. The [offline tests](../../tools/lua/test_held_ground_runtime.lua) exercise the warning and its removal. They do not show that it fits beside the field name in the game. If the fourth company arrives during ordinary play, record the line and the existing garrison. No extra purchase, refund claim or repeat visit.
+
 ## Owner Rulings on Held Ground (27 Dec 2026)
 
 1. **No free trench & no non-trench spawning (`07:38 UTC`):** Inside a held flag's area, the owner may deploy up to 4 infantry strictly where the base game allows deployment — in existing trenches already standing there. If no trench stands inside the held area, zero units may be deployed there; Held Ground never gifts a free trench and never adds a special non-trench spawn rule. TEST trenches remain `TEST ONLY`.
