@@ -390,6 +390,9 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         [61] = true,
         [62] = true,
         [100] = true,
+        [29] = true,
+        [153] = true,
+        [154] = true,
         [85] = true,
     })[region] == true
     local reversed = fault == 'retaken'
@@ -455,6 +458,10 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
             [62] = { 'Rethel: Bergnicourt', 'Rethel: Garenne Saint-Loup' },
             [88] = { 'Bar-le-Duc: Belrain', 'Bar-le-Duc: Rumont' },
             [100] = { 'Morhange: Burlioncourt', 'Morhange: Petite Seille' },
+            [29] = { 'Saint-Avold: Créhange', 'Saint-Avold: Faulquemont' },
+            [134] = { 'Montmirail: Artonges', 'Montmirail: Rouge Fossé' },
+            [153] = { 'Strasbourg: Balbronn', 'Strasbourg: Scharrachberg' },
+            [154] = { 'Freiburg: Hardtle', 'Freiburg: Tuniberg' },
             [57] = { 'Hazebrouck: Wulvergem', 'Hazebrouck: Kemmelberg', 'Hazebrouck: Loker' },
             [85] = { 'Longwy: Beuveille', 'Longwy: La Caure' },
             [91] = {
@@ -776,6 +783,10 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         nativeTitle(confirm, open, exercise, configure, 62, 2, 'Rethel: Garenne Saint-Loup', defending)
         nativeTitle(confirm, open, exercise, configure, 88, 2, 'Bar-le-Duc: Rumont', defending)
         nativeTitle(confirm, open, exercise, configure, 100, 2, 'Morhange: Petite Seille', defending)
+        nativeTitle(confirm, open, exercise, configure, 29, 2, 'Saint-Avold: Faulquemont', defending)
+        nativeTitle(confirm, open, exercise, configure, 134, 2, 'Montmirail: Rouge Fossé', defending)
+        nativeTitle(confirm, open, exercise, configure, 153, 2, 'Strasbourg: Scharrachberg', defending)
+        nativeTitle(confirm, open, exercise, configure, 154, 2, 'Freiburg: Tuniberg', defending)
         nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
     end
     for _, fault in ipairs({ 'row', 'missing' }) do
@@ -789,7 +800,7 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         confirm(lookup(data, region, 3) and not lookup(data, region, 4))
         levels[region] = { 1, 2, 3 }
     end
-    for _, region in ipairs({ 14, 15, 21, 38, 41, 43, 61, 62, 85, 88, 100, 104, 105 }) do
+    for _, region in ipairs({ 14, 15, 21, 29, 38, 41, 43, 61, 62, 85, 88, 100, 104, 105, 134, 153, 154 }) do
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }
     end
