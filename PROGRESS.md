@@ -80,6 +80,8 @@
 
 ## Daily and scope
 
+**0.31 `v2-day12`** · `949ca7bc`, local rollback only. Both armies replayed a recorded return from the extracted archive through a cold load and the next field choice. The 172 selector rows cover 74 fields. No release or new play credit.
+
 **0.30 `v2-day11`** · `970f8b37`, local rollback only. The integrated archive has 66 fields and 156 selector rows. No release or new play credit.
 
 **0.13 `v2-day10`** · `864f5cc4`. Same 41 General files as Day 9. P217a reached June on isolated copy 1. No TEST, DLL or Deep Front.
