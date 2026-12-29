@@ -622,8 +622,13 @@ class CombinedTrialTest(DailyPair):
             files[guided],
             Path("mod", guided)
             .read_bytes()
-            .replace(b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')", b"require('MapScripts.V2_MarchLaunch')"),
+            .replace(
+                b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')",
+                b"require('MapScripts.V2_MarchLaunch')\nrequire('MapScripts.V2_FieldPost')",
+            ),
         )
+        for seat in (guided, march.SCRIPTS + "V2_Bread.lua"):
+            self.assertEqual(files[seat].count(b"require('MapScripts.V2_FieldPost')"), 1)
         self.assertEqual(files[guided].count(b"require('MapScripts.V2_MarchLaunch')"), 1)
         for name, script in (
             (march.ALLIES, "Bread"),

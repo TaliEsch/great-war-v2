@@ -9,7 +9,7 @@ return function(load, confirm, scripts, luxury, integrated)
         local old = alternate or { priority = 3, targetRegion = 105, requiredRegions = { 14, 88 } }
         local other = { active = true }
         local pool = { [calais] = old, [verdun] = resolved, unrelated = other }
-        local count, imported = 0, 0
+        local count, imported, posts = 0, 0, 0
         local env = {
             PG = { IsLoad = saved },
             PGGame = {
@@ -27,6 +27,11 @@ return function(load, confirm, scripts, luxury, integrated)
             },
         }
         env.require = function(moduleName)
+            if moduleName == 'MapScripts.V2_FieldPost' then
+                confirm(integrated and imported == 1)
+                posts = posts + 1
+                return
+            end
             if moduleName == 'V2.Mechanics.luxury' then
                 return window
             end
@@ -61,6 +66,7 @@ return function(load, confirm, scripts, luxury, integrated)
         end
         load(scripts .. 'V2_Guided_German.lua', env)
         confirm(imported == 1 and count == 0)
+        confirm(posts == (integrated and 1 or 0))
         env.Main()
         confirm(count == 1)
     end

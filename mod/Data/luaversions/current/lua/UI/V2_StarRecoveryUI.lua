@@ -587,6 +587,27 @@ local function resolve_visible_anchor(state)
     return true
 end
 
+---@param state StarRecoveryUIState
+---@param snap StarRecoverySnapshot
+---@param row StarRecoveryRegion
+local function show_recovery(state, snap, row)
+    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
+    if not (info.show and info.text_id and info.month and info.year) then
+        hide_label(state)
+        trace_reason(
+            state,
+            'hide',
+            'no_forecast round=' .. tostring(snap.round) .. ' region=' .. tostring(state.selected_region)
+        )
+        return
+    end
+    if not ensure_label_ready(state) then
+        hide_label(state)
+        return
+    end
+    apply_display_text(state, info, snap, row)
+end
+
 ---@param state StarRecoveryUIState?
 ---@param source string?
 refresh_display = function(state, source)
@@ -609,28 +630,13 @@ refresh_display = function(state, source)
         return
     end
     bind_dynamic_badge_signals(state)
-    local row = snap and snap.regions[state.selected_region]
-    if not row then
+    if not snap or not snap.regions[state.selected_region] then
         if not show_field(state) then
             hide_label(state)
         end
         return
     end
-    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
-    if not (row and info.show and info.text_id and info.month and info.year) then
-        hide_label(state)
-        trace_reason(
-            state,
-            'hide',
-            'no_forecast round=' .. tostring(snap.round) .. ' region=' .. tostring(state.selected_region)
-        )
-        return
-    end
-    if not ensure_label_ready(state) then
-        hide_label(state)
-        return
-    end
-    apply_display_text(state, info, snap, row)
+    show_recovery(state, snap, snap.regions[state.selected_region])
 end
 
 ---@param regions table<integer, StarRecoveryRegion>
@@ -652,7 +658,7 @@ local function on_network_message(msg, param)
             local request, depth = param:match('^([%d:]+):([1-5])$')
             if request == state.field_request and state.field_round == live_campaign_round() then
                 state.field_request = nil
-                state.field_depth = tonumber(depth)
+                state.field_depth = string.byte(depth) - string.byte('0')
                 refresh_display(state, 'network')
             end
         end
