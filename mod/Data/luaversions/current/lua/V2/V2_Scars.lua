@@ -1442,6 +1442,25 @@ local function pcall_capture(fn, ...)
     return pack(pcall(fn, ...))
 end
 
+---@param item any
+---@return number?
+---@return number?
+---@return any
+---@return boolean?
+local function extract_reported_impact(item)
+    if type(item) ~= 'table' or not (is_finite(item.x) and is_finite(item.y)) then
+        return nil, nil, nil, nil
+    end
+    if item.in_wood ~= nil and type(item.in_wood) ~= 'boolean' then
+        return nil, nil, nil, nil
+    end
+    local w = 1
+    if item.weight ~= nil then
+        w = item.weight
+    end
+    return item.x, item.y, w, item.in_wood
+end
+
 ---@param drain_fn function
 ---@param driver table
 ---@return integer
@@ -1453,10 +1472,9 @@ local function drain_reported_impacts(drain_fn, driver)
     local count = math.min(#list, MAX_SCAN_OBJECTS_PER_TICK)
     local added = 0
     for i = 1, count do
-        local item = list[i]
-        if type(item) == 'table' and is_finite(item.x) and is_finite(item.y) then
-            local w = is_finite(item.weight) and item.weight or 1
-            local ok_i, rec = pcall(driver.on_impact, item.x, item.y, w, item.in_wood == true)
+        local x, y, w, in_wood = extract_reported_impact(list[i])
+        if x ~= nil then
+            local ok_i, rec = pcall(driver.on_impact, x, y, w, in_wood)
             if ok_i and rec == true then
                 added = added + 1
             end

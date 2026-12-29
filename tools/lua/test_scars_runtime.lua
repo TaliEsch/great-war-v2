@@ -2112,21 +2112,25 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
         end
         return orig_kv_set(k, v)
     end
-    ---@param drain_fn function?
-    local function open_battle_ctrl(drain_fn)
-        local sp = make_attach_spec(env2, box2, game2, function()
+    ---@param target_box table
+    ---@param extra table?
+    ---@param init_spec function?
+    local function open_battle_ctrl(target_box, extra, init_spec)
+        local sp = make_attach_spec(env2, target_box, game2, function()
             return field2
         end, function()
             return false
-        end, {})
-        sp.drain_impacts = drain_fn
+        end, extra)
+        if init_spec then
+            init_spec(sp)
+        end
         local ct = scars_rt.attach(sp)
         ct.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
         ct.on_phase('GAME_PHASE_TACTICAL_BATTLE', true)
         return ct
     end
 
-    local ctrl2 = open_battle_ctrl(nil)
+    local ctrl2 = open_battle_ctrl(box2, nil, nil)
     local wrapped = ctrl2.wrap_cache(function(fn)
         slot_fn = fn
         return true
@@ -2141,7 +2145,7 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
 
     -- Error inside cb still closes scars and re-raises cb error cleanly.
     local slot_err = nil
-    local ctrl_err = open_battle_ctrl(nil)
+    local ctrl_err = open_battle_ctrl(box2, nil, nil)
     ctrl_err.wrap_cache(function(fn)
         slot_err = fn
         return true
@@ -2153,14 +2157,7 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
 
     -- Tight KV (319/320 full): Survey/HG closing callback takes the last free slot ahead of df.sc.end.
     local box_t = seed_kv_with_buckets('bg.w.', 319, 0)
-    local sp_t = make_attach_spec(env2, box_t, game2, function()
-        return field2
-    end, function()
-        return false
-    end, { ticket = 'DF_TIGHT_WRAP' })
-    local ctrl_t = scars_rt.attach(sp_t)
-    ctrl_t.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
-    ctrl_t.on_phase('GAME_PHASE_TACTICAL_BATTLE', true)
+    local ctrl_t = open_battle_ctrl(box_t, { ticket = 'DF_TIGHT_WRAP' }, nil)
     local slot_t = nil
     ctrl_t.wrap_cache(function(fn)
         slot_t = fn
@@ -2174,23 +2171,54 @@ local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
         'tight KV: Survey/HG takes final slot ahead of df.sc.end'
     )
 
-    -- 3) Optional spec.drain_impacts records finite reported coordinates only (zero speculative hits).
+    -- 3) Optional spec.drain_impacts: preserve explicit false/true in_wood, fall back to wood_at ONLY
+    -- on nil in_wood, default ONLY omitted weight to 1, and reject malformed weights / in_wood.
     local queue = {}
-    local ctrl_dr = open_battle_ctrl(function()
-        local out = queue
-        queue = {}
-        return out
+    local wood_calls = 0
+    local box_dr = make_kv_mailbox(320, 16384)
+    local ctrl_dr = open_battle_ctrl(box_dr, { ticket = 'DF_DRAIN_1' }, function(sp)
+        sp.wood_at = function()
+            wood_calls = wood_calls + 1
+            return true
+        end
+        sp.drain_impacts = function()
+            local out = queue
+            queue = {}
+            return out
+        end
     end)
     check(ctrl_dr.on_tick() == 0, 'empty drain_impacts records 0 speculative hits')
     queue = {
         { x = 400, y = -800, weight = 4, in_wood = false },
-        { x = 0 / 0, y = 100, weight = 4, in_wood = false },
-        'bad_entry',
         { x = 2000, y = 2000, weight = 3, in_wood = true },
+        { x = 5200, y = 2000 },
+        { x = 0 / 0, y = 100, weight = 4, in_wood = false },
+        { x = 3600, y = -800, weight = 0 / 0 },
+        { x = 3600, y = -800, weight = math.huge },
+        { x = 3600, y = -800, weight = '4' },
+        { x = 3600, y = -800, weight = false },
+        { x = 3600, y = -800, weight = 0 },
+        { x = 3600, y = -800, weight = -2 },
+        { x = 3600, y = -800, weight = 2, in_wood = 'yes' },
+        { x = 3600, y = -800, weight = 2, in_wood = 1 },
+        'bad_entry',
     }
-    check(ctrl_dr.on_tick() == 2, 'drain_impacts records 2 finite entries and skips malformed/NaN')
+    check(ctrl_dr.on_tick() == 3, 'drain_impacts accepts only valid false/true/omitted entries')
+    check(wood_calls == 1, 'wood_at called ONLY for omitted in_wood, never for explicit false/true/invalid')
     check(ctrl_dr.stats().scanner.scans == 0, 'drain_impacts bypasses SpellObject scanner')
     ctrl_dr.on_close()
+    local dec_dr = assert(scars_rt.decode_kv(env2, box_dr.store['df.sc.end'], 'DF_DRAIN_1'), 'decode grid')
+    local function cell_at(x, y)
+        local c, r = scars.world_to_cell(dec_dr, x, y, scarsData)
+        return dec_dr.cells[tostring(c) .. ',' .. tostring(r)]
+    end
+    local cell_false = cell_at(400, -800)
+    local cell_true = cell_at(2000, 2000)
+    local cell_nil = cell_at(5200, 2000)
+    check(count_grid_cells(dec_dr) == 3, 'exactly 3 valid cells recorded, zero malformed entries')
+    check(cell_false ~= nil and cell_false.wood == 0 and cell_false.shell > 0, 'explicit false skips wood_at')
+    check(cell_true ~= nil and cell_true.wood == 1, 'explicit true records wood without calling wood_at')
+    check(cell_nil ~= nil and cell_nil.wood == 1 and cell_nil.shell > 0, 'nil in_wood+weight uses wood_at/1')
 end
 
 local function assert_wood_refusal_voids(env, box, field)
