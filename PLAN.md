@@ -82,7 +82,7 @@ Try five changes separately before including any in a player build:
 1. [Legion Sappers](docs/tests/sappers.md) received the final grenade range upgrade in P242a. Keep that one change, not the test grant. No dedicated throw trial.
 2. [Winter fog](docs/tests/winter-fog.md) drew 11 markers in P245a. No clicked region showed Heavy Fog. On an ordinary winter turn, use a full map refresh to find the tooltip. Check balloon restrictions only in an eligible battle. No repeat.
 3. In [P246a](docs/tests/trench-shock.md#p246a--ridgeline-28-december) one British Raider company dealt 4.4 points of direct morale damage. The Bavarians dealt none back. Keep the trial separate from any decision on balance.
-4. Let rain fall in showers. From one fixed view, look for rain, a clear spell and rain again. The weather icon alone cannot tell us which pattern ran.
+4. [P248a](docs/tests/rain-showers.md#p248a--river-and-fields-29-december) showed rain over the barn. Reviewers disagreed on the dry spell. Keep the trial private: the game did not name the active weather pattern. No repeat.
 5. Give Indian guns Indian crews. Use an Indian-only roster. Check the men at light and heavy guns separately, including how they move and reload.
 
 **Optional DirectX 12 graphics.** Natural light and sharp ground first, contact shadows second, then the shared base for new FSR and DLSS. Leave DirectX 11 and the stock look untouched. No film look or new textures.
