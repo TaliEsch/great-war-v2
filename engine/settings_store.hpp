@@ -116,9 +116,6 @@ StoreErr write_store_json(std::wstring_view base_dir, StoreFile file, std::strin
 // Read-only lookup of ui.colour_look with verified origin (never creates or modifies files; defaults to kWarm).
 ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir);
 
-// Read-only lookup of ui.colour_look in mod_settings.json (never creates or modifies files; defaults to kWarm).
-ColourLook read_colour_look_default_warm(std::wstring_view base_dir);
-
 // Cross-process serialized read-splice-write of ui.colour_look in mod_settings.json.
 // Creates {"schema":1,"ui":{"colour_look":"<mode>"},"mods":{}} only on kNotFound; fails closed on corrupt/oversize.
 StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look);
