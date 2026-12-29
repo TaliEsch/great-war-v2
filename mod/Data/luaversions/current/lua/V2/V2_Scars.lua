@@ -2,7 +2,7 @@
 -- Wires external per-field ScarBook persistence, packed ticket-signed df.sc.b* KV buckets with
 -- guaranteed spare-slot headroom in the shared 320-entry KV table, delta-safe preservation on
 -- transport omission/corruption, battle shelling recording, verified same-frame shifts, ageing,
--- year transitions, battle_count-agnostic returns, and fail-open V2Engine.Scars_* hooks.
+-- year transitions, battle_count-agnostic returns, and fail-open injected Scars_* hooks.
 local runtime = { module = 'V2_Scars' }
 
 local MAX_KV_BYTES = 16384
@@ -777,7 +777,7 @@ end
 ---Open a tactical Battle Scars driver for one battle.
 ---Loads ticket-signed packed `df.sc.b*` buckets (falling back cleanly to delta-only fresh grid
 ---on transport omission or corruption so existing saved scars are never erased on close),
----dispatches Picture 1 ground+woods placements via fail-open V2Engine.Scars_* hooks,
+---dispatches Picture 1 ground+woods placements via fail-open injected Scars_* hooks,
 ---records live shelling impacts, and writes ticket-signed df.sc.end once on close.
 ---@param env table
 ---@param host table
