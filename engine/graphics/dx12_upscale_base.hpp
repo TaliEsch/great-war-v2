@@ -68,7 +68,7 @@ struct UpscaleFrameState {
 UpscaleMode upscale_mode_from_detail(std::uint32_t upscale_detail);
 Resolution2D compute_render_resolution(std::uint32_t display_w, std::uint32_t display_h, UpscaleMode mode);
 std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t display_w);
-float halton_radical_inverse(std::uint32_t index, std::uint32_t base);
+float halton_radical_inverse(std::uint32_t index, std::uint8_t base);
 JitterOffset compute_jitter_offset(std::uint32_t frame_index, std::uint32_t phase_count);
 bool apply_projection_jitter(Mat4& proj, JitterOffset px_jitter, std::uint32_t render_w, std::uint32_t render_h);
 bool is_main_scene_perspective_projection(const Mat4& proj, std::uint32_t render_w, std::uint32_t render_h);

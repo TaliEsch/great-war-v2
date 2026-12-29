@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <numbers>
 
 namespace tgwv2::gfx {
 namespace {
@@ -20,7 +21,13 @@ constexpr float kMinMipLodBias = -3.0F;
 constexpr float kJumpCutDistSq = 400.0F * 400.0F;
 constexpr float kJumpCutMinFwdDot = 0.90F;
 constexpr float kDefaultParticleThresh = 0.08F;
-constexpr float kInvLn2 = 1.44269504F;
+
+struct JumpCheck {
+    Vec3 prev_eye{};
+    Vec3 curr_eye{};
+    Vec3 prev_fwd{};
+    Vec3 curr_fwd{};
+};
 
 bool finite_f32(float x) {
     return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
@@ -31,12 +38,7 @@ float abs_f32(float x) {
 }
 
 bool all_finite(const Mat4& m) {
-    for (const float v : m) {
-        if (!finite_f32(v)) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(m, finite_f32);
 }
 
 bool all_finite_vec3(const Vec3& v) {
@@ -45,51 +47,100 @@ bool all_finite_vec3(const Vec3& v) {
 
 // -nostdlib log2(x) for positive finite float32 using IEEE-754 exponent + atanh series (<1e-6 error).
 float log2_pos_f32(float x) {
-    const std::uint32_t bits = std::bit_cast<std::uint32_t>(x);
+    const auto bits = std::bit_cast<std::uint32_t>(x);
     const int exp = static_cast<int>((bits >> 23U) & 0xFFU) - 127;
-    const float mant = std::bit_cast<float>((bits & 0x007FFFFFU) | 0x3F800000U);
+    const auto mant = std::bit_cast<float>((bits & 0x007FFFFFU) | 0x3F800000U);
     const float t = (mant - 1.0F) / (mant + 1.0F);
     const float t2 = t * t;
     const float poly =
         1.0F + (t2 * ((1.0F / 3.0F) + (t2 * ((1.0F / 5.0F) + (t2 * ((1.0F / 7.0F) + (t2 * (1.0F / 9.0F))))))));
     const float ln_mant = 2.0F * t * poly;
-    return static_cast<float>(exp) + (ln_mant * kInvLn2);
+    return static_cast<float>(exp) + (ln_mant * std::numbers::log2e_v<float>);
 }
 
-float mode_scale_divisor(UpscaleMode mode) {
+std::uint32_t scale_dim_even(std::uint32_t dim, UpscaleMode mode) {
+    std::uint32_t num = dim;
+    std::uint32_t den = 1U;
     switch (mode) {
     case UpscaleMode::kPerformance:
-        return 2.0F;
+        den = 2U;
+        break;
     case UpscaleMode::kBalanced:
-        return 1.7F;
+        num = dim * 10U;
+        den = 17U;
+        break;
     case UpscaleMode::kQuality:
-        return 1.5F;
+        num = dim * 2U;
+        den = 3U;
+        break;
     case UpscaleMode::kUltraPerformance:
-        return 3.0F;
+        den = 3U;
+        break;
     case UpscaleMode::kNativeAa:
     case UpscaleMode::kOff:
     default:
-        return 1.0F;
+        return dim;
     }
-}
-
-std::uint32_t scale_dim_even(std::uint32_t dim, float divisor) {
-    const float raw = static_cast<float>(dim) / divisor;
-    std::uint32_t scaled = static_cast<std::uint32_t>(raw + 0.5F);
+    std::uint32_t scaled = (num + (den / 2U)) / den;
     scaled &= ~1U;
     return std::clamp(scaled, kMinRenderDim, dim);
 }
 
-bool camera_jumped(const Vec3& prev_eye, const Vec3& curr_eye, const Vec3& prev_fwd, const Vec3& curr_fwd) {
-    const float dx = curr_eye[0] - prev_eye[0];
-    const float dy = curr_eye[1] - prev_eye[1];
-    const float dz = curr_eye[2] - prev_eye[2];
+bool camera_jumped(const JumpCheck& jc) {
+    const float dx = jc.curr_eye[0] - jc.prev_eye[0];
+    const float dy = jc.curr_eye[1] - jc.prev_eye[1];
+    const float dz = jc.curr_eye[2] - jc.prev_eye[2];
     const float dist_sq = (dx * dx) + (dy * dy) + (dz * dz);
     if (!finite_f32(dist_sq) || dist_sq > kJumpCutDistSq) {
         return true;
     }
-    const float dot_fwd = (prev_fwd[0] * curr_fwd[0]) + (prev_fwd[1] * curr_fwd[1]) + (prev_fwd[2] * curr_fwd[2]);
+    const float dot_fwd =
+        (jc.prev_fwd[0] * jc.curr_fwd[0]) + (jc.prev_fwd[1] * jc.curr_fwd[1]) + (jc.prev_fwd[2] * jc.curr_fwd[2]);
     return !finite_f32(dot_fwd) || dot_fwd < kJumpCutMinFwdDot;
+}
+
+bool valid_camera_input(const CameraFrameInput& in) {
+    const bool dims_ok = in.display_w >= kMinRenderDim && in.display_h >= kMinRenderDim &&
+                         in.render_w <= in.display_w && in.render_h <= in.display_h;
+    const bool planes_ok = finite_f32(in.near_z) && finite_f32(in.far_z) && in.near_z > 0.0F && in.far_z > in.near_z;
+    return dims_ok && planes_ok && all_finite(in.view) && all_finite_vec3(in.eye_pos) &&
+           all_finite_vec3(in.forward_dir) && is_main_scene_perspective_projection(in.proj, in.render_w, in.render_h);
+}
+
+struct FrameFillArgs {
+    const CameraFrameInput& in;
+    const Mat4& inv_curr_vp;
+    const Mat4& prev_vp;
+    JitterOffset jitter_px{};
+    JitterOffset curr_jitter_uv{};
+    JitterOffset prev_jitter_uv{};
+    std::uint32_t phases = 0U;
+    std::uint32_t frame_index = 0U;
+    bool reset = true;
+};
+
+void fill_frame_state(const FrameFillArgs& args, UpscaleFrameState& out) {
+    out.valid = true;
+    out.reset = args.reset;
+    out.jitter_phase_count = args.phases;
+    out.jitter_index = (args.phases > 0U) ? (args.frame_index % args.phases) : 0U;
+    out.jitter_px = args.jitter_px;
+    out.mip_lod_bias = compute_mip_lod_bias(args.in.mode, args.in.render_w, args.in.display_w);
+    out.jittered_proj = args.in.proj;
+    if (args.phases > 0U) {
+        static_cast<void>(
+            apply_projection_jitter(out.jittered_proj, args.jitter_px, args.in.render_w, args.in.render_h));
+    }
+    out.cb.inv_view_proj_curr = args.inv_curr_vp;
+    out.cb.view_proj_prev = args.prev_vp;
+    out.cb.viewport_size = {
+        static_cast<float>(args.in.render_w),
+        static_cast<float>(args.in.render_h),
+        1.0F / static_cast<float>(args.in.render_w),
+        1.0F / static_cast<float>(args.in.render_h),
+    };
+    out.cb.jitter_uv = {args.curr_jitter_uv.x, args.curr_jitter_uv.y, args.prev_jitter_uv.x, args.prev_jitter_uv.y};
+    out.cb.near_far_params = {args.in.near_z, args.in.far_z, kDefaultParticleThresh, 1.0F};
 }
 
 } // namespace
@@ -118,11 +169,7 @@ Resolution2D compute_render_resolution(std::uint32_t display_w, std::uint32_t di
         display_h > kMaxRenderDim) {
         return {};
     }
-    const float div = mode_scale_divisor(mode);
-    if (div <= 1.0F) {
-        return {.width = display_w, .height = display_h};
-    }
-    return {.width = scale_dim_even(display_w, div), .height = scale_dim_even(display_h, div)};
+    return {.width = scale_dim_even(display_w, mode), .height = scale_dim_even(display_h, mode)};
 }
 
 std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t display_w) {
@@ -136,18 +183,19 @@ std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t d
     return std::clamp(ceiled, kBaseJitterPhases, kMaxJitterPhases);
 }
 
-float halton_radical_inverse(std::uint32_t index, std::uint32_t base) {
+float halton_radical_inverse(std::uint32_t index, std::uint8_t base) {
     if (base < 2U) {
         return 0.0F;
     }
     float f = 1.0F;
     float r = 0.0F;
-    const float inv_base = 1.0F / static_cast<float>(base);
+    const auto base_u32 = static_cast<std::uint32_t>(base);
+    const float inv_base = 1.0F / static_cast<float>(base_u32);
     std::uint32_t i = index;
     while (i > 0U) {
         f *= inv_base;
-        r += f * static_cast<float>(i % base);
-        i /= base;
+        r += f * static_cast<float>(i % base_u32);
+        i /= base_u32;
     }
     return r;
 }
@@ -158,8 +206,8 @@ JitterOffset compute_jitter_offset(std::uint32_t frame_index, std::uint32_t phas
     }
     const std::uint32_t halton_idx = (frame_index % phase_count) + 1U;
     return {
-        .x = halton_radical_inverse(halton_idx, 2U) - 0.5F,
-        .y = halton_radical_inverse(halton_idx, 3U) - 0.5F,
+        .x = halton_radical_inverse(halton_idx, static_cast<std::uint8_t>(2U)) - 0.5F,
+        .y = halton_radical_inverse(halton_idx, static_cast<std::uint8_t>(3U)) - 0.5F,
     };
 }
 
@@ -264,11 +312,7 @@ void UpscaleCameraTracker::invalidate() {
 
 bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, UpscaleFrameState& out) {
     out = {};
-    const bool dims_ok = in.display_w >= kMinRenderDim && in.display_h >= kMinRenderDim &&
-                         in.render_w <= in.display_w && in.render_h <= in.display_h;
-    const bool planes_ok = finite_f32(in.near_z) && finite_f32(in.far_z) && in.near_z > 0.0F && in.far_z > in.near_z;
-    if (!dims_ok || !planes_ok || !all_finite(in.view) || !all_finite_vec3(in.eye_pos) ||
-        !all_finite_vec3(in.forward_dir) || !is_main_scene_perspective_projection(in.proj, in.render_w, in.render_h)) {
+    if (!valid_camera_input(in)) {
         ++camera_reject_count_;
         return false;
     }
@@ -280,7 +324,10 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
     }
     const bool state_changed = !valid_ || in.render_w != render_w_ || in.render_h != render_h_ ||
                                in.display_w != display_w_ || in.display_h != display_h_ || in.mode != mode_;
-    const bool reset = state_changed || camera_jumped(prev_eye_, in.eye_pos, prev_fwd_, in.forward_dir);
+    const bool reset =
+        state_changed ||
+        camera_jumped(
+            {.prev_eye = prev_eye_, .curr_eye = in.eye_pos, .prev_fwd = prev_fwd_, .curr_fwd = in.forward_dir});
     if (reset) {
         frame_index_ = 0U;
         ++reset_count_;
@@ -292,30 +339,19 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         .x = jitter_px.x / static_cast<float>(in.render_w),
         .y = jitter_px.y / static_cast<float>(in.render_h),
     };
-    const JitterOffset prev_jitter_uv = reset ? curr_jitter_uv : prev_jitter_uv_;
-
-    out.valid = true;
-    out.reset = reset;
-    out.jitter_phase_count = phases;
-    out.jitter_index = (phases > 0U) ? (frame_index_ % phases) : 0U;
-    out.jitter_px = jitter_px;
-    out.mip_lod_bias = compute_mip_lod_bias(in.mode, in.render_w, in.display_w);
-    out.jittered_proj = in.proj;
-    if (phases > 0U) {
-        static_cast<void>(apply_projection_jitter(out.jittered_proj, jitter_px, in.render_w, in.render_h));
-    }
-
-    out.cb.inv_view_proj_curr = inv_curr_vp;
-    out.cb.view_proj_prev = reset ? curr_vp : prev_view_proj_;
-    out.cb.viewport_size = {
-        static_cast<float>(in.render_w),
-        static_cast<float>(in.render_h),
-        1.0F / static_cast<float>(in.render_w),
-        1.0F / static_cast<float>(in.render_h),
-    };
-    out.cb.jitter_uv = {curr_jitter_uv.x, curr_jitter_uv.y, prev_jitter_uv.x, prev_jitter_uv.y};
-    out.cb.near_far_params = {in.near_z, in.far_z, kDefaultParticleThresh, 1.0F};
-
+    fill_frame_state(
+        {
+            .in = in,
+            .inv_curr_vp = inv_curr_vp,
+            .prev_vp = reset ? curr_vp : prev_view_proj_,
+            .jitter_px = jitter_px,
+            .curr_jitter_uv = curr_jitter_uv,
+            .prev_jitter_uv = reset ? curr_jitter_uv : prev_jitter_uv_,
+            .phases = phases,
+            .frame_index = frame_index_,
+            .reset = reset,
+        },
+        out);
     valid_ = true;
     render_w_ = in.render_w;
     render_h_ = in.render_h;

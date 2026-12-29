@@ -534,15 +534,26 @@ void capture_stock_samplers(GraphicsState& st) {
     }
 }
 
+std::uint32_t count_embedded_ps() {
+    std::uint32_t count = 0U;
+    const std::array<EmbeddedDxbc, 6> shaders = {
+        kEmbeddedToneMapCPs,        kEmbeddedTempChromaLumaCPs, kEmbeddedToneMapBPs,
+        kEmbeddedTempChromaLumaBPs, kEmbeddedXegtaoPs,          kEmbeddedShadowMaskPs,
+    };
+    for (const EmbeddedDxbc& shader : shaders) {
+        if (shader.size >= 32U) {
+            count += 1U;
+        }
+    }
+    return count;
+}
+
 void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t width, std::uint32_t height) {
     if (has_client_graphics_api(&st.host)) {
         st.host.graphics_bridge->dx12_active.store(1U, std::memory_order_release);
         st.host.graphics_bridge->dxr_tier11.store(dxr11 ? 1U : 0U, std::memory_order_release);
     }
-    const std::uint32_t embedded_cnt =
-        (kEmbeddedToneMapCPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaCPs.size >= 32U ? 1U : 0U) +
-        (kEmbeddedToneMapBPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaBPs.size >= 32U ? 1U : 0U) +
-        (kEmbeddedXegtaoPs.size >= 32U ? 1U : 0U) + (kEmbeddedShadowMaskPs.size >= 32U ? 1U : 0U);
+    const std::uint32_t embedded_cnt = count_embedded_ps();
     const std::uint32_t mv_cs_embedded = kEmbeddedMotionVectorsCs.size >= 32U ? 1U : 0U;
     std::array<char, 256> body{};
     emit_gfx_buf(st, body,

@@ -1064,13 +1064,22 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     return true;
 }
 
-tgwv2::gfx::Mat4 make_rh_persp(float fov_y_rad, float aspect, float near_z, float far_z) {
-    const float y_scale = 1.0F / std::tan(fov_y_rad * 0.5F);
-    const float x_scale = y_scale / aspect;
-    const float z_scale = far_z / (near_z - far_z);
+struct PerspDesc {
+    float fov_y_rad = 0.78539816F;
+    float aspect = 16.0F / 9.0F;
+    float near_z = 1.0F;
+    float far_z = 12000.0F;
+};
+
+tgwv2::gfx::Mat4 make_rh_persp(const PerspDesc& desc) {
+    const float y_scale = 1.0F / std::tan(desc.fov_y_rad * 0.5F);
+    const float x_scale = y_scale / desc.aspect;
+    const float z_scale = desc.far_z / (desc.near_z - desc.far_z);
     return {
-        x_scale, 0.0F,    0.0F,  0.0F, 0.0F, y_scale,          0.0F, 0.0F, 0.0F,
-        0.0F,    z_scale, -1.0F, 0.0F, 0.0F, near_z * z_scale, 0.0F,
+        x_scale, 0.0F,  0.0F, 0.0F, 0.0F,
+        y_scale, 0.0F,  0.0F, 0.0F, 0.0F,
+        z_scale, -1.0F, 0.0F, 0.0F, desc.near_z * z_scale,
+        0.0F,
     };
 }
 
@@ -1114,7 +1123,7 @@ bool check_upscale_modes_and_jitter() {
 
 bool check_upscale_matrices_and_proj_jitter() {
     using namespace tgwv2::gfx;
-    const Mat4 persp = make_rh_persp(0.78539816F, 16.0F / 9.0F, 1.0F, 12000.0F);
+    const Mat4 persp = make_rh_persp({});
     const Mat4 ortho = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
     if (!is_main_scene_perspective_projection(persp, 1280U, 720U) ||
         is_main_scene_perspective_projection(ortho, 1280U, 720U) ||
@@ -1154,7 +1163,7 @@ bool check_upscale_matrices_and_proj_jitter() {
 
 bool check_upscale_camera_tracker() {
     using namespace tgwv2::gfx;
-    const Mat4 persp = make_rh_persp(0.78539816F, 16.0F / 9.0F, 1.0F, 12000.0F);
+    const Mat4 persp = make_rh_persp({});
     const Mat4 ortho = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
     UpscaleCameraTracker tracker{};
     CameraFrameInput in{
