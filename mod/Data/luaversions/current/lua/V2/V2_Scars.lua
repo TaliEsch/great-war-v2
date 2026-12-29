@@ -9,6 +9,33 @@ local MAX_KV_BYTES = 16384
 local MAX_KV_BUCKETS = 16
 local MIN_SPARE_KV_SLOTS = 8
 local MAX_BATTLE_IMPACTS = 4096
+local MAX_SCAN_OBJECTS_PER_TICK = 128
+
+-- Experimental ground-explosive SpellObject allowlist (hypothesis pending one real battle receipt).
+-- Excludes *_TARGET_LOCATION_SPELL_OBJECT, radar blips, smoke, gas, PREBATTLE_*, and airburst.
+local GROUND_EXPLOSIVE_WEIGHTS = {
+    ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 4,
+    SUPPRESSION_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 2,
+    ARTILLERY_ROLLING_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 3,
+    ROLLING_BARRAGE_EXPLOSION_SPELL_OBJECT = 3,
+    SIEGE_BARRAGE_ARTILLERY_EXPLOSION_SPELL_OBJECT = 6,
+    MORTAR_GERMAN_EXPLOSION_SPELL_OBJECT = 2,
+    MORTAR_BRITISH_EXPLOSION_SPELL_OBJECT = 2,
+}
+
+local AIRBURST_SPELL_TYPES = {
+    AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT = true,
+}
+
+local SCAN_GAME_METHODS = {
+    'Create_ObjectSet',
+    'Collect_Objects_By_Classification',
+    'ObjectSet_Values',
+    'Get_Object_ID',
+    'Get_Object_Type_Name',
+    'Get_Object_X',
+    'Get_Object_Y',
+}
 
 ---@param v any
 ---@return boolean
@@ -961,7 +988,406 @@ function runtime.open(env, host)
     return driver, nil
 end
 
+---Classify a SpellObject type name into 'ground', 'airburst', or 'ignore' plus shell weight.
+---Airburst is classified separately so it never produces ground crater holes.
+---@param raw_name any
+---@return string
+---@return integer
+function runtime.classify_spell_type(raw_name)
+    if type(raw_name) ~= 'string' or #raw_name == 0 then
+        return 'ignore', 0
+    end
+    local upper = raw_name:upper()
+    local weight = GROUND_EXPLOSIVE_WEIGHTS[upper]
+    if weight then
+        return 'ground', weight
+    end
+    if AIRBURST_SPELL_TYPES[upper] then
+        return 'airburst', 0
+    end
+    return 'ignore', 0
+end
+
+---Create a bounded live-set tracker for experimental SpellObject impact scanning.
+---@return table
+function runtime.new_impact_tracker()
+    return {
+        live = {},
+        scans = 0,
+        recorded = 0,
+        airburst_ignored = 0,
+        truncated_ticks = 0,
+    }
+end
+
+---@param game any
+---@return boolean
+local function has_scan_api(game)
+    if type(game) ~= 'table' then
+        return false
+    end
+    for i = 1, #SCAN_GAME_METHODS do
+        if type(game[SCAN_GAME_METHODS[i]]) ~= 'function' then
+            return false
+        end
+    end
+    return true
+end
+
+---@param game table?
+---@return table?
+local function collect_spell_objects(game)
+    if not has_scan_api(game) then
+        return nil
+    end
+    ---@cast game table
+    local ok_s, obj_set = pcall(game.Create_ObjectSet)
+    if not ok_s or not obj_set then
+        return nil
+    end
+    local ok_c = pcall(game.Collect_Objects_By_Classification, obj_set, 'SpellObject')
+    if not ok_c then
+        return nil
+    end
+    local ok_v, objs = pcall(game.ObjectSet_Values, obj_set)
+    if not ok_v or type(objs) ~= 'table' then
+        return nil
+    end
+    return objs
+end
+
+---@param oid any
+---@param tname any
+---@param x any
+---@param y any
+---@return boolean
+local function valid_spell_reading(oid, tname, x, y)
+    return is_finite(oid)
+        and math.floor(oid) == oid
+        and type(tname) == 'string'
+        and #tname > 0
+        and is_finite(x)
+        and is_finite(y)
+end
+
+---@param game table
+---@param obj any
+---@return integer?, string?, number?, number?
+local function read_spell_object(game, obj)
+    if type(game.Is_Object_Valid) == 'function' then
+        local ok_v, valid = pcall(game.Is_Object_Valid, obj)
+        if not ok_v or valid ~= true then
+            return nil, nil, nil, nil
+        end
+    end
+    local ok_id, oid = pcall(game.Get_Object_ID, obj)
+    local ok_t, tname = pcall(game.Get_Object_Type_Name, obj)
+    local ok_x, x = pcall(game.Get_Object_X, obj)
+    local ok_y, y = pcall(game.Get_Object_Y, obj)
+    if not (ok_id and ok_t and ok_x and ok_y and valid_spell_reading(oid, tname, x, y)) then
+        return nil, nil, nil, nil
+    end
+    ---@cast oid integer
+    ---@cast tname string
+    ---@cast x number
+    ---@cast y number
+    return oid, tname:upper(), x, y
+end
+
+---@param prev table?
+---@param kind string
+---@param rx integer
+---@param ry integer
+---@return boolean
+local function same_live_entry(prev, kind, rx, ry)
+    return type(prev) == 'table' and prev.kind == kind and prev.x == rx and prev.y == ry
+end
+
+---@param prev_live table
+---@param next_live table
+---@param tracker table
+---@param driver table
+---@param oid integer
+---@param upper string
+---@param x number
+---@param y number
+---@return integer
+local function process_spell_reading(prev_live, next_live, tracker, driver, oid, upper, x, y)
+    local cls, weight = runtime.classify_spell_type(upper)
+    if cls == 'ignore' then
+        return 0
+    end
+    local rx = math.floor(x + 0.5)
+    local ry = math.floor(y + 0.5)
+    next_live[oid] = { kind = upper, x = rx, y = ry }
+    if same_live_entry(prev_live[oid], upper, rx, ry) then
+        return 0
+    end
+    if cls == 'airburst' then
+        tracker.airburst_ignored = tracker.airburst_ignored + 1
+        return 0
+    end
+    if driver.on_impact(x, y, weight, nil) then
+        tracker.recorded = tracker.recorded + 1
+        return 1
+    end
+    return 0
+end
+
+---@param tracker any
+---@param driver any
+---@return boolean
+local function can_scan_driver(tracker, driver)
+    if type(driver) ~= 'table' or type(tracker) ~= 'table' then
+        return false
+    end
+    local st = driver.stats()
+    return not st.closed and st.phase == 'BATTLE' and st.impacts < MAX_BATTLE_IMPACTS
+end
+
+---Poll live SpellObjects during BATTLE phase with bounded per-tick work and reused-ID tracking.
+---Experimental capture hypothesis (not claimed as observed stock proof until live receipt).
+---@param game table?
+---@param tracker table
+---@param driver table?
+---@return integer
+function runtime.scan_impacts(game, tracker, driver)
+    if not can_scan_driver(tracker, driver) then
+        return 0
+    end
+    ---@cast driver table
+    local objs = collect_spell_objects(game)
+    if not objs then
+        return 0
+    end
+    tracker.scans = tracker.scans + 1
+    local total = #objs
+    local limit = math.min(total, MAX_SCAN_OBJECTS_PER_TICK)
+    if total > MAX_SCAN_OBJECTS_PER_TICK then
+        tracker.truncated_ticks = tracker.truncated_ticks + 1
+    end
+    local prev_live = tracker.live
+    local next_live = {}
+    local added = 0
+    for i = 1, limit do
+        local oid, upper, x, y = read_spell_object(game, objs[i])
+        if oid and upper and x and y then
+            added = added + process_spell_reading(prev_live, next_live, tracker, driver, oid, upper, x, y)
+        end
+    end
+    tracker.live = next_live
+    return added
+end
+
+---@param val any
+---@return any
+local function eval_opt(val)
+    if type(val) == 'function' then
+        local ok, res = pcall(val)
+        return ok and res or nil
+    end
+    return val
+end
+
+---@param tbl table?
+---@return integer
+local function count_entries(tbl)
+    if type(tbl) ~= 'table' then
+        return 0
+    end
+    local n = 0
+    for _ in pairs(tbl) do
+        n = n + 1
+    end
+    return n
+end
+
+---@param spec table
+---@param link table?
+---@param env table
+---@param ticket string?
+---@return table?
+local function build_attach_host(spec, link, env, ticket)
+    local locate_fn = type(spec.locate) == 'function' and spec.locate(env) or nil
+    if type(locate_fn) ~= 'function' then
+        return nil
+    end
+    local ok_f, field = pcall(locate_fn)
+    if not ok_f or type(field) ~= 'table' then
+        return nil
+    end
+    return {
+        link = link,
+        ticket = ticket,
+        field = field,
+        frame = eval_opt(spec.frame),
+        session_id = eval_opt(spec.session_id),
+        campaign_seed = eval_opt(spec.campaign_seed),
+        profile = eval_opt(spec.profile),
+        season = eval_opt(spec.season),
+        forbidden = eval_opt(spec.forbidden),
+        wood_at = type(spec.wood_at) == 'function' and spec.wood_at or nil,
+    }
+end
+
+---@param spec table
+---@return table?, table?
+local function resolve_attach_context(spec)
+    if type(spec.bridge) ~= 'function' or type(spec.env) ~= 'function' then
+        return nil, nil
+    end
+    local ok_b, link = pcall(spec.bridge)
+    if not ok_b or type(link) ~= 'table' then
+        return nil, nil
+    end
+    local ok_e, env = pcall(spec.env, link)
+    if not ok_e or type(env) ~= 'table' then
+        return nil, nil
+    end
+    return link, env
+end
+
+---Thin tactical lifecycle controller mirroring V2_HeldGround.attach so return adapters stay minimal.
+---Handles Pre-Battle open, Battle-only bounded SpellObject impact scanning, and On_Before_Cache_Tactical close.
+---@param spec table
+---@return table
+function runtime.attach(spec)
+    local driver = nil
+    local ticket = nil
+    local in_battle = false
+    local closed = false
+    local cache_armed = false
+    local tracker = runtime.new_impact_tracker()
+
+    local function is_reload()
+        return type(spec.is_load) == 'function' and eval_opt(spec.is_load) == true
+    end
+
+    local function peek_ticket(link)
+        if ticket then
+            return ticket
+        end
+        local val = kv_get(link, 'df.in')
+        if valid_ticket(val) then
+            ticket = val
+        end
+        return ticket
+    end
+
+    local function close_driver()
+        if closed then
+            return
+        end
+        closed = true
+        in_battle = false
+        tracker.live = {}
+        if driver then
+            pcall(driver.on_close)
+        end
+    end
+
+    local function arm_cache()
+        if not cache_armed and type(spec.register_cache) == 'function' then
+            cache_armed = true
+            pcall(spec.register_cache, close_driver)
+        end
+    end
+
+    local function ensure_open()
+        if driver or closed or is_reload() then
+            return driver
+        end
+        local link, env = resolve_attach_context(spec)
+        if not link or not env then
+            return nil
+        end
+        local host = build_attach_host(spec, link, env, peek_ticket(link))
+        if not host then
+            return nil
+        end
+        local ok_o, opened = pcall(runtime.open, env, host)
+        if ok_o and type(opened) == 'table' then
+            driver = opened
+            arm_cache()
+        end
+        return driver
+    end
+
+    local ctrl = {}
+
+    function ctrl.on_phase(phase_name)
+        if closed or is_reload() then
+            return
+        end
+        if phase_name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
+            ensure_open()
+        elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
+            local opened = ensure_open()
+            if opened then
+                pcall(opened.on_begin)
+                in_battle = true
+            end
+        end
+    end
+
+    function ctrl.on_tick()
+        if not in_battle or closed or not driver or type(spec.bridge) ~= 'function' then
+            return 0
+        end
+        local ok_b, _, game = pcall(spec.bridge)
+        if not ok_b then
+            return 0
+        end
+        local ok_s, added = pcall(runtime.scan_impacts, game, tracker, driver)
+        return ok_s and added or 0
+    end
+
+    function ctrl.wrap_cache(register_fn)
+        return function(cb)
+            cache_armed = true
+            if type(register_fn) ~= 'function' then
+                return nil
+            end
+            return register_fn(function(...)
+                close_driver()
+                if type(cb) == 'function' then
+                    return cb(...)
+                end
+            end)
+        end
+    end
+
+    function ctrl.on_close()
+        close_driver()
+    end
+
+    function ctrl.close()
+        close_driver()
+        driver = nil
+    end
+
+    function ctrl.stats()
+        return {
+            opened = driver ~= nil,
+            in_battle = in_battle,
+            closed = closed,
+            ticket = ticket,
+            driver = driver and driver.stats() or nil,
+            scanner = {
+                scans = tracker.scans,
+                recorded = tracker.recorded,
+                airburst_ignored = tracker.airburst_ignored,
+                truncated_ticks = tracker.truncated_ticks,
+                live_count = count_entries(tracker.live),
+            },
+        }
+    end
+
+    return ctrl
+end
+
 runtime.MAX_KV_BUCKETS = MAX_KV_BUCKETS
 runtime.MIN_SPARE_KV_SLOTS = MIN_SPARE_KV_SLOTS
+runtime.MAX_SCAN_OBJECTS_PER_TICK = MAX_SCAN_OBJECTS_PER_TICK
 
 return runtime
