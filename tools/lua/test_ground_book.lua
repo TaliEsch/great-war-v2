@@ -160,7 +160,30 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
         -- Re-enter each opening via a newly exposed border. Earlier age,
         -- same wound and links. A second cold load must still reach the next field.
         local fresh = { campaign = true, direction = 1, returnAge = 0 }
-        for _, region in ipairs({ 15, 16, 20, 21, 23, 29, 32, 33, 38, 40, 41, 43, 57, 61, 62, 85, 88, 100, 104, 134, 153, 154 }) do
+        for _, region in ipairs({
+            15,
+            16,
+            20,
+            21,
+            23,
+            29,
+            32,
+            33,
+            38,
+            40,
+            41,
+            43,
+            57,
+            61,
+            62,
+            85,
+            88,
+            100,
+            104,
+            134,
+            153,
+            154,
+        }) do
             projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
         end
         -- A new direction of attack can expose Kemmelberg, not just Wulvergem.
