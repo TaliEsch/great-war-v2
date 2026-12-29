@@ -14,7 +14,9 @@ Build 17044257 `Instances.xml:8827–8848` and `FAR_STRATEGIC_EVENTS_FACTION_01.
 
 `ServerCinematic.lua:230–272,450–504` supplies event names; `ServerTGWUtils.lua:172–178` reports a start, not the chosen branch. `Events_Hard_Choice.xml:37–116` supplies the stock pattern. One [native event](../../mod/Data/XML/V2_Bread.xml), no unread queue, no Lua bill. Record `V2 bread` diagnostics if present. Silence is not evidence of a specific callback failure. Match visible choices to server and client evidence, not an assumed button index. No balance, parity, other start, save/reload or full crisis-system claim.
 
-## June return · proposed, not play evidence
+## June return · rule and evidence standard
+
+[The June tests](amiens.md#24-dec--p219) separate the two receipts from the May reload. The checks below describe the rule, not proof of every case.
 
 [E104](E104.md) saw server choice 0 for carts and 1 for stores, with the debit on **Continue**, not CHOOSE. It did not establish Lua signal timing or persistence. Build 17044257 `GameSignals.lua:972–985,1314–1420,2119,2184–2194` supplies round and completion fields, but **no player on completion**. Require our confirmed start, the named success, Success context, start and current round 18, May 1916, same valid human Allied ID and unchanged instance. `ObjectManipulation.lua:200–223` supplies the reads. Never infer from balances, popup or close. No retry on ambiguity or missed June. Saved subscriptions and `Timers.lua:242–252` underpin the two-second June deferral; stock may handle round 19 first or last.
 
