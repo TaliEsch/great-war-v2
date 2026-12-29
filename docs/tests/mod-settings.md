@@ -2,6 +2,10 @@
 
 Proves the PR 1 Mod Settings framework (`ModSettings.Registry`, `ModSettings.Server`, `SetupEmptyUI.lua`, and the 5th `MODS` tab injected inside stock `UI_GameOptionsConsolidated`) in a single ordinary run with **no DLL** and **no writes to the player profile or saves**.
 
+## What this test cannot show
+
+The two probes are gameplay settings. **Warm** and **Neutral daylight** belong to the local graphics client, not to the server. With no live switch the page must omit the Graphics section. Opening the page must not write a preference, send a gameplay change or reset an existing choice. The [summer comparison](graphics-dx12.md) used a timer. It did not test the menu. To check persistence, see the next cold deployment before opening Options, then compare the selection with the rendered view.
+
 ## Build the TEST kit
 
 ```bash

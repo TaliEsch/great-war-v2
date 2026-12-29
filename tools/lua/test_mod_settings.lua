@@ -528,7 +528,114 @@ local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
     check(get_sends() - sends_no_clock == 70, 'missing clock does not permanently lock out RPC sends')
 end
 
-local function verify_credits_empty_and_cutoff(env, mock_lazy, fire)
+local function verify_look_support(graphics, caps)
+    local query = graphics.Get_Capabilities
+    graphics.Get_Capabilities = function()
+        error('unavailable')
+    end
+    check(ModStore.current_look() == nil, 'query failure cannot break Options')
+    graphics.Get_Capabilities = query
+    local read, set = graphics.Get_Colour_Look, graphics.Set_Colour_Look
+    graphics.Set_Colour_Look = nil
+    check(ModStore.current_look() == nil, 'read-only renderer cannot advertise live switching')
+    graphics.Set_Colour_Look = set
+    for k, invalid in pairs({
+        supported = false,
+        crash_stopped = true,
+        dx12_active = false,
+        faulted = true,
+        live_look_switch = false,
+        looks = { 'warm', 'warm' },
+    }) do
+        local orig = caps[k]
+        caps[k] = invalid
+        check(ModStore.current_look() == nil, 'hide incompatible renderer: ' .. k)
+        caps[k] = orig
+    end
+    local lost = false
+    graphics.Get_Colour_Look = function()
+        if lost then
+            error('renderer lost')
+        end
+        return 'experimental'
+    end
+    check(ModStore.current_look() == nil, 'unknown look is not Warm')
+    lost = true
+    check(ModStore.current_look() == nil, 'bridge errors do not break settings')
+    graphics.Get_Colour_Look = read
+end
+
+local function verify_look_picker(scene, btn, fire, sends)
+    local caps = {
+        supported = true,
+        crash_stopped = false,
+        dx12_active = true,
+        faulted = false,
+        live_look_switch = true,
+        looks = { 'warm', 'neutral_daylight' },
+    }
+    local current, writes = 'warm', 0
+    local graphics = {
+        Get_Capabilities = function()
+            return caps
+        end,
+        Get_Colour_Look = function()
+            return current
+        end,
+        Set_Colour_Look = function(value)
+            current = value
+            writes = writes + 1
+            return true
+        end,
+    }
+    ModStore.set_bridge({ Graphics = graphics })
+    verify_look_support(graphics, caps)
+    local group = scene.comps.Main_Group.children
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', btn)
+    local box = group.V2ModCmb_1
+    check(group.V2ModHdr_1.text == 'TEXT_V2_MODS_RAW:Graphics', 'graphics section instead of empty message')
+    check(box and box.hidden == false and box.combo_selected == 0 and writes == 0, 'open on Warm without write')
+    check(box.combo_items[1] == 'Warm' and box.combo_items[2] == 'Neutral daylight', 'two named looks')
+    local before = sends()
+    local function select_index(idx)
+        box.combo_selected = idx
+        fire('List_Selected_Index_Changed', box)
+    end
+    select_index(1)
+    check(writes == 1 and current == 'neutral_daylight' and box.combo_selected == 1, 'apply daylight once')
+    select_index(1)
+    check(writes == 1, 'same choice does not write again')
+    select_index(0)
+    check(writes == 2 and current == 'warm' and box.combo_selected == 0, 'return to Warm')
+    current = 'neutral_daylight'
+    select_index(1)
+    check(writes == 2 and box.combo_selected == 1, 'stale row refreshes without writing')
+    for _, reject in ipairs({
+        function()
+            return false
+        end,
+        function()
+            error('lost')
+        end,
+        function()
+            return true
+        end,
+    }) do
+        graphics.Set_Colour_Look = reject
+        select_index(0)
+        check(box.combo_selected == 1, 'rejected or unconfirmed edit snaps back to the renderer')
+    end
+    caps.faulted = true
+    select_index(0)
+    check(box.hidden and group.V2ModHdr_1.text == 'TEXT_V2_MODS_EMPTY', 'fault hides stale row')
+    check(sends() == before, 'colour change never sends a game setting or sync request')
+    ModStore.set_bridge(nil)
+    caps.faulted = false
+    return graphics
+end
+
+local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
     UI._reset_for_test()
     Server._reset_for_test()
     env.ModSettings = nil
@@ -550,6 +657,8 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire)
         check(hdr.hidden == false, 'empty mods header visible ' .. tostring(i))
         check(hdr.text == expected[i], 'empty mods header text ' .. tostring(i))
     end
+
+    local graphics = verify_look_picker(empty_scene, empty_btn, fire, sends)
 
     local dense_settings = {}
     for i = 1, 18 do
@@ -581,6 +690,25 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire)
         check(hdr ~= nil, 'max_rows cutoff header slot exists ' .. tostring(i))
         check(hdr.hidden == true, 'max_rows cutoff hides Credits row ' .. tostring(i))
     end
+    ModStore.set_bridge({ Graphics = graphics })
+    fire('Button_Clicked', empty_scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', empty_btn)
+    local group = empty_scene.comps.Main_Group.children
+    check(first_hdr.text == 'TEXT_V2_MODS_RAW:Graphics', 'Graphics stays on page one with long mod lists')
+    check(
+        not group.V2ModCmb_1.hidden and group.V2ModCmb_1.combo_selected == 1,
+        'show current daylight on reopen'
+    )
+    check(group.V2ModHdr_2.text == 'TEXT_V2_MODS_RAW:Dense Mod', 'registered controls follow Graphics')
+    local before = sends()
+    fire('Button_Clicked', group.V2ModNext_Button)
+    check(group.V2ModCmb_1.hidden, 'the local combo is hidden on the next page')
+    group.V2ModCmb_1.combo_selected = 0
+    fire('List_Selected_Index_Changed', group.V2ModCmb_1)
+    fire('Button_Clicked', group.V2ModPrev_Button)
+    check(group.V2ModCmb_1.combo_selected == 1, 'paging restores the live selection, not a stale control')
+    check(sends() == before, 'paging through Graphics does not send a gameplay setting')
+    ModStore.set_bridge(nil)
 end
 
 local function run_ui_and_rpc_tests()
@@ -886,7 +1014,9 @@ local function run_ui_and_rpc_tests()
     end, function()
         return server_set_sends
     end)
-    verify_credits_empty_and_cutoff(env, mock_lazy, fire)
+    verify_credits_empty_and_cutoff(env, mock_lazy, fire, function()
+        return server_set_sends + server_sync_reqs
+    end)
 
     package.loaded['ModSettings.Specs.Index'] = saved_index_loaded
     package.preload['ModSettings.Specs.Index'] = saved_index_preload
