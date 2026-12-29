@@ -225,3 +225,22 @@ The comparison returned 1: 356 of 358 fields matched. Only `Launcher/GameThread`
 `Launcher/LauncherThread` differed. The resolution (1280×720 full screen), six Ultra High
 detail settings and FSR 1.0 off were unchanged. No shadow, lighting or in-battle restoration
 result. Do not reuse this start.
+
+## P254b (2026-12-29)
+
+**No pictures.** The first picture request, during the opening movie, gave a filename
+without the run directory. From the tester’s working directory that would put the file
+one level above its permitted destination. That alone would cause a refusal. The generic
+error did not identify which check ran first. It says nothing about the graphics module
+or the readiness of the scene.
+
+The tester stopped immediately under the rule then in force. No retry, no input after
+the refusal and zero processes left. Both copies returned to stock with no mods enabled.
+The settings backup matched. The separate display comparison returned 1: 357 of 358 fields
+matched. Only `Launcher/LauncherThread` differed. Neither this check nor the presence of
+loader logs shows what the shadows looked like.
+
+Use the full destination for the picture. The run ID alone does not supply the directory.
+Under the [later ruling](../../OWNER-DECISIONS.md#active-rules), a confirmed harmless,
+unsent mistake can be corrected after rechecking the state. Never repeat uncertain input
+or clear a stop.

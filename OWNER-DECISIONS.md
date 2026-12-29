@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **29 Dec · Tali via Coordinator, 19:13 UTC. New work first.** “Please prioritise new the development leave the verification for old stuff to when we have idle testers”. Give both testers work that advances new development. Check older work only when that tester would otherwise be idle and it will not delay new work. Finish the live two-front survey normally. The new shadow comparison comes first on Copy 2. Prioritise graphics, battle scars and map production. Deep Front and the original six AI stages are complete. Scars, battlefield names and recovery dates are separate work.
+
 - **29 Dec · Tali via Coordinator, 18:58 UTC. Ask before restricting testers.** Get Tali’s explicit approval before adding or tightening any tester restriction in instructions or code. This includes temporary rules, launch prerequisites, retries, mandatory checks, dependencies and stop conditions. Fix the specific problem or use a safe workaround. Continue testing safely while awaiting a decision. Existing emergency stops stand. Ordinary fixes and launches need no new sign-off.
 
 - **29 Dec · Tali via Coordinator, 18:37–45 UTC. Independent play.** “Remove the solo testing rule” and “Then just let them share the settings file and launch P254c now alongside P261b”. The latter supersedes the separate-file request. Do not change settings or restore over a live peer. Keep separate authority, isolated sessions, staggered loads, resource checks and independent shutdown. Reuse unchanged payloads by hash. A new evidence folder needs a fresh order, not another build or warm-up.
