@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Follow the road between Gememenwald and the Mainvillers wood to Créhange château. No play claim.
 11. 2 traced reaches. The Rue de Puttlingen crossing carries into the next field. The earlier bend stays here.
+
+## Saved field · 28 December 2026
+
+`maps3-stavolda`. [Six layer hashes](land.json). Mesh 15: 441,400 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.007971 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `a0ec5f20be0859d3520f574a0b7d7a9f5510eb88cf0587183b744595d7673bab`.
+Raw saved SHARED SOB: `e8394d936df8dec6412879a2ec05c20fdef726028ed66c60ddc9ae5425695334`.
