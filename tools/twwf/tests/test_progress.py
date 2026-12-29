@@ -1,15 +1,19 @@
 """Offline observation guard. Never run an input command or inspect a real operator record."""
 
 import os
+import socket
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
 from tools.runner import progress as p
 from tools.runner import progress_guard as guard
-from tools.twwf.tests import registered
+from tools.twwf.tests import registered, test_runner_input
 
 START = datetime(2026, 12, 29, 9, 3, 36, 86000, tzinfo=UTC).timestamp()
 NAME = "P255a"
@@ -170,13 +174,134 @@ class Progress(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.session(b"unknown predecessor")
 
+    def test_never_grant_backdated_progress_or_late_catch_up(self):
+        self.record.check()
+        self.clock.return_value += 210
+        self.record.check()
+        self.append(stamp(110, "on screen"))
+        self.clock.return_value = START + 221
+        with self.assertRaises(ValueError):
+            self.record.check()
+        for once in (True, False):
+            self.phase.write_text(stamp(0, "LOAD_START P255a opening"))
+            self.clock.return_value = START
+            record = p.Record(self.root, "1", NAME)
+            record.check()
+            self.clock.return_value += 226
+            if once:
+                self.append(stamp(224, "actual view"))
+            else:
+                self.append(stamp(120, "boot") + stamp(226, "actual view"))
+            with self.assertRaises(ValueError):
+                record.check()
+
+    def test_truncated_seconds_and_lowercase_stop(self):
+        self.clock.return_value += 12.87
+        self.record.check()
+        self.append("2026-12-29 09:03:48Z units stop firing\n")
+        self.clock.return_value += 0.3
+        self.record.check()
+
+    def test_first_header_quotes_blank_rows_and_spaced_recipients(self):
+        raw = self.board.read_bytes()
+        self.board.write_bytes(raw[raw.index(b"- 2026", raw.index(STOP.encode())) :])
+        self.post("quote: " + GO + "\n\n  notes")
+        self.record.check()
+        self.post(STOP, " Tester1 / Tester2")
+        with self.assertRaisesRegex(ValueError, "operator STOP"):
+            self.record.check()
+
+    def test_concurrent_board_replace_and_progress_append(self):
+        def read(path, limit):
+            raw = p.FILES["regular"](path, limit)
+            if path == self.board and b"new post" not in raw:
+                self.post("new post")
+                self.append(stamp(1, "boot"))
+            return raw
+
+        self.clock.return_value += 1
+        with patch.object(p, "regular", read):
+            self.record.check()
+        self.assertEqual(self.record.last, START + 1)
+        self.assertIn(b"new post", self.record.board.history)
+        with (
+            patch.object(self.record.board, "read", side_effect=lambda _: self.append("STOP\n")),
+            self.assertRaisesRegex(ValueError, "operator STOP"),
+        ):
+            self.record.check()
+
+    def test_real_socket_both_seats_and_abandoned_peer(self):
+        for seat in ("1", "2"):
+            if seat == "2":
+                self.post(GO.replace("Tester1", "Tester2"), "Tester2")
+                self.phase.parent.parent.rename(self.root / "tester2")
+            with watching(self.root, seat, NAME):
+                with socket.socket(socket.AF_UNIX) as peer:
+                    peer.connect(str(p.endpoint(self.root, seat)))
+                with self.assertRaises(ValueError):
+                    p.permit(self.root, seat, NAME, os.getpid() + 1)
+                with self.assertRaises(ValueError):
+                    p.permit(self.root, seat, "P2")
+                self.assertEqual(p.permit(self.root, seat, NAME, os.getpid()), NAME)
+            self.assertFalse(p.endpoint(self.root, seat).exists())
+
+    def test_rendered_actions_in_an_isolated_symlinked_host(self):
+        runner = test_runner_input.RunnerTest()
+        self.addCleanup(runner.doCleanups)
+        runner.setUp()
+        snapshot = runner.home / "snapshot"
+        snapshot.mkdir()
+        front, shot = ((guard.HERE / name).read_bytes() for name in ("game-front-check", "game-shot"))
+        for name, data in guard.controls(front, shot).items():
+            (snapshot / name).write_bytes(data)
+        for name in ("game-front-check", "game-shot", "game-key", "game-focus", "guard_files.py"):
+            if not (snapshot / name).exists():
+                (snapshot / name).write_bytes((guard.HERE / name).read_bytes())
+            (runner.home / name).unlink()
+            (runner.home / name).symlink_to(snapshot / name)
+        (runner.home / self.board.name).write_bytes(self.board.read_bytes().replace(b"P255a", b"P1"))
+        phase = runner.run_dir / "phase.log"
+        phase.write_bytes(self.phase.read_bytes().replace(b"P255a", b"P1"))
+        phase.chmod(0o600)
+        runner.invoke("key", "esc", status=1)
+        self.assertFalse(runner.actions)
+        runner.invoke("focus", active=["32"], status=1)
+        self.assertFalse(runner.actions)
+        runner.invoke("shot", runner.out, status=1)
+        self.assertFalse(runner.out.exists())
+        with watching(runner.home, "1", "P1"):
+            runner.invoke("key", "esc")
+            self.assertTrue(runner.actions)
+            runner.invoke("key", "esc", status=3, failure="xdotool")
+            runner.invoke("shot", runner.out)
+            self.assertTrue(runner.out.exists())
+
     def test_render_controls_only_at_the_two_points_of_use(self):
         front, shot = ((guard.HERE / name).read_bytes() for name in ("game-front-check", "game-shot"))
         rendered = guard.controls(front, shot)
-        self.assertIn(b'operator_permit()\n        command("xdotool"', rendered["game-front-check"])
-        self.assertIn(b'operator_permit"](out.parent.name)\n        subprocess.run', rendered["game-shot"])
+        self.assertIn(b'operator_permit()\n    try:\n        command("xdotool"', rendered["game-front-check"])
+        self.assertIn(b'operator_permit"](out.parent.name, host)\n        subprocess.run', rendered["game-shot"])
         with self.assertRaises(ValueError):
             guard.controls(front + b" ", shot)
+
+
+@contextmanager
+def watching(root, seat, name):
+    ready, done = threading.Event(), threading.Event()
+
+    def alive():
+        ready.set()
+        return not done.is_set()
+
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        job = workers.submit(p.supervise, root, seat, name, alive)
+        try:
+            if not ready.wait(3):
+                raise AssertionError("supervisor did not start")
+            yield
+        finally:
+            done.set()
+            job.result(timeout=3)
 
 
 load_tests = registered(Progress)

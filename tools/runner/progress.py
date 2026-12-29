@@ -5,11 +5,13 @@ import os
 import re
 import runpy
 import select
+import signal
 import socket
 import stat
 import struct
 import sys
 import time
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
@@ -36,7 +38,7 @@ def level(age):
 
 
 def observation(line):
-    if re.search(r"\b(?:stop|crash|crashed)\b", line, re.I):
+    if re.search(r"\b(?:STOP|(?i:crash(?:ed)?))\b", line):
         raise ValueError("operator STOP")
     match = ROW.fullmatch(line)
     require(match)
@@ -65,30 +67,46 @@ class Board:
         self.version = None
 
     def read(self, start):
-        info = self.path.lstat()
-        version = info.st_dev, info.st_ino, info.st_ctime_ns, info.st_size
-        if version == self.version:
-            return
-        raw = regular(self.path, 32 << 20)
-        require(os.path.samestat(info, self.path.lstat()) and raw.count(EDGE) == 1)
-        # Board posts are inserted immediately above EDGE, not at EOF.
+        for _ in range(4):
+            info = self.path.lstat()
+            version = info.st_dev, info.st_ino, info.st_ctime_ns, info.st_size
+            if version == self.version:
+                return
+            try:
+                raw = regular(self.path, 32 << 20)
+            except (OSError, ValueError):
+                if os.path.samestat(info, self.path.lstat()):
+                    raise
+                continue
+            if os.path.samestat(info, self.path.lstat()):
+                self.consume(raw, start)
+                self.version = version
+                return
+        raise ValueError("unstable board")
+
+    def addressed(self, post):
+        return post and self.who in re.split(r"\s*[/,]\s*", post[3].strip())
+
+    def consume(self, raw, start):
+        require(raw.count(EDGE) == 1)
+        # Posts are inserted immediately above EDGE. Only a lead header can spend the GO.
         active = raw.partition(EDGE)[0]
-        token = b": " + self.go.encode()
-        require(active.count(token) == 1)
-        tail = active[active.rindex(b"\n", 0, active.index(token)) + 1 :]
+        matches = []
+        for token in re.finditer(b": " + re.escape(self.go.encode()) + rb"\b", active):
+            offset = active.rfind(b"\n", 0, token.start()) + 1
+            header = active[offset:].partition(b"\n")[0].decode()
+            post = POST.fullmatch(header)
+            if self.addressed(post) and post[2] == "lead" and post[4].split()[:4] == self.go.split():
+                matches.append((offset, post[1]))
+        ((offset, minute),) = matches
+        tail = active[offset:]
         require(tail.startswith(self.history))
-        first, *later = tail.decode().splitlines()
-        match = POST.fullmatch(first)
-        require(match and match[2] == "lead" and self.who in match[3].split("/"))
-        require(match[4].split()[:4] == self.go.split())
-        # GO has minute precision. Disallow a prior booking as a launch token.
-        require(0 <= start - datetime.fromisoformat(match[1] + "Z").timestamp() < EXPIRE)
-        for line in later:
+        require(0 <= start - datetime.fromisoformat(minute + "Z").timestamp() < EXPIRE)
+        for line in tail.decode().splitlines()[1:]:
             post = POST.fullmatch(line)
-            require(post)
-            if self.who in post[3].split("/") and self.stop.match(post[4]):
+            if self.addressed(post) and self.stop.match(post[4]):
                 raise ValueError("operator STOP")
-        self.version, self.history = version, tail
+        self.history = tail
 
 
 class Record:
@@ -104,6 +122,7 @@ class Record:
         self.previous = b""
         self.start = self.last = None
         self.warning = ""
+        self.checked = self.seen = None
 
     def identity(self):
         paths = self.folder.parent, self.folder
@@ -112,29 +131,61 @@ class Record:
         info = private(self.path)
         return (*dirs, info.st_dev, info.st_ino)
 
-    def check(self):
-        require(self.identity() == self.ids)
-        data = regular(self.path, LIMIT)
+    def observations(self, data, now):
         require(data.startswith(self.previous) and data.endswith(b"\n"))
+        start, last = self.start, self.last
         for line in data[len(self.previous) :].decode().splitlines():
             stamp, text = observation(line)
             if text is None:
-                require(self.last is not None)
+                require(last is not None)
                 continue
-            if self.last is None:
+            if last is None:
                 require(text.startswith(f"LOAD_START {self.name} "))
-                self.start = stamp
+                start = stamp
             else:
-                level(stamp - self.last)
-            self.last = stamp
-        require(self.start is not None)
+                level(stamp - last)
+            # A UTC timestamp truncated to whole seconds may share the previous poll's second.
+            require(stamp <= now and (self.checked is None or stamp >= int(self.checked)))
+            last = stamp
+        require(start is not None)
         if not self.previous:
-            level(time.time() - self.start)
-        self.board.read(self.start)
-        require(self.identity() == self.ids and self.path.lstat().st_size == len(data))
-        notice = level(time.time() - self.last)
+            level(now - start)
+        return start, last
+
+    def check(self):
+        for _ in range(4):
+            require(self.identity() == self.ids)
+            before = self.path.lstat().st_size
+            checked = time.time()
+            try:
+                data = regular(self.path, LIMIT)
+            except ValueError:
+                if before < self.path.lstat().st_size <= LIMIT:
+                    continue
+                raise
+            start, last = self.observations(data, time.time())
+            self.board.read(start)
+            require(self.identity() == self.ids)
+            size = self.path.lstat().st_size
+            if size == len(data):
+                self.accept(data, start, last, checked)
+                return
+            require(size > len(data))
+        raise ValueError("unstable phase")
+
+    def accept(self, data, start, last, checked):
+        now, mono = time.time(), time.monotonic()
+        if self.last is not None:
+            # Check the old deadline BEFORE accepting new bytes, even if the clock was set back.
+            level(now - self.last)
+            level(mono - self.seen)
+            require(checked >= self.checked)
+        notice = level(now - last)
+        if last != self.last:
+            self.seen = mono - (now - last)
         if notice and notice != self.warning:
             print(f"{self.name}: {notice}", flush=True)
+        self.checked, self.start, self.last = checked, start, last
         self.warning, self.previous = notice, data
 
     def stop(self):
@@ -177,13 +228,18 @@ def monitor(record, listener, alive):
         if select.select([listener], [], [], 0.25)[0]:
             with listener.accept()[0] as peer:
                 peer.settimeout(0.25)
-                require(peer.recv(1) == b"?" and alive())
+                try:
+                    if peer.recv(1) != b"?" or not alive():
+                        continue
+                except OSError:
+                    continue
                 record.check()
-                peer.sendall((record.name + "\n").encode("ascii"))
+                with suppress(OSError):
+                    peer.sendall((record.name + "\n").encode("ascii"))
 
 
-def supervise(root, seat, name, alive):
-    record = Record(root, seat, name)
+def supervise(root, seat, name, alive, record=None):
+    record = record or Record(root, seat, name)
     path = endpoint(root, seat)
     with socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(path))
@@ -192,11 +248,15 @@ def supervise(root, seat, name, alive):
             listener.listen()
             monitor(record, listener, alive)
         except BaseException:
-            record.stop()
+            try:
+                record.stop()
+            except (OSError, ValueError):
+                print("stop reason=operator need=STOP got=unwritable", flush=True)
             raise
         finally:
-            if os.path.samestat(info, path.lstat()):
-                path.unlink()
+            with suppress(FileNotFoundError):
+                if os.path.samestat(info, path.lstat()):
+                    path.unlink()
 
 
 def main(root, args):
@@ -204,9 +264,17 @@ def main(root, args):
     try:
         mode, seat, name, *extra = args
         if mode == "watch":
-            parent = os.getppid()
-            require(parent > 1 and not extra)
-            supervise(root, seat, name, lambda: os.getppid() == parent)
+            (expected,) = extra
+            parent = int(expected)
+            require(parent > 1 and os.getppid() == parent)
+            running = True
+
+            def finish(*_args):
+                nonlocal running
+                running = False
+
+            signal.signal(signal.SIGTERM, finish)
+            supervise(root, seat, name, lambda: running and os.getppid() == parent)
         else:
             require(mode == "check")
             (watcher,) = extra
