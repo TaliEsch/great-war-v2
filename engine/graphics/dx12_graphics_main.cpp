@@ -75,6 +75,7 @@ struct GraphicsState {
     std::uint64_t last_cycle_elapsed_ms = 0ULL;
     std::uint64_t last_cycle_phase = 0ULL;
     bool last_cycle_stalled = false;
+    bool first_3d_apply_logged = false;
 };
 
 GraphicsState& gfx_state() {
@@ -175,6 +176,9 @@ void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
     if (has_client_graphics_api(&st.host)) {
         st.host.graphics_bridge->faulted.store(1U, std::memory_order_release);
         st.host.graphics_bridge->master_enabled.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->neutral_tonemap.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->light_wb.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->af_active.store(1U, std::memory_order_release);
     }
     st.timer.release();
     std::array<char, 192> body{};
@@ -783,6 +787,10 @@ void __fastcall detour_h15_page_flip(void* self, std::uint8_t do_present) {
     }
     st.frame_count += 1ULL;
     inspect_rt_formats_and_latch(st);
+    if (!st.first_3d_apply_logged && st.active_look != LookMode::kOff && st.frame_pso_swaps > 0U) {
+        st.first_3d_apply_logged = true;
+        log_gfx_state(st, "gfx_first_3d_apply");
+    }
     if (st.pending_present_receipt) {
         st.pending_present_receipt = false;
         log_gfx_state(st, "gfx_present_state");

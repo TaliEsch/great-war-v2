@@ -15,7 +15,7 @@
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.30 candidate has 66 fixed battlefields in 24 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. The menu switch and saved choice still need a game test. Neither look belongs in the next campaign test.
 
