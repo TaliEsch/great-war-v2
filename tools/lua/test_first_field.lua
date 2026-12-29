@@ -88,6 +88,27 @@ local function refusal(confirm, open)
     end
 end
 
+-- P247b refused a closing census without identifying which check failed.
+-- A valid row with a one-way contact is not an unreadable work to omit.
+local function lost_joint(confirm, open)
+    local closing = false
+    local env, h = open(19, 2, nil, function(_, host)
+        local sockets = host.link.Get_Trench_Links
+        function host.link.Get_Trench_Links(id)
+            local points = sockets(id)
+            if closing and id == 4 then
+                points[2].links = {}
+            end
+            return points
+        end
+    end)
+    exercise(confirm, env, h)
+    closing = true
+    h.final()
+    confirm(h.messages[#h.messages] == 'Field skipped closing: missing return link', h.messages[#h.messages])
+    confirm(not h.values['df.begin'] and not h.values['df.end'] and not h.values['df.field'])
+end
+
 -- An unreadable former survivor disqualifies the hold, not the next report.
 local function incomplete(confirm, open)
     local env, h = open(19, 2)
@@ -194,6 +215,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         return env, host
     end
     refusal(confirm, open)
+    lost_joint(confirm, open)
     unavailable(confirm, open)
     incomplete(confirm, open)
     for _, r in ipairs({ 19, 32 }) do
