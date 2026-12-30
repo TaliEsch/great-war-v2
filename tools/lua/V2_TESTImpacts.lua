@@ -3,6 +3,7 @@ require('MapScripts.FAR_20x22_MAP_03')
 local scars = require('V2.V2_Scars')
 local instance = 'FAR_30X22_MAP_01_1918'
 local timer, tracker
+local attempted = false
 local live = {}
 local last_tick, last_count = 0, 0
 local tick, events, failures, dropped = 0, 0, 0, 0
@@ -14,7 +15,24 @@ local function emit(message)
     end
 end
 
-local function stop(reason)
+local function report(reason, need, got)
+    pcall(emit, string.format('stop reason=%s need=%s got=%s', reason, need, got))
+end
+
+local function fault(err)
+    if type(err) == 'string' then
+        if err:match('no observer stream$') then
+            return 'stream'
+        end
+        return err:match('invalid (%w+)$') or 'host'
+    end
+    return type(err)
+end
+
+local function stop(reason, need, got)
+    if need then
+        report(reason, need, got)
+    end
     if not timer then
         return
     end
@@ -157,9 +175,9 @@ local function sample()
     local ok, rows = pcall(snapshot)
     if not ok or not rows then
         failures = failures + 1
-        emit(ok and 'gap truncated' or 'gap unreadable')
+        emit(ok and 'gap truncated' or 'gap unreadable reason=' .. fault(rows))
         if failures >= 10 then
-            stop('gaps')
+            stop('gaps', 'complete', failures)
         end
     else
         failures = 0
@@ -184,33 +202,61 @@ local function sample()
 end
 
 local function run()
-    if timer and not pcall(sample) then
-        stop('error')
+    if not timer then
+        return
     end
+    local ok, err = pcall(sample)
+    if not ok then
+        stop('error', 'sample', fault(err))
+    end
+end
+
+local function start()
+    local created, handle = pcall(Create_Timer)
+    if not created or not handle then
+        report('timer', 'timer', created and type(handle) or 'error')
+        return
+    end
+    timer = handle
+    if not pcall(Start_Timer, handle, true, 1, run) then
+        stop('timer', 'running', 'error')
+        return
+    end
+    tracker = scars.new_impact_tracker()
+    emit('start instance=' .. instance)
 end
 
 local function phase(data)
     if data.PhaseName ~= 'GAME_PHASE_TACTICAL_BATTLE' then
         stop('phase')
-    elseif
-        not tracker
-        and PG
-        and not PG.IsLoad
-        and Get_Is_Campaign() == false
-        and Get_Instance_Name():upper() == instance
-    then
-        tracker = scars.new_impact_tracker()
-        emit('start instance=' .. instance)
-        timer = assert(Create_Timer(), 'invalid timer')
-        Start_Timer(timer, true, 1, run)
+        return
+    end
+    if attempted then
+        return
+    end
+    attempted = true
+    if not PG or PG.IsLoad then
+        report('load', 'fresh', PG and 'load' or 'unknown')
+    elseif Get_Is_Campaign() ~= false then
+        report('campaign', 'skirmish', 'campaign')
+    else
+        local name = Get_Instance_Name():upper()
+        if name ~= instance then
+            report('instance', instance, name:match('^[A-Z0-9_]+$') and name:sub(1, 96) or 'invalid')
+        elseif pcall(emit, 'ready') then
+            start()
+        else
+            report('stream', 'log', 'unavailable')
+        end
     end
 end
 
 local stock = GamePhaseStarted_Handler
 if type(stock) == 'function' then
     function GamePhaseStarted_Handler(data, ...)
-        if not pcall(phase, data) then
-            stop('phase-error')
+        local ok, err = pcall(phase, data)
+        if not ok then
+            stop('phase-error', 'phase', fault(err))
         end
         return stock(data, ...)
     end

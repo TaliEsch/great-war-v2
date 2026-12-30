@@ -1,5 +1,6 @@
 """A single skirmish leaf, not an artillery or renderer change."""
 
+import os
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from tools import finish
 from tools.twwf import impact_test as trial
 from tools.twwf import package as pkg
-from tools.twwf.tests import read_tracked, registered
+from tools.twwf.tests import isolated_finish, read_tracked, registered
 
 
 class ImpactTest(unittest.TestCase):
@@ -32,6 +33,36 @@ class ImpactTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trial.validate(target, None)
 
+    def test_seal_impacts(self):
+        rev = "c" * 40
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "work").mkdir()
+            with isolated_finish(
+                pkg,
+                root,
+                rev,
+                extra_patches=(
+                    patch.object(trial, "check_stock"),
+                    patch.object(trial.game_data, "check_xml"),
+                    patch.object(trial, "subprocess"),
+                ),
+            ) as (work, source, (stock, xml, replay)):
+                relative, sha = finish.build(winner="impacts", scale=None)
+            source.assert_called_once_with(trial.GUIDE)
+            archive = work / relative
+            self.assertEqual(archive.name, f"V2-TEST-impacts-{rev[:12]}.zip")
+            self.assertEqual(pkg.digest(archive.read_bytes()), sha)
+            staged = archive.parent / pkg.TEST_ROOT
+            stock.assert_called_once_with(work / "game/ModTools/src")
+            xml.assert_called_once_with(staged, work / "game/ModTools/src")
+            lua = Path(os.environ.get("TWWF_CHECK_ENV", work / "checks")) / "usr/bin/lua5.1"
+            replay.run.assert_called_once_with(
+                [str(lua), "tools/lua/test_impacts.lua", str(staged / trial.SAMPLE), str(staged / trial.SCARS)],
+                cwd=root,
+                check=True,
+            )
+
     def test_refuse_wrong_leaf_or_parent(self):
         with tempfile.TemporaryDirectory() as td:
             src = Path(td)
@@ -49,6 +80,12 @@ class ImpactTest(unittest.TestCase):
             leaf = ET.SubElement(root, "Instance", Name=trial.LEAF, Variant=trial.SKIRMISH)
             xml.write_bytes(ET.tostring(root))
             trial.check_stock(src)
+            original_lua = script.read_bytes()
+            for fragment in original_lua.splitlines():
+                script.write_bytes(fragment)
+                with self.assertRaises(ValueError):
+                    trial.check_stock(src)
+            script.write_bytes(original_lua)
             for changed in (base, leaf):
                 original = changed.attrib["Variant"]
                 changed.set("Variant", "other")
@@ -60,6 +97,10 @@ class ImpactTest(unittest.TestCase):
             xml.write_bytes(ET.tostring(root))
             with self.assertRaises(ValueError):
                 trial.check_stock(src)
+
+        sample = os.environ.get("TWWF_SKIRMISH_SAMPLE")
+        if sample:
+            trial.check_stock(Path(sample) / "ModTools/src")
 
 
 load_tests = registered(ImpactTest)

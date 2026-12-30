@@ -24,10 +24,16 @@ local function fixture(opts)
         end
     end
     env.Create_Timer = function()
+        if opts.no_timer then
+            return nil
+        end
         return run
     end
     env.Start_Timer = function(timer, repeat_flag, seconds, callback)
         check(timer == run and repeat_flag and seconds == 1)
+        if opts.start_error then
+            error('timer fault')
+        end
         run.starts = run.starts + 1
         run.fire = callback
     end
@@ -99,6 +105,30 @@ for _, opts in ipairs({
     local r = fixture(opts)
     check(r.calls == 2 and r.starts == 0)
 end
+local function test_failures()
+    local a = fixture({ no_timer = true })
+    check(a.has('stop reason=timer need=timer got=nil') and not a.has('start instance='))
+    local b = fixture({ start_error = true })
+    check(b.ends == 1 and b.has('stop reason=timer need=running got=error') and not b.has('start instance='))
+    check(fixture({ campaign = true }).has('stop reason=campaign need=skirmish got=campaign'))
+    check(fixture({ load = true }).has('stop reason=load need=fresh got=load'))
+    check(fixture({ map = 'other' }).has('stop reason=instance need=FAR_30X22_MAP_01_1918 got=OTHER'))
+    local opts = {}
+    local mid = fixture(opts)
+    mid.fire()
+    opts.log_fault = true
+    mid.fire()
+    opts.log_fault = false
+    mid.fire()
+    mid.phase('BATTLE')
+    check(
+        mid.ends == 1
+            and mid.starts == 1
+            and mid.scans == 2
+            and mid.has('stop reason=error need=sample got=stream')
+    )
+end
+test_failures()
 local aim = 'ARTILLERY_AREA_BARRAGE_TARGET_LOCATION_SPELL_OBJECT'
 local he = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local air = 'AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT'
@@ -112,7 +142,7 @@ check(r.has('first oid=123 type=' .. aim) and r.has('first oid=456 type=' .. he 
 check(r.has('t=2 tick seen=4 scans=2 ground=1 air=1 failed=0 truncated=0 dropped=0'))
 r.rows[2][3] = 0 / 0
 r.fire()
-check(r.has('t=3 gap unreadable'))
+check(r.has('t=3 gap unreadable reason=position'))
 r.rows[2][3] = 135
 r.fire()
 check(r.has('t=4 tick seen=4 scans=3 ground=1 air=1'))
@@ -157,6 +187,7 @@ local function test_caps()
     for _ = 1, 11 do
         g.fire()
     end
+    check(g.has('stop reason=gaps need=complete got=10'))
     check(g.ends == 1 and g.has('end reason=gaps events=512 dropped=768 last_valid=11 live=0'))
 end
 test_caps()

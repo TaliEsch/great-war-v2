@@ -1,5 +1,6 @@
 """Private server-side sample of skirmish spell centres. No visual or campaign effects."""
 
+import os
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -58,7 +59,9 @@ def validate(root: Path, src: Path | None) -> None:
     """After exact archive readback, run the extracted observer against controlled ticks."""
     pkg.require(set(pkg.readback(root)) == {pkg.META, pkg.CONFIG, pkg.ART, SCARS, SAMPLE, XML})
     game_data.check_xml(root, src)
-    subprocess.run(["lua5.1", "tools/lua/test_impacts.lua", str(root / SAMPLE), str(root / SCARS)], check=True)
+    lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
+    command = [str(lua), "tools/lua/test_impacts.lua", str(root / SAMPLE), str(root / SCARS)]
+    subprocess.run(command, cwd=pkg.ROOT, check=True)
 
 
 def build() -> tuple[Path, str]:
