@@ -427,13 +427,17 @@ CLIENT_GFX_HOOKS = (
     "h02_resize",
     "h03_begin_frame",
     "h03b_end_frame",
+    "h04_set_camera",
     "h05_perframe_cb",
     "h07_apply_pso",
+    "h13_render_particles",
+    "h14_dispatch_fsr",
     "h15_page_flip",
 )
 CLIENT_GFX_GLOBALS = (
     "g_dx12_context_rva",
     "g_perframe_cb_rva",
+    "g_perdraw_cb_rva",
     "g_sampler_handles_rva",
     "g_sampler_table_rva",
     "g_device_rva",
@@ -442,6 +446,9 @@ CLIENT_GFX_GLOBALS = (
     "g_main_cmd_lists_rva",
     "g_rt_hdr_rva",
     "g_rt_normal_rva",
+    "g_rt_depth_rva",
+    "g_rt_fullscreen_rva",
+    "g_rt_fsr_target_rva",
 )
 CLIENT_GFX_OFFSETS = (
     "off_rt_resource",
@@ -457,10 +464,20 @@ CLIENT_GFX_OFFSETS = (
     "off_cb_sph_all",
     "off_cb_sph_fill",
     "off_cb_day_night",
+    "off_cb_near_far",
     "off_cb_wet_params",
     "off_cb_dirty",
+    "off_perdraw_view",
+    "off_perdraw_proj",
+    "off_perdraw_eye",
 )
-CLIENT_GFX_DIGESTS = ("tonemap_ps_md5", "tempchromaluma_ps_md5", "ssao_ps_md5", "shadow_mask_ps_md5")
+CLIENT_GFX_DIGESTS = (
+    "tonemap_ps_md5",
+    "tempchromaluma_ps_md5",
+    "ssao_ps_md5",
+    "shadow_mask_ps_md5",
+    "dir_light_shadow_ps_md5",
+)
 
 MAX_CLIENT_HG_BYTES = 4096
 CLIENT_HG_MAX_OFFSET = 0x1000
@@ -1722,7 +1739,7 @@ def _check_client_gfx_trial_switches(kv: dict[str, str], lo: int | None, rep: Sp
 
 
 def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
-    """Verify client_graphics.spec header, 7 hook prologues, bounded globals/offsets, and PS digests."""
+    """Verify client_graphics.spec header, 10 hook prologues, bounded globals/offsets, and PS digests."""
     rep = SpecReport()
     order, kv, errs = parse_spec_lines(text)
     rep.errors.extend(errs)

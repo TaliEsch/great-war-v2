@@ -43,6 +43,8 @@ class PsoOverrideTable {
   public:
     void configure(OverrideSlot slot, const std::array<unsigned char, kDxbcDigestLen>& stock_md5,
                    EmbeddedDxbc replacement_c, EmbeddedDxbc replacement_b);
+    void configure_passive_dir_light(const std::array<unsigned char, kDxbcDigestLen>& stock_md5);
+    [[nodiscard]] bool matches_passive_dir_light(const unsigned char* ctx_bytes, unsigned long off_ps) const;
     [[nodiscard]] bool has_active_override() const;
     [[nodiscard]] OverrideSlot match_ps(const d3d12::ShaderBytecode& ps) const;
     PsoSwapGuard begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, LookMode active_look);
@@ -57,6 +59,8 @@ class PsoOverrideTable {
         EmbeddedDxbc replacement_b{};
     };
     std::array<SlotEntry, static_cast<std::size_t>(OverrideSlot::kCount)> slots_{};
+    bool passive_dir_light_configured_ = false;
+    std::array<unsigned char, kDxbcDigestLen> passive_dir_light_md5_{};
 };
 
 } // namespace tgwv2::gfx

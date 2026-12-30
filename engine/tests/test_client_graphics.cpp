@@ -13,9 +13,11 @@
 
 #include "graphics/d3d12_abi.hpp"
 #include "graphics/dx12_light_wb.hpp"
+#include "graphics/dx12_motion_vectors.hpp"
 #include "graphics/dx12_sampler_af.hpp"
 #include "graphics/dx12_trial_cycle.hpp"
 #include "graphics/dx12_upscale_base.hpp"
+#include "graphics/dx12_upscale_provider.hpp"
 #include "step.hpp"
 
 namespace {
@@ -63,6 +65,11 @@ constexpr std::array<unsigned char, 16> kTestShadowMaskMd5 = {
 };
 constexpr const char* kTestSsaoMd5Hex = "112233445566778899aabbccddeeff10";
 constexpr const char* kTestShadowMaskMd5Hex = "2132435465768798a9bacbdcedfe0f20";
+constexpr std::array<unsigned char, 16> kTestDirLightMd5 = {
+    0x80U, 0xEAU, 0xBBU, 0x31U, 0x9BU, 0xDAU, 0x6CU, 0xB4U, 0x39U, 0x09U, 0x96U, 0xE9U, 0x3BU, 0x0DU, 0x5AU, 0xDBU,
+};
+constexpr const char* kTestDirLightMd5Hex = "80eabb319bda6cb4390996e93b0d5adb";
+constexpr DWORD kExpectedHooks = 10UL;
 
 struct FakeD3d12Env {
     alignas(64) std::array<unsigned char, kFakeImageSize> image{};
@@ -71,18 +78,23 @@ struct FakeD3d12Env {
     alignas(64) std::array<unsigned char, 0x300> perdraw_cb{};
     alignas(64) std::array<unsigned char, 0x200> rt_hdr{};
     alignas(64) std::array<unsigned char, 0x200> rt_normal{};
+    alignas(64) std::array<unsigned char, 0x200> rt_depth{};
+    alignas(64) std::array<unsigned char, 0x200> rt_fullscreen{};
+    alignas(64) std::array<unsigned char, 0x200> rt_fsr_target{};
     alignas(64) std::array<unsigned char, 0x40> stock_tm_dxbc{};
     alignas(64) std::array<unsigned char, 0x40> stock_tcl_dxbc{};
     alignas(64) std::array<unsigned char, 0x40> stock_ssao_dxbc{};
     alignas(64) std::array<unsigned char, 0x40> stock_shadow_dxbc{};
+    alignas(64) std::array<unsigned char, 0x40> stock_dir_light_dxbc{};
     std::array<std::uint64_t, 6> timestamps{1000ULL, 3500ULL, 2000ULL, 4500ULL, 3000ULL, 5500ULL};
     std::array<SamplerDesc, tgwv2::gfx::kEngineSamplerCount> live_samplers{};
-    std::array<void*, 7> detours{};
+    std::array<void*, 10> detours{};
     GraphicsBridgeAtomicBlock bridge{};
     const char* spec_trial_vk = "0x0";
     const char* spec_trial_cycle_ms = "0";
     const char* spec_ssao_md5 = kTestSsaoMd5Hex;
     const char* spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
+    const char* spec_dir_light_md5 = kTestDirLightMd5Hex;
     std::string logs;
     HRESULT removed_reason = S_OK;
     std::uint32_t latch_clears = 0U;
@@ -91,6 +103,9 @@ struct FakeD3d12Env {
     std::uint32_t timer_releases = 0U;
     std::uint32_t orig_h02_saw_releases = 0U;
     std::uint32_t perdraw_uploads = 0U;
+    std::uint32_t h04_calls = 0U;
+    std::uint32_t h13_calls = 0U;
+    std::uint32_t h14_calls = 0U;
     float last_uploaded_sun_r = 0.0F;
     float last_uploaded_sun_b = 0.0F;
     float last_uploaded_sh_r00 = 0.0F;
@@ -238,6 +253,15 @@ void __fastcall orig_h03(const void* /*self*/) {
 }
 void __fastcall orig_h03b(const void* /*self*/) {
 }
+void __fastcall orig_h04_set_camera(const void* /*camera*/) {
+    fake_env().h04_calls += 1U;
+}
+template <typename... Args> void __fastcall orig_h13_render_particles(Args... /*args*/) {
+    fake_env().h13_calls += 1U;
+}
+template <typename... Args> void __fastcall orig_h14_dispatch_fsr(Args... /*args*/) {
+    fake_env().h14_calls += 1U;
+}
 
 void __fastcall orig_h05_upload_cb(const void* /*dx12_ctx*/, const void* src_data, std::uint32_t size_bytes,
                                    std::uint64_t* out_gpu_va) {
@@ -312,12 +336,13 @@ bool find_dynamic_spec_key(const FakeD3d12Env& env, std::string_view want, const
         std::string_view k;
         const char* v;
     };
-    const std::array<DynKv, 4> dyn_table = {
+    const std::array<DynKv, 5> dyn_table = {
         {
             {.k = "trial_toggle_vk", .v = env.spec_trial_vk},
             {.k = "trial_cycle_ms", .v = env.spec_trial_cycle_ms},
             {.k = "ssao_ps_md5", .v = env.spec_ssao_md5},
             {.k = "shadow_mask_ps_md5", .v = env.spec_shadow_mask_md5},
+            {.k = "dir_light_shadow_ps_md5", .v = env.spec_dir_light_md5},
         },
     };
     for (const auto& entry : dyn_table) {
@@ -340,7 +365,7 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
         const char* k;
         const char* v;
     };
-    constexpr std::array<Kv, 52> kTable = {
+    constexpr std::array<Kv, 69> kTable = {
         {
             {.k = "schema", .v = "1"},
             {.k = "build", .v = "17044257"},
@@ -358,17 +383,27 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
             {.k = "h03b_end_frame_rva", .v = "0x10c0"},
             {.k = "h03b_end_frame_patch_len", .v = "6"},
             {.k = "h03b_end_frame_prologue", .v = "90909090909090909090909090909090"},
-            {.k = "h05_perframe_cb_rva", .v = "0x1100"},
+            {.k = "h04_set_camera_rva", .v = "0x1100"},
+            {.k = "h04_set_camera_patch_len", .v = "7"},
+            {.k = "h04_set_camera_prologue", .v = "90909090909090909090909090909090"},
+            {.k = "h05_perframe_cb_rva", .v = "0x1140"},
             {.k = "h05_perframe_cb_patch_len", .v = "5"},
             {.k = "h05_perframe_cb_prologue", .v = "90909090909090909090909090909090"},
-            {.k = "h07_apply_pso_rva", .v = "0x1140"},
+            {.k = "h07_apply_pso_rva", .v = "0x1180"},
             {.k = "h07_apply_pso_patch_len", .v = "6"},
             {.k = "h07_apply_pso_prologue", .v = "90909090909090909090909090909090"},
-            {.k = "h15_page_flip_rva", .v = "0x1180"},
+            {.k = "h13_render_particles_rva", .v = "0x11c0"},
+            {.k = "h13_render_particles_patch_len", .v = "6"},
+            {.k = "h13_render_particles_prologue", .v = "90909090909090909090909090909090"},
+            {.k = "h14_dispatch_fsr_rva", .v = "0x1200"},
+            {.k = "h14_dispatch_fsr_patch_len", .v = "5"},
+            {.k = "h14_dispatch_fsr_prologue", .v = "90909090909090909090909090909090"},
+            {.k = "h15_page_flip_rva", .v = "0x1240"},
             {.k = "h15_page_flip_patch_len", .v = "5"},
             {.k = "h15_page_flip_prologue", .v = "90909090909090909090909090909090"},
             {.k = "g_dx12_context_rva", .v = "0x2000"},
             {.k = "g_perframe_cb_rva", .v = "0x2008"},
+            {.k = "g_perdraw_cb_rva", .v = "0x2058"},
             {.k = "g_sampler_handles_rva", .v = "0x2080"},
             {.k = "g_sampler_table_rva", .v = "0x2200"},
             {.k = "g_device_rva", .v = "0x2010"},
@@ -377,6 +412,9 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
             {.k = "g_main_cmd_lists_rva", .v = "0x2028"},
             {.k = "g_rt_hdr_rva", .v = "0x2048"},
             {.k = "g_rt_normal_rva", .v = "0x2050"},
+            {.k = "g_rt_depth_rva", .v = "0x2060"},
+            {.k = "g_rt_fullscreen_rva", .v = "0x2068"},
+            {.k = "g_rt_fsr_target_rva", .v = "0x2070"},
             {.k = "off_rt_resource", .v = "0xa0"},
             {.k = "off_rt_format", .v = "0x144"},
             {.k = "off_rt_state", .v = "0x15c"},
@@ -390,8 +428,12 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
             {.k = "off_cb_sph_all", .v = "0x60"},
             {.k = "off_cb_sph_fill", .v = "0x120"},
             {.k = "off_cb_day_night", .v = "0x200"},
+            {.k = "off_cb_near_far", .v = "0x340"},
             {.k = "off_cb_wet_params", .v = "0x370"},
             {.k = "off_cb_dirty", .v = "0x398"},
+            {.k = "off_perdraw_view", .v = "0x40"},
+            {.k = "off_perdraw_proj", .v = "0x80"},
+            {.k = "off_perdraw_eye", .v = "0x240"},
             {.k = "tonemap_ps_md5", .v = "a089802e1e02fe8a76687a208d434e10"},
             {.k = "tempchromaluma_ps_md5", .v = "319b4a494e2afb8cff8805ad8865e4c6"},
         },
@@ -410,17 +452,26 @@ HookInstallResult fake_install_hook(const HookRequest* req) {
                                             std::uint64_t, std::uint64_t);
     using H02Fn =
         std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t);
+    using H13Fn = void(__fastcall*)(const void*, const void*);
+    using H14Fn = void(__fastcall*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
     H01Fn h01_ptr =
         &orig_h01<void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
     H02Fn h02_ptr = &orig_h02<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
-    const std::array<unsigned long, 7> rvas = {0x1000UL, 0x1040UL, 0x1080UL, 0x10C0UL, 0x1100UL, 0x1140UL, 0x1180UL};
-    const std::array<void*, 7> origs = {
+    H13Fn h13_ptr = &orig_h13_render_particles<const void*, const void*>;
+    H14Fn h14_ptr = &orig_h14_dispatch_fsr<std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>;
+    const std::array<unsigned long, 10> rvas = {
+        0x1000UL, 0x1040UL, 0x1080UL, 0x10C0UL, 0x1100UL, 0x1140UL, 0x1180UL, 0x11C0UL, 0x1200UL, 0x1240UL,
+    };
+    const std::array<void*, 10> origs = {
         reinterpret_cast<void*>(h01_ptr),
         reinterpret_cast<void*>(h02_ptr),
         reinterpret_cast<void*>(&orig_h03),
         reinterpret_cast<void*>(&orig_h03b),
+        reinterpret_cast<void*>(&orig_h04_set_camera),
         reinterpret_cast<void*>(&orig_h05_upload_cb),
         reinterpret_cast<void*>(&orig_h07),
+        reinterpret_cast<void*>(h13_ptr),
+        reinterpret_cast<void*>(h14_ptr),
         reinterpret_cast<void*>(&orig_h15),
     };
     for (std::size_t i = 0; i < rvas.size(); ++i) {
@@ -510,7 +561,7 @@ void write_summer_day_lights(FakeD3d12Env& env) {
 void init_fake_image_and_state() {
     init_fake_vtables();
     auto& env = fake_env();
-    std::memset(env.image.data() + 0x1000U, 0x90, 0x200U);
+    std::memset(env.image.data() + 0x1000U, 0x90, 0x300U);
 
     const std::uint32_t frame_idx = 0U;
     store_ptr(env.image.data() + 0x2000U, env.dx12_ctx.data());
@@ -521,6 +572,10 @@ void init_fake_image_and_state() {
     store_ptr(env.image.data() + 0x2028U, &env.cmd_list);
     store_ptr(env.image.data() + 0x2048U, env.rt_hdr.data());
     store_ptr(env.image.data() + 0x2050U, env.rt_normal.data());
+    store_ptr(env.image.data() + 0x2058U, env.perdraw_cb.data());
+    store_ptr(env.image.data() + 0x2060U, env.rt_depth.data());
+    store_ptr(env.image.data() + 0x2068U, env.rt_fullscreen.data());
+    store_ptr(env.image.data() + 0x2070U, env.rt_fsr_target.data());
 
     store_ptr(env.dx12_ctx.data() + kOffSampDev, &env.device);
     store_val(env.dx12_ctx.data() + kOffSampCpu, kHeapCpuBase);
@@ -545,11 +600,13 @@ void init_fake_image_and_state() {
     std::memcpy(env.stock_ssao_dxbc.data() + 4U, kTestSsaoMd5.data(), kTestSsaoMd5.size());
     std::memcpy(env.stock_shadow_dxbc.data(), "DXBC", 4U);
     std::memcpy(env.stock_shadow_dxbc.data() + 4U, kTestShadowMaskMd5.data(), kTestShadowMaskMd5.size());
+    std::memcpy(env.stock_dir_light_dxbc.data(), "DXBC", 4U);
+    std::memcpy(env.stock_dir_light_dxbc.data() + 4U, kTestDirLightMd5.data(), kTestDirLightMd5.size());
 }
 
 void apply_stock_ps(const std::array<unsigned char, 0x40>& stock_blob) {
     auto& env = fake_env();
-    auto* const apply_pso = reinterpret_cast<void(__fastcall*)(void*)>(env.detours[5]);
+    auto* const apply_pso = reinterpret_cast<void(__fastcall*)(void*)>(env.detours[6]);
     const ShaderBytecode ps{.bytecode = stock_blob.data(), .length = stock_blob.size()};
     std::memcpy(env.dx12_ctx.data() + kOffPsoPs, &ps, sizeof(ps));
     env.dx12_ctx[kOffPsoDirty] = 0U;
@@ -559,17 +616,21 @@ void apply_stock_ps(const std::array<unsigned char, 0x40>& stock_blob) {
 struct FrameRunOpts {
     bool do_postfx = true;
     bool do_drop2 = false;
+    bool do_dir_light = false;
 };
 
 void run_one_frame_opts(const FrameRunOpts& opts) {
     auto& env = fake_env();
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[2])(nullptr);
     auto* const upload_cb =
-        reinterpret_cast<void(__fastcall*)(void*, void*, std::uint32_t, std::uint64_t*)>(env.detours[4]);
+        reinterpret_cast<void(__fastcall*)(void*, void*, std::uint32_t, std::uint64_t*)>(env.detours[5]);
     std::uint64_t gpu_va = 0ULL;
     // Also exercise non-perframe CB pass-through alongside real 0x390 per-frame upload.
     upload_cb(env.dx12_ctx.data(), env.perdraw_cb.data(), 0x2C0U, &gpu_va);
     upload_cb(env.dx12_ctx.data(), env.perframe_cb.data(), tgwv2::gfx::kPerFrameCbSize, &gpu_va);
+    if (opts.do_dir_light) {
+        apply_stock_ps(env.stock_dir_light_dxbc);
+    }
     if (opts.do_drop2) {
         apply_stock_ps(env.stock_ssao_dxbc);
         apply_stock_ps(env.stock_shadow_dxbc);
@@ -579,7 +640,7 @@ void run_one_frame_opts(const FrameRunOpts& opts) {
         apply_stock_ps(env.stock_tcl_dxbc);
     }
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[3])(nullptr);
-    reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[6])(nullptr, 1U);
+    reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[9])(nullptr, 1U);
 }
 
 void run_one_frame(bool do_postfx) {
@@ -816,7 +877,7 @@ bool check_cycle_fail_closed_and_arm(DWORD (*arm_fn)(const ClientHostApi*, HookE
     env.spec_trial_cycle_ms = "500";
     const bool rejected_short = arm_fn(&host, &err) == 0UL;
     env.spec_trial_cycle_ms = "1000";
-    const bool armed_ok = arm_fn(&host, &err) == 7UL && err == HookErr::kNone;
+    const bool armed_ok = arm_fn(&host, &err) == kExpectedHooks && err == HookErr::kNone;
     if (!rejected_both || !rejected_short || !armed_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: cycle fail-closed/arm check (%d,%d,%d)\n",
                                        static_cast<int>(rejected_both), static_cast<int>(rejected_short),
@@ -936,7 +997,8 @@ bool arm_and_verify_seeded_bridge(HMODULE mod, const ClientHostApi& host, std::u
         reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
     const auto& env = fake_env();
     HookErr err = HookErr::kBounds;
-    if (arm_fn == nullptr || arm_fn(&host, &err) != 7UL || err != HookErr::kNone || invoke_h01_1280x720() != 1U) {
+    if (arm_fn == nullptr || arm_fn(&host, &err) != kExpectedHooks || err != HookErr::kNone ||
+        invoke_h01_1280x720() != 1U) {
         return false;
     }
     return env.bridge.master_enabled.load() == 1U && env.bridge.neutral_tonemap.load() == want_neutral &&
@@ -1017,8 +1079,8 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     env.spec_shadow_mask_md5 = nullptr;
     const bool missing_rejected = bad_rejected && arm_fn(&host, &err) == 0UL;
     env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
-    const bool armed_ok =
-        missing_rejected && arm_fn(&host, &err) == 7UL && err == HookErr::kNone && invoke_h01_1280x720() == 1U;
+    const bool armed_ok = missing_rejected && arm_fn(&host, &err) == kExpectedHooks && err == HookErr::kNone &&
+                          invoke_h01_1280x720() == 1U;
     if (!armed_ok) {
         static_cast<void>(FreeLibrary(mod));
         static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 spec arm/reject check failed\n"));
@@ -1519,6 +1581,443 @@ bool check_sampler_mip_lod_bias() {
     return true;
 }
 
+struct FakeComputeDeviceState {
+    HRESULT rs_hr = S_OK;
+    HRESULT pso_hr = S_OK;
+    std::uint32_t rs_releases = 0U;
+    std::uint32_t pso_releases = 0U;
+    std::uint32_t blob_releases = 0U;
+    std::uint32_t set_rs_calls = 0U;
+    std::uint32_t set_pso_calls = 0U;
+    std::uint32_t set_cbv_calls = 0U;
+    std::uint32_t set_table_calls = 0U;
+    std::uint32_t barrier_calls = 0U;
+    std::uint32_t dispatch_gx = 0U;
+    std::uint32_t dispatch_gy = 0U;
+    std::uint32_t dispatch_gz = 0U;
+    ComObject device{};
+    ComObject cmd{};
+    ComObject root_sig{};
+    ComObject pso{};
+    ComObject rs_blob{};
+    ComObject mv_res{};
+};
+
+FakeComputeDeviceState& fake_compute_state() {
+    static FakeComputeDeviceState st{};
+    return st;
+}
+
+ULONG WINAPI fake_comp_release(const ComObject* obj) {
+    auto& st = fake_compute_state();
+    if (obj == &st.root_sig) {
+        st.rs_releases += 1U;
+    } else if (obj == &st.pso) {
+        st.pso_releases += 1U;
+    } else if (obj == &st.rs_blob) {
+        st.blob_releases += 1U;
+    }
+    return 0UL;
+}
+
+HRESULT WINAPI fake_comp_create_rs(const ComObject* /*dev*/, std::uint32_t /*node*/, const void* /*blob*/,
+                                   std::size_t /*len*/, const tgwv2::d3d12::Guid* /*iid*/, void** out) {
+    auto& st = fake_compute_state();
+    if (st.rs_hr == S_OK) {
+        *out = &st.root_sig;
+    }
+    return st.rs_hr;
+}
+
+HRESULT WINAPI fake_comp_create_pso(const ComObject* /*dev*/, const tgwv2::d3d12::ComputePipelineStateDesc* /*desc*/,
+                                    const tgwv2::d3d12::Guid* /*iid*/, void** out) {
+    auto& st = fake_compute_state();
+    if (st.pso_hr == S_OK) {
+        *out = &st.pso;
+    }
+    return st.pso_hr;
+}
+
+void WINAPI fake_comp_set_rs(const ComObject* /*cmd*/, ComObject* /*rs*/) {
+    fake_compute_state().set_rs_calls += 1U;
+}
+
+void WINAPI fake_comp_set_pso(const ComObject* /*cmd*/, ComObject* /*pso*/) {
+    fake_compute_state().set_pso_calls += 1U;
+}
+
+void WINAPI fake_comp_set_cbv(const ComObject* /*cmd*/, std::uint32_t /*idx*/, std::uint64_t /*va*/) {
+    fake_compute_state().set_cbv_calls += 1U;
+}
+
+void WINAPI fake_comp_set_table(const ComObject* /*cmd*/, std::uint32_t /*idx*/,
+                                tgwv2::d3d12::GpuDescriptorHandle /*h*/) {
+    fake_compute_state().set_table_calls += 1U;
+}
+
+template <typename... Args> void WINAPI fake_comp_dispatch(const ComObject* /*cmd*/, Args... args) {
+    const std::array<std::uint32_t, 3> dims = {static_cast<std::uint32_t>(args)...};
+    auto& st = fake_compute_state();
+    st.dispatch_gx = dims[0];
+    st.dispatch_gy = dims[1];
+    st.dispatch_gz = dims[2];
+}
+
+void WINAPI fake_comp_barrier(const ComObject* /*cmd*/, std::uint32_t count,
+                              const tgwv2::d3d12::ResourceBarrier* /*bar*/) {
+    fake_compute_state().barrier_calls += count;
+}
+
+bool mock_serialize_rs_fail(void* /*user*/, tgwv2::gfx::RootSigBlob& out_blob) {
+    out_blob = {};
+    return false;
+}
+
+bool mock_serialize_rs_ok(void* /*user*/, tgwv2::gfx::RootSigBlob& out_blob) {
+    static constexpr std::array<unsigned char, 16> kFakeRs = {1U, 2U, 3U, 4U};
+    out_blob = {.data = kFakeRs.data(), .size = kFakeRs.size(), .owner = &fake_compute_state().rs_blob};
+    return true;
+}
+
+void init_fake_compute_vtables(FakeComputeDeviceState& st) {
+    using DispatchFn = void(WINAPI*)(const ComObject*, std::uint32_t, std::uint32_t, std::uint32_t);
+    DispatchFn dispatch_fn = &fake_comp_dispatch<std::uint32_t, std::uint32_t, std::uint32_t>;
+    static std::array<const void*, 44> dev_vtbl{};
+    dev_vtbl[tgwv2::d3d12::kSlotDeviceCreateComputePso] = reinterpret_cast<const void*>(&fake_comp_create_pso);
+    dev_vtbl[tgwv2::d3d12::kSlotDeviceCreateRootSignature] = reinterpret_cast<const void*>(&fake_comp_create_rs);
+    static std::array<const void*, 44> cmd_vtbl{};
+    cmd_vtbl[tgwv2::d3d12::kSlotCmdDispatch] = reinterpret_cast<const void*>(dispatch_fn);
+    cmd_vtbl[tgwv2::d3d12::kSlotCmdSetPipelineState] = reinterpret_cast<const void*>(&fake_comp_set_pso);
+    cmd_vtbl[tgwv2::d3d12::kSlotCmdResourceBarrier] = reinterpret_cast<const void*>(&fake_comp_barrier);
+    cmd_vtbl[tgwv2::d3d12::kSlotCmdSetComputeRootSignature] = reinterpret_cast<const void*>(&fake_comp_set_rs);
+    cmd_vtbl[tgwv2::d3d12::kSlotCmdSetComputeRootDescTable] = reinterpret_cast<const void*>(&fake_comp_set_table);
+    cmd_vtbl[tgwv2::d3d12::kSlotCmdSetComputeRootCbv] = reinterpret_cast<const void*>(&fake_comp_set_cbv);
+    static std::array<const void*, 4> obj_vtbl{};
+    obj_vtbl[tgwv2::d3d12::kSlotRelease] = reinterpret_cast<const void*>(&fake_comp_release);
+    st.device.vtbl = dev_vtbl.data();
+    st.cmd.vtbl = cmd_vtbl.data();
+    st.root_sig.vtbl = obj_vtbl.data();
+    st.pso.vtbl = obj_vtbl.data();
+    st.rs_blob.vtbl = obj_vtbl.data();
+}
+
+bool check_motion_vector_pipeline() {
+    auto& st = fake_compute_state();
+    st = {};
+    init_fake_compute_vtables(st);
+
+    std::array<unsigned char, 64> valid_dxbc{};
+    std::memcpy(valid_dxbc.data(), "DXBC", 4U);
+    const auto sz = static_cast<std::uint32_t>(valid_dxbc.size());
+    std::memcpy(valid_dxbc.data() + 24U, &sz, sizeof(sz));
+    std::array<unsigned char, 64> bad_dxbc = valid_dxbc;
+    bad_dxbc[0] = 'X';
+    const tgwv2::gfx::EmbeddedDxbc good_blob{.data = valid_dxbc.data(), .size = valid_dxbc.size()};
+    const tgwv2::gfx::EmbeddedDxbc bad_blob{.data = bad_dxbc.data(), .size = bad_dxbc.size()};
+
+    tgwv2::gfx::MotionVectorPipeline pipe{};
+    const bool reject_bad = !tgwv2::gfx::validate_dxbc_compute_blob(bad_blob) &&
+                            !pipe.init(&st.device, bad_blob, {.fn = &mock_serialize_rs_ok, .user = nullptr}) &&
+                            !pipe.init(&st.device, good_blob, {.fn = &mock_serialize_rs_fail, .user = nullptr});
+    st.rs_hr = E_FAIL;
+    const bool reject_rs = !pipe.init(&st.device, good_blob, {.fn = &mock_serialize_rs_ok, .user = nullptr});
+    st.rs_hr = S_OK;
+    st.pso_hr = E_FAIL;
+    const bool reject_pso =
+        !pipe.init(&st.device, good_blob, {.fn = &mock_serialize_rs_ok, .user = nullptr}) && st.rs_releases == 1U;
+    st.pso_hr = S_OK;
+    const bool init_ok =
+        pipe.init(&st.device, good_blob, {.fn = &mock_serialize_rs_ok, .user = nullptr}) && pipe.ready();
+    const bool disp_ok = pipe.dispatch({
+                             .cmd_list = &st.cmd,
+                             .cb_gpu_va = 0x500000ULL,
+                             .srv_table_gpu = {.ptr = 0x600000ULL},
+                             .uav_table_gpu = {.ptr = 0x700000ULL},
+                             .mv_uav_res = &st.mv_res,
+                             .render_w = 1280U,
+                             .render_h = 720U,
+                         }) &&
+                         st.dispatch_gx == 160U && st.dispatch_gy == 90U && st.dispatch_gz == 1U &&
+                         st.set_rs_calls == 1U && st.set_pso_calls == 1U && st.set_cbv_calls == 1U &&
+                         st.set_table_calls == 2U && st.barrier_calls == 1U && pipe.dispatch_count() == 1ULL;
+    pipe.on_resize();
+    const bool resize_ok = pipe.resize_count() == 1ULL;
+    pipe.release();
+    const bool rel_ok = !pipe.ready() && st.rs_releases == 2U && st.pso_releases == 1U && st.blob_releases == 3U;
+    if (!reject_bad || !reject_rs || !reject_pso || !init_ok || !disp_ok || !resize_ok || !rel_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: MotionVectorPipeline unit check\n"));
+        return false;
+    }
+    return true;
+}
+
+struct MockProviderState {
+    DWORD file_attrs = FILE_ATTRIBUTE_NORMAL;
+    bool load_ok = true;
+    bool drop_dispatch_export = false;
+    tgwv2::gfx::ProviderReturnCode create_rc = tgwv2::gfx::kProviderReturnOk;
+    tgwv2::gfx::ProviderReturnCode dispatch_rc = tgwv2::gfx::kProviderReturnOk;
+    std::uint32_t load_calls = 0U;
+    std::uint32_t free_calls = 0U;
+    std::uint32_t create_calls = 0U;
+    std::uint32_t destroy_calls = 0U;
+    std::uint32_t dispatch_calls = 0U;
+    bool last_saw_reset = false;
+    int fake_mod_tag = 1;
+    int fake_ctx_tag = 2;
+};
+
+MockProviderState& mock_provider_state() {
+    static MockProviderState st{};
+    return st;
+}
+
+tgwv2::gfx::ProviderReturnCode mock_ffx_create(tgwv2::gfx::ProviderContextHandle* ctx,
+                                               tgwv2::gfx::ProviderDescHeader* /*desc*/, const void* /*alloc*/) {
+    auto& st = mock_provider_state();
+    st.create_calls += 1U;
+    if (st.create_rc == tgwv2::gfx::kProviderReturnOk) {
+        *ctx = &st.fake_ctx_tag;
+    }
+    return st.create_rc;
+}
+
+tgwv2::gfx::ProviderReturnCode mock_ffx_destroy(tgwv2::gfx::ProviderContextHandle* ctx, const void* /*alloc*/) {
+    auto& st = mock_provider_state();
+    st.destroy_calls += 1U;
+    *ctx = nullptr;
+    return tgwv2::gfx::kProviderReturnOk;
+}
+
+tgwv2::gfx::ProviderReturnCode mock_ffx_configure(tgwv2::gfx::ProviderContextHandle* /*ctx*/,
+                                                  const tgwv2::gfx::ProviderDescHeader* /*desc*/) {
+    return tgwv2::gfx::kProviderReturnOk;
+}
+
+tgwv2::gfx::ProviderReturnCode mock_ffx_query(tgwv2::gfx::ProviderContextHandle* /*ctx*/,
+                                              tgwv2::gfx::ProviderDescHeader* /*desc*/) {
+    return tgwv2::gfx::kProviderReturnOk;
+}
+
+tgwv2::gfx::ProviderReturnCode mock_ffx_dispatch(tgwv2::gfx::ProviderContextHandle* /*ctx*/,
+                                                 const tgwv2::gfx::ProviderDescHeader* desc) {
+    auto& st = mock_provider_state();
+    st.dispatch_calls += 1U;
+    const auto* full = reinterpret_cast<const tgwv2::gfx::ProviderDispatchDesc*>(desc);
+    st.last_saw_reset = full->reset;
+    return st.dispatch_rc;
+}
+
+DWORD mock_get_attrs(void* /*user*/, const wchar_t* /*path*/) {
+    return mock_provider_state().file_attrs;
+}
+
+HMODULE mock_load_lib(void* /*user*/, const wchar_t* /*path*/) {
+    auto& st = mock_provider_state();
+    st.load_calls += 1U;
+    return st.load_ok ? reinterpret_cast<HMODULE>(&st.fake_mod_tag) : nullptr;
+}
+
+template <typename Fn> FARPROC to_farproc(Fn fn) {
+    FARPROC out = nullptr;
+    std::memcpy(static_cast<void*>(&out), static_cast<const void*>(&fn), sizeof(out));
+    return out;
+}
+
+FARPROC mock_get_proc(void* /*user*/, HMODULE /*mod*/, const char* name) {
+    const auto& st = mock_provider_state();
+    const std::string_view sv(name);
+    if (sv == "ffxCreateContext") {
+        return to_farproc(&mock_ffx_create);
+    }
+    if (sv == "ffxDestroyContext") {
+        return to_farproc(&mock_ffx_destroy);
+    }
+    if (sv == "ffxConfigure") {
+        return to_farproc(&mock_ffx_configure);
+    }
+    if (sv == "ffxQuery") {
+        return to_farproc(&mock_ffx_query);
+    }
+    if (sv == "ffxDispatch" && !st.drop_dispatch_export) {
+        return to_farproc(&mock_ffx_dispatch);
+    }
+    return nullptr;
+}
+
+BOOL mock_free_lib(void* /*user*/, HMODULE /*mod*/) {
+    mock_provider_state().free_calls += 1U;
+    return TRUE;
+}
+
+bool check_upscale_provider_rejections(const tgwv2::gfx::ProviderLoaderOps& ops) {
+    using namespace tgwv2::gfx;
+    auto& st = mock_provider_state();
+    UpscalerProviderHost host{};
+    st = {.file_attrs = INVALID_FILE_ATTRIBUTES};
+    const bool absent_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kAbsent &&
+                           !host.is_ready() && st.load_calls == 0U;
+    st = {.file_attrs = FILE_ATTRIBUTE_REPARSE_POINT};
+    const bool reparse_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kInvalidPath &&
+                            st.load_calls == 0U;
+    st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .load_ok = false};
+    const bool load_fail_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kLoadFailed;
+    st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .load_ok = true, .drop_dispatch_export = true};
+    const bool missing_exp_ok =
+        host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kMissingExports && st.free_calls == 1U;
+    st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .load_ok = true, .create_rc = 1U};
+    ComObject dummy_dev{};
+    const ProviderContextConfig cfg{
+        .device = &dummy_dev,
+        .max_render_w = 1280U,
+        .max_render_h = 720U,
+        .display_w = 1920U,
+        .display_h = 1080U,
+        .enable_hdr = true,
+    };
+    const bool ctx_fail_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kUnloaded &&
+                             !host.ensure_context(cfg) && host.status() == ProviderStatus::kContextFailed &&
+                             st.free_calls == 1U;
+    return absent_ok && reparse_ok && load_fail_ok && missing_exp_ok && ctx_fail_ok;
+}
+
+bool check_upscale_provider_lifecycle_and_mocks() {
+    using namespace tgwv2::gfx;
+    const ProviderLoaderOps ops{
+        .get_file_attributes = &mock_get_attrs,
+        .load_library = &mock_load_lib,
+        .get_proc_address = &mock_get_proc,
+        .free_library = &mock_free_lib,
+        .user = nullptr,
+    };
+    if (!check_upscale_provider_rejections(ops)) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: UpscalerProviderHost rejection checks\n"));
+        return false;
+    }
+    auto& st = mock_provider_state();
+    st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .load_ok = true};
+    UpscalerProviderHost host{};
+    ComObject dummy{};
+    const ProviderContextConfig cfg{
+        .device = &dummy,
+        .max_render_w = 854U,
+        .max_render_h = 480U,
+        .display_w = 1280U,
+        .display_h = 720U,
+        .enable_hdr = true,
+    };
+    if (host.load_library(L"C:\\mock\\loader.dll", &ops) != ProviderStatus::kUnloaded || !host.ensure_context(cfg) ||
+        !host.is_ready() || !host.require_reset()) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: UpscalerProviderHost mock init\n"));
+        return false;
+    }
+    UpscaleFrameState fs{};
+    fs.valid = true;
+    fs.reset = false;
+    fs.cb.near_far_params = {1.0F, 12000.0F, 0.08F, 1.0F};
+    const ProviderDispatchArgs dargs{
+        .cmd_list = &dummy,
+        .frame_state = &fs,
+        .color_in = &dummy,
+        .depth_in = &dummy,
+        .mv_in = &dummy,
+        .reactive_in = &dummy,
+        .color_out = &dummy,
+        .render_w = 854U,
+        .render_h = 480U,
+        .frame_time_ms = 16.67F,
+    };
+    bool eff_reset0 = false;
+    bool eff_reset1 = true;
+    const bool f0_ok = host.dispatch(dargs, eff_reset0) && eff_reset0 && st.last_saw_reset && !host.require_reset();
+    const bool f1_ok = host.dispatch(dargs, eff_reset1) && !eff_reset1 && !st.last_saw_reset;
+    host.on_resize();
+    bool eff_reset2 = false;
+    const bool resize_ok = !host.is_ready() && host.require_reset() && host.ensure_context(cfg) &&
+                           host.dispatch(dargs, eff_reset2) && eff_reset2 && st.last_saw_reset &&
+                           host.forced_reset_count() == 2ULL && host.resize_reset_count() == 1ULL;
+    host.deactivate_off();
+    const bool off_ok = !host.is_ready() && host.require_reset() && host.ensure_context(cfg);
+    st.dispatch_rc = 2U;
+    bool eff_fault = false;
+    const bool fault_ok = !host.dispatch(dargs, eff_fault) && host.status() == ProviderStatus::kFaulted &&
+                          !host.ensure_context(cfg);
+    host.shutdown();
+    if (!f0_ok || !f1_ok || !resize_ok || !off_ok || !fault_ok || st.free_calls != 1U) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: UpscalerProviderHost lifecycle/reset/fault check\n"));
+        return false;
+    }
+    return true;
+}
+
+bool verify_drop3b_off_and_neutral_frames() {
+    auto& env = fake_env();
+    const tgwv2::gfx::Mat4 orig_proj = make_rh_persp({});
+    std::memcpy(env.perdraw_cb.data() + 0x80U, orig_proj.data(), sizeof(orig_proj));
+    // OFF mode: H04/H13/H14 pass through untouched (zero jitter, zero MIP bias), H07 passively counts 80eabb31.
+    reinterpret_cast<void(__fastcall*)(void*)>(env.detours[4])(nullptr);
+    reinterpret_cast<void(__fastcall*)(void*, void*)>(env.detours[7])(nullptr, nullptr);
+    reinterpret_cast<void(__fastcall*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>(env.detours[8])(
+        1280U, 720U, 1280U, 720U);
+    run_one_frame_opts({.do_postfx = true, .do_drop2 = false, .do_dir_light = true});
+    const bool proj_untouched = std::memcmp(env.perdraw_cb.data() + 0x80U, orig_proj.data(), sizeof(orig_proj)) == 0;
+    const bool off_hooks_ok = env.h04_calls == 1U && env.h13_calls == 1U && env.h14_calls == 1U &&
+                              std::fabs(env.live_samplers[1].mip_lod_bias) < 1e-5F;
+    // Neutral C active: 80eabb31 still counted passively with ZERO PSO swap and ZERO dirty write.
+    env.bridge.master_enabled.store(1U);
+    env.bridge.neutral_tonemap.store(1U);
+    env.bridge.light_wb.store(1U);
+    reinterpret_cast<void(__fastcall*)(void*)>(env.detours[2])(nullptr);
+    apply_stock_ps(env.stock_dir_light_dxbc);
+    const bool dir_not_swapped =
+        env.last_applied_ps_ptr == env.stock_dir_light_dxbc.data() && !env.last_applied_dirty;
+    apply_stock_ps(env.stock_dir_light_dxbc);
+    reinterpret_cast<void(__fastcall*)(void*)>(env.detours[3])(nullptr);
+    reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[9])(nullptr, 1U);
+    return proj_untouched && off_hooks_ok && dir_not_swapped;
+}
+
+bool check_drop3b_passive_dir_light_and_off_path(const char* dll_path, const ClientHostApi& host) {
+    auto& env = fake_env();
+    init_fake_image_and_state();
+    env.logs.clear();
+    env.bridge = {};
+    env.h04_calls = 0U;
+    env.h13_calls = 0U;
+    env.h14_calls = 0U;
+    HMODULE mod = LoadLibraryA(dll_path);
+    if (mod == nullptr) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: reload DLL for Drop 3B passive check failed\n"));
+        return false;
+    }
+    auto* const arm_fn =
+        reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
+    HookErr err = HookErr::kNone;
+    env.spec_dir_light_md5 = "bad_hex";
+    const bool bad_rejected = arm_fn != nullptr && arm_fn(&host, &err) == 0UL;
+    env.spec_dir_light_md5 = kTestDirLightMd5Hex;
+    const bool armed_ok =
+        bad_rejected && arm_fn(&host, &err) == kExpectedHooks && err == HookErr::kNone && invoke_h01_1280x720() == 1U;
+    if (!armed_ok) {
+        static_cast<void>(FreeLibrary(mod));
+        static_cast<void>(std::fprintf(stderr, "FAIL: Drop 3B passive dir_light arm/reject failed\n"));
+        return false;
+    }
+    const bool frames_ok = verify_drop3b_off_and_neutral_frames();
+    static_cast<void>(FreeLibrary(mod));
+    constexpr std::array<const char*, 4> kNeedles = {
+        "mv_cs=0 upscaler=unloaded",
+        "event=gfx_present_state state=0 look=off",
+        "dir_light_draws=1",
+        "dir_light_draws=2",
+    };
+    if (!frames_ok || !logs_contain_all(env.logs, kNeedles)) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: Drop 3B passive dir_light / OFF path check\n"));
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
@@ -1559,7 +2058,7 @@ int main(int argc, const char* const* argv) {
     };
     HookErr err = HookErr::kBounds;
     const DWORD hooks = arm_fn(&host, &err);
-    if (hooks != 7UL || err != HookErr::kNone) {
+    if (hooks != kExpectedHooks || err != HookErr::kNone) {
         static_cast<void>(
             std::fprintf(stderr, "FAIL: arm returned hooks=%lu err=%lu\n", hooks, static_cast<unsigned long>(err)));
         static_cast<void>(FreeLibrary(mod));
@@ -1571,10 +2070,11 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    constexpr std::array<const char*, 10> kBaseNeedles = {
+    constexpr std::array<const char*, 11> kBaseNeedles = {
         "event=gfx_dx12_init",
         "width=1280 height=720",
         "shaders=6",
+        "mv_cs=0 upscaler=unloaded",
         "event=gfx_rt_formats",
         "event=gfx_latch_cleared",
         "event=gfx_toggle from=0 to=1 look=c",
@@ -1583,18 +2083,19 @@ int main(int argc, const char* const* argv) {
         "event=gfx_toggle from=2 to=0 look=off",
         "event=gfx_fault",
     };
-    // Production DLL defers motion-vector compute linkage until Drop 3B, so gfx_dx12_init must not claim mv_cs=1.
+    // Without real d3d12.dll loaded, MotionVectorPipeline fails closed so gfx_dx12_init must never claim mv_cs=1.
     const bool no_false_mv_cs = env.logs.find("mv_cs=1") == std::string::npos;
     if (!no_false_mv_cs) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: unexpected mv_cs=1 telemetry before Drop 3B linkage\n"));
+        static_cast<void>(std::fprintf(stderr, "FAIL: unexpected mv_cs=1 telemetry without compute PSO\n"));
     }
     const bool base_ok = logs_contain_all(env.logs, kBaseNeedles) && no_false_mv_cs;
     static_cast<void>(FreeLibrary(mod));
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
-        !check_drop2_ssao_and_shadow_slots(argv[1], host) || !check_upscale_modes_and_jitter() ||
-        !check_upscale_matrices_and_proj_jitter() || !check_rotated_far_world_roundtrip() ||
-        !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias()) {
+        !check_drop2_ssao_and_shadow_slots(argv[1], host) || !check_drop3b_passive_dir_light_and_off_path(argv[1], host) ||
+        !check_upscale_modes_and_jitter() || !check_upscale_matrices_and_proj_jitter() ||
+        !check_rotated_far_world_roundtrip() || !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias() ||
+        !check_motion_vector_pipeline() || !check_upscale_provider_lifecycle_and_mocks()) {
         return 1;
     }
     static_cast<void>(

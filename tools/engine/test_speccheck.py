@@ -896,7 +896,7 @@ class SpecCheckTests(unittest.TestCase):
 
     def test_client_graphics_spec_verifier_and_self_test(self) -> None:
         pe, _, _, br_kv = self._fixture_client_pe()
-        # All 7 hook RVAs point into the fixture's executable .text section (0x1000..).
+        # All 10 hook RVAs point into the fixture's executable .text section (0x1000..).
         lines = [
             "schema=1",
             f"build={speccheck.EXPECTED_BUILD}",
@@ -926,8 +926,12 @@ class SpecCheckTests(unittest.TestCase):
             "off_cb_sph_all": "0x60",
             "off_cb_sph_fill": "0x120",
             "off_cb_day_night": "0x200",
+            "off_cb_near_far": "0x340",
             "off_cb_wet_params": "0x370",
             "off_cb_dirty": "0x398",
+            "off_perdraw_view": "0x40",
+            "off_perdraw_proj": "0x80",
+            "off_perdraw_eye": "0x240",
         }
         for key in speccheck.CLIENT_GFX_OFFSETS:
             lines.append(f"{key}={valid_offs[key]}")
@@ -935,6 +939,7 @@ class SpecCheckTests(unittest.TestCase):
         lines.append("tempchromaluma_ps_md5=" + "31" * 16)
         lines.append("ssao_ps_md5=" + "be" * 16)
         lines.append("shadow_mask_ps_md5=" + "74" * 16)
+        lines.append("dir_light_shadow_ps_md5=" + "80" * 16)
         gfx_text = "\n".join(lines) + "\n"
 
         rep = speccheck.verify_client_graphics_spec(pe, gfx_text, 0)
@@ -955,6 +960,11 @@ class SpecCheckTests(unittest.TestCase):
         self.assertIn(
             "client_gfx.shadow_mask_ps_md5:digest_invalid",
             speccheck.verify_client_graphics_spec(pe, bad_shadow, 0).errors,
+        )
+        bad_dir_light = gfx_text.replace("80" * 16, "zz" * 16)
+        self.assertIn(
+            "client_gfx.dir_light_shadow_ps_md5:digest_invalid",
+            speccheck.verify_client_graphics_spec(pe, bad_dir_light, 0).errors,
         )
         bad_slice = gfx_text.replace("off_cb_sph_fill=0x120", "off_cb_sph_fill=0x130")
         self.assertIn(

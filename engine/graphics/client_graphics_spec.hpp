@@ -24,24 +24,31 @@ enum class HookId : std::uint8_t {
     kH02ResizeBuffers = 1,
     kH03BeginFrame = 2,
     kH03bEndFrame = 3,
-    kH05PerFrameCb = 4,
-    kH07ApplyPso = 5,
-    kH15PageFlip = 6,
-    kCount = 7,
+    kH04SetCamera = 4,
+    kH05PerFrameCb = 5,
+    kH07ApplyPso = 6,
+    kH13RenderParticles = 7,
+    kH14DispatchFsr = 8,
+    kH15PageFlip = 9,
+    kCount = 10,
 };
 
 enum class GlobalId : std::uint8_t {
     kDx12Context = 0,
     kPerFrameCb = 1,
-    kSamplerHandles = 2,
-    kSamplerTable = 3,
-    kDevice = 4,
-    kCmdQueue = 5,
-    kFrameIndex = 6,
-    kMainCmdLists = 7,
-    kRtHdr = 8,
-    kRtNormal = 9,
-    kCount = 10,
+    kPerDrawCb = 2,
+    kSamplerHandles = 3,
+    kSamplerTable = 4,
+    kDevice = 5,
+    kCmdQueue = 6,
+    kFrameIndex = 7,
+    kMainCmdLists = 8,
+    kRtHdr = 9,
+    kRtNormal = 10,
+    kRtDepth = 11,
+    kRtFullscreen = 12,
+    kRtFsrTarget = 13,
+    kCount = 14,
 };
 
 enum class OffId : std::uint8_t {
@@ -58,9 +65,13 @@ enum class OffId : std::uint8_t {
     kCbSphAll = 10,
     kCbSphFill = 11,
     kCbDayNight = 12,
-    kCbWetParams = 13,
-    kCbDirty = 14,
-    kCount = 15,
+    kCbNearFar = 13,
+    kCbWetParams = 14,
+    kCbDirty = 15,
+    kPerDrawView = 16,
+    kPerDrawProj = 17,
+    kPerDrawEye = 18,
+    kCount = 19,
 };
 
 struct ClientGraphicsSpec {
@@ -77,6 +88,7 @@ struct ClientGraphicsSpec {
     std::array<unsigned char, kDxbcDigestBytes> tempchromaluma_ps_md5{};
     std::array<unsigned char, kDxbcDigestBytes> ssao_ps_md5{};
     std::array<unsigned char, kDxbcDigestBytes> shadow_mask_ps_md5{};
+    std::array<unsigned char, kDxbcDigestBytes> dir_light_shadow_ps_md5{};
 };
 
 constexpr const bridge_spec::HookSpec& hook(const ClientGraphicsSpec& s, HookId id) {
@@ -186,6 +198,11 @@ inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {
                 .prologue = "h03b_end_frame_prologue",
             },
             {
+                .rva = "h04_set_camera_rva",
+                .patch_len = "h04_set_camera_patch_len",
+                .prologue = "h04_set_camera_prologue",
+            },
+            {
                 .rva = "h05_perframe_cb_rva",
                 .patch_len = "h05_perframe_cb_patch_len",
                 .prologue = "h05_perframe_cb_prologue",
@@ -194,6 +211,16 @@ inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {
                 .rva = "h07_apply_pso_rva",
                 .patch_len = "h07_apply_pso_patch_len",
                 .prologue = "h07_apply_pso_prologue",
+            },
+            {
+                .rva = "h13_render_particles_rva",
+                .patch_len = "h13_render_particles_patch_len",
+                .prologue = "h13_render_particles_prologue",
+            },
+            {
+                .rva = "h14_dispatch_fsr_rva",
+                .patch_len = "h14_dispatch_fsr_patch_len",
+                .prologue = "h14_dispatch_fsr_prologue",
             },
             {.rva = "h15_page_flip_rva", .patch_len = "h15_page_flip_patch_len", .prologue = "h15_page_flip_prologue"},
         },
@@ -208,13 +235,16 @@ inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {
 
 inline bool load_globals_and_offs(const ClientHostApi& host, ClientGraphicsSpec& out) {
     constexpr std::array<const char*, static_cast<std::size_t>(GlobalId::kCount)> kGlobalKeys = {
-        "g_dx12_context_rva", "g_perframe_cb_rva", "g_sampler_handles_rva", "g_sampler_table_rva", "g_device_rva",
-        "g_cmd_queue_rva",    "g_frame_index_rva", "g_main_cmd_lists_rva",  "g_rt_hdr_rva",        "g_rt_normal_rva",
+        "g_dx12_context_rva",  "g_perframe_cb_rva",    "g_perdraw_cb_rva",     "g_sampler_handles_rva",
+        "g_sampler_table_rva", "g_device_rva",         "g_cmd_queue_rva",      "g_frame_index_rva",
+        "g_main_cmd_lists_rva", "g_rt_hdr_rva",        "g_rt_normal_rva",      "g_rt_depth_rva",
+        "g_rt_fullscreen_rva", "g_rt_fsr_target_rva",
     };
     constexpr std::array<const char*, static_cast<std::size_t>(OffId::kCount)> kOffKeys = {
         "off_rt_resource",     "off_rt_format",       "off_rt_state",        "off_ctx_pso_dirty", "off_ctx_pso_ps",
         "off_ctx_sampler_dev", "off_ctx_sampler_cpu", "off_ctx_sampler_gpu", "off_cb_ambient",    "off_cb_light0_diff",
-        "off_cb_sph_all",      "off_cb_sph_fill",     "off_cb_day_night",    "off_cb_wet_params", "off_cb_dirty",
+        "off_cb_sph_all",      "off_cb_sph_fill",     "off_cb_day_night",    "off_cb_near_far",   "off_cb_wet_params",
+        "off_cb_dirty",        "off_perdraw_view",    "off_perdraw_proj",    "off_perdraw_eye",
     };
     for (std::size_t i = 0; i < kGlobalKeys.size(); ++i) {
         if (!parse_scalar_key(host, kGlobalKeys[i], true, out.globals[i]) || out.globals[i] >= out.image_size) {
@@ -229,7 +259,8 @@ inline bool load_globals_and_offs(const ClientHostApi& host, ClientGraphicsSpec&
     return read_digest16(host, "tonemap_ps_md5", out.tonemap_ps_md5) &&
            read_digest16(host, "tempchromaluma_ps_md5", out.tempchromaluma_ps_md5) &&
            read_digest16(host, "ssao_ps_md5", out.ssao_ps_md5) &&
-           read_digest16(host, "shadow_mask_ps_md5", out.shadow_mask_ps_md5);
+           read_digest16(host, "shadow_mask_ps_md5", out.shadow_mask_ps_md5) &&
+           read_digest16(host, "dir_light_shadow_ps_md5", out.dir_light_shadow_ps_md5);
 }
 
 } // namespace detail

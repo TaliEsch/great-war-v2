@@ -44,6 +44,25 @@ void PsoOverrideTable::configure(OverrideSlot slot, const std::array<unsigned ch
     };
 }
 
+void PsoOverrideTable::configure_passive_dir_light(const std::array<unsigned char, kDxbcDigestLen>& stock_md5) {
+    passive_dir_light_configured_ = true;
+    passive_dir_light_md5_ = stock_md5;
+}
+
+bool PsoOverrideTable::matches_passive_dir_light(const unsigned char* ctx_bytes, unsigned long off_ps) const {
+    if (!passive_dir_light_configured_ || ctx_bytes == nullptr ||
+        !readable_range(ctx_bytes + off_ps, sizeof(d3d12::ShaderBytecode))) {
+        return false;
+    }
+    d3d12::ShaderBytecode ps{};
+    std::memcpy(&ps, ctx_bytes + off_ps, sizeof(ps));
+    if (!valid_dxbc_header(ps)) {
+        return false;
+    }
+    const auto* digest = static_cast<const unsigned char*>(ps.bytecode) + 4U;
+    return std::memcmp(digest, passive_dir_light_md5_.data(), kDxbcDigestLen) == 0;
+}
+
 bool PsoOverrideTable::has_active_override() const {
     for (std::size_t i = 1U; i < slots_.size(); ++i) {
         if (slots_[i].configured && slots_[i].last_look != LookMode::kOff) {
