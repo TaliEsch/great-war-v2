@@ -78,3 +78,5 @@ The player placed a Heavy Field Artillery battery between the rear barns for 90 
 The Precision Barrage tooltip quoted eight Supply. At 18:12 on the battle clock the player aimed at bare ground clear of friendly units (49–50). Picture 51 shows the burst, the cooldown and 6,462 Supply remaining. At 16:37 the craters were still visible and the battery still had five guns (52). The player surrendered. The report showed no heavy guns lost (58). The pictures do not identify individual impact coordinates, prove how long each explosion lasted or show that a mark survived a return visit.
 
 The player switched the test off, restarted and checked that all nine entries read Not Loaded (71). The game reached the desktop. The supervisor could not finish its process check while the other copy was running. Reaching the desktop is not a successful guarded drain.
+
+The supervisor wrote STOP after the desktop exit. Its process check failed twice while checking the other copy. After that copy closed, the independent check showed no programs left on either copy. That later check does not change the original failure.
