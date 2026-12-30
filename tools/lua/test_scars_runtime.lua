@@ -2446,7 +2446,7 @@ local function count_one_gen_ground_firsts(prev_ids, objs)
 end
 
 local function test_spell_scanner_p265h_dips_and_ignored_objects()
-    local drv = make_open_scan_driver('DF_P265H')
+    local drv, env, box = make_open_scan_driver('DF_P265H')
     local tracker = scars_rt.new_impact_tracker()
     local shells = build_p265h_shells()
     local cur_objs = {}
@@ -2473,6 +2473,29 @@ local function test_spell_scanner_p265h_dips_and_ignored_objects()
     )
     check(drv.on_close() == true, 'P265h synthetic fixture driver closes cleanly')
     check(count_grid_cells(drv.snapshot()) > 0, '32 synthetic Heavy centres accumulate ScarGrid cells')
+
+    -- Synthetic centres straddle the seam between two cells, not 32 separate fields of craters.
+    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local ticket = 'DF_AFTER_SALVO'
+    local saved = scars_rt.standing_resume(env, box.api, nil, 'DF_P265H', ticket, field, 'return')
+    check(box.store['df.sc.end'] == nil, 'consume the synthetic salvo on strategic return')
+    local grid = assert(scars.resolve_field(scars.open_book(saved, scarsData), 32, 1))
+    check(count_grid_cells(grid) == 2 and grid.cells['6,4'].shell == 3 and grid.cells['7,4'].shell == 3,
+        'both sides of the cell seam took concentrated fire')
+    check(scars_rt.standing_publish(env, box.api, ticket, saved) == 1, 'publish the returned barrage')
+    local calls = install_hooks(box, nil)
+    local visit = assert(scars_rt.open(env, { link = box.api, ticket = ticket, field = field }))
+    check(visit.stats().load_mode == 'matched' and visit.stats().batch_committed, 'second visit uses saved cells')
+    check(#calls.patches == 2 and #calls.craters == 2 and #calls.woods == 0, 'two patches with two edge holes')
+    local sides = {}
+    for _, hole in ipairs(calls.craters) do
+        local col, row = scars.world_to_cell(grid, hole.x, hole.y, scarsData)
+        local x, y = scars.cell_center(grid, col, row, scarsData)
+        local toward = (col == 6 and 1 or -1) * (hole.x - x)
+        check(row == 4 and toward < math.abs(hole.y - y), 'no hole faces the internal seam')
+        sides[col] = true
+    end
+    check(sides[6] and sides[7] and visit.on_close(), 'one hole per shelled cell on return')
 end
 
 local function test_spell_scanner_two_gen_same_id_and_failures()
