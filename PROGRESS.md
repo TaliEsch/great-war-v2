@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the July front with the player’s June expectations. On Copy 2, use the defended barrage to check that each shell leaves at most one mark. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** On Copy 1, compare the July front with the player’s June expectations. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Use the recorded barrage to test shell counting offline. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Next campaign decision · P274a, planned 30 December.** Would a fourth star make waiting at Metz or Stenay a mistake? Compare the July lines and garrisons with the player’s June choice. This checks a new forecast, not a tenth verified mechanic.
 
@@ -24,6 +24,8 @@
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+
+**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. The editor stopped before saving Laubac at Charleroi. The campaign still has 68 custom fields and six dated stock fields.
 
 **[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Save the nine earlier fields as drawn, starting at Charleroi. Pontoise has two generated layouts but no saved field yet.
 
