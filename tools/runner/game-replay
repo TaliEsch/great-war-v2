@@ -590,7 +590,7 @@ def replay(run, route, selection=None):
     result = directory / f"auto-{route}-end.png"
     capture(play, result)
     if panel and not matches(expected, witness, preview(result.read_bytes())):
-        log("pending Thionville attack not confirmed; inspect result, never repeat", route)
+        log("pending Thionville attack not confirmed; inspect the result and correct a miss manually", route)
         return 1
     log("inspect result before continuing", route)
     return 0
@@ -621,7 +621,7 @@ def main(argv):
         log("missing reference", error, "no helpers or input; hand off", route)
         return 1
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-        log("STOP: guard, input or evidence error; last action may have landed; never repeat")
+        log("Playback ended: guard, input or evidence error. Honor stops. If safe, inspect and correct a miss.")
         return 3
 
 
