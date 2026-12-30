@@ -370,7 +370,8 @@ files['tools/lua/V2_TESTMarch.lua'] = {
 }
 local hg_test_side = {fields = {'PlayerRef','TeamRef','FactionRef'}}
 files['tools/lua/V2_TESTHeavyReturn.lua'] = {
-    read_globals = {'require', 'Get_Is_Campaign', 'Create_Timer', 'Start_Timer', 'Stop_Timer'}
+    read_globals = {'require', 'Get_Is_Campaign', 'Create_Timer', 'Start_Timer', 'Stop_Timer',
+        PG = {fields = {'IsLoad'}}}
 }
 files['tools/lua/V2_TESTImpacts.lua'] = {
     globals = {'GamePhaseStarted_Handler'},

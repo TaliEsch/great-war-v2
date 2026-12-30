@@ -300,6 +300,7 @@
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
     "heavyreturn": {
+        "PG": "{IsLoad?: boolean}",
         "require": "fun(name: 'V2.V2_Scars'|'V2.Mechanics.scars'|'V2.Mechanics.scarsData'): any",
         "Get_Is_Campaign": "fun(): boolean",
         "Create_Timer": "fun(): userdata",

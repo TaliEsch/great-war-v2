@@ -1,6 +1,6 @@
 # Repository quality tools
 ## Interface
-- `heavyreturn` exposes only three Scars imports, the campaign predicate and timer calls. The [Hardécourt probe](../../docs/tests/heavy-return.md) must use the existing tactical bridge, not raw engine globals or a new phase handler.
+- `heavyreturn` exposes only three Scars imports, the campaign and reload checks and timer calls. The [Hardécourt probe](../../docs/tests/heavy-return.md) must use the existing tactical bridge, not raw engine globals or a new phase handler.
 - `impacts` permits one stock map callback, timers, read-only spell queries and INFO logging in the [private sample](../lua/V2_TESTImpacts.lua). No server writes, KV, renderer or file access.
 - `fieldpost` can register a selection message and reply with a depth from March. No engine, order, account or save access. The March VM gets no network access.
 - `painted` may import only the stock campaign map and Frost, in that order. `frost` wraps stock weather, reads player identity and winter state, and may add only `StrategicWeatherSeasonWinter`. Probe that neither adapter can place objects or call the engine bridge. The restricted replay checks that only the environment owner receives winter.
