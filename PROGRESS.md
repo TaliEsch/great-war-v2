@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, take the first playable change: a field name before commitment, new ground to fight over or the marks of real impacts. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the May forecasts for Metz and Stenay with the choices actually available in June. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -21,13 +21,19 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
+**[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding.
+
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Neutral daylight as the new graphics default on 29 Dec. Keep Warm available and preserve saved choices. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
 **[Before spending · P264b](docs/tests/before-spending.md).** The German panels opened without costing Supply. Longwy at 2/2 showed Beuveille. Switching to Metz at 3/4 cleared Beuveille, but a clipped forecast took the place of Vionville. Keep the forecast legible and show both when they fit. The checkpoint, order and Flavigny deployment passed separately. No trench was bought.
 
-**[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. Keep the date and make room for the ground. No registered checkpoint.
+**[Chassogne](docs/tests/before-spending.md#chassogne-before-the-order--p267a-30-december) · P267a.** The Stenay panel showed the name and tentative date together. The attack went to the promised field. The player paid for and manned a Basic trench. The checkpoint predates the attack. It cannot prove that works survived.
 
-**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. No battle sample yet. Keep the same field and measure individual detonations before recording any marks.
+**[Out of cover · P268a](docs/tests/before-spending.md#out-of-the-trench--p268a-30-december).** German rifles stopped the push towards Y. No French hits before the ceasefire decision. The player returned to the May campaign after a loss. Gemini separated later fighting from the assault. No second visit or proof of persistence.
+
+**[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
+
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. No barrage locations verified.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
@@ -137,6 +143,8 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #1115, low. Two formatter cases share a deduplicated trace. Check each reason independently on the next header change. The real Chassogne panel was readable, not a test of the fallback.
 
 - #1104: the long-list menu test checks the correct Warm index but its failure message still calls it daylight. Rename the message on the next menu change. No picker change needed.
 

@@ -22,7 +22,7 @@ If a map cannot meet a point, say which one and why, and stop for a decision. Do
 1. **Terrain first.** Take real height, rivers, woods, roads and villages for the region (France: IGN height data and the 1820–1866 staff map; elsewhere the sources in the map study). Remove anything built after the war. Never reshape the land to make a site fit.
 2. **Then place HQs, flags and entrances to suit that land.** The generator chooses freely on new ground. Coordinates in earlier sketches are starting points, not targets. The captured HQ is the one fixed site.
 3. **HQs:** follow the stock limits below; the defender's may be well off centre. Prefer sheltered ground out of sight of the enemy line, such as behind a rise, a wood or a village, with a road close by. Not on an exposed crest, in a river bottom or boxed in.
-4. **Flags:** put each on something worth fighting for: a crossroads, village edge, wood edge, bridge, spur or hill. Do not line them up. Stagger them in depth and give each a different job.
+4. **Flags:** put each on something worth fighting for: a crossroads, village edge, wood edge, bridge, spur or hill. Do not line them up. Stagger them in depth and give each a different job. A village street may run through a capture circle. Check the actual buildings, approaches from both sides and room to capture rather than clearing the circle.
 5. **No man's land** follows the land, not a ruled line, inside the gap in point 5 of the layout rule.
 6. **Limits stay firm.** Choose freely inside the stock limits. If good ground and a limit conflict, keep the limit and try the next site.
 7. **One good layout** per map. Draw a second only if the first fails a check (22 Dec). Give the numbers and one plain sentence for why each HQ and flag sits where it does.
@@ -33,7 +33,7 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 
 1. **Captured ground** is an exact copy in every terrain layer.
 2. **No false ridges or steep belt** where new ground starts.
-3. **One period map is enough** (Tali, 23 Dec). Keep the main roads, villages and big woods recognisable, without metre limits or rework for small differences. Play wins over history. Keep natural shapes, exact joins, stock field and attack side.
+3. **One period map is enough** (Tali, 23 Dec). Keep the main roads, villages and big woods recognisable, without metre limits or rework for small differences. Play wins over history. Keep natural shapes, exact joins, stock field and attack side. Use comparable stock villages and roads across the whole field. Match how houses and roadside scenery cluster, face the street, stand back from it and fit around trenches and flags. Explain differences needed for local geography or access.
 4. **Natural roads.** Each turn of 50 degrees or more is shown on a period map or rounded. Surface, line and width carry on across the join.
 5. **No road stops dead** in open ground or on a shared straight line. It joins another road, leaves the map or has a stated reason, such as a farm track.
 6. **Whole junctions.** Where a kept road passes a period crossroads or fork, include every arm that the period map shows.
