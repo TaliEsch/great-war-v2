@@ -64,3 +64,7 @@ Between pictures 33 and 34, the raw count rose from four to as many as thirteen 
 The player surrendered. Picture 39 reported no heavy guns lost. In the manager, picture 45 showed the test switched off pending restart. Pictures 48 and 49 showed the intro and the menu again. The 90-minute allowance and three minutes for exit expired before the player could check the list again. The guard closed the game at 14:04:29 UTC. No processes remained. This was not a normal exit to desktop, and the last menu picture cannot establish which mods were loaded.
 
 Guarded removal succeeded on the first attempt. Both copies returned to stock. The settings matched the start of P265f, not the start of P265e. The manager had cleared the enabled count to zero. The old four bytes remained in the selection list, but with a zero count they do not show an enabled mod.
+
+## P265g · 30 December · no start
+
+The revised observer keeps spatial history for later shots by ignoring the non-spatial environment object. It never ran in P265g. The launch request arrived before the first progress entry existed. The guard refused it. No battle, no samples. The installer removed the test while both games were closed. The next attempt uses the same sealed build with a fresh order.

@@ -122,3 +122,13 @@ All four panels showed **three filled stars and one hollow**. The June selection
 The front was not quiet everywhere. Rethel and Vouziers attacked Châtillon-sur-Marne. The first defeat cost a star (34); the second left it at one of three (40). The two results cost 154 Gold and 200 Supply. After income and the return of the Amiens carts, 5,600 Gold and 2,000 Supply had become 6,346 and 1,850. No voluntary order or purchase explains that loss of Supply.
 
 **Gemini passed both comparisons independently.** The runner matched the old archive and engine. The server identified a manual load, cleared transient state and loaded all 31 modules. The legacy checker still rejected the two loader formats (C1 and C2). The raw records matched the server and client hooks. There were no Lua errors. The runner saw all thirteen opening observations, restored the profile and verified stock files on exit. The registered May checkpoint was unchanged.
+
+## The road to Hardécourt · P273a, 30 December
+
+**Gemini confirmed the deployment, not the advance.** From the same May checkpoint (16, 20), one Allied corps at Villers-Bretonneux could attack Péronne for 100 Supply. The preview showed three opposing corps, strength unknown, and 900 + 400 Supply available (31). The destination still had three of four stars. The server sent the attack to Hardécourt, depth 2, the field named on the campaign map.
+
+The player chose the open road from A to X over the wooded approach from B to Y (40, 42). A north-facing firing trench just northwest of A cost two Supply (49). Two companies occupied it. A third guarded headquarters (59). The player spent 17 in all and began with 1,283 Supply and three full companies (65).
+
+Picture 69 shows the right company selected, 225 strong, morale 100%, cover 40%, with its firing arc along the road. **Selection is not movement.** A percent sign in the observation broke the tester’s log entry. The guard shut down before an advance order. The server logged a German capture of B at the time of the stop. That does not explain the capture or establish the outcome. No settlement or persistence claim.
+
+The opening checks matched all thirteen observations. There were no Lua errors. The legacy checker rejected both loader formats and correctly reported an unclean exit. The guarded drain restored the profile and stock files. The May checkpoint was unchanged.

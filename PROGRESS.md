@@ -10,6 +10,8 @@
 
 **New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, try the climb to Hardécourt with one corps from Villers-Bretonneux. On Copy 2, measure one defended barrage again with room in the log for the shells. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
+**Next campaign decision · P274a, planned 30 December.** Will the promised fourth star make waiting at Metz or Stenay a mistake? Compare the July lines and garrisons with the player’s June choice. This checks a new forecast, not a tenth verified mechanic.
+
 **Completed development, not a campaign grade:**
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
@@ -21,7 +23,7 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding.
+**[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Save the nine earlier fields as drawn, starting at Charleroi. Pontoise has two generated layouts but no saved field yet.
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Neutral daylight as the new graphics default on 29 Dec. Keep Warm available and preserve saved choices. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
@@ -40,6 +42,8 @@
 **[Péronne or Noyon · P270b](docs/tests/before-spending.md#two-roads-from-villers-bretonneux--p270b-30-december).** The player chose damaged Péronne over full-strength Noyon without spending Supply. Hardécourt and the tentative July date disappeared together at Noyon and returned at Péronne. Gemini confirmed the choice and matched the registered checkpoint. No battle or recovered star.
 
 **[Wait or commit · P272a](docs/tests/before-spending.md#waiting-on-two-fronts--p272a-30-december).** Metz and Stenay held at three stars through May. Their July estimates stayed put in June. Gemini passed both comparisons after the manual load. The garrison difference narrowed, but Stenay still offered two approaches. No July recovery tested.
+
+**[Hardécourt · P273a](docs/tests/before-spending.md#the-road-to-hardécourt--p273a-30-december).** The player chose the road towards X rather than the wooded lane towards Y. The player spent 17 Supply on the line and guard. Gemini confirmed the selection but not an advance. The test stopped before the order.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
