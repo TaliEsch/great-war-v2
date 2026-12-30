@@ -398,6 +398,8 @@ local function build_tactical_harness(opts)
     if cfg.ticket ~= false then
         kv.data['df.in'] = cfg.ticket or 'DF_2_3'
     end
+    ---@type table?
+    local sc_ctrl = nil
     local state = {
         logs = {},
         kv = kv,
@@ -408,7 +410,6 @@ local function build_tactical_harness(opts)
         timer_stops = 0,
         cache_cb = nil,
         cache_order = {},
-        sc_ctrl = nil,
     }
     local env = make_tactical_env(cfg, kv, state)
     local heavy = env.require('MapScripts.V2_TESTHeavyReturn')
@@ -425,7 +426,7 @@ local function build_tactical_harness(opts)
     if not cfg.omit_attach then
         attach_arg = function(spec)
             local ctrl = heavy.attach(spec)
-            state.sc_ctrl = ctrl
+            sc_ctrl = ctrl
             return ctrl
         end
     end
@@ -438,6 +439,13 @@ local function build_tactical_harness(opts)
         local active = state.timers[#state.timers]
         check(active and active.cb, 'missing timer callback')
         active.cb()
+    end
+    function state.peek()
+        if type(sc_ctrl) ~= 'table' or type(sc_ctrl.peek) ~= 'function' then
+            check(false, 'missing scars controller')
+            return nil
+        end
+        return sc_ctrl.peek()
     end
     state.drain_survey = make_survey_drain_helper(env, rules_with_heavy, kv)
     state.env = env
@@ -580,7 +588,7 @@ local function test_40_2_peek_consume_prebattle_roundtrip()
     -- Survey.open consumes (deletes) df.in, then PRE_BATTLE opens 40:2 using the drained ticket.
     local kv = make_kv_store(32)
     local s = build_tactical_harness({ kv = kv, ticket = 'DF_2_3' })
-    check(s.sc_ctrl.peek() == 'DF_2_3', 'early sc.peek() captures canonical DF_2_3')
+    check(s.peek() == 'DF_2_3', 'early sc.peek() captures canonical DF_2_3')
     s.drain_survey()
     check(kv.data['df.in'] == nil, 'df.in drained before PRE_BATTLE')
 
@@ -700,7 +708,7 @@ local function test_silent_noop_matrix()
         s.drain_survey()
     end)
     assert_silent_noop('noncanonical_ticket', { ticket = 'T40_2_LIVE' }, function(s)
-        check(s.sc_ctrl.peek() == nil, 'noncanonical ticket refused at peek')
+        check(s.peek() == nil, 'noncanonical ticket refused at peek')
         s.kv.data['df.in'] = nil
     end)
     assert_silent_noop('zero_vm_ticket', { ticket = 'DF_0_1' })
@@ -708,12 +716,12 @@ local function test_silent_noop_matrix()
     assert_silent_noop('over_max_round_ticket', { ticket = 'DF_2_10001' })
     assert_silent_noop('malformed_ticket', { ticket = 'bad ticket!' })
     assert_silent_noop('changed_ticket_after_peek', { ticket = 'DF_2_8' }, function(s)
-        check(s.sc_ctrl.peek() == 'DF_2_8', 'first peek valid')
+        check(s.peek() == 'DF_2_8', 'first peek valid')
         s.kv.data['df.in'] = 'DF_2_9'
     end)
     assert_silent_noop('kv_read_error', { kv_err = true })
     assert_silent_noop('unreadable_after_valid_peek', { ticket = 'DF_2_10' }, function(s)
-        check(s.sc_ctrl.peek() == 'DF_2_10', 'first peek valid before fault')
+        check(s.peek() == 'DF_2_10', 'first peek valid before fault')
         s.kv_err = true
     end)
     assert_silent_noop('reload_guard', { is_load = true })
@@ -771,7 +779,7 @@ end
 
 local function test_timer_failures_and_scan_faults()
     local a = build_tactical_harness({ create_nil = true, ticket = 'DF_2_20' })
-    check(a.sc_ctrl.peek() == 'DF_2_20', 'peek before drain')
+    check(a.peek() == 'DF_2_20', 'peek before drain')
     a.drain_survey()
     a.phase('PRE_BATTLE')
     a.phase('BATTLE')
