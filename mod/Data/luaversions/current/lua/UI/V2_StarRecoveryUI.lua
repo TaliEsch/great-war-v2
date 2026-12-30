@@ -437,6 +437,13 @@ end
 -- spans ~50px at 1280. Allow 58 for a short ASCII date plus a margin,
 -- comparing both advances on this same clone, without inventing a date.
 local function reference_width(label, month, year)
+    if
+        type(label.Set_Word_Wrap) ~= 'function'
+        or type(label.Get_Text) ~= 'function'
+        or type(label.Get_Text_Width) ~= 'function'
+    then
+        return nil
+    end
     if not month:match('^[a-zA-Z][a-zA-Z][a-zA-Z]$') or label:Set_Word_Wrap(false) == false then
         return nil
     end
@@ -484,7 +491,12 @@ local function combined_text(state, month, year, name)
     if type(label.Get_Text) == 'function' then
         local text = label:Get_Text()
         if
-            not (text and text:find(name, 1, true) and text:find(month, 1, true) and text:find(year, 1, true))
+            not (
+                type(text) == 'string'
+                and text:find(name, 1, true)
+                and text:find(month, 1, true)
+                and text:find(year, 1, true)
+            )
         then
             return 'readback'
         end
