@@ -196,6 +196,67 @@ local function test_position_gaps()
 end
 test_position_gaps()
 
+-- P265f: match the positionless identity, opening interruption and late window.
+-- Recon motion, aim, shell IDs and coordinates are adversarial inputs, not a reconstruction.
+local environment = 'ENVIRONMENTSPELLOBJECT'
+local recon = 'RECON_MISSION_FOW_REVEAL_SPELL_OBJECT'
+local function test_late_salvo()
+    local g = fixture({})
+    for t = 1, 742 do
+        g.rows = {}
+        if t < 9 or t >= 15 then
+            g.rows[1] = { 744, environment }
+        end
+        if t >= 15 then
+            for i = 2, 4 do
+                g.rows[i] = { i, recon, i, t }
+            end
+        end
+        if t >= 440 and t <= 459 then
+            g.rows[5] = { 5, aim, 100, 100 }
+            if t % 3 == 0 then
+                g.rows[6] = { t, he, 101, t }
+            end
+        end
+        g.fire()
+    end
+    check(not g.has(' gap ') and not g.has('oid=744') and not g.has('t=118 partial_cap_reached'))
+    check(g.has('t=1 tick seen=1 scans=1') and g.has('t=9 tick seen=0 scans=9'))
+    check(g.has('t=57 background_cap_reached') and not g.has('t=58 background_cap_reached'))
+    check(g.has('t=440 first oid=5 type=' .. aim .. ' x=100 y=100'))
+    check(g.has('t=459 first oid=459 type=' .. he .. ' x=101 y=459'))
+    check(g.has('t=460 absent oid=5') and g.has('first=440 last=459 n=20 class=ignore'))
+    check(g.has('t=742 tick seen=4 scans=742 ground=7 air=0 failed=0 truncated=0 dropped=0 env=1'))
+    g.phase('POST_BATTLE')
+    check(g.has('events=144 dropped=0 last_valid=742 live=3') and g.has('background_dropped=2056'))
+end
+test_late_salvo()
+
+local function test_strict_noise()
+    local g = fixture({})
+    g.rows = { { 744, environment }, { 9, environment .. '_OTHER' }, { 2, recon, 1, 2 } }
+    for _ = 1, 600 do
+        g.fire()
+    end
+    g.rows[4] = { 4, aim, -10, 0 }
+    g.fire()
+    check(g.has('t=129 partial_background_cap_reached') and g.has('t=601 partial oid=4'))
+    check(g.has('missing=1 seen=4 oid=9 type=ENVIRONMENTSPELLOBJECT_OTHER x=nil y=nil env=1'))
+    check(not g.has(' tick ') and not g.has('first oid=') and not g.has('partial oid=744'))
+    g.rows = { { 744, environment }, { 744, he, 10, 20 } }
+    g.fire()
+    check(g.has('t=602 gap unreadable reason=identity'))
+    for i = 1, 129 do
+        g.rows[i] = { i, environment }
+    end
+    g.fire()
+    check(g.has('t=603 gap truncated'))
+    g.rows = { { 744, he, 10, 20 } }
+    g.fire()
+    check(g.has('t=604 first oid=744') and g.has('t=604 tick seen=1 scans=1 ground=1'))
+end
+test_strict_noise()
+
 local function test_partial_cap()
     local g = fixture({})
     g.rows = { { 1, he, nil, 17, true } }
