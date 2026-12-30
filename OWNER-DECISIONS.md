@@ -2,6 +2,10 @@
 
 ## Active rules
 
+- **30 Dec · Tali via Coordinator. Model village streets on the base game.** For Metz depth 1 and future generation, use comparable stock villages and roads as the main guide to houses and related scenery across the whole field. Match density, clusters, spacing, orientation, setbacks and how streets meet objectives and trenches. Fit local history and keep the field playable. Revisit arbitrary buffers. Houses may stand in or around a capture circle: check their footprints, approaches from both sides and room to capture, not a blanket exclusion radius. Compare the reference with Vionville and Flavigny before and after saving. No new gate, broad rebuild or interruption to tests.
+
+- **30 Dec · Tali via Coordinator. Scenery pass after all planned maps.** Review houses, farmyards, fences, hedgerows, streets, agricultural textures and roadside props together, including shared ground. Beyond the current village fix, bring existing fields forward only for a concrete dependency.
+
 - **29 Dec · Tali via Coordinator, 21:46 UTC. Keep 50 GiB free.** The general disk reserve is 50 GiB (53,687,091,200 bytes), not 150 GiB. Budget peak scratch space and concurrent work above that reserve. Respond automatically before space runs out. This is not permission to remove evidence or backups.
 
 - **29 Dec · Tali via Coordinator, 21:15 UTC. Early handover after a repeated error.** If an existing check shows that the same chat repeated an error after correction, rotate that role at its next idle handback. Record both references and the correction once. Do not count one-offs, retries, changed evidence, waiting or tool failures. No new checks or pauses. Keep normal intervals, including the Coordinator’s ten-hour minimum. This rule does not apply to direct chat.
