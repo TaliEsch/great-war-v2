@@ -1,5 +1,6 @@
 # Repository quality tools
 ## Interface
+- `impacts` permits one stock map callback, timers, read-only spell queries and INFO logging in the [private sample](../lua/V2_TESTImpacts.lua). No server writes, KV, renderer or file access.
 - `fieldpost` can register a selection message and reply with a depth from March. No engine, order, account or save access. The March VM gets no network access.
 - `painted` may import only the stock campaign map and Frost, in that order. `frost` wraps stock weather, reads player identity and winter state, and may add only `StrategicWeatherSeasonWinter`. Probe that neither adapter can place objects or call the engine bridge. The restricted replay checks that only the environment owner receives winter.
 - Only `approachorders` imports March and the mapped fields to resolve fixed native openings. It can bind a private `InstanceInfo` table but cannot edit either lookup on the stock table, access the engine or place units.
