@@ -152,6 +152,8 @@ class Attribution(unittest.TestCase):
         self.private(".game-run-active", "")
         self.private(".game-session-screen", ":67 gamescope-2 100\n")
         self.process(100, 50, 3, "gamescope")
+        (self.proc / "100/exe").symlink_to("/usr/games/gamescope")
+        (self.proc / "100/cmdline").write_bytes(b"/usr/games/gamescope\0--backend\0headless\0")
         self.process(101, 100, 5, "reaper")
         self.process(102, 101, 7, "anchor")
         for name in ("self", "102"):
@@ -184,6 +186,30 @@ class Attribution(unittest.TestCase):
         self.process(50, 1, 1, "parent")
         with self.assertRaises(ValueError):
             self.pair()
+
+    def test_compositor_name_change_during_drain(self):
+        before = self.pair()
+        self.process(100, 50, 3, "gamescope-wl")
+        self.assertEqual(self.pair(), before)
+        self.process(100, 50, 3, "gamescope-other")
+        with self.assertRaises(ValueError):
+            self.pair()
+
+    def test_compositor_name_alone_never_identifies_executable(self):
+        exe = self.proc / "100/exe"
+        cmd = self.proc / "100/cmdline"
+        for name in ("gamescope", "gamescope-wl"):
+            self.process(100, 50, 3, name)
+            exe.unlink()
+            exe.symlink_to("/tmp/gamescope")
+            cmd.write_bytes(b"/usr/games/gamescope\0")
+            with self.assertRaises(ValueError):
+                self.pair()
+            exe.unlink()
+            exe.symlink_to("/usr/games/gamescope")
+            cmd.write_bytes(b"/usr/games/gamescope-wl\0")
+            with self.assertRaises(ValueError):
+                self.pair()
 
     def test_host_namespace_even_when_inode_matches(self):
         net = self.proc / "102/ns/net"
