@@ -137,7 +137,7 @@ class UpscalerProviderHost {
   private:
     void destroy_context_only();
     void unload_module_only();
-    bool context_matches(const ProviderContextConfig& cfg) const;
+    [[nodiscard]] bool context_matches(const ProviderContextConfig& cfg) const;
 
     ProviderLoaderOps ops_{};
     HMODULE module_ = nullptr;

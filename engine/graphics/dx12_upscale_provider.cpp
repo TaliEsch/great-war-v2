@@ -98,7 +98,9 @@ ProviderStatus UpscalerProviderHost::load_library(const wchar_t* dll_path, const
         status_ = ProviderStatus::kAbsent;
         return status_;
     }
-    if ((attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0UL) {
+    constexpr DWORD kDisallowedAttrs =
+        static_cast<DWORD>(FILE_ATTRIBUTE_DIRECTORY) | static_cast<DWORD>(FILE_ATTRIBUTE_REPARSE_POINT);
+    if ((attrs & kDisallowedAttrs) != 0UL) {
         status_ = ProviderStatus::kInvalidPath;
         return status_;
     }

@@ -536,8 +536,8 @@ inline HRESULT device_create_root_signature(const ComObject* device, std::uint32
     }
     void* raw = nullptr;
     using CreateRsFn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const void*, std::size_t, const Guid*, void**);
-    const HRESULT hr = vtbl_fn<CreateRsFn>(device, kSlotDeviceCreateRootSignature)(
-        device, node_mask, blob, blob_bytes, &kIidId3d12RootSignature, &raw);
+    const HRESULT hr = vtbl_fn<CreateRsFn>(device, kSlotDeviceCreateRootSignature)(device, node_mask, blob, blob_bytes,
+                                                                                   &kIidId3d12RootSignature, &raw);
     if (hr_ok(hr)) {
         out = static_cast<ComObject*>(raw);
     }
@@ -560,19 +560,19 @@ inline HRESULT device_create_compute_pso(const ComObject* device, const ComputeP
     return hr;
 }
 
-inline void cmd_set_compute_root_signature(const ComObject* cmd, ComObject* root_sig) {
+inline void cmd_set_compute_root_signature(const ComObject* cmd, const ComObject* root_sig) {
     if (cmd == nullptr || cmd->vtbl == nullptr || root_sig == nullptr) {
         return;
     }
-    using Fn = void(WINAPI*)(const ComObject*, ComObject*);
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*);
     vtbl_fn<Fn>(cmd, kSlotCmdSetComputeRootSignature)(cmd, root_sig);
 }
 
-inline void cmd_set_pipeline_state(const ComObject* cmd, ComObject* pso) {
+inline void cmd_set_pipeline_state(const ComObject* cmd, const ComObject* pso) {
     if (cmd == nullptr || cmd->vtbl == nullptr || pso == nullptr) {
         return;
     }
-    using Fn = void(WINAPI*)(const ComObject*, ComObject*);
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*);
     vtbl_fn<Fn>(cmd, kSlotCmdSetPipelineState)(cmd, pso);
 }
 

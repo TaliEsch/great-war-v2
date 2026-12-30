@@ -1620,10 +1620,10 @@ ULONG WINAPI fake_comp_release(const ComObject* obj) {
     return 0UL;
 }
 
-HRESULT WINAPI fake_comp_create_rs(const ComObject* /*dev*/, std::uint32_t /*node*/, const void* /*blob*/,
-                                   std::size_t /*len*/, const tgwv2::d3d12::Guid* /*iid*/, void** out) {
+template <typename... Args> HRESULT WINAPI fake_comp_create_rs(Args... args) {
     auto& st = fake_compute_state();
-    if (st.rs_hr == S_OK) {
+    void** const out = last_out_ptr(args...);
+    if (st.rs_hr == S_OK && out != nullptr) {
         *out = &st.root_sig;
     }
     return st.rs_hr;
@@ -1638,11 +1638,11 @@ HRESULT WINAPI fake_comp_create_pso(const ComObject* /*dev*/, const tgwv2::d3d12
     return st.pso_hr;
 }
 
-void WINAPI fake_comp_set_rs(const ComObject* /*cmd*/, ComObject* /*rs*/) {
+void WINAPI fake_comp_set_rs(const ComObject* /*cmd*/, const ComObject* /*rs*/) {
     fake_compute_state().set_rs_calls += 1U;
 }
 
-void WINAPI fake_comp_set_pso(const ComObject* /*cmd*/, ComObject* /*pso*/) {
+void WINAPI fake_comp_set_pso(const ComObject* /*cmd*/, const ComObject* /*pso*/) {
     fake_compute_state().set_pso_calls += 1U;
 }
 
@@ -1680,11 +1680,15 @@ bool mock_serialize_rs_ok(void* /*user*/, tgwv2::gfx::RootSigBlob& out_blob) {
 }
 
 void init_fake_compute_vtables(FakeComputeDeviceState& st) {
+    using CreateRsFn =
+        HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const void*, std::size_t, const tgwv2::d3d12::Guid*, void**);
     using DispatchFn = void(WINAPI*)(const ComObject*, std::uint32_t, std::uint32_t, std::uint32_t);
+    CreateRsFn create_rs_fn = &fake_comp_create_rs<const ComObject*, std::uint32_t, const void*, std::size_t,
+                                                   const tgwv2::d3d12::Guid*, void**>;
     DispatchFn dispatch_fn = &fake_comp_dispatch<std::uint32_t, std::uint32_t, std::uint32_t>;
     static std::array<const void*, 44> dev_vtbl{};
     dev_vtbl[tgwv2::d3d12::kSlotDeviceCreateComputePso] = reinterpret_cast<const void*>(&fake_comp_create_pso);
-    dev_vtbl[tgwv2::d3d12::kSlotDeviceCreateRootSignature] = reinterpret_cast<const void*>(&fake_comp_create_rs);
+    dev_vtbl[tgwv2::d3d12::kSlotDeviceCreateRootSignature] = reinterpret_cast<const void*>(create_rs_fn);
     static std::array<const void*, 44> cmd_vtbl{};
     cmd_vtbl[tgwv2::d3d12::kSlotCmdDispatch] = reinterpret_cast<const void*>(dispatch_fn);
     cmd_vtbl[tgwv2::d3d12::kSlotCmdSetPipelineState] = reinterpret_cast<const void*>(&fake_comp_set_pso);
@@ -1858,8 +1862,8 @@ bool check_upscale_provider_rejections(const tgwv2::gfx::ProviderLoaderOps& ops)
     const bool absent_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kAbsent &&
                            !host.is_ready() && st.load_calls == 0U;
     st = {.file_attrs = FILE_ATTRIBUTE_REPARSE_POINT};
-    const bool reparse_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kInvalidPath &&
-                            st.load_calls == 0U;
+    const bool reparse_ok =
+        host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kInvalidPath && st.load_calls == 0U;
     st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .load_ok = false};
     const bool load_fail_ok = host.load_library(L"C:\\mock\\loader.dll", &ops) == ProviderStatus::kLoadFailed;
     st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .load_ok = true, .drop_dispatch_export = true};
@@ -1940,8 +1944,8 @@ bool check_upscale_provider_lifecycle_and_mocks() {
     const bool off_ok = !host.is_ready() && host.require_reset() && host.ensure_context(cfg);
     st.dispatch_rc = 2U;
     bool eff_fault = false;
-    const bool fault_ok = !host.dispatch(dargs, eff_fault) && host.status() == ProviderStatus::kFaulted &&
-                          !host.ensure_context(cfg);
+    const bool fault_ok =
+        !host.dispatch(dargs, eff_fault) && host.status() == ProviderStatus::kFaulted && !host.ensure_context(cfg);
     host.shutdown();
     if (!f0_ok || !f1_ok || !resize_ok || !off_ok || !fault_ok || st.free_calls != 1U) {
         static_cast<void>(std::fprintf(stderr, "FAIL: UpscalerProviderHost lifecycle/reset/fault check\n"));
@@ -1960,7 +1964,9 @@ bool verify_drop3b_off_and_neutral_frames() {
     reinterpret_cast<void(__fastcall*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>(env.detours[8])(
         1280U, 720U, 1280U, 720U);
     run_one_frame_opts({.do_postfx = true, .do_drop2 = false, .do_dir_light = true});
-    const bool proj_untouched = std::memcmp(env.perdraw_cb.data() + 0x80U, orig_proj.data(), sizeof(orig_proj)) == 0;
+    tgwv2::gfx::Mat4 after_proj{};
+    std::memcpy(after_proj.data(), env.perdraw_cb.data() + 0x80U, sizeof(after_proj));
+    const bool proj_untouched = std::ranges::equal(after_proj, orig_proj);
     const bool off_hooks_ok = env.h04_calls == 1U && env.h13_calls == 1U && env.h14_calls == 1U &&
                               std::fabs(env.live_samplers[1].mip_lod_bias) < 1e-5F;
     // Neutral C active: 80eabb31 still counted passively with ZERO PSO swap and ZERO dirty write.
@@ -1969,8 +1975,7 @@ bool verify_drop3b_off_and_neutral_frames() {
     env.bridge.light_wb.store(1U);
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[2])(nullptr);
     apply_stock_ps(env.stock_dir_light_dxbc);
-    const bool dir_not_swapped =
-        env.last_applied_ps_ptr == env.stock_dir_light_dxbc.data() && !env.last_applied_dirty;
+    const bool dir_not_swapped = env.last_applied_ps_ptr == env.stock_dir_light_dxbc.data() && !env.last_applied_dirty;
     apply_stock_ps(env.stock_dir_light_dxbc);
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[3])(nullptr);
     reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[9])(nullptr, 1U);
@@ -1981,7 +1986,12 @@ bool check_drop3b_passive_dir_light_and_off_path(const char* dll_path, const Cli
     auto& env = fake_env();
     init_fake_image_and_state();
     env.logs.clear();
-    env.bridge = {};
+    env.bridge.master_enabled.store(0U);
+    env.bridge.neutral_tonemap.store(0U);
+    env.bridge.light_wb.store(0U);
+    env.bridge.af16.store(0U);
+    env.bridge.dx12_active.store(0U);
+    env.bridge.faulted.store(0U);
     env.h04_calls = 0U;
     env.h13_calls = 0U;
     env.h14_calls = 0U;
@@ -2092,10 +2102,11 @@ int main(int argc, const char* const* argv) {
     static_cast<void>(FreeLibrary(mod));
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
-        !check_drop2_ssao_and_shadow_slots(argv[1], host) || !check_drop3b_passive_dir_light_and_off_path(argv[1], host) ||
-        !check_upscale_modes_and_jitter() || !check_upscale_matrices_and_proj_jitter() ||
-        !check_rotated_far_world_roundtrip() || !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias() ||
-        !check_motion_vector_pipeline() || !check_upscale_provider_lifecycle_and_mocks()) {
+        !check_drop2_ssao_and_shadow_slots(argv[1], host) ||
+        !check_drop3b_passive_dir_light_and_off_path(argv[1], host) || !check_upscale_modes_and_jitter() ||
+        !check_upscale_matrices_and_proj_jitter() || !check_rotated_far_world_roundtrip() ||
+        !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias() || !check_motion_vector_pipeline() ||
+        !check_upscale_provider_lifecycle_and_mocks()) {
         return 1;
     }
     static_cast<void>(
