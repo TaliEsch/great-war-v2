@@ -25,3 +25,12 @@ The British player spent 90 Supply to place a heavy gun on River and Fields. The
 - **Observer.** Loader processes 424 and 712 each attached with logging only. The latter attached to two Lua environments on map load. Neither attachment proves the battle timer ran. There was no `IMPACT` line, not even `ready`. Do not count this as a sample with zero explosions.
 - **Interruption.** At 04:04:25 UTC the guard returned 75 on confirmation after picture 47. The pilot had skipped some board and status checks and wrote “confirmed” concurrently with the request. That note is not a receipt. An offline replay accepted the 45 earlier records and rejected the stops. It did not establish the exact cause of the refusal. Read the board, phase and safety state serially, wait for the helper to return and report what actually happened.
 - **Closure.** The emergency stop ended input and pictures. The game drained with no process left. Withdrawal restored both stock builds and the original settings, but returned 1 because one saved mod selection remained. Nothing cleared it by hand. A saved choice cannot identify what is loaded in a later process.
+
+## P265b and P265c · 30 December · the saved choice
+
+Both attempts used the same six files and observer as P265a. Neither reached the gun.
+
+- **P265b.** The first progress line named the run but omitted the observation after it. Start was refused before the game opened. An offline replay reproduced that refusal. Adding the observation to the example made the line valid, and a stop still blocked it.
+- **P265c.** Picture 04 showed **V2_TEST impacts** alone loaded. The pilot cancelled without toggling anything. Picture 06 showed the pointer over Skirmish. The guard stopped the game before the click. The final observation reads 04:27:29.902 UTC, about 0.76 seconds later than the file modification time even after the stop. The progress reader refused that future entry offline but accepted each observation at its own recorded time. A separate clock test did not reproduce the discrepancy. Its cause remains unknown.
+
+Both attempts ended with no game processes left. Withdrawal restored the stock builds and original settings but again reported one retained selection. Only the in-game list in P265c showed what actually loaded. There is still no battle sample, shell count or ground position.
