@@ -454,11 +454,58 @@ local function wrap_register_cb(register_fn, obs)
     end
 end
 
+local function read_scanner(ctrl)
+    if type(ctrl) ~= 'table' or type(ctrl.stats) ~= 'function' then
+        return nil
+    end
+    local st = ctrl.stats()
+    if type(st) ~= 'table' or type(st.scanner) ~= 'table' then
+        return nil
+    end
+    return st.scanner
+end
+
+local function observe_tick(obs, get_ctrl, tick_fn)
+    obs.tick_heavy = {}
+    local ctrl = get_ctrl()
+    local before = read_scanner(ctrl)
+    local added = tick_fn()
+    local after = read_scanner(ctrl)
+    if type(before) == 'table' and type(after) == 'table' then
+        local scan_ok = after.scans > before.scans
+            and after.failed_reads == before.failed_reads
+            and after.truncated_ticks == before.truncated_ticks
+        record_dip_observation(obs, obs.last_game, before.recorded, after.recorded, scan_ok)
+    end
+    return added
+end
+
+local function resolve_target_field(builder, env)
+    if type(builder) ~= 'function' then
+        return nil
+    end
+    local ok, field = pcall(function()
+        local query = builder(env)
+        if type(query) ~= 'function' then
+            return nil
+        end
+        return query()
+    end)
+    if ok and check_located_field(field) then
+        return field
+    end
+    return nil
+end
+
 local function attach(spec)
     assert(type(spec) == 'table', 'missing heavy return attach spec')
     local scars_rt = require('V2.V2_Scars')
     local obs = new_obs()
     local inner = nil
+
+    local function get_inner()
+        return inner
+    end
 
     local function get_link()
         if obs.link then
@@ -474,15 +521,7 @@ local function attach(spec)
     end
 
     local function run_observed_tick(tick_fn)
-        obs.tick_heavy = {}
-        local before = inner.stats().scanner
-        local added = tick_fn()
-        local after = inner.stats().scanner
-        local scan_ok = after.scans > before.scans
-            and after.failed_reads == before.failed_reads
-            and after.truncated_ticks == before.truncated_ticks
-        record_dip_observation(obs, obs.last_game, before.recorded, after.recorded, scan_ok)
-        return added
+        return observe_tick(obs, get_inner, tick_fn)
     end
 
     local function gated_locate(env)
@@ -492,15 +531,11 @@ local function attach(spec)
             end
             local link = get_link()
             local live_ticket = inspect_ticket(link, obs, env)
-            if not live_ticket or type(spec.locate) ~= 'function' then
+            if not live_ticket then
                 return nil
             end
-            local ok_l, locate_fn = pcall(spec.locate, env)
-            if not ok_l or type(locate_fn) ~= 'function' then
-                return nil
-            end
-            local ok_f, field = pcall(locate_fn)
-            if not ok_f or not check_located_field(field) then
+            local field = resolve_target_field(spec.locate, env)
+            if not field then
                 return nil
             end
             obs.link = link
@@ -534,9 +569,7 @@ local function attach(spec)
         end,
         is_load = spec.is_load,
         register_cache = wrap_register_cb(spec.register_cache, obs),
-        open = wrap_open(obs, function()
-            return inner
-        end),
+        open = wrap_open(obs, get_inner),
         timers = make_timers(spec, obs, get_link, run_observed_tick),
     })
 
