@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **30 Dec · Tali via Coordinator, 11:42 UTC. Start all five play-test improvements now.** Reserve a regular editor window for ready fields, isolate graphics checks, extend checked local playback, recover from confirmed model timeouts and finish direct orders. Move each change independently after isolated proof and a rollback rehearsal, while idle. Preserve active runs and their orders. No new gate or tester delay. The usual guarded source review and squash still apply. Keep host files, installation and evidence private. No mod publication or release.
+
 - **30 Dec · Tali via Coordinator. Model village streets on the base game.** For Metz depth 1 and future generation, use comparable stock villages and roads as the main guide to houses and related scenery across the whole field. Match density, clusters, spacing, orientation, setbacks and how streets meet objectives and trenches. Fit local history and keep the field playable. Revisit arbitrary buffers. Houses may stand in or around a capture circle: check their footprints, approaches from both sides and room to capture, not a blanket exclusion radius. Compare the reference with Vionville and Flavigny before and after saving. No new gate, broad rebuild or interruption to tests.
 
 - **30 Dec · Tali via Coordinator. Scenery pass after all planned maps.** Review houses, farmyards, fences, hedgerows, streets, agricultural textures and roadside props together, including shared ground. Beyond the current village fix, bring existing fields forward only for a concrete dependency.

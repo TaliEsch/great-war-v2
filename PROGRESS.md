@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the May forecasts for Metz and Stenay with the choices actually available in June. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, check the July estimate at Péronne and changing selections before comparing Metz and Stenay again. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -33,7 +33,7 @@
 
 **[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
 
-**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. No barrage locations verified.
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. [P265e](docs/tests/impact-sample.md#p265e--30-december--deployment-only) reached deployment but no units were placed. No barrage locations verified.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 

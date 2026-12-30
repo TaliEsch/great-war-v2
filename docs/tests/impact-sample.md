@@ -42,3 +42,9 @@ The same kit reached battle. The gun stood alone. Picture 46 showed 32% health; 
 - The timer started on River and Fields. In `step4-420.log` (lines 5–37), 22 of 25 samples reported unreadable positions. At tick 14 the only observed object was an opening bombardment effect, absent by tick 15. Ten more gaps stopped the timer before the first live battle picture. The old log gives neither the offending type nor the failed axis. It does not establish that this effect caused the gaps.
 - The progress guard stopped the run after Great Loss, before the player could turn the kit off. Both games drained. Withdrawal restored the stock files and settings, but left the one saved selection in place.
 - For the next trial, defend the gun and HQ. The revised observer keeps reading past coordinate failures. An offline replay of the gap sequence, with **synthetic** missing values, reached later complete samples. This says nothing yet about what the engine returns or how many shells a one-second sample can see. Do not turn a missing position into evidence that a shell landed or an object vanished.
+
+## P265e · 30 December · deployment only
+
+The manager showed only the impact kit loaded. Picture 17 showed the deployment screen on River and Fields. The player selected Troop Deployment but the progress guard expired before the next picture. No infantry or gun was placed and the battle never began. The repaired observer has not yet faced the gaps from P265d.
+
+Both copies closed and returned to stock. Withdrawal reported one retained selection. Settings differed from the opening settings and were left in place. Use the manager to check what actually loads next time. Keep the same player, kit and defended position plan under a fresh order.
