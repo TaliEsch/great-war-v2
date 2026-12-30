@@ -716,14 +716,13 @@ local function test_selected_field()
     expect(label.hidden, 'no duplicate region or unqualified name')
     reply(select_region(32), 4)
     expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'Grémilly uses localised label')
+    local readback = 'Gr\233milly'
     function label.Get_Text()
-        return 'Gr\233milly'
+        return readback
     end
     reply(select_region(32), 4)
     expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'exact Western site readback')
-    function label.Get_Text()
-        return 'Grémilly'
-    end
+    readback = 'Grémilly'
     reply(select_region(40), 2)
     expect(label.hidden, 'a rejected site-only write cannot leave Grémilly on Péronne')
     reply(select_region(32), 3)
