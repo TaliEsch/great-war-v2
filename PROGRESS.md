@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** On Copy 1, prepare for the first new field or a campaign barrage that can leave marks on a return visit. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Use the recorded barrage to test shell counting offline. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** On Copy 1, prepare for the first new field or a campaign barrage that can leave marks on a return visit. On Copy 2, check how the ground moves with the camera before trying image reconstruction. In the [private campaign test](docs/tests/heavy-return.md), check the new shell counting rule on a defended battery and follow its impacts back to the campaign map. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **[The July opening · P274a](docs/tests/before-spending.md#the-july-opening--p274a-30-december).** Gemini confirmed the fourth stars at Stenay and Metz. Both July estimates disappeared. Four defences elsewhere cost 400 Supply while the player waited. This tests the forecast, not a tenth mechanic.
 
@@ -25,7 +25,7 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. The [Laubac valley](maps/charleroi/README.md) is now saved and checked in the editor. That makes 69 of 248 custom fields saved. It is not yet in a campaign build. The campaign still has 68 custom fields and six dated stock fields.
+**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise, Formerie and Langres. The approach to Feuquières is open ground, not a village fight. At Langres, both approaches skirt the Charmes reservoir. These are six layouts, not six saves. Homburg fell short of the stock terrain checks at both depths. The [Laubac valley](maps/charleroi/README.md) is now saved and checked in the editor. That makes 69 of 248 custom fields saved. It is not yet in a campaign build. The campaign still has 68 custom fields and six dated stock fields.
 
 **[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Save the nine earlier fields as drawn, starting at Charleroi. Pontoise has two generated layouts but no saved field yet.
 

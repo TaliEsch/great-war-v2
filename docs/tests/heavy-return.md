@@ -9,6 +9,7 @@ Can a British battery leave an accurate record of shelling when a campaign battl
 - Start fresh Allied Elite in May 1916. Confirm a British corps at Villers-Bretonneux (37) against German Péronne (40) with three of four stars. Confirm Hardécourt in the briefing. This is depth **2**, even though the map file uses `D1`.
 - Before Begin, capture the named **Heavy Field Artillery** card and the actual campaign price. Put it legally behind cover with a defence. Show the supply change and the selected battery. If the card or Precision Barrage is unavailable, report the setup gap. Do not substitute a light gun or mortar.
 - Fire one Precision Barrage in ordinary play. Show the aim, debit, bursts and cooldown on that battery. Keep the UTC interval and target distinct from opening fire and enemy guns. Finish normally, win or lose. Show the settlement and the usable campaign map. Do not start a second battle just for a receipt.
+- After recording the usable strategic map, create one new manual save only if there is a safe new entry. Never overwrite a row. Document the new row and the guarded capture after exit separately. Neither proves that the cells survived a restart. Do not reload in this run.
 
 ## Evidence needed
 
