@@ -165,3 +165,5 @@ The May and June labels were **Chassogne · Jul 1916?** and **Vionville · Jul 1
 | July (88) | 7,096 | 1,650 | 6 | 511 / 552 |
 
 Spies cost five Allied will and the Arab Revolt restored five in June. The July map showed 521 / 562 before the Somme bulletin and 511 / 552 afterwards. No voluntary attack, new save or August advance. The selections do not establish a tactical destination after recovery.
+
+**Would the player still choose Verdun?** The June advantage in ready troops and local Supply decided the choice then. July showed both enemy garrisons unchanged in size, but the player did not select the two friendly approaches again or make a new choice. Do not carry the June counts forward. The player quit without saving and closed the game normally (89–97). The runner confirmed restoration.
