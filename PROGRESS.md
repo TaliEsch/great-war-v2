@@ -25,7 +25,7 @@
 
 **[Before spending · P264b](docs/tests/before-spending.md).** The German panels opened without costing Supply. Longwy at 2/2 showed Beuveille. Switching to Metz at 3/4 cleared Beuveille, but a clipped forecast took the place of Vionville. Keep the forecast legible and show both when they fit. The checkpoint, order and Flavigny deployment passed separately. No trench was bought.
 
-**Next decision · P266a, proposed.** Press Metz, shift towards Stenay or hold the reserve? On the changed panel, compare ground, defenders and time to recover. Use friendly Verdun to see what the player would defend. Read the actual stars and check Supply without issuing an order.
+**[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. Keep the date and make room for the ground. No registered checkpoint.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
