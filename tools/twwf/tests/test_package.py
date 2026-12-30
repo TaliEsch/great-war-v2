@@ -441,6 +441,19 @@ class CombinedTrialTest(DailyPair):
             if site and not site.partition(": ")[2].isascii()
         }
         self.assertEqual({r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_SITE_")}, places)
+        # Only damaged fields can share a line with a recovery date. The narrow
+        # client argument list carries the month and year, never the accented name.
+        captions = {r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_STAR_")}
+        self.assertEqual(
+            {key: values for key, values in captions.items() if key.startswith("TEXT_V2_STAR_FIELD_")},
+            {
+                key.replace("_SITE_", "_STAR_FIELD_"): [
+                    line.replace("##2", name) for line, name in zip(captions["TEXT_V2_STAR_FIELD"], names, strict=True)
+                ]
+                for key, names in places.items()
+                if not key.endswith("_1")
+            },
+        )
         # Use the shipped rule, not a second copy of the assembler's prefix.
         lua, _ = pilot.replay_inputs(package.ROOT, None)
         rule = files[package.LUA + "V2/Mechanics/held_ground.lua"]

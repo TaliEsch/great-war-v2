@@ -28,7 +28,42 @@ local function test_calendar_math()
     expect(bad_y == nil, 'reject out-of-range year')
 end
 
+local function test_opening_estimate()
+    local allies = 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    local central = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+    local row = { cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
+    local function may(instance)
+        return StarRecovery.compute_next_star(row, 1916, 5, 18, instance)
+    end
+    for _, id in ipairs({ 19, 20, 23, 33, 40, 56 }) do
+        row.region_id = id
+        row.max_stars = id == 56 and 3 or 4
+        row.cur_stars = row.max_stars - 1
+        local date = may(allies)
+        expect(date.month == 7 and date.text_id == StarRecovery.TEXT_EARLIEST_QUIET, 'opening siege ' .. id)
+        expect(not row.attacked and may(central).month == 7, 'same opening on both sides, no flag write')
+        expect(not may(nil).show, 'do not guess an opening without the instance')
+        expect(may('CAMPAIGN_STRATEGIC_ALLIES_00').month == 6, 'an older campaign reaches May normally')
+        expect(StarRecovery.compute_next_star(row, 1916, 5, 19, allies).month == 6, 'require opening round')
+        expect(
+            StarRecovery.compute_next_star(row, 1916, 6, 19, allies).month == 7,
+            'quiet June still says July'
+        )
+        row.attacked = true
+        expect(may(allies).month == 7, 'another attack does not double the opening delay')
+        row.attacked = false
+        row.surrounded = true
+        expect(not may(allies).show, 'no surrounded forecast even at the opening')
+        row.surrounded = false
+    end
+    row.region_id, row.cur_stars, row.max_stars = 20, 2, 4
+    expect(may(allies).month == 6, 'changed strength is not the starting reading')
+    row.region_id, row.cur_stars = 16, 3
+    expect(may(allies).month == 6, 'fatigue without starting damage is not a delay')
+end
+
 local function test_compute_rules()
+    test_opening_estimate()
     -- Full stars -> hidden.
     local full = StarRecovery.compute_next_star(
         { region_id = 1, cur_stars = 5, max_stars = 5, attacked = false, surrounded = false },
@@ -397,6 +432,57 @@ local function header_panel(h, info)
     return kids
 end
 
+-- Same compact gap, but the place comes from a translated template, not a narrow argument.
+local function test_peronne(kids, forecast, select_region, reply, label)
+    kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
+    local key, line = 'TEXT_V2_STAR_FIELD_40_2', 'Hardécourt · Jun 1916?'
+    local width = 120
+    function label:Get_Text_Width()
+        return self.fmt_id == key and width or 50
+    end
+    function label:Set_Word_Wrap(enabled)
+        self.wrap = enabled
+    end
+    function label:Get_Text()
+        if self.fmt_id == key then
+            return line
+        elseif self.fmt_id == 'TEXT_V2_MODS_RAW' then
+            return self.fmt_args[1]
+        end
+        return table.concat(self.fmt_args, ' ') .. '?'
+    end
+    forecast(3, 40)
+    reply(select_region(40), 2)
+    expect(not label.hidden and label.fmt_id == key, 'Hardécourt and its forecast before the order')
+    expect(table.concat(label.fmt_args, '/') == 'Jun/1916', 'no accented argument to the narrow formatter')
+    local noyon = select_region(38)
+    expect(label.hidden, 'drop both the name and date while waiting for Noyon')
+    reply(noyon, 1)
+    expect(not label.hidden and table.concat(label.fmt_args, '/') == 'Pimprez', 'full Noyon has a site alone')
+    local back = select_region(40)
+    reply(noyon, 1)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'old Noyon reply cannot name the new selection')
+    reply(back, 2)
+    expect(not label.hidden and label.fmt_id == key, 'return to the Hardécourt forecast')
+    for _, bad in ipairs({
+        key,
+        'Hardecourt · Jun 1916?',
+        'Hardécourt · Jun 1916',
+        'Hardécourt · Jul 1916?',
+    }) do
+        line = bad
+        forecast(3, 40)
+        expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'keep June instead of ' .. bad)
+    end
+    line, width = 'Hardécourt · Jun 1916?', 180
+    forecast(3, 40)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'full name does not fit')
+    width = 120
+    forecast(2, 40)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'no Hardécourt on a different approach')
+    label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
+end
+
 -- P266a: all three labels kept just the date. These are *synthetic* text
 -- extents, not an inference that an actual reply arrived or fitted.
 local function test_district_names(kids, forecast, select_region, reply, label, h)
@@ -461,6 +547,26 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
     label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
 end
 
+local function test_cut_off_metz(h, select_region, reply, label)
+    local function isolated(stars)
+        local row = { region_id = 20, cur_stars = stars, max_stars = 4, attacked = true, surrounded = true }
+        h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
+    end
+    -- A current selection alone is not enough, even for an already visible name.
+    isolated(3)
+    local pending = select_region(20)
+    expect(label.hidden, 'cut off Metz has no date or new field reply yet')
+    reply(pending, 2)
+    expect(not label.hidden and label.fmt_id == 'TEXT_V2_MODS_RAW', 'cut off: place only')
+    expect(table.concat(label.fmt_args, '/') == 'Vionville', 'surrounded districts never promise a date')
+    isolated(2)
+    expect(label.hidden, 'a lost star retires the old field even while cut off')
+    isolated(3)
+    expect(not label.hidden and label.fmt_args[1] == 'Vionville', 'matching site before recovery update')
+    h.net_handlers[1](StarRecovery.MSG_CLEAR, StarRecovery.encode_clear(19))
+    expect(label.hidden, 'clear removes the cut-off district too')
+end
+
 -- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
 local function test_metz_header(h, info, select_region, reply, label)
     local kids = header_panel(h, info)
@@ -522,6 +628,8 @@ local function test_metz_header(h, info, select_region, reply, label)
     expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'only the date fits in a narrow gap')
     expect(h.has_trace('field=unmeasured'), 'unsupported measurements differ from a rejected template')
     test_district_names(kids, forecast, select_region, reply, label, h)
+    test_peronne(kids, forecast, select_region, reply, label)
+    test_cut_off_metz(h, select_region, reply, label)
 end
 
 local function test_selected_field()
@@ -560,6 +668,18 @@ local function test_selected_field()
     expect(state.label.hidden, 'an earlier answer cannot label Metz')
     reply(metz, 2)
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'Metz at three stars')
+    local opening = { region_id = 20, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
+    local may = StarRecovery.encode_snapshot(18, 1916, 5, { opening })
+    local instance
+    function api.Get_Instance_Name()
+        return assert(instance, 'unavailable')
+    end
+    h.net_handlers[1](StarRecovery.MSG_SYNC, may)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'no speculative June date')
+    instance = 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    h.net_handlers[1](StarRecovery.MSG_SYNC, may)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Jul', 'P269b May panel estimates July')
+    h.net_handlers[1](StarRecovery.MSG_CLEAR, StarRecovery.encode_clear(18))
     local first = select_region(32)
     expect(first:match('^18:32:%d+$') and state.label.hidden, 'no invented full-strength field')
     select_region(19)
@@ -576,6 +696,14 @@ local function test_selected_field()
     expect(label.hidden, 'no duplicate region or unqualified name')
     reply(select_region(32), 4)
     expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'Grémilly uses localised label')
+    function label.Get_Text()
+        return 'Grémilly'
+    end
+    reply(select_region(40), 2)
+    expect(label.hidden, 'a rejected site-only write cannot leave Grémilly on Péronne')
+    reply(select_region(32), 3)
+    expect(label.hidden, 'a rejected plain write cannot leave Grémilly on Ornes')
+    label.Get_Text = nil
     info.kids.Stars_Tooltip_Quad:Set_Hidden(true)
     reply(select_region(32), 3)
     expect(label.hidden, 'hidden star strip also hides the place')
