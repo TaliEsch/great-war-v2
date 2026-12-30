@@ -16,3 +16,12 @@ On River and Fields, Late War, identify a British Heavy **Precision Barrage** on
 - A sample over 128 objects or with an unreadable row does not replace either live set. Ten consecutive gaps or 1,200 ticks stop sampling. After 512 change lines, `cap_reached` and the dropped count mark incomplete histories.
 
 Only an independent, authorized combat-generation log can supply a comparison count by type and time. Never equate a Lua ID to a network ID without a verified bridge. This does not prove coverage, Z, physical contact, damage, persistence or a visible scar.
+
+## P265a · 30 December · the gun was ready
+
+The British player spent 90 Supply to place a heavy gun on River and Fields. The last picture shows the pointer over **Begin Battle** in the confirmation window. The input guard refused the click. No gun fired. The independent assessment passed setup and loader attachment through deployment, failed normal exit and left the barrage unassessed.
+
+- **Setup.** Build 17044257, source `1cee6c22`, archive `a85d2421`, neutral eight `76b1d87f`. Picture 13 showed **V2_TEST impacts** alone loaded after restart. Pictures 22 and 28 showed Late War, Summer, British Empire Infantry, Soldier and 20:00. In the supplied layout, pictures 36 and 43 show 6,580 → 6,490 Supply and 0/30 → 1/30.
+- **Observer.** Loader processes 424 and 712 each attached with logging only. The latter attached to two Lua environments on map load. Neither attachment proves the battle timer ran. There was no `IMPACT` line, not even `ready`. Do not count this as a sample with zero explosions.
+- **Interruption.** At 04:04:25 UTC the guard returned 75 on confirmation after picture 47. The pilot had skipped some direct checks and wrote “confirmed” concurrently with the request. That note is not a receipt. An offline replay accepted the 45 earlier records and rejected the stops. It did not establish the exact cause of the refusal. Read the board, phase and safety state serially, wait for the helper to return and report what actually happened.
+- **Closure.** The emergency stop ended input and pictures. The game drained with no process left. Withdrawal restored both stock builds and the original settings, but returned 1 because one saved mod selection remained. Nothing cleared it by hand. A saved choice cannot identify what is loaded in a later process.
