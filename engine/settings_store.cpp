@@ -892,37 +892,37 @@ namespace {
 
 ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     if (!is_valid_json_object(json_text)) {
-        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
     }
     const ObjectScanResult ui_scan = scan_object_member({.obj_json = json_text, .key = "ui"});
     if (ui_scan.status == MemberFindStatus::kMissing) {
-        return {.look = ColourLook::kWarm, .source = ColourLookSource::kDefault};
+        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kDefault};
     }
     if (ui_scan.status != MemberFindStatus::kFound) {
-        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
     }
     const std::string_view ui_sv =
         sv_slice(json_text, {.pos = ui_scan.val_start, .count = ui_scan.val_end - ui_scan.val_start});
     if (ui_sv.size() < 2U || ui_sv.front() != '{' || ui_sv.back() != '}') {
-        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
     }
     const ObjectScanResult cl_scan = scan_object_member({.obj_json = ui_sv, .key = "colour_look"});
     if (cl_scan.status == MemberFindStatus::kMissing) {
-        return {.look = ColourLook::kWarm, .source = ColourLookSource::kDefault};
+        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kDefault};
     }
     if (cl_scan.status != MemberFindStatus::kFound) {
-        return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
     }
     const std::string_view raw_look =
         sv_slice(ui_sv, {.pos = cl_scan.val_start, .count = cl_scan.val_end - cl_scan.val_start});
     std::array<char, 32> decoded{};
     std::size_t dlen = 0;
-    ColourLook parsed = ColourLook::kWarm;
+    ColourLook parsed = ColourLook::kNeutralDaylight;
     if (json_decode_string(raw_look, decoded.data(), decoded.size(), dlen) &&
         parse_colour_look_token({decoded.data(), dlen}, parsed)) {
         return {.look = parsed, .source = ColourLookSource::kStore};
     }
-    return {.look = ColourLook::kWarm, .source = ColourLookSource::kFallback};
+    return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
 }
 
 } // namespace
@@ -962,7 +962,7 @@ StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look
 ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir) {
     ModSettingsScratch& scratch = mod_settings_scratch();
     AcquireSRWLockExclusive(&scratch.lock);
-    ColourLookLoad result{.look = ColourLook::kWarm, .source = ColourLookSource::kDefault};
+    ColourLookLoad result{.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kDefault};
     const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
     if (err == StoreErr::kOk) {
         result = classify_colour_look_json(buf_view(scratch.read_buf));
@@ -971,10 +971,6 @@ ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir) {
     }
     ReleaseSRWLockExclusive(&scratch.lock);
     return result;
-}
-
-ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
-    return load_colour_look_with_source(base_dir).look;
 }
 
 StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
@@ -1005,7 +1001,7 @@ StoreErr write_mod_settings_preserving_colour_look(std::wstring_view base_dir, s
             res = read_res;
         } else if (read_res == StoreErr::kOk) {
             const std::string_view disk_sv = buf_view(scratch.read_buf);
-            ColourLook disk_look = ColourLook::kWarm;
+            ColourLook disk_look = ColourLook::kNeutralDaylight;
             if (!is_valid_json_object(disk_sv)) {
                 res = StoreErr::kInvalidJson;
             } else if (extract_colour_look_from_json(disk_sv, disk_look)) {

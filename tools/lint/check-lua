@@ -122,6 +122,8 @@ probes=(
     tools/lua/V2_TESTScarsLook.lua
     mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua
     tools/lua/V2_TESTWinterFog.lua
+    tools/lua/V2_FieldPost.lua
+    tools/lua/V2_TESTImpacts.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -900,6 +902,30 @@ for bad in io os debug PGServer PGGame Misc Force_Team_Win V2Engine; do
     forbid 96 "return $bad"
 done
 forbid 96 'TGWStrategicAI.WEATHER_CHANCE_WINTER_FOG = 1' W122 incorrect_standard_library_use
+
+accept 97 'function V2_FieldSelection(s)
+    return V2_ReturnRoute("field", s)
+end
+function V2_FieldMessage()
+    PGGame.Client_Send_Network_Message(true,"V2_FIELD_REPLY","18:32:1:3")
+end
+PGGame.Register_Network_Message_Handler(V2_FieldMessage)'
+for bad in V2Engine PGServer io os; do
+    forbid 97 "return $bad"
+done
+forbid 97 'PGGame.Get_Instance_Name = nil' W122 incorrect_standard_library_use
+reject incorrect_standard_library_use 'return V2_ReturnRoute("field")' check_selene 97 -
+forbid 97 'V2_FieldOrder = 1' W111 unscoped_variables
+
+accept 98 'function GamePhaseStarted_Handler(data)
+    PGGame.Collect_Objects_By_Classification(PGGame.Create_ObjectSet(), "SpellObject")
+    return data, V2Engine.Log("INFO", "sample")
+end'
+for bad in PGServer MapData os io debug V2Engine.KV_Set V2Engine.Scars_Open PGGame.Set_Object_X; do
+    forbid 98 "return $bad"
+done
+forbid 98 'PGGame.Get_Object_ID = nil' W122 incorrect_standard_library_use
+forbid 98 'GamePhaseEnded_Handler = 1' W111 unscoped_variables
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

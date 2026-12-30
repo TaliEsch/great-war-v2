@@ -13,3 +13,25 @@
 - **Match the objective to the research tree.** [P93](../../workers/P93-report.md) `live11–13` displayed “Research Agent Housing” in Shadows in the Night. `Events_Objective.xml:1276–1337` targets Regional Espionage I, the very node renamed Second Section, and building a Safe House. The revised English title, the first node’s research hint and the TEST card use **Agent Housing**. Research grants the second mission slot; building the Safe House is a separate objective. [P219b](amiens.md#24-dec--p219b) showed both hints and the title in Allied May 1916. No purchase or new mission test.
 - **Check later missions actually exist.** Spy Recruitment and Network Improvements each reduce the penalty on later attempts by five points (`Strategic_Tech_Tree_Objects.xml:5104–5181`). Both descend from Regional Espionage II, linked from **both** Agent Housing and Intelligence Warfare II (`:4495,4543–51,4606,4963`). Links don't prove both prerequisites are enforced. Check whether players can buy those bonuses without a second slot. Network Improvements has another effect (`Effects/Research_Effect_Generators.xml:2096–2128`). Don't infer a slot from a commented example (`Instances.xml:9412`).
 - **Don't assume equal starts.** `Instances.xml:8609–22,8771–84,8946–69`: December 1914 grants the Allies Intelligence Warfare I, the Central Powers Mobile Artillery I. Both sides have Intelligence Warfare I and II in May 1916. Test purchasing I as well as starting with it before claiming parity.
+
+## Before the two reports · P261a, 29 December
+
+Would a German player spend one research point on Agent Housing to scout a second front in May 1916? The plan was to compare the unknown troops opposite Noyon and Rethel, then see whether a second report changed which town the player would protect. The integrated campaign at `f2bf3bc8` never opened. No orders, purchase, checkpoint or evidence about either front. The [earlier Allied TEST](E83.md) remains a separate result.
+
+The tester took a picture during startup. It showed the warning, not a usable menu. The lead interpreted quiet loading as a ban on pictures as well as input. The lead stopped the visit. The client exited at 17:37:29 UTC. Both stop entries remain in the record. The tester reported one manual entry. The origin of the other is unknown. No click, key, further picture or ordinary progress entry followed the stop.
+
+The runner returned 75, confirmed client drain, removed all additions and V2 and confirmed restoration. Two process lookups failed after drain. The automatic loader review still reports a malformed log. The runner recorded all thirteen expected opens and no errors in its Step 4 summary. Those observations do not reverse the automatic result or make this a normal exit.
+
+Tali later clarified [quiet loading](../../workers/README.md): keep the load exclusive, but use occasional guarded pictures to recognise the destination. A warning or movie is not a usable menu.
+
+## Noyon or Rethel · P261b, 29 December
+
+**Which town would you protect first?** The German player chose Noyon. There was one friendly unit card there and three at Rethel. The second report confirmed the choice rather than changing it. No units moved.
+
+Tester1 played the integrated campaign at `f2bf3bc8` on Soldier in May 1916. The first Army Intel order at Noyon cost 300 Gold at a displayed 100% chance. The player saw a successful three-turn report and four French infantry corps at Soissons. Both prices at untouched Rethel showed dashes on two visits (pictures 57 and 60).
+
+The player spent one of two research points on Agent Housing, not 200 Gold on a Safe House. The 200 and 300 Gold offers returned at Rethel. The player risked another 300 on Army Intel, this time at 80%. The report succeeded and showed four French infantry corps at Château-Thierry. Gold fell from 6,000 to 5,700 to 5,400. No third order, battle or next turn.
+
+**Partial result, independently checked by the Coordinator and Gemini.** Both reports were in the same round. The human mission count went from zero to one to two, while the AI count stayed at zero. The two sets of targets did not overlap (`MBL_Log_16000`, lines 159–187). Agent Housing made the second order possible without a building. The player did not record enemy totals before spending, what opposing force would change the decision, or what else that point and 300 Gold would buy. Only two of the five targets were inspected afterwards. This shows what the research unlocked, not that it was worth buying.
+
+**Exit and save.** Picture 34 showed the manual May save row before orders. The runner did not confirm registration of `P261-INTEL-B`. Do not use it as a checkpoint. After the return request at 19:26:46 UTC, operator progress expired before a confirmed quit. The guard stopped the client and returned 75. It confirmed drain, withdrawal of additions and restoration. Two process lookups failed after drain. Neither a normal exit nor a return to the menu was observed. The live loader check reported `ALL_ZERO`. A later automatic check rejected the log format (`MALFORMED_LOADER_LOG`). Both readings stand.

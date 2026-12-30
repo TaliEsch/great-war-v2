@@ -290,6 +290,28 @@ local function templates(early)
     end
 end
 
+local function compose_wrap(first, second)
+    if type(first) ~= 'function' then
+        return second
+    end
+    if type(second) ~= 'function' then
+        return first
+    end
+    return function(register_fn)
+        return first(second(register_fn))
+    end
+end
+
+local function call_sc(sc, method, ...)
+    if type(sc) == 'table' and type(sc[method]) == 'function' then
+        pcall(sc[method], ...)
+    end
+end
+
+local function is_reload()
+    return type(PG) == 'table' and PG.IsLoad == true
+end
+
 -- Objective setup and one-second timer are scheduled by the stock pre-battle
 -- handler. A repeated or reordered signal must not take a later sample.
 local function install()
@@ -301,7 +323,19 @@ local function install()
         type(phase) == 'function' and type(setup) == 'function' and type(timer) == 'function',
         'missing callback'
     )
-    local extension, driver, hg, cached_env, changing, epoch = nil, nil, nil, nil, false, 0
+    local extension, driver, hg, sc, cached_env, changing, epoch = nil, nil, nil, nil, nil, false, 0
+    local function cache_wrap()
+        return compose_wrap(hg and hg.wrap_cache, sc and sc.wrap_cache)
+    end
+    local function make_locate(env)
+        return function()
+            return env.survey.locate(env, {
+                field = function()
+                    return location(env, extension)
+                end,
+            })
+        end
+    end
     local function ensure_env(link)
         if not cached_env and type(extension) == 'table' then
             local ok_env, env = pcall(extension.rules, link)
@@ -365,8 +399,8 @@ local function install()
         if hg then
             hg.peek()
         end
-        local success, sample, opened =
-            pcall(observe, extension, current, entry, ensure_env, hg and hg.wrap_cache)
+        call_sc(sc, 'peek')
+        local success, sample, opened = pcall(observe, extension, current, entry, ensure_env, cache_wrap())
         filling = false
         if entry.started then
             claim = true
@@ -381,6 +415,17 @@ local function install()
         return decision(entry)
     end
     templates(early)
+    local function leave_deploy(name)
+        local active, start = state == 'deploy' or state == 'events', begin
+        state, begin = 'closed', nil
+        if active and start and name == 'GAME_PHASE_TACTICAL_BATTLE' then
+            armed = start() == true
+        end
+        if hg and name == 'GAME_PHASE_TACTICAL_BATTLE' then
+            hg.on_phase(name, armed)
+        end
+        call_sc(sc, 'on_phase', name, armed)
+    end
     local function entered(data)
         changing = false
         local name = data.PhaseName
@@ -389,19 +434,22 @@ local function install()
         end
         if state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' then
             state = 'deploy'
+            call_sc(sc, 'on_phase', name, armed)
         elseif state == 'deploy' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' then
             state = 'events'
             if hg then
                 hg.on_phase(name, armed)
             end
+            call_sc(sc, 'on_phase', name, armed)
         else
-            local active, start = state == 'deploy' or state == 'events', begin
-            state, begin = 'closed', nil
-            if active and start and name == 'GAME_PHASE_TACTICAL_BATTLE' then
-                armed = start() == true
-            end
-            if hg and name == 'GAME_PHASE_TACTICAL_BATTLE' then
-                hg.on_phase(name, armed)
+            leave_deploy(name)
+        end
+    end
+    local function post_phase(data)
+        if state == 'closed' and sc and type(data) == 'table' then
+            local name = data.PhaseName
+            if type(name) == 'string' and name ~= 'GAME_PHASE_TACTICAL_BATTLE' then
+                call_sc(sc, 'on_phase', name, armed)
             end
         end
     end
@@ -411,6 +459,7 @@ local function install()
             if hg then
                 hg.on_objective()
             end
+            call_sc(sc, 'peek')
         else
             error('unexpected objective')
         end
@@ -431,7 +480,7 @@ local function install()
                 local function current()
                     return stamp == epoch and not changing and state == 'deploy'
                 end
-                local sample, opened = observe(extension, current, nil, ensure_env, hg and hg.wrap_cache)
+                local sample, opened = observe(extension, current, nil, ensure_env, cache_wrap())
                 if current() then
                     begin, driver = sample, opened
                 elseif opened then
@@ -448,6 +497,8 @@ local function install()
                 close()
                 pcall(refused, 'observer', why)
             end
+        elseif callback == entered then
+            post_phase(data)
         end
         return ...
     end
@@ -471,7 +522,26 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
-    return function(march, rules, returning, suppressed, held_ground)
+    local function bind_scars(scars)
+        if type(scars) ~= 'function' then
+            return nil
+        end
+        local ok_sc, ctrl = pcall(scars, {
+            bridge = make_bridge,
+            env = ensure_env,
+            locate = make_locate,
+            is_load = is_reload,
+            register_cache = V2Engine.On_Before_Cache_Tactical,
+        })
+        return ok_sc and type(ctrl) == 'table' and ctrl or nil
+    end
+    local function cache_register_for_hg()
+        if sc and type(sc.wrap_cache) == 'function' then
+            return sc.wrap_cache(V2Engine.On_Before_Cache_Tactical)
+        end
+        return V2Engine.On_Before_Cache_Tactical
+    end
+    return function(march, rules, returning, suppressed, held_ground, scars)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
         assert(type(rules) == 'function', 'missing module check')
         extension = {
@@ -480,7 +550,9 @@ local function install()
             returning = returning,
             suppressed = suppressed,
             held_ground = held_ground,
+            scars = scars,
         }
+        sc = bind_scars(scars)
         if type(held_ground) == 'function' then
             hg = held_ground({
                 bridge = make_bridge,
@@ -489,16 +561,8 @@ local function install()
                     return require('V2.Mechanics.depthData')
                 end,
                 env = ensure_env,
-                locate = function(env)
-                    return function()
-                        return env.survey.locate(env, {
-                            field = function()
-                                return location(env, extension)
-                            end,
-                        })
-                    end
-                end,
-                register_cache = V2Engine.On_Before_Cache_Tactical,
+                locate = make_locate,
+                register_cache = cache_register_for_hg(),
             })
         end
         return function()

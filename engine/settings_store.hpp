@@ -72,7 +72,7 @@ enum class ColourLookSource : std::uint8_t {
 };
 
 struct ColourLookLoad {
-    ColourLook look = ColourLook::kWarm;
+    ColourLook look = ColourLook::kNeutralDaylight;
     ColourLookSource source = ColourLookSource::kDefault;
 };
 
@@ -113,11 +113,9 @@ StoreErr read_store_file(std::wstring_view base_dir, StoreFile file, JsonBuffer&
 // Atomically write one fixed JSON store file (validated JSON object, flushed tmp + replace).
 StoreErr write_store_json(std::wstring_view base_dir, StoreFile file, std::string_view json_text);
 
-// Read-only lookup of ui.colour_look with verified origin (never creates or modifies files; defaults to kWarm).
+// Read-only lookup of ui.colour_look with verified origin (never creates or modifies files; defaults to
+// kNeutralDaylight).
 ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir);
-
-// Read-only lookup of ui.colour_look in mod_settings.json (never creates or modifies files; defaults to kWarm).
-ColourLook read_colour_look_default_warm(std::wstring_view base_dir);
 
 // Cross-process serialized read-splice-write of ui.colour_look in mod_settings.json.
 // Creates {"schema":1,"ui":{"colour_look":"<mode>"},"mods":{}} only on kNotFound; fails closed on corrupt/oversize.

@@ -180,6 +180,8 @@ STRUCTURE = {
     "IsEventEffect",
     "EffectSystemComponent",
     "ActivationTrackingUndoDirective",
+    "TargetReevaluationFrequency",
+    "ReevaluationAlwaysChecksActivationConditions",
     "StartsActive",
     "GeneratorEntryTypes",
     "TargetGatheringMask",
@@ -1616,6 +1618,8 @@ def _player_campaigns(folder, rows, callbacks):
             entry = str(folder / leaf)
             if (entry, "MapScripts.V2_MarchLaunch") in imports_by_file:
                 callbacks.add((entry, "Main"))
+                if (entry, "MapScripts.V2_FieldPost") in imports_by_file:
+                    callbacks.add((str(folder / "V2_FieldPost.lua"), "V2_ReturnRoute"))
 
 
 def _check_craters(rows, stock):
@@ -1838,6 +1842,8 @@ def _extra_local_calls(mod, calls):
         str(lua / "MapScripts/V2_Guided_German.lua"): calls | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
         str(lua / "MapScripts/V2_Joints.lua"): calls | JOINT_CALLS,
         str(lua / "MapScripts/V2_FirstField.lua"): calls | FIELD_CALLS,
+        str(lua / "MapScripts/V2_FieldPost.lua"): calls
+        | {"PGGame.Register_Network_Message_Handler", "PGGame.Client_Send_Network_Message"},
         str(lua / "MapScripts/V2_MarchOrders.lua"): calls
         | {
             "PGGame.Get_Object_By_ID",

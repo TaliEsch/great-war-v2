@@ -1234,6 +1234,12 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     )
     verify_paid_turn_gate(d)
 
+    for i = 1, 4 do
+        w.add_company(830 + i, w.p_f1, 'INFANTRY', 3500 + i, 4000, 16)
+    end
+    d.on_company()
+    check(#w.shown_notices == 1, 'one full flag must not imply both are full')
+
     -- HUD notice clears cleanly on entering live battle
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(#w.hidden_notices == 1, 'Pre-Battle HUD notice hidden at battle start')
@@ -1275,7 +1281,9 @@ local function test_deferred_nobuild_during_deep_front_restore()
     -- Failing HUD notice logs a one-shot fault without breaking cap, magnet lock, no-build, or paid-turn rules
     local logs_fb, senv_fb, _, _, w_fb = make_verdun_g1_case(15, true)
     w_fb.add_magnet(901, 2300, 4200, 16, w_fb.p_f2)
+    local attempts = 0
     w_fb.host.show_notice = function()
+        attempts = attempts + 1
         error('hud unavailable')
     end
     local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'notice-fault runtime still opens')
@@ -1290,6 +1298,8 @@ local function test_deferred_nobuild_during_deep_front_restore()
     local sneaky_fb = w_fb.add_building(902, w_fb.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
     d_fb.on_work({ Object = sneaky_fb })
     check(#w_fb.removed_works == 1 and w_fb.removed_works[1] == 902, 'script veto still active on notice fault')
+    d_fb.on_tick(1)
+    check(attempts == 1, 'failed HUD write is not retried on the next audit')
     d_fb.on_close()
     check(#logs >= 1, 'restore logs recorded')
 end
@@ -1619,6 +1629,82 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
     check(not d_return.active(), 'returning to 19:2 after 19:3 does not revive stale flags')
 end
 
+-- Use the real packaged atlas. A two-star Thionville is Ornes, but the
+-- region alone, the prior battle and the calendar cannot establish that.
+local function test_field_preview_port()
+    local rules = make_standing_env({})
+    rules.standing = Standing
+    local state = { region = 32, max_stars = 4, cur_stars = 2, depth = 3, holder = 'F2' }
+    local handle, response
+    local reads = 0
+    local frame = {
+        assert = assert,
+        pcall = pcall,
+        type = type,
+        tonumber = tonumber,
+        PGGame = {
+            Get_Instance_Name = function()
+                return 'CAMPAIGN_STRATEGIC_ALLIES_01'
+            end,
+            Get_Campaign_Game_Round = function()
+                return 18
+            end,
+            Register_Network_Message_Handler = function(fn)
+                handle = fn
+            end,
+            Client_Send_Network_Message = function(target, msg, data)
+                response = { target, msg, data }
+            end,
+        },
+        V2Engine = {
+            Clear_Native_Recreate_Rules = function() end,
+            Set_Native_Recreate_Rule = function() end,
+            Get_Region_State = function(region)
+                reads = reads + 1
+                if region == 32 then
+                    return state
+                end
+            end,
+        },
+        require = function(name)
+            if name == 'MapScripts.V2_MarchRules' then
+                return function()
+                    return rules
+                end
+            elseif name == 'V2.Mechanics.depthData' then
+                return rules.depthData
+            elseif name == 'V2.Mechanics.depth' then
+                return Depth
+            end
+            check(name == 'MapScripts.V2_Return')
+        end,
+    }
+    local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
+    setfenv(chunk, frame)
+    chunk()
+    frame.V2_ReturnRoute('modules', {})
+    local post = assert(loadfile('tools/lua/V2_FieldPost.lua'))
+    setfenv(post, frame)
+    post()
+    local msg = 'V2_FIELD_REQUEST'
+    handle('V2_STAR_RECOVERY_REQ', '18:32:7')
+    for _, bad in ipairs({ false, '17:32:7', '18:032:7', '18:32:7.', '18:32:1000000000', '18:999:7' }) do
+        handle(msg, bad)
+    end
+    check(not response and reads == 0, 'stale or noncanonical selections never reach the engine')
+    handle(msg, '18:32:7')
+    check(reads == 1 and response and response[1] == true and response[2] == 'V2_FIELD_REPLY')
+    check(response[3] == '18:32:7:3', 'echo only the selected request and confirmed depth')
+    response = nil
+    state.cur_stars = 3
+    handle(msg, '18:32:8')
+    state.depth, state.region = 2, 19
+    handle(msg, '18:32:9')
+    state = nil
+    handle(msg, '18:32:10')
+    check(reads == 4 and not response, 'silence on inconsistent, shifted or unavailable region state')
+end
+
 -- Replay the real campaign adapter, not just the region_state test port. In particular,
 -- an unavailable read must not leave a packet in the next ticket or erase the trenches.
 local function test_march_launch_region_state()
@@ -1644,10 +1730,14 @@ local function test_march_launch_region_state()
                 check(name == 'MapScripts.V2_Return')
             end,
             assert = assert,
+            pcall = pcall, -- No PGGame: a missing preview handler must leave Standing intact.
         }
         local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
         setfenv(chunk, frame)
         chunk()
+        local post = assert(loadfile('tools/lua/V2_FieldPost.lua'))
+        setfenv(post, frame)
+        post()
         local rules = frame.V2_ReturnRoute('modules', lk.api)
         local next_state = rules.resume(rules, lk.api, Util.copy(seeded), true)
         Standing.arm(rules, lk.api, next_state)
@@ -2089,6 +2179,69 @@ end
 
 local held_limit = 'Held: no works, 4 infantry, no tanks'
 local held_verdun = held_limit .. ' | Attacking Verdun: Bois des Caures'
+
+local function held_limit_case(mode, ours, attacker)
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        defender = 'Faction1_Strategic',
+    }
+    local c = make_hud_march_case(field, true, ours and not attacker, attacker)
+    if attacker then
+        -- P233f: a German human held A1, the French AI held G1.
+        c.link.kv[HG.kv_key(19, 2, HGData)] = HG.encode_packet(c.ticket, {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2', CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+    end
+    if mode == 'accent' then
+        local data = c.senv.depthData
+        data.sites[data.routes[19].sites[2]].title = 'Test: Étrépilly'
+    end
+    return c
+end
+
+local function test_held_limit_before_fifth_order()
+    local full = 'Held: 4/4 infantry, no works or tanks'
+    for _, mode in ipairs({ 'human', 'opponent', 'accent', 'attacker' }) do
+        local ours = mode ~= 'opponent'
+        local attacker = mode == 'attacker'
+        local c = held_limit_case(mode, ours, attacker)
+        local d = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+        local start = assert(c.spy.row1, 'opening limit')
+        local calls = c.spy.calls
+        local last
+        for i = 1, 4 do
+            if attacker then
+                last = c.w.add_company(600 + i, c.w.p_f2, 'PIONEERS', -2100 - i, -4000, 0)
+            else
+                last = c.w.add_company(600 + i, c.w.p_f1, 'INFANTRY', 2100 + i, 4000, 16)
+            end
+            d.on_company()
+            if i < 4 or not ours then
+                check(c.spy.calls == calls and c.spy.row1 == start, 'no early warning or enemy count')
+            end
+        end
+        local expected = mode == 'accent' and 'TEXT_V2_FIELD_DEFEND_19_2_FULL'
+            or (attacker and full .. ' | Attacking Verdun: Bois des Caures')
+            or (ours and full .. ' | Defending Verdun: Bois des Caures' or start)
+        check(c.spy.row1 == expected and not c.spy.row2, 'warn on fourth company, before paying for fifth')
+        calls = c.spy.calls
+        d.on_tick(1)
+        check(c.spy.calls == calls, 'unchanged limit does not repaint')
+        last.x, last.y = -7000, -7000
+        d.on_tick(1)
+        check(c.spy.row1 == start, 'ordinary limit returns when a forward slot opens')
+        d.on_close()
+        check(not c.spy.visible, 'no lingering deployment notice')
+    end
+end
 
 local function test_march_orders_held_hud_contract()
     -- Survey supplies field.defender; field.holder identifies a retaken sector.
@@ -3682,11 +3835,13 @@ test_restore_failure_latches_and_positive_readiness()
 test_baseline_failure_latches_removal_and_protects_non_trench()
 test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
+test_field_preview_port()
 test_march_launch_region_state()
 test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
+test_held_limit_before_fifth_order()
 test_march_orders_held_hud_contract()
 test_held_before_native_title()
 test_march_orders_held_march_hud()

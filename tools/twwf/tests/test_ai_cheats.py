@@ -20,6 +20,21 @@ LUA = MOD / pkg.LUA
 class AICheatsTests(unittest.TestCase):
     """Verify AI Cheat delta XML expansion, AI-lane invariants, and Lua 5.1 suite."""
 
+    HEALTH_CASES = (
+        ("P50", "0.50"),
+        ("P25", "0.25"),
+        ("P20", "0.20"),
+        ("M17", "-0.1667"),
+        ("M20", "-0.20"),
+        ("M33", "-0.3333"),
+    )
+    DAMAGE_CASES = (
+        ("P50", "0.50", "Increase"),
+        ("P25", "0.25", "Increase"),
+        ("M17", "0.1667", "Reduce"),
+        ("M33", "0.3333", "Reduce"),
+    )
+
     def test_lua_suite(self):
         """Run the full offline Lua 5.1 AI Cheat Settings suite."""
         res = subprocess.run(
@@ -61,12 +76,7 @@ class AICheatsTests(unittest.TestCase):
 
         # Verify Reduction variants use ModificationType=Reduce and positive AmountFormula.
         by_name = {node.get("Name"): node for node in root}
-        for tag, want_amt, want_mod in (
-            ("P50", "0.50", "Increase"),
-            ("P25", "0.25", "Increase"),
-            ("M17", "0.1667", "Reduce"),
-            ("M33", "0.3333", "Reduce"),
-        ):
+        for tag, want_amt, want_mod in self.DAMAGE_CASES:
             eff = by_name[f"V2_AI_Cheat_Damage_{tag}_Effect"]
             dm = eff.find("ComponentTypes/Entry/DamageModification")
             self.assertIsNotNone(dm)
@@ -88,6 +98,55 @@ class AICheatsTests(unittest.TestCase):
             ai_cheats.expand_xml(expanded)
         with self.assertRaises(ValueError):
             ai_cheats.expand_xml(raw.replace(b"V2_AI_Cheat_Health_P50", b"WRONG_NAME", 1))
+
+    def test_expand_xml_tactical_reevaluation_and_awareness(self):
+        """Expanded generators carry stock PlayerAll re-evaluation, undo, awareness, and no re-stack."""
+        raw = (MOD / "Data/XML/V2_AICheats.xml").read_bytes()
+        expanded = ai_cheats.expand_xml(raw)
+        root = ET.fromstring(expanded)
+        by_name = {node.get("Name"): node for node in root}
+
+        for family, tag, want_filter in (
+            *(("Health", t, "Common_Target_Filter_Own_Non_Structure") for t, _ in self.HEALTH_CASES),
+            *(("Damage", t, "Common_Target_Filter_Own") for t, _, _ in self.DAMAGE_CASES),
+        ):
+            gen_name = f"V2_AI_Cheat_{family}_{tag}"
+            eff_name = f"{gen_name}_Effect"
+            gen = by_name[gen_name]
+            eff = by_name[eff_name]
+            self.assertEqual(gen.findtext("ActivationTrackingUndoDirective"), "OnDeactivateAdditive")
+            self.assertEqual(gen.findtext("StartsActive"), "True")
+            entries = gen.findall("GeneratorEntryTypes/Entry")
+            self.assertEqual(len(entries), 1)
+            entry = entries[0]
+            self.assertEqual(entry.findtext("EffectName"), eff_name)
+            self.assertEqual(entry.findtext("DurationFormula"), "-1")
+            self.assertEqual(entry.findtext("TargetGatheringMask"), "PlayerAll")
+            self.assertEqual(entry.findtext("TargetFilter"), want_filter)
+            self.assertEqual(entry.findtext("TargetReevaluationFrequency"), "2")
+            self.assertEqual(entry.findtext("ReevaluationAlwaysChecksActivationConditions"), "True")
+            self.assertIsNone(entry.find("ReevaluationResetsCurrentTargets"))
+            self.assertEqual(eff.findtext("Class"), "AlwaysEffectClass")
+            self.assertEqual(eff.findtext("ShouldClientBeAware"), "True")
+
+        for tag, want_formula in self.HEALTH_CASES:
+            comp = by_name[f"V2_AI_Cheat_Health_{tag}_Effect"].find("ComponentTypes/Entry")
+            self.assertIsNotNone(comp)
+            self.assertEqual(comp.findtext("Attribute"), "MaxHealth")
+            self.assertEqual(comp.findtext("ModifierCategory"), "Multiplicative")
+            self.assertEqual(comp.findtext("ModifierEffectFormula"), want_formula)
+
+        for tag, want_amt, want_mod in self.DAMAGE_CASES:
+            dm = by_name[f"V2_AI_Cheat_Damage_{tag}_Effect"].find("ComponentTypes/Entry/DamageModification")
+            self.assertIsNotNone(dm)
+            self.assertEqual(dm.findtext("AmountFormula"), want_amt)
+            self.assertEqual(dm.findtext("AmountIsMultiplier"), "True")
+            self.assertEqual(dm.findtext("ModificationType"), want_mod)
+            self.assertEqual(dm.findtext("ActivationType"), "Attack")
+            self.assertEqual(dm.findtext("PrecedenceLevel"), "2")
+
+        self.assertNotIn(b"GameConstants", expanded)
+        self.assertNotIn(b"ProgressiveCampaignDifficultyInfo", expanded)
 
     def test_zero_game_constants_override(self):
         """AI Cheats ships zero GameConstants / ProgressiveCampaignDifficultyInfo overrides."""

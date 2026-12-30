@@ -721,6 +721,54 @@ local function log_fault_once(host, state, tag, err)
     log_line(host, 'HG fault ' .. tag .. ': ' .. tostring(err):sub(1, 140))
 end
 
+-- A single caption cannot tell the player which of two flags has filled.
+-- Only count companies where ownership is known, never on the enemy flag.
+local function single_human_flag(host, sm, carried)
+    if type(host.human) ~= 'function' then
+        return nil
+    end
+    local found
+    for cp, side in pairs(carried) do
+        local info = sm.by_side[side]
+        if not info or not info.PlayerRef then
+            return nil
+        end
+        local ok, human = pcall(host.human, info.PlayerRef)
+        if not ok or type(human) ~= 'boolean' then
+            return nil
+        end
+        if human then
+            if found then
+                return nil
+            end
+            found = cp
+        end
+    end
+    return found
+end
+
+---@param env table
+---@param host table
+---@param state table
+---@param full boolean?
+local function show_held_notice(env, host, state, full)
+    if state.faults.notice or type(host.show_notice) ~= 'function' then
+        return
+    end
+    local text = env.held_ground.notice_text(state.carried, env.held_groundData, full)
+    if not text or state.notice_text == text then
+        return
+    end
+    local ok, shown = pcall(host.show_notice, text, full)
+    if not ok or shown ~= true then
+        log_fault_once(host, state, 'notice', ok and 'notice not shown' or tostring(shown))
+        return
+    end
+    state.notice_text = text
+    state.notice_shown = true
+    log_line(host, env.held_ground.log_notice(text))
+end
+
 ---@param env table
 ---@param host table
 ---@param sm table
@@ -781,6 +829,10 @@ local function audit_forward_cap(env, host, sm, state)
     state.auditing = false
     if not ok then
         log_fault_once(host, state, 'audit', err)
+    end
+    if state.notice_shown and state.notice_flag then
+        local count = ok and state.by_flag[state.notice_flag]
+        show_held_notice(env, host, state, count and count.kept == 4 and count.remaining == 0)
     end
 end
 
@@ -925,26 +977,6 @@ local function snapshot_initial_works(host, state)
     return state.baseline_ready
 end
 
----@param env table
----@param host table
----@param state table
-local function show_held_notice(env, host, state)
-    if state.notice_shown or type(host.show_notice) ~= 'function' then
-        return
-    end
-    local text = env.held_ground.notice_text(state.carried, env.held_groundData)
-    if not text then
-        return
-    end
-    local ok, shown = pcall(host.show_notice, text)
-    if not ok or shown ~= true then
-        log_fault_once(host, state, 'notice', ok and 'notice not shown' or tostring(shown))
-        return
-    end
-    state.notice_shown = true
-    log_line(host, env.held_ground.log_notice(text))
-end
-
 ---@param host table
 ---@param state table
 local function hide_held_notice(host, state)
@@ -952,6 +984,7 @@ local function hide_held_notice(host, state)
         return
     end
     state.notice_shown = false
+    state.notice_text = nil
     if type(host.hide_notice) ~= 'function' then
         return
     end
@@ -1289,6 +1322,10 @@ local function sync_prebattle_cp_flip(env, host, sm, state, cp_name)
         end
     end
     if next(state.carried) ~= nil then
+        state.notice_flag = single_human_flag(host, sm, state.carried)
+        if state.notice_shown then
+            show_held_notice(env, host, state)
+        end
         if state.nobuild_armed then
             arm_nobuild(env.held_groundData, host, state, env.held_ground)
         end
@@ -1385,6 +1422,7 @@ local function activate_if_carried(env, host, sm, state)
     )
     state.active = true
     state.carried = matched.carried
+    state.notice_flag = single_human_flag(host, sm, state.carried)
     state.lock = hg.init_lockout(state.carried, data)
     collect_cp_positions(env, host, state)
     state.suppress_capture = true

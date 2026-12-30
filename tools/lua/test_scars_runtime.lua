@@ -170,6 +170,12 @@ local function make_hook_recorder(mode)
         if mode == 'patch' then
             error('simulated patch error')
         end
+        if mode == 'decline_patch_2' and #calls.patches >= 1 then
+            return false
+        end
+        if mode == 'nil_patch_err' then
+            return nil, 'ERR_LOG_ONLY'
+        end
         calls.patches[#calls.patches + 1] = {
             battle_id = battle_id,
             x = x,
@@ -181,6 +187,9 @@ local function make_hook_recorder(mode)
         return true
     end
     function hooks.Scars_Apply_Crater(battle_id, x, y, size, angle, material)
+        if mode == 'decline_crater' then
+            return false
+        end
         calls.craters[#calls.craters + 1] = {
             battle_id = battle_id,
             x = x,
@@ -192,6 +201,9 @@ local function make_hook_recorder(mode)
         return true
     end
     function hooks.Scars_Apply_Wood(battle_id, x, y, stage, scrub)
+        if mode == 'decline_wood' then
+            return false
+        end
         calls.woods[#calls.woods + 1] = {
             battle_id = battle_id,
             x = x,
@@ -466,10 +478,14 @@ local function test_fault_isolation_and_refusals()
     state = after_corrupt
 
     -- Throwing injected Scars_* hooks fail open without blocking live shelling recording,
-    -- df.sc.end close, or spuriously calling Scars_End.
+    -- df.sc.end close, or spuriously calling Scars_End (on a real non-empty published 19:2 grid).
+    standing.arm(env, box.api, state)
     local bad_calls = install_hooks(box, 'begin')
     local drv_err = open19(state.ticket)
-    check(drv_err.stats().hook_active == false, 'throwing Scars_Begin fails open')
+    check(
+        drv_err.stats().hook_active == false and drv_err.stats().batch_status == 'declined',
+        'throwing Scars_Begin fails open with declined status'
+    )
     check(
         drv_err.on_begin() and drv_err.on_impact(0, 0, 10, false) and drv_err.on_close(),
         'still records & closes'
@@ -939,6 +955,123 @@ local function test_stale_buckets_reclaimed_before_headroom_probe()
     assert_prefix_intact(box.store, 'bg.s.', 308)
 end
 
+local function wrap_kv_probe_spy(box, fault)
+    local counts = { probe_sets = 0, probe_dels = 0 }
+    local api = {
+        KV_Get = box.api.KV_Get,
+        clear = box.api.clear,
+        rule = box.api.rule,
+    }
+    function api.KV_Set(k, v)
+        if type(k) == 'string' and k:match('^df%.sc%._r') then
+            counts.probe_sets = counts.probe_sets + 1
+        end
+        if fault and fault.fail_set == k then
+            return nil, 'ERR_IO'
+        end
+        return box.api.KV_Set(k, v)
+    end
+    function api.KV_Del(k)
+        if type(k) == 'string' and k:match('^df%.sc%._r') then
+            counts.probe_dels = counts.probe_dels + 1
+        end
+        if fault and fault.fail_del == k then
+            return false, 'ERR_DEL'
+        end
+        return box.api.KV_Del(k)
+    end
+    return api, counts
+end
+
+local function test_single_pass_headroom_and_inplace_replace()
+    local env = make_standing_env({})
+    local saved_scars = build_80_scarred_fields(env)
+    local box = make_kv_mailbox(320, 16384)
+    local api, counts = wrap_kv_probe_spy(box, nil)
+    for i = 1, 309 do
+        assert(box.api.KV_Set('bg.o.' .. tostring(i), 'v'))
+    end
+
+    -- 1) Fresh multi-bucket publish probes KV headroom ONCE (8 + net_new), never per-bucket.
+    local nb = scars_rt.standing_publish(env, api, 'DF_ONCE_1', saved_scars)
+    check(nb >= 2 and nb <= 3, 'fresh publish packs into 2..3 buckets')
+    check(counts.probe_sets == scars_rt.MIN_SPARE_KV_SLOTS + nb, 'single-pass probe on fresh publish')
+    check(counts.probe_dels == counts.probe_sets, 'every fresh probe key deleted')
+    check(box.used() == 309 + nb and 320 - box.used() >= scars_rt.MIN_SPARE_KV_SLOTS, 'fresh headroom ok')
+
+    -- 2) Exact 312/320 boundary: replacing existing buckets in place consumes ZERO free slots.
+    local extra = 312 - box.used()
+    for i = 1, extra do
+        assert(box.api.KV_Set('bg.top.' .. tostring(i), 'v'))
+    end
+    check(box.used() == 312, 'exact 312/320 occupied with 8 free slots')
+    counts.probe_sets, counts.probe_dels = 0, 0
+    local rep = scars_rt.standing_publish(env, api, 'DF_ONCE_2', saved_scars)
+    check(rep == nb and box.used() == 312, 'in-place replace keeps all buckets and all 8 free slots')
+    check(box.store['df.sc.b1']:sub(1, 10) == 'DF_ONCE_2\n', 'in-place replace updated ticket')
+    check(counts.probe_sets == scars_rt.MIN_SPARE_KV_SLOTS, 'zero net-new probes exactly MIN_SPARE_KV_SLOTS')
+    check(counts.probe_dels == scars_rt.MIN_SPARE_KV_SLOTS, 'all in-place probe keys deleted')
+
+    -- 3) Growth at exact 312/320: existing prefix replaces in place while net-new tail pauses.
+    assert(box.api.KV_Del('df.sc.b' .. tostring(nb)))
+    assert(box.api.KV_Set('bg.grow.1', 'v'))
+    check(box.used() == 312, 'exact 312/320 with nb-1 existing buckets')
+    counts.probe_sets, counts.probe_dels = 0, 0
+    local grown = scars_rt.standing_publish(env, api, 'DF_ONCE_3', saved_scars)
+    check(grown == nb - 1 and box.used() == 312, 'prefix replaced in place; net-new bucket paused at 312/320')
+    check(box.store['df.sc.b' .. tostring(nb)] == nil, 'net-new tail bucket not written')
+    check(counts.probe_sets == scars_rt.MIN_SPARE_KV_SLOTS + 1, 'single probe attempted 8+1 once')
+    check(counts.probe_dels == scars_rt.MIN_SPARE_KV_SLOTS, '8 created probe keys cleaned up')
+
+    -- 4) Empty publish clears existing buckets with ZERO probe calls.
+    counts.probe_sets, counts.probe_dels = 0, 0
+    check(scars_rt.standing_publish(env, api, 'DF_ONCE_4', nil) == 0, 'empty publish writes 0 buckets')
+    check(counts.probe_sets == 0 and counts.probe_dels == 0, 'empty publish skips headroom probing')
+    check(box.store['df.sc.b1'] == nil, 'empty publish cleared old buckets')
+    assert_prefix_intact(box.store, 'bg.o.', 309)
+end
+
+local function seed_kv_with_buckets(bg_prefix, bg_count, bucket_count)
+    local box = make_kv_mailbox(320, 16384)
+    for i = 1, bg_count do
+        assert(box.api.KV_Set(bg_prefix .. tostring(i), 'v'))
+    end
+    for i = 1, bucket_count do
+        assert(box.api.KV_Set('df.sc.b' .. tostring(i), 'OLD_T\nstale' .. tostring(i)))
+    end
+    return box
+end
+
+local function test_headroom_preserved_through_partial_failures()
+    local env = make_standing_env({})
+    local saved_scars = build_80_scarred_fields(env)
+
+    -- A) Mid-publish KV_Set failure on b2 deletes stale b2.. and keeps >= 8 spare slots.
+    local box_a = seed_kv_with_buckets('bg.a.', 308, 3)
+    local api_a = wrap_kv_probe_spy(box_a, { fail_set = 'df.sc.b2' })
+    local wa = scars_rt.standing_publish(env, api_a, 'DF_FAIL_A', saved_scars)
+    check(wa == 1 and box_a.store['df.sc.b1']:sub(1, 10) == 'DF_FAIL_A\n', 'b1 kept after b2 write fail')
+    check(box_a.store['df.sc.b2'] == nil and box_a.store['df.sc.b3'] == nil, 'stale b2..b3 cleared on fail')
+    check(320 - box_a.used() >= scars_rt.MIN_SPARE_KV_SLOTS, 'mid-publish fail preserves >= 8 free slots')
+    assert_prefix_intact(box_a.store, 'bg.a.', 308)
+
+    -- B) Stuck probe key (KV_Del failure on _r1) reclaims existing tail bucket to keep 8 free slots.
+    local box_b = seed_kv_with_buckets('bg.b.', 310, 2)
+    local api_b = wrap_kv_probe_spy(box_b, { fail_del = 'df.sc._r1' })
+    local wb = scars_rt.standing_publish(env, api_b, 'DF_FAIL_B', saved_scars)
+    check(wb == 1 and box_b.store['df.sc.b1']:sub(1, 10) == 'DF_FAIL_B\n', 'b1 replaced after stuck probe')
+    check(box_b.store['df.sc.b2'] == nil, 'b2 reclaimed to offset stuck probe key')
+    check(320 - box_b.used() == scars_rt.MIN_SPARE_KV_SLOTS, 'stuck probe still leaves exact 8 free slots')
+    check(box_b.store['bg.b.1'] == 'v' and box_b.store['bg.b.310'] == 'v', 'bg keys untouched on stuck probe')
+
+    -- C) Headroom deficit (313/320) with KV_Del failure on b2 reclaims b1 to restore 8 free slots.
+    local box_c = seed_kv_with_buckets('bg.c.', 311, 2)
+    local api_c = wrap_kv_probe_spy(box_c, { fail_del = 'df.sc.b2' })
+    local wc = scars_rt.standing_publish(env, api_c, 'DF_FAIL_C', saved_scars)
+    check(wc == 0 and box_c.store['df.sc.b1'] == nil, 'reclaimed b1 when b2 failed to delete under deficit')
+    check(320 - box_c.used() == scars_rt.MIN_SPARE_KV_SLOTS, 'deficit + failed delete restores 8 free slots')
+end
+
 local function publish_two_open_cells(env, box, ticket)
     local g = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916, last_month = 5 }))
     g = scars.record_battle(g, {
@@ -1032,6 +1165,1160 @@ local function test_declined_hooks_and_invalid_field()
     end
 end
 
+local function make_spell_game(live_objects, opts)
+    local cfg = type(opts) == 'table' and opts or { throw_collect = opts == true }
+    local game = {}
+    function game.Create_ObjectSet()
+        return { items = {} }
+    end
+    function game.Collect_Objects_By_Classification(obj_set, cls)
+        if cfg.throw_collect then
+            error('simulated collect failure')
+        end
+        if cls == 'SpellObject' then
+            obj_set.items = live_objects()
+        end
+        return cfg.collect_return
+    end
+    function game.ObjectSet_Values(obj_set)
+        if cfg.return_table then
+            return obj_set.items
+        end
+        local items = obj_set.items
+        if cfg.stateful then
+            local state = { items = items, map = {} }
+            for i = 1, #items do
+                state.map[items[i]] = i
+            end
+            local function step(st, ctrl)
+                if cfg.on_step then
+                    cfg.on_step()
+                end
+                local next_idx = ctrl == nil and 1 or (st.map[ctrl] + 1)
+                if cfg.throw_at and next_idx == cfg.throw_at then
+                    error('simulated iterator step failure')
+                end
+                return st.items[next_idx]
+            end
+            return step, state, nil
+        end
+        local idx = 0
+        return function()
+            if cfg.on_step then
+                cfg.on_step()
+            end
+            idx = idx + 1
+            if cfg.throw_at and idx == cfg.throw_at then
+                error('simulated iterator step failure')
+            end
+            return items[idx]
+        end
+    end
+    function game.Is_Object_Valid(obj)
+        return type(obj) == 'table' and obj.valid ~= false
+    end
+    function game.Get_Object_ID(obj)
+        return obj.id
+    end
+    function game.Get_Object_Type_Name(obj)
+        return obj.kind
+    end
+    function game.Get_Object_X(obj)
+        if obj.throw_x then
+            error('simulated Get_Object_X failure')
+        end
+        return obj.x
+    end
+    function game.Get_Object_Y(obj)
+        return obj.y
+    end
+    return game
+end
+
+local function make_ground_shell(id, x, y, throw_x)
+    return {
+        id = id,
+        kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT',
+        x = x,
+        y = y,
+        throw_x = throw_x,
+    }
+end
+
+local function test_spell_scanner_filters_reuse_and_bounds()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local drv = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_SCAN_1',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    local tracker = scars_rt.new_impact_tracker()
+    local objects = {
+        { id = 101, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 200, y = 200 },
+        { id = 102, kind = 'AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 1800, y = 200 },
+        { id = 103, kind = 'ARTILLERY_AREA_BARRAGE_TARGET_LOCATION_SPELL_OBJECT', x = 3400, y = 200 },
+        { id = 104, kind = 'ARTILLERY_EXPLOSION_RADAR_BLIP_OBJECT', x = 3400, y = 200 },
+        { id = 105, kind = 'SMOKE_SHOT_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 3400, y = 200 },
+        { id = 106, kind = 'CHLORINE_GAS_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 3400, y = 200 },
+        { id = 107, kind = 'PREBATTLE_UNDERMINE_MOAB_EXPLOSION_SPELL_OBJECT', x = 3400, y = 200 },
+        {
+            id = 109,
+            kind = 'MORTAR_GERMAN_EXPLOSION_SPELL_OBJECT',
+            x = -200,
+            y = -200,
+            valid = false,
+        },
+    }
+    local game = make_spell_game(function()
+        return objects
+    end, false)
+
+    -- Pre-Battle phase records zero impacts even when objects exist.
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'Pre-Battle never records SpellObject impacts')
+    check(tracker.scans == 0 and drv.stats().impacts == 0, 'Pre-Battle skips scan completely')
+
+    -- Battle tick 1: records only valid ground shell 101; ignores airburst/target/blip/smoke/gas/invalid.
+    check(drv.on_begin(), 'driver enters BATTLE phase')
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'records only valid ground explosive shell')
+    check(tracker.airburst_ignored == 1 and tracker.recorded == 1, 'classifies airburst separately')
+
+    -- Battle tick 2 with same live IDs: deduplicates ongoing 3s shell and airburst cleanly.
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'ongoing live shell not double-counted')
+    check(tracker.airburst_ignored == 1 and tracker.recorded == 1, 'ongoing airburst not double-counted')
+
+    -- Expiry tick (empty set) prunes live IDs; subsequent reused ObjectID 101 at new coords is recorded.
+    objects = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'empty tick prunes expired IDs')
+    objects = {
+        { id = 101, kind = 'SUPPRESSION_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = -3200, y = 1800 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'reused ObjectID after expiry records new impact')
+    check(drv.stats().impacts == 2, 'two distinct ground impacts recorded')
+
+    -- Throwing PGGame collect, explicit false collect, or non-iterator ObjectSet_Values fail open.
+    local bad_game = make_spell_game(function()
+        return {}
+    end, { throw_collect = true })
+    check(scars_rt.scan_impacts(bad_game, tracker, drv) == 0, 'throwing collect fails open')
+    local false_game = make_spell_game(function()
+        return { make_ground_shell(108, 1200, 1200) }
+    end, { collect_return = false })
+    check(scars_rt.scan_impacts(false_game, tracker, drv) == 0, 'false collect return fails open')
+    local tbl_game = make_spell_game(function()
+        return { make_ground_shell(108, 1200, 1200) }
+    end, { return_table = true })
+    check(scars_rt.scan_impacts(tbl_game, tracker, drv) == 0, 'table ObjectSet_Values rejected cleanly')
+    check(tracker.failed_reads == 3 and tracker.live[101] ~= nil, 'failed reads preserve tracker.live')
+    check(drv.on_close() == true, 'driver closes cleanly after bounded scan')
+    local snap = drv.snapshot()
+    for _, cell in pairs(snap.cells) do
+        check(cell.wood == 0, 'unknown wood defaults to false without inferring Region_Cover_00')
+    end
+end
+
+local function make_shell_list(ids)
+    local out = {}
+    for i = 1, #ids do
+        local id = ids[i]
+        out[i] = {
+            id = id,
+            kind = 'MORTAR_BRITISH_EXPLOSION_SPELL_OBJECT',
+            x = -8000 + (id % 16) * 800,
+            y = -6000 + math.floor(id / 16) * 800,
+        }
+    end
+    return out
+end
+
+local function test_spell_scanner_truncation_rotation_and_transient_read_fail()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local drv = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_SCAN_2',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    check(drv.on_begin(), 'driver enters BATTLE phase')
+    local tracker = scars_rt.new_impact_tracker()
+
+    -- Three-tick rotation across 129 persistent explosions must not double-count ID 1,
+    -- and iteration must halt immediately on the 129th yield without draining further items.
+    local ids_128 = {}
+    for i = 1, 128 do
+        ids_128[i] = i
+    end
+    local rot_129 = {}
+    for i = 2, 129 do
+        rot_129[#rot_129 + 1] = i
+    end
+    rot_129[#rot_129 + 1] = 1
+    local cur_objs = make_shell_list(ids_128)
+    local step_calls = 0
+    local step_opts = {
+        stateful = true,
+        on_step = function()
+            step_calls = step_calls + 1
+        end,
+    }
+    local game = make_spell_game(function()
+        return cur_objs
+    end, step_opts)
+
+    check(scars_rt.scan_impacts(game, tracker, drv) == 128, '128 live shells recorded via stateful iterator')
+    local ids_140 = {}
+    for i = 1, 140 do
+        ids_140[i] = i
+    end
+    cur_objs = make_shell_list(ids_140)
+    step_calls = 0
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '140-object tick truncates without mutation')
+    check(step_calls == 129, 'iterator stops immediately on the 129th yield without draining item 130..140')
+    cur_objs = make_shell_list(rot_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'truncated 129-object tick skips without mutation')
+    check(tracker.truncated_ticks == 2, 'truncated_ticks incremented')
+    cur_objs = make_shell_list(ids_128)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'ID 1 not double-counted after truncated rotation')
+
+    -- Pure 3-tick rotation of 129 objects [1..129], [2..129, 1], [1..129] never double-counts.
+    local seq_129 = {}
+    for i = 1, 129 do
+        seq_129[i] = i
+    end
+    cur_objs = make_shell_list(seq_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '129 tick 1 skipped safely')
+    cur_objs = make_shell_list(rot_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '129 tick 2 skipped safely')
+    cur_objs = make_shell_list(seq_129)
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '129 tick 3 skipped safely')
+    check(tracker.truncated_ticks == 5 and tracker.recorded == 128, 'no duplicates across 3-tick 129 rotation')
+
+    -- Transient property read failure (throw or NaN) or mid-iteration throw after yielding a new ID
+    -- must abort the tick atomically and never duplicate prior or new IDs on recovery.
+    cur_objs = { make_ground_shell(201, 200, 200), make_ground_shell(202, 1800, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 2, 'records 201 and 202 cleanly')
+    cur_objs = {
+        make_ground_shell(201, 200, 200),
+        make_ground_shell(203, -1800, 200),
+        make_ground_shell(202, 1800, 200, true),
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'transient throw aborts tick before recording 203')
+    check(tracker.failed_reads == 1 and tracker.live[202] ~= nil, 'failed read preserves prior snapshot')
+    cur_objs = { make_ground_shell(201, 200, 200), make_ground_shell(202, 0 / 0, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'transient NaN coord aborts tick cleanly')
+    check(tracker.failed_reads == 2 and tracker.live[202] ~= nil, 'NaN read preserves prior snapshot')
+    local iter_throw_game = make_spell_game(function()
+        return {
+            make_ground_shell(203, -1800, 200),
+            make_ground_shell(201, 200, 200),
+            make_ground_shell(202, 1800, 200),
+        }
+    end, { stateful = true, throw_at = 2 })
+    check(scars_rt.scan_impacts(iter_throw_game, tracker, drv) == 0, 'mid-iteration throw after new ID aborts')
+    check(tracker.failed_reads == 3 and tracker.live[203] == nil, 'mid-iteration throw leaves live untouched')
+    cur_objs = {
+        make_ground_shell(201, 200, 200),
+        make_ground_shell(202, 1800, 200),
+        make_ground_shell(203, -1800, 200),
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'recovery records only new ID 203, zero duplicates')
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'subsequent tick duplicates none of 201/202/203')
+    check(tracker.recorded == 131, 'exact total recorded across rotation + transient failure recovery')
+end
+
+local function make_attach_spec(env, box, game, field_ref, is_load_ref, extra)
+    local cached_cb = nil
+    local reg_calls = 0
+    local cfg = type(extra) == 'table' and extra or {}
+    local locate = cfg.locate
+    if locate == nil then
+        locate = function()
+            return function()
+                return field_ref()
+            end
+        end
+    end
+    local register_cache = cfg.register_cache
+    if not cfg.has_register_cache then
+        register_cache = function(cb)
+            reg_calls = reg_calls + 1
+            cached_cb = cb
+            return true
+        end
+    end
+    local spec = {
+        bridge = function()
+            return box.api, game
+        end,
+        env = function()
+            return env
+        end,
+        locate = locate,
+        register_cache = register_cache,
+        is_load = function()
+            return is_load_ref()
+        end,
+        ticket = cfg.ticket,
+        open = cfg.open,
+        campaign_seed = 99,
+    }
+    local function fire_cache()
+        if cached_cb then
+            cached_cb()
+        end
+    end
+    local function get_reg_calls()
+        return reg_calls
+    end
+    return spec, fire_cache, get_reg_calls
+end
+
+local function make_simple_attach_spec(env, box, game, field, extra)
+    return make_attach_spec(env, box, game, function()
+        return field
+    end, function()
+        return false
+    end, extra)
+end
+
+local function assert_same_cells(grid_a, grid_b, msg)
+    check(count_grid_cells(grid_a) == count_grid_cells(grid_b) and count_grid_cells(grid_a) > 0, msg)
+    for k, ca in pairs(grid_a.cells) do
+        local cb = grid_b.cells[k]
+        check(cb ~= nil and cb.shell == ca.shell and cb.wood == ca.wood, msg .. ' cell ' .. k)
+    end
+end
+
+local function assert_attach_hooks_typed(calls)
+    check(#calls.patches > 0 and #calls.craters > 0, 'attach dispatches remembered patches and craters')
+    for i = 1, #calls.patches do
+        assert_decal_call(calls.patches[i], 'attach_patch')
+    end
+    for i = 1, #calls.craters do
+        assert_decal_call(calls.craters[i], 'attach_crater')
+    end
+end
+
+local function run_attach_battle1(env, box, set_return)
+    local spells = {
+        { id = 1, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 200, y = 200 },
+        { id = 2, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 240, y = 220 },
+        { id = 3, kind = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = -3000, y = 1600 },
+    }
+    local game = make_spell_game(function()
+        return spells
+    end, false)
+    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 5 }
+    local state = standing.resume(env, box.api, nil, false)
+    standing.arm(env, box.api, state)
+    local spec1, fire_cache1 = make_attach_spec(env, box, game, function()
+        return field
+    end, function()
+        return false
+    end)
+    local ctrl1 = scars_rt.attach(spec1)
+    ctrl1.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    local st1_pre = ctrl1.stats()
+    check(st1_pre.opened and st1_pre.driver.load_mode == 'fresh', 'missing KV starts clean fresh')
+    check(st1_pre.driver.hook_active == false and ctrl1.on_tick() == 0, 'absent hooks record-only')
+    ctrl1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(ctrl1.on_tick() == 3 and ctrl1.on_tick() == 0, 'Battle 1 records 3 impacts once')
+    fire_cache1()
+    check(ctrl1.stats().closed and type(box.store['df.sc.end']) == 'string', 'cache callback writes df.sc.end')
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 0 }, 'return')
+    local state2 = standing.resume(env, box.api, state, true)
+    standing.arm(env, box.api, state2)
+    return state2, game
+end
+
+local function test_attach_battle1_to_battle2_matched_return()
+    local hg_stub = {
+        standing_resume = function()
+            return { fields = { ['32:1'] = { count = 2 } } }
+        end,
+        standing_publish = function(_, link, ticket)
+            link.KV_Set('df.hg.32.1', ticket .. '\nHG1:32:1:A1=F2')
+        end,
+    }
+    local env, _, set_return = make_standing_env({ hg_rt = hg_stub })
+    local box = make_kv_mailbox(320, 16384)
+    local state2 = run_attach_battle1(env, box, set_return)
+    local saved_b1 = assert(scars.resolve_field(scars.open_book(state2.scars, scarsData), 32, 1))
+    check(type(box.store['df.hg.32.1']) == 'string', 'Held Ground intact after Battle 1 scars return')
+    check(type(box.store['df.g.32.1']) == 'string', 'Deep Front works intact after Battle 1 scars return')
+
+    local calls = install_hooks(box, nil)
+    local empty_game = make_spell_game(function()
+        return {}
+    end, false)
+    local spec2, fire_cache2 = make_attach_spec(env, box, empty_game, function()
+        return { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    end, function()
+        return false
+    end)
+    local ctrl2 = scars_rt.attach(spec2)
+    ctrl2.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    local st2 = ctrl2.stats()
+    check(st2.opened and st2.driver.load_mode == 'matched', 'Battle 2 matched return loads saved 32:1')
+    check(
+        st2.driver.hook_active == true
+            and st2.driver.batch_committed == true
+            and st2.driver.batch_status == 'committed',
+        'Battle 2 commits opening visual batch during Pre-Battle'
+    )
+    check(
+        #calls.begin == 1
+            and calls.begin[1].meta.patches == #calls.patches
+            and calls.begin[1].meta.craters == #calls.craters
+            and #calls.ended == 0,
+        'opening batch completes against Begin counts before display, not at Scars_End'
+    )
+    assert_attach_hooks_typed(calls)
+    ctrl2.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    fire_cache2()
+    set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
+    local state3 = standing.resume(env, box.api, state2, true)
+    local saved_b2 = assert(scars.resolve_field(scars.open_book(state3.scars, scarsData), 32, 1))
+    assert_same_cells(saved_b1, saved_b2, 'exact same affected cells survive matched Battle 2 return')
+end
+
+local function test_attach_stale_ticket_advance_and_reload()
+    local env, _, set_return = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local state2, game = run_attach_battle1(env, box, set_return)
+
+    -- Stale df.in ticket cannot apply df.sc.b1 scars.
+    box.api.KV_Set('df.in', 'STALE_TICKET_99')
+    local stale_calls = install_hooks(box, nil)
+    local spec_stale = make_attach_spec(env, box, game, function()
+        return { region = 32, depth = 1, frame = 'standard', era = 1916, month = 7 }
+    end, function()
+        return false
+    end)
+    local ctrl_stale = scars_rt.attach(spec_stale)
+    ctrl_stale.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    check(ctrl_stale.stats().driver.load_mode == 'fresh', 'stale df.in ticket refuses df.sc.b1')
+    check(
+        ctrl_stale.stats().driver.batch_status == 'empty_cleared' and #stale_calls.begin == 1,
+        'zero plan calls Scars_Begin with 0/0/0 to clear previous visuals'
+    )
+    check(
+        stale_calls.begin[1].meta.patches == 0
+            and stale_calls.begin[1].meta.craters == 0
+            and stale_calls.begin[1].meta.woods == 0,
+        'zero plan Begin declares exact 0/0/0 counts'
+    )
+    check(#stale_calls.patches == 0 and #stale_calls.craters == 0, 'stale ticket draws zero scars')
+    ctrl_stale.close()
+    check(#stale_calls.ended == 1, 'active cleared zero plan calls Scars_End only at closure')
+
+    -- Unshifted advance to depth 2 stays isolated from depth 1 scars.
+    box.api.KV_Set('df.in', state2.ticket)
+    local adv_calls = install_hooks(box, nil)
+    local spec_adv = make_attach_spec(env, box, game, function()
+        return { region = 32, depth = 2, frame = 'standard', era = 1916, month = 7 }
+    end, function()
+        return false
+    end)
+    local ctrl_adv = scars_rt.attach(spec_adv)
+    ctrl_adv.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    check(ctrl_adv.stats().driver.load_mode == 'fresh', 'unshifted depth 2 opens clean fresh')
+    check(#adv_calls.patches == 0, 'unshifted depth 2 does not inherit depth 1 scars')
+    ctrl_adv.close()
+
+    -- PG.IsLoad reload skips attach open cleanly, and wrap_cache chains callbacks idempotently.
+    local spec_reload = make_attach_spec(env, box, game, function()
+        return { region = 32, depth = 1, frame = 'standard', era = 1916, month = 7 }
+    end, function()
+        return true
+    end)
+    local ctrl_reload = scars_rt.attach(spec_reload)
+    ctrl_reload.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    check(ctrl_reload.stats().opened == false, 'reload skips attach open cleanly')
+    local chained = false
+    local wrapped = ctrl_reload.wrap_cache(function(cb)
+        cb()
+        return true
+    end)
+    local w_ok = wrapped(function()
+        chained = true
+    end)
+    check(w_ok == true and chained and ctrl_reload.stats().closed, 'wrap_cache closes and chains callback')
+    check(ctrl_reload.stats().cache_armed == true, 'successful wrap_cache marks cache_armed')
+end
+
+local function setup_attach_return_fixture(spells)
+    local env, _, set_return = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local state2 = run_attach_battle1(env, box, set_return)
+    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local game = make_spell_game(function()
+        return spells
+    end)
+    return env, box, state2, field, game
+end
+
+local function test_attach_peek_ticket_and_phase_guards()
+    local env, box, state2, field, game = setup_attach_return_fixture({ make_ground_shell(501, 200, 200) })
+
+    -- Early ctrl.peek() preserves df.in ticket even when Survey.open deletes df.in before PRE_BATTLE.
+    local spec_p, _, reg_count_p = make_simple_attach_spec(env, box, game, field)
+    local ctrl_p = scars_rt.attach(spec_p)
+    check(ctrl_p.peek() == state2.ticket, 'ctrl.peek captures live df.in ticket early')
+    box.api.KV_Del('df.in')
+    ctrl_p.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    local st_p = ctrl_p.stats()
+    check(st_p.opened and st_p.driver.load_mode == 'matched', 'peeked ticket loads matched after df.in delete')
+    check(reg_count_p() == 0 and st_p.cache_armed == false, 'PRE_BATTLE does not eagerly register cache slot')
+
+    -- BATTLE with armed=true respects existing single-slot holder; non-BATTLE clears in_battle.
+    ctrl_p.on_phase('GAME_PHASE_TACTICAL_BATTLE', true)
+    check(reg_count_p() == 0 and ctrl_p.stats().cache_armed == false, 'armed=true skips register_cache')
+    check(ctrl_p.stats().in_battle == true and ctrl_p.on_tick() == 1, 'BATTLE scans once while in_battle')
+    ctrl_p.on_phase('GAME_PHASE_TACTICAL_POST_BATTLE')
+    check(ctrl_p.stats().in_battle == false, 'non-BATTLE phase clears in_battle')
+    local scans_before = ctrl_p.stats().scanner.scans
+    check(ctrl_p.on_tick() == 0 and ctrl_p.stats().scanner.scans == scans_before, 'post-battle skips scanning')
+    ctrl_p.on_close()
+    check(type(box.store['df.sc.end']) == 'string', 'peeked ticket still writes df.sc.end on close')
+
+    -- spec.ticket works directly even when df.in is absent before attach.
+    local spec_t = make_simple_attach_spec(env, box, game, field, { ticket = state2.ticket })
+    local ctrl_t = scars_rt.attach(spec_t)
+    ctrl_t.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    check(ctrl_t.stats().driver.load_mode == 'matched', 'spec.ticket loads matched without df.in')
+    ctrl_t.close()
+end
+
+local function test_attach_cache_slot_and_failure_guards()
+    local env, box, state2, field, game = setup_attach_return_fixture({})
+
+    -- Failed register_cache (nil, false, nil+ERR, throw) in wrap_cache and BATTLE arm_cache never marks armed.
+    local fail_fns = {
+        { name = 'non_func', fn = nil },
+        {
+            name = 'false_ret',
+            fn = function()
+                return false
+            end,
+        },
+        {
+            name = 'err_ret',
+            fn = function()
+                return nil, 'ERR_LOG_ONLY'
+            end,
+        },
+        {
+            name = 'throw',
+            fn = function()
+                error('register boom')
+            end,
+        },
+    }
+    for i = 1, #fail_fns do
+        local f = fail_fns[i]
+        local sp_f = make_simple_attach_spec(env, box, game, field, {
+            ticket = state2.ticket,
+            has_register_cache = true,
+            register_cache = f.fn,
+        })
+        local ct_f = scars_rt.attach(sp_f)
+        local wrapped_f = ct_f.wrap_cache(f.fn)
+        local w_res = wrapped_f(function() end)
+        check(w_res ~= true and ct_f.stats().cache_armed == false, 'wrap_cache ' .. f.name .. ' stays unarmed')
+        ct_f.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+        check(ct_f.stats().cache_armed == false, 'arm_cache ' .. f.name .. ' stays unarmed')
+        local armed_later = ct_f.wrap_cache(function()
+            return true
+        end)
+        local ok_later = armed_later(function() end) == true
+        check(ok_later and ct_f.stats().cache_armed == true, 'later register succeeds')
+        ct_f.close()
+    end
+
+    -- Successful wrap_cache prevents BATTLE from overwriting the single cache slot even when armed=false.
+    local sp_w, _, reg_w = make_simple_attach_spec(env, box, game, field, { ticket = state2.ticket })
+    local ct_w = scars_rt.attach(sp_w)
+    local chained_w = ct_w.wrap_cache(function()
+        return true
+    end)
+    check(chained_w(function() end) == true and ct_w.stats().cache_armed == true, 'wrap_cache arms slot')
+    ct_w.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    check(reg_w() == 0, 'already-chained wrap_cache skips spec.register_cache at BATTLE')
+    ct_w.close()
+
+    -- Throwing spec.locate fails open inside on_phase; failed/throwing on_begin leaves in_battle false.
+    local spec_loc = make_simple_attach_spec(env, box, game, field, {
+        locate = function()
+            error('locate boom')
+        end,
+    })
+    local ctrl_loc = scars_rt.attach(spec_loc)
+    ctrl_loc.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    local st_loc = ctrl_loc.stats()
+    check(st_loc.opened == false and st_loc.in_battle == false, 'throwing locate fails open')
+
+    local bad_begins = {
+        function()
+            return false
+        end,
+        function()
+            error('begin boom')
+        end,
+    }
+    for i = 1, #bad_begins do
+        local begin_fn = bad_begins[i]
+        local sp_b, _, reg_b = make_simple_attach_spec(env, box, game, field, {
+            open = function()
+                return {
+                    on_begin = begin_fn,
+                    on_close = function()
+                        return false
+                    end,
+                    stats = function()
+                        return { closed = false, phase = 'PRE_BATTLE', impacts = 0 }
+                    end,
+                }
+            end,
+        })
+        local ct_b = scars_rt.attach(sp_b)
+        ct_b.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+        check(ct_b.stats().in_battle == false and reg_b() == 0, 'failed on_begin keeps in_battle false')
+        ct_b.close()
+    end
+end
+
+local function make_timer_double()
+    local state = { starts = 0, stops = 0, active = false, cb = nil }
+    local timers = {
+        start_battle_tick = function(fn)
+            state.starts = state.starts + 1
+            state.active = true
+            state.cb = fn
+            return { id = state.starts }
+        end,
+        stop = function()
+            state.stops = state.stops + 1
+            state.active = false
+            state.cb = nil
+        end,
+    }
+    return timers, state
+end
+
+local function test_attach_enabled_gate_and_battle_timers()
+    local env, box, state2, field, game = setup_attach_return_fixture({ make_ground_shell(601, 200, 200) })
+    local timers, tstate = make_timer_double()
+
+    -- Gated off (enabled=false): peek, PRE_BATTLE, BATTLE, timers, and cache registration all stay inert.
+    local sp_off, _, reg_off = make_simple_attach_spec(env, box, game, field, {
+        ticket = state2.ticket,
+    })
+    sp_off.enabled = function()
+        return false
+    end
+    sp_off.timers = timers
+    local ct_off = scars_rt.attach(sp_off)
+    check(ct_off.peek() == nil, 'disabled attach skips peek')
+    ct_off.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    ct_off.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    local st_off = ct_off.stats()
+    check(not st_off.opened and not st_off.in_battle and not st_off.cache_armed, 'disabled stays inert')
+    check(not st_off.timer_active and tstate.starts == 0 and reg_off() == 0, 'disabled starts no timer/cache')
+
+    -- Enabled with timers: starts on BATTLE, timer ticks scan impacts, POST_BATTLE/close stop timer.
+    local sp_on, fire_on = make_simple_attach_spec(env, box, game, field, { ticket = state2.ticket })
+    sp_on.enabled = function()
+        return true
+    end
+    sp_on.timers = timers
+    local ct_on = scars_rt.attach(sp_on)
+    ct_on.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    check(ct_on.stats().timer_active == false and tstate.starts == 0, 'PRE_BATTLE does not start battle timer')
+    ct_on.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    check(ct_on.stats().timer_active == true and tstate.starts == 1 and tstate.cb ~= nil, 'BATTLE starts timer')
+    tstate.cb()
+    check(ct_on.stats().scanner.recorded == 1, 'battle timer tick scans SpellObject impact')
+    ct_on.on_phase('GAME_PHASE_TACTICAL_POST_BATTLE')
+    check(ct_on.stats().timer_active == false and tstate.stops == 1, 'non-BATTLE phase stops battle timer')
+    ct_on.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    check(ct_on.stats().timer_active == true and tstate.starts == 2, 're-entering BATTLE restarts timer')
+    fire_on()
+    check(ct_on.stats().closed and not ct_on.stats().timer_active and tstate.stops == 2, 'close stops timer')
+end
+
+local function load_first_field_sandbox(box, game, env, opts)
+    local cfg = type(opts) == 'table' and opts or {}
+    local cache_slot = { count = 0, cb = nil }
+    local link = {}
+    for k, v in pairs(box.api) do
+        link[k] = v
+    end
+    link.Log = function()
+        return true
+    end
+    link.On_Before_Cache_Tactical = function(cb)
+        cache_slot.count = cache_slot.count + 1
+        cache_slot.cb = cb
+        return true
+    end
+    local survey_stub = {
+        locate = function()
+            return {
+                region = 32,
+                depth = 1,
+                frame = 'standard',
+                era = 1916,
+                month = 6,
+                instance = 'V2_TEST_D1',
+            }
+        end,
+        open = function(_, host)
+            local tok = host.link.KV_Get('df.in')
+            host.link.KV_Del('df.in')
+            if cfg.no_survey_arm then
+                return nil, nil
+            end
+            return function()
+                return host.link.On_Before_Cache_Tactical(function()
+                    box.store['df.end'] = tostring(tok) .. ':SURVEY_OK'
+                end) == true
+            end,
+                nil
+        end,
+    }
+    local sb = {
+        assert = assert,
+        error = error,
+        ipairs = ipairs,
+        pairs = pairs,
+        pcall = pcall,
+        print = print,
+        select = select,
+        tostring = tostring,
+        type = type,
+        unpack = unpack,
+        math = math,
+        string = string,
+        table = table,
+    }
+    sb.PG = { IsLoad = cfg.is_load == true }
+    sb.MapData = { SideAInfo = { PlayerRef = 'A' }, SideBInfo = { PlayerRef = 'B' } }
+    sb.PGGame = game
+    sb.PGServer = {
+        Get_Current_Defender_Strategic_Region = function()
+            return 32
+        end,
+        Get_Current_Front_Age = function()
+            return 17
+        end,
+        Get_Current_Front_Battle_Count = function()
+            return 1
+        end,
+    }
+    sb.V2Engine = link
+    sb.Get_Is_Campaign = function()
+        return true
+    end
+    sb.Get_Is_Human_Attacker = function()
+        return true
+    end
+    sb.Get_Instance_Name = function()
+        return 'V2_TEST_D1'
+    end
+    sb.Is_Player_Human = function(p)
+        return p == 'A'
+    end
+    sb.SpawnPlayerAssetsCount = function() end
+    sb.FillTrenchDataByInstance = function() end
+    sb.GamePhaseStarted_Handler = function(_) end
+    sb.SetObjectiveText = function() end
+    sb.CTrenchPauseTimer = function() end
+    local mods = {
+        ['V2.Config'] = { enabled = true },
+        ['V2.Mechanics.depthData'] = {
+            routes = env.depthData.routes,
+            sites = {
+                s1 = { instance = 'V2_TEST_D1', stock = true },
+                s2 = { instance = 'V2_TEST_D2' },
+            },
+        },
+        ['V2.Mechanics.depth'] = env.depth,
+        ['V2.Survey'] = survey_stub,
+        ['V2.Roster'] = { read = function() end, trim = function() end },
+    }
+    sb.require = function(name)
+        if name == 'MapScripts.FAR_20x22_MAP_03' then
+            return true
+        end
+        return mods[name] or error('unexpected require ' .. tostring(name))
+    end
+    local chunk = assert(loadfile('tools/lua/return/V2_FirstField.lua'))
+    setfenv(chunk, sb)
+    local bind = assert(chunk())
+    return sb, cache_slot, survey_stub, bind
+end
+
+local function make_hg_stub(opts)
+    local st = { peeks = 0, closed = false, arms = 0 }
+    local function factory(spec)
+        return {
+            peek = function()
+                st.peeks = st.peeks + 1
+            end,
+            wrap_cache = function(raw_cache)
+                return function(cb)
+                    return raw_cache(function()
+                        cb()
+                        st.closed = true
+                    end)
+                end
+            end,
+            on_objective = function() end,
+            on_tick = function() end,
+            on_phase = function(name, armed)
+                if name == 'GAME_PHASE_TACTICAL_BATTLE' and not armed and opts.arm_hg then
+                    st.arms = st.arms + 1
+                    spec.register_cache(function()
+                        st.closed = true
+                    end)
+                end
+            end,
+        }
+    end
+    return factory, st
+end
+
+local function run_first_field_case(opts)
+    local env, box, state2, _, game = setup_attach_return_fixture({ make_ground_shell(701, 200, 200) })
+    local sb, cache_slot, survey_stub, bind = load_first_field_sandbox(box, game, env, opts)
+    local rules = function()
+        return {
+            scars = env.scars,
+            scarsData = env.scarsData,
+            depthData = env.depthData,
+            depth = env.depth,
+            survey = survey_stub,
+            log = env.log,
+        }
+    end
+    local hg_factory, hg_st = make_hg_stub(opts)
+    local sc_ctrl = nil
+    local timers, tstate = make_timer_double()
+    local hg_arg = nil
+    if not opts.no_hg then
+        hg_arg = hg_factory
+    end
+    local sc_arg = nil
+    if not opts.no_scars then
+        sc_arg = function(spec)
+            spec.enabled = function()
+                return opts.scars_enabled ~= false
+            end
+            spec.timers = timers
+            sc_ctrl = scars_rt.attach(spec)
+            return sc_ctrl
+        end
+    end
+    bind(function() end, rules, function()
+        return true
+    end, nil, hg_arg, sc_arg)
+    sb.FillTrenchDataByInstance()
+    sb.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    sb.SetObjectiveText()
+    sb.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' })
+    sb.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    return box, state2, cache_slot, hg_st, assert(sc_ctrl, 'scars controller bound'), tstate, sb
+end
+
+local function test_first_field_three_way_cache_and_timer()
+    -- 3-way Survey + HG + Scars: early df.in peek survives Survey.open deletion, ONE cache slot closes all 3.
+    local box3, _, slot3, hg3, sc3, ts3, sb3 = run_first_field_case({})
+    check(slot3.count == 1 and sc3.stats().cache_armed, '3-way shares single On_Before_Cache_Tactical slot')
+    check(sc3.stats().driver.load_mode == 'matched', 'early peek preserves df.in for matched Battle 2 load')
+    check(sc3.stats().in_battle and sc3.stats().timer_active, 'BATTLE starts scars timer')
+    assert(ts3.cb, 'battle timer callback')()
+    check(sc3.stats().scanner.recorded == 1, 'BATTLE timer records SpellObject impact')
+    sb3.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    check(sc3.stats().in_battle, 'duplicate BATTLE phase keeps in_battle active')
+    sb3.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_POST_BATTLE' })
+    check(not sc3.stats().in_battle and not sc3.stats().timer_active, 'post-battle clears in_battle and timer')
+    assert(slot3.cb, 'shared 3-way cache callback')()
+    check(hg3.closed and sc3.stats().closed, 'single callback closes HG and Scars')
+    check(type(box3.store['df.end']) == 'string', 'single callback runs Survey closing observer')
+    check(type(box3.store['df.sc.end']) == 'string', 'Scars writes df.sc.end on shared close')
+end
+
+local function test_first_field_fallbacks_and_gates()
+    -- 2-way HG + Scars when Survey does not arm: HG chains through Scars on ONE cache slot.
+    local box2, _, slot2, hg2, sc2 = run_first_field_case({ no_survey_arm = true, arm_hg = true })
+    check(slot2.count == 1 and hg2.arms == 1, '2-way HG+Scars uses one cache slot')
+    check(sc2.stats().cache_armed, '2-way HG+Scars marks scars cache_armed')
+    assert(slot2.cb, '2-way cache callback')()
+    check(hg2.closed and sc2.stats().closed, '2-way closes both HG and Scars')
+    check(type(box2.store['df.sc.end']) == 'string', '2-way Scars writes df.sc.end')
+
+    -- 1-way Scars fallback when neither Survey nor HG arms.
+    local box1, _, slot1, _, sc1 = run_first_field_case({ no_survey_arm = true, no_hg = true })
+    check(slot1.count == 1 and sc1.stats().cache_armed, 'Scars alone arms fallback cache slot at BATTLE')
+    assert(slot1.cb, '1-way fallback cache callback')()
+    check(sc1.stats().closed and type(box1.store['df.sc.end']) == 'string', 'Scars fallback writes df.sc.end')
+
+    -- Disabled gate & reload (save tests): scars stays completely inert while Survey/HG still run cleanly.
+    local box_off, _, slot_off, hg_off, sc_off = run_first_field_case({ scars_enabled = false })
+    check(slot_off.count == 1 and not sc_off.stats().opened, 'enabled=false keeps scars inert')
+    assert(slot_off.cb, 'disabled cache callback')()
+    check(hg_off.closed and box_off.store['df.sc.end'] == nil, 'disabled scars writes no df.sc.end')
+    local box_ld, _, _, _, sc_ld = run_first_field_case({ is_load = true, no_survey_arm = true })
+    check(not sc_ld.stats().opened and box_ld.store['df.sc.end'] == nil, 'PG.IsLoad=true skips scars')
+end
+
+local function test_host_boundary_id_cap_wrap_order_and_drain_impacts()
+    -- 1) 64-byte ID cap aligned with bridge scars::kMaxIdBytes=64U (even on a 64-byte ticket).
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local id64 = string.rep('a', 64)
+    local id65 = string.rep('b', 65)
+    local drv64 = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = id64,
+        battle_id = id64,
+        session_id = id64,
+        field = field,
+    }))
+    check(drv64.stats().battle_id == id64 and drv64.stats().session_id == id64, '64-byte IDs accepted')
+    local drv_over = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = id64,
+        battle_id = id65,
+        session_id = id65,
+        field = field,
+    }))
+    check(
+        #drv_over.stats().battle_id <= 64 and drv_over.stats().battle_id:sub(-5) == ':32:1',
+        '65-byte battle_id falls back to bounded <= 64-byte auto ID'
+    )
+    check(drv_over.stats().session_id == id64, '65-byte session_id falls back to 64-byte ticket')
+
+    -- 2) wrap_cache runs chained Survey/HG callback BEFORE closing scars, preserving returns & errors.
+    local order = {}
+    local slot_fn = nil
+    local env2, box2, _, field2, game2 = setup_attach_return_fixture({})
+    local orig_kv_set = box2.api.KV_Set
+    box2.api.KV_Set = function(k, v)
+        if k == 'df.sc.end' then
+            order[#order + 1] = 'scars_end'
+        end
+        return orig_kv_set(k, v)
+    end
+    ---@param target_box table
+    ---@param extra table?
+    ---@param init_spec function?
+    local function open_battle_ctrl(target_box, extra, init_spec)
+        local sp = make_attach_spec(env2, target_box, game2, function()
+            return field2
+        end, function()
+            return false
+        end, extra)
+        if init_spec then
+            init_spec(sp)
+        end
+        local ct = scars_rt.attach(sp)
+        ct.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+        ct.on_phase('GAME_PHASE_TACTICAL_BATTLE', true)
+        return ct
+    end
+
+    local ctrl2 = open_battle_ctrl(box2, nil, nil)
+    local wrapped = ctrl2.wrap_cache(function(fn)
+        slot_fn = fn
+        return true
+    end)
+    check(wrapped(function(tag)
+        order[#order + 1] = 'cb:' .. tostring(tag)
+        return 11, nil, 33
+    end) == true, 'wrap_cache registered callback')
+    local r1, r2, r3 = assert(slot_fn, 'wrapped cache callback')('first')
+    check(r1 == 11 and r2 == nil and r3 == 33, 'wrap_cache preserves nil-containing return list')
+    check(order[1] == 'cb:first' and order[2] == 'scars_end', 'cb runs before scars close')
+
+    -- Error inside cb still closes scars and re-raises cb error cleanly.
+    local slot_err = nil
+    local ctrl_err = open_battle_ctrl(box2, nil, nil)
+    ctrl_err.wrap_cache(function(fn)
+        slot_err = fn
+        return true
+    end)(function()
+        error('cb_boom', 0)
+    end)
+    local ok_e, msg_e = pcall(assert(slot_err, 'error cache callback'))
+    check(not ok_e and msg_e == 'cb_boom' and ctrl_err.stats().closed, 'cb error propagates after scars close')
+
+    -- Tight KV (319/320 full): Survey/HG closing callback takes the last free slot ahead of df.sc.end.
+    local box_t = seed_kv_with_buckets('bg.w.', 319, 0)
+    local ctrl_t = open_battle_ctrl(box_t, { ticket = 'DF_TIGHT_WRAP' }, nil)
+    local slot_t = nil
+    ctrl_t.wrap_cache(function(fn)
+        slot_t = fn
+        return true
+    end)(function()
+        assert(box_t.api.KV_Set('df.end', 'TRENCH_PRIORITY'), 'Survey/HG takes final KV slot')
+    end)
+    assert(slot_t, 'tight KV cache callback')()
+    check(
+        box_t.store['df.end'] == 'TRENCH_PRIORITY' and box_t.store['df.sc.end'] == nil and ctrl_t.stats().closed,
+        'tight KV: Survey/HG takes final slot ahead of df.sc.end'
+    )
+
+    -- 3) Optional spec.drain_impacts: preserve explicit false/true in_wood, fall back to wood_at ONLY
+    -- on nil in_wood, default ONLY omitted weight to 1, and reject malformed weights / in_wood.
+    local queue = {}
+    local wood_calls = 0
+    local box_dr = make_kv_mailbox(320, 16384)
+    local ctrl_dr = open_battle_ctrl(box_dr, { ticket = 'DF_DRAIN_1' }, function(sp)
+        sp.wood_at = function()
+            wood_calls = wood_calls + 1
+            return true
+        end
+        sp.drain_impacts = function()
+            local out = queue
+            queue = {}
+            return out
+        end
+    end)
+    check(ctrl_dr.on_tick() == 0, 'empty drain_impacts records 0 speculative hits')
+    queue = {
+        { x = 400, y = -800, weight = 4, in_wood = false },
+        { x = 2000, y = 2000, weight = 3, in_wood = true },
+        { x = 5200, y = 2000 },
+        { x = 5200, y = 2000 },
+        { x = 0 / 0, y = 100, weight = 4, in_wood = false },
+        { x = 3600, y = -800, weight = 0 / 0 },
+        { x = 3600, y = -800, weight = math.huge },
+        { x = 3600, y = -800, weight = '4' },
+        { x = 3600, y = -800, weight = false },
+        { x = 3600, y = -800, weight = 0 },
+        { x = 3600, y = -800, weight = -2 },
+        { x = 3600, y = -800, weight = 2, in_wood = 'yes' },
+        { x = 3600, y = -800, weight = 2, in_wood = 1 },
+        'bad_entry',
+    }
+    check(ctrl_dr.on_tick() == 4, 'drain_impacts accepts only valid false/true/omitted entries')
+    check(wood_calls == 2, 'wood_at called ONLY for omitted in_wood, never for explicit false/true/invalid')
+    check(ctrl_dr.stats().scanner.scans == 0, 'drain_impacts bypasses SpellObject scanner')
+    ctrl_dr.on_close()
+    local dec_dr = assert(scars_rt.decode_kv(env2, box_dr.store['df.sc.end'], 'DF_DRAIN_1'), 'decode grid')
+    local function cell_at(x, y)
+        local c, r = scars.world_to_cell(dec_dr, x, y, scarsData)
+        return dec_dr.cells[tostring(c) .. ',' .. tostring(r)]
+    end
+    local cell_false = cell_at(400, -800)
+    local cell_true = cell_at(2000, 2000)
+    local cell_nil = cell_at(5200, 2000)
+    check(count_grid_cells(dec_dr) == 3, 'exactly 3 valid cells recorded, zero malformed entries')
+    check(cell_false ~= nil and cell_false.wood == 0 and cell_false.shell > 0, 'explicit false skips wood_at')
+    check(cell_true ~= nil and cell_true.wood == 1, 'explicit true records wood without calling wood_at')
+    check(cell_nil ~= nil and cell_nil.wood == 1 and cell_nil.shell == 1, 'nil in_wood+weight uses wood_at/1')
+end
+
+local function assert_wood_refusal_voids(env, box, field)
+    local gw = assert(scars.new_grid(32, 1, 'standard', scarsData, { era = 1916, last_month = 5 }))
+    gw = scars.record_battle(gw, {
+        { x = 200, y = 200, weight = 12, in_wood = true },
+    }, {}, scarsData, { month = 5 })
+    local wb = scars.open_book(nil, scarsData)
+    assert(scars.apply_closing_record(wb, 32, 1, gw, 'wood-refuse', scarsData))
+    check(scars_rt.standing_publish(env, box.api, 'DF_BAT_W', scars.save_book(wb, scarsData)) == 1, 'pub wood')
+    local w_calls = install_hooks(box, 'decline_wood')
+    local drv_w = assert(scars_rt.open(env, { link = box.api, ticket = 'DF_BAT_W', field = field }))
+    local st_w = drv_w.stats()
+    check(
+        st_w.hook_active == false and st_w.batch_committed == false and st_w.batch_status == 'voided',
+        'declined Apply_Wood voids batch'
+    )
+    check(#w_calls.woods == 0 and #w_calls.ended == 0, 'declined Apply_Wood stops with zero Scars_End calls')
+    check(drv_w.on_close() == true and #w_calls.ended == 0, 'voided wood batch never calls Scars_End on close')
+end
+
+local function test_opening_batch_void_on_refusal()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    publish_two_open_cells(env, box, 'DF_BAT_1')
+    local field_bat1 = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local function open_bat1()
+        return assert(scars_rt.open(env, { link = box.api, ticket = 'DF_BAT_1', field = field_bat1 }))
+    end
+
+    -- Mid-batch Apply_Patch refusal stops immediately and voids the batch with ZERO Scars_End calls.
+    local dec_p_calls = install_hooks(box, 'decline_patch_2')
+    local drv_dp = open_bat1()
+    local st_dp = drv_dp.stats()
+    check(
+        st_dp.hook_active == false and st_dp.batch_committed == false and st_dp.batch_status == 'voided',
+        'mid-batch Apply_Patch refusal voids batch'
+    )
+    check(
+        #dec_p_calls.patches == 1 and #dec_p_calls.craters == 0 and #dec_p_calls.ended == 0,
+        'voided patch stops remaining Apply calls without calling Scars_End'
+    )
+    check(drv_dp.on_begin() and drv_dp.on_impact(200, 200, 6, false) and drv_dp.on_close() == true, 'closes OK')
+    check(#dec_p_calls.ended == 0, 'battle close never calls Scars_End for a voided batch')
+
+    -- Throwing Apply_Patch, declined Apply_Crater, and (nil, 'ERR_*') all void with zero Scars_End calls.
+    for _, mode in ipairs({ 'patch', 'decline_crater', 'nil_patch_err' }) do
+        local m_calls = install_hooks(box, mode)
+        local drv_m = open_bat1()
+        check(drv_m.stats().batch_status == 'voided' and #m_calls.ended == 0, mode .. ' voids')
+        check(drv_m.on_close() == true and #m_calls.ended == 0, mode .. ' never calls Scars_End')
+    end
+
+    assert_wood_refusal_voids(env, box, field_bat1)
+end
+
+local function test_opening_batch_nonempty_to_empty_clear()
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    publish_two_open_cells(env, box, 'DF_BAT_2')
+    local calls = install_hooks(box, nil)
+
+    -- Battle A (non-empty scarred field): Begin declares positive counts, all Apply succeed before End.
+    local drv_a = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_BAT_2',
+        battle_id = 'b-nonempty',
+        field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+    }))
+    local st_a = drv_a.stats()
+    check(st_a.batch_status == 'committed' and st_a.batch_committed == true, 'non-empty commits before display')
+    check(
+        #calls.begin == 1 and calls.begin[1].meta.patches > 0 and #calls.ended == 0,
+        'End does not gate display'
+    )
+    check(drv_a.on_close() == true and #calls.ended == 1, 'End fires strictly at Battle A closure')
+
+    -- Battle B (clean empty field): Begin still fires with exact 0/0/0 counts to clear Battle A visuals
+    -- without issuing any Apply calls; End fires strictly at Battle B closure.
+    local drv_b = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_BAT_2',
+        battle_id = 'b-empty-clear',
+        field = { region = 19, depth = 1, frame = 'standard', era = 1916, month = 7 },
+    }))
+    local st_b = drv_b.stats()
+    check(st_b.batch_status == 'empty_cleared' and st_b.batch_committed == true, 'empty clears visuals')
+    local b_meta = calls.begin[2].meta
+    check(
+        #calls.begin == 2 and b_meta.patches == 0 and b_meta.craters == 0 and b_meta.woods == 0,
+        'empty Battle B sends Scars_Begin with 0/0/0 counts'
+    )
+    check(
+        st_b.patches_sent == 0 and st_b.craters_sent == 0 and #calls.ended == 1,
+        'zero Apply, End not yet called'
+    )
+    check(drv_b.on_close() == true and #calls.ended == 2, 'End fires strictly at Battle B closure')
+end
+
 test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
@@ -1041,6 +2328,20 @@ test_shared_kv_trailing_bucket_damaged_tag_and_replace()
 test_shared_kv_313_zero_bucket_pause()
 test_merge_delta_saturation_fresh_and_wood()
 test_stale_buckets_reclaimed_before_headroom_probe()
+test_single_pass_headroom_and_inplace_replace()
+test_headroom_preserved_through_partial_failures()
 test_season_and_forbidden_forwarding()
 test_declined_hooks_and_invalid_field()
+test_spell_scanner_filters_reuse_and_bounds()
+test_spell_scanner_truncation_rotation_and_transient_read_fail()
+test_attach_battle1_to_battle2_matched_return()
+test_attach_stale_ticket_advance_and_reload()
+test_attach_peek_ticket_and_phase_guards()
+test_attach_cache_slot_and_failure_guards()
+test_attach_enabled_gate_and_battle_timers()
+test_first_field_three_way_cache_and_timer()
+test_first_field_fallbacks_and_gates()
+test_host_boundary_id_cap_wrap_order_and_drain_impacts()
+test_opening_batch_void_on_refusal()
+test_opening_batch_nonempty_to_empty_clear()
 print('test_scars_runtime: PASS')

@@ -52,3 +52,5 @@ off_cb_wet_params=0x370
 off_cb_dirty=0x398
 tonemap_ps_md5=a089802e1e02fe8a76687a208d434e10
 tempchromaluma_ps_md5=319b4a494e2afb8cff8805ad8865e4c6
+ssao_ps_md5=be8837551a9dc6983cfd61499ce5f934
+shadow_mask_ps_md5=745ef615f9209a72f85853824232591f

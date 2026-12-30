@@ -1,0 +1,126 @@
+#ifndef TGWV2_DX12_UPSCALE_BASE_HPP
+#define TGWV2_DX12_UPSCALE_BASE_HPP
+
+#include <array>
+#include <cstdint>
+
+namespace tgwv2::gfx {
+
+// Matches stock Options -> Video UpscaleDetail values (0..4) plus optional Ultra Performance.
+enum class UpscaleMode : std::uint8_t {
+    kPerformance = 0U,
+    kBalanced = 1U,
+    kQuality = 2U,
+    kNativeAa = 3U,
+    kOff = 4U,
+    kUltraPerformance = 5U,
+};
+
+struct Resolution2D {
+    std::uint32_t width = 0U;
+    std::uint32_t height = 0U;
+};
+
+struct JitterOffset {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+// Row-major 4x4 matrix stored for row-vector multiplication (v * M, matching ww1_motion_vectors_cs.hlsl).
+// Stock PerDrawCB matrices read by ww1_xegtao_ps.hlsl / ww1_shadow_mask_ps.hlsl use column-vector (M * v)
+// layout, so Drop 3B callers feeding PerDrawCB matrices here must transpose them explicitly.
+using Mat4 = std::array<float, 16U>;
+using Vec3 = std::array<float, 3U>;
+
+// 16-byte aligned constant buffer matching engine/graphics/shaders/ww1_motion_vectors_cs.hlsl (b0).
+// UpscaleCameraTracker populates inv_view_proj_curr and view_proj_prev in camera-relative space (p - curr_eye)
+// so float32 GPU reprojection stays sub-millipixel accurate at +-15000 GlyphX battlefield coordinates.
+struct alignas(16) MotionVectorConstants {
+    Mat4 inv_view_proj_curr{};
+    Mat4 view_proj_prev{};
+    std::array<float, 4U> viewport_size{};
+    std::array<float, 4U> jitter_uv{};
+    std::array<float, 4U> near_far_params{};
+};
+
+static_assert(sizeof(MotionVectorConstants) == 176U, "MotionVectorConstants must match HLSL MotionVectorCB");
+
+// Unjittered scene camera input; view and proj must use row-major / row-vector (v * M) convention.
+struct CameraFrameInput {
+    Mat4 view{};
+    Mat4 proj{};
+    Vec3 eye_pos{};
+    Vec3 forward_dir{};
+    float near_z = 1.0F;
+    float far_z = 12000.0F;
+    std::uint32_t render_w = 0U;
+    std::uint32_t render_h = 0U;
+    std::uint32_t display_w = 0U;
+    std::uint32_t display_h = 0U;
+    UpscaleMode mode = UpscaleMode::kOff;
+};
+
+struct UpscaleFrameState {
+    bool valid = false;
+    bool reset = true;
+    std::uint32_t jitter_phase_count = 0U;
+    std::uint32_t jitter_index = 0U;
+    JitterOffset jitter_px{};
+    float mip_lod_bias = 0.0F;
+    Mat4 jittered_proj{};
+    MotionVectorConstants cb{};
+};
+
+enum class HaltonBase : std::uint8_t {
+    kBase2 = 2U,
+    kBase3 = 3U,
+};
+
+UpscaleMode upscale_mode_from_detail(std::uint32_t upscale_detail);
+Resolution2D compute_render_resolution(std::uint32_t display_w, std::uint32_t display_h, UpscaleMode mode);
+std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t display_w);
+float halton_radical_inverse(std::uint32_t index, HaltonBase base);
+JitterOffset compute_jitter_offset(std::uint32_t frame_index, std::uint32_t phase_count);
+bool apply_projection_jitter(Mat4& proj, JitterOffset px_jitter, std::uint32_t render_w, std::uint32_t render_h);
+bool is_main_scene_perspective_projection(const Mat4& proj, std::uint32_t render_w, std::uint32_t render_h);
+Mat4 mat4_mul(const Mat4& lhs, const Mat4& rhs);
+bool mat4_invert(const Mat4& m, Mat4& out);
+float compute_mip_lod_bias(UpscaleMode mode, std::uint32_t render_w, std::uint32_t display_w);
+
+// Tracks unjittered camera ViewProj history, filters non-scene/ortho passes, computes Halton(2,3)
+// sub-pixel jitter, detects jump-cut/resize resets, and populates MotionVectorCB for FSR/DLSS.
+class UpscaleCameraTracker {
+  public:
+    void invalidate();
+    bool begin_scene_camera(const CameraFrameInput& in, UpscaleFrameState& out);
+
+    [[nodiscard]] std::uint64_t reset_count() const {
+        return reset_count_;
+    }
+    [[nodiscard]] std::uint64_t camera_accept_count() const {
+        return camera_accept_count_;
+    }
+    [[nodiscard]] std::uint64_t camera_reject_count() const {
+        return camera_reject_count_;
+    }
+
+  private:
+    bool valid_ = false;
+    std::uint32_t frame_index_ = 0U;
+    std::uint32_t render_w_ = 0U;
+    std::uint32_t render_h_ = 0U;
+    std::uint32_t display_w_ = 0U;
+    std::uint32_t display_h_ = 0U;
+    UpscaleMode mode_ = UpscaleMode::kOff;
+    std::array<double, 16U> prev_view_proj_d_{};
+    Vec3 prev_eye_{};
+    Vec3 prev_fwd_{};
+    JitterOffset prev_jitter_uv_{};
+    std::uint64_t reset_count_ = 0ULL;
+    std::uint64_t camera_accept_count_ = 0ULL;
+    std::uint64_t camera_reject_count_ = 0ULL;
+};
+
+} // namespace tgwv2::gfx
+
+#endif

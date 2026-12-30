@@ -91,11 +91,14 @@ class ModSettingsTests(unittest.TestCase):
             "TURKISH",
         )
         month_keys = [f"TEXT_V2_STAR_MONTH_{m:02d}" for m in range(1, 13)]
-        for key in ("TEXT_V2_STAR_NEXT_QUIET", "TEXT_V2_STAR_EARLIEST_QUIET", *month_keys):
+        short_key = "TEXT_V2_STAR_COMPACT"
+        formats = ("TEXT_V2_STAR_NEXT_QUIET", "TEXT_V2_STAR_EARLIEST_QUIET", short_key)
+        for key in (*formats, *month_keys):
             self.assertIn(key, by_id, key)
         cjk_start = 0x2E7F
         for lang in shipped_10:
-            for fmt_key in ("TEXT_V2_STAR_NEXT_QUIET", "TEXT_V2_STAR_EARLIEST_QUIET"):
+            self.assertEqual(by_id["TEXT_V2_STAR_FIELD"][lang], "##2 · " + by_id[short_key][lang])
+            for fmt_key in formats:
                 template = by_id[fmt_key][lang]
                 self.assertIn("##0", template, f"{fmt_key}/{lang}")
                 self.assertIn("##1", template, f"{fmt_key}/{lang}")
@@ -106,9 +109,11 @@ class ModSettingsTests(unittest.TestCase):
                     vis_width = sum(2 if ord(ch) > cjk_start else 1 for ch in rendered)
                     self.assertLessEqual(
                         vis_width,
-                        36,
+                        12 if fmt_key == short_key else 36,
                         f"{fmt_key}/{lang}/{mkey} too wide ({vis_width}): {rendered}",
                     )
+                    if fmt_key == short_key:
+                        self.assertTrue(rendered.endswith(("?", "\N{FULLWIDTH QUESTION MARK}")), rendered)
                     # Only the 4-digit year (and Chinese month numeral) may appear — no star counts.
                     self.assertNotIn("/", rendered, f"no extra star fraction in {rendered}")
 
@@ -119,7 +124,9 @@ class ModSettingsTests(unittest.TestCase):
         eleven_col_keys = pkg.tsv_keys((ROOT / "mod/Data/Text/V2_StarRecovery.tsv").read_bytes())
         self.assertIn("TEXT_V2_STAR_NEXT_QUIET", eleven_col_keys)
         self.assertIn("TEXT_V2_STAR_EARLIEST_QUIET", eleven_col_keys)
-        expected_star_keys = 14
+        self.assertIn("TEXT_V2_STAR_COMPACT", eleven_col_keys)
+        self.assertIn("TEXT_V2_STAR_FIELD", eleven_col_keys)
+        expected_star_keys = 16
         self.assertEqual(len(eleven_col_keys), expected_star_keys)
 
         bad_inputs = (

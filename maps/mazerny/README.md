@@ -24,6 +24,12 @@ Survey 8 / 2: `435884ddee68`, `ca8230dfa928`. Wood masks `b2f34e1d05cd`,
 ODbL (`aa093fb50880`). Ease the turn at La Haute Maison and the lane by
 Mazerny as road curves, not straight chords over the valley.
 
+On D1 the Loches estate track (R10) leaves the road through Mazerny
+(R08) at the bend east of the brook. Both surveys mark (−160, 4020),
+but rounding the bend pulls the gravel road away from that point. Use
+`d1-roads.json` to meet the finished bend, not the old survey point.
+The junction lies beyond the strip carried from Saint-Loup.
+
 Survey elevations including the rim: 149.12–242.87 m on D0 and 166.10–272.02 m on D1.
 Use one vertical datum for both fields and leave at least ten game units
 below the lowest point on either sheet.

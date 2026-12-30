@@ -1,7 +1,7 @@
 # DX12 Graphics Comparison Trials
 
-Factual record of private Copy 2 DX12 comparison runs for `TGWV2_ClientGraphics.dll` (loader-only,
-zero mods, `EnabledModCount=0`, Copy 2 stock skirmish).
+Private Copy 2 skirmishes with `TGWV2_ClientGraphics.dll`. P243a–c ran without mods.
+[P243d](#p243d-2026-12-29) used the Mods tab to change the light during deployment.
 
 ## P243a (2026-12-28)
 
@@ -152,3 +152,166 @@ zero mods, `EnabledModCount=0`, Copy 2 stock skirmish).
   optional under Mods** (per `#1026`). `P243c` demonstrated the timed cycle on Summer Clear only;
   live settings switching, persistence, and restart behaviour remain to be verified separately
   before any player integration claims.
+
+## P243d (2026-12-29)
+
+**Can the player change the light without leaving the field?** On River and Fields, Tester2
+chose the Allies, Late War, Summer, Clear and Infantry from scratch. The camera stayed at
+its initial position. Each pair shows the same view, at least three seconds apart. No Begin.
+DirectX 12, GTX 1660 SUPER, 1280×720 full screen, six Ultra High settings, FSR 1.0 off.
+
+Private build `4bbf0a97`, archive `30415338`, pin `7d337386`. The only mod was the menu
+trial. No timer, hotkey or example DLL. The Coordinator compared the original pairs with
+renderer samples spanning each exposure, separately from the first 3D frame. Gemini checked
+the settings file and process logs after exit. A tick in Options alone would prove neither
+a visible change nor a cold start.
+
+**First visit · Warm to Neutral daylight.** The first boot had no active mod or 3D view.
+After activation and the normal reload, the client took Warm from the default, not a save.
+The first eligible 3D frame (4869) came during loading. The field was still Warm in both
+`V1_A1` pictures before opening Options → Mods. Tester2 chose Neutral daylight once at
+05:53:42.749 UTC. The renderer switched at frame 8317 and presented Neutral at 8318.
+Both `V1_A2` pictures show less amber in the same deployment. Daylight white balance went
+from off to on. Both looks used two shader swaps and 16× filtering. The open list briefly
+covered the end of a photo credit, but neither choice was cut off. The tab still showed
+Neutral on reopening. The closed store held just that choice (`c10b3789`).
+
+**Second visit · saved Neutral daylight to Warm.** The client read Neutral from the store
+at 06:01:26 UTC. During loading frame 3841 already used both shader swaps and 16× filtering,
+but **not** daylight white balance. The first recording with that correction was frame 3960,
+seven seconds later. We cannot tell when it came on or whether the player saw a flash.
+Both `V2_A1` pictures, taken before opening Options, show the corrected daylight view.
+The menu agreed. Selecting Warm once at 06:05:37 switched the look at frame 7092 and
+presented it at 7093. Both `V2_A2` pictures show the warmer ground and stone, with daylight
+correction off. The camera never moved. The ratio of red to blue on the roof at right
+went from 1.628 to 1.311 on the first visit and back from 1.311 to 1.628 here. Warm was
+still selected on reopening the menu and was the only saved choice on exit (`b5562028`).
+
+**Third visit · saved Warm.** The client read Warm at 06:11:41. The first 3D frame (3842)
+and both settled `V3_A1` exposures before Options showed Warm, with both shader swaps,
+16× filtering and no daylight correction. The roof ratio was again 1.628 in both pictures.
+Options showed Warm. Tester2 did not open the list or change the choice. The store stayed
+identical. Deactivating the trial prompted the expected reload. All nine entries were off.
+The new process read Warm too, but stayed in the menu. It was not a fourth field test.
+
+**Independent reading.** The Coordinator confirmed both changes in the same deployment
+and both restored choices by the next deployment. Neither switching nor seeing the result
+required a restart. The ten originals do not rule out transient flicker. All five clients
+cleared their startup latch after three frames. No graphics fault was reported. The three
+closed checks preserved two, one and two client/server log pairs respectively, apart from
+the pictures. All 358 display controls matched at each exit.
+
+**After withdrawal.** Gemini confirmed both copies back to stock, no active mod on
+Copy 2 and all 358 display controls unchanged. Private summer trial only. No claim for
+other lighting, performance, crash recovery, a campaign build or release readiness.
+
+## P254a (2026-12-29)
+
+**No field pictures.** The question was whether a trench lip and a building cast more
+convincing shadows without losing detail. The private trial used `05f52534` and a
+one-minute timer per look. On River and Fields the player selected Late War, Summer,
+Soldier and British Infantry. All eight mod rows read Not Loaded. The last of the 20
+pictures showed **Start** highlighted, not deployment. Summer alone does not prove sun.
+
+The tester added a button name to the primary click. The guard expects four arguments
+including the verb and refused five before moving or clicking. The tester recorded STOP,
+made no further input or pictures and confirmed closure with zero processes. An earlier
+121.779-second gap during inspection of picture 15 prompted a late investigation report.
+It did not trigger the refusal. Check the argument count again after a load acknowledgement
+and record observations promptly, including intermediate inspections.
+
+**Withdrawal.** Both copies returned to stock, no mod enabled. The settings backup matched.
+The comparison returned 1: 356 of 358 fields matched. Only `Launcher/GameThread` and
+`Launcher/LauncherThread` differed. The resolution (1280×720 full screen), six Ultra High
+detail settings and FSR 1.0 off were unchanged. No shadow, lighting or in-battle restoration
+result. Do not reuse this start.
+
+## P254b (2026-12-29)
+
+**No pictures.** The first picture request, during the opening movie, gave a filename
+without the run directory. From the tester’s working directory that would put the file
+one level above its permitted destination. That alone would cause a refusal. The generic
+error did not identify which check ran first. It says nothing about the graphics module
+or the readiness of the scene.
+
+The tester stopped immediately under the rule then in force. No retry, no input after
+the refusal and zero processes left. Both copies returned to stock with no mods enabled.
+The settings backup matched. The separate display comparison returned 1: 357 of 358 fields
+matched. Only `Launcher/LauncherThread` differed. Neither this check nor the presence of
+loader logs shows what the shadows looked like.
+
+Use the full destination for the picture. The run ID alone does not supply the directory.
+Under the [later ruling](../../OWNER-DECISIONS.md#active-rules), a confirmed harmless,
+unsent mistake can be corrected after rechecking the state. For a missed click, inspect the screen,
+correct the mistake and keep playing. Never clear a stop.
+
+## P254c (2026-12-29)
+
+**Setup only.** Two clicks landed in the gap above Destruction Level. The tester
+corrected the aim: pictures 18, 20 and 21 show Early, Mid and Late War. The right
+triangle sits level with **War**, between Faction and Season. The lead stopped the
+visit under the rule then in force. The tester had read only as far as an older
+board entry and continued to Next. The guard refused picture 23. Keep the 22
+originals as setup evidence, not a shadow comparison.
+
+The client closed with no processes left. Both copies returned to stock. The shared
+settings file matched the backup. In the separate display comparison only
+`Launcher/LauncherThread` differed (357 of 358 matched). Tali [changed the
+rule](../../OWNER-DECISIONS.md#active-rules): correct misses on the current screen
+and carry on. If interrupted, relaunch promptly with the same tester and setup,
+not a new build. P254d used the same eleven files and a fresh run ID.
+
+## P254d (2026-12-29)
+
+**Partial Drop 2: ambient occlusion active, zero shadow credit.** Private Copy 2 skirmish
+on `RIVER AND FIELDS` (Allies, Late War, Summer, `20:00`, Soldier, British Infantry vs
+untouched Central Powers Siege/Air; `Battle Conditions` blank on setup; dry sunlit
+deployment before Begin; all eight mod rows Not Loaded). DirectX 12, GTX 1660 SUPER,
+1280×720 full screen, six `Ultra High` settings, FSR 1.0 off. Private build `05f52534`,
+pin `4a9c0e97`, 60-second timed cycle (`OFF → C → B → OFF`), zero pointer, key, or camera
+changes during capture.
+
+**Stationary series & lifecycle.** The client armed cleanly (`hooks=7`, `shaders=6`,
+`normal_rt_fmt=28`, `hdr_rt_fmt=10`, 3-frame battle latch cleared) with 556 `.PGSO12`
+loads, zero `.PGSO` fallback, zero graphics faults or device loss, and 30 contiguous
+non-stalled 60-second phases (`F → F+1` toggle-to-present receipts). Tester2 captured 28
+native 1280×720 originals (`30_deploy_00.png` through `30_deploy_27.png` over 7 minutes),
+giving at least two deep interior originals per consecutive phase (`18` `OFF`, `19` `C`,
+`20` `B`, `21` `OFF`, with boundary frames excluded), then exited normally (`CLOSED 0`).
+Guarded withdrawal returned both copies to `STOCK` with no active mods and unchanged
+shared settings; the separate display comparison returned 1 (`356/358` matched; only
+`Launcher/GameThread` and `Launcher/LauncherThread` differed, preserved).
+
+**Observed draw counters (separate from suspected render path).** Across 460 performance
+samples and 31 present samples, per-frame `(pso_swaps, wb_applied, af_16x, ssao_swaps,
+shadow_swaps)` tuples were `(0, 0, 0, 0, 0)` in `OFF`, `(3, 1, 1, 1, 0)` in `C`, and
+`(3, 0, 1, 1, 0)` in `B`. On all five battle `B → OFF` transitions, `pso_restores=3`
+matched the three active swapped slots (0 on all steady samples), partial against the
+four-slot target because the shadow slot never swapped.
+
+**Independent reading (Coordinator & Gemini).**
+- *Active ambient occlusion vs visual isolation:* Drop 2 ambient occlusion (`SSAO_LOD_0`,
+  `ssao_swaps=1`) ran live in both `C` and `B`. Matched untouched originals (`30_deploy_07`
+  `OFF` → `11` `C` → `15` `B` → `18`/`19` `OFF`) show modest, tight crevice darkening at
+  trench creases, HQ dugout/parapet, farmhouse wall/sandbags, and barn footings with zero
+  broad halo, foreground bleed, or crushed detail; static opaque HUD stayed identical
+  (`MAD = 0.0000`; translucent card and animated minimap varied normally), and `OFF2`
+  reversed cleanly to `OFF1` within normal cloud/foliage motion. Because the timed cycle
+  toggles colour, 16× filtering, and AO together, AO is proven active by draw counters and
+  observed alongside Drop 1, **not** visually isolated on its own.
+- *Missing shadow slot (no PCF or contact-shadow credit):* `shadow_swaps=0` in every
+  sample, and fixed sun-cast roof/wall shadow edges kept unchanged stair-stepping across
+  `OFF`, `C`, `B`, and `OFF`. Startup searches/preloads of `SCENE_SHADOW_MASK_LOD_0`,
+  `LPP_SCENE_SHADOW_MASKING_LOD_0`, and `LIGHT_BUFFER_DIRECTIONAL_LIGHT_LOD_0/1` show
+  shader availability only, not battle draw binding. Determining which shader actually
+  evaluates sun shadows on DX12 Ultra High LPP frames (with the directional-light pass as
+  the leading offline hypothesis) is deferred to offline binary inspection before any
+  follow-up shadow mask is built.
+
+**Owner verdict (2026-12-29 20:40 UTC).** After viewing the `P254d` `OFF`/`C`/`B`/`OFF`
+originals, Tali chose **Neutral daylight (`C`) as the new default** and **Warm (`B`) as
+optional**, superseding the 28 December ruling while preserving explicit saved choices.
+
+**Limits.** Dry sunlit summer view only; zero PCF or contact-shadow credit; AO not
+visually isolated from colour/16× AF; no vignette, performance, restart, menu, weather,
+campaign, or release claims.

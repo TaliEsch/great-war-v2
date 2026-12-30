@@ -226,6 +226,7 @@ local function make_ui_harness()
         signals = {},
         gui_signals = {},
         sent_to_server = {},
+        field_requests = {},
         traces = {},
         destroy_calls = 0,
         unregister_calls = 0,
@@ -300,9 +301,9 @@ local function make_ui_harness()
         function w.Clear_User_ID() end
         function w.Enable() end
         function w.Set_Tooltip_Preformatted_Text() end
-        function w:Set_Formatted_Text(id, a, b)
+        function w:Set_Formatted_Text(id, ...)
             self.fmt_id = id
-            self.fmt_args = { a, b }
+            self.fmt_args = { ... }
         end
         function w:Set_Text(t)
             self.text = t
@@ -365,7 +366,8 @@ local function make_ui_harness()
             h.net_handlers[#h.net_handlers + 1] = fn
         end,
         Server_Send_Network_Message = function(msg, payload)
-            h.sent_to_server[#h.sent_to_server + 1] = { msg = msg, payload = payload }
+            local log = msg == 'V2_FIELD_REQUEST' and h.field_requests or h.sent_to_server
+            log[#log + 1] = { msg = msg, payload = payload }
         end,
         Register_Global_Signal = function(sig, fn)
             h.signals[sig] = fn
@@ -382,6 +384,266 @@ local function make_ui_harness()
         end,
     }
     return h, pggame
+end
+
+local function box(x, y, width, height)
+    return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
+end
+
+local function header_panel(h, info)
+    info.world_rect = box(310, 592, 659, 128)
+    local kids = info.kids
+    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
+    return kids
+end
+
+-- P266a: all three labels kept just the date. These are *synthetic* text
+-- extents, not an inference that an actual reply arrived or fitted.
+local function test_district_names(kids, forecast, select_region, reply, label, h)
+    kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
+    local scale = 1 / 1280
+    local measured, stale_field, stale_date = 111, false, false
+    local measured_visible, invalid_text = false, false
+    function label:Get_Text_Width()
+        measured_visible = measured_visible or not self.hidden
+        return (self.fmt_id == StarRecovery.TEXT_FIELD and measured or 50) * scale
+    end
+    function label:Set_Word_Wrap(enabled)
+        self.wrap = enabled
+    end
+    function label:Get_Text()
+        if invalid_text and self.fmt_id == StarRecovery.TEXT_FIELD then
+            return 42
+        end
+        if stale_date or (stale_field and self.fmt_id == StarRecovery.TEXT_FIELD) then
+            return 'Vionville · Jun 1916?'
+        end
+        if self.fmt_id == StarRecovery.TEXT_COMPACT then
+            return table.concat(self.fmt_args, ' ') .. '?'
+        end
+        return (self.fmt_args[3] or '') .. ' · Jun 1916?'
+    end
+    local function district(region, name)
+        forecast(3, region)
+        local pending = select_region(region)
+        expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'show the date while waiting')
+        reply(pending, 2)
+        expect(label.fmt_id == StarRecovery.TEXT_FIELD and label.fmt_args[3] == name, name .. ' fits with June')
+        expect(not label.hidden and label.wrap == false, 'keep the whole forecast on a single line')
+    end
+    district(20, 'Vionville')
+    scale, measured = 1, 145
+    district(19, 'Bois des Caures')
+    measured = 117
+    district(33, 'Chassogne')
+    for _, width in ipairs({ 0, 158, 50 }) do
+        measured = width
+        forecast(3, 33)
+        expect(
+            not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT,
+            'unusable measurement or overflow keeps June alone'
+        )
+    end
+    measured, invalid_text = 120, true
+    forecast(3, 33)
+    expect(not label.hidden and h.has_trace('field=readback'), 'non-string field text keeps the date')
+    invalid_text, stale_field = false, true
+    forecast(3, 33)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT,
+        'silent failure cannot retain the last destination'
+    )
+    expect(not measured_visible, 'measure the date and place before revealing the label')
+    expect(h.has_trace('field=width') and h.has_trace('field=readback'), 'separate overflow and stale text')
+    stale_date = true
+    forecast(3, 33)
+    expect(label.hidden, 'silently rejected date fallback cannot show a stale place')
+    label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
+end
+
+-- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
+local function test_metz_header(h, info, select_region, reply, label)
+    local kids = header_panel(h, info)
+    kids.TerritoryTitle_Text.world_rect = box(351, 595, 65, 24)
+    kids.Stars_Group.world_rect = box(420, 596, 68, 22)
+    kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
+    kids.InfopanelMorale_Group.world_rect = box(706, 592, 85, 31)
+    local function forecast(stars, region)
+        local row =
+            { region_id = region or 20, cur_stars = stars, max_stars = 4, attacked = false, surrounded = false }
+        h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
+    end
+    forecast(3)
+    reply(select_region(85), 1)
+    expect(label.fmt_args[1] == 'Beuveille', 'Longwy has no recovery forecast')
+    local pending = select_region(20)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'no field assumed before the reply')
+    reply(pending, 2)
+    expect(not label.hidden and label.fmt_id == 'TEXT_V2_STAR_FIELD', 'Metz shares one line')
+    expect(table.concat(label.fmt_args, '/') == 'Jun/1916/Vionville', 'place and month both visible')
+    local x, y, w, height = unpack(label.rect)
+    expect(310 + x * 659 > 488 and 310 + (x + w) * 659 < 706, 'Metz leaves both neighbours clear')
+    expect(128 * height >= 24 and 592 + (y + height) * 128 < 625, 'room for descenders before the tabs')
+    forecast(2)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'discard mismatched site on newer strength')
+    forecast(3)
+    expect(label.fmt_args[3] == 'Vionville', 'agreeing snapshot after field reply')
+    local placed = label.rect
+    kids.InfopanelMorale_Group.world_rect = box(706.1, 592, 85, 31)
+    forecast(3)
+    expect(label.rect == placed, 'ignore subpixel jitter in the screen gap')
+    local render = label.Set_Formatted_Text
+    function label:Set_Formatted_Text(key, ...)
+        if key == StarRecovery.TEXT_FIELD then
+            error('combined template unavailable')
+        end
+        return render(self, key, ...)
+    end
+    forecast(3)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT,
+        'keep the date if the combined label fails'
+    )
+    label.Set_Formatted_Text = render
+    forecast(1, 32)
+    reply(select_region(32), 4)
+    expect(
+        not label.hidden
+            and label.fmt_id == StarRecovery.TEXT_COMPACT
+            and table.concat(label.fmt_args, '/') == 'Jun/1916',
+        'Grémilly with matching forecast keeps the date alone'
+    )
+    -- Exercise a fresh diagnostic budget for the narrow-header cases alone.
+    local active = assert(StarUI.get_active_state())
+    active.trace_count, active.trace_seen, h.traces = 0, {}, {}
+    forecast(3)
+    kids.InfopanelMorale_Group.world_rect = box(615, 592, 85, 31)
+    reply(select_region(20), 2)
+    expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'only the date fits in a narrow gap')
+    expect(h.has_trace('field=unmeasured'), 'unsupported measurements differ from a rejected template')
+    test_district_names(kids, forecast, select_region, reply, label, h)
+end
+
+local function test_selected_field()
+    local atlas = require('V2.Mechanics.depthData')
+    -- As packaged by player_front, without mutating the pilot routes.
+    local banks, borders, sites, routes = atlas.fixedBanks, atlas.newBorders, atlas.sites, atlas.routes
+    local campaign = require('V2.Mechanics.V2_CampaignFields')
+    local base = dofile('mod/Data/luaversions/current/lua/V2/Mechanics/depthData.lua')
+    local fields = campaign(base)
+    atlas.fixedBanks, atlas.newBorders = fields.fixedBanks, fields.newBorders
+    atlas.sites, atlas.routes = fields.sites, fields.routes
+    local env = getfenv(0)
+    local original = env.PGGame
+    local h, api = make_ui_harness()
+    h.round = 18
+    env.PGGame = api
+    StarUI._reset_for_test()
+    local scene, info = h.make_strategic_scene()
+    expect(StarUI.attach(scene, { lazy = api, trace = h.trace }), 'bind May place name')
+    local state = assert(StarUI.get_active_state())
+    local function select_region(id)
+        local count = #h.field_requests
+        h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_' .. id } })
+        expect(#h.field_requests == count + 1, 'one field query per selected destination')
+        return h.field_requests[count + 1].payload
+    end
+    local function reply(request, level)
+        h.net_handlers[1]('V2_FIELD_REPLY', request .. ':' .. level)
+    end
+    local longwy = select_region(85)
+    reply(longwy, 1)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Beuveille', 'Longwy at two stars')
+    local metz = select_region(20)
+    expect(state.label.hidden, 'leave Longwy before Metz answers')
+    reply(longwy, 1)
+    expect(state.label.hidden, 'an earlier answer cannot label Metz')
+    reply(metz, 2)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'Metz at three stars')
+    local first = select_region(32)
+    expect(first:match('^18:32:%d+$') and state.label.hidden, 'no invented full-strength field')
+    select_region(19)
+    local again = select_region(32)
+    reply(first, 3)
+    reply(again, '03')
+    expect(state.label.hidden, 'late and noncanonical replies cannot name a place')
+    reply(again, 3)
+    local label = assert(state.label, 'expected place label')
+    expect(not label.hidden and label.fmt_args[1] == 'Ornes', 'show just the place before a heat map')
+    reply(again, 2)
+    expect(state.field_depth == 3, 'consume a reply once')
+    reply(select_region(32), 1)
+    expect(label.hidden, 'no duplicate region or unqualified name')
+    reply(select_region(32), 4)
+    expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'Grémilly uses localised label')
+    info.kids.Stars_Tooltip_Quad:Set_Hidden(true)
+    reply(select_region(32), 3)
+    expect(label.hidden, 'hidden star strip also hides the place')
+    info.kids.Stars_Tooltip_Quad:Set_Hidden(false)
+    local pending = select_region(32)
+    h.round = 19
+    reply(pending, 3)
+    expect(label.hidden, 'ignore reply from a past turn')
+    local row = { region_id = 32, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
+    h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 6, { row }))
+    reply(select_region(32), 2)
+    expect(not label.hidden and label.fmt_args[1] == 'Jul', 'date takes priority over the field')
+    test_metz_header(h, info, select_region, reply, label)
+    StarUI._reset_for_test()
+    atlas.fixedBanks, atlas.newBorders, atlas.sites, atlas.routes = banks, borders, sites, routes
+    env.PGGame = original
+end
+
+-- Approximate visible edges from Signal at 1280x720, not game component dumps.
+-- A fresh eligible row is a test input: picture 69 cannot establish receipt or eligibility.
+local function test_signal_header_gap()
+    local env = getfenv(0)
+    local original = env.PGGame
+    local h, api = make_ui_harness()
+    local scene, info = h.make_strategic_scene()
+    local kids = header_panel(h, info)
+    kids.TerritoryTitle_Text.world_rect = box(351, 595, 168, 24)
+    kids.Stars_Group.world_rect = box(520, 596, 47, 22)
+    kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
+    kids.InfopanelMorale_Group.world_rect = box(688, 592, 100, 31)
+    kids.InfopanelSupply_Group = h.new_widget('supply', box(794, 592, 124, 31))
+    env.PGGame = api
+    h.round = 19
+    StarUI._reset_for_test()
+    expect(StarUI.attach(scene, { lazy = api, trace = h.trace }), 'bind short header')
+    local select_region = h.signals.StrategicRegionSelected
+    local data = { Object = { type_name = 'STRATEGIC_REGION_15' } }
+    select_region(data)
+    local function deliver(attacked)
+        local row = { region_id = 15, cur_stars = 1, max_stars = 2, attacked = attacked, surrounded = false }
+        h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 6, { row }))
+    end
+    deliver(false)
+    local state = assert(StarUI.get_active_state())
+    local label = assert(state.label, 'clear strip between stars and morale must be usable')
+    local x, _, width = unpack(label.rect)
+    expect(310 + x * 659 > 567 and 310 + (x + width) * 659 < 688, 'clear of stars and morale')
+    expect(
+        not label.hidden and not label.mouse and label.fmt_id == StarRecovery.TEXT_COMPACT,
+        'inert short date'
+    )
+    expect(label.fmt_args[1] == 'Jul' and label.fmt_args[2] == '1916', 'short quiet forecast')
+    deliver(true)
+    expect(label.fmt_args[1] == 'Aug' and label.fmt_args[2] == '1916', 'short attacked forecast')
+    kids.InfopanelMorale_Group.world_rect = box(663, 592, 100, 31)
+    select_region(data)
+    expect(label.hidden, 'do not squeeze or overlap when the gap shrinks')
+    kids.InfopanelMorale_Group.world_rect = box(663, 592, 100, 26)
+    kids.InfopanelSupply_Group.world_rect = box(794, 592, 124, 26)
+    kids.Infopanel_TerritoryTab_Button.world_rect = box(354, 660, 149, 35)
+    select_region(data)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_EARLIEST_QUIET,
+        'full wording when space returns'
+    )
+    expect(h.clone_calls == 1 and not label.event_src, 'reuse the inert label')
+    StarUI._reset_for_test()
+    env.PGGame = original
 end
 
 local function check_first_forecasts(h, st)
@@ -445,6 +707,10 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     )
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     expect(#h.sent_to_server == 2, 'subsequent same-round clicks do not spam sync reqs')
+
+    local routes = require('V2.Mechanics.depthData')
+    local enabled = routes.fixedBanks and routes.newBorders and routes.routes[19]
+    expect(#h.field_requests == (enabled and 2 or 0), 'only packed routes ask for the site on each selection')
 
     check_first_forecasts(h, st)
 
@@ -516,7 +782,10 @@ local function test_retry_refused_region_signal()
         return nil
     end
     expect(not StarUI.attach(scene), 'unbound selection signal is not a live campaign panel')
-    expect(not StarUI.get_active_state() and #h.sent_to_server == 0, 'no orphaned forecast request')
+    expect(
+        not StarUI.get_active_state() and #h.sent_to_server == 0 and #h.field_requests == 0,
+        'no orphaned forecast request'
+    )
     api.Register_Global_Signal = register
     expect(StarUI.attach(scene), 'next scene load can bind the signal')
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
@@ -540,7 +809,12 @@ local function test_inline_reply_and_rejected_label_move()
         { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
     })
     local requests = 0
-    api.Server_Send_Network_Message = function()
+    api.Server_Send_Network_Message = function(msg, payload)
+        if msg == 'V2_FIELD_REQUEST' then
+            h.net_handlers[1]('V2_FIELD_REPLY', payload .. ':2')
+            return
+        end
+        expect(msg == StarRecovery.MSG_REQ, 'inline server receives only forecast and site requests')
         requests = requests + 1
         h.net_handlers[1](StarRecovery.MSG_SYNC, wire)
     end
@@ -705,7 +979,10 @@ local function test_hidden_layout_retries_same_click_and_badge_guards()
         StarUI.attach(scene, { lazy = pggame, trace = h.trace }) == true,
         'binds early despite hidden zero bounds and round=0'
     )
-    expect(#h.sent_to_server == 0 and h.has_trace('sync_defer no_round'), 'defers sync while round=0')
+    expect(
+        #h.sent_to_server == 0 and #h.field_requests == 0 and h.has_trace('sync_defer no_round'),
+        'defers sync while round=0'
+    )
 
     -- Save resumes (round=16) and snapshot arrives while panel is still hidden.
     h.round = 16
@@ -1061,7 +1338,7 @@ local function check_end_turn_forecasts(h, sim)
         'the shown date records the selected June row, not the previous region or pre-battle date'
     )
 
-    -- Unknown-flag region (21) omitted by 2e93840c fails closed hidden (never guesses next month).
+    -- Unknown-flag region (21) is omitted. Keep its date hidden instead of guessing next month.
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_21' } })
     expect(st34.label.hidden == true, 'unknown-flag region 21 stays hidden')
     expect(not h.has_trace('show round=19 region=21 '), 'no display receipt for a missing flag')
@@ -1170,6 +1447,8 @@ test_compute_rules()
 test_codec_and_heatmap_proxy()
 test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
+test_selected_field()
+test_signal_header_gap()
 test_client_ui_lifecycle_visibility_and_invalidation()
 test_retry_refused_region_signal()
 test_inline_reply_and_rejected_label_move()

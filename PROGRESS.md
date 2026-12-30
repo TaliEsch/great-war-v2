@@ -1,12 +1,16 @@
-# V2 feature ledger · 29 December 2026 · day 10
+# V2 feature ledger · 30 December 2026 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
 **[Deep Front milestones](OWNER-DECISIONS.md#active-rules): 5/5 under [SANITY §4](docs/SANITY.md).** [P109n](docs/tests/landing.md#p109n--22-dec-result) passed the network move in battle (Gemini, independently confirmed by Claude, 22 Dec 19:18 UTC). [P109k](docs/tests/landing.md#p109k--22-dec-result) corroborates the move, not a second pass. [P130c](docs/tests/flank.md#p130c--23-dec-result) passed both reinforcements in one Ornes skirmish (E120c, confirmed separately by Claude, 23 Dec 02:54 UTC). [P132b/g](docs/tests/old-line.md#23-dec--p132) passed the full return through Ornes after a restart (Gemini, independently confirmed by Claude, 23 Dec 12:22 UTC). [P135a/d](docs/tests/verdun.md#23-dec--result) passed the German push after a restart (Gemini, independently confirmed by Claude, 23 Dec 15:36–37 UTC). [M5](docs/tests/about-face.md#23-dec--result) passed by owner decision at 17:32 UTC: paid turn in P202b, manned Begin in P201c skirmish only. The milestones alone did not change the count of seven.
 
-**Verified milestones (separate, no growth credit):** [P109b](docs/tests/roster.md#22-dec--result) matched the painted sectors and showed the cut breaks Fort C (Gemini, Claude confirmed). [P108w](docs/tests/line.md) kept two internal joints, the centre wound and French Supply (Codex confirmed). P108v failed exit. [P108o/p](docs/tests/restart.md) kept one wound through a full restart and advance (Gemini). [P108l](docs/tests/damage.md) kept one wound through deployment. [E107](docs/tests/E107.md) verified the two-step order rehearsal, not a turn. [P108i](docs/tests/advance.md#first-placement--20-dec) placed one intact Basic without cost on the second field (Gemini, confirmed by Claude). [P108h](docs/tests/revisit.md#first-return--20-dec) suppressed automatic copies, not new stock fort construction (Gemini, confirmed by Claude). [P108d/f](docs/tests/carry.md#first-battle-report--20-dec) preserved 96 real firing trenches as records after a full restart (Gemini, confirmed by Claude). [P107e/f](docs/tests/token.md#result--20-dec) recovered 16 KiB as short rows after a full restart (Gemini, confirmed by Claude). [P106b](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) loaded stock 1918 instead of 1916 on Verdun → Metz with both sides, settled and returned to campaign (Gemini, confirmed by Claude). [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
+**Verified milestones (separate, no growth credit):** [P109b](docs/tests/roster.md#22-dec--result) matched the painted sectors and showed the cut breaks Fort C (Gemini, Claude confirmed). [P108w](docs/tests/line.md) kept two internal joints, the centre wound and French Supply (Codex confirmed). P108v failed exit. [P108o/p](docs/tests/restart.md) kept one wound through a full restart and advance (Gemini, confirmed by Codex). [P108l](docs/tests/damage.md) kept one wound through deployment. [E107](docs/tests/E107.md) verified the two-step order rehearsal, not a turn. [P108i](docs/tests/advance.md#first-placement--20-dec) placed one intact Basic without cost on the second field (Gemini, confirmed by Claude). [P108h](docs/tests/revisit.md#first-return--20-dec) suppressed automatic copies, not new stock fort construction (Gemini, confirmed by Claude). [P108d/f](docs/tests/carry.md#first-battle-report--20-dec) preserved 96 real firing trenches as records after a full restart (Gemini, confirmed by Claude). [P107e/f](docs/tests/token.md#result--20-dec) recovered 16 KiB as short rows after a full restart (Gemini, confirmed by Claude). [P106b](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) loaded stock 1918 instead of 1916 on Verdun → Metz with both sides, settled and returned to campaign (Gemini, confirmed by Claude). [E10](docs/tests/E10.md) ×40 A→B with [E11](docs/tests/E11.md) ×11 A→A matched control; [E17](docs/tests/E17.md) German surrender → attacking Great Victory → Thionville 4→3; [E24](docs/tests/E24.md) loaded VALE bounds and saw two German companies in the May Advanced trench (narrow scan only); [E23](docs/tests/E23.md) Four Layers loaded and one company moved (no per-file effect inferred); [E25](docs/tests/E25.md) a paid trench returned empty on VALE after a hold and accepted a fresh garrison; [E27](docs/tests/E27.md) matched June after a push to the hold, ruling out this selector; [E40](docs/tests/E40.md) and [E41](docs/tests/E41.md) accepted the HQ handover; [E46](docs/tests/E46.md) also accepted expiry timing, not the full run. [E57](docs/tests/E57.md) verified one infantry crossing on Slice 2, not the whole launch.
 
 ## Active slots
+
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the May forecasts for Metz and Stenay with the choices actually available in June. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+
+**Completed development, not a campaign grade:**
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. The [hospital orders and commander personalities](docs/tests/ai-stage6.md) and [French defence at Nancy](docs/tests/nancy.md#p232c--fort-overlook) have separate grades. The [attack from Rethel](docs/tests/first-defence.md) reached the French line, but the player surrendered before the damage records showed a German rifle hit on a French unit. In [P247b](docs/tests/signal.md), both points fell and the damage records match German rifles to French defenders. Claude verified `better_ai` in [E232](docs/tests/enemy-commander.md). Unit effects, balance, Over the Top units and `fair_difficulty` remain open.
@@ -17,17 +21,65 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Warm as the graphics default and Neutral daylight as the alternative. The menu switch and saved choice still need a game test. Neither look belongs in the next campaign test.
+**[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding.
 
-**Next campaign evidence:** Investigate the absent star date on the June return to Châtillon before trying it again. Compare a damaged region with a full neighbour during ordinary play. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Neutral daylight as the new graphics default on 29 Dec. Keep Warm available and preserve saved choices. Both choices now work in the private trial. Neither look belongs in the next campaign test.
+
+**[Before spending · P264b](docs/tests/before-spending.md).** The German panels opened without costing Supply. Longwy at 2/2 showed Beuveille. Switching to Metz at 3/4 cleared Beuveille, but a clipped forecast took the place of Vionville. Keep the forecast legible and show both when they fit. The checkpoint, order and Flavigny deployment passed separately. No trench was bought.
+
+**[Chassogne](docs/tests/before-spending.md#chassogne-before-the-order--p267a-30-december) · P267a.** The Stenay panel showed the name and tentative date together. The attack went to the promised field. The player paid for and manned a Basic trench. The checkpoint predates the attack. It cannot prove that works survived.
+
+**[Out of cover · P268a](docs/tests/before-spending.md#out-of-the-trench--p268a-30-december).** German rifles stopped the push towards Y. No French hits before the ceasefire decision. The player returned to the May campaign after a loss. Gemini separated later fighting from the assault. No second visit or proof of persistence.
+
+**[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
+
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. No barrage locations verified.
+
+**Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
+
+29 Dec · **[Seven minutes on River and Fields](docs/tests/graphics-dx12.md#p254d-2026-12-29), P254d.** Tali chose Neutral daylight. Ambient occlusion ran in the stationary comparison. The shadow shader never switched. Clean exit.
+
+29 Dec · **[Noyon or Rethel](docs/tests/intel.md#noyon-or-rethel--p261b-29-december), P261b.** Tester1 bought Agent Housing and a second German report in May. The player still preferred to protect Noyon. Progress expired on exit. The guard restored stock. Both evaluators recorded a partial result. No registered checkpoint or growth credit.
+
+29 Dec · **[Finding Late War](docs/tests/graphics-dx12.md#p254c-2026-12-29), P254c.** The tester corrected two clicks above the arrows. The lead stopped the visit under the old rule. No deployment evidence. Both copies returned to stock. Tali now wants testers to correct missed clicks and carry on.
+
+29 Dec · **[First picture](docs/tests/graphics-dx12.md#p254b-2026-12-29), P254b.** The destination was outside the run directory. No image saved. Both copies returned to stock. Only the launcher thread field differed.
+
+29 Dec · **[Before the two reports](docs/tests/intel.md#before-the-two-reports--p261a-29-december), P261a.** The tester took a picture during the opening warning. The lead stopped the visit before any campaign input. No checkpoint or test of Agent Housing. The runner confirmed restoration.
+
+29 Dec · **[Shadows on River and Fields](docs/tests/graphics-dx12.md#p254a-2026-12-29), P254a.** The guard refused an extra argument before the Start click. No field pictures. Both copies returned to stock. Only two launcher thread fields differed, not the display settings.
+
+29 Dec · **[The rear firing trench](docs/tests/secluded-copse.md#the-rear-firing-trench--p259b), P259b.** One British company took the slot by HQ for five Supply. The first live picture showed 0/30 before any orders. After surrender the report listed all 225 as casualties. No movement order or evidence of the cause. Stock only.
+
+29 Dec · **[Choosing 1916](docs/tests/aisne.md#choosing-1916--p251e), P251e.** A click above the year button left December 1914 selected. The tester stopped without starting a campaign. The loader review separates an old log format check from five real interrupted exits.
+
+29 Dec · **[Town and Country](docs/tests/secluded-copse.md#town-and-country--p260a), P260a.** A British company showed 40% cover in the firing trench and 0% on bare ground. The battle ended before the company could enter the wood. Stock skirmish only, no woodland or damage comparison.
+
+29 Dec · **[Waiting for permission](docs/tests/aisne.md#waiting-for-permission--p251d), P251d.** The tester missed the reply before Begin Campaign. The guard closed the game after 225 seconds without an observation. No campaign orders or checkpoint.
+
+29 Dec · **[Ridgeline](docs/tests/secluded-copse.md#ridgeline--p259a), P259a.** With all mods off, the British starting layout showed a rear trench by HQ. The tester left before Begin. No sortie or cover measurement. Normal exit, but two overdue checks during shutdown.
+
+29 Dec · **[Opening map](docs/tests/aisne.md#on-the-may-map--p251c), P251c.** The Allied Elite campaign opened in May 1916. A local picture check failed before any campaign orders. No checkpoint or combat evidence.
+
+29 Dec · **[Before the attack from Verdun](docs/tests/aisne.md#before-the-attack-from-verdun--p251a-and-p251b), P251a/b.** After a key error the tester continued until the independent guard intervened. On the next start a missed menu click ended play immediately. Neither reached the campaign. No save or result.
+
+29 Dec · **[The fourth company](docs/tests/held-ground.md#the-fourth-company).** The deployment notice now says **4/4** when the player fills their only held flag. Checked offline. The earlier Verdun trial proved the limit, not this warning.
+
+29 Dec · **[Secluded Copse](docs/tests/secluded-copse.md), P255a.** The stop order reached the tester after emergency closure. Both copies returned to stock. No cover measurement. Both guards must enforce emergency stops without waiting for chat delivery.
+
+29 Dec · **[The road through Crossing Y](docs/tests/canal-road.md), P252a.** British infantry reached the western approach at Bellicourt. The company disappeared from the count before anyone could confirm passage. A missed menu click was retried instead of stopping. No verdict on the road, no repeat.
+
+29 Dec · **[The attack from Laon](docs/tests/aisne.md), P250a.** Both +50% choices stayed selected. Gemini found 5 health before the first rifle hit on each of 1,092 French soldiers, and 5 after attacker modifiers on all 150 French hits. No increase shown. The progress guard stopped play at Pargny before a result. No sealed checkpoint, closing works or June. No repeat.
+
+29 Dec · **[Changing the light at deployment](docs/tests/graphics-dx12.md#p243d-2026-12-29), P243d.** The player changed the light both ways without leaving the field. Both choices returned on cold starts. The first shader swap during loading did not yet show daylight correction. Private trial only.
+
+29 Dec · **Campaign ground, offline.** Of the 74 fields in [0.31](docs/FRONT.md), 68 are saved custom maps and six are stock openings. The next nine from the lead and nine from Maps are not in that count. Survey receipts are not editor saves. The new paper routes do not change the rollback archive or give play credit.
 
 29 Dec · **[Indian batteries at Ridgeline](docs/tests/indian-crews.md#p249a--ridgeline-29-december), P249a.** Each company drew five Indian guns and activated a barrage. The pictures do not identify the crews. The tester continued manually after a playback stop. Private trial only.
 
 29 Dec · **[Rain over River and Fields](docs/tests/rain-showers.md#p248a--river-and-fields-29-december), P248a.** All three reviewers saw rain. Two saw a break before it returned. The third found too little evidence of a sustained lull. No sampled flash, no proof the override changed the weather. Private trial only.
-
-[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
 
 29 Dec · **[The defence of Signal](docs/tests/signal.md), P247b.** The defensive heading named Signal. Four trenches and eight French companies cost 32 local Supply. The Germans took both points. Châtillon lost a star. The carts brought 50 Supply in June, separately from the battle award. No star date appeared. Coordinator matched German rifle hits to French targets. No persistence verdict. P247a stopped before launch.
 
@@ -69,6 +121,8 @@
 
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
+[24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
+
 ## Roadmap · order, not deadlines
 
 [Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville Depth 1 (internal 2)](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The early limited AI trial ended without promotion. The later [campaign evidence](docs/tests/enemy-commander.md) earned credit for Enemy Commander alone. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Do not revisit those controls for a new AI grade.
@@ -80,6 +134,8 @@
 
 ## Daily and scope
 
+**0.31 `v2-day12`** · `949ca7bc`, local rollback only. Both armies replayed a recorded return from the extracted archive through a cold load and the next field choice. The 172 selector rows cover 74 fields. No release or new play credit.
+
 **0.30 `v2-day11`** · `970f8b37`, local rollback only. The integrated archive has 66 fields and 156 selector rows. No release or new play credit.
 
 **0.13 `v2-day10`** · `864f5cc4`. Same 41 General files as Day 9. P217a reached June on isolated copy 1. No TEST, DLL or Deep Front.
@@ -87,6 +143,14 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #1115, low. Two formatter cases share a deduplicated trace. Check each reason independently on the next header change. The real Chassogne panel was readable, not a test of the fallback.
+
+- #1104: the long-list menu test checks the correct Warm index but its failure message still calls it daylight. Rename the message on the next menu change. No picker change needed.
+
+- #1093: keep withdrawal after both games close. An accidental attempt beside Copy 1 can leave an empty staging directory. Verification then refuses until an idle withdrawal completes. Move that check before directory creation and correct the old P254a module description on the next approved guard change. No change to reviewed bytes during the shadow trial.
+
+- Copy 2 shutdown, 29 Dec review of `229fda3e` (low). The `second_watch.py` comment says immediate exit. In fact a watch failure requests closure and waits for drain. Correct the comment with the next reviewed guard change rather than change installed bytes for prose.
 
 - [Lunéville](maps/luneville/README.md), PR #999 (low). Three paid starts touch surveyed stream mud: D0 A and B and D2 X. None touches blocked or submerged ground on the dry plates. Check all twelve on the finished fields before use. If a shallow-water region reaches one, move that start onto clear ground, then repeat the sector, lane and join checks.
 - Copy 2 withdrawal, PR #991 (low). The guard reports any failure reading the enabled count as a registry check failure. An unexpected code error could also give that message. Keep every exception fatal and preserve its original cause. Narrow the message at the next approved guard change, not by altering the reviewed bytes.
