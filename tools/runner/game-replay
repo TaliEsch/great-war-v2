@@ -24,6 +24,50 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P268a/08_menu_after_modmgr": "73c1c4df7271bf87db51a98e1ad20be4e539b7635821f3e1696bcb05272d1424",
+    "P268a/09_hover_campaign": "32a987fb0d161f395567a0089eb3540b73297071402397334a4984c6424273a8",
+    "P268a/11_campaign_select": "e801135e15fd1ef25313dd1e587777faf8659ef094298d615e188a9dacd39a5e",
+    "P268a/12_hover_continue": "f1f27e0ddc00bd9fd676c99faf0150a43f1874644998fc30bb02d02f151d0620",
+    "P268a/13_continue_panel": "01230bc5d9b97f4f71898696dc8039144a08685209cfe393c82e03b1f37deeb2",
+    "P268a/14_hover_load_diff": "6ec6fd03925ccc1f8e2bcf4eca7e581d6cbaee17a04c707ff982dadb98fb1f9d",
+    "P268a/15_load_list": "f5d10042f36081d543b8a8f84e62af050d5b8fc1f7c4f3d4cd3db7c335526f34",
+    "P251d/07_menu_after_cancel": "179e8fd03012f65b5ae956de253f9065ee09c514d06df071903239565db78505",
+    "P251d/08_hover_campaign": "0842d6812dfdcd390ba6f5726e185d42a6a6a65b484d1869cf32c12b35ed31f1",
+    "P251d/09_campaign_select": "9ba7fd7176622e9a5199ef897b6951cdd054ec90b1a88d4fa4002f0a30496c97",
+    "P251d/10_hover_allied": "d7e89573f05cd267f117ffcca4fb142f2d08d1b9a3f4e43c628d54b80895a8c1",
+    "P251d/11_allied_setup": "60eb27f29257f1543354955d37e89f6933be916ea81572171962e3058de1e1c4",
+    "P251d/12_hover_1916": "126694eccc9acb1699cb36534d12ff9199601347da3d148298ef03d82b8fe1d8",
+    "P251d/13_1916_selected": "ad5dbaaa0d152dd70356fcb3282261f67401fdd5ff460ec191324a98e43c6f41",
+    "P251d/14_hover_diff_1": "abd3560613efc55eeb2b452a8db2b936a922e0bda35459accbedeaefce537ae1",
+    "P251d/15_diff_2": "10530cd7c5e87708dd865a59f083f89c5d0e00ed44dda49861e91b90c6750b9a",
+    "P251d/16_hover_diff_2": "516fcfad88b88c363d9eeb92bfaf26d9dade80f28de9d66dbfc0d2d51152caef",
+    "P251d/17_diff_3": "c5e533ddaf37c2ede3433202191a5419daf1a01fbbc24050456301eb0d4d0501",
+    "P251d/18_hover_diff_3": "ad1ecb55e8035946aff46f38fd5fef6c3e87ee98af825df77b6543edc301bc13",
+    "P251d/19_diff_4": "7575a3c8256c15b2bb5014807b2188fe8c6da21375ebbb1a6fe971ff9fbb8b07",
+    "P261b/07_menu_after_cancel": "502ddd90cc7307ca327061b97478e1e310a60f458d94d89269e558b370524483",
+    "P261b/08_hover_campaign": "3a59802d92eae4b2fa74ec80bd6e6bdf1de233c3fe73ad51b3be7f2a375b437f",
+    "P261b/09_campaign_select": "2b0b52195d68c2c5d74cd69adce97b27503a69be1680e3b2aea5a719cc29ca32",
+    "P261b/10_hover_central": "4085357d3b8a848e874f296ea74409c3fc74eee21657e1f2bf2bc7bd8c1fd978",
+    "P261b/11_central_setup": "1205596f47974f6dd4b1788889d0af5134aad79c2e04b00e94f0166ad4356f89",
+    "P261b/12_hover_1916": "bea4754fff03f8766548be0a48fb788fe8940db6e10997045277e2f2da6d60ae",
+    "P261b/13_after_1916": "75b59e2a258d2dc202d283bc75435ae877338aebd1233f3b2ce0fb78a888dbc4",
+    "P254d/02_after_esc": "1dd954828b2a9af6327e9f6b95644a679804fe87644280f3f29ec0d909862a96",
+    "P254d/03_hover_mod_mgr": "9b1720c94fa78f6a7860c705ebe8b6a885aa9fd024e269cb57087d0eb3295ff6",
+    "P254d/04_mod_manager": "192657f89799b524881c00439dbf86156b64b7046299713eb5862ea8e853d892",
+    "P254d/06_menu_after_cancel": "9994b416cd2557073b4d442c5daab6904c2342699a7948b0441f2ead6f6d075d",
+    "P254d/07_hover_skirmish": "ce89f120733d14fb9f46fe58b7c89cc746c8102ab29a22bc97d52c9f2996ec80",
+    "P254d/08_skirmish_setup": "8ffb80899a26f59656766ac7dd66aad0c21095ae2705189307312659788406fe",
+    "P254d/09_hover_river": "3d0583a374d80793aa1d3a0f7642a1247b90b7c478961d7a40ffc14cab6ec593",
+    "P254d/10_river_selected": "e5b37d60efcbf1f053f27fc621af80691fe917f909a6356775e533299280a849",
+    "P254d/11_hover_destr_r": "c9d2e61c752e6baa3243f4f19b09b521f837aeff7e9887c2e75b8b5a9cef5b37",
+    "P254d/12_destr_mid": "d063fc7f068862e07cd4233dba3146edc9b3927f741754bf170f020553bde337",
+    "P254d/13_destr_late": "3914e525d720c1596f91e898f0582b882aa2979ebe3dd76bdd8af5299d4697e1",
+    "P254d/14_hover_next": "685e41c3d0f75734613918ff551ace1a5a89d6abc700277b52c3109b82130ef2",
+    "P254d/15_battle_setup": "a7bab2cb75b820d5a4316eed70e8a79f3fa58b4c3b54a0a0b09a5dc265dd9afe",
+    "P254d/16_hover_tpl": "7a8fb94903701c903bb665a53a27ec638ce586fa0e942c24587805fc621a2e95",
+    "P254d/17_tpl_list": "992bf273c2118d10fed9201af1c4b224aeb658acb934d49ab64daa45e7c13cad",
+    "P254d/18_hover_inf": "93a43020c2a1ed2f7e74b6d3fa3d9274deda22c65945bfd83e0d084d9314fb64",
+    "P254d/19_player_inf": "b6cd68efd9b4fe68f6086257948f8ef616bdb9ae266533f68e2adf722c9a5c91",
     "P109h/auto-june-spies-end": "2b43ed0bc137b0671895011e30117e19cdc615081df080da1a54b057a33bfc9c",
     "P109h/auto-may-end-1": "8756fb2767382a433cac3028a99000f82e50e5c1652ef2da95c790bb00dee621",
     AI_LABEL: "ed79928918cdc4af8cd036b273b4b34c132f468af7626093783d70e2422754a8",
@@ -31,7 +75,7 @@ DIGESTS = {
     "P14/Q02e": "3bc13ebc16fc30803cbdf66a12ce756be98403e515fb53674759942c1127c092",
     "P14/Q02f": "a147065b837bd029bb95aa5ad090ea4fd67a57cb2ba39fab6b9c0fa72d93b5f0",
     "P17/R01h": "94ee1276b8d39c9d1eb44023a6110e5eff1f6662c50a2385771c4ad3af85caf7",
-    "P19/R01j": "9512d36bf1cb78d4af6143c3f626b152c02f53ca9cf8f8f1da153f8da5e314e1",
+    "P247b/02_menu": "6fc31a39b79936396577f687558c341d02142bfad971c595cc63b8b3a4916be1",
     "P19/R01k": "8ccdb6b3315299773e6f18881a922056b3a6fd20c14414992b91a0f1e4503a96",
     "P19/R01l": "e2e65c0c3562e75798635507bce452836ec5c16eb7267b913954c298f5aa6c3e",
     "P19/R02b": "0c48ccb1a921e9c7225eb864ce57c0eee45cea33a13dcfc2c17a3106a705370a",
@@ -153,7 +197,7 @@ PENDING = (((312, 584, 960, 712), 9), DATE, ((683, 493, 753, 516), 4))
 CONTINUE = (((1007, 644, 1250, 695), 3),)
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
-    "manager": (Step("P19/R01j", ("game-click", "97", "40"), 18, 8),),
+    "manager": (Step("P247b/02_menu", ("game-click", "97", "40"), 18, 8),),
     "belleau": (
         # Manager layout alone matches both campaign and disabled kits.
         Step("P22/S01p", ("game-click", "267", "587"), 7, 8, (((920, 420, 1040, 460), 7), ((1120, 480, 1200, 520), 8))),
@@ -244,6 +288,88 @@ ROUTES = {
 }
 
 
+# Each setup click is preceded by a matched screen, motion, then a matched hover.
+# Leave Begin, unit inspection and the choice to spend anything to the tester.
+def point(before, hover, x, y, regions=()):
+    second = before.startswith("P254d/")
+    return (
+        Step(before, ("move" if second else "hover", str(x), str(y)), 7, 8, regions),
+        Step(hover, ("click" if second else "game-click", str(x), str(y)), 7, 8, regions),
+    )
+
+
+def inspect(name, regions):
+    return Step(name, ("inspect",), 7, 0, regions)
+
+
+# The same arrow cycles through Early, Mid and Late. Verify the short label
+# independently; a changed word is invisible in the average over the whole frame.
+RIVER_NAME = (((740, 146, 890, 174), 5), ((279, 285, 401, 306), 5))
+RIVER_OPTIONS = (*RIVER_NAME, ((865, 532, 912, 549), 4), ((860, 557, 917, 575), 3), ((860, 583, 917, 600), 4))
+RIVER_BATTLE = (
+    ((985, 91, 1138, 120), 5),
+    ((1100, 446, 1170, 466), 4),
+    ((1100, 470, 1170, 488), 4),
+    ((1083, 555, 1140, 575), 4),
+    ((258, 195, 321, 217), 4),
+)
+RIVER = {
+    "river-manager": (
+        *point("P254d/02_after_esc", "P254d/03_hover_mod_mgr", 88, 40),
+        inspect("P254d/04_mod_manager", ()),
+    ),
+    "river-map": (
+        *point("P254d/06_menu_after_cancel", "P254d/07_hover_skirmish", 130, 369),
+        *point("P254d/08_skirmish_setup", "P254d/09_hover_river", 360, 293),
+        inspect("P254d/10_river_selected", RIVER_OPTIONS),
+    ),
+    "river-late": (
+        *point("P254d/10_river_selected", "P254d/11_hover_destr_r", 971, 572, RIVER_OPTIONS),
+        *point("P254d/12_destr_mid", "P254d/12_destr_mid", 971, 572, RIVER_OPTIONS),
+        inspect("P254d/13_destr_late", RIVER_OPTIONS),
+    ),
+    "river-infantry": (
+        *point("P254d/13_destr_late", "P254d/14_hover_next", 813, 665, RIVER_OPTIONS),
+        *point("P254d/15_battle_setup", "P254d/16_hover_tpl", 334, 234, RIVER_BATTLE),
+        *point("P254d/17_tpl_list", "P254d/18_hover_inf", 230, 278, RIVER_BATTLE),
+        inspect("P254d/19_player_inf", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
+    ),
+}
+# The current campaign can change. Match the menu and its buttons, never a save by row.
+CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
+CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), ((925, 581, 1063, 606), 4), ((961, 657, 1103, 683), 4))
+SAVE_PICKER = (((325, 120, 464, 150), 5), ((168, 554, 193, 577), 3), ((979, 555, 1058, 580), 4))
+ROUTES.update(RIVER)
+ROUTES.update(
+    {
+        "manual-list": (
+            *point("P268a/08_menu_after_modmgr", "P268a/09_hover_campaign", 130, 190),
+            *point("P268a/11_campaign_select", "P268a/12_hover_continue", 905, 225, CAMPAIGN_PICKER),
+            *point("P268a/13_continue_panel", "P268a/14_hover_load_diff", 1030, 670, CURRENT_CAMPAIGN),
+            inspect("P268a/15_load_list", SAVE_PICKER),
+        ),
+        "may-allied": (
+            *point("P251d/07_menu_after_cancel", "P251d/08_hover_campaign", 130, 190),
+            *point("P251d/09_campaign_select", "P251d/10_hover_allied", 380, 225),
+            *point("P251d/11_allied_setup", "P251d/12_hover_1916", 1034, 510, DIFFICULTY),
+            inspect("P251d/13_1916_selected", DIFFICULTY),
+        ),
+        "may-elite": (
+            *point("P251d/13_1916_selected", "P251d/14_hover_diff_1", 1122, 572, DIFFICULTY),
+            *point("P251d/15_diff_2", "P251d/16_hover_diff_2", 1122, 572, DIFFICULTY),
+            *point("P251d/17_diff_3", "P251d/18_hover_diff_3", 1122, 572, DIFFICULTY),
+            inspect("P251d/19_diff_4", DIFFICULTY),
+        ),
+        "may-central": (
+            *point("P261b/07_menu_after_cancel", "P261b/08_hover_campaign", 130, 190),
+            *point("P261b/09_campaign_select", "P261b/10_hover_central", 638, 228),
+            *point("P261b/11_central_setup", "P261b/12_hover_1916", 1047, 514, DIFFICULTY),
+            inspect("P261b/13_after_1916", DIFFICULTY),
+        ),
+    }
+)
+
+
 # Recognition only. Reuse the settled menu test without executing its button.
 PAST_NOTICE = (
     Step("P21/auto-notice-1", ("observe",), 1, 0, (((400, 180, 880, 540), 1),)),
@@ -258,11 +384,32 @@ def preview(raw):
         return image.convert("RGB")
 
 
-def recorded(name):
-    path = EVIDENCE / (name + ".png")
-    if path.resolve(strict=True) != path:
+# Exact retained copies, not visually similar substitutions. Never mask a changed primary.
+REPLICAS = {"P19/R03b": "P14/Q03a", "P109g/07_may_deploy": "P14/Q05c"}
+
+
+class UnavailableError(FileNotFoundError):
+    """A fixed reference is absent before the route starts. No live helper ran."""
+
+
+def reference_data(root, name):
+    path = root / (name + ".png")
+    if path.resolve() != path or path.is_symlink() or path.parent.is_symlink():
         raise ValueError
-    raw = path.read_bytes()
+    try:
+        return files["regular"](path, 8 << 20)
+    except FileNotFoundError as error:
+        raise UnavailableError(name) from error
+
+
+def recorded(name):
+    root = HOST / "tester2" if name.startswith("P254d/") else EVIDENCE
+    try:
+        raw = reference_data(root, name)
+    except UnavailableError:
+        if name not in REPLICAS:
+            raise
+        raw = reference_data(root, REPLICAS[name])
     if hashlib.sha256(raw).hexdigest() != DIGESTS[name]:
         raise ValueError
     return preview(raw)
@@ -275,7 +422,7 @@ def matches(step, reference, current):
         delta.paste("black", MOVIE)
     if step.frame is not None:
         regions.append((None, step.frame))
-    if step.action[0] == "game-click":
+    if step.action[0] in ("game-click", "move", "click", "hover"):
         x, y = map(int, step.action[1:3])
         # Cover the central 100 x 32 label, independent of the surrounding panel.
         box = (max(0, x - 50), max(0, y - 16), min(SIZE[0], x + 50), min(SIZE[1], y + 16))
@@ -316,7 +463,7 @@ class Playback:
 
     def check(self):
         require = files["require"]
-        for directory in (EVIDENCE, self.phase.parent):
+        for directory in (self.phase.parent.parent, self.phase.parent):
             require(files["directory"](directory) and stat.S_IMODE(directory.lstat().st_mode) == PRIVATE_DIR)
         old = self.phase.lstat()
         require(os.path.samestat(old, self.identity) and stat.S_IMODE(old.st_mode) == PRIVATE_LOG)
@@ -332,6 +479,23 @@ class Playback:
         self.check()
         call(tool, *args)
         self.check()
+
+
+class Second(Playback):
+    """Only the existing per-run Copy 2 guard can take a picture, move or click."""
+
+    def __call__(self, tool, *args):
+        if tool not in ("shot", "move", "click"):
+            raise ValueError
+        super().__call__(Path.home() / "setup/copy2.sh", tool, *args, self.phase.parent.name)
+
+
+def capture(play, frame):
+    if isinstance(play, Second):
+        play("shot", frame)
+    else:
+        ready(play)
+        play("game-shot", frame)
 
 
 def ready(play):
@@ -369,8 +533,7 @@ def observe(play, stem, step, references, past):
             time.sleep(max(0, started + index * 2 - time.monotonic()))
         suffix = f"-try{index + 1}" if index else ""
         frame = stem.with_name(stem.name + suffix + ".png")
-        ready(play)
-        play("game-shot", frame)
+        capture(play, frame)
         current = preview(frame.read_bytes())
         if any(matches(step, reference, current) for reference in references):
             return frame, True
@@ -380,7 +543,7 @@ def observe(play, stem, step, references, past):
     return None, False
 
 
-def replay(run, route, selection=None):
+def references_for(run, route, selection):
     if route == "ai-year":
         # Only the label reference changes. Stop at the first unseen screen:
         # two stars -> three and Begin are both manual decisions on this kit.
@@ -394,12 +557,17 @@ def replay(run, route, selection=None):
         label = DIFFICULTY_TEXT
         steps[-1][1][0].paste(recorded(AI_LABEL).crop(label), label)
     past = [(step, recorded(step.reference)) for step in PAST_NOTICE] if route == "notice" else []
-    directory = EVIDENCE / run
+    return steps, past
+
+
+def replay(run, route, selection=None):
+    steps, past = references_for(run, route, selection)
+    directory = (HOST / "tester2" if route in RIVER else EVIDENCE) / run
     panel = {"front": "may-fight", "return": "june-fight"}.get(route)
     if panel:
         (expected,) = ROUTES[panel]
         witness = recorded(expected.reference)
-    play = Playback(directory)
+    play = Second(directory) if route in RIVER else Playback(directory)
     for i, (step, references) in enumerate(steps, 1):
         frame, send = observe(play, directory / f"auto-{route}-{i}", step, references, past)
         if frame is None:
@@ -407,16 +575,22 @@ def replay(run, route, selection=None):
             return 1
         if not send:
             continue
-        ready(play)
+        if step.action == ("inspect",):
+            log(frame.name, "inspect result before continuing", route)
+            return 0
+        if not isinstance(play, Second):
+            ready(play)
         log(frame.name, step.reference, "sending", *step.action)
-        play(*step.action)
+        if step.action[0] == "hover":
+            play("game-click", "--hover", *step.action[1:])
+        else:
+            play(*step.action)
         # Let panel fades finish; the next check, not the delay, confirms arrival.
         time.sleep(1.5)
-    ready(play)
     result = directory / f"auto-{route}-end.png"
-    play("game-shot", result)
+    capture(play, result)
     if panel and not matches(expected, witness, preview(result.read_bytes())):
-        log("pending Thionville attack not confirmed; inspect result, never repeat", route)
+        log("pending Thionville attack not confirmed; inspect the result and correct a miss manually", route)
         return 1
     log("inspect result before continuing", route)
     return 0
@@ -443,8 +617,11 @@ def main(argv):
         return 2
     try:
         return replay(run, route, selection)
+    except UnavailableError as error:
+        log("missing reference", error, "no helpers or input; hand off", route)
+        return 1
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-        log("STOP: guard, input or evidence error; last action may have landed; never repeat")
+        log("Playback ended: guard, input or evidence error. Honor stops. If safe, inspect and correct a miss.")
         return 3
 
 
