@@ -10,6 +10,7 @@
 
 ---@class StarRecoveryDisplay
 ---@field show boolean
+---@field reason? 'surrounded'|'missing_instance'
 ---@field delta integer?
 ---@field year integer?
 ---@field month integer?
@@ -146,11 +147,11 @@ function M.compute_next_star(entry, year, month, round, instance)
     end
     -- Surrounded regions never regenerate stars (and decay after a 1-turn grace period).
     if entry.surrounded then
-        return { show = false }
+        return { show = false, reason = 'surrounded' }
     end
     local delayed = recovery_delay(entry, cur_s, max_s, round, year, month, instance)
     if delayed == nil then
-        return { show = false }
+        return { show = false, reason = 'missing_instance' }
     end
     local delta = delayed and 2 or 1
     local out_y, out_m = M.advance_months(year, month, delta)
