@@ -79,3 +79,21 @@ The player started an Allied campaign on Elite in May 1916 (06 and 14) and made 
 **Independent review.** Gemini confirmed the advance, loss and ordinary campaign return on 30 December. The server distinguished the manual load from the tactical return. It kept Chassogne (`33:2`) as the last field and recorded A. The warning about an empty or incomplete line concerned the neighbouring depth (`33:3`), not the map played. No return visit, second order or turn change. Nothing here establishes persistence or star recovery.
 
 The legacy loader check exited 1 (`MALFORMED_LOADER_LOG`). Keep that disagreement: the old check expects server records, but the client has its own log. Gemini read both originals separately. The server logged no engine Lua errors, the client had Held Ground on and scars off, all 13 open observations were present and the game closed normally. Both copies returned to stock.
+
+## Waiting for the next star · P269a, 30 December
+
+**Both May estimates survived the manual load.** With only 0.31 loaded, the player chose the manual 07:43:04 entry with no override (05, 15 and 19). The German panels both showed three stars out of four and −15 morale. Metz read **Vionville · Jun 1916?** beside nine corps (21). Stenay read **Chassogne · Jun 1916?** beside six (23). Neither caption was clipped. The player held both orders.
+
+**The fighting was elsewhere.** Two German attacks hit Châtillon-sur-Marne. A major loss against Rethel cost 80 Gold and 100 Supply. The stalemate against Vouziers cost 66 and 100 more. Before June income the balances were 5,454 and 1,800, with national will at 556/568. The town has two stars, not the three in the operator note. It showed one left after the loss, but the server recorded two of two again for the second automatic battle. Keep that discrepancy separate from both forecasts.
+
+**The June notice is not a settled panel.** A hollow fourth star at Metz looked filled at map scale (37–38). Do not count it as a recovery. See the correction below. Neither had been attacked. The tester lost contact before Continue. The progress guard closed the game after 225 seconds without a new observation (status 75). No fresh selection, date removal, established cause or June choice. Compare each town to its own May reading in a fresh run, not to this notice.
+
+Gemini graded this run incomplete. The server recorded the manual load and both automatic battles at Jonquery. The same package and engine as P268a opened all 13 expected files. No engine Lua errors. The legacy check still rejected the loader log (`MALFORMED_LOADER_LOG`). Drain, restoration and both stock copies were confirmed.
+
+## Metz after a quiet May · P269b, 30 December
+
+**The opening estimate was a month early.** In May, the selected Metz panel showed **Vionville · Jun 1916?**, three stars out of four, −15 morale and nine corps (23). Stenay read **Chassogne · Jun 1916?** at three of four (25). The player held both attacks. Rethel and Vouziers attacked Châtillon-sur-Marne, not either candidate. After the notices cleared in June the player selected Metz again (43–46). Still three of four, now +0 morale, five corps and **Vionville · Jul 1916?**. The extra month matters: waiting did not cost the chance to fight at Vionville.
+
+Gemini confirmed the error from these two selections and corrected the earlier map reading. A hollow fourth star looked gold. The progress guard closed this run before a June Stenay selection. The later note about hovering over Stenay was outside the live window. No proof of a fourth star, date removal or July recovery.
+
+**Next check.** The 1916 scenario marks six damaged districts as attacked at the start. Treat that first month as spent for the estimate only. Neither the reason for the heat map’s quiet reading nor the exact native recovery timer is known. Look for **Hardécourt · Jul 1916?** on the opening Péronne panel. Compare Metz and Stenay before and after a quiet May, selecting Stenay first in June. Judge each town on its own panels. At three stars the July estimate should hold. At four, look for the place alone.

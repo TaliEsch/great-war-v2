@@ -3,6 +3,11 @@ TEXT_V2_STAR_NEXT_QUIET	Next star: ##0 ##1 (if quiet)	Next star: ##0 ##1 (if qui
 TEXT_V2_STAR_EARLIEST_QUIET	Earliest return: ##0 ##1 (if quiet)	Earliest return: ##0 ##1 (if quiet)	Frühestens: ##0 ##1 (ruhig)	Au plus tôt : ##0 ##1 (calme)	Como pronto: ##0 ##1 (calma)	Al più presto: ##0 ##1 (calmo)	最早恢复：##1年##0（若平静）	Не ранее: ##0 ##1 (если тихо)	Najwcześniej: ##0 ##1 (spokój)	En erken: ##0 ##1 (sakinse)
 TEXT_V2_STAR_COMPACT	##0 ##1?	##0 ##1?	##0 ##1?	##0 ##1?	##0 ##1?	##0 ##1?	##1年##0？	##0 ##1?	##0 ##1?	##0 ##1?
 TEXT_V2_STAR_FIELD	##2 · ##0 ##1?	##2 · ##0 ##1?	##2 · ##0 ##1?	##2 · ##0 ##1?	##2 · ##0 ##1?	##2 · ##0 ##1?	##2 · ##1年##0？	##2 · ##0 ##1?	##2 · ##0 ##1?	##2 · ##0 ##1?
+TEXT_V2_STAR_FIELD_32_4	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?	Grémilly · ##1年##0？	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?	Grémilly · ##0 ##1?
+TEXT_V2_STAR_FIELD_40_2	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?	Hardécourt · ##1年##0？	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?	Hardécourt · ##0 ##1?
+TEXT_V2_STAR_FIELD_41_2	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?	Béthune road · ##1年##0？	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?	Béthune road · ##0 ##1?
+TEXT_V2_STAR_FIELD_91_2	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?	Étrépilly · ##1年##0？	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?	Étrépilly · ##0 ##1?
+TEXT_V2_STAR_FIELD_134_2	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##1年##0？	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?	Rouge Fossé · ##0 ##1?
 TEXT_V2_STAR_MONTH_01	Jan	Jan	Jan	jan	ene	gen	1月	янв	sty	Oca
 TEXT_V2_STAR_MONTH_02	Feb	Feb	Feb	fév	feb	feb	2月	фев	lut	Şub
 TEXT_V2_STAR_MONTH_03	Mar	Mar	Mär	mar	mar	mar	3月	мар	mar	Mar

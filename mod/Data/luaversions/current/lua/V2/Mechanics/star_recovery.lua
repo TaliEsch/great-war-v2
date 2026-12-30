@@ -1,5 +1,5 @@
 -- Pure display-only region next-star-back date calculation, wire codec, and panel geometry.
--- Mirrors stock build-17044257 star regeneration exactly (zero rule changes, zero engine calls).
+-- Estimates the earliest quiet month from the heat map, not a native countdown.
 
 ---@class StarRecoveryRegion
 ---@field region_id integer
@@ -100,13 +100,36 @@ function M.advance_months(year, month, delta)
     return next_year, next_month
 end
 
----Compute display-only next-star-back date strictly from live campaign date and region state.
+-- Build 17044257: only these Regions_1916 entries have BOTH initial damage
+-- and CountStartingTurnAsAttacked. Values are their Strategic_Regions maxima.
+-- P269b: the May heat map can read quiet even though June skips recovery.
+local OPENING_MAX = { [19] = 4, [20] = 4, [23] = 4, [33] = 4, [40] = 4, [56] = 3 }
+
+local function recovery_delay(entry, current, maximum, round, year, month, instance)
+    if entry.attacked then
+        return true
+    end
+    if round ~= 18 or year ~= 1916 or month ~= 5 then
+        return false
+    end
+    if OPENING_MAX[entry.region_id] ~= maximum or current ~= maximum - 1 then
+        return false
+    end
+    if type(instance) ~= 'string' or instance == '' then
+        return nil
+    end
+    return instance == 'CAMPAIGN_STRATEGIC_ALLIES_01' or instance == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+end
+
+---Compute an estimate without changing the heat-map row or its wire format.
 ---Returns `{ show = false }` whenever full, surrounded, or any input is invalid/unsure.
 ---@param entry StarRecoveryRegion?
 ---@param year integer
 ---@param month integer
+---@param round integer?
+---@param instance string?
 ---@return StarRecoveryDisplay
-function M.compute_next_star(entry, year, month)
+function M.compute_next_star(entry, year, month, round, instance)
     if type(entry) ~= 'table' then
         return { show = false }
     end
@@ -125,7 +148,11 @@ function M.compute_next_star(entry, year, month)
     if entry.surrounded then
         return { show = false }
     end
-    local delta = entry.attacked and 2 or 1
+    local delayed = recovery_delay(entry, cur_s, max_s, round, year, month, instance)
+    if delayed == nil then
+        return { show = false }
+    end
+    local delta = delayed and 2 or 1
     local out_y, out_m = M.advance_months(year, month, delta)
     if not (out_y and out_m) then
         return { show = false }
@@ -136,7 +163,7 @@ function M.compute_next_star(entry, year, month)
         year = out_y,
         month = out_m,
         month_key = M.MONTH_KEYS[out_m],
-        text_id = entry.attacked and M.TEXT_EARLIEST_QUIET or M.TEXT_NEXT_QUIET,
+        text_id = delayed and M.TEXT_EARLIEST_QUIET or M.TEXT_NEXT_QUIET,
     }
 end
 
