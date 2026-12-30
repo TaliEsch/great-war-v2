@@ -7,20 +7,29 @@ namespace {
 
 constexpr std::uint32_t kMinProviderDim = 64U;
 constexpr std::uint32_t kMaxProviderDim = 16384U;
-constexpr std::uint64_t kDescTypeCreateUpscale = 0x00010000ULL;
-constexpr std::uint64_t kDescTypeDispatchUpscale = 0x00010001ULL;
 constexpr std::uint32_t kCreateFlagHdr = 1U;
+constexpr std::size_t kSha256HexLen = 64U;
 
 DWORD default_get_file_attributes(void* /*user*/, const wchar_t* path) {
     return GetFileAttributesW(path);
 }
 
-HMODULE default_load_library(void* /*user*/, const wchar_t* path) {
-    return LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+// Fail closed by default: Drop 3B vendor-free ships zero live vendor DLL loading until
+// verified SHA-256 + Authenticode + load_exact wiring is approved.
+bool default_reject_sha256(void* /*user*/, const wchar_t* /*path*/, std::string_view /*expected_sha256*/) {
+    return false;
 }
 
-FARPROC default_get_proc_address(void* /*user*/, HMODULE mod, const char* name) {
-    return GetProcAddress(mod, name);
+bool default_reject_authenticode(void* /*user*/, const wchar_t* /*path*/) {
+    return false;
+}
+
+HMODULE default_reject_load_library(void* /*user*/, const wchar_t* /*path*/) {
+    return nullptr;
+}
+
+FARPROC default_reject_get_proc_address(void* /*user*/, HMODULE /*mod*/, const char* /*name*/) {
+    return nullptr;
 }
 
 BOOL default_free_library(void* /*user*/, HMODULE mod) {
@@ -30,11 +39,65 @@ BOOL default_free_library(void* /*user*/, HMODULE mod) {
 ProviderLoaderOps default_loader_ops() {
     return {
         .get_file_attributes = &default_get_file_attributes,
-        .load_library = &default_load_library,
-        .get_proc_address = &default_get_proc_address,
+        .verify_sha256 = &default_reject_sha256,
+        .verify_authenticode = &default_reject_authenticode,
+        .load_library = &default_reject_load_library,
+        .get_proc_address = &default_reject_get_proc_address,
         .free_library = &default_free_library,
         .user = nullptr,
     };
+}
+
+bool is_ascii_alpha(wchar_t ch) {
+    return (ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z');
+}
+
+bool valid_win32_segment(const wchar_t* seg, std::size_t seg_len) {
+    if (seg_len == 0U) {
+        return false;
+    }
+    if (seg_len == 1U && seg[0] == L'.') {
+        return false;
+    }
+    return !(seg_len == 2U && seg[0] == L'.' && seg[1] == L'.');
+}
+
+bool is_strict_absolute_win32_path(const wchar_t* path) {
+    if (path == nullptr || !is_ascii_alpha(path[0]) || path[1] != L':' || path[2] != L'\\') {
+        return false;
+    }
+    std::size_t len = 0U;
+    std::size_t seg_start = 3U;
+    for (; path[len] != L'\0'; ++len) {
+        if (len + 1U >= MAX_PATH || path[len] == L'/') {
+            return false;
+        }
+        if (len >= 3U && path[len] == L'\\') {
+            if (!valid_win32_segment(path + seg_start, len - seg_start)) {
+                return false;
+            }
+            seg_start = len + 1U;
+        }
+    }
+    return valid_win32_segment(path + seg_start, len - seg_start);
+}
+
+bool is_valid_sha256_hex(std::string_view hex) {
+    if (hex.size() != kSha256HexLen) {
+        return false;
+    }
+    for (const char ch : hex) {
+        const bool ok = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool loader_ops_complete(const ProviderLoaderOps& ops) {
+    return ops.get_file_attributes != nullptr && ops.verify_sha256 != nullptr && ops.verify_authenticode != nullptr &&
+           ops.load_library != nullptr && ops.get_proc_address != nullptr && ops.free_library != nullptr;
 }
 
 template <typename Fn> bool resolve_export(const ProviderLoaderOps& ops, HMODULE mod, const char* name, Fn& out) {
@@ -57,7 +120,8 @@ bool valid_dispatch_args(const ProviderDispatchArgs& args) {
     return args.cmd_list != nullptr && args.frame_state != nullptr && args.frame_state->valid &&
            args.color_in != nullptr && args.depth_in != nullptr && args.mv_in != nullptr &&
            args.reactive_in != nullptr && args.color_out != nullptr && args.render_w >= kMinProviderDim &&
-           args.render_h >= kMinProviderDim && args.frame_time_ms > 0.0F;
+           args.render_h >= kMinProviderDim && args.render_w <= kMaxProviderDim && args.render_h <= kMaxProviderDim &&
+           args.frame_time_ms > 0.0F;
 }
 
 } // namespace
@@ -70,10 +134,14 @@ const char* provider_status_name(ProviderStatus status) {
         return "absent";
     case ProviderStatus::kInvalidPath:
         return "invalid_path";
+    case ProviderStatus::kVerificationFailed:
+        return "verification_failed";
     case ProviderStatus::kLoadFailed:
         return "load_failed";
     case ProviderStatus::kMissingExports:
         return "missing_exports";
+    case ProviderStatus::kLoaded:
+        return "loaded";
     case ProviderStatus::kContextFailed:
         return "context_failed";
     case ProviderStatus::kFaulted:
@@ -85,36 +153,51 @@ const char* provider_status_name(ProviderStatus status) {
     }
 }
 
-ProviderStatus UpscalerProviderHost::load_library(const wchar_t* dll_path, const ProviderLoaderOps* custom_ops) {
-    shutdown();
-    ops_ = (custom_ops != nullptr) ? *custom_ops : default_loader_ops();
-    if (dll_path == nullptr || dll_path[0] == L'\0' || ops_.get_file_attributes == nullptr ||
-        ops_.load_library == nullptr || ops_.get_proc_address == nullptr || ops_.free_library == nullptr) {
-        status_ = ProviderStatus::kInvalidPath;
-        return status_;
+ProviderStatus UpscalerProviderHost::preflight_request(const ProviderLoadRequest& req) const {
+    if (!loader_ops_complete(ops_) || !is_strict_absolute_win32_path(req.dll_path)) {
+        return ProviderStatus::kInvalidPath;
     }
-    const DWORD attrs = ops_.get_file_attributes(ops_.user, dll_path);
+    if (!req.require_authenticode || !is_valid_sha256_hex(req.expected_sha256)) {
+        return ProviderStatus::kVerificationFailed;
+    }
+    const DWORD attrs = ops_.get_file_attributes(ops_.user, req.dll_path);
     if (attrs == INVALID_FILE_ATTRIBUTES) {
-        status_ = ProviderStatus::kAbsent;
-        return status_;
+        return ProviderStatus::kAbsent;
     }
     constexpr DWORD kDisallowedAttrs =
         static_cast<DWORD>(FILE_ATTRIBUTE_DIRECTORY) | static_cast<DWORD>(FILE_ATTRIBUTE_REPARSE_POINT);
     if ((attrs & kDisallowedAttrs) != 0UL) {
-        status_ = ProviderStatus::kInvalidPath;
+        return ProviderStatus::kInvalidPath;
+    }
+    if (!ops_.verify_sha256(ops_.user, req.dll_path, req.expected_sha256) ||
+        !ops_.verify_authenticode(ops_.user, req.dll_path)) {
+        return ProviderStatus::kVerificationFailed;
+    }
+    return ProviderStatus::kLoaded;
+}
+
+bool UpscalerProviderHost::resolve_all_exports(HMODULE mod) {
+    return resolve_export(ops_, mod, "tgwv2_upscaler_create_v1", fn_create_) &&
+           resolve_export(ops_, mod, "tgwv2_upscaler_destroy_v1", fn_destroy_) &&
+           resolve_export(ops_, mod, "tgwv2_upscaler_configure_v1", fn_configure_) &&
+           resolve_export(ops_, mod, "tgwv2_upscaler_query_v1", fn_query_) &&
+           resolve_export(ops_, mod, "tgwv2_upscaler_dispatch_v1", fn_dispatch_);
+}
+
+ProviderStatus UpscalerProviderHost::load_library(const ProviderLoadRequest& req, const ProviderLoaderOps* custom_ops) {
+    shutdown();
+    ops_ = (custom_ops != nullptr) ? *custom_ops : default_loader_ops();
+    const ProviderStatus pre = preflight_request(req);
+    if (pre != ProviderStatus::kLoaded) {
+        status_ = pre;
         return status_;
     }
-    HMODULE mod = ops_.load_library(ops_.user, dll_path);
+    HMODULE mod = ops_.load_library(ops_.user, req.dll_path);
     if (mod == nullptr) {
         status_ = ProviderStatus::kLoadFailed;
         return status_;
     }
-    const bool exports_ok = resolve_export(ops_, mod, "ffxCreateContext", fn_create_) &&
-                            resolve_export(ops_, mod, "ffxDestroyContext", fn_destroy_) &&
-                            resolve_export(ops_, mod, "ffxConfigure", fn_configure_) &&
-                            resolve_export(ops_, mod, "ffxQuery", fn_query_) &&
-                            resolve_export(ops_, mod, "ffxDispatch", fn_dispatch_);
-    if (!exports_ok) {
+    if (!resolve_all_exports(mod)) {
         static_cast<void>(ops_.free_library(ops_.user, mod));
         fn_create_ = nullptr;
         fn_destroy_ = nullptr;
@@ -126,7 +209,7 @@ ProviderStatus UpscalerProviderHost::load_library(const wchar_t* dll_path, const
     }
     module_ = mod;
     require_reset_ = true;
-    status_ = ProviderStatus::kUnloaded;
+    status_ = ProviderStatus::kLoaded;
     return status_;
 }
 
@@ -145,12 +228,13 @@ bool UpscalerProviderHost::ensure_context(const ProviderContextConfig& cfg) {
     }
     destroy_context_only();
     ProviderCreateContextDesc desc{
-        .header = {.type = kDescTypeCreateUpscale, .next = nullptr},
+        .header = {.type = kInternalDescTypeCreateV1, .next = nullptr},
         .flags = cfg.enable_hdr ? kCreateFlagHdr : 0U,
         .max_render_w = cfg.max_render_w,
         .max_render_h = cfg.max_render_h,
         .max_display_w = cfg.display_w,
         .max_display_h = cfg.display_h,
+        .reserved = 0U,
         .device = cfg.device,
     };
     ProviderContextHandle ctx = nullptr;
@@ -175,7 +259,7 @@ bool UpscalerProviderHost::dispatch(const ProviderDispatchArgs& args, bool& out_
     const bool effective_reset = require_reset_ || args.frame_state->reset;
     out_effective_reset = effective_reset;
     const ProviderDispatchDesc desc{
-        .header = {.type = kDescTypeDispatchUpscale, .next = nullptr},
+        .header = {.type = kInternalDescTypeDispatchV1, .next = nullptr},
         .cmd_list = args.cmd_list,
         .color_in = args.color_in,
         .depth_in = args.depth_in,
@@ -190,7 +274,7 @@ bool UpscalerProviderHost::dispatch(const ProviderDispatchArgs& args, bool& out_
         .frame_time_ms = args.frame_time_ms,
         .near_z = args.frame_state->cb.near_far_params[0],
         .far_z = args.frame_state->cb.near_far_params[1],
-        .reset = effective_reset,
+        .reset = effective_reset ? 1U : 0U,
     };
     const ProviderReturnCode rc = fn_dispatch_(&context_, &desc.header);
     if (rc != kProviderReturnOk) {
@@ -212,7 +296,7 @@ void UpscalerProviderHost::on_resize() {
     require_reset_ = true;
     resize_reset_count_ += 1ULL;
     if (status_ == ProviderStatus::kReady) {
-        status_ = ProviderStatus::kUnloaded;
+        status_ = ProviderStatus::kLoaded;
     }
 }
 
@@ -220,7 +304,7 @@ void UpscalerProviderHost::deactivate_off() {
     destroy_context_only();
     require_reset_ = true;
     if (status_ == ProviderStatus::kReady) {
-        status_ = ProviderStatus::kUnloaded;
+        status_ = ProviderStatus::kLoaded;
     }
 }
 

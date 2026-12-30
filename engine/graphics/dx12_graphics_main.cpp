@@ -13,12 +13,9 @@
 #include "graphics/d3d12_abi.hpp"
 #include "graphics/dx12_gpu_timer.hpp"
 #include "graphics/dx12_light_wb.hpp"
-#include "graphics/dx12_motion_vectors.hpp"
 #include "graphics/dx12_sampler_af.hpp"
 #include "graphics/dx12_shader_override.hpp"
 #include "graphics/dx12_trial_cycle.hpp"
-#include "graphics/dx12_upscale_base.hpp"
-#include "graphics/dx12_upscale_provider.hpp"
 #include "graphics/embedded_shaders.hpp"
 #include "step.hpp"
 
@@ -36,7 +33,6 @@ constexpr std::uint32_t kToggleDebounceFrames = 10U;
 
 using BeginFrameFn = void(__fastcall*)(void* self);
 using EndFrameFn = void(__fastcall*)(void* self);
-using SetCameraFn = void(__fastcall*)(void* camera);
 using UploadCbFn = void(__fastcall*)(void* dx12_ctx, void* src_data, std::uint32_t size_bytes,
                                      std::uint64_t* out_gpu_va);
 using ApplyPsoFn = void(__fastcall*)(void* ctx);
@@ -55,9 +51,6 @@ struct GraphicsState {
     SamplerAfController sampler_af{};
     PsoOverrideTable pso_override{};
     TrialCycleClock trial_cycle{};
-    UpscaleCameraTracker cam_tracker{};
-    MotionVectorPipeline mv_pipeline{};
-    UpscalerProviderHost upscaler{};
     std::array<void*, static_cast<std::size_t>(HookId::kCount)> trampolines{};
     GetAsyncKeyStateFn get_async_key_state = nullptr;
     bool key_fn_resolved = false;
@@ -66,8 +59,6 @@ struct GraphicsState {
     std::uint32_t toggle_cooldown = 0U;
     LookMode trial_look = LookMode::kOff;
     LookMode active_look = LookMode::kOff;
-    UpscaleMode active_upscale_mode = UpscaleMode::kOff;
-    UpscaleFrameState last_cam_state{};
     bool wb_force_dirty = false;
     bool initial_receipt_logged = false;
     bool pending_present_receipt = false;
@@ -78,9 +69,6 @@ struct GraphicsState {
     std::uint32_t frame_shadow_swaps = 0U;
     std::uint32_t frame_pso_restores = 0U;
     std::uint32_t frame_dir_light_draws = 0U;
-    std::uint32_t frame_cam_accepts = 0U;
-    std::uint32_t frame_particle_passes = 0U;
-    std::uint32_t frame_fsr_calls = 0U;
     std::uint32_t last_gpu_us = 0U;
     std::uint32_t width = 0U;
     std::uint32_t height = 0U;
@@ -191,10 +179,6 @@ void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
     }
     st.active_look = LookMode::kOff;
     st.trial_look = LookMode::kOff;
-    st.active_upscale_mode = UpscaleMode::kOff;
-    st.cam_tracker.invalidate();
-    st.upscaler.shutdown();
-    st.mv_pipeline.release();
     if (has_client_graphics_api(&st.host)) {
         st.host.graphics_bridge->faulted.store(1U, std::memory_order_release);
         st.host.graphics_bridge->master_enabled.store(0U, std::memory_order_release);
@@ -571,15 +555,13 @@ void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t wi
         st.host.graphics_bridge->dxr_tier11.store(dxr11 ? 1U : 0U, std::memory_order_release);
     }
     const std::uint32_t embedded_cnt = count_embedded_ps();
-    const std::uint32_t mv_cs_ready = st.mv_pipeline.ready() ? 1U : 0U;
-    std::array<char, 288> body{};
+    std::array<char, 256> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
-                           "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u mv_cs=%u "
-                           "upscaler=%s af_stock=%u log_only=%lu cycle_ms=%lu",
-                           dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt, mv_cs_ready,
-                           provider_status_name(st.upscaler.status()), st.sampler_af.stock_captured() ? 1U : 0U,
-                           st.spec.log_only, st.spec.trial_cycle_ms));
+                           "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u af_stock=%u "
+                           "log_only=%lu cycle_ms=%lu",
+                           dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt,
+                           st.sampler_af.stock_captured() ? 1U : 0U, st.spec.log_only, st.spec.trial_cycle_ms));
 }
 
 void on_dx12_init_complete(GraphicsState& st, std::uint32_t width, std::uint32_t height) {
@@ -592,9 +574,6 @@ void on_dx12_init_complete(GraphicsState& st, std::uint32_t width, std::uint32_t
     const bool dxr11 = has_dev && probe_dxr_tier11(device);
     if (has_dev && has_queue) {
         static_cast<void>(st.timer.init(device, queue));
-    }
-    if (has_dev) {
-        static_cast<void>(st.mv_pipeline.init(device, kEmbeddedMotionVectorsCs));
     }
     capture_stock_samplers(st);
     static_cast<void>(poll_trial_toggle_edge(st));
@@ -614,9 +593,6 @@ void on_dx12_resize_post(GraphicsState& st, const ResizeResult& res) {
     }
     st.width = res.width;
     st.height = res.height;
-    st.cam_tracker.invalidate();
-    st.mv_pipeline.on_resize();
-    st.upscaler.on_resize();
     d3d12::ComObject* device = nullptr;
     if (!read_global(st, GlobalId::kDevice, device) || device == nullptr) {
         return;
@@ -709,10 +685,6 @@ void __fastcall detour_h03_begin_frame(void* self) {
     st.frame_shadow_swaps = 0U;
     st.frame_pso_restores = 0U;
     st.frame_dir_light_draws = 0U;
-    st.frame_cam_accepts = 0U;
-    st.frame_particle_passes = 0U;
-    st.frame_fsr_calls = 0U;
-    st.last_cam_state = {};
     st.frame_wb_applied = false;
     st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
@@ -795,111 +767,8 @@ void finish_pso_swap(GraphicsState& st, unsigned char* ctx_bytes, unsigned long 
     }
     if (guard.restored) {
         st.frame_pso_restores += 1U;
-    }
-}
-
-Mat4 transpose_mat4(const Mat4& m) {
-    Mat4 out{};
-    for (std::size_t r = 0U; r < 4U; ++r) {
-        for (std::size_t c = 0U; c < 4U; ++c) {
-            out[(r * 4U) + c] = m[(c * 4U) + r];
-        }
-    }
-    return out;
-}
-
-bool upscaler_active(const GraphicsState& st) {
-    return st.active_upscale_mode != UpscaleMode::kOff && st.mv_pipeline.ready() && st.upscaler.is_ready();
-}
-
-struct CameraCbBinding {
-    unsigned char* perdraw_cb = nullptr;
-    unsigned long off_proj = 0UL;
-};
-
-bool read_camera_frame_input(const GraphicsState& st, CameraFrameInput& out_cam, CameraCbBinding& out_bind) {
-    unsigned char* perdraw_cb = nullptr;
-    unsigned char* perframe_cb = nullptr;
-    if (!read_global(st, GlobalId::kPerDrawCb, perdraw_cb) || perdraw_cb == nullptr ||
-        !read_global(st, GlobalId::kPerFrameCb, perframe_cb) || perframe_cb == nullptr) {
-        return false;
-    }
-    Mat4 view_col{};
-    Mat4 proj_col{};
-    Vec3 eye{};
-    std::array<float, 2U> near_far{};
-    const unsigned long off_view = client_gfx_spec::offset(st.spec, OffId::kPerDrawView);
-    const unsigned long off_proj = client_gfx_spec::offset(st.spec, OffId::kPerDrawProj);
-    const unsigned long off_eye = client_gfx_spec::offset(st.spec, OffId::kPerDrawEye);
-    const unsigned long off_nf = client_gfx_spec::offset(st.spec, OffId::kCbNearFar);
-    if (!read_offset(perdraw_cb, off_view, view_col) || !read_offset(perdraw_cb, off_proj, proj_col) ||
-        !read_offset(perdraw_cb, off_eye, eye) || !read_offset(perframe_cb, off_nf, near_far)) {
-        return false;
-    }
-    const Mat4 view_row = transpose_mat4(view_col);
-    const Resolution2D rdim = compute_render_resolution(st.width, st.height, st.active_upscale_mode);
-    out_cam = {
-        .view = view_row,
-        .proj = transpose_mat4(proj_col),
-        .eye_pos = eye,
-        .forward_dir = {-view_row[2], -view_row[6], -view_row[10]},
-        .near_z = near_far[0],
-        .far_z = near_far[1],
-        .render_w = rdim.width,
-        .render_h = rdim.height,
-        .display_w = st.width,
-        .display_h = st.height,
-        .mode = st.active_upscale_mode,
-    };
-    out_bind = {.perdraw_cb = perdraw_cb, .off_proj = off_proj};
-    return true;
-}
-
-void __fastcall detour_h04_set_camera(void* camera) {
-    GraphicsState& st = gfx_state();
-    auto orig = load_trampoline<SetCameraFn>(st, HookId::kH04SetCamera);
-    if (orig != nullptr) {
-        orig(camera);
-    }
-    // Preserve OFF path strictly: never mutate g_Proj when upscaling is OFF or provider/MV pipeline is not ready.
-    if (!is_dx12_live(st) || st.host.is_dry_run || !upscaler_active(st) || st.width == 0U || st.height == 0U) {
-        return;
-    }
-    CameraFrameInput cam_in{};
-    CameraCbBinding bind{};
-    UpscaleFrameState frame_st{};
-    if (!read_camera_frame_input(st, cam_in, bind) || !st.cam_tracker.begin_scene_camera(cam_in, frame_st)) {
-        return;
-    }
-    st.last_cam_state = frame_st;
-    st.frame_cam_accepts += 1U;
-    if (frame_st.jitter_phase_count > 0U && writable_range(bind.perdraw_cb + bind.off_proj, sizeof(Mat4))) {
-        const Mat4 jit_col = transpose_mat4(frame_st.jittered_proj);
-        std::memcpy(bind.perdraw_cb + bind.off_proj, jit_col.data(), sizeof(Mat4));
-    }
-}
-
-template <typename... Args> void __fastcall detour_h13_render_particles(Args... args) {
-    using OrigFn = void(__fastcall*)(Args...);
-    GraphicsState& st = gfx_state();
-    if (is_dx12_live(st)) {
-        st.frame_particle_passes += 1U;
-    }
-    auto orig = load_trampoline<OrigFn>(st, HookId::kH13RenderParticles);
-    if (orig != nullptr) {
-        orig(args...);
-    }
-}
-
-template <typename... Args> void __fastcall detour_h14_dispatch_fsr(Args... args) {
-    using OrigFn = void(__fastcall*)(Args...);
-    GraphicsState& st = gfx_state();
-    if (is_dx12_live(st)) {
-        st.frame_fsr_calls += 1U;
-    }
-    auto orig = load_trampoline<OrigFn>(st, HookId::kH14DispatchFsr);
-    if (orig != nullptr) {
-        orig(args...);
+    } else if (guard.matched_passive_dir_light) {
+        st.frame_dir_light_draws += 1U;
     }
 }
 
@@ -912,7 +781,8 @@ void call_apply_pso_orig(ApplyPsoFn orig, void* ctx) {
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
-    if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr) {
+    if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr ||
+        (st.active_look == LookMode::kOff && !st.pso_override.has_active_override())) {
         call_apply_pso_orig(orig, ctx);
         return;
     }
@@ -921,14 +791,6 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
         .off_ps = client_gfx_spec::offset(st.spec, OffId::kCtxPsoPs),
     };
     auto* ctx_bytes = static_cast<unsigned char*>(ctx);
-    // Passive read-only binding count for LIGHT_BUFFER_DIRECTIONAL_LIGHT_LOD_1 (zero writes, active in OFF & ON).
-    if (st.pso_override.matches_passive_dir_light(ctx_bytes, pso_offs.off_ps)) {
-        st.frame_dir_light_draws += 1U;
-    }
-    if (st.active_look == LookMode::kOff && !st.pso_override.has_active_override()) {
-        call_apply_pso_orig(orig, ctx);
-        return;
-    }
     PsoSwapGuard guard{};
     if (writable_range(ctx_bytes + pso_offs.off_dirty, 1U) &&
         writable_range(ctx_bytes + pso_offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
@@ -998,22 +860,15 @@ bool install_all_hooks(GraphicsState& st, HookErr& out_err) {
                                                 std::uint64_t, std::uint64_t);
     using H02InstFn =
         std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t);
-    using H13InstFn = void(__fastcall*)(void*, void*);
-    using H14InstFn = void(__fastcall*)(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
     H01InstFn h01_fn = &detour_h01_init<std::uint64_t, std::uint64_t, std::uint64_t>;
     H02InstFn h02_fn = &detour_h02_resize<std::uint64_t, std::uint64_t, std::uint64_t>;
-    H13InstFn h13_fn = &detour_h13_render_particles<void*, void*>;
-    H14InstFn h14_fn = &detour_h14_dispatch_fsr<std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>;
     const std::array<void*, static_cast<std::size_t>(HookId::kCount)> detours = {
         reinterpret_cast<void*>(h01_fn),
         reinterpret_cast<void*>(h02_fn),
         reinterpret_cast<void*>(&detour_h03_begin_frame),
         reinterpret_cast<void*>(&detour_h03b_end_frame),
-        reinterpret_cast<void*>(&detour_h04_set_camera),
         reinterpret_cast<void*>(&detour_h05_perframe_cb),
         reinterpret_cast<void*>(&detour_h07_apply_pso),
-        reinterpret_cast<void*>(h13_fn),
-        reinterpret_cast<void*>(h14_fn),
         reinterpret_cast<void*>(&detour_h15_page_flip),
     };
     for (std::size_t i = 0; i < detours.size(); ++i) {

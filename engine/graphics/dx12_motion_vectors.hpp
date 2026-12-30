@@ -28,6 +28,8 @@ struct MotionVectorDispatchInputs {
     d3d12::GpuDescriptorHandle srv_table_gpu{};
     d3d12::GpuDescriptorHandle uav_table_gpu{};
     d3d12::ComObject* mv_uav_res = nullptr;
+    d3d12::ComObject* reactive_uav_res = nullptr;
+    d3d12::ComObject* trans_comp_uav_res = nullptr;
     std::uint32_t render_w = 0U;
     std::uint32_t render_h = 0U;
 };

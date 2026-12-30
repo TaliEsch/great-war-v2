@@ -134,17 +134,11 @@ git archive "$revision" -- \
     engine/graphics/dx12_gpu_timer.cpp \
     engine/graphics/dx12_light_wb.hpp \
     engine/graphics/dx12_light_wb.cpp \
-    engine/graphics/dx12_motion_vectors.hpp \
-    engine/graphics/dx12_motion_vectors.cpp \
     engine/graphics/dx12_sampler_af.hpp \
     engine/graphics/dx12_sampler_af.cpp \
     engine/graphics/dx12_shader_override.hpp \
     engine/graphics/dx12_shader_override.cpp \
     engine/graphics/dx12_trial_cycle.hpp \
-    engine/graphics/dx12_upscale_base.hpp \
-    engine/graphics/dx12_upscale_base.cpp \
-    engine/graphics/dx12_upscale_provider.hpp \
-    engine/graphics/dx12_upscale_provider.cpp \
     engine/graphics/dx12_graphics_main.cpp \
     engine/graphics/embedded_shaders.hpp |
     tar -xf - -C "$scratch"
@@ -157,7 +151,7 @@ git archive "$revision" -- \
         -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror
         "-DTGWV2_GIT_SHA=\"$revision\""
     )
-    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_motion_vectors graphics/dx12_sampler_af graphics/dx12_shader_override graphics/dx12_upscale_base graphics/dx12_upscale_provider; do
+    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_sampler_af graphics/dx12_shader_override; do
         "${zig[@]}" c++ "${cxx_flags[@]}" -c "engine/$unit.cpp" -o "${unit##*/}.o"
     done
     "${zig[@]}" c++ "${cxx_flags[@]}" \
@@ -165,7 +159,7 @@ git archive "$revision" -- \
         -c engine/graphics/dx12_graphics_main.cpp -o dx12_graphics_main.o
     "${zig[@]}" cc -target x86_64-windows-gnu -s -shared -nostdlib -lkernel32 -lntdllcrt -Wl,--entry,DllMain \
         -o TGWV2_ClientGraphics.dll \
-        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_motion_vectors.o dx12_sampler_af.o dx12_shader_override.o dx12_upscale_base.o dx12_upscale_provider.o dx12_graphics_main.o
+        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_sampler_af.o dx12_shader_override.o dx12_graphics_main.o
 
     # 3. Run the same PE audit checks enforced by tools/engine/audit.
     objdump -p TGWV2_ClientGraphics.dll > pe

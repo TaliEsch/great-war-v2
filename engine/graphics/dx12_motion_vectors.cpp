@@ -9,6 +9,8 @@ namespace {
 constexpr std::size_t kDxbcHeaderBytes = 32U;
 constexpr std::size_t kDxbcSizeOffset = 24U;
 constexpr std::uint32_t kThreadGroupSize = 8U;
+constexpr std::uint32_t kMinDispatchDim = 64U;
+constexpr std::uint32_t kMaxDispatchDim = 16384U;
 constexpr std::array<unsigned char, 4U> kDxbcMagic = {'D', 'X', 'B', 'C'};
 
 std::uint32_t read_le32(const unsigned char* p) {
@@ -128,7 +130,8 @@ bool MotionVectorPipeline::init(const d3d12::ComObject* device, EmbeddedDxbc cs_
 
 bool MotionVectorPipeline::dispatch(const MotionVectorDispatchInputs& in) {
     if (!ready() || in.cmd_list == nullptr || in.cb_gpu_va == 0ULL || in.srv_table_gpu.ptr == 0ULL ||
-        in.uav_table_gpu.ptr == 0ULL || in.render_w == 0U || in.render_h == 0U) {
+        in.uav_table_gpu.ptr == 0ULL || in.render_w < kMinDispatchDim || in.render_h < kMinDispatchDim ||
+        in.render_w > kMaxDispatchDim || in.render_h > kMaxDispatchDim) {
         return false;
     }
     d3d12::cmd_set_compute_root_signature(in.cmd_list, root_sig_);
@@ -139,9 +142,17 @@ bool MotionVectorPipeline::dispatch(const MotionVectorDispatchInputs& in) {
     const std::uint32_t groups_x = (in.render_w + kThreadGroupSize - 1U) / kThreadGroupSize;
     const std::uint32_t groups_y = (in.render_h + kThreadGroupSize - 1U) / kThreadGroupSize;
     d3d12::cmd_dispatch(in.cmd_list, {.x = groups_x, .y = groups_y, .z = 1U});
-    if (in.mv_uav_res != nullptr) {
-        const d3d12::ResourceBarrier barrier = d3d12::make_uav_barrier(in.mv_uav_res);
-        d3d12::cmd_resource_barrier(in.cmd_list, 1U, &barrier);
+    const std::array<d3d12::ComObject*, 3U> uavs = {in.mv_uav_res, in.reactive_uav_res, in.trans_comp_uav_res};
+    std::array<d3d12::ResourceBarrier, 3U> barriers{};
+    std::uint32_t barrier_count = 0U;
+    for (d3d12::ComObject* const res : uavs) {
+        if (res != nullptr) {
+            barriers[barrier_count] = d3d12::make_uav_barrier(res);
+            barrier_count += 1U;
+        }
+    }
+    if (barrier_count > 0U) {
+        d3d12::cmd_resource_barrier(in.cmd_list, barrier_count, barriers.data());
     }
     dispatch_count_ += 1ULL;
     return true;
