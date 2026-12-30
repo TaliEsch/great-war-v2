@@ -167,3 +167,5 @@ The May and June labels were **Chassogne · Jul 1916?** and **Vionville · Jul 1
 Spies cost five Allied will and the Arab Revolt restored five in June. The July map showed 521 / 562 before the Somme bulletin and 511 / 552 afterwards. No voluntary attack, new save or August advance. The selections do not establish a tactical destination after recovery.
 
 **Would the player still choose Verdun?** The June advantage in ready troops and local Supply decided the choice then. The player still favoured Verdun after seeing that neither enemy garrison had grown. That judgement used the June approach panels. Neither friendly approach was selected again in July, so the June counts cannot be carried forward. The player quit without saving and closed the game normally (89–97). The runner confirmed restoration.
+
+Gemini confirmed both July recoveries against the May and June panels. The four automatic battles all resolved at Châtillon-sur-Marne, a two-star district. None tested the next battlefield at Stenay or Metz. The May checkpoint was unchanged. The old log checker still rejected the client log format and hook count.

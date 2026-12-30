@@ -10,7 +10,7 @@
 
 **New work first.** On Copy 1, prepare for the first new field or a campaign barrage that can leave marks on a return visit. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Use the recorded barrage to test shell counting offline. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
-**[The July opening · P274a](docs/tests/before-spending.md#the-july-opening--p274a-30-december).** The player found a fourth star at both Stenay and Metz. Both July estimates disappeared. Four defences elsewhere cost 400 Supply while the player waited. This tests the forecast, not a tenth mechanic.
+**[The July opening · P274a](docs/tests/before-spending.md#the-july-opening--p274a-30-december).** Gemini confirmed the fourth stars at Stenay and Metz. Both July estimates disappeared. Four defences elsewhere cost 400 Supply while the player waited. This tests the forecast, not a tenth mechanic.
 
 **Latest observations · Gemini confirmed movement and shell positions, not persistent damage.** At [Hardécourt](docs/tests/before-spending.md#out-onto-the-road--p273b-30-december) one company reached the road while the other held the trench. Péronne stayed German. On [River and Fields](docs/tests/impact-sample.md#p265h--30-december--a-defended-battery), the player spent eight Supply on a Precision Barrage and brought all five guns through the fight. The server saw 32 distinct ground explosions.
 
