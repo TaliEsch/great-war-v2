@@ -25,7 +25,7 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. Laubac at Charleroi reached the editor but has no verified save. The campaign still has 68 custom fields and six dated stock fields.
+**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. The [Laubac valley](maps/charleroi/README.md) is now saved and checked in the editor. That makes 69 of 248 custom fields saved. It is not yet in a campaign build. The campaign still has 68 custom fields and six dated stock fields.
 
 **[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Save the nine earlier fields as drawn, starting at Charleroi. Pontoise has two generated layouts but no saved field yet.
 
