@@ -74,6 +74,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTMarch.lua) vm=marchsetup ;;
         tools/lua/V2_TESTHeldGround.lua) vm=hgsetup ;;
         tools/lua/V2_TESTBellicourtGrid.lua) vm=hggrid ;;
+        tools/lua/V2_TESTImpacts.lua) vm=impacts ;;
         tools/lua/V2_TESTScarsLook.lua) vm=scarslook ;;
         tools/lua/V2_TESTWinterFog.lua) vm=winterfog ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
