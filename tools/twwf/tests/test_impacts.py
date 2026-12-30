@@ -40,7 +40,7 @@ class ImpactTest(unittest.TestCase):
             script = src / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
             script.parent.mkdir(parents=True)
             script.write_bytes(
-                b'function GamePhaseStarted_Handler(data) end\n'
+                b"function GamePhaseStarted_Handler(data) end\n"
                 b'Register_Global_Signal("GamePhaseStarted", GamePhaseStarted_Handler)'
             )
             root = ET.Element("Instances")

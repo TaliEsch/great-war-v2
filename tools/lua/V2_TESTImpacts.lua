@@ -21,7 +21,17 @@ local function stop(reason)
     local old = timer
     timer = nil
     pcall(Stop_Timer, old)
-    pcall(emit, string.format('end reason=%s events=%d dropped=%d last_valid=%d live=%d', reason, events, dropped, last_tick, last_count))
+    pcall(
+        emit,
+        string.format(
+            'end reason=%s events=%d dropped=%d last_valid=%d live=%d',
+            reason,
+            events,
+            dropped,
+            last_tick,
+            last_count
+        )
+    )
 end
 
 local function finite(n)

@@ -88,9 +88,14 @@ local function fixture(opts)
     return run
 end
 
-for _, opts in ipairs({ { load = true }, { campaign = true }, { map = 'FAR_30x22_MAP_01_1916' }, {
-    log_fault = true,
-} }) do
+for _, opts in ipairs({
+    { load = true },
+    { campaign = true },
+    { map = 'FAR_30x22_MAP_01_1916' },
+    {
+        log_fault = true,
+    },
+}) do
     local r = fixture(opts)
     check(r.calls == 2 and r.starts == 0)
 end
@@ -130,29 +135,29 @@ check(r.ends == 1 and r.starts == 1 and r.scans == 8 and r.has('t=8 end reason=p
 check(r.has('last_valid=8 live=1'))
 
 local function test_caps()
-local g = fixture({})
-for i = 1, 129 do
-    g.rows[i] = { i, he, 1, 1 }
-end
-g.fire()
-check(g.has('gap truncated') and not g.has('first oid='))
-g.rows[129] = nil
-for x = 1, 5 do
-    g.rows[1][3] = x
-    g.rows[2][3] = x
-    g.fire()
-    g.rows = {}
-    g.fire()
-    for i = 1, 128 do
+    local g = fixture({})
+    for i = 1, 129 do
         g.rows[i] = { i, he, 1, 1 }
     end
-end
-check(g.has('cap_reached'))
-g.rows = { { invalid = true } }
-for _ = 1, 11 do
     g.fire()
-end
-check(g.ends == 1 and g.has('end reason=gaps events=512 dropped=768 last_valid=11 live=0'))
+    check(g.has('gap truncated') and not g.has('first oid='))
+    g.rows[129] = nil
+    for x = 1, 5 do
+        g.rows[1][3] = x
+        g.rows[2][3] = x
+        g.fire()
+        g.rows = {}
+        g.fire()
+        for i = 1, 128 do
+            g.rows[i] = { i, he, 1, 1 }
+        end
+    end
+    check(g.has('cap_reached'))
+    g.rows = { { invalid = true } }
+    for _ = 1, 11 do
+        g.fire()
+    end
+    check(g.ends == 1 and g.has('end reason=gaps events=512 dropped=768 last_valid=11 live=0'))
 end
 test_caps()
 local function test_endpoints()
@@ -161,7 +166,9 @@ local function test_endpoints()
     for _ = 1, 1201 do
         g.fire()
     end
-    check(g.ends == 1 and g.scans == 1200 and g.has('end reason=limit events=1 dropped=0 last_valid=1200 live=1'))
+    check(
+        g.ends == 1 and g.scans == 1200 and g.has('end reason=limit events=1 dropped=0 last_valid=1200 live=1')
+    )
     local invalid = fixture({})
     invalid.rows = { { 3, he, 4, 8 }, { 3, aim, -5, 23 } }
     invalid.fire()
