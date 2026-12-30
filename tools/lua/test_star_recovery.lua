@@ -402,7 +402,7 @@ end
 local function test_district_names(kids, forecast, select_region, reply, label)
     kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
     local scale = 1 / 1280
-    local measured = 111
+    local measured, stale_field, stale_date = 111, false, false
     function label:Get_Text_Width()
         return (self.fmt_id == StarRecovery.TEXT_FIELD and measured or 50) * scale
     end
@@ -410,6 +410,9 @@ local function test_district_names(kids, forecast, select_region, reply, label)
         self.wrap = enabled
     end
     function label:Get_Text()
+        if stale_date or (stale_field and self.fmt_id == StarRecovery.TEXT_FIELD) then
+            return 'Vionville · Jun 1916?'
+        end
         if self.fmt_id == StarRecovery.TEXT_COMPACT then
             expect(self.hidden, 'measure the real date before revealing it')
             return table.concat(self.fmt_args, ' ') .. '?'
@@ -432,15 +435,10 @@ local function test_district_names(kids, forecast, select_region, reply, label)
         forecast(3, 33)
         expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'unusable measurement or overflow keeps June alone')
     end
-    measured = 120
-    function label:Get_Text()
-        return self.fmt_id == StarRecovery.TEXT_COMPACT and 'Jun 1916?' or 'Vionville · Jun 1916?'
-    end
+    measured, stale_field = 120, true
     forecast(3, 33)
     expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'silent failure cannot retain the last destination')
-    function label.Get_Text()
-        return 'Vionville · Jun 1916?'
-    end
+    stale_date = true
     forecast(3, 33)
     expect(label.hidden, 'silently rejected date fallback cannot show a stale place')
     label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
