@@ -8,7 +8,11 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the May forecasts for Metz and Stenay with the choices actually available in June. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** On Copy 1, prepare for the first new field or a campaign barrage that can leave marks on a return visit. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Use the recorded barrage to test shell counting offline. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+
+**[The July opening · P274a](docs/tests/before-spending.md#the-july-opening--p274a-30-december).** Gemini confirmed the fourth stars at Stenay and Metz. Both July estimates disappeared. Four defences elsewhere cost 400 Supply while the player waited. This tests the forecast, not a tenth mechanic.
+
+**Latest observations · Gemini confirmed movement and shell positions, not persistent damage.** At [Hardécourt](docs/tests/before-spending.md#out-onto-the-road--p273b-30-december) one company reached the road while the other held the trench. Péronne stayed German. On [River and Fields](docs/tests/impact-sample.md#p265h--30-december--a-defended-battery), the player spent eight Supply on a Precision Barrage and brought all five guns through the fight. The server saw 32 distinct ground explosions.
 
 **Completed development, not a campaign grade:**
 
@@ -21,7 +25,9 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding.
+**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. The [Laubac valley](maps/charleroi/README.md) is now saved and checked in the editor. That makes 69 of 248 custom fields saved. It is not yet in a campaign build. The campaign still has 68 custom fields and six dated stock fields.
+
+**[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Save the nine earlier fields as drawn, starting at Charleroi. Pontoise has two generated layouts but no saved field yet.
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Neutral daylight as the new graphics default on 29 Dec. Keep Warm available and preserve saved choices. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
@@ -33,11 +39,15 @@
 
 **[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
 
-**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. No barrage locations verified.
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. [P265e](docs/tests/impact-sample.md#p265e--30-december--deployment-only) reached deployment but no units were placed. In [P265f](docs/tests/impact-sample.md#p265f--30-december--the-defended-gun-fired) the defended gun fired for eight Supply. The timer ran for 742 samples, but the last position was logged before firing. No shell location proved.
 
-**[A month without attacking · P269a](docs/tests/before-spending.md#waiting-for-the-next-star--p269a-30-december).** Both May names and estimates appeared after loading. A hollow star behind the June notice looked full. [P269b](docs/tests/before-spending.md#metz-after-a-quiet-may--p269b-30-december) showed the real cost of waiting: Metz kept three stars and the estimate slipped from June to July. No June selection at Stenay. The revised opening estimate is July, not a change to recovery. Check both again on the new build.
+**[A month without attacking · P269a](docs/tests/before-spending.md#waiting-for-the-next-star--p269a-30-december).** Both May names and estimates appeared after loading. A hollow star behind the June notice looked full. [P269b](docs/tests/before-spending.md#metz-after-a-quiet-may--p269b-30-december) showed the real cost of waiting: Metz kept three stars and the estimate slipped from June to July. No June selection at Stenay. The revised opening estimate is July, not a change to recovery. On the [new build](docs/tests/before-spending.md#waiting-on-two-fronts--p272a-30-december) both panels kept July through a quiet month at three stars. The player still preferred Stenay. No July advance.
 
-**Péronne, offline.** At three stars the forecast used to rule out Hardécourt even when there was room for both. [The panel](mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua) now tries a line with the accent already in the text. The offline switch to full-strength Noyon drops the date and shows Pimprez. A cut-off district keeps only its confirmed place. Check the player’s choice before an order. This is not evidence of recovery.
+**[Péronne or Noyon · P270b](docs/tests/before-spending.md#two-roads-from-villers-bretonneux--p270b-30-december).** The player chose damaged Péronne over full-strength Noyon without spending Supply. Hardécourt and the tentative July date disappeared together at Noyon and returned at Péronne. Gemini confirmed the choice and matched the registered checkpoint. No battle or recovered star.
+
+**[Wait or commit · P272a](docs/tests/before-spending.md#waiting-on-two-fronts--p272a-30-december).** Metz and Stenay held at three stars through May. Their July estimates stayed put in June. Gemini passed both comparisons after the manual load. The garrison difference narrowed, but Stenay still offered two approaches. No July recovery tested.
+
+**[Hardécourt · P273a](docs/tests/before-spending.md#the-road-to-hardécourt--p273a-30-december).** The player chose the road towards X rather than the wooded lane towards Y. The player spent 17 Supply on the line and guard. Gemini confirmed the selection but not an advance. The test stopped before the order.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
@@ -148,6 +158,9 @@
 
 ## Known debt
 
+- **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
+
+- **#1123 · checked setup.** A moving background, different campaign preview or save list can stop a route before a click. Keep the stricter visual check until a live mismatch shows which area changes. On the next route edit, cover both pointer formats and their edge coordinates in the bounds test. Share the rule that assigns P254d references to Copy 2 before adding a second source. Keep the installed and rehearsed helper identical for these first runs.
 - #1115, closed in the #1121 follow-up. The UI test now checks separate traces for overflow, non-string and stale captions. The real Chassogne panel was readable, not a test of the fallback.
 
 - #1104: the long-list menu test checks the correct Warm index but its failure message still calls it daylight. Rename the message on the next menu change. No picker change needed.

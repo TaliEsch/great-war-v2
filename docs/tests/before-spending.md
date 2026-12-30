@@ -94,6 +94,78 @@ Gemini graded this run incomplete. The server recorded the manual load and both 
 
 **The opening estimate was a month early.** In May, the selected Metz panel showed **Vionville · Jun 1916?**, three stars out of four, −15 morale and nine corps (23). Stenay read **Chassogne · Jun 1916?** at three of four (25). The player held both attacks. Rethel and Vouziers attacked Châtillon-sur-Marne, not either candidate. After the notices cleared in June the player selected Metz again (43–46). Still three of four, now +0 morale, five corps and **Vionville · Jul 1916?**. The extra month matters: waiting did not cost the chance to fight at Vionville.
 
-Gemini confirmed the error from these two selections and corrected the earlier map reading. A hollow fourth star looked gold. The progress guard closed this run before a June Stenay selection. The later note about hovering over Stenay was outside the live window. No proof of a fourth star, date removal or July recovery.
+Gemini confirmed the error from these two selections and corrected the earlier map reading. A hollow fourth star looked gold. The progress guard closed this run before a June Stenay selection. The later note about hovering over Stenay was outside the live window. No proof of a fourth star, date removal or July recovery. The May load reported zero errors. The separate legacy loader check rejected the log (`MALFORMED_LOADER_LOG`). The panel comparison stands, not a loader pass.
 
-**Next check.** The 1916 scenario marks six damaged districts as attacked at the start. Treat that first month as spent for the estimate only. Neither the reason for the heat map’s quiet reading nor the exact native recovery timer is known. Look for **Hardécourt · Jul 1916?** on the opening Péronne panel. Compare Metz and Stenay before and after a quiet May, selecting Stenay first in June. Judge each town on its own panels. At three stars the July estimate should hold. At four, look for the place alone.
+**Next check.** The 1916 scenario marks six damaged districts as attacked at the start. Treat that first month as spent for the estimate only. Neither the reason for the heat map’s quiet reading nor the exact native recovery timer is known. Compare Metz and Stenay before and after a quiet May, selecting Stenay first in June. Judge each town on its own panels. At three stars the July estimate should hold. At four, look for the place alone.
+
+## Two roads from Villers-Bretonneux · P270b, 30 December
+
+**The player preferred Péronne.** In the Allied Elite May 1916 start, Villers-Bretonneux had one ready British corps, 400 local Supply out of 900 and two German neighbours (33). Péronne showed three corps, −15 morale, three filled stars and an empty fourth. The line **Hardécourt · Jul 1916?** fit beside the stars, including the accent, separator and question mark (35). Noyon had four corps, +0 morale and two stars out of two. Selecting it replaced the whole line with **Pimprez**, with no date (38). Selecting Péronne again restored the original line (40).
+
+The player favoured the weaker morale and smaller garrison while Péronne was still damaged. The makeup of both garrisons was unknown. National Supply stayed at 2,000 through the comparison. No order, price, tactical destination or July recovery was tested. The date is an estimate, not a deadline.
+
+**Gemini passed the comparison independently.** The player saved once before advancing May (44, 48). The new manual row matched the runner’s registered `P270-HARDECOURT` checkpoint, not either older row. The next comparison can therefore use the same army and balances. A successful capture is not evidence of a load.
+
+The first checked menu step handed back without clicking. The player continued manually, then all seven checked Elite setup steps ran. The game closed normally, the runner restored the profile and removed V2, and all thirteen opening observations were present. No Lua error appeared. The old checker still rejected the two loader record formats (C1 and C2). Gemini checked the raw records separately: all 31 campaign modules opened, the client armed the bridge and Held Ground, and scars were off.
+
+## Waiting on two fronts · P272a, 30 December
+
+The player loaded P270b’s May checkpoint on `8b2d0d7c` (15, override off). With six German corps at Stenay and nine at Metz, the player preferred Stenay. Two French positions could reach it: Verdun with three ready corps and Sainte-Menehould with one (21, 23). The player held both, then checked the same approaches in June (57, 58). Neither had changed readiness or local Supply.
+
+| Selected German district | May | June | Line on both selections |
+| --- | --- | --- | --- |
+| Metz | 25 · 9 corps, −15 morale | 55 · 5 corps, +0 | Vionville · Jul 1916? |
+| Stenay | 27 · 6 corps, −15 morale | 51 · 4 corps, +0 | Chassogne · Jul 1916? |
+
+All four panels showed **three filled stars and one hollow**. The June selections reversed the order. Neither date slipped a month. Stenay remained the choice, although the difference fell from three corps to one. Neither composition was known. The player did not advance to July, so the fourth star remains untested.
+
+The front was not quiet everywhere. Rethel and Vouziers attacked Châtillon-sur-Marne. The first defeat cost a star (34). The second report showed no further loss (40). The operator counted three slots, but the town has only two. The two results cost 154 Gold and 200 Supply. After income and the return of the Amiens carts, 5,600 Gold and 2,000 Supply had become 6,346 and 1,850. No voluntary order or purchase explains that loss of Supply.
+
+**Gemini passed both comparisons independently.** The runner matched the old archive and engine. The server identified a manual load, cleared transient state and loaded all 31 modules. The legacy checker still rejected the two loader formats (C1 and C2). The raw records matched the server and client hooks. There were no Lua errors. The runner saw all thirteen opening observations, restored the profile and verified stock files on exit. The registered May checkpoint was unchanged.
+
+## The road to Hardécourt · P273a, 30 December
+
+**Gemini confirmed the deployment, not the advance.** From the same May checkpoint (16, 20), one Allied corps at Villers-Bretonneux could attack Péronne for 100 Supply. The preview showed three opposing corps, strength unknown, and 900 + 400 Supply available (31). The destination still had three of four stars. The server sent the attack to Hardécourt, depth 2, the field named on the campaign map.
+
+The player chose the open road from A to X over the wooded approach from B to Y (40, 42). A north-facing firing trench just northwest of A cost two Supply (49). Two companies occupied it. A third guarded headquarters (59). The player spent 17 in all and began with 1,283 Supply and three full companies (65).
+
+Picture 69 shows the right company selected, 225 strong, morale 100%, cover 40%, with its firing arc along the road. **Selection is not movement.** A percent sign in the observation broke the tester’s log entry. The guard shut down before an advance order. The server logged a German capture of B at the time of the stop. That does not explain the capture or establish the outcome. No settlement or persistence claim.
+
+The opening checks matched all thirteen observations. There were no Lua errors. The legacy checker rejected both loader formats and correctly reported an unclean exit. The guarded drain restored the profile and stock files. The May checkpoint was unchanged.
+
+## Out onto the road · P273b, 30 December
+
+After the manual load, the player committed one corps from Villers-Bretonneux against three at Péronne. The preview predicted a loss (23). The player fought at Hardécourt instead (27). A north-facing Basic trench northwest of A cost two Supply. Two British companies manned it. A third went to headquarters. The three companies cost five each, leaving 958 + 325 Supply at deployment and 1,283 in battle (32–46).
+
+**The company reached the road. It did not reach X.** At 18:03 on the battle clock both companies were still in the trench (48). The player ordered the right company north as B fell and headquarters came under attack (49–50). Picture 51 shows the company crossing the spur. By 15:45 it was on the road. The other company stayed in the trench (52). The moving company still had 225 men and 100% morale. Its displayed cover fell from 40% to 25% and then to zero. This measures the cost in cover of leaving the trench, not enemy fire or a terrain bonus.
+
+By then B and headquarters were both red. The rout ended the battle before the player could request a ceasefire (53). The report listed A, B and headquarters for the Central Powers. The score was 580 to 3,940, a Great Loss (55). The report showed −10 and +10 National Will. The May campaign map instead went from 580 each to 570 and 598 (19, 59, 61). Do not attribute the extra eight to this battle without a separate cause. Gold fell from 5,600 to 5,542 and Supply from 2,000 to 1,900. Péronne remained German with three of four stars. This is a return from battle, not a second visit to the trench.
+
+The player reached a usable campaign map but did not finish the exit. The runner stopped the game at the time limit after the three-minute exit allowance (status 4). It confirmed client drain and restoration. All 13 extension checks were present and the engine log contained no Lua error lines. This was not a normal exit.
+
+**Gemini confirmed the advance, settlement and return.** No contact was visible through picture 52. The German captures registered in order: B at battle second 166, headquarters at 275 and A at 536. The field closed without a fallback. The May checkpoint remained byte for byte unchanged. The older checker rejected the two loader formats and the unclean exit. Neither the pictures nor the logs establish who fired on the advancing company later.
+
+## The July opening · P274a, 30 December
+
+**Waiting cost the chance to attack two damaged districts.** From the same Allied May checkpoint, the player let the enemy act twice. In May, six German corps at Stenay looked a better prospect than nine at Metz. By June the difference had narrowed. The player preferred to send three ready corps from Verdun with 600 of 900 local Supply against five at Metz, rather than one from Sainte-Menehould with 400 of 540 against four at Stenay (60, 62). These are two approaches, not an exhaustive list of possible orders. The enemy formations were unknown.
+
+| German district | May selection | June selection | July selection |
+| --- | --- | --- | --- |
+| Stenay | 24 · 3/4, 6 corps | 58 · 3/4, 4 corps | 82 · 4/4, 4 corps |
+| Metz | 22 · 3/4, 9 corps | 56 · 3/4, 5 corps | 84 · 4/4, 5 corps |
+
+The May and June labels were **Chassogne · Jul 1916?** and **Vionville · Jul 1916?**. In July the player selected Stenay first, then Metz, after dismissing the new turn notice. Both fourth stars looked solid. Neither the old name nor the estimate remained. Morale had already returned from −15 to +0 in June. It did not predict which month the fourth star would fill.
+
+**Holding fire did not preserve Supply.** In May, Rethel and Vouziers attacked Châtillon-sur-Marne. In June they attacked it again in the opposite order (43, 46, 73, 76). Those four automatic defences cost 304 Gold and 400 Supply. The Amiens carts returned 50 Supply. Two monthly incomes added 1,800 Gold and four research points.
+
+| After reports | Gold | National Supply | Research | National Will, Allied / Central |
+| --- | ---: | ---: | ---: | ---: |
+| May load (20) | 5,600 | 2,000 | 2 | 580 / 580 |
+| June (70) | 6,350 | 1,850 | 4 | 553 / 570 |
+| July (88) | 7,096 | 1,650 | 6 | 511 / 552 |
+
+Spies cost five Allied will and the Arab Revolt restored five in June. The July map showed 521 / 562 before the Somme bulletin and 511 / 552 afterwards. No voluntary attack, new save or August advance. The selections do not establish a tactical destination after recovery.
+
+**Would the player still choose Verdun?** The June advantage in ready troops and local Supply decided the choice then. The player still favoured Verdun after seeing that neither enemy garrison had grown. That judgement used the June approach panels. Neither friendly approach was selected again in July, so the June counts cannot be carried forward. The player quit without saving and closed the game normally (89–97). The runner confirmed restoration.
+
+Gemini confirmed both July recoveries against the May and June panels. The four automatic battles all resolved at Châtillon-sur-Marne, a two-star district. None tested the next battlefield at Stenay or Metz. The May checkpoint was unchanged. The old log checker still rejected the client log format and hook count.
