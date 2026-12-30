@@ -34,3 +34,11 @@ Both attempts used the same six files and observer as P265a. Neither reached the
 - **P265c.** Picture 04 showed **V2_TEST impacts** alone loaded. The pilot cancelled without toggling anything. Picture 06 showed the pointer over Skirmish. The guard stopped the game before the click. The final observation reads 04:27:29.902 UTC, about 0.76 seconds later than the file modification time even after the stop. The progress reader refused that future entry offline but accepted each observation at its own recorded time. A separate clock test did not reproduce the discrepancy. Its cause remains unknown.
 
 Both attempts ended with no game processes left. Withdrawal restored the stock builds and original settings but again reported one retained selection. Only the in-game list in P265c showed what actually loaded. There is still no battle sample, shell count or ground position.
+
+## P265d · 30 December · the gun was overrun
+
+The same kit reached battle. The gun stood alone. Picture 46 showed 32% health; by 47 it was gone. The player surrendered without firing Precision Barrage. The independent assessment passed setup and attachment, failed the sample stream and normal exit, and left the question of shell positions open.
+
+- The timer started on River and Fields. In `step4-420.log` (lines 5–37), 22 of 25 samples reported unreadable positions. At tick 14 the only observed object was an opening bombardment effect, absent by tick 15. Ten more gaps stopped the timer before the first live battle picture. The old log gives neither the offending type nor the failed axis. It does not establish that this effect caused the gaps.
+- The progress guard stopped the run after Great Loss, before the player could turn the kit off. Both games drained. Withdrawal restored the stock files and settings, but left the one saved selection in place.
+- For the next trial, defend the gun and HQ. Repair the observer first. Keep readable positions separate from complete samples. Do not turn a missing position into evidence that a shell landed or an object vanished.
