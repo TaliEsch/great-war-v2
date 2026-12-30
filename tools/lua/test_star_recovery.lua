@@ -397,6 +397,46 @@ local function header_panel(h, info)
     return kids
 end
 
+-- Same compact gap, but the place comes from a translated template, not a narrow argument.
+local function test_peronne(kids, forecast, select_region, reply, label)
+    kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
+    local key, line = 'TEXT_V2_STAR_FIELD_40_2', 'Hardécourt · Jun 1916?'
+    local width = 120
+    function label:Get_Text_Width()
+        return self.fmt_id == key and width or 50
+    end
+    function label:Set_Word_Wrap(enabled)
+        self.wrap = enabled
+    end
+    function label:Get_Text()
+        if self.fmt_id == key then
+            return line
+        end
+        return table.concat(self.fmt_args, ' ') .. '?'
+    end
+    forecast(3, 40)
+    reply(select_region(40), 2)
+    expect(not label.hidden and label.fmt_id == key, 'Hardécourt and its forecast before the order')
+    expect(table.concat(label.fmt_args, '/') == 'Jun/1916', 'no accented argument to the narrow formatter')
+    for _, bad in ipairs({
+        key,
+        'Hardecourt · Jun 1916?',
+        'Hardécourt · Jun 1916',
+        'Hardécourt · Jul 1916?',
+    }) do
+        line = bad
+        forecast(3, 40)
+        expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'keep June instead of ' .. bad)
+    end
+    line, width = 'Hardécourt · Jun 1916?', 180
+    forecast(3, 40)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'full name does not fit')
+    width = 120
+    forecast(2, 40)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'no Hardécourt on a different approach')
+    label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
+end
+
 -- P266a: all three labels kept just the date. These are *synthetic* text
 -- extents, not an inference that an actual reply arrived or fitted.
 local function test_district_names(kids, forecast, select_region, reply, label, h)
@@ -522,6 +562,7 @@ local function test_metz_header(h, info, select_region, reply, label)
     expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'only the date fits in a narrow gap')
     expect(h.has_trace('field=unmeasured'), 'unsupported measurements differ from a rejected template')
     test_district_names(kids, forecast, select_region, reply, label, h)
+    test_peronne(kids, forecast, select_region, reply, label)
 end
 
 local function test_selected_field()
@@ -576,6 +617,14 @@ local function test_selected_field()
     expect(label.hidden, 'no duplicate region or unqualified name')
     reply(select_region(32), 4)
     expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'Grémilly uses localised label')
+    function label.Get_Text()
+        return 'Grémilly'
+    end
+    reply(select_region(40), 2)
+    expect(label.hidden, 'a rejected site-only write cannot leave Grémilly on Péronne')
+    reply(select_region(32), 3)
+    expect(label.hidden, 'a rejected plain write cannot leave Grémilly on Ornes')
+    label.Get_Text = nil
     info.kids.Stars_Tooltip_Quad:Set_Hidden(true)
     reply(select_region(32), 3)
     expect(label.hidden, 'hidden star strip also hides the place')

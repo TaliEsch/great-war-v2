@@ -469,37 +469,56 @@ local function forecast_site(state, row)
         return nil, 'strength'
     end
     local name = Depth.preview(Atlas, row.region_id, depth, row.max_stars)
-    if name and not name:find('[^ -~]') then
+    if name then
         return name, 'candidate'
     end
     return nil, 'atlas'
 end
 
+-- All compact captions use one of these two orders. Require the complete
+-- tentative date, not just two tokens left from a previous selection.
+local function matches_date(text, month, year)
+    return text == month .. ' ' .. year .. '?' or text == year .. '年' .. month .. '？'
+end
+
+local function format_field(state, name, month, year)
+    local label = state.label
+    if name:find('[^ -~]') then
+        -- The text table owns the accents. Only the date crosses the narrow
+        -- argument boundary; never reveal an unresolved ID or the old site.
+        local key = string.format('TEXT_V2_STAR_FIELD_%d_%d', state.selected_region, state.field_depth)
+        if label:Set_Formatted_Text(key, month, year) == false then
+            return 'formatter'
+        end
+    elseif label:Set_Formatted_Text(StarRecovery.TEXT_FIELD, month, year, name) == false then
+        return 'formatter'
+    end
+    if type(label.Get_Text) == 'function' then
+        local text, prefix = label:Get_Text(), name .. ' · '
+        if
+            type(text) ~= 'string'
+            or text:sub(1, #prefix) ~= prefix
+            or not matches_date(text:sub(#prefix + 1), month, year)
+        then
+            return 'readback'
+        end
+    end
+    return 'combined'
+end
+
 local function combined_text(state, month, year, name)
     local label, room = state.label, state.last_rect.screen_width * 1280
     local ref
-    -- Keep the conservative fallback for an ample slot without native measurements.
-    if (#name + 15) * 8 > room then
+    -- Require an actual measurement and readback for translated place names.
+    if name:find('[^ -~]') or (#name + 15) * 8 > room then
         ref = reference_width(label, month, year)
         if not ref then
             return 'unmeasured'
         end
     end
-    if label:Set_Formatted_Text(StarRecovery.TEXT_FIELD, month, year, name) == false then
-        return 'formatter'
-    end
-    if type(label.Get_Text) == 'function' then
-        local text = label:Get_Text()
-        if
-            not (
-                type(text) == 'string'
-                and text:find(name, 1, true)
-                and text:find(month, 1, true)
-                and text:find(year, 1, true)
-            )
-        then
-            return 'readback'
-        end
+    local result = format_field(state, name, month, year)
+    if result ~= 'combined' then
+        return result
     end
     if ref then
         local width = label:Get_Text_Width()
@@ -519,6 +538,9 @@ local function date_only(label, key, month, year)
     end
     -- A silent second rejection could otherwise reveal the previous destination.
     local text = label:Get_Text()
+    if key == StarRecovery.TEXT_COMPACT then
+        return matches_date(text, month, year)
+    end
     if type(text) ~= 'string' or text:find(' · ', 1, true) then
         return false
     end
@@ -634,6 +656,9 @@ local function show_field(state)
                 return false
             end
         elseif state.label:Set_Formatted_Text('TEXT_V2_MODS_RAW', name) == false then
+            return false
+        end
+        if type(state.label.Get_Text) == 'function' and state.label:Get_Text() ~= name then
             return false
         end
         return state.label:Set_Hidden(false) ~= false
