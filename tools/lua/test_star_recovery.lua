@@ -45,7 +45,10 @@ local function test_opening_estimate()
         expect(not may(nil).show, 'do not guess an opening without the instance')
         expect(may('CAMPAIGN_STRATEGIC_ALLIES_00').month == 6, 'an older campaign reaches May normally')
         expect(StarRecovery.compute_next_star(row, 1916, 5, 19, allies).month == 6, 'require opening round')
-        expect(StarRecovery.compute_next_star(row, 1916, 6, 19, allies).month == 7, 'quiet June still says July')
+        expect(
+            StarRecovery.compute_next_star(row, 1916, 6, 19, allies).month == 7,
+            'quiet June still says July'
+        )
         row.attacked = true
         expect(may(allies).month == 7, 'another attack does not double the opening delay')
         row.attacked = false
