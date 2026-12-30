@@ -245,7 +245,7 @@ local function make_v2_engine(cfg, kv, state)
             return true
         end,
         KV_Get = function(k)
-            if cfg.kv_err and k == 'df.in' then
+            if (cfg.kv_err or state.kv_err) and k == 'df.in' then
                 return nil, 'ERR_KV_LOCKED'
             end
             return kv.get(k)
@@ -272,15 +272,27 @@ local function make_v2_engine(cfg, kv, state)
     }
 end
 
+local function configure_pg_and_campaign(env, cfg)
+    if cfg.pg_nil then
+        env.PG = nil
+    elseif cfg.pg_value ~= nil then
+        env.PG = cfg.pg_value
+    else
+        env.PG = { IsLoad = cfg.is_load == true }
+    end
+    if not cfg.missing_campaign_fn then
+        env.Get_Is_Campaign = function()
+            return cfg.campaign ~= false
+        end
+    end
+end
+
 local function make_tactical_env(cfg, kv, state)
     local p1 = { id = 1, faction = 'Faction1' }
     local p2 = { id = 2, faction = 'Faction2' }
     local env = make_base_sandbox()
-    env.PG = { IsLoad = cfg.is_load == true }
+    configure_pg_and_campaign(env, cfg)
     env.MapData = { SideAInfo = { PlayerRef = p1 }, SideBInfo = { PlayerRef = p2 } }
-    env.Get_Is_Campaign = function()
-        return cfg.campaign ~= false
-    end
     env.Get_Is_Human_Attacker = function()
         return cfg.attacking ~= false
     end
@@ -340,21 +352,62 @@ local function make_hg_stub(kv, state)
     end
 end
 
+local function make_survey_drain_helper(env, rules_with_heavy, kv)
+    return function()
+        local r_env = rules_with_heavy(env.V2Engine)
+        local survey = env.require('V2.Survey')
+        local host = {
+            link = env.V2Engine,
+            field = function()
+                return {
+                    fresh = true,
+                    campaign = true,
+                    confirmed = true,
+                    instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+                    region = 40,
+                    depth = 2,
+                    year = 1916,
+                    previous = 0,
+                    age = 20,
+                    attacker = 'Faction1_Strategic',
+                    defender = 'Faction2_Strategic',
+                }
+            end,
+            trim = function() end,
+            census = function()
+                return {
+                    instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+                    region = 40,
+                    depth = 2,
+                    age = 20,
+                    previous = 0,
+                    count = 0,
+                    rows = {},
+                }
+            end,
+        }
+        survey.open(r_env, host)
+        check(kv.data['df.in'] == nil, 'Survey.open consumed and deleted df.in')
+    end
+end
+
 local function build_tactical_harness(opts)
     local cfg = type(opts) == 'table' and opts or {}
     local kv = cfg.kv or make_kv_store(32)
     if cfg.ticket ~= false then
-        kv.data['df.in'] = cfg.ticket or 'T40_2_LIVE'
+        kv.data['df.in'] = cfg.ticket or 'DF_2_3'
     end
     local state = {
         logs = {},
         kv = kv,
+        kv_err = false,
         spells = {},
         timers = {},
         timer_starts = 0,
         timer_stops = 0,
         cache_cb = nil,
         cache_order = {},
+        sc_ctrl = nil,
     }
     local env = make_tactical_env(cfg, kv, state)
     local heavy = env.require('MapScripts.V2_TESTHeavyReturn')
@@ -367,7 +420,14 @@ local function build_tactical_harness(opts)
         return r_env
     end
     local bind = env.require('MapScripts.V2_FirstField')
-    local attach_arg = cfg.omit_attach and nil or heavy.attach
+    local attach_arg = nil
+    if not cfg.omit_attach then
+        attach_arg = function(spec)
+            local ctrl = heavy.attach(spec)
+            state.sc_ctrl = ctrl
+            return ctrl
+        end
+    end
     bind(function() end, rules_with_heavy, nil, nil, make_hg_stub(kv, state), attach_arg)
 
     function state.phase(name)
@@ -378,6 +438,7 @@ local function build_tactical_harness(opts)
         check(active and active.cb, 'missing timer callback')
         active.cb()
     end
+    state.drain_survey = make_survey_drain_helper(env, rules_with_heavy, kv)
     state.env = env
     state.heavy = heavy
     state.rules_with_heavy = rules_with_heavy
@@ -446,7 +507,7 @@ local function run_sample_ticks(s)
     s.fire_tick()
 end
 
-local function verify_strategic_roundtrip(s, kv, orig_set)
+local function verify_strategic_roundtrip(s, kv, orig_set, prior_ticket, next_ticket)
     local strat_env = s.rules_with_heavy(s.env.V2Engine)
     local strat_link = {
         Log = s.env.V2Engine.Log,
@@ -463,7 +524,7 @@ local function verify_strategic_roundtrip(s, kv, orig_set)
     local book_before = strat_env.ground.open(strat_env, nil).save()
     local saved_v3 = {
         version = 3,
-        ticket = 'T40_2_LIVE',
+        ticket = prior_ticket,
         book = book_before,
         held_ground = { version = 1 },
     }
@@ -471,8 +532,8 @@ local function verify_strategic_roundtrip(s, kv, orig_set)
         strat_env,
         strat_link,
         saved_v3,
-        'T40_2_LIVE',
-        'T40_2_NEXT',
+        prior_ticket,
+        next_ticket,
         { region = 40, depth = 2 },
         'return'
     )
@@ -483,23 +544,29 @@ local function verify_strategic_roundtrip(s, kv, orig_set)
     check(stored ~= nil and stored.frame == 'standard' and next(stored.cells) ~= nil, '40:2 saved')
 
     -- Separate next-arm capacity proof: df.sc.b1 published cleanly while preserving >= 8 spare KV slots.
-    local buckets = strat_env.scars_rt.standing_publish(strat_env, strat_link, 'T40_2_NEXT', scars_book)
+    local buckets = strat_env.scars_rt.standing_publish(strat_env, strat_link, next_ticket, scars_book)
     check(buckets == 1 and type(kv.data['df.sc.b1']) == 'string', 'next arm publishes df.sc.b1')
     check((32 - kv.count()) >= 8, 'preserves >= 8 spare KV slots')
 end
 
-local function test_40_2_full_campaign_roundtrip()
+local function test_40_2_peek_consume_prebattle_roundtrip()
+    -- Real V2_FirstField.lua:402 -> Survey.lua:89 sequence: sc.peek() retains DF_2_3 BEFORE
+    -- Survey.open consumes (deletes) df.in, then PRE_BATTLE opens 40:2 using the drained ticket.
     local kv = make_kv_store(32)
-    local s = build_tactical_harness({ kv = kv, ticket = 'T40_2_LIVE' })
+    local s = build_tactical_harness({ kv = kv, ticket = 'DF_2_3' })
+    check(s.sc_ctrl.peek() == 'DF_2_3', 'early sc.peek() captures canonical DF_2_3')
+    s.drain_survey()
+    check(kv.data['df.in'] == nil, 'df.in drained before PRE_BATTLE')
+
     s.phase('PRE_BATTLE')
     s.env.SetObjectiveText('obj')
     check(
         has_log(
             s.logs,
             'HEAVY_RETURN open region=40 depth=2 instance=V2_PERONNE_D1_HARDECOURT_1916'
-                .. ' frame=standard route_frame=standard early=nil ticket=T40_2_LIVE'
+                .. ' frame=standard route_frame=standard early=nil ticket=DF_2_3'
         ),
-        'G1 open receipt with explicit route_frame and frame=standard'
+        'G1 open receipt after natural Survey drain with explicit route_frame and frame=standard'
     )
     check(s.timer_starts == 0, 'timer stays stopped during PRE_BATTLE')
 
@@ -537,7 +604,7 @@ local function test_40_2_full_campaign_roundtrip()
         has_log(s.logs, 'failed=0 truncated=0 airburst=1 filtered_ground=3 env_seen=3'),
         'G3 filter/env counts'
     )
-    check(has_log(s.logs, 'dips_seen=1 ') and has_log(s.logs, 'end_written=1 ticket=T40_2_LIVE'), 'dips & write')
+    check(has_log(s.logs, 'dips_seen=1 ') and has_log(s.logs, 'end_written=1 ticket=DF_2_3'), 'dips & write')
 
     -- Two-gen vs single-gen honest dip verification (automatically strict once fd580de8 lands).
     local scars_rt = s.env.require('V2.V2_Scars')
@@ -553,11 +620,14 @@ local function test_40_2_full_campaign_roundtrip()
             'single-gen honest non-collapse'
         )
     end
-    verify_strategic_roundtrip(s, kv, orig_set)
+    verify_strategic_roundtrip(s, kv, orig_set, 'DF_2_3', 'DF_2_4')
 end
 
-local function assert_silent_noop(label, opts)
+local function assert_silent_noop(label, opts, before_prebattle)
     local s = build_tactical_harness(opts)
+    if type(before_prebattle) == 'function' then
+        before_prebattle(s)
+    end
     s.phase('PRE_BATTLE')
     s.env.SetObjectiveText('obj')
     s.phase('BATTLE')
@@ -573,22 +643,43 @@ local function assert_silent_noop(label, opts)
 end
 
 local function test_silent_noop_matrix()
-    -- 40:1 Peronne D0 Approach MUST be excluded even with valid df.in ticket and frame=standard.
+    -- 40:1 Peronne D0 Approach MUST be excluded even with canonical DF_2_5 ticket and frame=standard.
     assert_silent_noop('exclude_40_1_approach', {
         region = 40,
         instance = 'V2_PERONNE_D0_APPROACH_1916',
-        ticket = 'T40_1_VALID',
+        ticket = 'DF_2_5',
     })
     -- Other valid mapped custom field (Verdun 19:2) MUST be excluded.
     assert_silent_noop('exclude_19_2_verdun', {
         region = 19,
         instance = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916',
-        ticket = 'T19_2_VALID',
+        ticket = 'DF_2_6',
     })
     assert_silent_noop('missing_ticket', { ticket = false })
-    assert_silent_noop('kv_read_error', { kv_err = true })
+    assert_silent_noop('drained_without_prior_peek', { ticket = 'DF_2_7' }, function(s)
+        s.drain_survey()
+    end)
+    assert_silent_noop('noncanonical_ticket', { ticket = 'T40_2_LIVE' }, function(s)
+        check(s.sc_ctrl.peek() == nil, 'noncanonical ticket refused at peek')
+        s.kv.data['df.in'] = nil
+    end)
+    assert_silent_noop('zero_vm_ticket', { ticket = 'DF_0_1' })
+    assert_silent_noop('zero_serial_ticket', { ticket = 'DF_2_0' })
+    assert_silent_noop('over_max_round_ticket', { ticket = 'DF_2_10001' })
     assert_silent_noop('malformed_ticket', { ticket = 'bad ticket!' })
+    assert_silent_noop('changed_ticket_after_peek', { ticket = 'DF_2_8' }, function(s)
+        check(s.sc_ctrl.peek() == 'DF_2_8', 'first peek valid')
+        s.kv.data['df.in'] = 'DF_2_9'
+    end)
+    assert_silent_noop('kv_read_error', { kv_err = true })
+    assert_silent_noop('unreadable_after_valid_peek', { ticket = 'DF_2_10' }, function(s)
+        check(s.sc_ctrl.peek() == 'DF_2_10', 'first peek valid before fault')
+        s.kv_err = true
+    end)
     assert_silent_noop('reload_guard', { is_load = true })
+    assert_silent_noop('uncertain_load_pg_nil', { pg_nil = true })
+    assert_silent_noop('uncertain_load_nonbool', { pg_value = { IsLoad = 'maybe' } })
+    assert_silent_noop('missing_get_is_campaign', { missing_campaign_fn = true })
     assert_silent_noop('skirmish_guard', { campaign = false })
     assert_silent_noop('missing_route_frame', {
         mutate_depth = function(d)
@@ -601,22 +692,56 @@ local function test_silent_noop_matrix()
         end,
     })
     assert_silent_noop('unconfirmed_locate', { break_locate = 'error' })
+
+    -- Direct attach() check: missing or non-boolean is_load function MUST fail closed.
+    local s = build_tactical_harness({ omit_attach = true, ticket = 'DF_2_11' })
+    local r_env = s.rules_with_heavy(s.env.V2Engine)
+    for _, bad_load in ipairs({ false, function()
+        return nil
+    end }) do
+        local ctrl = s.heavy.attach({
+            bridge = function()
+                return s.env.V2Engine, s.env.PGGame
+            end,
+            env = function()
+                return r_env
+            end,
+            locate = function()
+                return function()
+                    return {
+                        ordinary = true,
+                        region = 40,
+                        depth = 2,
+                        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+                        frame = 'standard',
+                    }
+                end
+            end,
+            is_load = bad_load or nil,
+        })
+        check(ctrl.peek() == nil, 'uncertain is_load refused at peek')
+        ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
+        ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+        check(ctrl.stats().opened == false, 'uncertain is_load never opens')
+    end
 end
 
 local function test_timer_failures_and_scan_faults()
-    local a = build_tactical_harness({ create_nil = true })
+    local a = build_tactical_harness({ create_nil = true, ticket = 'DF_2_20' })
+    check(a.sc_ctrl.peek() == 'DF_2_20', 'peek before drain')
+    a.drain_survey()
     a.phase('PRE_BATTLE')
     a.phase('BATTLE')
     check(a.timer_starts == 0 and has_log(a.logs, 'HEAVY_RETURN timer fail reason=create'), 'create_nil')
     a.cache_cb()
     check(has_log(a.logs, 'HEAVY_RETURN close region=40 depth=2 scans=0 recorded=0'), 'clean close create_nil')
 
-    local b = build_tactical_harness({ start_error = true })
+    local b = build_tactical_harness({ start_error = true, ticket = 'DF_2_21' })
     b.phase('PRE_BATTLE')
     b.phase('BATTLE')
     check(b.timer_stops == 1 and has_log(b.logs, 'HEAVY_RETURN timer fail reason=start'), 'start_error stops')
 
-    local c = build_tactical_harness({})
+    local c = build_tactical_harness({ ticket = 'DF_2_22' })
     c.phase('PRE_BATTLE')
     c.phase('BATTLE')
     -- Tick 1: NaN X -> failed_reads=1; Tick 2: >128 raw spells -> truncated_ticks=1.
@@ -635,7 +760,7 @@ local function test_timer_failures_and_scan_faults()
 end
 
 test_install_contract()
-test_40_2_full_campaign_roundtrip()
+test_40_2_peek_consume_prebattle_roundtrip()
 test_silent_noop_matrix()
 test_timer_failures_and_scan_faults()
 print('test_heavy_return: PASS')
