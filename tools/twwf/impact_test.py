@@ -1,6 +1,5 @@
 """Private server-side sample of skirmish spell centres. No visual or campaign effects."""
 
-import os
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -63,9 +62,7 @@ def validate(root: Path, src: Path | None) -> None:
 
 
 def build() -> tuple[Path, str]:
-    """Seal the one dated field from a clean revision. Never install."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    """Private finish.build entry: cwd, assertions and umask checked by the dispatcher."""
     rev = pkg.revision(GUIDE)
     src = pkg.WORK / "game/ModTools/src"
     check_stock(src)
