@@ -44,3 +44,43 @@ The same kit reached battle. The gun stood alone. Picture 46 showed 32% health; 
 - The timer started on River and Fields. In `step4-420.log` (lines 5–37), 22 of 25 samples reported unreadable positions. At tick 14 the only observed object was an opening bombardment effect, absent by tick 15. Ten more gaps stopped the timer before the first live battle picture. The old log gives neither the offending type nor the failed axis. It does not establish that this effect caused the gaps.
 - The progress guard stopped the run after Great Loss, before the player could turn the kit off. Both games drained. Withdrawal restored the stock files and settings, but left the one saved selection in place.
 - For the next trial, defend the gun and HQ. The revised observer keeps reading past coordinate failures. An offline replay of the gap sequence, with **synthetic** missing values, reached later complete samples. This says nothing yet about what the engine returns or how many shells a one-second sample can see. Do not turn a missing position into evidence that a shell landed or an object vanished.
+
+## P265e · 30 December · deployment only
+
+The manager showed only the impact kit loaded. Picture 17 showed the deployment screen on River and Fields. The player selected Troop Deployment but the progress guard expired before the next picture. No infantry or gun was placed and the battle never began. The repaired observer has not yet faced the gaps from P265d.
+
+Both copies closed and returned to stock. Withdrawal reported one retained selection. Settings differed from the opening settings and were left in place. Use the manager to check what actually loads next time. Keep the same player, kit and defended position plan under a fresh order.
+
+## P265f · 30 December · the defended gun fired
+
+Four British infantry companies cost 20 Supply. Two occupied the command trench and two held the left approach. The player put the heavy battery behind them, off the direct line to the headquarters. Picture 26 shows five units deployed and 6,470 Supply. The gun survived long enough to fire.
+
+The player selected the battery from the bottom card. Picture 32 showed **Precision Barrage** at a cost of eight. In 33 the white aiming circle was on open ground beyond the infantry. In 34 Supply had fallen to 6,462, the action had dimmed and all five guns were still present at 76% health. A cluster of shell holes replaced the aiming circle. The change between 16:09 and 14:27 on the battle clock gives a firing window, not an exact firing time. The cursor position is not a shell coordinate.
+
+By picture 35, at 13:09, Precision Barrage was available again. Supply and the battery’s strength were unchanged. This was one burst, not a comparison between targets.
+
+**Independent assessment: the timer ran, but no shell positions survived.** Gemini matched all 742 samples to the battle. Only samples 9–14 were complete. In the other 736, object 744 (`ENVIRONMENTSPELLOBJECT`) had neither X nor Y. Partial observations ended at sample 118, after 210 opening bombardment rows and 302 reconnaissance rows. That was over five minutes before the gun fired.
+
+Between pictures 33 and 34, the raw count rose from four to as many as thirteen objects at samples 440–459. The log gives no names or positions for them. Those changes cannot tell us which objects were targets, which were explosions or how long a shell effect lasted. The campaign scanner already ignores this environment type before asking for a position. Correct the private measurement first.
+
+The player surrendered. Picture 39 reported no heavy guns lost. In the manager, picture 45 showed the test switched off pending restart. Pictures 48 and 49 showed the intro and the menu again. The 90-minute allowance and three minutes for exit expired before the player could check the list again. The guard closed the game at 14:04:29 UTC. No processes remained. This was not a normal exit to desktop, and the last menu picture cannot establish which mods were loaded.
+
+Guarded removal succeeded on the first attempt. Both copies returned to stock. The settings matched the start of P265f, not the start of P265e. The manager had cleared the enabled count to zero. The old four bytes remained in the selection list, but with a zero count they do not show an enabled mod.
+
+## P265g · 30 December · no start
+
+The revised observer keeps spatial history for later shots by ignoring the non-spatial environment object. It never ran in P265g. The launch request arrived before the first progress entry existed. The guard refused it. No battle, no samples. The installer removed the test while both games were closed. The next attempt uses the same sealed build with a fresh order.
+
+## P265h · 30 December · a defended battery
+
+The player placed a Heavy Field Artillery battery between the rear barns for 90 Supply. Two infantry companies guarded headquarters and two held the left trench. The player began with 6,470 Supply and all five guns (32–44).
+
+The Precision Barrage tooltip quoted eight Supply. At 18:12 on the battle clock the player aimed at bare ground clear of friendly units (49–50). Picture 51 shows the burst, the cooldown and 6,462 Supply remaining. At 16:37 the craters were still visible and the battery still had five guns (52). The player surrendered. The report showed no heavy guns lost (58). The pictures do not identify individual impact coordinates, prove how long each explosion lasted or show that a mark survived a return visit.
+
+The player switched the test off, restarted and checked that all nine entries read Not Loaded (71). The game reached the desktop. The supervisor could not finish its process check while the other copy was running. Reaching the desktop is not a successful guarded drain.
+
+The supervisor wrote STOP after the desktop exit. Its process check failed twice while checking the other copy. After that copy closed, the independent check showed no programs left on either copy. That later check does not change the original failure.
+
+**Gemini confirmed 32 distinct ground explosions from the Precision Barrage.** One aim object appeared at sample 280. The first explosion followed one second later. All 32 shell objects appeared in samples 281–299, none before or afterwards. Their centres lay 5.19 to 652.78 world units from the aim point (median 203.62). The aim point, radar blips and reconnaissance were not explosions. The scanner recognises the Heavy shell type at weight four. This test says nothing about Light Suppression.
+
+All 427 sample numbers were present, with no reported failures, truncation or drops. At samples 285, 288, 291, 294 and 297 the search missed two, one, one, two and two shell objects respectively. All eight returned one sample later with the same IDs and positions. That gave 40 first sightings for 32 explosions. Count each object once. Those dips cannot establish when a shell disappeared. The last interval, across the surrender question, lasted 89 seconds. No persistent marks were switched on.
