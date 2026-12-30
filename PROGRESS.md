@@ -8,9 +8,9 @@
 
 ## Active slots
 
-**New work first.** On Copy 1, compare the July front with the player’s June expectations. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Use the recorded barrage to test shell counting offline. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** On Copy 1, prepare for the first new field or a campaign barrage that can leave marks on a return visit. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Use the recorded barrage to test shell counting offline. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
-**Next campaign decision · P274a, planned 30 December.** Would a fourth star make waiting at Metz or Stenay a mistake? Compare the July lines and garrisons with the player’s June choice. This checks a new forecast, not a tenth verified mechanic.
+**[The July opening · P274a](docs/tests/before-spending.md#the-july-opening--p274a-30-december).** The player found a fourth star at both Stenay and Metz. Both July estimates disappeared. Four defences elsewhere cost 400 Supply while the player waited. This tests the forecast, not a tenth mechanic.
 
 **Latest observations · Gemini confirmed movement and shell positions, not persistent damage.** At [Hardécourt](docs/tests/before-spending.md#out-onto-the-road--p273b-30-december) one company reached the road while the other held the trench. Péronne stayed German. On [River and Fields](docs/tests/impact-sample.md#p265h--30-december--a-defended-battery), the player spent eight Supply on a Precision Barrage and brought all five guns through the fight. The server saw 32 distinct ground explosions.
 
@@ -25,7 +25,7 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. The editor stopped before saving Laubac at Charleroi. The campaign still has 68 custom fields and six dated stock fields.
+**New ground · 30 December.** The roads and starting trenches line up across both depths at Pontoise and at Formerie. The approach to Feuquières is open ground, not a village fight. These are four layouts, not four saves. Laubac at Charleroi reached the editor but has no verified save. The campaign still has 68 custom fields and six dated stock fields.
 
 **[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Save the nine earlier fields as drawn, starting at Charleroi. Pontoise has two generated layouts but no saved field yet.
 

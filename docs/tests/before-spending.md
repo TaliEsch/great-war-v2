@@ -119,7 +119,7 @@ The player loaded P270b’s May checkpoint on `8b2d0d7c` (15, override off). Wit
 
 All four panels showed **three filled stars and one hollow**. The June selections reversed the order. Neither date slipped a month. Stenay remained the choice, although the difference fell from three corps to one. Neither composition was known. The player did not advance to July, so the fourth star remains untested.
 
-The front was not quiet everywhere. Rethel and Vouziers attacked Châtillon-sur-Marne. The first defeat cost a star (34); the second left it at one of three (40). The two results cost 154 Gold and 200 Supply. After income and the return of the Amiens carts, 5,600 Gold and 2,000 Supply had become 6,346 and 1,850. No voluntary order or purchase explains that loss of Supply.
+The front was not quiet everywhere. Rethel and Vouziers attacked Châtillon-sur-Marne. The first defeat cost a star (34). The second report showed no further loss (40). The operator counted three slots, but the town has only two. The two results cost 154 Gold and 200 Supply. After income and the return of the Amiens carts, 5,600 Gold and 2,000 Supply had become 6,346 and 1,850. No voluntary order or purchase explains that loss of Supply.
 
 **Gemini passed both comparisons independently.** The runner matched the old archive and engine. The server identified a manual load, cleared transient state and loaded all 31 modules. The legacy checker still rejected the two loader formats (C1 and C2). The raw records matched the server and client hooks. There were no Lua errors. The runner saw all thirteen opening observations, restored the profile and verified stock files on exit. The registered May checkpoint was unchanged.
 
@@ -144,3 +144,24 @@ By then B and headquarters were both red. The rout ended the battle before the p
 The player reached a usable campaign map but did not finish the exit. The runner stopped the game at the time limit after the three-minute exit allowance (status 4). It confirmed client drain and restoration. All 13 extension checks were present and the engine log contained no Lua error lines. This was not a normal exit.
 
 **Gemini confirmed the advance, settlement and return.** No contact was visible through picture 52. The German captures registered in order: B at battle second 166, headquarters at 275 and A at 536. The field closed without a fallback. The May checkpoint remained byte for byte unchanged. The older checker rejected the two loader formats and the unclean exit. Neither the pictures nor the logs establish who fired on the advancing company later.
+
+## The July opening · P274a, 30 December
+
+**Waiting cost the chance to attack two damaged districts.** From the same Allied May checkpoint, the player let the enemy act twice. In May, six German corps at Stenay looked a better prospect than nine at Metz. By June the difference had narrowed. The player preferred to send three ready corps from Verdun with 600 of 900 local Supply against five at Metz, rather than one from Sainte-Menehould with 400 of 540 against four at Stenay (60, 62). These are two approaches, not an exhaustive list of possible orders. The enemy formations were unknown.
+
+| German district | May selection | June selection | July selection |
+| --- | --- | --- | --- |
+| Stenay | 24 · 3/4, 6 corps | 58 · 3/4, 4 corps | 82 · 4/4, 4 corps |
+| Metz | 22 · 3/4, 9 corps | 56 · 3/4, 5 corps | 84 · 4/4, 5 corps |
+
+The May and June labels were **Chassogne · Jul 1916?** and **Vionville · Jul 1916?**. In July the player selected Stenay first, then Metz, after dismissing the new turn notice. Both fourth stars looked solid. Neither the old name nor the estimate remained. Morale had already returned from −15 to +0 in June. It did not predict which month the fourth star would fill.
+
+**Holding fire did not preserve Supply.** In May, Rethel and Vouziers attacked Châtillon-sur-Marne. In June they attacked it again in the opposite order (43, 46, 73, 76). Those four automatic defences cost 304 Gold and 400 Supply. The Amiens carts returned 50 Supply. Two monthly incomes added 1,800 Gold and four research points.
+
+| After reports | Gold | National Supply | Research | National Will, Allied / Central |
+| --- | ---: | ---: | ---: | ---: |
+| May load (20) | 5,600 | 2,000 | 2 | 580 / 580 |
+| June (70) | 6,350 | 1,850 | 4 | 553 / 570 |
+| July (88) | 7,096 | 1,650 | 6 | 511 / 552 |
+
+Spies cost five Allied will and the Arab Revolt restored five in June. The July map showed 521 / 562 before the Somme bulletin and 511 / 552 afterwards. No voluntary attack, new save or August advance. The selections do not establish a tactical destination after recovery.
