@@ -554,13 +554,12 @@ void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t wi
         st.host.graphics_bridge->dxr_tier11.store(dxr11 ? 1U : 0U, std::memory_order_release);
     }
     const std::uint32_t embedded_cnt = count_embedded_ps();
-    const std::uint32_t mv_cs_embedded = kEmbeddedMotionVectorsCs.size >= 32U ? 1U : 0U;
     std::array<char, 256> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
-                           "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u mv_cs=%u af_stock=%u "
+                           "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u af_stock=%u "
                            "log_only=%lu cycle_ms=%lu",
-                           dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt, mv_cs_embedded,
+                           dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt,
                            st.sampler_af.stock_captured() ? 1U : 0U, st.spec.log_only, st.spec.trial_cycle_ms));
 }
 

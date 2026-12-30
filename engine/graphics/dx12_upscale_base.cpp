@@ -11,16 +11,18 @@ constexpr std::uint32_t kMinRenderDim = 64U;
 constexpr std::uint32_t kMaxRenderDim = 16384U;
 constexpr std::uint32_t kBaseJitterPhases = 8U;
 constexpr std::uint32_t kMaxJitterPhases = 128U;
-constexpr float kMinMatrixDet = 1e-12F;
+constexpr double kMinMatrixDetD = 1e-12;
 constexpr float kOrthoWThreshold = 0.01F;
 constexpr float kMinProjScale = 1e-4F;
 constexpr float kMinPerspZToW = 0.5F;
 constexpr float kNativeAaMipBias = -0.50F;
 constexpr float kMinMipLodBias = -3.0F;
 // GlyphX world units (terrain cell = 40 units): >400 units in 1 frame indicates minimap jump/cut.
-constexpr float kJumpCutDistSq = 400.0F * 400.0F;
-constexpr float kJumpCutMinFwdDot = 0.90F;
+constexpr double kJumpCutDistSqD = 400.0 * 400.0;
+constexpr double kJumpCutMinFwdDotSqD = 0.90 * 0.90;
 constexpr float kDefaultParticleThresh = 0.08F;
+
+using Mat4D = std::array<double, 16U>;
 
 struct JumpCheck {
     Vec3 prev_eye{};
@@ -33,16 +35,114 @@ bool finite_f32(float x) {
     return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
 }
 
+bool finite_f64(double x) {
+    return (std::bit_cast<std::uint64_t>(x) & 0x7FF0000000000000ULL) != 0x7FF0000000000000ULL;
+}
+
 float abs_f32(float x) {
     return std::bit_cast<float>(std::bit_cast<std::uint32_t>(x) & 0x7FFFFFFFU);
+}
+
+double abs_f64(double x) {
+    return std::bit_cast<double>(std::bit_cast<std::uint64_t>(x) & 0x7FFFFFFFFFFFFFFFULL);
 }
 
 bool all_finite(const Mat4& m) {
     return std::ranges::all_of(m, finite_f32);
 }
 
+bool all_finite_d(const Mat4D& m) {
+    return std::ranges::all_of(m, finite_f64);
+}
+
 bool all_finite_vec3(const Vec3& v) {
     return finite_f32(v[0]) && finite_f32(v[1]) && finite_f32(v[2]);
+}
+
+Mat4D mat4_to_d(const Mat4& m) {
+    Mat4D out{};
+    for (std::size_t i = 0U; i < 16U; ++i) {
+        out[i] = static_cast<double>(m[i]);
+    }
+    return out;
+}
+
+Mat4 mat4_from_d(const Mat4D& m) {
+    Mat4 out{};
+    for (std::size_t i = 0U; i < 16U; ++i) {
+        out[i] = static_cast<float>(m[i]);
+    }
+    return out;
+}
+
+// Applies T(+eye) * vp in double so camera-relative points (p - eye) project identically to world points p.
+Mat4D shift_vp_by_eye(const Vec3& eye, const Mat4D& vp) {
+    Mat4D out = vp;
+    const auto ex = static_cast<double>(eye[0]);
+    const auto ey = static_cast<double>(eye[1]);
+    const auto ez = static_cast<double>(eye[2]);
+    for (std::size_t col = 0U; col < 4U; ++col) {
+        out[12U + col] = (ex * vp[0U + col]) + (ey * vp[4U + col]) + (ez * vp[8U + col]) + vp[12U + col];
+    }
+    return out;
+}
+
+Mat4D mat4_mul_d(const Mat4& lhs, const Mat4& rhs) {
+    Mat4D out{};
+    for (std::size_t row = 0U; row < 4U; ++row) {
+        for (std::size_t col = 0U; col < 4U; ++col) {
+            out[(row * 4U) + col] = (static_cast<double>(lhs[(row * 4U) + 0U]) * static_cast<double>(rhs[0U + col])) +
+                                    (static_cast<double>(lhs[(row * 4U) + 1U]) * static_cast<double>(rhs[4U + col])) +
+                                    (static_cast<double>(lhs[(row * 4U) + 2U]) * static_cast<double>(rhs[8U + col])) +
+                                    (static_cast<double>(lhs[(row * 4U) + 3U]) * static_cast<double>(rhs[12U + col]));
+        }
+    }
+    return out;
+}
+
+bool mat4_invert_d(const Mat4D& m, Mat4& out) {
+    if (!all_finite_d(m)) {
+        return false;
+    }
+    const double s0 = (m[0] * m[5]) - (m[4] * m[1]);
+    const double s1 = (m[0] * m[6]) - (m[4] * m[2]);
+    const double s2 = (m[0] * m[7]) - (m[4] * m[3]);
+    const double s3 = (m[1] * m[6]) - (m[5] * m[2]);
+    const double s4 = (m[1] * m[7]) - (m[5] * m[3]);
+    const double s5 = (m[2] * m[7]) - (m[6] * m[3]);
+
+    const double c5 = (m[10] * m[15]) - (m[14] * m[11]);
+    const double c4 = (m[9] * m[15]) - (m[13] * m[11]);
+    const double c3 = (m[9] * m[14]) - (m[13] * m[10]);
+    const double c2 = (m[8] * m[15]) - (m[12] * m[11]);
+    const double c1 = (m[8] * m[14]) - (m[12] * m[10]);
+    const double c0 = (m[8] * m[13]) - (m[12] * m[9]);
+
+    const double det = (s0 * c5) - (s1 * c4) + (s2 * c3) + (s3 * c2) - (s4 * c1) + (s5 * c0);
+    if (!finite_f64(det) || abs_f64(det) <= kMinMatrixDetD) {
+        return false;
+    }
+    const double inv_det = 1.0 / det;
+    out[0] = static_cast<float>(((m[5] * c5) - (m[6] * c4) + (m[7] * c3)) * inv_det);
+    out[1] = static_cast<float>(((-m[1] * c5) + (m[2] * c4) - (m[3] * c3)) * inv_det);
+    out[2] = static_cast<float>(((m[13] * s5) - (m[14] * s4) + (m[15] * s3)) * inv_det);
+    out[3] = static_cast<float>(((-m[9] * s5) + (m[10] * s4) - (m[11] * s3)) * inv_det);
+
+    out[4] = static_cast<float>(((-m[4] * c5) + (m[6] * c2) - (m[7] * c1)) * inv_det);
+    out[5] = static_cast<float>(((m[0] * c5) - (m[2] * c2) + (m[3] * c1)) * inv_det);
+    out[6] = static_cast<float>(((-m[12] * s5) + (m[14] * s2) - (m[15] * s1)) * inv_det);
+    out[7] = static_cast<float>(((m[8] * s5) - (m[10] * s2) + (m[11] * s1)) * inv_det);
+
+    out[8] = static_cast<float>(((m[4] * c4) - (m[5] * c2) + (m[7] * c0)) * inv_det);
+    out[9] = static_cast<float>(((-m[0] * c4) + (m[1] * c2) - (m[3] * c0)) * inv_det);
+    out[10] = static_cast<float>(((m[12] * s4) - (m[13] * s2) + (m[15] * s0)) * inv_det);
+    out[11] = static_cast<float>(((-m[8] * s4) + (m[9] * s2) - (m[11] * s0)) * inv_det);
+
+    out[12] = static_cast<float>(((-m[4] * c3) + (m[5] * c1) - (m[6] * c0)) * inv_det);
+    out[13] = static_cast<float>(((m[0] * c3) - (m[1] * c1) + (m[2] * c0)) * inv_det);
+    out[14] = static_cast<float>(((-m[12] * s3) + (m[13] * s1) - (m[14] * s0)) * inv_det);
+    out[15] = static_cast<float>(((m[8] * s3) - (m[9] * s1) + (m[10] * s0)) * inv_det);
+    return all_finite(out);
 }
 
 // -nostdlib log2(x) for positive finite float32 using IEEE-754 exponent + atanh series (<1e-6 error).
@@ -87,20 +187,34 @@ std::uint32_t scale_dim_even(std::uint32_t dim, UpscaleMode mode) {
 }
 
 bool camera_jumped(const JumpCheck& jc) {
-    const float dx = jc.curr_eye[0] - jc.prev_eye[0];
-    const float dy = jc.curr_eye[1] - jc.prev_eye[1];
-    const float dz = jc.curr_eye[2] - jc.prev_eye[2];
-    const float dist_sq = (dx * dx) + (dy * dy) + (dz * dz);
-    if (!finite_f32(dist_sq) || dist_sq > kJumpCutDistSq) {
+    const double dx = static_cast<double>(jc.curr_eye[0]) - static_cast<double>(jc.prev_eye[0]);
+    const double dy = static_cast<double>(jc.curr_eye[1]) - static_cast<double>(jc.prev_eye[1]);
+    const double dz = static_cast<double>(jc.curr_eye[2]) - static_cast<double>(jc.prev_eye[2]);
+    const double dist_sq = (dx * dx) + (dy * dy) + (dz * dz);
+    if (!finite_f64(dist_sq) || dist_sq > kJumpCutDistSqD) {
         return true;
     }
-    const float dot_fwd =
-        (jc.prev_fwd[0] * jc.curr_fwd[0]) + (jc.prev_fwd[1] * jc.curr_fwd[1]) + (jc.prev_fwd[2] * jc.curr_fwd[2]);
-    return !finite_f32(dot_fwd) || dot_fwd < kJumpCutMinFwdDot;
+    const double prev_len2 = (static_cast<double>(jc.prev_fwd[0]) * static_cast<double>(jc.prev_fwd[0])) +
+                             (static_cast<double>(jc.prev_fwd[1]) * static_cast<double>(jc.prev_fwd[1])) +
+                             (static_cast<double>(jc.prev_fwd[2]) * static_cast<double>(jc.prev_fwd[2]));
+    const double curr_len2 = (static_cast<double>(jc.curr_fwd[0]) * static_cast<double>(jc.curr_fwd[0])) +
+                             (static_cast<double>(jc.curr_fwd[1]) * static_cast<double>(jc.curr_fwd[1])) +
+                             (static_cast<double>(jc.curr_fwd[2]) * static_cast<double>(jc.curr_fwd[2]));
+    if (!finite_f64(prev_len2) || !finite_f64(curr_len2) || prev_len2 <= 0.0 || curr_len2 <= 0.0) {
+        return true;
+    }
+    const double dot_fwd = (static_cast<double>(jc.prev_fwd[0]) * static_cast<double>(jc.curr_fwd[0])) +
+                           (static_cast<double>(jc.prev_fwd[1]) * static_cast<double>(jc.curr_fwd[1])) +
+                           (static_cast<double>(jc.prev_fwd[2]) * static_cast<double>(jc.curr_fwd[2]));
+    if (!finite_f64(dot_fwd) || dot_fwd <= 0.0) {
+        return true;
+    }
+    return (dot_fwd * dot_fwd) < (kJumpCutMinFwdDotSqD * prev_len2 * curr_len2);
 }
 
 bool valid_camera_input(const CameraFrameInput& in) {
     const bool dims_ok = in.display_w >= kMinRenderDim && in.display_h >= kMinRenderDim &&
+                         in.display_w <= kMaxRenderDim && in.display_h <= kMaxRenderDim &&
                          in.render_w <= in.display_w && in.render_h <= in.display_h;
     const bool planes_ok = finite_f32(in.near_z) && finite_f32(in.far_z) && in.near_z > 0.0F && in.far_z > in.near_z;
     return dims_ok && planes_ok && all_finite(in.view) && all_finite_vec3(in.eye_pos) &&
@@ -178,6 +292,9 @@ std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t d
     }
     const float ratio = static_cast<float>(display_w) / static_cast<float>(render_w);
     const float raw = static_cast<float>(kBaseJitterPhases) * ratio * ratio;
+    if (!finite_f32(raw) || raw >= static_cast<float>(kMaxJitterPhases)) {
+        return kMaxJitterPhases;
+    }
     const auto floored = static_cast<std::uint32_t>(raw);
     const std::uint32_t ceiled = (raw > static_cast<float>(floored)) ? (floored + 1U) : floored;
     return std::clamp(ceiled, kBaseJitterPhases, kMaxJitterPhases);
@@ -238,59 +355,14 @@ bool is_main_scene_perspective_projection(const Mat4& proj, std::uint32_t render
 }
 
 Mat4 mat4_mul(const Mat4& lhs, const Mat4& rhs) {
-    Mat4 out{};
-    for (std::size_t row = 0U; row < 4U; ++row) {
-        for (std::size_t col = 0U; col < 4U; ++col) {
-            out[(row * 4U) + col] = (lhs[(row * 4U) + 0U] * rhs[0U + col]) + (lhs[(row * 4U) + 1U] * rhs[4U + col]) +
-                                    (lhs[(row * 4U) + 2U] * rhs[8U + col]) + (lhs[(row * 4U) + 3U] * rhs[12U + col]);
-        }
-    }
-    return out;
+    return mat4_from_d(mat4_mul_d(lhs, rhs));
 }
 
 bool mat4_invert(const Mat4& m, Mat4& out) {
     if (!all_finite(m)) {
         return false;
     }
-    const float s0 = (m[0] * m[5]) - (m[4] * m[1]);
-    const float s1 = (m[0] * m[6]) - (m[4] * m[2]);
-    const float s2 = (m[0] * m[7]) - (m[4] * m[3]);
-    const float s3 = (m[1] * m[6]) - (m[5] * m[2]);
-    const float s4 = (m[1] * m[7]) - (m[5] * m[3]);
-    const float s5 = (m[2] * m[7]) - (m[6] * m[3]);
-
-    const float c5 = (m[10] * m[15]) - (m[14] * m[11]);
-    const float c4 = (m[9] * m[15]) - (m[13] * m[11]);
-    const float c3 = (m[9] * m[14]) - (m[13] * m[10]);
-    const float c2 = (m[8] * m[15]) - (m[12] * m[11]);
-    const float c1 = (m[8] * m[14]) - (m[12] * m[10]);
-    const float c0 = (m[8] * m[13]) - (m[12] * m[9]);
-
-    const float det = (s0 * c5) - (s1 * c4) + (s2 * c3) + (s3 * c2) - (s4 * c1) + (s5 * c0);
-    if (!finite_f32(det) || abs_f32(det) <= kMinMatrixDet) {
-        return false;
-    }
-    const float inv_det = 1.0F / det;
-    out[0] = ((m[5] * c5) - (m[6] * c4) + (m[7] * c3)) * inv_det;
-    out[1] = ((-m[1] * c5) + (m[2] * c4) - (m[3] * c3)) * inv_det;
-    out[2] = ((m[13] * s5) - (m[14] * s4) + (m[15] * s3)) * inv_det;
-    out[3] = ((-m[9] * s5) + (m[10] * s4) - (m[11] * s3)) * inv_det;
-
-    out[4] = ((-m[4] * c5) + (m[6] * c2) - (m[7] * c1)) * inv_det;
-    out[5] = ((m[0] * c5) - (m[2] * c2) + (m[3] * c1)) * inv_det;
-    out[6] = ((-m[12] * s5) + (m[14] * s2) - (m[15] * s1)) * inv_det;
-    out[7] = ((m[8] * s5) - (m[10] * s2) + (m[11] * s1)) * inv_det;
-
-    out[8] = ((m[4] * c4) - (m[5] * c2) + (m[7] * c0)) * inv_det;
-    out[9] = ((-m[0] * c4) + (m[1] * c2) - (m[3] * c0)) * inv_det;
-    out[10] = ((m[12] * s4) - (m[13] * s2) + (m[15] * s0)) * inv_det;
-    out[11] = ((-m[8] * s4) + (m[9] * s2) - (m[11] * s0)) * inv_det;
-
-    out[12] = ((-m[4] * c3) + (m[5] * c1) - (m[6] * c0)) * inv_det;
-    out[13] = ((m[0] * c3) - (m[1] * c1) + (m[2] * c0)) * inv_det;
-    out[14] = ((-m[12] * s3) + (m[13] * s1) - (m[14] * s0)) * inv_det;
-    out[15] = ((m[8] * s3) - (m[9] * s1) + (m[10] * s0)) * inv_det;
-    return all_finite(out);
+    return mat4_invert_d(mat4_to_d(m), out);
 }
 
 float compute_mip_lod_bias(UpscaleMode mode, std::uint32_t render_w, std::uint32_t display_w) {
@@ -316,9 +388,10 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         ++camera_reject_count_;
         return false;
     }
-    const Mat4 curr_vp = mat4_mul(in.view, in.proj);
-    Mat4 inv_curr_vp{};
-    if (!mat4_invert(curr_vp, inv_curr_vp)) {
+    const Mat4D curr_vp_d = mat4_mul_d(in.view, in.proj);
+    const Mat4D curr_rel_d = shift_vp_by_eye(in.eye_pos, curr_vp_d);
+    Mat4 inv_curr_rel{};
+    if (!mat4_invert_d(curr_rel_d, inv_curr_rel)) {
         ++camera_reject_count_;
         return false;
     }
@@ -328,6 +401,11 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         state_changed ||
         camera_jumped(
             {.prev_eye = prev_eye_, .curr_eye = in.eye_pos, .prev_fwd = prev_fwd_, .curr_fwd = in.forward_dir});
+    const Mat4 prev_rel = mat4_from_d(reset ? curr_rel_d : shift_vp_by_eye(in.eye_pos, prev_view_proj_d_));
+    if (!all_finite(prev_rel)) {
+        ++camera_reject_count_;
+        return false;
+    }
     if (reset) {
         frame_index_ = 0U;
         ++reset_count_;
@@ -339,12 +417,11 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
         .x = jitter_px.x / static_cast<float>(in.render_w),
         .y = jitter_px.y / static_cast<float>(in.render_h),
     };
-    const Mat4& prev_vp = reset ? curr_vp : prev_view_proj_;
     fill_frame_state(
         {
             .in = &in,
-            .inv_curr_vp = &inv_curr_vp,
-            .prev_vp = &prev_vp,
+            .inv_curr_vp = &inv_curr_rel,
+            .prev_vp = &prev_rel,
             .jitter_px = jitter_px,
             .curr_jitter_uv = curr_jitter_uv,
             .prev_jitter_uv = reset ? curr_jitter_uv : prev_jitter_uv_,
@@ -359,7 +436,7 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
     display_w_ = in.display_w;
     display_h_ = in.display_h;
     mode_ = in.mode;
-    prev_view_proj_ = curr_vp;
+    prev_view_proj_d_ = curr_vp_d;
     prev_eye_ = in.eye_pos;
     prev_fwd_ = in.forward_dir;
     prev_jitter_uv_ = curr_jitter_uv;
