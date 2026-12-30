@@ -2350,31 +2350,38 @@ local function make_id_range(first_id, last_id)
     return ids
 end
 
+-- Synthetic timing fixture modeling P265h's 5 observed single-tick dips
+-- (t=285/288/291/294/297, +2/+1/+1/+2/+2 = 8 re-entries across 32 odd oids 3495..3557,
+-- strictly within t=281..299 with zero ground objects at t>=300) using synthetic coordinates.
 local function build_p265h_shells()
     local schedule = {
-        { 3, 281 },
-        { 3, 284 },
-        { 4, 287 },
-        { 4, 289 },
-        { 4, 291 },
-        { 3, 293 },
-        { 2, 296 },
-        { 5, 298 },
-        { 4, 299 },
+        { 5, 281, 283, false },
+        { 2, 284, 286, 285 },
+        { 4, 287, 289, false },
+        { 1, 287, 289, 288 },
+        { 4, 290, 292, false },
+        { 1, 290, 292, 291 },
+        { 2, 291, 293, false },
+        { 1, 293, 295, false },
+        { 2, 293, 295, 294 },
+        { 3, 295, 296, false },
+        { 2, 296, 298, 297 },
+        { 5, 298, 299, false },
     }
     local shells = {}
     local idx = 0
     for g = 1, #schedule do
-        local count, t0 = schedule[g][1], schedule[g][2]
+        local count, t0, t1, dip = schedule[g][1], schedule[g][2], schedule[g][3], schedule[g][4]
         for _ = 1, count do
             idx = idx + 1
             shells[idx] = {
                 idx = idx,
                 id = 3493 + idx * 2,
-                x = -1162.23 + ((idx * 73) % 640) - 320,
-                y = -8753.53 + ((idx * 137) % 640) - 320,
+                x = -1000 + ((idx * 73) % 640) - 320,
+                y = -8000 + ((idx * 137) % 640) - 320,
                 t0 = t0,
-                t1 = t0 + 2,
+                t1 = t1,
+                dip = dip,
             }
         end
     end
@@ -2386,8 +2393,8 @@ local function p265h_tick_objects(tick, shells)
     local reticle = {
         id = 3494,
         kind = 'ARTILLERY_AREA_BARRAGE_TARGET_LOCATION_SPELL_OBJECT',
-        x = -1162.23,
-        y = -8753.53,
+        x = -1000,
+        y = -8000,
     }
     local recon = {
         id = 900,
@@ -2401,18 +2408,15 @@ local function p265h_tick_objects(tick, shells)
     if tick == 285 then
         return { env_obj }
     end
-    if tick == 294 then
-        return { env_obj, reticle, recon }
-    end
     local objs = { env_obj, recon }
-    if tick <= 299 then
+    if tick <= 299 and tick ~= 294 then
         objs[#objs + 1] = reticle
     end
     for i = 1, #shells do
         local s = shells[i]
-        if s.t0 <= tick and tick <= s.t1 then
+        if s.t0 <= tick and tick <= s.t1 and tick ~= s.dip then
             objs[#objs + 1] = make_ground_shell(s.id, s.x, s.y)
-            if s.idx <= 20 then
+            if s.idx <= 20 and tick ~= 294 then
                 objs[#objs + 1] = {
                     id = 4000 + s.idx,
                     kind = 'ARTILLERY_EXPLOSION_RADAR_BLIP_OBJECT',
@@ -2457,17 +2461,17 @@ local function test_spell_scanner_p265h_dips_and_ignored_objects()
         raw_one_gen = raw_one_gen + delta
         local got = scars_rt.scan_impacts(game, tracker, drv)
         if tick == 280 or tick >= 300 then
-            check(got == 0, 'aim-only and aftermath ticks record zero ground impacts')
+            check(got == 0 and next(one_gen_live) == nil, 'no ground objects on aim-only or t>=300')
         end
     end
-    check(raw_one_gen == 40, 'naive single-generation scan reproduces P265h 40 raw firsts')
-    check(tracker.recorded == 32 and drv.stats().impacts == 32, 'two-gen dedupes P265h 40->32')
+    check(raw_one_gen == 40, 'naive single-generation scan reproduces 40 raw firsts across 5 dips')
+    check(tracker.recorded == 32 and drv.stats().impacts == 32, 'two-gen dedupes 40->32')
     check(
         tracker.failed_reads == 0 and tracker.truncated_ticks == 0 and tracker.airburst_ignored == 0,
         'positionless ENVIRONMENTSPELLOBJECT, reticle, radar, and recon stay ignored cleanly'
     )
-    check(drv.on_close() == true, 'P265h driver closes cleanly')
-    check(count_grid_cells(drv.snapshot()) > 0, '32 Heavy centres accumulate ScarGrid cells')
+    check(drv.on_close() == true, 'P265h synthetic fixture driver closes cleanly')
+    check(count_grid_cells(drv.snapshot()) > 0, '32 synthetic Heavy centres accumulate ScarGrid cells')
 end
 
 local function test_spell_scanner_two_gen_same_id_and_failures()
