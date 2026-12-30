@@ -26,10 +26,15 @@ struct JitterOffset {
     float y = 0.0F;
 };
 
+// Row-major 4x4 matrix stored for row-vector multiplication (v * M, matching ww1_motion_vectors_cs.hlsl).
+// Stock PerDrawCB matrices read by ww1_xegtao_ps.hlsl / ww1_shadow_mask_ps.hlsl use column-vector (M * v)
+// layout, so Drop 3B callers feeding PerDrawCB matrices here must transpose them explicitly.
 using Mat4 = std::array<float, 16U>;
 using Vec3 = std::array<float, 3U>;
 
 // 16-byte aligned constant buffer matching engine/graphics/shaders/ww1_motion_vectors_cs.hlsl (b0).
+// UpscaleCameraTracker populates inv_view_proj_curr and view_proj_prev in camera-relative space (p - curr_eye)
+// so float32 GPU reprojection stays sub-millipixel accurate at +-15000 GlyphX battlefield coordinates.
 struct alignas(16) MotionVectorConstants {
     Mat4 inv_view_proj_curr{};
     Mat4 view_proj_prev{};
@@ -40,6 +45,7 @@ struct alignas(16) MotionVectorConstants {
 
 static_assert(sizeof(MotionVectorConstants) == 176U, "MotionVectorConstants must match HLSL MotionVectorCB");
 
+// Unjittered scene camera input; view and proj must use row-major / row-vector (v * M) convention.
 struct CameraFrameInput {
     Mat4 view{};
     Mat4 proj{};
@@ -106,7 +112,7 @@ class UpscaleCameraTracker {
     std::uint32_t display_w_ = 0U;
     std::uint32_t display_h_ = 0U;
     UpscaleMode mode_ = UpscaleMode::kOff;
-    Mat4 prev_view_proj_{};
+    std::array<double, 16U> prev_view_proj_d_{};
     Vec3 prev_eye_{};
     Vec3 prev_fwd_{};
     JitterOffset prev_jitter_uv_{};
