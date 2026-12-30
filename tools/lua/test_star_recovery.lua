@@ -670,14 +670,13 @@ local function test_selected_field()
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'Metz at three stars')
     local opening = { region_id = 20, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
     local may = StarRecovery.encode_snapshot(18, 1916, 5, { opening })
+    local instance
     function api.Get_Instance_Name()
-        error('unavailable')
+        return assert(instance, 'unavailable')
     end
     h.net_handlers[1](StarRecovery.MSG_SYNC, may)
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'no speculative June date')
-    function api.Get_Instance_Name()
-        return 'CAMPAIGN_STRATEGIC_ALLIES_01'
-    end
+    instance = 'CAMPAIGN_STRATEGIC_ALLIES_01'
     h.net_handlers[1](StarRecovery.MSG_SYNC, may)
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Jul', 'P269b May panel estimates July')
     h.net_handlers[1](StarRecovery.MSG_CLEAR, StarRecovery.encode_clear(18))
