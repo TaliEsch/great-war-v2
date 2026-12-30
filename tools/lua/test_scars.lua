@@ -432,6 +432,25 @@ local function test_exposed_shoulder()
     end
 end
 
+local function test_fringe_follows_front()
+    for _, frame in ipairs({ 'wide', 'standard', 'compact' }) do
+        local g = assert(scars.new_grid(40, 1, frame, data))
+        for sign = -1, 1, 2 do
+            local shift = sign * g.advance
+            local impacts = { { x = 0, y = shift / 2, weight = 12 } }
+            local fought = scars.record_battle(g, impacts, {}, data)
+            local next_grid = assert(scars.shift_grid(fought, 40, 2, frame, shift, data))
+            local before = scars.plan_placements(fought, data)
+            local after = scars.plan_placements(next_grid, data)
+            for _, layer in ipairs({ 'patches', 'craters' }) do
+                local a, b = assert(before[layer][1]), assert(after[layer][1])
+                check(b.x == a.x and b.y == a.y - shift, 'same mark on the common strip')
+                check(b.angle == a.angle and b.size == a.size, 'advance does not reroll the marks')
+            end
+        end
+    end
+end
+
 local function test_repeated_returns_zeroing_and_duplicate_delivery()
     -- Start from an old nil save, apply closing records across repeated returns, reject mismatched/corrupt,
     -- ignore duplicate delivery IDs, never refuse on battle_count, and let an empty closing record zero stale damage.
@@ -784,6 +803,7 @@ test_external_archive_many_fronts_and_late_return()
 test_picture1_ground_and_woods_default()
 test_interior_light_wear_not_edge()
 test_exposed_shoulder()
+test_fringe_follows_front()
 test_repeated_returns_zeroing_and_duplicate_delivery()
 test_budgets_seasons_forbidden_and_fifo_ring()
 test_400_cell_dispatch_and_cold_store_with_campaign_slots()
