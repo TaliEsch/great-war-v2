@@ -156,6 +156,8 @@
 
 ## Known debt
 
+- **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
+
 - **#1123 · checked setup.** A moving background, different campaign preview or save list can stop a route before a click. Keep the stricter visual check until a live mismatch shows which area changes. On the next route edit, cover both pointer formats and their edge coordinates in the bounds test. Share the rule that assigns P254d references to Copy 2 before adding a second source. Keep the installed and rehearsed helper identical for these first runs.
 - #1115, closed in the #1121 follow-up. The UI test now checks separate traces for overflow, non-string and stale captions. The real Chassogne panel was readable, not a test of the fallback.
 
