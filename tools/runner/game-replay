@@ -24,6 +24,13 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P268a/08_menu_after_modmgr": "73c1c4df7271bf87db51a98e1ad20be4e539b7635821f3e1696bcb05272d1424",
+    "P268a/09_hover_campaign": "32a987fb0d161f395567a0089eb3540b73297071402397334a4984c6424273a8",
+    "P268a/11_campaign_select": "e801135e15fd1ef25313dd1e587777faf8659ef094298d615e188a9dacd39a5e",
+    "P268a/12_hover_continue": "f1f27e0ddc00bd9fd676c99faf0150a43f1874644998fc30bb02d02f151d0620",
+    "P268a/13_continue_panel": "01230bc5d9b97f4f71898696dc8039144a08685209cfe393c82e03b1f37deeb2",
+    "P268a/14_hover_load_diff": "6ec6fd03925ccc1f8e2bcf4eca7e581d6cbaee17a04c707ff982dadb98fb1f9d",
+    "P268a/15_load_list": "f5d10042f36081d543b8a8f84e62af050d5b8fc1f7c4f3d4cd3db7c335526f34",
     "P251d/07_menu_after_cancel": "179e8fd03012f65b5ae956de253f9065ee09c514d06df071903239565db78505",
     "P251d/08_hover_campaign": "0842d6812dfdcd390ba6f5726e185d42a6a6a65b484d1869cf32c12b35ed31f1",
     "P251d/09_campaign_select": "9ba7fd7176622e9a5199ef897b6951cdd054ec90b1a88d4fa4002f0a30496c97",
@@ -328,9 +335,19 @@ RIVER = {
         inspect("P254d/19_player_inf", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
     ),
 }
+# The current campaign can change. Match the menu and its buttons, never a save by row.
+CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
+CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), ((925, 581, 1063, 606), 4), ((961, 657, 1103, 683), 4))
+SAVE_PICKER = (((325, 120, 464, 150), 5), ((168, 554, 193, 577), 3), ((979, 555, 1058, 580), 4))
 ROUTES.update(RIVER)
 ROUTES.update(
     {
+        "manual-list": (
+            *point("P268a/08_menu_after_modmgr", "P268a/09_hover_campaign", 130, 190),
+            *point("P268a/11_campaign_select", "P268a/12_hover_continue", 905, 225, CAMPAIGN_PICKER),
+            *point("P268a/13_continue_panel", "P268a/14_hover_load_diff", 1030, 670, CURRENT_CAMPAIGN),
+            inspect("P268a/15_load_list", SAVE_PICKER),
+        ),
         "may-allied": (
             *point("P251d/07_menu_after_cancel", "P251d/08_hover_campaign", 130, 190),
             *point("P251d/09_campaign_select", "P251d/10_hover_allied", 380, 225),

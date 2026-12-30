@@ -135,6 +135,19 @@ class Replay(unittest.TestCase):
             self.inputs(), [call("game-click", *args, str(x), str(y)) for x, y in points for args in [("--hover",), ()]]
         )
 
+    def test_manual_list_never_selects_or_loads_a_save(self):
+        self.assertEqual(self.replay("P99b", "manual-list"), 0)
+        points = [(130, 190), (905, 225), (1030, 670)]
+        expected = [call("game-click", *args, str(x), str(y)) for x, y in points for args in [("--hover",), ()]]
+        self.assertEqual(self.inputs(), expected)
+        self.assertTrue((self.run_dir / "auto-manual-list-7.png").is_file())
+
+    def test_manual_list_stops_on_changed_campaign_panel_before_load_different(self):
+        self.image.paste("black", (955, 145, 1107, 172))
+        self.assertEqual(self.replay("P99b", "manual-list"), 1)
+        self.assertEqual(len(self.inputs()), 4)
+        self.assertEqual(self.inputs()[-1], call("game-click", "905", "225"))
+
     def test_shift_then_match_sends_once(self):
         def shifted(tool, *args):
             if tool == "game-shot":
