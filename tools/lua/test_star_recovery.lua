@@ -28,7 +28,39 @@ local function test_calendar_math()
     expect(bad_y == nil, 'reject out-of-range year')
 end
 
+local function test_opening_estimate()
+    local allies = 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    local central = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+    local row = { cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
+    local function may(instance)
+        return StarRecovery.compute_next_star(row, 1916, 5, 18, instance)
+    end
+    for _, id in ipairs({ 19, 20, 23, 33, 40, 56 }) do
+        row.region_id = id
+        row.max_stars = id == 56 and 3 or 4
+        row.cur_stars = row.max_stars - 1
+        local date = may(allies)
+        expect(date.month == 7 and date.text_id == StarRecovery.TEXT_EARLIEST_QUIET, 'opening siege ' .. id)
+        expect(not row.attacked and may(central).month == 7, 'same opening on both sides, no flag write')
+        expect(not may(nil).show, 'do not guess an opening without the instance')
+        expect(may('CAMPAIGN_STRATEGIC_ALLIES_00').month == 6, 'an older campaign reaches May normally')
+        expect(StarRecovery.compute_next_star(row, 1916, 5, 19, allies).month == 6, 'require opening round')
+        expect(StarRecovery.compute_next_star(row, 1916, 6, 19, allies).month == 7, 'quiet June still says July')
+        row.attacked = true
+        expect(may(allies).month == 7, 'another attack does not double the opening delay')
+        row.attacked = false
+        row.surrounded = true
+        expect(not may(allies).show, 'no surrounded forecast even at the opening')
+        row.surrounded = false
+    end
+    row.region_id, row.cur_stars, row.max_stars = 20, 2, 4
+    expect(may(allies).month == 6, 'changed strength is not the starting reading')
+    row.region_id, row.cur_stars = 16, 3
+    expect(may(allies).month == 6, 'fatigue without starting damage is not a delay')
+end
+
 local function test_compute_rules()
+    test_opening_estimate()
     -- Full stars -> hidden.
     local full = StarRecovery.compute_next_star(
         { region_id = 1, cur_stars = 5, max_stars = 5, attacked = false, surrounded = false },
@@ -633,6 +665,19 @@ local function test_selected_field()
     expect(state.label.hidden, 'an earlier answer cannot label Metz')
     reply(metz, 2)
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'Metz at three stars')
+    local opening = { region_id = 20, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false }
+    local may = StarRecovery.encode_snapshot(18, 1916, 5, { opening })
+    function api.Get_Instance_Name()
+        error('unavailable')
+    end
+    h.net_handlers[1](StarRecovery.MSG_SYNC, may)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'no speculative June date')
+    function api.Get_Instance_Name()
+        return 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    end
+    h.net_handlers[1](StarRecovery.MSG_SYNC, may)
+    expect(not state.label.hidden and state.label.fmt_args[1] == 'Jul', 'P269b May panel estimates July')
+    h.net_handlers[1](StarRecovery.MSG_CLEAR, StarRecovery.encode_clear(18))
     local first = select_region(32)
     expect(first:match('^18:32:%d+$') and state.label.hidden, 'no invented full-strength field')
     select_region(19)

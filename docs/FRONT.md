@@ -16,7 +16,7 @@ At **Metz**, both armies now fight on the same approach at four stars. With thre
 
 **When can a lost star return?** Select the region. For example, in May a quiet region can regain a star in June. If it came under attack this turn, July is the earliest possible return. Another attack can delay it again. The date stays hidden if the region is at full strength, surrounded or missing current information. Read **Chassogne · Jun 1916?** as the battlefield you face now and an estimate for the next star. After the new turn notice, select the town again before committing troops. The forecast does not change the rules.
 
-**Check the stars before choosing your attack.** At the start of May 1916, Soissons, Stenay and Péronne already have three stars out of four. You can fight at Pargny, Chassogne or Hardécourt without winning a battle first. Château-Thierry still has four stars. To reach Monthiers, the Germans need to take a star there, not at Rethel.
+**Check the stars before choosing your attack.** At the start of May 1916, Soissons, Stenay and Péronne already have three stars out of four. You can fight at Pargny, Chassogne or Hardécourt without winning a battle first. You need not rush in May just to beat a June recovery. The opening counts as fighting in these districts. The first star back is due in July at the earliest. Château-Thierry still has four stars. To reach Monthiers, the Germans need to take a star there, not at Rethel.
 
 At four stars all four towns use an original battlefield. The approach is fixed even if you attack from a different town. Repeated fighting can change how the ground looks without losing your line. At three, two and one stars, look for these places:
 

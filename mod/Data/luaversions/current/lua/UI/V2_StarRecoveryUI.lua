@@ -726,16 +726,25 @@ end
 ---@param snap StarRecoverySnapshot
 ---@param row StarRecoveryRegion
 local function show_recovery(state, snap, row)
-    -- Encirclement stops recovery, not a fight for the surveyed ground.
-    -- The field reply alone can predate a lost star: require both readings.
-    if row.surrounded then
+    local instance
+    if snap.round == 18 and snap.year == 1916 and snap.month == 5 then
+        local api = resolve_game_api()
+        if api and type(api.Get_Instance_Name) == 'function' then
+            local ok, name = pcall(api.Get_Instance_Name)
+            if ok then
+                instance = name
+            end
+        end
+    end
+    local info = StarRecovery.compute_next_star(row, snap.year, snap.month, snap.round, instance)
+    -- Cut off or uncertain at the opening: keep the place only if both readings agree.
+    if not info.show then
         if not forecast_site(state, row) or not show_field(state) then
             hide_label(state)
         end
         return
     end
-    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
-    if not (info.show and info.text_id and info.month and info.year) then
+    if not (info.text_id and info.month and info.year) then
         hide_label(state)
         trace_reason(
             state,
