@@ -299,6 +299,18 @@
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
+    "impacts": {
+        "require": "fun(name: 'MapScripts.FAR_20x22_MAP_03'|'V2.V2_Scars'): any",
+        "V2Engine": "{Log?: (fun(level: 'INFO', text: string): boolean?)}?",
+        "GamePhaseStarted_Handler": "fun(data: table, ...: any): ...",
+        "PG": "{IsLoad?: boolean}",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Instance_Name": "fun(): string",
+        "Create_Timer": "fun(): userdata",
+        "Start_Timer": "fun(timer: userdata, repeat_flag: boolean, seconds: number, fn: function)",
+        "Stop_Timer": "fun(timer: userdata)",
+        "PGGame": "{Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Collect_Objects_By_Classification: (fun(set: userdata, kind: 'SpellObject'): boolean?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?)}"
+    },
     "scarslook": {
         "require": "fun(name: 'MapScripts.V2_BELLICOURT_00'): any",
         "V2Engine": "{Log?: (fun(level: 'INFO', text: string): boolean?), On_Before_Cache_Tactical?: (fun(callback: function): boolean?, string?)}?",

@@ -1,5 +1,6 @@
 # Private campaign and tactical TEST · Thionville and Belleau
 ## Interface
+- [Barrage sample](V2_TESTImpacts.lua) reads one server set on each battle tick. [Replay](test_impacts.lua) keeps partial positions out of complete histories and checks gaps, repeated IDs and stock forwarding without a campaign or renderer.
 - [FieldPost](V2_FieldPost.lua) is imported after March on both integrated entry points. Check a matching region, round and selection, then send only the confirmed depth. No owner or unit data.
 - [Options](test_mod_settings.lua) checks both directions of the local colour switch, paging and stale controls without a gameplay message. [Storage](test_dll_mods.lua) checks that warning and diagnostic writes preserve the choice. Neither checks rendered light or a restart.
 - [Frost](test_ground_frost.lua) checks the painted campaign entry, one winter grant to the terrain owner and refusal cases. With stock sources, [Handover](handover.lua) calls the actual weather routine on the opening and later fields in winter and spring rain. No simulation of movement. `ground.lua STOCK_LUA/ EXTRACTED_LUA/ verdun return` checks actual stock Start and AI imports on both pilot leaves. `finish.lua ROOT STOCK_LUA/ rain` calls `rain.lua` with `(code, run)` to replay the shipped [buyer](../../docs/tests/rain.md) with synthetic offers.

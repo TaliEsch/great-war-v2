@@ -397,6 +397,70 @@ local function header_panel(h, info)
     return kids
 end
 
+-- P266a: all three labels kept just the date. These are *synthetic* text
+-- extents, not an inference that an actual reply arrived or fitted.
+local function test_district_names(kids, forecast, select_region, reply, label, h)
+    kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
+    local scale = 1 / 1280
+    local measured, stale_field, stale_date = 111, false, false
+    local measured_visible, invalid_text = false, false
+    function label:Get_Text_Width()
+        measured_visible = measured_visible or not self.hidden
+        return (self.fmt_id == StarRecovery.TEXT_FIELD and measured or 50) * scale
+    end
+    function label:Set_Word_Wrap(enabled)
+        self.wrap = enabled
+    end
+    function label:Get_Text()
+        if invalid_text and self.fmt_id == StarRecovery.TEXT_FIELD then
+            return 42
+        end
+        if stale_date or (stale_field and self.fmt_id == StarRecovery.TEXT_FIELD) then
+            return 'Vionville · Jun 1916?'
+        end
+        if self.fmt_id == StarRecovery.TEXT_COMPACT then
+            return table.concat(self.fmt_args, ' ') .. '?'
+        end
+        return (self.fmt_args[3] or '') .. ' · Jun 1916?'
+    end
+    local function district(region, name)
+        forecast(3, region)
+        local pending = select_region(region)
+        expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'show the date while waiting')
+        reply(pending, 2)
+        expect(label.fmt_id == StarRecovery.TEXT_FIELD and label.fmt_args[3] == name, name .. ' fits with June')
+        expect(not label.hidden and label.wrap == false, 'keep the whole forecast on a single line')
+    end
+    district(20, 'Vionville')
+    scale, measured = 1, 145
+    district(19, 'Bois des Caures')
+    measured = 117
+    district(33, 'Chassogne')
+    for _, width in ipairs({ 0, 158, 50 }) do
+        measured = width
+        forecast(3, 33)
+        expect(
+            not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT,
+            'unusable measurement or overflow keeps June alone'
+        )
+    end
+    measured, invalid_text = 120, true
+    forecast(3, 33)
+    expect(not label.hidden and h.has_trace('field=readback'), 'non-string field text keeps the date')
+    invalid_text, stale_field = false, true
+    forecast(3, 33)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT,
+        'silent failure cannot retain the last destination'
+    )
+    expect(not measured_visible, 'measure the date and place before revealing the label')
+    expect(h.has_trace('field=width') and h.has_trace('field=readback'), 'separate overflow and stale text')
+    stale_date = true
+    forecast(3, 33)
+    expect(label.hidden, 'silently rejected date fallback cannot show a stale place')
+    label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
+end
+
 -- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
 local function test_metz_header(h, info, select_region, reply, label)
     local kids = header_panel(h, info)
@@ -404,8 +468,9 @@ local function test_metz_header(h, info, select_region, reply, label)
     kids.Stars_Group.world_rect = box(420, 596, 68, 22)
     kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
     kids.InfopanelMorale_Group.world_rect = box(706, 592, 85, 31)
-    local function forecast(stars)
-        local row = { region_id = 20, cur_stars = stars, max_stars = 4, attacked = false, surrounded = false }
+    local function forecast(stars, region)
+        local row =
+            { region_id = region or 20, cur_stars = stars, max_stars = 4, attacked = false, surrounded = false }
         h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
     end
     forecast(3)
@@ -423,6 +488,10 @@ local function test_metz_header(h, info, select_region, reply, label)
     expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'discard mismatched site on newer strength')
     forecast(3)
     expect(label.fmt_args[3] == 'Vionville', 'agreeing snapshot after field reply')
+    local placed = label.rect
+    kids.InfopanelMorale_Group.world_rect = box(706.1, 592, 85, 31)
+    forecast(3)
+    expect(label.rect == placed, 'ignore subpixel jitter in the screen gap')
     local render = label.Set_Formatted_Text
     function label:Set_Formatted_Text(key, ...)
         if key == StarRecovery.TEXT_FIELD then
@@ -436,9 +505,23 @@ local function test_metz_header(h, info, select_region, reply, label)
         'keep the date if the combined label fails'
     )
     label.Set_Formatted_Text = render
+    forecast(1, 32)
+    reply(select_region(32), 4)
+    expect(
+        not label.hidden
+            and label.fmt_id == StarRecovery.TEXT_COMPACT
+            and table.concat(label.fmt_args, '/') == 'Jun/1916',
+        'Grémilly with matching forecast keeps the date alone'
+    )
+    -- Exercise a fresh diagnostic budget for the narrow-header cases alone.
+    local active = assert(StarUI.get_active_state())
+    active.trace_count, active.trace_seen, h.traces = 0, {}, {}
+    forecast(3)
     kids.InfopanelMorale_Group.world_rect = box(615, 592, 85, 31)
     reply(select_region(20), 2)
-    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'only the date fits in a narrow gap')
+    expect(not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT, 'only the date fits in a narrow gap')
+    expect(h.has_trace('field=unmeasured'), 'unsupported measurements differ from a rejected template')
+    test_district_names(kids, forecast, select_region, reply, label, h)
 end
 
 local function test_selected_field()
