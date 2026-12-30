@@ -1,31 +1,18 @@
-# Lead handoff · 29 Dec 2026 · 04:27 UTC
-- [Ledger](PROGRESS.md): 9/14 mechanics, 0/8 systems. Deep Front and Enemy Commander active. Day 10 stays the played control.
-- [0.31](docs/FRONT.md) local rollback `v2-day12`: 74 fields, 28 regions, 172 selectors. Both boots rehearsed offline. Hold distribution.
-- [Signal](docs/tests/signal.md) showed the defence heading and rifle hits, not a star date or saved works. P244a attack heading and P241b real sector refusal passed. Do not repeat.
-- P249a guns fired, crews unidentified. P243d colour choice and P250a stronger defenders are paper plans with agreed graders and evidence access, not bookings.
-- Both copies STOCK. No active game, editor, prebuild, stage or GO. Wait for fresh lead GO before grants. Read the private board from 10277.
+# Lead handoff · 30 Dec 2026 · 08:17 UTC
 
-## Decisions and safety
-- Lead assigns 12/13/14. Coordinator succeeded Claude: approves exact guard bytes **before PR**, alone swaps after identical rerender on squash and clears kits. Gemini alone handles pins. Only testers play; lead gives one GO.
-- [Tali](OWNER-DECISIONS.md#active-rules) chose Warm default and Neutral daylight optional. Separate graphics project, not the campaign. Keep Options → Mods. DLL MODS stays private after P239c. OTT optional, one mod. Never merge `w/ott-compat`.
-- Keep churned ground and broken woods only. No cover changes. Require actual impact locations. No bodies, wrecks or crosses before separate approval. Intro parked. Never revive #980, its text branch or any game content.
-- Split whole regions evenly. Sample sizes and terrain at the end. No editor beside games until `lead/settled-editor` gets guard review. No editor without booking. Keep 0.22 retired.
+[Ledger](PROGRESS.md): 9/14 mechanics, 0/8 systems. Day 10 remains the played control. Hold distribution. New work first on both copies. No inherited grants, pins, staging, booking or GO.
 
-## Desks on hold · resume only by grant
-- `w/W127` Épinal `97a0244a`, `w/W129` Ypres `ba7622b4`: signed paper and native checks, need tools and PRs. W128 Lunéville merged and removed. `lead/forest-front` needs all nine editor receipts for 0.32.
-- `w/W125` Colmar summit: sixth hold after stop. Saddle12 clears the camera but loses flat ground. Read `vosges/height-choice` before any retry. `w/W124` Yser waits on Colmar and one ford rule. Preserve stopped `w/W72` formats and `w/W83` consolidation.
-- Maps `lead/maps-loches` squashed #1045. W4 nine unsaved, four receipts. Corrected private path, needs strip check and paid starts. Sarrewerden held. Use `../production-24/maps27/NEXT.md` over old counts.
-- Gemini `w/gemini-ai-delay-decrement` `29c0c8cb`: clone fixed, native due. Graphics `w/graphics-fault-af16` `26a456cc` awaits checks. Flags `w/flags-scars-attach` `b0848188`: native complete, tools and PR due, dormant only, no client or engine transport yet.
-- Neon and OTT stopped. Lead inherited their queues except Gemini's bridge. Tester1/2 idle. `lead/crew-closeup` and `lead/manager-step` native only. No swaps. Keep `lead/closed-runs` parked until successors are proven.
+## Custody
 
-## Next · `d=$(realpath ../lead28-private)` · read `$d/NEXT.md` by topic
-1. Confirm explicit handbacks. Fix #1051 `60c122f4` on a fresh branch: validate rendered specs, make CLI mocks faithful, test interruptions, reject invalid visits early. Board 10284 **blocks use even after squash**. New candidate, inert replay and Coordinator preapproval before PR.
-2. After gated squash, rerender identically in clean detached `../lead-field-list`. Coordinator alone swaps. Refresh every digest in `$d/colour`. P243d Tester2: three separate clearances and GOs. Warm → Neutral → Warm. Require 2/1/2 fresh log pairs, latch clearance, 358 unchanged display fields and closed custody each time. No Begin.
-3. #1052 merged `c79ee538`. Submit `lead/closing-works` `0cc78efc` (both gates complete) after shared README review before P250a. Use `$d/aisne` drafts, not the old generator. Tester1 Soldier, Laon → Soissons if legal. New `P250-AISNE` before orders. Check actual health and rifle damage, closing network and June date. No promised multiplier or victory.
-4. Finish the map papers, recheck all 29 signed inputs before worker removal, then private roster and paid starts. Hold `vosges/room29-draft` until signed. No inherited Vimy exceptions. No separate game per field.
-5. Resume commander, scars and graphics checks by grant. Do not activate scars on the strength of save tests or mistake a spawned effect for a hit.
+- Read private assignments, board from 13098 and the lead’s private `NEXT.md`. Maps handed back last. Both games drained and returned to stock. Settings restored. Copy 2 still remembers one selection. No registry edits. Verify Loaded in game.
+- Tester1 refreshed, zero starts. Tester2 one. Prep clears changes and gaps. Reuse matching Gemini results. Gemini alone handles pins. Lead issues one GO per seat. Independent loads, coordinated exits. Never restore over a peer.
+- Read actual board directions before actions and after waits. Checked setup by default. Hand missing steps to the pilot. Correct misses normally. Real emergency: flush STOP immediately, no more pictures or input. Remind at 45 seconds, investigate at 120, automatic stop at 225. New 180-second margin is for normal exit only.
+- SSD scheduler restored. Explicit grants and returns, one job per desk, one Wine job total. No editor beside games. No open PRs before these notes. Below are local heads unless marked merged.
 
-## Stops
-- One scheduled nice19 job per core, explicit return. Below 85°C, stop at 88°C for checks, ≥150 GB disk, ≥6 GB RAM (9 for game). One Wine job. Freeze checks during loads. Keep the ledger headline generated by `tools.twwf.ledger --write`. Never edit a running script. `/tmp` vanished in a power cut.
-- Before sealing: Gemini prebuild exact reviewed sources. Rehearse extraction. P250a needs Coordinator's HG12 helper trio, disposable admission and staged recheck, not resting eight. Never prelist a save. Agree graders before play. No launch from notes.
-- Manual guarded inputs only. P249a continued after missing playback reference: wrong. Any refusal including rc=3, error or unexpected exit: flush STOP before pictures or other actions. No dismissal. CLOSED 0 DRAINED, Gemini withdrawal on grant, STOCK receipt.
+## Next actions
+
+1. **Copy 1 first.** [Chassogne](docs/tests/before-spending.md) showed the name and date, then a manned trench. The registered save predates the attack. #1115 `8a9d849c` merged as `bad9c88f`. P268a ready for pins only. Reuse the verified archive. Finish admission and clearance, then load without override and support a push. Lead `lead/registered-campaign` `10acf098` verified offline, gates and Coordinator review due.
+2. **Copy 2.** [P265d](docs/tests/impact-sample.md) lost the gun. The observer stopped even earlier. Lead `lead/impact-position` `3b93b93a`: recheck the corrected fixture, resolve the evidence-page overlap, run both gates and submit. P265e needs the repaired observer and defended gun. Never mark an aim point as a hit.
+3. **Metz.** Maps `lead/maps-frontage` `73c0846b`, native only. Both villages still empty. Apply [Tali’s footprint rules](PLAN.md), verify access, reopen saved output. No general scenery pass yet.
+4. **Guards.** Coordinator installed reviewed private recovery controls. Lead `lead/exit-margin` still at base: port and prove identical rendering. #1088 merged, not deployed. `lead/setup-routes` `071bc3bc` needs renewed approval and tools.
+5. **Queue.** Graphics `w/graphics-drop3b-upscaler-base` `f049d412` and Gemini `w/gemini-client-scars` `dc5f6418` need separate Wine gates. No providers or scar activation. Flags #1105 merged dormant. W4 sealed, 68/248 saved. W129 tools due. Retain W127 and W129 until all 29 signatures match. Hold W125, W124, W72 and W83.
