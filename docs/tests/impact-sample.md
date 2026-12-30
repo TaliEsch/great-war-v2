@@ -48,3 +48,19 @@ The same kit reached battle. The gun stood alone. Picture 46 showed 32% health; 
 The manager showed only the impact kit loaded. Picture 17 showed the deployment screen on River and Fields. The player selected Troop Deployment but the progress guard expired before the next picture. No infantry or gun was placed and the battle never began. The repaired observer has not yet faced the gaps from P265d.
 
 Both copies closed and returned to stock. Withdrawal reported one retained selection. Settings differed from the opening settings and were left in place. Use the manager to check what actually loads next time. Keep the same player, kit and defended position plan under a fresh order.
+
+## P265f · 30 December · the defended gun fired
+
+Four British infantry companies cost 20 Supply. Two occupied the command trench and two held the left approach. The player put the heavy battery behind them, off the direct line to the headquarters. Picture 26 shows five units deployed and 6,470 Supply. The gun survived long enough to fire.
+
+The player selected the battery from the bottom card. Picture 32 showed **Precision Barrage** at a cost of eight. In 33 the white aiming circle was on open ground beyond the infantry. In 34 Supply had fallen to 6,462, the action had dimmed and all five guns were still present at 76% health. A cluster of shell holes replaced the aiming circle. The change between 16:09 and 14:27 on the battle clock gives a firing window, not an exact firing time. The cursor position is not a shell coordinate.
+
+By picture 35, at 13:09, Precision Barrage was available again. Supply and the battery’s strength were unchanged. This was one burst, not a comparison between targets.
+
+**Independent assessment: the timer ran, but no shell positions survived.** Gemini matched all 742 samples to the battle. Only samples 9–14 were complete. In the other 736, object 744 (`ENVIRONMENTSPELLOBJECT`) had neither X nor Y. Partial observations ended at sample 118, after 210 opening bombardment rows and 302 reconnaissance rows. That was over five minutes before the gun fired.
+
+Between pictures 33 and 34, the raw count rose from four to as many as thirteen objects at samples 440–459. The log gives no names or positions for them. Those changes cannot tell us which objects were targets, which were explosions or how long a shell effect lasted. The campaign scanner already ignores this environment type before asking for a position. Correct the private measurement first.
+
+The player surrendered. Picture 39 reported no heavy guns lost. In the manager, picture 45 showed the test switched off pending restart. Pictures 48 and 49 showed the intro and the menu again. The 90-minute allowance and three minutes for exit expired before the player could check the list again. The guard closed the game at 14:04:29 UTC. No processes remained. This was not a normal exit to desktop, and the last menu picture cannot establish which mods were loaded.
+
+Guarded removal succeeded on the first attempt. Both copies returned to stock. The settings matched the start of P265f, not the start of P265e. The manager had cleared the enabled count to zero. The old four bytes remained in the selection list, but with a zero count they do not show an enabled mod.

@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, check the July estimate at Péronne and changing selections before comparing Metz and Stenay again. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, check the July estimate at Péronne and changing selections before comparing Metz and Stenay again. On Copy 2, measure one defended barrage again with room in the log for the shells. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -33,7 +33,7 @@
 
 **[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
 
-**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. [P265e](docs/tests/impact-sample.md#p265e--30-december--deployment-only) reached deployment but no units were placed. No barrage locations verified.
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. [P265e](docs/tests/impact-sample.md#p265e--30-december--deployment-only) reached deployment but no units were placed. In [P265f](docs/tests/impact-sample.md#p265f--30-december--the-defended-gun-fired) the defended gun fired for eight Supply. The timer ran for 742 samples, but the last position was logged before firing. No shell location proved.
 
 **[A month without attacking · P269a](docs/tests/before-spending.md#waiting-for-the-next-star--p269a-30-december).** Both May names and estimates appeared after loading. A hollow star behind the June notice looked full. [P269b](docs/tests/before-spending.md#metz-after-a-quiet-may--p269b-30-december) showed the real cost of waiting: Metz kept three stars and the estimate slipped from June to July. No June selection at Stenay. The revised opening estimate is July, not a change to recovery. Check both again on the new build.
 
