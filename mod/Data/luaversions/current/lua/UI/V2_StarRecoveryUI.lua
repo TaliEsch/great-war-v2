@@ -185,7 +185,7 @@ local function rects_close(a, b)
         return false
     end
     return a.compact == b.compact
-        and a.screen_width == b.screen_width
+        and math.abs(a.screen_width - b.screen_width) <= RECT_EPS
         and math.abs(a.x - b.x) <= RECT_EPS
         and math.abs(a.y - b.y) <= RECT_EPS
         and math.abs(a.width - b.width) <= RECT_EPS
@@ -432,38 +432,105 @@ local function ensure_label_ready(state)
 end
 
 -- Match the campaign reply to this reading before combining their text.
--- Budget eight pixels per character at 1280 wide, including the translated
--- compact date (up to 12 units) and separator. Never drop the date to fit.
-local function forecast_site(state, row)
-    local depth = state.field_depth
-    if state.field_round ~= live_campaign_round() or depth ~= row.max_stars - row.cur_stars + 1 then
+-- Do not compare the native text advance directly to a world rectangle:
+-- the GUI contract does not specify the units. In P266a the June date
+-- spans ~50px at 1280. Allow 58 for a short ASCII date plus a margin,
+-- comparing both advances on this same clone, without inventing a date.
+local function reference_width(label, month, year)
+    if not month:match('^[a-zA-Z][a-zA-Z][a-zA-Z]$') or label:Set_Word_Wrap(false) == false then
         return nil
     end
-    local name = Depth.preview(Atlas, row.region_id, depth, row.max_stars)
-    if name and not name:find('[^ -~]') and (#name + 15) <= state.last_rect.screen_width * 160 then
-        return name
+    if label:Set_Formatted_Text(StarRecovery.TEXT_COMPACT, month, year) == false then
+        return nil
+    end
+    if label:Get_Text() ~= month .. ' ' .. year .. '?' then
+        return nil
+    end
+    local width = label:Get_Text_Width()
+    if type(width) == 'number' and width > 0 and width < math.huge then
+        return width
     end
     return nil
 end
 
-local function show_forecast(state, info, name)
-    local month = info.month
-    local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
-    local key = state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
-    local function show(format, ...)
-        if state.label:Set_Formatted_Text(format, month_str, tostring(info.year), ...) == false then
-            return false
-        end
-        return state.label:Set_Hidden(false) ~= false
+local function forecast_site(state, row)
+    local depth = state.field_depth
+    if not depth or state.field_round ~= live_campaign_round() then
+        return nil, 'unconfirmed'
     end
+    if depth ~= row.max_stars - row.cur_stars + 1 then
+        return nil, 'strength'
+    end
+    local name = Depth.preview(Atlas, row.region_id, depth, row.max_stars)
+    if name and not name:find('[^ -~]') then
+        return name, 'candidate'
+    end
+    return nil, 'atlas'
+end
+
+local function combined_text(state, month, year, name)
+    local label, room = state.label, state.last_rect.screen_width * 1280
+    local ref
+    -- Keep the conservative fallback for an ample slot without native measurements.
+    if (#name + 15) * 8 > room then
+        ref = reference_width(label, month, year)
+        if not ref then
+            return 'unmeasured'
+        end
+    end
+    if label:Set_Formatted_Text(StarRecovery.TEXT_FIELD, month, year, name) == false then
+        return 'formatter'
+    end
+    if type(label.Get_Text) == 'function' then
+        local text = label:Get_Text()
+        if
+            not (text and text:find(name, 1, true) and text:find(month, 1, true) and text:find(year, 1, true))
+        then
+            return 'readback'
+        end
+    end
+    if ref then
+        local width = label:Get_Text_Width()
+        if not (type(width) == 'number' and width > ref and width / ref * 58 + 2 <= room) then
+            return 'width'
+        end
+    end
+    return 'combined'
+end
+
+local function date_only(label, key, month, year)
+    if label:Set_Formatted_Text(key, month, year) == false then
+        return false
+    end
+    if type(label.Get_Text) ~= 'function' then
+        return true
+    end
+    -- A silent second rejection could otherwise reveal the previous destination.
+    local text = label:Get_Text()
+    if type(text) ~= 'string' or text:find(' · ', 1, true) then
+        return false
+    end
+    return text:find(month, 1, true) ~= nil and text:find(year, 1, true) ~= nil
+end
+
+local function show_forecast(state, info, row)
+    local month = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[info.month] or '')
+    local year = tostring(info.year)
+    local name, reason = forecast_site(state, row)
     if name then
-        local ok, shown = pcall(show, StarRecovery.TEXT_FIELD, name)
-        if ok and shown then
-            return true
+        if state.label:Set_Hidden(true) == false then
+            return false, 'hide'
+        end
+        local ok, result = pcall(combined_text, state, month, year, name)
+        reason = ok and result or 'formatter'
+    end
+    if reason ~= 'combined' then
+        local key = state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
+        if not date_only(state.label, key, month, year) then
+            return false, 'date'
         end
     end
-    local ok, shown = pcall(show, key)
-    return ok and shown
+    return state.label:Set_Hidden(false) ~= false, reason
 end
 
 ---@param state StarRecoveryUIState
@@ -481,7 +548,8 @@ local function apply_display_text(state, info, snap, row)
         trace_reason(state, 'hide', 'missing_set_formatted_text')
         return
     end
-    if not show_forecast(state, info, forecast_site(state, row)) then
+    local ok, shown, reason = pcall(show_forecast, state, info, row)
+    if not ok or not shown then
         hide_label(state)
         trace_reason(state, 'hide', 'set_formatted_text_error')
         return
@@ -492,7 +560,7 @@ local function apply_display_text(state, info, snap, row)
         state,
         'show',
         string.format(
-            'round=%d region=%d date=%d/%d from=%d/%d stars=%d/%d attacked=%s surrounded=%s',
+            'round=%d region=%d date=%d/%d from=%d/%d stars=%d/%d attacked=%s surrounded=%s field=%s',
             snap.round,
             row.region_id,
             month,
@@ -502,7 +570,8 @@ local function apply_display_text(state, info, snap, row)
             row.cur_stars,
             row.max_stars,
             tostring(row.attacked),
-            tostring(row.surrounded)
+            tostring(row.surrounded),
+            reason
         )
     )
 end
