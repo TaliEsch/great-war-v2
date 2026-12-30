@@ -464,8 +464,14 @@ local function test_peronne(kids, forecast, select_region, reply, label)
     expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'old Noyon reply cannot name the new selection')
     reply(back, 2)
     expect(not label.hidden and label.fmt_id == key, 'return to the Hardécourt forecast')
+    line = 'Hard\233court \183 Jun 1916?'
+    forecast(3, 40)
+    expect(not label.hidden and label.fmt_id == key, 'exact Western readback of translated field and separator')
     for _, bad in ipairs({
         key,
+        'Hard\233court \183 Jul 1916?',
+        'Hard\233court · Jun 1916?',
+        'Hard?court \183 Jun 1916?',
         'Hardecourt · Jun 1916?',
         'Hardécourt · Jun 1916',
         'Hardécourt · Jul 1916?',
@@ -490,6 +496,7 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
     local scale = 1 / 1280
     local measured, stale_field, stale_date = 111, false, false
     local measured_visible, invalid_text = false, false
+    local separator = ' · '
     function label:Get_Text_Width()
         measured_visible = measured_visible or not self.hidden
         return (self.fmt_id == StarRecovery.TEXT_FIELD and measured or 50) * scale
@@ -507,7 +514,7 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
         if self.fmt_id == StarRecovery.TEXT_COMPACT then
             return table.concat(self.fmt_args, ' ') .. '?'
         end
-        return (self.fmt_args[3] or '') .. ' · Jun 1916?'
+        return (self.fmt_args[3] or '') .. separator .. 'Jun 1916?'
     end
     local function district(region, name)
         forecast(3, region)
@@ -521,6 +528,7 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
     scale, measured = 1, 145
     district(19, 'Bois des Caures')
     measured = 117
+    separator = ' \183 '
     district(33, 'Chassogne')
     for _, width in ipairs({ 0, 158, 50 }) do
         measured = width
@@ -530,9 +538,13 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
             'unusable measurement or overflow keeps June alone'
         )
     end
+    expect(h.has_trace('field=width'), 'overflow has a width diagnostic')
+    local active = assert(StarUI.get_active_state())
+    active.trace_count, active.trace_seen, h.traces = 0, {}, {}
     measured, invalid_text = 120, true
     forecast(3, 33)
     expect(not label.hidden and h.has_trace('field=readback'), 'non-string field text keeps the date')
+    active.trace_count, active.trace_seen, h.traces = 0, {}, {}
     invalid_text, stale_field = false, true
     forecast(3, 33)
     expect(
@@ -540,7 +552,7 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
         'silent failure cannot retain the last destination'
     )
     expect(not measured_visible, 'measure the date and place before revealing the label')
-    expect(h.has_trace('field=width') and h.has_trace('field=readback'), 'separate overflow and stale text')
+    expect(h.has_trace('field=readback'), 'a stale destination has its own readback diagnostic')
     stale_date = true
     forecast(3, 33)
     expect(label.hidden, 'silently rejected date fallback cannot show a stale place')
@@ -676,7 +688,15 @@ local function test_selected_field()
     end
     h.net_handlers[1](StarRecovery.MSG_SYNC, may)
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Vionville', 'no speculative June date')
+    local pending_metz = select_region(20)
+    expect(
+        state.label.hidden and h.has_trace('no_forecast round=18 region=20 reason=missing_instance'),
+        'opening scenario unavailable'
+    )
+    reply(pending_metz, 2)
     instance = 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    StarUI.init_client({ Get_Instance_Name = api.Get_Instance_Name })
+    api.Get_Instance_Name = nil
     h.net_handlers[1](StarRecovery.MSG_SYNC, may)
     expect(not state.label.hidden and state.label.fmt_args[1] == 'Jul', 'P269b May panel estimates July')
     h.net_handlers[1](StarRecovery.MSG_CLEAR, StarRecovery.encode_clear(18))
@@ -696,6 +716,11 @@ local function test_selected_field()
     expect(label.hidden, 'no duplicate region or unqualified name')
     reply(select_region(32), 4)
     expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'Grémilly uses localised label')
+    function label.Get_Text()
+        return 'Gr\233milly'
+    end
+    reply(select_region(32), 4)
+    expect(not label.hidden and label.text == 'TEXT_V2_SITE_32_4', 'exact Western site readback')
     function label.Get_Text()
         return 'Grémilly'
     end
@@ -845,6 +870,7 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     -- Switch to surrounded region 55 -> hidden (no date, no hidden intel).
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_55' } })
     expect(st.label.hidden == true, 'surrounded region 55 hidden')
+    expect(h.has_trace('no_forecast round=16 region=55 reason=surrounded'), 'show why no date is offered')
 
     -- Switch to full-star Paris (1) -> hidden.
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_1' } })
