@@ -726,6 +726,14 @@ end
 ---@param snap StarRecoverySnapshot
 ---@param row StarRecoveryRegion
 local function show_recovery(state, snap, row)
+    -- Encirclement stops recovery, not a fight for the surveyed ground.
+    -- The field reply alone can predate a lost star: require both readings.
+    if row.surrounded then
+        if not forecast_site(state, row) or not show_field(state) then
+            hide_label(state)
+        end
+        return
+    end
     local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
     if not (info.show and info.text_id and info.month and info.year) then
         hide_label(state)

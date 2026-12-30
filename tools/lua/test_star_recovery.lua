@@ -411,6 +411,8 @@ local function test_peronne(kids, forecast, select_region, reply, label)
     function label:Get_Text()
         if self.fmt_id == key then
             return line
+        elseif self.fmt_id == 'TEXT_V2_MODS_RAW' then
+            return self.fmt_args[1]
         end
         return table.concat(self.fmt_args, ' ') .. '?'
     end
@@ -418,6 +420,15 @@ local function test_peronne(kids, forecast, select_region, reply, label)
     reply(select_region(40), 2)
     expect(not label.hidden and label.fmt_id == key, 'Hardécourt and its forecast before the order')
     expect(table.concat(label.fmt_args, '/') == 'Jun/1916', 'no accented argument to the narrow formatter')
+    local noyon = select_region(38)
+    expect(label.hidden, 'drop both the name and date while waiting for Noyon')
+    reply(noyon, 1)
+    expect(not label.hidden and table.concat(label.fmt_args, '/') == 'Pimprez', 'full Noyon has a site alone')
+    local back = select_region(40)
+    reply(noyon, 1)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'old Noyon reply cannot name the new selection')
+    reply(back, 2)
+    expect(not label.hidden and label.fmt_id == key, 'return to the Hardécourt forecast')
     for _, bad in ipairs({
         key,
         'Hardecourt · Jun 1916?',
@@ -501,6 +512,26 @@ local function test_district_names(kids, forecast, select_region, reply, label, 
     label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
 end
 
+local function test_cut_off_metz(h, select_region, reply, label)
+    local function isolated(stars)
+        local row = { region_id = 20, cur_stars = stars, max_stars = 4, attacked = true, surrounded = true }
+        h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
+    end
+    -- A current selection alone is not enough, even for an already visible name.
+    isolated(3)
+    local pending = select_region(20)
+    expect(label.hidden, 'cut off Metz has no date or new field reply yet')
+    reply(pending, 2)
+    expect(not label.hidden and label.fmt_id == 'TEXT_V2_MODS_RAW', 'cut off: place only')
+    expect(table.concat(label.fmt_args, '/') == 'Vionville', 'surrounded districts never promise a date')
+    isolated(2)
+    expect(label.hidden, 'a lost star retires the old field even while cut off')
+    isolated(3)
+    expect(not label.hidden and label.fmt_args[1] == 'Vionville', 'matching site before recovery update')
+    h.net_handlers[1](StarRecovery.MSG_CLEAR, StarRecovery.encode_clear(19))
+    expect(label.hidden, 'clear removes the cut-off district too')
+end
+
 -- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
 local function test_metz_header(h, info, select_region, reply, label)
     local kids = header_panel(h, info)
@@ -563,6 +594,7 @@ local function test_metz_header(h, info, select_region, reply, label)
     expect(h.has_trace('field=unmeasured'), 'unsupported measurements differ from a rejected template')
     test_district_names(kids, forecast, select_region, reply, label, h)
     test_peronne(kids, forecast, select_region, reply, label)
+    test_cut_off_metz(h, select_region, reply, label)
 end
 
 local function test_selected_field()
