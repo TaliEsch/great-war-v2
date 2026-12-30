@@ -11,8 +11,9 @@ end
 
 local HEAVY_TYPE = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local PRE_TYPE = 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
-local LIGHT_TYPE = 'LIGHT_ARTILLERY_SHELL_EXPLOSION_SPELL_OBJECT'
-local MORTAR_TYPE = 'MORTAR_SHELL_EXPLOSION_SPELL_OBJECT'
+local SUPPRESS_TYPE = 'SUPPRESSION_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
+local ROLLING_TYPE = 'ARTILLERY_ROLLING_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
+local MORTAR_TYPE = 'MORTAR_BRITISH_EXPLOSION_SPELL_OBJECT'
 local AIR_TYPE = 'AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT'
 local RETICLE_TYPE = 'ARTILLERY_AREA_BARRAGE_TARGET_LOCATION_SPELL_OBJECT'
 local RECON_TYPE = 'RECON_MISSION_FOW_REVEAL_SPELL_OBJECT'
@@ -456,9 +457,31 @@ local function test_install_contract()
     check(not pcall(s.heavy.install, nil), 'install rejects nil env')
     check(not pcall(s.heavy.install, {}), 'install rejects env without log')
     if extracted_root then
-        local captured_scars = nil
+        local captured_scars, install_err = nil, nil
         local env = make_base_sandbox()
-        env.V2Engine = { Get_Native_Recreate_Suppressed = function() end }
+        env.print = function(msg)
+            install_err = tostring(msg)
+        end
+        env.ServerTacticalStrategicScriptEvent_Handler = function(...)
+            return ...
+        end
+        env.MainObjectiveTimerComplete = function(...)
+            return ...
+        end
+        env.Main_Load = function(...)
+            return ...
+        end
+        env.GamePhaseStarted_Handler = function(...)
+            return ...
+        end
+        env.V2Engine = {
+            Remove_Structure = function()
+                return true
+            end,
+            Get_Native_Recreate_Suppressed = function()
+                return false
+            end,
+        }
         env.require = function(name)
             if name == 'MapScripts.V2_FirstField' then
                 return function(_, _, _, _, _, scars_arg)
@@ -471,20 +494,23 @@ local function test_install_contract()
             return load_in_env(resolve_module_path(name), env)
         end
         env.require('MapScripts.V2_MarchOrders')
+        check(install_err == nil, 'MarchOrders install: ' .. tostring(install_err))
         check(type(captured_scars) == 'function', 'extracted V2_MarchOrders passes arg 6 attach')
     end
 end
 
 local function run_sample_ticks(s)
-    -- Tick 1: 2 Heavy Precision shells + non-Heavy ground + airburst + reticle + recon + positionless env.
+    -- Tick 1: 2 Heavy Precision shells + 3 real non-Heavy ground allowlist types (filtered)
+    -- + prebattle/reticle/recon ignores + airburst + positionless ENVIRONMENTSPELLOBJECT.
     s.spells = {
         { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
         { id = 9002, kind = RETICLE_TYPE, no_pos = true },
         { id = 9003, kind = RECON_TYPE, no_pos = true },
         { id = 9004, kind = PRE_TYPE, no_pos = true },
-        { id = 9005, kind = LIGHT_TYPE, no_pos = true },
-        { id = 9006, kind = MORTAR_TYPE, no_pos = true },
-        { id = 9007, kind = AIR_TYPE, x = 200, y = 200 },
+        { id = 9005, kind = SUPPRESS_TYPE, no_pos = true },
+        { id = 9006, kind = ROLLING_TYPE, no_pos = true },
+        { id = 9007, kind = MORTAR_TYPE, no_pos = true },
+        { id = 9008, kind = AIR_TYPE, x = 200, y = 200 },
         { id = 5001, kind = HEAVY_TYPE, x = -1200, y = 1400 },
         { id = 5002, kind = HEAVY_TYPE, x = -1050, y = 1520 },
     }
@@ -601,26 +627,40 @@ local function test_40_2_peek_consume_prebattle_roundtrip()
     check(has_log(s.logs, 'tick=3 x=-900.00 y=1650.00 w=4'), 'hit 3 over time logged')
     check(has_log(s.logs, 'HEAVY_RETURN close region=40 depth=2 scans=3 '), 'G4 close scans=3')
     check(
-        has_log(s.logs, 'failed=0 truncated=0 airburst=1 filtered_ground=3 env_seen=3'),
-        'G3 filter/env counts'
+        has_log(s.logs, 'failed=0 truncated=0 airburst=1 filtered_ground=3 env_seen=3 ignored_seen=3'),
+        'G3 filter/env/ignore counts'
     )
     check(has_log(s.logs, 'dips_seen=1 ') and has_log(s.logs, 'end_written=1 ticket=DF_2_3'), 'dips & write')
 
-    -- Two-gen vs single-gen honest dip verification (automatically strict once fd580de8 lands).
+    -- Strict two-generation deduplication verification (merged #1127).
     local scars_rt = s.env.require('V2.V2_Scars')
     local probe_tracker = scars_rt.new_impact_tracker()
-    if type(probe_tracker.previous) == 'table' then
-        check(
-            has_log(s.logs, 'recorded=3 ') and has_log(s.logs, 'dips_collapsed=1 '),
-            'two-gen collapses 1-tick dip'
-        )
-    else
-        check(
-            has_log(s.logs, 'recorded=4 ') and has_log(s.logs, 'dips_collapsed=0 '),
-            'single-gen honest non-collapse'
-        )
-    end
+    check(type(probe_tracker.previous) == 'table', 'merged two-gen tracker required')
+    check(
+        has_log(s.logs, 'recorded=3 ') and has_log(s.logs, 'dips_collapsed=1 '),
+        'two-gen collapses 1-tick dip'
+    )
     verify_strategic_roundtrip(s, kv, orig_set, 'DF_2_3', 'DF_2_4')
+end
+
+local function test_40_2_prebattle_before_peek_order()
+    -- Custom-map 40:2 first-visit order: PRE_BATTLE runs before SetObjectiveText peek and Survey drain.
+    local kv = make_kv_store(32)
+    local s = build_tactical_harness({ kv = kv, ticket = 'DF_2_30' })
+    s.phase('PRE_BATTLE')
+    s.env.SetObjectiveText('obj')
+    s.drain_survey()
+    check(kv.data['df.in'] == nil, 'df.in drained after PRE_BATTLE and SetObjectiveText')
+    s.phase('BATTLE')
+    s.spells = { { id = 5101, kind = HEAVY_TYPE, x = -800, y = 1200 } }
+    s.fire_tick()
+    s.phase('POST_BATTLE')
+    check(s.cache_cb() == 'survey_ret', 'first-visit wrap_cache forwards return')
+    check(has_log(s.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-800.00 y=1200.00 w=4'), 'first-visit hit')
+    check(
+        has_log(s.logs, 'recorded=1 ') and has_log(s.logs, 'end_written=1 ticket=DF_2_30'),
+        'first-visit close'
+    )
 end
 
 local function assert_silent_noop(label, opts, before_prebattle)
@@ -696,9 +736,12 @@ local function test_silent_noop_matrix()
     -- Direct attach() check: missing or non-boolean is_load function MUST fail closed.
     local s = build_tactical_harness({ omit_attach = true, ticket = 'DF_2_11' })
     local r_env = s.rules_with_heavy(s.env.V2Engine)
-    for _, bad_load in ipairs({ false, function()
-        return nil
-    end }) do
+    for _, bad_load in ipairs({
+        false,
+        function()
+            return nil
+        end,
+    }) do
         local ctrl = s.heavy.attach({
             bridge = function()
                 return s.env.V2Engine, s.env.PGGame
@@ -761,6 +804,7 @@ end
 
 test_install_contract()
 test_40_2_peek_consume_prebattle_roundtrip()
+test_40_2_prebattle_before_peek_order()
 test_silent_noop_matrix()
 test_timer_failures_and_scan_faults()
 print('test_heavy_return: PASS')
