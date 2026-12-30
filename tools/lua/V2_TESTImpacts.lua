@@ -56,11 +56,33 @@ local function finite(n)
     return type(n) == 'number' and n == n and math.abs(n) < math.huge
 end
 
+-- A missing transform belongs to one object, not to every spell in this tick.
+local function axis(reader, obj)
+    local ok, value = pcall(reader, obj)
+    if not ok then
+        return nil, 'error'
+    end
+    if finite(value) then
+        return value, 'number'
+    end
+    return nil, type(value) == 'number' and 'nonfinite' or type(value)
+end
+
+local function position(obj, id, name, gap)
+    local x, xt = axis(PGGame.Get_Object_X, obj)
+    local y, yt = axis(PGGame.Get_Object_Y, obj)
+    if not x or not y then
+        gap.count = gap.count + 1
+        gap.example = gap.example or string.format('oid=%.0f type=%s x=%s y=%s', id, name, xt, yt)
+    end
+    return { id = id, name = name, x = x, y = y }
+end
+
 local function snapshot()
     local set = assert(PGGame.Create_ObjectSet(), 'invalid set')
     local status = PGGame.Collect_Objects_By_Classification(set, 'SpellObject')
     assert(status == nil or status == true, 'invalid collection')
-    local rows, found = {}, {}
+    local rows, found, gap = {}, {}, { count = 0 }
     for obj in PGGame.ObjectSet_Values(set) do
         if #rows == 128 then
             return nil
@@ -68,14 +90,12 @@ local function snapshot()
         assert(PGGame.Is_Object_Valid(obj), 'invalid object')
         local id = PGGame.Get_Object_ID(obj)
         local name = PGGame.Get_Object_Type_Name(obj)
-        local x, y = PGGame.Get_Object_X(obj), PGGame.Get_Object_Y(obj)
         assert(finite(id) and id == math.floor(id) and not found[id], 'invalid identity')
         assert(type(name) == 'string' and #name <= 128 and name:match('^[A-Za-z0-9_]+$'), 'invalid kind')
-        assert(finite(x) and finite(y), 'invalid position')
         found[id] = true
-        rows[#rows + 1] = { id = id, name = name, x = x, y = y }
+        rows[#rows + 1] = position(obj, id, name, gap)
     end
-    return rows
+    return rows, gap
 end
 
 -- Feed the unchanged production scanner the very same rows, including negative controls.
@@ -170,15 +190,35 @@ local function observe(rows)
     last_tick, last_count = tick, #rows
 end
 
+-- Partial samples cannot establish arrival, departure or dwell. Keep their
+-- positive observations separate so they cannot exhaust the history budget.
+local partials = 0
+local function partial(rows, gap)
+    emit(string.format('gap unreadable reason=position missing=%d seen=%d %s', gap.count, #rows, gap.example))
+    for _, row in ipairs(rows) do
+        if row.x and row.y then
+            partials = partials + 1
+            if partials == 513 then
+                emit('partial_cap_reached')
+            elseif partials <= 512 then
+                emit(string.format('partial oid=%.0f type=%s x=%.17g y=%.17g', row.id, row.name, row.x, row.y))
+            end
+        end
+    end
+end
+
 local function sample()
     tick = tick + 1
-    local ok, rows = pcall(snapshot)
+    local ok, rows, gap = pcall(snapshot)
     if not ok or not rows then
         failures = failures + 1
         emit(ok and 'gap truncated' or 'gap unreadable reason=' .. fault(rows))
         if failures >= 10 then
             stop('gaps', 'complete', failures)
         end
+    elseif gap.count > 0 then
+        failures = 0
+        partial(rows, gap)
     else
         failures = 0
         replay(rows)
