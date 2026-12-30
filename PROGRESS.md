@@ -39,6 +39,8 @@
 
 **[Péronne or Noyon · P270b](docs/tests/before-spending.md#two-roads-from-villers-bretonneux--p270b-30-december).** The player chose damaged Péronne over full-strength Noyon without spending Supply. Hardécourt and the tentative July date disappeared together at Noyon and returned at Péronne. Gemini confirmed the choice and matched the registered checkpoint. No battle or recovered star.
 
+**[Wait or commit · P272a](docs/tests/before-spending.md#waiting-on-two-fronts--p272a-30-december).** Metz and Stenay held at three stars through May. Their July estimates stayed put in June. Gemini passed both comparisons after the manual load. The garrison difference narrowed, but Stenay still offered two approaches. No July recovery tested.
+
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
