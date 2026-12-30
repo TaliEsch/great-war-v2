@@ -1662,8 +1662,7 @@ template <typename... Args> void WINAPI fake_comp_dispatch(const ComObject* /*cm
     st.dispatch_gz = dims[2];
 }
 
-void WINAPI fake_comp_barrier(const ComObject* /*cmd*/, std::uint32_t count,
-                              const tgwv2::d3d12::ResourceBarrier* bar) {
+void WINAPI fake_comp_barrier(const ComObject* /*cmd*/, std::uint32_t count, const tgwv2::d3d12::ResourceBarrier* bar) {
     auto& st = fake_compute_state();
     st.barrier_calls += count;
     st.last_barrier_count = count;
@@ -1739,8 +1738,8 @@ bool check_motion_vector_dispatch_and_barriers(tgwv2::gfx::MotionVectorPipeline&
     auto partial = make_mv_inputs(st, 1280U, 720U);
     partial.reactive_uav_res = nullptr;
     const bool disp_partial_ok = pipe.dispatch(partial) && st.last_barrier_count == 2U &&
-                                 st.last_barrier_res[0] == &st.mv_res &&
-                                 st.last_barrier_res[1] == &st.trans_comp_res && pipe.dispatch_count() == 2ULL;
+                                 st.last_barrier_res[0] == &st.mv_res && st.last_barrier_res[1] == &st.trans_comp_res &&
+                                 pipe.dispatch_count() == 2ULL;
     return reject_dims && disp_ok && disp_partial_ok;
 }
 
@@ -1918,10 +1917,10 @@ bool check_upscale_provider_path_and_pin_rejections(const tgwv2::gfx::ProviderLo
         .expected_sha256 = kMockProviderSha256,
         .require_authenticode = false,
     };
-    const bool pin_ok =
-        host.load_library({.dll_path = L"C:\\mock\\provider.dll", .expected_sha256 = "bad"}, &ops) ==
-            ProviderStatus::kVerificationFailed &&
-        host.load_library(no_auth_req, &ops) == ProviderStatus::kVerificationFailed && st.load_calls == 0U;
+    const bool pin_ok = host.load_library({.dll_path = L"C:\\mock\\provider.dll", .expected_sha256 = "bad"}, &ops) ==
+                            ProviderStatus::kVerificationFailed &&
+                        host.load_library(no_auth_req, &ops) == ProviderStatus::kVerificationFailed &&
+                        st.load_calls == 0U;
     // Default loader ops (custom_ops == nullptr) must fail closed without loading any vendor DLL.
     const ProviderLoadRequest sys_req{
         .dll_path = L"C:\\Windows\\System32\\kernel32.dll",
@@ -1946,8 +1945,8 @@ bool check_upscale_provider_rejections(const tgwv2::gfx::ProviderLoaderOps& ops)
         .require_authenticode = true,
     };
     st = {.file_attrs = INVALID_FILE_ATTRIBUTES};
-    const bool absent_ok = host.load_library(valid_req, &ops) == ProviderStatus::kAbsent && !host.is_ready() &&
-                           st.load_calls == 0U;
+    const bool absent_ok =
+        host.load_library(valid_req, &ops) == ProviderStatus::kAbsent && !host.is_ready() && st.load_calls == 0U;
     st = {.file_attrs = FILE_ATTRIBUTE_REPARSE_POINT};
     const bool reparse_ok = host.load_library(valid_req, &ops) == ProviderStatus::kInvalidPath && st.load_calls == 0U;
     st = {.file_attrs = FILE_ATTRIBUTE_NORMAL, .sha256_ok = false};

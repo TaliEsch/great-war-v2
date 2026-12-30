@@ -209,8 +209,8 @@ inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {
 
 inline bool load_globals_and_offs(const ClientHostApi& host, ClientGraphicsSpec& out) {
     constexpr std::array<const char*, static_cast<std::size_t>(GlobalId::kCount)> kGlobalKeys = {
-        "g_dx12_context_rva",  "g_perframe_cb_rva", "g_sampler_handles_rva", "g_sampler_table_rva", "g_device_rva",
-        "g_cmd_queue_rva",     "g_frame_index_rva", "g_main_cmd_lists_rva",  "g_rt_hdr_rva",        "g_rt_normal_rva",
+        "g_dx12_context_rva", "g_perframe_cb_rva", "g_sampler_handles_rva", "g_sampler_table_rva", "g_device_rva",
+        "g_cmd_queue_rva",    "g_frame_index_rva", "g_main_cmd_lists_rva",  "g_rt_hdr_rva",        "g_rt_normal_rva",
     };
     constexpr std::array<const char*, static_cast<std::size_t>(OffId::kCount)> kOffKeys = {
         "off_rt_resource",     "off_rt_format",       "off_rt_state",        "off_ctx_pso_dirty", "off_ctx_pso_ps",
