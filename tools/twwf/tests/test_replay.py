@@ -428,6 +428,34 @@ class Replay(unittest.TestCase):
             self.assertEqual(self.replay("P99b", route), 1)
             self.assertEqual(len(self.inputs()), len(self.env["ROUTES"][route]) - 1)
 
+    def test_motion_behind_menu_not_over_labels(self):
+        matches = self.env["matches"]
+        moving = self.image.copy()
+        moving.paste((150, 150, 150), (320, 0, 1280, 720))
+        for name in ("manual-list", "may-allied", "may-central", "river-manager", "river-map"):
+            for step in self.env["ROUTES"][name][:2]:
+                self.assertTrue(matches(step, self.image, moving), name)
+                for box, _ in step.regions:
+                    changed = moving.copy()
+                    changed.paste("white", box)
+                    self.assertFalse(matches(step, self.image, changed), (name, box))
+                self.assertFalse(matches(step, self.image, Image.new("RGB", self.image.size, "black")))
+
+    def test_lists_match_surrounding_dialog_not_changing_content(self):
+        panels = self.env["ROUTES"]["manual-list"][4:] + self.env["ROUTES"]["river-manager"][2:]
+        for step in panels:
+            changed = self.image.copy()
+            changed.paste("black", (310, 200, 1080, 500))
+            self.assertTrue(self.env["matches"](step, self.image, changed), step.reference)
+            for box, _ in step.regions:
+                wrong = changed.copy()
+                wrong.paste("white", box)
+                self.assertFalse(self.env["matches"](step, self.image, wrong), (step.reference, box))
+
+    def test_setup_cannot_mix_reference_seats(self):
+        with self.assertRaises(ValueError):
+            self.env["point"]("P254d/02_after_esc", "P251d/08_hover_campaign", (88, 40))
+
     def test_route_targets_and_witnesses_fit(self):
         width, height = self.env["SIZE"]
         for name, steps in self.env["ROUTES"].items():
@@ -436,12 +464,24 @@ class Replay(unittest.TestCase):
                 if step.alternate:
                     self.assertIn(step.alternate, self.env["DIGESTS"], name)
                 if step.frame is None:
-                    self.assertIn(name, ("may-ready", "may-load-map"))
+                    self.assertIn(name, ("may-ready", "may-load-map", "manual-list", "river-manager"))
+                    if name in ("manual-list", "river-manager"):
+                        self.assertGreaterEqual(len(step.regions), 3)
+                        self.assertIn(
+                            step.reference,
+                            {
+                                "P268a/13_continue_panel",
+                                "P268a/14_hover_load_diff",
+                                "P268a/15_load_list",
+                                "P254d/04_mod_manager",
+                            },
+                        )
                 if step.reference.startswith(("P109g/", "P108t/")):
                     self.assertEqual(len(steps), 1, name)
-                if step.action[0] == "game-click":
+                if step.action[0] in ("game-click", "hover", "move", "click"):
                     x, y = map(int, step.action[1:3])
-                    self.assertTrue(0 <= x < width and 0 <= y < height, name)
+                    minimum = int(step.action[0] in ("game-click", "hover"))
+                    self.assertTrue(minimum <= x < width and minimum <= y < height, name)
                 for (x0, y0, x1, y1), _ in step.regions:
                     self.assertTrue(0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height, name)
 

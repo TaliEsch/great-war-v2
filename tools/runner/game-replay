@@ -290,16 +290,32 @@ ROUTES = {
 
 # Each setup click is preceded by a matched screen, motion, then a matched hover.
 # Leave Begin, unit inspection and the choice to spend anything to the tester.
-def point(before, hover, x, y, regions=()):
-    second = before.startswith("P254d/")
+def second_reference(name):
+    return name.startswith("P254d/")
+
+
+def point(before, hover, location, regions=(), *, frame=7):
+    x, y = location
+    second = second_reference(before)
+    if second != second_reference(hover):
+        raise ValueError("setup references from different seats")
     return (
-        Step(before, ("move" if second else "hover", str(x), str(y)), 7, 8, regions),
-        Step(hover, ("click" if second else "game-click", str(x), str(y)), 7, 8, regions),
+        Step(before, ("move" if second else "hover", str(x), str(y)), frame, 8, regions),
+        Step(hover, ("click" if second else "game-click", str(x), str(y)), frame, 8, regions),
     )
 
 
-def inspect(name, regions):
-    return Step(name, ("inspect",), 7, 0, regions)
+def inspect(name, regions, *, frame=7):
+    return Step(name, ("inspect",), frame, 0, regions)
+
+
+# The main menu camera moves. Keep both the whole-menu check used by MAIN and
+# tight checks on fixed controls. The Campaign tooltip distinguishes hover from
+# idle even when the label itself hardly changes (P270b).
+MENU_BUTTONS = (((56, 24, 124, 56), 8), ((73, 176, 180, 204), 8), ((70, 354, 190, 386), 8))
+CAMPAIGN_BUTTON = (*MENU_BUTTONS, ((104, 222, 186, 239), 14))
+SKIRMISH_BUTTON = (*MENU_BUTTONS, ((98, 400, 154, 407), 14))
+MANAGER_DIALOG = (((550, 95, 732, 130), 5), ((235, 580, 322, 604), 5), ((954, 580, 1040, 604), 5))
 
 
 # The same arrow cycles through Early, Mid and Late. Verify the short label
@@ -315,23 +331,23 @@ RIVER_BATTLE = (
 )
 RIVER = {
     "river-manager": (
-        *point("P254d/02_after_esc", "P254d/03_hover_mod_mgr", 88, 40),
-        inspect("P254d/04_mod_manager", ()),
+        *point("P254d/02_after_esc", "P254d/03_hover_mod_mgr", (88, 40), MENU_BUTTONS, frame=18),
+        inspect("P254d/04_mod_manager", MANAGER_DIALOG, frame=None),
     ),
     "river-map": (
-        *point("P254d/06_menu_after_cancel", "P254d/07_hover_skirmish", 130, 369),
-        *point("P254d/08_skirmish_setup", "P254d/09_hover_river", 360, 293),
+        *point("P254d/06_menu_after_cancel", "P254d/07_hover_skirmish", (130, 369), SKIRMISH_BUTTON, frame=18),
+        *point("P254d/08_skirmish_setup", "P254d/09_hover_river", (360, 293)),
         inspect("P254d/10_river_selected", RIVER_OPTIONS),
     ),
     "river-late": (
-        *point("P254d/10_river_selected", "P254d/11_hover_destr_r", 971, 572, RIVER_OPTIONS),
-        *point("P254d/12_destr_mid", "P254d/12_destr_mid", 971, 572, RIVER_OPTIONS),
+        *point("P254d/10_river_selected", "P254d/11_hover_destr_r", (971, 572), RIVER_OPTIONS),
+        *point("P254d/12_destr_mid", "P254d/12_destr_mid", (971, 572), RIVER_OPTIONS),
         inspect("P254d/13_destr_late", RIVER_OPTIONS),
     ),
     "river-infantry": (
-        *point("P254d/13_destr_late", "P254d/14_hover_next", 813, 665, RIVER_OPTIONS),
-        *point("P254d/15_battle_setup", "P254d/16_hover_tpl", 334, 234, RIVER_BATTLE),
-        *point("P254d/17_tpl_list", "P254d/18_hover_inf", 230, 278, RIVER_BATTLE),
+        *point("P254d/13_destr_late", "P254d/14_hover_next", (813, 665), RIVER_OPTIONS),
+        *point("P254d/15_battle_setup", "P254d/16_hover_tpl", (334, 234), RIVER_BATTLE),
+        *point("P254d/17_tpl_list", "P254d/18_hover_inf", (230, 278), RIVER_BATTLE),
         inspect("P254d/19_player_inf", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
     ),
 }
@@ -343,27 +359,27 @@ ROUTES.update(RIVER)
 ROUTES.update(
     {
         "manual-list": (
-            *point("P268a/08_menu_after_modmgr", "P268a/09_hover_campaign", 130, 190),
-            *point("P268a/11_campaign_select", "P268a/12_hover_continue", 905, 225, CAMPAIGN_PICKER),
-            *point("P268a/13_continue_panel", "P268a/14_hover_load_diff", 1030, 670, CURRENT_CAMPAIGN),
-            inspect("P268a/15_load_list", SAVE_PICKER),
+            *point("P268a/08_menu_after_modmgr", "P268a/09_hover_campaign", (130, 190), CAMPAIGN_BUTTON, frame=18),
+            *point("P268a/11_campaign_select", "P268a/12_hover_continue", (905, 225), CAMPAIGN_PICKER),
+            *point("P268a/13_continue_panel", "P268a/14_hover_load_diff", (1030, 670), CURRENT_CAMPAIGN, frame=None),
+            inspect("P268a/15_load_list", SAVE_PICKER, frame=None),
         ),
         "may-allied": (
-            *point("P251d/07_menu_after_cancel", "P251d/08_hover_campaign", 130, 190),
-            *point("P251d/09_campaign_select", "P251d/10_hover_allied", 380, 225),
-            *point("P251d/11_allied_setup", "P251d/12_hover_1916", 1034, 510, DIFFICULTY),
+            *point("P251d/07_menu_after_cancel", "P251d/08_hover_campaign", (130, 190), CAMPAIGN_BUTTON, frame=18),
+            *point("P251d/09_campaign_select", "P251d/10_hover_allied", (380, 225)),
+            *point("P251d/11_allied_setup", "P251d/12_hover_1916", (1034, 510), DIFFICULTY),
             inspect("P251d/13_1916_selected", DIFFICULTY),
         ),
         "may-elite": (
-            *point("P251d/13_1916_selected", "P251d/14_hover_diff_1", 1122, 572, DIFFICULTY),
-            *point("P251d/15_diff_2", "P251d/16_hover_diff_2", 1122, 572, DIFFICULTY),
-            *point("P251d/17_diff_3", "P251d/18_hover_diff_3", 1122, 572, DIFFICULTY),
+            *point("P251d/13_1916_selected", "P251d/14_hover_diff_1", (1122, 572), DIFFICULTY),
+            *point("P251d/15_diff_2", "P251d/16_hover_diff_2", (1122, 572), DIFFICULTY),
+            *point("P251d/17_diff_3", "P251d/18_hover_diff_3", (1122, 572), DIFFICULTY),
             inspect("P251d/19_diff_4", DIFFICULTY),
         ),
         "may-central": (
-            *point("P261b/07_menu_after_cancel", "P261b/08_hover_campaign", 130, 190),
-            *point("P261b/09_campaign_select", "P261b/10_hover_central", 638, 228),
-            *point("P261b/11_central_setup", "P261b/12_hover_1916", 1047, 514, DIFFICULTY),
+            *point("P261b/07_menu_after_cancel", "P261b/08_hover_campaign", (130, 190), CAMPAIGN_BUTTON, frame=18),
+            *point("P261b/09_campaign_select", "P261b/10_hover_central", (638, 228)),
+            *point("P261b/11_central_setup", "P261b/12_hover_1916", (1047, 514), DIFFICULTY),
             inspect("P261b/13_after_1916", DIFFICULTY),
         ),
     }
@@ -403,7 +419,7 @@ def reference_data(root, name):
 
 
 def recorded(name):
-    root = HOST / "tester2" if name.startswith("P254d/") else EVIDENCE
+    root = HOST / "tester2" if second_reference(name) else EVIDENCE
     try:
         raw = reference_data(root, name)
     except UnavailableError:
