@@ -33,3 +33,19 @@ The heading now read **Attacking Metz: Vionville**. The player finally saw the n
 **Gemini’s independent decision:** the comparison failed. A correct name at Longwy and a correct heading after committing to Metz cannot stand in for two names before the choice. The separate checkpoint, order and arrival at Flavigny passed. Neither a paid trench nor recovery in June was tested.
 
 **Run record.** One client started. The original loader records for server 420 and client 372 each show one attachment to `f2332cf4`, build 17044257. Both matched the package and armed. The server reported 172 entries and nine hooks, the client four hooks. The older checker still returned 1: it rejected the 16-line client record as malformed and expected six server hooks. Gemini kept both failures and read the originals separately. The session ended with status zero, no Lua errors and no programs left. Both copies returned to stock.
+
+## Metz or Stenay? · P266a, 30 December
+
+**The date is legible. The battlefield is still missing.** Gemini checked all three 1280×720 originals independently. Each selection replaced the previous panel. On all three the line read **Jun 1916?**, including the question mark. The letters were complete, clear of the stars, morale and tabs. None showed even a fragment of the battlefield name. That is absence, not evidence that the longer line would fit.
+
+Tester1 started a new Allied campaign on Elite in May 1916, with only V2 loaded (04 and 16). After the compulsory 400 Gold for carts, the player had 5,600 Gold, 2,000 Supply and two research points (31). The panel choices cost nothing:
+
+- **Metz (33).** Three of four stars, nine German corps of unknown composition and −15 morale. The player could not see **Vionville**.
+- **Verdun (35).** Three of four stars, French and British defenders, +30 morale and 600 of 900 local Supply. The player could not see the ground they would defend, **Bois des Caures**.
+- **Stenay (37).** Three of four stars, six German corps of unknown composition and −15 morale. The player could not see **Chassogne**.
+
+The player preferred **Stenay** on numbers alone, six corps against nine. National Supply still read 2,000. There was no attack, turn advance or test of when a star actually returned. The pictures do not say whether the field reply arrived, the panel reserved too much width or the text formatter refused the longer line.
+
+**Exit failed.** The lead called for an early exit without the optional save. The tester checked status but did not read the new directions during the run. The exit request never reached the player, who continued to the save screen. Status does not replace reading the board. Original 45 shows a new manual entry above the autosave. The hour ran out at the quit confirmation (49). The runner ended with status 4, not a normal exit. It did not register `P266-DISTRICT`. Do not plan a continuation from the visible entry. The tester stopped without further input. The runner confirmed drain and restoration (lines 3217–3225). Three notices concerned a process that had already disappeared. Gemini withdrew the test files and confirmed both copies were back to stock.
+
+**Receipts.** Revision `8612827f`, package `507f6fb9`, build 17044257. The older checker returned 1. It rejected the seven-line client record as malformed, expected six server hooks and correctly reported the unclean exit. The original server 424 and client 376 records each showed one matching attachment. The server armed nine hooks over 172 entries and the client armed four. There were no Lua errors. These records cannot turn the exit into a pass or supply a missing name.
