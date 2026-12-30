@@ -1,6 +1,5 @@
 """Seal the isolated Held Ground TEST archive over the verbatim integrated player build."""
 
-import os
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -94,15 +93,7 @@ def _continuation(rev, pair, order, art):
 
 def build(art=None, *, continuation=False):
     """Seal V2-TEST-held-ground-<rev>.zip from one clean commit. No install or launch."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
-    stock = player_front.checked_stock()
-    pair = pkg.original(pkg.PAIR_PIN)
-    placeholder = art if art is not None else pkg.manager_jpeg(pkg.manager_frame()[0])
-    assemble = _continuation if continuation else payload
-    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), placeholder)
-    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-    return pkg._test_archive(
-        rev, out, files, "held-ground", lambda root: _exercise(root, stock, pair, continuation=continuation)
-    )
+    def exercise(_rev, root, stock, pair):
+        _exercise(root, stock, pair, continuation=continuation)
+
+    return player_front.seal_test(GUIDE, "held-ground", _continuation if continuation else payload, exercise, art)

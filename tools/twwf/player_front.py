@@ -464,6 +464,19 @@ def checked_stock():
     return stock
 
 
+def seal_test(guide, name, assemble_test, exercise, art):
+    """Seal a campaign TEST archive against the same checked stock as the player front."""
+    os.umask(0o077)
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    rev = pkg.revision(guide)
+    stock = checked_stock()
+    pair = pkg.original(pkg.PAIR_PIN)
+    placeholder = art if art is not None else pkg.manager_jpeg(pkg.manager_frame()[0])
+    files = assemble_test(rev, pair, pkg.original(pkg.ORDER_PIN), placeholder)
+    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+    return pkg._test_archive(rev, out, files, name, lambda root: exercise(rev, root, stock, pair))
+
+
 def build(art, validate_pair, *, media_dir=None):
     """One clean revision and one checked extraction. No installer or launch path."""
     os.umask(0o077)

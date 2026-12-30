@@ -1,6 +1,5 @@
 """Private Hardécourt recording probe. Never modify a player adapter or its pins."""
 
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -87,12 +86,4 @@ def _exercise(rev, root, stock, pair):
 
 def build(art=None):
     """Seal one TEST-only kit without installing it or starting a game."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
-    stock = player_front.checked_stock()
-    pair = pkg.original(pkg.PAIR_PIN)
-    placeholder = art if art is not None else pkg.manager_jpeg(pkg.manager_frame()[0])
-    files = payload(rev, pair, pkg.original(pkg.ORDER_PIN), placeholder)
-    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-    return pkg._test_archive(rev, out, files, "heavy-return", lambda root: _exercise(rev, root, stock, pair))
+    return player_front.seal_test(GUIDE, "heavy-return", payload, _exercise, art)

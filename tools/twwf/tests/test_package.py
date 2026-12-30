@@ -326,6 +326,15 @@ class CombinedTrialTest(DailyPair):
                 with self.subTest(removed=name), self.assertRaises(ValueError):
                     kit._player_subset(rev, files | {name: base[name]})
 
+    def _check_test_archive(self, path, digest, xml, guide, name):
+        archive = package.WORK / path
+        self.assertEqual(package.digest(archive.read_bytes()), digest)
+        xml.assert_called_once_with(archive.parent / "V2_TEST", package.WORK / "game/ModTools/src")
+        with ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("INSTALL.md"), Path(guide).read_bytes())
+            meta = ET.fromstring(bundle.read("V2_TEST/" + META))
+            self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST " + name)
+
     def test_heavy_return_replays_extracted_kit_and_original_player(self):
         def seal():
             return finish.build(winner="heavy-return", scale=None)
@@ -335,13 +344,7 @@ class CombinedTrialTest(DailyPair):
                 path, digest = seal()
             version.assert_called_once_with(heavy_return_test.GUIDE)
             self.assertEqual(path.name, f"V2-TEST-heavy-return-{rev[:12]}.zip")
-            archive = package.WORK / path
-            self.assertEqual(package.digest(archive.read_bytes()), digest)
-            xml.assert_called_once_with(archive.parent / "V2_TEST", package.WORK / "game/ModTools/src")
-            with ZipFile(archive) as bundle:
-                self.assertEqual(bundle.read("INSTALL.md"), Path(heavy_return_test.GUIDE).read_bytes())
-                meta = ET.fromstring(bundle.read("V2_TEST/" + META))
-                self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST heavy-return")
+            self._check_test_archive(path, digest, xml, heavy_return_test.GUIDE, "heavy-return")
 
     def test_held_ground_archive_seals_verdun_d1_only(self):
         with self._front_patches() as (rev, _, _):
@@ -385,14 +388,7 @@ class CombinedTrialTest(DailyPair):
                 path, digest = seal()
             version.assert_called_once_with(held_ground_test.GUIDE)
             self.assertEqual(path.name, f"V2-TEST-held-ground-{rev[:12]}.zip")
-            archive = package.WORK / path
-            self.assertEqual(package.digest(archive.read_bytes()), digest)
-            xml.assert_called_once_with(archive.parent / "V2_TEST", package.WORK / "game/ModTools/src")
-            with ZipFile(archive) as bundle:
-                self.assertEqual(bundle.read("INSTALL.md"), Path(held_ground_test.GUIDE).read_bytes())
-                self.assertEqual(
-                    ET.fromstring(bundle.read("V2_TEST/" + META)).findtext("ModInfo/Name"), "V2_TEST held-ground"
-                )
+            self._check_test_archive(path, digest, xml, held_ground_test.GUIDE, "held-ground")
 
     def test_verdun_return_checks_capture_before_seal_and_keeps_every_gameplay_byte(self):
         def seal():
