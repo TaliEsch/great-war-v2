@@ -1,5 +1,5 @@
 -- Pure display-only region next-star-back date calculation, wire codec, and panel geometry.
--- Mirrors stock build-17044257 star regeneration exactly (zero rule changes, zero engine calls).
+-- Estimates the earliest quiet month from the heat map, not a native countdown.
 
 ---@class StarRecoveryRegion
 ---@field region_id integer
