@@ -1,0 +1,557 @@
+-- Isolated campaign-only Heavy Precision recording adapter for route 40:2 (Peronne: Hardecourt).
+-- Pure TEST wiring: never activates visuals or alters player builds.
+-- Required via MapScripts.V2_TESTHeavyReturn in reversible V2_MarchRules and V2_MarchOrders substitutions.
+local TARGET_REGION = 40
+local TARGET_DEPTH = 2
+local TARGET_FRAME = 'standard'
+local TARGET_INSTANCE = 'V2_PERONNE_D1_HARDECOURT_1916'
+local HEAVY_SPELL = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
+local ENV_SPELL = 'ENVIRONMENTSPELLOBJECT'
+local FILTERED_NON_HEAVY = 'V2_HEAVY_RETURN_FILTERED'
+local MAX_TICK_LIMIT = 3600
+local MAX_IMPACT_LOGS = 64
+local MAX_TRACKED_SPELLS = 128
+
+local function is_finite(n)
+    return type(n) == 'number' and n == n and math.abs(n) < math.huge
+end
+
+local function valid_ticket(val)
+    return type(val) == 'string' and #val >= 1 and #val <= 32 and val:match('^[%w_%-]+$') ~= nil
+end
+
+local function emit(link, msg)
+    if type(link) == 'table' and type(link.Log) == 'function' then
+        pcall(link.Log, 'INFO', 'HEAVY_RETURN ' .. msg)
+    end
+end
+
+local function read_live_ticket(spec, link)
+    if type(spec.ticket) == 'string' then
+        return valid_ticket(spec.ticket) and spec.ticket or nil
+    end
+    if type(spec.ticket) == 'function' then
+        local ok_t, val = pcall(spec.ticket)
+        return (ok_t and valid_ticket(val)) and val or nil
+    end
+    if type(link) ~= 'table' or type(link.KV_Get) ~= 'function' then
+        return nil
+    end
+    local ok_g, val, err = pcall(link.KV_Get, 'df.in')
+    if not ok_g or err ~= nil or not valid_ticket(val) then
+        return nil
+    end
+    return val
+end
+
+local function has_scars_env(env)
+    if type(env) ~= 'table' or type(env.scars) ~= 'table' then
+        return false
+    end
+    if type(env.scarsData) ~= 'table' or type(env.scars_rt) ~= 'table' then
+        return false
+    end
+    local frames = env.scarsData.frames
+    return type(frames) == 'table' and type(frames[TARGET_FRAME]) == 'table'
+end
+
+local function check_route_40_2(env)
+    if not has_scars_env(env) then
+        return false
+    end
+    local depth_data = env.depthData
+    if type(depth_data) ~= 'table' or type(depth_data.routes) ~= 'table' then
+        return false
+    end
+    local route = depth_data.routes[TARGET_REGION]
+    if type(route) ~= 'table' or route.frame ~= TARGET_FRAME or type(route.sites) ~= 'table' then
+        return false
+    end
+    local site_key = route.sites[TARGET_DEPTH]
+    local sites = depth_data.sites
+    local site = (type(sites) == 'table' and type(site_key) == 'string') and sites[site_key] or nil
+    if type(site) ~= 'table' or site.instance ~= TARGET_INSTANCE then
+        return false
+    end
+    return site.early == nil and site.parent == nil and site.stock ~= true
+end
+
+local function check_located_field(field)
+    if type(field) ~= 'table' then
+        return false
+    end
+    return field.ordinary == true
+        and field.region == TARGET_REGION
+        and field.depth == TARGET_DEPTH
+        and field.instance == TARGET_INSTANCE
+        and field.frame == TARGET_FRAME
+        and field.early == nil
+end
+
+local function is_campaign_fresh(spec)
+    if type(spec.is_load) == 'function' then
+        local ok_l, loaded = pcall(spec.is_load)
+        if not ok_l or loaded == true then
+            return false
+        end
+    end
+    if type(Get_Is_Campaign) == 'function' then
+        local ok_c, camp = pcall(Get_Is_Campaign)
+        if not ok_c or camp ~= true then
+            return false
+        end
+    end
+    return true
+end
+
+local function filter_spell_type(tname, obj, scars_rt, obs)
+    if type(tname) ~= 'string' or #tname == 0 then
+        return tname
+    end
+    local upper = tname:upper()
+    if upper == HEAVY_SPELL then
+        obs.tick_heavy[#obs.tick_heavy + 1] = obj
+        return tname
+    end
+    if upper == ENV_SPELL then
+        obs.env_seen = obs.env_seen + 1
+        return tname
+    end
+    local cls = scars_rt.classify_spell_type(upper)
+    if cls == 'ground' then
+        obs.filtered_ground = obs.filtered_ground + 1
+        return FILTERED_NON_HEAVY
+    end
+    if cls == 'ignore' then
+        obs.ignored_seen = obs.ignored_seen + 1
+    end
+    return tname
+end
+
+local function build_heavy_game(game, scars_rt, obs)
+    if type(game) ~= 'table' then
+        return game
+    end
+    local view = {}
+    for k, v in pairs(game) do
+        view[k] = v
+    end
+    local real_type = game.Get_Object_Type_Name
+    if type(real_type) == 'function' then
+        function view.Get_Object_Type_Name(obj)
+            return filter_spell_type(real_type(obj), obj, scars_rt, obs)
+        end
+    end
+    return view
+end
+
+local function read_one_heavy(game, obj)
+    local ok_id, oid = pcall(game.Get_Object_ID, obj)
+    local ok_x, x = pcall(game.Get_Object_X, obj)
+    local ok_y, y = pcall(game.Get_Object_Y, obj)
+    if not (ok_id and ok_x and ok_y and is_finite(oid) and is_finite(x) and is_finite(y)) then
+        return nil
+    end
+    local id = math.floor(oid)
+    if id ~= oid then
+        return nil
+    end
+    return id, math.floor(x + 0.5), math.floor(y + 0.5)
+end
+
+local function read_heavy_positions(game, objs)
+    local out = {}
+    local count = 0
+    if type(game) ~= 'table' then
+        return out
+    end
+    for i = 1, #objs do
+        local id, rx, ry = read_one_heavy(game, objs[i])
+        if id ~= nil and out[id] == nil and count < MAX_TRACKED_SPELLS then
+            out[id] = { x = rx, y = ry }
+            count = count + 1
+        end
+    end
+    return out
+end
+
+local function classify_heavy_tick(obs, next_live)
+    local dips, fresh = 0, 0
+    for oid, pos in pairs(next_live) do
+        local cur = obs.live_heavy[oid]
+        if not (cur ~= nil and cur.x == pos.x and cur.y == pos.y) then
+            local prev = obs.prev_heavy[oid]
+            if cur == nil and prev ~= nil and prev.x == pos.x and prev.y == pos.y then
+                dips = dips + 1
+            else
+                fresh = fresh + 1
+            end
+        end
+    end
+    return dips, fresh
+end
+
+local function record_dip_observation(obs, game, recorded_before, recorded_after, scan_ok)
+    local objs = obs.tick_heavy
+    obs.tick_heavy = {}
+    if not scan_ok then
+        return
+    end
+    local next_live = read_heavy_positions(game, objs)
+    local dips, fresh = classify_heavy_tick(obs, next_live)
+    if dips > 0 then
+        obs.dips_seen = obs.dips_seen + dips
+        local added = math.max(0, recorded_after - recorded_before)
+        local collapsed = math.max(0, math.min(dips, (fresh + dips) - added))
+        obs.dips_collapsed = obs.dips_collapsed + collapsed
+    end
+    local absent = {}
+    for oid, pos in pairs(obs.live_heavy) do
+        if next_live[oid] == nil then
+            absent[oid] = pos
+        end
+    end
+    obs.live_heavy = next_live
+    obs.prev_heavy = absent
+end
+
+local function resolve_timer_api(spec)
+    local api = type(spec.timer_api) == 'table' and spec.timer_api or nil
+    local create_t = (api and api.Create_Timer) or Create_Timer
+    local start_t = (api and api.Start_Timer) or Start_Timer
+    local stop_t = (api and api.Stop_Timer) or Stop_Timer
+    return create_t, start_t, stop_t
+end
+
+local function make_timers(spec, obs, get_link, run_tick)
+    local create_t, start_t, stop_t = resolve_timer_api(spec)
+    local active_handle = nil
+
+    local function stop_handle(handle, reason)
+        if handle == nil or active_handle ~= handle then
+            return
+        end
+        active_handle = nil
+        if type(stop_t) == 'function' then
+            pcall(stop_t, handle)
+        end
+        emit(get_link(), string.format('timer stop reason=%s ticks=%d', tostring(reason or 'stop'), obs.ticks))
+    end
+
+    local function start_battle_tick(cb)
+        if type(create_t) ~= 'function' or type(start_t) ~= 'function' or type(stop_t) ~= 'function' then
+            emit(get_link(), 'timer fail reason=missing_api')
+            return nil
+        end
+        local ok_c, handle = pcall(create_t)
+        if not ok_c or handle == nil then
+            emit(get_link(), 'timer fail reason=create')
+            return nil
+        end
+        active_handle = handle
+        local function on_timer_tick()
+            if active_handle ~= handle then
+                return
+            end
+            obs.ticks = obs.ticks + 1
+            run_tick(cb)
+            if obs.ticks >= MAX_TICK_LIMIT then
+                stop_handle(handle, 'limit')
+            end
+        end
+        local ok_s = pcall(start_t, handle, true, 1, on_timer_tick)
+        if not ok_s then
+            active_handle = nil
+            pcall(stop_t, handle)
+            emit(get_link(), 'timer fail reason=start')
+            return nil
+        end
+        emit(get_link(), 'timer start period=1')
+        return handle
+    end
+
+    return {
+        start_battle_tick = start_battle_tick,
+        stop = function(handle)
+            stop_handle(handle, obs.stop_reason)
+        end,
+    }
+end
+
+local function format_close_line(obs, st, drv_st, ticket, wrote)
+    local sc = (type(st) == 'table' and type(st.scanner) == 'table') and st.scanner or {}
+    local impacts = type(drv_st) == 'table' and (drv_st.impacts or 0) or 0
+    local cells = type(drv_st) == 'table' and (drv_st.cells or 0) or 0
+    return string.format(
+        'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
+            .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
+            .. ' dips_seen=%d dips_collapsed=%d impacts=%d cells=%d end_written=%d ticket=%s',
+        TARGET_REGION,
+        TARGET_DEPTH,
+        sc.scans or 0,
+        sc.recorded or 0,
+        sc.failed_reads or 0,
+        sc.truncated_ticks or 0,
+        sc.airburst_ignored or 0,
+        obs.filtered_ground,
+        obs.env_seen,
+        obs.ignored_seen,
+        obs.dips_seen,
+        obs.dips_collapsed,
+        impacts,
+        cells,
+        wrote == true and 1 or 0,
+        tostring(ticket or 'none')
+    )
+end
+
+local function wrap_open(obs, get_ctrl)
+    return function(env, host)
+        local opened, err = env.scars_rt.open(env, host)
+        if not opened then
+            return nil, err
+        end
+        obs.link = host.link
+        obs.ticket = host.ticket
+        emit(
+            host.link,
+            string.format(
+                'open region=%d depth=%d instance=%s frame=%s route_frame=%s early=nil ticket=%s',
+                host.field.region,
+                host.field.depth,
+                host.field.instance,
+                host.field.frame,
+                env.depthData.routes[TARGET_REGION].frame,
+                tostring(host.ticket)
+            )
+        )
+        local real_impact = opened.on_impact
+        function opened.on_impact(x, y, weight, in_wood)
+            local ok = real_impact(x, y, weight, in_wood)
+            if ok == true and obs.impact_logs < MAX_IMPACT_LOGS then
+                obs.impact_logs = obs.impact_logs + 1
+                local line = string.format(
+                    'impact n=%d tick=%d x=%.2f y=%.2f w=%.4g',
+                    obs.impact_logs,
+                    obs.ticks,
+                    x,
+                    y,
+                    weight
+                )
+                emit(host.link, line)
+            end
+            return ok
+        end
+        local real_close = opened.on_close
+        function opened.on_close()
+            obs.stop_reason = 'close'
+            local wrote = real_close()
+            if not obs.close_logged then
+                obs.close_logged = true
+                local ctrl = get_ctrl()
+                local st = ctrl and ctrl.stats() or nil
+                emit(host.link, format_close_line(obs, st, opened.stats(), host.ticket, wrote))
+            end
+            return wrote
+        end
+        return opened
+    end
+end
+
+local function new_obs()
+    return {
+        link = nil,
+        ticket = nil,
+        last_game = nil,
+        ticks = 0,
+        impact_logs = 0,
+        filtered_ground = 0,
+        env_seen = 0,
+        ignored_seen = 0,
+        dips_seen = 0,
+        dips_collapsed = 0,
+        tick_heavy = {},
+        live_heavy = {},
+        prev_heavy = {},
+        stop_reason = 'phase',
+        close_logged = false,
+    }
+end
+
+local function wrap_register_cb(register_fn, obs)
+    return function(cb)
+        if type(register_fn) ~= 'function' then
+            return false, 'ERR_NO_REGISTER'
+        end
+        if type(cb) ~= 'function' then
+            return register_fn(cb)
+        end
+        return register_fn(function(...)
+            obs.stop_reason = 'close'
+            return cb(...)
+        end)
+    end
+end
+
+local function attach(spec)
+    assert(type(spec) == 'table', 'missing heavy return attach spec')
+    local scars_rt = require('V2.V2_Scars')
+    local obs = new_obs()
+    local inner = nil
+
+    local function get_link()
+        if obs.link then
+            return obs.link
+        end
+        if type(spec.bridge) == 'function' then
+            local ok_b, link = pcall(spec.bridge)
+            if ok_b and type(link) == 'table' then
+                return link
+            end
+        end
+        return nil
+    end
+
+    local function run_observed_tick(tick_fn)
+        obs.tick_heavy = {}
+        local before = inner.stats().scanner
+        local added = tick_fn()
+        local after = inner.stats().scanner
+        local scan_ok = after.scans > before.scans
+            and after.failed_reads == before.failed_reads
+            and after.truncated_ticks == before.truncated_ticks
+        record_dip_observation(obs, obs.last_game, before.recorded, after.recorded, scan_ok)
+        return added
+    end
+
+    local function gated_locate(env)
+        return function()
+            if not is_campaign_fresh(spec) or not check_route_40_2(env) then
+                return nil
+            end
+            local link = get_link()
+            local live_ticket = read_live_ticket(spec, link)
+            if not live_ticket or type(spec.locate) ~= 'function' then
+                return nil
+            end
+            local ok_l, locate_fn = pcall(spec.locate, env)
+            if not ok_l or type(locate_fn) ~= 'function' then
+                return nil
+            end
+            local ok_f, field = pcall(locate_fn)
+            if not ok_f or not check_located_field(field) then
+                return nil
+            end
+            obs.link = link
+            obs.ticket = live_ticket
+            return field
+        end
+    end
+
+    local function wrapped_bridge()
+        if type(spec.bridge) ~= 'function' then
+            return nil, nil
+        end
+        local link, game = spec.bridge()
+        if type(link) == 'table' then
+            obs.link = link
+        end
+        obs.last_game = game
+        return link, build_heavy_game(game, scars_rt, obs)
+    end
+
+    inner = scars_rt.attach({
+        bridge = wrapped_bridge,
+        env = spec.env,
+        locate = gated_locate,
+        frame = TARGET_FRAME,
+        ticket = function()
+            return read_live_ticket(spec, get_link())
+        end,
+        is_load = spec.is_load,
+        register_cache = wrap_register_cb(spec.register_cache, obs),
+        open = wrap_open(obs, function()
+            return inner
+        end),
+        timers = make_timers(spec, obs, get_link, run_observed_tick),
+    })
+
+    local ctrl = {}
+
+    function ctrl.peek()
+        return inner.peek()
+    end
+
+    function ctrl.on_phase(phase_name, armed)
+        obs.stop_reason = 'phase'
+        return inner.on_phase(phase_name, armed)
+    end
+
+    function ctrl.on_tick()
+        return run_observed_tick(inner.on_tick)
+    end
+
+    function ctrl.wrap_cache(register_fn)
+        return inner.wrap_cache(wrap_register_cb(register_fn, obs))
+    end
+
+    function ctrl.on_close()
+        obs.stop_reason = 'close'
+        return inner.on_close()
+    end
+
+    function ctrl.close()
+        obs.stop_reason = 'close'
+        return inner.close()
+    end
+
+    function ctrl.stats()
+        local st = inner.stats()
+        st.heavy_return = {
+            ticks = obs.ticks,
+            filtered_ground = obs.filtered_ground,
+            env_seen = obs.env_seen,
+            ignored_seen = obs.ignored_seen,
+            dips_seen = obs.dips_seen,
+            dips_collapsed = obs.dips_collapsed,
+            impact_logs = obs.impact_logs,
+        }
+        return st
+    end
+
+    return ctrl
+end
+
+local function check_scars_modules(scars, scars_data, scars_rt)
+    assert(type(scars) == 'table' and scars.id == 'scars', 'invalid scars rule')
+    assert(type(scars.record_battle) == 'function', 'missing scars.record_battle')
+    assert(type(scars_data) == 'table' and scars_data.version == 1, 'invalid scarsData')
+    assert(
+        type(scars_data.frames) == 'table' and type(scars_data.frames[TARGET_FRAME]) == 'table',
+        'missing standard scarsData frame'
+    )
+    assert(type(scars_rt) == 'table' and scars_rt.module == 'V2_Scars', 'invalid V2_Scars runtime')
+    assert(
+        type(scars_rt.attach) == 'function'
+            and type(scars_rt.standing_resume) == 'function'
+            and type(scars_rt.standing_publish) == 'function',
+        'missing V2_Scars entrypoints'
+    )
+end
+
+local function install(env)
+    assert(type(env) == 'table' and type(env.log) == 'function', 'invalid MarchRules env')
+    local scars = require('V2.Mechanics.scars')
+    local scars_data = require('V2.Mechanics.scarsData')
+    local scars_rt = require('V2.V2_Scars')
+    check_scars_modules(scars, scars_data, scars_rt)
+    env.scars = scars
+    env.scarsData = scars_data
+    env.scars_rt = scars_rt
+    return env
+end
+
+return {
+    install = install,
+    attach = attach,
+}
