@@ -148,6 +148,7 @@
 
 ## Known debt
 
+- **#1123 · checked setup.** A moving background, different campaign preview or save list can stop a route before a click. Keep the stricter visual check until a live mismatch shows which area changes. On the next route edit, cover both pointer formats and their edge coordinates in the bounds test. Share the rule that assigns P254d references to Copy 2 before adding a second source. Keep the installed and rehearsed helper identical for these first runs.
 - #1115, low. Two formatter cases share a deduplicated trace. Check each reason independently on the next header change. The real Chassogne panel was readable, not a test of the fallback.
 
 - #1104: the long-list menu test checks the correct Warm index but its failure message still calls it daylight. Rename the message on the next menu change. No picker change needed.
