@@ -93,6 +93,7 @@ def _continuation(rev, pair, order, art):
 
 def build(art=None, *, continuation=False):
     """Seal V2-TEST-held-ground-<rev>.zip from one clean commit. No install or launch."""
+
     def exercise(_rev, root, stock, pair):
         _exercise(root, stock, pair, continuation=continuation)
 
