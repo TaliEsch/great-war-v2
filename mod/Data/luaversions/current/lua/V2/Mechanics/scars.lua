@@ -1164,12 +1164,22 @@ local function is_forbidden(x, y, zones)
     return false
 end
 
-local function pick_clear_point(grid, c, r, rng, data, forbidden)
+local function clear_point(grid, x, y, forbidden)
+    x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+    if scars.in_render_bounds(grid, x, y) and not is_forbidden(x, y, forbidden) then
+        return x, y
+    end
+    return nil, nil
+end
+
+local function core_point(grid, item, rng, data, forbidden)
+    local cx, cy = scars.cell_center(grid, item.c, item.r, data)
     for _ = 1, 6 do
-        local x = grid.x_origin + (c + 0.15 + rng() * 0.70) * data.cell_size
-        local y = grid.y_origin + (r + 0.15 + rng() * 0.70) * data.cell_size
-        if scars.in_render_bounds(grid, x, y) and not is_forbidden(x, y, forbidden) then
-            return math.floor(x + 0.5), math.floor(y + 0.5)
+        local x = cx + (rng() - 0.5) * 0.32 * data.cell_size
+        local y = cy + (rng() - 0.5) * 0.32 * data.cell_size
+        local px, py = clear_point(grid, x, y, forbidden)
+        if px then
+            return px, py
         end
     end
     return nil, nil
@@ -1205,24 +1215,19 @@ local function patch_material(cell, season, data)
     return data.materials.belt
 end
 
-local function append_clear(list, limit, kind, grid, c, r, rng, data, forbidden, mtl, size)
-    if #list >= limit then
-        return
-    end
-    local x, y = pick_clear_point(grid, c, r, rng, data, forbidden)
-    if not x or not y then
-        return
-    end
-    list[#list + 1] = {
+local function add_mark(list, item, kind, x, y, size, material, rng)
+    local mark = {
         kind = kind,
-        material = mtl,
+        material = material,
         x = x,
         y = y,
         angle = math.floor(rng() * 360),
         size = size,
-        c = c,
-        r = r,
+        c = item.c,
+        r = item.r,
     }
+    list[#list + 1] = mark
+    return mark
 end
 
 local function crater_material(season, data)
@@ -1234,56 +1239,59 @@ end
 
 local CARDINAL = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
-local function has_clean_neighbor(grid, c, r)
-    for i = 1, 4 do
-        local nc = c + CARDINAL[i][1]
-        local nr = r + CARDINAL[i][2]
-        if nc < 0 or nc >= grid.cols or nr < 0 or nr >= grid.rows then
-            return true
-        end
-        local nb = grid.cells[cell_key(nc, nr)]
-        if not nb or math.max(0, nb.shell - grid.baked_baseline) <= 0 then
-            return true
+local HOLE_SIZE = 320
+
+local function clear_of_patch(patch, x, y)
+    if not patch then
+        return true
+    end
+    local radius = (HOLE_SIZE + patch.size) / 2
+    return (x - patch.x) ^ 2 + (y - patch.y) ^ 2 >= radius ^ 2
+end
+
+-- A cell can face other hits on three sides. Keep the hole in this cell, toward clean turf.
+local function fringe_point(grid, item, rng, data, forbidden, patch)
+    local cx, cy = scars.cell_center(grid, item.c, item.r, data)
+    local start = math.floor(rng() * 4)
+    for i = 0, 3 do
+        local side = CARDINAL[1 + (start + i) % 4]
+        local dx, dy = side[1], side[2]
+        local nb = grid.cells[cell_key(item.c + dx, item.r + dy)]
+        if not nb or nb.shell <= grid.baked_baseline then
+            local along = (rng() - 0.5) * 0.68 * data.cell_size
+            local out = (0.36 + rng() * 0.03) * data.cell_size
+            for _ = 1, 2 do
+                local x = cx + dx * out - dy * along
+                local y = cy + dy * out + dx * along
+                local px, py = clear_point(grid, x, y, forbidden)
+                if px and clear_of_patch(patch, px, py) then
+                    return px, py
+                end
+                -- Try the opposite shoulder before abandoning a narrow edge.
+                local offset = patch and (dx * (patch.y - cy) - dy * (patch.x - cx)) or along
+                along = (offset > 0 and -1 or 1) * 0.35 * data.cell_size
+            end
         end
     end
-    return false
+    return nil, nil
 end
 
 local function plan_ground_and_woods(plan, grid, item, rng, budget, season, data, forbidden)
     local c, r, cell = item.c, item.r, item.cell
     local eff_shell = math.max(0, cell.shell - grid.baked_baseline)
-    -- Approved Picture 1 look: churned late-war patches in fought core cells (eff_shell >= 2),
-    -- single shell holes ONLY on actual outer edges bordering clean ground (low intensity alone is not an edge).
-    if eff_shell >= 2 then
-        local sz = eff_shell >= 4 and 920 or 740
-        append_clear(
-            plan.patches,
-            budget.max_patches,
-            'patch',
-            grid,
-            c,
-            r,
-            rng,
-            data,
-            forbidden,
-            patch_material(cell, season, data),
-            sz
-        )
+    local patch
+    if eff_shell >= 2 and #plan.patches < budget.max_patches then
+        local x, y = core_point(grid, item, rng, data, forbidden)
+        if x then
+            local size = eff_shell >= 4 and 920 or 740
+            patch = add_mark(plan.patches, item, 'patch', x, y, size, patch_material(cell, season, data), rng)
+        end
     end
-    if eff_shell >= 1 and has_clean_neighbor(grid, c, r) then
-        append_clear(
-            plan.craters,
-            budget.max_craters,
-            'crater',
-            grid,
-            c,
-            r,
-            rng,
-            data,
-            forbidden,
-            crater_material(season, data),
-            320
-        )
+    if eff_shell >= 1 and #plan.craters < budget.max_craters then
+        local x, y = fringe_point(grid, item, rng, data, forbidden, patch)
+        if x then
+            add_mark(plan.craters, item, 'crater', x, y, HOLE_SIZE, crater_material(season, data), rng)
+        end
     end
     if cell.wood > 0 then
         local wx, wy = scars.cell_center(grid, c, r, data)
