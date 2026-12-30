@@ -30,6 +30,7 @@ M.MSG_CLEAR = 'V2_STAR_RECOVERY_CLEAR'
 M.MSG_REQ = 'V2_STAR_RECOVERY_REQ'
 
 M.TEXT_COMPACT = 'TEXT_V2_STAR_COMPACT'
+M.TEXT_FIELD = 'TEXT_V2_STAR_FIELD'
 M.TEXT_NEXT_QUIET = 'TEXT_V2_STAR_NEXT_QUIET'
 M.TEXT_EARLIEST_QUIET = 'TEXT_V2_STAR_EARLIEST_QUIET'
 
@@ -411,7 +412,9 @@ function M.choose_label_rect(info_wb, stars_wb, obstacles)
     local pad_x = math.min(0.008, info_wb.width * 0.03)
     local gap = 0.003
     local min_w = math.min(0.10, info_wb.width * 0.42)
-    local line_h = math.max(0.016, math.min(0.028, stars_wb.height))
+    -- P264b: a 20px clone cut through the date at 720p. Fit the complete
+    -- text line, not just the height of the star icons. Reject collisions as before.
+    local line_h = 0.036
     local right_edge = info_wb.x + info_wb.width - pad_x
     local left_edge = info_wb.x + pad_x
     local full_w = right_edge - left_edge
@@ -419,7 +422,7 @@ function M.choose_label_rect(info_wb, stars_wb, obstacles)
     local candidates = {}
     -- 1. Right of Stars_Group on the same vertical band.
     local rx = stars_wb.x + stars_wb.width + gap
-    local ry = stars_wb.y + math.max(0, (stars_wb.height - line_h) * 0.5)
+    local ry = math.max(info_wb.y, stars_wb.y + (stars_wb.height - line_h) * 0.5)
     if (right_edge - rx) >= min_w then
         candidates[#candidates + 1] = {
             x = rx,

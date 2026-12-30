@@ -1,4 +1,4 @@
--- One campaign label: a next-star date, or the distinct battlefield on this approach.
+-- One campaign label for the next-star date and the distinct field on this approach.
 -- Zero rule changes, zero hidden intel, zero :Destroy()/Unregister_GUI_Event_Signal() on live stock
 -- scene children (P224a guard). Never infer a field from the absence of a forecast.
 
@@ -185,6 +185,7 @@ local function rects_close(a, b)
         return false
     end
     return a.compact == b.compact
+        and a.screen_width == b.screen_width
         and math.abs(a.x - b.x) <= RECT_EPS
         and math.abs(a.y - b.y) <= RECT_EPS
         and math.abs(a.width - b.width) <= RECT_EPS
@@ -357,6 +358,7 @@ local function pick_live_local_rect(info_scene, info_wb, stars_wb)
     local rect = UiCommon.to_parent_local(chosen, info_wb)
     if rect then
         rect.compact = chosen.compact
+        rect.screen_width = chosen.width
     end
     return rect
 end
@@ -429,6 +431,21 @@ local function ensure_label_ready(state)
     return true
 end
 
+-- Match the campaign reply to this reading before combining their text.
+-- Budget eight pixels per character at 1280 wide, including the translated
+-- compact date (up to 12 units) and separator. Never drop the date to fit.
+local function forecast_site(state, row)
+    local depth = state.field_depth
+    if state.field_round ~= live_campaign_round() or depth ~= row.max_stars - row.cur_stars + 1 then
+        return nil
+    end
+    local name = Depth.preview(Atlas, row.region_id, depth, row.max_stars)
+    if name and not name:find('[^ -~]') and (#name + 15) <= state.last_rect.screen_width * 160 then
+        return name
+    end
+    return nil
+end
+
 ---@param state StarRecoveryUIState
 ---@param info StarRecoveryDisplay
 ---@param snap StarRecoverySnapshot
@@ -446,12 +463,20 @@ local function apply_display_text(state, info, snap, row)
     end
     local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
     local key = state.last_rect and state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
-    local ok_set, shown = pcall(function()
-        if state.label:Set_Formatted_Text(key, month_str, tostring(info.year)) == false then
+    local name = forecast_site(state, row)
+    local function show(format, ...)
+        if state.label:Set_Formatted_Text(format, month_str, tostring(info.year), ...) == false then
             return false
         end
         return state.label:Set_Hidden(false) ~= false
-    end)
+    end
+    local ok_set, shown
+    if name then
+        ok_set, shown = pcall(show, StarRecovery.TEXT_FIELD, name)
+    end
+    if not ok_set or not shown then
+        ok_set, shown = pcall(show, key)
+    end
     if not ok_set or not shown then
         hide_label(state)
         trace_reason(state, 'hide', 'set_formatted_text_error')
