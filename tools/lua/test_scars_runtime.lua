@@ -2350,9 +2350,10 @@ local function make_id_range(first_id, last_id)
     return ids
 end
 
--- Synthetic timing fixture modeling P265h's 5 observed single-tick dips
+-- Synthetic timing fixture modeling 5 single-tick dips
 -- (t=285/288/291/294/297, +2/+1/+1/+2/+2 = 8 re-entries across 32 odd oids 3495..3557,
--- strictly within t=281..299 with zero ground objects at t>=300) using synthetic coordinates.
+-- strictly within t=281..299 with zero ground objects at t>=300) using synthetic coordinates
+-- only (offline deduplication check; proves no live game behaviour).
 local function build_p265h_shells()
     local schedule = {
         { 5, 281, 283, false },

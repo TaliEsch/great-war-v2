@@ -12,9 +12,8 @@ local MAX_ID_BYTES = 64
 local MAX_BATTLE_IMPACTS = 4096
 local MAX_SCAN_OBJECTS_PER_TICK = 128
 
--- Ground-explosive SpellObject allowlist: ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT
--- observed live in P265h; other munition entries remain dormant compatibility mappings pending
--- live receipts. Excludes *_TARGET_LOCATION_SPELL_OBJECT, radar blips, smoke, gas, PREBATTLE_*,
+-- Dormant ground-explosive SpellObject allowlist (offline-tested only; no live-proof claim here).
+-- Excludes *_TARGET_LOCATION_SPELL_OBJECT, radar blips, smoke, gas, PREBATTLE_*,
 -- RECON_MISSION_*, ENVIRONMENTSPELLOBJECT, and airburst.
 local GROUND_EXPLOSIVE_WEIGHTS = {
     ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 4,
