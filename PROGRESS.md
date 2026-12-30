@@ -27,6 +27,8 @@
 
 **[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. Keep the date and make room for the ground. No registered checkpoint.
 
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. No battle sample yet. Keep the same field and measure individual detonations before recording any marks.
+
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
