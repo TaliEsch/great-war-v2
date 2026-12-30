@@ -24,6 +24,24 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P268a/82_campaign_menu": "8b4eeeeb9add577b5172f9bbc2265db31a37f395357459ebea5a8105345d41a8",
+    "P268a/83_hover_quit": "9ba43387d32f8dbc76ad44c4f95fa138d0d75a63995d3a14d6f9ec083bdcd9f2",
+    "P268a/84_quit_confirm": "2ec9242d721ef46536387de5b481c90cfbc047342323e23fe4fad2357dc73afe",
+    "P268a/85_hover_quit_nosave": "bf4f4fe25cd0f8abc92984204206122e587b5c9df39105a87aa09fbac9e23a31",
+    "P268a/86_main_menu_exit": "68584f18c9dcffdfaef6774a5d93bbb035fab1a5a3c63f44ddc7235c77df4439",
+    "P268a/87_hover_exit_icon": "90838a9d6498ffecbb7ee123d3464bbc620b2c86258bb012c962a629a1c26cac",
+    "P268a/88_exit_confirm": "7707895a88456814456de6d351b63daffcebd15cf53f8a3eccd2d073a35e18db",
+    "P268a/89_hover_exit_confirm": "db495341bae5e6320a64daba87edf24bdee3693e69213c89ed6167af28ea5d6f",
+    "P254d/31_pause_menu": "f9af38c941306f578e51c5332938cbd0ccf5c033631bbcd6538b5927ee861de0",
+    "P254d/32_hover_quit": "dfbc37512cdb2c1ecb3127bb4abd34abb7b103bee3b6faea20b0ccab9e1ce20f",
+    "P254d/33_quit_confirm": "8f8c781aad6592fcc1464258c58f53db72187f092276ff0af58bffcf985e0478",
+    "P254d/34_hover_quit_confirm": "6559b9471ff0f5a82e1b89f2c25d9f87c8d2e7bcad99334501b8825408d1b7ff",
+    "P254d/35_after_quit": "1b766c4789878c88d49e528328ab7f6a6c26c23084867f2a8f3b70a0ecf3cd6a",
+    "P254d/36_hover_back": "350ab3a5b5c89529194d9607769bb2e32c0df5e39848f2d3f9720af9babc6aaf",
+    "P254d/37_menu_return": "184ca7b9c9edd0f727c1714bf7148149fb2ef022d93e7f372f3b69dd2acbc75d",
+    "P254d/38_hover_exit": "2b4d90f257bb49f2b629620e89a458c0be6aae1cf9d259cd374d16acae9fd63d",
+    "P254d/39_exit_confirm": "50c2fe2a055510847ba75061a4641eea75771888f707da0a2cd6d5f666001f0e",
+    "P254d/40_hover_exit_confirm": "0e272b7d6ce260edc40c3d14ab534627afcddf218222385267bb6558a0b61e26",
     "P268a/08_menu_after_modmgr": "73c1c4df7271bf87db51a98e1ad20be4e539b7635821f3e1696bcb05272d1424",
     "P268a/09_hover_campaign": "32a987fb0d161f395567a0089eb3540b73297071402397334a4984c6424273a8",
     "P268a/11_campaign_select": "e801135e15fd1ef25313dd1e587777faf8659ef094298d615e188a9dacd39a5e",
@@ -329,7 +347,40 @@ RIVER_BATTLE = (
     ((1083, 555, 1140, 575), 4),
     ((258, 195, 321, 217), 4),
 )
+# Quitting to the menu and leaving the game have similar-looking buttons.
+# Confirm the question and the label separately. Never send the desktop click.
+LEFT_LABEL = ((506, 394, 545, 417), 4)
+EXIT_DIALOG = (((598, 303, 682, 324), 4), ((462, 342, 817, 366), 4), LEFT_LABEL, ((415, 279, 864, 444), 6))
+
+
+def exit_dialog(menu, icon, dialog, highlighted):
+    controls = (*MENU_BUTTONS, ((249, 24, 280, 56), 6))
+    move, click = point(menu, icon, (264, 39), controls, frame=18)
+    approach, _ = point(dialog, highlighted, (526, 406), EXIT_DIALOG, frame=18)
+    return (
+        move,
+        click._replace(regions=(*controls, ((312, 88, 405, 149), 6), ((333, 111, 383, 125), 4))),
+        approach,
+        inspect(highlighted, (*EXIT_DIALOG, ((434, 384, 618, 428), 6)), frame=18),
+    )
+
+
+PAUSE = (((528, 196, 750, 459), 6), ((553, 109, 724, 149), 5))
+RIVER_QUIT = (((504, 322, 777, 345), 4), LEFT_LABEL, ((415, 279, 864, 444), 6))
+RIVER_RETURN = (*RIVER_NAME, ((490, 28, 792, 64), 5))
 RIVER = {
+    "river-quit": (
+        *point("P254d/31_pause_menu", "P254d/32_hover_quit", (639, 421), PAUSE),
+        *point("P254d/33_quit_confirm", "P254d/34_hover_quit_confirm", (526, 406), RIVER_QUIT),
+        inspect("P254d/35_after_quit", RIVER_RETURN),
+    ),
+    "river-back": (
+        *point("P254d/35_after_quit", "P254d/36_hover_back", (418, 662), RIVER_RETURN),
+        inspect("P254d/37_menu_return", MENU_BUTTONS, frame=18),
+    ),
+    "river-exit-dialog": exit_dialog(
+        "P254d/37_menu_return", "P254d/38_hover_exit", "P254d/39_exit_confirm", "P254d/40_hover_exit_confirm"
+    ),
     "river-manager": (
         *point("P254d/02_after_esc", "P254d/03_hover_mod_mgr", (88, 40), MENU_BUTTONS, frame=18),
         inspect("P254d/04_mod_manager", MANAGER_DIALOG, frame=None),
@@ -355,6 +406,16 @@ RIVER = {
 CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
 CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), ((925, 581, 1063, 606), 4), ((961, 657, 1103, 683), 4))
 SAVE_PICKER = (((325, 120, 464, 150), 5), ((168, 554, 193, 577), 3), ((979, 555, 1058, 580), 4))
+CAMPAIGN_MENU = (((529, 133, 750, 521), 6), ((584, 279, 695, 373), 5), ((590, 469, 690, 501), 5))
+NO_SAVE = (((302, 279, 977, 443), 6), ((505, 322, 775, 345), 4), ((590, 394, 688, 418), 4), ((392, 394, 434, 418), 4))
+ROUTES["campaign-quit-no-save"] = (
+    *point("P268a/82_campaign_menu", "P268a/83_hover_quit", (640, 485), CAMPAIGN_MENU),
+    *point("P268a/84_quit_confirm", "P268a/85_hover_quit_nosave", (413, 406), NO_SAVE),
+    inspect("P268a/86_main_menu_exit", MENU_BUTTONS, frame=18),
+)
+ROUTES["campaign-exit-dialog"] = exit_dialog(
+    "P268a/86_main_menu_exit", "P268a/87_hover_exit_icon", "P268a/88_exit_confirm", "P268a/89_hover_exit_confirm"
+)
 ROUTES.update(RIVER)
 ROUTES.update(
     {

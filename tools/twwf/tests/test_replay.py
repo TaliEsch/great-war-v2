@@ -135,6 +135,38 @@ class Replay(unittest.TestCase):
             self.inputs(), [call("game-click", *args, str(x), str(y)) for x, y in points for args in [("--hover",), ()]]
         )
 
+    def test_quit_without_save_and_hand_back_before_desktop(self):
+        self.assertEqual(self.replay("P99b", "campaign-quit-no-save"), 0)
+        self.assertEqual(self.replay("P99b", "campaign-exit-dialog"), 0)
+        points = [(640, 485), (413, 406), (264, 39)]
+        expected = [call("game-click", *args, str(x), str(y)) for x, y in points for args in [("--hover",), ()]]
+        self.assertEqual(self.inputs(), [*expected, call("game-click", "--hover", "526", "406")])
+        self.assertTrue((self.run_dir / "auto-campaign-exit-dialog-4.png").is_file())
+
+    def test_river_quit_and_desktop_use_different_confirmations(self):
+        for route in ("river-quit", "river-back", "river-exit-dialog"):
+            self.assertEqual(self.replay("P99b", route), 0)
+        actions = [entry.args[1:] for entry in self.commands.call_args_list if entry.args[1] != "shot"]
+        points = [(639, 421), (526, 406), (418, 662), (264, 39)]
+        expected = [(cmd, str(x), str(y), "P99b") for x, y in points for cmd in ("move", "click")]
+        self.assertEqual(actions, [*expected, ("move", "526", "406", "P99b")])
+        self.assertFalse(self.inputs())
+
+    def test_wrong_dialog_label_refuses_confirmation_even_after_first_click(self):
+        for route, box in (
+            ("campaign-quit-no-save", (590, 394, 688, 418)),
+            ("river-quit", (506, 394, 545, 417)),
+            ("river-exit-dialog", (462, 342, 817, 366)),
+            ("campaign-exit-dialog", (598, 303, 682, 324)),
+        ):
+            self.commands.reset_mock()
+            image = self.image.copy()
+            self.image.paste("black", box)
+            self.assertEqual(self.replay("P99b", route), 1)
+            self.image = image
+            clicks = [c for c in self.commands.call_args_list if c.args[0] == "game-click" or c.args[1:2] == ("click",)]
+            self.assertEqual(len(clicks), 1 if route.startswith("river-") else 2, route)
+
     def test_manual_list_never_selects_or_loads_a_save(self):
         self.assertEqual(self.replay("P99b", "manual-list"), 0)
         points = [(130, 190), (905, 225), (1030, 670)]
