@@ -1,4 +1,4 @@
-"""Offline carryover preflight: sealed private TEST backup only, never a game slot."""
+"""Offline carryover preflight: sealed private TEST or integrated backup only, never a game slot."""
 
 import os
 import re
@@ -50,12 +50,16 @@ def _receipt(name):
 
 def _original(expected, source):
     """The old release filename narrows the search. Only its exact digest counts."""
-    require(re.fullmatch(r"V2-TEST-[a-z0-9-]+-[a-f0-9]{12}\.zip", source))
+    if re.fullmatch(r"V2-integrated-[a-f0-9]{12}\.zip", source):
+        prefix, mod = "integrated", "V2"
+    else:
+        require(re.fullmatch(r"V2-TEST-[a-z0-9-]+-[a-f0-9]{12}\.zip", source))
+        prefix, mod = "TEST", "V2_TEST"
     directory = _GUARD["directory"]
     with ExitStack() as stack:
         work = directory(stack, _WORK, private=True)
         for folder in sorted(os.listdir(work)):
-            if not re.fullmatch(r"TEST-[a-z0-9_]{8}", folder):
+            if not re.fullmatch(prefix + r"-[a-z0-9_]{8}", folder):
                 continue
             with ExitStack() as candidate:
                 root = directory(candidate, folder, work, private=True)
@@ -69,11 +73,11 @@ def _original(expected, source):
                         (entry,) = (
                             i for i in archive.infolist() if i.filename.rsplit("/", 1)[-1].lower() == _MANAGER.lower()
                         )
-                        require(entry.filename == "V2_TEST/" + _MANAGER and entry.file_size <= _MAX_XML)
+                        require(entry.filename == mod + "/" + _MANAGER and entry.file_size <= _MAX_XML)
                         raw = archive.read(entry)
                     require(_GUARD["digest"](stream) == expected)
                     return _manager(raw)
-    raise ValueError("original sealed TEST archive not found")
+    raise ValueError("original sealed archive not found")
 
 
 def _manager(xml):
@@ -97,4 +101,4 @@ def verify(name, xml, source):
         if previous != _manager(xml):
             raise ValueError("capture and continuation require different mods or versions")
     except (_GUARD["RefusalError"], OSError, zipfile.BadZipFile, ET.ParseError) as exc:
-        raise ValueError("unavailable or unsafe TEST receipt or archive") from exc
+        raise ValueError("unavailable or unsafe receipt or archive") from exc
