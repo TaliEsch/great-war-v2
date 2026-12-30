@@ -11,13 +11,37 @@ local FILTERED_NON_HEAVY = 'V2_HEAVY_RETURN_FILTERED'
 local MAX_TICK_LIMIT = 3600
 local MAX_IMPACT_LOGS = 64
 local MAX_TRACKED_SPELLS = 128
+local MAX_VM_ID = 4294967295
+local DEFAULT_MAX_ROUND = 10000
 
 local function is_finite(n)
     return type(n) == 'number' and n == n and math.abs(n) < math.huge
 end
 
-local function valid_ticket(val)
-    return type(val) == 'string' and #val >= 1 and #val <= 32 and val:match('^[%w_%-]+$') ~= nil
+local function is_int_range(n, lo, hi)
+    return is_finite(n) and math.floor(n) == n and n >= lo and n <= hi
+end
+
+local function resolve_max_round(env)
+    if type(env) == 'table' and type(env.rt) == 'table' and type(env.rt.config) == 'table' then
+        local mr = env.rt.config.max_round
+        if is_int_range(mr, 1, MAX_VM_ID) then
+            return mr
+        end
+    end
+    return DEFAULT_MAX_ROUND
+end
+
+local function valid_canonical_ticket(val, env)
+    if type(val) ~= 'string' or #val > 32 then
+        return false
+    end
+    local vm, serial = val:match('^DF_([1-9]%d*)_([1-9]%d*)$')
+    if not vm or not serial then
+        return false
+    end
+    return is_int_range(tonumber(vm), 1, MAX_VM_ID)
+        and is_int_range(tonumber(serial), 1, resolve_max_round(env))
 end
 
 local function emit(link, msg)
@@ -26,22 +50,38 @@ local function emit(link, msg)
     end
 end
 
-local function read_live_ticket(spec, link)
-    if type(spec.ticket) == 'string' then
-        return valid_ticket(spec.ticket) and spec.ticket or nil
-    end
-    if type(spec.ticket) == 'function' then
-        local ok_t, val = pcall(spec.ticket)
-        return (ok_t and valid_ticket(val)) and val or nil
+local function fail_ticket(obs)
+    obs.ticket_state = 'invalid'
+    obs.peeked_ticket = nil
+    return nil
+end
+
+local function inspect_ticket(link, obs, env)
+    if obs.ticket_state == 'invalid' then
+        return nil
     end
     if type(link) ~= 'table' or type(link.KV_Get) ~= 'function' then
-        return nil
+        return fail_ticket(obs)
     end
     local ok_g, val, err = pcall(link.KV_Get, 'df.in')
-    if not ok_g or err ~= nil or not valid_ticket(val) then
-        return nil
+    if not ok_g or err ~= nil then
+        return fail_ticket(obs)
     end
-    return val
+    if val ~= nil then
+        if not valid_canonical_ticket(val, env) then
+            return fail_ticket(obs)
+        end
+        if obs.ticket_state == 'valid' and val ~= obs.peeked_ticket then
+            return fail_ticket(obs)
+        end
+        obs.ticket_state = 'valid'
+        obs.peeked_ticket = val
+        return val
+    end
+    if obs.ticket_state == 'valid' and valid_canonical_ticket(obs.peeked_ticket, env) then
+        return obs.peeked_ticket
+    end
+    return nil
 end
 
 local function has_scars_env(env)
@@ -89,19 +129,21 @@ local function check_located_field(field)
 end
 
 local function is_campaign_fresh(spec)
-    if type(spec.is_load) == 'function' then
-        local ok_l, loaded = pcall(spec.is_load)
-        if not ok_l or loaded == true then
-            return false
-        end
+    if type(spec.is_load) ~= 'function' then
+        return false
     end
-    if type(Get_Is_Campaign) == 'function' then
-        local ok_c, camp = pcall(Get_Is_Campaign)
-        if not ok_c or camp ~= true then
-            return false
-        end
+    local ok_l, loaded = pcall(spec.is_load)
+    if not ok_l or loaded ~= false then
+        return false
     end
-    return true
+    if type(PG) ~= 'table' or (PG.IsLoad ~= false and PG.IsLoad ~= nil) then
+        return false
+    end
+    if type(Get_Is_Campaign) ~= 'function' then
+        return false
+    end
+    local ok_c, camp = pcall(Get_Is_Campaign)
+    return ok_c and camp == true
 end
 
 local function filter_spell_type(tname, obj, scars_rt, obs)
@@ -362,6 +404,8 @@ local function new_obs()
     return {
         link = nil,
         ticket = nil,
+        ticket_state = 'unseen',
+        peeked_ticket = nil,
         last_game = nil,
         ticks = 0,
         impact_logs = 0,
@@ -430,7 +474,7 @@ local function attach(spec)
                 return nil
             end
             local link = get_link()
-            local live_ticket = read_live_ticket(spec, link)
+            local live_ticket = inspect_ticket(link, obs, env)
             if not live_ticket or type(spec.locate) ~= 'function' then
                 return nil
             end
@@ -466,7 +510,10 @@ local function attach(spec)
         locate = gated_locate,
         frame = TARGET_FRAME,
         ticket = function()
-            return read_live_ticket(spec, get_link())
+            if obs.ticket_state == 'valid' then
+                return obs.peeked_ticket
+            end
+            return nil
         end,
         is_load = spec.is_load,
         register_cache = wrap_register_cb(spec.register_cache, obs),
@@ -479,6 +526,13 @@ local function attach(spec)
     local ctrl = {}
 
     function ctrl.peek()
+        if not is_campaign_fresh(spec) then
+            return nil
+        end
+        local ticket = inspect_ticket(get_link(), obs, nil)
+        if not ticket then
+            return nil
+        end
         return inner.peek()
     end
 
