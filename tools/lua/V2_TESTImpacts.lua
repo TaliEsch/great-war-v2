@@ -6,7 +6,11 @@ local timer, tracker
 local attempted = false
 local live = {}
 local last_tick, last_count = 0, 0
-local tick, events, failures, dropped = 0, 0, 0, 0
+local tick, failures = 0, 0
+local function budget(prefix)
+    return { prefix = prefix, lines = 0, dropped = 0, background = 0, suppressed = 0 }
+end
+local events, partials = budget(''), budget('partial_')
 
 local function emit(message)
     local bridge = V2Engine
@@ -42,12 +46,16 @@ local function stop(reason, need, got)
     pcall(
         emit,
         string.format(
-            'end reason=%s events=%d dropped=%d last_valid=%d live=%d',
+            'end reason=%s events=%d dropped=%d last_valid=%d live=%d'
+                .. ' background_dropped=%d partial_dropped=%d partial_background_dropped=%d',
             reason,
-            events,
-            dropped,
+            events.lines,
+            events.dropped,
             last_tick,
-            last_count
+            last_count,
+            events.suppressed,
+            partials.dropped,
+            partials.suppressed
         )
     )
 end
@@ -82,7 +90,7 @@ local function snapshot()
     local set = assert(PGGame.Create_ObjectSet(), 'invalid set')
     local status = PGGame.Collect_Objects_By_Classification(set, 'SpellObject')
     assert(status == nil or status == true, 'invalid collection')
-    local rows, found, gap = {}, {}, { count = 0 }
+    local rows, found, gap = {}, {}, { count = 0, env = 0, spatial = {} }
     for obj in PGGame.ObjectSet_Values(set) do
         if #rows == 128 then
             return nil
@@ -93,7 +101,16 @@ local function snapshot()
         assert(finite(id) and id == math.floor(id) and not found[id], 'invalid identity')
         assert(type(name) == 'string' and #name <= 128 and name:match('^[A-Za-z0-9_]+$'), 'invalid kind')
         found[id] = true
-        rows[#rows + 1] = position(obj, id, name, gap)
+        -- P265f: this one nonspatial type has no transform. Count it against
+        -- the raw limit and replay its identity, but never invent a position.
+        if name == 'ENVIRONMENTSPELLOBJECT' and scars.classify_spell_type(name) == 'ignore' then
+            gap.env = gap.env + 1
+            rows[#rows + 1] = { id = id, name = name }
+        else
+            local row = position(obj, id, name, gap)
+            rows[#rows + 1] = row
+            gap.spatial[#gap.spatial + 1] = row
+        end
     end
     return rows, gap
 end
@@ -137,15 +154,36 @@ local function replay(rows)
     })
 end
 
-local function event(kind, row)
-    if events == 512 then
-        if dropped == 0 then
-            emit('cap_reached')
+-- These two background effects filled the old partial stream before the gun
+-- fired. Charge them to a sublimit, not a separate or transferable allowance.
+local function admit(log, name)
+    local background = name == 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
+        or name == 'RECON_MISSION_FOW_REVEAL_SPELL_OBJECT'
+    if background and log.background == 128 then
+        if log.suppressed == 0 then
+            emit(log.prefix .. 'background_cap_reached')
         end
-        dropped = dropped + 1
+        log.suppressed = log.suppressed + 1
+        return false
+    end
+    if log.lines == 512 then
+        if log.dropped == 0 then
+            emit(log.prefix .. 'cap_reached')
+        end
+        log.dropped = log.dropped + 1
+        return false
+    end
+    if background then
+        log.background = log.background + 1
+    end
+    log.lines = log.lines + 1
+    return true
+end
+
+local function event(kind, row)
+    if not admit(events, row.name) then
         return
     end
-    events = events + 1
     emit(
         string.format(
             '%s oid=%.0f type=%s x=%.17g y=%.17g first=%d last=%d n=%d class=%s',
@@ -192,17 +230,19 @@ end
 
 -- Partial samples cannot establish arrival, departure or dwell. Keep their
 -- positive observations separate so they cannot exhaust the history budget.
-local partials = 0
 local function partial(rows, gap)
-    emit(string.format('gap unreadable reason=position missing=%d seen=%d %s', gap.count, #rows, gap.example))
-    for _, row in ipairs(rows) do
-        if row.x and row.y then
-            partials = partials + 1
-            if partials == 513 then
-                emit('partial_cap_reached')
-            elseif partials <= 512 then
-                emit(string.format('partial oid=%.0f type=%s x=%.17g y=%.17g', row.id, row.name, row.x, row.y))
-            end
+    emit(
+        string.format(
+            'gap unreadable reason=position missing=%d seen=%d %s env=%d',
+            gap.count,
+            #rows,
+            gap.example,
+            gap.env
+        )
+    )
+    for _, row in ipairs(gap.spatial) do
+        if row.x and row.y and admit(partials, row.name) then
+            emit(string.format('partial oid=%.0f type=%s x=%.17g y=%.17g', row.id, row.name, row.x, row.y))
         end
     end
 end
@@ -222,17 +262,19 @@ local function sample()
     else
         failures = 0
         replay(rows)
-        observe(rows)
+        observe(gap.spatial)
         emit(
             string.format(
-                'tick seen=%d scans=%d ground=%d air=%d failed=%d truncated=%d dropped=%d',
+                'tick seen=%d scans=%d ground=%d air=%d failed=%d truncated=%d dropped=%d env=%d background_dropped=%d',
                 #rows,
                 tracker.scans,
                 tracker.recorded,
                 tracker.airburst_ignored,
                 tracker.failed_reads,
                 tracker.truncated_ticks,
-                dropped
+                events.dropped,
+                gap.env,
+                events.suppressed
             )
         )
     end
