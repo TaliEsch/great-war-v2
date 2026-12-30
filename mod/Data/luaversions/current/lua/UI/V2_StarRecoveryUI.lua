@@ -481,6 +481,23 @@ local function matches_date(text, month, year)
     return text == month .. ' ' .. year .. '?' or text == year .. '年' .. month .. '？'
 end
 
+-- Get_Text can cross a narrow boundary. Translate only the expected atlas
+-- bytes, never the reply. A mixed prefix, lost accent or stale date still fails.
+local function western(text)
+    return (text:gsub('é', '\233'):gsub('É', '\201'):gsub('·', '\183'))
+end
+
+local function matches_field(text, name, month, year)
+    if type(text) ~= 'string' then
+        return false
+    end
+    local prefix = name .. ' · '
+    if text:sub(1, #prefix) ~= prefix then
+        prefix = western(prefix)
+    end
+    return text:sub(1, #prefix) == prefix and matches_date(text:sub(#prefix + 1), month, year)
+end
+
 local function format_field(state, name, month, year)
     local label = state.label
     if name:find('[^ -~]') then
@@ -493,15 +510,8 @@ local function format_field(state, name, month, year)
     elseif label:Set_Formatted_Text(StarRecovery.TEXT_FIELD, month, year, name) == false then
         return 'formatter'
     end
-    if type(label.Get_Text) == 'function' then
-        local text, prefix = label:Get_Text(), name .. ' · '
-        if
-            type(text) ~= 'string'
-            or text:sub(1, #prefix) ~= prefix
-            or not matches_date(text:sub(#prefix + 1), month, year)
-        then
-            return 'readback'
-        end
+    if type(label.Get_Text) == 'function' and not matches_field(label:Get_Text(), name, month, year) then
+        return 'readback'
     end
     return 'combined'
 end
@@ -541,7 +551,7 @@ local function date_only(label, key, month, year)
     if key == StarRecovery.TEXT_COMPACT then
         return matches_date(text, month, year)
     end
-    if type(text) ~= 'string' or text:find(' · ', 1, true) then
+    if type(text) ~= 'string' or text:find(' · ', 1, true) or text:find(' \183 ', 1, true) then
         return false
     end
     return text:find(month, 1, true) ~= nil and text:find(year, 1, true) ~= nil
@@ -658,8 +668,11 @@ local function show_field(state)
         elseif state.label:Set_Formatted_Text('TEXT_V2_MODS_RAW', name) == false then
             return false
         end
-        if type(state.label.Get_Text) == 'function' and state.label:Get_Text() ~= name then
-            return false
+        if type(state.label.Get_Text) == 'function' then
+            local text = state.label:Get_Text()
+            if text ~= name and text ~= western(name) then
+                return false
+            end
         end
         return state.label:Set_Hidden(false) ~= false
     end)
@@ -722,34 +735,45 @@ local function resolve_visible_anchor(state)
     return true
 end
 
+---@param api {Get_Instance_Name?: (fun(): string?)}?
+---@return string?
+local function instance_name(api)
+    if api and type(api.Get_Instance_Name) == 'function' then
+        local ok, name = pcall(api.Get_Instance_Name)
+        if ok and type(name) == 'string' and name ~= '' then
+            return name
+        end
+    end
+    return nil
+end
+
 ---@param state StarRecoveryUIState
 ---@param snap StarRecoverySnapshot
 ---@param row StarRecoveryRegion
 local function show_recovery(state, snap, row)
     local instance
     if snap.round == 18 and snap.year == 1916 and snap.month == 5 then
-        local api = resolve_game_api()
-        if api and type(api.Get_Instance_Name) == 'function' then
-            local ok, name = pcall(api.Get_Instance_Name)
-            if ok then
-                instance = name
-            end
+        instance = instance_name(PGGame)
+        if not instance and PGGame ~= cached_net_api then
+            instance = instance_name(cached_net_api)
         end
     end
     local info = StarRecovery.compute_next_star(row, snap.year, snap.month, snap.round, instance)
     -- Cut off or uncertain at the opening: keep the place only if both readings agree.
     if not info.show then
-        if not forecast_site(state, row) or not show_field(state) then
-            hide_label(state)
+        if forecast_site(state, row) and show_field(state) then
+            return
         end
-        return
-    end
-    if not (info.text_id and info.month and info.year) then
         hide_label(state)
         trace_reason(
             state,
             'hide',
-            'no_forecast round=' .. tostring(snap.round) .. ' region=' .. tostring(state.selected_region)
+            string.format(
+                'no_forecast round=%d region=%d reason=%s',
+                snap.round,
+                row.region_id,
+                info.reason or 'invalid'
+            )
         )
         return
     end

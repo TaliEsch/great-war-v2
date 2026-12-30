@@ -148,7 +148,7 @@
 
 ## Known debt
 
-- #1115, low. Two formatter cases share a deduplicated trace. Check each reason independently on the next header change. The real Chassogne panel was readable, not a test of the fallback.
+- #1115, closed in the #1121 follow-up. The UI test now checks separate traces for overflow, non-string and stale captions. The real Chassogne panel was readable, not a test of the fallback.
 
 - #1104: the long-list menu test checks the correct Warm index but its failure message still calls it daylight. Rename the message on the next menu change. No picker change needed.
 
