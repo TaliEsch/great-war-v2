@@ -70,3 +70,11 @@ Guarded removal succeeded on the first attempt. Both copies returned to stock. T
 ## P265g · 30 December · no start
 
 The revised observer keeps spatial history for later shots by ignoring the non-spatial environment object. It never ran in P265g. The launch request arrived before the first progress entry existed. The guard refused it. No battle, no samples. The installer removed the test while both games were closed. The next attempt uses the same sealed build with a fresh order.
+
+## P265h · 30 December · a defended battery
+
+The player placed a Heavy Field Artillery battery between the rear barns for 90 Supply. Two infantry companies guarded headquarters and two held the left trench. The player began with 6,470 Supply and all five guns (32–44).
+
+The Precision Barrage tooltip quoted eight Supply. At 18:12 on the battle clock the player aimed at bare ground clear of friendly units (49–50). Picture 51 shows the burst, the cooldown and 6,462 Supply remaining. At 16:37 the craters were still visible and the battery still had five guns (52). The player surrendered. The report showed no heavy guns lost (58). The pictures do not identify individual impact coordinates, prove how long each explosion lasted or show that a mark survived a return visit.
+
+The player switched the test off, restarted and checked that all nine entries read Not Loaded (71). The game reached the desktop. The supervisor could not finish its process check while the other copy was running. Reaching the desktop is not a successful guarded drain.

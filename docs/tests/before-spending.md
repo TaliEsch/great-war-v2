@@ -132,3 +132,11 @@ The player chose the open road from A to X over the wooded approach from B to Y 
 Picture 69 shows the right company selected, 225 strong, morale 100%, cover 40%, with its firing arc along the road. **Selection is not movement.** A percent sign in the observation broke the tester’s log entry. The guard shut down before an advance order. The server logged a German capture of B at the time of the stop. That does not explain the capture or establish the outcome. No settlement or persistence claim.
 
 The opening checks matched all thirteen observations. There were no Lua errors. The legacy checker rejected both loader formats and correctly reported an unclean exit. The guarded drain restored the profile and stock files. The May checkpoint was unchanged.
+
+## Out onto the road · P273b, 30 December
+
+After the manual load, the player committed one corps from Villers-Bretonneux against three at Péronne. The preview predicted a loss (23). The player fought at Hardécourt instead (27). A north-facing Basic trench northwest of A cost two Supply. Two British companies manned it. A third went to headquarters. The three companies cost five each, leaving 958 + 325 Supply at deployment and 1,283 in battle (32–46).
+
+**The company reached the road. It did not reach X.** At 18:03 on the battle clock both companies were still in the trench (48). The player ordered the right company north as B fell and headquarters came under attack (49–50). Picture 51 shows the company crossing the spur. By 15:45 it was on the road. The other company stayed in the trench (52). The moving company still had 225 men and 100% morale. Its displayed cover fell from 40% to 25% and then to zero. This measures the cost in cover of leaving the trench, not enemy fire or a terrain bonus.
+
+By then B and headquarters were both red. The rout ended the battle before the player could request a ceasefire (53). The report listed A, B and headquarters for the Central Powers. The score was 580 to 3,940, a Great Loss (55). The report showed −10 and +10 National Will. The May campaign map instead went from 580 each to 570 and 598 (19, 59, 61). Do not attribute the extra eight to this battle without a separate cause. Gold fell from 5,600 to 5,542 and Supply from 2,000 to 1,900. Péronne remained German with three of four stars. This is a return from battle, not a second visit to the trench.

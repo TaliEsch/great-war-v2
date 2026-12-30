@@ -8,9 +8,11 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, try the climb to Hardécourt with one corps from Villers-Bretonneux. On Copy 2, measure one defended barrage again with room in the log for the shells. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the July front with the player’s June expectations. On Copy 2, match the defended barrage to the server’s observations before drawing any lasting marks. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
-**Next campaign decision · P274a, planned 30 December.** Will the promised fourth star make waiting at Metz or Stenay a mistake? Compare the July lines and garrisons with the player’s June choice. This checks a new forecast, not a tenth verified mechanic.
+**Next campaign decision · P274a, planned 30 December.** Would a fourth star make waiting at Metz or Stenay a mistake? Compare the July lines and garrisons with the player’s June choice. This checks a new forecast, not a tenth verified mechanic.
+
+**Latest observations · independent assessment pending.** At [Hardécourt](docs/tests/before-spending.md#out-onto-the-road--p273b-30-december) one company reached the road while the other held the trench. Péronne stayed German. On [River and Fields](docs/tests/impact-sample.md#p265h--30-december--a-defended-battery), the player spent eight Supply on a Precision Barrage and brought all five guns through the fight.
 
 **Completed development, not a campaign grade:**
 
