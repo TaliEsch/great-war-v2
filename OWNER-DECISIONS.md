@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **30 Dec · Tali via Coordinator, 16:14 UTC. Budget map work where it writes.** All offline generation and editor batches, including future ones: use private SSD scratch from the first helper through cleanup. Replace the blanket 12 GiB host temporary-space check and duplicate 8 GiB allowance with remaining peak demand by destination. Check physical space, inodes and user quota for actual host spill. No host temporary-space floor for work proven to stay on SSD. Allow for private memory mounts in RAM. Keep the 50 GiB disk reserve after all costs, guarded handbacks and tester priority. No global mount changes or cleanup of other work.
+
 - **30 Dec · Tali via Coordinator, 14:55 UTC. Install the merged setup routes for both testers now.** No separate permission to prepare, replace, activate or roll back the playback helper. Remove the installer’s board freshness requirement. Keep technical idle, integrity and rollback checks. Never interrupt a run. This does not change game orders or emergency checks.
 - **30 Dec · Tali via Coordinator, 11:42 UTC. Start all five play-test improvements now.** Reserve a regular editor window for ready fields, isolate graphics checks, extend checked local playback, recover from confirmed model timeouts and finish direct orders. Move each change independently after isolated proof and a rollback rehearsal, while idle. Preserve active runs and their orders. No new gate or tester delay. The usual guarded source review and squash still apply. Keep host files, installation and evidence private. No mod publication or release.
 
