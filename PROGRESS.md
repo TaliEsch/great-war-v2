@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, can troops advance under the protection of a forward trench at Chassogne? On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the May forecasts for Metz and Stenay with the choices actually available in June. On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -28,6 +28,8 @@
 **[Before spending · P264b](docs/tests/before-spending.md).** The German panels opened without costing Supply. Longwy at 2/2 showed Beuveille. Switching to Metz at 3/4 cleared Beuveille, but a clipped forecast took the place of Vionville. Keep the forecast legible and show both when they fit. The checkpoint, order and Flavigny deployment passed separately. No trench was bought.
 
 **[Chassogne](docs/tests/before-spending.md#chassogne-before-the-order--p267a-30-december) · P267a.** The Stenay panel showed the name and tentative date together. The attack went to the promised field. The player paid for and manned a Basic trench. The checkpoint predates the attack. It cannot prove that works survived.
+
+**[Out of cover · P268a](docs/tests/before-spending.md#out-of-the-trench--p268a-30-december).** German rifles stopped the push towards Y. No French hits before the ceasefire decision. The player returned to the May campaign after a loss. Gemini separated later fighting from the assault. No second visit or proof of persistence.
 
 **[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
 
