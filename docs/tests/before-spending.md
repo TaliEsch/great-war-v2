@@ -60,3 +60,22 @@ The player started an Allied campaign on Elite in May 1916 (06 and 14) and made 
 - **Ground.** North-east of headquarters the player paid two Supply for a north-facing Basic firing trench. Pictures 44 and 48 show the quote and the change to 703 + 235 before any troops deployed. A French infantry company then occupied one of the two places (52). Supply fell to 700 + 235, the card count from 60 to 59 and deployment rose to 1/30. There was no Begin, combat or settlement. Whether that lane can cover a push remains open.
 
 **Receipts.** Build 17044257, source `bad9c88f`, package `5cd78db2`, maps `df9abbc4`, engine `91d1bb8a`. The old checker returned 1 (`MALFORMED_LOADER_LOG`), rejecting the client format and the server hook count. Gemini read the originals separately: server 428 armed nine hooks, loaded all 31 modules and started a fresh campaign. Client 380 armed four hooks with Held Ground on and scars off. There were no Lua errors. All 13 opening observations matched. Exit returned zero, the game drained and both copies returned to stock.
+
+## Out of the trench · P268a, 30 December
+
+**The assault left cover. The other two companies stayed put.** At 18:24 the selected French company showed 225 men, full morale and 40% cover (62). The player ordered it towards German point Y. At 17:48 the company was moving north with all 225 men, now at 0% cover (64). By 16:47 the count had fallen from three companies to two. A was red. Y was still red. At 15:37 the forward trench and headquarters each held one company of 225 (66 and 68).
+
+**This was a fresh attack, not a restored trench.** With only 0.31 loaded, the player selected the manual May entry at 07:43:04, without an override (06, 17 and 19). The map opened at 580/580 national will, 5,600 Gold, 2,000 Supply and two research points (22). The same 540 + 400 offer led to **Attacking Stenay: Chassogne** (29 and 33). The player paid two Supply for a new Basic trench north-east of headquarters and three each for three French infantry companies. Two occupied the new trench and one guarded headquarters. That left 694 + 235 for the battle (39, 52 and 59).
+
+**Did the trench cover the advance?** Not this time. Gemini matched the assault company to the battle log. Before the ceasefire decision, German infantry scored 75 rifle hits and the assault company was lost. The log shows no French hits or artillery hits in that interval. A crater in 66 cannot identify the weapon. The German capture of A is a separate event. This does not measure the protection of other trenches or the balance of the battle.
+
+**The casualty report includes later fighting.** The player requested a ceasefire. Held Ground stopped recording changes at 09:18:44 UTC with A in German hands. Fighting continued in the server log from 09:18:57 to 09:19:48. The support company and guard also fell. Do not charge the whole report to the initial advance.
+
+**What did the loss cost?** The game accepted the ceasefire and scored the loss 540 to 1,900 (72 and 74). The result showed −3/+3 national will before honours and 62.7 to replenish the Allies. On return the report said −63 Gold. The balances tell a slightly different story (78 and 80):
+
+- National will ended at 579/591. Stenay remained German with three of four stars.
+- Gold fell by **62**, from 5,600 to 5,538. Supply rose by **100**, from 2,000 to 2,100. Research stayed at two.
+
+**Independent review.** Gemini confirmed the advance, loss and ordinary campaign return on 30 December. The server distinguished the manual load from the tactical return. It kept Chassogne (`33:2`) as the last field and recorded A. The warning about an empty or incomplete line concerned the neighbouring depth (`33:3`), not the map played. No return visit, second order or turn change. Nothing here establishes persistence or star recovery.
+
+The legacy loader check exited 1 (`MALFORMED_LOADER_LOG`). Keep that disagreement: the old check expects server records, but the client has its own log. Gemini read both originals separately. The server logged no engine Lua errors, the client had Held Ground on and scars off, all 13 open observations were present and the game closed normally. Both copies returned to stock.

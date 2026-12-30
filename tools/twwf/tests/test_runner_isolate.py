@@ -25,7 +25,8 @@ MOD = runpy.run_path(str(SCRIPT))
 
 class IsolateTest(unittest.TestCase):
     def setUp(self):
-        scratch = tempfile.TemporaryDirectory()
+        # Keep the fake host socket within the 107-byte Linux path limit on scheduler SSD.
+        scratch = tempfile.TemporaryDirectory(prefix="")
         self.addCleanup(scratch.cleanup)
         self.home = Path(scratch.name).resolve()
         self.host = self.home / "Tali/AI/GreatWar"

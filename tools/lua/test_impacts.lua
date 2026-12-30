@@ -73,6 +73,9 @@ local function fixture(opts)
             return ref[2]
         end,
         Get_Object_X = function(ref)
+            if ref[5] then
+                error('expired transform')
+            end
             return ref[3]
         end,
         Get_Object_Y = function(ref)
@@ -163,6 +166,55 @@ r.fire()
 r.phase('BATTLE')
 check(r.ends == 1 and r.starts == 1 and r.scans == 8 and r.has('t=8 end reason=phase'))
 check(r.has('last_valid=8 live=1'))
+
+-- P265d: replay observed gap timing, not invented identities for the missing rows.
+local function test_position_gaps()
+    local g = fixture({})
+    local pre = 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
+    for t = 1, 25 do
+        g.rows = { { 8, 'UNKNOWN', nil, 10 } }
+        if t == 9 or t == 15 then
+            g.rows = {}
+        elseif t == 14 then
+            g.rows = { { 3047, pre, -9982.08984375, -4429.6240234375 } }
+        end
+        g.fire()
+    end
+    check(g.ends == 0 and g.scans == 25 and g.has('t=15 absent oid=3047'))
+    check(g.has('t=25 gap unreadable reason=position missing=1 seen=1 oid=8 type=UNKNOWN x=nil y=number'))
+    g.rows = { { 1, he, 130, 20 } }
+    g.fire()
+    g.rows = { { 1, he, 130, 0 / 0 }, { 2, he, 145, 5 }, { 9, aim, 100, 0 } }
+    g.fire()
+    check(g.has('t=27 partial oid=2 type=' .. he .. ' x=145 y=5') and g.has('t=27 partial oid=9'))
+    check(not g.has('absent oid=1') and not g.has('partial oid=1') and not g.has('t=27 tick'))
+    g.rows = { { 1, he, 130, 20 } }
+    g.fire()
+    check(g.has('t=28 tick seen=1 scans=5 ground=1'))
+    g.phase('POST_BATTLE')
+    check(g.has('last_valid=28 live=1'))
+end
+test_position_gaps()
+
+local function test_partial_cap()
+    local g = fixture({})
+    g.rows = { { 1, he, nil, 17, true } }
+    for i = 2, 65 do
+        g.rows[i] = { i, he, 0, 0 }
+    end
+    for _ = 1, 11 do
+        g.fire()
+    end
+    check(g.has('x=error y=number') and g.has('t=8 partial oid=65'))
+    check(g.has('t=9 partial_cap_reached') and not g.has('t=9 partial oid='))
+    check(not g.has('t=10 partial_cap_reached') and not g.has('first oid='))
+    g.rows = { { 2, he, 0, 0 } }
+    g.fire()
+    check(g.has('t=12 first oid=2') and g.has('first=12 last=12 n=1'))
+    g.phase('POST_BATTLE')
+    check(g.ends == 1 and g.has('events=1 dropped=0 last_valid=12 live=1'))
+end
+test_partial_cap()
 
 local function test_caps()
     local g = fixture({})
