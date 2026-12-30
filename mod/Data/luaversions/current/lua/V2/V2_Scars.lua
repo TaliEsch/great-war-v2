@@ -12,8 +12,10 @@ local MAX_ID_BYTES = 64
 local MAX_BATTLE_IMPACTS = 4096
 local MAX_SCAN_OBJECTS_PER_TICK = 128
 
--- Experimental ground-explosive SpellObject allowlist (hypothesis pending one real battle receipt).
--- Excludes *_TARGET_LOCATION_SPELL_OBJECT, radar blips, smoke, gas, PREBATTLE_*, and airburst.
+-- Ground-explosive SpellObject allowlist: ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT
+-- observed live in P265h; other munition entries remain dormant compatibility mappings pending
+-- live receipts. Excludes *_TARGET_LOCATION_SPELL_OBJECT, radar blips, smoke, gas, PREBATTLE_*,
+-- RECON_MISSION_*, ENVIRONMENTSPELLOBJECT, and airburst.
 local GROUND_EXPLOSIVE_WEIGHTS = {
     ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 4,
     SUPPRESSION_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT = 2,
@@ -1131,11 +1133,14 @@ function runtime.classify_spell_type(raw_name)
     return 'ignore', 0
 end
 
----Create a bounded live-set tracker for experimental SpellObject impact scanning.
+---Create a bounded two-generation tracker for SpellObject impact scanning.
+---`live` holds the latest complete snapshot and `previous` holds entries absent from
+---exactly one complete snapshot (total tracked entries strictly <= 2 * 128).
 ---@return table
 function runtime.new_impact_tracker()
     return {
         live = {},
+        previous = {},
         scans = 0,
         recorded = 0,
         airburst_ignored = 0,
@@ -1268,17 +1273,34 @@ local function same_live_entry(prev, kind, rx, ry)
     return type(prev) == 'table' and prev.kind == kind and prev.x == rx and prev.y == ry
 end
 
----@param prev_live table
+---@param gens table
+---@param next_live table
+---@param oid integer
+---@return table?
+local function prior_spell_entry(gens, next_live, oid)
+    local entry = next_live[oid]
+    if entry ~= nil then
+        return entry
+    end
+    entry = gens.cur[oid]
+    if entry ~= nil then
+        return entry
+    end
+    return gens.prev[oid]
+end
+
+---@param gens table
 ---@param next_live table
 ---@param tracker table
 ---@param driver table
 ---@param item table
 ---@return integer
-local function apply_spell_reading(prev_live, next_live, tracker, driver, item)
+local function apply_spell_reading(gens, next_live, tracker, driver, item)
     local rx = math.floor(item.x + 0.5)
     local ry = math.floor(item.y + 0.5)
+    local prior = prior_spell_entry(gens, next_live, item.oid)
     next_live[item.oid] = { kind = item.upper, x = rx, y = ry }
-    if same_live_entry(prev_live[item.oid], item.upper, rx, ry) then
+    if same_live_entry(prior, item.upper, rx, ry) then
         return 0
     end
     if item.cls == 'airburst' then
@@ -1292,6 +1314,19 @@ local function apply_spell_reading(prev_live, next_live, tracker, driver, item)
     return 0
 end
 
+---@param cur_live table
+---@param next_live table
+---@return table
+local function build_absent_generation(cur_live, next_live)
+    local absent = {}
+    for oid, entry in pairs(cur_live) do
+        if next_live[oid] == nil then
+            absent[oid] = entry
+        end
+    end
+    return absent
+end
+
 ---@param tracker any
 ---@param driver any
 ---@return boolean
@@ -1303,10 +1338,12 @@ local function can_scan_driver(tracker, driver)
     return not st.closed and st.phase == 'BATTLE' and st.impacts < MAX_BATTLE_IMPACTS
 end
 
----Poll live SpellObjects during BATTLE phase with bounded per-tick work and reused-ID tracking.
----Over-cap (>128) or partially unreadable ticks skip cleanly without replacing tracker.live so
----persistent explosions and already-recorded IDs are never double-counted on recovery.
----Experimental capture hypothesis (not claimed as observed stock proof until live receipt).
+---Poll live SpellObjects during BATTLE phase with bounded two-generation deduplication.
+---Retains the latest complete snapshot (`live`) plus entries absent from exactly one
+---complete snapshot (`previous`, total <= 2 * MAX_SCAN_OBJECTS_PER_TICK) so a single
+---transient empty/partial scan dip never double-counts lingering IDs, while an ID at a
+---changed position/kind counts immediately and two complete absences allow same-ID reuse.
+---Over-cap (>128) or unreadable ticks never age generations or record partial counts.
 ---@param game table?
 ---@param tracker table
 ---@param driver table?
@@ -1332,13 +1369,16 @@ function runtime.scan_impacts(game, tracker, driver)
         tracker.failed_reads = tracker.failed_reads + 1
         return 0
     end
-    local prev_live = tracker.live
+    local cur_live = type(tracker.live) == 'table' and tracker.live or {}
+    local prev_absent = type(tracker.previous) == 'table' and tracker.previous or {}
+    local gens = { cur = cur_live, prev = prev_absent }
     local next_live = {}
     local added = 0
     for i = 1, #readings do
-        added = added + apply_spell_reading(prev_live, next_live, tracker, driver, readings[i])
+        added = added + apply_spell_reading(gens, next_live, tracker, driver, readings[i])
     end
     tracker.live = next_live
+    tracker.previous = build_absent_generation(cur_live, next_live)
     return added
 end
 
@@ -1546,6 +1586,7 @@ function runtime.attach(spec)
         in_battle = false
         stop_battle_timer()
         tracker.live = {}
+        tracker.previous = {}
         if driver then
             pcall(driver.on_close)
         end
@@ -1702,6 +1743,7 @@ function runtime.attach(spec)
                 truncated_ticks = tracker.truncated_ticks,
                 failed_reads = tracker.failed_reads,
                 live_count = count_entries(tracker.live),
+                previous_count = count_entries(tracker.previous),
             },
         }
     end

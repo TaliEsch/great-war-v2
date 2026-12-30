@@ -2319,6 +2319,288 @@ local function test_opening_batch_nonempty_to_empty_clear()
     check(drv_b.on_close() == true and #calls.ended == 2, 'End fires strictly at Battle B closure')
 end
 
+local function count_map(tbl)
+    local n = 0
+    for _ in pairs(tbl) do
+        n = n + 1
+    end
+    return n
+end
+
+local function make_open_scan_driver(ticket)
+    local env = make_standing_env({})
+    local box = make_kv_mailbox(320, 16384)
+    local drv = assert(
+        scars_rt.open(env, {
+            link = box.api,
+            ticket = ticket,
+            field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 },
+        }),
+        'scan test driver opens'
+    )
+    check(drv.on_begin(), 'scan test driver enters BATTLE')
+    return drv, env, box
+end
+
+local function make_id_range(first_id, last_id)
+    local ids = {}
+    for id = first_id, last_id do
+        ids[#ids + 1] = id
+    end
+    return ids
+end
+
+local function build_p265h_shells()
+    local schedule = {
+        { 3, 281 },
+        { 3, 284 },
+        { 4, 287 },
+        { 4, 289 },
+        { 4, 291 },
+        { 3, 293 },
+        { 2, 296 },
+        { 5, 298 },
+        { 4, 299 },
+    }
+    local shells = {}
+    local idx = 0
+    for g = 1, #schedule do
+        local count, t0 = schedule[g][1], schedule[g][2]
+        for _ = 1, count do
+            idx = idx + 1
+            shells[idx] = {
+                idx = idx,
+                id = 3493 + idx * 2,
+                x = -1162.23 + ((idx * 73) % 640) - 320,
+                y = -8753.53 + ((idx * 137) % 640) - 320,
+                t0 = t0,
+                t1 = t0 + 2,
+            }
+        end
+    end
+    return shells
+end
+
+local function p265h_tick_objects(tick, shells)
+    local env_obj = { id = 744, kind = 'ENVIRONMENTSPELLOBJECT', throw_x = true }
+    local reticle = {
+        id = 3494,
+        kind = 'ARTILLERY_AREA_BARRAGE_TARGET_LOCATION_SPELL_OBJECT',
+        x = -1162.23,
+        y = -8753.53,
+    }
+    local recon = {
+        id = 900,
+        kind = 'RECON_MISSION_FOW_REVEAL_SPELL_OBJECT',
+        x = -4000 + tick * 20,
+        y = 2000,
+    }
+    if tick == 297 then
+        return {}
+    end
+    if tick == 285 then
+        return { env_obj }
+    end
+    if tick == 294 then
+        return { env_obj, reticle, recon }
+    end
+    local objs = { env_obj, recon }
+    if tick <= 299 then
+        objs[#objs + 1] = reticle
+    end
+    for i = 1, #shells do
+        local s = shells[i]
+        if s.t0 <= tick and tick <= s.t1 then
+            objs[#objs + 1] = make_ground_shell(s.id, s.x, s.y)
+            if s.idx <= 20 then
+                objs[#objs + 1] = {
+                    id = 4000 + s.idx,
+                    kind = 'ARTILLERY_EXPLOSION_RADAR_BLIP_OBJECT',
+                    x = s.x,
+                    y = s.y,
+                }
+            end
+        end
+    end
+    return objs
+end
+
+local function count_one_gen_ground_firsts(prev_ids, objs)
+    local cur_ids = {}
+    local added = 0
+    for i = 1, #objs do
+        local o = objs[i]
+        if o.kind == 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT' then
+            cur_ids[o.id] = true
+            if not prev_ids[o.id] then
+                added = added + 1
+            end
+        end
+    end
+    return cur_ids, added
+end
+
+local function test_spell_scanner_p265h_dips_and_ignored_objects()
+    local drv = make_open_scan_driver('DF_P265H')
+    local tracker = scars_rt.new_impact_tracker()
+    local shells = build_p265h_shells()
+    local cur_objs = {}
+    local game = make_spell_game(function()
+        return cur_objs
+    end, false)
+    local one_gen_live = {}
+    local raw_one_gen = 0
+    for tick = 280, 303 do
+        cur_objs = p265h_tick_objects(tick, shells)
+        local delta
+        one_gen_live, delta = count_one_gen_ground_firsts(one_gen_live, cur_objs)
+        raw_one_gen = raw_one_gen + delta
+        local got = scars_rt.scan_impacts(game, tracker, drv)
+        if tick == 280 or tick >= 300 then
+            check(got == 0, 'aim-only and aftermath ticks record zero ground impacts')
+        end
+    end
+    check(raw_one_gen == 40, 'naive single-generation scan reproduces P265h 40 raw firsts')
+    check(tracker.recorded == 32 and drv.stats().impacts == 32, 'two-gen dedupes P265h 40->32')
+    check(
+        tracker.failed_reads == 0 and tracker.truncated_ticks == 0 and tracker.airburst_ignored == 0,
+        'positionless ENVIRONMENTSPELLOBJECT, reticle, radar, and recon stay ignored cleanly'
+    )
+    check(drv.on_close() == true, 'P265h driver closes cleanly')
+    check(count_grid_cells(drv.snapshot()) > 0, '32 Heavy centres accumulate ScarGrid cells')
+end
+
+local function test_spell_scanner_two_gen_same_id_and_failures()
+    local drv = make_open_scan_driver('DF_TWOGEN_1')
+    local tracker = scars_rt.new_impact_tracker()
+    local cur_objs = {}
+    local game = make_spell_game(function()
+        return cur_objs
+    end, false)
+
+    -- Uninterrupted ID and non-consecutive single-tick dips never count twice.
+    cur_objs = { make_ground_shell(401, 100, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'initial 401 records once')
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'uninterrupted 401 dedupes')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'single dip moves 401 to previous')
+    cur_objs = { make_ground_shell(401, 100, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'return after 1 dip does not recount')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'second non-consecutive dip')
+    cur_objs = { make_ground_shell(401, 100, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'return after 2nd single dip dedupes')
+
+    -- Two complete absences allow same-ID reuse at the identical kind and position.
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'absence 1 puts 401 in previous')
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'absence 2 clears 401 from previous')
+    cur_objs = { make_ground_shell(401, 100, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'reuse after 2 absences counts new')
+
+    -- Changed position or kind counts immediately; immediate revert is not masked by stale previous.
+    cur_objs = { make_ground_shell(401, 500, 600) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'changed position counts immediately')
+    cur_objs = { make_ground_shell(401, 100, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'immediate revert counts immediately')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'one absence before changed position')
+    cur_objs = { make_ground_shell(401, 900, 200) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'changed position after dip counts')
+    cur_objs = {
+        { id = 401, kind = 'SUPPRESSION_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT', x = 900, y = 200 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'changed kind at same XY counts')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'one absence before airburst kind')
+    cur_objs = {
+        { id = 401, kind = 'AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 900, y = 200 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'airburst never records ground')
+    check(tracker.airburst_ignored == 1, 'airburst counted once')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'dip during airburst')
+    cur_objs = {
+        { id = 401, kind = 'AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT', x = 900, y = 200 },
+    }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'airburst return stays non-ground')
+    check(tracker.airburst_ignored == 1, 'airburst after 1 dip not double-counted')
+
+    -- Duplicate OID yielded twice in one snapshot counts once.
+    cur_objs = { make_ground_shell(404, 100, 100), make_ground_shell(404, 100, 100) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'duplicate OID in same tick counts once')
+
+    -- Failed and >128 truncated ticks never age previous or count.
+    cur_objs = { make_ground_shell(405, -200, 400) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'records 405')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'absence 1 moves 405 to previous')
+    local fail_game = make_spell_game(function()
+        return {}
+    end, { throw_collect = true })
+    check(scars_rt.scan_impacts(fail_game, tracker, drv) == 0, 'failed collect skips')
+    cur_objs = { make_ground_shell(406, 0, 0, true) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'failed property read skips')
+    cur_objs = make_shell_list(make_id_range(1, 129))
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'truncated 129 tick skips')
+    check(tracker.previous[405] ~= nil, 'failed and truncated ticks never age previous')
+    cur_objs = { make_ground_shell(405, -200, 400) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, '405 still deduped after failures')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'complete absence 1 for 405')
+    cur_objs = make_shell_list(make_id_range(1, 129))
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'interleaved truncation does not age')
+    cur_objs = {}
+    check(scars_rt.scan_impacts(game, tracker, drv) == 0, 'complete absence 2 clears 405')
+    cur_objs = { make_ground_shell(405, -200, 400) }
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, '405 counts after 2 real absences')
+end
+
+local function test_spell_scanner_two_gen_bounds()
+    local drv, env, box = make_open_scan_driver('DF_TWOGEN_B')
+    local tracker = scars_rt.new_impact_tracker()
+    local cur_objs = {}
+    local game = make_spell_game(function()
+        return cur_objs
+    end, false)
+
+    cur_objs = make_shell_list(make_id_range(1, 128))
+    check(scars_rt.scan_impacts(game, tracker, drv) == 128, 'wave 1 records 128')
+    check(count_map(tracker.live) == 128 and count_map(tracker.previous) == 0, 'wave 1 <= 128')
+
+    cur_objs = make_shell_list(make_id_range(129, 256))
+    check(scars_rt.scan_impacts(game, tracker, drv) == 128, 'wave 2 records 128')
+    check(count_map(tracker.live) == 128 and count_map(tracker.previous) == 128, 'wave 2 == 2*128')
+
+    cur_objs = make_shell_list(make_id_range(257, 384))
+    check(scars_rt.scan_impacts(game, tracker, drv) == 128, 'wave 3 records 128')
+    check(
+        count_map(tracker.live) == 128 and count_map(tracker.previous) == 128,
+        'total tracked strictly bounded <= 2*128'
+    )
+    check(tracker.previous[1] == nil and tracker.previous[129] ~= nil, 'wave 1 aged, wave 2 kept')
+
+    cur_objs = make_shell_list({ 1, 129 })
+    check(scars_rt.scan_impacts(game, tracker, drv) == 1, 'id 1 recounts, id 129 dedupes')
+
+    -- Verify attach close_driver clears both live and previous generations.
+    local field = { region = 32, depth = 1, frame = 'standard', era = 1916, month = 6 }
+    local attach_objs = { make_ground_shell(701, 200, 200) }
+    local attach_game = make_spell_game(function()
+        return attach_objs
+    end, false)
+    local spec = make_simple_attach_spec(env, box, attach_game, field, { ticket = 'DF_TWOGEN_B' })
+    local ctrl = scars_rt.attach(spec)
+    ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE')
+    ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(ctrl.on_tick() == 1, 'attach records 701')
+    attach_objs = {}
+    check(ctrl.on_tick() == 0 and ctrl.stats().scanner.previous_count == 1, 'attach tracks previous')
+    ctrl.close()
+    local st = ctrl.stats().scanner
+    check(st.live_count == 0 and st.previous_count == 0, 'attach close clears both generations')
+end
+
 test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
@@ -2334,6 +2616,9 @@ test_season_and_forbidden_forwarding()
 test_declined_hooks_and_invalid_field()
 test_spell_scanner_filters_reuse_and_bounds()
 test_spell_scanner_truncation_rotation_and_transient_read_fail()
+test_spell_scanner_p265h_dips_and_ignored_objects()
+test_spell_scanner_two_gen_same_id_and_failures()
+test_spell_scanner_two_gen_bounds()
 test_attach_battle1_to_battle2_matched_return()
 test_attach_stale_ticket_advance_and_reload()
 test_attach_peek_ticket_and_phase_guards()
