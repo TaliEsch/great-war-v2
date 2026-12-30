@@ -320,21 +320,38 @@ local function make_timers(spec, obs, get_link, run_tick)
     }
 end
 
-local function format_close_line(obs, st, drv_st, ticket, wrote)
+local function scanner_counts(st)
     local sc = (type(st) == 'table' and type(st.scanner) == 'table') and st.scanner or {}
-    local impacts = type(drv_st) == 'table' and (drv_st.impacts or 0) or 0
-    local cells = type(drv_st) == 'table' and (drv_st.cells or 0) or 0
+    return {
+        scans = sc.scans or 0,
+        recorded = sc.recorded or 0,
+        failed = sc.failed_reads or 0,
+        truncated = sc.truncated_ticks or 0,
+        airburst = sc.airburst_ignored or 0,
+    }
+end
+
+local function driver_counts(drv_st)
+    if type(drv_st) ~= 'table' then
+        return 0, 0
+    end
+    return drv_st.impacts or 0, drv_st.cells or 0
+end
+
+local function format_close_line(obs, st, drv_st, ticket, wrote)
+    local sc = scanner_counts(st)
+    local impacts, cells = driver_counts(drv_st)
     return string.format(
         'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
             .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
             .. ' dips_seen=%d dips_collapsed=%d impacts=%d cells=%d end_written=%d ticket=%s',
         TARGET_REGION,
         TARGET_DEPTH,
-        sc.scans or 0,
-        sc.recorded or 0,
-        sc.failed_reads or 0,
-        sc.truncated_ticks or 0,
-        sc.airburst_ignored or 0,
+        sc.scans,
+        sc.recorded,
+        sc.failed,
+        sc.truncated,
+        sc.airburst,
         obs.filtered_ground,
         obs.env_seen,
         obs.ignored_seen,
@@ -510,10 +527,10 @@ local function attach(spec)
         locate = gated_locate,
         frame = TARGET_FRAME,
         ticket = function()
-            if obs.ticket_state == 'valid' then
-                return obs.peeked_ticket
+            if not is_campaign_fresh(spec) then
+                return nil
             end
-            return nil
+            return inspect_ticket(get_link(), obs, nil)
         end,
         is_load = spec.is_load,
         register_cache = wrap_register_cb(spec.register_cache, obs),
