@@ -107,3 +107,16 @@ The player favoured the weaker morale and smaller garrison while Péronne was st
 **Gemini passed the comparison independently.** The player saved once before advancing May (44, 48). The new manual row matched the runner’s registered `P270-HARDECOURT` checkpoint, not either older row. The next comparison can therefore use the same army and balances. A successful capture is not evidence of a load.
 
 The first checked menu step handed back without clicking. The player continued manually, then all seven checked Elite setup steps ran. The game closed normally, the runner restored the profile and removed V2, and all thirteen opening observations were present. No Lua error appeared. The old checker still rejected the two loader record formats (C1 and C2). Gemini checked the raw records separately: all 31 campaign modules opened, the client armed the bridge and Held Ground, and scars were off.
+
+## Waiting on two fronts · P272a, 30 December
+
+The player loaded P270b’s May checkpoint on `8b2d0d7c` (15, override off). With six German corps at Stenay and nine at Metz, the player preferred Stenay. Two French positions could reach it: Verdun with three ready corps and Sainte-Menehould with one (21, 23). The player held both, then checked the same approaches in June (57, 58). Neither had changed readiness or local Supply.
+
+| Selected German district | May | June | Line on both selections |
+| --- | --- | --- | --- |
+| Metz | 25 · 9 corps, −15 morale | 55 · 5 corps, +0 | Vionville · Jul 1916? |
+| Stenay | 27 · 6 corps, −15 morale | 51 · 4 corps, +0 | Chassogne · Jul 1916? |
+
+All four panels showed **three filled stars and one hollow**. The June selections reversed the order. Neither date slipped a month. Stenay remained the choice, although the difference fell from three corps to one. Neither composition was known. The player did not advance to July, so the fourth star remains untested.
+
+The front was not quiet everywhere. Rethel and Vouziers attacked Châtillon-sur-Marne. The first defeat cost a star (34); the second left it at one of three (40). The two results cost 154 Gold and 200 Supply. After income and the return of the Amiens carts, 5,600 Gold and 2,000 Supply had become 6,346 and 1,850. No voluntary order or purchase explains that loss of Supply.
