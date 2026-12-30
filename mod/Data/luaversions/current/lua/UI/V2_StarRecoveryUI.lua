@@ -446,6 +446,26 @@ local function forecast_site(state, row)
     return nil
 end
 
+local function show_forecast(state, info, name)
+    local month = info.month
+    local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
+    local key = state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
+    local function show(format, ...)
+        if state.label:Set_Formatted_Text(format, month_str, tostring(info.year), ...) == false then
+            return false
+        end
+        return state.label:Set_Hidden(false) ~= false
+    end
+    if name then
+        local ok, shown = pcall(show, StarRecovery.TEXT_FIELD, name)
+        if ok and shown then
+            return true
+        end
+    end
+    local ok, shown = pcall(show, key)
+    return ok and shown
+end
+
 ---@param state StarRecoveryUIState
 ---@param info StarRecoveryDisplay
 ---@param snap StarRecoverySnapshot
@@ -461,23 +481,7 @@ local function apply_display_text(state, info, snap, row)
         trace_reason(state, 'hide', 'missing_set_formatted_text')
         return
     end
-    local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
-    local key = state.last_rect and state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
-    local name = forecast_site(state, row)
-    local function show(format, ...)
-        if state.label:Set_Formatted_Text(format, month_str, tostring(info.year), ...) == false then
-            return false
-        end
-        return state.label:Set_Hidden(false) ~= false
-    end
-    local ok_set, shown
-    if name then
-        ok_set, shown = pcall(show, StarRecovery.TEXT_FIELD, name)
-    end
-    if not ok_set or not shown then
-        ok_set, shown = pcall(show, key)
-    end
-    if not ok_set or not shown then
+    if not show_forecast(state, info, forecast_site(state, row)) then
         hide_label(state)
         trace_reason(state, 'hide', 'set_formatted_text_error')
         return

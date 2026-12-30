@@ -386,18 +386,24 @@ local function make_ui_harness()
     return h, pggame
 end
 
--- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
-local function test_metz_header(h, info, select_region, reply, label)
-    local function box(x, y, width, height)
-        return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
-    end
+local function box(x, y, width, height)
+    return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
+end
+
+local function header_panel(h, info)
     info.world_rect = box(310, 592, 659, 128)
     local kids = info.kids
+    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
+    return kids
+end
+
+-- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
+local function test_metz_header(h, info, select_region, reply, label)
+    local kids = header_panel(h, info)
     kids.TerritoryTitle_Text.world_rect = box(351, 595, 65, 24)
     kids.Stars_Group.world_rect = box(420, 596, 68, 22)
     kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
     kids.InfopanelMorale_Group.world_rect = box(706, 592, 85, 31)
-    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
     local function forecast(stars)
         local row = { region_id = 20, cur_stars = stars, max_stars = 4, attacked = false, surrounded = false }
         h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
@@ -512,17 +518,12 @@ local function test_signal_header_gap()
     local original = env.PGGame
     local h, api = make_ui_harness()
     local scene, info = h.make_strategic_scene()
-    local function box(x, y, width, height)
-        return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
-    end
-    info.world_rect = box(310, 592, 659, 128)
-    local kids = info.kids
+    local kids = header_panel(h, info)
     kids.TerritoryTitle_Text.world_rect = box(351, 595, 168, 24)
     kids.Stars_Group.world_rect = box(520, 596, 47, 22)
     kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
     kids.InfopanelMorale_Group.world_rect = box(688, 592, 100, 31)
     kids.InfopanelSupply_Group = h.new_widget('supply', box(794, 592, 124, 31))
-    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
     env.PGGame = api
     h.round = 19
     StarUI._reset_for_test()
