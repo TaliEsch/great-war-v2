@@ -1583,7 +1583,12 @@ int main(int argc, const char* const* argv) {
         "event=gfx_toggle from=2 to=0 look=off",
         "event=gfx_fault",
     };
-    const bool base_ok = logs_contain_all(env.logs, kBaseNeedles);
+    // Production DLL defers motion-vector compute linkage until Drop 3B, so gfx_dx12_init must not claim mv_cs=1.
+    const bool no_false_mv_cs = env.logs.find("mv_cs=1") == std::string::npos;
+    if (!no_false_mv_cs) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: unexpected mv_cs=1 telemetry before Drop 3B linkage\n"));
+    }
+    const bool base_ok = logs_contain_all(env.logs, kBaseNeedles) && no_false_mv_cs;
     static_cast<void>(FreeLibrary(mod));
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
