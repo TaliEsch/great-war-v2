@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, check the July estimate at Péronne and changing selections before comparing Metz and Stenay again. On Copy 2, measure one defended barrage again with room in the log for the shells. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, compare the May and June estimates at Metz and Stenay, starting with Stenay in June. On Copy 2, measure one defended barrage again with room in the log for the shells. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -37,7 +37,7 @@
 
 **[A month without attacking · P269a](docs/tests/before-spending.md#waiting-for-the-next-star--p269a-30-december).** Both May names and estimates appeared after loading. A hollow star behind the June notice looked full. [P269b](docs/tests/before-spending.md#metz-after-a-quiet-may--p269b-30-december) showed the real cost of waiting: Metz kept three stars and the estimate slipped from June to July. No June selection at Stenay. The revised opening estimate is July, not a change to recovery. Check both again on the new build.
 
-**Péronne, offline.** At three stars the forecast used to rule out Hardécourt even when there was room for both. [The panel](mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua) now tries a line with the accent already in the text. The offline switch to full-strength Noyon drops the date and shows Pimprez. A cut-off district keeps only its confirmed place. Check the player’s choice before an order. This is not evidence of recovery.
+**[Péronne or Noyon · P270b](docs/tests/before-spending.md#two-roads-from-villers-bretonneux--p270b-30-december).** The player chose damaged Péronne over full-strength Noyon without spending Supply. Hardécourt and the tentative July date disappeared together at Noyon and returned at Péronne. This was a decision before orders, not a battle or a recovered star.
 
 **Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
