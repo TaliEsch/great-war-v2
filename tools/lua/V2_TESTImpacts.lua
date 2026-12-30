@@ -46,7 +46,8 @@ local function stop(reason, need, got)
     pcall(
         emit,
         string.format(
-            'end reason=%s events=%d dropped=%d last_valid=%d live=%d background_dropped=%d partial_dropped=%d partial_background_dropped=%d',
+            'end reason=%s events=%d dropped=%d last_valid=%d live=%d'
+                .. ' background_dropped=%d partial_dropped=%d partial_background_dropped=%d',
             reason,
             events.lines,
             events.dropped,
@@ -230,7 +231,15 @@ end
 -- Partial samples cannot establish arrival, departure or dwell. Keep their
 -- positive observations separate so they cannot exhaust the history budget.
 local function partial(rows, gap)
-    emit(string.format('gap unreadable reason=position missing=%d seen=%d %s env=%d', gap.count, #rows, gap.example, gap.env))
+    emit(
+        string.format(
+            'gap unreadable reason=position missing=%d seen=%d %s env=%d',
+            gap.count,
+            #rows,
+            gap.example,
+            gap.env
+        )
+    )
     for _, row in ipairs(gap.spatial) do
         if row.x and row.y and admit(partials, row.name) then
             emit(string.format('partial oid=%.0f type=%s x=%.17g y=%.17g', row.id, row.name, row.x, row.y))

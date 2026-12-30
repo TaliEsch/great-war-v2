@@ -132,6 +132,7 @@ local function test_failures()
     )
 end
 test_failures()
+local pre = 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
 local aim = 'ARTILLERY_AREA_BARRAGE_TARGET_LOCATION_SPELL_OBJECT'
 local he = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local air = 'AIR_BURST_ARTILLERY_EXPLOSION_SPELL_OBJECT'
@@ -170,7 +171,6 @@ check(r.has('last_valid=8 live=1'))
 -- P265d: replay observed gap timing, not invented identities for the missing rows.
 local function test_position_gaps()
     local g = fixture({})
-    local pre = 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
     for t = 1, 25 do
         g.rows = { { 8, 'UNKNOWN', nil, 10 } }
         if t == 9 or t == 15 then
@@ -256,6 +256,28 @@ local function test_strict_noise()
     check(g.has('t=604 first oid=744') and g.has('t=604 tick seen=1 scans=1 ground=1'))
 end
 test_strict_noise()
+
+-- Opening fire and recon share one quota. Neither can spend the reserved
+-- history, and a similar name is not silently treated as background.
+local function test_shared_limit()
+    local g = fixture({})
+    for i = 1, 127 do
+        g.rows[i] = { i, pre, i, -i }
+    end
+    g.rows[128] = { 128, recon, 0, 0 }
+    g.fire()
+    check(g.has('t=1 first oid=128') and not g.has('cap_reached'))
+    g.rows = { { 128, recon, 1, 0 }, { 129, pre .. '_OTHER', 2, 3 } }
+    g.fire()
+    check(g.has('t=2 background_cap_reached') and not g.has('move oid=128'))
+    check(g.has('t=2 first oid=129') and g.has('dropped=0 env=0 background_dropped=128'))
+    g.rows[3] = { 1, 'UNKNOWN' }
+    g.fire()
+    check(g.has('t=3 partial oid=128') and g.has('t=3 partial oid=129'))
+    g.phase('POST_BATTLE')
+    check(g.has('events=129 dropped=0 last_valid=2 live=2 background_dropped=128 partial_dropped=0'))
+end
+test_shared_limit()
 
 local function test_partial_cap()
     local g = fixture({})
