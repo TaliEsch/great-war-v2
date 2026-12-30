@@ -17,6 +17,7 @@ from tools import daily, finish
 from tools.twwf import (
     bellicourt_grid_test,
     game_data,
+    heavy_return_test,
     held_ground_test,
     march,
     package,
@@ -308,6 +309,39 @@ class CombinedTrialTest(DailyPair):
             patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
         ):
             yield rev, bake, deploy
+
+    def test_heavy_return_preserves_player_and_rejects_drift(self):
+        kit = heavy_return_test
+        with self._front_patches() as (rev, _, _):
+            base = player_front.assemble(rev, self.pair, self.order, b"front")
+            files = kit.payload(rev, self.pair, self.order, b"front")
+            self.assertEqual(files.keys() - base.keys(), set(kit.SOURCES))
+            changed = {k for k in base if files[k] != base[k]}
+            self.assertEqual(changed, {package.META, package.ART, kit.RULES, kit.ORDERS})
+            self.assertEqual(files[player_front.SECTORS], base[player_front.SECTORS])
+            for name in (*kit.SOURCES, *kit.SEAMS):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    kit._player_subset(rev, files | {name: files[name] * 2})
+            for name in kit.SEAMS:
+                with self.subTest(removed=name), self.assertRaises(ValueError):
+                    kit._player_subset(rev, files | {name: base[name]})
+
+    def test_heavy_return_replays_extracted_kit_and_original_player(self):
+        def seal():
+            return finish.build(winner="heavy-return", scale=None)
+
+        with self._seal_patches(player_front) as (rev, version, _, _, seat, xml):
+            with self._verified_instances(seal, version, seat):
+                path, digest = seal()
+            version.assert_called_once_with(heavy_return_test.GUIDE)
+            self.assertEqual(path.name, f"V2-TEST-heavy-return-{rev[:12]}.zip")
+            archive = package.WORK / path
+            self.assertEqual(package.digest(archive.read_bytes()), digest)
+            xml.assert_called_once_with(archive.parent / "V2_TEST", package.WORK / "game/ModTools/src")
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path(heavy_return_test.GUIDE).read_bytes())
+                meta = ET.fromstring(bundle.read("V2_TEST/" + META))
+                self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST heavy-return")
 
     def test_held_ground_archive_seals_verdun_d1_only(self):
         with self._front_patches() as (rev, _, _):
