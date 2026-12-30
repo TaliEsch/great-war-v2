@@ -92,7 +92,7 @@ static_assert(offsetof(ProviderDispatchDesc, jitter_px) == 64U);
 static_assert(offsetof(ProviderDispatchDesc, render_w) == 80U);
 static_assert(offsetof(ProviderDispatchDesc, reset) == 100U);
 
-using ProviderCreateContextFn = ProviderReturnCode (*)(ProviderContextHandle* ctx, ProviderDescHeader* desc,
+using ProviderCreateContextFn = ProviderReturnCode (*)(ProviderContextHandle* ctx, const ProviderDescHeader* desc,
                                                        const void* alloc_cb);
 using ProviderDestroyContextFn = ProviderReturnCode (*)(ProviderContextHandle* ctx, const void* alloc_cb);
 using ProviderConfigureFn = ProviderReturnCode (*)(ProviderContextHandle* ctx, const ProviderDescHeader* desc);
@@ -101,7 +101,7 @@ using ProviderDispatchFn = ProviderReturnCode (*)(ProviderContextHandle* ctx, co
 
 struct ProviderLoadRequest {
     const wchar_t* dll_path = nullptr;
-    std::string_view expected_sha256{};
+    std::string_view expected_sha256;
     bool require_authenticode = true;
 };
 

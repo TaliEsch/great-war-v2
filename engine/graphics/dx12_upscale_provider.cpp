@@ -1,5 +1,6 @@
 #include "graphics/dx12_upscale_provider.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace tgwv2::gfx {
@@ -59,7 +60,7 @@ bool valid_win32_segment(const wchar_t* seg, std::size_t seg_len) {
     if (seg_len == 1U && seg[0] == L'.') {
         return false;
     }
-    return !(seg_len == 2U && seg[0] == L'.' && seg[1] == L'.');
+    return seg_len != 2U || seg[0] != L'.' || seg[1] != L'.';
 }
 
 bool is_strict_absolute_win32_path(const wchar_t* path) {
@@ -86,13 +87,7 @@ bool is_valid_sha256_hex(std::string_view hex) {
     if (hex.size() != kSha256HexLen) {
         return false;
     }
-    for (const char ch : hex) {
-        const bool ok = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
-        if (!ok) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(hex, [](const char ch) { return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'); });
 }
 
 bool loader_ops_complete(const ProviderLoaderOps& ops) {
@@ -227,7 +222,7 @@ bool UpscalerProviderHost::ensure_context(const ProviderContextConfig& cfg) {
         return true;
     }
     destroy_context_only();
-    ProviderCreateContextDesc desc{
+    const ProviderCreateContextDesc desc{
         .header = {.type = kInternalDescTypeCreateV1, .next = nullptr},
         .flags = cfg.enable_hdr ? kCreateFlagHdr : 0U,
         .max_render_w = cfg.max_render_w,

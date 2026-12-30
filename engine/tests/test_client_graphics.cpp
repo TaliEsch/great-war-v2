@@ -1668,8 +1668,10 @@ void WINAPI fake_comp_barrier(const ComObject* /*cmd*/, std::uint32_t count, con
     st.last_barrier_count = count;
     st.last_barrier_res = {};
     for (std::uint32_t i = 0U; i < count && i < st.last_barrier_res.size() && bar != nullptr; ++i) {
-        if (bar[i].type == tgwv2::d3d12::kBarrierTypeUav) {
-            st.last_barrier_res[i] = bar[i].uav_resource;
+        if (bar[i].type == tgwv2::d3d12::kResourceBarrierTypeUav) {
+            tgwv2::d3d12::ResourceUavBarrier uav{};
+            std::memcpy(&uav, bar[i].payload.data(), sizeof(uav));
+            st.last_barrier_res[i] = uav.resource;
         }
     }
 }
@@ -1810,7 +1812,7 @@ MockProviderState& mock_provider_state() {
 }
 
 tgwv2::gfx::ProviderReturnCode mock_provider_create(tgwv2::gfx::ProviderContextHandle* ctx,
-                                                    tgwv2::gfx::ProviderDescHeader* desc, const void* /*alloc*/) {
+                                                    const tgwv2::gfx::ProviderDescHeader* desc, const void* /*alloc*/) {
     auto& st = mock_provider_state();
     st.create_calls += 1U;
     st.last_create_type = (desc != nullptr) ? desc->type : 0ULL;
@@ -2118,6 +2120,34 @@ bool check_drop3b_passive_dir_light_and_off_path(const char* dll_path, const Cli
     return true;
 }
 
+bool check_base_logs_and_unwired_guards(const std::string& logs) {
+    constexpr std::array<const char*, 10> kBaseNeedles = {
+        "event=gfx_dx12_init",
+        "width=1280 height=720",
+        "shaders=6",
+        "event=gfx_rt_formats",
+        "event=gfx_latch_cleared",
+        "event=gfx_toggle from=0 to=1 look=c",
+        "event=gfx_present_state state=1 look=c",
+        "event=gfx_toggle from=1 to=2 look=b",
+        "event=gfx_toggle from=2 to=0 look=off",
+        "event=gfx_fault",
+    };
+    // Unwired Drop 3 upscaler/MV modules must NOT run or emit live runtime telemetry in TGWV2_ClientGraphics.dll.
+    const bool no_unwired_upscaler =
+        logs.find("mv_cs=") == std::string::npos && logs.find("upscaler=") == std::string::npos;
+    if (!no_unwired_upscaler) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: unexpected unwired upscaler/MV telemetry in live DLL\n"));
+    }
+    return logs_contain_all(logs, kBaseNeedles) && no_unwired_upscaler;
+}
+
+bool check_drop3b_unit_suites() {
+    return check_upscale_modes_and_jitter() && check_upscale_matrices_and_proj_jitter() &&
+           check_rotated_far_world_roundtrip() && check_upscale_camera_tracker() && check_sampler_mip_lod_bias() &&
+           check_motion_vector_pipeline() && check_upscale_provider_lifecycle_and_mocks();
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
@@ -2170,33 +2200,12 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    constexpr std::array<const char*, 10> kBaseNeedles = {
-        "event=gfx_dx12_init",
-        "width=1280 height=720",
-        "shaders=6",
-        "event=gfx_rt_formats",
-        "event=gfx_latch_cleared",
-        "event=gfx_toggle from=0 to=1 look=c",
-        "event=gfx_present_state state=1 look=c",
-        "event=gfx_toggle from=1 to=2 look=b",
-        "event=gfx_toggle from=2 to=0 look=off",
-        "event=gfx_fault",
-    };
-    // Unwired Drop 3 upscaler/MV modules must NOT run or emit live runtime telemetry in TGWV2_ClientGraphics.dll.
-    const bool no_unwired_upscaler =
-        env.logs.find("mv_cs=") == std::string::npos && env.logs.find("upscaler=") == std::string::npos;
-    if (!no_unwired_upscaler) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: unexpected unwired upscaler/MV telemetry in live DLL\n"));
-    }
-    const bool base_ok = logs_contain_all(env.logs, kBaseNeedles) && no_unwired_upscaler;
+    const bool base_ok = check_base_logs_and_unwired_guards(env.logs);
     static_cast<void>(FreeLibrary(mod));
     if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
         !check_drop2_ssao_and_shadow_slots(argv[1], host) ||
-        !check_drop3b_passive_dir_light_and_off_path(argv[1], host) || !check_upscale_modes_and_jitter() ||
-        !check_upscale_matrices_and_proj_jitter() || !check_rotated_far_world_roundtrip() ||
-        !check_upscale_camera_tracker() || !check_sampler_mip_lod_bias() || !check_motion_vector_pipeline() ||
-        !check_upscale_provider_lifecycle_and_mocks()) {
+        !check_drop3b_passive_dir_light_and_off_path(argv[1], host) || !check_drop3b_unit_suites()) {
         return 1;
     }
     static_cast<void>(
