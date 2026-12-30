@@ -301,9 +301,9 @@ local function make_ui_harness()
         function w.Clear_User_ID() end
         function w.Enable() end
         function w.Set_Tooltip_Preformatted_Text() end
-        function w:Set_Formatted_Text(id, a, b)
+        function w:Set_Formatted_Text(id, ...)
             self.fmt_id = id
-            self.fmt_args = { a, b }
+            self.fmt_args = { ... }
         end
         function w:Set_Text(t)
             self.text = t
@@ -386,6 +386,61 @@ local function make_ui_harness()
     return h, pggame
 end
 
+local function box(x, y, width, height)
+    return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
+end
+
+local function header_panel(h, info)
+    info.world_rect = box(310, 592, 659, 128)
+    local kids = info.kids
+    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
+    return kids
+end
+
+-- P264b, originals 41 and 43. Approximate edges only; the actual crop still needs a player's eye.
+local function test_metz_header(h, info, select_region, reply, label)
+    local kids = header_panel(h, info)
+    kids.TerritoryTitle_Text.world_rect = box(351, 595, 65, 24)
+    kids.Stars_Group.world_rect = box(420, 596, 68, 22)
+    kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
+    kids.InfopanelMorale_Group.world_rect = box(706, 592, 85, 31)
+    local function forecast(stars)
+        local row = { region_id = 20, cur_stars = stars, max_stars = 4, attacked = false, surrounded = false }
+        h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
+    end
+    forecast(3)
+    reply(select_region(85), 1)
+    expect(label.fmt_args[1] == 'Beuveille', 'Longwy has no recovery forecast')
+    local pending = select_region(20)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'no field assumed before the reply')
+    reply(pending, 2)
+    expect(not label.hidden and label.fmt_id == 'TEXT_V2_STAR_FIELD', 'Metz shares one line')
+    expect(table.concat(label.fmt_args, '/') == 'Jun/1916/Vionville', 'place and month both visible')
+    local x, y, w, height = unpack(label.rect)
+    expect(310 + x * 659 > 488 and 310 + (x + w) * 659 < 706, 'Metz leaves both neighbours clear')
+    expect(128 * height >= 24 and 592 + (y + height) * 128 < 625, 'room for descenders before the tabs')
+    forecast(2)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'discard mismatched site on newer strength')
+    forecast(3)
+    expect(label.fmt_args[3] == 'Vionville', 'agreeing snapshot after field reply')
+    local render = label.Set_Formatted_Text
+    function label:Set_Formatted_Text(key, ...)
+        if key == StarRecovery.TEXT_FIELD then
+            error('combined template unavailable')
+        end
+        return render(self, key, ...)
+    end
+    forecast(3)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT,
+        'keep the date if the combined label fails'
+    )
+    label.Set_Formatted_Text = render
+    kids.InfopanelMorale_Group.world_rect = box(615, 592, 85, 31)
+    reply(select_region(20), 2)
+    expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'only the date fits in a narrow gap')
+end
+
 local function test_selected_field()
     local atlas = require('V2.Mechanics.depthData')
     -- As packaged by player_front, without mutating the pilot routes.
@@ -450,6 +505,7 @@ local function test_selected_field()
     h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 6, { row }))
     reply(select_region(32), 2)
     expect(not label.hidden and label.fmt_args[1] == 'Jul', 'date takes priority over the field')
+    test_metz_header(h, info, select_region, reply, label)
     StarUI._reset_for_test()
     atlas.fixedBanks, atlas.newBorders, atlas.sites, atlas.routes = banks, borders, sites, routes
     env.PGGame = original
@@ -462,17 +518,12 @@ local function test_signal_header_gap()
     local original = env.PGGame
     local h, api = make_ui_harness()
     local scene, info = h.make_strategic_scene()
-    local function box(x, y, width, height)
-        return { x = x / 1280, y = y / 720, width = width / 1280, height = height / 720 }
-    end
-    info.world_rect = box(310, 592, 659, 128)
-    local kids = info.kids
+    local kids = header_panel(h, info)
     kids.TerritoryTitle_Text.world_rect = box(351, 595, 168, 24)
     kids.Stars_Group.world_rect = box(520, 596, 47, 22)
     kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
     kids.InfopanelMorale_Group.world_rect = box(688, 592, 100, 31)
     kids.InfopanelSupply_Group = h.new_widget('supply', box(794, 592, 124, 31))
-    kids.Infopanel_TerritoryTab_Button = h.new_widget('tabs', box(354, 625, 149, 35))
     env.PGGame = api
     h.round = 19
     StarUI._reset_for_test()

@@ -97,6 +97,7 @@ class ModSettingsTests(unittest.TestCase):
             self.assertIn(key, by_id, key)
         cjk_start = 0x2E7F
         for lang in shipped_10:
+            self.assertEqual(by_id["TEXT_V2_STAR_FIELD"][lang], "##2 · " + by_id[short_key][lang])
             for fmt_key in formats:
                 template = by_id[fmt_key][lang]
                 self.assertIn("##0", template, f"{fmt_key}/{lang}")
@@ -124,7 +125,8 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("TEXT_V2_STAR_NEXT_QUIET", eleven_col_keys)
         self.assertIn("TEXT_V2_STAR_EARLIEST_QUIET", eleven_col_keys)
         self.assertIn("TEXT_V2_STAR_COMPACT", eleven_col_keys)
-        expected_star_keys = 15
+        self.assertIn("TEXT_V2_STAR_FIELD", eleven_col_keys)
+        expected_star_keys = 16
         self.assertEqual(len(eleven_col_keys), expected_star_keys)
 
         bad_inputs = (
