@@ -80,3 +80,7 @@ The Precision Barrage tooltip quoted eight Supply. At 18:12 on the battle clock 
 The player switched the test off, restarted and checked that all nine entries read Not Loaded (71). The game reached the desktop. The supervisor could not finish its process check while the other copy was running. Reaching the desktop is not a successful guarded drain.
 
 The supervisor wrote STOP after the desktop exit. Its process check failed twice while checking the other copy. After that copy closed, the independent check showed no programs left on either copy. That later check does not change the original failure.
+
+**Gemini confirmed 32 distinct ground explosions from the Precision Barrage.** One aim object appeared at sample 280. The first explosion followed one second later. All 32 shell objects appeared in samples 281–299, none before or afterwards. Their centres lay 5.19 to 652.78 world units from the aim point (median 203.62). The aim point, radar blips and reconnaissance were not explosions. The scanner recognises the Heavy shell type at weight four. This test says nothing about Light Suppression.
+
+All 427 sample numbers were present, with no reported failures, truncation or drops. At 285, 294 and 297 the search briefly returned fewer objects. Eight shells already seen reappeared as new, giving 40 first sightings. Count each object once. Those dips cannot establish when a shell disappeared. The last interval, across the surrender question, lasted 89 seconds. No persistent marks were switched on.
