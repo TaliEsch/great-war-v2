@@ -1,9 +1,11 @@
--- Display-only campaign region next-star-back indicator (Q06).
+-- One campaign label for the next-star date and the distinct field on this approach.
 -- Zero rule changes, zero hidden intel, zero :Destroy()/Unregister_GUI_Event_Signal() on live stock
--- scene children (P224a guard), fail-closed hidden whenever full, surrounded, stale, or uncertain.
+-- scene children (P224a guard). Never infer a field from the absence of a forecast.
 
 local StarRecovery = require('V2.Mechanics.star_recovery')
 local UiCommon = require('UI.V2_UiCommon')
+local Depth = require('V2.Mechanics.depth')
+local Atlas = require('V2.Mechanics.depthData')
 
 ---@class StarRecoveryUIState
 ---@field scene any
@@ -15,6 +17,9 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field label any
 ---@field last_rect table?
 ---@field selected_region integer?
+---@field field_request string?
+---@field field_round integer?
+---@field field_depth integer?
 ---@field last_req_round integer?
 ---@field attach_req_round integer?
 ---@field select_retry_round integer?
@@ -60,6 +65,7 @@ local DYNAMIC_BADGE_NAMES = {
 
 ---@type StarRecoveryUIState?
 local active_state = nil
+local field_serial = 0
 ---@type StarRecoverySnapshot?
 local cached_snapshot = nil
 local net_handler_registered = false
@@ -179,6 +185,7 @@ local function rects_close(a, b)
         return false
     end
     return a.compact == b.compact
+        and math.abs(a.screen_width - b.screen_width) <= RECT_EPS
         and math.abs(a.x - b.x) <= RECT_EPS
         and math.abs(a.y - b.y) <= RECT_EPS
         and math.abs(a.width - b.width) <= RECT_EPS
@@ -351,6 +358,7 @@ local function pick_live_local_rect(info_scene, info_wb, stars_wb)
     local rect = UiCommon.to_parent_local(chosen, info_wb)
     if rect then
         rect.compact = chosen.compact
+        rect.screen_width = chosen.width
     end
     return rect
 end
@@ -423,6 +431,120 @@ local function ensure_label_ready(state)
     return true
 end
 
+-- Match the campaign reply to this reading before combining their text.
+-- Do not compare the native text advance directly to a world rectangle:
+-- the GUI contract does not specify the units. In P266a the June date
+-- spans ~50px at 1280. Allow 58 for a short ASCII date plus a margin,
+-- comparing both advances on this same clone, without inventing a date.
+local function reference_width(label, month, year)
+    if
+        type(label.Set_Word_Wrap) ~= 'function'
+        or type(label.Get_Text) ~= 'function'
+        or type(label.Get_Text_Width) ~= 'function'
+    then
+        return nil
+    end
+    if not month:match('^[a-zA-Z][a-zA-Z][a-zA-Z]$') or label:Set_Word_Wrap(false) == false then
+        return nil
+    end
+    if label:Set_Formatted_Text(StarRecovery.TEXT_COMPACT, month, year) == false then
+        return nil
+    end
+    if label:Get_Text() ~= month .. ' ' .. year .. '?' then
+        return nil
+    end
+    local width = label:Get_Text_Width()
+    if type(width) == 'number' and width > 0 and width < math.huge then
+        return width
+    end
+    return nil
+end
+
+local function forecast_site(state, row)
+    local depth = state.field_depth
+    if not depth or state.field_round ~= live_campaign_round() then
+        return nil, 'unconfirmed'
+    end
+    if depth ~= row.max_stars - row.cur_stars + 1 then
+        return nil, 'strength'
+    end
+    local name = Depth.preview(Atlas, row.region_id, depth, row.max_stars)
+    if name and not name:find('[^ -~]') then
+        return name, 'candidate'
+    end
+    return nil, 'atlas'
+end
+
+local function combined_text(state, month, year, name)
+    local label, room = state.label, state.last_rect.screen_width * 1280
+    local ref
+    -- Keep the conservative fallback for an ample slot without native measurements.
+    if (#name + 15) * 8 > room then
+        ref = reference_width(label, month, year)
+        if not ref then
+            return 'unmeasured'
+        end
+    end
+    if label:Set_Formatted_Text(StarRecovery.TEXT_FIELD, month, year, name) == false then
+        return 'formatter'
+    end
+    if type(label.Get_Text) == 'function' then
+        local text = label:Get_Text()
+        if
+            not (
+                type(text) == 'string'
+                and text:find(name, 1, true)
+                and text:find(month, 1, true)
+                and text:find(year, 1, true)
+            )
+        then
+            return 'readback'
+        end
+    end
+    if ref then
+        local width = label:Get_Text_Width()
+        if not (type(width) == 'number' and width > ref and width / ref * 58 + 2 <= room) then
+            return 'width'
+        end
+    end
+    return 'combined'
+end
+
+local function date_only(label, key, month, year)
+    if label:Set_Formatted_Text(key, month, year) == false then
+        return false
+    end
+    if type(label.Get_Text) ~= 'function' then
+        return true
+    end
+    -- A silent second rejection could otherwise reveal the previous destination.
+    local text = label:Get_Text()
+    if type(text) ~= 'string' or text:find(' · ', 1, true) then
+        return false
+    end
+    return text:find(month, 1, true) ~= nil and text:find(year, 1, true) ~= nil
+end
+
+local function show_forecast(state, info, row)
+    local month = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[info.month] or '')
+    local year = tostring(info.year)
+    local name, reason = forecast_site(state, row)
+    if name then
+        if state.label:Set_Hidden(true) == false then
+            return false, 'hide'
+        end
+        local ok, result = pcall(combined_text, state, month, year, name)
+        reason = ok and result or 'formatter'
+    end
+    if reason ~= 'combined' then
+        local key = state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
+        if not date_only(state.label, key, month, year) then
+            return false, 'date'
+        end
+    end
+    return state.label:Set_Hidden(false) ~= false, reason
+end
+
 ---@param state StarRecoveryUIState
 ---@param info StarRecoveryDisplay
 ---@param snap StarRecoverySnapshot
@@ -438,15 +560,8 @@ local function apply_display_text(state, info, snap, row)
         trace_reason(state, 'hide', 'missing_set_formatted_text')
         return
     end
-    local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[month] or '')
-    local key = state.last_rect and state.last_rect.compact and StarRecovery.TEXT_COMPACT or info.text_id
-    local ok_set, shown = pcall(function()
-        if state.label:Set_Formatted_Text(key, month_str, tostring(info.year)) == false then
-            return false
-        end
-        return state.label:Set_Hidden(false) ~= false
-    end)
-    if not ok_set or not shown then
+    local ok, shown, reason = pcall(show_forecast, state, info, row)
+    if not ok or not shown then
         hide_label(state)
         trace_reason(state, 'hide', 'set_formatted_text_error')
         return
@@ -457,7 +572,7 @@ local function apply_display_text(state, info, snap, row)
         state,
         'show',
         string.format(
-            'round=%d region=%d date=%d/%d from=%d/%d stars=%d/%d attacked=%s surrounded=%s',
+            'round=%d region=%d date=%d/%d from=%d/%d stars=%d/%d attacked=%s surrounded=%s field=%s',
             snap.round,
             row.region_id,
             month,
@@ -467,9 +582,67 @@ local function apply_display_text(state, info, snap, row)
             row.cur_stars,
             row.max_stars,
             tostring(row.attacked),
-            tostring(row.surrounded)
+            tostring(row.surrounded),
+            reason
         )
     )
+end
+
+-- The panel can open before the first heat map. Only the campaign reader
+-- knows the current approach. One response belongs to one selection, even
+-- when the player returns to the same region in the same month.
+local function clear_field(state)
+    state.field_request, state.field_round, state.field_depth = nil, nil, nil
+end
+
+local function request_field(state, region)
+    if not (Atlas.fixedBanks and Atlas.newBorders and Atlas.routes[region]) then
+        return
+    end
+    local api, round = resolve_game_api(), live_campaign_round()
+    if not (round and api and type(api.Server_Send_Network_Message) == 'function') then
+        return
+    end
+    field_serial = field_serial + 1
+    state.field_round = round
+    state.field_request = string.format('%d:%d:%d', round, region, field_serial)
+    local ok, result = pcall(api.Server_Send_Network_Message, 'V2_FIELD_REQUEST', state.field_request)
+    if not ok or result == false then
+        clear_field(state)
+    end
+end
+
+local function show_field(state)
+    local region, depth = state.selected_region, state.field_depth
+    if not (region and depth and state.field_round == live_campaign_round()) then
+        return false
+    end
+    local route = Atlas.routes[region]
+    local name = route and Depth.preview(Atlas, region, depth, route.maximum)
+    if not name or not ensure_label_ready(state) then
+        return false
+    end
+    -- Count visible characters, not continuation bytes in accented place names.
+    local _, length = name:gsub('[^\128-\191]', '')
+    if length > (state.last_rect.compact and 12 or 20) then
+        return false
+    end
+    local ok, shown = pcall(function()
+        if length ~= #name then
+            local key = string.format('TEXT_V2_SITE_%d_%d', region, depth)
+            if state.label:Set_Text(key) == false then
+                return false
+            end
+        elseif state.label:Set_Formatted_Text('TEXT_V2_MODS_RAW', name) == false then
+            return false
+        end
+        return state.label:Set_Hidden(false) ~= false
+    end)
+    if ok and shown then
+        trace_reason(state, 'field', 'region=' .. region .. ' site=' .. name)
+        return true
+    end
+    return false
 end
 
 ---@type fun(state: StarRecoveryUIState?, source?: string)
@@ -524,6 +697,27 @@ local function resolve_visible_anchor(state)
     return true
 end
 
+---@param state StarRecoveryUIState
+---@param snap StarRecoverySnapshot
+---@param row StarRecoveryRegion
+local function show_recovery(state, snap, row)
+    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
+    if not (info.show and info.text_id and info.month and info.year) then
+        hide_label(state)
+        trace_reason(
+            state,
+            'hide',
+            'no_forecast round=' .. tostring(snap.round) .. ' region=' .. tostring(state.selected_region)
+        )
+        return
+    end
+    if not ensure_label_ready(state) then
+        hide_label(state)
+        return
+    end
+    apply_display_text(state, info, snap, row)
+end
+
 ---@param state StarRecoveryUIState?
 ---@param source string?
 refresh_display = function(state, source)
@@ -546,26 +740,13 @@ refresh_display = function(state, source)
         return
     end
     bind_dynamic_badge_signals(state)
-    if not snap then
-        hide_label(state)
+    if not snap or not snap.regions[state.selected_region] then
+        if not show_field(state) then
+            hide_label(state)
+        end
         return
     end
-    local row = snap.regions[state.selected_region]
-    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
-    if not (row and info.show and info.text_id and info.month and info.year) then
-        hide_label(state)
-        trace_reason(
-            state,
-            'hide',
-            'no_forecast round=' .. tostring(snap.round) .. ' region=' .. tostring(state.selected_region)
-        )
-        return
-    end
-    if not ensure_label_ready(state) then
-        hide_label(state)
-        return
-    end
-    apply_display_text(state, info, snap, row)
+    show_recovery(state, snap, snap.regions[state.selected_region])
 end
 
 ---@param regions table<integer, StarRecoveryRegion>
@@ -581,6 +762,18 @@ end
 ---@param msg any
 ---@param param any
 local function on_network_message(msg, param)
+    if msg == 'V2_FIELD_REPLY' then
+        local state = active_state
+        if state and state.field_request and type(param) == 'string' and #param <= 26 then
+            local request, depth = param:match('^([%d:]+):([1-5])$')
+            if request == state.field_request and state.field_round == live_campaign_round() then
+                state.field_request = nil
+                state.field_depth = string.byte(depth) - string.byte('0')
+                refresh_display(state, 'network')
+            end
+        end
+        return
+    end
     if msg ~= StarRecovery.MSG_SYNC and msg ~= StarRecovery.MSG_CLEAR then
         return
     end
@@ -588,6 +781,7 @@ local function on_network_message(msg, param)
     if not decoded or decoded.cleared ~= (msg == StarRecovery.MSG_CLEAR) then
         cached_snapshot = nil
         if active_state then
+            clear_field(active_state)
             hide_label(active_state)
             trace_reason(active_state, 'snapshot_drop', 'decode_fail')
         end
@@ -596,6 +790,7 @@ local function on_network_message(msg, param)
     cached_snapshot = decoded
     if active_state then
         if decoded.cleared then
+            clear_field(active_state)
             trace_reason(active_state, 'snapshot_rx', 'round=' .. tostring(decoded.round) .. ' clear=true')
         else
             trace_reason(
@@ -614,6 +809,7 @@ local function on_region_selected(data)
     if not state or not UiCommon.is_scene_alive(state) then
         return
     end
+    clear_field(state)
     local obj = type(data) == 'table' and data.Object or nil
     if obj == nil then
         state.selected_region = nil
@@ -630,6 +826,9 @@ local function on_region_selected(data)
     local rid = ok_t and StarRecovery.parse_region_type_id(type_name) or nil
     state.selected_region = rid
     refresh_display(state, 'select')
+    if rid then
+        request_field(state, rid)
+    end
 end
 
 ---@param lazy_api table?

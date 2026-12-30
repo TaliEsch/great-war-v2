@@ -1,4 +1,4 @@
-# V2 feature ledger · 29 December 2026 · day 10
+# V2 feature ledger · 30 December 2026 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, take the first playable change: a field name before commitment, new ground to fight over or the marks of real impacts. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Try the next image reconstruction on Copy 2 when ready. On Copy 1, can troops advance under the protection of a forward trench at Chassogne? On Copy 2, protect the gun and test the repaired observer before using any positions. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **Completed development, not a campaign grade:**
 
@@ -23,7 +23,15 @@
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. The optional area record now passes offline checks. The campaign does not yet collect real impacts or draw them on return. The fallen, wrecks and crosses await separate pictures. After the [summer comparison](docs/tests/graphics-dx12.md), [Tali chose](OWNER-DECISIONS.md#active-rules) Neutral daylight as the new graphics default on 29 Dec. Keep Warm available and preserve saved choices. Both choices now work in the private trial. Neither look belongs in the next campaign test.
 
-**Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. The compact date in `c79ee538` has only been checked offline. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**[Before spending · P264b](docs/tests/before-spending.md).** The German panels opened without costing Supply. Longwy at 2/2 showed Beuveille. Switching to Metz at 3/4 cleared Beuveille, but a clipped forecast took the place of Vionville. Keep the forecast legible and show both when they fit. The checkpoint, order and Flavigny deployment passed separately. No trench was bought.
+
+**[Chassogne](docs/tests/before-spending.md#chassogne-before-the-order--p267a-30-december) · P267a.** The Stenay panel showed the name and tentative date together. The attack went to the promised field. The player paid for and manned a Basic trench. The checkpoint predates the attack. It cannot prove that works survived.
+
+**[Metz or Stenay · P266a](docs/tests/before-spending.md#metz-or-stenay--p266a-30-december).** The taller panel fixed the clipped date but still omitted the battlefield. The player chose Stenay on defender numbers alone. No registered checkpoint.
+
+**[River and Fields · P265a](docs/tests/impact-sample.md#p265a--30-december--the-gun-was-ready).** The British heavy gun cost 90 Supply. The guard refused confirmation. [P265b and P265c](docs/tests/impact-sample.md#p265b-and-p265c--30-december--the-saved-choice) never reached the gun. [P265d](docs/tests/impact-sample.md#p265d--30-december--the-gun-was-overrun) reached battle. The observer stopped after ten consecutive position gaps. The gun was overrun before it fired. No barrage locations verified.
+
+**Older campaign questions:** The June heat map scored Châtillon, but that does not prove the panel got a date. P264b showed the short label from `c79ee538`, not a recovered star. The infantry effects now request another check for late arrivals. Compare fresh German infantry on Elite before and after switching health and damage to Off (Fair). None of the five starts reached battle. On the next ordinary trip into June, compare a damaged region with a full neighbour. Record any refusal to save the closing trenches separately. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28–29 Dec UTC
 
@@ -131,6 +139,10 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #1115, low. Two formatter cases share a deduplicated trace. Check each reason independently on the next header change. The real Chassogne panel was readable, not a test of the fallback.
+
+- #1104: the long-list menu test checks the correct Warm index but its failure message still calls it daylight. Rename the message on the next menu change. No picker change needed.
 
 - #1093: keep withdrawal after both games close. An accidental attempt beside Copy 1 can leave an empty staging directory. Verification then refuses until an idle withdrawal completes. Move that check before directory creation and correct the old P254a module description on the next approved guard change. No change to reviewed bytes during the shadow trial.
 

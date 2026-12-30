@@ -188,6 +188,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/test_scars_look_kit.lua
 "$v/usr/bin/lua5.1" tools/lua/test_scars.lua
 "$v/usr/bin/lua5.1" tools/lua/test_scars_runtime.lua
+"$v/usr/bin/lua5.1" tools/lua/test_impacts.lua
 "$v/usr/bin/lua5.1" tools/lua/test_route.lua
 "$v/usr/bin/lua5.1" tools/lua/test_wallet.lua
 "$v/usr/bin/lua5.1" tools/lua/bounds.lua
