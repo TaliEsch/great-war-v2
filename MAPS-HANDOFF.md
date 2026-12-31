@@ -1,31 +1,29 @@
-# Maps desk · 30 December · daily handoff
+# Maps desk · 31 December 2026
 
-**First task: villages on the Metz approach.** The incoming Maps desk takes over `lead/maps-frontage` at `73c0846b` (implementation `269afe0c`, base `bad9c88f`). Keep that local branch. It has not been submitted. The handoff is a separate docs change. No worker, slot, lock, editor booking or launch authority transfers.
+**72 of 248 battlefields saved**, not 72 regions tested. The tracker counts 48 advances; another 24 openings are recorded in the first advance notes. Maps owns 104 fields: 32 saved, five approved for the editor, six more built and signed offline, 16 on paper and 45 held. No final game sample yet.
 
-## What the trench correction did
+## What survived review
 
-- The old rule barred buildings across the entire gap between the armies. The branch protects each interpolated trench line separately, including both edges at 260 units. The other protections still apply.
-- All 12 historical placement trials matched the original. The change released 71,481 cells from the combined exclusion mask, **not** 71,481 building sites. It placed **zero** buildings in Vionville and **zero** in Flavigny, as before.
-- Each village tried three groups twice. Per round, Vionville lost 202 candidates at the raster edge and 3,938 to roads. The remaining 4,323 hit the buffered side reserve alone (1,221), the buffered exterior alone (924) or both (2,178). Flavigny lost 5,378 to roads, 2,542 to the flag at (−2400, 7000), 116 to distance from roads and 427 to foundations. Neither trench explains these remaining rejections.
-- This was an in-memory comparison on historical heights and scenery, **not** a new save. The 32 focused tests and native `tools/check c lint maps` are recorded for this work. No tools suite or PR yet. Recheck the integrated revision after further changes.
+- Batch 3 is backed up and bound (#1036). Batch 4 layouts (#1045, `bec6cdba`) and nine Save As recipes (#1098, `993f5014`) merged. The lead signed all 36 starts. Keep the approved inputs; do not regenerate them for scenery.
+- **Four new saves:** Charleroi D0 and D1, Mazerny D0 and D1. The accepted two-depth runs have six layers per field, visual reviews, navigation checks and matching joins. D1 Charleroi used the accepted D0, not an intermediate save. Private manifest prefixes: `2fb68754`, `9b719756`, `f1b31514` (both Mazerny fields).
+- **Still dry:** Haguenau D0–D2 and Laon D0–D1. Three further editor windows stopped before the first bake, twice on memory and once on disk. No partial credit, reuse or change to the maps. Keep Laon’s natural scarp and the routes around it.
+- Pontoise, Formerie and Langres each passed offline at both depths. Keep the signed starts and 247 inherited rows including the skirt. These are sparse approaches, not village centres. Feuquières has a bare junction at the rear edge: no protected plot fit. Charmes stands back from the road; the lake is not a ford.
 
-## Owner direction · 30 December
+## Corrections and open faults
 
-Use comparable stock villages and roads as the primary model for houses and related scenery **across the whole map**, now and in future generation. Match density, clusters, spacing, orientation, roadside setbacks and relationships to flags and trenches where period geography and play allow. Revisit arbitrary buffers that conflict with those examples.
+- Metz D1: separating the two trench buffers alone placed **no** buildings. With whole footprints, actual access and signed starts, the in-memory revision found one House04 at Vionville and one west of Flavigny. The closer Flavigny plot conflicts with a paid start. Neither an intact pair nor a second building fit. The western house reads as an outlying farm.
+- Compare both villages with road 118 in `FAR_20X25_MAP_04_1916` (341/388) and the isolated house on road 1 in `FAR_20X22_MAP_05_1916` (487). Apply that comparison across generation. Preserve roads, foundations, trenches, capture access and joins. Use the [corrected control](maps/hq-approaches.md) and [six current pins](maps/metzb/land.json), not the old N2 survey or a terrain repaint. No revised save or play claim.
+- Homburg and Montreuil failed relief. Montreuil D0 measured 0.531 against 0.54 minimum; D1 hard ring 0.236 against 0.21 maximum. Keep failed controls. Change only a shared recipe, never the limit or an individual field. Other holds include inherited rivers, disputed road crossings, Calais rear slope and Paris overlap.
 
-1. Start with the period roads and credible nearby sites. Test actual building and yard footprints, gates and local geography at the western reserve. Keep the whole footprint on playable ground. Protect roads, both trench lines, foundations, inherited ground and adjacent joins. No village-specific exceptions or weaker stock limits.
-2. Allow buildings inside and around capture areas. Remove the blanket flag-radius exclusion for scenery, not the gameplay rules. Check that soldiers can reach the flag from both sides and have room to capture it. Do not require an empty circle.
-3. Analyse the original survey separately from the corrected save. The old N2 flag is only 3,694 units from headquarters. Keep the 5,000-unit check and the [corrected control](maps/hq-approaches.md). Do not repaint the terrain from the moved flag. Use the later `road-metzb` save and [six current hashes](maps/metzb/land.json), not the superseded first save.
-4. After offline review and a separate lead window, follow the [isolated Save As procedure](maps/first-saves.md). Compare the revised field with the original. Match building identities and positions on reopening, check access on meshes 15 and 17 and verify all joins. Return the integrated path and six-layer manifest privately. A placement simulation is not saved or live evidence.
-5. Show Coordinator a named stock village and road beside the original and revised saved views for **each** village. Report revision, counts, building types, coordinates, remaining blockers and reasons for local differences. No tester interruption, new release gate or broad rebuild. General dressing waits until all 248 fields are made.
+## Custody and publication
 
-## Production queue
+- Maps owns whole assigned regions, shared map tools, tracker and production plan. Lead owns campaign bindings, both editor roles and game runs. Coordinator reviews sheets and backs up assets. No claims, workers, launches, bookings or approvals transfer. Preserve failed evidence and the rejected archive intact.
+- Local only: preserve `lead/maps-frontage` `73c0846b`, `lead/maps-storage` `9d084ff7`, `lead/maps-streets` `5ca2b017` and combined `lead/maps-live-ssd` `7fcaa2bb`. The editor uses a separate checkout at `9d084ff7`; dry production requires `7fcaa2bb`, not the handoff checkout. Focused checks and production receipts do not replace full author checks.
+- Also local only: regional road branches and `lead/maps-<region>-registration` for Pontoise `3df662d5`, Formerie `bec3a0e4` and Langres `2b770bc4`. No open Maps implementation PR. This handoff alone goes for documentation review from `ebd0c0ce`; no asset or binding changes.
 
-- Saved: **68/248** across both desks (46 advances plus 22 opening fields), **28/104** by Maps. Batch 3 is backed up and bound (#1036). The tracker counts advances; record openings in the first advance notes.
-- Batch 4: Mazerny, Charleroi, Haguenau and Laon. Nine Save As recipes merged in #1098 (`993f5014`) after #1045. The sealed Lierval desk passed offline admission: nine selections, 36 paid starts and five joins. **No new saves.** Preserve the room and failed transfers. Do not repeat admission. Lead still owns production exclusion, supervision and interruption evidence. Reconcile current storage rules and budgets before any window.
-- One editor. Lead owns initialization and binding. Verify each save including all 13 meshes, starts and joins before the next. Coordinator takes the backup. Sample battles at the end, not one per field. Keep one battlefield per region and depth across sides and years, parents before children, no pre-damage and Laon’s natural scarp intact.
-- Sarrewerden still needs same-bank headquarters access and R04 crossing evidence. Keep Florennes, the relief trials, inherited river holds, Calais rear slope and disputed Paris overlap out of production.
+## Next actions
 
-## First read on rotation
-
-Read the current private assignments, `../production-24/maps27/NEXT.md` and the live board. Confirm custody before work. Start with the paper design. Ask lead separately for the bounded read-only comparison, then implementation and checks. Use the current scheduler and fresh grants, report the first failed step before changes and return every assignment explicitly. Never write through a `work` link.
+1. Confirm custody against the private assignments, production plan, desk notes and board. Check current capacity. The lead requires 16 GiB available RAM and 76.5 GiB free SSD for the next cold window. No assumed cleanup credit. Do not delay testers.
+2. When booked, save the last five in parent order. Check each reopened field, all 13 meshes, starts, exits and joins. Count only fully released saves. After all nine and a separate verified 54-file backup, submit the nine pin files and nine readme updates. Lead binds after merge.
+3. Arrange separate native, tools and guarded submission windows for the local source branches. Recheck the exact integrated tips. Start the next untouched dry chain at Sarrenbrucken only after release and a fresh read of the current [layout rules](docs/designs/map-layout.md).
+4. In a separate Metz window, reopen D1 and D2. Compare original and revised views beside named stock for each village, report counts and locations, and verify meshes 15 and 17, paid offers and joins. Keep game testing to the final sample.
