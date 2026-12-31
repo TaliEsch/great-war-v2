@@ -17,6 +17,44 @@ from tools.maps import drive, isolate, mapio
 from tools.twwf.tests import registered
 
 
+class PrivateSpace(unittest.TestCase):
+    def setUp(self):
+        self.rows = []
+        self.volumes = {}
+        for i, (path, (size, files)) in enumerate(drive.SCRATCH.items(), start=1):
+            target = "/dev" if path == "/dev/shm" else path
+            self.rows.append(f"{i} 0 0:{i} / {target} rw,nosuid - tmpfs tmpfs rw")
+            fs = Mock(f_bavail=size // 4096, f_frsize=4096, f_favail=files, f_flag=0)
+            self.volumes[path] = (str(i), f"0:{i}", fs)
+        self.enterContext(patch.object(drive, "_volume", side_effect=self.volumes.__getitem__))
+        self.enterContext(patch("builtins.print"))
+
+    def test_private(self):
+        self.assertEqual(sum(size for size, _ in drive.SCRATCH.values()), 512 << 20)
+        drive.private_space(self.rows)
+        drive.private_space([*self.rows[:-1], self.rows[-1].replace(" /dev ", " /dev/shm ")])
+        for _, _, fs in self.volumes.values():
+            for field in ("f_favail", "f_bavail"):
+                with (
+                    patch.object(fs, field, getattr(fs, field) - 1),
+                    self.assertRaisesRegex(ValueError, "insufficient"),
+                ):
+                    drive.private_space(self.rows)
+            with patch.object(fs, "f_flag", os.ST_RDONLY), self.assertRaises(ValueError):
+                drive.private_space(self.rows)
+
+    def test_refusals(self):
+        for old, new in [("/tmp", "/"), ("0:1", "0:9"), ("rw,", "ro,"), ("tmpfs", "ext4"), (" / ", " /bind ")]:
+            with self.assertRaises(ValueError):
+                drive.private_space([self.rows[0].replace(old, new), *self.rows[1:]])
+        for rows in (self.rows[1:], self.rows * 2):
+            with self.assertRaises(ValueError):
+                drive.private_space(rows)
+        self.volumes["/run"] = ("2", "0:1", self.volumes["/run"][2])
+        with self.assertRaises(ValueError):
+            drive.private_space([line.replace("0:2", "0:1") for line in self.rows])
+
+
 class Recipes(unittest.TestCase):
     def test_directory_components(self):
         with tempfile.TemporaryDirectory() as tmp:

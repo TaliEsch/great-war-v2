@@ -5,9 +5,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from tools.maps import mapio
 from tools.maps.mapformat import ch, identity
 from tools.maps.mapformat.cpd import Passability
 from tools.maps.mapformat.gpd import Navigation
@@ -15,7 +13,7 @@ from tools.maps.skirmish import MAGNET
 from tools.twwf.tests import registered
 
 from .test_cpd import packed, raster
-from .test_mapformat import sample
+from .test_mapformat import job_scratch, sample
 from .test_probes import cli
 
 
@@ -106,7 +104,7 @@ class Meshes(unittest.TestCase):
         self.assertEqual(cli("gpd", before)[0]["meshes"]["9"]["occupied"], 1)
         folder = root / "scratch"
         folder.mkdir(mode=0o700)
-        with patch.object(mapio, "DROPS", root):
+        with job_scratch(root):
             (record,) = cli("unflag", before, 9, 1, 0, 0, 0, "--output", folder / "edited.gpd")
         self.assertEqual(record["after"], identity(stored(flag=0)))
         for kwargs, changes, nonlink in [

@@ -16,7 +16,7 @@ from tools.maps.mapformat.__main__ import main
 from tools.maps.mapformat.probe import survey
 from tools.twwf.tests import registered
 
-from .test_mapformat import sample
+from .test_mapformat import job_scratch, sample
 
 
 def cli(*args):
@@ -61,7 +61,7 @@ class Probes(unittest.TestCase):
     def test_edit_cli(self):
         dest = self.root / "edits"
         dest.mkdir(mode=0o700)
-        with patch("tools.maps.mapio.DROPS", self.root):
+        with job_scratch(self.root):
             for command in [("move", 4, "x", 3), ("clear", "Example", 1, 1)]:
                 target = dest / (command[0] + ".sob")
                 (record,) = cli(command[0], self.sob, *command[1:], "--output", target)

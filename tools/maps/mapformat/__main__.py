@@ -13,7 +13,7 @@ from tools.twwf.validation import require
 
 from . import BINARY, OBJECTS, SUFFIXES, files, identity
 from .border import border
-from .calibration import compare, compare_records
+from .calibration import compare, compare_records, scratch
 from .ch import trace
 from .contours import contours
 from .cpd import Passability, inspect_cpd
@@ -59,15 +59,17 @@ def difference(before, after):
 def emit(name, data, output=None):
     """Create and verify a new private output without replacing any file."""
     require(name and name == Path(name).name and name not in (".", ".."), "expected basename")
+    root = scratch()
     if output is None:
-        folder = Path(tempfile.mkdtemp(dir=mapio.DROPS, prefix="mapformat-"))
+        folder = Path(tempfile.mkdtemp(dir=root, prefix="mapformat-"))
     else:
         folder, name = output.parent, output.name
         require(
-            folder.is_relative_to(mapio.DROPS) and folder != mapio.DROPS and name not in ("", ".."),
+            folder.is_relative_to(root) and folder != root and name not in ("", ".."),
             "private scratch only",
         )
     mapio.private(folder, exact=True)
+    require(folder.stat().st_dev == root.stat().st_dev, "foreign output volume")
     with (
         mapio.directory(folder) as fd,
         os.fdopen(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=fd), "wb") as out,

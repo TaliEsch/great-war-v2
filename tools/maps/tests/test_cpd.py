@@ -12,6 +12,7 @@ from tools.maps.mapformat import calibration, ch, cpd, files, identity, integrit
 from tools.maps.mapformat.cpd import META, Passability
 from tools.twwf.tests import registered
 
+from .test_mapformat import job_scratch
 from .test_probes import cli
 
 
@@ -153,7 +154,7 @@ class Commands(unittest.TestCase):
         folder = self.root / "output"
         folder.mkdir(mode=0o700)
         target = folder / "edited.cpd"
-        with patch.object(calibration.mapio, "DROPS", self.root):
+        with job_scratch(self.root):
             (report,) = cli("paint", self.source, 2, 0, 3, 1, "--output", target)
         self.assertEqual(report["after"], identity(target.read_bytes()))
         self.assertEqual(cli("cpd", target)[0]["movement"], {"0": 5, "4": 1})
@@ -166,7 +167,7 @@ class Commands(unittest.TestCase):
         folder = self.root / "reserve"
         folder.mkdir(mode=0o700)
         target = folder / "edited.cpd"
-        with patch.object(calibration.mapio, "DROPS", self.root):
+        with job_scratch(self.root):
             (result,) = cli("reserve", self.source, 1, 0, 3, 2, "--output", target)
         (delta,) = cli("cpd-diff", self.source, target)
         self.assertEqual(result["after"], delta["after"])

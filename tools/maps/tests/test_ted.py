@@ -17,7 +17,7 @@ from tools.maps.mapformat.ted import HEIGHT, STEP, Terrain, surface_mismatch
 from tools.twwf.tests import registered
 
 from .test_cpd import packed, raster
-from .test_mapformat import field, sample
+from .test_mapformat import field, job_scratch, sample
 from .test_probes import cli
 
 
@@ -273,7 +273,7 @@ class TerrainTests(unittest.TestCase):
         self.assertTrue(terrain["roundtrip"])
         self.assertEqual(terrain["surface_mismatch"], {"36": 0, "37": 0})
         self.assertEqual(terrain["palette"][0], dict(diffuse="one", bump="b", specular="s", surface=2))
-        with patch("tools.maps.mapio.DROPS", root):
+        with job_scratch(root):
             for verb, args, key in [
                 ("bump", [36, 2, 0], "36:820"),
                 ("tint", [2, 0, 1, 2, 3], "36:822"),
