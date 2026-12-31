@@ -108,9 +108,6 @@ class MotionGuard(unittest.TestCase):
         self.assertEqual(self.env["settings_path"].read_bytes(), b"initial")
 
 
-load_tests = registered(MotionGuard)
-
-
 class WaylandGuard(unittest.TestCase):
     def test_pinned_watcher_only(self):
         code = candidate(predecessor())
@@ -135,3 +132,6 @@ class WaylandGuard(unittest.TestCase):
             self.assertEqual(rebound.count(release_guard.WATCH.encode()), 1)
             old = rebound.replace(b'PICTURE_RUNS = ("P271b",)', b'PICTURE_RUNS = ("P271a",)')
             self.assertEqual(old.replace(release_guard.WATCH.encode(), motion_guard.WATCH.encode()), code)
+
+
+load_tests = registered(MotionGuard, WaylandGuard)
