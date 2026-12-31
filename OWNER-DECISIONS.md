@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **31 Dec · Tali via Claude, 07:56 UTC.** “Just let everything run in parallel and see if problems happen”. Checks, builds, dry layouts and the map editor may overlap either game, even during loads. No idle, settled or quiet window needed. Keep heat, memory and disk limits, one job per core, emergency stops and a separate GO per run. Never change a playing copy’s installed files or signal another job’s processes. Isolate Wine by prefix and server. On interference, stop the side job and report the measurements. This replaces earlier game exclusions, not safety stops.
+
 - **30 Dec · Tali via Coordinator, 18:04 UTC. Both testers.** Write the first complete dated start entry before launch. Treat the observation as literal text, including percent signs. Fix both paths without an extra approval or an interruption to play. Keep genuine emergency stops.
 
 - **30 Dec · Tali via Coordinator, 17:25–32 UTC. Save the nine ready fields under their original rules.** The nine inputs for Mazerny, Charleroi, Haguenau and Laon predate the street change. Preserve their provenance and check the actual files, access, shared strips and parents. No redrawing, relabelling or new approval round. Use the current rules for new work. Connect both generation and editor saving to the tested storage safeguards at the first safe opening, not a set hour. Protect live tests.

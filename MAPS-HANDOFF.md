@@ -1,12 +1,12 @@
 # Maps desk · 31 December 2026
 
-**72 of 248 battlefields saved**, not 72 regions tested. The tracker counts 48 advances; another 24 openings are recorded in the first advance notes. Maps owns 104 fields: 32 saved, five approved for the editor, six more built and signed offline, 16 on paper and 45 held. No final game sample yet.
+**75 of 248 battlefields saved**, not 75 regions tested. The tracker counts 50 advances; another 25 openings are recorded in the first advance notes. Maps owns 104 fields: 35 saved, two approved for the editor, six more built and signed offline, 16 on paper and 45 held. No final game sample yet.
 
 ## What survived review
 
 - Batch 3 is backed up and bound (#1036). Batch 4 layouts (#1045, `bec6cdba`) and nine Save As recipes (#1098, `993f5014`) merged. The lead signed all 36 starts. Keep the approved inputs; do not regenerate them for scenery.
 - **Four new saves:** Charleroi D0 and D1, Mazerny D0 and D1. The accepted two-depth runs have six layers per field, visual reviews, navigation checks and matching joins. D1 Charleroi used the accepted D0, not an intermediate save. Private manifest prefixes: `2fb68754`, `9b719756`, `f1b31514` (both Mazerny fields).
-- **Still dry:** Haguenau D0–D2 and Laon D0–D1. Three further editor windows stopped before the first bake, twice on memory and once on disk. No partial credit, reuse or change to the maps. Keep Laon’s natural scarp and the routes around it.
+- **Haguenau D0–D2:** 18 final layers and nine editor files checked against a restored backup. **Laon D0–D1:** a process check interrupted the first save. No credit or reuse of partial files. Keep Laon’s natural scarp and the routes around it.
 - Pontoise, Formerie and Langres each passed offline at both depths. Keep the signed starts and 247 inherited rows including the skirt. These are sparse approaches, not village centres. Feuquières has a bare junction at the rear edge: no protected plot fit. Charmes stands back from the road; the lake is not a ford.
 
 ## Corrections and open faults
