@@ -46,7 +46,7 @@ class Replay(unittest.TestCase):
         self.run2.mkdir(mode=0o700)
         (self.run2 / "phase.log").touch(mode=0o600)
         for ref in self.env["DIGESTS"]:
-            root = self.second if ref.startswith("P254d/") else self.evidence
+            root = self.second if ref.startswith(("P254d/", "P283a/")) else self.evidence
             path = root / (ref + ".png")
             path.parent.mkdir(exist_ok=True)
             self.image.save(path)
@@ -110,6 +110,25 @@ class Replay(unittest.TestCase):
             replica.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 self.env["recorded"](name)
+
+    def test_river_offset_is_title_only_not_an_early_war_substitute(self):
+        key = "P283a/auto-river-map-5-try5"
+        path = self.second / (key + ".png")
+        changed = Image.new("RGB", self.image.size, "black")
+        changed.save(path)
+        self.env["DIGESTS"][key] = hashlib.sha256(path.read_bytes()).hexdigest()
+        steps, _ = self.env["references_for"]("P99b", "river-late", None)
+        shifted = self.image.copy()
+        shifted.paste("black", self.env["RIVER_TITLE"])
+        for step, (normal, alternate) in steps:
+            self.assertEqual(normal, self.image)
+            self.assertEqual(alternate, shifted)
+            self.assertFalse(self.env["matches"](step, normal, shifted))
+            self.assertTrue(self.env["matches"](step, alternate, shifted))
+            for box, _ in step.regions[1:]:
+                wrong = shifted.copy()
+                wrong.paste("black", box)
+                self.assertFalse(self.env["matches"](step, alternate, wrong))
 
     def test_second_abort_after_motion_or_label_mismatch(self):
         def interrupted(tool, *args):

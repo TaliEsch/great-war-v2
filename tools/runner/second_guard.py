@@ -34,7 +34,10 @@ permit(){
   current && up || reject
   pid=$(systemctl --user show -p MainPID --value copy2-watch.service) || reject
   [[ $pid =~ ^[1-9][0-9]*$ ]] || reject
-  target=$(timeout -k 1 2 python3 -IB "$W" screen "$job" "$pid") || reject
+  target=$(timeout -k 1 65 python3 -IB "$W" screen "$job" "$pid") || {
+    [[ $? = 76 ]] && exit 76
+    reject
+  }
   read -r d g <<<"$target" && [[ -n $d && -n $g ]] || reject
   armed=yes
 }
@@ -51,6 +54,8 @@ current(){
 """
 
 ARM = r"""[[ $# = 3 && $2 =~ ^[1-9][0-9]{0,2}$ ]] || reject
+  [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
+  [[ $(state) = CLOSED ]] && timeout -k 1 72 python3 -IB "$W" idle "$job" || reject
   serial
   [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
   [[ $(state) = CLOSED ]] && timeout -k 1 5 python3 -IB "$W" idle "$job" || reject
@@ -80,7 +85,7 @@ STATUS = r"""[[ $# = 1 ]] || reject
   state_now=$(state) || exit 75
   echo "$state_now"
   if [[ $state_now = CLOSED ]]; then
-    timeout -k 1 5 python3 -IB "$W" inventory || reject
+    timeout -k 1 66 python3 -IB "$W" inventory || reject
     [[ $(state) = CLOSED ]] || reject
   else
     rc=0; n=$(pgrep -u "$UID" -fc 'gw-secon[d]|gamescop[e] |steam-link\.p[y]') || rc=$?

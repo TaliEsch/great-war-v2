@@ -6,9 +6,9 @@ from tools.runner.bridge_guard import splice
 from tools.runner.guard_files import digest, require
 
 HERE = Path(__file__).resolve().parent
-STANDARD = "96bc299bbf79610cdf540b9d0b5eaf6489ef6f23dfc0e700dace3af87e71fdf6"
-HELD = "25027918c7b39dbc7df03799167ecc3ea44a58df7a2ddd59b2c39322fdb524d0"
-INPUT = "3fce87b9d1ef39f975ca17e73c99094ec33484588661dd974bf4a76c1583566a"
+STANDARD = "b1f292c75ab9cf961efb22894b3c9f59ea2643af65dbcf783d443c3ebac045d5"
+HELD = "78139e0d52da8d97d98c82cc5c290ba6f70b617c72fbdeba2bb152ea5e1e180d"
+INPUT = "00ee984dca214ab7f0b3a217ca38c2f56adf4c41e287ddeae5cae611aca76bae"
 SHOT = "16699e6b751b6edbe5d32fe94cd2040e67f2019381afa2504b8b63bbf942ba2b"
 
 # Start before the first admission, under the runner locks. Never signal or bypass its drain.

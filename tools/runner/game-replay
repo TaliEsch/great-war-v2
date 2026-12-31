@@ -24,6 +24,7 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P283a/auto-river-map-5-try5": "42b900bc4dd2279647e1fd6e1444e37fc04d47bc43e96e965b606cd85be38088",
     "P282b/12_battle_loading": "d6f8469280d76f5d847f09dbe70c9f603f4684c3d52fc25eca12c1d764a7b884",
     "P282b/13_marvaux_hq_deploy": "d318357683990096a626ce73786c8d26f5030f41f9a46ea52c3d26ed8c03dbef",
     "P284a/05_load_ready": "17b10591b8e014356ad966171d8784d987a9940312dc32db25a23d5edab26ed5",
@@ -214,7 +215,7 @@ LIVE = (THIONVILLE, ((470, 0, 810, 39), 16))
 QUESTION = (((406, 243, 877, 492), 8),)
 # The cost strip and action button also match Metz. Require the actual target name.
 PENDING = (((312, 584, 960, 712), 9), DATE, ((683, 493, 753, 516), 4))
-# These two loading screens randomise both the backdrop and the quotation.
+# Loading screens can randomise the backdrop and quotation.
 CONTINUE = (((1007, 644, 1250, 695), 3),)
 # Registered May attack: prefer landmarks to the changing field, weather and forces.
 ATTACK_LOAD = (
@@ -223,11 +224,11 @@ ATTACK_LOAD = (
     ((402, 127, 581, 156), 5),  # month and year
     ((122, 399, 271, 438), 5),  # Allied attacker
     ((594, 463, 686, 566), 6),  # crossed swords
-    ((996, 661, 1233, 703), 4),
+    ((996, 661, 1233, 703), 4),  # opposing-armies button frame extends below the tip button
     ((1077, 670, 1152, 694), 3),  # lit Continue label
 )
 INITIAL_TRENCHES = (
-    ((562, 117, 721, 142), 5),  # Begin Battle is a landmark only
+    DEPLOY[1],  # Begin Battle is a landmark only
     ((68, 632, 129, 652), 5),  # Trenches heading
     ((50, 654, 97, 682), 5),  # active tab
     ((1, 654, 47, 682), 5),  # inactive infantry tab
@@ -336,7 +337,7 @@ ROUTES = {
 # Each setup click is preceded by a matched screen, motion, then a matched hover.
 # Leave Begin, unit inspection and the choice to spend anything to the tester.
 def second_reference(name):
-    return name.startswith("P254d/")
+    return name.startswith(("P254d/", "P283a/"))
 
 
 def point(before, hover, location, regions=(), *, frame=7):
@@ -365,7 +366,8 @@ MANAGER_DIALOG = (((550, 95, 732, 130), 5), ((235, 580, 322, 604), 5), ((954, 58
 
 # The same arrow cycles through Early, Mid and Late. Verify the short label
 # independently; a changed word is invisible in the average over the whole frame.
-RIVER_NAME = (((740, 146, 890, 174), 5), ((279, 285, 401, 306), 5))
+RIVER_TITLE = (740, 146, 890, 174)
+RIVER_NAME = ((RIVER_TITLE, 5), ((279, 285, 401, 306), 5))
 RIVER_OPTIONS = (*RIVER_NAME, ((865, 532, 912, 549), 4), ((860, 557, 917, 575), 3), ((860, 583, 917, 600), 4))
 RIVER_BATTLE = (
     ((985, 91, 1138, 120), 5),
@@ -547,7 +549,8 @@ def matches(step, reference, current):
 
 def call(tool, *args):
     # Allow one slow screenshot without tying up the rest of the run on a hung helper.
-    subprocess.run([HOST / tool, *args], check=True, timeout=35, stdin=subprocess.DEVNULL)
+    timeout = 95 if tool == Path.home() / "setup/copy2.sh" else 35
+    subprocess.run([HOST / tool, *args], check=True, timeout=timeout, stdin=subprocess.DEVNULL)
 
 
 # Match game-session's 1 MiB bound and LC_ALL=C whole-word stop request.
@@ -657,6 +660,16 @@ def references_for(run, route, selection):
     else:
         plan = ROUTES[route] if selection is None else selection
     steps = [(step, [recorded(name) for name in (step.reference, step.alternate) if name is not None]) for step in plan]
+    if route in RIVER:
+        # P283a renders the same gold title one pixel left. Never borrow
+        # year, season, selected row, target or any other pixels from Early.
+        titles = [images for step, images in steps if RIVER_NAME[0] in step.regions]
+        if titles:
+            title = recorded("P283a/auto-river-map-5-try5").crop(RIVER_TITLE)
+            for images in titles:
+                alternate = images[0].copy()
+                alternate.paste(title, RIVER_TITLE)
+                images.append(alternate)
     if route == "ai-year":
         label = DIFFICULTY_TEXT
         steps[-1][1][0].paste(recorded(AI_LABEL).crop(label), label)

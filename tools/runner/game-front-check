@@ -7,6 +7,7 @@ import runpy
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 APP = b"steam_app_2109370"
@@ -46,19 +47,23 @@ def read_private_text(path: Path, limit: int, *, require_mode: int | None = None
         raise Blocked("invalid screen state") from None
 
 
+def unit_state():
+    result = subprocess.run(
+        ["systemctl", "--user", "is-active", "copy2-game.service"],
+        timeout=3,
+        check=False,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    return result.returncode, result.stdout.decode("ascii", errors="replace").strip()
+
+
 def copy2_active() -> bool:
     """Return True unless Copy 2 is positively verified stopped (fail closed on errors)."""
     try:
-        svc = subprocess.run(
-            ["systemctl", "--user", "is-active", "copy2-game.service"],
-            timeout=3,
-            check=False,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        state = svc.stdout.decode("ascii", errors="replace").strip()
-        if state not in ("inactive", "dead"):
+        rc, state = unit_state()
+        if rc not in (3, 4) or state not in ("inactive", "dead"):
             return True
         proc = subprocess.run(
             ["pgrep", "-u", str(os.getuid()), "-f", r"gw-secon[d]|steam-link\.p[y]"],
@@ -88,6 +93,24 @@ def copy2_screen(home: Path | None = None) -> tuple[str | None, str | None]:
     if not copy2_active():
         return None, None
     return match[1], match[2]
+
+
+def launch_peer(home):
+    """Only a launcher may wait. Never deliver a delayed desktop input."""
+    until = time.monotonic() + 30
+    while True:
+        try:
+            return copy2_screen(home)
+        except Blocked as error:
+            if str(error) != "copy 2 active without screen":
+                raise
+            state = unit_state()
+            if state not in ((3, "deactivating"), (3, "activating"), (0, "active")):
+                # It may already have closed between probes. Require the full check again.
+                return copy2_screen(home)
+            if time.monotonic() >= until:
+                raise Blocked("copy 2 screen transition timed out") from None
+            time.sleep(0.25)
 
 
 def screen(host: Path | None = None) -> tuple[str, str, str]:

@@ -424,7 +424,9 @@ echo "session limit: $minutes min"
 engine_start=$(date -u +%s%N)
 launched=1
 isolated=1
-"$D/game-isolate" launch "$D" >/dev/null 2>&1 &
+# Keep arbitrary child output (including game and launcher logs) out of runner.log.
+"$D/game-isolate" launch "$D" 2> >(LC_ALL=C grep --line-buffered -aEx \
+    'isolate (launch|screen-exec|link-host|link-inner): (peer timeout|peer missing|peer overlap|screen refused|guard refused|system error|child failed)') >/dev/null &
 isolate=$!
 "$D/game-markers" "$$" &
 markers=$!

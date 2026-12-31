@@ -180,6 +180,56 @@ class Attribution(unittest.TestCase):
     def pair(self):
         return w.paired(self.root, self.proc)
 
+    def boot(self):
+        for leaf in (".game-session-screen", ".game-session-net"):
+            (self.root / leaf).unlink()
+        self.process(51, 50, 2, "python3")
+        self.process(50, 1, 1, "bash")
+        cmd = b"python3\0-IB\0" + os.fsencode(self.root / "progress.py") + b"\0watch\0001\0P286b\00050\0"
+        (self.proc / "51/cmdline").write_bytes(cmd)
+        (self.proc / "50/cmdline").write_bytes(b"/bin/bash\0" + os.fsencode(self.root / "game-session") + b"\0--mod\0")
+        client = self.enterContext(patch.object(w.socket, "socket")).return_value.__enter__.return_value
+        client.getsockopt.return_value = w.struct.pack("3i", 51, os.getuid(), 0)
+        self.enterContext(patch.dict(w.P, permit=Mock(return_value="P286b")))
+        return self.enterContext(patch.object(w.time, "sleep"))
+
+    def test_starting_peer_screen_then_network_same_watcher_and_session(self):
+        delay = self.boot()
+
+        def publish(_seconds):
+            if delay.call_count == 1:
+                self.private(".game-session-screen", ":67 gamescope-2 100\n")
+            else:
+                self.network()
+
+        delay.side_effect = publish
+        self.assertEqual(self.pair()[:5], (100, 3, 50, 102, 7))
+        self.assertEqual(delay.call_count, 2)
+        w.P["permit"].assert_called_with(self.root, "1", watcher=51)
+
+    def test_never_wait_for_stale_marker_or_unrelated_monitor(self):
+        delay = self.boot()
+        w.P["permit"].return_value = "P286c"
+        self.assertRaises(ValueError, self.pair)
+        w.P["permit"].return_value = "P286b"
+        os.utime(self.root / ".game-run-active", ns=(1, 1))
+        self.assertRaises(ValueError, self.pair)
+        delay.assert_not_called()
+
+    def test_peer_deadline_or_changed_active_marker_fails_closed(self):
+        delay = self.boot()
+        with patch.object(w.time, "monotonic", side_effect=[2, 62]):
+            self.assertRaisesRegex(ValueError, "missing paired screen", self.pair)
+        active = self.root / ".game-run-active"
+
+        def replace(_seconds):
+            active.rename(self.root / "old")
+            self.private(active.name, "")
+
+        delay.side_effect = replace
+        self.assertRaises(ValueError, self.pair)
+        delay.assert_called_once()
+
     def test_strict_chain_through_reaper_not_sibling(self):
         self.assertEqual(self.pair()[:5], (100, 3, 50, 102, 7))
         self.process(101, 50, 5, "sibling")
@@ -312,6 +362,22 @@ class Screen(unittest.TestCase):
                 self.screen()
         w.P["permit"].assert_not_called()
 
+    def test_successful_wait_withholds_action_even_during_second_point_gate(self):
+        pair = (b":69", b"gamescope-4", b"77")
+        for initial in (True, False):
+
+            def transitioning(_root, *, waited, first=initial):
+                if first or probe.call_count > 1:
+                    if not waited:
+                        waited.append(pair)
+                    return pair
+                return None
+
+            with patch.object(w, "other", side_effect=transitioning) as probe:
+                self.assertRaises(w.PeerSettledError, self.screen)
+                self.assertEqual(probe.call_count, 2)
+            self.assertEqual(self.phase.read_text(), "initial")
+
     def test_display_changed_during_permit(self):
         w.P["permit"].side_effect = lambda *_: self.write(self.mate, ":69 gamescope-4 77\n")
         with self.assertRaises(ValueError):
@@ -404,6 +470,12 @@ sleep(){ :; }
                 ["--user stop --no-block fake.service", "stop requested; check status for drain"],
             )
             self.assertEqual(invoke("click", "11", "44").stdout.splitlines(), ["mousemove 11 44", "click 1"])
+            # If the peer arrived between motion and click, never send the click or flush STOP.
+            normal = prelude
+            prelude = prelude.replace("then echo ':66", "then [[ -z $armed ]] || return 76; echo ':66")
+            held = invoke("click", "11", "44")
+            self.assertEqual((held.returncode, held.stdout), (76, "mousemove 11 44\n"))
+            prelude = normal
             self.assertEqual(invoke("move", "1280", "5").returncode, 75)
             self.assertEqual(invoke("key", "").returncode, 75)
 
