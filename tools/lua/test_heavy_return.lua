@@ -81,9 +81,6 @@ local function patch_loaded_module(name, mod, env, cfg)
     if name == 'V2.Mechanics.depthData' and type(cfg.mutate_depth) == 'function' then
         cfg.mutate_depth(mod)
     end
-    if name == 'V2.Mechanics.scars' and type(cfg.mutate_scars) == 'function' then
-        mod = cfg.mutate_scars(mod)
-    end
     if name == 'V2.Survey' and cfg.break_locate == 'error' then
         return {
             open = mod.open,
@@ -1113,7 +1110,7 @@ local function test_raw_link_scars_masking_and_incomplete_hooks(seed_b1)
     local ok_hooks, ok_seen = make_visual_hook_spy(true)
     local _, ok_link = run_raw_link_probe('pimprez', seed_b1, 'DF_2_42', ok_hooks)
     check(ok_link ~= nil and ok_link.Scars_Begin == ok_hooks.Scars_Begin, 'forwards spec Scars_Begin')
-    check(ok_seen.begin == 1 and ok_seen.patches == 1 and ok_seen.craters == 2, 'spec ground hooks run')
+    check(ok_seen.begin == 1 and ok_seen.patches == 1 and ok_seen.craters == 1, 'spec ground hooks run')
     check(ok_seen.woods == 0 and ok_seen.extra == 0 and ok_seen.close == 1, 'wood/extra masked, End once')
 end
 
@@ -1157,8 +1154,8 @@ local function test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
         'gated Pimprez fires Scars_Begin pre-Begin with 38:1 wide'
     )
     check(
-        on_seen.patches == 1 and on_seen.craters == 2,
-        'gated Pimprez dispatches exact ground placements pre-Begin'
+        on_seen.patches == 1 and on_seen.craters == 1,
+        'gated Pimprez dispatches dry A ground placements pre-Begin (wet 13,5 suppressed)'
     )
     check(on_seen.woods == 0, 'ground-only Pimprez gate never forwards Scars_Apply_Wood')
     check(on_seen.close == 0, 'Scars_End waits until close')
@@ -1166,8 +1163,8 @@ local function test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
         has_log(
             s_on.logs,
             'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace'
-                .. ' retained=2 wood_cells=0 plan=1/2/0 batch=committed active=1 committed=1'
-                .. ' sent=1/2/0 ticket=DF_2_42'
+                .. ' retained=2 wood_cells=0 plan=1/1/0 batch=committed active=1 committed=1'
+                .. ' sent=1/1/0 ticket=DF_2_42'
         ),
         'gated Pimprez logs batch=committed prebegin receipt'
     )
@@ -1178,7 +1175,10 @@ end
 local function encode_synthetic_38_1_bucket(ticket, cell_specs)
     local h = build_tactical_harness({ omit_attach = true, profile = 'pimprez', ticket = ticket })
     local r_env = h.rules_with_heavy(h.env.V2Engine)
-    local grid = assert(r_env.scars.new_grid(38, 1, 'wide', r_env.scarsData, { era = 1916, battles = 1 }))
+    local grid = assert(
+        r_env.scars.new_grid(38, 1, 'wide', r_env.scarsData, { era = 1916, battles = 1 }),
+        'synthetic 38:1 grid'
+    )
     for i = 1, #cell_specs do
         local sp = cell_specs[i]
         grid.cells[tostring(sp.c) .. ',' .. tostring(sp.r)] = {
@@ -1191,19 +1191,8 @@ local function encode_synthetic_38_1_bucket(ticket, cell_specs)
             scrub = 0,
         }
     end
-    local pkt = assert(r_env.scars.encode_grid(grid, r_env.scarsData))
+    local pkt = assert(r_env.scars.encode_grid(grid, r_env.scarsData), 'synthetic 38:1 packet')
     return ticket .. '\n' .. pkt
-end
-
-local function filter_plan_cells(list, wet_set)
-    local out = {}
-    for i = 1, #list do
-        local item = list[i]
-        if not wet_set[tostring(item.c) .. ',' .. tostring(item.r)] then
-            out[#out + 1] = item
-        end
-    end
-    return out
 end
 
 local function test_pimprez_transport_and_batch_states(seed_b1)
@@ -1286,16 +1275,16 @@ local function test_pimprez_transport_and_batch_states(seed_b1)
         has_log(
             s_v.logs,
             'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace retained=2'
-                .. ' wood_cells=0 plan=1/2/0 batch=voided active=0 committed=0'
+                .. ' wood_cells=0 plan=1/1/0 batch=voided active=0 committed=0'
                 .. ' sent=0/0/0 ticket=DF_2_42'
         ),
         'voided opening logs batch=voided with active=0 committed=0'
     )
 end
 
-local function test_pimprez_synthetic_dry_a_vs_wet_and_caps()
-    -- Synthetic dry Flag A (4,6) vs masked wet R03 (2,3)/(3,3) & Oise (4,12), plus 0 woods.
-    local wet_set = { ['2,3'] = true, ['3,3'] = true, ['4,12'] = true }
+local function test_pimprez_dry_a_vs_wet_and_caps()
+    -- Real scarsData.wet_cells['38:1']: dry Flag A (4,6) drawn vs wet R03 (2,3)/(3,3) & Oise (4,12)
+    -- recorded in retained but suppressed in plan, plus 0 woods.
     local kv_w = make_kv_store(32)
     kv_w.data['df.sc.b1'] = encode_synthetic_38_1_bucket('DF_2_70', {
         { c = 4, r = 6, shell = 2 },
@@ -1307,21 +1296,6 @@ local function test_pimprez_synthetic_dry_a_vs_wet_and_caps()
         profile = 'pimprez',
         kv = kv_w,
         ticket = 'DF_2_70',
-        mutate_scars = function(sc)
-            local wrapped = {}
-            for k, v in pairs(sc) do
-                wrapped[k] = v
-            end
-            function wrapped.plan_placements(grid, data, opts)
-                local p = sc.plan_placements(grid, data, opts)
-                return {
-                    patches = filter_plan_cells(p.patches, wet_set),
-                    craters = filter_plan_cells(p.craters, wet_set),
-                    woods = p.woods,
-                }
-            end
-            return wrapped
-        end,
     })
     s_w.phase('PRE_BATTLE')
     check(
@@ -1349,12 +1323,16 @@ local function test_pimprez_synthetic_dry_a_vs_wet_and_caps()
         has_log(s_w.logs, 'HEAVY_RETURN plan kind=crater total=1 shown=1 omitted=0 ticket=DF_2_70 items=4,6@'),
         'only dry A (4,6) planned as crater'
     )
+    check(
+        not has_log(s_w.logs, '2,3@') and not has_log(s_w.logs, '3,3@') and not has_log(s_w.logs, '4,12@'),
+        'real wet_cells mask suppresses R03 and northern Oise in plan'
+    )
     check(count_logs(s_w.logs, 'HEAVY_RETURN plan kind=wood') == 0, 'no wood plan emitted')
 
-    -- Cap overflow (16 spaced cells -> 16 patches & 16 craters, shown=12 omitted=4) + <= 512B ABI proof.
+    -- Cap overflow (16 dry spaced cells -> 16 patches & 16 craters, shown=12 omitted=4) + <= 512B ABI.
     local many = {}
-    for r = 2, 8, 2 do
-        for c = 2, 11, 3 do
+    for r = 10, 16, 2 do
+        for c = 9, 15, 2 do
             many[#many + 1] = { c = c, r = r, shell = 2 + (r % 3) }
         end
     end
@@ -1670,8 +1648,19 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
     end
     local plan = strat_env.scars.plan_placements(stored, strat_env.scarsData)
     check(
-        #plan.woods == 0 and #plan.patches == 1 and #plan.craters == 2,
-        'default wide Pimprez route plans 0 woods (ground-only batch never voids)'
+        stored.cells['4,6'] ~= nil and stored.cells['13,5'] ~= nil,
+        'both dry (4,6) and wet (13,5) recorded in stored 38:1 grid'
+    )
+    check(
+        #plan.woods == 0 and #plan.patches == 1 and #plan.craters == 1,
+        'real wet_cells draws dry (4,6) only and plans 0 woods (wet 13,5 suppressed)'
+    )
+    check(
+        plan.patches[1].c == 4
+            and plan.patches[1].r == 6
+            and plan.craters[1].c == 4
+            and plan.craters[1].r == 6,
+        'drawn patch and crater belong strictly to dry Flag A (4,6)'
     )
 
     -- Snapshot df.sc.b1 for gated visual hook checks before Battle 2 mutates kv.
@@ -1700,23 +1689,23 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         has_log(
             s2.logs,
             'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace retained=2'
-                .. ' wood_cells=0 plan=1/2/0 batch=declined active=0 committed=0'
+                .. ' wood_cells=0 plan=1/1/0 batch=declined active=0 committed=0'
                 .. ' sent=0/0/0 ticket=DF_2_42'
         ),
-        'Battle 2 cross-approach prebegin logs transport=matched'
+        'Battle 2 cross-approach prebegin logs transport=matched with 1/1/0 wet-filtered plan'
     )
     check(
         has_log(s2.logs, 'HEAVY_RETURN retained total=2 shown=2 omitted=0 ticket=DF_2_42 cells=4,6:2 13,5:1'),
-        'Battle 2 retained logs exact 2 cells'
+        'Battle 2 retained logs both dry (4,6) and wet (13,5)'
     )
     check(
         has_log(s2.logs, 'HEAVY_RETURN plan kind=patch total=1 shown=1 omitted=0 ticket=DF_2_42 items=4,6@'),
-        'Battle 2 plan logs eligible patch cell/coords'
+        'Battle 2 plan draws dry (4,6) patch only'
     )
     check(
-        has_log(s2.logs, 'HEAVY_RETURN plan kind=crater total=2 shown=2 omitted=0 ticket=DF_2_42 items=4,6@')
-            and has_log(s2.logs, ' 13,5@'),
-        'Battle 2 plan logs eligible crater cells/coords'
+        has_log(s2.logs, 'HEAVY_RETURN plan kind=crater total=1 shown=1 omitted=0 ticket=DF_2_42 items=4,6@')
+            and not has_log(s2.logs, '13,5@'),
+        'Battle 2 plan draws dry (4,6) crater only and suppresses wet (13,5)'
     )
     finish_battle_without_ticks(s2, 'return wrap_cache forwards return')
     check(
@@ -1741,7 +1730,7 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
     test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
     test_raw_link_scars_masking_and_incomplete_hooks(seed_b1)
     test_pimprez_transport_and_batch_states(seed_b1)
-    test_pimprez_synthetic_dry_a_vs_wet_and_caps()
+    test_pimprez_dry_a_vs_wet_and_caps()
     test_pimprez_boundary_cells_and_impact_cap()
     test_pimprez_observer_failure_isolation()
 end
