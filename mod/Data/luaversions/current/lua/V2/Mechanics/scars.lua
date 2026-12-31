@@ -1062,7 +1062,7 @@ function scars.advance_book(book, date, data)
         end
         -- A quiet field did not just fight. Keep its transport priority.
         aged.last_month = grid.last_month
-        book.fields[addr] = aged
+        book.fields[addr] = next(aged.cells) ~= nil and aged or nil
     end
     return true
 end
@@ -1387,7 +1387,9 @@ function scars.plan_placements(grid, data, opts)
     local plan = { patches = {}, craters = {}, woods = {} }
     -- Use local rows, not campaign offsets. A coarse impact cell cannot tell us
     -- which bank was hit. Omit its marks without moving them or consuming budget.
-    local wet = grid.frame == 'wide' and data.wet_cells[scars.address(grid.region, grid.depth)]
+    local masks = data.wet_cells
+    local mask = type(masks) == 'table' and masks[scars.address(grid.region, grid.depth)]
+    local wet = mask and mask.frame == grid.frame and mask.rows
     local items = sorted_cells(grid)
     for i = 1, #items do
         local item = items[i]
