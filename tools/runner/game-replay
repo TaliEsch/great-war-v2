@@ -24,6 +24,8 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P282b/12_battle_loading": "d6f8469280d76f5d847f09dbe70c9f603f4684c3d52fc25eca12c1d764a7b884",
+    "P282b/13_marvaux_hq_deploy": "d318357683990096a626ce73786c8d26f5030f41f9a46ea52c3d26ed8c03dbef",
     "P284a/05_load_ready": "17b10591b8e014356ad966171d8784d987a9940312dc32db25a23d5edab26ed5",
     "P268a/82_campaign_menu": "8b4eeeeb9add577b5172f9bbc2265db31a37f395357459ebea5a8105345d41a8",
     "P268a/83_hover_quit": "9ba43387d32f8dbc76ad44c4f95fa138d0d75a63995d3a14d6f9ec083bdcd9f2",
@@ -214,6 +216,24 @@ QUESTION = (((406, 243, 877, 492), 8),)
 PENDING = (((312, 584, 960, 712), 9), DATE, ((683, 493, 753, 516), 4))
 # These two loading screens randomise both the backdrop and the quotation.
 CONTINUE = (((1007, 644, 1250, 695), 3),)
+# Registered May attack: prefer landmarks to the changing field, weather and forces.
+ATTACK_LOAD = (
+    ((189, 165, 348, 191), 4),  # Region Information
+    ((641, 165, 786, 191), 4),  # Battle Conditions
+    ((402, 127, 581, 156), 5),  # month and year
+    ((122, 399, 271, 438), 5),  # Allied attacker
+    ((594, 463, 686, 566), 6),  # crossed swords
+    ((996, 661, 1233, 703), 4),
+    ((1077, 670, 1152, 694), 3),  # lit Continue label
+)
+INITIAL_TRENCHES = (
+    ((562, 117, 721, 142), 5),  # Begin Battle is a landmark only
+    ((68, 632, 129, 652), 5),  # Trenches heading
+    ((50, 654, 97, 682), 5),  # active tab
+    ((1, 654, 47, 682), 5),  # inactive infantry tab
+    ((21, 691, 83, 713), 5),  # zero occupied slots
+    ((5, 505, 191, 538), 6),  # trench tools
+)
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
     "manager": (Step("P247b/02_menu", ("game-click", "97", "40"), 18, 8),),
@@ -264,6 +284,8 @@ ROUTES = {
     ),
     # P109g: the operator verifies the month and objective before each single click.
     "may-fight": (Step("P109g/auto-front-end", ("game-click", "783", "696"), 10, 7, PENDING),),
+    "may-attack-load": (Step("P282b/12_battle_loading", ("game-click", "1116", "682"), None, 3, ATTACK_LOAD),),
+    "may-attack-units": (Step("P282b/13_marvaux_hq_deploy", ("game-click", "20", "670"), None, 6, INITIAL_TRENCHES),),
     "may-load": (Step("P109g/07_may_deploy", ("game-click", "1116", "682"), 10, 7),),
     "may-units": (Step("P109g/08_may_tactical", ("game-click", "20", "670"), 18, 7, EMPTY_HAND),),
     "may-begin": (
