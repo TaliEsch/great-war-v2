@@ -124,3 +124,14 @@ class WaylandGuard(unittest.TestCase):
             bad = code.replace(motion_guard.WATCH.encode(), motion_guard.WATCH.encode() * copies)
             with patch.object(wayland_guard, "PREVIOUS", digest(bad)):
                 self.assertRaises(ValueError, wayland_guard.render, bad)
+
+    def test_repeat_retains_the_motion_spec_but_not_the_spent_name(self):
+        code = candidate(predecessor())
+        self.assertRaises(ValueError, wayland_guard.repeat, code)
+        with patch.object(wayland_guard, "MOTION", digest(code)):
+            rebound = wayland_guard.repeat(code)
+            self.assertRaises(ValueError, wayland_guard.repeat, rebound)
+            self.assertEqual(rebound.count(b'PICTURE_RUNS = ("P271b",)'), 1)
+            self.assertEqual(rebound.count(release_guard.WATCH.encode()), 1)
+            old = rebound.replace(b'PICTURE_RUNS = ("P271b",)', b'PICTURE_RUNS = ("P271a",)')
+            self.assertEqual(old.replace(release_guard.WATCH.encode(), motion_guard.WATCH.encode()), code)
