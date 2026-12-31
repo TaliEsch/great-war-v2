@@ -8,6 +8,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 
 from tools.runner import run_notes as notes
+from tools.twwf.tests import registered
 
 
 class Notes(unittest.TestCase):
@@ -61,3 +62,6 @@ class Notes(unittest.TestCase):
         self.assertNotIn("private", self.read())
         self.assertFalse(self.read(run="../P288b"))
         self.assertFalse(list(self.run.glob(".note-*")))
+
+
+load_tests = registered(Notes)
