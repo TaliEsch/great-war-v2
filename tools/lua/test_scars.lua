@@ -416,12 +416,12 @@ local function test_exposed_shoulder()
             local opts = { campaign_seed = seed }
             local plan = scars.plan_placements(saved, data, opts)
             local hole = assert(mark_in(plan.craters, col, row))
-            local core = assert(mark_in(plan.patches, col, row))
+            local patch = assert(mark_in(plan.patches, col, row))
             local c, r = scars.world_to_cell(saved, hole.x, hole.y, data)
             check(c == col and r == row, 'hole stays on the shelled side of the boundary')
             check((hole.x - x) * dx + (hole.y - y) * dy >= 560, 'hole faces the only clean neighbour')
-            local distance = (hole.x - core.x) ^ 2 + (hole.y - core.y) ^ 2
-            check(distance >= ((core.size + hole.size) / 2) ^ 2, 'individual hole stays off the patch')
+            local distance = (hole.x - patch.x) ^ 2 + (hole.y - patch.y) ^ 2
+            check(distance >= ((patch.size + hole.size) / 2) ^ 2, 'individual hole stays off the patch')
             local again = assert(mark_in(scars.plan_placements(fought, data, opts).craters, col, row))
             check(again.x == hole.x and again.y == hole.y and again.angle == hole.angle, 'same fringe on reload')
         end
