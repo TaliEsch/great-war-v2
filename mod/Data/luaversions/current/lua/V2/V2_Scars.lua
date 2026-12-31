@@ -523,6 +523,9 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     end
     local data = env.scarsData
     local book = open_saved_book(env, saved)
+    if env.scar_date then
+        env.scars.advance_book(book, env.scar_date, data)
+    end
     local end_key = runtime.end_key(data)
     local raw = kv_get(link, end_key)
     kv_del(link, end_key)
@@ -612,22 +615,8 @@ local function pack_buckets(ticket, items, max_buckets)
     return buckets
 end
 
----Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
----guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
----Probes free KV headroom once for projected net-new writes (existing bucket replacement
----consumes zero free slots) and cleans up partial failures without intruding on headroom.
----@param env table
----@param link table
----@param ticket string
----@param saved_scars table?
----@return integer
-function runtime.standing_publish(env, link, ticket, saved_scars)
-    if type(env) ~= 'table' or not env.scars or not env.scarsData or not valid_ticket(ticket) then
-        return 0
-    end
+local function publish_book(env, link, ticket, book)
     local data = env.scarsData
-    kv_del(link, runtime.end_key(data))
-    local book = env.scars.open_book(saved_scars, data)
     local items = collect_publish_packets(env, book)
     local bodies = pack_buckets(ticket, items, MAX_KV_BUCKETS)
     if #bodies == 0 then
@@ -660,6 +649,66 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
         )
     end
     return written
+end
+
+---Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
+---guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
+---Probes free KV headroom once for projected net-new writes (existing bucket replacement
+---consumes zero free slots) and cleans up partial failures without intruding on headroom.
+---@param env table
+---@param link table
+---@param ticket string
+---@param saved_scars table?
+---@return integer
+function runtime.standing_publish(env, link, ticket, saved_scars)
+    if type(env) ~= 'table' or not env.scars or not env.scarsData or not valid_ticket(ticket) then
+        return 0
+    end
+    local data = env.scarsData
+    kv_del(link, runtime.end_key(data))
+    local book = env.scars.open_book(saved_scars, data)
+    return publish_book(env, link, ticket, book)
+end
+
+local function mailbox_matches(link, name, expected)
+    local ok, value, why = pcall(link.KV_Get, name)
+    return ok and why == nil and value == expected
+end
+
+---Optional strategic handler. Require explicit negative return checks, including
+---the interval before a deferred AI return. Never clear any closing key here.
+function runtime.standing_quiet(env, link, state, pending, returning)
+    if type(env) ~= 'table' or not env.scars or not env.scarsData or not env.scar_date then
+        return false
+    end
+    if
+        pending ~= false
+        or returning ~= false
+        or type(state) ~= 'table'
+        or type(state.scars) ~= 'table'
+        or state.scars.version ~= env.scarsData.version
+        or type(state.scars.fields) ~= 'table'
+        or not valid_ticket(state.ticket)
+        or type(link) ~= 'table'
+        or not mailbox_matches(link, 'df.in', state.ticket)
+    then
+        return false
+    end
+    local data = env.scarsData
+    local keys = { 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', runtime.end_key(data) }
+    for _, name in ipairs(keys) do
+        if not mailbox_matches(link, name, nil) then
+            return false
+        end
+    end
+    local book = open_saved_book(env, state)
+    if not env.scars.advance_book(book, env.scar_date, data) then
+        return false
+    end
+    -- Commit before best-effort transport, as on settlement. The next resume
+    -- will use this record even if there was no room to send it to tactical.
+    state.scars = env.scars.save_book(book, data)
+    return true, publish_book(env, link, state.ticket, book)
 end
 
 ---Apply a verified same-frame adjacent-depth shift on the persisted external ScarBook.

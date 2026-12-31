@@ -31,7 +31,13 @@
 ---@field front_passed boolean
 ---@field cells table<string, ScarCell>
 
+---@class ScarDate
+---@field round integer
+---@field year integer
+---@field month integer
+
 ---@class ScarBook
+---@field date? ScarDate
 ---@field version integer
 ---@field fields table<string, ScarGrid>
 ---@field deliveries? table<string, string>
@@ -1007,6 +1013,60 @@ local function load_deliveries(saved, dropped_addrs)
     return out
 end
 
+-- Both stock starts use December 1914 = round 1, May 1916 = round 18.
+-- A torn round/date read must not advance the archive or poison the next load.
+local function campaign_date(date)
+    if type(date) ~= 'table' then
+        return nil
+    end
+    local year = exact_int_range(date.year, 1914, 1918)
+    local month = exact_int_range(date.month, 1, 12)
+    local round = exact_int_range(date.round, 1, 49)
+    if year and month and round and round == (year - 1914) * 12 + month - 11 then
+        return { round = round, year = year, month = month }
+    end
+    return nil
+end
+
+---Advance a detached archive once, before applying fresh battle damage.
+---The first observation dates an old save without guessing how long it lay quiet.
+---@param book ScarBook
+---@param date ScarDate?
+---@param data ScarsData
+---@return boolean
+function scars.advance_book(book, date, data)
+    local now = campaign_date(date)
+    local prior = book.date
+    if not now or (prior and now.round <= prior.round) then
+        return false
+    end
+    book.date = now
+    if not prior then
+        return true
+    end
+    -- Scrub can appear only after ten quiet months and in the growing season.
+    -- Split a gap at the last growing month: never skip summer on a winter load.
+    local months = now.round - prior.round
+    local winter = now.month > 8 and now.month - 8 or 0
+    if now.month < 3 then
+        winter = now.month + 4
+    end
+    winter = math.min(months, winter)
+    for addr, grid in pairs(book.fields) do
+        local aged = grid
+        if months > winter then
+            aged = scars.age_grid(aged, months - winter, 'Summer', data)
+        end
+        if winter > 0 then
+            aged = scars.age_grid(aged, winter, 'Winter', data)
+        end
+        -- A quiet field did not just fight. Keep its transport priority.
+        aged.last_month = grid.last_month
+        book.fields[addr] = aged
+    end
+    return true
+end
+
 ---Open an external per-field scars archive (like GroundBook) with per-field fault isolation.
 ---Drops only corrupt/mismatched fields (and any orphaned delivery ID for a dropped field so a
 ---good closing record can repair it, while preserving dedup for genuine empty closes).
@@ -1033,6 +1093,7 @@ function scars.open_book(saved, data, on_drop)
             end
         end
     end
+    book.date = campaign_date(saved.date)
     book.deliveries = load_deliveries(saved, dropped_addrs)
     return book
 end
@@ -1126,6 +1187,7 @@ function scars.save_book(book, data)
     if type(book) ~= 'table' then
         return out
     end
+    out.date = campaign_date(book.date)
     for _, addr in ipairs(sorted_field_keys(book.fields or {})) do
         local grid = book.fields[addr]
         if type(grid) == 'table' and type(grid.cells) == 'table' and next(grid.cells) ~= nil then

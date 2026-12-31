@@ -2662,7 +2662,7 @@ local function fight_strip(env, field, saved, ticket, points, missed)
     local battle = assert(scars_rt.open(env, { link = box.api, ticket = ticket, field = field }))
     check(battle.on_begin(), 'shared field opened')
     for _, p in ipairs(points) do
-        check(battle.on_impact(p[1], p[2], 4, true), 'ground burst on shared field')
+        check(battle.on_impact(p[1], p[2], 4, p[3] ~= false), 'ground burst on shared field')
     end
     check(battle.on_close(), 'shared field sent')
     local packet = assert(box.store['df.sc.end'])
@@ -2777,6 +2777,101 @@ local function test_strip_isolation()
     end
 end
 
+local function test_quiet_calendar()
+    local env, field = campaign_strip(40)
+    local box = make_kv_mailbox(320, 16384)
+    local saved = fight_strip(env, field(2), nil, 'DF_LAST', { { 0, 11200, false } })
+    check(not saved.date, 'no campaign clock by default')
+    saved.date = { round = 41, year = 1916, month = 5 }
+    local state = { scars = saved, ticket = 'DF_TURN' }
+    local function quiet()
+        return scars_rt.standing_quiet(env, box.api, state, false, false)
+    end
+    env.scar_date = { round = 18, year = 1916, month = 5 }
+    box.api.KV_Set('df.in', state.ticket)
+    box.api.KV_Set('df.hg.b1', 'flags')
+    box.api.KV_Set('df.g.1', 'works')
+    local ok, sent = quiet()
+    check(ok and sent == 1 and state.scars.date.round == 18, 'bad anchor reset without losing fields')
+    local same = state.scars
+    local wire = box.store['df.sc.b1']
+    check(not quiet() and same == state.scars, 'duplicate month ignored')
+    env.scar_date.month = 6
+    check(not quiet() and same.date.month == 5, 'torn date ignored, detached anchor')
+    env.scar_date = { round = 17, year = 1916, month = 4 }
+    check(not quiet(), 'backwards signal ignored')
+    env.scar_date = { round = 25, year = 1916, month = 12 }
+    check(quiet() and box.store['df.sc.b1'] ~= wire, 'seven quiet months change the opening')
+    local book = scars.open_book(state.scars, scarsData)
+    local aged = assert(scars.resolve_field(book, 40, 3))
+    check(strip_cell(aged, 0, -11200).quiet == 7, 'adjacent strip aged once')
+    local battle = assert(scars_rt.open(env, { link = box.api, ticket = state.ticket, field = field(2) }))
+    check(strip_cell(battle.snapshot(), 0, 11200).fresh == 1, 'new opening reads faded marks')
+    env.scar_date = { round = 30, year = 1917, month = 5 }
+    check(quiet() and not box.store['df.sc.b1'], 'light shelling gone after twelve months')
+    check(not next(state.scars.fields) and state.scars.deliveries, 'empty fields keep delivery history')
+    check(box.store['df.in'] == state.ticket and box.store['df.hg.b1'] == 'flags', 'ticket and flags intact')
+    check(box.store['df.g.1'] == 'works', 'works intact')
+end
+
+local function test_pending_calendar()
+    local env, field = campaign_strip(40)
+    local box = make_kv_mailbox(320, 16384)
+    env.scar_date = { round = 25, year = 1916, month = 12 }
+    local saved = fight_strip(env, field(2), nil, 'DF_DEC', { { 0, 0 } })
+    local state = { scars = saved, ticket = 'DF_JAN' }
+    local function blocked(pending, returning)
+        check(not scars_rt.standing_quiet(env, box.api, state, pending, returning), 'quiet refresh refused')
+        check(state.scars == saved and not box.store['df.sc.b1'], 'no change to book or transport')
+    end
+    env.scar_date = { round = 26, year = 1917, month = 1 }
+    blocked(false, false)
+    box.api.KV_Set('df.in', 'DF_OTHER')
+    blocked(false, false)
+    box.api.KV_Set('df.in', state.ticket)
+    blocked(true, false)
+    blocked(false, true)
+    blocked(false, nil)
+    blocked(nil, false)
+    for _, key in ipairs({ 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', 'df.sc.end' }) do
+        box.api.KV_Set(key, 'unconsumed')
+        blocked(false, false)
+        check(box.store[key] == 'unconsumed', 'never delete a pending return')
+        box.api.KV_Del(key)
+    end
+    local read = box.api.KV_Get
+    box.api.KV_Get = function(name)
+        if name == 'df.sc.end' then
+            return nil, 'unavailable'
+        end
+        return read(name)
+    end
+    blocked(false, false)
+    for _, missed in ipairs({ false, true }) do
+        local fresh = fight_strip(env, field(3), saved, 'DF_JAN', { { 0, -11200 } }, missed)
+        local book = scars.open_book(fresh, scarsData)
+        local near = assert(scars.resolve_field(book, 40, 2))
+        local far = assert(scars.resolve_field(book, 40, 3))
+        check(book.date.round == 26 and strip_cell(near, 0, 0).quiet == 1, 'deferred turn ages old ground')
+        check(strip_cell(near, 0, 11200).quiet == 0, 'new mirrored damage not aged')
+        check(strip_cell(far, 0, -11200).quiet == 0, 'same-ticket replay leaves battle damage fresh')
+    end
+end
+
+local function test_gap_over_summer()
+    local grid = assert(scars.new_grid(32, 1, 'standard', scarsData))
+    grid = scars.record_battle(grid, { { x = 0, y = 0, weight = 12, in_wood = true } }, {}, scarsData)
+    local book = scars.open_book(nil, scarsData)
+    assert(scars.apply_closing_record(book, 32, 1, grid, 'DF_WOOD', scarsData))
+    check(scars.advance_book(book, { round = 18, year = 1916, month = 5 }, scarsData), 'date old save')
+    check(scars.advance_book(book, { round = 37, year = 1917, month = 12 }, scarsData), 'skip summer')
+    local cell = strip_cell(assert(scars.resolve_field(book, 32, 1)), 0, 0)
+    check(cell.scrub == 1 and cell.wood == 3 and cell.shell == 2, 'scrub but no regrown canopy')
+end
+
+test_quiet_calendar()
+test_pending_calendar()
+test_gap_over_summer()
 test_strip_both_ways()
 test_strip_directions()
 test_strip_transport_miss()
