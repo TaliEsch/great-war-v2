@@ -175,9 +175,9 @@ class Replay(unittest.TestCase):
             changed.paste("black", (961, 657, 1103, 683))
             self.assertFalse(self.env["matches"](step, self.image, changed))
 
-    def test_manual_ready_requires_both_tip_heading_and_continue(self):
-        self.image.paste("black", (0, 350, 1280, 630))
-        for box in ((483, 285, 801, 339), (1007, 644, 1250, 695)):
+    def test_manual_ready_requires_campaign_surround_and_continue_not_tip(self):
+        self.image.paste("black", (0, 0, 1280, 630))
+        for box in ((939, 663, 980, 697), (1007, 644, 1250, 695)):
             original = self.image.copy()
             self.image.paste("black", box)
             self.assertEqual(self.replay("P99b", "manual-ready"), 1)
@@ -520,6 +520,11 @@ class Replay(unittest.TestCase):
                         name,
                         (
                             "may-ready",
+                            "may-begin",
+                            "may-confirm",
+                            "quit-battle",
+                            "quit-confirm",
+                            "campaign-exit-dialog",
                             "may-load-map",
                             "manual-ready",
                             "manual-list",
@@ -600,6 +605,15 @@ class Replay(unittest.TestCase):
 
     def test_no_company_at_may_witness(self):
         self.image.paste("black", (709, 234, 751, 273))
+        old = self.env["Step"](
+            "P109g/10_infantry_placed",
+            ("game-click", "640", "130"),
+            18,
+            7,
+            (*self.env["DEPLOY"], ((709, 234, 751, 273), 14)),
+        )
+        self.assertFalse(self.env["matches"](old, Image.new("RGB", self.env["SIZE"], "gray"), self.image))
+        self.image.paste("black", (562, 117, 721, 142))
         self.assertEqual(self.replay("P99b", "may-begin"), 1)
         self.assertFalse(self.inputs())
 

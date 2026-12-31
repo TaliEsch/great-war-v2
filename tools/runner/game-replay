@@ -24,6 +24,22 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P286c/55_ready_begin": "71c71d2cf78fd5466c71528d43004a416e3e83d08217e3cd8852f98bd06de8ad",
+    "P286c/56_begin_hover": "2e4cb3b74830091ec767e0fde64f09b39babb45a6b786d8a4bf919eb7cf477ca",
+    "P286c/57_confirm_begin": "bd105b8e6f6b5daac03009963dd1f8627039a7fef61bf1c80e369bacf5b7837d",
+    "P286c/58_confirm_hover": "c30f1392409a3aa870d5b6e99ea77071c55ba8ed45953a3c1f1496cd6ad3e5b3",
+    "P286c/59_tactical_ready": "e0c8f4de28793bf82241bd118800c7d1048882e69f2c176542bd89d161dac7d6",
+    "P286c/60_tac_cont_hover": "60e22cfd07e8bbfa7b52092750904da6f22c9d3d7f1426da5969ca35575528d0",
+    "P286c/73_pause_menu": "9472fa98dc41f97b3c9bd225eab723cca845b4bf3217eb79e68e5950babf7bc1",
+    "P286c/74_quit_hover": "9aa695d0a7db9be51bbccece73968a5fa73adae0ecbce7c93d09e92ce5f47634",
+    "P286c/75_quit_confirm": "f7f8b25eb48c6aae199d374f1e8489b80af7d813c142498359803e9ea5c1dff0",
+    "P286c/76_quit_confirm_hover": "243ee354fc03256fbad4bc98b2a1891f8da0b63b96a55181445102befacd337b",
+    "P286c/11_camp_load": "a98b5cb7522f9fdf624f315f5fe4ad97d17ac0e1606bc9abca210cb3e56cc7fc",
+    "P286c/12_continue_hover": "cdd75ce23840b46a5c41d55773020eac8d37fed8e82b0e4bc3df8d57824975a9",
+    "P287a/auto-manual-list-5-try5": "a942fdfca0522c681ebac2088f0d1a600c27903184adeeb2e5883c95db7e16a2",
+    "P287a/05_ld_hover": "61795a65f82ea70adeb158462db366a923e93b80560139cd89ddc8422a6c71eb",
+    "P286c/auto-campaign-exit-dialog-2-try5": "8cb942a68cab836e5998707ed0d65c7adba2c712c8645dada23a1c6477eb1bb0",
+    "P286c/auto-may-attack-units-1-try5": "daf402034b628a333cd9d8337a4cc5626e5e45ba05db2dd84c1d527ccff4ad2b",
     "P282b/12_battle_loading": "d6f8469280d76f5d847f09dbe70c9f603f4684c3d52fc25eca12c1d764a7b884",
     "P282b/13_marvaux_hq_deploy": "d318357683990096a626ce73786c8d26f5030f41f9a46ea52c3d26ed8c03dbef",
     "P284a/05_load_ready": "17b10591b8e014356ad966171d8784d987a9940312dc32db25a23d5edab26ed5",
@@ -181,6 +197,7 @@ class Step(NamedTuple):
     target: float
     regions: tuple = ()
     alternate: str | None = None
+    align: bool = False
 
 
 MAIN = Step("P19/R01l", ("game-click", "125", "192"), 18, 8)
@@ -226,13 +243,20 @@ ATTACK_LOAD = (
     ((996, 661, 1233, 703), 4),
     ((1077, 670, 1152, 694), 3),  # lit Continue label
 )
+# Same Continue wording, different button placement and surround. Ignore loading tips.
+CAMPAIGN_READY = (((939, 663, 980, 697), 5), ((991, 659, 1236, 704), 5), ((1074, 669, 1154, 693), 4))
+BATTLE_READY = (*CONTINUE, ((1089, 655, 1168, 682), 4))
+# Never borrow a common modal frame or the right-hand Cancel as confirmation.
+LEFT_CHOICE = (((480, 322, 800, 344), 5), ((481, 394, 571, 417), 4), ((704, 394, 796, 417), 5))
+BEGIN = (((562, 117, 721, 142), 8), ((568, 120, 646, 138), 7))
+PAUSE_QUIT = (((590, 442, 693, 465), 5), ((570, 395, 706, 429), 5), ((554, 304, 722, 332), 6))
 INITIAL_TRENCHES = (
-    ((562, 117, 721, 142), 5),  # Begin Battle is a landmark only
+    ((60, 656, 87, 680), 5),  # selected trench symbol
     ((68, 632, 129, 652), 5),  # Trenches heading
     ((50, 654, 97, 682), 5),  # active tab
     ((1, 654, 47, 682), 5),  # inactive infantry tab
     ((21, 691, 83, 713), 5),  # zero occupied slots
-    ((5, 505, 191, 538), 6),  # trench tools
+    ((100, 654, 143, 682), 5),  # inactive emplacement tab
 )
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
@@ -264,7 +288,7 @@ ROUTES = {
     ),
     # Registered loads can show a random tip, not the new campaign's May introduction.
     "manual-ready": (
-        Step("P284a/05_load_ready", ("game-click", "1125", "683"), None, 3, (*CONTINUE, ((483, 285, 801, 339), 5))),
+        Step("P284a/05_load_ready", ("game-click", "1125", "683"), None, 3, CAMPAIGN_READY, "P286c/12_continue_hover"),
     ),
     "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
     "briefing": (
@@ -285,14 +309,27 @@ ROUTES = {
     # P109g: the operator verifies the month and objective before each single click.
     "may-fight": (Step("P109g/auto-front-end", ("game-click", "783", "696"), 10, 7, PENDING),),
     "may-attack-load": (Step("P282b/12_battle_loading", ("game-click", "1116", "682"), None, 3, ATTACK_LOAD),),
-    "may-attack-units": (Step("P282b/13_marvaux_hq_deploy", ("game-click", "20", "670"), None, 6, INITIAL_TRENCHES),),
+    "may-attack-units": (
+        Step(
+            "P282b/13_marvaux_hq_deploy",
+            ("game-click", "20", "670"),
+            None,
+            6,
+            INITIAL_TRENCHES,
+            "P286c/auto-may-attack-units-1-try5",
+        ),
+    ),
     "may-load": (Step("P109g/07_may_deploy", ("game-click", "1116", "682"), 10, 7),),
     "may-units": (Step("P109g/08_may_tactical", ("game-click", "20", "670"), 18, 7, EMPTY_HAND),),
-    "may-begin": (
-        Step("P109g/10_infantry_placed", ("game-click", "640", "130"), 18, 7, (*DEPLOY, ((709, 234, 751, 273), 14))),
+    "may-begin": (Step("P286c/55_ready_begin", ("game-click", "640", "130"), None, 7, BEGIN, "P286c/56_begin_hover"),),
+    "may-confirm": (
+        Step("P286c/57_confirm_begin", ("game-click", "526", "406"), None, 5, LEFT_CHOICE, "P286c/58_confirm_hover"),
     ),
-    "may-confirm": (Step("P109g/11_may_started", ("game-click", "535", "406"), 10, 7, QUESTION),),
-    "may-ready": (Step("P109g/12_may_surrender_check", ("game-click", "1126", "672"), None, 3, CONTINUE),),
+    "may-ready": (
+        Step(
+            "P286c/59_tactical_ready", ("game-click", "1126", "672"), None, 4, BATTLE_READY, "P286c/60_tac_cont_hover"
+        ),
+    ),
     "may-offer": (Step("P109g/13_may_surrender_offer", ("game-click", "833", "480"), 10, 7, QUESTION),),
     "may-win": (Step("P109g/14_may_victory", ("game-click", "568", "428"), 10, 7, QUESTION),),
     "may-sweep": (Step("P109g/15_may_great_victory", ("game-click", "1126", "672"), 10, 7),),
@@ -309,8 +346,14 @@ ROUTES = {
     "june-spies": (Step("P109g/21_june_map", ("game-click", "868", "417"), 10, 7, QUESTION),),
     "june-fight": (Step("P109g/auto-return-end", ("game-click", "783", "696"), 10, 7, PENDING),),
     "june-load": (Step("P109g/23_june_ready", ("game-click", "1116", "682"), 10, 7),),
-    "quit-battle": (Step("P109g/25_pause_menu", ("game-click", "640", "427"), 10, 7, QUESTION),),
-    "quit-confirm": (Step("P109g/26_quit_dialog", ("game-click", "535", "406"), 10, 7, QUESTION),),
+    "quit-battle": (
+        Step("P286c/73_pause_menu", ("game-click", "640", "453"), None, 5, PAUSE_QUIT, "P286c/74_quit_hover"),
+    ),
+    "quit-confirm": (
+        Step(
+            "P286c/75_quit_confirm", ("game-click", "526", "406"), None, 5, LEFT_CHOICE, "P286c/76_quit_confirm_hover"
+        ),
+    ),
     "exit-menu": (Step("P109g/27_main_menu_exit", ("game-click", "250", "40"), 18, 7),),
     "may-fork": (Step("P109g/08_may_tactical", ("game-click", "1112", "62"), 35, 18, EMPTY_HAND),),
     "may-joint": (Step("P109g/08_may_tactical", ("game-click", "1192", "67"), 35, 18, EMPTY_HAND),),
@@ -431,7 +474,7 @@ RIVER = {
 }
 # Continue Campaign can be disabled. Check both titles and Load Different Game, never a save by row.
 CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
-CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), CAMPAIGN_PICKER[0], ((961, 657, 1103, 683), 4))
+CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 6), CAMPAIGN_PICKER[0], ((961, 657, 1103, 683), 4))
 SAVE_PICKER = (((325, 120, 464, 150), 5), ((168, 554, 193, 577), 3), ((979, 555, 1058, 580), 4))
 CAMPAIGN_MENU = (((529, 133, 750, 521), 6), ((584, 279, 695, 373), 5), ((590, 469, 690, 501), 5))
 NO_SAVE = (((302, 279, 977, 443), 6), ((505, 322, 775, 345), 4), ((590, 394, 688, 418), 4), ((392, 394, 434, 418), 4))
@@ -443,13 +486,36 @@ ROUTES["campaign-quit-no-save"] = (
 ROUTES["campaign-exit-dialog"] = exit_dialog(
     "P268a/86_main_menu_exit", "P268a/87_hover_exit_icon", "P268a/88_exit_confirm", "P268a/89_hover_exit_confirm"
 )
+exit_move, exit_click, *exit_rest = ROUTES["campaign-exit-dialog"]
+ROUTES["campaign-exit-dialog"] = (
+    exit_move,
+    exit_click._replace(frame=None, alternate="P286c/auto-campaign-exit-dialog-2-try5", align=True),
+    *exit_rest,
+)
 ROUTES.update(RIVER)
 ROUTES.update(
     {
         "manual-list": (
             *point("P268a/08_menu_after_modmgr", "P268a/09_hover_campaign", (130, 190), CAMPAIGN_BUTTON, frame=18),
             *point("P268a/11_campaign_select", "P268a/12_hover_continue", (905, 225), CAMPAIGN_PICKER),
-            *point("P268a/13_continue_panel", "P268a/14_hover_load_diff", (1030, 670), CURRENT_CAMPAIGN, frame=None),
+            Step(
+                "P268a/13_continue_panel",
+                ("hover", "1030", "670"),
+                None,
+                8,
+                CURRENT_CAMPAIGN,
+                "P287a/auto-manual-list-5-try5",
+                align=True,
+            ),
+            Step(
+                "P268a/14_hover_load_diff",
+                ("game-click", "1030", "670"),
+                None,
+                8,
+                CURRENT_CAMPAIGN,
+                "P287a/05_ld_hover",
+                align=True,
+            ),
             inspect("P268a/15_load_list", SAVE_PICKER, frame=None),
         ),
         "may-allied": (
@@ -519,6 +585,20 @@ def recorded(name):
     return preview(raw)
 
 
+def aligned(reference, current, regions):
+    # One shared translation for the panel, caption and target. Never move the click.
+    crops = [(reference.crop(box), box, limit) for box, limit in regions]
+    for dx in (0, -1, 1, -2, 2, -3, 3):
+        for dy in (0, -1, 1, -2, 2, -3, 3):
+            for want, (left, top, right, bottom), limit in crops:
+                got = current.crop((left + dx, top + dy, right + dx, bottom + dy))
+                if sum(ImageStat.Stat(ImageChops.difference(want, got)).mean) > 3 * limit:
+                    break
+            else:
+                return True
+    return False
+
+
 def matches(step, reference, current):
     delta = ImageChops.difference(reference, current)
     regions = list(step.regions)
@@ -531,6 +611,8 @@ def matches(step, reference, current):
         # Cover the central 100 x 32 label, independent of the surrounding panel.
         box = (max(0, x - 50), max(0, y - 16), min(SIZE[0], x + 50), min(SIZE[1], y + 16))
         regions.append((box, step.target))
+    if step.align:
+        return aligned(reference, current, regions)
     for box, limit in regions:
         mask = None
         if box in CAMPAIGN_TEXT:
