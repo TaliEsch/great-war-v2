@@ -604,10 +604,16 @@ void populate_combined_mv(ReadbackAnalysis& out, float& out_cpu_mag) {
 using DecimalField = std::array<char, 24>;
 
 DecimalField decimal_field(float value, int digits, bool available = true) {
-    DecimalField out{'n', 'a'};
-    if (!available || !finite_f32(value) || abs_f64(value) >= 1.0e12 || digits < 4 || digits > 6) {
-        return out;
+    if (!available) {
+        return {"na"};
     }
+    if (!finite_f32(value)) {
+        return {"nonfinite"};
+    }
+    if (abs_f64(value) >= 1.0e12 || digits < 4 || digits > 6) {
+        return {"range"};
+    }
+    DecimalField out{};
     // Up to 12 integral and six fractional digits, plus sign, point and NUL.
     std::uint64_t scale = 10000ULL;
     for (int i = 4; i < digits; ++i) {
