@@ -1,4 +1,4 @@
-"""Render one timed contact-shadow trial from the exact motion stage. Never deploy it."""
+"""Render timed contact-shadow trials from exact predecessors. Never deploy them."""
 
 from tools.runner import motion_guard
 from tools.runner.bridge_guard import splice
@@ -21,6 +21,26 @@ def render(previous):
             ),
             ('"trial_cycle_ms": "0", "mv_proof": "1"}', '"trial_cycle_ms": "60000", "mv_proof": "0"}'),
             (motion_guard.SPEC, SPEC),
+        ),
+    )
+    compile(code, "copy2-stage", "exec")
+    return code.encode("ascii")
+
+
+# Exact P281a stage after its paired Wayland update. Keep that historical route reproducible.
+PAIRED = "8664c265e3972a39e4e9ca7bd78ec06c4d773a521d0b79be6c5550d6ea4bddf6"
+STRENGTH_SPEC = "6be2491e5af0d381808558a2813a587cba8e325dd66d30f55165c98e47b47259"
+
+
+def strength(previous):
+    """P281b alone: 30 seconds per OFF/A/OFF/B phase, no other changes."""
+    require(digest(previous) == PAIRED)
+    code = splice(
+        previous.decode("ascii"),
+        (
+            ('PICTURE_RUNS = ("P281a",)', 'PICTURE_RUNS = ("P281b",)'),
+            ('"trial_cycle_ms": "60000", "mv_proof": "0"}', '"trial_cycle_ms": "30000", "mv_proof": "0"}'),
+            (SPEC, STRENGTH_SPEC),
         ),
     )
     compile(code, "copy2-stage", "exec")

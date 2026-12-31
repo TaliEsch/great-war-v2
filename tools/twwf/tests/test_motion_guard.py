@@ -164,6 +164,49 @@ class ContactGuard(TrialKit):
         self.check_withdrawal()
 
 
+def strength(previous):
+    with patch.object(contact_guard, "PAIRED", digest(previous)):
+        return contact_guard.strength(previous)
+
+
+class StrengthGuard(TrialKit):
+    def setUp(self):
+        raw = contact(candidate(predecessor()))
+        with patch.object(wayland_guard, "PREVIOUS", digest(raw)):
+            self.base = wayland_guard.render(raw)
+        self.initial = self.stage(strength(self.base), "P281b")
+        self.live = self.initial.replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=30000\n")
+        self.assertEqual(digest(self.live), contact_guard.STRENGTH_SPEC)
+        self.path.write_bytes(self.live)
+
+    def test_paired_predecessor_and_unique_anchors(self):
+        self.assertRaises(ValueError, contact_guard.strength, self.base)
+        for marker in (
+            contact_guard.SPEC.encode(),
+            b'"trial_cycle_ms": "60000", "mv_proof": "0"}',
+            b'PICTURE_RUNS = ("P281a",)',
+        ):
+            with self.subTest(marker=marker):
+                self.assertRaises(ValueError, strength, self.base.replace(marker, b""))
+                self.assertRaises(ValueError, strength, self.base + marker)
+
+    def test_spent_pin_and_wrong_cadence(self):
+        self.refused(self.kit.args)
+        old = [*self.kit.args[:-1], CONTACT]
+        self.refused(old)
+        self.refused([*old, picture.PIN, self.kit.kit.approval])
+        for raw in (
+            self.initial,
+            self.live.replace(b"30000", b"60000"),
+            self.live.replace(b"mv_proof=0", b"mv_proof=1"),
+        ):
+            self.path.write_bytes(raw)
+            self.refused(self.kit.reseal())
+
+    def test_strength_peer_and_bytes_then_idle_withdrawal(self):
+        self.check_withdrawal()
+
+
 class WaylandGuard(unittest.TestCase):
     def test_pinned_watcher_only(self):
         code = candidate(predecessor())
@@ -190,4 +233,4 @@ class WaylandGuard(unittest.TestCase):
             self.assertEqual(old.replace(release_guard.WATCH.encode(), motion_guard.WATCH.encode()), code)
 
 
-load_tests = registered(MotionGuard, ContactGuard, WaylandGuard)
+load_tests = registered(MotionGuard, ContactGuard, StrengthGuard, WaylandGuard)
