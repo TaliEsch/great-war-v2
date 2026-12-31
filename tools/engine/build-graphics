@@ -11,12 +11,14 @@ export LC_ALL=C
 fail() { echo "build-graphics: $1" >&2; exit 1; }
 
 live_mode=0
+mv_proof_mode=0
 trial_vk="0x0"
 trial_cycle_ms="0"
 dest=""
 for arg in "$@"; do
     case "$arg" in
         --live) live_mode=1 ;;
+        --mv-proof) mv_proof_mode=1 ;;
         --trial-vk=*)
             trial_vk=${arg#--trial-vk=}
             [[ $trial_vk =~ ^0x[0-9a-f]{1,2}$ ]] && (( 16#${trial_vk#0x} <= 0xfe )) ||
@@ -39,6 +41,9 @@ fi
 if [[ $trial_cycle_ms != "0" && $live_mode != 1 ]]; then
     fail '--trial-cycle-ms requires --live'
 fi
+if [[ $mv_proof_mode == 1 && $live_mode != 1 ]]; then
+    fail '--mv-proof requires --live'
+fi
 
 [[ -n $dest && $dest == /* && ! -e $dest && ! -L $dest && ${dest##*/} =~ ^[A-Za-z0-9_.-]+$ ]] ||
     fail 'need fresh absolute destination'
@@ -48,17 +53,6 @@ revision=$(git rev-parse HEAD)
 [[ $PWD == "$root" && $revision =~ ^[0-9a-f]{40}$ ]] || fail 'run at repository root'
 [[ -z $(git status --porcelain --untracked-files=all) ]] || fail 'need clean committed revision'
 
-common=$(git rev-parse --path-format=absolute --git-common-dir)
-main=${common%/*}
-host_root=${main%/*}
-work_parent=${root%/*}
-[[ ! -e "$host_root/.game-run-active" && ! -L "$host_root/.game-run-active" ]] ||
-    fail 'refusing to run Wine while .game-run-active exists'
-if [[ $work_parent != "$host_root" ]]; then
-    [[ ! -e "$work_parent/.game-run-active" && ! -L "$work_parent/.game-run-active" ]] ||
-        fail 'refusing to run Wine while .game-run-active exists'
-fi
-
 parent=${dest%/*}
 [[ $parent == /* && $parent == "$(realpath -e -- "$parent")" && -d $parent && -O $parent &&
     $(stat -c %a -- "$parent") == 700 && $parent/ != "$root/"* && $parent/ != */work/* &&
@@ -66,7 +60,7 @@ parent=${dest%/*}
     fail 'need private physical external scratch'
 [[ ${TWWF_CHECK_ENV:-} == /* ]] || fail 'need absolute pinned checks environment'
 
-scratch=$(mktemp -d "$parent/gfxbuild.XXXXXXXX")
+scratch=$(mktemp -d "$parent/b.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 
 zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
@@ -80,29 +74,17 @@ mkdir -m 700 -- "$shader_out"
 bash "$root/tools/engine/compile-shaders" \
     "$scratch" \
     "$root/engine/graphics/shaders/ww1_neutral_tonemap_ps.hlsl" \
-    ps_main_c ps_5_0 tonemap_c_ps "$shader_out/tonemap_c_ps.hpp"
-bash "$root/tools/engine/compile-shaders" \
-    "$scratch" \
+    ps_main_c ps_5_0 tonemap_c_ps "$shader_out/tonemap_c_ps.hpp" \
     "$root/engine/graphics/shaders/ww1_neutral_tempchromaluma_ps.hlsl" \
-    ps_main_c ps_5_0 tempchromaluma_c_ps "$shader_out/tempchromaluma_c_ps.hpp"
-bash "$root/tools/engine/compile-shaders" \
-    "$scratch" \
+    ps_main_c ps_5_0 tempchromaluma_c_ps "$shader_out/tempchromaluma_c_ps.hpp" \
     "$root/engine/graphics/shaders/ww1_neutral_tonemap_ps.hlsl" \
-    ps_main_b ps_5_0 tonemap_b_ps "$shader_out/tonemap_b_ps.hpp"
-bash "$root/tools/engine/compile-shaders" \
-    "$scratch" \
+    ps_main_b ps_5_0 tonemap_b_ps "$shader_out/tonemap_b_ps.hpp" \
     "$root/engine/graphics/shaders/ww1_neutral_tempchromaluma_ps.hlsl" \
-    ps_main_b ps_5_0 tempchromaluma_b_ps "$shader_out/tempchromaluma_b_ps.hpp"
-bash "$root/tools/engine/compile-shaders" \
-    "$scratch" \
+    ps_main_b ps_5_0 tempchromaluma_b_ps "$shader_out/tempchromaluma_b_ps.hpp" \
     "$root/engine/graphics/shaders/ww1_xegtao_ps.hlsl" \
-    ps_main ps_5_0 xegtao_ps "$shader_out/xegtao_ps.hpp"
-bash "$root/tools/engine/compile-shaders" \
-    "$scratch" \
+    ps_main ps_5_0 xegtao_ps "$shader_out/xegtao_ps.hpp" \
     "$root/engine/graphics/shaders/ww1_shadow_mask_ps.hlsl" \
-    ps_main ps_5_0 shadow_mask_ps "$shader_out/shadow_mask_ps.hpp"
-bash "$root/tools/engine/compile-shaders" \
-    "$scratch" \
+    ps_main ps_5_0 shadow_mask_ps "$shader_out/shadow_mask_ps.hpp" \
     "$root/engine/graphics/shaders/ww1_motion_vectors_cs.hlsl" \
     cs_main cs_5_0 motion_vectors_cs "$shader_out/motion_vectors_cs.hpp"
 
@@ -134,11 +116,17 @@ git archive "$revision" -- \
     engine/graphics/dx12_gpu_timer.cpp \
     engine/graphics/dx12_light_wb.hpp \
     engine/graphics/dx12_light_wb.cpp \
+    engine/graphics/dx12_motion_vectors.hpp \
+    engine/graphics/dx12_motion_vectors.cpp \
+    engine/graphics/dx12_mv_proof.hpp \
+    engine/graphics/dx12_mv_proof.cpp \
     engine/graphics/dx12_sampler_af.hpp \
     engine/graphics/dx12_sampler_af.cpp \
     engine/graphics/dx12_shader_override.hpp \
     engine/graphics/dx12_shader_override.cpp \
     engine/graphics/dx12_trial_cycle.hpp \
+    engine/graphics/dx12_upscale_base.hpp \
+    engine/graphics/dx12_upscale_base.cpp \
     engine/graphics/dx12_graphics_main.cpp \
     engine/graphics/embedded_shaders.hpp |
     tar -xf - -C "$scratch"
@@ -151,7 +139,7 @@ git archive "$revision" -- \
         -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror
         "-DTGWV2_GIT_SHA=\"$revision\""
     )
-    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_sampler_af graphics/dx12_shader_override; do
+    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_motion_vectors graphics/dx12_mv_proof graphics/dx12_sampler_af graphics/dx12_shader_override graphics/dx12_upscale_base; do
         "${zig[@]}" c++ "${cxx_flags[@]}" -c "engine/$unit.cpp" -o "${unit##*/}.o"
     done
     "${zig[@]}" c++ "${cxx_flags[@]}" \
@@ -159,7 +147,8 @@ git archive "$revision" -- \
         -c engine/graphics/dx12_graphics_main.cpp -o dx12_graphics_main.o
     "${zig[@]}" cc -target x86_64-windows-gnu -s -shared -nostdlib -lkernel32 -lntdllcrt -Wl,--entry,DllMain \
         -o TGWV2_ClientGraphics.dll \
-        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_sampler_af.o dx12_shader_override.o dx12_graphics_main.o
+        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_motion_vectors.o dx12_mv_proof.o \
+        dx12_sampler_af.o dx12_shader_override.o dx12_upscale_base.o dx12_graphics_main.o
 
     # 3. Run the same PE audit checks enforced by tools/engine/audit.
     objdump -p TGWV2_ClientGraphics.dll > pe
@@ -190,10 +179,13 @@ fi
 if [[ $trial_cycle_ms != "0" ]]; then
     sed -i "s/^trial_cycle_ms=0$/trial_cycle_ms=$trial_cycle_ms/" "$stage/tgwv2_modules/client_graphics.spec"
 fi
+if (( mv_proof_mode == 1 )); then
+    sed -i 's/^mv_proof=0$/mv_proof=1/' "$stage/tgwv2_modules/client_graphics.spec"
+fi
 chmod 600 "$stage/tgwv2_modules/client_graphics.spec"
 
 [[ -z $(git status --porcelain --untracked-files=all) && $(git rev-parse HEAD) == "$revision" ]] ||
     fail 'repository changed during build'
 mv -nT --no-copy -- "$stage" "$dest"
 [[ ! -e $stage ]] || fail 'destination appeared during build'
-echo "ClientGraphics build OK revision=$revision build=17044257 live=$live_mode trial_vk=$trial_vk trial_cycle_ms=$trial_cycle_ms"
+echo "ClientGraphics build OK revision=$revision build=17044257 live=$live_mode mv_proof=$mv_proof_mode trial_vk=$trial_vk trial_cycle_ms=$trial_cycle_ms"

@@ -427,13 +427,16 @@ CLIENT_GFX_HOOKS = (
     "h02_resize",
     "h03_begin_frame",
     "h03b_end_frame",
+    "h04_set_camera",
     "h05_perframe_cb",
     "h07_apply_pso",
+    "h13_render_particles",
     "h15_page_flip",
 )
 CLIENT_GFX_GLOBALS = (
     "g_dx12_context_rva",
     "g_perframe_cb_rva",
+    "g_perdraw_cb_rva",
     "g_sampler_handles_rva",
     "g_sampler_table_rva",
     "g_device_rva",
@@ -442,6 +445,7 @@ CLIENT_GFX_GLOBALS = (
     "g_main_cmd_lists_rva",
     "g_rt_hdr_rva",
     "g_rt_normal_rva",
+    "g_rt_depth_rva",
 )
 CLIENT_GFX_OFFSETS = (
     "off_rt_resource",
@@ -457,8 +461,12 @@ CLIENT_GFX_OFFSETS = (
     "off_cb_sph_all",
     "off_cb_sph_fill",
     "off_cb_day_night",
+    "off_cb_near_far",
     "off_cb_wet_params",
     "off_cb_dirty",
+    "off_perdraw_view",
+    "off_perdraw_proj",
+    "off_perdraw_eye",
 )
 CLIENT_GFX_DIGESTS = (
     "tonemap_ps_md5",
@@ -1721,14 +1729,19 @@ def _check_client_gfx_trial_switches(kv: dict[str, str], lo: int | None, rep: Sp
     )
     if not valid_cycle:
         rep.errors.append("client_gfx.trial_cycle_ms:invalid")
+    mv_proof = parse_dec(kv["mv_proof"])
+    if mv_proof not in (0, 1):
+        rep.errors.append("client_gfx.mv_proof:invalid")
     if vk is not None and cycle_ms is not None and vk != 0 and cycle_ms != 0:
         rep.errors.append("client_gfx:simultaneous_trial_switches")
     if cycle_ms is not None and cycle_ms != 0 and lo != 0:
         rep.errors.append("client_gfx:trial_cycle_requires_live")
+    if mv_proof == 1 and lo != 0:
+        rep.errors.append("client_gfx:mv_proof_requires_live")
 
 
 def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
-    """Verify client_graphics.spec header, 7 hook prologues, bounded globals/offsets, and PS digests."""
+    """Verify client_graphics.spec header, 9 hook prologues, bounded globals/offsets, and PS digests."""
     rep = SpecReport()
     order, kv, errs = parse_spec_lines(text)
     rep.errors.extend(errs)
@@ -1742,6 +1755,7 @@ def verify_client_graphics_spec(pe: PEImage, text: str, expected_log_only: int |
         "log_only",
         "trial_toggle_vk",
         "trial_cycle_ms",
+        "mv_proof",
         *hook_keys,
         *CLIENT_GFX_GLOBALS,
         *CLIENT_GFX_OFFSETS,

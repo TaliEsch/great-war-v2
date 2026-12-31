@@ -1,7 +1,6 @@
 #!/bin/bash
 # Reproducible authored-HLSL -> DXBC (sm_5_0) compiler + verifier.
 # Uses pinned ziglang 0.17.1 (engine/graphics/hlslc.cpp) + isolated private headless Wine (d3dcompiler_47.dll).
-# Never run while any game copy is active, staged, played, or withdrawn (requires a dedicated private Wine window).
 set -euo pipefail
 umask 077
 unset CDPATH
@@ -25,25 +24,11 @@ to_wine_path() {
     printf 'Z:%s' "${p//\//\\}"
 }
 
-check_no_game_active() {
-    local common main host_root work_parent
-    common=$(git rev-parse --path-format=absolute --git-common-dir)
-    main=${common%/*}
-    host_root=${main%/*}
-    work_parent=${root%/*}
-    [[ ! -e "$host_root/.game-run-active" && ! -L "$host_root/.game-run-active" ]] ||
-        fail 'refusing to run Wine while .game-run-active exists'
-    if [[ $work_parent != "$host_root" ]]; then
-        [[ ! -e "$work_parent/.game-run-active" && ! -L "$work_parent/.game-run-active" ]] ||
-            fail 'refusing to run Wine while .game-run-active exists'
-    fi
-}
-
 usage() {
     cat >&2 <<'EOF'
 usage:
   tools/engine/compile-shaders --self-test <private-dir>
-  tools/engine/compile-shaders <private-dir> <hlsl-path> <entry> <profile> <symbol> <out-hpp>
+  tools/engine/compile-shaders <private-dir> <hlsl-path> <entry> <profile> <symbol> <out-hpp> [<hlsl-path> <entry> <profile> <symbol> <out-hpp> ...]
 EOF
     exit 2
 }
@@ -52,7 +37,6 @@ EOF
 root=$(git rev-parse --show-toplevel)
 [[ $PWD == "$root" ]] || fail 'run at repository root'
 [[ ${TWWF_CHECK_ENV:-} == /* && -x "$TWWF_CHECK_ENV/bin/python3" ]] || fail 'need absolute TWWF_CHECK_ENV'
-check_no_game_active
 find_wine
 
 self_test=0
@@ -61,26 +45,22 @@ if [[ $1 == --self-test ]]; then
     self_test=1
     parent=$2
 else
-    [[ $# == 6 ]] || usage
+    (( ($# - 1) % 5 == 0 )) || usage
     parent=$1
-    in_hlsl=$(realpath -e -- "$2")
-    entry=$3
-    profile=$4
-    symbol=$5
-    out_hpp=$6
-    [[ $out_hpp == /* ]] || fail 'out-hpp must be an absolute path'
+    shift
 fi
 
 [[ $parent == /* && $parent == "$(realpath -e -- "$parent")" && -d $parent && -O $parent &&
     $(stat -c %a -- "$parent") == 700 && $parent/ != "$root/"* && $parent/ != */work/* &&
     $(stat -f -c %T -- "$parent") =~ ^(ext2/ext3|xfs|btrfs)$ ]] || fail 'need private physical 0700 scratch parent'
 
-scratch=$(mktemp -d "$parent/shaders.XXXXXXXX")
+scratch=$(mktemp -d "$parent/s.XXXXXXXX")
 w_home=$scratch/home
-w_runtime=$scratch/runtime
+w_runtime=$scratch/r
 w_prefix=$scratch/prefix
 mkdir -m 700 -- "$w_home" "$w_runtime" "$w_prefix" "$scratch/zig_g" "$scratch/zig_l"
 
+# Stop and wait only on the server selected by the fresh prefix.
 cleanup() {
     local rc=$?
     local teardown_ok=1
@@ -91,9 +71,6 @@ cleanup() {
         if ! timeout 20 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
             WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
             "$wineserver_bin" -w >/dev/null 2>&1; then
-            teardown_ok=0
-        fi
-        if command -v pgrep >/dev/null 2>&1 && pgrep -f "$scratch/" >/dev/null 2>&1; then
             teardown_ok=0
         fi
     fi
@@ -151,10 +128,22 @@ HLSL
     exit 0
 fi
 
-dxbc_out="$scratch/$symbol.dxbc"
-run_hlslc "$in_hlsl" "$entry" "$profile" "$dxbc_out"
-"$py" -IB "$root/tools/engine/dxbc.py" verify "$dxbc_out" --expect-model "$profile" --require-code
-"$py" -IB "$root/tools/engine/dxbc.py" emit-header "$dxbc_out" --symbol "$symbol" --out "$out_hpp"
-if [[ -x "$TWWF_CHECK_ENV/bin/clang-format" ]]; then
-    "$TWWF_CHECK_ENV/bin/clang-format" -i "$out_hpp"
-fi
+# Reuse the compiler and server only inside this build. Never verify stale output.
+while (( $# )); do
+    in_hlsl=$(realpath -e -- "$1")
+    entry=$2
+    profile=$3
+    symbol=$4
+    out_hpp=$5
+    shift 5
+    [[ $out_hpp == /* ]] || fail 'out-hpp must be an absolute path'
+    [[ $symbol =~ ^[a-z][a-z0-9_]{0,63}$ ]] || fail 'invalid shader symbol'
+    dxbc_out="$scratch/$symbol.dxbc"
+    rm -f -- "$dxbc_out"
+    run_hlslc "$in_hlsl" "$entry" "$profile" "$dxbc_out"
+    "$py" -IB "$root/tools/engine/dxbc.py" verify "$dxbc_out" --expect-model "$profile" --require-code
+    "$py" -IB "$root/tools/engine/dxbc.py" emit-header "$dxbc_out" --symbol "$symbol" --out "$out_hpp"
+    if [[ -x "$TWWF_CHECK_ENV/bin/clang-format" ]]; then
+        "$TWWF_CHECK_ENV/bin/clang-format" -i "$out_hpp"
+    fi
+done

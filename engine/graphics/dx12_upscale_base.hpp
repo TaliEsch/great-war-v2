@@ -2,9 +2,40 @@
 #define TGWV2_DX12_UPSCALE_BASE_HPP
 
 #include <array>
+#include <bit>
 #include <cstdint>
 
 namespace tgwv2::gfx {
+
+inline bool finite_f32(float x) {
+    return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
+}
+
+inline bool finite_f64(double x) {
+    return (std::bit_cast<std::uint64_t>(x) & 0x7FF0000000000000ULL) != 0x7FF0000000000000ULL;
+}
+
+inline float abs_f32(float x) {
+    return std::bit_cast<float>(std::bit_cast<std::uint32_t>(x) & 0x7FFFFFFFU);
+}
+
+inline double abs_f64(double x) {
+    return std::bit_cast<double>(std::bit_cast<std::uint64_t>(x) & 0x7FFFFFFFFFFFFFFFULL);
+}
+
+// -nostdlib double square root for positive finite inputs (6 Newton steps -> full 53-bit precision).
+inline double sqrt_pos_f64(double x) {
+    if (!finite_f64(x) || x <= 0.0) {
+        return 0.0;
+    }
+    const auto bits = std::bit_cast<std::uint64_t>(x);
+    const std::uint64_t guess_bits = ((bits >> 1U) + (0x3FF0000000000000ULL >> 1U)) & 0x7FFFFFFFFFFFFFFFULL;
+    auto y = std::bit_cast<double>(guess_bits);
+    for (int i = 0; i < 6; ++i) {
+        y = 0.5 * (y + (x / y));
+    }
+    return y;
+}
 
 // Matches stock Options -> Video UpscaleDetail values (0..4) plus optional Ultra Performance.
 enum class UpscaleMode : std::uint8_t {
@@ -60,15 +91,32 @@ struct CameraFrameInput {
     UpscaleMode mode = UpscaleMode::kOff;
 };
 
+enum class CameraResetReason : std::uint8_t {
+    kNone = 0U,
+    kInit = 1U,
+    kResize = 2U,
+    kMode = 3U,
+    kPosJump = 4U,
+    kRotJump = 5U,
+    kInvalidFwd = 6U,
+};
+
 struct UpscaleFrameState {
     bool valid = false;
     bool reset = true;
+    CameraResetReason reset_reason = CameraResetReason::kInit;
+    float delta_eye_u = 0.0F;
+    float fwd_dot = 1.0F;
+    float view_max_delta = 0.0F;
+    float proj_max_delta = 0.0F;
     std::uint32_t jitter_phase_count = 0U;
     std::uint32_t jitter_index = 0U;
     JitterOffset jitter_px{};
     float mip_lod_bias = 0.0F;
     Mat4 jittered_proj{};
     MotionVectorConstants cb{};
+    std::array<double, 16U> curr_inv_view_proj_d{};
+    std::array<double, 16U> prev_view_proj_d{};
 };
 
 enum class HaltonBase : std::uint8_t {
@@ -76,6 +124,7 @@ enum class HaltonBase : std::uint8_t {
     kBase3 = 3U,
 };
 
+const char* camera_reset_reason_name(CameraResetReason reason);
 UpscaleMode upscale_mode_from_detail(std::uint32_t upscale_detail);
 Resolution2D compute_render_resolution(std::uint32_t display_w, std::uint32_t display_h, UpscaleMode mode);
 std::uint32_t compute_jitter_phase_count(std::uint32_t render_w, std::uint32_t display_w);
@@ -83,6 +132,8 @@ float halton_radical_inverse(std::uint32_t index, HaltonBase base);
 JitterOffset compute_jitter_offset(std::uint32_t frame_index, std::uint32_t phase_count);
 bool apply_projection_jitter(Mat4& proj, JitterOffset px_jitter, std::uint32_t render_w, std::uint32_t render_h);
 bool is_main_scene_perspective_projection(const Mat4& proj, std::uint32_t render_w, std::uint32_t render_h);
+Mat4 mat4_transpose(const Mat4& m);
+Vec3 extract_rh_forward_from_view(const Mat4& row_vec_view);
 Mat4 mat4_mul(const Mat4& lhs, const Mat4& rhs);
 bool mat4_invert(const Mat4& m, Mat4& out);
 float compute_mip_lod_bias(UpscaleMode mode, std::uint32_t render_w, std::uint32_t display_w);
@@ -107,6 +158,9 @@ class UpscaleCameraTracker {
     }
 
   private:
+    void commit_camera_state(const CameraFrameInput& in, const std::array<double, 16U>& curr_vp_d,
+                             JitterOffset curr_jitter_uv);
+
     bool valid_ = false;
     bool frame_camera_captured_ = false;
     UpscaleFrameState cached_frame_state_{};
@@ -117,6 +171,8 @@ class UpscaleCameraTracker {
     std::uint32_t display_h_ = 0U;
     UpscaleMode mode_ = UpscaleMode::kOff;
     std::array<double, 16U> prev_view_proj_d_{};
+    Mat4 prev_view_{};
+    Mat4 prev_proj_{};
     Vec3 prev_eye_{};
     Vec3 prev_fwd_{};
     JitterOffset prev_jitter_uv_{};

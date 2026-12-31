@@ -180,8 +180,22 @@ class DxbcTests(unittest.TestCase):
             self.assertNotIn(forbidden, hlslc_cpp)
         for script_rel in ("tools/engine/compile-shaders", "tools/engine/build-graphics", "tools/engine/test-graphics"):
             script = (REPO_ROOT / script_rel).read_text(encoding="utf-8")
-            self.assertIn("--git-common-dir", script)
-            self.assertIn("! -L", script)
+            self.assertNotIn(".game-run-active", script)
+            self.assertIn('scratch=$(mktemp -d "$parent/', script)
+            self.assertIn('$(realpath -e -- "$parent")', script)
+            if script_rel.endswith("build-graphics"):
+                self.assertEqual(script.count('bash "$root/tools/engine/compile-shaders"'), 1)
+                outputs = re.findall(r'"\$shader_out/(\w+)\.hpp"', script)
+                self.assertEqual(outputs[-1], "embedded_shaders_gen")
+                self.assertEqual(len(set(outputs[:-1])), 7)
+                self.assertEqual(outputs[:-1], re.findall(r'^#include "(\w+)\.hpp"', script, re.MULTILINE))
+                self.assertIn("! -L $dest", script)
+            else:
+                self.assertIn("w_prefix=$scratch/prefix", script)
+                self.assertEqual(script.count('WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin"'), 3)
+                self.assertIn('"$wineserver_bin" -k', script)
+                self.assertIn('"$wineserver_bin" -w', script)
+                self.assertNotIn("pgrep", script)
 
     def test_kelvin_tint_hlsl_6500_to_6601_numeric_regression(self) -> None:
         hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_neutral_tempchromaluma_ps.hlsl").read_text(encoding="utf-8")

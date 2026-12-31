@@ -67,35 +67,31 @@ OverrideSlot PsoOverrideTable::match_digest(const unsigned char* digest) const {
     return OverrideSlot::kNone;
 }
 
-OverrideSlot PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {
+PsoSwapGuard PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {
     if (!valid_dxbc_header(ps)) {
-        return OverrideSlot::kNone;
+        return {};
     }
-    return match_digest(static_cast<const unsigned char*>(ps.bytecode) + 4U);
+    const auto* digest = static_cast<const unsigned char*>(ps.bytecode) + 4U;
+    const OverrideSlot slot = match_digest(digest);
+    return {
+        .matched_passive_dir_light = slot == OverrideSlot::kNone && passive_dir_light_configured_ &&
+                                     std::memcmp(digest, passive_dir_light_md5_.data(), kDxbcDigestLen) == 0,
+        .slot = slot,
+        .saved_ps = ps,
+    };
 }
 
 PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, LookMode active_look) {
-    PsoSwapGuard guard{};
     if (ctx_bytes == nullptr) {
-        return guard;
+        return {};
     }
     d3d12::ShaderBytecode current_ps{};
     std::memcpy(&current_ps, ctx_bytes + offs.off_ps, sizeof(current_ps));
-    if (!valid_dxbc_header(current_ps)) {
+    PsoSwapGuard guard = match_ps(current_ps);
+    if (guard.slot == OverrideSlot::kNone) {
         return guard;
     }
-    const auto* digest = static_cast<const unsigned char*>(current_ps.bytecode) + 4U;
-    const OverrideSlot slot = match_digest(digest);
-    if (slot == OverrideSlot::kNone) {
-        if (passive_dir_light_configured_ && active_look != LookMode::kOff &&
-            std::memcmp(digest, passive_dir_light_md5_.data(), kDxbcDigestLen) == 0) {
-            guard.matched_passive_dir_light = true;
-        }
-        return guard;
-    }
-    auto& entry = slots_[static_cast<std::size_t>(slot)];
-    guard.slot = slot;
-    guard.saved_ps = current_ps;
+    auto& entry = slots_[static_cast<std::size_t>(guard.slot)];
 
     const EmbeddedDxbc chosen = select_replacement(active_look, entry.replacement_c, entry.replacement_b);
     const bool want_swap = chosen.data != nullptr && chosen.size >= kDxbcMinBytes;
