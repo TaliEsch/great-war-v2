@@ -729,37 +729,51 @@ local function driver_impacts(drv_st)
     return drv_st.impacts or 0
 end
 
-local function format_close_line(target, obs, st, drv_st, stats_ok, cells, ticket, wrote)
+local function format_scanner_fields(st, ctrl_ok, use_na)
+    if use_na and not ctrl_ok then
+        return 'scans=na recorded=na failed=na truncated=na airburst=na'
+    end
     local sc = scanner_counts(st)
-    local impacts = driver_impacts(drv_st)
-    local line = string.format(
-        'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
-            .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
-            .. ' dips_seen=%d dips_collapsed=%d impacts=%d cells=%d end_written=%d ticket=%s',
-        target.region,
-        target.depth,
+    return string.format(
+        'scans=%d recorded=%d failed=%d truncated=%d airburst=%d',
         sc.scans,
         sc.recorded,
         sc.failed,
         sc.truncated,
-        sc.airburst,
+        sc.airburst
+    )
+end
+
+local function opt_count(val, ok, use_na)
+    if use_na and not ok then
+        return 'na'
+    end
+    return tostring(val or 0)
+end
+
+local function format_close_line(target, obs, close_info, ticket, wrote)
+    local use_na = target.observe_opening == true
+    local scan_part = format_scanner_fields(close_info.st, close_info.ctrl_ok, use_na)
+    local impacts = driver_impacts(close_info.drv_st)
+    local line = string.format(
+        'close region=%d depth=%d %s filtered_ground=%d env_seen=%d ignored_seen=%d'
+            .. ' dips_seen=%d dips_collapsed=%d impacts=%s cells=%s end_written=%d ticket=%s',
+        target.region,
+        target.depth,
+        scan_part,
         obs.filtered_ground,
         obs.env_seen,
         obs.ignored_seen,
         obs.dips_seen,
         obs.dips_collapsed,
-        impacts,
-        cells or 0,
-        wrote == true and 1 or 0,
+        opt_count(impacts, close_info.stats_ok, use_na),
+        opt_count(close_info.cells, close_info.snap_ok, use_na),
+        flag_int(wrote),
         tostring(ticket or 'none')
     )
-    if target.observe_opening == true then
-        if stats_ok then
-            local omitted = math.max(0, impacts - obs.impact_logs)
-            line = string.format('%s impact_logged=%d impact_omitted=%d', line, obs.impact_logs, omitted)
-        else
-            line = string.format('%s impact_logged=%d impact_omitted=unknown', line, obs.impact_logs)
-        end
+    if use_na then
+        local omitted_str = opt_count(math.max(0, impacts - obs.impact_logs), close_info.stats_ok, true)
+        line = string.format('%s impact_logged=%d impact_omitted=%s', line, obs.impact_logs, omitted_str)
     end
     return line
 end
@@ -769,14 +783,19 @@ local function emit_close_observations(target, obs, get_ctrl, opened, link, tick
     local ok_st, st = pcall(function()
         return ctrl and ctrl.stats() or nil
     end)
+    local ctrl_ok = ok_st and type(st) == 'table' and type(st.scanner) == 'table'
     local drv_st, stats_ok = read_stats(opened)
     local close_snap, snap_ok = read_snapshot(opened)
-    local cells = snap_ok and count_snapshot_cells(close_snap) or 0
-    emit(link, format_close_line(target, obs, ok_st and st or nil, drv_st, stats_ok, cells, ticket, wrote))
+    local close_info = {
+        st = ctrl_ok and st or nil,
+        ctrl_ok = ctrl_ok,
+        drv_st = drv_st,
+        stats_ok = stats_ok,
+        snap_ok = snap_ok,
+        cells = snap_ok and count_snapshot_cells(close_snap) or 0,
+    }
+    emit(link, format_close_line(target, obs, close_info, ticket, wrote))
     if target.observe_opening == true then
-        if not stats_ok then
-            emit_unavailable(link, 'close_diag', 'stats_unavailable', ticket)
-        end
         if snap_ok then
             local close_items = collect_sorted_cells(close_snap)
             emit_cell_list(link, 'close_cells', close_items, ticket)

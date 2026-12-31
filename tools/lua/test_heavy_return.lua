@@ -1522,16 +1522,64 @@ local function test_pimprez_observer_failure_isolation()
         'failed cell lookup logs cell=unknown distinct from cell=out'
     )
     check(
-        has_log(h.logs, 'impact_logged=1 impact_omitted=unknown'),
-        'failed stats marks impact_omitted=unknown'
+        has_log(
+            h.logs,
+            'HEAVY_RETURN close region=38 depth=1 scans=na recorded=na failed=na'
+                .. ' truncated=na airburst=na filtered_ground=0 env_seen=0 ignored_seen=0'
+                .. ' dips_seen=0 dips_collapsed=0 impacts=na cells=na end_written=1'
+                .. ' ticket=DF_2_72 impact_logged=1 impact_omitted=na'
+        ),
+        'adverse close marks all failed sources na with no false zeros'
     )
-    check(
-        has_log(h.logs, 'HEAVY_RETURN close_diag status=stats_unavailable ticket=DF_2_72'),
-        'failed close stats logs close_diag stats_unavailable'
-    )
+    check(not has_log(h.logs, 'scans=0'), 'adverse close never logs scans=0')
+    check(not has_log(h.logs, 'impacts=0'), 'adverse close never logs impacts=0')
+    check(not has_log(h.logs, 'cells=0'), 'adverse close never logs cells=0')
     check(
         has_log(h.logs, 'HEAVY_RETURN close_cells status=unavailable ticket=DF_2_72'),
         'failed close snapshot logs close_cells status=unavailable not cells=none'
+    )
+
+    -- Independent ctrl.stats fault: scans=na while opened.stats/snapshot stay exact (impacts=1 cells=1).
+    local kv2 = make_kv_store(32)
+    local h2 = build_tactical_harness({ omit_attach = true, profile = 'pimprez', kv = kv2, ticket = 'DF_2_73' })
+    local base_req = h2.env.require
+    h2.env.require = function(name)
+        local mod = base_req(name)
+        if name == 'V2.V2_Scars' then
+            local wrapped = {}
+            for k, v in pairs(mod) do
+                wrapped[k] = v
+            end
+            wrapped.attach = function(spec)
+                local inner = mod.attach(spec)
+                inner.stats = function()
+                    error('ctrl stats fault')
+                end
+                return inner
+            end
+            return wrapped
+        end
+        return mod
+    end
+    local r2 = h2.rules_with_heavy(h2.env.V2Engine)
+    local ctrl2 = h2.heavy.attach_pimprez(make_direct_attach_spec(h2, r2, field, not_load))
+    ctrl2.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
+    ctrl2.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    h2.spells = { { id = 5402, kind = HEAVY_TYPE, x = -6260, y = -4410 } }
+    h2.fire_tick()
+    ctrl2.on_close()
+    check(
+        has_log(h2.logs, 'HEAVY_RETURN close region=38 depth=1 scans=na recorded=na failed=na ')
+            and has_log(
+                h2.logs,
+                'impacts=1 cells=1 end_written=1 ticket=DF_2_73 impact_logged=1 impact_omitted=0'
+            ),
+        'independent ctrl.stats fault marks scans=na while preserving real impacts=1 cells=1'
+    )
+    check(not has_log(h2.logs, 'scans=0'), 'independent ctrl.stats fault never logs scans=0')
+    check(
+        has_log(h2.logs, 'HEAVY_RETURN close_cells total=1 shown=1 omitted=0 ticket=DF_2_73 cells=4,6:1'),
+        'independent ctrl.stats fault preserves exact close_cells'
     )
 end
 
