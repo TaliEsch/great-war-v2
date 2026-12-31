@@ -1,0 +1,441 @@
+{
+  "schema_version": "1.1",
+  "map_id": "hasselt-d1",
+  "leaf": "V2_HASSELT_D1_JORIS_1916",
+  "region": {
+    "slug": "hasselt",
+    "name": "Hasselt",
+    "region_id": 142,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 69.048386,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The road to Sint-Joris",
+  "previous_map": "hasselt-d0",
+  "battle_summary": "Leave the village lanes and follow the scattered copses across the fields. The road past Sint-Joris offers another route on the right.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [858314.534, 7088780.1]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-3340, -10780],
+      "reason": "The same post in the fields beyond Kozen.",
+      "elevation_m": 50.02
+    },
+    "N": {
+      "xy": [3380, 11620],
+      "reason": "Behind the open fields north of the road.",
+      "elevation_m": 41.89
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6040, -4510],
+        "reason": "The last hollow on the approach from Kozen.",
+        "elevation_m": 44.31
+      },
+      "B": {
+        "xy": [8100, -5810],
+        "reason": "The near side of the village road.",
+        "elevation_m": 54.62
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4660, 6560],
+        "reason": "The long field above the low ground.",
+        "elevation_m": 53.83
+      },
+      "Y": {
+        "xy": [6620, 5240],
+        "reason": "The road beyond the turn for Sint-Joris.",
+        "elevation_m": 45.44
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2840, 2920],
+    [-9600, -2700, 3060],
+    [-6400, -2570, 3190],
+    [-3200, -2650, 3110],
+    [0, -2780, 2980],
+    [3200, -2980, 2780],
+    [6400, -3190, 2570],
+    [9600, -3070, 2690],
+    [12440, -2860, 2900]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-9410, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7050, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3940],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4320],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6620, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8550, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4590],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4030],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Kozen road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-1534.5458984375, -16760],
+        [-1560, -16620],
+        [-1840.900390625, -15520],
+        [-2040, -14740],
+        [-2400, -13780],
+        [-4240, -11220],
+        [-5640, -9940],
+        [-6320, -8740],
+        [-6874.7001953125, -6880],
+        [-7000, -6460],
+        [-7440, -5260]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Kozen to Sint-Joris",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [4444.126953125, -16760],
+        [4840, -15900],
+        [5006.2001953125, -15520],
+        [6240, -12700],
+        [8000, -7940],
+        [7555.5, -6880],
+        [7480, -6700],
+        [5680, -4180],
+        [4800, -1980],
+        [4080, 620],
+        [3520, 1900],
+        [2440, 3620],
+        [1400, 5420],
+        [440, 7340],
+        [-800, 9860],
+        [-1840, 12100],
+        [-3160, 14620],
+        [-3826.5576171875, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Western lane",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-1785.2177734375, -16760],
+        [-1560, -16620]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    },
+    {
+      "id": "R05",
+      "name": "Across the fields above the village",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, -8798.701171875],
+        [-10960, -9460],
+        [-8080, -10020],
+        [-5640, -9940],
+        [-3960, -10780],
+        [-1320, -11820],
+        [960, -12340],
+        [4200, -11820],
+        [7240, -11420],
+        [10920, -11180],
+        [13640, -10978.5185546875]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "The lane to Weyer",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, 368.5712890625],
+        [-11720, -660],
+        [-9920, -2340],
+        [-7440, -5260]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Cross cut to the old high road",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-2040, -14740],
+        [-280, -13500],
+        [960, -12340],
+        [3000, -10540],
+        [4520, -7940],
+        [4847, -6880],
+        [5680, -4180]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Old high road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [13640, -8890.2275390625],
+        [12511, -6880],
+        [12320, -6540],
+        [10640, -3620],
+        [9160, -380],
+        [7920, 2020],
+        [6120, 5660],
+        [4160, 9500],
+        [2560, 12780],
+        [1200, 15660],
+        [619.4443359375, 16760]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Road from the little wood",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, 5758.8232421875],
+        [-9960, 6300],
+        [-6800, 6300],
+        [-4600, 5980],
+        [-2200, 5700],
+        [80, 5860],
+        [1400, 5420],
+        [4160, 6660],
+        [6560, 8260],
+        [9200, 9140],
+        [11880, 9900],
+        [13640, 10371.4287109375]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Sint-Joris village lane",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [3520, 1900],
+        [5360, 3060],
+        [6120, 5660],
+        [7560, 6980],
+        [9560, 8100],
+        [12480, 9140],
+        [13640, 9451.2197265625]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Lower hollow",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-7523.0546875, -16760],
+        [-8300.7001953125, -15520],
+        [-8840, -14660],
+        [-10360, -13220],
+        [-12360, -12380],
+        [-13640, -11644]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "The ridge above the brook",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-7440, -5260],
+        [-6120, -3220],
+        [-4400, -1260],
+        [-2120, 1100],
+        [-840, 3500],
+        [80, 5860]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Lower field road",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-6800, 6300],
+        [-7760, 8740],
+        [-9840, 10340],
+        [-11560, 12580],
+        [-12600, 14060],
+        [-13640, 14702.3525390625]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Kozenbeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [-5800, -11940],
+        [-5680, -10180],
+        [-6600, -7420],
+        [-6796.400390625, -6880],
+        [-6920, -6540],
+        [-7600, -5180],
+        [-7320, -4740],
+        [-8000, -3500],
+        [-7840, -2460],
+        [-8320, -1420],
+        [-9360, -620],
+        [-10120, 580],
+        [-11320, 380],
+        [-12120, 1300],
+        [-12720, 2100],
+        [-13640, 3163.75]
+      ]
+    },
+    {
+      "name": "Simsebeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [13640, 7039.0478515625],
+        [13120, 7460],
+        [12400, 8580],
+        [11640, 9340],
+        [11560, 10100],
+        [9480, 10500],
+        [8760, 11020],
+        [8400, 12180],
+        [7560, 13500],
+        [7240, 14620],
+        [6840, 14820],
+        [6458.9287109375, 16760]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-5800, -11940],
+      "kind": "marsh",
+      "evidence": "Mapped head of the valley near the bend north of Kozen, above the westward reach."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 3.607,
+    "kept_blocking_wood_pct": 1.739,
+    "open_trees_pct": 0.006
+  },
+  "places": [
+    {
+      "name": "Sint-Joris approach",
+      "xy": [3520, 1900],
+      "roads": ["R03", "R10"],
+      "source": "Vandermaelen 1846–54"
+    }
+  ],
+  "firing_banks": {
+    "A": [-3820, -3580],
+    "B": [8180, -4380],
+    "X": [-4780, 4420],
+    "Y": [7220, 3620]
+  }
+}

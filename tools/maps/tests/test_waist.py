@@ -4,7 +4,6 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -14,7 +13,7 @@ from tools.maps.mapformat.sob import Objects
 from tools.maps.mapformat.waist import waist
 from tools.twwf.tests import registered
 
-from .test_mapformat import sample
+from .test_mapformat import job_scratch, sample
 from .test_occupancy import _band
 from .test_probes import cli
 from .test_territory import chunk, field, fixture
@@ -89,7 +88,7 @@ class Waist(unittest.TestCase):
         sob.write_bytes(_layer(magnets, cells))
         ctrl.write_bytes(_layer([skirmish.MARKER] * 2 + list(skirmish.CLAIMS)))
         cpd.write_bytes(_band())
-        with patch("tools.maps.mapio.DROPS", root):
+        with job_scratch(root):
             (report,) = cli("waist", sob, cpd, 400, 440, "--cut", ctrl)
         self.assertEqual(report["counts"]["claim_seam"], 1)
         self.assertEqual(report["counts"]["claimed"], 1)

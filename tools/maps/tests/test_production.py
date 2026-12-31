@@ -255,8 +255,24 @@ class ProductionTest(unittest.TestCase):
         x = np.array([-10000, 0, 10000])[None, :]
         y = np.array([-8000, -900, 0, 700, 8000, 9500])[:, None]
         np.testing.assert_array_equal(
-            frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
+            frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [0, 0, 0], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
         )
+
+    def test_plots_follow_both_trench_lines(self):
+        spec = SimpleNamespace(
+            hqs={},
+            flags_south=[],
+            flags_north=[],
+            entrances_south=[],
+            entrances_north=[],
+            front_lines=[(-2000, -900, 700), (0, -500, 900), (2000, -100, 100)],
+        )
+        # Halfway along the first segments the lines are at -700 and 800.
+        y = np.array([-961, -960, -440, -439, 539, 540, 1060, 1061])
+        np.testing.assert_array_equal(frontage.protected(spec, -1000, y), [0, 1, 1, 0, 0, 1, 1, 0])
+        # Beyond the bend the clear strip narrows and the two setbacks overlap.
+        x = np.array([0, 1000, 2000])
+        np.testing.assert_array_equal(frontage.protected(spec, x, 0), [0, 0, 1])
 
     def test_settlement_masks(self):
         shape = (241, 31)
@@ -268,6 +284,8 @@ class ProductionTest(unittest.TestCase):
             entrances_south=[],
             entrances_north=[],
             front_lines=[(-1000, -10, 10), (1000, -10, 10)],
+            playable_bounds=((-420, -4820), (419, 4820)),
+            back_margin_u=400,
         )
         roads = production.Roads.__new__(production.Roads)
         roads.mask, roads.plan, roads.inputs = empty.copy(), None, [dict(width_u=80, curve_xy="lane")]
@@ -299,8 +317,11 @@ class ProductionTest(unittest.TestCase):
             stream=empty,
             channel=empty.copy(),
             gap=empty.copy(),
-            reserve=empty,
+            reserve=empty.copy(),
+            movement=empty.copy(),
         )
+        render.reserve[:, 5:9] = True
+        render.movement[165, 7] = True
         render.woods[150, 15] = True
         render.channel[90, 10] = render.gap[90, 20] = True
         for south in (True, False):
@@ -311,6 +332,9 @@ class ProductionTest(unittest.TestCase):
             side = blocked if south else blocked[::-1]
             self.assertTrue(side[:64].all())
             self.assertFalse(side[64, 15] or side[-20, 15])
+            self.assertTrue(blocked[165, 4] and blocked[165, 25])  # Outside or partial cells
+            self.assertFalse(blocked[165, 5] or blocked[165, 24])  # Whole cells, even on a flank
+            self.assertTrue(blocked[165, 7])  # Actual movement obstruction
             self.assertTrue(blocked[146:155, 11:20].all())
             self.assertFalse(blocked[145, 15])
             self.assertTrue(blocked[94, 10] and blocked[94, 20])
@@ -320,25 +344,36 @@ class ProductionTest(unittest.TestCase):
             self.assertEqual(lanes[175, 9], not south)
             self.assertFalse(lanes[175, 10])
 
+    @staticmethod
+    def _settle(render, nodes, count, anchors, result):
+        donor = Mock()
+        donor.stock.return_value = ("donors", {})
+        donor.place.return_value = result
+        with (
+            patch.object(frontage, "hamlet", donor),
+            patch.object(frontage, "masks", return_value=("block", "roads")),
+            patch.object(frontage.street, "Survey") as survey,
+        ):
+            objects = frontage.settle(render, nodes, count, (anchors, ("stock",)))
+        survey.assert_called_once_with(render, "stock", donor.stock.return_value[0])
+        return objects, donor, survey
+
     def test_two_rounds_after_inherited_effects(self):
         render = SimpleNamespace(z=None, stats={})
         nodes = [_item(55, 55), _item(60, 60)]
-        donor = Mock()
-        donor.place.return_value = [*nodes[1:], _item(61, 61)], []
-        with patch.object(frontage, "hamlet", donor), patch.object(frontage, "masks", return_value=()):
-            objects = frontage.settle(render, nodes, 1, ([4, 5], ()))
+        result = [*nodes[1:], _item(61, 61)], []
+        objects, donor, survey = self._settle(render, nodes, 1, [4, 5], result)
         self.assertEqual(list(map(scenery.uid, objects)), [55, 60, 61])
-        donor.place.assert_called_once_with(donor.stock.return_value, nodes[1:], [4, 5, 4, 5], None, ())
+        donor.place.assert_called_once_with(
+            donor.stock.return_value, nodes[1:], [4, 5, 4, 5], None, ("block", "roads", survey.return_value)
+        )
 
     def test_settlement_after_tree_free_strip(self):
         render = SimpleNamespace(z=None, stats={})
         nodes = [_item(55, 55)]
         fresh = [_item(1, 1)]
         reports = [dict(placed=[dict(uid=1)])]
-        donor = Mock()
-        donor.place.return_value = fresh, reports
-        with patch.object(frontage, "hamlet", donor), patch.object(frontage, "masks", return_value=()):
-            objects = frontage.settle(render, nodes, 0, ([1], ()))
+        objects, donor, _ = self._settle(render, nodes, 0, [1], (fresh, reports))
         self.assertEqual(list(map(scenery.uid, objects)), [55, 56])
         self.assertEqual(render.stats["settlements"][0]["placed"][0]["uid"], 56)
         self.assertEqual(donor.place.call_args.args[1], [])

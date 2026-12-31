@@ -28,6 +28,9 @@ VIEW_TOP = 186
 VIEW_BOTTOM = 1440
 REQUIRED_NICE = 19
 LAST_ATTEMPT = 4
+# The editor slot reserves 512 MiB total for these private filesystems.
+# /dev/shm normally shares the fresh /dev tmpfs rather than being a mount.
+SCRATCH = {"/tmp": (256 << 20, 4096), "/run": (64 << 20, 1024), "/dev/shm": (192 << 20, 2048)}
 
 
 folder = Path("/evidence")
@@ -174,6 +177,36 @@ def box(a):
     )
 
 
+def _volume(path):
+    """Read capacity and mount identity from the same physical directory."""
+    require(Path(path).resolve(strict=True) == Path(path), "aliased private scratch")
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        rows = Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines()
+        (mount,) = [line.split()[1] for line in rows if line.startswith("mnt_id:")]
+        dev = os.fstat(fd).st_dev
+        return mount, f"{os.major(dev)}:{os.minor(dev)}", os.fstatvfs(fd)
+    finally:
+        os.close(fd)
+
+
+def private_space(mounts):
+    """Refuse missing, shared, or undersized sandbox scratch before X starts."""
+    seen = set()
+    for path, (size, files) in SCRATCH.items():
+        mount, device, fs = _volume(path)
+        (row,) = [line for line in mounts if line.split()[0] == mount]
+        left, right = row.split(" - ")
+        _, _, actual, root, target, flags, *_ = left.split()
+        allowed = ("/dev", path) if path == "/dev/shm" else (path,)
+        require(actual == device and device not in seen and root == "/" and target in allowed, "wrong private mount")
+        require(right.split()[0] == "tmpfs" and "rw" in flags.split(",") and not fs.f_flag & os.ST_RDONLY, path)
+        free = fs.f_bavail * fs.f_frsize
+        require(free >= size and fs.f_favail >= files, f"insufficient private space: {path}")
+        seen.add(device)
+        print("private scratch", path, mount, device, free, fs.f_favail, flush=True)
+
+
 def verified_recipe():
     """Return the pinned steps and geometry only inside the expected namespace."""
     if not (
@@ -189,7 +222,9 @@ def verified_recipe():
         raise SystemExit("not in editor sandbox")
     signal.alarm(240)
     maps = os.environ["MAPS_READONLY"] == "1"
-    if not readonly(Path("/proc/self/mountinfo").read_text().splitlines(), maps, (folder / "copy").exists()):
+    mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+    private_space(mounts)
+    if not readonly(mounts, maps, (folder / "copy").exists()):
         raise SystemExit("unprotected mount")
     if maps:
         print("read-only Data and Custom_Maps, cpu0 nice19 lp1", flush=True)

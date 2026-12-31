@@ -1,7 +1,7 @@
 """Fit complete stock rows beside roads without changing terrain or any gameplay layer."""
 
 from collections import Counter
-from math import floor
+from math import dist, floor
 
 import numpy as np
 
@@ -102,7 +102,7 @@ def _origin(prop, shift):
     return tuple(np.float32(v + d).astype(float) for v, d in zip(prop.xy, shift, strict=True))
 
 
-def _fit(group, xy, site, counts):
+def _fits(group, xy, site, counts):
     z, layers = site
     dx, dy, distance = _translations(group, xy)
     h, w = layers["road"].shape
@@ -123,9 +123,37 @@ def _fit(group, xy, site, counts):
         counts["foundation"] += int(rejected.sum())
         valid[eligible[rejected]] = False
     counts["safe"] += int(valid.sum())
-    if valid.any():
-        i = np.argmin(np.where(valid, distance, np.inf))
-        return dx[i], dy[i]
+    return [(distance[i], (dx[i], dy[i])) for i in np.flatnonzero(valid)]
+
+
+def _rank(group, choices, streets, context, counts):
+    near, report = context
+    for _, shift in choices:
+        plots = [(p, _origin(p, shift)) for p in group]
+        match = streets.match(plots, near, report.get("roads")) if streets else (0, [])
+        if match is None:
+            counts["off_street"] += 1
+            continue
+        score, record = match
+        centre = np.mean([p.xy for p in group], axis=0) + shift
+        yield (score, dist(report["xy"], centre)), shift, plots, record
+
+
+def _try_row(choices, streets, report, counts):
+    if streets and not streets.access:
+        counts["existing_access"] += len(choices)
+        return None
+    for _, shift, plots, record in sorted(choices, key=lambda c: c[0]):
+        if streets:
+            occupied = streets.buildings.copy()
+            for prop, xy in plots:
+                _reserve(occupied, xy, prop.radius)
+            if not streets.routes.permits(occupied):
+                counts["access"] += 1
+                continue
+            streets.buildings = occupied
+            report["street"] = record
+        return shift
     return None
 
 
@@ -138,16 +166,46 @@ def _move(prop, shift, z, uid):
     return node, dict(object=prop.kind, uid=scenery.uid(node), xyz=xyz, radius=prop.radius)
 
 
-def _choose(groups, xy, site, used, report):
-    # Prefer a complete row. Rotate to a different stock group at the next junction.
-    for group in sorted(groups, key=lambda g: (used[g[0].kind], -len(g), "BARM" in g[0].kind)):
-        counts = Counter()
-        shift = _fit(group, xy, site, counts)
-        report["trials"].append(dict(group=[p.kind for p in group], counts=dict(counts)))
-        if shift is not None:
-            used[group[0].kind] += 1
-            return group, shift
+def _choose(groups, site, used, report, streets):
+    # A pair supplies the whole cluster. Where only singles fit, try a house
+    # before an outbuilding, then prefer a different donor at that junction.
+    neighbours = [r["xyz"][:2] for r in used]
+    if streets and len(used) >= max(map(len, groups)):
+        report["full"] = True
+        return (), None
+    kinds = {r["object"] for r in used}
+    ordered = sorted(groups, key=lambda g: (g[0].kind in kinds, -len(g), "BARM" in g[0].kind))
+    if used and streets:
+        ordered = [g for g in ordered if len(g) == 1]
+    for window, centres in _windows(report, streets, used):
+        for group in ordered:
+            counts = Counter()
+            fits = [choice for point in centres for choice in _fits(group, point, site, counts)]
+            choices = list(_rank(group, fits, streets, (neighbours, report), counts))
+            shift = _try_row(choices, streets, report, counts)
+            report["trials"].append(dict(group=[p.kind for p in group], window=window, counts=dict(counts)))
+            if shift is not None:
+                return group, shift
     return (), None
+
+
+def _windows(report, streets, used):
+    # Try every group at the paper point before following a named road. Do not
+    # plant a second, disconnected farm to fill out an existing settlement.
+    yield "local", [report["xy"]]
+    if streets and not used and report.get("arms"):
+        yield "arms", report["arms"]
+
+
+def _report(anchor, shape, streets):
+    xy = anchor["xy"]
+    require(len(xy) == DIMENSIONS and all(type(a) in (int, float) and np.isfinite(a) for a in xy), "bad junction")
+    zones.cell(shape[::-1], xy)
+    report = dict(name=label(anchor["name"]), source=label(anchor["source"]), xy=xy, placed=[], trials=[])
+    if "roads" in anchor:
+        require(streets is not None, "named junction requires a street survey")
+        report.update(roads=anchor["roads"], arms=[list(map(float, a)) for a in streets.arms(anchor)])
+    return report
 
 
 def place(donor, nodes, anchors, z, masks):
@@ -156,7 +214,8 @@ def place(donor, nodes, anchors, z, masks):
     Block all protected, occupied and uncertain ground including woods and their cushion.
     Roads must cover the full corridors. A skipped junction never relaxes a clearance.
     """
-    blocked, roads = masks
+    blocked, roads, *survey = masks
+    (streets,) = survey or [None]
     require(
         z.ndim == DIMENSIONS and z.shape == blocked.shape == roads.shape and blocked.dtype == roads.dtype == bool,
         "bad hamlet masks",
@@ -169,19 +228,18 @@ def place(donor, nodes, anchors, z, masks):
     z = z.astype(float, copy=False)
     layers = dict(road=_sum(roads), blocked=_sum(blocked))
     reports = []
-    used = Counter()
+    used = {}
     for anchor in anchors:
-        xy = anchor["xy"]
-        require(len(xy) == DIMENSIONS and all(type(a) in (int, float) and np.isfinite(a) for a in xy), "bad junction")
-        zones.cell(z.shape[::-1], xy)
-        report = dict(name=label(anchor["name"]), source=label(anchor["source"]), xy=xy, placed=[], trials=[])
+        report = _report(anchor, z.shape, streets)
         reports.append(report)
         layers["occupied"] = _sum(taken)
-        group, shift = _choose(groups, xy, (z, layers), used, report)
+        cluster = used.setdefault(tuple(report["xy"]), [])
+        group, shift = _choose(groups, (z, layers), cluster, report, streets)
         for prop in group:
             last += 1
             node, record = _move(prop, shift, z, last)
             result.append(node)
             _reserve(taken, record["xyz"][:2], prop.radius)
             report["placed"].append(record)
+            cluster.append(record)
     return result, reports

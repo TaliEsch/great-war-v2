@@ -1,0 +1,431 @@
+{
+  "schema_version": "1.1",
+  "map_id": "pontoise-d0",
+  "leaf": "V2_PONTOISE_D0_EPIAIS_1916",
+  "region": {
+    "slug": "pontoise",
+    "name": "Pontoise",
+    "region_id": 117,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 220.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The two villages",
+  "previous_map": null,
+  "battle_summary": "From the ridge between Épiais and Grisy the road runs down through scattered woods. Seize the foot of the slope and keep both approaches open.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [630277.322, 6890998.156]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -12380],
+      "reason": "At the high end of the lane beyond Épiais.",
+      "elevation_m": 158.24
+    },
+    "N": {
+      "xy": [5300, 11620],
+      "reason": "In the open country below the slope.",
+      "elevation_m": 112.53
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6450, -4670],
+        "reason": "The spur ahead of Épiais.",
+        "elevation_m": 119.87
+      },
+      "B": {
+        "xy": [6710, -5750],
+        "reason": "The descent from Grisy.",
+        "elevation_m": 123.32
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5520, 5910],
+        "reason": "The mouth of the valley below the ridge.",
+        "elevation_m": 91.48
+      },
+      "Y": {
+        "xy": [6660, 4830],
+        "reason": "The lip of the lower fields.",
+        "elevation_m": 98.92
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2770, 2990],
+    [-9600, -2900, 2860],
+    [-6400, -3180, 2580],
+    [-3200, -3090, 2670],
+    [0, -2890, 2870],
+    [3200, -2650, 3110],
+    [6400, -2550, 3210],
+    [9600, -2680, 3080],
+    [12440, -2910, 2850]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7950, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [9010, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3910],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4470],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6310, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [9600, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4440],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3940],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The Beauvais road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 7941.3857421875],
+        [-12041, 6880],
+        [-9480, 5180],
+        [-5720, 2580],
+        [-2480, 300],
+        [-120, -1180],
+        [3720, -3740],
+        [5880, -4860],
+        [6720, -5860],
+        [8200, -8340],
+        [8600, -10020],
+        [9040, -12220],
+        [9779.0693359375, -16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "High road across the Vexin",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [10448.4208984375, 16760],
+        [13640, 16198.5185546875]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Route to Grisy",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7272, 16760],
+        [-6840, 16220],
+        [-6688.599609375, 15520],
+        [-6520, 14740],
+        [-5480, 12660],
+        [-4480, 11620],
+        [-3440, 8860],
+        [-2182.400390625, 6880],
+        [-1560, 5900],
+        [1160, 1340],
+        [3600, -1420],
+        [4560, -3100],
+        [5880, -4860]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "West approach to the ridge",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 15593.3330078125],
+        [-12000, 16140],
+        [-10628.484375, 16760]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Grisy to Épiais",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5840, -11060],
+        [-5680, -9740],
+        [-5000, -7380],
+        [-3800, -7140],
+        [-1320, -7300],
+        [40, -7540],
+        [2880, -8700],
+        [5280, -9620],
+        [6720, -9820],
+        [8600, -10020],
+        [11000, -12020],
+        [13640, -13170.76953125]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Épiais church lane",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13560, -14420],
+        [-10160, -13300],
+        [-7680, -12300],
+        [-5840, -11060],
+        [-3680, -10060],
+        [-3040, -10620],
+        [-2600, -12420],
+        [-2360, -14460],
+        [-1679.71875, -16760]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Road down from Épiais",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, -7380],
+        [-3400, -4540],
+        [-2480, -2780],
+        [-1000, -1740],
+        [-120, -1180],
+        [1160, 1340],
+        [3360, 4180],
+        [4920, 6700],
+        [5210, 6880],
+        [7240, 8140],
+        [10560, 10580],
+        [13640, 12138.1171875]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Vineyard lane",
+      "width_u": 185,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8600, -10020],
+        [6960, -10860],
+        [4480, -11020],
+        [1480, -11540],
+        [-560, -11620],
+        [-3040, -10620]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Grisy mill track",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8200, -8340],
+        [10480, -2180],
+        [12480, 2860],
+        [13440, 6460],
+        [13580, 6880],
+        [13640, 7060]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The western farm road",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -9545.4052734375],
+        [-11080, -9580],
+        [-7920, -9500],
+        [-5680, -9740]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "The steep descent",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11080, -9580],
+        [-9800, -6140],
+        [-8680, -4700],
+        [-7920, -4420],
+        [-6080, -3740],
+        [-4400, -3300],
+        [-2480, 300]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Field lane past the bend",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9480, 5180],
+        [-10000, 2060],
+        [-9760, -460],
+        [-8680, -2460],
+        [-7920, -4420]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Old eastern lane",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13640, 5791.421875],
+        [12254.5, 6880],
+        [11160, 7740],
+        [9280, 9980],
+        [6320, 11740],
+        [4680, 12900],
+        [2920, 13620],
+        [80, 14980],
+        [-470.7998046875, 15520],
+        [-1735.599609375, 16760]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "The descent to Grisy",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7815.4833984375, 16760],
+        [-6840, 16220]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R03 and R21."
+    },
+    {
+      "id": "R21",
+      "name": "High road to Épiais",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6840, 16220],
+        [-4200, 16420],
+        [-2840, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R03 and R20."
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 2.243,
+    "kept_blocking_wood_pct": 1.258,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Épiais-Rhus",
+      "xy": [-4843, -9408],
+      "roads": ["R05", "R10"],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Grisy-les-Plâtres",
+      "xy": [8378, -9562],
+      "roads": ["R01", "R05"],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-8620, -3580],
+    "B": [6740, -3580],
+    "X": [-4780, 4420],
+    "Y": [9140, 3620]
+  }
+}

@@ -3,15 +3,24 @@
 import os
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.maps.mapformat import identity
+from tools.maps import mapio
+from tools.maps.mapformat import calibration, identity
 from tools.maps.mapformat.__main__ import difference, emit
 from tools.maps.mapformat.sob import Objects
 from tools.twwf.tests import registered
 
 SOB = Path("test.sob")
+
+
+@contextmanager
+def job_scratch(root):
+    """Fixtures may run on their own filesystem, distinct from the real checkout."""
+    with patch.dict(os.environ, TMPDIR=str(root)), patch.object(mapio, "ROOT", root.parent):
+        yield
 
 
 def field(name, value, kind="Int32"):
@@ -90,8 +99,25 @@ class ServerObjects(unittest.TestCase):
         upper = data.replace(b"63<", b"1<").replace(b"<Raw>00", b"<Raw>0F")
         self.assertEqual(Objects(SOB, upper).clear("Example", 0, 0), upper.replace(b"<Raw>0F", b"<Raw>0D"))
 
+    def test_scratch_is_not_the_checkpoint(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        handoff = root / "evidence"
+        handoff.mkdir(mode=0o700)
+        with job_scratch(root), patch.object(mapio, "DROPS", handoff):
+            original = mapio.DROP
+            self.assertEqual(calibration.scratch(), root)
+            self.assertEqual(mapio.DROP, original)
+            alias = root / "alias"
+            alias.symlink_to(root)
+            for path in (handoff, alias, Path("relative"), root.parent):
+                with patch.dict(os.environ, TMPDIR=str(path)), self.assertRaises(ValueError):
+                    calibration.scratch()
+            with patch.dict(os.environ, clear=True), self.assertRaises(ValueError):
+                emit(SOB.name, b"data")
+            self.assertEqual(list(handoff.iterdir()), [])
+
     def test_independent_output(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("tools.maps.mapio.DROPS", Path(tmp)):
+        with tempfile.TemporaryDirectory() as tmp, job_scratch(Path(tmp)):
             base = Path(tmp) / "private"
             base.mkdir(mode=0o700)
             path = base / SOB
