@@ -6,8 +6,8 @@ from tools.runner.bridge_guard import splice
 from tools.runner.guard_files import digest, require
 
 HERE = Path(__file__).resolve().parent
-STANDARD = "b1f292c75ab9cf961efb22894b3c9f59ea2643af65dbcf783d443c3ebac045d5"
-HELD = "78139e0d52da8d97d98c82cc5c290ba6f70b617c72fbdeba2bb152ea5e1e180d"
+STANDARD = "b05a066d52474bdc10acdbb98b39db5010b0887a233a90b260aafb63c983ed6d"
+HELD = "122a20e6d382da43e28cd9b4f70ed2f256580586ca590a1092cf9caf2a8fcfa7"
 INPUT = "00ee984dca214ab7f0b3a217ca38c2f56adf4c41e287ddeae5cae611aca76bae"
 SHOT = "16699e6b751b6edbe5d32fe94cd2040e67f2019381afa2504b8b63bbf942ba2b"
 
