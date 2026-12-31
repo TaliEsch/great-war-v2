@@ -103,7 +103,7 @@ def present(path):
     return True
 
 
-class PeerPendingError(Exception):
+class PeerPendingError(ValueError):
     """Drop the start lock before waiting for this authenticated owner."""
 
 
@@ -232,17 +232,39 @@ def sample(root, *, locked=False):
     return pair, launchers, scopes
 
 
+def stable_inventory(root):
+    # Surface a partial peer to the caller, even between the two samples.
+    before = sample(root, locked=True)
+    try:
+        after = sample(root, locked=True)
+    except PeerPendingError:
+        require(before == (None, (), ()))
+        raise
+    require(before == after)
+    return before
+
+
 def inventory(root, *, locked=False, expected=None):
-    before = sample(root, locked=locked)
-    require(sample(root, locked=locked) == before)
-    pair, launchers, scopes = before
+    until = time.monotonic() + PEER_SECONDS
+    try:
+        pair, launchers, scopes = stable_inventory(root)
+    except PeerPendingError as pending:
+        if locked:
+            raise
+        # No lock held. Only this same, authenticated boot can replace empty.
+        expected = pending.args
+        other(root, expected=expected)
+        pair, launchers, scopes = stable_inventory(root)
+        other(root, locked=True, expected=expected)
+        require(time.monotonic() < until)
+    if expected:
+        require(pair and pair[-2][0] == expected[0] and pair[2] == expected[1][-1])
     raw = len(set(launchers) | set(scopes))
     owner = None
     if pair:
         require(scopes.count(pair[0]) == 1 and pair[0] not in launchers)
         owner = pair[0]
     if locked:
-        require(not expected or (pair and pair[-2][0] == expected[0] and pair[2] == expected[1][-1]))
         require(raw == int(owner is not None))
         return
     print(f"programs left: {raw - int(owner is not None)}")

@@ -193,6 +193,60 @@ class Attribution(unittest.TestCase):
         self.enterContext(patch.dict(w.P, permit=Mock(return_value="P286b")))
         return self.enterContext(patch.object(w.time, "sleep"))
 
+    def split_inventory(self, fault=None):
+        delay = self.boot()
+        (self.root / ".game-run-active").unlink()
+        other = w.other
+        self.enterContext(patch.object(w, "other", side_effect=lambda root, *_, **kw: other(root, self.proc, **kw)))
+        attribute = w.attribute
+        self.enterContext(
+            patch.object(w, "attribute", side_effect=lambda root, _, pair: attribute(root, self.proc, pair))
+        )
+        members = self.enterContext(patch.object(w, "members"))
+
+        first_scope, next_scope, boot_seconds = 2, 4, 11
+
+        def results(_pattern):
+            if members.call_count == first_scope:
+                self.private(".game-run-active", "")
+                return (109,) if fault == "residual" else ()
+            if members.call_count == next_scope:
+                if fault == "identity":
+                    self.process(51, 50, 4, "python3")
+                elif fault == "disappeared":
+                    (self.root / ".game-session-net").unlink()
+                elif fault == "pid":
+                    self.process(100, 50, 4, "gamescope")
+            return (100,) if members.call_count in (4, 6) else ()
+
+        def publish(seconds):
+            if seconds * delay.call_count == boot_seconds:
+                self.private(".game-session-screen", ":67 gamescope-2 100\n")
+                self.network()
+
+        members.side_effect = results
+        delay.side_effect = publish
+        with contextlib.redirect_stdout(io.StringIO()) as report:
+            w.main(self.root, ["inventory"])
+        self.assertEqual(report.getvalue(), "programs left: 0\nraw: 1 Copy 1 PID: 100\n")
+        self.assertEqual(members.call_count, 6)
+        self.assertEqual(delay.call_count, 44)
+
+    def test_first_idle_empty_then_authenticated_peer(self):
+        self.split_inventory()
+
+    def test_split_residual(self):
+        self.assertRaises(ValueError, self.split_inventory, "residual")
+
+    def test_split_identity(self):
+        self.assertRaises(ValueError, self.split_inventory, "identity")
+
+    def test_split_pid(self):
+        self.assertRaises(ValueError, self.split_inventory, "pid")
+
+    def test_split_lost_network(self):
+        self.assertRaises(ValueError, self.split_inventory, "disappeared")
+
     def overlap(self, fault=None):
         delay = self.boot()
         directory = self.root / "tester2"
