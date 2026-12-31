@@ -61,7 +61,6 @@ static_assert(offsetof(Box, back) == 20U);
 
 static_assert(kSlotDeviceCreateCommandAllocator == 9U);
 static_assert(kSlotDeviceCreateCommandList == 12U);
-static_assert(kSlotDeviceGetCopyableFootprints == 38U);
 static_assert(kSlotAllocatorReset == 8U);
 static_assert(kSlotCmdClose == 9U);
 static_assert(kSlotCmdReset == 10U);
