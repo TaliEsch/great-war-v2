@@ -638,7 +638,11 @@ local function test_40_2_peek_consume_prebattle_roundtrip()
         has_log(s.logs, 'failed=0 truncated=0 airburst=1 filtered_ground=3 env_seen=3 ignored_seen=3'),
         'G3 filter/env/ignore counts'
     )
-    check(has_log(s.logs, 'dips_seen=1 ') and has_log(s.logs, 'end_written=1 ticket=DF_2_3'), 'dips & write')
+    check(
+        has_log(s.logs, 'dips_seen=1 dips_collapsed=1 impacts=3 cells=1 end_written=1 ticket=DF_2_3'),
+        'dips, impacts, cells, and write'
+    )
+    check(has_log(s.logs, 'Scars close 40:2 cells=1 impacts=3 '), 'Scars close matches cells and impacts')
 
     -- Strict two-generation deduplication verification (merged #1127).
     local scars_rt = s.env.require('V2.V2_Scars')
@@ -666,9 +670,10 @@ local function test_40_2_prebattle_before_peek_order()
     check(s.cache_cb() == 'survey_ret', 'first-visit wrap_cache forwards return')
     check(has_log(s.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-800.00 y=1200.00 w=4'), 'first-visit hit')
     check(
-        has_log(s.logs, 'recorded=1 ') and has_log(s.logs, 'end_written=1 ticket=DF_2_30'),
-        'first-visit close'
+        has_log(s.logs, 'recorded=1 ') and has_log(s.logs, 'impacts=1 cells=1 end_written=1 ticket=DF_2_30'),
+        'first-visit close with exact impacts and cells'
     )
+    check(has_log(s.logs, 'Scars close 40:2 cells=1 impacts=1 '), 'first-visit Scars close matches')
 end
 
 local function assert_silent_noop(label, opts, before_prebattle)
@@ -795,8 +800,13 @@ local function test_timer_failures_and_scan_faults()
     local c = build_tactical_harness({ ticket = 'DF_2_22' })
     c.phase('PRE_BATTLE')
     c.phase('BATTLE')
-    -- Tick 1: NaN X -> failed_reads=1; Tick 2: >128 raw spells -> truncated_ticks=1.
-    c.spells = { { id = 6001, kind = HEAVY_TYPE, x = 0 / 0, y = 10 } }
+    -- Tick 1: non-Heavy spells precede a NaN-X Heavy shell -> failed_reads=1, partial counts discarded.
+    c.spells = {
+        { id = 6000, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
+        { id = 6002, kind = SUPPRESS_TYPE, no_pos = true },
+        { id = 6003, kind = RECON_TYPE, no_pos = true },
+        { id = 6001, kind = HEAVY_TYPE, x = 0 / 0, y = 10 },
+    }
     c.fire_tick()
     c.spells = {}
     for i = 1, 129 do
@@ -807,7 +817,14 @@ local function test_timer_failures_and_scan_faults()
     c.phase('POST_BATTLE')
     check(c.timer_stops == 1, 'exact single stop on battle-phase cache close')
     check(has_log(c.logs, 'HEAVY_RETURN timer stop reason=close ticks=2'), 'close stop reason')
-    check(has_log(c.logs, 'failed=1 truncated=1'), 'faithful failed/truncated reporting')
+    check(
+        has_log(
+            c.logs,
+            'failed=1 truncated=1 airburst=0 filtered_ground=0 env_seen=0 ignored_seen=0'
+                .. ' dips_seen=0 dips_collapsed=0 impacts=0 cells=0'
+        ),
+        'aborted and truncated ticks discard partial counts'
+    )
 end
 
 test_install_contract()

@@ -378,8 +378,33 @@ float compute_mip_lod_bias(UpscaleMode mode, std::uint32_t render_w, std::uint32
 
 void UpscaleCameraTracker::invalidate() {
     valid_ = false;
+    frame_camera_captured_ = false;
+    cached_frame_state_ = {};
     frame_index_ = 0U;
     prev_jitter_uv_ = {};
+}
+
+void UpscaleCameraTracker::begin_frame() {
+    frame_camera_captured_ = false;
+    cached_frame_state_ = {};
+}
+
+bool UpscaleCameraTracker::begin_scene_camera_for_frame(const CameraFrameInput& in, UpscaleFrameState& out) {
+    out = {};
+    if (!valid_camera_input(in)) {
+        ++camera_reject_count_;
+        return false;
+    }
+    if (frame_camera_captured_) {
+        out = cached_frame_state_;
+        return true;
+    }
+    if (!begin_scene_camera(in, out)) {
+        return false;
+    }
+    cached_frame_state_ = out;
+    frame_camera_captured_ = true;
+    return true;
 }
 
 bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, UpscaleFrameState& out) {
