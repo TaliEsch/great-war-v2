@@ -1,21 +1,23 @@
-"""Private motion-vector capture: exercise only the synthetic two-seat loader."""
+"""Private camera and contact trials: exercise only the synthetic two-seat loader."""
 
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from tools.runner import motion_guard, shadow_guard
+from tools.runner import contact_guard, motion_guard, shadow_guard
 from tools.runner.guard_files import digest
 from tools.twwf.tests import registered
 from tools.twwf.tests import test_picture_guard as picture
 from tools.twwf.tests import test_shadow_guard as shadow
 
 RUN = "P271a"
+CONTACT = "P281a"
 
 
 def predecessor():
     template = picture.rendered(picture.synthetic())
-    previous = shadow.candidate(template.replace(b"P42a|P243c", b"P42a|P243c|P254a|P254b|P254c|P254d|P271a|P271b"))
+    aliases = b"P42a|P243c|P254a|P254b|P254c|P254d|P271a|P271b|P281a|P281b"
+    previous = shadow.candidate(template.replace(b"P42a|P243c", aliases))
     with patch.object(shadow_guard, "FIRST", digest(previous)):
         return shadow.paired_stage(shadow_guard.render_field(previous))
 
@@ -25,22 +27,55 @@ def candidate(previous):
         return motion_guard.render(previous)
 
 
-class MotionGuard(unittest.TestCase):
-    def setUp(self):
-        self.base = predecessor()
+def contact(previous):
+    with patch.object(contact_guard, "PREVIOUS", digest(previous)):
+        return contact_guard.render(previous)
+
+
+class TrialKit(unittest.TestCase):
+    def stage(self, code, run):
         self.kit = picture.PictureGuard()
         self.addCleanup(self.kit.doCleanups)
-        with patch.object(picture, "rendered", return_value=candidate(self.base)):
+        with patch.object(picture, "rendered", return_value=code):
             self.kit.setUp()
-        self.enterContext(patch.object(picture, "RUN", RUN))
-        self.kit.args[-1] = RUN
+        self.enterContext(patch.object(picture, "RUN", run))
+        self.kit.args[-1] = run
         self.kit.configure()
         self.env = self.kit.run_cli.__globals__
         peer = Mock(return_value=(100, 45))
         self.env.update(shadow_peer=peer, copy1_idle_status=lambda: (peer.return_value is None, ""))
         self.path = self.kit.kit.folder / picture.GRAPHICS
-        inert = Path("engine/specs/client_graphics.spec").read_bytes()
-        self.live = inert.replace(b"log_only=1\n", b"log_only=0\n").replace(b"mv_proof=0\n", b"mv_proof=1\n")
+        return Path("engine/specs/client_graphics.spec").read_bytes().replace(b"log_only=1\n", b"log_only=0\n")
+
+    def refused(self, args):
+        self.assertRaises(ValueError, self.kit.run_cli, args)
+        self.assertFalse(any(self.env["game"].iterdir()))
+        self.assertFalse(self.env["STATE_FILE"].exists())
+        self.assertFalse(self.env["SETTINGS_BACKUP"].exists())
+
+    def check_withdrawal(self):
+        self.assertEqual(self.kit.run_cli(self.kit.reseal()), 0)
+        self.env["cmd_verify"]()
+        peer = self.env["shadow_peer"]
+        peer.return_value = (100, 46)
+        self.assertRaises(ValueError, self.env["cmd_verify"])
+        peer.return_value = (100, 45)
+        path = self.env["game"] / self.kit.kit.order[-1]
+        path.write_bytes(self.live + b"extra=1\n")
+        self.assertRaises(ValueError, self.env["cmd_verify"])
+        path.write_bytes(self.live)
+        self.env["cmd_verify"]()
+        peer.return_value = None
+        self.env["withdraw"]()
+        self.assertFalse(any(self.env["game"].iterdir()))
+        self.assertEqual(self.env["settings_path"].read_bytes(), b"initial")
+
+
+class MotionGuard(TrialKit):
+    def setUp(self):
+        self.base = predecessor()
+        inert = self.stage(candidate(self.base), RUN)
+        self.live = inert.replace(b"mv_proof=0\n", b"mv_proof=1\n")
         self.assertEqual(digest(self.live), motion_guard.SPEC)
         self.path.write_bytes(self.live)
 
@@ -60,12 +95,6 @@ class MotionGuard(unittest.TestCase):
         code = candidate(self.base)
         for pin in (motion_guard.READER, motion_guard.WATCH, motion_guard.SPEC):
             self.assertEqual(code.count(pin.encode()), 1)
-
-    def refused(self, args):
-        self.assertRaises(ValueError, self.kit.run_cli, args)
-        self.assertFalse(any(self.env["game"].iterdir()))
-        self.assertFalse(self.env["STATE_FILE"].exists())
-        self.assertFalse(self.env["SETTINGS_BACKUP"].exists())
 
     def test_no_clock_key_old_layout_or_resealed_extras(self):
         for raw in (
@@ -87,21 +116,48 @@ class MotionGuard(unittest.TestCase):
         self.refused([*self.kit.reseal(), "--mod", "extra.zip"])
 
     def test_readback_checks_peer_and_bytes_then_idle_withdrawal(self):
-        self.assertEqual(self.kit.run_cli(self.kit.reseal()), 0)
-        self.env["cmd_verify"]()
-        peer = self.env["shadow_peer"]
-        peer.return_value = (100, 46)
-        self.assertRaises(ValueError, self.env["cmd_verify"])
-        peer.return_value = (100, 45)
-        path = self.env["game"] / self.kit.kit.order[-1]
-        path.write_bytes(self.live + b"extra=1\n")
-        self.assertRaises(ValueError, self.env["cmd_verify"])
-        path.write_bytes(self.live)
-        self.env["cmd_verify"]()
-        peer.return_value = None
-        self.env["withdraw"]()
-        self.assertFalse(any(self.env["game"].iterdir()))
-        self.assertEqual(self.env["settings_path"].read_bytes(), b"initial")
+        self.check_withdrawal()
 
 
-load_tests = registered(MotionGuard)
+class ContactGuard(TrialKit):
+    def setUp(self):
+        self.base = candidate(predecessor())
+        self.initial = self.stage(contact(self.base), CONTACT)
+        self.live = self.initial.replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=60000\n")
+        self.assertEqual(digest(self.live), contact_guard.SPEC)
+        self.path.write_bytes(self.live)
+
+    def test_motion_predecessor_and_unique_anchors(self):
+        self.assertRaises(ValueError, contact_guard.render, self.base)
+        for marker in (
+            motion_guard.SPEC.encode(),
+            b'"trial_cycle_ms": "0", "mv_proof": "1"}',
+            b'PICTURE_RUNS = ("P271a",)',
+            b'require(not args.run_id.startswith("P271") or args.run_id in PICTURE_RUNS)',
+        ):
+            with self.subTest(marker=marker):
+                self.assertRaises(ValueError, contact, self.base.replace(marker, b""))
+                self.assertRaises(ValueError, contact, self.base + marker)
+
+    def test_no_other_trial_or_unpinned_run(self):
+        self.refused(self.kit.args)
+        for run in ("P254d", RUN, "P271b", "P281b"):
+            args = [*self.kit.args[:-1], run]
+            self.refused(args)
+            self.refused([*args, picture.PIN, self.kit.kit.approval])
+        for raw in (
+            self.initial,
+            self.initial.replace(b"mv_proof=0", b"mv_proof=1"),
+            self.live.replace(b"60000", b"30000"),
+            self.live.replace(b"trial_toggle_vk=0x0", b"trial_toggle_vk=0x1"),
+            self.live.replace(b"mv_proof=0", b"mv_proof=1"),
+            self.live + b"extra=1\n",
+        ):
+            self.path.write_bytes(raw)
+            self.refused(self.kit.reseal())
+
+    def test_contact_peer_and_bytes_then_idle_withdrawal(self):
+        self.check_withdrawal()
+
+
+load_tests = registered(MotionGuard, ContactGuard)
