@@ -2217,10 +2217,18 @@ bool check_d3d12_sdk_abi_crosscheck() {
     static_assert(sizeof(SubresourceFootprint) == sizeof(D3D12_SUBRESOURCE_FOOTPRINT));
     static_assert(sizeof(Box) == sizeof(D3D12_BOX));
     constexpr std::array<std::size_t, 12U> kSlots = {
-        kSlotDeviceCreateCommandAllocator, kSlotDeviceCreateCommandList, kSlotDeviceGetCopyableFootprints,
-        kSlotAllocatorReset,               kSlotCmdClose,                kSlotCmdReset,
-        kSlotCmdCopyTextureRegion,         kSlotCmdCopyResource,         kSlotCmdSetDescriptorHeaps,
-        kSlotQueueExecuteCommandLists,     kSlotQueueSignal,             kSlotFenceGetCompletedValue,
+        kSlotDeviceCreateCommandAllocator,
+        kSlotDeviceCreateCommandList,
+        kSlotDeviceGetCopyableFootprints,
+        kSlotAllocatorReset,
+        kSlotCmdClose,
+        kSlotCmdReset,
+        kSlotCmdCopyTextureRegion,
+        kSlotCmdCopyResource,
+        kSlotCmdSetDescriptorHeaps,
+        kSlotQueueExecuteCommandLists,
+        kSlotQueueSignal,
+        kSlotFenceGetCompletedValue,
     };
     const GUID sdk_alloc = __uuidof(ID3D12CommandAllocator);
     const GUID sdk_list = __uuidof(ID3D12GraphicsCommandList);
@@ -2331,8 +2339,8 @@ void fill_synth_band(unsigned char* band_base, const tgwv2::gfx::ReadbackSampleM
     }
 }
 
-tgwv2::gfx::ReadbackSampleMeta make_pan_meta(const tgwv2::gfx::UpscaleFrameState& fs,
-                                             tgwv2::gfx::MvProofCandidate cand, bool pre_hdr) {
+tgwv2::gfx::ReadbackSampleMeta make_pan_meta(const tgwv2::gfx::UpscaleFrameState& fs, tgwv2::gfx::MvProofCandidate cand,
+                                             bool pre_hdr) {
     return {
         .candidate = cand,
         .frame = 10ULL,
@@ -2480,8 +2488,8 @@ bool check_mv_proof_analyzer_edge_triggers(unsigned char* rb, const tgwv2::gfx::
     meta_rec.adjacent_history = false;
     const ReadbackAnalysis a_rec_nonadj =
         analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_rec);
-    return a_sub.trigger == MvProofTrigger::kPanSubthreshold &&
-           a_sub.u1_status == U1Status::kNotExercisedNoParticles && a_empty.trigger == MvProofTrigger::kPanUnknown &&
+    return a_sub.trigger == MvProofTrigger::kPanSubthreshold && a_sub.u1_status == U1Status::kNotExercisedNoParticles &&
+           a_empty.trigger == MvProofTrigger::kPanUnknown &&
            a_empty.warp_status == WarpStatus::kInconclusiveOobOrEmpty &&
            a_oob.warp_status == WarpStatus::kInconclusiveOobOrEmpty &&
            a_rec_pan.trigger == MvProofTrigger::kRecoverPan && a_rec_nonadj.trigger == MvProofTrigger::kRecover;

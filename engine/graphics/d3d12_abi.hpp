@@ -719,8 +719,8 @@ inline HRESULT device_create_command_allocator(const ComObject* device, std::uin
     }
     void* raw = nullptr;
     using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const Guid*, void**);
-    const HRESULT hr = vtbl_fn<Fn>(device, kSlotDeviceCreateCommandAllocator)(device, type,
-                                                                              &kIidId3d12CommandAllocator, &raw);
+    const HRESULT hr =
+        vtbl_fn<Fn>(device, kSlotDeviceCreateCommandAllocator)(device, type, &kIidId3d12CommandAllocator, &raw);
     if (hr_ok(hr)) {
         out = static_cast<ComObject*>(raw);
     }

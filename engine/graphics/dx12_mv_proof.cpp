@@ -276,8 +276,8 @@ void sample_pixel_hdr_diff(const unsigned char* pre_ptr, float post_luma, std::u
     }
 }
 
-void sample_pixel_scalars(const unsigned char* band_base, const ReadbackSampleMeta& meta, PixelCoord c,
-                          GlobalAccum& ga, BandAccum& ba) {
+void sample_pixel_scalars(const unsigned char* band_base, const ReadbackSampleMeta& meta, PixelCoord c, GlobalAccum& ga,
+                          BandAccum& ba) {
     const auto off4 = (static_cast<std::size_t>(c.ly) * kRbPitch4B) + (static_cast<std::size_t>(c.lx) * 4U);
     const auto off1 = (static_cast<std::size_t>(c.ly) * kRbPitch1B) + c.lx;
     const auto off8 = (static_cast<std::size_t>(c.ly) * kRbPitch8B) + (static_cast<std::size_t>(c.lx) * 8U);
@@ -889,11 +889,10 @@ void MvProofController::emit_state_event(const char* reason) {
 void MvProofController::emit_gap_event(MvProofGapReason reason, std::uint64_t frame_id) {
     gap_count_ += 1U;
     std::array<char, 256> buf{};
-    const int n =
-        _snprintf(buf.data(), buf.size(),
-                  "event=gfx_mv_proof_gap reason=%s frame=%llu last_good_frame=%llu epoch=%u gap_count=%u",
-                  mv_proof_gap_reason_name(reason), static_cast<unsigned long long>(frame_id),
-                  static_cast<unsigned long long>(last_good_frame_), scene_epoch_, gap_count_);
+    const int n = _snprintf(buf.data(), buf.size(),
+                            "event=gfx_mv_proof_gap reason=%s frame=%llu last_good_frame=%llu epoch=%u gap_count=%u",
+                            mv_proof_gap_reason_name(reason), static_cast<unsigned long long>(frame_id),
+                            static_cast<unsigned long long>(last_good_frame_), scene_epoch_, gap_count_);
     if (n > 0 && std::cmp_less(n, buf.size())) {
         emit_log({buf.data(), static_cast<std::size_t>(n)});
     }
@@ -1037,9 +1036,8 @@ void MvProofController::consume_completed_slot(std::size_t idx, bool suppress_em
         void* mapped = nullptr;
         const d3d12::Range read_rng{.begin = 0U, .end = static_cast<std::size_t>(kRbTotalBytes)};
         if (d3d12::hr_ok(d3d12::resource_map(s.rb_buf, &read_rng, &mapped)) && mapped != nullptr) {
-            const ReadbackAnalysis res =
-                analyze_mv_proof_readback(static_cast<const unsigned char*>(mapped),
-                                          static_cast<std::size_t>(kRbTotalBytes), s.pending_meta);
+            const ReadbackAnalysis res = analyze_mv_proof_readback(
+                static_cast<const unsigned char*>(mapped), static_cast<std::size_t>(kRbTotalBytes), s.pending_meta);
             const d3d12::Range zero_written{.begin = 0U, .end = 0U};
             d3d12::resource_unmap(s.rb_buf, &zero_written);
             if ((res.trigger == MvProofTrigger::kPan || res.trigger == MvProofTrigger::kRecoverPan) &&
@@ -1358,11 +1356,10 @@ bool MvProofController::ensure_core_init(const d3d12::ComObject* device, const d
         cmd_list_ == nullptr || d3d12::hr_failed(d3d12::cmd_close(cmd_list_))) {
         return false;
     }
-    const bool zeros_ok =
-        create_default_tex2d(device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR16G16Float, 0U),
-                             d3d12::kResourceStateCopyDest, t3_zero_) &&
-        create_default_tex2d(device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR8Uint, 0U),
-                             d3d12::kResourceStateCopyDest, t4_zero_);
+    const bool zeros_ok = create_default_tex2d(device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR16G16Float, 0U),
+                                               d3d12::kResourceStateCopyDest, t3_zero_) &&
+                          create_default_tex2d(device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR8Uint, 0U),
+                                               d3d12::kResourceStateCopyDest, t4_zero_);
     if (!zeros_ok || !run_zero_init_upload(device, queue)) {
         return false;
     }
@@ -1512,8 +1509,7 @@ void MvProofController::on_tonemap_hdr(const MvProofRtCopyArgs& args) {
     s.any_copy_recorded = true;
     copy_rt_with_barrier_guard(args.main_cmd,
                                {.dst = s.t0_depth, .src = args.depth_res, .cur_state = args.depth_state});
-    copy_rt_with_barrier_guard(args.main_cmd,
-                               {.dst = s.t2_post_hdr, .src = args.hdr_res, .cur_state = args.hdr_state});
+    copy_rt_with_barrier_guard(args.main_cmd, {.dst = s.t2_post_hdr, .src = args.hdr_res, .cur_state = args.hdr_state});
     proof_hdr_copies_ += 1ULL;
     frame_post_copied_ = true;
     frame_h07_done_ = true;

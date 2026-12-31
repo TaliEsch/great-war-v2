@@ -249,8 +249,7 @@ JumpEval evaluate_camera_jump(const JumpCheck& jc) {
     const double dot_raw = (static_cast<double>(jc.prev_fwd[0]) * static_cast<double>(jc.curr_fwd[0])) +
                            (static_cast<double>(jc.prev_fwd[1]) * static_cast<double>(jc.curr_fwd[1])) +
                            (static_cast<double>(jc.prev_fwd[2]) * static_cast<double>(jc.curr_fwd[2]));
-    const double norm_dot =
-        (fwd_valid && finite_f64(dot_raw)) ? (dot_raw / sqrt_pos_f64(prev_len2 * curr_len2)) : -1.0;
+    const double norm_dot = (fwd_valid && finite_f64(dot_raw)) ? (dot_raw / sqrt_pos_f64(prev_len2 * curr_len2)) : -1.0;
     out.fwd_dot = finite_f64(norm_dot) ? static_cast<float>(std::clamp(norm_dot, -1.0, 1.0)) : -1.0F;
     if (!finite_f64(dist_sq) || dist_sq > kJumpCutDistSqD) {
         out.reason = CameraResetReason::kPosJump;
