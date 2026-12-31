@@ -81,6 +81,9 @@ local function patch_loaded_module(name, mod, env, cfg)
     if name == 'V2.Mechanics.depthData' and type(cfg.mutate_depth) == 'function' then
         cfg.mutate_depth(mod)
     end
+    if name == 'V2.Mechanics.scars' and type(cfg.mutate_scars) == 'function' then
+        mod = cfg.mutate_scars(mod)
+    end
     if name == 'V2.Survey' and cfg.break_locate == 'error' then
         return {
             open = mod.open,
@@ -244,6 +247,7 @@ local function make_v2_engine(cfg, kv, state)
     return {
         Log = function(level, text)
             check(level == 'INFO', 'INFO level log')
+            check(type(text) == 'string' and #text <= 512, 'V2Engine.Log <= 512B ABI cap')
             state.logs[#state.logs + 1] = text
             return true
         end,
@@ -761,6 +765,11 @@ local function test_40_2_peek_consume_prebattle_roundtrip()
         'dips, impacts, cells, and write'
     )
     check(has_log(s.logs, 'Scars close 40:2 cells=1 impacts=3 '), 'Scars close matches cells and impacts')
+    check(count_logs(s.logs, 'HEAVY_RETURN prebegin') == 0, 'Hardecourt emits no prebegin')
+    check(count_logs(s.logs, 'HEAVY_RETURN retained') == 0, 'Hardecourt emits no retained')
+    check(count_logs(s.logs, 'HEAVY_RETURN plan') == 0, 'Hardecourt emits no plan')
+    check(count_logs(s.logs, 'HEAVY_RETURN close_cells') == 0, 'Hardecourt emits no close_cells')
+    check(not has_log(s.logs, 'impact_omitted='), 'Hardecourt close format unchanged')
 
     -- Strict two-generation deduplication verification (merged #1127).
     local scars_rt = s.env.require('V2.V2_Scars')
@@ -1153,8 +1162,276 @@ local function test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
     )
     check(on_seen.woods == 0, 'ground-only Pimprez gate never forwards Scars_Apply_Wood')
     check(on_seen.close == 0, 'Scars_End waits until close')
+    check(
+        has_log(
+            s_on.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace'
+                .. ' retained=2 wood_cells=0 plan=1/2/0 batch=committed active=1 committed=1'
+                .. ' sent=1/2/0 ticket=DF_2_42'
+        ),
+        'gated Pimprez logs batch=committed prebegin receipt'
+    )
     finish_battle_without_ticks(s_on, 'gated Pimprez preserves Survey/HG cache return')
     check(on_seen.close == 1, 'gated Pimprez fires Scars_End once on close')
+end
+
+local function encode_synthetic_38_1_bucket(ticket, cell_specs)
+    local h = build_tactical_harness({ omit_attach = true, profile = 'pimprez', ticket = ticket })
+    local r_env = h.rules_with_heavy(h.env.V2Engine)
+    local grid = assert(r_env.scars.new_grid(38, 1, 'wide', r_env.scarsData, { era = 1916, battles = 1 }))
+    for i = 1, #cell_specs do
+        local sp = cell_specs[i]
+        grid.cells[tostring(sp.c) .. ',' .. tostring(sp.r)] = {
+            shell = sp.shell,
+            wood = sp.wood or 0,
+            dead = 0,
+            fresh = 3,
+            bias = 0,
+            quiet = 0,
+            scrub = 0,
+        }
+    end
+    local pkt = assert(r_env.scars.encode_grid(grid, r_env.scarsData))
+    return ticket .. '\n' .. pkt
+end
+
+local function filter_plan_cells(list, wet_set)
+    local out = {}
+    for i = 1, #list do
+        local item = list[i]
+        if not wet_set[tostring(item.c) .. ',' .. tostring(item.r)] then
+            out[#out + 1] = item
+        end
+    end
+    return out
+end
+
+local function test_pimprez_transport_and_batch_states(seed_b1)
+    -- 1) Fallback allowlisted reason (wrong-ticket bucket -> ticket_mismatch, never conflated with fresh).
+    local kv_fb = make_kv_store(32)
+    kv_fb.data['df.sc.b1'] = seed_b1
+    local s_fb = build_tactical_harness({ profile = 'pimprez', kv = kv_fb, ticket = 'DF_2_43' })
+    s_fb.phase('PRE_BATTLE')
+    check(has_log(s_fb.logs, 'Scars fallback 38:1 ticket_mismatch'), 'preserves original fallback log')
+    check(
+        has_log(
+            s_fb.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=fallback reason=ticket_mismatch'
+                .. ' close=delta retained=0 wood_cells=0 plan=0/0/0 batch=declined active=0'
+                .. ' committed=0 sent=0/0/0 ticket=DF_2_43'
+        ),
+        'fallback logs allowlisted reason and transport=fallback'
+    )
+
+    -- 2) Arbitrary non-allowlisted fallback text maps strictly to reason=other while keeping raw log.
+    local h_raw = build_tactical_harness({ omit_attach = true, profile = 'pimprez', ticket = 'DF_2_46' })
+    local r_raw = h_raw.rules_with_heavy(h_raw.env.V2Engine)
+    local real_open = r_raw.scars_rt.open
+    local fake_rt = {}
+    for k, v in pairs(r_raw.scars_rt) do
+        fake_rt[k] = v
+    end
+    function fake_rt.open(env, host)
+        local opened, err = real_open(env, host)
+        env.log('Scars fallback 38:1 raw_untrusted_text_xyz')
+        return opened, err
+    end
+    r_raw.scars_rt = fake_rt
+    local f_raw = {
+        ordinary = true,
+        region = 38,
+        depth = 1,
+        instance = 'V2_NOYON_D0_PIMPREZ_1916',
+        frame = 'wide',
+        defender = 'Faction2_Strategic',
+    }
+    local function not_load()
+        return false
+    end
+    local ctrl_raw = h_raw.heavy.attach_pimprez(make_direct_attach_spec(h_raw, r_raw, f_raw, not_load))
+    ctrl_raw.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
+    check(has_log(h_raw.logs, 'Scars fallback 38:1 raw_untrusted_text_xyz'), 'preserves raw fallback output')
+    check(
+        has_log(h_raw.logs, 'HEAVY_RETURN prebegin region=38 depth=1 transport=fallback reason=other '),
+        'non-allowlisted fallback reason mapped to other'
+    )
+    check(not has_log(h_raw.logs, 'reason=raw_untrusted_text_xyz'), 'raw reason text never echoed')
+
+    -- 3) Distinct batch_status: empty_cleared (enabled on empty) and voided (patch refusal).
+    local s_emp = open_visual_hook_probe('pimprez', true, nil, 'DF_2_45')
+    check(
+        has_log(
+            s_emp.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=fresh close=delta retained=0'
+                .. ' wood_cells=0 plan=0/0/0 batch=empty_cleared active=1 committed=1'
+                .. ' sent=0/0/0 ticket=DF_2_45'
+        ),
+        'enabled empty opening logs batch=empty_cleared'
+    )
+    local void_hooks = make_visual_hook_spy(true)
+    void_hooks.Scars_Apply_Patch = function()
+        return false
+    end
+    local kv_v = make_kv_store(32)
+    kv_v.data['df.sc.b1'] = seed_b1
+    local s_v = build_tactical_harness({
+        profile = 'pimprez',
+        kv = kv_v,
+        ticket = 'DF_2_42',
+        visual_hooks = void_hooks,
+    })
+    s_v.phase('PRE_BATTLE')
+    check(has_log(s_v.logs, 'Scars opening batch voided: patch_1'), 'preserves voided log')
+    check(
+        has_log(
+            s_v.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace retained=2'
+                .. ' wood_cells=0 plan=1/2/0 batch=voided active=0 committed=0'
+                .. ' sent=0/0/0 ticket=DF_2_42'
+        ),
+        'voided opening logs batch=voided with active=0 committed=0'
+    )
+end
+
+local function test_pimprez_synthetic_dry_a_vs_wet_and_caps()
+    -- Synthetic dry Flag A (4,6) vs masked wet R03 (2,3)/(3,3) & Oise (4,12), plus 0 woods.
+    local wet_set = { ['2,3'] = true, ['3,3'] = true, ['4,12'] = true }
+    local kv_w = make_kv_store(32)
+    kv_w.data['df.sc.b1'] = encode_synthetic_38_1_bucket('DF_2_70', {
+        { c = 4, r = 6, shell = 2 },
+        { c = 2, r = 3, shell = 2 },
+        { c = 3, r = 3, shell = 2 },
+        { c = 4, r = 12, shell = 2 },
+    })
+    local s_w = build_tactical_harness({
+        profile = 'pimprez',
+        kv = kv_w,
+        ticket = 'DF_2_70',
+        mutate_scars = function(sc)
+            local wrapped = {}
+            for k, v in pairs(sc) do
+                wrapped[k] = v
+            end
+            function wrapped.plan_placements(grid, data, opts)
+                local p = sc.plan_placements(grid, data, opts)
+                return {
+                    patches = filter_plan_cells(p.patches, wet_set),
+                    craters = filter_plan_cells(p.craters, wet_set),
+                    woods = p.woods,
+                }
+            end
+            return wrapped
+        end,
+    })
+    s_w.phase('PRE_BATTLE')
+    check(
+        has_log(
+            s_w.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace retained=4'
+                .. ' wood_cells=0 plan=1/1/0 batch=declined active=0 committed=0'
+                .. ' sent=0/0/0 ticket=DF_2_70'
+        ),
+        'dry-A vs wet prebegin shows 4 retained, 0 wood_cells, 1/1/0 plan'
+    )
+    check(
+        has_log(
+            s_w.logs,
+            'HEAVY_RETURN retained total=4 shown=4 omitted=0 ticket=DF_2_70'
+                .. ' cells=2,3:2 3,3:2 4,6:2 4,12:2'
+        ),
+        'retained lists all 4 cells in deterministic order'
+    )
+    check(
+        has_log(s_w.logs, 'HEAVY_RETURN plan kind=patch total=1 shown=1 omitted=0 ticket=DF_2_70 items=4,6@'),
+        'only dry A (4,6) planned as patch'
+    )
+    check(
+        has_log(s_w.logs, 'HEAVY_RETURN plan kind=crater total=1 shown=1 omitted=0 ticket=DF_2_70 items=4,6@'),
+        'only dry A (4,6) planned as crater'
+    )
+    check(count_logs(s_w.logs, 'HEAVY_RETURN plan kind=wood') == 0, 'no wood plan emitted')
+
+    -- Cap overflow (16 spaced cells -> 16 patches & 16 craters, shown=12 omitted=4) + <= 512B ABI proof.
+    local many = {}
+    for r = 2, 8, 2 do
+        for c = 2, 11, 3 do
+            many[#many + 1] = { c = c, r = r, shell = 2 + (r % 3) }
+        end
+    end
+    local long_ticket = 'DF_4294967295_10000'
+    local kv_m = make_kv_store(32)
+    kv_m.data['df.sc.b1'] = encode_synthetic_38_1_bucket(long_ticket, many)
+    local s_m = build_tactical_harness({ profile = 'pimprez', kv = kv_m, ticket = long_ticket })
+    s_m.phase('PRE_BATTLE')
+    check(
+        has_log(
+            s_m.logs,
+            'HEAVY_RETURN retained total=16 shown=12 omitted=4 ticket=' .. long_ticket .. ' cells='
+        ),
+        'retained caps at 12 with explicit omitted=4'
+    )
+    check(
+        has_log(
+            s_m.logs,
+            'HEAVY_RETURN plan kind=patch total=16 shown=12 omitted=4 ticket=' .. long_ticket .. ' items='
+        ),
+        'patch plan caps at 12 with explicit omitted=4'
+    )
+    check(
+        has_log(
+            s_m.logs,
+            'HEAVY_RETURN plan kind=crater total=16 shown=12 omitted=4 ticket=' .. long_ticket .. ' items='
+        ),
+        'crater plan caps at 12 with explicit omitted=4'
+    )
+end
+
+local function test_pimprez_boundary_cells_and_impact_cap()
+    local kv = make_kv_store(32)
+    local s = build_tactical_harness({ profile = 'pimprez', kv = kv, ticket = 'DF_2_71' })
+    s.phase('PRE_BATTLE')
+    s.env.SetObjectiveText('obj')
+    s.drain_survey()
+    s.phase('BATTLE')
+    -- Shell 1 sits at -7260.001 (rounds to -7260.00 border col 3|4 -> pre-rounding cell=3,6).
+    -- Shell 2 sits outside wide x_origin=-13660 -> cell=out (distinct from 0,0).
+    -- Shell 3 sits inside cell 0,0; shells 4..66 exceed the 64-line impact log cap by 2.
+    local spells = {
+        { id = 5301, kind = HEAVY_TYPE, x = -7260.001, y = -4410 },
+        { id = 5302, kind = HEAVY_TYPE, x = -14000, y = -4410 },
+        { id = 5303, kind = HEAVY_TYPE, x = -13659.9, y = -15519.9 },
+    }
+    for i = 4, 66 do
+        spells[i] = { id = 5300 + i, kind = HEAVY_TYPE, x = -6260, y = -4410 }
+    end
+    s.spells = spells
+    s.fire_tick()
+    s.phase('POST_BATTLE')
+    check(s.cache_cb() == 'survey_ret', 'boundary/cap battle preserves Survey/HG return')
+    check(
+        has_log(s.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-7260.00 y=-4410.00 w=4 cell=3,6 ticket=DF_2_71'),
+        'pre-rounding boundary resolves cell=3,6 not 4,6'
+    )
+    check(
+        has_log(s.logs, 'HEAVY_RETURN impact n=2 tick=1 x=-14000.00 y=-4410.00 w=4 cell=out ticket=DF_2_71'),
+        'out-of-grid impact logs cell=out distinct from 0,0'
+    )
+    check(
+        has_log(s.logs, 'HEAVY_RETURN impact n=3 tick=1 x=-13659.90 y=-15519.90 w=4 cell=0,0 ticket=DF_2_71'),
+        'real (0,0) impact logs cell=0,0'
+    )
+    check(count_logs(s.logs, 'HEAVY_RETURN impact ') == 64, 'impact log cap stops at 64 lines')
+    check(
+        has_log(s.logs, 'impacts=66 cells=3 end_written=1 ticket=DF_2_71 impact_logged=64 impact_omitted=2'),
+        'close reports exact impact_logged and impact_omitted beyond cap'
+    )
+    check(
+        has_log(
+            s.logs,
+            'HEAVY_RETURN close_cells total=3 shown=3 omitted=0 ticket=DF_2_71 cells=4,6:3 0,0:1 3,6:1'
+        ),
+        'close_cells logs exact sorted closing cells with ticket'
+    )
 end
 
 local function test_pimprez_38_1_record_return_and_cross_approach_match()
@@ -1180,6 +1457,19 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         'Pimprez 38:1 open receipt with wide frame'
     )
     check(has_log(s.logs, 'Scars hooks absent or declined; running fail-open record-only'), 'visuals dormant')
+    check(
+        has_log(
+            s.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=fresh close=delta retained=0'
+                .. ' wood_cells=0 plan=0/0/0 batch=declined active=0 committed=0'
+                .. ' sent=0/0/0 ticket=DF_2_41'
+        ),
+        'Battle 1 Pimprez prebegin summary'
+    )
+    check(
+        has_log(s.logs, 'HEAVY_RETURN retained total=0 shown=0 omitted=0 ticket=DF_2_41 cells=none'),
+        'Battle 1 Pimprez empty retained list'
+    )
 
     s.phase('BATTLE')
     run_sample_ticks(s, {
@@ -1191,17 +1481,30 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
 
     local orig_set = watch_hg_before_scars_end(s, kv, 'df.hg.38.1')
     check(s.cache_cb() == 'survey_ret', 'Pimprez wrap_cache preserves Survey/HG return')
-    check(has_log(s.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-6260.00 y=-4410.00 w=4'), 'Pimprez hit 1')
-    check(has_log(s.logs, 'HEAVY_RETURN impact n=2 tick=1 x=-6100.00 y=-4380.00 w=4'), 'Pimprez hit 2')
-    check(has_log(s.logs, 'tick=3 x=7730.00 y=-6010.00 w=4'), 'Pimprez hit 3 distinct cell')
+    check(
+        has_log(s.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-6260.00 y=-4410.00 w=4 cell=4,6 ticket=DF_2_41'),
+        'Pimprez hit 1 with cell and ticket'
+    )
+    check(
+        has_log(s.logs, 'HEAVY_RETURN impact n=2 tick=1 x=-6100.00 y=-4380.00 w=4 cell=4,6 ticket=DF_2_41'),
+        'Pimprez hit 2 with cell and ticket'
+    )
+    check(
+        has_log(s.logs, 'HEAVY_RETURN impact n=3 tick=3 x=7730.00 y=-6010.00 w=4 cell=13,5 ticket=DF_2_41'),
+        'Pimprez hit 3 distinct cell with ticket'
+    )
     check(
         has_log(
             s.logs,
             'HEAVY_RETURN close region=38 depth=1 scans=3 recorded=3 failed=0 truncated=0'
                 .. ' airburst=1 filtered_ground=3 env_seen=3 ignored_seen=3 dips_seen=1 dips_collapsed=1'
-                .. ' impacts=3 cells=2 end_written=1 ticket=DF_2_41'
+                .. ' impacts=3 cells=2 end_written=1 ticket=DF_2_41 impact_logged=3 impact_omitted=0'
         ),
         'Pimprez close exact counts across 2 distinct wide cells'
+    )
+    check(
+        has_log(s.logs, 'HEAVY_RETURN close_cells total=2 shown=2 omitted=0 ticket=DF_2_41 cells=4,6:2 13,5:1'),
+        'Battle 1 close_cells logs exact sorted cells'
     )
     check(has_log(s.logs, 'Scars close 38:1 cells=2 impacts=3 mode=delta written=true'), 'Pimprez Scars close')
     local scars_book = verify_strategic_roundtrip(s, kv, orig_set, 'DF_2_41', 'DF_2_42', {
@@ -1244,6 +1547,28 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         has_log(s2.logs, 'Scars hooks absent or declined; running fail-open record-only'),
         'return stays dormant'
     )
+    check(
+        has_log(
+            s2.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=replace retained=2'
+                .. ' wood_cells=0 plan=1/2/0 batch=declined active=0 committed=0'
+                .. ' sent=0/0/0 ticket=DF_2_42'
+        ),
+        'Battle 2 cross-approach prebegin logs transport=matched'
+    )
+    check(
+        has_log(s2.logs, 'HEAVY_RETURN retained total=2 shown=2 omitted=0 ticket=DF_2_42 cells=4,6:2 13,5:1'),
+        'Battle 2 retained logs exact 2 cells'
+    )
+    check(
+        has_log(s2.logs, 'HEAVY_RETURN plan kind=patch total=1 shown=1 omitted=0 ticket=DF_2_42 items=4,6@'),
+        'Battle 2 plan logs eligible patch cell/coords'
+    )
+    check(
+        has_log(s2.logs, 'HEAVY_RETURN plan kind=crater total=2 shown=2 omitted=0 ticket=DF_2_42 items=4,6@')
+            and has_log(s2.logs, ' 13,5@'),
+        'Battle 2 plan logs eligible crater cells/coords'
+    )
     finish_battle_without_ticks(s2, 'return wrap_cache forwards return')
     check(
         has_log(s2.logs, 'Scars close 38:1 cells=2 impacts=0 mode=replace written=true'),
@@ -1251,11 +1576,24 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
     )
     check(
         has_log(s2.logs, 'HEAVY_RETURN close region=38 depth=1 scans=0 recorded=0 ')
-            and has_log(s2.logs, 'impacts=0 cells=2 end_written=1 ticket=DF_2_42'),
+            and has_log(
+                s2.logs,
+                'impacts=0 cells=2 end_written=1 ticket=DF_2_42 impact_logged=0 impact_omitted=0'
+            ),
         'return close keeps 2 cells with 0 new impacts'
+    )
+    check(
+        has_log(
+            s2.logs,
+            'HEAVY_RETURN close_cells total=2 shown=2 omitted=0 ticket=DF_2_42 cells=4,6:2 13,5:1'
+        ),
+        'Battle 2 close_cells logs exact sorted cells'
     )
     test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
     test_raw_link_scars_masking_and_incomplete_hooks(seed_b1)
+    test_pimprez_transport_and_batch_states(seed_b1)
+    test_pimprez_synthetic_dry_a_vs_wet_and_caps()
+    test_pimprez_boundary_cells_and_impact_cap()
 end
 
 local function test_pimprez_silent_noop_matrix()

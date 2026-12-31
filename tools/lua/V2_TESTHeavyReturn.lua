@@ -9,6 +9,7 @@
 ---@field instance string
 ---@field defender string?
 ---@field allow_visual_hooks boolean
+---@field observe_opening boolean
 
 ---@type table<string, V2HeavyTarget>
 local TARGETS = {
@@ -19,6 +20,7 @@ local TARGETS = {
         instance = 'V2_PERONNE_D1_HARDECOURT_1916',
         defender = nil,
         allow_visual_hooks = false,
+        observe_opening = false,
     },
     pimprez = {
         region = 38,
@@ -27,6 +29,7 @@ local TARGETS = {
         instance = 'V2_NOYON_D0_PIMPREZ_1916',
         defender = 'Faction2_Strategic',
         allow_visual_hooks = true,
+        observe_opening = true,
     },
 }
 local VISUAL_HOOK_NAMES = {
@@ -35,11 +38,29 @@ local VISUAL_HOOK_NAMES = {
     'Scars_Apply_Crater',
     'Scars_End',
 }
+local ALLOWED_FALLBACK_REASONS = {
+    bad_wire = true,
+    ticket_mismatch = true,
+    field_mismatch = true,
+    bad_packet = true,
+    bad_header = true,
+    bad_prefix = true,
+    bad_version = true,
+    bad_field = true,
+    bad_frame = true,
+    bad_meta = true,
+    bad_checksum = true,
+    bad_cells = true,
+    bad_counts = true,
+    too_large = true,
+}
 local HEAVY_SPELL = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local ENV_SPELL = 'ENVIRONMENTSPELLOBJECT'
 local FILTERED_NON_HEAVY = 'V2_HEAVY_RETURN_FILTERED'
 local MAX_TICK_LIMIT = 3600
 local MAX_IMPACT_LOGS = 64
+local MAX_OBSERVED_CELLS = 12
+local MAX_OBSERVED_PLAN = 12
 local MAX_TRACKED_SPELLS = 128
 local MAX_VM_ID = 4294967295
 local DEFAULT_MAX_ROUND = 10000
@@ -395,12 +416,24 @@ local function scanner_counts(st)
     }
 end
 
-local function count_snapshot_cells(opened)
+local function read_snapshot(opened)
     if type(opened) ~= 'table' or type(opened.snapshot) ~= 'function' then
-        return 0
+        return nil
     end
     local ok, snap = pcall(opened.snapshot)
-    local cells = (ok and type(snap) == 'table') and snap.cells or nil
+    return (ok and type(snap) == 'table') and snap or nil
+end
+
+local function read_plan(opened)
+    if type(opened) ~= 'table' or type(opened.plan) ~= 'function' then
+        return nil
+    end
+    local ok, plan = pcall(opened.plan)
+    return (ok and type(plan) == 'table') and plan or nil
+end
+
+local function count_snapshot_cells(snap)
+    local cells = type(snap) == 'table' and snap.cells or nil
     if type(cells) ~= 'table' then
         return 0
     end
@@ -409,6 +442,239 @@ local function count_snapshot_cells(opened)
         total = total + 1
     end
     return total
+end
+
+local function as_list(v)
+    return type(v) == 'table' and v or {}
+end
+
+local function flag_int(v)
+    return v == true and 1 or 0
+end
+
+local function compare_observed_cells(a, b)
+    if a.shell ~= b.shell then
+        return a.shell > b.shell
+    end
+    return a.r < b.r or (a.r == b.r and a.c < b.c)
+end
+
+local function collect_sorted_cells(snap)
+    local items = {}
+    local wood_cells = 0
+    local cells = type(snap) == 'table' and snap.cells or nil
+    if type(cells) ~= 'table' then
+        return items, 0
+    end
+    for k, cell in pairs(cells) do
+        if type(k) == 'string' and type(cell) == 'table' then
+            local cs, rs = k:match('^(%d+),(%d+)$')
+            local c, r = tonumber(cs), tonumber(rs)
+            if c ~= nil and r ~= nil then
+                local wood = tonumber(cell.wood) or 0
+                if wood > 0 then
+                    wood_cells = wood_cells + 1
+                end
+                items[#items + 1] = {
+                    c = c,
+                    r = r,
+                    shell = tonumber(cell.shell) or 0,
+                    wood = wood,
+                }
+            end
+        end
+    end
+    table.sort(items, compare_observed_cells)
+    return items, wood_cells
+end
+
+local function format_cell_token(item)
+    if item.wood > 0 then
+        return string.format('%d,%d:%d/w%d', item.c, item.r, item.shell, item.wood)
+    end
+    return string.format('%d,%d:%d', item.c, item.r, item.shell)
+end
+
+local function emit_cell_list(link, tag, items, ticket)
+    local total = #items
+    local shown = math.min(total, MAX_OBSERVED_CELLS)
+    local parts = {}
+    for i = 1, shown do
+        parts[i] = format_cell_token(items[i])
+    end
+    emit(
+        link,
+        string.format(
+            '%s total=%d shown=%d omitted=%d ticket=%s cells=%s',
+            tag,
+            total,
+            shown,
+            total - shown,
+            tostring(ticket or 'none'),
+            shown > 0 and table.concat(parts, ' ') or 'none'
+        )
+    )
+end
+
+local function emit_plan_kind(link, kind, list, ticket)
+    local entries = as_list(list)
+    local total = #entries
+    local shown = math.min(total, MAX_OBSERVED_PLAN)
+    local parts = {}
+    for i = 1, shown do
+        local item = entries[i]
+        parts[i] = string.format(
+            '%d,%d@%.0f,%.0f',
+            tonumber(item.c) or -1,
+            tonumber(item.r) or -1,
+            tonumber(item.x) or 0,
+            tonumber(item.y) or 0
+        )
+    end
+    emit(
+        link,
+        string.format(
+            'plan kind=%s total=%d shown=%d omitted=%d ticket=%s items=%s',
+            kind,
+            total,
+            shown,
+            total - shown,
+            tostring(ticket or 'none'),
+            shown > 0 and table.concat(parts, ' ') or 'none'
+        )
+    )
+end
+
+local function plan_lists(opened)
+    local plan = read_plan(opened) or {}
+    return as_list(plan.patches), as_list(plan.craters), as_list(plan.woods)
+end
+
+local function format_prebegin_line(target, drv_st, counts, transport, reason, ticket)
+    local reason_part = ''
+    if transport == 'fallback' and reason then
+        reason_part = ' reason=' .. reason
+    end
+    return string.format(
+        'prebegin region=%d depth=%d transport=%s%s close=%s retained=%d wood_cells=%d'
+            .. ' plan=%d/%d/%d batch=%s active=%d committed=%d sent=%d/%d/%d ticket=%s',
+        target.region,
+        target.depth,
+        tostring(transport),
+        reason_part,
+        tostring(drv_st.close_mode or 'unknown'),
+        counts.retained,
+        counts.wood_cells,
+        counts.patches,
+        counts.craters,
+        counts.woods,
+        tostring(drv_st.batch_status or 'unknown'),
+        flag_int(drv_st.hook_active),
+        flag_int(drv_st.batch_committed),
+        drv_st.patches_sent or 0,
+        drv_st.craters_sent or 0,
+        drv_st.woods_sent or 0,
+        tostring(ticket or 'none')
+    )
+end
+
+local function emit_prebegin_observations(link, target, opened, snap, transport, reason, ticket)
+    local items, wood_cells = collect_sorted_cells(snap)
+    local patches, craters, woods = plan_lists(opened)
+    local drv_st = (type(opened.stats) == 'function' and opened.stats()) or {}
+    local counts = {
+        retained = #items,
+        wood_cells = wood_cells,
+        patches = #patches,
+        craters = #craters,
+        woods = #woods,
+    }
+    emit(link, format_prebegin_line(target, drv_st, counts, transport, reason, ticket))
+    emit_cell_list(link, 'retained', items, ticket)
+    emit_plan_kind(link, 'patch', patches, ticket)
+    emit_plan_kind(link, 'crater', craters, ticket)
+    if #woods > 0 then
+        emit_plan_kind(link, 'wood', woods, ticket)
+    end
+end
+
+local function classify_scars_log(msg, prefix)
+    if type(msg) ~= 'string' then
+        return nil, nil
+    end
+    local match_tag = 'Scars match ' .. prefix .. ' '
+    if msg:sub(1, #match_tag) == match_tag then
+        return 'matched', nil
+    end
+    if msg == 'Scars fresh ' .. prefix then
+        return 'fresh', nil
+    end
+    local fb_tag = 'Scars fallback ' .. prefix .. ' '
+    if msg:sub(1, #fb_tag) == fb_tag then
+        local raw_reason = msg:sub(#fb_tag + 1)
+        return 'fallback', ALLOWED_FALLBACK_REASONS[raw_reason] and raw_reason or 'other'
+    end
+    return nil, nil
+end
+
+local function open_with_transport_tap(env, host, target)
+    if target.observe_opening ~= true or type(env.log) ~= 'function' then
+        local opened, err = env.scars_rt.open(env, host)
+        return opened, err, 'unknown', nil
+    end
+    local open_env = {}
+    for k, v in pairs(env) do
+        open_env[k] = v
+    end
+    local prefix = tostring(target.region) .. ':' .. tostring(target.depth)
+    local active = true
+    local transport, reason = 'unknown', nil
+    function open_env.log(msg)
+        if active then
+            local mode, why = classify_scars_log(msg, prefix)
+            if mode ~= nil then
+                transport, reason = mode, why
+            end
+        end
+        return env.log(msg)
+    end
+    local opened, err = env.scars_rt.open(open_env, host)
+    active = false
+    return opened, err, transport, reason
+end
+
+local function resolve_impact_cell(env, open_grid, x, y)
+    if
+        type(open_grid) == 'table'
+        and type(env.scars) == 'table'
+        and type(env.scars.world_to_cell) == 'function'
+    then
+        local ok, c, r = pcall(env.scars.world_to_cell, open_grid, x, y, env.scarsData)
+        if ok and c ~= nil and r ~= nil then
+            return string.format('%d,%d', c, r)
+        end
+    end
+    return 'out'
+end
+
+local function format_impact_line(target, obs, x, y, weight, env, open_grid, ticket)
+    local base = string.format(
+        'impact n=%d tick=%d x=%.2f y=%.2f w=%.4g',
+        obs.impact_logs,
+        obs.ticks,
+        x,
+        y,
+        weight
+    )
+    if target.observe_opening ~= true then
+        return base
+    end
+    return string.format(
+        '%s cell=%s ticket=%s',
+        base,
+        resolve_impact_cell(env, open_grid, x, y),
+        tostring(ticket or 'none')
+    )
 end
 
 local function driver_impacts(drv_st)
@@ -421,7 +687,7 @@ end
 local function format_close_line(target, obs, st, drv_st, cells, ticket, wrote)
     local sc = scanner_counts(st)
     local impacts = driver_impacts(drv_st)
-    return string.format(
+    local line = string.format(
         'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
             .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
             .. ' dips_seen=%d dips_collapsed=%d impacts=%d cells=%d end_written=%d ticket=%s',
@@ -442,16 +708,22 @@ local function format_close_line(target, obs, st, drv_st, cells, ticket, wrote)
         wrote == true and 1 or 0,
         tostring(ticket or 'none')
     )
+    if target.observe_opening == true then
+        local omitted = math.max(0, impacts - obs.impact_logs)
+        line = string.format('%s impact_logged=%d impact_omitted=%d', line, obs.impact_logs, omitted)
+    end
+    return line
 end
 
 local function wrap_open(target, obs, get_ctrl)
     return function(env, host)
-        local opened, err = env.scars_rt.open(env, host)
+        local opened, err, transport, reason = open_with_transport_tap(env, host, target)
         if not opened then
             return nil, err
         end
         obs.link = host.link
         obs.ticket = host.ticket
+        local open_snap = target.observe_opening == true and read_snapshot(opened) or nil
         emit(
             host.link,
             string.format(
@@ -464,20 +736,15 @@ local function wrap_open(target, obs, get_ctrl)
                 tostring(host.ticket)
             )
         )
+        if target.observe_opening == true then
+            emit_prebegin_observations(host.link, target, opened, open_snap, transport, reason, host.ticket)
+        end
         local real_impact = opened.on_impact
         function opened.on_impact(x, y, weight, in_wood)
             local ok = real_impact(x, y, weight, in_wood)
             if ok == true and obs.impact_logs < MAX_IMPACT_LOGS then
                 obs.impact_logs = obs.impact_logs + 1
-                local line = string.format(
-                    'impact n=%d tick=%d x=%.2f y=%.2f w=%.4g',
-                    obs.impact_logs,
-                    obs.ticks,
-                    x,
-                    y,
-                    weight
-                )
-                emit(host.link, line)
+                emit(host.link, format_impact_line(target, obs, x, y, weight, env, open_snap, host.ticket))
             end
             return ok
         end
@@ -489,8 +756,13 @@ local function wrap_open(target, obs, get_ctrl)
                 obs.close_logged = true
                 local ctrl = get_ctrl()
                 local st = ctrl and ctrl.stats() or nil
-                local cells = count_snapshot_cells(opened)
+                local close_snap = read_snapshot(opened)
+                local cells = count_snapshot_cells(close_snap)
                 emit(host.link, format_close_line(target, obs, st, opened.stats(), cells, host.ticket, wrote))
+                if target.observe_opening == true then
+                    local close_items = collect_sorted_cells(close_snap)
+                    emit_cell_list(host.link, 'close_cells', close_items, host.ticket)
+                end
             end
             return wrote
         end
