@@ -1294,6 +1294,51 @@ local function test_pimprez_transport_and_batch_states(seed_b1)
         ),
         'voided opening logs batch=voided with active=0 committed=0'
     )
+
+    -- 4) Dated :clock bucket matches pre-Begin (retained=2, plan=1/1/0) with close=delta
+    -- and reports battle-only delta cells in close_cells (excluding prior retained cells).
+    local kv_clk = make_kv_store(32)
+    local nl = assert(seed_b1:find('\n', 1, true), 'seed_b1 header newline')
+    kv_clk.data['df.sc.b1'] = 'DF_2_47:clock' .. seed_b1:sub(nl)
+    local s_clk = build_tactical_harness({ profile = 'pimprez', kv = kv_clk, ticket = 'DF_2_47' })
+    s_clk.phase('PRE_BATTLE')
+    s_clk.env.SetObjectiveText('obj')
+    s_clk.drain_survey()
+    check(has_log(s_clk.logs, 'Scars match 38:1 cells=2 battles=1'), 'dated :clock matches prior 38:1 grid')
+    check(
+        has_log(
+            s_clk.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=matched close=delta retained=2'
+                .. ' wood_cells=0 plan=1/1/0 batch=declined active=0 committed=0'
+                .. ' sent=0/0/0 ticket=DF_2_47'
+        ),
+        'dated :clock prebegin logs transport=matched close=delta with prior retained=2'
+    )
+    check(
+        has_log(s_clk.logs, 'HEAVY_RETURN retained total=2 shown=2 omitted=0 ticket=DF_2_47 cells=4,6:2 13,5:1'),
+        'dated :clock retained logs prior cells pre-Begin'
+    )
+    s_clk.phase('BATTLE')
+    s_clk.spells = { { id = 5410, kind = HEAVY_TYPE, x = -13659.9, y = -15519.9 } }
+    s_clk.fire_tick()
+    s_clk.phase('POST_BATTLE')
+    check(s_clk.cache_cb() == 'survey_ret', 'dated :clock wrap_cache forwards return')
+    check(
+        has_log(s_clk.logs, 'Scars close 38:1 cells=1 impacts=1 mode=delta written=true'),
+        'dated :clock closes in delta mode with battle-only cell count'
+    )
+    check(
+        has_log(s_clk.logs, 'HEAVY_RETURN close region=38 depth=1 scans=1 recorded=1 ')
+            and has_log(
+                s_clk.logs,
+                'impacts=1 cells=1 end_written=1 ticket=DF_2_47 impact_logged=1 impact_omitted=0'
+            ),
+        'dated :clock close logs battle-only impacts=1 cells=1'
+    )
+    check(
+        has_log(s_clk.logs, 'HEAVY_RETURN close_cells total=1 shown=1 omitted=0 ticket=DF_2_47 cells=0,0:1'),
+        'dated :clock close_cells logs battle-only delta cell (0,0) without prior retained cells'
+    )
 end
 
 local function test_pimprez_dry_a_vs_wet_and_caps()
