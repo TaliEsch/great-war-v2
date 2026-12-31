@@ -2665,7 +2665,7 @@ local function fight_strip(env, field, saved, ticket, points, missed)
         check(battle.on_impact(p[1], p[2], 4, p[3] ~= false), 'ground burst on shared field')
     end
     check(battle.on_close(), 'shared field sent')
-    local packet = assert(box.store['df.sc.end'])
+    local packet = assert(box.store['df.sc.end'], 'missing shared strip closing packet')
     local function resume(prior)
         local state = prior and { scars = util.copy(prior) } or nil
         return scars_rt.standing_resume(env, box.api, state, ticket, 'DF_AFTER', field, 'return')
@@ -2740,7 +2740,8 @@ local function test_strip_placement_and_clearing()
     local left = scars.plan_placements(near, scarsData)
     local right = scars.plan_placements(far, scarsData)
     for _, k in ipairs({ 'patches', 'craters', 'woods' }) do
-        local a, b = assert(left[k][1]), assert(right[k][1])
+        local a = assert(left[k][1], 'missing near ' .. k)
+        local b = assert(right[k][1], 'missing far ' .. k)
         check(a.x == b.x and a.y == b.y + 19200 and a.angle == b.angle, 'same mark on both banks')
     end
     local more = fight_strip(env, field(1), saved, 'DF_TWO', { { 0, 0 } })

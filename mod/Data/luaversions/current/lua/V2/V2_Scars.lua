@@ -412,7 +412,10 @@ local function share_strip(env, book, field, src, level, delta)
         if not next(next_grid.cells) then
             return
         end
-        assert(old.frame == next_grid.frame and old.world_row_offset == next_grid.world_row_offset)
+        assert(
+            old.frame == next_grid.frame and old.world_row_offset == next_grid.world_row_offset,
+            'shared scar strip changed frame'
+        )
         next_grid = merge_delta_grid(env, old, next_grid)
         next_grid.battles = old.battles
         next_grid.front_passed = true
@@ -701,6 +704,13 @@ end
 
 ---Optional strategic handler. Require explicit negative return checks, including
 ---the interval before a deferred AI return. Never clear any closing key here.
+---@param env table
+---@param link table
+---@param state table
+---@param pending boolean?
+---@param returning boolean?
+---@return boolean
+---@return integer?
 function runtime.standing_quiet(env, link, state, pending, returning)
     if type(env) ~= 'table' or not env.scars or not env.scarsData or not env.scar_date then
         return false
