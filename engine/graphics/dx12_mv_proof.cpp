@@ -213,9 +213,9 @@ float sorted_percentile(const float* data, std::size_t count, std::size_t num, s
 }
 
 struct GlobalAccum {
-    std::span<float> depths{};
+    std::span<float> depths;
     std::size_t depth_n = 0U;
-    std::span<float> mv_mags{};
+    std::span<float> mv_mags;
     std::size_t mv_n = 0U;
     std::uint32_t depth_nan = 0U;
     std::uint32_t mv_nan = 0U;
@@ -226,9 +226,9 @@ struct GlobalAccum {
 };
 
 struct BandAccum {
-    std::span<float> valid_depths{};
-    std::span<float> post_luma{};
-    std::span<std::uint8_t> luma_valid{};
+    std::span<float> valid_depths;
+    std::span<float> post_luma;
+    std::span<std::uint8_t> luma_valid;
     double cpu_x_sum = 0.0;
     double cpu_y_sum = 0.0;
     double gpu_x_sum = 0.0;
@@ -271,7 +271,7 @@ void sample_pixel_hdr_diff(const unsigned char* pre_ptr, PostHdrSample sample, G
 }
 
 void sample_pixel_scalars(const unsigned char* band_base, const ReadbackSampleMeta& meta, PixelCoord c, GlobalAccum& ga,
-                          BandAccum& ba) {
+                          const BandAccum& ba) {
     const auto off4 = (static_cast<std::size_t>(c.ly) * kRbPitch4B) + (static_cast<std::size_t>(c.lx) * 4U);
     const auto off1 = (static_cast<std::size_t>(c.ly) * kRbPitch1B) + c.lx;
     const auto off8 = (static_cast<std::size_t>(c.ly) * kRbPitch8B) + (static_cast<std::size_t>(c.lx) * 8U);
