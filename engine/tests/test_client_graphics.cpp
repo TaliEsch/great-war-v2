@@ -1074,22 +1074,28 @@ Drop2SwapCapture capture_drop2_swaps() {
 }
 
 bool check_contact_clock() {
+    using tgwv2::gfx::ContactMode;
     tgwv2::gfx::TrialCycleClock clk{};
     const auto tick = [&clk](std::uint64_t ms) {
-        return clk.step({.now_ms = ms, .cycle_ms = 60000U, .contact_trial = true});
+        return clk.step({.now_ms = ms, .cycle_ms = 30000U, .contact_trial = true});
     };
     const auto first = tick(1ULL);
-    const auto before = tick(60000ULL);
-    const auto on = tick(60001ULL);
+    const auto before = tick(30000ULL);
+    const auto a = tick(30001ULL);
     const auto reverted = tick(2ULL);
-    const auto last_on = tick(120000ULL);
-    const auto off = tick(120001ULL);
-    const auto gap = tick(300001ULL);
-    const std::array steps{first, before, on, reverted, last_on, off, gap};
+    const auto last_a = tick(60000ULL);
+    const auto off = tick(60001ULL);
+    const auto before_b = tick(90000ULL);
+    const auto b = tick(90001ULL);
+    const auto wrap = tick(120001ULL);
+    const auto gap = tick(210001ULL);
+    const std::array steps{first, before, a, reverted, last_a, off, before_b, b, wrap, gap};
     return std::ranges::all_of(steps, [](const auto& s) { return s.active && s.want_look == LookMode::kNeutralC; }) &&
-           !first.contact_enabled && !before.contact_enabled && on.contact_enabled && on.transitioned &&
-           reverted.clock_reverted && reverted.contact_enabled && last_on.contact_enabled && !off.contact_enabled &&
-           off.transitioned && gap.stalled && gap.phase == 5ULL && gap.contact_enabled;
+           first.contact == ContactMode::kOff && before.contact == ContactMode::kOff && a.contact == ContactMode::kA &&
+           a.transitioned && reverted.clock_reverted && reverted.contact == ContactMode::kA &&
+           last_a.contact == ContactMode::kA && off.contact == ContactMode::kOff && off.transitioned &&
+           before_b.contact == ContactMode::kOff && b.contact == ContactMode::kB && b.transitioned &&
+           wrap.contact == ContactMode::kOff && gap.stalled && gap.phase == 7ULL && gap.contact == ContactMode::kB;
 }
 
 bool check_drop2_digests_and_arm(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
@@ -1114,9 +1120,9 @@ bool arm_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const Cl
     env.bridge.master_enabled.store(0U);
     HookErr err = HookErr::kBounds;
     const bool no_cycle_rejected = arm_fn(&host, &err) == 0UL;
-    env.spec_trial_cycle_ms = "30000";
-    const bool wrong_period_rejected = arm_fn(&host, &err) == 0UL;
     env.spec_trial_cycle_ms = "60000";
+    const bool wrong_period_rejected = arm_fn(&host, &err) == 0UL;
+    env.spec_trial_cycle_ms = "30000";
     env.spec_log_only = "1";
     const bool log_only_rejected = arm_fn(&host, &err) == 0UL;
     env.spec_log_only = "0";
@@ -1130,56 +1136,89 @@ bool arm_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const Cl
            check_drop2_digests_and_arm(arm_fn, host);
 }
 
-bool check_contact_phase(unsigned int phase, const void*& baseline) {
+struct ContactSample {
+    const char* frame;
+    const char* phase;
+    const char* receipt;
+};
+
+bool check_contact_sample(const ContactSample& sample) {
+    const auto& logs = fake_env().logs;
+    const auto start = logs.find("event=gfx_perf ");
+    if (start == std::string::npos) {
+        return false;
+    }
+    const auto end = logs.find_first_of("\r\n", start);
+    const std::string_view row(logs.data() + start, (end == std::string::npos ? logs.size() : end) - start);
+    const std::array<const char*, 4> expected{
+        "event=gfx_perf state=1 look=c ",
+        sample.frame,
+        sample.phase,
+        " ssao_swaps=1 shadow_swaps=0 ",
+    };
+    return row.ends_with(sample.receipt) && logs_contain_all(row, expected);
+}
+
+const void* capture_contact_phase(bool advance) {
     auto& env = fake_env();
     env.logs.clear();
-    // Exercise the exact DLL clock. Spread the next 120 frames over a minute,
-    // rather than sleeping for one whole cycle (which is a stalled frame).
+    // Drive the real DLL clock. One 30 s sleep would itself be a stalled frame.
+    // 120 x 255 ms leaves a margin over each boundary even with tick rounding.
     for (unsigned int i = 0U; i < 120U; ++i) {
-        if (phase != 0U) {
-            Sleep(505UL);
+        if (advance) {
+            Sleep(255UL);
         }
         run_one_frame_opts({.do_postfx = true, .do_drop2 = true});
     }
     const Drop2SwapCapture cap = capture_drop2_swaps();
-    if (phase == 0U) {
-        baseline = cap.ssao_ptr;
-    }
-    const bool on = phase == 1U;
-    const bool ao_ok = cap.ssao_restored && cap.ssao_dirty && cap.ssao_ptr != nullptr &&
-                       cap.ssao_ptr != env.stock_ssao_dxbc.data() && (cap.ssao_ptr != baseline) == on;
+    const bool ao_ok = cap.ssao_restored && cap.ssao_dirty && cap.ssao_ptr != env.stock_ssao_dxbc.data();
     const bool stock_mask = cap.shadow_restored && !cap.shadow_dirty && cap.shadow_ptr == env.stock_shadow_dxbc.data();
-    const auto start = env.logs.find("event=gfx_perf ");
-    if (start == std::string::npos) {
-        return false;
-    }
-    const auto end = env.logs.find_first_of("\r\n", start);
-    const std::string_view row(env.logs.data() + start, (end == std::string::npos ? env.logs.size() : end) - start);
-    constexpr std::array<const char*, 3> kReceipts = {
-        "event=gfx_perf state=1 look=c frame=120 ",
-        "event=gfx_perf state=1 look=c frame=240 ",
-        "event=gfx_perf state=1 look=c frame=360 ",
-    };
-    constexpr std::array<const char*, 3> kSteps = {" phase=0 stalled=0 ", " phase=1 stalled=0 ", " phase=2 stalled=0 "};
-    const std::array<const char*, 3> expected{kReceipts[phase], kSteps[phase], " ssao_swaps=1 shadow_swaps=0 "};
-    const bool count_ok = row.ends_with(on ? " contact_swaps=1" : " contact_swaps=0");
-    return ao_ok && stock_mask && count_ok && logs_contain_all(row, expected);
+    return ao_ok && stock_mask ? cap.ssao_ptr : nullptr;
 }
 
 bool check_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
     constexpr std::array<const char*, 2> kContactLogs = {
-        "shaders=7",
-        "event=gfx_contact_trial build=contact_v1 cycle_ms=60000",
+        "shaders=8",
+        "event=gfx_contact_trial build=contact_v2 cycle_ms=30000",
     };
     if (!arm_contact_trial(arm_fn, host) || !logs_contain_all(fake_env().logs, kContactLogs)) {
         return false;
     }
-    const void* baseline = nullptr;
-    for (unsigned int phase = 0U; phase < 3U; ++phase) {
-        if (!check_contact_phase(phase, baseline)) {
-            static_cast<void>(std::fprintf(stderr, "FAIL: contact phase %u\n%s", phase, fake_env().logs.c_str()));
+    constexpr const char* kOff = " contact_swaps=0 contact_phase=off contact_mode=off";
+    constexpr std::array<ContactSample, 5> kSamples = {
+        ContactSample{.frame = " frame=120 ", .phase = " phase=0 stalled=0 ", .receipt = kOff},
+        ContactSample{
+            .frame = " frame=240 ",
+            .phase = " phase=1 stalled=0 ",
+            .receipt = " contact_swaps=1 contact_phase=a contact_mode=a",
+        },
+        ContactSample{.frame = " frame=360 ", .phase = " phase=2 stalled=0 ", .receipt = kOff},
+        ContactSample{
+            .frame = " frame=480 ",
+            .phase = " phase=3 stalled=0 ",
+            .receipt = " contact_swaps=1 contact_phase=b contact_mode=b",
+        },
+        ContactSample{.frame = " frame=600 ", .phase = " phase=4 stalled=0 ", .receipt = kOff},
+    };
+    std::array<const void*, kSamples.size()> shaders{};
+    for (std::size_t phase = 0U; phase < kSamples.size(); ++phase) {
+        shaders[phase] = capture_contact_phase(phase != 0U);
+        if (shaders[phase] == nullptr || !check_contact_sample(kSamples[phase])) {
+            static_cast<void>(std::fprintf(stderr, "FAIL: contact phase %zu\n%s", phase, fake_env().logs.c_str()));
             return false;
         }
+    }
+    if (shaders[0] != shaders[2] || shaders[0] != shaders[4] || shaders[1] == shaders[0] || shaders[3] == shaders[0] ||
+        shaders[3] == shaders[1]) {
+        return false;
+    }
+    auto& logs = fake_env().logs;
+    logs.clear();
+    for (unsigned int i = 0U; i < 120U; ++i) {
+        run_one_frame(true);
+    }
+    if (logs.find(" contact_swaps=0 contact_phase=off contact_mode=na") == std::string::npos) {
+        return false;
     }
     return check_off_restore_and_fault() && check_contact_clock();
 }

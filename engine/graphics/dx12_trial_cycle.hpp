@@ -35,6 +35,35 @@ constexpr LookMode look_mode_from_phase(std::uint64_t phase) {
     }
 }
 
+enum class ContactMode : std::uint8_t { kOff, kA, kB, kMissing, kMismatch };
+
+constexpr ContactMode contact_from_phase(std::uint64_t phase) {
+    switch (phase % 4ULL) {
+    case 1ULL:
+        return ContactMode::kA;
+    case 3ULL:
+        return ContactMode::kB;
+    default:
+        return ContactMode::kOff;
+    }
+}
+
+constexpr const char* contact_name(ContactMode mode) {
+    switch (mode) {
+    case ContactMode::kOff:
+        return "off";
+    case ContactMode::kA:
+        return "a";
+    case ContactMode::kB:
+        return "b";
+    case ContactMode::kMismatch:
+        return "mismatch";
+    case ContactMode::kMissing:
+    default:
+        return "na";
+    }
+}
+
 struct TrialTick {
     std::uint64_t now_ms = 0ULL;
     std::uint32_t cycle_ms = 0U;
@@ -44,7 +73,7 @@ struct TrialTick {
 struct TrialCycleStep {
     bool active = false;
     LookMode want_look = LookMode::kOff;
-    bool contact_enabled = false;
+    ContactMode contact = ContactMode::kOff;
     bool transitioned = false;
     bool stalled = false;
     bool clock_reverted = false;
@@ -96,7 +125,7 @@ class TrialCycleClock {
   private:
     static void select_variant(TrialCycleStep& out, bool contact_trial) {
         out.want_look = contact_trial ? LookMode::kNeutralC : look_mode_from_phase(out.phase);
-        out.contact_enabled = contact_trial && (out.phase % 2ULL) != 0ULL;
+        out.contact = contact_trial ? contact_from_phase(out.phase) : ContactMode::kOff;
     }
 
     bool started_ = false;

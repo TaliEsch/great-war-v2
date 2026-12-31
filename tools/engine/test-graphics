@@ -12,7 +12,7 @@ fail() { echo "test-graphics: $1" >&2; exit 1; }
 [[ $# == 1 || ( $# == 2 && $2 == --contact-trial ) ]] || fail 'usage: tools/engine/test-graphics <private-dir> [--contact-trial]'
 trial=()
 if [[ $# == 2 ]]; then
-    trial=(--contact-trial --trial-cycle-ms=60000)
+    trial=(--contact-trial --trial-cycle-ms=30000)
 fi
 parent=$1
 root=$(git rev-parse --show-toplevel)
