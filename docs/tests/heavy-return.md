@@ -2,7 +2,7 @@
 
 Can a British battery leave an accurate record of shelling when a campaign battle ends? The [River & Fields sample](impact-sample.md) identified Heavy ground bursts, not a campaign return. This probe follows one real salvo across that boundary. It does **not** draw craters.
 
-`tools.finish --TEST heavy-return` is a private offline seal, not an order to install or play. The sole manager entry is `V2_TEST heavy-return`. Use the guarded test process and a new campaign only. Never use a player save or an old Hardécourt fixture. The player build, client switches and field registrations stay unchanged.
+`tools.finish --TEST heavy-return` is a private offline seal, not an order to install or play. The sole manager entry is `V2_TEST heavy-return`. Record in a fresh guarded campaign. For a restart use only its registered manual save with the same build. Never use a player save or an old Hardécourt fixture. The player build, client switches and field registrations stay unchanged.
 
 ## Record the decision and the shot
 
@@ -34,8 +34,12 @@ The closing ticket was `DF_2_1`. On tactical return the bridge stayed live. The 
 
 The player made one new manual save, **Allies, May 1916, 3:10:42 AM**, not the 3:03:01 autosave. The runner registered `P275-HEAVY` and restored the game after a normal exit. The older loader diagnostic still rejected the client log format and nine hooks instead of six. Gemini read the original logs and pictures separately. The scanner’s `failed=0` is a zero count, not an error.
 
-### What a restart can show
+## Five against twelve · P276a, 31 December
 
-Use only that registered manual save and its original test build for the comparison. Check that the bridge clears on manual load. A fresh successful write to `df.sc.b1` shows a nonempty book. It does not identify the field or cells. Compare the actual cost and readiness of the same corps with the first attack. Holding is a valid decision.
+**The player could pay for another attack but chose not to.** After a full restart, the May map matched the one before saving. The five British corps were still on cooldown. Péronne had three German corps. The player waited one month. Two defeats at Châtillon-sur-Marne and a spy report left Allied National Will at 554 against 582.
 
-Only if another attack makes sense, compare A’s owner, works and `Scars match 40:2 cells=3 battles=1` on entry before any new fire. Note any intervening battle. The counts cannot prove identical cell contents, and this kit does not draw the saved damage. The newer shared-strip rule was not in this build.
+In June all five British corps were ready. They could still bring 100 infantry, five field guns and five Heavies. The order still offered 900 Supply plus 400 from reserves and quoted 100 to attack. But Péronne now had **twelve** German corps. The forecast read **Great Loss**. The player cancelled the order and quit without saving. The registered save was unchanged.
+
+Gemini confirmed that the saved campaign published a nonempty scar record after the restart. The selected manual row was the 3:10:42 AM save, with override off. The engine reported `df_load_save kind=manual_load kv_cleared=1`. The brief expected `DF campaign manual_load` from Lua, but this build says `DF campaign load DF_2_3`. That line alone cannot distinguish a manual load from an autosave. The engine and selected row do. After the clear, fresh writes included `df.hg.40.2` and `df.sc.b1` under the new ticket. The older loader diagnostic still rejected the client format and hook count.
+
+**No second deployment.** The campaign write does not identify the cells. On a genuine return to Hardécourt, check who holds A, which works remain and whether `Scars match 40:2 cells=3 battles=1` appears before new fire. Account for intervening battles. Even matching counts cannot establish identical contents or visible marks. This build draws nothing and predates the shared-strip rule.

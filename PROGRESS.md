@@ -8,7 +8,9 @@
 
 ## Active slots
 
-**New work first.** On Copy 1, reopen the May campaign. Can the British afford to attack again after losing A? On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check what survived the restart. A return to Hardécourt is useful only if the player would commit the corps. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Prepare the attack from Soissons to Laon once Lierval is ready. For a visible return, look for a contested crossing at Pimprez where a player can compare churned ground with untouched meadow. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check older work only if a tester would otherwise be idle and it will not delay new work. Battlefield names and recovery dates are separate changes.
+
+**[Five against twelve · P276a](docs/tests/heavy-return.md#five-against-twelve--p276a-31-december).** Gemini confirmed a nonempty scar record and the Hardécourt ownership record after a full restart and manual load. The five British corps could pay to attack again in June. Faced with twelve German corps and a forecast of Great Loss, the player held. No second deployment, cell comparison or visible return.
 
 **[The road fork · P275a](docs/tests/heavy-return.md#the-road-fork--p275a-31-december).** Thirty-three impacts from one British Heavy barrage left three damaged areas in the campaign record. The British lost A but kept HQ. Gemini verified the settlement and one new manual save, not a reload or visible scars. The shared ground between fields has separate offline checks.
 
