@@ -111,7 +111,14 @@ def paired(root, proc=Path("/proc")):
     require((proc / str(anchor) / "ns/net").stat().st_ino == ino != (proc / "self/ns/net").stat().st_ino)
     gs = int(pair[2])
     head, _, sid, born = process(gs, proc)
-    require(head == f"{gs} (gamescope".encode() and sid > 1 and born <= start)
+    # The compositor renames its main thread after startup (P265h).
+    require(head in (f"{gs} (gamescope".encode(), f"{gs} (gamescope-wl".encode()))
+    require(sid > 1 and born <= start)
+    scope = proc / str(gs)
+    require(os.readlink(scope / "exe") == "/usr/games/gamescope")
+    with (scope / "cmdline").open("rb") as command:
+        first = b"/usr/games/gamescope\0"
+        require(command.read(len(first)) == first)
     current = anchor
     for _ in range(16):
         _, parent, group, tick = process(current, proc)
@@ -303,7 +310,7 @@ if __name__ == "__main__":
     try:
         main(ROOT, sys.argv[1:])
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        known = {"operator STOP": "STOP", "operator progress expired": "expired"}
+        known = {"operator STOP": "STOP"}
         reason = known.get(str(error), type(error).__name__)
         print(f"stop reason=operator need=active got={reason}", flush=True)
         sys.exit(75)

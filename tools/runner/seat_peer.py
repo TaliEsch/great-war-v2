@@ -1,4 +1,4 @@
-"""Positive peer attribution in either launch order. No arguments, environments or user files."""
+"""Positive peer attribution in either launch order. Read only the launcher name, never its arguments or environment."""
 
 import os
 import runpy
@@ -40,6 +40,17 @@ def witness(job):
     C["finished"](job)
 
 
+def scope_tick(proc, scope, start):
+    folder = proc / str(scope)
+    head, _, _, tick = S["process"](scope, proc)
+    require(head in (f"{scope} (gamescope".encode(), f"{scope} (gamescope-wl".encode()) and tick >= start)
+    require(os.readlink(folder / "exe") == "/usr/games/gamescope")
+    # gw-second invokes the bare program name; the first seat uses the absolute path.
+    with (folder / "cmdline").open("rb", buffering=0) as command:
+        require(command.read(10) == b"gamescope\0")
+    return tick
+
+
 def second(root, run, launchers, scopes, proc=Path("/proc")):
     (scope,) = scopes
     require(launchers and scope not in launchers)
@@ -50,8 +61,7 @@ def second(root, run, launchers, scopes, proc=Path("/proc")):
     leader = walk(proc, main, main, group)
     for pid in (*launchers, scope):
         require(walk(proc, pid, main, group) == leader)
-    head, _, _, tick = S["process"](scope, proc)
-    require(head == f"{scope} (gamescope".encode() and tick >= leader[1])
+    tick = scope_tick(proc, scope, leader[1])
     P["permit"](root, "2", run, watcher)
     record, since = S["bound"](root, run)
     # A second game can start before the first screenshot. Use the same
