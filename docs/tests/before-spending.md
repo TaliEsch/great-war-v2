@@ -169,3 +169,23 @@ Spies cost five Allied will and the Arab Revolt restored five in June. The July 
 **Would the player still choose Verdun?** The June advantage in ready troops and local Supply decided the choice then. The player still favoured Verdun after seeing that neither enemy garrison had grown. That judgement used the June approach panels. Neither friendly approach was selected again in July, so the June counts cannot be carried forward. The player quit without saving and closed the game normally (89–97). The runner confirmed restoration.
 
 Gemini confirmed both July recoveries against the May and June panels. The four automatic battles all resolved at Châtillon-sur-Marne, a two-star district. None tested the next battlefield at Stenay or Metz. The May checkpoint was unchanged. The old log checker still rejected the client log format and hook count.
+
+## Which part of the Marne gets help first? · P278a, 31 December
+
+The player chose **Châtillon-sur-Marne** over Sainte-Menehould. The centre took both attacks in May and entered June with one star left and only two corps. Sending help there first means leaving the eastern approach open to another attack from Vouziers or Stenay. Neither attack is a forecast.
+
+From the same manual May save on Allied Elite, the player inspected three French districts before and after the turn (originals 32, 34, 36 and 55, 57, 59). Châtillon went from two gold map stars to one gold and one hollow, even though the lower panel showed two dark stars. Both corps were still ready and the local Supply figures still read 400/360. Château-Thierry to the west kept four stars and four ready corps (600/720). Sainte-Menehould to the east kept two stars and three ready corps (400/540).
+
+The first assault, from Rethel, cost a star. The second, from Vouziers, hit the same tired defenders and cost no further star. Both automatic results together cost 154 Gold, 200 national Supply and 32 Allied will. The second field-selection record still said 2/2 before turn end. Use the June map for the choice, not that record. June’s income and events left 6,346 Gold, 1,850 national Supply and 543 Allied will.
+
+Gemini independently confirmed the comparison and normal exit. The choice spent nothing. This does not test a transfer, a battle on the next depth, or lasting wear on either battlefield.
+
+## Two approaches to Noyon · P280a, 31 December
+
+**The player held both armies.** No battle window appeared on either approach, so there was no price or forecast to compare. Gemini confirmed the starting positions and clean exit, but the choice of attack remains unanswered.
+
+In the same May save, German Noyon had both stars and four corps. French Compiègne had all three stars, six French corps and one British corps, with Supply at 400/760. Soissons had three of four stars and four French infantry corps, with Supply at 600/720. Committing the latter would expose a damaged district facing Laon.
+
+A curved green arrow from Compiègne faded (originals 23–24). From Soissons the player saw a small green marker near Noyon (28). Neither sign proves that the game accepted an order. No troops, money or Supply moved. The player neither fought nor advanced the turn.
+
+The cause is unknown. The next time this save is used, try the previously working Villers-Bretonneux to Péronne order first and cancel the preview. That comparison was not run here. It does not belong in the fresh campaign for the Pimprez barrage.
