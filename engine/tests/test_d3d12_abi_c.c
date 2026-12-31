@@ -41,8 +41,6 @@ _Static_assert((offsetof(ID3D12DeviceVtbl, CreateFence) / sizeof(void*)) == 36U,
                "ID3D12Device::CreateFence slot mismatch");
 _Static_assert((offsetof(ID3D12DeviceVtbl, GetDeviceRemovedReason) / sizeof(void*)) == 37U,
                "ID3D12Device::GetDeviceRemovedReason slot mismatch");
-_Static_assert((offsetof(ID3D12DeviceVtbl, GetCopyableFootprints) / sizeof(void*)) == 38U,
-               "ID3D12Device::GetCopyableFootprints slot mismatch");
 _Static_assert((offsetof(ID3D12DeviceVtbl, CreateQueryHeap) / sizeof(void*)) == 39U,
                "ID3D12Device::CreateQueryHeap slot mismatch");
 
@@ -74,10 +72,9 @@ _Static_assert((offsetof(ID3D12FenceVtbl, GetCompletedValue) / sizeof(void*)) ==
                "ID3D12Fence::GetCompletedValue slot mismatch");
 
 int tgwv2_verify_d3d12_sdk_slots(const size_t* slots, size_t count) {
-    const size_t expected[12] = {
+    const size_t expected[11] = {
         offsetof(ID3D12DeviceVtbl, CreateCommandAllocator) / sizeof(void*),
         offsetof(ID3D12DeviceVtbl, CreateCommandList) / sizeof(void*),
-        offsetof(ID3D12DeviceVtbl, GetCopyableFootprints) / sizeof(void*),
         offsetof(ID3D12CommandAllocatorVtbl, Reset) / sizeof(void*),
         offsetof(ID3D12GraphicsCommandListVtbl, Close) / sizeof(void*),
         offsetof(ID3D12GraphicsCommandListVtbl, Reset) / sizeof(void*),
@@ -88,10 +85,10 @@ int tgwv2_verify_d3d12_sdk_slots(const size_t* slots, size_t count) {
         offsetof(ID3D12CommandQueueVtbl, Signal) / sizeof(void*),
         offsetof(ID3D12FenceVtbl, GetCompletedValue) / sizeof(void*),
     };
-    if (slots == NULL || count != 12U) {
+    if (slots == NULL || count != 11U) {
         return 0;
     }
-    for (size_t i = 0U; i < 12U; ++i) {
+    for (size_t i = 0U; i < count; ++i) {
         if (slots[i] != expected[i]) {
             return 0;
         }

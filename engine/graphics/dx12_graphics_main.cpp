@@ -1,5 +1,7 @@
 #include <windows.h>
 
+#include <d3d12.h>
+
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -73,6 +75,7 @@ struct GraphicsState {
     std::uint32_t frame_shadow_swaps = 0U;
     std::uint32_t frame_pso_restores = 0U;
     std::uint32_t frame_dir_light_draws = 0U;
+    std::array<char, 320> pending_dir_pso{};
     std::uint32_t last_gpu_us = 0U;
     std::uint32_t width = 0U;
     std::uint32_t height = 0U;
@@ -710,6 +713,7 @@ void __fastcall detour_h03_begin_frame(void* self) {
     st.frame_shadow_swaps = 0U;
     st.frame_pso_restores = 0U;
     st.frame_dir_light_draws = 0U;
+    st.pending_dir_pso[0] = '\0';
     st.frame_wb_applied = false;
     st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
@@ -724,7 +728,6 @@ void __fastcall detour_h03_begin_frame(void* self) {
             .queue = queue,
             .frame_id = st.frame_count + 1ULL,
             .now_ms = GetTickCount64(),
-            .active_look = st.active_look,
         });
     }
     std::uint32_t idx = 0U;
@@ -892,14 +895,14 @@ void __fastcall detour_h04_set_camera(const void* camera_obj) {
     if (orig != nullptr) {
         orig(camera_obj);
     }
-    if (is_dx12_live(st) && st.spec.mv_proof != 0UL && !st.host.is_dry_run && st.active_look != LookMode::kOff) {
+    if (is_dx12_live(st) && st.mv_proof.active()) {
         capture_h04_camera_for_mv_proof(st);
     }
 }
 
 void __fastcall detour_h13_render_particles(void* scene_ctx, void* render_arg) {
     GraphicsState& st = gfx_state();
-    if (is_dx12_live(st) && st.spec.mv_proof != 0UL && !st.host.is_dry_run && st.active_look != LookMode::kOff) {
+    if (is_dx12_live(st) && st.mv_proof.active()) {
         copy_pre_particle_hdr_for_mv_proof(st);
     }
     auto orig = load_trampoline<RenderParticlesFn>(st, HookId::kH13RenderParticles);
@@ -908,11 +911,65 @@ void __fastcall detour_h13_render_particles(void* scene_ctx, void* render_arg) {
     }
 }
 
+// Pending SDK fields only, relative to the known PS member. No RT lookup, draw or channel inference.
+void sample_pending_directional_pso(GraphicsState& st, const unsigned char* ps) {
+    if (st.frame_dir_light_draws != 0U || (st.frame_count + 1ULL) % kGpuLogIntervalFrames != 0ULL) {
+        return;
+    }
+    using Desc = D3D12_GRAPHICS_PIPELINE_STATE_DESC;
+    using Blend = D3D12_RENDER_TARGET_BLEND_DESC;
+    constexpr std::size_t kBase = offsetof(Desc, PS);
+    constexpr std::size_t kBlend = offsetof(Desc, BlendState) + offsetof(D3D12_BLEND_DESC, RenderTarget) - kBase;
+    constexpr std::size_t kSamples = offsetof(Desc, SampleDesc) - kBase;
+    if (!readable_range(ps, kSamples + sizeof(DXGI_SAMPLE_DESC))) {
+        return;
+    }
+    // Read integers, not arbitrary enum or pointer values from the pending descriptor.
+    const auto field = [ps](std::size_t off) {
+        std::uint32_t value = 0U;
+        std::memcpy(&value, ps + off, sizeof(value));
+        return value;
+    };
+    const auto rt = field(offsetof(Desc, NumRenderTargets) - kBase);
+    const auto count = field(kSamples);
+    if (rt == 0U || rt > D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT || count == 0U || count > 32U) {
+        return;
+    }
+    auto& line = st.pending_dir_pso;
+    const int n =
+        _snprintf(line.data(), line.size(),
+                  "event=gfx_dir_pending frame=%llu rt_count=%u rt0_fmt=%u samples=%u blend=%u src=%u dst=%u op=%u "
+                  "src_a=%u dst_a=%u op_a=%u write_mask=%u",
+                  st.frame_count + 1ULL, rt, field(offsetof(Desc, RTVFormats) - kBase), count,
+                  field(kBlend + offsetof(Blend, BlendEnable)), field(kBlend + offsetof(Blend, SrcBlend)),
+                  field(kBlend + offsetof(Blend, DestBlend)), field(kBlend + offsetof(Blend, BlendOp)),
+                  field(kBlend + offsetof(Blend, SrcBlendAlpha)), field(kBlend + offsetof(Blend, DestBlendAlpha)),
+                  field(kBlend + offsetof(Blend, BlendOpAlpha)),
+                  static_cast<unsigned int>(ps[kBlend + offsetof(Blend, RenderTargetWriteMask)]));
+    if (n <= 0 || std::cmp_greater_equal(n, line.size())) {
+        line[0] = '\0';
+    }
+}
+
+PsoSwapGuard inspect_pending_pso(GraphicsState& st, unsigned char* ctx, const PsoOffsets& offs) {
+    if (st.active_look == LookMode::kOff && !st.pso_override.has_active_override()) {
+        d3d12::ShaderBytecode ps{};
+        if (st.mv_proof.active() && read_offset(ctx, offs.off_ps, ps)) {
+            return st.pso_override.match_ps(ps);
+        }
+        return {};
+    }
+    if (!writable_range(ctx + offs.off_dirty, 1U) ||
+        !writable_range(ctx + offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
+        return {};
+    }
+    return st.pso_override.begin_apply_pso(ctx, offs, st.active_look);
+}
+
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
-    if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr ||
-        (st.active_look == LookMode::kOff && !st.pso_override.has_active_override())) {
+    if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr) {
         call_apply_pso_orig(orig, ctx);
         return;
     }
@@ -921,13 +978,13 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
         .off_ps = client_gfx_spec::offset(st.spec, OffId::kCtxPsoPs),
     };
     auto* ctx_bytes = static_cast<unsigned char*>(ctx);
-    PsoSwapGuard guard{};
-    if (writable_range(ctx_bytes + pso_offs.off_dirty, 1U) &&
-        writable_range(ctx_bytes + pso_offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
-        guard = st.pso_override.begin_apply_pso(ctx_bytes, pso_offs, st.active_look);
-    }
-    if (st.spec.mv_proof != 0UL && guard.slot == OverrideSlot::kToneMapHdr && st.active_look != LookMode::kOff) {
-        copy_tonemap_inputs_for_mv_proof(st);
+    const PsoSwapGuard guard = inspect_pending_pso(st, ctx_bytes, pso_offs);
+    if (st.mv_proof.active()) {
+        if (guard.slot == OverrideSlot::kToneMapHdr) {
+            copy_tonemap_inputs_for_mv_proof(st);
+        } else if (guard.matched_passive_dir_light) {
+            sample_pending_directional_pso(st, ctx_bytes + pso_offs.off_ps);
+        }
     }
     call_apply_pso_orig(orig, ctx);
     finish_pso_swap(st, ctx_bytes, pso_offs.off_ps, guard);
@@ -975,6 +1032,9 @@ void __fastcall detour_h15_page_flip(void* self, std::uint8_t do_present) {
     }
     if ((st.frame_count % kGpuLogIntervalFrames) == 0ULL) {
         log_gfx_state(st, "gfx_perf");
+        if (st.pending_dir_pso[0] != '\0') {
+            log_gfx_line(st, st.pending_dir_pso.data());
+        }
     }
 }
 

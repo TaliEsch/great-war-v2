@@ -46,7 +46,7 @@ class PsoOverrideTable {
                    EmbeddedDxbc replacement_c, EmbeddedDxbc replacement_b);
     void configure_passive_dir_light(const std::array<unsigned char, kDxbcDigestLen>& stock_md5);
     [[nodiscard]] bool has_active_override() const;
-    [[nodiscard]] OverrideSlot match_ps(const d3d12::ShaderBytecode& ps) const;
+    [[nodiscard]] PsoSwapGuard match_ps(const d3d12::ShaderBytecode& ps) const;
     PsoSwapGuard begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, LookMode active_look);
     static void end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard);
 

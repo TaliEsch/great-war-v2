@@ -107,6 +107,7 @@ struct FakeD3d12Env {
     std::uint32_t timer_releases = 0U;
     std::uint32_t orig_h02_saw_releases = 0U;
     std::uint32_t perdraw_uploads = 0U;
+    std::uint32_t dirty_applies = 0U;
     std::uint32_t h04_calls = 0U;
     std::uint32_t h13_calls = 0U;
     float last_uploaded_sun_r = 0.0F;
@@ -300,6 +301,9 @@ void __fastcall orig_h07(const void* ctx) {
     ShaderBytecode ps{};
     std::memcpy(&ps, bytes + kOffPsoPs, sizeof(ps));
     env.last_applied_dirty = bytes[kOffPsoDirty] != 0U;
+    if (env.last_applied_dirty) {
+        env.dirty_applies += 1U;
+    }
     env.last_applied_ps_ptr = ps.bytecode;
     env.last_applied_ps_len = ps.length;
 }
@@ -618,6 +622,7 @@ struct FrameRunOpts {
     bool do_postfx = true;
     bool do_drop2 = false;
     bool do_dir_light = false;
+    bool scene_inputs = false;
 };
 
 void run_one_frame_opts(const FrameRunOpts& opts) {
@@ -629,6 +634,10 @@ void run_one_frame_opts(const FrameRunOpts& opts) {
     // Also exercise non-perframe CB pass-through alongside real 0x390 per-frame upload.
     upload_cb(env.dx12_ctx.data(), env.perdraw_cb.data(), 0x2C0U, &gpu_va);
     upload_cb(env.dx12_ctx.data(), env.perframe_cb.data(), tgwv2::gfx::kPerFrameCbSize, &gpu_va);
+    if (opts.scene_inputs) {
+        reinterpret_cast<void(__fastcall*)(const void*)>(env.detours[7])(nullptr);
+        reinterpret_cast<void(__fastcall*)(void*, void*)>(env.detours[8])(nullptr, nullptr);
+    }
     if (opts.do_dir_light) {
         apply_stock_ps(env.stock_dir_light_dxbc);
     }
@@ -2215,10 +2224,9 @@ bool check_d3d12_sdk_abi_crosscheck() {
     static_assert(sizeof(PlacedSubresourceFootprint) == sizeof(D3D12_PLACED_SUBRESOURCE_FOOTPRINT));
     static_assert(sizeof(SubresourceFootprint) == sizeof(D3D12_SUBRESOURCE_FOOTPRINT));
     static_assert(sizeof(Box) == sizeof(D3D12_BOX));
-    constexpr std::array<std::size_t, 12U> kSlots = {
+    constexpr std::array<std::size_t, 11U> kSlots = {
         kSlotDeviceCreateCommandAllocator,
         kSlotDeviceCreateCommandList,
-        kSlotDeviceGetCopyableFootprints,
         kSlotAllocatorReset,
         kSlotCmdClose,
         kSlotCmdReset,
@@ -2560,6 +2568,7 @@ struct MockMvGpuState {
     bool fail_signal = false;
     bool fail_cmd_reset = false;
     bool fail_create_fence = false;
+    std::uint32_t rt_width = 1280U;
     std::uint32_t depth_fmt = 41U;
     std::uint32_t hdr_fmt = 10U;
     std::uint32_t last_depth_rb_fp_fmt = 0U;
@@ -2756,7 +2765,7 @@ void WINAPI mmv_unmap(const ComObject* /*r*/, std::uint32_t /*s*/, const tgwv2::
 ResourceDesc* WINAPI mmv_get_desc(const ComObject* r, ResourceDesc* out) {
     const auto& g = mock_mv_gpu();
     const std::uint32_t fmt = (r == &g.depth_rt) ? g.depth_fmt : g.hdr_fmt;
-    *out = {.width = 1280ULL, .height = 720U, .format = fmt};
+    *out = {.width = g.rt_width, .height = 720U, .format = fmt};
     return out;
 }
 std::uint64_t WINAPI mmv_gpu_va(const ComObject* /*r*/) {
@@ -2796,6 +2805,7 @@ const void* const* mmv_dev_vtbl() {
         &mmv_create_res<const ComObject*, const tgwv2::d3d12::HeapProperties*, std::uint32_t, const ResourceDesc*,
                         std::uint32_t, const void*, const tgwv2::d3d12::Guid*, void**>;
     static std::array<const void*, 44> v{};
+    v[0] = reinterpret_cast<const void*>(&fake_qi_fail);
     v[1] = reinterpret_cast<const void*>(&mmv_addref);
     v[2] = reinterpret_cast<const void*>(&mmv_release);
     v[9] = reinterpret_cast<const void*>(&mmv_create_alloc);
@@ -2806,6 +2816,7 @@ const void* const* mmv_dev_vtbl() {
     v[16] = reinterpret_cast<const void*>(rs_fn);
     v[18] = reinterpret_cast<const void*>(&mmv_create_srv);
     v[19] = reinterpret_cast<const void*>(&mmv_create_uav);
+    v[22] = reinterpret_cast<const void*>(&fake_create_sampler);
     v[27] = reinterpret_cast<const void*>(cr_fn);
     v[36] = reinterpret_cast<const void*>(&mmv_create_fence);
     v[37] = reinterpret_cast<const void*>(&mmv_removed_reason);
@@ -2834,11 +2845,17 @@ const void* const* mmv_cmd_vtbl() {
     return v.data();
 }
 
+HRESULT WINAPI mmv_no_timestamp_timer(const ComObject* /*q*/, std::uint64_t* out) {
+    *out = 0ULL;
+    return E_FAIL;
+}
+
 void init_mock_mv_gpu() {
     static std::array<const void*, 20> q_v{};
     q_v[2] = reinterpret_cast<const void*>(&mmv_release);
     q_v[10] = reinterpret_cast<const void*>(&mmv_exec);
     q_v[14] = reinterpret_cast<const void*>(&mmv_signal);
+    q_v[16] = reinterpret_cast<const void*>(&mmv_no_timestamp_timer);
     static std::array<const void*, 16> obj_v{};
     obj_v[1] = reinterpret_cast<const void*>(&mmv_addref);
     obj_v[2] = reinterpret_cast<const void*>(&mmv_release);
@@ -2900,7 +2917,6 @@ void run_mock_mv_frame(tgwv2::gfx::MvProofController& ctl, const MockMvFrameOpts
         .queue = &g.queue,
         .frame_id = opt.frame_id,
         .now_ms = opt.frame_id * 16ULL,
-        .active_look = LookMode::kNeutralC,
     });
     static_cast<void>(ctl.on_set_camera(make_raw_perdraw_cam(opt.eye_x)));
     if (opt.do_h13) {
@@ -2936,16 +2952,10 @@ bool check_mv_proof_off_and_init_slot_custody() {
     run_mock_mv_frame(ctl_off, {.frame_id = 1ULL});
     ctl_off.disable_fail_closed(&g.device, "graphics_fault", false);
     const MvProofCounters c_spec_off = ctl_off.counters();
-    MvProofController ctl_look_off{};
-    ctl_look_off.configure(make_mmv_cfg(true));
-    ctl_look_off.on_begin_frame(
-        {.device = &g.device, .queue = &g.queue, .frame_id = 1ULL, .now_ms = 16ULL, .active_look = LookMode::kOff});
-    const MvProofCounters c_look_off = ctl_look_off.counters();
     const bool off_zero = !c_spec_off.proof_active && !c_spec_off.proof_faulted &&
                           c_spec_off.proof_dispatches == 0ULL && c_spec_off.proof_hdr_copies == 0ULL &&
                           c_spec_off.proof_readbacks == 0ULL && c_spec_off.proof_h07_inspections == 0ULL &&
-                          c_spec_off.proof_events_emitted == 0ULL && !c_look_off.proof_active &&
-                          !c_look_off.proof_faulted && c_look_off.proof_dispatches == 0ULL;
+                          c_spec_off.proof_events_emitted == 0ULL && g.logs.empty();
     MvProofController ctl{};
     ctl.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl, {.frame_id = 1ULL});
@@ -2962,11 +2972,34 @@ bool check_mv_proof_off_and_init_slot_custody() {
                            ctl.slot_descriptors_dirty(1U) && g.srv_writes == srv_before_resize &&
                            ctl.counters().deferred_pending > 0U;
     g.completed_fence = g.last_signaled;
-    ctl.on_begin_frame(
-        {.device = &g.device, .queue = &g.queue, .frame_id = 3ULL, .now_ms = 48ULL, .active_look = LookMode::kOff});
-    const bool off_drain_ok = ctl.slot_state(1U) == SlotState::kFree && ctl.counters().deferred_pending == 0U &&
-                              ctl.counters().proof_events_emitted == 0ULL && !ctl.counters().proof_active;
-    return off_zero && init_ok && frame2_ok && resize_ok && off_drain_ok;
+    ctl.on_begin_frame({.device = &g.device, .queue = &g.queue, .frame_id = 3ULL, .now_ms = 48ULL});
+    const bool resize_drain_ok = ctl.slot_state(1U) == SlotState::kFree && ctl.counters().deferred_pending == 0U &&
+                                 ctl.counters().proof_events_emitted == 0ULL && ctl.counters().proof_active;
+    return off_zero && init_ok && frame2_ok && resize_ok && resize_drain_ok;
+}
+
+bool check_mv_proof_idle_and_viewport_guard() {
+    using namespace tgwv2::gfx;
+    init_mock_mv_gpu();
+    auto& g = mock_mv_gpu();
+    MvProofController ctl{};
+    ctl.configure(make_mmv_cfg(true));
+    for (std::uint64_t frame = 1ULL; frame <= 8ULL; ++frame) {
+        g.completed_fence = g.last_signaled;
+        const bool scene = frame == 3ULL || frame == 4ULL;
+        run_mock_mv_frame(ctl, {.frame_id = frame, .do_h13 = scene, .do_h07 = scene});
+    }
+    const bool one_gap = ctl.counters().gap_count == 1U &&
+                         g.logs.find("reason=missing_copy frame=5 last_good_frame=4") != std::string::npos;
+    init_mock_mv_gpu();
+    g.rt_width = 1024U;
+    MvProofController mismatch{};
+    mismatch.configure(make_mmv_cfg(true));
+    run_mock_mv_frame(mismatch, {.frame_id = 1ULL});
+    run_mock_mv_frame(mismatch, {.frame_id = 2ULL});
+    const auto bad = mismatch.counters();
+    return one_gap && bad.proof_faulted && bad.proof_dispatches == 0ULL && bad.proof_readbacks == 0ULL &&
+           g.last_signaled == 2ULL && std::string_view(bad.proof_fault_reason) == "getdesc_mismatch";
 }
 
 bool check_mv_proof_format_and_resize_churn() {
@@ -3058,7 +3091,6 @@ bool check_mv_proof_fault_and_custody_fixtures() {
         .queue = &g.queue,
         .frame_id = 3ULL,
         .now_ms = 48ULL,
-        .active_look = LookMode::kNeutralC,
     });
     ctl.on_pre_particles(&g.main_cmd, &g.hdr_rt, tgwv2::d3d12::kResourceStateRenderTarget);
     const std::uint32_t rel_before = g.releases;
@@ -3067,7 +3099,6 @@ bool check_mv_proof_fault_and_custody_fixtures() {
         .queue = &g.queue,
         .frame_id = 4ULL,
         .now_ms = 64ULL,
-        .active_look = LookMode::kNeutralC,
     });
     const bool missed_ok = ctl.slot_state(0U) == SlotState::kOwnershipUncertain && ctl.counters().proof_faulted &&
                            ctl.counters().gpu_ownership_uncertain && g.releases == rel_before;
@@ -3091,7 +3122,6 @@ bool check_mv_proof_fault_and_custody_fixtures() {
         .queue = &g.queue,
         .frame_id = 3ULL,
         .now_ms = 48ULL,
-        .active_look = LookMode::kNeutralC,
     });
     const bool dev_lost_ok = g.releases > rel_sig_before;
     const std::uint32_t epoch_faulted = ctl_sig.counters().scene_epoch;
@@ -3135,12 +3165,116 @@ bool check_dll_mv_proof_inert_and_h04_h13(const char* dll_path, const ClientHost
     return inert_ok;
 }
 
+void prepare_native_proof_scene() {
+    auto& env = fake_env();
+    auto& g = mock_mv_gpu();
+    store_ptr(env.image.data() + 0x2010U, &g.device);
+    store_ptr(env.image.data() + 0x2018U, &g.queue);
+    store_ptr(env.image.data() + 0x2028U, &g.main_cmd);
+    store_ptr(env.rt_hdr.data() + kOffRtRes, &g.hdr_rt);
+    store_ptr(env.rt_depth.data() + kOffRtRes, &g.depth_rt);
+    store_val(env.rt_hdr.data() + 0x15cU, tgwv2::d3d12::kResourceStateRenderTarget);
+    store_val(env.rt_depth.data() + 0x15cU, tgwv2::d3d12::kResourceStatePixelShaderResource);
+    const auto cam = make_raw_perdraw_cam(0.0F);
+    store_val(env.perdraw_cb.data() + 0x40U, cam.perdraw_view);
+    store_val(env.perdraw_cb.data() + 0x80U, cam.perdraw_proj);
+    store_val(env.perdraw_cb.data() + 0x240U, cam.eye_pos);
+    store_val(env.perframe_cb.data() + 0x340U, std::array<float, 4>{cam.near_z, cam.far_z});
+    using Pipeline = D3D12_GRAPHICS_PIPELINE_STATE_DESC;
+    auto* const desc = env.dx12_ctx.data() + kOffPsoPs - offsetof(Pipeline, PS);
+    store_val(desc + offsetof(Pipeline, NumRenderTargets), 1U);
+    store_val(desc + offsetof(Pipeline, RTVFormats), DXGI_FORMAT_R16G16B16A16_FLOAT);
+    store_val(desc + offsetof(Pipeline, SampleDesc), DXGI_SAMPLE_DESC{.Count = 1U, .Quality = 0U});
+    const D3D12_RENDER_TARGET_BLEND_DESC blend{
+        .BlendEnable = TRUE,
+        .LogicOpEnable = FALSE,
+        .SrcBlend = D3D12_BLEND_ONE,
+        .DestBlend = D3D12_BLEND_ONE,
+        .BlendOp = D3D12_BLEND_OP_ADD,
+        .SrcBlendAlpha = D3D12_BLEND_ONE,
+        .DestBlendAlpha = D3D12_BLEND_ZERO,
+        .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+        .LogicOp = D3D12_LOGIC_OP_NOOP,
+        .RenderTargetWriteMask = 7U,
+    };
+    store_val(desc + offsetof(Pipeline, BlendState) + offsetof(D3D12_BLEND_DESC, RenderTarget), blend);
+}
+
+bool run_native_proof_scene() {
+    auto& env = fake_env();
+    auto& g = mock_mv_gpu();
+    // Cover idle menus, bootstrap upload, first dispatch, fence retirement and a sampled H15.
+    for (unsigned int i = 0U; i < 117U; ++i) {
+        run_one_frame(false);
+    }
+    for (unsigned int i = 0U; i < 3U; ++i) {
+        g.completed_fence = g.last_signaled;
+        run_one_frame_opts({.do_postfx = true, .do_drop2 = true, .do_dir_light = true, .scene_inputs = true});
+    }
+    constexpr std::array<const char*, 7> kNeedles = {
+        "event=gfx_mv_proof_state proof_active=1 mv_proof_spec=1 faulted=0",
+        "event=gfx_mv_proof trigger=reset frame=119 ",
+        "event=gfx_perf state=0 look=off frame=120 ",
+        "pso_swaps=0 wb_applied=0 wb_uploads=1 af_16x=0",
+        "ssao_swaps=0 shadow_swaps=0 pso_restores=0 dir_light_draws=1",
+        "event=gfx_dir_pending frame=120 rt_count=1 rt0_fmt=10 samples=1 blend=1 ",
+        "src=2 dst=2 op=1 src_a=2 dst_a=1 op_a=1 write_mask=7",
+    };
+    const bool scene_ok = env.h04_calls == 3U && env.h13_calls == 3U && g.main_barriers == 12U &&
+                          env.logs.find("event=gfx_mv_proof_gap") == std::string::npos;
+    const bool stock = env.sampler_writes == 0U && env.dirty_applies == 0U &&
+                       env.last_applied_ps_ptr == env.stock_tcl_dxbc.data() &&
+                       env.last_uploaded_sun_r == kSummerDaySun[0];
+    return stock && scene_ok && logs_contain_all(env.logs, kNeedles);
+}
+
+bool check_dll_native_proof(const char* dll_path, const ClientHostApi& host) {
+    init_fake_image_and_state();
+    init_mock_mv_gpu();
+    auto& env = fake_env();
+    env.logs.clear();
+    env.spec_trial_vk = "0x0";
+    env.spec_trial_cycle_ms = "0";
+    env.spec_mv_proof = "1";
+    env.dirty_applies = 0U;
+    env.sampler_writes = 0U;
+    env.h04_calls = 0U;
+    env.h13_calls = 0U;
+    prepare_native_proof_scene();
+    GraphicsBridgeAtomicBlock unseeded{};
+    ClientHostApi loader = host;
+    loader.graphics_bridge = &unseeded;
+    // The production serializer resolves the already loaded system module. No real device is created.
+    HMODULE runtime = LoadLibraryExW(L"d3d12.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE mod = LoadLibraryA(dll_path);
+    auto* const arm_fn = mod == nullptr ? nullptr
+                                        : reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(
+                                              GetProcAddress(mod, "tgwv2_client_module_arm"));
+    HookErr err = HookErr::kNone;
+    const bool ok = runtime != nullptr && arm_fn != nullptr && arm_fn(&loader, &err) == kExpectedHooks &&
+                    invoke_h01_1280x720() == 1U && run_native_proof_scene() && unseeded.master_enabled.load() == 0U;
+    if (mod != nullptr) {
+        static_cast<void>(FreeLibrary(mod));
+    }
+    if (runtime != nullptr) {
+        static_cast<void>(FreeLibrary(runtime));
+    }
+    env.spec_mv_proof = "0";
+    if (!ok) {
+        static_cast<void>(
+            std::fprintf(stderr, "FAIL: native loader motion proof: barriers=%u, dirty=%u, samplers=%u\n%s",
+                         mock_mv_gpu().main_barriers, env.dirty_applies, env.sampler_writes, env.logs.c_str()));
+    }
+    return ok;
+}
+
 bool check_drop3b_unit_suites() {
     return check_d3d12_sdk_abi_crosscheck() && check_upscale_modes_and_jitter() &&
            check_upscale_matrices_and_proj_jitter() && check_rotated_far_world_roundtrip() &&
            check_upscale_camera_tracker() && check_sampler_mip_lod_bias() && check_motion_vector_pipeline() &&
            check_upscale_provider_lifecycle_and_mocks() && check_mv_proof_analyzer_fixtures() &&
-           check_mv_proof_off_and_init_slot_custody() && check_mv_proof_fault_and_custody_fixtures();
+           check_mv_proof_off_and_init_slot_custody() && check_mv_proof_idle_and_viewport_guard() &&
+           check_mv_proof_fault_and_custody_fixtures();
 }
 
 } // namespace
@@ -3201,7 +3335,8 @@ int main(int argc, const char* const* argv) {
         !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
         !check_drop2_ssao_and_shadow_slots(argv[1], host) ||
         !check_drop3b_passive_dir_light_and_off_path(argv[1], host) ||
-        !check_dll_mv_proof_inert_and_h04_h13(argv[1], host) || !check_drop3b_unit_suites()) {
+        !check_dll_mv_proof_inert_and_h04_h13(argv[1], host) || !check_dll_native_proof(argv[1], host) ||
+        !check_drop3b_unit_suites()) {
         return 1;
     }
     static_cast<void>(

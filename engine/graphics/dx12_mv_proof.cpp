@@ -870,8 +870,7 @@ void MvProofController::configure(const MvProofInitConfig& cfg) {
     proof_active_ = false;
     proof_faulted_ = false;
     gpu_ownership_uncertain_ = false;
-    was_active_on_ = false;
-    proof_fault_reason_ = spec_enabled_ ? "off" : "spec_disabled";
+    proof_fault_reason_ = spec_enabled_ ? "pending" : "spec_disabled";
 }
 
 void MvProofController::emit_log(std::string_view line) const {
@@ -1016,7 +1015,6 @@ void MvProofController::disable_fail_closed(const d3d12::ComObject* device, cons
     const bool already = proof_faulted_;
     proof_active_ = false;
     proof_faulted_ = true;
-    was_active_on_ = false;
     if (!already) {
         proof_fault_reason_ = reason;
     }
@@ -1115,45 +1113,6 @@ void MvProofController::break_history() {
     last_frame_was_reset_ = false;
 }
 
-bool MvProofController::invalidate_slots_on_off(const d3d12::ComObject* device) {
-    for (Slot& s : slots_) {
-        if (s.state == SlotState::kInFlight) {
-            s.discard_readback = true;
-            continue;
-        }
-        if (s.state != SlotState::kRecording) {
-            continue;
-        }
-        if (s.any_copy_recorded) {
-            s.state = SlotState::kOwnershipUncertain;
-            gpu_ownership_uncertain_ = true;
-            disable_fail_closed(device, "missed_h03b_recording", false);
-            return false;
-        }
-        s.state = SlotState::kFree;
-        s.cpu_consumed = true;
-    }
-    return true;
-}
-
-void MvProofController::handle_on_to_off(const d3d12::ComObject* device) {
-    if (was_active_on_) {
-        was_active_on_ = false;
-        proof_active_ = false;
-        camera_tracker_.invalidate();
-        scene_epoch_ += 1U;
-        break_history();
-        cur_slot_ = kNoSlot;
-        if (!invalidate_slots_on_off(device)) {
-            return;
-        }
-        emit_state_event("off");
-    }
-    if (fence_ != nullptr) {
-        static_cast<void>(poll_fence_and_retire(device, true));
-    }
-}
-
 void MvProofController::check_stuck_recording(const d3d12::ComObject* device, std::uint64_t frame_id) {
     for (Slot& s : slots_) {
         if (s.state != SlotState::kRecording) {
@@ -1207,10 +1166,6 @@ void MvProofController::on_begin_frame(const MvProofFrameInputs& in) {
         poll_deferred_release(in.device);
         return;
     }
-    if (in.active_look == LookMode::kOff) {
-        handle_on_to_off(in.device);
-        return;
-    }
     if (!poll_fence_and_retire(in.device, false)) {
         return;
     }
@@ -1219,8 +1174,7 @@ void MvProofController::on_begin_frame(const MvProofFrameInputs& in) {
         return;
     }
     camera_tracker_.begin_frame();
-    if (!was_active_on_) {
-        was_active_on_ = true;
+    if (!proof_active_) {
         proof_active_ = true;
         scene_epoch_ += 1U;
         break_history();
@@ -1836,27 +1790,49 @@ void MvProofController::record_good_frame_history() {
     last_frame_was_reset_ = frame_cam_state_.reset;
 }
 
+bool MvProofController::ready_to_dispatch(const d3d12::ComObject* queue, std::size_t idx) {
+    Slot& s = slots_[idx];
+    if (!s.any_copy_recorded) {
+        s.state = SlotState::kFree;
+        s.cpu_consumed = true;
+        // Loading and menus may have no scene at all. Report only the edge out of a valid interval.
+        if (prev_cam_valid_ || prev_hdr_valid_) {
+            break_history();
+            emit_gap_event(MvProofGapReason::kMissingCopy, cur_frame_id_);
+        }
+        return false;
+    }
+    if (!frame_post_copied_ || !frame_cam_captured_ || !sized_ready_) {
+        const MvProofGapReason r = !frame_post_copied_ ? MvProofGapReason::kMissingCopy : MvProofGapReason::kMissingCam;
+        break_history();
+        if (!partial_gap_reported_) {
+            emit_gap_event(r, cur_frame_id_);
+            partial_gap_reported_ = true;
+        }
+        fence_copy_only_slot(queue, idx);
+        return false;
+    }
+    // H04 uses swapchain dimensions; H07 uses the actual resources. Never mix their pixel grids.
+    const auto& viewport = frame_cam_state_.cb.viewport_size;
+    if (viewport[0] != static_cast<float>(width_) || viewport[1] != static_cast<float>(height_)) {
+        fence_copy_only_slot(queue, idx);
+        disable_fail_closed(last_device_, "getdesc_mismatch", false);
+        return false;
+    }
+    return true;
+}
+
 void MvProofController::on_end_frame(const d3d12::ComObject* queue, std::uint64_t now_ms) {
     if (!proof_active_ || proof_faulted_ || cur_slot_ == kNoSlot) {
         return;
     }
     const std::size_t idx = cur_slot_;
     cur_slot_ = kNoSlot;
+    if (!ready_to_dispatch(queue, idx)) {
+        return;
+    }
     Slot& s = slots_[idx];
-    if (!s.any_copy_recorded) {
-        s.state = SlotState::kFree;
-        s.cpu_consumed = true;
-        break_history();
-        emit_gap_event(MvProofGapReason::kMissingCopy, cur_frame_id_);
-        return;
-    }
-    if (!frame_post_copied_ || !frame_cam_captured_ || !sized_ready_) {
-        const MvProofGapReason r = !frame_post_copied_ ? MvProofGapReason::kMissingCopy : MvProofGapReason::kMissingCam;
-        break_history();
-        emit_gap_event(r, cur_frame_id_);
-        fence_copy_only_slot(queue, idx);
-        return;
-    }
+    partial_gap_reported_ = false;
     bool adjacent = false;
     const MvProofCandidate cand = select_candidate(now_ms, adjacent);
     const bool do_readback = cand != MvProofCandidate::kNone;

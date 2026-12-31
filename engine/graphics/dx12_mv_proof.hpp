@@ -10,7 +10,6 @@
 
 #include "graphics/d3d12_abi.hpp"
 #include "graphics/dx12_motion_vectors.hpp"
-#include "graphics/dx12_trial_cycle.hpp"
 #include "graphics/dx12_upscale_base.hpp"
 #include "graphics/embedded_shaders.hpp"
 
@@ -254,7 +253,6 @@ struct MvProofFrameInputs {
     const d3d12::ComObject* queue = nullptr;
     std::uint64_t frame_id = 0ULL;
     std::uint64_t now_ms = 0ULL;
-    LookMode active_look = LookMode::kOff;
 };
 
 struct MvProofCameraRaw {
@@ -288,6 +286,9 @@ class MvProofController {
     void disable_fail_closed(const d3d12::ComObject* device, const char* reason, bool device_lost);
     void poll_deferred_release(const d3d12::ComObject* device);
 
+    [[nodiscard]] bool active() const {
+        return proof_active_;
+    }
     [[nodiscard]] MvProofCounters counters() const;
     [[nodiscard]] SlotState slot_state(std::size_t idx) const;
     [[nodiscard]] bool slot_descriptors_dirty(std::size_t idx) const;
@@ -376,13 +377,12 @@ class MvProofController {
     MvProofCandidate select_candidate(std::uint64_t now_ms, bool& out_adjacent);
     void record_private_readback_pass(std::size_t idx);
     void record_private_restore_barriers(std::size_t idx, bool do_readback);
+    bool ready_to_dispatch(const d3d12::ComObject* queue, std::size_t idx);
     bool record_private_dispatch(std::size_t idx, bool do_readback);
     void record_band_readback(const d3d12::ComObject* cmd, std::size_t idx, bool is_near);
     void fence_copy_only_slot(const d3d12::ComObject* queue, std::size_t idx);
     void record_good_frame_history();
     [[nodiscard]] ReadbackSampleMeta snapshot_pending_meta(MvProofCandidate cand, bool adjacent) const;
-    bool invalidate_slots_on_off(const d3d12::ComObject* device);
-    void handle_on_to_off(const d3d12::ComObject* device);
     void check_stuck_recording(const d3d12::ComObject* device, std::uint64_t frame_id);
     void acquire_frame_slot(std::uint64_t frame_id);
     bool retire_slots_for_resize(std::uint64_t& out_max_fence);
@@ -439,9 +439,9 @@ class MvProofController {
     std::uint32_t gap_count_ = 0U;
     bool spec_enabled_ = false;
     bool proof_active_ = false;
+    bool partial_gap_reported_ = false;
     bool proof_faulted_ = false;
     bool gpu_ownership_uncertain_ = false;
-    bool was_active_on_ = false;
     bool core_ready_ = false;
     bool sized_ready_ = false;
     bool frame_cam_captured_ = false;

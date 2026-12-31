@@ -138,7 +138,6 @@ inline constexpr std::size_t kSlotDeviceCreateSampler = 22U;
 inline constexpr std::size_t kSlotDeviceCreateCommittedResource = 27U;
 inline constexpr std::size_t kSlotDeviceCreateFence = 36U;
 inline constexpr std::size_t kSlotDeviceGetDeviceRemovedReason = 37U;
-inline constexpr std::size_t kSlotDeviceGetCopyableFootprints = 38U;
 inline constexpr std::size_t kSlotDeviceCreateQueryHeap = 39U;
 
 inline constexpr std::size_t kSlotAllocatorReset = 8U;
@@ -796,23 +795,6 @@ inline HRESULT device_create_committed_resource(const ComObject* device, const C
         return vtbl_fn<Fn>(device, kSlotDeviceCreateCommittedResource)(
             device, &req.heap_props, req.heap_flags, &req.desc, req.initial_state, nullptr, &kIidId3d12Resource, raw);
     });
-}
-
-inline void device_get_copyable_footprints(const ComObject* device, const ResourceDesc* desc,
-                                           PlacedSubresourceFootprint* out_fp, std::uint64_t* out_total_bytes) {
-    if (out_fp != nullptr) {
-        *out_fp = {};
-    }
-    if (out_total_bytes != nullptr) {
-        *out_total_bytes = 0ULL;
-    }
-    if (!has_vtbl(device) || desc == nullptr) {
-        return;
-    }
-    using Fn = void(WINAPI*)(const ComObject*, const ResourceDesc*, std::uint32_t, std::uint32_t, std::uint64_t,
-                             PlacedSubresourceFootprint*, std::uint32_t*, std::uint64_t*, std::uint64_t*);
-    vtbl_fn<Fn>(device, kSlotDeviceGetCopyableFootprints)(device, desc, 0U, 1U, 0ULL, out_fp, nullptr, nullptr,
-                                                          out_total_bytes);
 }
 
 inline HRESULT resource_map(const ComObject* resource, const Range* read_range, void** out_ptr) {
