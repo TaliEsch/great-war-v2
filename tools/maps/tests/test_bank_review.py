@@ -144,8 +144,9 @@ class PipelineTest(unittest.TestCase):
             path.write_text(json.dumps(reviews))
             check.reset_mock()
             check.side_effect = [dict(failed=True), dict(failed=False)]
-            with patch("sys.argv", ["bank", "a", "b", "--reviews", str(path)]), self.assertRaisesRegex(
-                ValueError, "bank failed"
+            with (
+                patch("sys.argv", ["bank", "a", "b", "--reviews", str(path)]),
+                self.assertRaisesRegex(ValueError, "bank failed"),
             ):
                 bank_review.main()
             self.assertEqual([c.kwargs["reviews"] for c in check.call_args_list], [reviews, reviews])
