@@ -2934,6 +2934,7 @@ bool check_mv_proof_off_and_init_slot_custody() {
     MvProofController ctl_off{};
     ctl_off.configure(make_mmv_cfg(false));
     run_mock_mv_frame(ctl_off, {.frame_id = 1ULL});
+    ctl_off.disable_fail_closed(&g.device, "graphics_fault", false);
     const MvProofCounters c_spec_off = ctl_off.counters();
     MvProofController ctl_look_off{};
     ctl_look_off.configure(make_mmv_cfg(true));
@@ -3006,6 +3007,8 @@ bool check_mv_proof_format_and_resize_churn() {
     run_mock_mv_frame(ctl_burst, {.frame_id = 1ULL, .eye_x = 0.0F});
     g.completed_fence = g.last_signaled;
     run_mock_mv_frame(ctl_burst, {.frame_id = 2ULL, .eye_x = 0.0F});
+    // Retire the reset sample so frames 3-5 can occupy all three slots without a gap.
+    g.completed_fence = g.last_signaled;
     run_mock_mv_frame(ctl_burst, {.frame_id = 3ULL, .eye_x = 12.0F});
     const std::uint32_t b1 = ctl_burst.motion_burst_id();
     run_mock_mv_frame(ctl_burst, {.frame_id = 4ULL, .eye_x = 12.0F});
@@ -3013,7 +3016,9 @@ bool check_mv_proof_format_and_resize_churn() {
     const std::uint32_t b2 = ctl_burst.motion_burst_id();
     g.completed_fence = g.last_signaled;
     ctl_burst.poll_deferred_release(&g.device);
-    const bool burst_ok = b1 == 1U && b2 == 2U && !ctl_burst.pan_qualified_in_motion();
+    const bool burst_ok = b1 == 1U && b2 == 2U && !ctl_burst.pan_qualified_in_motion() &&
+                          g.logs.find("trigger=reset frame=2 ") != std::string::npos &&
+                          ctl_burst.counters().gap_count == 0U;
     return bad_fmt_ok && typeless_ok && queued_ok && drained_ok && burst_ok;
 }
 
@@ -3071,6 +3076,8 @@ bool check_mv_proof_fault_and_custody_fixtures() {
     ctl_sig.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_sig, {.frame_id = 1ULL});
     g.completed_fence = g.last_signaled;
+    // Release the completed bootstrap upload before measuring ownership after a failed signal.
+    ctl_sig.poll_deferred_release(&g.device);
     g.fail_signal = true;
     const std::uint32_t rel_sig_before = g.releases;
     run_mock_mv_frame(ctl_sig, {.frame_id = 2ULL});

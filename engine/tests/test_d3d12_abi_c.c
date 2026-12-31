@@ -1,10 +1,10 @@
+#include "test_d3d12_abi_c.h"
+
 #include <windows.h>
 
 #include <d3d12.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#include "test_d3d12_abi_c.h"
 
 // Native C17 compile-time & runtime verification of Win64 d3d12.h COM vtable slot indices and struct layouts.
 // Compiled by both tools/lint/check-c and tools/engine/test-graphics so mock vtables cannot mask slot swaps.

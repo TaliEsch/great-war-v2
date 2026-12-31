@@ -1007,6 +1007,9 @@ void MvProofController::try_release_if_idle(const d3d12::ComObject* device, bool
 }
 
 void MvProofController::disable_fail_closed(const d3d12::ComObject* device, const char* reason, bool device_lost) {
+    if (!spec_enabled_) {
+        return;
+    }
     const bool already = proof_faulted_;
     proof_active_ = false;
     proof_faulted_ = true;
@@ -1263,8 +1266,9 @@ void MvProofController::record_zero_upload_copies(d3d12::ComObject* upload) cons
                 .row_pitch = 256U,
             },
     };
+    // Both 1x1 copies read the same zero bytes. Placement requires 512-byte alignment, not just row pitch.
     const d3d12::PlacedSubresourceFootprint fp4{
-        .offset = 256ULL,
+        .offset = 0ULL,
         .footprint = {.format = d3d12::kDxgiFormatR8Uint, .width = 1U, .height = 1U, .depth = 1U, .row_pitch = 256U},
     };
     const d3d12::TextureCopyLocation dst3 = d3d12::make_copy_loc_subresource(t3_zero_, 0U);
@@ -1339,6 +1343,8 @@ bool MvProofController::run_zero_init_upload(const DeviceQueuePair& dq) {
         return false;
     }
     if (cur_slot_ == 0U) {
+        // This frame only uploaded the zero textures. The first dispatch still needs an initial camera reset.
+        camera_tracker_.invalidate();
         cur_slot_ = kNoSlot;
     }
     return true;
@@ -1380,9 +1386,9 @@ bool MvProofController::create_core_heaps_and_cmd(const d3d12::ComObject* device
             return false;
         }
     }
-    return d3d12::hr_ok(d3d12::device_create_command_list(device, d3d12::kCommandListTypeDirect, slots_[0].cmd_alloc,
-                                                          cmd_list_)) &&
-           cmd_list_ != nullptr && d3d12::hr_ok(d3d12::cmd_close(cmd_list_));
+    const HRESULT hr =
+        d3d12::device_create_command_list(device, d3d12::kCommandListTypeDirect, slots_[0].cmd_alloc, cmd_list_);
+    return d3d12::hr_ok(hr) && cmd_list_ != nullptr && d3d12::hr_ok(d3d12::cmd_close(cmd_list_));
 }
 
 bool MvProofController::ensure_core_init(const DeviceQueuePair& dq) {
