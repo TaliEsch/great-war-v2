@@ -92,7 +92,7 @@ struct FakeD3d12Env {
     std::array<std::uint64_t, 6> timestamps{1000ULL, 3500ULL, 2000ULL, 4500ULL, 3000ULL, 5500ULL};
     std::array<SamplerDesc, tgwv2::gfx::kEngineSamplerCount> live_samplers{};
     std::array<void*, 9> detours{};
-    GraphicsBridgeAtomicBlock bridge{};
+    const char* spec_log_only = "0";
     const char* spec_trial_vk = "0x0";
     const char* spec_trial_cycle_ms = "0";
     const char* spec_mv_proof = "0";
@@ -100,6 +100,17 @@ struct FakeD3d12Env {
     const char* spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
     const char* spec_dir_light_md5 = kTestDirLightMd5Hex;
     std::string logs;
+    const void* last_applied_ps_ptr = nullptr;
+    std::size_t last_applied_ps_len = 0U;
+    ComObject device{};
+    ComObject queue{};
+    ComObject cmd_list{};
+    ComObject query_heap{};
+    ComObject readback{};
+    ComObject fence{};
+    ComObject res_hdr{};
+    ComObject res_normal{};
+    ComObject res_depth{};
     HRESULT removed_reason = S_OK;
     std::uint32_t latch_clears = 0U;
     std::uint32_t fence_signals = 0U;
@@ -115,18 +126,8 @@ struct FakeD3d12Env {
     float last_uploaded_sh_r00 = 0.0F;
     float last_uploaded_sh_all_b33 = 0.0F;
     float last_uploaded_sh_fill_b33 = 0.0F;
-    const void* last_applied_ps_ptr = nullptr;
-    std::size_t last_applied_ps_len = 0U;
+    GraphicsBridgeAtomicBlock bridge{};
     bool last_applied_dirty = false;
-    ComObject device{};
-    ComObject queue{};
-    ComObject cmd_list{};
-    ComObject query_heap{};
-    ComObject readback{};
-    ComObject fence{};
-    ComObject res_hdr{};
-    ComObject res_normal{};
-    ComObject res_depth{};
 };
 
 FakeD3d12Env& fake_env() {
@@ -348,8 +349,9 @@ bool find_dynamic_spec_key(const FakeD3d12Env& env, std::string_view want, const
         std::string_view k;
         const char* v;
     };
-    const std::array<DynKv, 6> dyn_table = {
+    const std::array<DynKv, 7> dyn_table = {
         {
+            {.k = "log_only", .v = env.spec_log_only},
             {.k = "trial_toggle_vk", .v = env.spec_trial_vk},
             {.k = "trial_cycle_ms", .v = env.spec_trial_cycle_ms},
             {.k = "mv_proof", .v = env.spec_mv_proof},
@@ -378,12 +380,11 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
         const char* k;
         const char* v;
     };
-    constexpr std::array<Kv, 64> kTable = {
+    constexpr std::array<Kv, 63> kTable = {
         {
             {.k = "schema", .v = "1"},
             {.k = "build", .v = "17044257"},
             {.k = "image_size", .v = "0x10000"},
-            {.k = "log_only", .v = "0"},
             {.k = "h01_init_rva", .v = "0x1000"},
             {.k = "h01_init_patch_len", .v = "5"},
             {.k = "h01_init_prologue", .v = "90909090909090909090909090909090"},
@@ -665,9 +666,9 @@ std::uint8_t invoke_h01_1280x720() {
     return h01(nullptr, 0x14C9D600ULL, 1280U, 720U, 0ULL, 0ULL, 0ULL);
 }
 
-bool logs_contain_all(const std::string& logs, std::span<const char* const> needles) {
+bool logs_contain_all(std::string_view logs, std::span<const char* const> needles) {
     return std::ranges::all_of(needles, [&](const char* needle) {
-        if (logs.find(needle) == std::string::npos) {
+        if (logs.find(needle) == std::string_view::npos) {
             static_cast<void>(std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle));
             return false;
         }
@@ -1091,34 +1092,96 @@ bool check_contact_clock() {
            off.transitioned && gap.stalled && gap.phase == 5ULL && gap.contact_enabled;
 }
 
-bool check_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
+bool check_drop2_digests_and_arm(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
+    auto& env = fake_env();
+    HookErr err = HookErr::kNone;
+    env.spec_ssao_md5 = "bad_digest";
+    const bool bad_rejected = arm_fn != nullptr && arm_fn(&host, &err) == 0UL;
+    env.spec_ssao_md5 = kTestSsaoMd5Hex;
+    env.spec_shadow_mask_md5 = nullptr;
+    const bool missing_rejected = bad_rejected && arm_fn(&host, &err) == 0UL;
+    env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
+    env.spec_dir_light_md5 = "bad_hex";
+    const bool dir_rejected = missing_rejected && arm_fn(&host, &err) == 0UL;
+    env.spec_dir_light_md5 = kTestDirLightMd5Hex;
+    return dir_rejected && arm_fn(&host, &err) == kExpectedHooks && err == HookErr::kNone &&
+           invoke_h01_1280x720() == 1U;
+}
+
+bool arm_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
     seed_bridge_for_boot(false);
     auto& env = fake_env();
+    env.bridge.master_enabled.store(0U);
     HookErr err = HookErr::kBounds;
     const bool no_cycle_rejected = arm_fn(&host, &err) == 0UL;
+    env.spec_trial_cycle_ms = "30000";
+    const bool wrong_period_rejected = arm_fn(&host, &err) == 0UL;
     env.spec_trial_cycle_ms = "60000";
+    env.spec_log_only = "1";
+    const bool log_only_rejected = arm_fn(&host, &err) == 0UL;
+    env.spec_log_only = "0";
+    env.spec_trial_vk = "0x91";
+    const bool key_rejected = arm_fn(&host, &err) == 0UL;
+    env.spec_trial_vk = "0x0";
     env.spec_mv_proof = "1";
     const bool proof_rejected = arm_fn(&host, &err) == 0UL;
     env.spec_mv_proof = "0";
-    if (!no_cycle_rejected || !proof_rejected || arm_fn(&host, &err) != kExpectedHooks || err != HookErr::kNone ||
-        invoke_h01_1280x720() != 1U) {
-        return false;
-    }
+    return no_cycle_rejected && wrong_period_rejected && log_only_rejected && key_rejected && proof_rejected &&
+           check_drop2_digests_and_arm(arm_fn, host);
+}
+
+bool check_contact_phase(unsigned int phase, const void*& baseline) {
+    auto& env = fake_env();
+    env.logs.clear();
+    // Exercise the exact DLL clock. Spread the next 120 frames over a minute,
+    // rather than sleeping for one whole cycle (which is a stalled frame).
     for (unsigned int i = 0U; i < 120U; ++i) {
+        if (phase != 0U) {
+            Sleep(505UL);
+        }
         run_one_frame_opts({.do_postfx = true, .do_drop2 = true});
     }
     const Drop2SwapCapture cap = capture_drop2_swaps();
-    constexpr std::array<const char*, 6> kContactLogs = {
+    if (phase == 0U) {
+        baseline = cap.ssao_ptr;
+    }
+    const bool on = phase == 1U;
+    const bool ao_ok = cap.ssao_restored && cap.ssao_dirty && cap.ssao_ptr != nullptr &&
+                       cap.ssao_ptr != env.stock_ssao_dxbc.data() && (cap.ssao_ptr != baseline) == on;
+    const bool stock_mask = cap.shadow_restored && !cap.shadow_dirty && cap.shadow_ptr == env.stock_shadow_dxbc.data();
+    const auto start = env.logs.find("event=gfx_perf ");
+    if (start == std::string::npos) {
+        return false;
+    }
+    const auto end = env.logs.find_first_of("\r\n", start);
+    const std::string_view row(env.logs.data() + start, (end == std::string::npos ? env.logs.size() : end) - start);
+    constexpr std::array<const char*, 3> kReceipts = {
+        "event=gfx_perf state=1 look=c frame=120 ",
+        "event=gfx_perf state=1 look=c frame=240 ",
+        "event=gfx_perf state=1 look=c frame=360 ",
+    };
+    constexpr std::array<const char*, 3> kSteps = {" phase=0 stalled=0 ", " phase=1 stalled=0 ", " phase=2 stalled=0 "};
+    const std::array<const char*, 3> expected{kReceipts[phase], kSteps[phase], " ssao_swaps=1 shadow_swaps=0 "};
+    const bool count_ok = row.ends_with(on ? " contact_swaps=1" : " contact_swaps=0");
+    return ao_ok && stock_mask && count_ok && logs_contain_all(row, expected);
+}
+
+bool check_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
+    constexpr std::array<const char*, 2> kContactLogs = {
         "shaders=7",
         "event=gfx_contact_trial build=contact_v1 cycle_ms=60000",
-        "event=gfx_perf state=1 look=c frame=120",
-        "phase=0 stalled=0",
-        "ssao_swaps=1",
-        "contact_swaps=0",
     };
-    return cap.ssao_restored && cap.ssao_dirty && cap.ssao_ptr != nullptr &&
-           cap.ssao_ptr != env.stock_ssao_dxbc.data() && logs_contain_all(env.logs, kContactLogs) &&
-           check_contact_clock();
+    if (!arm_contact_trial(arm_fn, host) || !logs_contain_all(fake_env().logs, kContactLogs)) {
+        return false;
+    }
+    const void* baseline = nullptr;
+    for (unsigned int phase = 0U; phase < 3U; ++phase) {
+        if (!check_contact_phase(phase, baseline)) {
+            static_cast<void>(std::fprintf(stderr, "FAIL: contact phase %u\n%s", phase, fake_env().logs.c_str()));
+            return false;
+        }
+    }
+    return check_off_restore_and_fault() && check_contact_clock();
 }
 
 bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi& host) {
@@ -1131,15 +1194,7 @@ bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi
     }
     auto* const arm_fn =
         reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
-    HookErr err = HookErr::kNone;
-    env.spec_ssao_md5 = "bad_digest";
-    const bool bad_rejected = arm_fn != nullptr && arm_fn(&host, &err) == 0UL;
-    env.spec_ssao_md5 = kTestSsaoMd5Hex;
-    env.spec_shadow_mask_md5 = nullptr;
-    const bool missing_rejected = bad_rejected && arm_fn(&host, &err) == 0UL;
-    env.spec_shadow_mask_md5 = kTestShadowMaskMd5Hex;
-    const bool armed_ok = missing_rejected && arm_fn(&host, &err) == kExpectedHooks && err == HookErr::kNone &&
-                          invoke_h01_1280x720() == 1U;
+    const bool armed_ok = check_drop2_digests_and_arm(arm_fn, host);
     if (!armed_ok) {
         static_cast<void>(FreeLibrary(mod));
         static_cast<void>(std::fprintf(stderr, "FAIL: Drop 2 spec arm/reject check failed\n"));
@@ -2303,8 +2358,8 @@ bool check_d3d12_sdk_abi_crosscheck() {
     const GUID sdk_list = __uuidof(ID3D12GraphicsCommandList);
     const bool iids_ok = std::memcmp(&sdk_alloc, &kIidId3d12CommandAllocator, sizeof(GUID)) == 0 &&
                          std::memcmp(&sdk_list, &kIidId3d12GraphicsCommandList, sizeof(GUID)) == 0;
-    const bool slots_ok = tgwv2_verify_d3d12_sdk_slots(kSdkLayout.data(), kSdkLayout.size()) == 1;
-    if (!iids_ok || !slots_ok || !abi_layout_verified()) {
+    const bool layout_ok = tgwv2_verify_d3d12_sdk_layout(kSdkLayout.data(), kSdkLayout.size()) == 1;
+    if (!iids_ok || !layout_ok || !abi_layout_verified()) {
         static_cast<void>(std::fprintf(stderr, "FAIL: D3D12 SDK ABI cross-check failed\n"));
         return false;
     }
@@ -3435,7 +3490,7 @@ int main(int argc, const char* const* argv) {
         .clear_graphics_latch = &clear_fake_latch,
     };
     if (contact_trial) {
-        const bool ok = check_contact_trial(arm_fn, host);
+        const bool ok = check_contact_trial(arm_fn, host) && check_drop3b_unit_suites();
         static_cast<void>(FreeLibrary(mod));
         static_cast<void>(std::printf("test_client_graphics: contact trial %s\n", ok ? "PASS" : "FAIL"));
         return ok ? 0 : 1;

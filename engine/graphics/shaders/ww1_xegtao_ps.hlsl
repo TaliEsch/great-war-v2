@@ -172,6 +172,8 @@ float contact_hit(float3 point_v, float t, float reach, float footprint, float f
     }
     float2 uv = float2(dot(point_h, g_proj_tex0), dot(point_h, g_proj_tex1)) / w;
     float2 border = min(uv, 1.0f - uv);
+    // Fade over the outer 1/32 of each axis (~22 px vertically at 720p):
+    // the last ray-length can lose its caster beyond the viewport.
     float edge = saturate(min(border.x, border.y) * 32.0f);
     if (edge <= 0.0f) {
         return 0.0f;
@@ -183,7 +185,11 @@ float contact_hit(float3 point_v, float t, float reach, float footprint, float f
     // Positive gap = a surface between camera and ray. Reject distant foreground
     // silhouettes as well as near-coplanar self hits. The hit fades toward the ray tip.
     float gap = -far_z * depth - point_v.z;
+    // Ignore subpixel depth quantization (0.40 px) plus 2.5% of travel for
+    // slope error. A 0.65 px ramp brings a one-pixel step in gradually.
     float bias = footprint * 0.40f + t * 0.025f;
+    // Admit at least a three-pixel lip; cap ordinary gaps at 38% of reach
+    // to exclude distant foreground. Feather its last 35% rather than popping.
     float thickness = max(footprint * 3.0f, reach * 0.38f);
     float hit = smoothstep(bias, bias + footprint * 0.65f, gap) *
                 (1.0f - smoothstep(thickness * 0.65f, thickness, gap));
@@ -197,6 +203,10 @@ float contact_hit(float3 point_v, float t, float reach, float footprint, float f
 float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z, float jitter) {
     float light_len2 = dot(g_light0_vec.xyz, g_light0_vec.xyz);
     float sun = max(g_light0_diff.r, max(g_light0_diff.g, g_light0_diff.b));
+    // Deliberately use the uploaded, post-H05 Neutral colour in both phases.
+    // Suppress near-black fill (<=0.05), reaching full strength at half-scale
+    // direct light. Fade over the middle half of twilight (0.25..0.75) so a
+    // bright night light cannot suddenly restore a daytime contact shadow.
     float daylight = smoothstep(0.05f, 0.50f, sun) * (1.0f - smoothstep(0.25f, 0.75f, g_day_night.x));
     if (light_len2 < 1e-4f || daylight <= 0.0f || g_light0_vec.z <= 0.0f) {
         return 1.0f;

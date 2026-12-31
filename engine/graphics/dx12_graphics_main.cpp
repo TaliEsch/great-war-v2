@@ -86,6 +86,7 @@ struct GraphicsState {
     std::uint64_t last_cycle_elapsed_ms = 0ULL;
     std::uint64_t last_cycle_phase = 0ULL;
     bool last_cycle_stalled = false;
+    bool contact_cancelled = false;
     bool first_3d_apply_logged = false;
 };
 
@@ -536,12 +537,19 @@ void poll_toggle_and_sync_state(GraphicsState& st) {
     if (st.host.is_dry_run) {
         return;
     }
-    if (st.spec.trial_cycle_ms != 0UL) {
+    // A trial starts with a possibly unseeded bridge. Once Neutral is active,
+    // respect a host master-off request instead of re-enabling it on every tick.
+    if (kContactTrial && st.active_look != LookMode::kOff && has_client_graphics_api(&st.host) &&
+        look_from_bridge(*st.host.graphics_bridge) == LookMode::kOff) {
+        st.contact_cancelled = true;
+        store_look_to_bridge(*st.host.graphics_bridge, LookMode::kOff);
+    }
+    if (st.spec.trial_cycle_ms != 0UL && !st.contact_cancelled) {
         poll_cycle_and_sync_state(st);
         return;
     }
     const bool vk_triggered = poll_trial_toggle_edge(st);
-    const LookMode want = read_or_cycle_master_look(st, vk_triggered);
+    const LookMode want = st.contact_cancelled ? LookMode::kOff : read_or_cycle_master_look(st, vk_triggered);
     if (want == st.active_look && !vk_triggered) {
         return;
     }
@@ -1131,8 +1139,10 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     st.pso_override.configure(OverrideSlot::kTempChromaLuma, spec.tempchromaluma_ps_md5, kEmbeddedTempChromaLumaCPs,
                               kEmbeddedTempChromaLumaBPs);
     st.pso_override.configure(OverrideSlot::kSsao, spec.ssao_ps_md5, kEmbeddedXegtaoPs, kEmbeddedXegtaoPs);
-    st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
-                              kEmbeddedShadowMaskPs);
+    if (!kContactTrial) {
+        st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
+                                  kEmbeddedShadowMaskPs);
+    }
     st.pso_override.configure_passive_dir_light(spec.dir_light_shadow_ps_md5);
     st.mv_proof.configure({
         .spec_enabled = (spec.mv_proof != 0UL && !host->is_dry_run),

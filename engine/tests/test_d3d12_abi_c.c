@@ -71,7 +71,7 @@ _Static_assert((offsetof(ID3D12CommandQueueVtbl, Signal) / sizeof(void*)) == 14U
 _Static_assert((offsetof(ID3D12FenceVtbl, GetCompletedValue) / sizeof(void*)) == 8U,
                "ID3D12Fence::GetCompletedValue slot mismatch");
 
-int tgwv2_verify_d3d12_sdk_slots(const size_t* slots, size_t count) {
+int tgwv2_verify_d3d12_sdk_layout(const size_t* layout, size_t count) {
     const size_t ps = offsetof(D3D12_GRAPHICS_PIPELINE_STATE_DESC, PS);
     const size_t blend =
         offsetof(D3D12_GRAPHICS_PIPELINE_STATE_DESC, BlendState) + offsetof(D3D12_BLEND_DESC, RenderTarget) - ps;
@@ -101,11 +101,11 @@ int tgwv2_verify_d3d12_sdk_slots(const size_t* slots, size_t count) {
         D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT,
         sizeof(DXGI_SAMPLE_DESC),
     };
-    if (slots == NULL || count != sizeof(expected) / sizeof(expected[0])) {
+    if (layout == NULL || count != sizeof(expected) / sizeof(expected[0])) {
         return 0;
     }
     for (size_t i = 0U; i < count; ++i) {
-        if (slots[i] != expected[i]) {
+        if (layout[i] != expected[i]) {
             return 0;
         }
     }
