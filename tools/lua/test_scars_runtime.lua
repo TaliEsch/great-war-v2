@@ -2672,7 +2672,7 @@ local function fight_strip(env, field, saved, ticket, points, missed)
     end
     local first = resume(saved)
     box.api.KV_Set('df.sc.end', packet)
-    return resume(first), battle.stats().load_mode
+    return resume(first), battle.stats().load_mode, battle.stats().close_mode
 end
 
 local function strip_cell(grid, x, y)
@@ -2795,6 +2795,7 @@ local function test_quiet_calendar()
     check(ok and sent == 1 and state.scars.date.round == 18, 'bad anchor reset without losing fields')
     local same = state.scars
     local wire = box.store['df.sc.b1']
+    check(wire:match('^DF_TURN:clock\n'), 'calendar carried on the ticket header')
     check(not quiet() and same == state.scars, 'duplicate month ignored')
     env.scar_date.month = 6
     check(not quiet() and same.date.month == 5, 'torn date ignored, detached anchor')
@@ -2858,6 +2859,29 @@ local function test_pending_calendar()
     end
 end
 
+local function test_dated_opening()
+    local env, field = campaign_strip(40)
+    env.scar_date = { round = 25, year = 1916, month = 12 }
+    local hits = { { 0, 11200 }, { 0, 11200 }, { 0, 11200 } }
+    local saved = fight_strip(env, field(2), nil, 'DF_DEC1', hits)
+    saved = fight_strip(env, field(2), saved, 'DF_DEC2', hits)
+    saved = fight_strip(env, field(2), saved, 'DF_DEC3', { { 0, 11200 }, { 3200, 11200 } })
+    env.scar_date = { round = 26, year = 1917, month = 1 }
+    for _, points in ipairs({ {}, { { 0, -11200 } } }) do
+        local result, opened, closed = fight_strip(env, field(3), saved, 'DF_JAN', points)
+        check(opened == 'matched' and closed == 'delta', 'dated display, new impacts only')
+        local book = scars.open_book(result, scarsData)
+        for level = 2, 3 do
+            local grid = assert(scars.resolve_field(book, 40, level))
+            local y = level == 2 and 11200 or -11200
+            local untouched = strip_cell(grid, 3200, y)
+            local churned = strip_cell(grid, 0, y)
+            check(untouched.shell == 1 and untouched.quiet == 1, 'no replay or rollback on either bank')
+            check(churned.shell == 7 and churned.quiet == 1 - #points, 'even saturated hits reset quiet')
+        end
+    end
+end
+
 local function test_gap_over_summer()
     local grid = assert(scars.new_grid(32, 1, 'standard', scarsData))
     grid = scars.record_battle(grid, { { x = 0, y = 0, weight = 12, in_wood = true } }, {}, scarsData)
@@ -2871,6 +2895,7 @@ end
 
 test_quiet_calendar()
 test_pending_calendar()
+test_dated_opening()
 test_gap_over_summer()
 test_strip_both_ways()
 test_strip_directions()

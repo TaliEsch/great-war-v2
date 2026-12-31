@@ -336,7 +336,7 @@ local function merge_delta_cell(cur, dcell, data)
     end
 end
 
----Merge a delta ScarGrid (from an omitted/corrupt-transport tactical run) onto an existing saved grid.
+---Merge a delta ScarGrid (new impacts only) onto an existing saved grid.
 ---Never erases existing cells; adds new shelling/wood/casualty wear safely within caps.
 ---@param env table
 ---@param existing table
@@ -407,7 +407,7 @@ local function share_strip(env, book, field, src, level, delta)
         env.scars.shift_grid(src, field.region, level, other.frame, shift, env.scarsData, base)
     assert(next_grid, why)
     if delta and old then
-        -- The battle never saw its opening. Only newly observed impacts are
+        -- Dated opening or missed transport: only newly observed impacts are
         -- authoritative; do not wipe the rest or add the prior damage twice.
         if not next(next_grid.cells) then
             return
@@ -475,7 +475,7 @@ local function apply_returned_packet(env, book, field, prior, ticket, raw)
                     .. tostring(field.depth)
                     .. ' cells='
                     .. tostring(count_cells(existing))
-                    .. ' (delta empty after transport miss)'
+                    .. ' (empty delta)'
             )
             return
         end
@@ -618,7 +618,10 @@ end
 local function publish_book(env, link, ticket, book)
     local data = env.scarsData
     local items = collect_publish_packets(env, book)
-    local bodies = pack_buckets(ticket, items, MAX_KV_BUCKETS)
+    -- The campaign may age this ground between deployment and settlement.
+    -- Dated openings are for display, never replacements for the aged book.
+    local header = book.date and ticket .. ':clock' or ticket
+    local bodies = pack_buckets(header, items, MAX_KV_BUCKETS)
     if #bodies == 0 then
         delete_bucket_range(link, 1, MAX_KV_BUCKETS, data)
         return 0
@@ -628,7 +631,7 @@ local function publish_book(env, link, ticket, book)
     local written = 0
     for i = 1, target_count do
         local key = runtime.bucket_key(i, data)
-        local wire = ticket .. '\n' .. bodies[i]
+        local wire = header .. '\n' .. bodies[i]
         if kv_put(link, key, wire) then
             written = i
         else
@@ -923,7 +926,7 @@ end
 ---@param raw string
 ---@param expected_ticket string
 ---@param tag string
----@return table?, string?
+---@return table?, string?, boolean?
 local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if #raw > MAX_KV_BYTES then
         return nil, 'bad_wire'
@@ -932,12 +935,15 @@ local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if not nl then
         return nil, 'bad_wire'
     end
-    if raw:sub(1, nl - 1) ~= expected_ticket then
+    local header = raw:sub(1, nl - 1)
+    local dated = header == expected_ticket .. ':clock'
+    if not dated and header ~= expected_ticket then
         return nil, 'ticket_mismatch'
     end
     for line in raw:sub(nl + 1):gmatch('[^\n]+') do
         if line:sub(1, #tag) == tag then
-            return env.scars.decode_grid(line, env.scarsData)
+            local grid, err = env.scars.decode_grid(line, env.scarsData)
+            return grid, err, dated
         end
     end
     return nil, nil
@@ -946,7 +952,7 @@ end
 ---@param env table
 ---@param host table
 ---@param frame string
----@return table?, string?
+---@return table?, string?, boolean?
 local function lookup_published_grid(env, host, frame)
     if not valid_ticket(host.ticket) then
         return nil, nil
@@ -959,10 +965,10 @@ local function lookup_published_grid(env, host, frame)
         if type(raw) ~= 'string' then
             break
         end
-        local decoded, err = find_packet_in_bucket(env, raw, host.ticket, tag)
+        local decoded, err, dated = find_packet_in_bucket(env, raw, host.ticket, tag)
         if decoded then
             if decoded.region == field.region and decoded.depth == field.depth and decoded.frame == frame then
-                return decoded, nil
+                return decoded, nil, dated
             end
             return nil, 'field_mismatch'
         end
@@ -978,10 +984,11 @@ end
 ---@param frame string
 ---@return table?
 ---@return string?
+---@return boolean?
 local function load_tactical_grid(env, host, frame)
     local field = host.field
     local data = env.scarsData
-    local decoded, err = lookup_published_grid(env, host, frame)
+    local decoded, err, dated = lookup_published_grid(env, host, frame)
     if decoded then
         emit_log(
             env,
@@ -994,7 +1001,7 @@ local function load_tactical_grid(env, host, frame)
                 .. ' battles='
                 .. tostring(decoded.battles)
         )
-        return decoded, 'matched'
+        return decoded, 'matched', dated
     end
     if err then
         emit_log(env, 'Scars fallback ' .. tostring(field.region) .. ':' .. tostring(field.depth) .. ' ' .. err)
@@ -1089,11 +1096,11 @@ function runtime.open(env, host)
     end
     local data = env.scarsData
     local field = host.field
-    local grid, load_mode = load_tactical_grid(env, host, frame)
+    local grid, load_mode, dated = load_tactical_grid(env, host, frame)
     if not grid then
         return nil, load_mode
     end
-    local close_mode = load_mode == 'matched' and 'replace' or 'delta'
+    local close_mode = load_mode == 'matched' and not dated and 'replace' or 'delta'
     local profile = host.profile == 'weak' and 'weak' or 'normal'
     local budget = data.budgets[profile]
     local plan = env.scars.plan_placements(grid, data, build_plan_opts(host, field, profile))
@@ -1156,6 +1163,12 @@ function runtime.open(env, host)
             return state.closing_written
         end
         state.closed = true
+        if dated then
+            -- Keep the lattice but send only this battle, including hits on
+            -- saturated cells that would be invisible in a snapshot diff.
+            state.grid = env.scars.new_grid(grid.region, grid.depth, grid.frame, data, grid)
+            state.grid.battles = 0
+        end
         if #state.impacts > 0 then
             state.grid = env.scars.record_battle(
                 state.grid,
