@@ -446,7 +446,8 @@ local function test_fringe_follows_front()
             local before = scars.plan_placements(fought, data)
             local after = scars.plan_placements(next_grid, data)
             for _, layer in ipairs({ 'patches', 'craters' }) do
-                local a, b = assert(before[layer][1]), assert(after[layer][1])
+                local a = assert(before[layer][1], 'expected an original ' .. layer .. ' placement')
+                local b = assert(after[layer][1], 'expected a shifted ' .. layer .. ' placement')
                 check(b.x == a.x and b.y == a.y - shift, 'same mark on the common strip')
                 check(b.angle == a.angle and b.size == a.size, 'advance does not reroll the marks')
             end
