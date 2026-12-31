@@ -30,45 +30,40 @@ constexpr double kMinClipWD = 1e-5;
 constexpr std::size_t kBandPixels = static_cast<std::size_t>(kMvProofRoiW) * kMvProofRoiH;
 constexpr std::size_t kTotalPixels = 2U * kBandPixels;
 
-bool finite_f32(float x) {
-    return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
+struct Vec2F {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+struct PixelCoord {
+    std::uint32_t lx = 0U;
+    std::uint32_t ly = 0U;
+};
+
+struct StatePair {
+    std::uint32_t before = 0U;
+    std::uint32_t after = 0U;
+};
+
+d3d12::ResourceBarrier make_transition(d3d12::ComObject* res, StatePair states) {
+    return d3d12::make_transition_barrier({
+        .resource = res,
+        .state_before = states.before,
+        .state_after = states.after,
+    });
 }
 
-bool finite_f64(double x) {
-    return (std::bit_cast<std::uint64_t>(x) & 0x7FF0000000000000ULL) != 0x7FF0000000000000ULL;
-}
-
-float abs_f32(float x) {
-    return std::bit_cast<float>(std::bit_cast<std::uint32_t>(x) & 0x7FFFFFFFU);
-}
-
-double abs_f64(double x) {
-    return std::bit_cast<double>(std::bit_cast<std::uint64_t>(x) & 0x7FFFFFFFFFFFFFFFULL);
-}
-
-double sqrt_pos_f64(double x) {
-    if (!finite_f64(x) || x <= 0.0) {
-        return 0.0;
-    }
-    const auto bits = std::bit_cast<std::uint64_t>(x);
-    const std::uint64_t guess = ((bits >> 1U) + (0x3FF0000000000000ULL >> 1U)) & 0x7FFFFFFFFFFFFFFFULL;
-    double y = std::bit_cast<double>(guess);
-    for (int i = 0; i < 6; ++i) {
-        y = 0.5 * (y + (x / y));
-    }
-    return y;
-}
-
-float hypot_f32(float x, float y) {
-    const double dx = static_cast<double>(x);
-    const double dy = static_cast<double>(y);
+float hypot_f32(Vec2F v) {
+    const auto dx = static_cast<double>(v.x);
+    const auto dy = static_cast<double>(v.y);
     return static_cast<float>(sqrt_pos_f64((dx * dx) + (dy * dy)));
 }
 
 bool decode_f16(std::uint16_t bits, float& out) {
-    const std::uint32_t exp = (bits >> 10U) & 0x1FU;
-    const std::uint32_t mant = bits & 0x03FFU;
-    const bool sign = (bits & 0x8000U) != 0U;
+    const auto raw = static_cast<std::uint32_t>(bits);
+    const std::uint32_t exp = (raw >> 10U) & 0x1FU;
+    const std::uint32_t mant = raw & 0x03FFU;
+    const bool sign = (raw & 0x8000U) != 0U;
     if (exp == 0x1FU) {
         out = 0.0F;
         return false;
@@ -144,7 +139,7 @@ struct CpuMvResult {
     float mv_y = 0.0F;
 };
 
-CpuMvResult reproject_cpu_px(const ReadbackSampleMeta& meta, std::uint32_t px, std::uint32_t py, float lin_depth) {
+CpuMvResult reproject_cpu_px(const ReadbackSampleMeta& meta, PixelCoord px, float lin_depth) {
     if (meta.width == 0U || meta.height == 0U || meta.far_z <= meta.near_z) {
         return {};
     }
@@ -153,8 +148,8 @@ CpuMvResult reproject_cpu_px(const ReadbackSampleMeta& meta, std::uint32_t px, s
     const double view_z = -static_cast<double>(lin_depth) * far_p;
     const double denom_z = (view_z < -near_p) ? view_z : -near_p;
     const double ndc_z = std::clamp((far_p / (far_p - near_p)) * (1.0 + (near_p / denom_z)), 0.0, 1.0);
-    const double u = (static_cast<double>(px) + 0.5) / static_cast<double>(meta.width);
-    const double v = (static_cast<double>(py) + 0.5) / static_cast<double>(meta.height);
+    const double u = (static_cast<double>(px.lx) + 0.5) / static_cast<double>(meta.width);
+    const double v = (static_cast<double>(px.ly) + 0.5) / static_cast<double>(meta.height);
     const std::array<double, 4U> ndc = {(u * 2.0) - 1.0, 1.0 - (v * 2.0), ndc_z, 1.0};
     std::array<double, 4U> wh{};
     for (std::size_t col = 0U; col < 4U; ++col) {
@@ -247,11 +242,6 @@ struct BandAccum {
     std::uint32_t oob_n = 0U;
 };
 
-struct PixelCoord {
-    std::uint32_t lx = 0U;
-    std::uint32_t ly = 0U;
-};
-
 struct PixelWarpInput {
     const unsigned char* halo_base = nullptr;
     const ReadbackSampleMeta* meta = nullptr;
@@ -261,17 +251,22 @@ struct PixelWarpInput {
     float gy = 0.0F;
 };
 
-void sample_pixel_hdr_diff(const unsigned char* pre_ptr, float post_luma, std::uint8_t u1, GlobalAccum& ga) {
+struct PostHdrSample {
+    float post_luma = 0.0F;
+    std::uint8_t u1 = 0U;
+};
+
+void sample_pixel_hdr_diff(const unsigned char* pre_ptr, PostHdrSample sample, GlobalAccum& ga) {
     float pre_l = 0.0F;
     if (!read_hdr_luma(pre_ptr, pre_l)) {
         return;
     }
-    const float rel = abs_f32(post_luma - pre_l) / std::max(pre_l + kLumaFloor, kLumaFloor);
+    const float rel = abs_f32(sample.post_luma - pre_l) / std::max(pre_l + kLumaFloor, kLumaFloor);
     if (rel <= kParticleDiffEps) {
         return;
     }
     ga.hdr_diff_px += 1U;
-    if (u1 > 0U) {
+    if (sample.u1 > 0U) {
         ga.hdr_diff_u1_px += 1U;
     }
 }
@@ -291,7 +286,10 @@ void sample_pixel_scalars(const unsigned char* band_base, const ReadbackSampleMe
     float mvu = 0.0F;
     float mvv = 0.0F;
     if (decode_f16(read_u16_le(mv_p), mvu) && decode_f16(read_u16_le(mv_p + 2U), mvv)) {
-        const float mag = hypot_f32(mvu * static_cast<float>(meta.width), mvv * static_cast<float>(meta.height));
+        const float mag = hypot_f32({
+            .x = mvu * static_cast<float>(meta.width),
+            .y = mvv * static_cast<float>(meta.height),
+        });
         ga.mv_mags[ga.mv_n++] = mag;
     } else {
         ga.mv_nan += 1U;
@@ -306,7 +304,7 @@ void sample_pixel_scalars(const unsigned char* band_base, const ReadbackSampleMe
     ba.post_luma[cell] = post_l;
     ba.luma_valid[cell] = post_ok ? 1U : 0U;
     if (meta.pre_hdr && post_ok) {
-        sample_pixel_hdr_diff(band_base + kRbOffPreHdr + off8, post_l, u1, ga);
+        sample_pixel_hdr_diff(band_base + kRbOffPreHdr + off8, {.post_luma = post_l, .u1 = u1}, ga);
     }
 }
 
@@ -338,8 +336,8 @@ void eval_pixel_warp(const PixelWarpInput& in, BandAccum& ba) {
     if (grad <= kMinWarpGrad) {
         return;
     }
-    const float px = static_cast<float>(roi.x + lx);
-    const float py = static_cast<float>(roi.y + ly);
+    const auto px = static_cast<float>(roi.x + lx);
+    const auto py = static_cast<float>(roi.y + ly);
     const float sx = px + in.gx;
     const float sy = py + in.gy;
     const auto margin = static_cast<float>(kHaloSafeMarginPx);
@@ -378,7 +376,7 @@ void eval_band_pixel(const unsigned char* band_base, const ReadbackSampleMeta& m
     if (!decode_f16(read_u16_le(mv_p), mvu) || !decode_f16(read_u16_le(mv_p + 2U), mvv)) {
         return;
     }
-    const CpuMvResult cpu = reproject_cpu_px(meta, roi.x + c.lx, roi.y + c.ly, d);
+    const CpuMvResult cpu = reproject_cpu_px(meta, {.lx = roi.x + c.lx, .ly = roi.y + c.ly}, d);
     if (!cpu.valid) {
         return;
     }
@@ -389,7 +387,7 @@ void eval_band_pixel(const unsigned char* band_base, const ReadbackSampleMeta& m
     ba.cpu_y_sum += static_cast<double>(cpu.mv_y);
     ba.gpu_x_sum += static_cast<double>(gx);
     ba.gpu_y_sum += static_cast<double>(gy);
-    ba.err_sum += static_cast<double>(hypot_f32(gx - cpu.mv_x, gy - cpu.mv_y));
+    ba.err_sum += static_cast<double>(hypot_f32({.x = gx - cpu.mv_x, .y = gy - cpu.mv_y}));
     eval_pixel_warp(
         {
             .halo_base = band_base + kRbOffPrevHdr,
@@ -432,6 +430,17 @@ BandMetrics finalize_band(const unsigned char* band_base, const ReadbackSampleMe
     return bm;
 }
 
+MvProofTrigger classify_recover_trigger(const ReadbackSampleMeta& meta, bool both_ok, float mv_cpu_mag) {
+    if (!meta.adjacent_history) {
+        return MvProofTrigger::kRecover;
+    }
+    if (both_ok && mv_cpu_mag >= kPanMinCpuPx) {
+        return MvProofTrigger::kRecoverPan;
+    }
+    const bool moved = meta.view_max_delta > 0.0F || meta.proj_max_delta > 0.0F;
+    return (!both_ok && moved) ? MvProofTrigger::kPanUnknown : MvProofTrigger::kRecover;
+}
+
 MvProofTrigger classify_trigger(const ReadbackSampleMeta& meta, bool both_ok, float mv_cpu_mag) {
     if (meta.candidate == MvProofCandidate::kReset) {
         return MvProofTrigger::kReset;
@@ -440,14 +449,7 @@ MvProofTrigger classify_trigger(const ReadbackSampleMeta& meta, bool both_ok, fl
         return MvProofTrigger::kStill;
     }
     if (meta.candidate == MvProofCandidate::kRecover) {
-        if (meta.adjacent_history && both_ok && mv_cpu_mag >= kPanMinCpuPx) {
-            return MvProofTrigger::kRecoverPan;
-        }
-        const bool moved = meta.view_max_delta > 0.0F || meta.proj_max_delta > 0.0F;
-        if (meta.adjacent_history && !both_ok && moved) {
-            return MvProofTrigger::kPanUnknown;
-        }
-        return MvProofTrigger::kRecover;
+        return classify_recover_trigger(meta, both_ok, mv_cpu_mag);
     }
     if (meta.candidate == MvProofCandidate::kMove) {
         if (!both_ok) {
@@ -474,14 +476,14 @@ WarpStatus classify_warp(const ReadbackSampleMeta& meta, const BandMetrics& near
     return (near_b.err_warp < near_b.err_base && far_b.err_warp < far_b.err_base) ? WarpStatus::kOk : WarpStatus::kFail;
 }
 
-U1Status classify_u1(bool pre_hdr, std::uint32_t hdr_diff_px, std::uint32_t hdr_diff_u1_px) {
+U1Status classify_u1(bool pre_hdr, const GlobalAccum& ga) {
     if (!pre_hdr) {
         return U1Status::kPreHdrUnavailable;
     }
-    if (hdr_diff_px == 0U) {
+    if (ga.hdr_diff_px == 0U) {
         return U1Status::kNotExercisedNoParticles;
     }
-    return (hdr_diff_u1_px > 0U) ? U1Status::kObserved : U1Status::kChangedUncorrelated;
+    return (ga.hdr_diff_u1_px > 0U) ? U1Status::kObserved : U1Status::kChangedUncorrelated;
 }
 
 d3d12::ResourceDesc make_tex2d_desc(std::uint32_t w, std::uint32_t h, std::uint32_t fmt, std::uint32_t flags) {
@@ -500,18 +502,15 @@ d3d12::ResourceDesc make_tex2d_desc(std::uint32_t w, std::uint32_t h, std::uint3
 }
 
 d3d12::ResourceDesc make_buffer_desc(std::uint64_t bytes) {
-    return {
-        .dimension = d3d12::kResourceDimensionBuffer,
-        .alignment = 0ULL,
-        .width = bytes,
-        .height = 1U,
-        .depth_or_array_size = 1U,
-        .mip_levels = 1U,
-        .format = 0U,
-        .sample_desc = {.count = 1U, .quality = 0U},
-        .layout = d3d12::kTextureLayoutRowMajor,
-        .flags = 0U,
-    };
+    d3d12::ResourceDesc d{};
+    d.dimension = d3d12::kResourceDimensionBuffer;
+    d.width = bytes;
+    d.height = 1U;
+    d.depth_or_array_size = 1U;
+    d.mip_levels = 1U;
+    d.sample_desc.count = 1U;
+    d.layout = d3d12::kTextureLayoutRowMajor;
+    return d;
 }
 
 bool create_default_tex2d(const d3d12::ComObject* device, const d3d12::ResourceDesc& desc, std::uint32_t init_state,
@@ -577,13 +576,19 @@ void populate_combined_mv(ReadbackAnalysis& out, float& out_cpu_mag) {
     out.mv_err_px = static_cast<float>((wn * out.near_band.mv_err_px) + (wf * out.far_band.mv_err_px));
     const double dot = (static_cast<double>(out.mv_cpu_x) * static_cast<double>(out.mv_gpu_x)) +
                        (static_cast<double>(out.mv_cpu_y) * static_cast<double>(out.mv_gpu_y));
-    out.mv_dot_sign = (dot > 0.0) ? 1 : ((dot < 0.0) ? -1 : 0);
-    out_cpu_mag = hypot_f32(out.mv_cpu_x, out.mv_cpu_y);
+    if (dot > 0.0) {
+        out.mv_dot_sign = 1;
+    } else if (dot < 0.0) {
+        out.mv_dot_sign = -1;
+    } else {
+        out.mv_dot_sign = 0;
+    }
+    out_cpu_mag = hypot_f32({.x = out.mv_cpu_x, .y = out.mv_cpu_y});
     if (abs_f32(out.mv_cpu_y) >= kYSignMinCpuPx) {
         out.y_sign = ((out.mv_cpu_y * out.mv_gpu_y) > 0.0F) ? YSignStatus::kOk : YSignStatus::kFail;
     }
-    const float near_mag = hypot_f32(out.near_band.mv_cpu_x, out.near_band.mv_cpu_y);
-    const float far_mag = hypot_f32(out.far_band.mv_cpu_x, out.far_band.mv_cpu_y);
+    const float near_mag = hypot_f32({.x = out.near_band.mv_cpu_x, .y = out.near_band.mv_cpu_y});
+    const float far_mag = hypot_f32({.x = out.far_band.mv_cpu_x, .y = out.far_band.mv_cpu_y});
     if (far_mag >= kParallaxMinFarPx) {
         out.has_parallax = true;
         out.parallax_ratio = near_mag / far_mag;
@@ -818,7 +823,7 @@ ReadbackAnalysis analyze_mv_proof_readback(const unsigned char* rb_bytes, std::s
     out.has_hdr_diff = meta.pre_hdr;
     out.hdr_diff_px = ga.hdr_diff_px;
     out.hdr_diff_u1_px = ga.hdr_diff_u1_px;
-    out.u1_status = classify_u1(meta.pre_hdr, ga.hdr_diff_px, ga.hdr_diff_u1_px);
+    out.u1_status = classify_u1(meta.pre_hdr, ga);
     return out;
 }
 
@@ -866,13 +871,13 @@ void MvProofController::configure(const MvProofInitConfig& cfg) {
     proof_fault_reason_ = spec_enabled_ ? "off" : "spec_disabled";
 }
 
-void MvProofController::emit_log(std::string_view line) {
+void MvProofController::emit_log(std::string_view line) const {
     if (log_sink_.fn != nullptr && !line.empty()) {
         log_sink_.fn(log_sink_.user, line);
     }
 }
 
-void MvProofController::emit_state_event(const char* reason) {
+void MvProofController::emit_state_event(const char* reason) const {
     std::array<char, 384> buf{};
     const int n = _snprintf(
         buf.data(), buf.size(),
@@ -964,15 +969,19 @@ void MvProofController::release_all_immediate() {
     cur_slot_ = kNoSlot;
 }
 
+bool MvProofController::slot_is_idle(const Slot& s, std::uint64_t completed) {
+    if (s.state == SlotState::kOwnershipUncertain || (s.state == SlotState::kRecording && s.any_copy_recorded)) {
+        return false;
+    }
+    return s.state == SlotState::kFree || completed >= s.retire_fence_val;
+}
+
 bool MvProofController::all_gpu_work_proven_idle(std::uint64_t completed) const {
     if (gpu_ownership_uncertain_ || completed == d3d12::kFenceValueDeviceLost) {
         return false;
     }
     for (const Slot& s : slots_) {
-        if (s.state == SlotState::kOwnershipUncertain || (s.state == SlotState::kRecording && s.any_copy_recorded)) {
-            return false;
-        }
-        if (s.state != SlotState::kFree && completed < s.retire_fence_val) {
+        if (!slot_is_idle(s, completed)) {
             return false;
         }
     }
@@ -982,6 +991,19 @@ bool MvProofController::all_gpu_work_proven_idle(std::uint64_t completed) const 
         }
     }
     return true;
+}
+
+void MvProofController::try_release_if_idle(const d3d12::ComObject* device, bool device_lost) {
+    const d3d12::ComObject* dev = (device != nullptr) ? device : last_device_;
+    const bool removed_corroborated = device_lost && dev != nullptr && d3d12::device_get_removed_reason(dev) != S_OK;
+    if (removed_corroborated || (fence_ == nullptr && !gpu_ownership_uncertain_)) {
+        release_all_immediate();
+        return;
+    }
+    if (fence_ != nullptr && !gpu_ownership_uncertain_ &&
+        all_gpu_work_proven_idle(d3d12::fence_get_completed_value(fence_))) {
+        release_all_immediate();
+    }
 }
 
 void MvProofController::disable_fail_closed(const d3d12::ComObject* device, const char* reason, bool device_lost) {
@@ -1003,18 +1025,7 @@ void MvProofController::disable_fail_closed(const d3d12::ComObject* device, cons
     if (!already) {
         emit_state_event(reason);
     }
-    const d3d12::ComObject* dev = (device != nullptr) ? device : last_device_;
-    const bool removed_corroborated = device_lost && dev != nullptr && d3d12::device_get_removed_reason(dev) != S_OK;
-    if (removed_corroborated || (fence_ == nullptr && !gpu_ownership_uncertain_)) {
-        release_all_immediate();
-        return;
-    }
-    if (fence_ != nullptr && !gpu_ownership_uncertain_) {
-        const std::uint64_t completed = d3d12::fence_get_completed_value(fence_);
-        if (all_gpu_work_proven_idle(completed)) {
-            release_all_immediate();
-        }
-    }
+    try_release_if_idle(device, device_lost);
 }
 
 void MvProofController::poll_deferred_release(const d3d12::ComObject* device) {
@@ -1030,6 +1041,19 @@ void MvProofController::poll_deferred_release(const d3d12::ComObject* device) {
     }
 }
 
+void MvProofController::emit_readback_analysis(const ReadbackSampleMeta& meta, const ReadbackAnalysis& res) {
+    const bool is_pan = res.trigger == MvProofTrigger::kPan || res.trigger == MvProofTrigger::kRecoverPan;
+    if (is_pan && meta.epoch == scene_epoch_ && meta.burst_id == motion_burst_id_) {
+        pan_qualified_in_motion_ = true;
+    }
+    std::array<char, 1280> line{};
+    const std::size_t len = format_mv_proof_event(line.data(), line.size(), meta, res);
+    if (len > 0U) {
+        emit_log({line.data(), len});
+        proof_events_emitted_ += 1ULL;
+    }
+}
+
 void MvProofController::consume_completed_slot(std::size_t idx, bool suppress_emit) {
     Slot& s = slots_[idx];
     if (!suppress_emit && !s.discard_readback && s.rb_buf != nullptr) {
@@ -1040,16 +1064,7 @@ void MvProofController::consume_completed_slot(std::size_t idx, bool suppress_em
                 static_cast<const unsigned char*>(mapped), static_cast<std::size_t>(kRbTotalBytes), s.pending_meta);
             const d3d12::Range zero_written{.begin = 0U, .end = 0U};
             d3d12::resource_unmap(s.rb_buf, &zero_written);
-            if ((res.trigger == MvProofTrigger::kPan || res.trigger == MvProofTrigger::kRecoverPan) &&
-                s.pending_meta.epoch == scene_epoch_ && s.pending_meta.burst_id == motion_burst_id_) {
-                pan_qualified_in_motion_ = true;
-            }
-            std::array<char, 1280> line{};
-            const std::size_t len = format_mv_proof_event(line.data(), line.size(), s.pending_meta, res);
-            if (len > 0U) {
-                emit_log({line.data(), len});
-                proof_events_emitted_ += 1ULL;
-            }
+            emit_readback_analysis(s.pending_meta, res);
         }
     }
     s.cpu_consumed = true;
@@ -1093,6 +1108,27 @@ void MvProofController::break_history() {
     last_frame_was_reset_ = false;
 }
 
+bool MvProofController::invalidate_slots_on_off(const d3d12::ComObject* device) {
+    for (Slot& s : slots_) {
+        if (s.state == SlotState::kInFlight) {
+            s.discard_readback = true;
+            continue;
+        }
+        if (s.state != SlotState::kRecording) {
+            continue;
+        }
+        if (s.any_copy_recorded) {
+            s.state = SlotState::kOwnershipUncertain;
+            gpu_ownership_uncertain_ = true;
+            disable_fail_closed(device, "missed_h03b_recording", false);
+            return false;
+        }
+        s.state = SlotState::kFree;
+        s.cpu_consumed = true;
+    }
+    return true;
+}
+
 void MvProofController::handle_on_to_off(const d3d12::ComObject* device) {
     if (was_active_on_) {
         was_active_on_ = false;
@@ -1101,19 +1137,8 @@ void MvProofController::handle_on_to_off(const d3d12::ComObject* device) {
         scene_epoch_ += 1U;
         break_history();
         cur_slot_ = kNoSlot;
-        for (Slot& s : slots_) {
-            if (s.state == SlotState::kInFlight) {
-                s.discard_readback = true;
-            } else if (s.state == SlotState::kRecording) {
-                if (s.any_copy_recorded) {
-                    s.state = SlotState::kOwnershipUncertain;
-                    gpu_ownership_uncertain_ = true;
-                    disable_fail_closed(device, "missed_h03b_recording", false);
-                    return;
-                }
-                s.state = SlotState::kFree;
-                s.cpu_consumed = true;
-            }
+        if (!invalidate_slots_on_off(device)) {
+            return;
         }
         emit_state_event("off");
     }
@@ -1226,26 +1251,7 @@ bool MvProofController::on_set_camera(const MvProofCameraRaw& raw) {
     return true;
 }
 
-bool MvProofController::run_zero_init_upload(const d3d12::ComObject* device, const d3d12::ComObject* queue) {
-    d3d12::ComObject* upload = nullptr;
-    if (!create_buffer(device, d3d12::kHeapTypeUpload, kZeroUploadBytes, d3d12::kResourceStateGenericRead, upload)) {
-        return false;
-    }
-    void* mapped = nullptr;
-    const d3d12::Range no_read{.begin = 0U, .end = 0U};
-    if (d3d12::hr_failed(d3d12::resource_map(upload, &no_read, &mapped)) || mapped == nullptr) {
-        static_cast<void>(d3d12::com_release(upload));
-        return false;
-    }
-    std::memset(mapped, 0, static_cast<std::size_t>(kZeroUploadBytes));
-    const d3d12::Range written{.begin = 0U, .end = static_cast<std::size_t>(kZeroUploadBytes)};
-    d3d12::resource_unmap(upload, &written);
-    const HRESULT r_hr = d3d12::allocator_reset(slots_[0].cmd_alloc);
-    const HRESULT c_hr = d3d12::hr_ok(r_hr) ? d3d12::cmd_reset(cmd_list_, slots_[0].cmd_alloc) : r_hr;
-    if (d3d12::hr_failed(c_hr)) {
-        static_cast<void>(d3d12::com_release(upload));
-        return false;
-    }
+void MvProofController::record_zero_upload_copies(d3d12::ComObject* upload) const {
     const d3d12::PlacedSubresourceFootprint fp3{
         .offset = 0ULL,
         .footprint =
@@ -1267,37 +1273,69 @@ bool MvProofController::run_zero_init_upload(const d3d12::ComObject* device, con
     const d3d12::TextureCopyLocation src4 = d3d12::make_copy_loc_footprint(upload, fp4);
     d3d12::cmd_copy_texture_region(cmd_list_, {.dst = &dst3, .src = &src3});
     d3d12::cmd_copy_texture_region(cmd_list_, {.dst = &dst4, .src = &src4});
+    const StatePair dst_to_srv{
+        .before = d3d12::kResourceStateCopyDest,
+        .after = d3d12::kResourceStateNonPixelShaderResource,
+    };
     const std::array<d3d12::ResourceBarrier, 2U> to_srv = {
-        d3d12::make_transition_barrier({.resource = t3_zero_,
-                                        .state_before = d3d12::kResourceStateCopyDest,
-                                        .state_after = d3d12::kResourceStateNonPixelShaderResource}),
-        d3d12::make_transition_barrier({.resource = t4_zero_,
-                                        .state_before = d3d12::kResourceStateCopyDest,
-                                        .state_after = d3d12::kResourceStateNonPixelShaderResource}),
+        make_transition(t3_zero_, dst_to_srv),
+        make_transition(t4_zero_, dst_to_srv),
     };
     d3d12::cmd_resource_barrier(cmd_list_, 2U, to_srv.data());
+}
+
+bool MvProofController::signal_slot_fence(const DeviceQueuePair& dq, std::size_t idx, SubmitKind kind) {
+    if (kind == SubmitKind::kExecuteAndSignal) {
+        const d3d12::ComObject* list_ptr = cmd_list_;
+        d3d12::queue_execute_command_lists(dq.queue, 1U, &list_ptr);
+    }
+    const std::uint64_t next_val = fence_val_ + 1ULL;
+    if (dq.queue == nullptr || fence_ == nullptr || d3d12::hr_failed(d3d12::queue_signal(dq.queue, fence_, next_val))) {
+        slots_[idx].state = SlotState::kOwnershipUncertain;
+        gpu_ownership_uncertain_ = true;
+        disable_fail_closed(dq.device, "signal_failed", false);
+        return false;
+    }
+    fence_val_ = next_val;
+    slots_[idx].retire_fence_val = next_val;
+    return true;
+}
+
+bool MvProofController::run_zero_init_upload(const DeviceQueuePair& dq) {
+    d3d12::ComObject* upload = nullptr;
+    if (!create_buffer(dq.device, d3d12::kHeapTypeUpload, kZeroUploadBytes, d3d12::kResourceStateGenericRead, upload)) {
+        return false;
+    }
+    void* mapped = nullptr;
+    const d3d12::Range no_read{.begin = 0U, .end = 0U};
+    if (d3d12::hr_failed(d3d12::resource_map(upload, &no_read, &mapped)) || mapped == nullptr) {
+        static_cast<void>(d3d12::com_release(upload));
+        return false;
+    }
+    std::memset(mapped, 0, static_cast<std::size_t>(kZeroUploadBytes));
+    const d3d12::Range written{.begin = 0U, .end = static_cast<std::size_t>(kZeroUploadBytes)};
+    d3d12::resource_unmap(upload, &written);
+    const HRESULT r_hr = d3d12::allocator_reset(slots_[0].cmd_alloc);
+    const HRESULT c_hr = d3d12::hr_ok(r_hr) ? d3d12::cmd_reset(cmd_list_, slots_[0].cmd_alloc) : r_hr;
+    if (d3d12::hr_failed(c_hr)) {
+        static_cast<void>(d3d12::com_release(upload));
+        return false;
+    }
+    record_zero_upload_copies(upload);
     if (d3d12::hr_failed(d3d12::cmd_close(cmd_list_))) {
         static_cast<void>(d3d12::com_release(upload));
         return false;
     }
-    const d3d12::ComObject* list_ptr = cmd_list_;
-    d3d12::queue_execute_command_lists(queue, 1U, &list_ptr);
-    const std::uint64_t next_val = fence_val_ + 1ULL;
-    if (d3d12::hr_failed(d3d12::queue_signal(queue, fence_, next_val))) {
-        slots_[0].state = SlotState::kOwnershipUncertain;
-        gpu_ownership_uncertain_ = true;
-        disable_fail_closed(device, "signal_failed", false);
+    if (!signal_slot_fence(dq, 0U, SubmitKind::kExecuteAndSignal)) {
         return false;
     }
-    fence_val_ = next_val;
     // Fence init cmd_alloc[0] via slot 0 kCopyQueued so frame 1 cannot Reset() it before zero-init retires.
     slots_[0].state = SlotState::kCopyQueued;
-    slots_[0].retire_fence_val = next_val;
     slots_[0].cpu_consumed = true;
     slots_[0].any_copy_recorded = false;
-    if (!defer_or_release_obj(upload, next_val)) {
+    if (!defer_or_release_obj(upload, slots_[0].retire_fence_val)) {
         gpu_ownership_uncertain_ = true;
-        disable_fail_closed(device, "defer_queue_full", false);
+        disable_fail_closed(dq.device, "defer_queue_full", false);
         return false;
     }
     if (cur_slot_ == 0U) {
@@ -1325,16 +1363,7 @@ bool MvProofController::init_core_slot(const d3d12::ComObject* device, Slot& s) 
     return s.cb_gpu_va != 0ULL;
 }
 
-bool MvProofController::ensure_core_init(const d3d12::ComObject* device, const d3d12::ComObject* queue) {
-    if (core_ready_) {
-        return true;
-    }
-    if (device == nullptr || queue == nullptr || !mv_pipeline_.init(device, cs_blob_, serializer_)) {
-        return false;
-    }
-    if (d3d12::hr_failed(d3d12::device_create_fence(device, 0ULL, 0U, fence_)) || fence_ == nullptr) {
-        return false;
-    }
+bool MvProofController::create_core_heaps_and_cmd(const d3d12::ComObject* device) {
     const d3d12::DescriptorHeapDesc heap_desc{
         .type = d3d12::kDescriptorHeapTypeCbvSrvUav,
         .num_descriptors = static_cast<std::uint32_t>(kMvProofSlots * kMvProofDescriptorsPerSlot),
@@ -1351,16 +1380,29 @@ bool MvProofController::ensure_core_init(const d3d12::ComObject* device, const d
             return false;
         }
     }
-    if (d3d12::hr_failed(
-            d3d12::device_create_command_list(device, d3d12::kCommandListTypeDirect, slots_[0].cmd_alloc, cmd_list_)) ||
-        cmd_list_ == nullptr || d3d12::hr_failed(d3d12::cmd_close(cmd_list_))) {
+    return d3d12::hr_ok(d3d12::device_create_command_list(device, d3d12::kCommandListTypeDirect, slots_[0].cmd_alloc,
+                                                          cmd_list_)) &&
+           cmd_list_ != nullptr && d3d12::hr_ok(d3d12::cmd_close(cmd_list_));
+}
+
+bool MvProofController::ensure_core_init(const DeviceQueuePair& dq) {
+    if (core_ready_) {
+        return true;
+    }
+    if (dq.device == nullptr || dq.queue == nullptr || !mv_pipeline_.init(dq.device, cs_blob_, serializer_)) {
         return false;
     }
-    const bool zeros_ok = create_default_tex2d(device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR16G16Float, 0U),
+    if (d3d12::hr_failed(d3d12::device_create_fence(dq.device, 0ULL, 0U, fence_)) || fence_ == nullptr) {
+        return false;
+    }
+    if (!create_core_heaps_and_cmd(dq.device)) {
+        return false;
+    }
+    const bool zeros_ok = create_default_tex2d(dq.device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR16G16Float, 0U),
                                                d3d12::kResourceStateCopyDest, t3_zero_) &&
-                          create_default_tex2d(device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR8Uint, 0U),
+                          create_default_tex2d(dq.device, make_tex2d_desc(1U, 1U, d3d12::kDxgiFormatR8Uint, 0U),
                                                d3d12::kResourceStateCopyDest, t4_zero_);
-    if (!zeros_ok || !run_zero_init_upload(device, queue)) {
+    if (!zeros_ok || !run_zero_init_upload(dq)) {
         return false;
     }
     core_ready_ = true;
@@ -1417,7 +1459,7 @@ void MvProofController::bind_slot_descriptors(std::size_t idx, bool pre_hdr) {
         return;
     }
     const d3d12::CpuDescriptorHandle base = d3d12::heap_cpu_start(srv_uav_heap_);
-    const auto slice_off = static_cast<std::size_t>(idx) * kMvProofDescriptorsPerSlot * desc_inc_size_;
+    const std::size_t slice_off = idx * kMvProofDescriptorsPerSlot * desc_inc_size_;
     const auto cpu_at = [&](std::uint32_t elem) {
         const std::size_t off = slice_off + (static_cast<std::size_t>(elem) * desc_inc_size_);
         return d3d12::CpuDescriptorHandle{.ptr = base.ptr + off};
@@ -1463,16 +1505,7 @@ void MvProofController::on_pre_particles(const d3d12::ComObject* main_cmd, d3d12
     frame_pre_hdr_copied_ = true;
 }
 
-void MvProofController::on_tonemap_hdr(const MvProofRtCopyArgs& args) {
-    if (!proof_active_ || proof_faulted_) {
-        return;
-    }
-    h07_seen_ += 1ULL;
-    proof_h07_inspections_ += 1ULL;
-    if (cur_slot_ == kNoSlot || frame_h07_done_ || args.main_cmd == nullptr || args.hdr_res == nullptr ||
-        args.depth_res == nullptr || !is_valid_rt_state(args.hdr_state) || !is_valid_rt_state(args.depth_state)) {
-        return;
-    }
+bool MvProofController::validate_tonemap_targets(const MvProofRtCopyArgs& args, SizeTargetSpec& out_spec) {
     const d3d12::ResourceDesc d_desc = d3d12::resource_get_desc(args.depth_res);
     const d3d12::ResourceDesc h_desc = d3d12::resource_get_desc(args.hdr_res);
     const bool fmt_ok = is_valid_depth_fmt(d_desc.format) && h_desc.format == d3d12::kDxgiFormatR16G16B16A16Float &&
@@ -1483,26 +1516,47 @@ void MvProofController::on_tonemap_hdr(const MvProofRtCopyArgs& args) {
         depth_fmt_ = d_desc.format;
         hdr_fmt_ = h_desc.format;
         disable_fail_closed(last_device_, "getdesc_mismatch", false);
-        return;
+        return false;
     }
-    const SizeTargetSpec spec{
+    out_spec = {
         .width = static_cast<std::uint32_t>(d_desc.width),
         .height = d_desc.height,
         .depth_fmt = d_desc.format,
         .hdr_fmt = h_desc.format,
     };
-    if ((!core_ready_ && !ensure_core_init(last_device_, last_queue_)) ||
-        (!sized_ready_ && !ensure_size_targets(last_device_, spec))) {
+    return true;
+}
+
+bool MvProofController::ensure_ready_for_tonemap(const SizeTargetSpec& spec) {
+    const DeviceQueuePair dq{.device = last_device_, .queue = last_queue_};
+    if ((!core_ready_ && !ensure_core_init(dq)) || (!sized_ready_ && !ensure_size_targets(last_device_, spec))) {
         disable_fail_closed(last_device_, "init_failed", false);
-        return;
+        return false;
     }
     if (cur_slot_ == kNoSlot) {
-        return;
+        return false;
     }
     if (spec.width != width_ || spec.height != height_ || spec.depth_fmt != depth_fmt_ || spec.hdr_fmt != hdr_fmt_) {
         depth_fmt_ = spec.depth_fmt;
         hdr_fmt_ = spec.hdr_fmt;
         disable_fail_closed(last_device_, "getdesc_mismatch", false);
+        return false;
+    }
+    return true;
+}
+
+void MvProofController::on_tonemap_hdr(const MvProofRtCopyArgs& args) {
+    if (!proof_active_ || proof_faulted_) {
+        return;
+    }
+    h07_seen_ += 1ULL;
+    proof_h07_inspections_ += 1ULL;
+    if (cur_slot_ == kNoSlot || frame_h07_done_ || args.main_cmd == nullptr || args.hdr_res == nullptr ||
+        args.depth_res == nullptr || !is_valid_rt_state(args.hdr_state) || !is_valid_rt_state(args.depth_state)) {
+        return;
+    }
+    SizeTargetSpec spec{};
+    if (!validate_tonemap_targets(args, spec) || !ensure_ready_for_tonemap(spec)) {
         return;
     }
     Slot& s = slots_[cur_slot_];
@@ -1559,41 +1613,35 @@ void MvProofController::record_band_readback(const d3d12::ComObject* cmd, std::s
 
 void MvProofController::record_private_readback_pass(std::size_t idx) {
     const Slot& s = slots_[idx];
+    const StatePair uav_to_src{
+        .before = d3d12::kResourceStateUnorderedAccess,
+        .after = d3d12::kResourceStateCopySource,
+    };
+    const StatePair srv_to_src{
+        .before = d3d12::kResourceStateNonPixelShaderResource,
+        .after = d3d12::kResourceStateCopySource,
+    };
     std::array<d3d12::ResourceBarrier, 6U> to_rb{};
     std::uint32_t rb_n = 0U;
-    to_rb[rb_n++] = d3d12::make_transition_barrier({.resource = u0_mv_,
-                                                    .state_before = d3d12::kResourceStateUnorderedAccess,
-                                                    .state_after = d3d12::kResourceStateCopySource});
-    to_rb[rb_n++] = d3d12::make_transition_barrier({.resource = u1_reactive_,
-                                                    .state_before = d3d12::kResourceStateUnorderedAccess,
-                                                    .state_after = d3d12::kResourceStateCopySource});
-    to_rb[rb_n++] = d3d12::make_transition_barrier({.resource = u2_trans_,
-                                                    .state_before = d3d12::kResourceStateUnorderedAccess,
-                                                    .state_after = d3d12::kResourceStateCopySource});
-    to_rb[rb_n++] = d3d12::make_transition_barrier({.resource = s.t0_depth,
-                                                    .state_before = d3d12::kResourceStateNonPixelShaderResource,
-                                                    .state_after = d3d12::kResourceStateCopySource});
-    to_rb[rb_n++] = d3d12::make_transition_barrier({.resource = s.t2_post_hdr,
-                                                    .state_before = d3d12::kResourceStateNonPixelShaderResource,
-                                                    .state_after = d3d12::kResourceStateCopySource});
+    to_rb[rb_n++] = make_transition(u0_mv_, uav_to_src);
+    to_rb[rb_n++] = make_transition(u1_reactive_, uav_to_src);
+    to_rb[rb_n++] = make_transition(u2_trans_, uav_to_src);
+    to_rb[rb_n++] = make_transition(s.t0_depth, srv_to_src);
+    to_rb[rb_n++] = make_transition(s.t2_post_hdr, srv_to_src);
     if (frame_pre_hdr_copied_) {
-        to_rb[rb_n++] = d3d12::make_transition_barrier({.resource = s.t1_pre_hdr,
-                                                        .state_before = d3d12::kResourceStateNonPixelShaderResource,
-                                                        .state_after = d3d12::kResourceStateCopySource});
+        to_rb[rb_n++] = make_transition(s.t1_pre_hdr, srv_to_src);
     }
     d3d12::cmd_resource_barrier(cmd_list_, rb_n, to_rb.data());
     record_band_readback(cmd_list_, idx, true);
     record_band_readback(cmd_list_, idx, false);
+    const StatePair src_to_uav{
+        .before = d3d12::kResourceStateCopySource,
+        .after = d3d12::kResourceStateUnorderedAccess,
+    };
     const std::array<d3d12::ResourceBarrier, 3U> uav_back = {
-        d3d12::make_transition_barrier({.resource = u0_mv_,
-                                        .state_before = d3d12::kResourceStateCopySource,
-                                        .state_after = d3d12::kResourceStateUnorderedAccess}),
-        d3d12::make_transition_barrier({.resource = u1_reactive_,
-                                        .state_before = d3d12::kResourceStateCopySource,
-                                        .state_after = d3d12::kResourceStateUnorderedAccess}),
-        d3d12::make_transition_barrier({.resource = u2_trans_,
-                                        .state_before = d3d12::kResourceStateCopySource,
-                                        .state_after = d3d12::kResourceStateUnorderedAccess}),
+        make_transition(u0_mv_, src_to_uav),
+        make_transition(u1_reactive_, src_to_uav),
+        make_transition(u2_trans_, src_to_uav),
     };
     d3d12::cmd_resource_barrier(cmd_list_, 3U, uav_back.data());
 }
@@ -1601,35 +1649,34 @@ void MvProofController::record_private_readback_pass(std::size_t idx) {
 void MvProofController::record_private_restore_barriers(std::size_t idx, bool do_readback) {
     const Slot& s = slots_[idx];
     if (!do_readback) {
-        const d3d12::ResourceBarrier t2_src = d3d12::make_transition_barrier({
-            .resource = s.t2_post_hdr,
-            .state_before = d3d12::kResourceStateNonPixelShaderResource,
-            .state_after = d3d12::kResourceStateCopySource,
-        });
+        const StatePair srv_to_src{
+            .before = d3d12::kResourceStateNonPixelShaderResource,
+            .after = d3d12::kResourceStateCopySource,
+        };
+        const d3d12::ResourceBarrier t2_src = make_transition(s.t2_post_hdr, srv_to_src);
         d3d12::cmd_resource_barrier(cmd_list_, 1U, &t2_src);
     }
-    const d3d12::ResourceBarrier prev_dst = d3d12::make_transition_barrier({
-        .resource = prev_hdr_copy_,
-        .state_before = d3d12::kResourceStateCopySource,
-        .state_after = d3d12::kResourceStateCopyDest,
-    });
+    const StatePair src_to_dst{
+        .before = d3d12::kResourceStateCopySource,
+        .after = d3d12::kResourceStateCopyDest,
+    };
+    const d3d12::ResourceBarrier prev_dst = make_transition(prev_hdr_copy_, src_to_dst);
     d3d12::cmd_resource_barrier(cmd_list_, 1U, &prev_dst);
     d3d12::cmd_copy_resource(cmd_list_, prev_hdr_copy_, s.t2_post_hdr);
     const std::uint32_t t0_cur =
         do_readback ? d3d12::kResourceStateCopySource : d3d12::kResourceStateNonPixelShaderResource;
+    const StatePair dst_to_src{
+        .before = d3d12::kResourceStateCopyDest,
+        .after = d3d12::kResourceStateCopySource,
+    };
+    const StatePair t0_to_dst{.before = t0_cur, .after = d3d12::kResourceStateCopyDest};
     std::array<d3d12::ResourceBarrier, 4U> rest_b{};
     std::uint32_t rest_n = 0U;
-    rest_b[rest_n++] = d3d12::make_transition_barrier({.resource = prev_hdr_copy_,
-                                                       .state_before = d3d12::kResourceStateCopyDest,
-                                                       .state_after = d3d12::kResourceStateCopySource});
-    rest_b[rest_n++] = d3d12::make_transition_barrier(
-        {.resource = s.t0_depth, .state_before = t0_cur, .state_after = d3d12::kResourceStateCopyDest});
-    rest_b[rest_n++] = d3d12::make_transition_barrier({.resource = s.t2_post_hdr,
-                                                       .state_before = d3d12::kResourceStateCopySource,
-                                                       .state_after = d3d12::kResourceStateCopyDest});
+    rest_b[rest_n++] = make_transition(prev_hdr_copy_, dst_to_src);
+    rest_b[rest_n++] = make_transition(s.t0_depth, t0_to_dst);
+    rest_b[rest_n++] = make_transition(s.t2_post_hdr, src_to_dst);
     if (frame_pre_hdr_copied_) {
-        rest_b[rest_n++] = d3d12::make_transition_barrier(
-            {.resource = s.t1_pre_hdr, .state_before = t0_cur, .state_after = d3d12::kResourceStateCopyDest});
+        rest_b[rest_n++] = make_transition(s.t1_pre_hdr, t0_to_dst);
     }
     d3d12::cmd_resource_barrier(cmd_list_, rest_n, rest_b.data());
 }
@@ -1640,18 +1687,16 @@ bool MvProofController::record_private_dispatch(std::size_t idx, bool do_readbac
         d3d12::hr_failed(d3d12::cmd_reset(cmd_list_, s.cmd_alloc))) {
         return false;
     }
+    const StatePair dst_to_srv{
+        .before = d3d12::kResourceStateCopyDest,
+        .after = d3d12::kResourceStateNonPixelShaderResource,
+    };
     std::array<d3d12::ResourceBarrier, 3U> pre_b{};
     std::uint32_t pre_n = 0U;
-    pre_b[pre_n++] = d3d12::make_transition_barrier({.resource = s.t0_depth,
-                                                     .state_before = d3d12::kResourceStateCopyDest,
-                                                     .state_after = d3d12::kResourceStateNonPixelShaderResource});
-    pre_b[pre_n++] = d3d12::make_transition_barrier({.resource = s.t2_post_hdr,
-                                                     .state_before = d3d12::kResourceStateCopyDest,
-                                                     .state_after = d3d12::kResourceStateNonPixelShaderResource});
+    pre_b[pre_n++] = make_transition(s.t0_depth, dst_to_srv);
+    pre_b[pre_n++] = make_transition(s.t2_post_hdr, dst_to_srv);
     if (frame_pre_hdr_copied_) {
-        pre_b[pre_n++] = d3d12::make_transition_barrier({.resource = s.t1_pre_hdr,
-                                                         .state_before = d3d12::kResourceStateCopyDest,
-                                                         .state_after = d3d12::kResourceStateNonPixelShaderResource});
+        pre_b[pre_n++] = make_transition(s.t1_pre_hdr, dst_to_srv);
     }
     d3d12::cmd_resource_barrier(cmd_list_, pre_n, pre_b.data());
     const d3d12::ComObject* heap_ptr = srv_uav_heap_;
@@ -1681,18 +1726,43 @@ bool MvProofController::record_private_dispatch(std::size_t idx, bool do_readbac
 }
 
 void MvProofController::fence_copy_only_slot(const d3d12::ComObject* queue, std::size_t idx) {
-    Slot& s = slots_[idx];
-    const std::uint64_t next_val = fence_val_ + 1ULL;
-    if (queue == nullptr || fence_ == nullptr || d3d12::hr_failed(d3d12::queue_signal(queue, fence_, next_val))) {
-        s.state = SlotState::kOwnershipUncertain;
-        gpu_ownership_uncertain_ = true;
-        disable_fail_closed(last_device_, "signal_failed", false);
+    if (!signal_slot_fence({.device = last_device_, .queue = queue}, idx, SubmitKind::kSignalOnly)) {
         return;
     }
-    fence_val_ = next_val;
-    s.state = SlotState::kCopyQueued;
-    s.retire_fence_val = next_val;
-    s.cpu_consumed = true;
+    slots_[idx].state = SlotState::kCopyQueued;
+    slots_[idx].cpu_consumed = true;
+}
+
+void MvProofController::update_motion_burst(bool cam_moved) {
+    if (cam_moved && !in_motion_) {
+        in_motion_ = true;
+        motion_burst_id_ += 1U;
+        pan_qualified_in_motion_ = false;
+    } else if (!cam_moved) {
+        in_motion_ = false;
+        pan_qualified_in_motion_ = false;
+    }
+}
+
+MvProofCandidate MvProofController::select_steady_or_move(const MotionSelectCtx& ctx) {
+    if (!ctx.cam_moved) {
+        consec_still_frames_ += 1U;
+        const bool due = last_still_rb_ms_ == 0ULL || (ctx.now_ms >= last_still_rb_ms_ + kStillThrottleMs);
+        if (ctx.adjacent && consec_still_frames_ >= kStillFramesRequired && due) {
+            last_still_rb_ms_ = ctx.now_ms;
+            return MvProofCandidate::kStill;
+        }
+        return MvProofCandidate::kNone;
+    }
+    consec_still_frames_ = 0U;
+    if (!ctx.adjacent) {
+        return MvProofCandidate::kNone;
+    }
+    if (!pan_qualified_in_motion_ || last_pan_rb_ms_ == 0ULL || (ctx.now_ms >= last_pan_rb_ms_ + kPanThrottleMs)) {
+        last_pan_rb_ms_ = ctx.now_ms;
+        return MvProofCandidate::kMove;
+    }
+    return MvProofCandidate::kNone;
 }
 
 MvProofCandidate MvProofController::select_candidate(std::uint64_t now_ms, bool& out_adjacent) {
@@ -1706,36 +1776,12 @@ MvProofCandidate MvProofController::select_candidate(std::uint64_t now_ms, bool&
         return MvProofCandidate::kReset;
     }
     const bool cam_moved = frame_cam_state_.view_max_delta > 0.0F || frame_cam_state_.proj_max_delta > 0.0F;
-    if (cam_moved && !in_motion_) {
-        in_motion_ = true;
-        motion_burst_id_ += 1U;
-        pan_qualified_in_motion_ = false;
-    } else if (!cam_moved) {
-        in_motion_ = false;
-        pan_qualified_in_motion_ = false;
-    }
+    update_motion_burst(cam_moved);
     if (last_frame_was_reset_) {
         consec_still_frames_ = cam_moved ? 0U : 1U;
         return MvProofCandidate::kRecover;
     }
-    if (!cam_moved) {
-        consec_still_frames_ += 1U;
-        const bool due = last_still_rb_ms_ == 0ULL || (now_ms >= last_still_rb_ms_ + kStillThrottleMs);
-        if (out_adjacent && consec_still_frames_ >= kStillFramesRequired && due) {
-            last_still_rb_ms_ = now_ms;
-            return MvProofCandidate::kStill;
-        }
-        return MvProofCandidate::kNone;
-    }
-    consec_still_frames_ = 0U;
-    if (!out_adjacent) {
-        return MvProofCandidate::kNone;
-    }
-    if (!pan_qualified_in_motion_ || last_pan_rb_ms_ == 0ULL || (now_ms >= last_pan_rb_ms_ + kPanThrottleMs)) {
-        last_pan_rb_ms_ = now_ms;
-        return MvProofCandidate::kMove;
-    }
-    return MvProofCandidate::kNone;
+    return select_steady_or_move({.now_ms = now_ms, .cam_moved = cam_moved, .adjacent = out_adjacent});
 }
 
 ReadbackSampleMeta MvProofController::snapshot_pending_meta(MvProofCandidate cand, bool adjacent) const {
@@ -1767,6 +1813,17 @@ ReadbackSampleMeta MvProofController::snapshot_pending_meta(MvProofCandidate can
         .curr_inv_view_proj_d = frame_cam_state_.curr_inv_view_proj_d,
         .prev_view_proj_d = frame_cam_state_.prev_view_proj_d,
     };
+}
+
+void MvProofController::record_good_frame_history() {
+    prev_cam_valid_ = true;
+    prev_cam_frame_ = cur_frame_id_;
+    prev_cam_epoch_ = scene_epoch_;
+    prev_hdr_valid_ = true;
+    prev_hdr_frame_ = cur_frame_id_;
+    prev_hdr_epoch_ = scene_epoch_;
+    last_good_frame_ = cur_frame_id_;
+    last_frame_was_reset_ = frame_cam_state_.reset;
 }
 
 void MvProofController::on_end_frame(const d3d12::ComObject* queue, std::uint64_t now_ms) {
@@ -1801,17 +1858,9 @@ void MvProofController::on_end_frame(const d3d12::ComObject* queue, std::uint64_
         disable_fail_closed(last_device_, "init_failed", false);
         return;
     }
-    const d3d12::ComObject* list_ptr = cmd_list_;
-    d3d12::queue_execute_command_lists(queue, 1U, &list_ptr);
-    const std::uint64_t next_val = fence_val_ + 1ULL;
-    if (d3d12::hr_failed(d3d12::queue_signal(queue, fence_, next_val))) {
-        s.state = SlotState::kOwnershipUncertain;
-        gpu_ownership_uncertain_ = true;
-        disable_fail_closed(last_device_, "signal_failed", false);
+    if (!signal_slot_fence({.device = last_device_, .queue = queue}, idx, SubmitKind::kExecuteAndSignal)) {
         return;
     }
-    fence_val_ = next_val;
-    s.retire_fence_val = next_val;
     proof_dispatches_ += 1ULL;
     if (do_readback) {
         proof_readbacks_ += 1ULL;
@@ -1822,14 +1871,7 @@ void MvProofController::on_end_frame(const d3d12::ComObject* queue, std::uint64_
         s.state = SlotState::kDispatchQueued;
         s.cpu_consumed = true;
     }
-    prev_cam_valid_ = true;
-    prev_cam_frame_ = cur_frame_id_;
-    prev_cam_epoch_ = scene_epoch_;
-    prev_hdr_valid_ = true;
-    prev_hdr_frame_ = cur_frame_id_;
-    prev_hdr_epoch_ = scene_epoch_;
-    last_good_frame_ = cur_frame_id_;
-    last_frame_was_reset_ = frame_cam_state_.reset;
+    record_good_frame_history();
 }
 
 void MvProofController::retire_old_size_targets(const d3d12::ComObject* device, std::uint64_t retire_fence) {
@@ -1846,7 +1888,29 @@ void MvProofController::retire_old_size_targets(const d3d12::ComObject* device, 
     }
 }
 
-void MvProofController::on_resize(const d3d12::ComObject* device, std::uint32_t width, std::uint32_t height) {
+bool MvProofController::retire_slots_for_resize(std::uint64_t& out_max_fence) {
+    out_max_fence = 0ULL;
+    for (Slot& s : slots_) {
+        if (s.state == SlotState::kRecording) {
+            if (s.any_copy_recorded) {
+                s.state = SlotState::kOwnershipUncertain;
+                gpu_ownership_uncertain_ = true;
+                disable_fail_closed(last_device_, "missed_h03b_recording", false);
+                return false;
+            }
+            s.state = SlotState::kFree;
+            s.cpu_consumed = true;
+        } else if (s.state == SlotState::kCopyQueued || s.state == SlotState::kDispatchQueued ||
+                   s.state == SlotState::kInFlight) {
+            s.discard_readback = true;
+            s.descriptors_dirty = true;
+            out_max_fence = std::max(out_max_fence, s.retire_fence_val);
+        }
+    }
+    return true;
+}
+
+void MvProofController::on_resize(const d3d12::ComObject* device, MvProofExtent extent) {
     last_device_ = (device != nullptr) ? device : last_device_;
     if (!spec_enabled_) {
         return;
@@ -1865,27 +1929,13 @@ void MvProofController::on_resize(const d3d12::ComObject* device, std::uint32_t 
         emit_gap_event(MvProofGapReason::kResize, cur_frame_id_);
     }
     std::uint64_t max_active_fence = 0ULL;
-    for (Slot& s : slots_) {
-        if (s.state == SlotState::kRecording) {
-            if (s.any_copy_recorded) {
-                s.state = SlotState::kOwnershipUncertain;
-                gpu_ownership_uncertain_ = true;
-                disable_fail_closed(last_device_, "missed_h03b_recording", false);
-                return;
-            }
-            s.state = SlotState::kFree;
-            s.cpu_consumed = true;
-        } else if (s.state == SlotState::kCopyQueued || s.state == SlotState::kDispatchQueued ||
-                   s.state == SlotState::kInFlight) {
-            s.discard_readback = true;
-            s.descriptors_dirty = true;
-            max_active_fence = std::max(max_active_fence, s.retire_fence_val);
-        }
+    if (!retire_slots_for_resize(max_active_fence)) {
+        return;
     }
     cur_slot_ = kNoSlot;
     retire_old_size_targets(last_device_, max_active_fence);
-    width_ = width;
-    height_ = height;
+    width_ = extent.width;
+    height_ = extent.height;
 }
 
 MvProofCounters MvProofController::counters() const {

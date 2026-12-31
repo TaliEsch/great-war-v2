@@ -159,6 +159,30 @@ inline bool read_hook_spec(const ClientHostApi& host, const HookKeyNames& keys, 
     return len_ok && out.rva < image_size && out.prologue_len <= image_size - out.rva;
 }
 
+inline bool load_optional_mv_proof(const ClientHostApi& host, unsigned long& out_mv_proof) {
+    // mv_proof absent defaults strictly to 0 (inert); when present it must be 0 or 1.
+    std::array<char, 160> mv_buf{};
+    std::string_view mv_sv{};
+    if (!fetch_gfx_key(host, "mv_proof", mv_buf, mv_sv)) {
+        out_mv_proof = 0UL;
+        return true;
+    }
+    return spec::detail::parse_dec(mv_sv, out_mv_proof) && out_mv_proof <= 1UL;
+}
+
+inline bool validate_header_mode(const ClientGraphicsSpec& out, bool is_dry_run) {
+    const bool cycle_ok =
+        out.trial_cycle_ms == 0UL || (out.trial_cycle_ms >= kMinTrialCycleMs && out.trial_cycle_ms <= kMaxTrialCycleMs);
+    if (!cycle_ok || (out.trial_toggle_vk != 0UL && out.trial_cycle_ms != 0UL)) {
+        return false;
+    }
+    if ((out.trial_cycle_ms != 0UL || out.mv_proof != 0UL) && out.log_only != 0UL) {
+        return false;
+    }
+    const unsigned long want_log_only = is_dry_run ? 1UL : 0UL;
+    return out.log_only == want_log_only;
+}
+
 inline bool load_header(const ClientHostApi& host, ClientGraphicsSpec& out) {
     if (!parse_scalar_key(host, "schema", false, out.schema) || out.schema != kSchema ||
         !parse_scalar_key(host, "build", false, out.build) || out.build != spec::kBuildId ||
@@ -168,26 +192,7 @@ inline bool load_header(const ClientHostApi& host, ClientGraphicsSpec& out) {
         !parse_scalar_key(host, "trial_cycle_ms", false, out.trial_cycle_ms)) {
         return false;
     }
-    // mv_proof absent defaults strictly to 0 (inert); when present it must be 0 or 1 and 1 requires live mode.
-    std::array<char, 160> mv_buf{};
-    std::string_view mv_sv{};
-    if (fetch_gfx_key(host, "mv_proof", mv_buf, mv_sv)) {
-        if (!spec::detail::parse_dec(mv_sv, out.mv_proof) || out.mv_proof > 1UL) {
-            return false;
-        }
-    } else {
-        out.mv_proof = 0UL;
-    }
-    const bool cycle_ok =
-        out.trial_cycle_ms == 0UL || (out.trial_cycle_ms >= kMinTrialCycleMs && out.trial_cycle_ms <= kMaxTrialCycleMs);
-    if (!cycle_ok || (out.trial_toggle_vk != 0UL && out.trial_cycle_ms != 0UL)) {
-        return false;
-    }
-    if ((out.trial_cycle_ms != 0UL || out.mv_proof != 0UL) && out.log_only != 0UL) {
-        return false;
-    }
-    const unsigned long want_log_only = host.is_dry_run ? 1UL : 0UL;
-    return out.log_only == want_log_only;
+    return load_optional_mv_proof(host, out.mv_proof) && validate_header_mode(out, host.is_dry_run);
 }
 
 inline bool load_hooks(const ClientHostApi& host, ClientGraphicsSpec& out) {

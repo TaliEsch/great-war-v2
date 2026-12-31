@@ -712,55 +712,57 @@ inline void cmd_resource_barrier(const ComObject* cmd, std::uint32_t count, cons
     vtbl_fn<Fn>(cmd, kSlotCmdResourceBarrier)(cmd, count, barriers);
 }
 
-inline HRESULT device_create_command_allocator(const ComObject* device, std::uint32_t type, ComObject*& out) {
+inline bool has_vtbl(const ComObject* obj) {
+    return obj != nullptr && obj->vtbl != nullptr;
+}
+
+template <typename Fn> inline HRESULT create_com_obj(const ComObject* dev, ComObject*& out, const Fn& create_fn) {
     out = nullptr;
-    if (device == nullptr || device->vtbl == nullptr) {
+    if (!has_vtbl(dev)) {
         return E_POINTER;
     }
     void* raw = nullptr;
-    using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const Guid*, void**);
-    const HRESULT hr =
-        vtbl_fn<Fn>(device, kSlotDeviceCreateCommandAllocator)(device, type, &kIidId3d12CommandAllocator, &raw);
+    const HRESULT hr = create_fn(&raw);
     if (hr_ok(hr)) {
         out = static_cast<ComObject*>(raw);
     }
     return hr;
+}
+
+inline HRESULT device_create_command_allocator(const ComObject* device, std::uint32_t type, ComObject*& out) {
+    return create_com_obj(device, out, [&](void** raw) {
+        using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const Guid*, void**);
+        return vtbl_fn<Fn>(device, kSlotDeviceCreateCommandAllocator)(device, type, &kIidId3d12CommandAllocator, raw);
+    });
 }
 
 inline HRESULT device_create_command_list(const ComObject* device, std::uint32_t type, const ComObject* allocator,
                                           ComObject*& out) {
-    out = nullptr;
-    if (device == nullptr || device->vtbl == nullptr || allocator == nullptr) {
+    if (allocator == nullptr) {
+        out = nullptr;
         return E_POINTER;
     }
-    void* raw = nullptr;
-    using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, std::uint32_t, const ComObject*, const ComObject*,
-                                const Guid*, void**);
-    const HRESULT hr = vtbl_fn<Fn>(device, kSlotDeviceCreateCommandList)(device, 0U, type, allocator, nullptr,
-                                                                         &kIidId3d12GraphicsCommandList, &raw);
-    if (hr_ok(hr)) {
-        out = static_cast<ComObject*>(raw);
-    }
-    return hr;
+    return create_com_obj(device, out, [&](void** raw) {
+        using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, std::uint32_t, const ComObject*, const ComObject*,
+                                    const Guid*, void**);
+        return vtbl_fn<Fn>(device, kSlotDeviceCreateCommandList)(device, 0U, type, allocator, nullptr,
+                                                                 &kIidId3d12GraphicsCommandList, raw);
+    });
 }
 
 inline HRESULT device_create_descriptor_heap(const ComObject* device, const DescriptorHeapDesc* desc, ComObject*& out) {
-    out = nullptr;
-    if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
+    if (desc == nullptr) {
+        out = nullptr;
         return E_POINTER;
     }
-    void* raw = nullptr;
-    using Fn = HRESULT(WINAPI*)(const ComObject*, const DescriptorHeapDesc*, const Guid*, void**);
-    const HRESULT hr =
-        vtbl_fn<Fn>(device, kSlotDeviceCreateDescriptorHeap)(device, desc, &kIidId3d12DescriptorHeap, &raw);
-    if (hr_ok(hr)) {
-        out = static_cast<ComObject*>(raw);
-    }
-    return hr;
+    return create_com_obj(device, out, [&](void** raw) {
+        using Fn = HRESULT(WINAPI*)(const ComObject*, const DescriptorHeapDesc*, const Guid*, void**);
+        return vtbl_fn<Fn>(device, kSlotDeviceCreateDescriptorHeap)(device, desc, &kIidId3d12DescriptorHeap, raw);
+    });
 }
 
 inline std::uint32_t device_get_desc_inc_size(const ComObject* device, std::uint32_t heap_type) {
-    if (device == nullptr || device->vtbl == nullptr) {
+    if (!has_vtbl(device)) {
         return 0U;
     }
     using Fn = std::uint32_t(WINAPI*)(const ComObject*, std::uint32_t);
@@ -769,7 +771,7 @@ inline std::uint32_t device_get_desc_inc_size(const ComObject* device, std::uint
 
 inline void device_create_srv(const ComObject* device, const ComObject* resource, const ShaderResourceViewDesc* desc,
                               CpuDescriptorHandle dest) {
-    if (device == nullptr || device->vtbl == nullptr || resource == nullptr) {
+    if (!has_vtbl(device) || resource == nullptr) {
         return;
     }
     using Fn = void(WINAPI*)(const ComObject*, const ComObject*, const ShaderResourceViewDesc*, CpuDescriptorHandle);
@@ -778,7 +780,7 @@ inline void device_create_srv(const ComObject* device, const ComObject* resource
 
 inline void device_create_uav(const ComObject* device, const ComObject* resource, const UnorderedAccessViewDesc* desc,
                               CpuDescriptorHandle dest) {
-    if (device == nullptr || device->vtbl == nullptr || resource == nullptr) {
+    if (!has_vtbl(device) || resource == nullptr) {
         return;
     }
     using Fn = void(WINAPI*)(const ComObject*, const ComObject*, const ComObject*, const UnorderedAccessViewDesc*,
@@ -788,24 +790,23 @@ inline void device_create_uav(const ComObject* device, const ComObject* resource
 
 inline HRESULT device_create_committed_resource(const ComObject* device, const CommittedResourceRequest& req,
                                                 ComObject*& out) {
-    out = nullptr;
-    if (device == nullptr || device->vtbl == nullptr) {
-        return E_POINTER;
-    }
-    void* raw = nullptr;
-    using Fn = HRESULT(WINAPI*)(const ComObject*, const HeapProperties*, std::uint32_t, const ResourceDesc*,
-                                std::uint32_t, const void*, const Guid*, void**);
-    const HRESULT hr = vtbl_fn<Fn>(device, kSlotDeviceCreateCommittedResource)(
-        device, &req.heap_props, req.heap_flags, &req.desc, req.initial_state, nullptr, &kIidId3d12Resource, &raw);
-    if (hr_ok(hr)) {
-        out = static_cast<ComObject*>(raw);
-    }
-    return hr;
+    return create_com_obj(device, out, [&](void** raw) {
+        using Fn = HRESULT(WINAPI*)(const ComObject*, const HeapProperties*, std::uint32_t, const ResourceDesc*,
+                                    std::uint32_t, const void*, const Guid*, void**);
+        return vtbl_fn<Fn>(device, kSlotDeviceCreateCommittedResource)(
+            device, &req.heap_props, req.heap_flags, &req.desc, req.initial_state, nullptr, &kIidId3d12Resource, raw);
+    });
 }
 
 inline void device_get_copyable_footprints(const ComObject* device, const ResourceDesc* desc,
                                            PlacedSubresourceFootprint* out_fp, std::uint64_t* out_total_bytes) {
-    if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
+    if (out_fp != nullptr) {
+        *out_fp = {};
+    }
+    if (out_total_bytes != nullptr) {
+        *out_total_bytes = 0ULL;
+    }
+    if (!has_vtbl(device) || desc == nullptr) {
         return;
     }
     using Fn = void(WINAPI*)(const ComObject*, const ResourceDesc*, std::uint32_t, std::uint32_t, std::uint64_t,

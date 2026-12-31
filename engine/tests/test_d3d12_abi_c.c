@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "test_d3d12_abi_c.h"
+
 // Native C17 compile-time & runtime verification of Win64 d3d12.h COM vtable slot indices and struct layouts.
 // Compiled by both tools/lint/check-c and tools/engine/test-graphics so mock vtables cannot mask slot swaps.
 _Static_assert(sizeof(D3D12_SUBRESOURCE_FOOTPRINT) == 20U, "D3D12_SUBRESOURCE_FOOTPRINT size mismatch");
@@ -70,8 +72,6 @@ _Static_assert((offsetof(ID3D12CommandQueueVtbl, Signal) / sizeof(void*)) == 14U
                "ID3D12CommandQueue::Signal slot mismatch");
 _Static_assert((offsetof(ID3D12FenceVtbl, GetCompletedValue) / sizeof(void*)) == 8U,
                "ID3D12Fence::GetCompletedValue slot mismatch");
-
-int tgwv2_verify_d3d12_sdk_slots(const size_t* slots, size_t count);
 
 int tgwv2_verify_d3d12_sdk_slots(const size_t* slots, size_t count) {
     const size_t expected[12] = {

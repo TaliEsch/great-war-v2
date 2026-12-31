@@ -146,7 +146,7 @@ void log_gfx_line(GraphicsState& st, std::string_view body) {
         return;
     }
     std::array<char, 1536> line{};
-    const std::size_t len = format_utc_log_line(line, body);
+    const std::size_t len = format_gfx_utc_line(line, body);
     if (len == 0U) {
         return;
     }
@@ -630,7 +630,7 @@ void on_dx12_resize_post(GraphicsState& st, const ResizeResult& res) {
         static_cast<void>(st.timer.init(device, queue));
     }
     if (st.spec.mv_proof != 0UL && !st.host.is_dry_run) {
-        st.mv_proof.on_resize(device, res.width, res.height);
+        st.mv_proof.on_resize(device, {.width = res.width, .height = res.height});
     }
 }
 

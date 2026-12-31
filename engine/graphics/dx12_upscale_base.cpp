@@ -43,43 +43,11 @@ struct JumpEval {
     float fwd_dot = 1.0F;
 };
 
-bool finite_f32(float x) {
-    return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
-}
-
-bool finite_f64(double x) {
-    return (std::bit_cast<std::uint64_t>(x) & 0x7FF0000000000000ULL) != 0x7FF0000000000000ULL;
-}
-
-float abs_f32(float x) {
-    return std::bit_cast<float>(std::bit_cast<std::uint32_t>(x) & 0x7FFFFFFFU);
-}
-
-double abs_f64(double x) {
-    return std::bit_cast<double>(std::bit_cast<std::uint64_t>(x) & 0x7FFFFFFFFFFFFFFFULL);
-}
-
-// -nostdlib double square root for positive finite inputs (6 Newton steps -> full 53-bit precision).
-double sqrt_pos_f64(double x) {
-    if (!finite_f64(x) || x <= 0.0) {
-        return 0.0;
-    }
-    const auto bits = std::bit_cast<std::uint64_t>(x);
-    const std::uint64_t guess_bits = ((bits >> 1U) + (0x3FF0000000000000ULL >> 1U)) & 0x7FFFFFFFFFFFFFFFULL;
-    double y = std::bit_cast<double>(guess_bits);
-    for (int i = 0; i < 6; ++i) {
-        y = 0.5 * (y + (x / y));
-    }
-    return y;
-}
-
 float max_mat4_delta(const Mat4& a, const Mat4& b) {
     float max_d = 0.0F;
     for (std::size_t i = 0U; i < 16U; ++i) {
         const float d = abs_f32(a[i] - b[i]);
-        if (d > max_d) {
-            max_d = d;
-        }
+        max_d = std::max(d, max_d);
     }
     return max_d;
 }
@@ -624,6 +592,12 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
             .proj_max_delta = proj_delta,
         },
         out);
+    commit_camera_state(in, curr_vp_d, curr_jitter_uv);
+    return true;
+}
+
+void UpscaleCameraTracker::commit_camera_state(const CameraFrameInput& in, const Mat4D& curr_vp_d,
+                                               JitterOffset curr_jitter_uv) {
     valid_ = true;
     render_w_ = in.render_w;
     render_h_ = in.render_h;
@@ -638,7 +612,6 @@ bool UpscaleCameraTracker::begin_scene_camera(const CameraFrameInput& in, Upscal
     prev_jitter_uv_ = curr_jitter_uv;
     ++frame_index_;
     ++camera_accept_count_;
-    return true;
 }
 
 } // namespace tgwv2::gfx

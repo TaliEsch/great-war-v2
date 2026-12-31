@@ -23,8 +23,7 @@
 #include "graphics/dx12_upscale_base.hpp"
 #include "graphics/dx12_upscale_provider.hpp"
 #include "step.hpp"
-
-extern "C" int tgwv2_verify_d3d12_sdk_slots(const std::size_t* slots, std::size_t count);
+#include "test_d3d12_abi_c.h"
 
 namespace {
 
@@ -2188,7 +2187,7 @@ bool check_base_logs_and_unwired_guards(const std::string& logs) {
 }
 
 std::uint16_t encode_f16_test(float x) {
-    const std::uint32_t bits = std::bit_cast<std::uint32_t>(x);
+    const auto bits = std::bit_cast<std::uint32_t>(x);
     const std::uint32_t sign = (bits >> 16U) & 0x8000U;
     const int exp = static_cast<int>((bits >> 23U) & 0xFFU) - 127 + 15;
     const std::uint32_t mant = (bits >> 13U) & 0x03FFU;
@@ -2268,8 +2267,8 @@ MvPair calc_synth_pixel_mv(const tgwv2::gfx::ReadbackSampleMeta& meta, const Syn
     if (spec.use_override_mv) {
         return {.x = spec.override_mv_px_x, .y = spec.override_mv_px_y};
     }
-    const double near_p = static_cast<double>(meta.near_z);
-    const double far_p = static_cast<double>(meta.far_z);
+    const auto near_p = static_cast<double>(meta.near_z);
+    const auto far_p = static_cast<double>(meta.far_z);
     const double vz = std::min(-static_cast<double>(spec.depth) * far_p, -near_p);
     const double ndc_z = std::clamp((far_p / (far_p - near_p)) * (1.0 + (near_p / vz)), 0.0, 1.0);
     const double u = (static_cast<double>(pt.x) + 0.5) / static_cast<double>(meta.width);
@@ -2303,8 +2302,8 @@ void fill_synth_halo(unsigned char* band_base, const tgwv2::gfx::RoiRect& roi, M
     for (std::uint32_t hy = 0U; hy < kMvProofHaloH; ++hy) {
         const auto row_off = static_cast<std::size_t>(hy) * kRbHaloPitch8B;
         for (std::uint32_t hx = 0U; hx < kMvProofHaloW; ++hx) {
-            const float sx = static_cast<float>(roi.halo_x + hx);
-            const float sy = static_cast<float>(roi.halo_y + hy);
+            const auto sx = static_cast<float>(roi.halo_x + hx);
+            const auto sy = static_cast<float>(roi.halo_y + hy);
             write_hdr_f16_px(band_base + kRbOffPrevHdr + row_off + (static_cast<std::size_t>(hx) * 8U),
                              synth_tex_luma(sx - shift.x, sy - shift.y));
         }
@@ -2410,7 +2409,7 @@ bool check_mv_proof_worst_case_format(const tgwv2::gfx::ReadbackSampleMeta& base
     const std::size_t wc_len = format_mv_proof_event(fmt_buf.data(), fmt_buf.size(), meta_wc, a_wc);
     std::array<char, 1536> framed_buf{};
     const std::size_t framed_len =
-        (wc_len > 0U) ? tgwv2::format_utc_log_line(framed_buf, {fmt_buf.data(), wc_len}) : 0U;
+        (wc_len > 0U) ? tgwv2::gfx::format_gfx_utc_line(framed_buf, {fmt_buf.data(), wc_len}) : 0U;
     return wc_len > 900U && wc_len < fmt_buf.size() && framed_len > wc_len && framed_len < framed_buf.size();
 }
 
@@ -2427,10 +2426,10 @@ bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::Ups
                         a_pan.u1_status == U1Status::kObserved && a_pan.hdr_diff_px > 0U && a_pan.hdr_diff_u1_px > 0U;
     std::array<char, 1280> fmt_buf{};
     const std::size_t fmt_len = format_mv_proof_event(fmt_buf.data(), fmt_buf.size(), meta_pan, a_pan);
-    const std::string line(fmt_buf.data(), fmt_len);
-    const bool fmt_ok = fmt_len > 100U && line.find("event=gfx_mv_proof trigger=pan ") != std::string::npos &&
-                        line.find("depth_units=norm_linear_01") != std::string::npos &&
-                        line.find("u1_status=observed") != std::string::npos &&
+    const std::string_view line(fmt_buf.data(), fmt_len);
+    const bool fmt_ok = fmt_len > 100U && line.find("event=gfx_mv_proof trigger=pan ") != std::string_view::npos &&
+                        line.find("depth_units=norm_linear_01") != std::string_view::npos &&
+                        line.find("u1_status=observed") != std::string_view::npos &&
                         check_mv_proof_worst_case_format(meta_pan, a_pan);
     // Broken all-zero u1 mask with HDR diff MUST report changed_uncorrelated (never not_exercised_no_particles).
     fill_synth_band(rb, meta_pan, true, {.depth = 0.04F, .add_particle = true, .u1_val = 0U, .u2_val = 0U});
@@ -2603,13 +2602,13 @@ ULONG WINAPI mmv_release(ComObject* /*o*/) {
 HRESULT WINAPI mmv_alloc_reset(const ComObject* a);
 
 const void* const* mmv_alloc_vtbl() {
-    static const std::array<const void*, 12> kAllocV = []() {
+    static const std::array<const void*, 12> k_alloc_v = [] {
         std::array<const void*, 12> v{};
         v[2] = reinterpret_cast<const void*>(&mmv_release);
         v[8] = reinterpret_cast<const void*>(&mmv_alloc_reset);
         return v;
     }();
-    return kAllocV.data();
+    return k_alloc_v.data();
 }
 
 HRESULT WINAPI mmv_create_alloc(const ComObject* /*d*/, std::uint32_t /*t*/, const tgwv2::d3d12::Guid* /*i*/,
@@ -2776,7 +2775,7 @@ void mmv_log_sink(void* /*u*/, std::string_view line) {
 tgwv2::gfx::EmbeddedDxbc make_mock_dxbc() {
     static std::array<unsigned char, 40> blob{};
     std::memcpy(blob.data(), "DXBC", 4U);
-    const std::uint32_t sz = static_cast<std::uint32_t>(blob.size());
+    const auto sz = static_cast<std::uint32_t>(blob.size());
     std::memcpy(blob.data() + 24U, &sz, sizeof(sz));
     return {.data = blob.data(), .size = blob.size()};
 }
@@ -2919,22 +2918,25 @@ void run_mock_mv_frame(tgwv2::gfx::MvProofController& ctl, const MockMvFrameOpts
     ctl.on_end_frame(&g.queue, opt.frame_id * 16ULL);
 }
 
+tgwv2::gfx::MvProofInitConfig make_mmv_cfg(bool spec_enabled) {
+    return {
+        .spec_enabled = spec_enabled,
+        .cs_blob = make_mock_dxbc(),
+        .serializer = {.fn = &mmv_serialize_rs},
+        .log_sink = {.fn = &mmv_log_sink},
+    };
+}
+
 bool check_mv_proof_off_and_init_slot_custody() {
     using namespace tgwv2::gfx;
     init_mock_mv_gpu();
     auto& g = mock_mv_gpu();
     MvProofController ctl_off{};
-    ctl_off.configure({.spec_enabled = false,
-                       .cs_blob = make_mock_dxbc(),
-                       .serializer = {.fn = &mmv_serialize_rs},
-                       .log_sink = {.fn = &mmv_log_sink}});
+    ctl_off.configure(make_mmv_cfg(false));
     run_mock_mv_frame(ctl_off, {.frame_id = 1ULL});
     const MvProofCounters c_spec_off = ctl_off.counters();
     MvProofController ctl_look_off{};
-    ctl_look_off.configure({.spec_enabled = true,
-                            .cs_blob = make_mock_dxbc(),
-                            .serializer = {.fn = &mmv_serialize_rs},
-                            .log_sink = {.fn = &mmv_log_sink}});
+    ctl_look_off.configure(make_mmv_cfg(true));
     ctl_look_off.on_begin_frame(
         {.device = &g.device, .queue = &g.queue, .frame_id = 1ULL, .now_ms = 16ULL, .active_look = LookMode::kOff});
     const MvProofCounters c_look_off = ctl_look_off.counters();
@@ -2944,10 +2946,7 @@ bool check_mv_proof_off_and_init_slot_custody() {
                           c_spec_off.proof_events_emitted == 0ULL && !c_look_off.proof_active &&
                           !c_look_off.proof_faulted && c_look_off.proof_dispatches == 0ULL;
     MvProofController ctl{};
-    ctl.configure({.spec_enabled = true,
-                   .cs_blob = make_mock_dxbc(),
-                   .serializer = {.fn = &mmv_serialize_rs},
-                   .log_sink = {.fn = &mmv_log_sink}});
+    ctl.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl, {.frame_id = 1ULL});
     const bool init_ok = g.first_close_before_reset == 1U && g.copy_region_calls == 2U &&
                          ctl.slot_state(0U) == SlotState::kCopyQueued && ctl.slot_retire_fence(0U) == 1ULL &&
@@ -2957,7 +2956,7 @@ bool check_mv_proof_off_and_init_slot_custody() {
                            g.main_barriers == 2U && g.addrefs == 0U &&
                            g.logs.find("path=h04_h13_h07_h03b h14_hooked=0") != std::string::npos;
     const std::uint32_t srv_before_resize = g.srv_writes;
-    ctl.on_resize(&g.device, 1920U, 1080U);
+    ctl.on_resize(&g.device, {.width = 1920U, .height = 1080U});
     const bool resize_ok = ctl.slot_state(1U) == SlotState::kInFlight && ctl.slot_discard_readback(1U) &&
                            ctl.slot_descriptors_dirty(1U) && g.srv_writes == srv_before_resize &&
                            ctl.counters().deferred_pending > 0U;
@@ -2975,10 +2974,7 @@ bool check_mv_proof_format_and_resize_churn() {
     auto& g = mock_mv_gpu();
     g.depth_fmt = 40U;
     MvProofController ctl_fmt{};
-    ctl_fmt.configure({.spec_enabled = true,
-                       .cs_blob = make_mock_dxbc(),
-                       .serializer = {.fn = &mmv_serialize_rs},
-                       .log_sink = {.fn = &mmv_log_sink}});
+    ctl_fmt.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_fmt, {.frame_id = 1ULL});
     const bool bad_fmt_ok = ctl_fmt.counters().proof_faulted &&
                             g.logs.find("reason=getdesc_mismatch") != std::string::npos &&
@@ -2986,10 +2982,7 @@ bool check_mv_proof_format_and_resize_churn() {
     init_mock_mv_gpu();
     g.depth_fmt = 39U;
     MvProofController ctl_typeless{};
-    ctl_typeless.configure({.spec_enabled = true,
-                            .cs_blob = make_mock_dxbc(),
-                            .serializer = {.fn = &mmv_serialize_rs},
-                            .log_sink = {.fn = &mmv_log_sink}});
+    ctl_typeless.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_typeless, {.frame_id = 1ULL});
     run_mock_mv_frame(ctl_typeless, {.frame_id = 2ULL});
     const bool typeless_ok = !ctl_typeless.counters().proof_faulted && ctl_typeless.counters().depth_fmt == 39U &&
@@ -2997,14 +2990,11 @@ bool check_mv_proof_format_and_resize_churn() {
     // Repeated resize churn stays non-blocking, keeps all 3 slots safe, and drains deferred queue to 0 on fence retire.
     init_mock_mv_gpu();
     MvProofController ctl_churn{};
-    ctl_churn.configure({.spec_enabled = true,
-                         .cs_blob = make_mock_dxbc(),
-                         .serializer = {.fn = &mmv_serialize_rs},
-                         .log_sink = {.fn = &mmv_log_sink}});
+    ctl_churn.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_churn, {.frame_id = 1ULL});
-    ctl_churn.on_resize(&g.device, 1280U, 720U);
+    ctl_churn.on_resize(&g.device, {.width = 1280U, .height = 720U});
     run_mock_mv_frame(ctl_churn, {.frame_id = 2ULL});
-    ctl_churn.on_resize(&g.device, 1280U, 720U);
+    ctl_churn.on_resize(&g.device, {.width = 1280U, .height = 720U});
     const bool queued_ok = !ctl_churn.counters().proof_faulted && ctl_churn.counters().deferred_pending >= 32U;
     g.completed_fence = g.last_signaled;
     ctl_churn.poll_deferred_release(&g.device);
@@ -3012,10 +3002,7 @@ bool check_mv_proof_format_and_resize_churn() {
     // Burst guard (Prep2 15073): new motion burst increments burst_id and clears pan_qualified_in_motion without still.
     init_mock_mv_gpu();
     MvProofController ctl_burst{};
-    ctl_burst.configure({.spec_enabled = true,
-                         .cs_blob = make_mock_dxbc(),
-                         .serializer = {.fn = &mmv_serialize_rs},
-                         .log_sink = {.fn = &mmv_log_sink}});
+    ctl_burst.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_burst, {.frame_id = 1ULL, .eye_x = 0.0F});
     g.completed_fence = g.last_signaled;
     run_mock_mv_frame(ctl_burst, {.frame_id = 2ULL, .eye_x = 0.0F});
@@ -3036,20 +3023,14 @@ bool check_mv_proof_first_fault_and_early_release() {
     auto& g = mock_mv_gpu();
     g.fail_signal = true;
     MvProofController ctl_init_sig{};
-    ctl_init_sig.configure({.spec_enabled = true,
-                            .cs_blob = make_mock_dxbc(),
-                            .serializer = {.fn = &mmv_serialize_rs},
-                            .log_sink = {.fn = &mmv_log_sink}});
+    ctl_init_sig.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_init_sig, {.frame_id = 1ULL});
     const bool init_sig_ok = ctl_init_sig.counters().proof_faulted &&
                              std::string_view(ctl_init_sig.counters().proof_fault_reason) == "signal_failed";
     init_mock_mv_gpu();
     g.fail_create_fence = true;
     MvProofController ctl_early{};
-    ctl_early.configure({.spec_enabled = true,
-                         .cs_blob = make_mock_dxbc(),
-                         .serializer = {.fn = &mmv_serialize_rs},
-                         .log_sink = {.fn = &mmv_log_sink}});
+    ctl_early.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_early, {.frame_id = 1ULL});
     const bool early_rel_ok = ctl_early.counters().proof_faulted && g.releases >= 2U;
     return init_sig_ok && early_rel_ok;
@@ -3060,10 +3041,7 @@ bool check_mv_proof_fault_and_custody_fixtures() {
     init_mock_mv_gpu();
     auto& g = mock_mv_gpu();
     MvProofController ctl{};
-    ctl.configure({.spec_enabled = true,
-                   .cs_blob = make_mock_dxbc(),
-                   .serializer = {.fn = &mmv_serialize_rs},
-                   .log_sink = {.fn = &mmv_log_sink}});
+    ctl.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl, {.frame_id = 1ULL});
     g.completed_fence = g.last_signaled;
     run_mock_mv_frame(ctl, {.frame_id = 2ULL, .do_h13 = true, .do_h07 = false});
@@ -3090,10 +3068,7 @@ bool check_mv_proof_fault_and_custody_fixtures() {
                            ctl.counters().gpu_ownership_uncertain && g.releases == rel_before;
     init_mock_mv_gpu();
     MvProofController ctl_sig{};
-    ctl_sig.configure({.spec_enabled = true,
-                       .cs_blob = make_mock_dxbc(),
-                       .serializer = {.fn = &mmv_serialize_rs},
-                       .log_sink = {.fn = &mmv_log_sink}});
+    ctl_sig.configure(make_mmv_cfg(true));
     run_mock_mv_frame(ctl_sig, {.frame_id = 1ULL});
     g.completed_fence = g.last_signaled;
     g.fail_signal = true;
@@ -3113,7 +3088,7 @@ bool check_mv_proof_fault_and_custody_fixtures() {
     });
     const bool dev_lost_ok = g.releases > rel_sig_before;
     const std::uint32_t epoch_faulted = ctl_sig.counters().scene_epoch;
-    ctl_sig.on_resize(&g.device, 1920U, 1080U);
+    ctl_sig.on_resize(&g.device, {.width = 1920U, .height = 1080U});
     const bool fault_resize_ok = ctl_sig.counters().scene_epoch == epoch_faulted &&
                                  std::string_view(ctl_sig.counters().proof_fault_reason) == "signal_failed";
     return partial_ok && missed_ok && sig_ok && dev_lost_ok && fault_resize_ok &&

@@ -1,9 +1,13 @@
 #ifndef TGWV2_DX12_MV_PROOF_HPP
 #define TGWV2_DX12_MV_PROOF_HPP
 
+#include <windows.h>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <string_view>
 
 #include "graphics/d3d12_abi.hpp"
@@ -13,6 +17,31 @@
 #include "graphics/embedded_shaders.hpp"
 
 namespace tgwv2::gfx {
+
+template <std::size_t N> inline std::size_t format_gfx_utc_line(std::array<char, N>& line, std::string_view body) {
+    constexpr std::size_t kPrefix = 25U;
+    if (body.empty() || body.size() + kPrefix + 1U >= line.size()) {
+        return 0U;
+    }
+    SYSTEMTIME t{};
+    GetSystemTime(&t);
+    const int hdr = _snprintf(line.data(), kPrefix + 1U, "utc=%04u-%02u-%02uT%02u:%02u:%02uZ ",
+                              static_cast<unsigned int>(t.wYear), static_cast<unsigned int>(t.wMonth),
+                              static_cast<unsigned int>(t.wDay), static_cast<unsigned int>(t.wHour),
+                              static_cast<unsigned int>(t.wMinute), static_cast<unsigned int>(t.wSecond));
+    if (hdr != static_cast<int>(kPrefix)) {
+        return 0U;
+    }
+    std::memcpy(line.data() + kPrefix, body.data(), body.size());
+    const std::size_t total = kPrefix + body.size();
+    line[total] = '\n';
+    return total + 1U;
+}
+
+struct MvProofExtent {
+    std::uint32_t width = 0U;
+    std::uint32_t height = 0U;
+};
 
 inline constexpr std::size_t kMvProofSlots = 3U;
 inline constexpr std::size_t kDeferredReleaseCap = 64U;
@@ -265,7 +294,7 @@ class MvProofController {
     void on_pre_particles(const d3d12::ComObject* main_cmd, d3d12::ComObject* hdr_res, std::uint32_t hdr_state);
     void on_tonemap_hdr(const MvProofRtCopyArgs& args);
     void on_end_frame(const d3d12::ComObject* queue, std::uint64_t now_ms);
-    void on_resize(const d3d12::ComObject* device, std::uint32_t width, std::uint32_t height);
+    void on_resize(const d3d12::ComObject* device, MvProofExtent extent);
     void disable_fail_closed(const d3d12::ComObject* device, const char* reason, bool device_lost);
     void poll_deferred_release(const d3d12::ComObject* device);
 
@@ -312,97 +341,86 @@ class MvProofController {
         std::uint32_t hdr_fmt = 0U;
     };
 
-    void emit_log(std::string_view line);
-    void emit_state_event(const char* reason);
+    struct DeviceQueuePair {
+        const d3d12::ComObject* device = nullptr;
+        const d3d12::ComObject* queue = nullptr;
+    };
+
+    struct MotionSelectCtx {
+        std::uint64_t now_ms = 0ULL;
+        bool cam_moved = false;
+        bool adjacent = false;
+    };
+
+    enum class SubmitKind : std::uint8_t {
+        kSignalOnly = 0U,
+        kExecuteAndSignal = 1U,
+    };
+
+    void emit_log(std::string_view line) const;
+    void emit_state_event(const char* reason) const;
     void emit_gap_event(MvProofGapReason reason, std::uint64_t frame_id);
     bool defer_or_release_obj(d3d12::ComObject*& obj, std::uint64_t retire_fence);
     void drain_deferred_queue(std::uint64_t completed);
     void release_all_immediate();
-    bool all_gpu_work_proven_idle(std::uint64_t completed) const;
+    [[nodiscard]] static bool slot_is_idle(const Slot& s, std::uint64_t completed);
+    [[nodiscard]] bool all_gpu_work_proven_idle(std::uint64_t completed) const;
+    void try_release_if_idle(const d3d12::ComObject* device, bool device_lost);
     bool poll_fence_and_retire(const d3d12::ComObject* device, bool suppress_emit);
+    void emit_readback_analysis(const ReadbackSampleMeta& meta, const ReadbackAnalysis& res);
     void consume_completed_slot(std::size_t idx, bool suppress_emit);
-    bool init_core_slot(const d3d12::ComObject* device, Slot& s);
-    bool ensure_core_init(const d3d12::ComObject* device, const d3d12::ComObject* queue);
-    bool run_zero_init_upload(const d3d12::ComObject* device, const d3d12::ComObject* queue);
+    static bool init_core_slot(const d3d12::ComObject* device, Slot& s);
+    bool create_core_heaps_and_cmd(const d3d12::ComObject* device);
+    bool ensure_core_init(const DeviceQueuePair& dq);
+    void record_zero_upload_copies(d3d12::ComObject* upload) const;
+    bool signal_slot_fence(const DeviceQueuePair& dq, std::size_t idx, SubmitKind kind);
+    bool run_zero_init_upload(const DeviceQueuePair& dq);
     bool ensure_size_targets(const d3d12::ComObject* device, const SizeTargetSpec& spec);
+    bool validate_tonemap_targets(const MvProofRtCopyArgs& args, SizeTargetSpec& out_spec);
+    bool ensure_ready_for_tonemap(const SizeTargetSpec& spec);
     void retire_old_size_targets(const d3d12::ComObject* device, std::uint64_t retire_fence);
     void bind_slot_descriptors(std::size_t idx, bool pre_hdr);
     void break_history();
+    void update_motion_burst(bool cam_moved);
+    MvProofCandidate select_steady_or_move(const MotionSelectCtx& ctx);
     MvProofCandidate select_candidate(std::uint64_t now_ms, bool& out_adjacent);
     void record_private_readback_pass(std::size_t idx);
     void record_private_restore_barriers(std::size_t idx, bool do_readback);
     bool record_private_dispatch(std::size_t idx, bool do_readback);
     void record_band_readback(const d3d12::ComObject* cmd, std::size_t idx, bool is_near);
     void fence_copy_only_slot(const d3d12::ComObject* queue, std::size_t idx);
-    ReadbackSampleMeta snapshot_pending_meta(MvProofCandidate cand, bool adjacent) const;
+    void record_good_frame_history();
+    [[nodiscard]] ReadbackSampleMeta snapshot_pending_meta(MvProofCandidate cand, bool adjacent) const;
+    bool invalidate_slots_on_off(const d3d12::ComObject* device);
     void handle_on_to_off(const d3d12::ComObject* device);
     void check_stuck_recording(const d3d12::ComObject* device, std::uint64_t frame_id);
     void acquire_frame_slot(std::uint64_t frame_id);
+    bool retire_slots_for_resize(std::uint64_t& out_max_fence);
 
-    bool spec_enabled_ = false;
-    bool proof_active_ = false;
-    bool proof_faulted_ = false;
-    bool gpu_ownership_uncertain_ = false;
-    bool was_active_on_ = false;
-    bool core_ready_ = false;
-    bool sized_ready_ = false;
+    static constexpr std::size_t kNoSlot = kMvProofSlots;
+    UpscaleFrameState frame_cam_state_{};
+    UpscaleCameraTracker camera_tracker_{};
     const char* proof_fault_reason_ = "off";
-    EmbeddedDxbc cs_blob_{};
-    MotionVectorSerializer serializer_{.fn = &serialize_default_mv_root_sig, .user = nullptr};
-    MvProofLogSink log_sink_{};
     const d3d12::ComObject* last_device_ = nullptr;
     const d3d12::ComObject* last_queue_ = nullptr;
-
     d3d12::ComObject* fence_ = nullptr;
     std::uint64_t fence_val_ = 0ULL;
     d3d12::ComObject* cmd_list_ = nullptr;
     d3d12::ComObject* srv_uav_heap_ = nullptr;
-    std::uint32_t desc_inc_size_ = 0U;
     d3d12::ComObject* t3_zero_ = nullptr;
     d3d12::ComObject* t4_zero_ = nullptr;
     d3d12::ComObject* prev_hdr_copy_ = nullptr;
     d3d12::ComObject* u0_mv_ = nullptr;
     d3d12::ComObject* u1_reactive_ = nullptr;
     d3d12::ComObject* u2_trans_ = nullptr;
-    MotionVectorPipeline mv_pipeline_{};
-    UpscaleCameraTracker camera_tracker_{};
-
-    std::array<Slot, kMvProofSlots> slots_{};
-    std::array<DeferredEntry, kDeferredReleaseCap> deferred_{};
-    std::uint32_t deferred_count_ = 0U;
-
-    std::uint32_t width_ = 0U;
-    std::uint32_t height_ = 0U;
-    std::uint32_t depth_fmt_ = 0U;
-    std::uint32_t hdr_fmt_ = 0U;
-
-    static constexpr std::size_t kNoSlot = kMvProofSlots;
     std::size_t cur_slot_ = kNoSlot;
     std::uint64_t cur_frame_id_ = 0ULL;
-    bool frame_cam_captured_ = false;
-    bool frame_pre_hdr_copied_ = false;
-    bool frame_post_copied_ = false;
-    bool frame_h07_done_ = false;
     std::uint64_t frame_capture_utc_ms_ = 0ULL;
-    UpscaleFrameState frame_cam_state_{};
-
-    std::uint32_t scene_epoch_ = 0U;
-    std::uint32_t motion_burst_id_ = 0U;
-    bool in_motion_ = false;
-    bool pan_qualified_in_motion_ = false;
-    bool last_frame_was_reset_ = false;
-    std::uint32_t consec_still_frames_ = 0U;
     std::uint64_t last_still_rb_ms_ = 0ULL;
     std::uint64_t last_pan_rb_ms_ = 0ULL;
-
-    bool prev_cam_valid_ = false;
-    bool prev_hdr_valid_ = false;
     std::uint64_t prev_cam_frame_ = 0ULL;
-    std::uint32_t prev_cam_epoch_ = 0U;
     std::uint64_t prev_hdr_frame_ = 0ULL;
-    std::uint32_t prev_hdr_epoch_ = 0U;
     std::uint64_t last_good_frame_ = 0ULL;
-
     std::uint64_t proof_dispatches_ = 0ULL;
     std::uint64_t proof_hdr_copies_ = 0ULL;
     std::uint64_t proof_readbacks_ = 0ULL;
@@ -410,7 +428,40 @@ class MvProofController {
     std::uint64_t proof_events_emitted_ = 0ULL;
     std::uint64_t h13_seen_ = 0ULL;
     std::uint64_t h07_seen_ = 0ULL;
+    EmbeddedDxbc cs_blob_{};
+    MotionVectorSerializer serializer_{.fn = &serialize_default_mv_root_sig, .user = nullptr};
+    MvProofLogSink log_sink_{};
+    MotionVectorPipeline mv_pipeline_{};
+    std::array<DeferredEntry, kDeferredReleaseCap> deferred_{};
+    std::array<Slot, kMvProofSlots> slots_{};
+    std::uint32_t desc_inc_size_ = 0U;
+    std::uint32_t deferred_count_ = 0U;
+    std::uint32_t width_ = 0U;
+    std::uint32_t height_ = 0U;
+    std::uint32_t depth_fmt_ = 0U;
+    std::uint32_t hdr_fmt_ = 0U;
+    std::uint32_t scene_epoch_ = 0U;
+    std::uint32_t motion_burst_id_ = 0U;
+    std::uint32_t consec_still_frames_ = 0U;
+    std::uint32_t prev_cam_epoch_ = 0U;
+    std::uint32_t prev_hdr_epoch_ = 0U;
     std::uint32_t gap_count_ = 0U;
+    bool spec_enabled_ = false;
+    bool proof_active_ = false;
+    bool proof_faulted_ = false;
+    bool gpu_ownership_uncertain_ = false;
+    bool was_active_on_ = false;
+    bool core_ready_ = false;
+    bool sized_ready_ = false;
+    bool frame_cam_captured_ = false;
+    bool frame_pre_hdr_copied_ = false;
+    bool frame_post_copied_ = false;
+    bool frame_h07_done_ = false;
+    bool in_motion_ = false;
+    bool pan_qualified_in_motion_ = false;
+    bool last_frame_was_reset_ = false;
+    bool prev_cam_valid_ = false;
+    bool prev_hdr_valid_ = false;
 };
 
 } // namespace tgwv2::gfx

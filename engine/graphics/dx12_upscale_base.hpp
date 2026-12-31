@@ -2,9 +2,40 @@
 #define TGWV2_DX12_UPSCALE_BASE_HPP
 
 #include <array>
+#include <bit>
 #include <cstdint>
 
 namespace tgwv2::gfx {
+
+inline bool finite_f32(float x) {
+    return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
+}
+
+inline bool finite_f64(double x) {
+    return (std::bit_cast<std::uint64_t>(x) & 0x7FF0000000000000ULL) != 0x7FF0000000000000ULL;
+}
+
+inline float abs_f32(float x) {
+    return std::bit_cast<float>(std::bit_cast<std::uint32_t>(x) & 0x7FFFFFFFU);
+}
+
+inline double abs_f64(double x) {
+    return std::bit_cast<double>(std::bit_cast<std::uint64_t>(x) & 0x7FFFFFFFFFFFFFFFULL);
+}
+
+// -nostdlib double square root for positive finite inputs (6 Newton steps -> full 53-bit precision).
+inline double sqrt_pos_f64(double x) {
+    if (!finite_f64(x) || x <= 0.0) {
+        return 0.0;
+    }
+    const auto bits = std::bit_cast<std::uint64_t>(x);
+    const std::uint64_t guess_bits = ((bits >> 1U) + (0x3FF0000000000000ULL >> 1U)) & 0x7FFFFFFFFFFFFFFFULL;
+    auto y = std::bit_cast<double>(guess_bits);
+    for (int i = 0; i < 6; ++i) {
+        y = 0.5 * (y + (x / y));
+    }
+    return y;
+}
 
 // Matches stock Options -> Video UpscaleDetail values (0..4) plus optional Ultra Performance.
 enum class UpscaleMode : std::uint8_t {
@@ -127,6 +158,9 @@ class UpscaleCameraTracker {
     }
 
   private:
+    void commit_camera_state(const CameraFrameInput& in, const std::array<double, 16U>& curr_vp_d,
+                             JitterOffset curr_jitter_uv);
+
     bool valid_ = false;
     bool frame_camera_captured_ = false;
     UpscaleFrameState cached_frame_state_{};
