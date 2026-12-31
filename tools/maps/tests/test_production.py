@@ -255,8 +255,24 @@ class ProductionTest(unittest.TestCase):
         x = np.array([-10000, 0, 10000])[None, :]
         y = np.array([-8000, -900, 0, 700, 8000, 9500])[:, None]
         np.testing.assert_array_equal(
-            frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
+            frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [0, 0, 0], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
         )
+
+    def test_plots_follow_both_trench_lines(self):
+        spec = SimpleNamespace(
+            hqs={},
+            flags_south=[],
+            flags_north=[],
+            entrances_south=[],
+            entrances_north=[],
+            front_lines=[(-2000, -900, 700), (0, -500, 900), (2000, -100, 100)],
+        )
+        # Halfway along the first segments the lines are at -700 and 800.
+        y = np.array([-961, -960, -440, -439, 539, 540, 1060, 1061])
+        np.testing.assert_array_equal(frontage.protected(spec, -1000, y), [0, 1, 1, 0, 0, 1, 1, 0])
+        # Beyond the bend the clear strip narrows and the two setbacks overlap.
+        x = np.array([0, 1000, 2000])
+        np.testing.assert_array_equal(frontage.protected(spec, x, 0), [0, 0, 1])
 
     def test_settlement_masks(self):
         shape = (241, 31)

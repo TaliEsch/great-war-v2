@@ -15,7 +15,9 @@ FRONT, BUFFER = 260, 4
 def protected(spec, x, y):
     """Leave both trench lines, the flag pads and the ways in and out open."""
     xs, south, north = np.array(spec.front_lines).T
-    blocked = (y >= np.interp(x, xs, south) - FRONT) & (y <= np.interp(x, xs, north) + FRONT)
+    # A road between the lines can still have houses. Reserve each line independently.
+    blocked = np.abs(y - np.interp(x, xs, south)) <= FRONT
+    blocked |= np.abs(y - np.interp(x, xs, north)) <= FRONT
     for sites, radius in (
         (spec.hqs.values(), COMMAND),
         (spec.flags_south + spec.flags_north, OBJECTIVE),
