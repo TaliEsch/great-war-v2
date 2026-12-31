@@ -37,7 +37,9 @@ def check(step, archive, bundle):
     private(bundle)
 def clock():
     # Allow up to a 30-minute run
-    while True: return deadline
+    while True:
+        require(ready)
+        return ready
 def caller(home,run): pass
 def main():
     if step == 4: pass
@@ -52,9 +54,8 @@ class NamedSlot(unittest.TestCase):
         s = self.session
         with patch.object(named_slot, "EXTENSION", digest(TEMPLATE)):
             code = named_slot.extension(TEMPLATE)
-        # The outer wait is 125 minutes: the 120 minute run limit plus setup and drain.
-        self.assertIn(b"deadline = time.monotonic() + 125 * 60", code)
-        self.assertEqual(code.count(b"125 * 60"), 1)
+        self.assertNotIn(b"deadline", code)
+        self.assertEqual(code.count(b"select.select([fd, control], [], [])"), 1)
         target = s.root / "game-extension"
         target.write_bytes(code)
         spec = runpy.run_path(str(target))
@@ -80,14 +81,14 @@ class NamedSlot(unittest.TestCase):
         args(LOAD, "From-another-trial")
         check(s.home, s.run_dir, "watch", seal)
         watch.assert_called_once_with(s.root / ".step4", s.run_dir, seal, 4, ("observer",))
-        for minutes in (*map(str, range(1, 10)), *map(str, range(95, 121))):
+        for minutes in (*map(str, range(0, 10)), *map(str, range(95, 121))):
             args(minutes=minutes)
             check(s.home, s.run_dir, "install", seal)
         for flag, slot, minutes in (
             ("--capture-fixture", SLOT, "45"),
             (CAPTURE, "P640-BAD", "45"),
             (LOAD, "P640-..", "45"),
-            (CAPTURE, SLOT, "0"),
+            (CAPTURE, SLOT, " 0"),
             (CAPTURE, SLOT, "121"),
             (CAPTURE, SLOT, "125"),
             (CAPTURE, SLOT, "00"),

@@ -90,6 +90,7 @@ STATUS = r"""[[ $# = 1 ]] || reject
 
 ACTIONS = r"""case $1 in
 shot)
+  trap 'python3 -IB "$D/run_notes.py" "$job" || echo "Check board directly; notes unavailable" >&2' EXIT
   [[ $# = 3 ]] || reject
   f=$(realpath -m -- "$2") || reject
   [[ ${f%/*} = "$D/tester2/$job" && ${f##*/} =~ ^[A-Za-z0-9_-]+\.png$ ]] || reject

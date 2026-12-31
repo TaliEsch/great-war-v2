@@ -8,6 +8,8 @@
 
 ## Active slots
 
+- P288a loaded the German attack at Jonquery but did not answer the fresh-company question. The Units shortcut selects a tab, not troops. For the repeat field infantry, verify the count rises and begin without trenches. Pair [control-label checks](tools/runner/game-replay) with goal-based sessions and mid-turn notes. Offline only until reviewed and installed.
+
 **New work first.** Prepare the attack from Soissons to Laon once Lierval is ready. For a visible return, look for a contested crossing at Pimprez where a player can compare churned ground with untouched meadow. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check older work only if a tester would otherwise be idle and it will not delay new work. Battlefield names and recovery dates are separate changes.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.

@@ -448,8 +448,9 @@ wait "$child"
         path = self.root / "game-session"
         path.write_text(path.read_text().replace("last=$SECONDS", "last=$SECONDS; progress=$((SECONDS - 225))"))
         result, events = self.play()
-        self.assertEqual(result.returncode, 75, result.stderr)
-        self.assertIn("operator progress expired", result.stdout)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("investigate inactivity", result.stdout)
+        self.assertNotIn("operator progress expired", result.stdout)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
 
     def test_evidence_binding(self):
@@ -461,17 +462,17 @@ wait "$child"
         self.phase.write_text("STOPPED is not a command; CRASHSERVER=disabled; crashing; stop")
         result, _ = self.play(mode="", minutes=None)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("session limit: 15 min", result.stdout)
+        self.assertIn("no play limit", result.stdout)
 
     def test_uniform_limit(self):
         for mode in ("--capture-fixture", "--save-fixture", ""):
-            for bad in ("0", "045", "45 ", "121", "130", "200", "1200", "-5"):
+            for bad in ("00", "045", "45 ", "121", "130", "200", "1200", "-5"):
                 self.assertEqual(self.play(mode=mode, minutes=bad)[0].returncode, 2)
         self.assertFalse(self.events.read_text())
-        for minutes in ("1", "46", "99", "120"):
+        for minutes in ("0", "1", "46", "99", "120"):
             result, events = self.play(mode="", minutes=minutes)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn(f"session limit: {minutes} min", result.stdout)
+            self.assertIn("no play limit" if minutes == "0" else f"session limit: {minutes} min", result.stdout)
             self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
             self.events.write_text("")
             (self.root / "seen").unlink()

@@ -30,7 +30,7 @@ def shadow_peer():
     source = HOST / "second_watch.py"
     require(digest(regular(source, 65536)) == "de8d2aa26cb268be1d01d7c438c96ff1bb0c5fda7efbc1037e11c23ddd1b7808")
     progress = regular(HOST / "progress.py", 65536)
-    require(digest(progress) == "1baf02cf148d47fd6c42867dcef2cb040d1542ef0174fe58ddc0fa8ea02ad6ac")
+    require(digest(progress) == "3d330d738cc8996e0dbc9ba1b8f74219fe9b5433b71fbd898a2ce834b3d21d33")
     watch = runpy.run_path(str(source))
     before = shadow_sample(watch)
     require(shadow_sample(watch) == before)

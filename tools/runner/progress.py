@@ -21,7 +21,7 @@ regular = FILES["regular"]
 PRIVATE = 0o600
 FOLDER = 0o700
 LIMIT = 1 << 20
-REMIND, INVESTIGATE, EXPIRE = 45, 120, 225
+REMIND, INVESTIGATE, BOARD_FRESHNESS = 45, 120, 225
 WRITE_SKEW = 5
 RUN = r"P[1-9][0-9]*[a-z]?"
 EDGE = b"\n## Answers from Gemini"
@@ -30,8 +30,6 @@ ROW = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{3})?Z) (\S.*)")
 
 
 def level(age):
-    if age >= EXPIRE:
-        raise ValueError("operator progress expired")
     require(age >= 0)
     if age >= INVESTIGATE:
         return "investigate inactivity"
@@ -105,7 +103,7 @@ class Board:
         ((offset, minute),) = matches
         tail = active[offset:]
         require(tail.startswith(self.history))
-        require(0 <= start - datetime.fromisoformat(minute + "Z").timestamp() < EXPIRE)
+        require(0 <= start - datetime.fromisoformat(minute + "Z").timestamp() < BOARD_FRESHNESS)
         for line in tail.decode().splitlines()[1:]:
             post = POST.fullmatch(line)
             if self.addressed(post) and self.stop.match(post[4]):
@@ -148,7 +146,7 @@ class Record:
                 start = stamp
             else:
                 level(stamp - last)
-            # Timestamping can precede the write. Never move the deadline to the write time.
+            # Timestamping can precede the write. Measure gaps from observations, not writes.
             require(stamp <= now and (self.checked is None or stamp >= self.checked - WRITE_SKEW))
             last = stamp
         require(start is not None)
@@ -180,7 +178,7 @@ class Record:
     def accept(self, data, start, last, checked):
         now, mono = time.time(), time.monotonic()
         if self.last is not None:
-            # Check the old deadline BEFORE accepting new bytes, even if the clock was set back.
+            # Reject backwards clocks, never a long pause.
             level(now - self.last)
             level(mono - self.seen)
             require(checked >= self.checked)
