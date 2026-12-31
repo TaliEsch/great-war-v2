@@ -386,6 +386,75 @@ local function test_interior_light_wear_not_edge()
     check(iso_hit, 'isolated light skirmish cell bordering clean ground gets single shell hole')
 end
 
+local function mark_in(list, col, row)
+    for _, point in ipairs(list) do
+        if point.c == col and point.r == row then
+            return point
+        end
+    end
+    return nil
+end
+
+local function test_exposed_shoulder()
+    local sides = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+    local g = assert(scars.new_grid(40, 2, 'standard', data))
+    local col, row = scars.world_to_cell(g, 0, 0, data)
+    local x, y = scars.cell_center(g, col, row, data)
+    for i, open in ipairs(sides) do
+        local hits = { { x = x, y = y, weight = 12 } }
+        for j, side in ipairs(sides) do
+            if i ~= j then
+                hits[#hits + 1] = { x = x + 1600 * side[1], y = y + 1600 * side[2], weight = 12 }
+            end
+        end
+        local fought = scars.record_battle(g, hits, {}, data)
+        fought = scars.record_battle(fought, hits, {}, data)
+        local wire = assert(scars.encode_grid(fought, data))
+        local saved = assert(scars.decode_grid(wire, data))
+        local dx, dy = open[1], open[2]
+        for seed = 1, 32 do
+            local opts = { campaign_seed = seed }
+            local plan = scars.plan_placements(saved, data, opts)
+            local hole = assert(mark_in(plan.craters, col, row))
+            local patch = assert(mark_in(plan.patches, col, row))
+            local c, r = scars.world_to_cell(saved, hole.x, hole.y, data)
+            check(c == col and r == row, 'hole stays on the shelled side of the boundary')
+            check((hole.x - x) * dx + (hole.y - y) * dy >= 560, 'hole faces the only clean neighbour')
+            local distance = (hole.x - patch.x) ^ 2 + (hole.y - patch.y) ^ 2
+            check(distance >= ((patch.size + hole.size) / 2) ^ 2, 'individual hole stays off the patch')
+            local again = assert(mark_in(scars.plan_placements(fought, data, opts).craters, col, row))
+            check(
+                again.x == hole.x and again.y == hole.y and again.angle == hole.angle,
+                'same fringe on reload'
+            )
+        end
+        local blocked = { { x = x + dx * 650, y = y + dy * 650, r = 580 } }
+        local skip = scars.plan_placements(saved, data, { forbidden = blocked })
+        check(not mark_in(skip.craters, col, row), 'blocked edge never pushes a hole back into the core')
+        check(scars.encode_grid(saved, data) == wire, 'ground plan leaves recorded impacts intact')
+    end
+end
+
+local function test_fringe_follows_front()
+    for _, frame in ipairs({ 'wide', 'standard', 'compact' }) do
+        local g = assert(scars.new_grid(40, 1, frame, data))
+        for sign = -1, 1, 2 do
+            local shift = sign * g.advance
+            local impacts = { { x = 0, y = shift / 2, weight = 12 } }
+            local fought = scars.record_battle(g, impacts, {}, data)
+            local next_grid = assert(scars.shift_grid(fought, 40, 2, frame, shift, data))
+            local before = scars.plan_placements(fought, data)
+            local after = scars.plan_placements(next_grid, data)
+            for _, layer in ipairs({ 'patches', 'craters' }) do
+                local a = assert(before[layer][1], 'expected an original ' .. layer .. ' placement')
+                local b = assert(after[layer][1], 'expected a shifted ' .. layer .. ' placement')
+                check(b.x == a.x and b.y == a.y - shift, 'same mark on the common strip')
+                check(b.angle == a.angle and b.size == a.size, 'advance does not reroll the marks')
+            end
+        end
+    end
+end
+
 local function test_repeated_returns_zeroing_and_duplicate_delivery()
     -- Start from an old nil save, apply closing records across repeated returns, reject mismatched/corrupt,
     -- ignore duplicate delivery IDs, never refuse on battle_count, and let an empty closing record zero stale damage.
@@ -737,6 +806,8 @@ test_recomputed_checksum_negatives()
 test_external_archive_many_fronts_and_late_return()
 test_picture1_ground_and_woods_default()
 test_interior_light_wear_not_edge()
+test_exposed_shoulder()
+test_fringe_follows_front()
 test_repeated_returns_zeroing_and_duplicate_delivery()
 test_budgets_seasons_forbidden_and_fifo_ring()
 test_400_cell_dispatch_and_cold_store_with_campaign_slots()
