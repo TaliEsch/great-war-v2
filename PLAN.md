@@ -63,7 +63,7 @@ For [paired play](docs/SANITY.md#side-job), either isolated copy may start first
 
 **One mark per shell.** On [River and Fields](docs/tests/impact-sample.md#p265h--30-december--a-defended-battery), the server saw 32 distinct ground explosions from a Heavy Precision Barrage. Eight appeared twice in the log after short gaps. Check the new counting rule against a live salvo, including any overlapping fire. Leave the aim point, radar blips and reconnaissance out. A skirmish cannot show what a player will see on a return visit.
 
-**Next return.** Record a hit only where the game reports it landed. Neither a gun’s target nor the creation of an effect locates the impact. After settlement, match the affected cells on the same battlefield. Check that an old ticket cannot mark another field and that paid works and flag ownership survive either way. Compare churned and untouched ground in one ordinary view. A list of places to draw is not a picture.
+**Next return.** Record a hit only where the game reports it landed. Neither a gun’s target nor the creation of an effect locates the impact. After settlement, match the affected cells on the same battlefield. Check that an old ticket cannot mark another field and that paid works and flag ownership survive either way. Compare churned and untouched ground in one ordinary view. A list of places to draw is not a picture. Then look for the same patch on the next field. Advance across it, return from the far side and check that the distant ground on each map has kept its own history.
 
 ### Better AI and fair difficulty
 

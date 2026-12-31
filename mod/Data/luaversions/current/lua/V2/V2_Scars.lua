@@ -371,6 +371,70 @@ local function merge_delta_grid(env, existing, delta)
     return out
 end
 
+-- Number rows from the first slice even if we fought inland first. This
+-- lets separately opened centres meet later, without rerolling local marks.
+local function shared_rows(env, field, frame)
+    if not (field.ordinary and field.frame == frame and env.depthData and env.depthData.fixedBanks) then
+        return nil
+    end
+    local bounds = env.scarsData.frames[frame]
+    if not (bounds and env.frontier and env.frontier.direction and env.carry and env.carry.ordinary) then
+        return nil
+    end
+    if not env.carry.ordinary(field, env.rt.util) then
+        return nil
+    end
+    return (field.depth - 1) * env.frontier.direction(field) * bounds.shift_rows
+end
+
+-- Both maps name the same soil. Take the sign from the shared flag, never
+-- the current attacker. A failed seam cannot undo the battle we just saved.
+local function share_strip(env, book, field, src, level, delta)
+    local map = env.depth.field(env.depthData, field.region, level)
+    if not map then
+        return
+    end
+    local other = env.carry.battle(env.carryData, map, field.age, field.previous, env.rt.util)
+    local forward = level > field.depth
+    local _, _, dir = env.frontier.adjacent(forward and field or other, forward and other or field)
+    local shift = (forward and dir or -dir) * field.shift
+    local old = env.scars.resolve_field(book, field.region, level)
+    local base = old
+    if delta then
+        base = nil
+    end
+    local next_grid, why = env.scars.shift_grid(src, field.region, level, other.frame, shift, env.scarsData, base)
+    assert(next_grid, why)
+    if delta and old then
+        -- The battle never saw its opening. Only newly observed impacts are
+        -- authoritative; do not wipe the rest or add the prior damage twice.
+        if not next(next_grid.cells) then
+            return
+        end
+        assert(old.frame == next_grid.frame and old.world_row_offset == next_grid.world_row_offset)
+        next_grid = merge_delta_grid(env, old, next_grid)
+        next_grid.battles = old.battles
+        next_grid.front_passed = true
+    end
+    if old or next(next_grid.cells) then
+        -- This isn't a battle at the other address. Keep its own delivery ID.
+        assert(env.scars.apply_closing_record(book, field.region, level, next_grid, nil, env.scarsData))
+    end
+end
+
+local function share_closing(env, book, field, src, delta)
+    -- Old, locally numbered records still work on their own fields.
+    if src.world_row_offset ~= shared_rows(env, field, src.frame) then
+        return
+    end
+    for _, level in ipairs({ field.depth - 1, field.depth + 1 }) do
+        local ok, why = pcall(share_strip, env, book, field, src, level, delta)
+        if not ok then
+            emit_log(env, 'Scars seam skipped ' .. tostring(level) .. ': ' .. tostring(why):sub(1, 96))
+        end
+    end
+end
+
 ---@param env table
 ---@param book table
 ---@param field table
@@ -419,6 +483,11 @@ local function apply_returned_packet(env, book, field, prior, ticket, raw)
     local did = prior .. ':' .. tostring(field.region) .. ':' .. tostring(field.depth)
     local ok, status = env.scars.apply_closing_record(book, field.region, field.depth, to_store, did, data)
     if ok then
+        local delta = mode_or_err == 'delta'
+        if not delta or (next(grid.cells) and grid.frame == to_store.frame) then
+            grid.world_row_offset = to_store.world_row_offset
+            share_closing(env, book, field, grid, delta)
+        end
         emit_log(
             env,
             'Scars store '
@@ -883,6 +952,7 @@ local function load_tactical_grid(env, host, frame)
         emit_log(env, 'Scars fresh ' .. tostring(field.region) .. ':' .. tostring(field.depth))
     end
     local fresh, new_err = env.scars.new_grid(field.region, field.depth, frame, data, {
+        world_row_offset = shared_rows(env, field, frame),
         era = field.era or 1916,
         last_month = field.month or 0,
     })
