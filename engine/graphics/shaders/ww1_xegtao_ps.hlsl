@@ -8,7 +8,12 @@
 // downstream 3x3 Gaussian blur pass.
 
 cbuffer PerFrameCB : register(b0) {
-    float4 g_pf_pad0[34];
+    float4 g_pf_pad0[3];
+    float4 g_light0_vec;
+    float4 g_light0_diff;
+    float4 g_pf_pad5[27];
+    float4 g_day_night;
+    float4 g_pf_pad33;
     float4 g_fow_tex_u;
     float4 g_fow_tex_v;
     float4 g_pf_pad36[16];
@@ -23,7 +28,11 @@ cbuffer SsaoGlobals : register(b1) {
 };
 
 cbuffer PerDrawCB : register(b4) {
-    float4 g_pd_pad0[28];
+    float4 g_pd_pad0[24];
+    float4 g_proj_tex0;
+    float4 g_proj_tex1;
+    float4 g_proj_tex2;
+    float4 g_proj_tex3;
     float4 g_view_inv0;
     float4 g_view_inv1;
     float4 g_view_inv2;
@@ -142,7 +151,76 @@ float eval_horizon_slice(float2 uv, float2 uv_dx, float2 uv_dy, float3 pos_v, fl
     return saturate(visible / max(unoccluded, 1e-4f));
 }
 
-float4 ps_main(PsInput input) : SV_TARGET0 {
+float fog_visibility(float3 pos_v) {
+    float4 p4 = float4(pos_v, 1.0f);
+    float4 pos_w = float4(dot(p4, g_view_inv0), dot(p4, g_view_inv1), dot(p4, g_view_inv2), dot(p4, g_view_inv3));
+    float2 fow_uv = float2(dot(g_fow_tex_u, pos_w), dot(g_fow_tex_v, pos_w));
+    return saturate(g_fow_tex.SampleLevel(g_linear_clamp, fow_uv, 0.0f).a);
+}
+
+// Contact trial only. The AO pass has no shadow map. Trace toward the daylight
+// source against visible linear depth, never extrapolating an off-screen caster.
+static const float kReachPixels = 20.0f;
+static const float kReachLimit = 180.0f;
+static const float kContactStrength = 0.48f;
+
+float contact_hit(float3 point_v, float t, float reach, float footprint, float far_z) {
+    float4 point_h = float4(point_v, 1.0f);
+    float w = dot(point_h, g_proj_tex3);
+    if (w <= 1e-5f) {
+        return 0.0f;
+    }
+    float2 uv = float2(dot(point_h, g_proj_tex0), dot(point_h, g_proj_tex1)) / w;
+    float2 border = min(uv, 1.0f - uv);
+    float edge = saturate(min(border.x, border.y) * 32.0f);
+    if (edge <= 0.0f) {
+        return 0.0f;
+    }
+    float depth = g_depth_tex.SampleLevel(g_point_clamp, uv, 0.0f).x;
+    if (depth <= 1e-5f || depth >= 0.9999f) {
+        return 0.0f;
+    }
+    // Positive gap = a surface between camera and ray. Reject distant foreground
+    // silhouettes as well as near-coplanar self hits. The hit fades toward the ray tip.
+    float gap = -far_z * depth - point_v.z;
+    float bias = footprint * 0.40f + t * 0.025f;
+    float thickness = max(footprint * 3.0f, reach * 0.38f);
+    float hit = smoothstep(bias, bias + footprint * 0.65f, gap) *
+                (1.0f - smoothstep(thickness * 0.65f, thickness, gap));
+    if (hit <= 0.0f) {
+        return 0.0f;
+    }
+    float3 caster_v = point_v * ((far_z * depth) / max(-point_v.z, 1e-5f));
+    return hit * edge * fog_visibility(caster_v) * (1.0f - smoothstep(0.45f, 1.0f, t / reach));
+}
+
+float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z, float jitter) {
+    float light_len2 = dot(g_light0_vec.xyz, g_light0_vec.xyz);
+    float sun = max(g_light0_diff.r, max(g_light0_diff.g, g_light0_diff.b));
+    float daylight = smoothstep(0.05f, 0.50f, sun) * (1.0f - smoothstep(0.25f, 0.75f, g_day_night.x));
+    if (light_len2 < 1e-4f || daylight <= 0.0f || g_light0_vec.z <= 0.0f) {
+        return 1.0f;
+    }
+    // The rigid inverse-view basis already used for fog gives world-to-view by transposition.
+    float3 world = g_light0_vec.xyz * rsqrt(light_len2);
+    float3 light_v = world.x * g_view_inv0.xyz + world.y * g_view_inv1.xyz + world.z * g_view_inv2.xyz;
+    float facing = smoothstep(0.05f, 0.40f, dot(n_v, light_v));
+    float reach = min(kReachPixels * footprint, kReachLimit);
+    if (facing <= 0.0f || reach < 3.0f * footprint || pos_v.z >= -1e-5f) {
+        return 1.0f;
+    }
+    float3 origin = pos_v + n_v * (0.65f * footprint);
+    float blocker = 0.0f;
+    [unroll]
+    for (int i = 0; i < 10; ++i) {
+        float t = (float(i) + 0.35f + 0.55f * jitter) * (reach * 0.1f);
+        float3 point_v = origin + light_v * t;
+        blocker = max(blocker, contact_hit(point_v, t, reach, footprint, far_z));
+    }
+    return 1.0f - kContactStrength * daylight * facing * blocker;
+}
+
+float4 shade_ao(PsInput input, bool contacts) {
     // Compute screen-space derivatives unconditionally before any dynamic early-out.
     float2 uv_dx = ddx(input.uv);
     float2 uv_dy = ddy(input.uv);
@@ -155,10 +233,7 @@ float4 ps_main(PsInput input) : SV_TARGET0 {
     }
 
     float3 pos_v = input.view_ray * d0;
-    float4 p4 = float4(pos_v, 1.0f);
-    float4 pos_w = float4(dot(p4, g_view_inv0), dot(p4, g_view_inv1), dot(p4, g_view_inv2), dot(p4, g_view_inv3));
-    float2 fow_uv = float2(dot(g_fow_tex_u, pos_w), dot(g_fow_tex_v, pos_w));
-    float fow_alpha = saturate(g_fow_tex.SampleLevel(g_linear_clamp, fow_uv, 0.0f).a);
+    float fow_alpha = fog_visibility(pos_v);
     if (fow_alpha <= 1e-3f) {
         return float4(1.0f, 1.0f, 1.0f, 0.0f);
     }
@@ -197,7 +272,19 @@ float4 ps_main(PsInput input) : SV_TARGET0 {
     float max_occ = clamp(g_ao_max_occlusion, 0.15f, 0.78f);
     float ao = saturate(1.0f - min(occ * intensity, max_occ));
 
+    if (contacts) {
+        ao *= contact_visibility(pos_v, n_v, world_per_px, far_z, noise_step);
+    }
+
     // Exact Fog-of-War masking matching stock SSAO_LOD_0 output contract.
     float ao_masked = lerp(1.0f, ao, fow_alpha);
     return float4(ao_masked, ao_masked, ao_masked, 0.0f);
+}
+
+float4 ps_main(PsInput input) : SV_TARGET0 {
+    return shade_ao(input, false);
+}
+
+float4 ps_contact(PsInput input) : SV_TARGET0 {
+    return shade_ao(input, true);
 }

@@ -30,6 +30,7 @@ using client_gfx_spec::GlobalId;
 using client_gfx_spec::HookId;
 using client_gfx_spec::OffId;
 
+constexpr bool kContactTrial = kEmbeddedContactPs.size >= 32U;
 constexpr std::uint32_t kCleanBattleFramesToClear = 3U;
 constexpr std::uint64_t kGpuLogIntervalFrames = 120ULL;
 constexpr std::uint32_t kToggleDebounceFrames = 10U;
@@ -72,6 +73,7 @@ struct GraphicsState {
     std::uint32_t frame_wb_uploads = 0U;
     std::uint32_t frame_pso_swaps = 0U;
     std::uint32_t frame_ssao_swaps = 0U;
+    std::uint32_t frame_contact_swaps = 0U;
     std::uint32_t frame_shadow_swaps = 0U;
     std::uint32_t frame_pso_restores = 0U;
     std::uint32_t frame_dir_light_draws = 0U;
@@ -185,14 +187,15 @@ void log_gfx_state(GraphicsState& st, const char* event_name) {
                  _snprintf(body.data(), body.size(),
                            "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
                            "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u "
-                           "pso_restores=%u dir_light_draws=%u",
+                           "pso_restores=%u dir_light_draws=%u contact_swaps=%u",
                            event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
                            static_cast<unsigned long long>(st.frame_count),
                            static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
                            static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
                            st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
                            st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us, st.frame_ssao_swaps,
-                           st.frame_shadow_swaps, st.frame_pso_restores, st.frame_dir_light_draws));
+                           st.frame_shadow_swaps, st.frame_pso_restores, st.frame_dir_light_draws,
+                           st.frame_contact_swaps));
 }
 
 void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
@@ -500,12 +503,17 @@ void poll_cycle_and_sync_state(GraphicsState& st) {
     const TrialCycleStep step = st.trial_cycle.step({
         .now_ms = GetTickCount64(),
         .cycle_ms = static_cast<std::uint32_t>(st.spec.trial_cycle_ms),
+        .contact_trial = kContactTrial,
     });
     const bool stalled = step.stalled || step.clock_reverted;
     st.last_cycle_elapsed_ms = step.elapsed_ms;
     st.last_cycle_phase = step.phase;
     st.last_cycle_stalled = stalled;
     const LookMode want = step.want_look;
+    if (kContactTrial && (step.transitioned || stalled)) {
+        const EmbeddedDxbc ao = step.contact_enabled ? kEmbeddedContactPs : kEmbeddedXegtaoPs;
+        st.pso_override.configure(OverrideSlot::kSsao, st.spec.ssao_ps_md5, ao, ao);
+    }
     if (has_client_graphics_api(&st.host)) {
         store_look_to_bridge(*st.host.graphics_bridge, want);
     }
@@ -562,9 +570,9 @@ void capture_stock_samplers(GraphicsState& st) {
 
 std::uint32_t count_embedded_ps() {
     std::uint32_t count = 0U;
-    const std::array<EmbeddedDxbc, 6> shaders = {
-        kEmbeddedToneMapCPs,        kEmbeddedTempChromaLumaCPs, kEmbeddedToneMapBPs,
-        kEmbeddedTempChromaLumaBPs, kEmbeddedXegtaoPs,          kEmbeddedShadowMaskPs,
+    const std::array<EmbeddedDxbc, 7> shaders = {
+        kEmbeddedToneMapCPs, kEmbeddedTempChromaLumaCPs, kEmbeddedToneMapBPs, kEmbeddedTempChromaLumaBPs,
+        kEmbeddedXegtaoPs,   kEmbeddedShadowMaskPs,      kEmbeddedContactPs,
     };
     for (const EmbeddedDxbc& shader : shaders) {
         if (shader.size >= 32U) {
@@ -604,6 +612,9 @@ void on_dx12_init_complete(GraphicsState& st, std::uint32_t width, std::uint32_t
     static_cast<void>(poll_trial_toggle_edge(st));
     st.dx12_init_seen.store(true, std::memory_order_release);
     publish_dx12_init_telemetry(st, dxr11, width, height);
+    if (kContactTrial) {
+        log_gfx_line(st, "event=gfx_contact_trial build=contact_v1 cycle_ms=60000");
+    }
 }
 
 struct ResizeResult {
@@ -710,6 +721,7 @@ void __fastcall detour_h03_begin_frame(void* self) {
     }
     st.frame_pso_swaps = 0U;
     st.frame_ssao_swaps = 0U;
+    st.frame_contact_swaps = 0U;
     st.frame_shadow_swaps = 0U;
     st.frame_pso_restores = 0U;
     st.frame_dir_light_draws = 0U;
@@ -795,8 +807,17 @@ void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint
     st.frame_wb_uploads += 1U;
 }
 
+bool applied_contact_shader(const unsigned char* ps_bytes) {
+    d3d12::ShaderBytecode applied{};
+    std::memcpy(&applied, ps_bytes, sizeof(applied));
+    return applied.bytecode == kEmbeddedContactPs.data && applied.length == kEmbeddedContactPs.size;
+}
+
 void finish_pso_swap(GraphicsState& st, unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) {
     if (guard.swapped) {
+        if (kContactTrial && guard.slot == OverrideSlot::kSsao && applied_contact_shader(ctx_bytes + off_ps)) {
+            st.frame_contact_swaps += 1U;
+        }
         PsoOverrideTable::end_apply_pso(ctx_bytes, off_ps, guard);
         st.frame_pso_swaps += 1U;
         if (guard.slot == OverrideSlot::kSsao) {
@@ -1099,6 +1120,10 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     }
     ClientGraphicsSpec spec{};
     if (!client_gfx_spec::load_spec(*host, spec)) {
+        return 0UL;
+    }
+    if (kContactTrial && (spec.log_only != 0UL || spec.trial_cycle_ms != 60000UL || spec.trial_toggle_vk != 0UL ||
+                          spec.mv_proof != 0UL)) {
         return 0UL;
     }
     HookErr err = HookErr::kNone;

@@ -9,7 +9,11 @@ export LC_ALL=C
 
 fail() { echo "test-graphics: $1" >&2; exit 1; }
 
-[[ $# == 1 ]] || fail 'usage: tools/engine/test-graphics <private-dir>'
+[[ $# == 1 || ( $# == 2 && $2 == --contact-trial ) ]] || fail 'usage: tools/engine/test-graphics <private-dir> [--contact-trial]'
+trial=()
+if [[ $# == 2 ]]; then
+    trial=(--contact-trial --trial-cycle-ms=60000)
+fi
 parent=$1
 root=$(git rev-parse --show-toplevel)
 revision=$(git rev-parse HEAD)
@@ -57,7 +61,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-bash "$root/tools/engine/build-graphics" --live "$scratch/stage"
+bash "$root/tools/engine/build-graphics" --live "${trial[@]}" "$scratch/stage"
 
 py="$TWWF_CHECK_ENV/bin/python3"
 zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
@@ -82,4 +86,4 @@ dll_win="Z:${scratch//\//\\}\\stage\\tgwv2_modules\\TGWV2_ClientGraphics.dll"
 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
     WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINELOADER="$wine_bin" \
     WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml,winedbg=' LC_ALL=C \
-    "$wine_bin" "$scratch/test_client_graphics.exe" "$dll_win" "$revision"
+    "$wine_bin" "$scratch/test_client_graphics.exe" "$dll_win" "$revision" "${trial[@]:0:1}"

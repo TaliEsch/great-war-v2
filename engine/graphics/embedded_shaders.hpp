@@ -53,6 +53,15 @@ inline constexpr EmbeddedDxbc kEmbeddedShadowMaskPs{};
 inline constexpr EmbeddedDxbc kEmbeddedMotionVectorsCs{};
 #endif
 
+#ifdef TGWV2_CONTACT_TRIAL
+inline constexpr EmbeddedDxbc kEmbeddedContactPs{
+    .data = tgwv2::shaders::kContactPsDxbc.data(),
+    .size = tgwv2::shaders::kContactPsDxbc.size(),
+};
+#else
+inline constexpr EmbeddedDxbc kEmbeddedContactPs{};
+#endif
+
 } // namespace tgwv2::gfx
 
 #endif

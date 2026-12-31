@@ -187,7 +187,11 @@ class DxbcTests(unittest.TestCase):
                 self.assertEqual(script.count('bash "$root/tools/engine/compile-shaders"'), 1)
                 outputs = re.findall(r'"\$shader_out/(\w+)\.hpp"', script)
                 self.assertEqual(outputs[-1], "embedded_shaders_gen")
-                self.assertEqual(len(set(outputs[:-1])), 7)
+                self.assertEqual(len(set(outputs[:-1])), 8)
+                self.assertEqual(outputs[0], "contact_ps")
+                self.assertIn('if (( contact_trial )); then\n    extra=(', script)
+                self.assertIn("ps_contact ps_5_0 contact_ps", script)
+                self.assertIn('#ifdef TGWV2_CONTACT_TRIAL\n#include "contact_ps.hpp"', script)
                 self.assertEqual(outputs[:-1], re.findall(r'^#include "(\w+)\.hpp"', script, re.MULTILINE))
                 self.assertIn("! -L $dest", script)
             else:
@@ -233,9 +237,15 @@ class DxbcTests(unittest.TestCase):
             "register(b0)",
             "register(b1)",
             "register(b4)",
-            "float4 g_pf_pad0[34];",
+            "float4 g_pf_pad0[3];",
+            "float4 g_light0_vec;",
+            "float4 g_light0_diff;",
+            "float4 g_pf_pad5[27];",
+            "float4 g_day_night;",
+            "float4 g_pf_pad33;",
             "float4 g_pf_pad36[16];",
-            "float4 g_pd_pad0[28];",
+            "float4 g_pd_pad0[24];",
+            "float4 g_proj_tex3;",
             "SV_POSITION",
             "TEXCOORD0",
             "TEXCOORD1",
@@ -247,7 +257,7 @@ class DxbcTests(unittest.TestCase):
         for forbidden in ("SHADERS.MEG", "ClientG64", "Intel", "XeGTAO.hlsli"):
             self.assertNotIn(forbidden, hlsl)
 
-        ps_body = hlsl.split("float4 ps_main(", 1)[1]
+        ps_body = hlsl.split("float4 shade_ao(", 1)[1]
         first_if = ps_body.index("if (")
         for deriv in ("ddx(input.uv)", "ddy(input.uv)", "ddx(input.view_ray)", "ddy(input.view_ray)"):
             self.assertLess(ps_body.index(deriv), first_if)
@@ -257,6 +267,38 @@ class DxbcTests(unittest.TestCase):
         if m_rad is None:
             self.fail("radius_w clamp not found in XeGTAO HLSL")
         self.assertGreaterEqual(float(m_rad.group(2)), 200.0)
+
+    def test_contact_trial_visibility(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        self.assertIn("return shade_ao(input, false);", hlsl.split("float4 ps_main(")[1].split("}")[0])
+        self.assertIn("return shade_ao(input, true);", hlsl.split("float4 ps_contact(")[1].split("}")[0])
+        for needle in (
+            "if (contacts)",
+            "ao *= contact_visibility(",
+            "edge <= 0.0f",
+            "float gap = -far_z * depth - point_v.z;",
+            "hit * edge * fog_visibility(caster_v)",
+            "smoothstep(0.45f, 1.0f, t / reach)",
+            "daylight <= 0.0f",
+            "dot(n_v, light_v)",
+            "1.0f - kContactStrength * daylight * facing * blocker",
+        ):
+            self.assertIn(needle, hlsl)
+        constants = {k: float(v) for k, v in re.findall(r"static const float (k\w+) = ([0-9.]+)f;", hlsl)}
+        for footprint in (0.5, 3.0, 6.0, 10.0, 12.0):
+            reach = min(constants["kReachPixels"] * footprint, constants["kReachLimit"])
+            self.assertGreaterEqual(reach / footprint, 12.0)
+            self.assertLessEqual(reach / footprint, 24.0)
+            # A low wall two pixels above ground at 40% reach is inside the full hit band;
+            # a coplanar sample and a foreground surface one reach nearer must be excluded.
+            bias = footprint * 0.40 + 0.40 * reach * 0.025
+            thickness = max(footprint * 3.0, reach * 0.38)
+            self.assertGreater(bias, 0.0)
+            self.assertLess(bias + footprint * 0.65, 2.0 * footprint)
+            self.assertLess(2.0 * footprint, thickness * 0.65)
+            self.assertLess(thickness, reach)
+        self.assertGreaterEqual(1.0 - constants["kContactStrength"], 0.5)
+        self.assertLess(1.0 - constants["kContactStrength"], 0.75)
 
     def test_xegtao_hlsl_arc_integral_regression(self) -> None:
         # Parse and evaluate the actual gtao_arc_integral formula from the HLSL source.

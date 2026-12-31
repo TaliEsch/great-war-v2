@@ -38,11 +38,13 @@ constexpr LookMode look_mode_from_phase(std::uint64_t phase) {
 struct TrialTick {
     std::uint64_t now_ms = 0ULL;
     std::uint32_t cycle_ms = 0U;
+    bool contact_trial = false;
 };
 
 struct TrialCycleStep {
     bool active = false;
     LookMode want_look = LookMode::kOff;
+    bool contact_enabled = false;
     bool transitioned = false;
     bool stalled = false;
     bool clock_reverted = false;
@@ -62,6 +64,8 @@ class TrialCycleClock {
             return out;
         }
         out.active = true;
+        // A contact comparison must keep its colour grade and base AO fixed.
+        out.want_look = tick.contact_trial ? LookMode::kNeutralC : LookMode::kOff;
         if (!started_) {
             started_ = true;
             origin_ms_ = tick.now_ms;
@@ -73,7 +77,7 @@ class TrialCycleClock {
             out.clock_reverted = true;
             out.elapsed_ms = last_ms_ - origin_ms_;
             out.phase = last_phase_;
-            out.want_look = look_mode_from_phase(last_phase_);
+            select_variant(out, tick.contact_trial);
             return out;
         }
         const std::uint64_t frame_delta = tick.now_ms - last_ms_;
@@ -81,7 +85,7 @@ class TrialCycleClock {
         const std::uint64_t phase = elapsed / static_cast<std::uint64_t>(tick.cycle_ms);
         out.elapsed_ms = elapsed;
         out.phase = phase;
-        out.want_look = look_mode_from_phase(phase);
+        select_variant(out, tick.contact_trial);
         out.transitioned = (phase != last_phase_);
         out.stalled = frame_delta >= static_cast<std::uint64_t>(tick.cycle_ms) || (phase > last_phase_ + 1ULL);
         last_ms_ = tick.now_ms;
@@ -90,6 +94,11 @@ class TrialCycleClock {
     }
 
   private:
+    static void select_variant(TrialCycleStep& out, bool contact_trial) {
+        out.want_look = contact_trial ? LookMode::kNeutralC : look_mode_from_phase(out.phase);
+        out.contact_enabled = contact_trial && (out.phase % 2ULL) != 0ULL;
+    }
+
     bool started_ = false;
     std::uint64_t origin_ms_ = 0ULL;
     std::uint64_t last_ms_ = 0ULL;

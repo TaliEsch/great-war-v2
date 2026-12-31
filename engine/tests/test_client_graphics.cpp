@@ -1072,6 +1072,55 @@ Drop2SwapCapture capture_drop2_swaps() {
     return cap;
 }
 
+bool check_contact_clock() {
+    tgwv2::gfx::TrialCycleClock clk{};
+    const auto tick = [&clk](std::uint64_t ms) {
+        return clk.step({.now_ms = ms, .cycle_ms = 60000U, .contact_trial = true});
+    };
+    const auto first = tick(1ULL);
+    const auto before = tick(60000ULL);
+    const auto on = tick(60001ULL);
+    const auto reverted = tick(2ULL);
+    const auto last_on = tick(120000ULL);
+    const auto off = tick(120001ULL);
+    const auto gap = tick(300001ULL);
+    const std::array steps{first, before, on, reverted, last_on, off, gap};
+    return std::ranges::all_of(steps, [](const auto& s) { return s.active && s.want_look == LookMode::kNeutralC; }) &&
+           !first.contact_enabled && !before.contact_enabled && on.contact_enabled && on.transitioned &&
+           reverted.clock_reverted && reverted.contact_enabled && last_on.contact_enabled && !off.contact_enabled &&
+           off.transitioned && gap.stalled && gap.phase == 5ULL && gap.contact_enabled;
+}
+
+bool check_contact_trial(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
+    seed_bridge_for_boot(false);
+    auto& env = fake_env();
+    HookErr err = HookErr::kBounds;
+    const bool no_cycle_rejected = arm_fn(&host, &err) == 0UL;
+    env.spec_trial_cycle_ms = "60000";
+    env.spec_mv_proof = "1";
+    const bool proof_rejected = arm_fn(&host, &err) == 0UL;
+    env.spec_mv_proof = "0";
+    if (!no_cycle_rejected || !proof_rejected || arm_fn(&host, &err) != kExpectedHooks || err != HookErr::kNone ||
+        invoke_h01_1280x720() != 1U) {
+        return false;
+    }
+    for (unsigned int i = 0U; i < 120U; ++i) {
+        run_one_frame_opts({.do_postfx = true, .do_drop2 = true});
+    }
+    const Drop2SwapCapture cap = capture_drop2_swaps();
+    constexpr std::array<const char*, 6> kContactLogs = {
+        "shaders=7",
+        "event=gfx_contact_trial build=contact_v1 cycle_ms=60000",
+        "event=gfx_perf state=1 look=c frame=120",
+        "phase=0 stalled=0",
+        "ssao_swaps=1",
+        "contact_swaps=0",
+    };
+    return cap.ssao_restored && cap.ssao_dirty && cap.ssao_ptr != nullptr &&
+           cap.ssao_ptr != env.stock_ssao_dxbc.data() && logs_contain_all(env.logs, kContactLogs) &&
+           check_contact_clock();
+}
+
 bool check_drop2_ssao_and_shadow_slots(const char* dll_path, const ClientHostApi& host) {
     seed_bridge_for_boot(true);
     auto& env = fake_env();
@@ -3298,11 +3347,45 @@ bool check_drop3b_unit_suites() {
            check_mv_proof_fault_and_custody_fixtures();
 }
 
+int run_default_suite(const char* dll_path, HMODULE mod, DWORD (*arm_fn)(const ClientHostApi*, HookErr*),
+                      const ClientHostApi& host) {
+    const auto& env = fake_env();
+    HookErr err = HookErr::kBounds;
+    const DWORD hooks = arm_fn(&host, &err);
+    if (hooks != kExpectedHooks || err != HookErr::kNone) {
+        static_cast<void>(
+            std::fprintf(stderr, "FAIL: arm returned hooks=%lu err=%lu\n", hooks, static_cast<unsigned long>(err)));
+        static_cast<void>(FreeLibrary(mod));
+        return 1;
+    }
+    const void* mode_c_ps = nullptr;
+    if (!check_dx11_noop_and_off_frames() || !check_mode_c(mode_c_ps) || !check_mood_guards_and_mode_b(mode_c_ps) ||
+        !check_off_restore_and_fault()) {
+        static_cast<void>(FreeLibrary(mod));
+        return 1;
+    }
+    const bool base_ok = check_base_logs_and_unwired_guards(env.logs);
+    static_cast<void>(FreeLibrary(mod));
+    if (!base_ok || env.logs.find("event=gfx_contact_trial") != std::string::npos || !check_contact_clock() ||
+        !check_controlled_trial_cycle() || !check_live_timed_cycle(dll_path, host) ||
+        !check_first_frame_seeded_look(dll_path, host, false) || !check_first_frame_seeded_look(dll_path, host, true) ||
+        !check_drop2_ssao_and_shadow_slots(dll_path, host) ||
+        !check_drop3b_passive_dir_light_and_off_path(dll_path, host) ||
+        !check_dll_mv_proof_inert_and_h04_h13(dll_path, host) || !check_dll_native_proof(dll_path, host) ||
+        !check_drop3b_unit_suites()) {
+        return 1;
+    }
+    static_cast<void>(
+        std::printf("test_client_graphics: ALL PASS (hooks=%lu, logs=%zu bytes)\n", hooks, env.logs.size()));
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
-    if (argc != 3) {
-        static_cast<void>(std::fprintf(stderr, "usage: test_client_graphics <dll-path> <git-sha>\n"));
+    const bool contact_trial = argc == 4 && std::string_view(argv[3]) == "--contact-trial";
+    if (argc != 3 && !contact_trial) {
+        static_cast<void>(std::fprintf(stderr, "usage: test_client_graphics <dll-path> <git-sha> [--contact-trial]\n"));
         return 2;
     }
     init_fake_image_and_state();
@@ -3336,31 +3419,11 @@ int main(int argc, const char* const* argv) {
         .graphics_bridge = &env.bridge,
         .clear_graphics_latch = &clear_fake_latch,
     };
-    HookErr err = HookErr::kBounds;
-    const DWORD hooks = arm_fn(&host, &err);
-    if (hooks != kExpectedHooks || err != HookErr::kNone) {
-        static_cast<void>(
-            std::fprintf(stderr, "FAIL: arm returned hooks=%lu err=%lu\n", hooks, static_cast<unsigned long>(err)));
+    if (contact_trial) {
+        const bool ok = check_contact_trial(arm_fn, host);
         static_cast<void>(FreeLibrary(mod));
-        return 1;
+        static_cast<void>(std::printf("test_client_graphics: contact trial %s\n", ok ? "PASS" : "FAIL"));
+        return ok ? 0 : 1;
     }
-    const void* mode_c_ps = nullptr;
-    if (!check_dx11_noop_and_off_frames() || !check_mode_c(mode_c_ps) || !check_mood_guards_and_mode_b(mode_c_ps) ||
-        !check_off_restore_and_fault()) {
-        static_cast<void>(FreeLibrary(mod));
-        return 1;
-    }
-    const bool base_ok = check_base_logs_and_unwired_guards(env.logs);
-    static_cast<void>(FreeLibrary(mod));
-    if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
-        !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true) ||
-        !check_drop2_ssao_and_shadow_slots(argv[1], host) ||
-        !check_drop3b_passive_dir_light_and_off_path(argv[1], host) ||
-        !check_dll_mv_proof_inert_and_h04_h13(argv[1], host) || !check_dll_native_proof(argv[1], host) ||
-        !check_drop3b_unit_suites()) {
-        return 1;
-    }
-    static_cast<void>(
-        std::printf("test_client_graphics: ALL PASS (hooks=%lu, logs=%zu bytes)\n", hooks, env.logs.size()));
-    return 0;
+    return run_default_suite(argv[1], mod, arm_fn, host);
 }
