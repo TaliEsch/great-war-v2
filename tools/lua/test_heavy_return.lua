@@ -1434,6 +1434,107 @@ local function test_pimprez_boundary_cells_and_impact_cap()
     )
 end
 
+local function test_pimprez_observer_failure_isolation()
+    -- Adverse control: snapshot/plan/stats/world_to_cell throw, yet open/on_impact/on_close
+    -- still succeed, return original values, write df.sc.end, and emit unavailable diagnostics.
+    local kv = make_kv_store(32)
+    local h = build_tactical_harness({ omit_attach = true, profile = 'pimprez', kv = kv, ticket = 'DF_2_72' })
+    local r_env = h.rules_with_heavy(h.env.V2Engine)
+    local real_open = r_env.scars_rt.open
+    local broken_rt = {}
+    for k, v in pairs(r_env.scars_rt) do
+        broken_rt[k] = v
+    end
+    local impact_ok, close_ok = nil, nil
+    function broken_rt.open(env, host)
+        local drv, err = real_open(env, host)
+        if not drv then
+            return nil, err
+        end
+        drv.snapshot = function()
+            error('snapshot fault')
+        end
+        drv.plan = function()
+            error('plan fault')
+        end
+        drv.stats = function()
+            error('stats fault')
+        end
+        local base_impact = drv.on_impact
+        drv.on_impact = function(x, y, w, in_wood)
+            impact_ok = base_impact(x, y, w, in_wood)
+            return impact_ok
+        end
+        local base_close = drv.on_close
+        drv.on_close = function()
+            close_ok = base_close()
+            return close_ok
+        end
+        return drv
+    end
+    r_env.scars_rt = broken_rt
+    local broken_scars = {}
+    for k, v in pairs(r_env.scars) do
+        broken_scars[k] = v
+    end
+    broken_scars.world_to_cell = function()
+        error('world_to_cell fault')
+    end
+    r_env.scars = broken_scars
+    local field = {
+        ordinary = true,
+        region = 38,
+        depth = 1,
+        instance = 'V2_NOYON_D0_PIMPREZ_1916',
+        frame = 'wide',
+        defender = 'Faction2_Strategic',
+    }
+    local function not_load()
+        return false
+    end
+    local ctrl = h.heavy.attach_pimprez(make_direct_attach_spec(h, r_env, field, not_load))
+    ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
+    ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    h.spells = { { id = 5401, kind = HEAVY_TYPE, x = -6260, y = -4410 } }
+    h.fire_tick()
+    ctrl.on_close()
+    check(impact_ok == true and close_ok == true, 'on_impact and on_close preserve original true returns')
+    check(type(kv.data['df.sc.end']) == 'string', 'df.sc.end still written despite observer faults')
+    check(
+        has_log(
+            h.logs,
+            'HEAVY_RETURN prebegin region=38 depth=1 transport=fresh close=na'
+                .. ' retained=na wood_cells=na plan=na batch=na active=na committed=na'
+                .. ' sent=na ticket=DF_2_72'
+        ),
+        'failed prebegin marks fields na rather than zero'
+    )
+    check(
+        has_log(h.logs, 'HEAVY_RETURN retained status=unavailable ticket=DF_2_72'),
+        'failed snapshot logs retained status=unavailable not cells=none'
+    )
+    check(
+        has_log(h.logs, 'HEAVY_RETURN plan status=unavailable ticket=DF_2_72'),
+        'failed plan logs plan status=unavailable not items=none'
+    )
+    check(
+        has_log(h.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-6260.00 y=-4410.00 w=4 cell=unknown ticket=DF_2_72'),
+        'failed cell lookup logs cell=unknown distinct from cell=out'
+    )
+    check(
+        has_log(h.logs, 'impact_logged=1 impact_omitted=unknown'),
+        'failed stats marks impact_omitted=unknown'
+    )
+    check(
+        has_log(h.logs, 'HEAVY_RETURN close_diag status=stats_unavailable ticket=DF_2_72'),
+        'failed close stats logs close_diag stats_unavailable'
+    )
+    check(
+        has_log(h.logs, 'HEAVY_RETURN close_cells status=unavailable ticket=DF_2_72'),
+        'failed close snapshot logs close_cells status=unavailable not cells=none'
+    )
+end
+
 local function test_pimprez_38_1_record_return_and_cross_approach_match()
     -- Battle 1: fresh 37->38:1 Pimprez (mutating routes[38].source=37 proves not hardwired to ref 24).
     local kv = make_kv_store(32)
@@ -1594,6 +1695,7 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
     test_pimprez_transport_and_batch_states(seed_b1)
     test_pimprez_synthetic_dry_a_vs_wet_and_caps()
     test_pimprez_boundary_cells_and_impact_cap()
+    test_pimprez_observer_failure_isolation()
 end
 
 local function test_pimprez_silent_noop_matrix()

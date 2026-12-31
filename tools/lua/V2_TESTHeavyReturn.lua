@@ -418,18 +418,35 @@ end
 
 local function read_snapshot(opened)
     if type(opened) ~= 'table' or type(opened.snapshot) ~= 'function' then
-        return nil
+        return nil, false
     end
     local ok, snap = pcall(opened.snapshot)
-    return (ok and type(snap) == 'table') and snap or nil
+    if ok and type(snap) == 'table' and type(snap.cells) == 'table' then
+        return snap, true
+    end
+    return nil, false
 end
 
 local function read_plan(opened)
     if type(opened) ~= 'table' or type(opened.plan) ~= 'function' then
-        return nil
+        return nil, false
     end
     local ok, plan = pcall(opened.plan)
-    return (ok and type(plan) == 'table') and plan or nil
+    if ok and type(plan) == 'table' then
+        return plan, true
+    end
+    return nil, false
+end
+
+local function read_stats(opened)
+    if type(opened) ~= 'table' or type(opened.stats) ~= 'function' then
+        return nil, false
+    end
+    local ok, drv_st = pcall(opened.stats)
+    if ok and type(drv_st) == 'table' then
+        return drv_st, true
+    end
+    return nil, false
 end
 
 local function count_snapshot_cells(snap)
@@ -545,57 +562,81 @@ local function emit_plan_kind(link, kind, list, ticket)
     )
 end
 
-local function plan_lists(opened)
-    local plan = read_plan(opened) or {}
+local function plan_lists(plan)
     return as_list(plan.patches), as_list(plan.craters), as_list(plan.woods)
 end
 
-local function format_prebegin_line(target, drv_st, counts, transport, reason, ticket)
-    local reason_part = ''
-    if transport == 'fallback' and reason then
-        reason_part = ' reason=' .. reason
+local function format_batch_fields(drv_st, stats_ok)
+    if not stats_ok or type(drv_st) ~= 'table' then
+        return 'na', 'batch=na active=na committed=na sent=na'
     end
-    return string.format(
-        'prebegin region=%d depth=%d transport=%s%s close=%s retained=%d wood_cells=%d'
-            .. ' plan=%d/%d/%d batch=%s active=%d committed=%d sent=%d/%d/%d ticket=%s',
-        target.region,
-        target.depth,
-        tostring(transport),
-        reason_part,
-        tostring(drv_st.close_mode or 'unknown'),
-        counts.retained,
-        counts.wood_cells,
-        counts.patches,
-        counts.craters,
-        counts.woods,
+    local close_mode = tostring(drv_st.close_mode or 'unknown')
+    local batch = string.format(
+        'batch=%s active=%d committed=%d sent=%d/%d/%d',
         tostring(drv_st.batch_status or 'unknown'),
         flag_int(drv_st.hook_active),
         flag_int(drv_st.batch_committed),
         drv_st.patches_sent or 0,
         drv_st.craters_sent or 0,
-        drv_st.woods_sent or 0,
-        tostring(ticket or 'none')
+        drv_st.woods_sent or 0
     )
+    return close_mode, batch
 end
 
-local function emit_prebegin_observations(link, target, opened, snap, transport, reason, ticket)
-    local items, wood_cells = collect_sorted_cells(snap)
-    local patches, craters, woods = plan_lists(opened)
-    local drv_st = (type(opened.stats) == 'function' and opened.stats()) or {}
-    local counts = {
-        retained = #items,
-        wood_cells = wood_cells,
-        patches = #patches,
-        craters = #craters,
-        woods = #woods,
-    }
-    emit(link, format_prebegin_line(target, drv_st, counts, transport, reason, ticket))
-    emit_cell_list(link, 'retained', items, ticket)
+local function emit_unavailable(link, tag, status, ticket)
+    emit(link, string.format('%s status=%s ticket=%s', tag, status, tostring(ticket or 'none')))
+end
+
+local function emit_plan_observations(link, plan, plan_ok, ticket)
+    if not plan_ok or type(plan) ~= 'table' then
+        emit_unavailable(link, 'plan', 'unavailable', ticket)
+        return
+    end
+    local patches, craters, woods = plan_lists(plan)
     emit_plan_kind(link, 'patch', patches, ticket)
     emit_plan_kind(link, 'crater', craters, ticket)
     if #woods > 0 then
         emit_plan_kind(link, 'wood', woods, ticket)
     end
+end
+
+local function emit_prebegin_observations(link, target, opened, snap, snap_ok, transport, reason, ticket)
+    local items, wood_cells = {}, 0
+    if snap_ok then
+        items, wood_cells = collect_sorted_cells(snap)
+    end
+    local plan, plan_ok = read_plan(opened)
+    local plan_part = 'plan=na'
+    if plan_ok and type(plan) == 'table' then
+        local patches, craters, woods = plan_lists(plan)
+        plan_part = string.format('plan=%d/%d/%d', #patches, #craters, #woods)
+    end
+    local drv_st, stats_ok = read_stats(opened)
+    local close_mode, batch_part = format_batch_fields(drv_st, stats_ok)
+    local reason_part = (transport == 'fallback' and reason) and (' reason=' .. reason) or ''
+    local retained_part = snap_ok and string.format('retained=%d wood_cells=%d', #items, wood_cells)
+        or 'retained=na wood_cells=na'
+    emit(
+        link,
+        string.format(
+            'prebegin region=%d depth=%d transport=%s%s close=%s %s %s %s ticket=%s',
+            target.region,
+            target.depth,
+            tostring(transport),
+            reason_part,
+            close_mode,
+            retained_part,
+            plan_part,
+            batch_part,
+            tostring(ticket or 'none')
+        )
+    )
+    if snap_ok then
+        emit_cell_list(link, 'retained', items, ticket)
+    else
+        emit_unavailable(link, 'retained', 'unavailable', ticket)
+    end
+    emit_plan_observations(link, plan, plan_ok, ticket)
 end
 
 local function classify_scars_log(msg, prefix)
@@ -645,14 +686,18 @@ end
 
 local function resolve_impact_cell(env, open_grid, x, y)
     if
-        type(open_grid) == 'table'
-        and type(env.scars) == 'table'
-        and type(env.scars.world_to_cell) == 'function'
+        type(open_grid) ~= 'table'
+        or type(env.scars) ~= 'table'
+        or type(env.scars.world_to_cell) ~= 'function'
     then
-        local ok, c, r = pcall(env.scars.world_to_cell, open_grid, x, y, env.scarsData)
-        if ok and c ~= nil and r ~= nil then
-            return string.format('%d,%d', c, r)
-        end
+        return 'unknown'
+    end
+    local ok, c, r = pcall(env.scars.world_to_cell, open_grid, x, y, env.scarsData)
+    if not ok then
+        return 'unknown'
+    end
+    if c ~= nil and r ~= nil then
+        return string.format('%d,%d', c, r)
     end
     return 'out'
 end
@@ -684,7 +729,7 @@ local function driver_impacts(drv_st)
     return drv_st.impacts or 0
 end
 
-local function format_close_line(target, obs, st, drv_st, cells, ticket, wrote)
+local function format_close_line(target, obs, st, drv_st, stats_ok, cells, ticket, wrote)
     local sc = scanner_counts(st)
     local impacts = driver_impacts(drv_st)
     local line = string.format(
@@ -709,10 +754,36 @@ local function format_close_line(target, obs, st, drv_st, cells, ticket, wrote)
         tostring(ticket or 'none')
     )
     if target.observe_opening == true then
-        local omitted = math.max(0, impacts - obs.impact_logs)
-        line = string.format('%s impact_logged=%d impact_omitted=%d', line, obs.impact_logs, omitted)
+        if stats_ok then
+            local omitted = math.max(0, impacts - obs.impact_logs)
+            line = string.format('%s impact_logged=%d impact_omitted=%d', line, obs.impact_logs, omitted)
+        else
+            line = string.format('%s impact_logged=%d impact_omitted=unknown', line, obs.impact_logs)
+        end
     end
     return line
+end
+
+local function emit_close_observations(target, obs, get_ctrl, opened, link, ticket, wrote)
+    local ctrl = get_ctrl()
+    local ok_st, st = pcall(function()
+        return ctrl and ctrl.stats() or nil
+    end)
+    local drv_st, stats_ok = read_stats(opened)
+    local close_snap, snap_ok = read_snapshot(opened)
+    local cells = snap_ok and count_snapshot_cells(close_snap) or 0
+    emit(link, format_close_line(target, obs, ok_st and st or nil, drv_st, stats_ok, cells, ticket, wrote))
+    if target.observe_opening == true then
+        if not stats_ok then
+            emit_unavailable(link, 'close_diag', 'stats_unavailable', ticket)
+        end
+        if snap_ok then
+            local close_items = collect_sorted_cells(close_snap)
+            emit_cell_list(link, 'close_cells', close_items, ticket)
+        else
+            emit_unavailable(link, 'close_cells', 'unavailable', ticket)
+        end
+    end
 end
 
 local function wrap_open(target, obs, get_ctrl)
@@ -723,7 +794,10 @@ local function wrap_open(target, obs, get_ctrl)
         end
         obs.link = host.link
         obs.ticket = host.ticket
-        local open_snap = target.observe_opening == true and read_snapshot(opened) or nil
+        local open_snap, open_snap_ok = nil, false
+        if target.observe_opening == true then
+            open_snap, open_snap_ok = read_snapshot(opened)
+        end
         emit(
             host.link,
             string.format(
@@ -737,14 +811,29 @@ local function wrap_open(target, obs, get_ctrl)
             )
         )
         if target.observe_opening == true then
-            emit_prebegin_observations(host.link, target, opened, open_snap, transport, reason, host.ticket)
+            local ok_pre = pcall(
+                emit_prebegin_observations,
+                host.link,
+                target,
+                opened,
+                open_snap,
+                open_snap_ok,
+                transport,
+                reason,
+                host.ticket
+            )
+            if not ok_pre then
+                emit_unavailable(host.link, 'prebegin', 'observer_error', host.ticket)
+            end
         end
         local real_impact = opened.on_impact
         function opened.on_impact(x, y, weight, in_wood)
             local ok = real_impact(x, y, weight, in_wood)
             if ok == true and obs.impact_logs < MAX_IMPACT_LOGS then
                 obs.impact_logs = obs.impact_logs + 1
-                emit(host.link, format_impact_line(target, obs, x, y, weight, env, open_snap, host.ticket))
+                pcall(function()
+                    emit(host.link, format_impact_line(target, obs, x, y, weight, env, open_snap, host.ticket))
+                end)
             end
             return ok
         end
@@ -754,14 +843,18 @@ local function wrap_open(target, obs, get_ctrl)
             local wrote = real_close()
             if not obs.close_logged then
                 obs.close_logged = true
-                local ctrl = get_ctrl()
-                local st = ctrl and ctrl.stats() or nil
-                local close_snap = read_snapshot(opened)
-                local cells = count_snapshot_cells(close_snap)
-                emit(host.link, format_close_line(target, obs, st, opened.stats(), cells, host.ticket, wrote))
-                if target.observe_opening == true then
-                    local close_items = collect_sorted_cells(close_snap)
-                    emit_cell_list(host.link, 'close_cells', close_items, host.ticket)
+                local ok_cl = pcall(
+                    emit_close_observations,
+                    target,
+                    obs,
+                    get_ctrl,
+                    opened,
+                    host.link,
+                    host.ticket,
+                    wrote
+                )
+                if not ok_cl and target.observe_opening == true then
+                    emit_unavailable(host.link, 'close_diag', 'observer_error', host.ticket)
                 end
             end
             return wrote
@@ -814,8 +907,8 @@ local function read_scanner(ctrl)
     if type(ctrl) ~= 'table' or type(ctrl.stats) ~= 'function' then
         return nil
     end
-    local st = ctrl.stats()
-    if type(st) ~= 'table' or type(st.scanner) ~= 'table' then
+    local ok, st = pcall(ctrl.stats)
+    if not ok or type(st) ~= 'table' or type(st.scanner) ~= 'table' then
         return nil
     end
     return st.scanner
