@@ -598,29 +598,55 @@ void populate_combined_mv(ReadbackAnalysis& out, float& out_cpu_mag) {
     }
 }
 
+// The import-limited DLL uses ntdll's _snprintf, not the test executable's CRT.
+// It cannot consume floating-point conversions reliably: a later %s can then
+// read a double as a pointer. Pass only strings and integers across this ABI.
+using DecimalField = std::array<char, 24>;
+
+DecimalField decimal_field(float value, int digits, bool available = true) {
+    DecimalField out{'n', 'a'};
+    if (!available || !finite_f32(value) || abs_f64(value) >= 1.0e12 || digits < 4 || digits > 6) {
+        return out;
+    }
+    // Up to 12 integral and six fractional digits, plus sign, point and NUL.
+    std::uint64_t scale = 10000ULL;
+    for (int i = 4; i < digits; ++i) {
+        scale *= 10ULL;
+    }
+    // Round the magnitude at the half step without a libm dependency.
+    const double scaled = abs_f64(value) * static_cast<double>(scale);
+    auto rounded = static_cast<std::uint64_t>(scaled);
+    if (scaled - static_cast<double>(rounded) >= 0.5) {
+        ++rounded;
+    }
+    static_cast<void>(_snprintf(out.data(), out.size(), "%s%llu.%0*u", value < 0.0F ? "-" : "",
+                                static_cast<unsigned long long>(rounded / scale), digits,
+                                static_cast<unsigned int>(rounded % scale)));
+    return out;
+}
+
 struct FormattedOptFields {
     std::array<char, 24> pcam{};
     std::array<char, 24> phdr{};
-    std::array<char, 24> cx{};
-    std::array<char, 24> cy{};
-    std::array<char, 24> gx{};
-    std::array<char, 24> gy{};
+    DecimalField cx{};
+    DecimalField cy{};
+    DecimalField gx{};
+    DecimalField gy{};
     std::array<char, 16> dot{};
-    std::array<char, 24> err{};
-    std::array<char, 24> nerr{};
-    std::array<char, 24> ferr{};
-    std::array<char, 24> nbase{};
-    std::array<char, 24> nwarp{};
-    std::array<char, 24> fbase{};
-    std::array<char, 24> fwarp{};
-    std::array<char, 24> ndep{};
-    std::array<char, 24> fdep{};
-    std::array<char, 24> par{};
+    DecimalField err{};
+    DecimalField nerr{};
+    DecimalField ferr{};
+    DecimalField nbase{};
+    DecimalField nwarp{};
+    DecimalField fbase{};
+    DecimalField fwarp{};
+    DecimalField ndep{};
+    DecimalField fdep{};
+    DecimalField par{};
     std::array<char, 24> hdiff{};
     std::array<char, 24> hu1{};
 };
 
-void fmt_opt_f32(char* out, std::size_t cap, bool valid, float val);
 void fmt_opt_u64(char* out, std::size_t cap, bool valid, std::uint64_t val);
 void fmt_opt_i32(char* out, std::size_t cap, bool valid, int val);
 void fmt_opt_u32(char* out, std::size_t cap, bool valid, std::uint32_t val);
@@ -628,23 +654,23 @@ void fmt_opt_u32(char* out, std::size_t cap, bool valid, std::uint32_t val);
 void populate_opt_fields(const ReadbackSampleMeta& meta, const ReadbackAnalysis& res, FormattedOptFields& f) {
     fmt_opt_u64(f.pcam.data(), f.pcam.size(), meta.has_prev_cam, meta.prev_cam_frame);
     fmt_opt_u64(f.phdr.data(), f.phdr.size(), meta.has_prev_hdr, meta.prev_hdr_frame);
-    fmt_opt_f32(f.cx.data(), f.cx.size(), res.has_mv_compare, res.mv_cpu_x);
-    fmt_opt_f32(f.cy.data(), f.cy.size(), res.has_mv_compare, res.mv_cpu_y);
-    fmt_opt_f32(f.gx.data(), f.gx.size(), res.has_mv_compare, res.mv_gpu_x);
-    fmt_opt_f32(f.gy.data(), f.gy.size(), res.has_mv_compare, res.mv_gpu_y);
+    f.cx = decimal_field(res.mv_cpu_x, 4, res.has_mv_compare);
+    f.cy = decimal_field(res.mv_cpu_y, 4, res.has_mv_compare);
+    f.gx = decimal_field(res.mv_gpu_x, 4, res.has_mv_compare);
+    f.gy = decimal_field(res.mv_gpu_y, 4, res.has_mv_compare);
     fmt_opt_i32(f.dot.data(), f.dot.size(), res.has_mv_compare, res.mv_dot_sign);
-    fmt_opt_f32(f.err.data(), f.err.size(), res.has_mv_compare, res.mv_err_px);
+    f.err = decimal_field(res.mv_err_px, 4, res.has_mv_compare);
     const bool near_v = res.near_band.valid_n > 0U;
     const bool far_v = res.far_band.valid_n > 0U;
-    fmt_opt_f32(f.nerr.data(), f.nerr.size(), near_v, res.near_band.mv_err_px);
-    fmt_opt_f32(f.ferr.data(), f.ferr.size(), far_v, res.far_band.mv_err_px);
-    fmt_opt_f32(f.nbase.data(), f.nbase.size(), res.near_band.has_warp_signal, res.near_band.err_base);
-    fmt_opt_f32(f.nwarp.data(), f.nwarp.size(), res.near_band.has_warp_signal, res.near_band.err_warp);
-    fmt_opt_f32(f.fbase.data(), f.fbase.size(), res.far_band.has_warp_signal, res.far_band.err_base);
-    fmt_opt_f32(f.fwarp.data(), f.fwarp.size(), res.far_band.has_warp_signal, res.far_band.err_warp);
-    fmt_opt_f32(f.ndep.data(), f.ndep.size(), near_v, res.near_band.depth_med);
-    fmt_opt_f32(f.fdep.data(), f.fdep.size(), far_v, res.far_band.depth_med);
-    fmt_opt_f32(f.par.data(), f.par.size(), res.has_parallax, res.parallax_ratio);
+    f.nerr = decimal_field(res.near_band.mv_err_px, 4, near_v);
+    f.ferr = decimal_field(res.far_band.mv_err_px, 4, far_v);
+    f.nbase = decimal_field(res.near_band.err_base, 4, res.near_band.has_warp_signal);
+    f.nwarp = decimal_field(res.near_band.err_warp, 4, res.near_band.has_warp_signal);
+    f.fbase = decimal_field(res.far_band.err_base, 4, res.far_band.has_warp_signal);
+    f.fwarp = decimal_field(res.far_band.err_warp, 4, res.far_band.has_warp_signal);
+    f.ndep = decimal_field(res.near_band.depth_med, 4, near_v);
+    f.fdep = decimal_field(res.far_band.depth_med, 4, far_v);
+    f.par = decimal_field(res.parallax_ratio, 4, res.has_parallax);
     fmt_opt_u32(f.hdiff.data(), f.hdiff.size(), res.has_hdr_diff, res.hdr_diff_px);
     fmt_opt_u32(f.hu1.data(), f.hu1.size(), res.has_hdr_diff, res.hdr_diff_u1_px);
 }
@@ -656,14 +682,6 @@ bool is_valid_depth_fmt(std::uint32_t fmt) {
 bool is_valid_rt_state(std::uint32_t state) {
     // Reject obvious uninitialized/corrupt state bitmasks while accepting all standard D3D12 resource states.
     return (state & 0xFFFF0000U) == 0U;
-}
-
-void fmt_opt_f32(char* out, std::size_t cap, bool valid, float val) {
-    if (!valid) {
-        static_cast<void>(_snprintf(out, cap, "na"));
-        return;
-    }
-    static_cast<void>(_snprintf(out, cap, "%.4f", static_cast<double>(val)));
 }
 
 void fmt_opt_u64(char* out, std::size_t cap, bool valid, std::uint64_t val) {
@@ -841,8 +859,8 @@ std::size_t format_mv_proof_event(char* out_buf, std::size_t cap, const Readback
         out_buf, cap,
         "event=gfx_mv_proof trigger=%s frame=%llu prev_cam_frame=%s prev_hdr_frame=%s epoch=%u burst=%u gap_count=%u "
         "capture_utc_ms=%llu w=%u h=%u depth_fmt=%u hdr_fmt=%u depth_units=norm_linear_01 reset=%u reset_reason=%s "
-        "delta_eye_u=%.4f fwd_dot=%.6f view_max_delta=%.6f proj_max_delta=%.6f depth_nan=%u depth_p10=%.5f "
-        "depth_p90=%.5f mv_nan=%u mv_p50_px=%.4f mv_p99_px=%.4f mv_max_px=%.4f mv_cpu_x=%s mv_cpu_y=%s mv_gpu_x=%s "
+        "delta_eye_u=%s fwd_dot=%s view_max_delta=%s proj_max_delta=%s depth_nan=%u depth_p10=%s "
+        "depth_p90=%s mv_nan=%u mv_p50_px=%s mv_p99_px=%s mv_max_px=%s mv_cpu_x=%s mv_cpu_y=%s mv_gpu_x=%s "
         "mv_gpu_y=%s mv_dot_sign=%s mv_err_px=%s y_sign=%s warp_status=%s near_n=%u far_n=%u near_mv_err_px=%s "
         "far_mv_err_px=%s near_err_base=%s near_err_warp=%s far_err_base=%s far_err_warp=%s near_depth_med=%s "
         "far_depth_med=%s parallax_ratio=%s u1_max_raw=%u u2_max_raw=%u hdr_diff_px=%s hdr_diff_u1_px=%s "
@@ -850,15 +868,16 @@ std::size_t format_mv_proof_event(char* out_buf, std::size_t cap, const Readback
         mv_proof_trigger_name(res.trigger), static_cast<unsigned long long>(meta.frame), f.pcam.data(), f.phdr.data(),
         meta.epoch, meta.burst_id, meta.gap_count, static_cast<unsigned long long>(meta.capture_utc_ms), meta.width,
         meta.height, meta.depth_fmt, meta.hdr_fmt, meta.reset ? 1U : 0U, camera_reset_reason_name(meta.reset_reason),
-        static_cast<double>(meta.delta_eye_u), static_cast<double>(meta.fwd_dot),
-        static_cast<double>(meta.view_max_delta), static_cast<double>(meta.proj_max_delta), res.depth_nan,
-        static_cast<double>(res.depth_p10), static_cast<double>(res.depth_p90), res.mv_nan,
-        static_cast<double>(res.mv_p50_px), static_cast<double>(res.mv_p99_px), static_cast<double>(res.mv_max_px),
-        f.cx.data(), f.cy.data(), f.gx.data(), f.gy.data(), f.dot.data(), f.err.data(), y_sign_status_name(res.y_sign),
-        warp_status_name(res.warp_status), res.near_band.valid_n, res.far_band.valid_n, f.nerr.data(), f.ferr.data(),
-        f.nbase.data(), f.nwarp.data(), f.fbase.data(), f.fwarp.data(), f.ndep.data(), f.fdep.data(), f.par.data(),
-        static_cast<unsigned int>(res.u1_max_raw), static_cast<unsigned int>(res.u2_max_raw), f.hdiff.data(),
-        f.hu1.data(), u1_status_name(res.u1_status), meta.pre_hdr ? 1U : 0U);
+        decimal_field(meta.delta_eye_u, 4).data(), decimal_field(meta.fwd_dot, 6).data(),
+        decimal_field(meta.view_max_delta, 6).data(), decimal_field(meta.proj_max_delta, 6).data(), res.depth_nan,
+        decimal_field(res.depth_p10, 5).data(), decimal_field(res.depth_p90, 5).data(), res.mv_nan,
+        decimal_field(res.mv_p50_px, 4).data(), decimal_field(res.mv_p99_px, 4).data(),
+        decimal_field(res.mv_max_px, 4).data(), f.cx.data(), f.cy.data(), f.gx.data(), f.gy.data(), f.dot.data(),
+        f.err.data(), y_sign_status_name(res.y_sign), warp_status_name(res.warp_status), res.near_band.valid_n,
+        res.far_band.valid_n, f.nerr.data(), f.ferr.data(), f.nbase.data(), f.nwarp.data(), f.fbase.data(),
+        f.fwarp.data(), f.ndep.data(), f.fdep.data(), f.par.data(), static_cast<unsigned int>(res.u1_max_raw),
+        static_cast<unsigned int>(res.u2_max_raw), f.hdiff.data(), f.hu1.data(), u1_status_name(res.u1_status),
+        meta.pre_hdr ? 1U : 0U);
     return (n > 0 && std::cmp_less(n, cap)) ? static_cast<std::size_t>(n) : 0U;
 }
 

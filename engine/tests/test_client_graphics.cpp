@@ -2378,6 +2378,26 @@ tgwv2::gfx::ReadbackSampleMeta make_pan_meta(const tgwv2::gfx::UpscaleFrameState
     };
 }
 
+bool check_proof_decimal_fields() {
+    using namespace tgwv2::gfx;
+    ReadbackSampleMeta meta{};
+    meta.delta_eye_u = 0.99999F;
+    meta.fwd_dot = -0.03125F;
+    meta.view_max_delta = std::numeric_limits<float>::infinity();
+    ReadbackAnalysis res{};
+    res.depth_p10 = 0.004F;
+    res.mv_max_px = std::numeric_limits<float>::max();
+    res.has_mv_compare = true;
+    res.mv_cpu_x = -12.125F;
+    res.mv_cpu_y = std::numeric_limits<float>::quiet_NaN();
+    std::array<char, 1280> buf{};
+    const std::size_t len = format_mv_proof_event(buf.data(), buf.size(), meta, res);
+    const std::string_view line(buf.data(), len);
+    return line.find("delta_eye_u=1.0000 fwd_dot=-0.031250 view_max_delta=na ") != std::string_view::npos &&
+           line.find("depth_p10=0.00400 ") != std::string_view::npos &&
+           line.find("mv_max_px=na mv_cpu_x=-12.1250 mv_cpu_y=na ") != std::string_view::npos;
+}
+
 bool check_mv_proof_worst_case_format(const tgwv2::gfx::ReadbackSampleMeta& base_meta,
                                       const tgwv2::gfx::ReadbackAnalysis& base_res) {
     using namespace tgwv2::gfx;
@@ -2540,7 +2560,7 @@ bool check_mv_proof_analyzer_fixtures() {
     if (tr.begin_scene_camera(aux, fs_aux)) {
         return false;
     }
-    if (!check_mv_proof_analyzer_pan_and_u1(rb.data(), fs_pan) ||
+    if (!check_proof_decimal_fields() || !check_mv_proof_analyzer_pan_and_u1(rb.data(), fs_pan) ||
         !check_mv_proof_analyzer_edge_triggers(rb.data(), fs_pan, fs_sub)) {
         static_cast<void>(std::fprintf(stderr, "FAIL: MvProof analyzer fixtures failed\n"));
         return false;
@@ -3211,9 +3231,10 @@ bool run_native_proof_scene() {
         g.completed_fence = g.last_signaled;
         run_one_frame_opts({.do_postfx = true, .do_drop2 = true, .do_dir_light = true, .scene_inputs = true});
     }
-    constexpr std::array<const char*, 7> kNeedles = {
+    constexpr std::array<const char*, 8> kNeedles = {
         "event=gfx_mv_proof_state proof_active=1 mv_proof_spec=1 faulted=0",
         "event=gfx_mv_proof trigger=reset frame=119 ",
+        "mv_max_px=0.0000 mv_cpu_x=na ",
         "event=gfx_perf state=0 look=off frame=120 ",
         "pso_swaps=0 wb_applied=0 wb_uploads=1 af_16x=0",
         "ssao_swaps=0 shadow_swaps=0 pso_restores=0 dir_light_draws=1",
