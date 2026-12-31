@@ -310,21 +310,30 @@ class CombinedTrialTest(DailyPair):
         ):
             yield rev, bake, deploy
 
-    def test_heavy_return_preserves_player_and_rejects_drift(self):
+    def _assert_heavy_binding(self, payload_fn, seams):
         kit = heavy_return_test
         with self._front_patches() as (rev, _, _):
             base = player_front.assemble(rev, self.pair, self.order, b"front")
-            files = kit.payload(rev, self.pair, self.order, b"front")
+            files = payload_fn(rev, self.pair, self.order, b"front")
             self.assertEqual(files.keys() - base.keys(), set(kit.SOURCES))
             changed = {k for k in base if files[k] != base[k]}
             self.assertEqual(changed, {package.META, package.ART, kit.RULES, kit.ORDERS})
             self.assertEqual(files[player_front.SECTORS], base[player_front.SECTORS])
-            for name in (*kit.SOURCES, *kit.SEAMS):
+            for name in (*kit.SOURCES, *seams):
                 with self.subTest(name=name), self.assertRaises(ValueError):
-                    kit._player_subset(rev, files | {name: files[name] * 2})
-            for name in kit.SEAMS:
+                    kit._player_subset(rev, files | {name: files[name] * 2}, seams)
+            for name in seams:
                 with self.subTest(removed=name), self.assertRaises(ValueError):
-                    kit._player_subset(rev, files | {name: base[name]})
+                    kit._player_subset(rev, files | {name: base[name]}, seams)
+            return files
+
+    def test_heavy_return_preserves_player_and_rejects_drift(self):
+        hardecourt = self._assert_heavy_binding(heavy_return_test.payload, heavy_return_test.SEAMS)
+        pimprez = self._assert_heavy_binding(heavy_return_test.pimprez_payload, heavy_return_test.PIMPREZ_SEAMS)
+        self.assertNotEqual(hardecourt[heavy_return_test.ORDERS], pimprez[heavy_return_test.ORDERS])
+        self.assertIn(b".attach_pimprez)", pimprez[heavy_return_test.ORDERS])
+        self.assertNotIn(b".attach_pimprez)", hardecourt[heavy_return_test.ORDERS])
+        self.assertEqual(hardecourt[heavy_return_test.RULES], pimprez[heavy_return_test.RULES])
 
     def _check_test_archive(self, path, digest, xml, guide, name):
         archive = package.WORK / path
@@ -335,16 +344,24 @@ class CombinedTrialTest(DailyPair):
             meta = ET.fromstring(bundle.read("V2_TEST/" + META))
             self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST " + name)
 
-    def test_heavy_return_replays_extracted_kit_and_original_player(self):
+    def _check_heavy_seal(self, name, guide):
+        self.assertEqual(finish.parse_args(["--TEST", name]).winner, name)
+
         def seal():
-            return finish.build(winner="heavy-return", scale=None)
+            return finish.build(winner=name, scale=None)
 
         with self._seal_patches(player_front) as (rev, version, _, _, seat, xml):
             with self._verified_instances(seal, version, seat):
                 path, digest = seal()
-            version.assert_called_once_with(heavy_return_test.GUIDE)
-            self.assertEqual(path.name, f"V2-TEST-heavy-return-{rev[:12]}.zip")
-            self._check_test_archive(path, digest, xml, heavy_return_test.GUIDE, "heavy-return")
+            version.assert_called_once_with(guide)
+            self.assertEqual(path.name, f"V2-TEST-{name}-{rev[:12]}.zip")
+            self._check_test_archive(path, digest, xml, guide, name)
+
+    def test_heavy_return_replays_extracted_kit_and_original_player(self):
+        self._check_heavy_seal("heavy-return", heavy_return_test.GUIDE)
+
+    def test_pimprez_return_replays_extracted_kit_and_original_player(self):
+        self._check_heavy_seal(heavy_return_test.PIMPREZ.name, heavy_return_test.PIMPREZ_GUIDE)
 
     def test_held_ground_archive_seals_verdun_d1_only(self):
         with self._front_patches() as (rev, _, _):

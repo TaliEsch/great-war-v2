@@ -3323,6 +3323,7 @@ def _test_archive(rev, out, files, name, validate):
         "hg-grid": "docs/tests/held-ground.md",
         "impacts": "docs/tests/impact-sample.md",
         "indian-crews": "docs/tests/indian-crews.md",
+        "pimprez-return": "docs/tests/pimprez-return.md",
         "rain-showers": "docs/tests/rain-showers.md",
         "sappers": "docs/tests/sappers.md",
         "scars-look": "docs/tests/scars-look.md",

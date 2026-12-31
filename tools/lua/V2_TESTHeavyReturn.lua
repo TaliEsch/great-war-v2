@@ -1,15 +1,66 @@
--- Isolated campaign-only Heavy Precision recording adapter for route 40:2 (Peronne: Hardecourt).
--- Pure TEST wiring: never activates visuals or alters player builds.
+-- Isolated campaign-only Heavy Precision recording adapter for route 40:2 (Peronne: Hardecourt)
+-- and separate named binding for route 38:1 (Noyon: Pimprez, wide frame, German-held).
+-- Pure TEST wiring: never activates visuals by default or alters player builds.
 -- Required via MapScripts.V2_TESTHeavyReturn in reversible V2_MarchRules and V2_MarchOrders substitutions.
-local TARGET_REGION = 40
-local TARGET_DEPTH = 2
-local TARGET_FRAME = 'standard'
-local TARGET_INSTANCE = 'V2_PERONNE_D1_HARDECOURT_1916'
+---@class V2HeavyTarget
+---@field region integer
+---@field depth integer
+---@field frame string
+---@field instance string
+---@field defender string?
+---@field allow_visual_hooks boolean
+---@field observe_opening boolean
+
+---@type table<string, V2HeavyTarget>
+local TARGETS = {
+    hardecourt = {
+        region = 40,
+        depth = 2,
+        frame = 'standard',
+        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+        defender = nil,
+        allow_visual_hooks = false,
+        observe_opening = false,
+    },
+    pimprez = {
+        region = 38,
+        depth = 1,
+        frame = 'wide',
+        instance = 'V2_NOYON_D0_PIMPREZ_1916',
+        defender = 'Faction2_Strategic',
+        allow_visual_hooks = true,
+        observe_opening = true,
+    },
+}
+local VISUAL_HOOK_NAMES = {
+    'Scars_Begin',
+    'Scars_Apply_Patch',
+    'Scars_Apply_Crater',
+    'Scars_End',
+}
+local ALLOWED_FALLBACK_REASONS = {
+    bad_wire = true,
+    ticket_mismatch = true,
+    field_mismatch = true,
+    bad_packet = true,
+    bad_header = true,
+    bad_prefix = true,
+    bad_version = true,
+    bad_field = true,
+    bad_frame = true,
+    bad_meta = true,
+    bad_checksum = true,
+    bad_cells = true,
+    bad_counts = true,
+    too_large = true,
+}
 local HEAVY_SPELL = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local ENV_SPELL = 'ENVIRONMENTSPELLOBJECT'
 local FILTERED_NON_HEAVY = 'V2_HEAVY_RETURN_FILTERED'
 local MAX_TICK_LIMIT = 3600
 local MAX_IMPACT_LOGS = 64
+local MAX_OBSERVED_CELLS = 12
+local MAX_OBSERVED_PLAN = 12
 local MAX_TRACKED_SPELLS = 128
 local MAX_VM_ID = 4294967295
 local DEFAULT_MAX_ROUND = 10000
@@ -84,7 +135,7 @@ local function inspect_ticket(link, obs, env)
     return nil
 end
 
-local function has_scars_env(env)
+local function has_scars_env(env, frame_name)
     if type(env) ~= 'table' or type(env.scars) ~= 'table' then
         return false
     end
@@ -92,40 +143,61 @@ local function has_scars_env(env)
         return false
     end
     local frames = env.scarsData.frames
-    return type(frames) == 'table' and type(frames[TARGET_FRAME]) == 'table'
+    return type(frames) == 'table' and type(frames[frame_name]) == 'table'
 end
 
-local function check_route_40_2(env)
-    if not has_scars_env(env) then
+local function site_matches_target(depth_data, route, target)
+    local site_key = route.sites[target.depth]
+    local sites = depth_data.sites
+    if type(sites) ~= 'table' or type(site_key) ~= 'string' then
+        return false
+    end
+    local site = sites[site_key]
+    if type(site) ~= 'table' or site.instance ~= target.instance then
+        return false
+    end
+    return site.early == nil and site.parent == nil and site.stock ~= true
+end
+
+local function check_route_target(env, target)
+    if not has_scars_env(env, target.frame) then
         return false
     end
     local depth_data = env.depthData
     if type(depth_data) ~= 'table' or type(depth_data.routes) ~= 'table' then
         return false
     end
-    local route = depth_data.routes[TARGET_REGION]
-    if type(route) ~= 'table' or route.frame ~= TARGET_FRAME or type(route.sites) ~= 'table' then
+    local route = depth_data.routes[target.region]
+    if type(route) ~= 'table' or route.frame ~= target.frame or type(route.sites) ~= 'table' then
         return false
     end
-    local site_key = route.sites[TARGET_DEPTH]
-    local sites = depth_data.sites
-    local site = (type(sites) == 'table' and type(site_key) == 'string') and sites[site_key] or nil
-    if type(site) ~= 'table' or site.instance ~= TARGET_INSTANCE then
+    if target.defender ~= nil and route.defender ~= target.defender then
         return false
     end
-    return site.early == nil and site.parent == nil and site.stock ~= true
+    return site_matches_target(depth_data, route, target)
 end
 
-local function check_located_field(field)
+local function field_holder_matches(field, target)
+    if target.defender == nil then
+        return true
+    end
+    if field.defender ~= target.defender then
+        return false
+    end
+    return field.holder == nil or field.holder == target.defender
+end
+
+local function check_located_field(field, target)
     if type(field) ~= 'table' then
         return false
     end
     return field.ordinary == true
-        and field.region == TARGET_REGION
-        and field.depth == TARGET_DEPTH
-        and field.instance == TARGET_INSTANCE
-        and field.frame == TARGET_FRAME
+        and field.region == target.region
+        and field.depth == target.depth
+        and field.instance == target.instance
+        and field.frame == target.frame
         and field.early == nil
+        and field_holder_matches(field, target)
 end
 
 local function is_campaign_fresh(spec)
@@ -344,12 +416,41 @@ local function scanner_counts(st)
     }
 end
 
-local function count_snapshot_cells(opened)
+local function read_snapshot(opened)
     if type(opened) ~= 'table' or type(opened.snapshot) ~= 'function' then
-        return 0
+        return nil, false
     end
     local ok, snap = pcall(opened.snapshot)
-    local cells = (ok and type(snap) == 'table') and snap.cells or nil
+    if ok and type(snap) == 'table' and type(snap.cells) == 'table' then
+        return snap, true
+    end
+    return nil, false
+end
+
+local function read_plan(opened)
+    if type(opened) ~= 'table' or type(opened.plan) ~= 'function' then
+        return nil, false
+    end
+    local ok, plan = pcall(opened.plan)
+    if ok and type(plan) == 'table' then
+        return plan, true
+    end
+    return nil, false
+end
+
+local function read_stats(opened)
+    if type(opened) ~= 'table' or type(opened.stats) ~= 'function' then
+        return nil, false
+    end
+    local ok, drv_st = pcall(opened.stats)
+    if ok and type(drv_st) == 'table' then
+        return drv_st, true
+    end
+    return nil, false
+end
+
+local function count_snapshot_cells(snap)
+    local cells = type(snap) == 'table' and snap.cells or nil
     if type(cells) ~= 'table' then
         return 0
     end
@@ -360,6 +461,261 @@ local function count_snapshot_cells(opened)
     return total
 end
 
+local function as_list(v)
+    return type(v) == 'table' and v or {}
+end
+
+local function flag_int(v)
+    return v == true and 1 or 0
+end
+
+local function compare_observed_cells(a, b)
+    if a.shell ~= b.shell then
+        return a.shell > b.shell
+    end
+    return a.r < b.r or (a.r == b.r and a.c < b.c)
+end
+
+local function collect_sorted_cells(snap)
+    local items = {}
+    local wood_cells = 0
+    local cells = type(snap) == 'table' and snap.cells or nil
+    if type(cells) ~= 'table' then
+        return items, 0
+    end
+    for k, cell in pairs(cells) do
+        if type(k) == 'string' and type(cell) == 'table' then
+            local cs, rs = k:match('^(%d+),(%d+)$')
+            local c, r = tonumber(cs), tonumber(rs)
+            if c ~= nil and r ~= nil then
+                local wood = tonumber(cell.wood) or 0
+                if wood > 0 then
+                    wood_cells = wood_cells + 1
+                end
+                items[#items + 1] = {
+                    c = c,
+                    r = r,
+                    shell = tonumber(cell.shell) or 0,
+                    wood = wood,
+                }
+            end
+        end
+    end
+    table.sort(items, compare_observed_cells)
+    return items, wood_cells
+end
+
+local function format_cell_token(item)
+    if item.wood > 0 then
+        return string.format('%d,%d:%d/w%d', item.c, item.r, item.shell, item.wood)
+    end
+    return string.format('%d,%d:%d', item.c, item.r, item.shell)
+end
+
+local function emit_cell_list(link, tag, items, ticket)
+    local total = #items
+    local shown = math.min(total, MAX_OBSERVED_CELLS)
+    local parts = {}
+    for i = 1, shown do
+        parts[i] = format_cell_token(items[i])
+    end
+    emit(
+        link,
+        string.format(
+            '%s total=%d shown=%d omitted=%d ticket=%s cells=%s',
+            tag,
+            total,
+            shown,
+            total - shown,
+            tostring(ticket or 'none'),
+            shown > 0 and table.concat(parts, ' ') or 'none'
+        )
+    )
+end
+
+local function emit_plan_kind(link, kind, list, ticket)
+    local entries = as_list(list)
+    local total = #entries
+    local shown = math.min(total, MAX_OBSERVED_PLAN)
+    local parts = {}
+    for i = 1, shown do
+        local item = entries[i]
+        parts[i] = string.format(
+            '%d,%d@%.0f,%.0f',
+            tonumber(item.c) or -1,
+            tonumber(item.r) or -1,
+            tonumber(item.x) or 0,
+            tonumber(item.y) or 0
+        )
+    end
+    emit(
+        link,
+        string.format(
+            'plan kind=%s total=%d shown=%d omitted=%d ticket=%s items=%s',
+            kind,
+            total,
+            shown,
+            total - shown,
+            tostring(ticket or 'none'),
+            shown > 0 and table.concat(parts, ' ') or 'none'
+        )
+    )
+end
+
+local function plan_lists(plan)
+    return as_list(plan.patches), as_list(plan.craters), as_list(plan.woods)
+end
+
+local function format_batch_fields(drv_st, stats_ok)
+    if not stats_ok or type(drv_st) ~= 'table' then
+        return 'na', 'batch=na active=na committed=na sent=na'
+    end
+    local close_mode = tostring(drv_st.close_mode or 'unknown')
+    local batch = string.format(
+        'batch=%s active=%d committed=%d sent=%d/%d/%d',
+        tostring(drv_st.batch_status or 'unknown'),
+        flag_int(drv_st.hook_active),
+        flag_int(drv_st.batch_committed),
+        drv_st.patches_sent or 0,
+        drv_st.craters_sent or 0,
+        drv_st.woods_sent or 0
+    )
+    return close_mode, batch
+end
+
+local function emit_unavailable(link, tag, status, ticket)
+    emit(link, string.format('%s status=%s ticket=%s', tag, status, tostring(ticket or 'none')))
+end
+
+local function emit_plan_observations(link, plan, plan_ok, ticket)
+    if not plan_ok or type(plan) ~= 'table' then
+        emit_unavailable(link, 'plan', 'unavailable', ticket)
+        return
+    end
+    local patches, craters, woods = plan_lists(plan)
+    emit_plan_kind(link, 'patch', patches, ticket)
+    emit_plan_kind(link, 'crater', craters, ticket)
+    if #woods > 0 then
+        emit_plan_kind(link, 'wood', woods, ticket)
+    end
+end
+
+local function emit_prebegin_observations(link, target, opened, snap, snap_ok, transport, reason, ticket)
+    local items, wood_cells = {}, 0
+    if snap_ok then
+        items, wood_cells = collect_sorted_cells(snap)
+    end
+    local plan, plan_ok = read_plan(opened)
+    local plan_part = 'plan=na'
+    if plan_ok and type(plan) == 'table' then
+        local patches, craters, woods = plan_lists(plan)
+        plan_part = string.format('plan=%d/%d/%d', #patches, #craters, #woods)
+    end
+    local drv_st, stats_ok = read_stats(opened)
+    local close_mode, batch_part = format_batch_fields(drv_st, stats_ok)
+    local reason_part = (transport == 'fallback' and reason) and (' reason=' .. reason) or ''
+    local retained_part = snap_ok and string.format('retained=%d wood_cells=%d', #items, wood_cells)
+        or 'retained=na wood_cells=na'
+    emit(
+        link,
+        string.format(
+            'prebegin region=%d depth=%d transport=%s%s close=%s %s %s %s ticket=%s',
+            target.region,
+            target.depth,
+            tostring(transport),
+            reason_part,
+            close_mode,
+            retained_part,
+            plan_part,
+            batch_part,
+            tostring(ticket or 'none')
+        )
+    )
+    if snap_ok then
+        emit_cell_list(link, 'retained', items, ticket)
+    else
+        emit_unavailable(link, 'retained', 'unavailable', ticket)
+    end
+    emit_plan_observations(link, plan, plan_ok, ticket)
+end
+
+local function classify_scars_log(msg, prefix)
+    if type(msg) ~= 'string' then
+        return nil, nil
+    end
+    local match_tag = 'Scars match ' .. prefix .. ' '
+    if msg:sub(1, #match_tag) == match_tag then
+        return 'matched', nil
+    end
+    if msg == 'Scars fresh ' .. prefix then
+        return 'fresh', nil
+    end
+    local fb_tag = 'Scars fallback ' .. prefix .. ' '
+    if msg:sub(1, #fb_tag) == fb_tag then
+        local raw_reason = msg:sub(#fb_tag + 1)
+        return 'fallback', ALLOWED_FALLBACK_REASONS[raw_reason] and raw_reason or 'other'
+    end
+    return nil, nil
+end
+
+local function open_with_transport_tap(env, host, target)
+    if target.observe_opening ~= true or type(env.log) ~= 'function' then
+        local opened, err = env.scars_rt.open(env, host)
+        return opened, err, 'unknown', nil
+    end
+    local open_env = {}
+    for k, v in pairs(env) do
+        open_env[k] = v
+    end
+    local prefix = tostring(target.region) .. ':' .. tostring(target.depth)
+    local active = true
+    local transport, reason = 'unknown', nil
+    function open_env.log(msg)
+        if active then
+            local mode, why = classify_scars_log(msg, prefix)
+            if mode ~= nil then
+                transport, reason = mode, why
+            end
+        end
+        return env.log(msg)
+    end
+    local opened, err = env.scars_rt.open(open_env, host)
+    active = false
+    return opened, err, transport, reason
+end
+
+local function resolve_impact_cell(env, open_grid, x, y)
+    if
+        type(open_grid) ~= 'table'
+        or type(env.scars) ~= 'table'
+        or type(env.scars.world_to_cell) ~= 'function'
+    then
+        return 'unknown'
+    end
+    local ok, c, r = pcall(env.scars.world_to_cell, open_grid, x, y, env.scarsData)
+    if not ok then
+        return 'unknown'
+    end
+    if c ~= nil and r ~= nil then
+        return string.format('%d,%d', c, r)
+    end
+    return 'out'
+end
+
+local function format_impact_line(target, obs, x, y, weight, env, open_grid, ticket)
+    local base =
+        string.format('impact n=%d tick=%d x=%.2f y=%.2f w=%.4g', obs.impact_logs, obs.ticks, x, y, weight)
+    if target.observe_opening ~= true then
+        return base
+    end
+    return string.format(
+        '%s cell=%s ticket=%s',
+        base,
+        resolve_impact_cell(env, open_grid, x, y),
+        tostring(ticket or 'none')
+    )
+end
+
 local function driver_impacts(drv_st)
     if type(drv_st) ~= 'table' then
         return 0
@@ -367,40 +723,94 @@ local function driver_impacts(drv_st)
     return drv_st.impacts or 0
 end
 
-local function format_close_line(obs, st, drv_st, cells, ticket, wrote)
+local function format_scanner_fields(st, ctrl_ok, use_na)
+    if use_na and not ctrl_ok then
+        return 'scans=na recorded=na failed=na truncated=na airburst=na'
+    end
     local sc = scanner_counts(st)
-    local impacts = driver_impacts(drv_st)
     return string.format(
-        'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
-            .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
-            .. ' dips_seen=%d dips_collapsed=%d impacts=%d cells=%d end_written=%d ticket=%s',
-        TARGET_REGION,
-        TARGET_DEPTH,
+        'scans=%d recorded=%d failed=%d truncated=%d airburst=%d',
         sc.scans,
         sc.recorded,
         sc.failed,
         sc.truncated,
-        sc.airburst,
+        sc.airburst
+    )
+end
+
+local function opt_count(val, ok, use_na)
+    if use_na and not ok then
+        return 'na'
+    end
+    return tostring(val or 0)
+end
+
+local function format_close_line(target, obs, close_info, ticket, wrote)
+    local use_na = target.observe_opening == true
+    local scan_part = format_scanner_fields(close_info.st, close_info.ctrl_ok, use_na)
+    local impacts = driver_impacts(close_info.drv_st)
+    local line = string.format(
+        'close region=%d depth=%d %s filtered_ground=%d env_seen=%d ignored_seen=%d'
+            .. ' dips_seen=%d dips_collapsed=%d impacts=%s cells=%s end_written=%d ticket=%s',
+        target.region,
+        target.depth,
+        scan_part,
         obs.filtered_ground,
         obs.env_seen,
         obs.ignored_seen,
         obs.dips_seen,
         obs.dips_collapsed,
-        impacts,
-        cells or 0,
-        wrote == true and 1 or 0,
+        opt_count(impacts, close_info.stats_ok, use_na),
+        opt_count(close_info.cells, close_info.snap_ok, use_na),
+        flag_int(wrote),
         tostring(ticket or 'none')
     )
+    if use_na then
+        local omitted_str = opt_count(math.max(0, impacts - obs.impact_logs), close_info.stats_ok, true)
+        line = string.format('%s impact_logged=%d impact_omitted=%s', line, obs.impact_logs, omitted_str)
+    end
+    return line
 end
 
-local function wrap_open(obs, get_ctrl)
+local function emit_close_observations(target, obs, get_ctrl, opened, link, ticket, wrote)
+    local ctrl = get_ctrl()
+    local ok_st, st = pcall(function()
+        return ctrl and ctrl.stats() or nil
+    end)
+    local ctrl_ok = ok_st and type(st) == 'table' and type(st.scanner) == 'table'
+    local drv_st, stats_ok = read_stats(opened)
+    local close_snap, snap_ok = read_snapshot(opened)
+    local close_info = {
+        st = ctrl_ok and st or nil,
+        ctrl_ok = ctrl_ok,
+        drv_st = drv_st,
+        stats_ok = stats_ok,
+        snap_ok = snap_ok,
+        cells = snap_ok and count_snapshot_cells(close_snap) or 0,
+    }
+    emit(link, format_close_line(target, obs, close_info, ticket, wrote))
+    if target.observe_opening == true then
+        if snap_ok then
+            local close_items = collect_sorted_cells(close_snap)
+            emit_cell_list(link, 'close_cells', close_items, ticket)
+        else
+            emit_unavailable(link, 'close_cells', 'unavailable', ticket)
+        end
+    end
+end
+
+local function wrap_open(target, obs, get_ctrl)
     return function(env, host)
-        local opened, err = env.scars_rt.open(env, host)
+        local opened, err, transport, reason = open_with_transport_tap(env, host, target)
         if not opened then
             return nil, err
         end
         obs.link = host.link
         obs.ticket = host.ticket
+        local open_snap, open_snap_ok = nil, false
+        if target.observe_opening == true then
+            open_snap, open_snap_ok = read_snapshot(opened)
+        end
         emit(
             host.link,
             string.format(
@@ -409,24 +819,34 @@ local function wrap_open(obs, get_ctrl)
                 host.field.depth,
                 host.field.instance,
                 host.field.frame,
-                env.depthData.routes[TARGET_REGION].frame,
+                env.depthData.routes[target.region].frame,
                 tostring(host.ticket)
             )
         )
+        if target.observe_opening == true then
+            local ok_pre = pcall(
+                emit_prebegin_observations,
+                host.link,
+                target,
+                opened,
+                open_snap,
+                open_snap_ok,
+                transport,
+                reason,
+                host.ticket
+            )
+            if not ok_pre then
+                emit_unavailable(host.link, 'prebegin', 'observer_error', host.ticket)
+            end
+        end
         local real_impact = opened.on_impact
         function opened.on_impact(x, y, weight, in_wood)
             local ok = real_impact(x, y, weight, in_wood)
             if ok == true and obs.impact_logs < MAX_IMPACT_LOGS then
                 obs.impact_logs = obs.impact_logs + 1
-                local line = string.format(
-                    'impact n=%d tick=%d x=%.2f y=%.2f w=%.4g',
-                    obs.impact_logs,
-                    obs.ticks,
-                    x,
-                    y,
-                    weight
-                )
-                emit(host.link, line)
+                pcall(function()
+                    emit(host.link, format_impact_line(target, obs, x, y, weight, env, open_snap, host.ticket))
+                end)
             end
             return ok
         end
@@ -436,10 +856,11 @@ local function wrap_open(obs, get_ctrl)
             local wrote = real_close()
             if not obs.close_logged then
                 obs.close_logged = true
-                local ctrl = get_ctrl()
-                local st = ctrl and ctrl.stats() or nil
-                local cells = count_snapshot_cells(opened)
-                emit(host.link, format_close_line(obs, st, opened.stats(), cells, host.ticket, wrote))
+                local ok_cl =
+                    pcall(emit_close_observations, target, obs, get_ctrl, opened, host.link, host.ticket, wrote)
+                if not ok_cl and target.observe_opening == true then
+                    emit_unavailable(host.link, 'close_diag', 'observer_error', host.ticket)
+                end
             end
             return wrote
         end
@@ -491,8 +912,8 @@ local function read_scanner(ctrl)
     if type(ctrl) ~= 'table' or type(ctrl.stats) ~= 'function' then
         return nil
     end
-    local st = ctrl.stats()
-    if type(st) ~= 'table' or type(st.scanner) ~= 'table' then
+    local ok, st = pcall(ctrl.stats)
+    if not ok or type(st) ~= 'table' or type(st.scanner) ~= 'table' then
         return nil
     end
     return st.scanner
@@ -515,7 +936,7 @@ local function observe_tick(obs, get_ctrl, tick_fn)
     return added
 end
 
-local function resolve_target_field(builder, env)
+local function resolve_target_field(builder, env, target)
     if type(builder) ~= 'function' then
         return nil
     end
@@ -526,13 +947,45 @@ local function resolve_target_field(builder, env)
         end
         return query()
     end)
-    if ok and check_located_field(field) then
+    if ok and check_located_field(field, target) then
         return field
     end
     return nil
 end
 
-local function attach(spec)
+local function has_complete_visual_hooks(hooks)
+    if type(hooks) ~= 'table' or hooks.enabled ~= true then
+        return false
+    end
+    for i = 1, #VISUAL_HOOK_NAMES do
+        if type(hooks[VISUAL_HOOK_NAMES[i]]) ~= 'function' then
+            return false
+        end
+    end
+    return true
+end
+
+local function build_target_link(link, target, spec)
+    if type(link) ~= 'table' then
+        return link
+    end
+    local view = {}
+    for k, v in pairs(link) do
+        if type(k) ~= 'string' or k:sub(1, 6) ~= 'Scars_' then
+            view[k] = v
+        end
+    end
+    local hooks = spec.visual_hooks
+    if target.allow_visual_hooks == true and has_complete_visual_hooks(hooks) then
+        for i = 1, #VISUAL_HOOK_NAMES do
+            local name = VISUAL_HOOK_NAMES[i]
+            view[name] = hooks[name]
+        end
+    end
+    return view
+end
+
+local function attach_target(target, spec)
     assert(type(spec) == 'table', 'missing heavy return attach spec')
     local scars_rt = require('V2.V2_Scars')
     local obs = new_obs()
@@ -561,7 +1014,7 @@ local function attach(spec)
 
     local function gated_locate(env)
         return function()
-            if not is_campaign_fresh(spec) or not check_route_40_2(env) then
+            if not is_campaign_fresh(spec) or not check_route_target(env, target) then
                 return nil
             end
             local link = get_link()
@@ -569,7 +1022,7 @@ local function attach(spec)
             if not live_ticket then
                 return nil
             end
-            local field = resolve_target_field(spec.locate, env)
+            local field = resolve_target_field(spec.locate, env, target)
             if not field then
                 return nil
             end
@@ -584,18 +1037,19 @@ local function attach(spec)
             return nil, nil
         end
         local link, game = spec.bridge()
-        if type(link) == 'table' then
-            obs.link = link
+        local masked = build_target_link(link, target, spec)
+        if type(masked) == 'table' then
+            obs.link = masked
         end
         obs.last_game = game
-        return link, build_heavy_game(game, scars_rt, obs)
+        return masked, build_heavy_game(game, scars_rt, obs)
     end
 
     inner = scars_rt.attach({
         bridge = wrapped_bridge,
         env = spec.env,
         locate = gated_locate,
-        frame = TARGET_FRAME,
+        frame = target.frame,
         ticket = function()
             if not is_campaign_fresh(spec) then
                 return nil
@@ -604,7 +1058,7 @@ local function attach(spec)
         end,
         is_load = spec.is_load,
         register_cache = wrap_register_cb(spec.register_cache, obs),
-        open = wrap_open(obs, get_inner),
+        open = wrap_open(target, obs, get_inner),
         timers = make_timers(spec, obs, get_link, run_observed_tick),
     })
 
@@ -661,13 +1115,23 @@ local function attach(spec)
     return ctrl
 end
 
+local function attach(spec)
+    return attach_target(TARGETS.hardecourt, spec)
+end
+
+local function attach_pimprez(spec)
+    return attach_target(TARGETS.pimprez, spec)
+end
+
 local function check_scars_modules(scars, scars_data, scars_rt)
     assert(type(scars) == 'table' and scars.id == 'scars', 'invalid scars rule')
     assert(type(scars.record_battle) == 'function', 'missing scars.record_battle')
     assert(type(scars_data) == 'table' and scars_data.version == 1, 'invalid scarsData')
     assert(
-        type(scars_data.frames) == 'table' and type(scars_data.frames[TARGET_FRAME]) == 'table',
-        'missing standard scarsData frame'
+        type(scars_data.frames) == 'table'
+            and type(scars_data.frames.standard) == 'table'
+            and type(scars_data.frames.wide) == 'table',
+        'missing standard or wide scarsData frame'
     )
     assert(type(scars_rt) == 'table' and scars_rt.module == 'V2_Scars', 'invalid V2_Scars runtime')
     assert(
@@ -693,4 +1157,5 @@ end
 return {
     install = install,
     attach = attach,
+    attach_pimprez = attach_pimprez,
 }
