@@ -1,5 +1,5 @@
--- Offline verification for tools/lua/V2_TESTHeavyReturn.lua (route 40:2 campaign Heavy Precision recording).
--- Usage: lua5.1 tools/lua/test_heavy_return.lua [EXTRACTED_LUA_ROOT/]
+-- Offline verification for tools/lua/V2_TESTHeavyReturn.lua (route 40:2 Hardecourt and 38:1 Pimprez).
+-- Usage: lua5.1 tools/lua/test_heavy_return.lua [EXTRACTED_LUA_ROOT/ [hardecourt|pimprez|all]]
 -- Exercises real V2_FirstField, V2_MarchRules, Survey, V2_Scars, V2_Front_Standing, and V2_TESTHeavyReturn
 -- with host/engine doubles only (zero live game access, zero activation, synthetic coordinates only).
 local cli_arg = type(arg) == 'table' and arg or {}
@@ -8,6 +8,8 @@ local lua_root = extracted_root or 'mod/Data/luaversions/current/lua/'
 if lua_root:sub(-1) ~= '/' then
     lua_root = lua_root .. '/'
 end
+local test_mode = (type(cli_arg[2]) == 'string' and #cli_arg[2] > 0) and cli_arg[2]
+    or (extracted_root and 'hardecourt' or 'all')
 
 local HEAVY_TYPE = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local PRE_TYPE = 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
@@ -331,7 +333,29 @@ local function make_tactical_env(cfg, kv, state)
     return env
 end
 
-local function make_hg_stub(kv, state)
+local function resolve_cfg(opts)
+    local cfg = {}
+    if type(opts) == 'table' then
+        for k, v in pairs(opts) do
+            cfg[k] = v
+        end
+    end
+    local pimprez = cfg.profile == 'pimprez'
+    if cfg.region == nil then
+        cfg.region = pimprez and 38 or 40
+    end
+    if cfg.depth == nil then
+        cfg.depth = pimprez and 1 or 2
+    end
+    if cfg.instance == nil then
+        cfg.instance = pimprez and 'V2_NOYON_D0_PIMPREZ_1916' or 'V2_PERONNE_D1_HARDECOURT_1916'
+    end
+    cfg.attach_key = pimprez and 'attach_pimprez' or 'attach'
+    return cfg
+end
+
+local function make_hg_stub(kv, state, cfg)
+    local hg_key = 'df.hg.' .. tostring(cfg.region) .. '.' .. tostring(cfg.depth)
     return function(hg_spec)
         return {
             peek = function() end,
@@ -341,7 +365,7 @@ local function make_hg_stub(kv, state)
                 if name == 'GAME_PHASE_TACTICAL_BATTLE' and type(hg_spec.register_cache) == 'function' then
                     hg_spec.register_cache(function()
                         state.cache_order[#state.cache_order + 1] = 'survey_hg'
-                        kv.set('df.hg.40.2', 'HG_OK')
+                        kv.set(hg_key, 'HG_OK')
                         return 'survey_ret'
                     end)
                 end
@@ -353,7 +377,7 @@ local function make_hg_stub(kv, state)
     end
 end
 
-local function make_survey_drain_helper(env, rules_with_heavy, kv)
+local function make_survey_drain_helper(env, rules_with_heavy, kv, cfg)
     return function()
         local r_env = rules_with_heavy(env.V2Engine)
         local survey = env.require('V2.Survey')
@@ -364,9 +388,9 @@ local function make_survey_drain_helper(env, rules_with_heavy, kv)
                     fresh = true,
                     campaign = true,
                     confirmed = true,
-                    instance = 'V2_PERONNE_D1_HARDECOURT_1916',
-                    region = 40,
-                    depth = 2,
+                    instance = cfg.instance,
+                    region = cfg.region,
+                    depth = cfg.depth,
                     year = 1916,
                     previous = 0,
                     age = 20,
@@ -377,9 +401,9 @@ local function make_survey_drain_helper(env, rules_with_heavy, kv)
             trim = function() end,
             census = function()
                 return {
-                    instance = 'V2_PERONNE_D1_HARDECOURT_1916',
-                    region = 40,
-                    depth = 2,
+                    instance = cfg.instance,
+                    region = cfg.region,
+                    depth = cfg.depth,
                     age = 20,
                     previous = 0,
                     count = 0,
@@ -393,7 +417,7 @@ local function make_survey_drain_helper(env, rules_with_heavy, kv)
 end
 
 local function build_tactical_harness(opts)
-    local cfg = type(opts) == 'table' and opts or {}
+    local cfg = resolve_cfg(opts)
     local kv = cfg.kv or make_kv_store(32)
     if cfg.ticket ~= false then
         kv.data['df.in'] = cfg.ticket or 'DF_2_3'
@@ -425,12 +449,15 @@ local function build_tactical_harness(opts)
     local attach_arg = nil
     if not cfg.omit_attach then
         attach_arg = function(spec)
-            local ctrl = heavy.attach(spec)
+            if cfg.visual_hooks ~= nil then
+                spec.visual_hooks = cfg.visual_hooks
+            end
+            local ctrl = heavy[cfg.attach_key](spec)
             sc_ctrl = ctrl
             return ctrl
         end
     end
-    bind(function() end, rules_with_heavy, nil, nil, make_hg_stub(kv, state), attach_arg)
+    bind(function() end, rules_with_heavy, nil, nil, make_hg_stub(kv, state, cfg), attach_arg)
 
     function state.phase(name)
         return env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. name })
@@ -447,19 +474,82 @@ local function build_tactical_harness(opts)
         end
         return sc_ctrl.peek()
     end
-    state.drain_survey = make_survey_drain_helper(env, rules_with_heavy, kv)
+    state.drain_survey = make_survey_drain_helper(env, rules_with_heavy, kv, cfg)
     state.env = env
     state.heavy = heavy
     state.rules_with_heavy = rules_with_heavy
     return state
 end
 
-local function test_install_contract()
+local function make_direct_attach_spec(h, r_env, field, is_load)
+    return {
+        bridge = function()
+            return h.env.V2Engine, h.env.PGGame
+        end,
+        env = function()
+            return r_env
+        end,
+        locate = function()
+            return function()
+                return field
+            end
+        end,
+        is_load = is_load,
+    }
+end
+
+local function probe_extracted_binding(captured_scars, expected_mode)
+    local expect_pimprez = expected_mode == 'pimprez'
+    local probes = {
+        {
+            region = 40,
+            depth = 2,
+            frame = 'standard',
+            instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+            want = not expect_pimprez,
+        },
+        {
+            region = 38,
+            depth = 1,
+            frame = 'wide',
+            instance = 'V2_NOYON_D0_PIMPREZ_1916',
+            want = expect_pimprez,
+        },
+    }
+    for i = 1, #probes do
+        local p = probes[i]
+        local h = build_tactical_harness({
+            omit_attach = true,
+            region = p.region,
+            depth = p.depth,
+            instance = p.instance,
+        })
+        local r_env = h.rules_with_heavy(h.env.V2Engine)
+        local field = {
+            ordinary = true,
+            region = p.region,
+            depth = p.depth,
+            instance = p.instance,
+            frame = p.frame,
+            defender = 'Faction2_Strategic',
+        }
+        local function not_load()
+            return false
+        end
+        local ctrl = captured_scars(make_direct_attach_spec(h, r_env, field, not_load))
+        ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
+        check(ctrl.stats().opened == p.want, 'extracted arg 6 target match for ' .. p.instance)
+    end
+end
+
+local function test_install_contract(expected_mode)
     local s = build_tactical_harness({ omit_attach = true })
     local r_env = s.rules_with_heavy(s.env.V2Engine)
     check(type(r_env.scars) == 'table' and r_env.scars.id == 'scars', 'install attaches env.scars')
     check(type(r_env.scarsData) == 'table' and r_env.scarsData.version == 1, 'install attaches scarsData')
     check(type(r_env.scars_rt) == 'table' and r_env.scars_rt.module == 'V2_Scars', 'install attaches scars_rt')
+    check(type(s.heavy.attach) == 'function', 'exports default Hardecourt attach')
+    check(type(s.heavy.attach_pimprez) == 'function', 'exports separate Pimprez attach_pimprez')
     local ret = s.heavy.install(r_env)
     check(ret == r_env, 'install mutates env in-place and returns env')
     check(not pcall(s.heavy.install, nil), 'install rejects nil env')
@@ -467,6 +557,10 @@ local function test_install_contract()
     if extracted_root then
         local captured_scars, install_err = nil, nil
         local env = make_base_sandbox()
+        env.PG = { IsLoad = false }
+        env.Get_Is_Campaign = function()
+            return true
+        end
         env.print = function(msg)
             install_err = tostring(msg)
         end
@@ -504,10 +598,16 @@ local function test_install_contract()
         env.require('MapScripts.V2_MarchOrders')
         check(install_err == nil, 'MarchOrders install: ' .. tostring(install_err))
         check(type(captured_scars) == 'function', 'extracted V2_MarchOrders passes arg 6 attach')
+        probe_extracted_binding(captured_scars, expected_mode)
     end
 end
 
-local function run_sample_ticks(s)
+local function run_sample_ticks(s, hits)
+    local pts = hits or {
+        { id = 5001, x = -1200, y = 1400 },
+        { id = 5002, x = -1050, y = 1520 },
+        { id = 5003, x = -900, y = 1650 },
+    }
     -- Tick 1: 2 Heavy Precision shells + 3 real non-Heavy ground allowlist types (filtered)
     -- + prebattle/reticle/recon ignores + airburst + positionless ENVIRONMENTSPELLOBJECT.
     s.spells = {
@@ -519,29 +619,38 @@ local function run_sample_ticks(s)
         { id = 9006, kind = ROLLING_TYPE, no_pos = true },
         { id = 9007, kind = MORTAR_TYPE, no_pos = true },
         { id = 9008, kind = AIR_TYPE, x = 200, y = 200 },
-        { id = 5001, kind = HEAVY_TYPE, x = -1200, y = 1400 },
-        { id = 5002, kind = HEAVY_TYPE, x = -1050, y = 1520 },
+        { id = pts[1].id, kind = HEAVY_TYPE, x = pts[1].x, y = pts[1].y },
+        { id = pts[2].id, kind = HEAVY_TYPE, x = pts[2].x, y = pts[2].y },
     }
     s.fire_tick()
 
-    -- Tick 2: 1-tick dip where shell 5002 disappears transiently while 5001 stays live.
+    -- Tick 2: 1-tick dip where shell 2 disappears transiently while shell 1 stays live.
     s.spells = {
         { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
-        { id = 5001, kind = HEAVY_TYPE, x = -1200, y = 1400 },
+        { id = pts[1].id, kind = HEAVY_TYPE, x = pts[1].x, y = pts[1].y },
     }
     s.fire_tick()
 
-    -- Tick 3: 5002 reappears at same position alongside new shell 5003.
+    -- Tick 3: shell 2 reappears at same position alongside new shell 3.
     s.spells = {
         { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
-        { id = 5001, kind = HEAVY_TYPE, x = -1200, y = 1400 },
-        { id = 5002, kind = HEAVY_TYPE, x = -1050, y = 1520 },
-        { id = 5003, kind = HEAVY_TYPE, x = -900, y = 1650 },
+        { id = pts[1].id, kind = HEAVY_TYPE, x = pts[1].x, y = pts[1].y },
+        { id = pts[2].id, kind = HEAVY_TYPE, x = pts[2].x, y = pts[2].y },
+        { id = pts[3].id, kind = HEAVY_TYPE, x = pts[3].x, y = pts[3].y },
     }
     s.fire_tick()
 end
 
-local function verify_strategic_roundtrip(s, kv, orig_set, prior_ticket, next_ticket)
+local function count_table_entries(tbl)
+    local n = 0
+    for _ in pairs(tbl) do
+        n = n + 1
+    end
+    return n
+end
+
+local function verify_strategic_roundtrip(s, kv, orig_set, prior_ticket, next_ticket, expected)
+    local exp = expected or { region = 40, depth = 2, frame = 'standard', cells = 1 }
     local strat_env = s.rules_with_heavy(s.env.V2Engine)
     local strat_link = {
         Log = s.env.V2Engine.Log,
@@ -568,19 +677,35 @@ local function verify_strategic_roundtrip(s, kv, orig_set, prior_ticket, next_ti
         saved_v3,
         prior_ticket,
         next_ticket,
-        { region = 40, depth = 2 },
+        { region = exp.region, depth = exp.depth },
         'return'
     )
     check(kv.data['df.sc.end'] == nil, 'standing_resume deletes df.sc.end')
     check(type(scars_book) == 'table', 'standing_resume stores scars book cleanly from nil saved.scars')
     local decoded = strat_env.scars.open_book(scars_book, strat_env.scarsData)
-    local stored = strat_env.scars.resolve_field(decoded, 40, 2)
-    check(stored ~= nil and stored.frame == 'standard' and next(stored.cells) ~= nil, '40:2 saved')
+    local stored = strat_env.scars.resolve_field(decoded, exp.region, exp.depth)
+    check(
+        stored ~= nil and stored.frame == exp.frame and count_table_entries(stored.cells) == exp.cells,
+        'stored field matches frame and exact cell count'
+    )
 
     -- Separate next-arm capacity proof: df.sc.b1 published cleanly while preserving >= 8 spare KV slots.
     local buckets = strat_env.scars_rt.standing_publish(strat_env, strat_link, next_ticket, scars_book)
     check(buckets == 1 and type(kv.data['df.sc.b1']) == 'string', 'next arm publishes df.sc.b1')
     check((32 - kv.count()) >= 8, 'preserves >= 8 spare KV slots')
+    return scars_book
+end
+
+local function watch_hg_before_scars_end(s, kv, hg_key)
+    local orig_set = kv.set
+    kv.set = function(k, v)
+        if k == 'df.sc.end' then
+            check(s.cache_order[1] == 'survey_hg' and kv.data[hg_key] == 'HG_OK', 'HG before df.sc.end')
+            s.cache_order[#s.cache_order + 1] = 'scars_end'
+        end
+        return orig_set(k, v)
+    end
+    return orig_set
 end
 
 local function test_40_2_peek_consume_prebattle_roundtrip()
@@ -618,14 +743,7 @@ local function test_40_2_peek_consume_prebattle_roundtrip()
     check(not has_log(s.logs, 'x=400.00 y=400.00'), 'post-stop timer tick ignored')
 
     -- G4 wrap_cache ordering: Survey/HG runs BEFORE scars writes df.sc.end.
-    local orig_set = kv.set
-    kv.set = function(k, v)
-        if k == 'df.sc.end' then
-            check(s.cache_order[1] == 'survey_hg' and kv.data['df.hg.40.2'] == 'HG_OK', 'HG before df.sc.end')
-            s.cache_order[#s.cache_order + 1] = 'scars_end'
-        end
-        return orig_set(k, v)
-    end
+    local orig_set = watch_hg_before_scars_end(s, kv, 'df.hg.40.2')
     check(type(s.cache_cb) == 'function', 'cache callback registered')
     check(s.cache_cb() == 'survey_ret', 'wrap_cache preserves Survey/HG return value')
     check(s.cache_order[1] == 'survey_hg' and s.cache_order[2] == 'scars_end', 'strict close ordering')
@@ -749,32 +867,20 @@ local function test_silent_noop_matrix()
     -- Direct attach() check: missing or non-boolean is_load function MUST fail closed.
     local s = build_tactical_harness({ omit_attach = true, ticket = 'DF_2_11' })
     local r_env = s.rules_with_heavy(s.env.V2Engine)
+    local direct_field = {
+        ordinary = true,
+        region = 40,
+        depth = 2,
+        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+        frame = 'standard',
+    }
     for _, bad_load in ipairs({
         false,
         function()
             return nil
         end,
     }) do
-        local ctrl = s.heavy.attach({
-            bridge = function()
-                return s.env.V2Engine, s.env.PGGame
-            end,
-            env = function()
-                return r_env
-            end,
-            locate = function()
-                return function()
-                    return {
-                        ordinary = true,
-                        region = 40,
-                        depth = 2,
-                        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
-                        frame = 'standard',
-                    }
-                end
-            end,
-            is_load = bad_load or nil,
-        })
+        local ctrl = s.heavy.attach(make_direct_attach_spec(s, r_env, direct_field, bad_load or nil))
         check(ctrl.peek() == nil, 'uncertain is_load refused at peek')
         ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
         ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
@@ -827,9 +933,255 @@ local function test_timer_failures_and_scan_faults()
     )
 end
 
-test_install_contract()
-test_40_2_peek_consume_prebattle_roundtrip()
-test_40_2_prebattle_before_peek_order()
-test_silent_noop_matrix()
-test_timer_failures_and_scan_faults()
-print('test_heavy_return: PASS')
+local function make_visual_hook_spy(enabled)
+    local seen = {
+        begin = 0,
+        patches = 0,
+        craters = 0,
+        woods = 0,
+        close = 0,
+        region = 0,
+        depth = 0,
+        frame = '',
+    }
+    local hooks = {
+        enabled = enabled,
+        Scars_Begin = function(_, _, region, depth, meta)
+            seen.begin = seen.begin + 1
+            seen.region, seen.depth = region, depth
+            seen.frame = type(meta) == 'table' and tostring(meta.frame) or ''
+            return true
+        end,
+        Scars_Apply_Patch = function()
+            seen.patches = seen.patches + 1
+            return true
+        end,
+        Scars_Apply_Crater = function()
+            seen.craters = seen.craters + 1
+            return true
+        end,
+        Scars_Apply_Wood = function()
+            seen.woods = seen.woods + 1
+            return true
+        end,
+        Scars_End = function()
+            seen.close = seen.close + 1
+            return true
+        end,
+    }
+    return hooks, seen
+end
+
+local function assert_no_visual_hooks(seen, label)
+    check(seen.begin == 0 and seen.patches == 0 and seen.craters == 0, label)
+end
+
+local function open_visual_hook_probe(profile, enabled, seed_b1, ticket)
+    local hooks, seen = make_visual_hook_spy(enabled)
+    local kv = make_kv_store(32)
+    if seed_b1 ~= nil then
+        kv.data['df.sc.b1'] = seed_b1
+    end
+    local s = build_tactical_harness({
+        profile = profile,
+        kv = kv,
+        ticket = ticket,
+        visual_hooks = hooks,
+    })
+    s.phase('PRE_BATTLE')
+    return s, seen
+end
+
+local function finish_battle_without_ticks(s, label)
+    s.env.SetObjectiveText('obj')
+    s.drain_survey()
+    s.phase('BATTLE')
+    s.phase('POST_BATTLE')
+    check(s.cache_cb() == 'survey_ret', label)
+end
+
+local function test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
+    -- Negative 1: Pimprez stays dormant when visual_hooks.enabled is false.
+    local _, off_seen = open_visual_hook_probe('pimprez', false, seed_b1, 'DF_2_42')
+    assert_no_visual_hooks(off_seen, 'dormant when enabled=false')
+
+    -- Negative 2: Hardecourt default NEVER forwards visual_hooks even when enabled=true.
+    local _, hc_seen = open_visual_hook_probe('hardecourt', true, nil, 'DF_2_44')
+    assert_no_visual_hooks(hc_seen, 'Hardecourt never forwards hooks')
+
+    -- Positive: gated Pimprez TEST forwards ground-only Scars_* hooks during PRE_BATTLE before Begin.
+    local s_on, on_seen = open_visual_hook_probe('pimprez', true, seed_b1, 'DF_2_42')
+    check(
+        on_seen.begin == 1 and on_seen.region == 38 and on_seen.depth == 1 and on_seen.frame == 'wide',
+        'gated Pimprez fires Scars_Begin pre-Begin with 38:1 wide'
+    )
+    check(
+        on_seen.patches == 1 and on_seen.craters == 2,
+        'gated Pimprez dispatches exact ground placements pre-Begin'
+    )
+    check(on_seen.woods == 0, 'ground-only Pimprez gate never forwards Scars_Apply_Wood')
+    check(on_seen.close == 0, 'Scars_End waits until close')
+    finish_battle_without_ticks(s_on, 'gated Pimprez preserves Survey/HG cache return')
+    check(on_seen.close == 1, 'gated Pimprez fires Scars_End once on close')
+end
+
+local function test_pimprez_38_1_record_return_and_cross_approach_match()
+    -- Battle 1: fresh 37->38:1 Pimprez (mutating routes[38].source=37 proves not hardwired to ref 24).
+    local kv = make_kv_store(32)
+    local s = build_tactical_harness({
+        profile = 'pimprez',
+        kv = kv,
+        ticket = 'DF_2_41',
+        mutate_depth = function(d)
+            d.routes[38].source = 37
+        end,
+    })
+    s.phase('PRE_BATTLE')
+    s.env.SetObjectiveText('obj')
+    s.drain_survey()
+    check(
+        has_log(
+            s.logs,
+            'HEAVY_RETURN open region=38 depth=1 instance=V2_NOYON_D0_PIMPREZ_1916'
+                .. ' frame=wide route_frame=wide early=nil ticket=DF_2_41'
+        ),
+        'Pimprez 38:1 open receipt with wide frame'
+    )
+    check(has_log(s.logs, 'Scars hooks absent or declined; running fail-open record-only'), 'visuals dormant')
+
+    s.phase('BATTLE')
+    run_sample_ticks(s, {
+        { id = 5201, x = -6260, y = -4410 },
+        { id = 5202, x = -6100, y = -4380 },
+        { id = 5203, x = 7730, y = -6010 },
+    })
+    s.phase('POST_BATTLE')
+
+    local orig_set = watch_hg_before_scars_end(s, kv, 'df.hg.38.1')
+    check(s.cache_cb() == 'survey_ret', 'Pimprez wrap_cache preserves Survey/HG return')
+    check(has_log(s.logs, 'HEAVY_RETURN impact n=1 tick=1 x=-6260.00 y=-4410.00 w=4'), 'Pimprez hit 1')
+    check(has_log(s.logs, 'HEAVY_RETURN impact n=2 tick=1 x=-6100.00 y=-4380.00 w=4'), 'Pimprez hit 2')
+    check(has_log(s.logs, 'tick=3 x=7730.00 y=-6010.00 w=4'), 'Pimprez hit 3 distinct cell')
+    check(
+        has_log(
+            s.logs,
+            'HEAVY_RETURN close region=38 depth=1 scans=3 recorded=3 failed=0 truncated=0'
+                .. ' airburst=1 filtered_ground=3 env_seen=3 ignored_seen=3 dips_seen=1 dips_collapsed=1'
+                .. ' impacts=3 cells=2 end_written=1 ticket=DF_2_41'
+        ),
+        'Pimprez close exact counts across 2 distinct wide cells'
+    )
+    check(has_log(s.logs, 'Scars close 38:1 cells=2 impacts=3 mode=delta written=true'), 'Pimprez Scars close')
+    verify_strategic_roundtrip(s, kv, orig_set, 'DF_2_41', 'DF_2_42', {
+        region = 38,
+        depth = 1,
+        frame = 'wide',
+        cells = 2,
+    })
+
+    -- Snapshot df.sc.b1 for gated visual hook checks before Battle 2 mutates kv.
+    local seed_b1 = kv.data['df.sc.b1']
+
+    -- Battle 2: cross-approach return (e.g. 23->38:1) matches the same 38:1 df.sc.b1 at PRE_BATTLE.
+    kv.set = orig_set
+    local s2 = build_tactical_harness({
+        profile = 'pimprez',
+        kv = kv,
+        ticket = 'DF_2_42',
+        mutate_depth = function(d)
+            d.routes[38].source = 23
+        end,
+    })
+    s2.phase('PRE_BATTLE')
+    check(
+        has_log(s2.logs, 'Scars match 38:1 cells=2 battles=1'),
+        'cross-approach return matches 38:1 pre-Begin'
+    )
+    check(
+        has_log(s2.logs, 'Scars hooks absent or declined; running fail-open record-only'),
+        'return stays dormant'
+    )
+    finish_battle_without_ticks(s2, 'return wrap_cache forwards return')
+    check(
+        has_log(s2.logs, 'Scars close 38:1 cells=2 impacts=0 mode=replace written=true'),
+        'replace mode close'
+    )
+    check(
+        has_log(s2.logs, 'HEAVY_RETURN close region=38 depth=1 scans=0 recorded=0 ')
+            and has_log(s2.logs, 'impacts=0 cells=2 end_written=1 ticket=DF_2_42'),
+        'return close keeps 2 cells with 0 new impacts'
+    )
+    test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
+end
+
+local function test_pimprez_silent_noop_matrix()
+    assert_silent_noop('pimprez_exclude_40_2_hardecourt', {
+        profile = 'pimprez',
+        region = 40,
+        depth = 2,
+        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+        ticket = 'DF_2_50',
+    })
+    assert_silent_noop('pimprez_exclude_38_2_ourscamps', {
+        profile = 'pimprez',
+        region = 38,
+        depth = 2,
+        instance = 'V2_NOYON_D1_OURSCAMPS_1916',
+        ticket = 'DF_2_51',
+    })
+    assert_silent_noop('pimprez_exclude_allied_held_reversed', {
+        profile = 'pimprez',
+        attacking = false,
+        ticket = 'DF_2_52',
+    })
+    assert_silent_noop('pimprez_exclude_standard_frame', {
+        profile = 'pimprez',
+        ticket = 'DF_2_53',
+        mutate_depth = function(d)
+            d.routes[38].frame = 'standard'
+        end,
+    })
+    assert_silent_noop('pimprez_exclude_missing_frame', {
+        profile = 'pimprez',
+        ticket = 'DF_2_54',
+        mutate_depth = function(d)
+            d.routes[38].frame = nil
+        end,
+    })
+    assert_silent_noop('pimprez_exclude_missing_ticket', { profile = 'pimprez', ticket = false })
+    assert_silent_noop('pimprez_exclude_noncanonical_ticket', { profile = 'pimprez', ticket = 'T38_1_LIVE' })
+    assert_silent_noop('pimprez_exclude_drained_without_peek', {
+        profile = 'pimprez',
+        ticket = 'DF_2_55',
+    }, function(s)
+        s.drain_survey()
+    end)
+    assert_silent_noop('pimprez_exclude_reload', { profile = 'pimprez', is_load = true, ticket = 'DF_2_56' })
+    assert_silent_noop('pimprez_exclude_skirmish', {
+        profile = 'pimprez',
+        campaign = false,
+        ticket = 'DF_2_57',
+    })
+    assert_silent_noop('pimprez_exclude_unconfirmed_locate', {
+        profile = 'pimprez',
+        break_locate = 'error',
+        ticket = 'DF_2_58',
+    })
+end
+
+check(
+    test_mode == 'all' or test_mode == 'hardecourt' or test_mode == 'pimprez',
+    'unknown mode: ' .. tostring(test_mode)
+)
+test_install_contract(test_mode)
+if test_mode == 'all' or test_mode == 'hardecourt' then
+    test_40_2_peek_consume_prebattle_roundtrip()
+    test_40_2_prebattle_before_peek_order()
+    test_silent_noop_matrix()
+    test_timer_failures_and_scan_faults()
+end
+if test_mode == 'all' or test_mode == 'pimprez' then
+    test_pimprez_38_1_record_return_and_cross_approach_match()
+    test_pimprez_silent_noop_matrix()
+end
+print('test_heavy_return (' .. test_mode .. '): PASS')

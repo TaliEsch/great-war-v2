@@ -1,10 +1,40 @@
--- Isolated campaign-only Heavy Precision recording adapter for route 40:2 (Peronne: Hardecourt).
--- Pure TEST wiring: never activates visuals or alters player builds.
+-- Isolated campaign-only Heavy Precision recording adapter for route 40:2 (Peronne: Hardecourt)
+-- and separate named binding for route 38:1 (Noyon: Pimprez, wide frame, German-held).
+-- Pure TEST wiring: never activates visuals by default or alters player builds.
 -- Required via MapScripts.V2_TESTHeavyReturn in reversible V2_MarchRules and V2_MarchOrders substitutions.
-local TARGET_REGION = 40
-local TARGET_DEPTH = 2
-local TARGET_FRAME = 'standard'
-local TARGET_INSTANCE = 'V2_PERONNE_D1_HARDECOURT_1916'
+---@class V2HeavyTarget
+---@field region integer
+---@field depth integer
+---@field frame string
+---@field instance string
+---@field defender string?
+---@field allow_visual_hooks boolean
+
+---@type table<string, V2HeavyTarget>
+local TARGETS = {
+    hardecourt = {
+        region = 40,
+        depth = 2,
+        frame = 'standard',
+        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+        defender = nil,
+        allow_visual_hooks = false,
+    },
+    pimprez = {
+        region = 38,
+        depth = 1,
+        frame = 'wide',
+        instance = 'V2_NOYON_D0_PIMPREZ_1916',
+        defender = 'Faction2_Strategic',
+        allow_visual_hooks = true,
+    },
+}
+local VISUAL_HOOK_NAMES = {
+    'Scars_Begin',
+    'Scars_Apply_Patch',
+    'Scars_Apply_Crater',
+    'Scars_End',
+}
 local HEAVY_SPELL = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local ENV_SPELL = 'ENVIRONMENTSPELLOBJECT'
 local FILTERED_NON_HEAVY = 'V2_HEAVY_RETURN_FILTERED'
@@ -84,7 +114,7 @@ local function inspect_ticket(link, obs, env)
     return nil
 end
 
-local function has_scars_env(env)
+local function has_scars_env(env, frame_name)
     if type(env) ~= 'table' or type(env.scars) ~= 'table' then
         return false
     end
@@ -92,40 +122,61 @@ local function has_scars_env(env)
         return false
     end
     local frames = env.scarsData.frames
-    return type(frames) == 'table' and type(frames[TARGET_FRAME]) == 'table'
+    return type(frames) == 'table' and type(frames[frame_name]) == 'table'
 end
 
-local function check_route_40_2(env)
-    if not has_scars_env(env) then
+local function site_matches_target(depth_data, route, target)
+    local site_key = route.sites[target.depth]
+    local sites = depth_data.sites
+    if type(sites) ~= 'table' or type(site_key) ~= 'string' then
+        return false
+    end
+    local site = sites[site_key]
+    if type(site) ~= 'table' or site.instance ~= target.instance then
+        return false
+    end
+    return site.early == nil and site.parent == nil and site.stock ~= true
+end
+
+local function check_route_target(env, target)
+    if not has_scars_env(env, target.frame) then
         return false
     end
     local depth_data = env.depthData
     if type(depth_data) ~= 'table' or type(depth_data.routes) ~= 'table' then
         return false
     end
-    local route = depth_data.routes[TARGET_REGION]
-    if type(route) ~= 'table' or route.frame ~= TARGET_FRAME or type(route.sites) ~= 'table' then
+    local route = depth_data.routes[target.region]
+    if type(route) ~= 'table' or route.frame ~= target.frame or type(route.sites) ~= 'table' then
         return false
     end
-    local site_key = route.sites[TARGET_DEPTH]
-    local sites = depth_data.sites
-    local site = (type(sites) == 'table' and type(site_key) == 'string') and sites[site_key] or nil
-    if type(site) ~= 'table' or site.instance ~= TARGET_INSTANCE then
+    if target.defender ~= nil and route.defender ~= target.defender then
         return false
     end
-    return site.early == nil and site.parent == nil and site.stock ~= true
+    return site_matches_target(depth_data, route, target)
 end
 
-local function check_located_field(field)
+local function field_holder_matches(field, target)
+    if target.defender == nil then
+        return true
+    end
+    if field.defender ~= target.defender then
+        return false
+    end
+    return field.holder == nil or field.holder == target.defender
+end
+
+local function check_located_field(field, target)
     if type(field) ~= 'table' then
         return false
     end
     return field.ordinary == true
-        and field.region == TARGET_REGION
-        and field.depth == TARGET_DEPTH
-        and field.instance == TARGET_INSTANCE
-        and field.frame == TARGET_FRAME
+        and field.region == target.region
+        and field.depth == target.depth
+        and field.instance == target.instance
+        and field.frame == target.frame
         and field.early == nil
+        and field_holder_matches(field, target)
 end
 
 local function is_campaign_fresh(spec)
@@ -367,15 +418,15 @@ local function driver_impacts(drv_st)
     return drv_st.impacts or 0
 end
 
-local function format_close_line(obs, st, drv_st, cells, ticket, wrote)
+local function format_close_line(target, obs, st, drv_st, cells, ticket, wrote)
     local sc = scanner_counts(st)
     local impacts = driver_impacts(drv_st)
     return string.format(
         'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
             .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
             .. ' dips_seen=%d dips_collapsed=%d impacts=%d cells=%d end_written=%d ticket=%s',
-        TARGET_REGION,
-        TARGET_DEPTH,
+        target.region,
+        target.depth,
         sc.scans,
         sc.recorded,
         sc.failed,
@@ -393,7 +444,7 @@ local function format_close_line(obs, st, drv_st, cells, ticket, wrote)
     )
 end
 
-local function wrap_open(obs, get_ctrl)
+local function wrap_open(target, obs, get_ctrl)
     return function(env, host)
         local opened, err = env.scars_rt.open(env, host)
         if not opened then
@@ -409,7 +460,7 @@ local function wrap_open(obs, get_ctrl)
                 host.field.depth,
                 host.field.instance,
                 host.field.frame,
-                env.depthData.routes[TARGET_REGION].frame,
+                env.depthData.routes[target.region].frame,
                 tostring(host.ticket)
             )
         )
@@ -439,7 +490,7 @@ local function wrap_open(obs, get_ctrl)
                 local ctrl = get_ctrl()
                 local st = ctrl and ctrl.stats() or nil
                 local cells = count_snapshot_cells(opened)
-                emit(host.link, format_close_line(obs, st, opened.stats(), cells, host.ticket, wrote))
+                emit(host.link, format_close_line(target, obs, st, opened.stats(), cells, host.ticket, wrote))
             end
             return wrote
         end
@@ -515,7 +566,7 @@ local function observe_tick(obs, get_ctrl, tick_fn)
     return added
 end
 
-local function resolve_target_field(builder, env)
+local function resolve_target_field(builder, env, target)
     if type(builder) ~= 'function' then
         return nil
     end
@@ -526,13 +577,34 @@ local function resolve_target_field(builder, env)
         end
         return query()
     end)
-    if ok and check_located_field(field) then
+    if ok and check_located_field(field, target) then
         return field
     end
     return nil
 end
 
-local function attach(spec)
+local function build_target_link(link, target, spec)
+    if type(link) ~= 'table' or target.allow_visual_hooks ~= true then
+        return link
+    end
+    local hooks = type(spec.visual_hooks) == 'table' and spec.visual_hooks or nil
+    if not hooks or hooks.enabled ~= true then
+        return link
+    end
+    local view = {}
+    for k, v in pairs(link) do
+        view[k] = v
+    end
+    for i = 1, #VISUAL_HOOK_NAMES do
+        local name = VISUAL_HOOK_NAMES[i]
+        if type(hooks[name]) == 'function' then
+            view[name] = hooks[name]
+        end
+    end
+    return view
+end
+
+local function attach_target(target, spec)
     assert(type(spec) == 'table', 'missing heavy return attach spec')
     local scars_rt = require('V2.V2_Scars')
     local obs = new_obs()
@@ -561,7 +633,7 @@ local function attach(spec)
 
     local function gated_locate(env)
         return function()
-            if not is_campaign_fresh(spec) or not check_route_40_2(env) then
+            if not is_campaign_fresh(spec) or not check_route_target(env, target) then
                 return nil
             end
             local link = get_link()
@@ -569,7 +641,7 @@ local function attach(spec)
             if not live_ticket then
                 return nil
             end
-            local field = resolve_target_field(spec.locate, env)
+            local field = resolve_target_field(spec.locate, env, target)
             if not field then
                 return nil
             end
@@ -588,14 +660,14 @@ local function attach(spec)
             obs.link = link
         end
         obs.last_game = game
-        return link, build_heavy_game(game, scars_rt, obs)
+        return build_target_link(link, target, spec), build_heavy_game(game, scars_rt, obs)
     end
 
     inner = scars_rt.attach({
         bridge = wrapped_bridge,
         env = spec.env,
         locate = gated_locate,
-        frame = TARGET_FRAME,
+        frame = target.frame,
         ticket = function()
             if not is_campaign_fresh(spec) then
                 return nil
@@ -604,7 +676,7 @@ local function attach(spec)
         end,
         is_load = spec.is_load,
         register_cache = wrap_register_cb(spec.register_cache, obs),
-        open = wrap_open(obs, get_inner),
+        open = wrap_open(target, obs, get_inner),
         timers = make_timers(spec, obs, get_link, run_observed_tick),
     })
 
@@ -661,13 +733,23 @@ local function attach(spec)
     return ctrl
 end
 
+local function attach(spec)
+    return attach_target(TARGETS.hardecourt, spec)
+end
+
+local function attach_pimprez(spec)
+    return attach_target(TARGETS.pimprez, spec)
+end
+
 local function check_scars_modules(scars, scars_data, scars_rt)
     assert(type(scars) == 'table' and scars.id == 'scars', 'invalid scars rule')
     assert(type(scars.record_battle) == 'function', 'missing scars.record_battle')
     assert(type(scars_data) == 'table' and scars_data.version == 1, 'invalid scarsData')
     assert(
-        type(scars_data.frames) == 'table' and type(scars_data.frames[TARGET_FRAME]) == 'table',
-        'missing standard scarsData frame'
+        type(scars_data.frames) == 'table'
+            and type(scars_data.frames.standard) == 'table'
+            and type(scars_data.frames.wide) == 'table',
+        'missing standard or wide scarsData frame'
     )
     assert(type(scars_rt) == 'table' and scars_rt.module == 'V2_Scars', 'invalid V2_Scars runtime')
     assert(
@@ -693,4 +775,5 @@ end
 return {
     install = install,
     attach = attach,
+    attach_pimprez = attach_pimprez,
 }
