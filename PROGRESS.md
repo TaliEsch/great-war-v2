@@ -12,7 +12,7 @@
 
 **[No offer at Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held. The cause is unknown. Check the previously working Péronne order first on the next use of this save.
 
-**[Where to reinforce the Marne · P278a](docs/tests/before-spending.md#which-part-of-the-marne-gets-help-first--p278a-31-december).** Two attacks left Châtillon on one of two stars. The player would help its two ready corps first and leave the eastern approach exposed. Gemini verified the May and June comparison. No transfer or new mechanic credited.
+**[Where to reinforce the Marne · P278a](docs/tests/before-spending.md#which-part-of-the-marne-gets-help-first--p278a-31-december).** Châtillon kept both stars but faced both attacks with only two ready corps. The player would reinforce it before Sainte-Menehould, which had three. Gemini corrected the star count. No transfer or new mechanic credited.
 
 **[Five against twelve · P276a](docs/tests/heavy-return.md#five-against-twelve--p276a-31-december).** Gemini confirmed a nonempty scar record and the Hardécourt ownership record after a full restart and manual load. The five British corps could pay to attack again in June. Faced with twelve German corps and a forecast of Great Loss, the player held. No second deployment, cell comparison or visible return.
 
