@@ -21,3 +21,21 @@ Can a British battery leave an accurate record of shelling when a campaign battl
 ## Isolation
 
 The seal adds the recording helper and three Scars modules from the same commit. Only two March call sites differ. The builder reverses those changes, compares the entire player payload except manager identity and art, then checks the original player adapters and replays them separately. The recording harness runs against the actual TEST extraction.
+
+## The road fork · P275a, 31 December
+
+**Gemini confirmed the shot and the return to campaign.** In May 1916 the British attacked Péronne from Villers-Bretonneux. The order showed 900 local Supply plus 400 in reserve and a cost of 100. The battle opened at Hardécourt, depth 2. The British spent 90 on a Heavy behind the HQ trench and put two infantry companies on guard. The first aim was too close. Supply did not move.
+
+The player aimed again, just southeast of the road fork and northwest of B. At 11:50 the sight was white. At 10:58 the battery was cooling down, shells were bursting and Supply had fallen from 1,200 to 1,192. At 10:10 the new holes were visible. Those were ordinary battle effects, not marks drawn from a save.
+
+The server recorded **33 impacts in three cells** on ticks 592–611. It excluded 18 repeat sightings after one missing sample. None of the 864 scans failed or reached the truncation limit. The ceasefire cost the British three National Will. Central held A but had not taken HQ. The British lost 500 to 1,800, with no casualties on either side.
+
+The closing ticket was `DF_2_1`. On tactical return the bridge stayed live. The campaign applied the three cells as new damage at `40:2` and stored one lost point. It published works, ownership and scars separately under the next ticket, `DF_8_2`. The May map showed German Péronne at three of four stars, national wills 586 and 592, 5,600 Gold, 2,100 Supply and two research points.
+
+The player made one new manual save, **Allies, May 1916, 3:10:42 AM**, not the 3:03:01 autosave. The runner registered `P275-HEAVY` and restored the game after a normal exit. The older loader diagnostic still rejected the client log format and nine hooks instead of six. Gemini read the original logs and pictures separately. The scanner’s `failed=0` is a zero count, not an error.
+
+### What a restart can show
+
+Use only that registered manual save and its original test build for the comparison. Check that the bridge clears on manual load. A fresh successful write to `df.sc.b1` shows a nonempty book. It does not identify the field or cells. Compare the actual cost and readiness of the same corps with the first attack. Holding is a valid decision.
+
+Only if another attack makes sense, compare A’s owner, works and `Scars match 40:2 cells=3 battles=1` on entry before any new fire. Note any intervening battle. The counts cannot prove identical cell contents, and this kit does not draw the saved damage. The newer shared-strip rule was not in this build.

@@ -403,7 +403,8 @@ local function share_strip(env, book, field, src, level, delta)
     if delta then
         base = nil
     end
-    local next_grid, why = env.scars.shift_grid(src, field.region, level, other.frame, shift, env.scarsData, base)
+    local next_grid, why =
+        env.scars.shift_grid(src, field.region, level, other.frame, shift, env.scarsData, base)
     assert(next_grid, why)
     if delta and old then
         -- The battle never saw its opening. Only newly observed impacts are

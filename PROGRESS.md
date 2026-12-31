@@ -8,7 +8,9 @@
 
 ## Active slots
 
-**New work first.** On Copy 1, prepare for the first new field or a campaign barrage that can leave marks on a return visit. On Copy 2, check how the ground moves with the camera before trying image reconstruction. In the [private campaign test](docs/tests/heavy-return.md), check the new shell counting rule on a defended battery and follow its impacts back to the campaign map. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** On Copy 1, reopen the May campaign. Can the British afford to attack again after losing A? On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check what survived the restart. A return to Hardécourt is useful only if the player would commit the corps. Use otherwise idle tester time for older verification only if it will not delay new work. Battlefield names and recovery dates are separate changes.
+
+**[The road fork · P275a](docs/tests/heavy-return.md#the-road-fork--p275a-31-december).** Thirty-three impacts from one British Heavy barrage left three damaged areas in the campaign record. The British lost A but kept HQ. Gemini verified the settlement and one new manual save, not a reload or visible scars. The shared ground between fields has separate offline checks.
 
 **[The July opening · P274a](docs/tests/before-spending.md#the-july-opening--p274a-30-december).** Gemini confirmed the fourth stars at Stenay and Metz. Both July estimates disappeared. Four defences elsewhere cost 400 Supply while the player waited. This tests the forecast, not a tenth mechanic.
 
