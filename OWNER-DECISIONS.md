@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **31 Dec · Tali via Claude, 18:49 UTC.** “Build on more tolerance then.” Use several verified pictures of the target control where needed. Allow small shifts and lighting or hover changes. Ignore unrelated scenery and tips. Still verify the right button before every click and refuse the wrong screen.
+
 - **31 Dec · Tali via Claude, 18:47 UTC.** “Remove the rule from docs so it's not repeated.” Sandboxed map editors can run alongside games, checks and each other, limited by heat, memory and disk. Keep each room isolated through cleanup. This supersedes the older concurrency limits below, not the safety stops.
 
 - **31 Dec · Tali via Claude, 07:56 UTC.** “Just let everything run in parallel and see if problems happen”. Checks, builds, dry layouts and the map editor may overlap either game, even during loads. No idle, settled or quiet window needed. Keep heat, memory and disk limits, one job per core, emergency stops and a separate GO per run. Never change a playing copy’s installed files or signal another job’s processes. Isolate Wine by prefix and server. On interference, stop the side job and report the measurements. This replaces earlier game exclusions, not safety stops.
