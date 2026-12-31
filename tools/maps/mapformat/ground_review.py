@@ -22,6 +22,8 @@ MOUTH_BAND, CLOSE_ROAD, ROAD_WIDTH, SAME_EXIT = 450, 300, 300, 60
 RIDGE_RMS, RIDGE_CORRELATION, DETAIL_LOOK = 3, 0.5, 6
 STOCK_COUNT, MEASUREMENTS = 13, 20
 REFERENCE_RIM, REFERENCE_ROW = 31, 247
+# A slightly more uniform whole field needs a rendered comparison, not a reroll.
+FIELD_CV, FRESH_CV, MAX_CV = 0.51, 0.54, 1.50
 
 
 def _smooth(values):
@@ -192,9 +194,20 @@ def _probes():
     return cam.ctf, cam.ctj
 
 
+def whole_field_checks(checks):
+    """Apply the playable-field rule to pinned terrain results, never the fresh rows or join."""
+    (slope,) = (item for item in checks if item["metric"] == "s_loc_cv")
+    require((slope["min"], slope["max"]) == (FRESH_CV, MAX_CV), "unexpected slope variation limits")
+    value = slope["value"]
+    status = "PASS" if FIELD_CV <= value <= MAX_CV else "FAIL"
+    record = dict(slope, min=FIELD_CV, status=status, render_review=FIELD_CV <= value < FRESH_CV)
+    return [record if item is slope else item for item in checks]
+
+
 def _windows(z, rim, row, probes):
     terrain, join = probes
-    checks = {"whole": terrain.evaluate_metrics(terrain.measure_window(z[rim:-rim, rim:-rim]))}
+    whole = terrain.evaluate_metrics(terrain.measure_window(z[rim:-rim, rim:-rim]))
+    checks = {"whole": whole_field_checks(whole)}
     if row:
         checks["new"] = terrain.evaluate_metrics(terrain.measure_window(z[row:-rim, rim:-rim]))
         # Its fixed 31-cell probe has no rim argument. Reflect the outermost
@@ -280,6 +293,8 @@ def surface(data, meta, rim, probes, side=None):
     z = field.heights[ted.BASE].astype(float) * ted.STEP
     windows = _windows(finish.seen(z, direction == "north"), rim, row, probes)
     report["failed"] |= any(c["status"] != "PASS" for checks in windows.values() for c in checks)
+    if any(c.get("render_review") for c in windows["whole"]):
+        report["look"] = True
     report.update(metrics=windows, field=meta["map_id"], sha256=sha256(data).hexdigest())
     return report
 

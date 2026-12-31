@@ -13,6 +13,11 @@ from tools.maps.mapformat import ground_review as gate
 from tools.twwf.tests import registered
 
 
+def _slope(value):
+    low, high = 0.54, 1.5
+    return dict(metric="s_loc_cv", min=low, max=high, value=value, status="PASS" if low <= value <= high else "FAIL")
+
+
 def _path(x, y, end, width=320):
     return [(x, y, 0, width), (x, end, 0, width)]
 
@@ -117,6 +122,23 @@ class ReviewTest(unittest.TestCase):
         self.assertIn((2, 1000, -2100), result["ends"])
         self.assertEqual(result["cuts"], [[(0, 0, -2550), (1, 5, -3950)]])
 
+    def test_whole_field_contrast(self):
+        for value, status, look in (
+            (0.509, "FAIL", False),
+            (0.510, "PASS", True),
+            (0.539, "PASS", True),
+            (0.540, "PASS", False),
+            (1.500, "PASS", False),
+            (1.501, "FAIL", False),
+        ):
+            other = dict(metric="flat_lt003_pct", min=15.5, max=52, value=15.33, status="FAIL")
+            original = [_slope(value), other.copy()]
+            actual = gate.whole_field_checks(original)
+            self.assertEqual(actual, [dict(_slope(value), min=0.51, status=status, render_review=look), other])
+            self.assertEqual(original, [_slope(value), other])
+        with self.assertRaisesRegex(ValueError, "limits"):
+            gate.whole_field_checks([dict(_slope(0.519), min=0.51)])
+
     def test_playable(self):
         def probe(z, row):
             self.assertEqual(join.RIM, 31)
@@ -128,16 +150,19 @@ class ReviewTest(unittest.TestCase):
         z = np.zeros((745, 683))
         z[239, 3], z[4, 0] = 123, 12
         join = SimpleNamespace(RIM=31, evaluate_metrics=lambda n: n, measure_join_and_rims=Mock(side_effect=probe))
-        terrain = SimpleNamespace(measure_window=lambda a: a.shape, evaluate_metrics=tuple)
-        self.assertEqual(
-            gate._windows(z, 26, 239, (terrain, join)), {"whole": (693, 631), "new": (480, 631), "join": 244}
-        )
+        terrain = SimpleNamespace(measure_window=lambda a: a.shape, evaluate_metrics=Mock(return_value=[_slope(0.519)]))
+        result = gate._windows(z, 26, 239, (terrain, join))
+        self.assertEqual([c.args[0] for c in terrain.evaluate_metrics.call_args_list], [(693, 631), (480, 631)])
+        self.assertEqual(result["whole"], [dict(_slope(0.519), min=0.51, status="PASS", render_review=True)])
+        self.assertEqual(result["new"], [_slope(0.519)])
+        self.assertEqual(result["join"], 244)
         self.assertEqual(join.RIM, 31)
         join.measure_join_and_rims.side_effect = ValueError("join")
         with self.assertRaisesRegex(ValueError, "join"):
             gate._windows(z, 26, 239, (terrain, join))
         self.assertEqual(join.RIM, 31)
-        self.assertEqual(gate._windows(z, 26, 0, (terrain, join)), {"whole": (693, 631)})
+        self.assertEqual(gate._windows(z, 26, 0, (terrain, join)), {"whole": result["whole"]})
+        self.assertEqual(terrain.evaluate_metrics.call_args.args[0], (693, 631))
 
 
 class BatchTest(unittest.TestCase):
@@ -192,6 +217,16 @@ class BatchTest(unittest.TestCase):
                 self.inspect(**prior)
         with self.assertRaisesRegex(ValueError, "integer"):
             self.inspect(depth=True)
+
+    def test_whole_field_look(self):
+        with (
+            patch.object(gate.ted, "Terrain", return_value=self.field),
+            patch.object(gate, "review", return_value={"failed": False, "look": False}),
+        ):
+            terrain = SimpleNamespace(measure_window=len, evaluate_metrics=lambda _: [_slope(0.519)])
+            result = gate.surface(b"x", self.meta, 26, (terrain, None))
+            self.assertFalse(result["failed"])
+            self.assertTrue(result["look"])
 
     def test_reversed_failure(self):
         with (
