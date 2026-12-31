@@ -1,5 +1,6 @@
 """Reproduce the isolated Bourlon movement experiment from authenticated inputs."""
 
+import os
 import tempfile
 import zlib
 from pathlib import Path
@@ -17,9 +18,18 @@ PATCH_SIZE, PATCH = mapio.MODEL["recipes"]["bourlon/traffic"]["layer"]["cpd"]
 SHARED = mapio.STEM + "_SHARED.cpd"
 
 
+def scratch():
+    """Use the job's private disk, never the checkpoint handoff or a tempfile fallback."""
+    root = Path(os.environ.get("TMPDIR", ""))
+    mapio.private(root, exact=True)
+    require(root.stat().st_dev == mapio.ROOT.stat().st_dev, "scratch must share the checkout filesystem")
+    require(not root.is_relative_to(mapio.DROPS) and root != mapio.ROOT, "dedicated scratch only")
+    return root
+
+
 def baseline():
     """Read only the independently staged W20 SHARED plane."""
-    with tempfile.TemporaryDirectory(dir=mapio.DROPS, prefix="cpd-") as root:
+    with tempfile.TemporaryDirectory(dir=scratch(), prefix="cpd-") as root:
         folder = Path(root) / "checkpoint"
         mapio.checkpoint(mapio.DROP, archive=folder)
         paths = mapio.checkpoint(folder)

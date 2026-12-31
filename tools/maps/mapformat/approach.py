@@ -41,6 +41,16 @@ def _crossing(clear, start, side):
     return int((x + side * offsets.min() - columns // 2) * CELL_SIZE)
 
 
+def paired(wide, narrow, start):
+    """Find a tank crossing and a foot crossing on opposite sides of this site."""
+    for side in (-1, 1):
+        tank = _crossing(wide, start, side)
+        foot = _crossing(narrow, start, -side)
+        if tank is not None and foot is not None:
+            return tank, foot
+    return None
+
+
 def approaches(free, sites):
     """Find opposed tank and foot corridors to Y=0. Return possible centre-line Xs, not paths."""
     wide = _clear(free, ARMOUR)
@@ -48,11 +58,6 @@ def approaches(free, sites):
     result = {}
     for name, point in sites.items():
         start = zones.cell(free.shape[::-1], point)
-        for side in (-1, 1):
-            tank = _crossing(wide, start, side)
-            foot = _crossing(narrow, start, -side)
-            if tank is not None and foot is not None:
-                result[name] = (tank, foot)
-                break
-        require(name in result, "no pair of approaches: " + name)
+        result[name] = paired(wide, narrow, start)
+        require(result[name] is not None, "no pair of approaches: " + name)
     return result

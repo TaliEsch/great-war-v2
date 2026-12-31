@@ -200,7 +200,15 @@
     "haguenaub": "V2_HAGUENAU_D1_RINGENDORF_1916",
     "haguenauc": "V2_HAGUENAU_D2_ETTENDORF_1916",
     "laona": "V2_LAON_D0_LIERVAL_1916",
-    "laonb": "V2_LAON_D1_NOUVION_1916"
+    "laonb": "V2_LAON_D1_NOUVION_1916",
+    "pontoisea": "V2_PONTOISE_D0_EPIAIS_1916",
+    "pontoiseb": "V2_PONTOISE_D1_VEXIN_1916",
+    "formeriea": "V2_FORMERIE_D0_BROMBOS_1916",
+    "formerieb": "V2_FORMERIE_D1_BROQUIERS_1916",
+    "langresa": "V2_LANGRES_D0_CHANGEY_1916",
+    "langresb": "V2_LANGRES_D1_CHARMES_1916",
+    "hasselta": "V2_HASSELT_D0_KOZEN_1916",
+    "hasseltb": "V2_HASSELT_D1_JORIS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -872,6 +880,38 @@
     "laonb/save": {
       "mode": "crossing",
       "sha256": "3941163866b1ef248b8d4b030b09e7499355fe9c967e6d80ae2d2f52f757e22f"
+    },
+    "pontoisea/save": {
+      "mode": "crossing",
+      "sha256": "5e0876b861dc6a3d918085cdb6181e5fd47db5f514d08d8d7b7c4982b01ed65e"
+    },
+    "pontoiseb/save": {
+      "mode": "crossing",
+      "sha256": "fde68918ecdac807bdfca052394cd85c5b98fb0e0dc84c8087bd632481450208"
+    },
+    "formeriea/save": {
+      "mode": "crossing",
+      "sha256": "ccbb1bbcf89883e5ff6a9ae228c7de62edb631fa49c6fa2a7a99913838652428"
+    },
+    "formerieb/save": {
+      "mode": "crossing",
+      "sha256": "d4540340250a1418ca51bc5405b2e77bc872e0d28e4231d6f6b0858bba446f7e"
+    },
+    "langresa/save": {
+      "mode": "crossing",
+      "sha256": "ed19330e121c4b3886e20133f65186719a9c6bc999781d7d5b6586caa1e7ea4d"
+    },
+    "langresb/save": {
+      "mode": "crossing",
+      "sha256": "dd3e88fd07d6cfa039dce644a32c7a7bbfc360e42f5a881b686ce67f6b4a7908"
+    },
+    "hasselta/save": {
+      "mode": "crossing",
+      "sha256": "034fee352ec23aac337038ead05f89ea14a09e68fc94209a3f7cf356b8b3057e"
+    },
+    "hasseltb/save": {
+      "mode": "crossing",
+      "sha256": "9f469119104d74868a2a617f3374a55f7c3b283951e4b283543886a0b544d97d"
     }
   }
 }

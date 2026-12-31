@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from tools.runner import contact_guard, motion_guard, shadow_guard
+from tools.runner import contact_guard, motion_guard, release_guard, shadow_guard, wayland_guard
 from tools.runner.guard_files import digest
 from tools.twwf.tests import registered
 from tools.twwf.tests import test_picture_guard as picture
@@ -19,7 +19,11 @@ def predecessor():
     aliases = b"P42a|P243c|P254a|P254b|P254c|P254d|P271a|P271b|P281a|P281b"
     previous = shadow.candidate(template.replace(b"P42a|P243c", aliases))
     with patch.object(shadow_guard, "FIRST", digest(previous)):
-        return shadow.paired_stage(shadow_guard.render_field(previous))
+        paired = shadow.paired_stage(shadow_guard.render_field(previous))
+        # Freeze the historical watcher in the synthetic P271a predecessor.
+        return paired.replace(
+            release_guard.WATCH.encode(), b"ca2eda8fa26c049b8bcaa04a5ef9cc1242aaa4a0e27aaeb67329ba28f1a6eabe"
+        )
 
 
 def candidate(previous):
@@ -160,4 +164,30 @@ class ContactGuard(TrialKit):
         self.check_withdrawal()
 
 
-load_tests = registered(MotionGuard, ContactGuard)
+class WaylandGuard(unittest.TestCase):
+    def test_pinned_watcher_only(self):
+        code = candidate(predecessor())
+        self.assertRaises(ValueError, wayland_guard.render, code)
+        with patch.object(wayland_guard, "PREVIOUS", digest(code)):
+            updated = wayland_guard.render(code)
+            self.assertEqual(updated.replace(release_guard.WATCH.encode(), motion_guard.WATCH.encode()), code)
+            self.assertEqual(updated.count(release_guard.WATCH.encode()), 1)
+            self.assertRaises(ValueError, wayland_guard.render, updated)
+        for copies in (0, 2):
+            bad = code.replace(motion_guard.WATCH.encode(), motion_guard.WATCH.encode() * copies)
+            with patch.object(wayland_guard, "PREVIOUS", digest(bad)):
+                self.assertRaises(ValueError, wayland_guard.render, bad)
+
+    def test_repeat_retains_the_motion_spec_but_not_the_spent_name(self):
+        code = candidate(predecessor())
+        self.assertRaises(ValueError, wayland_guard.repeat, code)
+        with patch.object(wayland_guard, "MOTION", digest(code)):
+            rebound = wayland_guard.repeat(code)
+            self.assertRaises(ValueError, wayland_guard.repeat, rebound)
+            self.assertEqual(rebound.count(b'PICTURE_RUNS = ("P271b",)'), 1)
+            self.assertEqual(rebound.count(release_guard.WATCH.encode()), 1)
+            old = rebound.replace(b'PICTURE_RUNS = ("P271b",)', b'PICTURE_RUNS = ("P271a",)')
+            self.assertEqual(old.replace(release_guard.WATCH.encode(), motion_guard.WATCH.encode()), code)
+
+
+load_tests = registered(MotionGuard, ContactGuard, WaylandGuard)

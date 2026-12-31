@@ -1,0 +1,349 @@
+{
+  "schema_version": "1.1",
+  "map_id": "langres-d1",
+  "leaf": "V2_LANGRES_D1_CHARMES_1916",
+  "region": {
+    "slug": "langres",
+    "name": "Langres",
+    "region_id": 97,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 205.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Charmes reservoir",
+  "previous_map": "langres-d0",
+  "battle_summary": "The waters of Charmes cover the left flank. Thread the ways between the inlets or press on by the road below the village.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [876977.189, 6760945.844]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [7220, -10780],
+      "reason": "On the captured approach above the water.",
+      "elevation_m": 353.26
+    },
+    "N": {
+      "xy": [-7180, 11620],
+      "reason": "On the ridge at the head of the western route.",
+      "elevation_m": 372.12
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-8140, -5020],
+        "reason": "West approach to the head of the lake.",
+        "elevation_m": 340.07
+      },
+      "B": {
+        "xy": [7510, -5130],
+        "reason": "On the dry side of Charmes.",
+        "elevation_m": 345.51
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7860, 5640],
+        "reason": "The shoulder above the route around the western shore.",
+        "elevation_m": 381.68
+      },
+      "Y": {
+        "xy": [6970, 5300],
+        "reason": "The open route past the village.",
+        "elevation_m": 363.27
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2730, 3030],
+    [-9600, -2810, 2950],
+    [-6400, -3390, 2370],
+    [-3200, -3450, 2310],
+    [0, -3460, 2300],
+    [3200, -3210, 2550],
+    [6400, -2750, 3010],
+    [9600, -2620, 3140],
+    [12440, -2690, 3070]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-3310, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [9300, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4090],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4340],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8600, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7700, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4110],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4260],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The Changey road",
+      "width_u": 285,
+      "surface": "gravel",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [-12688.41015625, -16760],
+        [-12290.400390625, -15520],
+        [-12040, -14740],
+        [-10520, -10380],
+        [-9720, -7540],
+        [-9701.099609375, -6880],
+        [-9640, -4740],
+        [-10200, -2780],
+        [-10440, -100],
+        [-9600, 2300],
+        [-8440, 5140],
+        [-8240, 7940],
+        [-8240, 10100]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "From Changey over the ridge",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2170.400390625, -16760],
+        [-2240, -16180],
+        [-1918.900390625, -15520],
+        [-1520, -14700],
+        [-880, -13500],
+        [80, -12340],
+        [1800, -10940],
+        [3560, -10140],
+        [4880, -9020],
+        [6720, -8300],
+        [8120, -7380],
+        [8567.400390625, -6880],
+        [9480, -5860],
+        [10080, -4620],
+        [12000, -4460],
+        [13640, -4813.7255859375]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The Charmes crossing",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [10080, -4620],
+        [9200, -3740],
+        [8880, -2380],
+        [9160, -260],
+        [8240, 1380],
+        [7400, 2980],
+        [7240, 5900],
+        [7400, 8620],
+        [7120, 11180],
+        [6040, 13900],
+        [4610, 16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Across the high ground",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 8964.927734375],
+        [-11320, 9940],
+        [-8240, 10100],
+        [-4480, 11140],
+        [-2120, 10180],
+        [1040, 9060],
+        [3880, 7780],
+        [5640, 6980],
+        [7240, 5900],
+        [9080, 4420],
+        [11480, 3180],
+        [13640, 1959.130859375]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Field way above the village",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [1040, 9060],
+        [2440, 10060],
+        [4000, 11980],
+        [6040, 13900],
+        [8560, 15500],
+        [9175.3486328125, 16760]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "The wood track",
+      "width_u": 165,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4480, 11140],
+        [-5640, 11500],
+        [-7040, 12460],
+        [-8800, 13980],
+        [-10594.68359375, 16760]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Upper Val de Gris",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 150,
+      "pts_xy": [
+        [-13640, -5802.857421875],
+        [-11720, -5220],
+        [-9800, -4300],
+        [-7640, -3420],
+        [-5960, -2140],
+        [-4760, -1460]
+      ]
+    },
+    {
+      "name": "Réservoir de Charmes",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 3480,
+      "pts_xy": [
+        [-4760, -1460],
+        [-3200, -1140],
+        [-2000, -1220],
+        [-360, -1460],
+        [1600, -740],
+        [3080, -660],
+        [4080, -1140]
+      ],
+      "crossings": []
+    },
+    {
+      "name": "Val de Gris below the dam",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 180,
+      "pts_xy": [
+        [4080, -1140],
+        [5560, -2620],
+        [7160, -3740],
+        [7560, -2940],
+        [8000, -3060],
+        [8520, -3540],
+        [9200, -3740],
+        [9560, -3820],
+        [9840, -3020],
+        [10280, -2500],
+        [11160, -2460],
+        [12000, -2820],
+        [12560, -3900],
+        [13640, -4440]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 2.043,
+    "kept_blocking_wood_pct": 0.854,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Charmes",
+      "xy": [10299, -4399],
+      "roads": ["R04", "R05"],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5260, -4380],
+    "B": [4820, -5180],
+    "X": [-7180, 3620],
+    "Y": [7220, 3620]
+  }
+}

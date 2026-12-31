@@ -172,13 +172,13 @@ Gemini confirmed both July recoveries against the May and June panels. The four 
 
 ## Which part of the Marne gets help first? · P278a, 31 December
 
-The player chose **Châtillon-sur-Marne** over Sainte-Menehould. The centre took both attacks in May and entered June with one star left and only two corps. Sending help there first means leaving the eastern approach open to another attack from Vouziers or Stenay. Neither attack is a forecast.
+The player would reinforce **Châtillon-sur-Marne** first. It took both attacks in May and had the smallest garrison of the three districts. Helping the centre first would leave Sainte-Menehould in the east to face another possible attack without help. The player moved no corps and bought nothing.
 
-From the same manual May save on Allied Elite, the player inspected three French districts before and after the turn (originals 32, 34, 36 and 55, 57, 59). Châtillon went from two gold map stars to one gold and one hollow, even though the lower panel showed two dark stars. Both corps were still ready and the local Supply figures still read 400/360. Château-Thierry to the west kept four stars and four ready corps (600/720). Sainte-Menehould to the east kept two stars and three ready corps (400/540).
+**Châtillon kept both stars.** The first reading mistook a filled star for a hollow one. In the enlarged June view (55), compare the two filled stars above Châtillon with the hollow one at Soissons. Both automatic battles also recorded two stars out of two at field selection. Neither battle tested the next depth.
 
-The first assault, from Rethel, cost a star. The second, from Vouziers, hit the same tired defenders and cost no further star. Both automatic results together cost 154 Gold, 200 national Supply and 32 Allied will. The second field-selection record still said 2/2 before turn end. Use the June map for the choice, not that record. June’s income and events left 6,346 Gold, 1,850 national Supply and 543 Allied will.
+From the same manual May save on Allied Elite, the player inspected three French districts before and after the turn (32, 34, 36 and 55, 57, 59). Châtillon still had two ready corps and local Supply of 400/360. Château-Thierry to the west kept four stars and four ready corps (600/720). Sainte-Menehould kept two stars and three ready corps (400/540).
 
-Gemini independently confirmed the comparison and normal exit. The choice spent nothing. This does not test a transfer, a battle on the next depth, or lasting wear on either battlefield.
+Eight corps from Rethel attacked first. Five from Vouziers followed against the tired defenders. The two automatic defeats cost 154 Gold, 200 national Supply and 32 Allied will. June’s income and events left 6,346 Gold, 1,850 national Supply and 543 Allied will. Gemini corrected the comparison after the picture audit. The case for helping the centre rests on the attacks and garrison sizes, not a lost star or a forecast.
 
 ## Two approaches to Noyon · P280a, 31 December
 
@@ -188,4 +188,4 @@ In the same May save, German Noyon had both stars and four corps. French Compiè
 
 A curved green arrow from Compiègne faded (originals 23–24). From Soissons the player saw a small green marker near Noyon (28). Neither sign proves that the game accepted an order. No troops, money or Supply moved. The player neither fought nor advanced the turn.
 
-The cause is unknown. The next time this save is used, try the previously working Villers-Bretonneux to Péronne order first and cancel the preview. That comparison was not run here. It does not belong in the fresh campaign for the Pimprez barrage.
+**The first right-click previews the order.** Right-click the same destination name again while the arrow is green to open Battlefield Deployment. In a fresh May campaign (P279a, pictures 75–76), the British did this from Villers-Bretonneux and saw an attack cost of 100 Supply and a forecast of Major Loss against Noyon’s four corps. That quote belongs to the British approach alone. Neither French approach here reached confirmation. There is no evidence of a fault in the mod or the Noyon map.

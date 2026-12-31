@@ -1,0 +1,278 @@
+{
+  "schema_version": "1.1",
+  "map_id": "langres-d0",
+  "leaf": "V2_LANGRES_D0_CHANGEY_1916",
+  "region": {
+    "slug": "langres",
+    "name": "Langres",
+    "region_id": 97,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 205.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The heights of Changey",
+  "previous_map": null,
+  "battle_summary": "The high ground falls steeply towards Changey and the reservoir. Follow the ridge on the right or push down the tracks towards the water.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [876977.189, 6760945.844]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -12380],
+      "reason": "On the limestone crown above the village.",
+      "elevation_m": 386.02
+    },
+    "N": {
+      "xy": [7220, 11620],
+      "reason": "Beyond the high ground on the dry approach to Charmes.",
+      "elevation_m": 353.26
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-4640, -5390],
+        "reason": "The descent from the summit.",
+        "elevation_m": 453.01
+      },
+      "B": {
+        "xy": [8740, -4370],
+        "reason": "The approach to Hill 461.",
+        "elevation_m": 419.26
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7260, 5810],
+        "reason": "The slope beyond Changey.",
+        "elevation_m": 376.79
+      },
+      "Y": {
+        "xy": [3990, 5790],
+        "reason": "The shoulder of the ridge.",
+        "elevation_m": 372.93
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2420, 3340],
+    [-9600, -2310, 3450],
+    [-6400, -2100, 3660],
+    [-3200, -1970, 3790],
+    [0, -2020, 3740],
+    [3200, -2260, 3500],
+    [6400, -2400, 3360],
+    [9600, -2210, 3550],
+    [12440, -2030, 3730]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7210, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [9350, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4360],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3780],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-4330, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8930, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4230],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4530],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The Changey road",
+      "width_u": 285,
+      "surface": "gravel",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3463.658203125, -16760],
+        [-3760, -14060],
+        [-4080, -10140],
+        [-4480, -9020],
+        [-6240, -7140],
+        [-8360, -5260],
+        [-9000, -4380],
+        [-9360, -2700],
+        [-10200, 460],
+        [-11280, 2300],
+        [-13080, 4420],
+        [-12290.400390625, 6880],
+        [-12040, 7660],
+        [-10520, 12020],
+        [-9720, 14860],
+        [-9701.099609375, 15520],
+        [-9665.6962890625, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Over Hill 461",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4080, -10140],
+        [-1600, -11580],
+        [240, -12220],
+        [1920, -12460],
+        [4160, -11860],
+        [6120, -10860],
+        [7600, -10620],
+        [9960, -11060],
+        [12360, -11220],
+        [13640, -11655.2001953125]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The Pelieu hollow",
+      "width_u": 215,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -8164.615234375],
+        [-12680, -6860],
+        [-11360, -4940],
+        [-10280, -3500],
+        [-9360, -2700]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "From Changey over the ridge",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10200, 460],
+        [-8280, -140],
+        [-6480, -100],
+        [-4520, 620],
+        [-2880, 1460],
+        [-2160, 2860],
+        [-2000, 4220],
+        [-2240, 6220],
+        [-1918.900390625, 6880],
+        [-1520, 7700],
+        [-880, 8900],
+        [80, 10060],
+        [1800, 11460],
+        [3560, 12260],
+        [4880, 13380],
+        [6720, 14100],
+        [8120, 15020],
+        [8567.400390625, 15520],
+        [9480, 16540],
+        [9586.451171875, 16760]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Upper Val de Gris",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 150,
+      "pts_xy": [
+        [-13640, 16597.142578125],
+        [-13103.529296875, 16760]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 5.544,
+    "kept_blocking_wood_pct": 5.131,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Changey",
+      "xy": [-10502, 1193],
+      "roads": ["R01", "R04"],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-4780, -3580],
+    "B": [9140, -2780],
+    "X": [-7660, 4420],
+    "Y": [3860, 4420]
+  }
+}

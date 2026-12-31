@@ -227,7 +227,8 @@ class FinishTest(unittest.TestCase):
             family=name,
             cfg={"sob_templates_dir": base},
         )
-        render.controls(lambda suffix: base / ("new" + suffix))
+        grid = render.controls(lambda suffix: base / ("new" + suffix))
+        self.assertEqual(grid, b"new")
         self.assertEqual((base / "new_SHARED.cpd").read_bytes(), b"new")
         water = engine.build_shared_sob.call_args.args[3]
         self.assertEqual(np.argwhere(water).tolist(), [[9, 1]])

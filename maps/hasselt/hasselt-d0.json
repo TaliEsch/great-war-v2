@@ -1,0 +1,434 @@
+{
+  "schema_version": "1.1",
+  "map_id": "hasselt-d0",
+  "leaf": "V2_HASSELT_D0_KOZEN_1916",
+  "region": {
+    "slug": "hasselt",
+    "name": "Hasselt",
+    "region_id": 142,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 69.048386,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The lanes at Kozen",
+  "previous_map": null,
+  "battle_summary": "The lines meet across the brook. Control the road into Kozen and the end of Galgen Bosch to bring up a second wave.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [858314.534, 7088780.1]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [2420, -12380],
+      "reason": "On the rise before the lanes divide.",
+      "elevation_m": 79.04
+    },
+    "N": {
+      "xy": [-3340, 11620],
+      "reason": "Among the small fields beyond the village.",
+      "elevation_m": 50.02
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7100, -5760],
+        "reason": "The lane towards the old railway.",
+        "elevation_m": 64.83
+      },
+      "B": {
+        "xy": [4580, -4580],
+        "reason": "The bank on the approach to the village.",
+        "elevation_m": 76.11
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-1430, 6580],
+        "reason": "The far side of Kozen.",
+        "elevation_m": 57.75
+      },
+      "Y": {
+        "xy": [7590, 6620],
+        "reason": "Open ground beyond the wood.",
+        "elevation_m": 69.32
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2300, 3460],
+    [-9600, -2320, 3440],
+    [-6400, -2040, 3720],
+    [-3200, -1930, 3830],
+    [0, -2025, 3735],
+    [3200, -1940, 3820],
+    [6400, -1805, 3955],
+    [9600, -2170, 3590],
+    [12440, -2340, 3420]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6710, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [8620, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4270],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4170],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-9210, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [6680, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4260],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4530],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Kozen road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [4721.052734375, -16760],
+        [4320, -14220],
+        [3440, -11020],
+        [2240, -8060],
+        [1720, -6060],
+        [1280, -4220],
+        [600, -2340],
+        [1120, -780],
+        [1640, -220],
+        [1240, 1100],
+        [320, 2300],
+        [-600, 3340],
+        [-1240, 4020],
+        [-1560, 5780],
+        [-1840.900390625, 6880],
+        [-2040, 7660],
+        [-2400, 8620],
+        [-4240, 11180],
+        [-5640, 12460],
+        [-6320, 13660],
+        [-6874.7001953125, 15520],
+        [-7000, 15940],
+        [-7300.6669921875, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Lane from the wood",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, 4363.7841796875],
+        [-11000, 3900],
+        [-8000, 3700],
+        [-5880, 3260],
+        [-4120, 3820],
+        [-3000, 4100],
+        [-1240, 4020],
+        [360, 3580],
+        [2040, 3140],
+        [3640, 2500],
+        [5720, 940],
+        [8280, -180],
+        [11120, -660],
+        [13640, -1582.8173828125]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Kozen to Sint-Joris",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [1640, -220],
+        [2600, 1820],
+        [3680, 3980],
+        [4840, 6500],
+        [5006.2001953125, 6880],
+        [6240, 9700],
+        [8000, 14460],
+        [7555.5, 15520],
+        [7480, 15700],
+        [6722.857421875, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Western lane",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-6568.25390625, -16760],
+        [-6440, -14740],
+        [-6840, -11980],
+        [-6040, -8220],
+        [-5520, -5340],
+        [-5280, -1660],
+        [-4440, 820],
+        [-4120, 3820],
+        [-3040, 4860],
+        [-1560, 5780]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Across the fields above the village",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, 13601.298828125],
+        [-10960, 12940],
+        [-8080, 12380],
+        [-5640, 12460],
+        [-3960, 11620],
+        [-1320, 10580],
+        [960, 10060],
+        [4200, 10580],
+        [7240, 10980],
+        [10920, 11220],
+        [13640, 11421.4814453125]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Cross cut to the old high road",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-2040, 7660],
+        [-280, 8900],
+        [960, 10060],
+        [3000, 11860],
+        [4520, 14460],
+        [4847, 15520],
+        [5229.5625, 16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Old high road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [13640, 13509.7724609375],
+        [12511, 15520],
+        [12320, 15860],
+        [11802.19140625, 16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Lower hollow",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-4440, 820],
+        [-4920, 2620],
+        [-5880, 3260],
+        [-7360, 5380],
+        [-8300.7001953125, 6880],
+        [-8840, 7740],
+        [-10360, 9180],
+        [-12360, 10020],
+        [-13640, 10756]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "By the railway",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-5520, -5340],
+        [-3200, -5660],
+        [-1280, -6180],
+        [1720, -6060],
+        [3960, -6420],
+        [7400, -7820],
+        [10480, -10340],
+        [13640, -11465.9765625]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Wijerbeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-3120, -7620],
+        [-4720, -7540],
+        [-6480, -6660],
+        [-8800, -6660],
+        [-9920, -5740],
+        [-11640, -5620],
+        [-12440, -4700],
+        [-13640, -4194.7373046875]
+      ]
+    },
+    {
+      "name": "Grondbeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 90,
+      "pts_xy": [
+        [-5200, -10740],
+        [-5360, -11460],
+        [-6440, -12940],
+        [-6880, -14020],
+        [-7680, -14620],
+        [-8240, -15540],
+        [-8385.23828125, -16760]
+      ]
+    },
+    {
+      "name": "Kelsbeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 90,
+      "pts_xy": [
+        [7400, -2940],
+        [8720, -3460],
+        [13640, -3722.900390625]
+      ]
+    },
+    {
+      "name": "Kozenbeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [-5800, 10460],
+        [-5680, 12220],
+        [-6600, 14980],
+        [-6796.400390625, 15520],
+        [-6920, 15860],
+        [-7370, 16760]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-3120, -7620],
+      "kind": "marsh",
+      "evidence": "Upper end of the mapped Wijerbeek reach in the fields west of the village road."
+    },
+    {
+      "xy": [-5200, -10740],
+      "kind": "marsh",
+      "evidence": "The short mapped headwater on the Grondbeek side of the divide before the wood."
+    },
+    {
+      "xy": [7400, -2940],
+      "kind": "marsh",
+      "evidence": "Mapped upper reach in the eastern fields near the railway."
+    },
+    {
+      "xy": [-5800, 10460],
+      "kind": "marsh",
+      "evidence": "Mapped head of the valley near the bend north of Kozen, above the westward reach."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 28.21,
+    "kept_blocking_wood_pct": 7.425,
+    "open_trees_pct": 2.091
+  },
+  "places": [
+    {
+      "name": "Kozen",
+      "xy": [-821, 2398],
+      "roads": ["R01"],
+      "source": "Vandermaelen 1846–54"
+    }
+  ],
+  "firing_banks": {
+    "A": [-7180, -4380],
+    "B": [4340, -2780],
+    "X": [-460, 5220],
+    "Y": [9620, 4420]
+  }
+}

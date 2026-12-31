@@ -49,7 +49,11 @@ This is **not a bake**. Reject partial outputs. Before editor review check the [
 
 Pass `--places maps/verdun/d0-places.json "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML"` to the `production` command, using the private stock terrain folder and ModTools `src`. Places are paper junctions (`name`, `xy`, `source`), never forced placements. Only actual tree names qualify for scattering: a street sign isn't a tree.
 
-The renderer protects the former battlefield, both trench lines, full road widths, exits, claims, commands, woods and streams. It tries a second group beside each surveyed road after the first pass, never raising or flattening ground. Check `settlements` in the generated metadata for skipped groups, coordinates, object IDs and why sites were rejected. A skip is not evidence that the village is recognisable; check landmarks on the field.
+Model the whole field on comparable stock roads and settlements. Prefer intact groups. Record the original donor and the most similar example on the same road surface when available. Compare the unchanged facing, road bearing, offset from the verge and spacing to neighbours. For a measured street add `"roads": ["R04b"]`, or name both arms of a junction. Only those roads qualify. Try every group at the paper point first. If none fits, try the actual nearby crossing and one measured stock spacing along each continuing arm. Do not jump to another road, split a pair or fill gaps with unrelated buildings.
+
+Protect captured land, both trench lines, full road widths, command and arrival pads, woods and streams. A side reserve is not a wall. Keep the entire padded footprint in play, the actual entry lanes clear and the capture child accessible from both sides. Check the combined effect of new obstructions. Never change the terrain, movement or orders for a house. On already signed fields preserve the paid windows and validate every dependent copy before replacing any land.
+
+Read `settlements` for trials by window, rejections, identities and comparisons. An outlying farm is not a village cluster. Show the named stock road beside before/after views at the same scale; compare density, spacing, angles, road setbacks and the relationship to trenches and flags. Recheck saved positions and routes after the bake.
 
 ### Surveyed French valleys
 

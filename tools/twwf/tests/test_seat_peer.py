@@ -65,6 +65,29 @@ class PeerProof(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check("2")
 
+    def test_scope_identity_before_and_after_wayland_rename(self):
+        scope = self.root / "66"
+        scope.mkdir()
+        exe = scope / "exe"
+        exe.symlink_to("/usr/games/gamescope")
+        command = scope / "cmdline"
+        command.write_bytes(b"gamescope\0--backend\0")
+        proc = Mock()
+        self.enterContext(patch.dict(p.S, process=proc))
+        for name in (b"gamescope", b"gamescope-wl"):
+            proc.return_value = (b"66 (" + name, 44, 66, 200)
+            self.assertEqual(p.scope_tick(self.root, 66, 150), 200)
+            self.assertRaises(ValueError, p.scope_tick, self.root, 66, 201)
+        proc.return_value = (b"66 (gamescope-wlx", 44, 66, 200)
+        self.assertRaises(ValueError, p.scope_tick, self.root, 66, 150)
+        proc.return_value = (b"66 (gamescope-wl", 44, 66, 200)
+        command.write_bytes(b"gamescope-wl\0")
+        self.assertRaises(ValueError, p.scope_tick, self.root, 66, 150)
+        command.write_bytes(b"gamescope\0")
+        exe.unlink()
+        exe.symlink_to("/other/gamescope")
+        self.assertRaises(ValueError, p.scope_tick, self.root, 66, 150)
+
     def test_copy_two_first_requires_operator_service_and_scope(self):
         self.assign("2", "P401a")
         self.scopes.return_value = (None, (44,), (66,))
@@ -73,6 +96,12 @@ class PeerProof(unittest.TestCase):
             patch.object(p, "service", side_effect=lambda name, run=None: (11, "/game") if run else (33, "/watch"))
         )
         proc = Mock(return_value=(b"66 (gamescope", 44, 66, 200))
+        scope = self.root / "66"
+        scope.mkdir()
+        (scope / "exe").symlink_to("/usr/games/gamescope")
+        (scope / "cmdline").write_bytes(b"gamescope\0")
+        tick = p.scope_tick
+        self.enterContext(patch.object(p, "scope_tick", side_effect=lambda _, pid, start: tick(self.root, pid, start)))
         binding = Mock(return_value=(SimpleNamespace(folder=self.root), 100))
         self.enterContext(patch.dict(p.S, process=proc, bound=binding))
         walk = Mock(side_effect=lambda path, pid, main, group: (main, 150, group))
