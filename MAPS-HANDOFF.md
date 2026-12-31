@@ -23,7 +23,7 @@
 
 ## Next actions
 
-1. Confirm custody against the private assignments, production plan, desk notes and board. Check current capacity. The lead requires 16 GiB available RAM and 76.5 GiB free SSD for the next cold window. No assumed cleanup credit. Do not delay testers.
-2. When booked, save the last five in parent order. Check each reopened field, all 13 meshes, starts, exits and joins. Count only fully released saves. After all nine and a separate verified 54-file backup, submit the nine pin files and nine readme updates. Lead binds after merge.
+1. Confirm custody against the private assignments, production plan, desk notes and board. Check current capacity. Sandboxed map editors can run alongside games, checks and each other, limited by heat, memory and disk. The lead books and operates both W4 roles. No assumed cleanup credit. Do not delay testers.
+2. Save Laon D0 then D1. The other seven fields stand. Check each reopened field, all 13 meshes, starts, exits and joins. Count only fully released saves. After all nine and a separate verified 54-file backup, submit the nine pin files and nine readme updates. Lead binds after merge.
 3. Arrange separate native, tools and guarded submission windows for the local source branches. Recheck the exact integrated tips. Start the next untouched dry chain at Sarrenbrucken only after release and a fresh read of the current [layout rules](docs/designs/map-layout.md).
 4. In a separate Metz window, reopen D1 and D2. Compare original and revised views beside named stock for each village, report counts and locations, and verify meshes 15 and 17, paid offers and joins. Keep game testing to the final sample.
