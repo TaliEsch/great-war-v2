@@ -36,6 +36,7 @@ class Prop:
     xy: tuple
     item: tuple
     radius: float
+    sheet: str = ""
 
 
 def _xy(node):
@@ -162,7 +163,7 @@ def _read(path, sizes, counts):
             paths = path.with_suffix(".CPD"), path.with_name(path.stem.removesuffix("_1916") + "_SHARED.CPD")
             grids = [cpd.stock_grid(p.read_bytes(), terrain.shape[::-1]) for p in paths]
         if _clear(grids, xyz[:2], radius):
-            qualified.append(Prop(kind, xyz[:2], item, radius))
+            qualified.append(Prop(kind, xyz[:2], item, radius, path.name))
         else:
             counts["unclear_ground"] += 1
     return list(_groups(qualified))

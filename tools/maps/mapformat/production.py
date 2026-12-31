@@ -542,6 +542,8 @@ class Render:
                 **self.old.options,
             )
         ford.verify(grid, self.channel, self.gap)
+        if self.places:
+            self.movement = cpd.Passability(grid).movement.T
         base("_SHARED.cpd").write_bytes(grid)
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
@@ -560,9 +562,9 @@ class Render:
             return folder / (spec.leaf + suffix)
 
         self.raise_ground()
+        self.controls(base)
         data = self.surface()
         base(".ted").write_bytes(data)
-        self.controls(base)
         self.stats["minimap"] = self.engine.render_minimap_tga(
             ted.Terrain(data),
             self.woods,

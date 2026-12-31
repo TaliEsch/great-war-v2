@@ -4,10 +4,11 @@ import struct
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import Mock
 
 import numpy as np
 
-from tools.maps.mapformat import cpd, farmstead, hamlet, scene, scenery, ted_container
+from tools.maps.mapformat import cpd, farmstead, hamlet, scene, scenery, street, ted_container
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
@@ -169,6 +170,69 @@ class HamletTest(unittest.TestCase):
         self.assertEqual(len(second), 2)
         self.assertEqual(report[0]["trials"][0]["counts"]["safe"], 0)
         self.assertEqual(second, self.place(second)[0])
+
+    def test_arm_only_after_local_miss(self):
+        streets = Mock(access=True, buildings=np.zeros_like(self.blocked))
+        streets.match.return_value = 0, []
+        streets.arms.return_value = [[3.25, 405.5]]
+        masks = self.blocked, self.road, streets
+        anchor = dict(ANCHOR, roads=["A"])
+        self.blocked[:] = True
+        for y, window in ((72, "arms"), (40, "local")):
+            for col in (45, 55):
+                self.blocked[y - 3 : y + 4, col - 3 : col + 4] = False
+            with self.subTest(y=y):
+                nodes, reports = hamlet.place(self.donor, [], [anchor], self.z, masks)
+                self.assertEqual(len(nodes), 2)
+                self.assertEqual(reports[0]["trials"][-1]["window"], window)
+                self.assertEqual(reports[0]["placed"][0]["xyz"][1], (y - 40) * 40 + 5.5)
+        with self.assertRaisesRegex(ValueError, "street survey"):
+            self.place(anchors=[anchor])
+
+    def test_keep_neighbours_on_the_surveyed_street(self):
+        roads = street.Survey.__new__(street.Survey)
+        road = np.array([[x, 0] for x in range(-1200, 1201, 20)])
+        roads.local = street.Roadside([("A", 200, road)])
+        roads.surfaces = {"A": "gravel"}
+        prop, ref = self.donor[0][0]
+        roads.before = {(prop.sheet, prop.xy): roads.local.nearest((0, 400))}
+        roads.references = {"gravel": [(ref, roads.local.nearest((0, 500)))]}
+        roads.spacing = [1100]
+        plot = [(prop, (0, 500))]
+        self.assertIsNone(roads.match(plot, [], ["B"]))
+        self.assertIsNone(roads.match(plot, [(1201, 500)], ["A"]))
+        best, [record] = roads.match(plot, [(1100, 500)], ["A"])
+        self.assertGreater(roads.match(plot, [(900, 500)], ["A"])[0], best)
+        self.assertEqual(record["local"]["centre"], 500)
+        self.assertEqual(record["local"]["verge"], 400)
+        self.assertEqual(record["reference"]["uid"], 3)
+        self.assertEqual(record["uid"], 2)
+
+    def test_retry_without_rejected_obstruction(self):
+        streets = Mock(access=True, buildings=np.zeros_like(self.blocked))
+        streets.match.return_value = 0, ["stock"]
+        streets.routes.permits.side_effect = [False, True]
+        masks = self.blocked, self.road, streets
+        nodes, reports = hamlet.place(self.donor, [], [ANCHOR] * 2, self.z, masks)
+        self.assertEqual(len(nodes), 2)
+        self.assertTrue(reports[1]["full"])
+        self.assertEqual(reports[0]["street"], ["stock"])
+        self.assertEqual(reports[0]["trials"][0]["counts"]["access"], 1)
+        rejected, accepted = [call.args[0] for call in streets.routes.permits.call_args_list]
+        self.assertEqual(accepted.sum(), 2 * 7 * 7)
+        self.assertTrue((rejected & ~accepted).any())
+        np.testing.assert_array_equal(accepted, streets.buildings)
+
+    def test_check_both_rows_together(self):
+        streets = Mock(access=True, buildings=np.zeros_like(self.blocked))
+        streets.match.return_value = 0, []
+        streets.routes.permits.side_effect = lambda occupied: occupied.sum() == 2 * 7 * 7
+        masks = self.blocked, self.road, streets
+        other = dict(ANCHOR, xy=[0, 700])
+        nodes, reports = hamlet.place(self.donor, [], [ANCHOR, other], self.z, masks)
+        self.assertEqual(len(nodes), 2)
+        self.assertGreater(reports[1]["trials"][0]["counts"]["access"], 0)
+        self.assertEqual(streets.buildings.sum(), 2 * 7 * 7)
 
     def test_unknown_or_incomplete(self):
         self.road[:] = False
