@@ -175,35 +175,35 @@ class IsolateTest(unittest.TestCase):
 
     def test_launch_during_peer_shutdown_checks_until_verified_absent(self):
         front = MOD["FRONT"]
-        probe = front["launch_peer"]
+        launch_peer = front["launch_peer"]
         states = iter([True, True, False])
         with (
-            patch.dict(probe.__globals__, copy2_active=lambda: next(states), unit_state=lambda: (3, "deactivating")),
+            patch.dict(launch_peer.__globals__, copy2_active=lambda: next(states), unit_state=lambda: (3, "deactivating")),
             patch.object(time, "sleep") as pause,
         ):
-            self.assertEqual(probe(self.home), (None, None))
+            self.assertEqual(launch_peer(self.home), (None, None))
             self.assertEqual(pause.call_count, 2)
         with (
-            patch.dict(probe.__globals__, copy2_active=lambda: True, unit_state=lambda: (3, "deactivating")),
+            patch.dict(launch_peer.__globals__, copy2_active=lambda: True, unit_state=lambda: (3, "deactivating")),
             patch.object(time, "monotonic", side_effect=[10, 40]),
         ):
-            self.assertRaisesRegex(front["Blocked"], "transition timed out", probe, self.home)
+            self.assertRaisesRegex(front["Blocked"], "transition timed out", launch_peer, self.home)
 
     def test_only_launcher_waits_and_new_screen_must_be_valid(self):
         front = MOD["FRONT"]
-        probe = front["launch_peer"]
+        launch_peer = front["launch_peer"]
         target = self.home / front["COPY2_ENV"]
         target.parent.mkdir(exist_ok=True)
         with (
-            patch.dict(probe.__globals__, copy2_active=lambda: True, unit_state=lambda: (3, "activating")),
+            patch.dict(launch_peer.__globals__, copy2_active=lambda: True, unit_state=lambda: (3, "activating")),
             patch.object(time, "sleep") as pause,
         ):
             self.assertRaises(front["Blocked"], front["copy2_screen"], self.home)
             pause.assert_not_called()
             pause.side_effect = lambda _: target.write_text(":7 gamescope-5\n")
-            self.assertEqual(probe(self.home), (":7", "gamescope-5"))
+            self.assertEqual(launch_peer(self.home), (":7", "gamescope-5"))
             target.write_text("broken")
-            self.assertRaises(front["Blocked"], probe, self.home)
+            self.assertRaises(front["Blocked"], launch_peer, self.home)
             pause.assert_called_once()
 
     def test_screen_exec_rejects_visible_copy2_and_malformed_env(self):
