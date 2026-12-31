@@ -42,6 +42,14 @@ local function shared(work, field, direction)
     return true
 end
 
+-- Use the defending bank even if the other army now occupies it.
+---@param field table
+---@return integer
+function frontier.direction(field)
+    local end_y = field.defender == 'Faction2_Strategic' and field.awayY or field.homeY
+    return end_y > 0 and 1 or -1
+end
+
 -- Geometry is independent of the front that supplied the battle counter.
 ---@param field table
 ---@param target table
@@ -51,15 +59,14 @@ local function adjacent(field, target)
     assert(target.maximum == field.maximum and target.depth == field.depth + 1, 'wrong depth')
     assert(target.instance ~= field.instance and target.ordinary, 'wrong destination')
     assert(field.frame == target.frame and field.shift == target.shift, 'wrong strip')
+    local dir = frontier.direction(field)
     if field.defender == 'Faction2_Strategic' then
-        local dir = field.awayY > 0 and 1 or -1
         assert(
             field.awayX == target.homeX and field.awayY - dir * field.shift == target.homeY,
             'wrong home anchor'
         )
         return 'F2', 'F1', dir
     end
-    local dir = field.homeY > 0 and 1 or -1
     assert(field.homeX == target.awayX and field.homeY - dir * field.shift == target.awayY, 'wrong away anchor')
     return 'F1', 'F2', dir
 end

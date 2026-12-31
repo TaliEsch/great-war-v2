@@ -2637,6 +2637,272 @@ local function test_spell_scanner_two_gen_bounds()
     check(st.live_count == 0 and st.previous_count == 0, 'attach close clears both generations')
 end
 
+-- Use the same survey and banks as the campaign, not the legacy trial's routes.
+local function campaign_strip(region)
+    local root = 'mod/Data/luaversions/current/lua/V2/'
+    local env = make_standing_env({})
+    local fields = dofile(root .. 'Mechanics/V2_CampaignFields.lua')
+    env.depthData = fields(dofile(root .. 'Mechanics/depthData.lua'))
+    env.depth = dofile(root .. 'Mechanics/depth.lua')
+    env.frontier = dofile(root .. 'Frontier.lua')
+    env.carry = carry
+    env.carryData = dofile(root .. 'Mechanics/carryData.lua')
+    local function field(level)
+        local map = assert(env.depth.field(env.depthData, region, level, 16, 0))
+        return carry.battle(env.carryData, map, 16, 0, util)
+    end
+    return env, field
+end
+
+local function fight_strip(env, field, saved, ticket, points, missed)
+    local box = make_kv_mailbox(320, 16384)
+    if saved and not missed then
+        scars_rt.standing_publish(env, box.api, ticket, saved)
+    end
+    local battle = assert(scars_rt.open(env, { link = box.api, ticket = ticket, field = field }))
+    check(battle.on_begin(), 'shared field opened')
+    for _, p in ipairs(points) do
+        check(battle.on_impact(p[1], p[2], 4, p[3] ~= false), 'ground burst on shared field')
+    end
+    check(battle.on_close(), 'shared field sent')
+    local packet = assert(box.store['df.sc.end'], 'missing shared strip closing packet')
+    local function resume(prior)
+        local state = prior and { scars = util.copy(prior) } or nil
+        return scars_rt.standing_resume(env, box.api, state, ticket, 'DF_AFTER', field, 'return')
+    end
+    local first = resume(saved)
+    box.api.KV_Set('df.sc.end', packet)
+    return resume(first), battle.stats().load_mode, battle.stats().close_mode
+end
+
+local function strip_cell(grid, x, y)
+    local col, row = scars.world_to_cell(grid, x, y, scarsData)
+    return grid.cells[tostring(col) .. ',' .. tostring(row)]
+end
+
+local function test_strip_both_ways()
+    local env, field = campaign_strip(40)
+    local hits = { { 0, -11200 }, { 0, 0 }, { 0, 11200 } }
+    local saved = fight_strip(env, field(2), nil, 'DF_CENTRE', hits)
+    local book = scars.open_book(saved, scarsData)
+    for level = 1, 3 do
+        local grid = assert(scars.resolve_field(book, 40, level))
+        check(grid.world_row_offset == (level - 1) * 14, 'one absolute row per piece of ground')
+        local middle = level == 2
+        check(grid.battles == (middle and 1 or 0), 'no invented adjacent battles')
+        check(count_grid_cells(grid) == (middle and 3 or 1), 'only the common strip travels')
+        local cell = strip_cell(grid, 0, (2 - level) * 11200)
+        check(cell.shell == 1 and cell.wood > 0, 'duplicate delivery adds nothing')
+    end
+    check(not scars.resolve_field(book, 40, 4), 'no jump across a field')
+    local again, mode = fight_strip(env, field(3), saved, 'DF_MAUREPAS', { { 0, -11200 } })
+    check(mode == 'matched', 'published neighbour survives a fresh tactical session')
+    local middle = assert(scars.resolve_field(scars.open_book(again, scarsData), 40, 2))
+    check(middle.battles == 1 and count_grid_cells(middle) == 3, 'keep centre and other bank')
+    check(strip_cell(middle, 0, 11200).shell == 2, 'return fire updates the same soil')
+end
+
+local function test_strip_directions()
+    for _, route in ipairs({ { 19, -14 }, { 62, 12 } }) do
+        local region, rows = route[1], route[2]
+        local env, field = campaign_strip(region)
+        local y = rows * 800
+        local saved = fight_strip(env, field(1), nil, 'DF_DEPTH', { { 0, y } })
+        local next_grid = assert(scars.resolve_field(scars.open_book(saved, scarsData), region, 2))
+        check(next_grid.world_row_offset == rows and strip_cell(next_grid, 0, -y), 'signed advance')
+        local back = fight_strip(env, field(2), saved, 'DF_BACK', { { 0, -y } })
+        local first = assert(scars.resolve_field(scars.open_book(back, scarsData), region, 1))
+        check(strip_cell(first, 0, y).shell == 2, 'withdrawal on the same strip')
+    end
+end
+
+local function test_strip_transport_miss()
+    local env, field = campaign_strip(40)
+    local hits = { { 0, 11200 }, { 3200, 11200 }, { 0, 0 } }
+    local saved = fight_strip(env, field(2), nil, 'DF_BEFORE', hits)
+    local back = fight_strip(env, field(3), saved, 'DF_MISS', { { 0, -11200 } }, true)
+    local book = scars.open_book(back, scarsData)
+    local middle = assert(scars.resolve_field(book, 40, 2))
+    check(count_grid_cells(middle) == 3 and middle.battles == 1, 'transport miss keeps old ground')
+    check(strip_cell(middle, 0, 11200).shell == 2, 'only one return hit')
+    check(strip_cell(middle, 3200, 11200).shell == 1, 'unseen hits not duplicated')
+    local empty = fight_strip(env, field(3), back, 'DF_NONE', {}, true)
+    local kept = assert(scars.resolve_field(scars.open_book(empty, scarsData), 40, 2))
+    check(strip_cell(kept, 0, 11200).shell == 2, 'empty delta keeps old strip')
+end
+
+local function test_strip_placement_and_clearing()
+    local env, field = campaign_strip(62)
+    local saved = fight_strip(env, field(1), nil, 'DF_ONE', { { 0, 9600 }, { 0, 9600 } })
+    local book = scars.open_book(saved, scarsData)
+    local near = assert(scars.resolve_field(book, 62, 1))
+    local far = assert(scars.resolve_field(book, 62, 2))
+    local left = scars.plan_placements(near, scarsData)
+    local right = scars.plan_placements(far, scarsData)
+    for _, k in ipairs({ 'patches', 'craters', 'woods' }) do
+        local a = assert(left[k][1], 'missing near ' .. k)
+        local b = assert(right[k][1], 'missing far ' .. k)
+        check(a.x == b.x and a.y == b.y + 19200 and a.angle == b.angle, 'same mark on both banks')
+    end
+    local more = fight_strip(env, field(1), saved, 'DF_TWO', { { 0, 0 } })
+    local box = make_kv_mailbox(320, 16384)
+    far.cells = {}
+    local packet = assert(scars.encode_grid(far, scarsData))
+    box.api.KV_Set('df.sc.end', assert(scars_rt.encode_kv('DF_CLEAR', packet, scarsData, 'replace')))
+    local state = { scars = more }
+    local fresh = scars_rt.standing_resume(env, box.api, state, 'DF_CLEAR', 'DF_NEXT', field(2), 'return')
+    local loaded = scars.open_book(fresh, scarsData)
+    check(not scars.resolve_field(loaded, 62, 2), 'matched empty closing cleared')
+    local kept = assert(scars.resolve_field(loaded, 62, 1))
+    check(count_grid_cells(kept) == 1 and strip_cell(kept, 0, 0), 'matched empty clears only shared ground')
+end
+
+local function test_strip_isolation()
+    local env, field = campaign_strip(40)
+    local source = field(2)
+    source.awayX = source.awayX + 160
+    local saved = fight_strip(env, source, nil, 'DF_GAP', { { 0, 11200 }, { 0, -11200 } })
+    local book = scars.open_book(saved, scarsData)
+    check(scars.resolve_field(book, 40, 2), 'keep local closing even when a bank is wrong')
+    check(not scars.resolve_field(book, 40, 3), 'no propagation across an unproven bank')
+    check(scars.resolve_field(book, 40, 1), 'a bad neighbour cannot suppress a good one')
+    env.depthData.fixedBanks = false
+    local old = fight_strip(env, field(2), nil, 'DF_OLD', { { 0, 11200 } })
+    env.depthData.fixedBanks = true
+    for _, missed in ipairs({ false, true }) do
+        local reload = fight_strip(env, field(2), old, 'DF_LEGACY', { { 0, 11200 } }, missed)
+        local loaded = scars.open_book(reload, scarsData)
+        local local_grid = assert(scars.resolve_field(loaded, 40, 2))
+        check(strip_cell(local_grid, 0, 11200).shell == 2, 'local legacy marks still accrue')
+        check(not scars.resolve_field(loaded, 40, 3), 'do not move a legacy grid onto a new lattice')
+    end
+end
+
+local function test_quiet_calendar()
+    local env, field = campaign_strip(40)
+    local box = make_kv_mailbox(320, 16384)
+    local saved = fight_strip(env, field(2), nil, 'DF_LAST', { { 0, 11200, false } })
+    check(not saved.date, 'no campaign clock by default')
+    saved.date = { round = 41, year = 1916, month = 5 }
+    local state = { scars = saved, ticket = 'DF_TURN' }
+    local function quiet()
+        return scars_rt.standing_quiet(env, box.api, state, false, false)
+    end
+    env.scar_date = { round = 18, year = 1916, month = 5 }
+    box.api.KV_Set('df.in', state.ticket)
+    box.api.KV_Set('df.hg.b1', 'flags')
+    box.api.KV_Set('df.g.1', 'works')
+    local ok, sent = quiet()
+    check(ok and sent == 1 and state.scars.date.round == 18, 'bad anchor reset without losing fields')
+    local same = state.scars
+    local wire = box.store['df.sc.b1']
+    check(wire:match('^DF_TURN:clock\n'), 'calendar carried on the ticket header')
+    check(not quiet() and same == state.scars, 'duplicate month ignored')
+    env.scar_date.month = 6
+    check(not quiet() and same.date.month == 5, 'torn date ignored, detached anchor')
+    env.scar_date = { round = 17, year = 1916, month = 4 }
+    check(not quiet(), 'backwards signal ignored')
+    env.scar_date = { round = 25, year = 1916, month = 12 }
+    check(quiet() and box.store['df.sc.b1'] ~= wire, 'seven quiet months change the opening')
+    local book = scars.open_book(state.scars, scarsData)
+    local aged = assert(scars.resolve_field(book, 40, 3))
+    check(strip_cell(aged, 0, -11200).quiet == 7, 'adjacent strip aged once')
+    local battle = assert(scars_rt.open(env, { link = box.api, ticket = state.ticket, field = field(2) }))
+    check(strip_cell(battle.snapshot(), 0, 11200).fresh == 1, 'new opening reads faded marks')
+    env.scar_date = { round = 30, year = 1917, month = 5 }
+    check(quiet() and not box.store['df.sc.b1'], 'light shelling gone after twelve months')
+    check(not next(state.scars.fields) and state.scars.deliveries, 'empty fields keep delivery history')
+    check(box.store['df.in'] == state.ticket and box.store['df.hg.b1'] == 'flags', 'ticket and flags intact')
+    check(box.store['df.g.1'] == 'works', 'works intact')
+end
+
+local function test_pending_calendar()
+    local env, field = campaign_strip(40)
+    local box = make_kv_mailbox(320, 16384)
+    env.scar_date = { round = 25, year = 1916, month = 12 }
+    local saved = fight_strip(env, field(2), nil, 'DF_DEC', { { 0, 0 } })
+    local state = { scars = saved, ticket = 'DF_JAN' }
+    local function blocked(pending, returning)
+        check(not scars_rt.standing_quiet(env, box.api, state, pending, returning), 'quiet refresh refused')
+        check(state.scars == saved and not box.store['df.sc.b1'], 'no change to book or transport')
+    end
+    env.scar_date = { round = 26, year = 1917, month = 1 }
+    blocked(false, false)
+    box.api.KV_Set('df.in', 'DF_OTHER')
+    blocked(false, false)
+    box.api.KV_Set('df.in', state.ticket)
+    blocked(true, false)
+    blocked(false, true)
+    blocked(false, nil)
+    blocked(nil, false)
+    for _, key in ipairs({ 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', 'df.sc.end' }) do
+        box.api.KV_Set(key, 'unconsumed')
+        blocked(false, false)
+        check(box.store[key] == 'unconsumed', 'never delete a pending return')
+        box.api.KV_Del(key)
+    end
+    local read = box.api.KV_Get
+    box.api.KV_Get = function(name)
+        if name == 'df.sc.end' then
+            return nil, 'unavailable'
+        end
+        return read(name)
+    end
+    blocked(false, false)
+    for _, missed in ipairs({ false, true }) do
+        local fresh = fight_strip(env, field(3), saved, 'DF_JAN', { { 0, -11200 } }, missed)
+        local book = scars.open_book(fresh, scarsData)
+        local near = assert(scars.resolve_field(book, 40, 2))
+        local far = assert(scars.resolve_field(book, 40, 3))
+        check(book.date.round == 26 and strip_cell(near, 0, 0).quiet == 1, 'deferred turn ages old ground')
+        check(strip_cell(near, 0, 11200).quiet == 0, 'new mirrored damage not aged')
+        check(strip_cell(far, 0, -11200).quiet == 0, 'same-ticket replay leaves battle damage fresh')
+    end
+end
+
+local function test_dated_opening()
+    local env, field = campaign_strip(40)
+    env.scar_date = { round = 25, year = 1916, month = 12 }
+    local hits = { { 0, 11200 }, { 0, 11200 }, { 0, 11200 } }
+    local saved = fight_strip(env, field(2), nil, 'DF_DEC1', hits)
+    saved = fight_strip(env, field(2), saved, 'DF_DEC2', hits)
+    saved = fight_strip(env, field(2), saved, 'DF_DEC3', { { 0, 11200 }, { 3200, 11200 } })
+    env.scar_date = { round = 26, year = 1917, month = 1 }
+    for _, points in ipairs({ {}, { { 0, -11200 } } }) do
+        local result, opened, closed = fight_strip(env, field(3), saved, 'DF_JAN', points)
+        check(opened == 'matched' and closed == 'delta', 'dated display, new impacts only')
+        local book = scars.open_book(result, scarsData)
+        for level = 2, 3 do
+            local grid = assert(scars.resolve_field(book, 40, level))
+            local y = level == 2 and 11200 or -11200
+            local untouched = strip_cell(grid, 3200, y)
+            local churned = strip_cell(grid, 0, y)
+            check(untouched.shell == 1 and untouched.quiet == 1, 'no replay or rollback on either bank')
+            check(churned.shell == 7 and churned.quiet == 1 - #points, 'even saturated hits reset quiet')
+        end
+    end
+end
+
+local function test_gap_over_summer()
+    local grid = assert(scars.new_grid(32, 1, 'standard', scarsData))
+    grid = scars.record_battle(grid, { { x = 0, y = 0, weight = 12, in_wood = true } }, {}, scarsData)
+    local book = scars.open_book(nil, scarsData)
+    assert(scars.apply_closing_record(book, 32, 1, grid, 'DF_WOOD', scarsData))
+    check(scars.advance_book(book, { round = 18, year = 1916, month = 5 }, scarsData), 'date old save')
+    check(scars.advance_book(book, { round = 37, year = 1917, month = 12 }, scarsData), 'skip summer')
+    local cell = strip_cell(assert(scars.resolve_field(book, 32, 1)), 0, 0)
+    check(cell.scrub == 1 and cell.wood == 3 and cell.shell == 2, 'scrub but no regrown canopy')
+end
+
+test_quiet_calendar()
+test_pending_calendar()
+test_dated_opening()
+test_gap_over_summer()
+test_strip_both_ways()
+test_strip_directions()
+test_strip_transport_miss()
+test_strip_isolation()
+test_strip_placement_and_clearing()
 test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
