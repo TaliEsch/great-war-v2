@@ -124,6 +124,7 @@ probes=(
     tools/lua/V2_TESTWinterFog.lua
     tools/lua/V2_FieldPost.lua
     tools/lua/V2_TESTImpacts.lua
+    tools/lua/V2_TESTHeavyReturn.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -926,6 +927,21 @@ for bad in PGServer MapData os io debug V2Engine.KV_Set V2Engine.Scars_Open PGGa
 done
 forbid 98 'PGGame.Get_Object_ID = nil' W122 incorrect_standard_library_use
 forbid 98 'GamePhaseEnded_Handler = 1' W111 unscoped_variables
+
+accept 99 'local timer = Create_Timer()
+if Get_Is_Campaign() and not PG.IsLoad then
+    Start_Timer(timer, true, 1, function()
+        return true
+    end)
+end
+Stop_Timer(timer)
+return require("V2.V2_Scars")'
+for bad in V2Engine PGServer PGGame PG.IsSave MapData os io debug Register_Global_Signal; do
+    forbid 99 "return $bad"
+done
+forbid 99 'PG.IsLoad = false' W122 incorrect_standard_library_use
+forbid 99 'Start_Timer = nil' W121 incorrect_standard_library_use
+forbid 99 'GamePhaseStarted_Handler = 1' W111 unscoped_variables
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

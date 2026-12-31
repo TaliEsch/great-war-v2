@@ -26,6 +26,14 @@ static_assert(offsetof(ResourceTransitionBarrier, subresource) == 8U);
 static_assert(offsetof(ResourceTransitionBarrier, state_before) == 12U);
 static_assert(offsetof(ResourceTransitionBarrier, state_after) == 16U);
 
+static_assert(offsetof(RootDescriptorTable, ranges) == 8U);
+static_assert(offsetof(RootParameter, payload) == 8U);
+static_assert(offsetof(RootParameter, shader_visibility) == 24U);
+static_assert(offsetof(RootSignatureDesc, parameters) == 8U);
+static_assert(offsetof(RootSignatureDesc, num_static_samplers) == 16U);
+static_assert(offsetof(RootSignatureDesc, static_samplers) == 24U);
+static_assert(offsetof(RootSignatureDesc, flags) == 32U);
+
 static_assert(offsetof(ComputePipelineStateDesc, cs) == 8U);
 static_assert(offsetof(ComputePipelineStateDesc, node_mask) == 24U);
 static_assert(offsetof(ComputePipelineStateDesc, cached_pso) == 32U);

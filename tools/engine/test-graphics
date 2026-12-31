@@ -79,7 +79,9 @@ zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
 "${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -I"$root/engine" -O2 -g0 -fno-exceptions -fno-rtti \
     -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror \
     "$root/engine/tests/test_client_graphics.cpp" \
+    "$root/engine/graphics/dx12_motion_vectors.cpp" \
     "$root/engine/graphics/dx12_upscale_base.cpp" \
+    "$root/engine/graphics/dx12_upscale_provider.cpp" \
     "$root/engine/graphics/dx12_sampler_af.cpp" \
     "$root/engine/graphics/d3d12_abi.cpp" \
     -o "$scratch/test_client_graphics.exe"

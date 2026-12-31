@@ -30,6 +30,7 @@ struct PsoOffsets {
 struct PsoSwapGuard {
     bool swapped = false;
     bool restored = false;
+    bool matched_passive_dir_light = false;
     OverrideSlot slot = OverrideSlot::kNone;
     d3d12::ShaderBytecode saved_ps{};
 };
@@ -43,12 +44,14 @@ class PsoOverrideTable {
   public:
     void configure(OverrideSlot slot, const std::array<unsigned char, kDxbcDigestLen>& stock_md5,
                    EmbeddedDxbc replacement_c, EmbeddedDxbc replacement_b);
+    void configure_passive_dir_light(const std::array<unsigned char, kDxbcDigestLen>& stock_md5);
     [[nodiscard]] bool has_active_override() const;
     [[nodiscard]] OverrideSlot match_ps(const d3d12::ShaderBytecode& ps) const;
     PsoSwapGuard begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, LookMode active_look);
     static void end_apply_pso(unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard);
 
   private:
+    [[nodiscard]] OverrideSlot match_digest(const unsigned char* digest) const;
     struct SlotEntry {
         bool configured = false;
         LookMode last_look = LookMode::kOff;
@@ -57,6 +60,8 @@ class PsoOverrideTable {
         EmbeddedDxbc replacement_b{};
     };
     std::array<SlotEntry, static_cast<std::size_t>(OverrideSlot::kCount)> slots_{};
+    bool passive_dir_light_configured_ = false;
+    std::array<unsigned char, kDxbcDigestLen> passive_dir_light_md5_{};
 };
 
 } // namespace tgwv2::gfx

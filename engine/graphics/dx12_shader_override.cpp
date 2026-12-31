@@ -44,6 +44,11 @@ void PsoOverrideTable::configure(OverrideSlot slot, const std::array<unsigned ch
     };
 }
 
+void PsoOverrideTable::configure_passive_dir_light(const std::array<unsigned char, kDxbcDigestLen>& stock_md5) {
+    passive_dir_light_configured_ = true;
+    passive_dir_light_md5_ = stock_md5;
+}
+
 bool PsoOverrideTable::has_active_override() const {
     for (std::size_t i = 1U; i < slots_.size(); ++i) {
         if (slots_[i].configured && slots_[i].last_look != LookMode::kOff) {
@@ -53,17 +58,20 @@ bool PsoOverrideTable::has_active_override() const {
     return false;
 }
 
-OverrideSlot PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {
-    if (!valid_dxbc_header(ps)) {
-        return OverrideSlot::kNone;
-    }
-    const auto* digest = static_cast<const unsigned char*>(ps.bytecode) + 4U;
+OverrideSlot PsoOverrideTable::match_digest(const unsigned char* digest) const {
     for (std::size_t i = 1U; i < slots_.size(); ++i) {
         if (slots_[i].configured && std::memcmp(digest, slots_[i].stock_md5.data(), kDxbcDigestLen) == 0) {
             return static_cast<OverrideSlot>(i);
         }
     }
     return OverrideSlot::kNone;
+}
+
+OverrideSlot PsoOverrideTable::match_ps(const d3d12::ShaderBytecode& ps) const {
+    if (!valid_dxbc_header(ps)) {
+        return OverrideSlot::kNone;
+    }
+    return match_digest(static_cast<const unsigned char*>(ps.bytecode) + 4U);
 }
 
 PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const PsoOffsets& offs, LookMode active_look) {
@@ -73,8 +81,16 @@ PsoSwapGuard PsoOverrideTable::begin_apply_pso(unsigned char* ctx_bytes, const P
     }
     d3d12::ShaderBytecode current_ps{};
     std::memcpy(&current_ps, ctx_bytes + offs.off_ps, sizeof(current_ps));
-    const OverrideSlot slot = match_ps(current_ps);
+    if (!valid_dxbc_header(current_ps)) {
+        return guard;
+    }
+    const auto* digest = static_cast<const unsigned char*>(current_ps.bytecode) + 4U;
+    const OverrideSlot slot = match_digest(digest);
     if (slot == OverrideSlot::kNone) {
+        if (passive_dir_light_configured_ && active_look != LookMode::kOff &&
+            std::memcmp(digest, passive_dir_light_md5_.data(), kDxbcDigestLen) == 0) {
+            guard.matched_passive_dir_light = true;
+        }
         return guard;
     }
     auto& entry = slots_[static_cast<std::size_t>(slot)];
