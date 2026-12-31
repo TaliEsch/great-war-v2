@@ -604,11 +604,12 @@ local function test_install_contract(expected_mode)
 end
 
 local function run_sample_ticks(s, hits)
-    local pts = hits or {
-        { id = 5001, x = -1200, y = 1400 },
-        { id = 5002, x = -1050, y = 1520 },
-        { id = 5003, x = -900, y = 1650 },
-    }
+    local pts = hits
+        or {
+            { id = 5001, x = -1200, y = 1400 },
+            { id = 5002, x = -1050, y = 1520 },
+            { id = 5003, x = -900, y = 1650 },
+        }
     -- Tick 1: 2 Heavy Precision shells + 3 real non-Heavy ground allowlist types (filtered)
     -- + prebattle/reticle/recon ignores + airburst + positionless ENVIRONMENTSPELLOBJECT.
     s.spells = {
@@ -1656,10 +1657,7 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         'real wet_cells draws dry (4,6) only and plans 0 woods (wet 13,5 suppressed)'
     )
     check(
-        plan.patches[1].c == 4
-            and plan.patches[1].r == 6
-            and plan.craters[1].c == 4
-            and plan.craters[1].r == 6,
+        plan.patches[1].c == 4 and plan.patches[1].r == 6 and plan.craters[1].c == 4 and plan.craters[1].r == 6,
         'drawn patch and crater belong strictly to dry Flag A (4,6)'
     )
 
@@ -1721,10 +1719,7 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         'return close keeps 2 cells with 0 new impacts'
     )
     check(
-        has_log(
-            s2.logs,
-            'HEAVY_RETURN close_cells total=2 shown=2 omitted=0 ticket=DF_2_42 cells=4,6:2 13,5:1'
-        ),
+        has_log(s2.logs, 'HEAVY_RETURN close_cells total=2 shown=2 omitted=0 ticket=DF_2_42 cells=4,6:2 13,5:1'),
         'Battle 2 close_cells logs exact sorted cells'
     )
     test_pimprez_visual_hooks_gated_pre_begin(seed_b1)

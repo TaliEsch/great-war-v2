@@ -703,14 +703,8 @@ local function resolve_impact_cell(env, open_grid, x, y)
 end
 
 local function format_impact_line(target, obs, x, y, weight, env, open_grid, ticket)
-    local base = string.format(
-        'impact n=%d tick=%d x=%.2f y=%.2f w=%.4g',
-        obs.impact_logs,
-        obs.ticks,
-        x,
-        y,
-        weight
-    )
+    local base =
+        string.format('impact n=%d tick=%d x=%.2f y=%.2f w=%.4g', obs.impact_logs, obs.ticks, x, y, weight)
     if target.observe_opening ~= true then
         return base
     end
@@ -862,16 +856,8 @@ local function wrap_open(target, obs, get_ctrl)
             local wrote = real_close()
             if not obs.close_logged then
                 obs.close_logged = true
-                local ok_cl = pcall(
-                    emit_close_observations,
-                    target,
-                    obs,
-                    get_ctrl,
-                    opened,
-                    host.link,
-                    host.ticket,
-                    wrote
-                )
+                local ok_cl =
+                    pcall(emit_close_observations, target, obs, get_ctrl, opened, host.link, host.ticket, wrote)
                 if not ok_cl and target.observe_opening == true then
                     emit_unavailable(host.link, 'close_diag', 'observer_error', host.ticket)
                 end
