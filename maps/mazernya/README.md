@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Survey overlay: Look for the rise to La Haute Maison. Orchard marks should not form a wall of trees. No play claim.
 11. 1 traced reach. Keep the Saint-Lambert open at Saint-Loup and the Route de Mainbu bridge.
+
+## Saved field · 31 December 2026
+
+`w4-mazerny1-mazernya`. [Six layer hashes](land.json). Mesh 15: 461,862 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.008825 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `739231640ecdefb73d1bde854d48f276b3bd1474c486dcb1feab789d42ad46b4`.
+Raw saved SHARED SOB: `8d96ba2df15a853f1290d2a977a0663fa420384c3d7eaee51307c7d70c899904`.
