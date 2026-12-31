@@ -336,7 +336,7 @@ local function merge_delta_cell(cur, dcell, data)
     end
 end
 
----Merge a delta ScarGrid (from an omitted/corrupt-transport tactical run) onto an existing saved grid.
+---Merge a delta ScarGrid (new impacts only) onto an existing saved grid.
 ---Never erases existing cells; adds new shelling/wood/casualty wear safely within caps.
 ---@param env table
 ---@param existing table
@@ -369,6 +369,74 @@ local function merge_delta_grid(env, existing, delta)
         end
     end
     return out
+end
+
+-- Number rows from the first slice even if we fought inland first. This
+-- lets separately opened centres meet later, without rerolling local marks.
+local function shared_rows(env, field, frame)
+    if not (field.ordinary and field.frame == frame and env.depthData and env.depthData.fixedBanks) then
+        return nil
+    end
+    local bounds = env.scarsData.frames[frame]
+    if not (bounds and env.frontier and env.frontier.direction and env.carry and env.carry.ordinary) then
+        return nil
+    end
+    if not env.carry.ordinary(field, env.rt.util) then
+        return nil
+    end
+    return (field.depth - 1) * env.frontier.direction(field) * bounds.shift_rows
+end
+
+-- Both maps name the same soil. Take the sign from the shared flag, never
+-- the current attacker. A failed seam cannot undo the battle we just saved.
+local function share_strip(env, book, field, src, level, delta)
+    local map = env.depth.field(env.depthData, field.region, level)
+    if not map then
+        return
+    end
+    local other = env.carry.battle(env.carryData, map, field.age, field.previous, env.rt.util)
+    local forward = level > field.depth
+    local _, _, dir = env.frontier.adjacent(forward and field or other, forward and other or field)
+    local shift = (forward and dir or -dir) * field.shift
+    local old = env.scars.resolve_field(book, field.region, level)
+    local base = old
+    if delta then
+        base = nil
+    end
+    local next_grid, why =
+        env.scars.shift_grid(src, field.region, level, other.frame, shift, env.scarsData, base)
+    assert(next_grid, why)
+    if delta and old then
+        -- Dated opening or missed transport: only newly observed impacts are
+        -- authoritative; do not wipe the rest or add the prior damage twice.
+        if not next(next_grid.cells) then
+            return
+        end
+        assert(
+            old.frame == next_grid.frame and old.world_row_offset == next_grid.world_row_offset,
+            'shared scar strip changed frame'
+        )
+        next_grid = merge_delta_grid(env, old, next_grid)
+        next_grid.battles = old.battles
+        next_grid.front_passed = true
+    end
+    if old or next(next_grid.cells) then
+        -- This isn't a battle at the other address. Keep its own delivery ID.
+        assert(env.scars.apply_closing_record(book, field.region, level, next_grid, nil, env.scarsData))
+    end
+end
+
+local function share_closing(env, book, field, src, delta)
+    -- Old, locally numbered records still work on their own fields.
+    if src.world_row_offset ~= shared_rows(env, field, src.frame) then
+        return
+    end
+    for _, level in ipairs({ field.depth - 1, field.depth + 1 }) do
+        local ok, why = pcall(share_strip, env, book, field, src, level, delta)
+        if not ok then
+            emit_log(env, 'Scars seam skipped ' .. tostring(level) .. ': ' .. tostring(why):sub(1, 96))
+        end
+    end
 end
 
 ---@param env table
@@ -410,7 +478,7 @@ local function apply_returned_packet(env, book, field, prior, ticket, raw)
                     .. tostring(field.depth)
                     .. ' cells='
                     .. tostring(count_cells(existing))
-                    .. ' (delta empty after transport miss)'
+                    .. ' (empty delta)'
             )
             return
         end
@@ -419,6 +487,11 @@ local function apply_returned_packet(env, book, field, prior, ticket, raw)
     local did = prior .. ':' .. tostring(field.region) .. ':' .. tostring(field.depth)
     local ok, status = env.scars.apply_closing_record(book, field.region, field.depth, to_store, did, data)
     if ok then
+        local delta = mode_or_err == 'delta'
+        if not delta or (next(grid.cells) and grid.frame == to_store.frame) then
+            grid.world_row_offset = to_store.world_row_offset
+            share_closing(env, book, field, grid, delta)
+        end
         emit_log(
             env,
             'Scars store '
@@ -453,6 +526,9 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     end
     local data = env.scarsData
     local book = open_saved_book(env, saved)
+    if env.scar_date then
+        env.scars.advance_book(book, env.scar_date, data)
+    end
     local end_key = runtime.end_key(data)
     local raw = kv_get(link, end_key)
     kv_del(link, end_key)
@@ -542,24 +618,13 @@ local function pack_buckets(ticket, items, max_buckets)
     return buckets
 end
 
----Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
----guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
----Probes free KV headroom once for projected net-new writes (existing bucket replacement
----consumes zero free slots) and cleans up partial failures without intruding on headroom.
----@param env table
----@param link table
----@param ticket string
----@param saved_scars table?
----@return integer
-function runtime.standing_publish(env, link, ticket, saved_scars)
-    if type(env) ~= 'table' or not env.scars or not env.scarsData or not valid_ticket(ticket) then
-        return 0
-    end
+local function publish_book(env, link, ticket, book)
     local data = env.scarsData
-    kv_del(link, runtime.end_key(data))
-    local book = env.scars.open_book(saved_scars, data)
     local items = collect_publish_packets(env, book)
-    local bodies = pack_buckets(ticket, items, MAX_KV_BUCKETS)
+    -- The campaign may age this ground between deployment and settlement.
+    -- Dated openings are for display, never replacements for the aged book.
+    local header = book.date and ticket .. ':clock' or ticket
+    local bodies = pack_buckets(header, items, MAX_KV_BUCKETS)
     if #bodies == 0 then
         delete_bucket_range(link, 1, MAX_KV_BUCKETS, data)
         return 0
@@ -569,7 +634,7 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
     local written = 0
     for i = 1, target_count do
         local key = runtime.bucket_key(i, data)
-        local wire = ticket .. '\n' .. bodies[i]
+        local wire = header .. '\n' .. bodies[i]
         if kv_put(link, key, wire) then
             written = i
         else
@@ -590,6 +655,78 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
         )
     end
     return written
+end
+
+---Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
+---guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
+---Probes free KV headroom once for projected net-new writes (existing bucket replacement
+---consumes zero free slots) and cleans up partial failures without intruding on headroom.
+---@param env table
+---@param link table
+---@param ticket string
+---@param saved_scars table?
+---@return integer
+function runtime.standing_publish(env, link, ticket, saved_scars)
+    if type(env) ~= 'table' or not env.scars or not env.scarsData or not valid_ticket(ticket) then
+        return 0
+    end
+    local data = env.scarsData
+    kv_del(link, runtime.end_key(data))
+    local book = env.scars.open_book(saved_scars, data)
+    return publish_book(env, link, ticket, book)
+end
+
+local function mailbox_matches(link, name, expected)
+    local ok, value, why = pcall(link.KV_Get, name)
+    return ok and why == nil and value == expected
+end
+
+local function quiet_mailbox(data, link, state)
+    if
+        type(state) ~= 'table'
+        or type(state.scars) ~= 'table'
+        or state.scars.version ~= data.version
+        or type(state.scars.fields) ~= 'table'
+        or not valid_ticket(state.ticket)
+        or type(link) ~= 'table'
+        or not mailbox_matches(link, 'df.in', state.ticket)
+    then
+        return false
+    end
+    local keys = { 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', runtime.end_key(data) }
+    for _, name in ipairs(keys) do
+        if not mailbox_matches(link, name, nil) then
+            return false
+        end
+    end
+    return true
+end
+
+---Optional strategic handler. Require explicit negative return checks, including
+---the interval before a deferred AI return. Never clear any closing key here.
+---@param env table
+---@param link table
+---@param state table
+---@param pending boolean?
+---@param returning boolean?
+---@return boolean
+---@return integer?
+function runtime.standing_quiet(env, link, state, pending, returning)
+    if type(env) ~= 'table' or not env.scars or not env.scarsData or not env.scar_date then
+        return false
+    end
+    local data = env.scarsData
+    if pending ~= false or returning ~= false or not quiet_mailbox(data, link, state) then
+        return false
+    end
+    local book = open_saved_book(env, state)
+    if not env.scars.advance_book(book, env.scar_date, data) then
+        return false
+    end
+    -- Commit before best-effort transport, as on settlement. The next resume
+    -- will use this record even if there was no room to send it to tactical.
+    state.scars = env.scars.save_book(book, data)
+    return true, publish_book(env, link, state.ticket, book)
 end
 
 ---Apply a verified same-frame adjacent-depth shift on the persisted external ScarBook.
@@ -804,7 +941,7 @@ end
 ---@param raw string
 ---@param expected_ticket string
 ---@param tag string
----@return table?, string?
+---@return table?, string?, boolean?
 local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if #raw > MAX_KV_BYTES then
         return nil, 'bad_wire'
@@ -813,12 +950,15 @@ local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if not nl then
         return nil, 'bad_wire'
     end
-    if raw:sub(1, nl - 1) ~= expected_ticket then
+    local header = raw:sub(1, nl - 1)
+    local dated = header == expected_ticket .. ':clock'
+    if not dated and header ~= expected_ticket then
         return nil, 'ticket_mismatch'
     end
     for line in raw:sub(nl + 1):gmatch('[^\n]+') do
         if line:sub(1, #tag) == tag then
-            return env.scars.decode_grid(line, env.scarsData)
+            local grid, err = env.scars.decode_grid(line, env.scarsData)
+            return grid, err, dated
         end
     end
     return nil, nil
@@ -827,7 +967,7 @@ end
 ---@param env table
 ---@param host table
 ---@param frame string
----@return table?, string?
+---@return table?, string?, boolean?
 local function lookup_published_grid(env, host, frame)
     if not valid_ticket(host.ticket) then
         return nil, nil
@@ -840,10 +980,10 @@ local function lookup_published_grid(env, host, frame)
         if type(raw) ~= 'string' then
             break
         end
-        local decoded, err = find_packet_in_bucket(env, raw, host.ticket, tag)
+        local decoded, err, dated = find_packet_in_bucket(env, raw, host.ticket, tag)
         if decoded then
             if decoded.region == field.region and decoded.depth == field.depth and decoded.frame == frame then
-                return decoded, nil
+                return decoded, nil, dated
             end
             return nil, 'field_mismatch'
         end
@@ -859,10 +999,11 @@ end
 ---@param frame string
 ---@return table?
 ---@return string?
+---@return boolean?
 local function load_tactical_grid(env, host, frame)
     local field = host.field
     local data = env.scarsData
-    local decoded, err = lookup_published_grid(env, host, frame)
+    local decoded, err, dated = lookup_published_grid(env, host, frame)
     if decoded then
         emit_log(
             env,
@@ -875,7 +1016,7 @@ local function load_tactical_grid(env, host, frame)
                 .. ' battles='
                 .. tostring(decoded.battles)
         )
-        return decoded, 'matched'
+        return decoded, 'matched', dated
     end
     if err then
         emit_log(env, 'Scars fallback ' .. tostring(field.region) .. ':' .. tostring(field.depth) .. ' ' .. err)
@@ -883,6 +1024,7 @@ local function load_tactical_grid(env, host, frame)
         emit_log(env, 'Scars fresh ' .. tostring(field.region) .. ':' .. tostring(field.depth))
     end
     local fresh, new_err = env.scars.new_grid(field.region, field.depth, frame, data, {
+        world_row_offset = shared_rows(env, field, frame),
         era = field.era or 1916,
         last_month = field.month or 0,
     })
@@ -969,11 +1111,11 @@ function runtime.open(env, host)
     end
     local data = env.scarsData
     local field = host.field
-    local grid, load_mode = load_tactical_grid(env, host, frame)
+    local grid, load_mode, dated = load_tactical_grid(env, host, frame)
     if not grid then
         return nil, load_mode
     end
-    local close_mode = load_mode == 'matched' and 'replace' or 'delta'
+    local close_mode = load_mode == 'matched' and not dated and 'replace' or 'delta'
     local profile = host.profile == 'weak' and 'weak' or 'normal'
     local budget = data.budgets[profile]
     local plan = env.scars.plan_placements(grid, data, build_plan_opts(host, field, profile))
@@ -1036,6 +1178,12 @@ function runtime.open(env, host)
             return state.closing_written
         end
         state.closed = true
+        if dated then
+            -- Keep the lattice but send only this battle, including hits on
+            -- saturated cells that would be invisible in a snapshot diff.
+            state.grid = env.scars.new_grid(grid.region, grid.depth, grid.frame, data, grid)
+            state.grid.battles = 0
+        end
         if #state.impacts > 0 then
             state.grid = env.scars.record_battle(
                 state.grid,

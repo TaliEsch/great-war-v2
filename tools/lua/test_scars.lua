@@ -395,6 +395,45 @@ local function mark_in(list, col, row)
     return nil
 end
 
+local function check_water_sheet(level, digest)
+    local f = assert(io.open('maps/noyon/noyon-d' .. (level - 1) .. '.json', 'rb'))
+    local sheet = f:read('*a')
+    f:close()
+    local water = assert(sheet:gsub('%s', ''):match('"streams":%[.-"water_sources":%[%]'))
+    check(scars.checksum(water) == digest, 'resurvey wet cells when the waterways change')
+end
+
+local function bank_marks(region, depth, frame, x, y, dry)
+    local grid = assert(scars.new_grid(region, depth, frame, data, { world_row_offset = (depth - 1) * 14 }))
+    local fought = scars.record_battle(grid, { { x = x, y = y, weight = 12, in_wood = true } }, {}, data)
+    local wire = assert(scars.encode_grid(fought, data))
+    local saved = assert(scars.decode_grid(wire, data))
+    local c, r = scars.world_to_cell(saved, x, y, data)
+    check(saved.cells[c .. ',' .. r].shell >= 2, 'even a hit over a crossing is remembered')
+    for _, profile in ipairs({ 'normal', 'weak' }) do
+        local plan = scars.plan_placements(saved, data, { profile = profile })
+        for _, marks in ipairs({ plan.patches, plan.craters, plan.woods }) do
+            check(#marks == (dry and 1 or 0), 'draw isolated hits on dry ground only')
+        end
+    end
+    check(scars.encode_grid(saved, data) == wire, 'the river is not a repair')
+end
+
+local function test_banks()
+    check_water_sheet(1, '288b2f2c')
+    check_water_sheet(2, 'e320c6aa')
+    bank_marks(38, 1, 'wide', -9320, -9900, false) -- canal pontoon
+    bank_marks(38, 1, 'wide', -7840, -9900, false) -- Oise pontoon
+    bank_marks(38, 1, 'wide', -8600, -9900, false) -- R04 turn in the same cell
+    bank_marks(38, 1, 'wide', -6560, 4820, false) -- northern crossing
+    bank_marks(38, 1, 'wide', 10440, -5620, false) -- shallow Ru du Moulin
+    bank_marks(38, 1, 'wide', -6260, -4410, true) -- open meadow at A
+    bank_marks(38, 2, 'wide', -6960, 700, false) -- Dordonne, local rows
+    bank_marks(38, 2, 'wide', -7840, -9900, true) -- no second Oise
+    bank_marks(38, 1, 'standard', -7840, -9900, true)
+    bank_marks(40, 1, 'wide', -7840, -9900, true)
+end
+
 local function test_exposed_shoulder()
     local sides = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
     local g = assert(scars.new_grid(40, 2, 'standard', data))
@@ -806,6 +845,7 @@ test_recomputed_checksum_negatives()
 test_external_archive_many_fronts_and_late_return()
 test_picture1_ground_and_woods_default()
 test_interior_light_wear_not_edge()
+test_banks()
 test_exposed_shoulder()
 test_fringe_follows_front()
 test_repeated_returns_zeroing_and_duplicate_delivery()
