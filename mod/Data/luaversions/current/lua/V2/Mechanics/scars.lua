@@ -1323,11 +1323,17 @@ function scars.plan_placements(grid, data, opts)
     local season = cfg.season or 'Summer'
     local seed = tonumber(cfg.campaign_seed) or 1916
     local plan = { patches = {}, craters = {}, woods = {} }
+    -- Use local rows, not campaign offsets. A coarse impact cell cannot tell us
+    -- which bank was hit. Omit its marks without moving them or consuming budget.
+    local wet = grid.frame == 'wide' and data.wet_cells[scars.address(grid.region, grid.depth)]
     local items = sorted_cells(grid)
     for i = 1, #items do
         local item = items[i]
-        local rng = make_rng(seed, grid.region, item.c, grid.world_row_offset + item.r)
-        plan_ground_and_woods(plan, grid, item, rng, budget, season, data, cfg.forbidden)
+        local row = wet and wet[item.r]
+        if not row or row:sub(item.c + 1, item.c + 1) ~= 'X' then
+            local rng = make_rng(seed, grid.region, item.c, grid.world_row_offset + item.r)
+            plan_ground_and_woods(plan, grid, item, rng, budget, season, data, cfg.forbidden)
+        end
     end
     return plan
 end
