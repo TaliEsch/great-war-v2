@@ -265,7 +265,6 @@ float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z,
         blocker = max(blocker, max(single_hit, paired_hit));
         previous_hit = candidate;
         previous_depth = caster_depth;
-        previous_hit = hit;
     }
     return 1.0f - daylight * facing * contact_response(blocker, strong);
 }

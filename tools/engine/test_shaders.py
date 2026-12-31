@@ -295,7 +295,6 @@ class DxbcTests(unittest.TestCase):
             "float2 windows = float2(thickness, thickness * 2.0f);",
             "float single_hit = i < 10 ? hit.x : 0.0f;",
             "float candidate = strong ? hit.y : hit.x;",
-            "previous_hit = candidate;",
             "max(single_hit, paired_hit)",
             "abs(caster_depth - previous_depth) <= 3.0f * footprint",
             "continuous ? min(candidate, previous_hit) * extension : 0.0f",
@@ -308,6 +307,8 @@ class DxbcTests(unittest.TestCase):
         self.assertEqual(constants["kReachLimit"], 360.0)
         self.assertEqual(constants["kReachPixels"], 40.0)
         trace = hlsl.split("float contact_visibility(")[1].split("float4 shade_ao(")[0]
+        # Don't let a later write silently narrow B's paired depth window to A's.
+        self.assertEqual(re.findall(r"\bprevious_hit\s*=\s*([^;]+);", trace), ["0.0f", "candidate"])
         taps = re.findall(r"i < (\d+);", trace)
         spacing = re.findall(r"reach \* ([0-9.]+)f", trace)
         thickness = re.findall(r"thickness = max\(footprint \* 3.0f, reach \* ([0-9.]+)f", hlsl)
