@@ -523,7 +523,7 @@ class Render:
         return target
 
     def controls(self, base):
-        """Write movement and control layers from the same terrain."""
+        """Write the control layers and return the exact shared movement grid."""
         g = self.engine
         pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
         pit = (pit | self.channel) & ~self.gap
@@ -542,8 +542,6 @@ class Render:
                 **self.old.options,
             )
         ford.verify(grid, self.channel, self.gap)
-        if self.places:
-            self.movement = cpd.Passability(grid).movement.T
         base("_SHARED.cpd").write_bytes(grid)
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
@@ -552,6 +550,7 @@ class Render:
         ):
             template = min(templates.glob("*" + suffix))
             base(suffix).write_bytes(method(template, self.spec, self.z, *extra, base(suffix)))
+        return grid
 
     def export(self, folder):
         """Write a private candidate, its small map and source record."""
@@ -562,7 +561,9 @@ class Render:
             return folder / (spec.leaf + suffix)
 
         self.raise_ground()
-        self.controls(base)
+        grid = self.controls(base)
+        if self.places:
+            self.movement = cpd.Passability(grid).movement.T
         data = self.surface()
         base(".ted").write_bytes(data)
         self.stats["minimap"] = self.engine.render_minimap_tga(
