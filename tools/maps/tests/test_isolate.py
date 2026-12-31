@@ -765,4 +765,4 @@ class Coordinator(unittest.TestCase):
             self.assertFalse((self.lead / "bad").exists())
 
 
-load_tests = registered(Recipes, Launch, Coordinator)
+load_tests = registered(PrivateSpace, Recipes, Launch, Coordinator)
