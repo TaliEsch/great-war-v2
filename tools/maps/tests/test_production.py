@@ -344,20 +344,26 @@ class ProductionTest(unittest.TestCase):
             self.assertEqual(lanes[175, 9], not south)
             self.assertFalse(lanes[175, 10])
 
-    def test_two_rounds_after_inherited_effects(self):
-        render = SimpleNamespace(z=None, stats={})
-        nodes = [_item(55, 55), _item(60, 60)]
+    @staticmethod
+    def _settle(render, nodes, count, anchors, result):
         donor = Mock()
         donor.stock.return_value = ("donors", {})
-        donor.place.return_value = [*nodes[1:], _item(61, 61)], []
+        donor.place.return_value = result
         with (
             patch.object(frontage, "hamlet", donor),
             patch.object(frontage, "masks", return_value=("block", "roads")),
             patch.object(frontage.street, "Survey") as survey,
         ):
-            objects = frontage.settle(render, nodes, 1, ([4, 5], ("stock",)))
-        self.assertEqual(list(map(scenery.uid, objects)), [55, 60, 61])
+            objects = frontage.settle(render, nodes, count, (anchors, ("stock",)))
         survey.assert_called_once_with(render, "stock", donor.stock.return_value[0])
+        return objects, donor, survey
+
+    def test_two_rounds_after_inherited_effects(self):
+        render = SimpleNamespace(z=None, stats={})
+        nodes = [_item(55, 55), _item(60, 60)]
+        result = [*nodes[1:], _item(61, 61)], []
+        objects, donor, survey = self._settle(render, nodes, 1, [4, 5], result)
+        self.assertEqual(list(map(scenery.uid, objects)), [55, 60, 61])
         donor.place.assert_called_once_with(
             donor.stock.return_value, nodes[1:], [4, 5, 4, 5], None, ("block", "roads", survey.return_value)
         )
@@ -367,16 +373,7 @@ class ProductionTest(unittest.TestCase):
         nodes = [_item(55, 55)]
         fresh = [_item(1, 1)]
         reports = [dict(placed=[dict(uid=1)])]
-        donor = Mock()
-        donor.stock.return_value = ("donors", {})
-        donor.place.return_value = fresh, reports
-        with (
-            patch.object(frontage, "hamlet", donor),
-            patch.object(frontage, "masks", return_value=("block", "roads")),
-            patch.object(frontage.street, "Survey") as survey,
-        ):
-            objects = frontage.settle(render, nodes, 0, ([1], ("stock",)))
-        survey.assert_called_once_with(render, "stock", donor.stock.return_value[0])
+        objects, donor, _ = self._settle(render, nodes, 0, [1], (fresh, reports))
         self.assertEqual(list(map(scenery.uid, objects)), [55, 56])
         self.assertEqual(render.stats["settlements"][0]["placed"][0]["uid"], 56)
         self.assertEqual(donor.place.call_args.args[1], [])
