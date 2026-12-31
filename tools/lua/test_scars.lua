@@ -403,7 +403,7 @@ local function check_water_sheet(level, digest)
     check(scars.checksum(water) == digest, 'resurvey wet cells when the waterways change')
 end
 
-local function bank_marks(region, depth, frame, x, y, dry)
+local function bank_marks(region, depth, frame, x, y, dry, survey)
     local grid = assert(scars.new_grid(region, depth, frame, data, { world_row_offset = (depth - 1) * 14 }))
     local fought = scars.record_battle(grid, { { x = x, y = y, weight = 12, in_wood = true } }, {}, data)
     local wire = assert(scars.encode_grid(fought, data))
@@ -411,7 +411,7 @@ local function bank_marks(region, depth, frame, x, y, dry)
     local c, r = scars.world_to_cell(saved, x, y, data)
     check(saved.cells[c .. ',' .. r].shell >= 2, 'even a hit over a crossing is remembered')
     for _, profile in ipairs({ 'normal', 'weak' }) do
-        local plan = scars.plan_placements(saved, data, { profile = profile })
+        local plan = scars.plan_placements(saved, survey or data, { profile = profile })
         for _, marks in ipairs({ plan.patches, plan.craters, plan.woods }) do
             check(#marks == (dry and 1 or 0), 'draw isolated hits on dry ground only')
         end
@@ -432,6 +432,11 @@ local function test_banks()
     bank_marks(38, 2, 'wide', -7840, -9900, true) -- no second Oise
     bank_marks(38, 1, 'standard', -7840, -9900, true)
     bank_marks(40, 1, 'wide', -7840, -9900, true)
+    local survey = util.copy(data)
+    survey.wet_cells = nil
+    bank_marks(38, 1, 'wide', -7840, -9900, true, survey)
+    survey.wet_cells = { ['38:1'] = { frame = 'standard', rows = { [3] = 'XXXXXXXXXXXXXXXX' } } }
+    bank_marks(38, 1, 'standard', -7840, -9900, false, survey)
 end
 
 local function test_exposed_shoulder()

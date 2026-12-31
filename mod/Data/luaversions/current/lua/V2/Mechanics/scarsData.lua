@@ -26,7 +26,7 @@
 ---@field max_dead integer
 ---@field max_quiet integer
 ---@field frames table<string, ScarFrameSpec>
----@field wet_cells table<string, table<integer, string>>
+---@field wet_cells? table<string, { frame: string, rows: table<integer, string> }>
 ---@field budgets table<string, ScarBudgetProfile>
 ---@field materials table<string, string>
 
@@ -56,33 +56,39 @@ return {
     -- maps/noyon/noyon-d{0,1}.json streams; the Oise is south of the common strip.
     wet_cells = {
         ['38:1'] = {
-            [0] = '...XXX...XXXXXXX..',
-            [1] = '..XXX....XXXXXXXX.',
-            [2] = '..XX......XX...XX.',
-            [3] = '..XXX.....XXX..XX.',
-            [4] = '..XXXX.....XXX..X.',
-            [5] = '.XX.XXX.....XXXXX.',
-            [6] = '.XX..XXX......XXXX',
-            [7] = 'XX....XX.......XXX',
-            [8] = 'X.....XX........XX',
-            [9] = 'X.....XX........XX',
-            [10] = '.....XXX..........',
-            [11] = '....XXX...........',
-            [12] = 'XXXXXX............',
-            [13] = 'XXXXX.............',
+            frame = 'wide',
+            rows = {
+                [0] = '...XXX...XXXXXXX..',
+                [1] = '..XXX....XXXXXXXX.',
+                [2] = '..XX......XX...XX.',
+                [3] = '..XXX.....XXX..XX.',
+                [4] = '..XXXX.....XXX..X.',
+                [5] = '.XX.XXX.....XXXXX.',
+                [6] = '.XX..XXX......XXXX',
+                [7] = 'XX....XX.......XXX',
+                [8] = 'X.....XX........XX',
+                [9] = 'X.....XX........XX',
+                [10] = '.....XXX..........',
+                [11] = '....XXX...........',
+                [12] = 'XXXXXX............',
+                [13] = 'XXXXX.............',
+            },
         },
         ['38:2'] = {
-            [6] = 'X.................',
-            [7] = 'XXX...............',
-            [8] = '.XXX..............',
-            [9] = '..XXX.............',
-            [10] = '...XXX............',
-            [11] = '....XXX...........',
-            [12] = '......XXXX........',
-            [13] = '........XXX.......',
-            [14] = '.........XXXXXX...',
-            [15] = '...........XXXXXXX',
-            [16] = '.................X',
+            frame = 'wide',
+            rows = {
+                [6] = 'X.................',
+                [7] = 'XXX...............',
+                [8] = '.XXX..............',
+                [9] = '..XXX.............',
+                [10] = '...XXX............',
+                [11] = '....XXX...........',
+                [12] = '......XXXX........',
+                [13] = '........XXX.......',
+                [14] = '.........XXXXXX...',
+                [15] = '...........XXXXXXX',
+                [16] = '.................X',
+            },
         },
     },
     -- Realistic-only ground budgets (normal vs weak PC decal limits).
