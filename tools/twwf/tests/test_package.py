@@ -344,19 +344,24 @@ class CombinedTrialTest(DailyPair):
             meta = ET.fromstring(bundle.read("V2_TEST/" + META))
             self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST " + name)
 
-    def _check_heavy_seal(self, seal, name):
+    def _check_heavy_seal(self, name, guide):
+        self.assertEqual(finish.parse_args(["--TEST", name]).winner, name)
+
+        def seal():
+            return finish.build(winner=name, scale=None)
+
         with self._seal_patches(player_front) as (rev, version, _, _, seat, xml):
             with self._verified_instances(seal, version, seat):
                 path, digest = seal()
-            version.assert_called_once_with(heavy_return_test.GUIDE)
+            version.assert_called_once_with(guide)
             self.assertEqual(path.name, f"V2-TEST-{name}-{rev[:12]}.zip")
-            self._check_test_archive(path, digest, xml, heavy_return_test.GUIDE, name)
+            self._check_test_archive(path, digest, xml, guide, name)
 
     def test_heavy_return_replays_extracted_kit_and_original_player(self):
-        self._check_heavy_seal(lambda: finish.build(winner="heavy-return", scale=None), "heavy-return")
+        self._check_heavy_seal("heavy-return", heavy_return_test.GUIDE)
 
     def test_pimprez_return_replays_extracted_kit_and_original_player(self):
-        self._check_heavy_seal(lambda: heavy_return_test.build_pimprez(None), heavy_return_test.PIMPREZ.name)
+        self._check_heavy_seal(heavy_return_test.PIMPREZ.name, heavy_return_test.PIMPREZ_GUIDE)
 
     def test_held_ground_archive_seals_verdun_d1_only(self):
         with self._front_patches() as (rev, _, _):

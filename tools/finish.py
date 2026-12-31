@@ -35,6 +35,7 @@ _MODULE_BUILDERS = {
     "hg-grid": bellicourt_grid_test.build,
     "impacts": impact_test.build,
     "indian-crews": indian_crews_test.build,
+    "pimprez-return": heavy_return_test.build_pimprez,
     "rain-showers": rain_showers_test.build,
     "sappers": legion_sappers_test.build,
     "scars-look": scars_look_test.build,

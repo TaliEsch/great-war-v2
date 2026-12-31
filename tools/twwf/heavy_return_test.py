@@ -9,6 +9,7 @@ from tools.twwf import game_data, march, pilot, player_front
 from tools.twwf import package as pkg
 
 GUIDE = "docs/tests/heavy-return.md"
+PIMPREZ_GUIDE = "docs/tests/pimprez-return.md"
 HELPER = "V2_TESTHeavyReturn.lua"
 SOURCES = {
     march.SCRIPTS + HELPER: "tools/lua/" + HELPER,
@@ -158,4 +159,4 @@ def build(art=None):
 
 def build_pimprez(art=None):
     """Seal the Pimprez TEST-only kit without installing it or starting a game."""
-    return player_front.seal_test(GUIDE, PIMPREZ.name, pimprez_payload, _exercise_pimprez, art)
+    return player_front.seal_test(PIMPREZ_GUIDE, PIMPREZ.name, pimprez_payload, _exercise_pimprez, art)
