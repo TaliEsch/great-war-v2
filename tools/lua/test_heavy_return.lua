@@ -2,14 +2,19 @@
 -- Usage: lua5.1 tools/lua/test_heavy_return.lua [EXTRACTED_LUA_ROOT/ [hardecourt|pimprez|all]]
 -- Exercises real V2_FirstField, V2_MarchRules, Survey, V2_Scars, V2_Front_Standing, and V2_TESTHeavyReturn
 -- with host/engine doubles only (zero live game access, zero activation, synthetic coordinates only).
-local cli_arg = type(arg) == 'table' and arg or {}
-local extracted_root = (type(cli_arg[1]) == 'string' and #cli_arg[1] > 0) and cli_arg[1] or nil
-local lua_root = extracted_root or 'mod/Data/luaversions/current/lua/'
-if lua_root:sub(-1) ~= '/' then
-    lua_root = lua_root .. '/'
+local function resolve_cli()
+    local cli_arg = type(arg) == 'table' and arg or {}
+    local ext = (type(cli_arg[1]) == 'string' and #cli_arg[1] > 0) and cli_arg[1] or nil
+    local root = ext or 'mod/Data/luaversions/current/lua/'
+    if root:sub(-1) ~= '/' then
+        root = root .. '/'
+    end
+    local mode = (type(cli_arg[2]) == 'string' and #cli_arg[2] > 0) and cli_arg[2]
+        or (ext and 'hardecourt' or 'all')
+    return ext, root, mode
 end
-local test_mode = (type(cli_arg[2]) == 'string' and #cli_arg[2] > 0) and cli_arg[2]
-    or (extracted_root and 'hardecourt' or 'all')
+
+local extracted_root, lua_root, test_mode = resolve_cli()
 
 local HEAVY_TYPE = 'ARTILLERY_AREA_BARRAGE_SHELL_EXPLOSION_SPELL_OBJECT'
 local PRE_TYPE = 'PREBATTLE_ARTILLERY_BOMBARDMENT_EXPLOSION_SPELL_OBJECT'
@@ -351,8 +356,18 @@ local function resolve_cfg(opts)
     if cfg.instance == nil then
         cfg.instance = pimprez and 'V2_NOYON_D0_PIMPREZ_1916' or 'V2_PERONNE_D1_HARDECOURT_1916'
     end
-    cfg.attach_key = pimprez and 'attach_pimprez' or 'attach'
     return cfg
+end
+
+---@param heavy table
+---@param profile string?
+---@param spec table
+---@return table
+local function attach_heavy_profile(heavy, profile, spec)
+    if profile == 'pimprez' then
+        return heavy.attach_pimprez(spec)
+    end
+    return heavy.attach(spec)
 end
 
 local function make_hg_stub(kv, state, cfg)
@@ -453,7 +468,7 @@ local function build_tactical_harness(opts)
             if cfg.visual_hooks ~= nil then
                 spec.visual_hooks = cfg.visual_hooks
             end
-            local ctrl = heavy[cfg.attach_key](spec)
+            local ctrl = attach_heavy_profile(heavy, cfg.profile, spec)
             sc_ctrl = ctrl
             return ctrl
         end
@@ -603,6 +618,10 @@ local function test_install_contract(expected_mode)
     end
 end
 
+local function heavy_spell(pt)
+    return { id = pt.id, kind = HEAVY_TYPE, x = pt.x, y = pt.y }
+end
+
 local function run_sample_ticks(s, hits)
     local pts = hits
         or {
@@ -612,8 +631,9 @@ local function run_sample_ticks(s, hits)
         }
     -- Tick 1: 2 Heavy Precision shells + 3 real non-Heavy ground allowlist types (filtered)
     -- + prebattle/reticle/recon ignores + airburst + positionless ENVIRONMENTSPELLOBJECT.
+    local env_spell = { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true }
     s.spells = {
-        { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
+        env_spell,
         { id = 9002, kind = RETICLE_TYPE, no_pos = true },
         { id = 9003, kind = RECON_TYPE, no_pos = true },
         { id = 9004, kind = PRE_TYPE, no_pos = true },
@@ -621,25 +641,17 @@ local function run_sample_ticks(s, hits)
         { id = 9006, kind = ROLLING_TYPE, no_pos = true },
         { id = 9007, kind = MORTAR_TYPE, no_pos = true },
         { id = 9008, kind = AIR_TYPE, x = 200, y = 200 },
-        { id = pts[1].id, kind = HEAVY_TYPE, x = pts[1].x, y = pts[1].y },
-        { id = pts[2].id, kind = HEAVY_TYPE, x = pts[2].x, y = pts[2].y },
+        heavy_spell(pts[1]),
+        heavy_spell(pts[2]),
     }
     s.fire_tick()
 
     -- Tick 2: 1-tick dip where shell 2 disappears transiently while shell 1 stays live.
-    s.spells = {
-        { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
-        { id = pts[1].id, kind = HEAVY_TYPE, x = pts[1].x, y = pts[1].y },
-    }
+    s.spells = { env_spell, heavy_spell(pts[1]) }
     s.fire_tick()
 
     -- Tick 3: shell 2 reappears at same position alongside new shell 3.
-    s.spells = {
-        { id = 9001, kind = 'ENVIRONMENTSPELLOBJECT', no_pos = true },
-        { id = pts[1].id, kind = HEAVY_TYPE, x = pts[1].x, y = pts[1].y },
-        { id = pts[2].id, kind = HEAVY_TYPE, x = pts[2].x, y = pts[2].y },
-        { id = pts[3].id, kind = HEAVY_TYPE, x = pts[3].x, y = pts[3].y },
-    }
+    s.spells = { env_spell, heavy_spell(pts[1]), heavy_spell(pts[2]), heavy_spell(pts[3]) }
     s.fire_tick()
 end
 
@@ -1056,7 +1068,7 @@ local function run_raw_link_probe(profile, seed_b1, ticket, visual_hooks)
     end
     local spec = make_direct_attach_spec(s, r_env, field, not_load)
     spec.visual_hooks = visual_hooks
-    local ctrl = s.heavy[cfg.attach_key](spec)
+    local ctrl = attach_heavy_profile(s.heavy, profile, spec)
     ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
     ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
     ctrl.on_close()
@@ -1785,21 +1797,22 @@ local function test_pimprez_silent_noop_matrix()
     })
 end
 
-check(
-    test_mode == 'all' or test_mode == 'hardecourt' or test_mode == 'pimprez',
-    'unknown mode: ' .. tostring(test_mode)
-)
-test_install_contract(test_mode)
-if test_mode == 'all' or test_mode == 'hardecourt' then
-    test_40_2_peek_consume_prebattle_roundtrip()
-    test_40_2_prebattle_before_peek_order()
-    test_silent_noop_matrix()
-    test_timer_failures_and_scan_faults()
-    local _, hc_link = run_raw_link_probe('hardecourt', nil, 'DF_2_59', nil)
-    check(hc_link ~= nil and hc_link.Scars_Begin == nil, 'Hardecourt mode masks raw link Scars_*')
+local function run_suite(mode)
+    check(mode == 'all' or mode == 'hardecourt' or mode == 'pimprez', 'unknown mode: ' .. tostring(mode))
+    test_install_contract(mode)
+    if mode == 'all' or mode == 'hardecourt' then
+        test_40_2_peek_consume_prebattle_roundtrip()
+        test_40_2_prebattle_before_peek_order()
+        test_silent_noop_matrix()
+        test_timer_failures_and_scan_faults()
+        local _, hc_link = run_raw_link_probe('hardecourt', nil, 'DF_2_59', nil)
+        check(hc_link ~= nil and hc_link.Scars_Begin == nil, 'Hardecourt mode masks raw link Scars_*')
+    end
+    if mode == 'all' or mode == 'pimprez' then
+        test_pimprez_38_1_record_return_and_cross_approach_match()
+        test_pimprez_silent_noop_matrix()
+    end
+    print('test_heavy_return (' .. mode .. '): PASS')
 end
-if test_mode == 'all' or test_mode == 'pimprez' then
-    test_pimprez_38_1_record_return_and_cross_approach_match()
-    test_pimprez_silent_noop_matrix()
-end
-print('test_heavy_return (' .. test_mode .. '): PASS')
+
+run_suite(test_mode)
