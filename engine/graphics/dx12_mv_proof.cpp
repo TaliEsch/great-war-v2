@@ -308,7 +308,7 @@ void sample_pixel_scalars(const unsigned char* band_base, const ReadbackSampleMe
 }
 
 void accumulate_band_scalars(const unsigned char* band_base, const ReadbackSampleMeta& meta, GlobalAccum& ga,
-                             BandAccum& ba) {
+                             const BandAccum& ba) {
     for (std::uint32_t ly = 0U; ly < kMvProofRoiH; ++ly) {
         for (std::uint32_t lx = 0U; lx < kMvProofRoiW; ++lx) {
             sample_pixel_scalars(band_base, meta, {.lx = lx, .ly = ly}, ga, ba);
