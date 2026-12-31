@@ -248,6 +248,67 @@ struct DescriptorHeapDesc {
     std::uint32_t node_mask = 0;
 };
 
+inline constexpr std::uint32_t kDescriptorRangeTypeSrv = 0U;
+inline constexpr std::uint32_t kDescriptorRangeTypeUav = 1U;
+inline constexpr std::uint32_t kDescriptorRangeOffsetAppend = 0xFFFFFFFFU;
+inline constexpr std::uint32_t kRootParamTypeDescTable = 0U;
+inline constexpr std::uint32_t kRootParamTypeCbv = 2U;
+inline constexpr std::uint32_t kShaderVisibilityAll = 0U;
+inline constexpr std::uint32_t kRootSigVersion10 = 1U;
+
+struct DescriptorRange {
+    std::uint32_t range_type = 0U;
+    std::uint32_t num_descriptors = 0U;
+    std::uint32_t base_shader_register = 0U;
+    std::uint32_t register_space = 0U;
+    std::uint32_t offset_from_table_start = kDescriptorRangeOffsetAppend;
+};
+
+struct RootDescriptorTable {
+    std::uint32_t num_descriptor_ranges = 0U;
+    std::uint32_t pad0 = 0U;
+    const DescriptorRange* ranges = nullptr;
+};
+
+struct RootDescriptor {
+    std::uint32_t shader_register = 0U;
+    std::uint32_t register_space = 0U;
+};
+
+struct RootParameter {
+    std::uint32_t parameter_type = 0U;
+    std::uint32_t pad0 = 0U;
+    alignas(8) std::array<unsigned char, sizeof(RootDescriptorTable)> payload{};
+    std::uint32_t shader_visibility = kShaderVisibilityAll;
+    std::uint32_t pad1 = 0U;
+};
+
+inline RootParameter make_root_cbv_param(const RootDescriptor& desc) {
+    RootParameter out{};
+    out.parameter_type = kRootParamTypeCbv;
+    std::memcpy(out.payload.data(), &desc, sizeof(desc));
+    return out;
+}
+
+inline RootParameter make_root_table_param(const DescriptorRange* ranges, std::uint32_t count) {
+    RootParameter out{};
+    out.parameter_type = kRootParamTypeDescTable;
+    const RootDescriptorTable tbl{.num_descriptor_ranges = count, .ranges = ranges};
+    std::memcpy(out.payload.data(), &tbl, sizeof(tbl));
+    return out;
+}
+
+struct RootSignatureDesc {
+    std::uint32_t num_parameters = 0U;
+    std::uint32_t pad0 = 0U;
+    const RootParameter* parameters = nullptr;
+    std::uint32_t num_static_samplers = 0U;
+    std::uint32_t pad1 = 0U;
+    const void* static_samplers = nullptr;
+    std::uint32_t flags = 0U;
+    std::uint32_t pad2 = 0U;
+};
+
 struct CachedPipelineState {
     const void* blob = nullptr;
     std::size_t blob_size = 0;
@@ -310,6 +371,11 @@ static_assert(sizeof(ResourceBarrier) == 32U);
 static_assert(sizeof(Range) == 16U);
 static_assert(sizeof(QueryHeapDesc) == 12U);
 static_assert(sizeof(DescriptorHeapDesc) == 16U);
+static_assert(sizeof(DescriptorRange) == 20U);
+static_assert(sizeof(RootDescriptorTable) == 16U);
+static_assert(sizeof(RootDescriptor) == 8U);
+static_assert(sizeof(RootParameter) == 32U);
+static_assert(sizeof(RootSignatureDesc) == 40U);
 static_assert(sizeof(ComputePipelineStateDesc) == 56U);
 static_assert(sizeof(FeatureDataOptions5) == 12U);
 static_assert(sizeof(ShaderResourceViewDesc) == 40U);
@@ -460,6 +526,92 @@ inline HRESULT fence_set_event(const ComObject* fence, std::uint64_t value, HAND
     }
     using SetEvtFn = HRESULT(WINAPI*)(const ComObject*, std::uint64_t, HANDLE);
     return vtbl_fn<SetEvtFn>(fence, kSlotFenceSetEventOnCompletion)(fence, value, event_handle);
+}
+
+inline HRESULT device_create_root_signature(const ComObject* device, std::uint32_t node_mask, const void* blob,
+                                            std::size_t blob_bytes, ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr || blob == nullptr || blob_bytes == 0U) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using CreateRsFn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const void*, std::size_t, const Guid*, void**);
+    const HRESULT hr = vtbl_fn<CreateRsFn>(device, kSlotDeviceCreateRootSignature)(device, node_mask, blob, blob_bytes,
+                                                                                   &kIidId3d12RootSignature, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline HRESULT device_create_compute_pso(const ComObject* device, const ComputePipelineStateDesc* desc,
+                                         ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using CreatePsoFn = HRESULT(WINAPI*)(const ComObject*, const ComputePipelineStateDesc*, const Guid*, void**);
+    const HRESULT hr =
+        vtbl_fn<CreatePsoFn>(device, kSlotDeviceCreateComputePso)(device, desc, &kIidId3d12PipelineState, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline void cmd_set_compute_root_signature(const ComObject* cmd, const ComObject* root_sig) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || root_sig == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*);
+    vtbl_fn<Fn>(cmd, kSlotCmdSetComputeRootSignature)(cmd, root_sig);
+}
+
+inline void cmd_set_pipeline_state(const ComObject* cmd, const ComObject* pso) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || pso == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*);
+    vtbl_fn<Fn>(cmd, kSlotCmdSetPipelineState)(cmd, pso);
+}
+
+inline void cmd_set_compute_root_cbv(const ComObject* cmd, std::uint32_t root_index, std::uint64_t gpu_va) {
+    if (cmd == nullptr || cmd->vtbl == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, std::uint64_t);
+    vtbl_fn<Fn>(cmd, kSlotCmdSetComputeRootCbv)(cmd, root_index, gpu_va);
+}
+
+inline void cmd_set_compute_root_desc_table(const ComObject* cmd, std::uint32_t root_index, GpuDescriptorHandle base) {
+    if (cmd == nullptr || cmd->vtbl == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, GpuDescriptorHandle);
+    vtbl_fn<Fn>(cmd, kSlotCmdSetComputeRootDescTable)(cmd, root_index, base);
+}
+
+struct DispatchGrid {
+    std::uint32_t x = 1U;
+    std::uint32_t y = 1U;
+    std::uint32_t z = 1U;
+};
+
+inline void cmd_dispatch(const ComObject* cmd, const DispatchGrid& grid) {
+    if (cmd == nullptr || cmd->vtbl == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, std::uint32_t, std::uint32_t);
+    vtbl_fn<Fn>(cmd, kSlotCmdDispatch)(cmd, grid.x, grid.y, grid.z);
+}
+
+inline void cmd_resource_barrier(const ComObject* cmd, std::uint32_t count, const ResourceBarrier* barriers) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || barriers == nullptr || count == 0U) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, const ResourceBarrier*);
+    vtbl_fn<Fn>(cmd, kSlotCmdResourceBarrier)(cmd, count, barriers);
 }
 
 inline bool is_device_lost(HRESULT hr) {

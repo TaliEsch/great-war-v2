@@ -935,6 +935,7 @@ class SpecCheckTests(unittest.TestCase):
         lines.append("tempchromaluma_ps_md5=" + "31" * 16)
         lines.append("ssao_ps_md5=" + "be" * 16)
         lines.append("shadow_mask_ps_md5=" + "74" * 16)
+        lines.append("dir_light_shadow_ps_md5=" + "80" * 16)
         gfx_text = "\n".join(lines) + "\n"
 
         rep = speccheck.verify_client_graphics_spec(pe, gfx_text, 0)
@@ -955,6 +956,11 @@ class SpecCheckTests(unittest.TestCase):
         self.assertIn(
             "client_gfx.shadow_mask_ps_md5:digest_invalid",
             speccheck.verify_client_graphics_spec(pe, bad_shadow, 0).errors,
+        )
+        bad_dir_light = gfx_text.replace("80" * 16, "zz" * 16)
+        self.assertIn(
+            "client_gfx.dir_light_shadow_ps_md5:digest_invalid",
+            speccheck.verify_client_graphics_spec(pe, bad_dir_light, 0).errors,
         )
         bad_slice = gfx_text.replace("off_cb_sph_fill=0x120", "off_cb_sph_fill=0x130")
         self.assertIn(

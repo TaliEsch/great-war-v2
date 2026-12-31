@@ -68,6 +68,7 @@ struct GraphicsState {
     std::uint32_t frame_ssao_swaps = 0U;
     std::uint32_t frame_shadow_swaps = 0U;
     std::uint32_t frame_pso_restores = 0U;
+    std::uint32_t frame_dir_light_draws = 0U;
     std::uint32_t last_gpu_us = 0U;
     std::uint32_t width = 0U;
     std::uint32_t height = 0U;
@@ -157,19 +158,19 @@ template <std::size_t N> void emit_gfx_buf(GraphicsState& st, const std::array<c
 }
 
 void log_gfx_state(GraphicsState& st, const char* event_name) {
-    std::array<char, 320> body{};
+    std::array<char, 384> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
                            "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
                            "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u "
-                           "pso_restores=%u",
+                           "pso_restores=%u dir_light_draws=%u",
                            event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
                            static_cast<unsigned long long>(st.frame_count),
                            static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
                            static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
                            st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
                            st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us, st.frame_ssao_swaps,
-                           st.frame_shadow_swaps, st.frame_pso_restores));
+                           st.frame_shadow_swaps, st.frame_pso_restores, st.frame_dir_light_draws));
 }
 
 void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
@@ -683,6 +684,7 @@ void __fastcall detour_h03_begin_frame(void* self) {
     st.frame_ssao_swaps = 0U;
     st.frame_shadow_swaps = 0U;
     st.frame_pso_restores = 0U;
+    st.frame_dir_light_draws = 0U;
     st.frame_wb_applied = false;
     st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
@@ -765,6 +767,14 @@ void finish_pso_swap(GraphicsState& st, unsigned char* ctx_bytes, unsigned long 
     }
     if (guard.restored) {
         st.frame_pso_restores += 1U;
+    } else if (guard.matched_passive_dir_light) {
+        st.frame_dir_light_draws += 1U;
+    }
+}
+
+void call_apply_pso_orig(ApplyPsoFn orig, void* ctx) {
+    if (orig != nullptr) {
+        orig(ctx);
     }
 }
 
@@ -773,9 +783,7 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
     if (!is_dx12_live(st) || st.host.is_dry_run || ctx == nullptr ||
         (st.active_look == LookMode::kOff && !st.pso_override.has_active_override())) {
-        if (orig != nullptr) {
-            orig(ctx);
-        }
+        call_apply_pso_orig(orig, ctx);
         return;
     }
     const PsoOffsets pso_offs{
@@ -788,9 +796,7 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
         writable_range(ctx_bytes + pso_offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
         guard = st.pso_override.begin_apply_pso(ctx_bytes, pso_offs, st.active_look);
     }
-    if (orig != nullptr) {
-        orig(ctx);
-    }
+    call_apply_pso_orig(orig, ctx);
     finish_pso_swap(st, ctx_bytes, pso_offs.off_ps, guard);
 }
 
@@ -909,6 +915,7 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     st.pso_override.configure(OverrideSlot::kSsao, spec.ssao_ps_md5, kEmbeddedXegtaoPs, kEmbeddedXegtaoPs);
     st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
                               kEmbeddedShadowMaskPs);
+    st.pso_override.configure_passive_dir_light(spec.dir_light_shadow_ps_md5);
     if (!install_all_hooks(st, err)) {
         set_hook_err(hook_err, err);
         return 0UL;

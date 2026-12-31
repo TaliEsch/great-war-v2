@@ -16,6 +16,70 @@ from tools.twwf.tests import test_colour_guard as colours
 from tools.twwf.tests import test_picture_guard as picture
 
 RUN = "P254a"
+# Exact historic engine/specs/client_graphics.spec from master commit cf1cd5bf
+# (1682 bytes, sha256 2f583c1892a79e9caecdbfff1ff26555191dce581804ede9ee40fa397190d6c7).
+# Pinned here as a private-test-source fixture so historic P254 shadow_guard.SPEC
+# (58712da0...) remains locked independently of newer Drop 3B client_graphics.spec updates.
+HISTORIC_P254_SPEC_BYTES = 1682
+HISTORIC_P254_SPEC_SHA256 = "2f583c1892a79e9caecdbfff1ff26555191dce581804ede9ee40fa397190d6c7"
+HISTORIC_P254_SPEC = b"""\
+schema=1
+build=17044257
+image_size=0x4c29000
+log_only=1
+trial_toggle_vk=0x0
+trial_cycle_ms=0
+h01_init_rva=0x0105deb0
+h01_init_patch_len=5
+h01_init_prologue=48895c241044894c2420448944241848
+h02_resize_rva=0x01078190
+h02_resize_patch_len=5
+h02_resize_prologue=44894c24204489442418895424105553
+h03_begin_frame_rva=0x01042ca0
+h03_begin_frame_patch_len=5
+h03_begin_frame_prologue=48895c2410574883ec40488b014c8d44
+h03b_end_frame_rva=0x010540f0
+h03b_end_frame_patch_len=6
+h03b_end_frame_prologue=40534883ec20488bd9e8d2fcffff488b
+h05_perframe_cb_rva=0x01086270
+h05_perframe_cb_patch_len=5
+h05_perframe_cb_prologue=48895c2408574883ec20488b0db79fb7
+h07_apply_pso_rva=0x00e5bf40
+h07_apply_pso_patch_len=6
+h07_apply_pso_prologue=40534883ec30488b8198020000488bd9
+h15_page_flip_rva=0x0106e320
+h15_page_flip_patch_len=5
+h15_page_flip_prologue=48895c2408574883ec30488b014c8d44
+g_dx12_context_rva=0x03c001f0
+g_perframe_cb_rva=0x03c001f8
+g_sampler_handles_rva=0x03c00730
+g_sampler_table_rva=0x03953940
+g_device_rva=0x03c01810
+g_cmd_queue_rva=0x03c01968
+g_frame_index_rva=0x03c01960
+g_main_cmd_lists_rva=0x03c01988
+g_rt_hdr_rva=0x03c01630
+g_rt_normal_rva=0x03c015f8
+off_rt_resource=0xa0
+off_rt_format=0x144
+off_rt_state=0x15c
+off_ctx_pso_dirty=0x1
+off_ctx_pso_ps=0x20
+off_ctx_sampler_dev=0x12d8
+off_ctx_sampler_cpu=0x1300
+off_ctx_sampler_gpu=0x1308
+off_cb_ambient=0x20
+off_cb_light0_diff=0x40
+off_cb_sph_all=0x60
+off_cb_sph_fill=0x120
+off_cb_day_night=0x200
+off_cb_wet_params=0x370
+off_cb_dirty=0x398
+tonemap_ps_md5=a089802e1e02fe8a76687a208d434e10
+tempchromaluma_ps_md5=319b4a494e2afb8cff8805ad8865e4c6
+ssao_ps_md5=be8837551a9dc6983cfd61499ce5f934
+shadow_mask_ps_md5=745ef615f9209a72f85853824232591f
+"""
 
 
 def candidate(previous):
@@ -306,14 +370,14 @@ class ShadowGuard(unittest.TestCase):
                 self.assertEqual(target.exists(), live != b"initial")
                 self.assertFalse(env["STATE_FILE"].exists())
 
+    @staticmethod
+    def _to_live_spec(raw):
+        return raw.replace(b"log_only=1\n", b"log_only=0\n").replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=60000\n")
+
     def live_spec(self):
-        raw = Path("engine/specs/client_graphics.spec").read_bytes()
-        # The two new digests may land before or after this independent guard.
-        if b"ssao_ps_md5=" not in raw:
-            raw += (
-                b"ssao_ps_md5=be8837551a9dc6983cfd61499ce5f934\nshadow_mask_ps_md5=745ef615f9209a72f85853824232591f\n"
-            )
-        live = raw.replace(b"log_only=1\n", b"log_only=0\n").replace(b"trial_cycle_ms=0\n", b"trial_cycle_ms=60000\n")
+        self.assertEqual(len(HISTORIC_P254_SPEC), HISTORIC_P254_SPEC_BYTES)
+        self.assertEqual(digest(HISTORIC_P254_SPEC), HISTORIC_P254_SPEC_SHA256)
+        live = self._to_live_spec(HISTORIC_P254_SPEC)
         self.assertEqual(digest(live), shadow_guard.SPEC)
         return live
 
@@ -331,6 +395,22 @@ class ShadowGuard(unittest.TestCase):
                 self.assertEqual(kit.api["checks"], checks)
                 kit.api["withdraw"]()
                 self.assertFalse(any(kit.api["game"].iterdir()))
+                self.assertEqual(kit.api["settings_path"].read_bytes(), b"initial")
+
+    def test_current_drop3b_spec_refused_before_writes(self):
+        transformed = self._to_live_spec(Path("engine/specs/client_graphics.spec").read_bytes())
+        self.assertNotEqual(digest(transformed), shadow_guard.SPEC)
+        for run in (RUN, "P254b", "P254c"):
+            with self.subTest(run=run):
+                kit = self.comparison(run)
+                (kit.kit.folder / picture.GRAPHICS).write_bytes(transformed)
+                with patch.object(picture, "RUN", run):
+                    self.assertRaises(ValueError, kit.run_cli, kit.reseal())
+                self.assertFalse(any(kit.api["game"].iterdir()))
+                self.assertFalse(kit.api["STATE_FILE"].exists())
+                backup = kit.api.get("SETTINGS_BACKUP")
+                if backup is not None:
+                    self.assertFalse(backup.exists())
                 self.assertEqual(kit.api["settings_path"].read_bytes(), b"initial")
 
 
