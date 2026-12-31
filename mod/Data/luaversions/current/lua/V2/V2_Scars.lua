@@ -378,7 +378,10 @@ local function shared_rows(env, field, frame)
         return nil
     end
     local bounds = env.scarsData.frames[frame]
-    if not (bounds and env.frontier and env.frontier.direction and env.carry and env.carry.ordinary) then
+    if not (bounds and env.frontier and env.frontier.direction) then
+        return nil
+    end
+    if not (env.carry and env.carry.ordinary and env.rt and env.rt.util) then
         return nil
     end
     if not env.carry.ordinary(field, env.rt.util) then
