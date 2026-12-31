@@ -188,4 +188,4 @@ In the same May save, German Noyon had both stars and four corps. French Compiè
 
 A curved green arrow from Compiègne faded (originals 23–24). From Soissons the player saw a small green marker near Noyon (28). Neither sign proves that the game accepted an order. No troops, money or Supply moved. The player neither fought nor advanced the turn.
 
-The cause is unknown. The next time this save is used, try the previously working Villers-Bretonneux to Péronne order first and cancel the preview. That comparison was not run here. It does not belong in the fresh campaign for the Pimprez barrage.
+**The first right-click previews the order.** Right-click the same destination name again while the arrow is green to open Battlefield Deployment. In a fresh May campaign (P279a, pictures 75–76), the British did this from Villers-Bretonneux and saw an attack cost of 100 Supply and a forecast of Major Loss against Noyon’s four corps. That quote belongs to the British approach alone. Neither French approach here reached confirmation. There is no evidence of a fault in the mod or the Noyon map.

@@ -10,7 +10,7 @@
 
 **New work first.** Prepare the attack from Soissons to Laon once Lierval is ready. For a visible return, look for a contested crossing at Pimprez where a player can compare churned ground with untouched meadow. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check older work only if a tester would otherwise be idle and it will not delay new work. Battlefield names and recovery dates are separate changes.
 
-**[No offer at Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held. The cause is unknown. Check the previously working Péronne order first on the next use of this save.
+**[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
 **[Where to reinforce the Marne · P278a](docs/tests/before-spending.md#which-part-of-the-marne-gets-help-first--p278a-31-december).** Châtillon kept both stars but faced both attacks with only two ready corps. The player would reinforce it before Sainte-Menehould, which had three. Gemini corrected the star count. No transfer or new mechanic credited.
 
