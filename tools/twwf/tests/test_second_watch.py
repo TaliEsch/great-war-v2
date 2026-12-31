@@ -193,15 +193,18 @@ class Attribution(unittest.TestCase):
         self.enterContext(patch.dict(w.P, permit=Mock(return_value="P286b")))
         return self.enterContext(patch.object(w.time, "sleep"))
 
-    def split_inventory(self, fault=None):
-        delay = self.boot()
-        (self.root / ".game-run-active").unlink()
+    def use_test_processes(self):
         other = w.other
         self.enterContext(patch.object(w, "other", side_effect=lambda root, *_, **kw: other(root, self.proc, **kw)))
         attribute = w.attribute
         self.enterContext(
             patch.object(w, "attribute", side_effect=lambda root, _, pair: attribute(root, self.proc, pair))
         )
+
+    def split_inventory(self, fault=None):
+        delay = self.boot()
+        (self.root / ".game-run-active").unlink()
+        self.use_test_processes()
         members = self.enterContext(patch.object(w, "members"))
 
         first_scope, next_scope, boot_seconds = 2, 4, 11
@@ -258,12 +261,7 @@ class Attribution(unittest.TestCase):
         self.enterContext(patch.object(w.signal, "alarm"))
         self.enterContext(patch.object(w, "status", return_value=(False, True)))
         w.main(self.root, ["idle", "P281e"])
-        other = w.other
-        self.enterContext(patch.object(w, "other", side_effect=lambda root, *_, **kw: other(root, self.proc, **kw)))
-        attribute = w.attribute
-        self.enterContext(
-            patch.object(w, "attribute", side_effect=lambda root, _, pair: attribute(root, self.proc, pair))
-        )
+        self.use_test_processes()
         self.enterContext(patch.object(w, "members", side_effect=[(), (100,)] * 2))
         fd = os.open(directory, os.O_RDONLY)
         self.addCleanup(os.close, fd)
