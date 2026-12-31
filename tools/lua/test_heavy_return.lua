@@ -1438,11 +1438,13 @@ local function test_pimprez_observer_failure_isolation()
         broken_rt[k] = v
     end
     local impact_ok, close_ok = nil, nil
+    local stats_fault = true
     function broken_rt.open(env, host)
         local drv, err = real_open(env, host)
         if not drv then
             return nil, err
         end
+        local base_stats = drv.stats
         drv.snapshot = function()
             error('snapshot fault')
         end
@@ -1450,7 +1452,10 @@ local function test_pimprez_observer_failure_isolation()
             error('plan fault')
         end
         drv.stats = function()
-            error('stats fault')
+            if stats_fault then
+                error('stats fault')
+            end
+            return base_stats()
         end
         local base_impact = drv.on_impact
         drv.on_impact = function(x, y, w, in_wood)
@@ -1487,8 +1492,11 @@ local function test_pimprez_observer_failure_isolation()
     local ctrl = h.heavy.attach_pimprez(make_direct_attach_spec(h, r_env, field, not_load))
     ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
     ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    -- Let V2_Scars.can_scan_driver read drv.stats during tick; re-arm fault before close.
+    stats_fault = false
     h.spells = { { id = 5401, kind = HEAVY_TYPE, x = -6260, y = -4410 } }
     h.fire_tick()
+    stats_fault = true
     ctrl.on_close()
     check(impact_ok == true and close_ok == true, 'on_impact and on_close preserve original true returns')
     check(type(kv.data['df.sc.end']) == 'string', 'df.sc.end still written despite observer faults')
