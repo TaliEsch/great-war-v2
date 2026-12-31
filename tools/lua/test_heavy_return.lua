@@ -359,11 +359,12 @@ local function resolve_cfg(opts)
     return cfg
 end
 
----@param heavy table
+---@param heavy any
 ---@param profile string?
 ---@param spec table
 ---@return table
 local function attach_heavy_profile(heavy, profile, spec)
+    check(type(heavy) == 'table', 'expected heavy adapter table')
     if profile == 'pimprez' then
         return heavy.attach_pimprez(spec)
     end
