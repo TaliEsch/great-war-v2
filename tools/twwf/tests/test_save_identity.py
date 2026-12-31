@@ -1,4 +1,4 @@
-"""Synthetic sealed TEST receipts only; no profile or registered save is used."""
+"""Synthetic sealed receipts only; no profile or registered save is used."""
 
 import hashlib
 import tempfile
@@ -47,9 +47,9 @@ class CarryoverIdentity(unittest.TestCase):
         self.meta.write_text(self.receipt)
         self.meta.chmod(0o600)
 
-    def write_archive(self, extra=None):
+    def write_archive(self, extra=None, root="V2_TEST"):
         with ZipFile(self.archive, "w") as bundle:
-            bundle.writestr("V2_TEST/TheGreatWar_Mod.xml", XML)
+            bundle.writestr(root + "/TheGreatWar_Mod.xml", XML)
             if extra:
                 bundle.writestr(extra, XML)
         self.archive.chmod(0o600)
@@ -65,6 +65,29 @@ class CarryoverIdentity(unittest.TestCase):
         for old, new in ((b"fake", b"other"), (b">0<", b">1<"), (b">1<", b">0<")):
             with self.assertRaisesRegex(ValueError, "different mods"):
                 check.verify(NAME, XML.replace(old, new), SOURCE)
+
+    def test_integrated_source_binds_both_roots_and_capture_bytes(self):
+        source = "V2-integrated-abcdef123456.zip"
+        self.archive = check._WORK / "integrated-12345_ab" / source
+        self.archive.parent.mkdir(mode=0o700)
+        old = self.digest
+        for root in ("V2_TEST", "V2"):
+            self.write_archive(root=root)
+            self.meta.write_text(self.receipt.replace(old, self.digest))
+            if root == "V2_TEST":
+                with self.assertRaises(ValueError):
+                    check.verify(NAME, XML, source)
+        check.verify(NAME, XML, source)
+        with self.assertRaisesRegex(ValueError, "different mods"):
+            check.verify(NAME, XML.replace(b"fake", b"new"), source)
+        misplaced = check._WORK / "TEST-12345_ab" / source
+        self.archive.rename(misplaced)
+        with self.assertRaises(ValueError):
+            check.verify(NAME, XML, source)
+        misplaced.rename(self.archive)
+        self.archive.write_bytes(self.archive.read_bytes() + b"added")
+        with self.assertRaises(ValueError):
+            check.verify(NAME, XML, source)
 
     def test_requires_exact_capture_and_one_manager(self):
         self.archive.write_bytes(self.archive.read_bytes() + b"added")
