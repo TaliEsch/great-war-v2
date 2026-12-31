@@ -940,6 +940,8 @@ local function make_visual_hook_spy(enabled)
         craters = 0,
         woods = 0,
         close = 0,
+        extra = 0,
+        unrelated = 0,
         region = 0,
         depth = 0,
         frame = '',
@@ -968,12 +970,142 @@ local function make_visual_hook_spy(enabled)
             seen.close = seen.close + 1
             return true
         end,
+        Scars_Extra = function()
+            seen.extra = seen.extra + 1
+            return true
+        end,
     }
     return hooks, seen
 end
 
 local function assert_no_visual_hooks(seen, label)
-    check(seen.begin == 0 and seen.patches == 0 and seen.craters == 0, label)
+    check(
+        seen.begin == 0
+            and seen.patches == 0
+            and seen.craters == 0
+            and seen.woods == 0
+            and seen.close == 0
+            and seen.extra == 0,
+        label
+    )
+end
+
+local function attach_raw_link_spies(link)
+    local raw_hooks, raw_seen = make_visual_hook_spy(true)
+    for k, v in pairs(raw_hooks) do
+        if k ~= 'enabled' then
+            link[k] = v
+        end
+    end
+    link.Custom_Ping = function(tag)
+        raw_seen.unrelated = raw_seen.unrelated + 1
+        return 'pong:' .. tostring(tag)
+    end
+    return raw_seen
+end
+
+local function run_raw_link_probe(profile, seed_b1, ticket, visual_hooks)
+    local kv = make_kv_store(32)
+    if seed_b1 ~= nil then
+        kv.data['df.sc.b1'] = seed_b1
+    end
+    local s = build_tactical_harness({
+        omit_attach = true,
+        profile = profile,
+        kv = kv,
+        ticket = ticket,
+    })
+    local raw_link = s.env.V2Engine
+    local raw_seen = attach_raw_link_spies(raw_link)
+    local r_env = s.rules_with_heavy(raw_link)
+    local real_open = r_env.scars_rt.open
+    local wrapped_rt = {}
+    for k, v in pairs(r_env.scars_rt) do
+        wrapped_rt[k] = v
+    end
+    local seen_link = nil
+    function wrapped_rt.open(env, host)
+        seen_link = host.link
+        check(
+            type(host.link.Custom_Ping) == 'function' and host.link.Custom_Ping('ok') == 'pong:ok',
+            'unrelated link call preserved'
+        )
+        check(host.link.Scars_Apply_Wood == nil, 'Scars_Apply_Wood masked on wrapped link')
+        check(host.link.Scars_Extra == nil, 'Scars_Extra masked on wrapped link')
+        return real_open(env, host)
+    end
+    r_env.scars_rt = wrapped_rt
+    local cfg = resolve_cfg({ profile = profile })
+    local field = {
+        ordinary = true,
+        region = cfg.region,
+        depth = cfg.depth,
+        instance = cfg.instance,
+        frame = profile == 'pimprez' and 'wide' or 'standard',
+        defender = 'Faction2_Strategic',
+    }
+    local function not_load()
+        return false
+    end
+    local spec = make_direct_attach_spec(s, r_env, field, not_load)
+    spec.visual_hooks = visual_hooks
+    local ctrl = s.heavy[cfg.attach_key](spec)
+    ctrl.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE', false)
+    ctrl.on_phase('GAME_PHASE_TACTICAL_BATTLE', false)
+    ctrl.on_close()
+    check(raw_seen.unrelated == 1, 'unrelated raw link method called once')
+    assert_no_visual_hooks(raw_seen, profile .. ': raw link Scars_* never called')
+    return s, seen_link
+end
+
+local function test_raw_link_scars_masking_and_incomplete_hooks(seed_b1)
+    -- Hardecourt default (nil) and enabled=true: raw Scars_* and spec hooks BOTH masked.
+    local _, hc_nil_link = run_raw_link_probe('hardecourt', nil, 'DF_2_60', nil)
+    check(hc_nil_link ~= nil and hc_nil_link.Scars_Begin == nil, 'Hardecourt nil masks raw Scars_*')
+    local hc_hooks, hc_seen = make_visual_hook_spy(true)
+    local _, hc_on_link = run_raw_link_probe('hardecourt', nil, 'DF_2_61', hc_hooks)
+    check(hc_on_link ~= nil and hc_on_link.Scars_Begin == nil, 'Hardecourt enabled masks all Scars_*')
+    assert_no_visual_hooks(hc_seen, 'Hardecourt never invokes spec hooks')
+
+    -- Pimprez default (nil) and enabled=false: raw Scars_* masked, record-only.
+    local s_nil, pm_nil_link = run_raw_link_probe('pimprez', seed_b1, 'DF_2_42', nil)
+    check(pm_nil_link ~= nil and pm_nil_link.Scars_Begin == nil, 'Pimprez default masks raw Scars_*')
+    check(
+        has_log(s_nil.logs, 'Scars hooks absent or declined; running fail-open record-only'),
+        'Pimprez default runs record-only despite raw Scars_*'
+    )
+    local off_hooks, off_seen = make_visual_hook_spy(false)
+    local _, pm_off_link = run_raw_link_probe('pimprez', seed_b1, 'DF_2_42', off_hooks)
+    check(pm_off_link ~= nil and pm_off_link.Scars_Begin == nil, 'Pimprez disabled masks raw Scars_*')
+    assert_no_visual_hooks(off_seen, 'Pimprez disabled never invokes spec hooks')
+
+    -- Pimprez enabled=true with incomplete 4-hook set: masks raw Scars_* AND refuses partial spec.
+    local incomplete_cases = {
+        { drop = 'Scars_Begin', val = nil },
+        { drop = 'Scars_Apply_Patch', val = nil },
+        { drop = 'Scars_Apply_Crater', val = nil },
+        { drop = 'Scars_End', val = nil },
+        { drop = 'Scars_End', val = 'not_a_function' },
+    }
+    for i = 1, #incomplete_cases do
+        local inc = incomplete_cases[i]
+        local bad_hooks, bad_seen = make_visual_hook_spy(true)
+        bad_hooks[inc.drop] = inc.val
+        local s_inc, inc_link = run_raw_link_probe('pimprez', seed_b1, 'DF_2_42', bad_hooks)
+        check(inc_link ~= nil and inc_link.Scars_Begin == nil, 'incomplete spec masks ' .. inc.drop)
+        assert_no_visual_hooks(bad_seen, 'incomplete spec never invokes hooks: ' .. inc.drop)
+        check(
+            has_log(s_inc.logs, 'Scars hooks absent or declined; running fail-open record-only'),
+            'incomplete spec fails open record-only: ' .. inc.drop
+        )
+    end
+
+    -- Pimprez enabled=true with complete 4-hook set: forwards ONLY spec's 4 ground hooks.
+    local ok_hooks, ok_seen = make_visual_hook_spy(true)
+    local _, ok_link = run_raw_link_probe('pimprez', seed_b1, 'DF_2_42', ok_hooks)
+    check(ok_link ~= nil and ok_link.Scars_Begin == ok_hooks.Scars_Begin, 'forwards spec Scars_Begin')
+    check(ok_seen.begin == 1 and ok_seen.patches == 1 and ok_seen.craters == 2, 'spec ground hooks run')
+    check(ok_seen.woods == 0 and ok_seen.extra == 0 and ok_seen.close == 1, 'wood/extra masked, End once')
 end
 
 local function open_visual_hook_probe(profile, enabled, seed_b1, ticket)
@@ -1072,12 +1204,23 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         'Pimprez close exact counts across 2 distinct wide cells'
     )
     check(has_log(s.logs, 'Scars close 38:1 cells=2 impacts=3 mode=delta written=true'), 'Pimprez Scars close')
-    verify_strategic_roundtrip(s, kv, orig_set, 'DF_2_41', 'DF_2_42', {
+    local scars_book = verify_strategic_roundtrip(s, kv, orig_set, 'DF_2_41', 'DF_2_42', {
         region = 38,
         depth = 1,
         frame = 'wide',
         cells = 2,
     })
+    local strat_env = s.rules_with_heavy(s.env.V2Engine)
+    local decoded = strat_env.scars.open_book(scars_book, strat_env.scarsData)
+    local stored = assert(strat_env.scars.resolve_field(decoded, 38, 1), 'stored 38:1 grid present')
+    for _, cell in pairs(stored.cells) do
+        check(cell.wood == 0, 'default wide Pimprez recording leaves cell.wood == 0')
+    end
+    local plan = strat_env.scars.plan_placements(stored, strat_env.scarsData)
+    check(
+        #plan.woods == 0 and #plan.patches == 1 and #plan.craters == 2,
+        'default wide Pimprez route plans 0 woods (ground-only batch never voids)'
+    )
 
     -- Snapshot df.sc.b1 for gated visual hook checks before Battle 2 mutates kv.
     local seed_b1 = kv.data['df.sc.b1']
@@ -1112,6 +1255,7 @@ local function test_pimprez_38_1_record_return_and_cross_approach_match()
         'return close keeps 2 cells with 0 new impacts'
     )
     test_pimprez_visual_hooks_gated_pre_begin(seed_b1)
+    test_raw_link_scars_masking_and_incomplete_hooks(seed_b1)
 end
 
 local function test_pimprez_silent_noop_matrix()
@@ -1179,6 +1323,8 @@ if test_mode == 'all' or test_mode == 'hardecourt' then
     test_40_2_prebattle_before_peek_order()
     test_silent_noop_matrix()
     test_timer_failures_and_scan_faults()
+    local _, hc_link = run_raw_link_probe('hardecourt', nil, 'DF_2_59', nil)
+    check(hc_link ~= nil and hc_link.Scars_Begin == nil, 'Hardecourt mode masks raw link Scars_*')
 end
 if test_mode == 'all' or test_mode == 'pimprez' then
     test_pimprez_38_1_record_return_and_cross_approach_match()

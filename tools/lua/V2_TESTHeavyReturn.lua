@@ -583,21 +583,32 @@ local function resolve_target_field(builder, env, target)
     return nil
 end
 
-local function build_target_link(link, target, spec)
-    if type(link) ~= 'table' or target.allow_visual_hooks ~= true then
-        return link
+local function has_complete_visual_hooks(hooks)
+    if type(hooks) ~= 'table' or hooks.enabled ~= true then
+        return false
     end
-    local hooks = type(spec.visual_hooks) == 'table' and spec.visual_hooks or nil
-    if not hooks or hooks.enabled ~= true then
+    for i = 1, #VISUAL_HOOK_NAMES do
+        if type(hooks[VISUAL_HOOK_NAMES[i]]) ~= 'function' then
+            return false
+        end
+    end
+    return true
+end
+
+local function build_target_link(link, target, spec)
+    if type(link) ~= 'table' then
         return link
     end
     local view = {}
     for k, v in pairs(link) do
-        view[k] = v
+        if type(k) ~= 'string' or k:sub(1, 6) ~= 'Scars_' then
+            view[k] = v
+        end
     end
-    for i = 1, #VISUAL_HOOK_NAMES do
-        local name = VISUAL_HOOK_NAMES[i]
-        if type(hooks[name]) == 'function' then
+    local hooks = spec.visual_hooks
+    if target.allow_visual_hooks == true and has_complete_visual_hooks(hooks) then
+        for i = 1, #VISUAL_HOOK_NAMES do
+            local name = VISUAL_HOOK_NAMES[i]
             view[name] = hooks[name]
         end
     end
@@ -656,11 +667,12 @@ local function attach_target(target, spec)
             return nil, nil
         end
         local link, game = spec.bridge()
-        if type(link) == 'table' then
-            obs.link = link
+        local masked = build_target_link(link, target, spec)
+        if type(masked) == 'table' then
+            obs.link = masked
         end
         obs.last_game = game
-        return build_target_link(link, target, spec), build_heavy_game(game, scars_rt, obs)
+        return masked, build_heavy_game(game, scars_rt, obs)
     end
 
     inner = scars_rt.attach({
