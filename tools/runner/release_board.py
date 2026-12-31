@@ -114,7 +114,7 @@ def consume(board, raw, start, expected):
     require(tail.startswith(board.history))
     post = P["POST"].fullmatch(expected.decode())
     require(board.addressed(post) and post[2] == "Prep" + board.who[-1])
-    require(0 <= start - datetime.fromisoformat(post[1] + "Z").timestamp() < P["EXPIRE"])
+    require(0 <= start - datetime.fromisoformat(post[1] + "Z").timestamp() < P["BOARD_FRESHNESS"])
     for line in tail.decode().splitlines()[1:]:
         post = P["POST"].fullmatch(line)
         if board.addressed(post) and board.stop.match(post[4]):
