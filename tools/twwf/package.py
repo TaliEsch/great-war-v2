@@ -3318,6 +3318,7 @@ def _test_archive(rev, out, files, name, validate):
         "bombers": BOMBERS_GUIDE,
         "modsettings": MODSETTINGS_GUIDE,
         "ai-cheats": "docs/tests/ai-cheats.md",
+        "heavy-return": "docs/tests/heavy-return.md",
         "held-ground": "docs/tests/held-ground.md",
         "hg-grid": "docs/tests/held-ground.md",
         "impacts": "docs/tests/impact-sample.md",

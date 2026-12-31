@@ -299,6 +299,14 @@
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
+    "heavyreturn": {
+        "PG": "{IsLoad?: boolean}",
+        "require": "fun(name: 'V2.V2_Scars'|'V2.Mechanics.scars'|'V2.Mechanics.scarsData'): any",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Create_Timer": "fun(): userdata",
+        "Start_Timer": "fun(timer: userdata, repeat_flag: boolean, seconds: number, fn: function)",
+        "Stop_Timer": "fun(timer: userdata)"
+    },
     "impacts": {
         "require": "fun(name: 'MapScripts.FAR_20x22_MAP_03'|'V2.V2_Scars'): any",
         "V2Engine": "{Log?: (fun(level: 'INFO', text: string): boolean?)}?",

@@ -12,6 +12,7 @@ from tools.twwf import (
     bellicourt_grid_test,
     breach,
     game_data,
+    heavy_return_test,
     held_ground_test,
     impact_test,
     indian_crews_test,
@@ -28,6 +29,7 @@ from tools.twwf import (
 
 _MODULE_BUILDERS = {
     "ai-cheats": ai_cheats.build,
+    "heavy-return": heavy_return_test.build,
     "held-ground": held_ground_test.build,
     "hg-return": partial(held_ground_test.build, continuation=True),
     "hg-grid": bellicourt_grid_test.build,

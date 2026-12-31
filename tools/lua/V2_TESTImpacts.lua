@@ -98,7 +98,7 @@ local function snapshot()
         assert(PGGame.Is_Object_Valid(obj), 'invalid object')
         local id = PGGame.Get_Object_ID(obj)
         local name = PGGame.Get_Object_Type_Name(obj)
-        assert(finite(id) and id == math.floor(id) and not found[id], 'invalid identity')
+        assert(id ~= nil and finite(id) and id == math.floor(id) and not found[id], 'invalid identity')
         assert(type(name) == 'string' and #name <= 128 and name:match('^[A-Za-z0-9_]+$'), 'invalid kind')
         found[id] = true
         -- P265f: this one nonspatial type has no transform. Count it against
@@ -250,7 +250,7 @@ end
 local function sample()
     tick = tick + 1
     local ok, rows, gap = pcall(snapshot)
-    if not ok or not rows then
+    if not ok or not rows or not gap then
         failures = failures + 1
         emit(ok and 'gap truncated' or 'gap unreadable reason=' .. fault(rows))
         if failures >= 10 then
