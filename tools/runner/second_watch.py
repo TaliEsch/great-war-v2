@@ -1,5 +1,6 @@
 """Copy 2 supervisor, outside the game service. Never touch another job's controls."""
 
+import fcntl
 import os
 import re
 import runpy
@@ -102,12 +103,16 @@ def present(path):
     return True
 
 
-def other(root, proc=Path("/proc"), *, waited=None):
+class PeerPendingError(Exception):
+    """Drop the start lock before waiting for this authenticated owner."""
+
+
+def other(root, proc=Path("/proc"), *, waited=None, locked=False, expected=(None, None)):
     screen_path = root / ".game-session-screen"
     active = root / ".game-run-active"
     net = root / ".game-session-net"
     until = time.monotonic() + PEER_SECONDS
-    owner = first = None
+    first, owner = expected
     while True:
         pair = None
         if present(screen_path):
@@ -130,6 +135,8 @@ def other(root, proc=Path("/proc"), *, waited=None):
         if owner is None:
             first, owner = identity_now, live
         require(first == identity_now and live == owner)
+        if locked:
+            raise PeerPendingError(first, owner)
         if time.monotonic() >= until:
             raise ValueError("missing paired screen or network")
         time.sleep(0.25)
@@ -172,9 +179,9 @@ def process(pid, proc):
     return head, int(fields[1]), int(fields[3]), int(fields[START_TICK])
 
 
-def paired(root, proc=Path("/proc")):
+def paired(root, proc=Path("/proc"), *, locked=False):
     """Attribute only the live ancestor of Copy 1's pinned isolated network anchor."""
-    pair = other(root, proc)
+    pair = other(root, proc, locked=locked)
     return None if pair is None else attribute(root, proc, pair)
 
 
@@ -218,22 +225,26 @@ def members(pattern):
     return tuple(sorted(map(int, result.stdout.split())))
 
 
-def sample(root):
-    pair = paired(root)
+def sample(root, *, locked=False):
+    pair = paired(root, locked=locked)
     launchers = members(r"gw-secon[d]|steam-link\.p[y]")
     scopes = members(r"gamescop[e] ")
     return pair, launchers, scopes
 
 
-def inventory(root):
-    before = sample(root)
-    require(sample(root) == before)
+def inventory(root, *, locked=False, expected=None):
+    before = sample(root, locked=locked)
+    require(sample(root, locked=locked) == before)
     pair, launchers, scopes = before
     raw = len(set(launchers) | set(scopes))
     owner = None
     if pair:
         require(scopes.count(pair[0]) == 1 and pair[0] not in launchers)
         owner = pair[0]
+    if locked:
+        require(not expected or (pair and pair[-2][0] == expected[0] and pair[2] == expected[1][-1]))
+        require(raw == int(owner is not None))
+        return
     print(f"programs left: {raw - int(owner is not None)}")
     print(f"raw: {raw} Copy 1 PID: {owner or 'none'}")
 
@@ -361,6 +372,36 @@ def watch(root, name):
         signal.signal(signal.SIGTERM, previous)
 
 
+def locked_idle(root, name, fd=9):
+    # The parent shell retains this same open file description through submission.
+    require(os.path.samestat(os.fstat(fd), (root / "tester2").lstat()))
+    signal.alarm(4)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    record = P["Record"](root, "2", name)
+    expected = None
+    for _ in range(2):
+        record.check()
+        require(game_state() == "closed" and not present(record.folder / "operator.started"))
+        try:
+            if expected:
+                other(root, locked=True, expected=expected)
+            inventory(root, locked=True, expected=expected)
+        except PeerPendingError as pending:
+            require(not expected)
+            expected = pending.args
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            signal.alarm(0)
+            other(root, expected=expected)
+            signal.alarm(4)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        else:
+            require(game_state() == "closed")
+            record.check()
+            signal.alarm(0)
+            return
+    raise ValueError("unstable launch")
+
+
 def main(root, args):
     os.umask(0o077)
     if args == ["inventory"]:
@@ -368,6 +409,9 @@ def main(root, args):
         return
     mode, name, *extra = args
     require(re.fullmatch(P["RUN"], name))
+    if mode == "idle" and extra == ["locked"]:
+        locked_idle(root, name)
+        return
     require(not extra or mode in ("permit", "screen"))
     if mode == "idle":
         require(status() == (False, True))

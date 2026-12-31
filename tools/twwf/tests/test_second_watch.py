@@ -193,6 +193,67 @@ class Attribution(unittest.TestCase):
         self.enterContext(patch.dict(w.P, permit=Mock(return_value="P286b")))
         return self.enterContext(patch.object(w.time, "sleep"))
 
+    def overlap(self, fault=None):
+        delay = self.boot()
+        directory = self.root / "tester2"
+        directory.mkdir()
+        record = Mock(folder=directory / "P281e")
+        record.folder.mkdir()
+        self.enterContext(patch.dict(w.P, Record=Mock(return_value=record)))
+        self.enterContext(patch.object(w, "game_state", return_value="closed"))
+        self.enterContext(patch.object(w.signal, "alarm"))
+        self.enterContext(patch.object(w, "status", return_value=(False, True)))
+        w.main(self.root, ["idle", "P281e"])
+        other = w.other
+        self.enterContext(patch.object(w, "other", side_effect=lambda root, *_, **kw: other(root, self.proc, **kw)))
+        attribute = w.attribute
+        self.enterContext(
+            patch.object(w, "attribute", side_effect=lambda root, _, pair: attribute(root, self.proc, pair))
+        )
+        self.enterContext(patch.object(w, "members", side_effect=[(), (100,)] * 2))
+        fd = os.open(directory, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        stop = os.open(directory, os.O_RDONLY)
+        self.addCleanup(os.close, stop)
+        w.fcntl.flock(fd, w.fcntl.LOCK_EX)
+
+        boot_seconds = 6
+
+        def publish(seconds):
+            w.fcntl.flock(stop, w.fcntl.LOCK_EX | w.fcntl.LOCK_NB)
+            w.fcntl.flock(stop, w.fcntl.LOCK_UN)
+            if seconds * delay.call_count < boot_seconds:
+                return
+            self.private(".game-session-screen", ":67 gamescope-2 100\n")
+            self.network()
+            if fault == "owner":
+                self.process(51, 50, 8, "python3")
+            if fault == "STOP":
+                record.check.side_effect = ValueError("operator STOP")
+            if fault == "spent":
+                (record.folder / "operator.started").touch()
+
+        delay.side_effect = publish
+        w.locked_idle(self.root, "P281e", fd)
+        self.assertEqual(delay.call_count, 24)
+        with self.assertRaises(BlockingIOError):
+            w.fcntl.flock(stop, w.fcntl.LOCK_EX | w.fcntl.LOCK_NB)
+
+    def test_peer_after_idle_releases_stop_lock_and_rechecks(self):
+        self.overlap()
+
+    def test_peer_changed_while_unlocked(self):
+        with self.assertRaises(ValueError):
+            self.overlap("owner")
+
+    def test_stop_while_unlocked(self):
+        with self.assertRaisesRegex(ValueError, "operator STOP"):
+            self.overlap("STOP")
+
+    def test_spent_during_wait(self):
+        with self.assertRaises(ValueError):
+            self.overlap("spent")
+
     def test_starting_peer_screen_then_network_same_watcher_and_session(self):
         delay = self.boot()
 
@@ -463,6 +524,8 @@ sleep(){ :; }
             start = invoke("start", "20")
             self.assertEqual(start.returncode, 0, start.stderr)
             self.assertIn("copy2-run.sh 20 P255a", start.stdout)
+            self.assertEqual(start.stdout.count("copy2-run.sh"), 1)
+            self.assertIn("idle P255a locked", start.stdout)
             stop = invoke("stop")
             self.assertEqual(stop.returncode, 0, stop.stderr)
             self.assertEqual(

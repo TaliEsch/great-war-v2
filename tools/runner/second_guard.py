@@ -58,7 +58,7 @@ ARM = r"""[[ $# = 3 && $2 =~ ^[1-9][0-9]{0,2}$ ]] || reject
   [[ $(state) = CLOSED ]] && timeout -k 1 72 python3 -IB "$W" idle "$job" || reject
   serial
   [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
-  [[ $(state) = CLOSED ]] && timeout -k 1 5 python3 -IB "$W" idle "$job" || reject
+  [[ $(state) = CLOSED ]] && timeout -k 1 72 python3 -IB "$W" idle "$job" locked || reject
   M=$2"""
 
 LAUNCH = r"""[[ ! -e $D/tester2/.operator.sock && ! -L $D/tester2/.operator.sock ]] || reject
