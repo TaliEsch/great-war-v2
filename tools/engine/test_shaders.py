@@ -189,7 +189,7 @@ class DxbcTests(unittest.TestCase):
                 self.assertEqual(outputs[-1], "embedded_shaders_gen")
                 self.assertEqual(len(set(outputs[:-1])), 8)
                 self.assertEqual(outputs[0], "contact_ps")
-                self.assertIn('if (( contact_trial )); then\n    extra=(', script)
+                self.assertIn("if (( contact_trial )); then\n    extra=(", script)
                 self.assertIn("ps_contact ps_5_0 contact_ps", script)
                 self.assertIn('#ifdef TGWV2_CONTACT_TRIAL\n#include "contact_ps.hpp"', script)
                 self.assertEqual(outputs[:-1], re.findall(r'^#include "(\w+)\.hpp"', script, re.MULTILINE))
