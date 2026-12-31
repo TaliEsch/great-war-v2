@@ -63,8 +63,29 @@ inline constexpr Guid kIidId3d12Fence = {
     .data3 = 0x4B91U,
     .data4 = {0xADU, 0xF6U, 0xBEU, 0x5AU, 0x60U, 0xD9U, 0x5AU, 0x76U},
 };
+inline constexpr Guid kIidId3d12CommandAllocator = {
+    .data1 = 0x6102DEE4U,
+    .data2 = 0xAF59U,
+    .data3 = 0x4B09U,
+    .data4 = {0xB9U, 0x99U, 0xB4U, 0x4DU, 0x73U, 0xF0U, 0x9BU, 0x24U},
+};
+inline constexpr Guid kIidId3d12GraphicsCommandList = {
+    .data1 = 0x5B160D0FU,
+    .data2 = 0xAC1BU,
+    .data3 = 0x4185U,
+    .data4 = {0x8BU, 0xA8U, 0xB3U, 0xAEU, 0x42U, 0xA5U, 0xA4U, 0x55U},
+};
 
 inline constexpr std::uint32_t kFilterAnisotropic = 0x55U;
+inline constexpr std::uint32_t kCommandListTypeDirect = 0U;
+inline constexpr std::uint32_t kTextureCopyTypeSubresourceIndex = 0U;
+inline constexpr std::uint32_t kTextureCopyTypePlacedFootprint = 1U;
+inline constexpr std::uint32_t kDxgiFormatR16G16B16A16Float = 10U;
+inline constexpr std::uint32_t kDxgiFormatR16G16Float = 34U;
+inline constexpr std::uint32_t kDxgiFormatR32Typeless = 39U;
+inline constexpr std::uint32_t kDxgiFormatR32Float = 41U;
+inline constexpr std::uint32_t kDxgiFormatR8Unorm = 61U;
+inline constexpr std::uint32_t kDxgiFormatR8Uint = 62U;
 inline constexpr std::uint32_t kResourceBarrierTypeTransition = 0U;
 inline constexpr std::uint32_t kResourceBarrierTypeUav = 2U;
 inline constexpr std::uint32_t kResourceBarrierAllSubresources = 0xFFFFFFFFU;
@@ -75,6 +96,8 @@ inline constexpr std::uint32_t kResourceStateNonPixelShaderResource = 0x40U;
 inline constexpr std::uint32_t kResourceStatePixelShaderResource = 0x80U;
 inline constexpr std::uint32_t kResourceStateCopyDest = 0x400U;
 inline constexpr std::uint32_t kResourceStateCopySource = 0x800U;
+inline constexpr std::uint32_t kResourceStateGenericRead = 0xAC3U;
+inline constexpr std::uint64_t kFenceValueDeviceLost = 0xFFFFFFFFFFFFFFFFULL;
 inline constexpr std::uint32_t kHeapTypeDefault = 1U;
 inline constexpr std::uint32_t kHeapTypeUpload = 2U;
 inline constexpr std::uint32_t kHeapTypeReadback = 3U;
@@ -102,7 +125,9 @@ inline constexpr std::size_t kSlotRelease = 2U;
 inline constexpr std::size_t kSlotBlobGetBufferPointer = 3U;
 inline constexpr std::size_t kSlotBlobGetBufferSize = 4U;
 
+inline constexpr std::size_t kSlotDeviceCreateCommandAllocator = 9U;
 inline constexpr std::size_t kSlotDeviceCreateComputePso = 11U;
+inline constexpr std::size_t kSlotDeviceCreateCommandList = 12U;
 inline constexpr std::size_t kSlotDeviceCheckFeatureSupport = 13U;
 inline constexpr std::size_t kSlotDeviceCreateDescriptorHeap = 14U;
 inline constexpr std::size_t kSlotDeviceGetDescIncSize = 15U;
@@ -113,20 +138,28 @@ inline constexpr std::size_t kSlotDeviceCreateSampler = 22U;
 inline constexpr std::size_t kSlotDeviceCreateCommittedResource = 27U;
 inline constexpr std::size_t kSlotDeviceCreateFence = 36U;
 inline constexpr std::size_t kSlotDeviceGetDeviceRemovedReason = 37U;
+inline constexpr std::size_t kSlotDeviceGetCopyableFootprints = 38U;
 inline constexpr std::size_t kSlotDeviceCreateQueryHeap = 39U;
+
+inline constexpr std::size_t kSlotAllocatorReset = 8U;
 
 inline constexpr std::size_t kSlotResourceMap = 8U;
 inline constexpr std::size_t kSlotResourceUnmap = 9U;
 inline constexpr std::size_t kSlotResourceGetDesc = 10U;
 inline constexpr std::size_t kSlotResourceGetGpuVirtualAddress = 11U;
 
+inline constexpr std::size_t kSlotQueueExecuteCommandLists = 10U;
 inline constexpr std::size_t kSlotQueueSignal = 14U;
 inline constexpr std::size_t kSlotQueueGetTimestampFrequency = 16U;
 
 inline constexpr std::size_t kSlotFenceGetCompletedValue = 8U;
 inline constexpr std::size_t kSlotFenceSetEventOnCompletion = 9U;
 
+inline constexpr std::size_t kSlotCmdClose = 9U;
+inline constexpr std::size_t kSlotCmdReset = 10U;
 inline constexpr std::size_t kSlotCmdDispatch = 14U;
+inline constexpr std::size_t kSlotCmdCopyTextureRegion = 16U;
+inline constexpr std::size_t kSlotCmdCopyResource = 17U;
 inline constexpr std::size_t kSlotCmdSetPipelineState = 25U;
 inline constexpr std::size_t kSlotCmdResourceBarrier = 26U;
 inline constexpr std::size_t kSlotCmdSetDescriptorHeaps = 28U;
@@ -358,6 +391,67 @@ struct UnorderedAccessViewDesc {
     Tex2dUav tex2d{};
 };
 
+struct SubresourceFootprint {
+    std::uint32_t format = 0U;
+    std::uint32_t width = 0U;
+    std::uint32_t height = 0U;
+    std::uint32_t depth = 1U;
+    std::uint32_t row_pitch = 0U;
+};
+
+struct PlacedSubresourceFootprint {
+    std::uint64_t offset = 0ULL;
+    SubresourceFootprint footprint{};
+    std::uint32_t pad0 = 0U;
+};
+
+struct TextureCopyLocation {
+    ComObject* resource = nullptr;
+    std::uint32_t type = kTextureCopyTypeSubresourceIndex;
+    std::uint32_t pad0 = 0U;
+    alignas(8) std::array<unsigned char, sizeof(PlacedSubresourceFootprint)> payload{};
+};
+
+inline TextureCopyLocation make_copy_loc_subresource(ComObject* resource, std::uint32_t subresource) {
+    TextureCopyLocation out{};
+    out.resource = resource;
+    out.type = kTextureCopyTypeSubresourceIndex;
+    std::memcpy(out.payload.data(), &subresource, sizeof(subresource));
+    return out;
+}
+
+inline TextureCopyLocation make_copy_loc_footprint(ComObject* resource, const PlacedSubresourceFootprint& fp) {
+    TextureCopyLocation out{};
+    out.resource = resource;
+    out.type = kTextureCopyTypePlacedFootprint;
+    std::memcpy(out.payload.data(), &fp, sizeof(fp));
+    return out;
+}
+
+struct Box {
+    std::uint32_t left = 0U;
+    std::uint32_t top = 0U;
+    std::uint32_t front = 0U;
+    std::uint32_t right = 0U;
+    std::uint32_t bottom = 0U;
+    std::uint32_t back = 1U;
+};
+
+struct CommittedResourceRequest {
+    HeapProperties heap_props{};
+    std::uint32_t heap_flags = 0U;
+    ResourceDesc desc{};
+    std::uint32_t initial_state = kResourceStateCommon;
+};
+
+struct CopyTextureRegionArgs {
+    const TextureCopyLocation* dst = nullptr;
+    std::uint32_t dst_x = 0U;
+    std::uint32_t dst_y = 0U;
+    const TextureCopyLocation* src = nullptr;
+    const Box* src_box = nullptr;
+};
+
 static_assert(sizeof(Guid) == 16U);
 static_assert(sizeof(CpuDescriptorHandle) == 8U);
 static_assert(sizeof(GpuDescriptorHandle) == 8U);
@@ -380,6 +474,10 @@ static_assert(sizeof(ComputePipelineStateDesc) == 56U);
 static_assert(sizeof(FeatureDataOptions5) == 12U);
 static_assert(sizeof(ShaderResourceViewDesc) == 40U);
 static_assert(sizeof(UnorderedAccessViewDesc) == 40U);
+static_assert(sizeof(SubresourceFootprint) == 20U);
+static_assert(sizeof(PlacedSubresourceFootprint) == 32U);
+static_assert(sizeof(TextureCopyLocation) == 48U);
+static_assert(sizeof(Box) == 24U);
 
 inline bool hr_failed(HRESULT hr) {
     return hr < 0L;
@@ -612,6 +710,192 @@ inline void cmd_resource_barrier(const ComObject* cmd, std::uint32_t count, cons
     }
     using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, const ResourceBarrier*);
     vtbl_fn<Fn>(cmd, kSlotCmdResourceBarrier)(cmd, count, barriers);
+}
+
+inline HRESULT device_create_command_allocator(const ComObject* device, std::uint32_t type, ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const Guid*, void**);
+    const HRESULT hr = vtbl_fn<Fn>(device, kSlotDeviceCreateCommandAllocator)(device, type,
+                                                                              &kIidId3d12CommandAllocator, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline HRESULT device_create_command_list(const ComObject* device, std::uint32_t type, const ComObject* allocator,
+                                          ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr || allocator == nullptr) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, std::uint32_t, const ComObject*, const ComObject*,
+                                const Guid*, void**);
+    const HRESULT hr = vtbl_fn<Fn>(device, kSlotDeviceCreateCommandList)(device, 0U, type, allocator, nullptr,
+                                                                         &kIidId3d12GraphicsCommandList, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline HRESULT device_create_descriptor_heap(const ComObject* device, const DescriptorHeapDesc* desc, ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using Fn = HRESULT(WINAPI*)(const ComObject*, const DescriptorHeapDesc*, const Guid*, void**);
+    const HRESULT hr =
+        vtbl_fn<Fn>(device, kSlotDeviceCreateDescriptorHeap)(device, desc, &kIidId3d12DescriptorHeap, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline std::uint32_t device_get_desc_inc_size(const ComObject* device, std::uint32_t heap_type) {
+    if (device == nullptr || device->vtbl == nullptr) {
+        return 0U;
+    }
+    using Fn = std::uint32_t(WINAPI*)(const ComObject*, std::uint32_t);
+    return vtbl_fn<Fn>(device, kSlotDeviceGetDescIncSize)(device, heap_type);
+}
+
+inline void device_create_srv(const ComObject* device, const ComObject* resource, const ShaderResourceViewDesc* desc,
+                              CpuDescriptorHandle dest) {
+    if (device == nullptr || device->vtbl == nullptr || resource == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*, const ShaderResourceViewDesc*, CpuDescriptorHandle);
+    vtbl_fn<Fn>(device, kSlotDeviceCreateSrv)(device, resource, desc, dest);
+}
+
+inline void device_create_uav(const ComObject* device, const ComObject* resource, const UnorderedAccessViewDesc* desc,
+                              CpuDescriptorHandle dest) {
+    if (device == nullptr || device->vtbl == nullptr || resource == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*, const ComObject*, const UnorderedAccessViewDesc*,
+                             CpuDescriptorHandle);
+    vtbl_fn<Fn>(device, kSlotDeviceCreateUav)(device, resource, nullptr, desc, dest);
+}
+
+inline HRESULT device_create_committed_resource(const ComObject* device, const CommittedResourceRequest& req,
+                                                ComObject*& out) {
+    out = nullptr;
+    if (device == nullptr || device->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    void* raw = nullptr;
+    using Fn = HRESULT(WINAPI*)(const ComObject*, const HeapProperties*, std::uint32_t, const ResourceDesc*,
+                                std::uint32_t, const void*, const Guid*, void**);
+    const HRESULT hr = vtbl_fn<Fn>(device, kSlotDeviceCreateCommittedResource)(
+        device, &req.heap_props, req.heap_flags, &req.desc, req.initial_state, nullptr, &kIidId3d12Resource, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
+}
+
+inline void device_get_copyable_footprints(const ComObject* device, const ResourceDesc* desc,
+                                           PlacedSubresourceFootprint* out_fp, std::uint64_t* out_total_bytes) {
+    if (device == nullptr || device->vtbl == nullptr || desc == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const ResourceDesc*, std::uint32_t, std::uint32_t, std::uint64_t,
+                             PlacedSubresourceFootprint*, std::uint32_t*, std::uint64_t*, std::uint64_t*);
+    vtbl_fn<Fn>(device, kSlotDeviceGetCopyableFootprints)(device, desc, 0U, 1U, 0ULL, out_fp, nullptr, nullptr,
+                                                          out_total_bytes);
+}
+
+inline HRESULT resource_map(const ComObject* resource, const Range* read_range, void** out_ptr) {
+    if (out_ptr != nullptr) {
+        *out_ptr = nullptr;
+    }
+    if (resource == nullptr || resource->vtbl == nullptr || out_ptr == nullptr) {
+        return E_POINTER;
+    }
+    using Fn = HRESULT(WINAPI*)(const ComObject*, std::uint32_t, const Range*, void**);
+    return vtbl_fn<Fn>(resource, kSlotResourceMap)(resource, 0U, read_range, out_ptr);
+}
+
+inline void resource_unmap(const ComObject* resource, const Range* written_range) {
+    if (resource == nullptr || resource->vtbl == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, const Range*);
+    vtbl_fn<Fn>(resource, kSlotResourceUnmap)(resource, 0U, written_range);
+}
+
+inline std::uint64_t resource_get_gpu_va(const ComObject* resource) {
+    if (resource == nullptr || resource->vtbl == nullptr) {
+        return 0ULL;
+    }
+    using Fn = std::uint64_t(WINAPI*)(const ComObject*);
+    return vtbl_fn<Fn>(resource, kSlotResourceGetGpuVirtualAddress)(resource);
+}
+
+inline HRESULT allocator_reset(const ComObject* allocator) {
+    if (allocator == nullptr || allocator->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    using Fn = HRESULT(WINAPI*)(const ComObject*);
+    return vtbl_fn<Fn>(allocator, kSlotAllocatorReset)(allocator);
+}
+
+inline HRESULT cmd_close(const ComObject* cmd) {
+    if (cmd == nullptr || cmd->vtbl == nullptr) {
+        return E_POINTER;
+    }
+    using Fn = HRESULT(WINAPI*)(const ComObject*);
+    return vtbl_fn<Fn>(cmd, kSlotCmdClose)(cmd);
+}
+
+inline HRESULT cmd_reset(const ComObject* cmd, const ComObject* allocator) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || allocator == nullptr) {
+        return E_POINTER;
+    }
+    using Fn = HRESULT(WINAPI*)(const ComObject*, const ComObject*, const ComObject*);
+    return vtbl_fn<Fn>(cmd, kSlotCmdReset)(cmd, allocator, nullptr);
+}
+
+inline void cmd_set_descriptor_heaps(const ComObject* cmd, std::uint32_t count, const ComObject* const* heaps) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || heaps == nullptr || count == 0U) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, const ComObject* const*);
+    vtbl_fn<Fn>(cmd, kSlotCmdSetDescriptorHeaps)(cmd, count, heaps);
+}
+
+inline void cmd_copy_resource(const ComObject* cmd, const ComObject* dst, const ComObject* src) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || dst == nullptr || src == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const ComObject*, const ComObject*);
+    vtbl_fn<Fn>(cmd, kSlotCmdCopyResource)(cmd, dst, src);
+}
+
+inline void cmd_copy_texture_region(const ComObject* cmd, const CopyTextureRegionArgs& args) {
+    if (cmd == nullptr || cmd->vtbl == nullptr || args.dst == nullptr || args.src == nullptr) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, const TextureCopyLocation*, std::uint32_t, std::uint32_t, std::uint32_t,
+                             const TextureCopyLocation*, const Box*);
+    vtbl_fn<Fn>(cmd, kSlotCmdCopyTextureRegion)(cmd, args.dst, args.dst_x, args.dst_y, 0U, args.src, args.src_box);
+}
+
+inline void queue_execute_command_lists(const ComObject* queue, std::uint32_t count, const ComObject* const* lists) {
+    if (queue == nullptr || queue->vtbl == nullptr || lists == nullptr || count == 0U) {
+        return;
+    }
+    using Fn = void(WINAPI*)(const ComObject*, std::uint32_t, const ComObject* const*);
+    vtbl_fn<Fn>(queue, kSlotQueueExecuteCommandLists)(queue, count, lists);
 }
 
 inline bool is_device_lost(HRESULT hr) {

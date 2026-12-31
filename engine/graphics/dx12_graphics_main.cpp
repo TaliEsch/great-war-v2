@@ -13,6 +13,7 @@
 #include "graphics/d3d12_abi.hpp"
 #include "graphics/dx12_gpu_timer.hpp"
 #include "graphics/dx12_light_wb.hpp"
+#include "graphics/dx12_mv_proof.hpp"
 #include "graphics/dx12_sampler_af.hpp"
 #include "graphics/dx12_shader_override.hpp"
 #include "graphics/dx12_trial_cycle.hpp"
@@ -33,9 +34,11 @@ constexpr std::uint32_t kToggleDebounceFrames = 10U;
 
 using BeginFrameFn = void(__fastcall*)(void* self);
 using EndFrameFn = void(__fastcall*)(void* self);
+using SetCameraFn = void(__fastcall*)(const void* camera_obj);
 using UploadCbFn = void(__fastcall*)(void* dx12_ctx, void* src_data, std::uint32_t size_bytes,
                                      std::uint64_t* out_gpu_va);
 using ApplyPsoFn = void(__fastcall*)(void* ctx);
+using RenderParticlesFn = void(__fastcall*)(void* scene_ctx, void* render_arg);
 using PageFlipFn = void(__fastcall*)(void* self, std::uint8_t do_present);
 using GetAsyncKeyStateFn = SHORT(WINAPI*)(int vkey);
 
@@ -51,6 +54,7 @@ struct GraphicsState {
     SamplerAfController sampler_af{};
     PsoOverrideTable pso_override{};
     TrialCycleClock trial_cycle{};
+    MvProofController mv_proof{};
     std::array<void*, static_cast<std::size_t>(HookId::kCount)> trampolines{};
     GetAsyncKeyStateFn get_async_key_state = nullptr;
     bool key_fn_resolved = false;
@@ -141,7 +145,7 @@ void log_gfx_line(GraphicsState& st, std::string_view body) {
     if (st.host.write_log == nullptr) {
         return;
     }
-    std::array<char, 768> line{};
+    std::array<char, 1024> line{};
     const std::size_t len = format_utc_log_line(line, body);
     if (len == 0U) {
         return;
@@ -149,6 +153,21 @@ void log_gfx_line(GraphicsState& st, std::string_view body) {
     AcquireSRWLockExclusive(&st.log_lock);
     static_cast<void>(st.host.write_log(line.data(), static_cast<DWORD>(len)));
     ReleaseSRWLockExclusive(&st.log_lock);
+}
+
+void mv_proof_log_cb(void* user, std::string_view line) {
+    if (user != nullptr) {
+        log_gfx_line(*static_cast<GraphicsState*>(user), line);
+    }
+}
+
+std::uint64_t current_utc_ms() {
+    FILETIME ft{};
+    GetSystemTimeAsFileTime(&ft);
+    const std::uint64_t ticks =
+        (static_cast<std::uint64_t>(ft.dwHighDateTime) << 32U) | static_cast<std::uint64_t>(ft.dwLowDateTime);
+    constexpr std::uint64_t kUnixEpochOffset100Ns = 116444736000000000ULL;
+    return (ticks >= kUnixEpochOffset100Ns) ? ((ticks - kUnixEpochOffset100Ns) / 10000ULL) : 0ULL;
 }
 
 template <std::size_t N> void emit_gfx_buf(GraphicsState& st, const std::array<char, N>& body, int written) {
@@ -188,6 +207,9 @@ void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
         st.host.graphics_bridge->af_active.store(1U, std::memory_order_release);
     }
     st.timer.release();
+    d3d12::ComObject* device = nullptr;
+    static_cast<void>(read_global(st, GlobalId::kDevice, device));
+    st.mv_proof.disable_fail_closed(device, reason, d3d12::is_device_lost(hr));
     std::array<char, 192> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(), "event=gfx_fault reason=%s hr=0x%08lx fail_closed=1", reason,
@@ -607,6 +629,9 @@ void on_dx12_resize_post(GraphicsState& st, const ResizeResult& res) {
         st.timer.release();
         static_cast<void>(st.timer.init(device, queue));
     }
+    if (st.spec.mv_proof != 0UL && !st.host.is_dry_run) {
+        st.mv_proof.on_resize(device, res.width, res.height);
+    }
 }
 
 bool check_device_lost_on_present(GraphicsState& st) {
@@ -689,6 +714,19 @@ void __fastcall detour_h03_begin_frame(void* self) {
     st.frame_wb_uploads = 0U;
     poll_toggle_and_sync_state(st);
     mark_perframe_cb_dirty_if_needed(st);
+    if (st.spec.mv_proof != 0UL && !st.host.is_dry_run) {
+        d3d12::ComObject* device = nullptr;
+        d3d12::ComObject* queue = nullptr;
+        static_cast<void>(read_global(st, GlobalId::kDevice, device));
+        static_cast<void>(read_global(st, GlobalId::kCmdQueue, queue));
+        st.mv_proof.on_begin_frame({
+            .device = device,
+            .queue = queue,
+            .frame_id = st.frame_count + 1ULL,
+            .now_ms = GetTickCount64(),
+            .active_look = st.active_look,
+        });
+    }
     std::uint32_t idx = 0U;
     const d3d12::ComObject* cmd = active_cmd_list(st, idx);
     if (cmd == nullptr) {
@@ -778,6 +816,98 @@ void call_apply_pso_orig(ApplyPsoFn orig, void* ctx) {
     }
 }
 
+void capture_h04_camera_for_mv_proof(GraphicsState& st) {
+    const void* perdraw_cb = nullptr;
+    const void* perframe_cb = nullptr;
+    if (!read_global(st, GlobalId::kPerDrawCb, perdraw_cb) || perdraw_cb == nullptr ||
+        !read_global(st, GlobalId::kPerFrameCb, perframe_cb) || perframe_cb == nullptr) {
+        return;
+    }
+    Mat4 raw_view{};
+    Mat4 raw_proj{};
+    std::array<float, 4U> raw_eye{};
+    std::array<float, 4U> raw_nf{};
+    if (!read_offset(perdraw_cb, client_gfx_spec::offset(st.spec, OffId::kPerDrawView), raw_view) ||
+        !read_offset(perdraw_cb, client_gfx_spec::offset(st.spec, OffId::kPerDrawProj), raw_proj) ||
+        !read_offset(perdraw_cb, client_gfx_spec::offset(st.spec, OffId::kPerDrawEye), raw_eye) ||
+        !read_offset(perframe_cb, client_gfx_spec::offset(st.spec, OffId::kCbNearFar), raw_nf)) {
+        return;
+    }
+    static_cast<void>(st.mv_proof.on_set_camera({
+        .perdraw_view = raw_view,
+        .perdraw_proj = raw_proj,
+        .eye_pos = {raw_eye[0], raw_eye[1], raw_eye[2]},
+        .near_z = raw_nf[0],
+        .far_z = raw_nf[1],
+        .render_w = st.width,
+        .render_h = st.height,
+        .capture_utc_ms = current_utc_ms(),
+    }));
+}
+
+bool read_rt_res_and_state(const GraphicsState& st, GlobalId rt_id, d3d12::ComObject*& out_res,
+                           std::uint32_t& out_state) {
+    out_res = nullptr;
+    out_state = 0U;
+    void* rt_ptr = nullptr;
+    if (!read_global(st, rt_id, rt_ptr) || rt_ptr == nullptr) {
+        return false;
+    }
+    return read_offset(rt_ptr, client_gfx_spec::offset(st.spec, OffId::kRtResource), out_res) && out_res != nullptr &&
+           read_offset(rt_ptr, client_gfx_spec::offset(st.spec, OffId::kRtState), out_state);
+}
+
+void copy_pre_particle_hdr_for_mv_proof(GraphicsState& st) {
+    std::uint32_t idx = 0U;
+    const d3d12::ComObject* cmd = active_cmd_list(st, idx);
+    d3d12::ComObject* hdr_res = nullptr;
+    std::uint32_t hdr_state = 0U;
+    if (cmd != nullptr && read_rt_res_and_state(st, GlobalId::kRtHdr, hdr_res, hdr_state)) {
+        st.mv_proof.on_pre_particles(cmd, hdr_res, hdr_state);
+    }
+}
+
+void copy_tonemap_inputs_for_mv_proof(GraphicsState& st) {
+    std::uint32_t idx = 0U;
+    const d3d12::ComObject* cmd = active_cmd_list(st, idx);
+    d3d12::ComObject* hdr_res = nullptr;
+    std::uint32_t hdr_state = 0U;
+    d3d12::ComObject* depth_res = nullptr;
+    std::uint32_t depth_state = 0U;
+    if (cmd != nullptr && read_rt_res_and_state(st, GlobalId::kRtHdr, hdr_res, hdr_state) &&
+        read_rt_res_and_state(st, GlobalId::kRtDepth, depth_res, depth_state)) {
+        st.mv_proof.on_tonemap_hdr({
+            .main_cmd = cmd,
+            .hdr_res = hdr_res,
+            .hdr_state = hdr_state,
+            .depth_res = depth_res,
+            .depth_state = depth_state,
+        });
+    }
+}
+
+void __fastcall detour_h04_set_camera(const void* camera_obj) {
+    GraphicsState& st = gfx_state();
+    auto orig = load_trampoline<SetCameraFn>(st, HookId::kH04SetCamera);
+    if (orig != nullptr) {
+        orig(camera_obj);
+    }
+    if (is_dx12_live(st) && st.spec.mv_proof != 0UL && !st.host.is_dry_run && st.active_look != LookMode::kOff) {
+        capture_h04_camera_for_mv_proof(st);
+    }
+}
+
+void __fastcall detour_h13_render_particles(void* scene_ctx, void* render_arg) {
+    GraphicsState& st = gfx_state();
+    if (is_dx12_live(st) && st.spec.mv_proof != 0UL && !st.host.is_dry_run && st.active_look != LookMode::kOff) {
+        copy_pre_particle_hdr_for_mv_proof(st);
+    }
+    auto orig = load_trampoline<RenderParticlesFn>(st, HookId::kH13RenderParticles);
+    if (orig != nullptr) {
+        orig(scene_ctx, render_arg);
+    }
+}
+
 void __fastcall detour_h07_apply_pso(void* ctx) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<ApplyPsoFn>(st, HookId::kH07ApplyPso);
@@ -796,6 +926,9 @@ void __fastcall detour_h07_apply_pso(void* ctx) {
         writable_range(ctx_bytes + pso_offs.off_ps, sizeof(d3d12::ShaderBytecode))) {
         guard = st.pso_override.begin_apply_pso(ctx_bytes, pso_offs, st.active_look);
     }
+    if (st.spec.mv_proof != 0UL && guard.slot == OverrideSlot::kToneMapHdr && st.active_look != LookMode::kOff) {
+        copy_tonemap_inputs_for_mv_proof(st);
+    }
     call_apply_pso_orig(orig, ctx);
     finish_pso_swap(st, ctx_bytes, pso_offs.off_ps, guard);
 }
@@ -812,6 +945,12 @@ void __fastcall detour_h03b_end_frame(void* self) {
     auto orig = load_trampoline<EndFrameFn>(st, HookId::kH03bEndFrame);
     if (orig != nullptr) {
         orig(self);
+    }
+    if (is_dx12_live(st) && st.spec.mv_proof != 0UL && !st.host.is_dry_run) {
+        d3d12::ComObject* queue = nullptr;
+        if (read_global(st, GlobalId::kCmdQueue, queue) && queue != nullptr) {
+            st.mv_proof.on_end_frame(queue, GetTickCount64());
+        }
     }
 }
 
@@ -867,8 +1006,10 @@ bool install_all_hooks(GraphicsState& st, HookErr& out_err) {
         reinterpret_cast<void*>(h02_fn),
         reinterpret_cast<void*>(&detour_h03_begin_frame),
         reinterpret_cast<void*>(&detour_h03b_end_frame),
+        reinterpret_cast<void*>(&detour_h04_set_camera),
         reinterpret_cast<void*>(&detour_h05_perframe_cb),
         reinterpret_cast<void*>(&detour_h07_apply_pso),
+        reinterpret_cast<void*>(&detour_h13_render_particles),
         reinterpret_cast<void*>(&detour_h15_page_flip),
     };
     for (std::size_t i = 0; i < detours.size(); ++i) {
@@ -916,6 +1057,12 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
                               kEmbeddedShadowMaskPs);
     st.pso_override.configure_passive_dir_light(spec.dir_light_shadow_ps_md5);
+    st.mv_proof.configure({
+        .spec_enabled = (spec.mv_proof != 0UL && !host->is_dry_run),
+        .cs_blob = kEmbeddedMotionVectorsCs,
+        .serializer = {.fn = &serialize_default_mv_root_sig, .user = nullptr},
+        .log_sink = {.fn = &mv_proof_log_cb, .user = &st},
+    });
     if (!install_all_hooks(st, err)) {
         set_hook_err(hook_err, err);
         return 0UL;

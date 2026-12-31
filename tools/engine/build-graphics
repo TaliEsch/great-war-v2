@@ -11,12 +11,14 @@ export LC_ALL=C
 fail() { echo "build-graphics: $1" >&2; exit 1; }
 
 live_mode=0
+mv_proof_mode=0
 trial_vk="0x0"
 trial_cycle_ms="0"
 dest=""
 for arg in "$@"; do
     case "$arg" in
         --live) live_mode=1 ;;
+        --mv-proof) mv_proof_mode=1 ;;
         --trial-vk=*)
             trial_vk=${arg#--trial-vk=}
             [[ $trial_vk =~ ^0x[0-9a-f]{1,2}$ ]] && (( 16#${trial_vk#0x} <= 0xfe )) ||
@@ -38,6 +40,9 @@ if [[ $trial_vk != "0x0" && $trial_cycle_ms != "0" ]]; then
 fi
 if [[ $trial_cycle_ms != "0" && $live_mode != 1 ]]; then
     fail '--trial-cycle-ms requires --live'
+fi
+if [[ $mv_proof_mode == 1 && $live_mode != 1 ]]; then
+    fail '--mv-proof requires --live'
 fi
 
 [[ -n $dest && $dest == /* && ! -e $dest && ! -L $dest && ${dest##*/} =~ ^[A-Za-z0-9_.-]+$ ]] ||
@@ -134,11 +139,17 @@ git archive "$revision" -- \
     engine/graphics/dx12_gpu_timer.cpp \
     engine/graphics/dx12_light_wb.hpp \
     engine/graphics/dx12_light_wb.cpp \
+    engine/graphics/dx12_motion_vectors.hpp \
+    engine/graphics/dx12_motion_vectors.cpp \
+    engine/graphics/dx12_mv_proof.hpp \
+    engine/graphics/dx12_mv_proof.cpp \
     engine/graphics/dx12_sampler_af.hpp \
     engine/graphics/dx12_sampler_af.cpp \
     engine/graphics/dx12_shader_override.hpp \
     engine/graphics/dx12_shader_override.cpp \
     engine/graphics/dx12_trial_cycle.hpp \
+    engine/graphics/dx12_upscale_base.hpp \
+    engine/graphics/dx12_upscale_base.cpp \
     engine/graphics/dx12_graphics_main.cpp \
     engine/graphics/embedded_shaders.hpp |
     tar -xf - -C "$scratch"
@@ -151,7 +162,7 @@ git archive "$revision" -- \
         -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror
         "-DTGWV2_GIT_SHA=\"$revision\""
     )
-    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_sampler_af graphics/dx12_shader_override; do
+    for unit in entry graphics/d3d12_abi graphics/dx12_gpu_timer graphics/dx12_light_wb graphics/dx12_motion_vectors graphics/dx12_mv_proof graphics/dx12_sampler_af graphics/dx12_shader_override graphics/dx12_upscale_base; do
         "${zig[@]}" c++ "${cxx_flags[@]}" -c "engine/$unit.cpp" -o "${unit##*/}.o"
     done
     "${zig[@]}" c++ "${cxx_flags[@]}" \
@@ -159,7 +170,8 @@ git archive "$revision" -- \
         -c engine/graphics/dx12_graphics_main.cpp -o dx12_graphics_main.o
     "${zig[@]}" cc -target x86_64-windows-gnu -s -shared -nostdlib -lkernel32 -lntdllcrt -Wl,--entry,DllMain \
         -o TGWV2_ClientGraphics.dll \
-        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_sampler_af.o dx12_shader_override.o dx12_graphics_main.o
+        entry.o d3d12_abi.o dx12_gpu_timer.o dx12_light_wb.o dx12_motion_vectors.o dx12_mv_proof.o \
+        dx12_sampler_af.o dx12_shader_override.o dx12_upscale_base.o dx12_graphics_main.o
 
     # 3. Run the same PE audit checks enforced by tools/engine/audit.
     objdump -p TGWV2_ClientGraphics.dll > pe
@@ -190,10 +202,13 @@ fi
 if [[ $trial_cycle_ms != "0" ]]; then
     sed -i "s/^trial_cycle_ms=0$/trial_cycle_ms=$trial_cycle_ms/" "$stage/tgwv2_modules/client_graphics.spec"
 fi
+if (( mv_proof_mode == 1 )); then
+    sed -i 's/^mv_proof=0$/mv_proof=1/' "$stage/tgwv2_modules/client_graphics.spec"
+fi
 chmod 600 "$stage/tgwv2_modules/client_graphics.spec"
 
 [[ -z $(git status --porcelain --untracked-files=all) && $(git rev-parse HEAD) == "$revision" ]] ||
     fail 'repository changed during build'
 mv -nT --no-copy -- "$stage" "$dest"
 [[ ! -e $stage ]] || fail 'destination appeared during build'
-echo "ClientGraphics build OK revision=$revision build=17044257 live=$live_mode trial_vk=$trial_vk trial_cycle_ms=$trial_cycle_ms"
+echo "ClientGraphics build OK revision=$revision build=17044257 live=$live_mode mv_proof=$mv_proof_mode trial_vk=$trial_vk trial_cycle_ms=$trial_cycle_ms"
