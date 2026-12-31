@@ -75,9 +75,9 @@ def _view(folder, meta):
     return PaintView(path.name, data), play
 
 
-def check(folder, layout, probes, composition):
+def check(folder, layout, probes, composition, *, reviews=None):
     """Run this in addition to the original twelve gates. Retain both reports."""
-    surface = ground_review.inspect(folder, layout, probes)
+    surface = ground_review.inspect(folder, layout, probes, reviews=reviews)
     meta = json.loads((folder / finish.META).read_bytes())
     row = meta["seam_row"]
     view, play = _view(folder, meta)
@@ -108,6 +108,7 @@ def main():
     """Report each checked field and fail the batch if any bank is out of bounds."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fields", nargs="+", type=Path)
+    parser.add_argument("--reviews", type=ground_review.read_reviews)
     args = parser.parse_args()
     probes = ground_review._probes()
     probe = import_module("check_ground_composition")
@@ -116,7 +117,7 @@ def main():
     require(sha256((probe.R4_SRC / SETTINGS).read_bytes()).hexdigest() == CALIBRATION, "calibration changed")
     failed = False
     for root in args.fields:
-        report = check(root / "clean", root / "input" / (root.name + ".json"), probes, probe)
+        report = check(root / "clean", root / "input" / (root.name + ".json"), probes, probe, reviews=args.reviews)
         failed |= report["failed"]
         print(json.dumps(report, allow_nan=False), flush=True)
     require(not failed, "ground or bank failed review")

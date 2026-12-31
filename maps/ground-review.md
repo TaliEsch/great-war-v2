@@ -11,13 +11,30 @@ openchamber-heavy run inspect-ground -- "$s/.venv/bin/python" -B -m tools.maps.m
 
 The probe takes its rim from a fixed 31-cell grid. For a 26-cell rim, reflect the five outermost cells beyond each edge (the same reflection used by the probe’s Gaussian bands). The original skirt stays in the sample, the seam moves from row 239 to 244 and the playable area stays unchanged. Test main-road partners across the seam only, not against their own fork or tyre tracks.
 
-The first line gives the measured range and the Round 4 limits for each quantity. Stock fields have no real join. Use the original probes' control window (31 cells in, artificial join at row 247 on all 13 sheets). This is not the production window. For example, local slope variability in the control is 0.558–0.910; the permitted range is 0.54–1.50. The steep fraction is 15.46–33.39%, limits 14.5–38%. The old 0.5% cap on steep east-west steps rejected even the accepted maps.
+The first line gives the measured range and the production limits for each quantity. Stock fields have no real join. Use the original probes' control window (31 cells in, artificial join at row 247 on all 13 sheets). This is not the production window. For example, local slope variability in the control is 0.558–0.910; the permitted range is **0.51–1.50 on the whole field** and **0.54–1.50 on fresh rows**. The steep fraction is 15.46–33.39%, limits 14.5–38%. The old 0.5% cap on steep east-west steps rejected even the accepted maps.
+
+For `s_loc_cv`, `limits` gives the whole-field range. Both `stock_limits` and `fresh_limits` are 0.540–1.500. Never apply an approval to the stock controls, the fresh rows or the join.
+
+Keep the independent Round 4 report unchanged. Apply `ground_review.whole_field_checks` to its `details.landform_full.checks` and retain the resulting checks alongside the original. Require all of them to pass, plus the original new-land checks (`landform_247`) when present and every other gate. Never apply the whole-field rule to a new-land window, even on a short advance.
 
 For production, test the actual join and rim. Read the field from the attacker's end. Check 12 quantities on the entire playable field and again on new land. At the join check eight more, including changes in fine detail and straight edges. Keep the old crosswise ridge test: rows 1,200 units apart should not repeat the same relief above 3 RMS at correlation 0.5 or higher. Verify captured layers again against the predecessor. A first field has no copied ground.
 
 A nonzero exit stops the batch. Read every field line even on success. Explain sharp turns against the period sheet, unpaired mouths, free ends (including side exits) and low detail. Road coordinates use the actual map axes. Aligned interior cuts and mismatched widths fail. A numerical pass does not settle a LOOK or replace the other [layout checks](../docs/designs/map-layout.md#checklist-before-the-map-editor).
 
 A gravel road and its wheel marks count as one road when checking tips. A tip needs a nearby knot **and** contact between the two painted widths. Review every free end against the original survey. A side exit stops 20 units inside the declared paper extent. Some layouts measure between the outer cell centres, others between the outer edges. Neither convention excuses an interior gap.
+
+## Slope comparison · 31 December
+
+The [Coordinator’s interpretation of Tali’s 23 December ruling](../OWNER-DECISIONS.md#active-rules) calls for believable terrain, not a reroll over a small difference. Check the **whole** field’s `s_loc_cv` against 0.510–1.500. A value from 0.510 up to but not including 0.540 reports `LOOK` and **stops both ground and bank checks** until a named reviewer compares the rendered terrain with the stock field. Look for quiet shelves alongside worked slopes. Hold uniform noise, artificial terraces or bad approaches for a shared recipe fix.
+
+Keep the original report and the paired views. After approval, supply `--reviews FILE` to both commands. This private JSON object uses the exact map ID as key. Each entry contains the reviewer’s name (`reviewer`), the SHA-256 of the finished TED (`terrain`), the SHA-256 of the paired render (`comparison`) and `approved: true`. Check the render digest against the retained image before registration. The commands bind the record to the terrain and keep it under `approval` on the slope measurement. For Round 4 pass `identity=(map_id, ted_sha256)` and `reviews=ground_review.read_reviews(path)` to `whole_field_checks` and require the same result. Missing approval or changed terrain stops registration. Other visual checks remain due.
+
+Comparison on the same measurements, before and after this rule (private report digest prefixes):
+
+- **Stock:** all 13 whole fields still pass the original 0.540 floor, range 0.558–0.910 (`627a3b13`). The artificial crop tests joins, not new terrain.
+- **Accepted offline:** Langres D0 and D1 remain above both floors at 0.558 and 0.588 (`f8bd189c`). The older [Cheppy and Dives saves](grove-saves.md#before-the-editor) illustrate why not to steepen a valley for a number. Their old reports stand.
+- **Rejected:** Homburg D0 fails both floors at 0.479. D1 at 0.532 now needs a look but still fails on flat area (15.33% against 15.5% minimum). Its fresh rows fail at 0.536 and 15.05% (`2423fc60`, `8d38b552`). Neither field qualifies.
+- **Review required:** Cochem D0 at 0.519 (`82580454`) moves from failure to a hold, not a pass. The first comparison shows the valley opening into quieter slopes beside the spine. A road correction still needs a new render and sign-off against the corrected bytes.
 
 ## Control, 24 December
 

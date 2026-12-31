@@ -17,7 +17,7 @@ Use the [isolated procedure](first-saves.md) with the [eleven checks](../docs/de
 
 The dry fields have firing positions for both armies. The wood clearings include the full span of the trench, not just the centre. Compare the *finished* roads with the period sheets. A diagram of newly drawn streets omits those copied from the preceding field.
 
-The local slope variation check failed on Cheppy (0.519) and Dives (0.532) over the whole field and on the new ground in the two following Thiescourt fields (0.539 and 0.538). The minimum remains 0.540. The low values do not mark steep joins. Keep the measured relief and the failures in the reports. Do not steepen the valley floors or change the threshold.
+The local slope variation check failed on Cheppy (0.519) and Dives (0.532) over the whole field and on the new ground in the two following Thiescourt fields (0.539 and 0.538). Keep those original reports. The low values do not mark steep joins. Do not steepen the valley floors. Under the [31 December slope rule](ground-review.md#slope-comparison--31-december), Cheppy and Dives would need named visual reviews for a new registration. Both fresh-ground failures remain failures at 0.540.
 
 ## Movement
 

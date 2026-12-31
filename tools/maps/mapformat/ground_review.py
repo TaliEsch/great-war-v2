@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from hashlib import sha256
 from importlib import import_module
 from itertools import combinations, pairwise
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.twwf.validation import integer, require
+from tools.twwf.validation import integer, label, require, unique
 
 from . import finish, scene, ted
 
@@ -22,6 +23,8 @@ MOUTH_BAND, CLOSE_ROAD, ROAD_WIDTH, SAME_EXIT = 450, 300, 300, 60
 RIDGE_RMS, RIDGE_CORRELATION, DETAIL_LOOK = 3, 0.5, 6
 STOCK_COUNT, MEASUREMENTS = 13, 20
 REFERENCE_RIM, REFERENCE_ROW = 31, 247
+# A slightly more uniform whole field needs a rendered comparison, not a reroll.
+FIELD_CV, FRESH_CV, MAX_CV = 0.51, 0.54, 1.50
 
 
 def _smooth(values):
@@ -176,8 +179,10 @@ def review(field, rim, seam, direction, side=None):
     return report
 
 
-# Keep the existing private measurements independent of this map generator.
-# An update to their limits needs a new stock and accepted-field comparison.
+# Keep the independent probes pinned. On 31 Dec the Coordinator applied Tali's
+# 23 Dec rule (believable, not exact) to whole-field slope variation only:
+# [0.51, 0.54) needs a named visual review. Stock and fresh rows stay at 0.54.
+# Stock, accepted and rejected controls: maps/ground-review.md.
 PROBES = {
     "check_terrain_features": "47cbee4be60e808b506c71bc028efe259696d84d0751521ec5d80aeab4a36277",
     "check_terrain_join": "e47f81337f0dde73db92bc84bc1594e6e0e18ecb812dc4ac0c883beb6bcba450",
@@ -192,9 +197,46 @@ def _probes():
     return cam.ctf, cam.ctj
 
 
+def read_reviews(path):
+    """Read explicit private approvals keyed by map ID, rejecting duplicate entries."""
+    reviews = json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
+    require(isinstance(reviews, dict), "expected named field reviews")
+    return reviews
+
+
+def _approval(identity, reviews):
+    name, digest = identity
+    if name not in reviews:
+        return None
+    entry = reviews[name]
+    keys = {"reviewer", "terrain", "comparison", "approved"}
+    require(isinstance(entry, dict) and entry.keys() == keys, "wrong slope review fields")
+    require(entry["terrain"] == digest and re.fullmatch("[0-9a-f]{64}", label(digest)), "stale slope review")
+    require(re.fullmatch("[0-9a-f]{64}", label(entry["comparison"])), "comparison digest")
+    require(entry["approved"] is True, "slope review not approved")
+    label(entry["reviewer"])
+    return entry
+
+
+def whole_field_checks(checks, *, identity=None, reviews=None):
+    """Apply the playable-field rule to pinned terrain results, never the fresh rows or join."""
+    checks = list(checks)
+    (slope,) = (item for item in checks if item["metric"] == "s_loc_cv")
+    require((slope["min"], slope["max"]) == (FRESH_CV, MAX_CV), "unexpected slope variation limits")
+    value = slope["value"]
+    expected = "PASS" if FRESH_CV <= value <= MAX_CV else "FAIL"
+    require(slope["status"] == expected, "unexpected slope verdict")
+    record = dict(slope, min=FIELD_CV, render_review=FIELD_CV <= value < FRESH_CV)
+    if record["render_review"]:
+        approval = _approval(identity, reviews) if reviews and identity else None
+        record.update(status="PASS" if approval else "LOOK", approval=approval)
+    return [record if item is slope else item for item in checks]
+
+
 def _windows(z, rim, row, probes):
     terrain, join = probes
-    checks = {"whole": terrain.evaluate_metrics(terrain.measure_window(z[rim:-rim, rim:-rim]))}
+    whole = terrain.evaluate_metrics(terrain.measure_window(z[rim:-rim, rim:-rim]))
+    checks = {"whole": whole}
     if row:
         checks["new"] = terrain.evaluate_metrics(terrain.measure_window(z[row:-rim, rim:-rim]))
         # Its fixed 31-cell probe has no rim argument. Reflect the outermost
@@ -219,7 +261,7 @@ def calibration(stock, probes):
         gates = _windows(z, REFERENCE_RIM, REFERENCE_ROW, probes)
         for item in gates["whole"] + gates["join"]:
             key = item["metric"]
-            require(item["status"] == "PASS", f"stock {path.name} failed {key}")
+            require(item["status"] == "PASS" and not item.get("render_review"), f"stock {path.name} failed {key}")
             record = ranges.setdefault(key, {"limits": [item["min"], item["max"]], "stock": []})
             record["stock"].append(item["value"])
     require(len(ranges) == MEASUREMENTS, "expected 12 terrain and 8 join measurements")
@@ -227,10 +269,13 @@ def calibration(stock, probes):
         values = record["stock"]
         require(len(values) == len(fields), "incomplete calibration")
         record["stock"] = [min(values), max(values)]
+    slope = ranges["s_loc_cv"]
+    require(slope["limits"] == [FRESH_CV, MAX_CV], "stock slope limits changed")
+    slope.update(stock_limits=slope["limits"], fresh_limits=[FRESH_CV, MAX_CV], limits=[FIELD_CV, MAX_CV])
     return ranges
 
 
-def inspect(folder, layout, probes):
+def inspect(folder, layout, probes, *, reviews=None):
     """Review the finished bytes, not a northern proxy or a possibly stale generation report."""
     meta = json.loads((folder / finish.META).read_bytes())
     spec = json.loads(layout.read_bytes())
@@ -257,9 +302,8 @@ def inspect(folder, layout, probes):
     bounds = spec.get("full_bounds")
     if bounds is None:
         bounds = spec.get("grid", {}).get("full_bounds_xy")
-    if bounds is not None:
-        return surface(data, meta, rim, probes, _edge(bounds, field.shape))
-    return surface(data, meta, rim, probes)
+    side = _edge(bounds, field.shape) if bounds is not None else None
+    return _assess(data, meta, (rim, side), probes, reviews)
 
 
 def _edge(bounds, shape):
@@ -274,13 +318,23 @@ def _edge(bounds, shape):
 
 def surface(data, meta, rim, probes, side=None):
     """Measure one surface, including older visual controls without a current recipe stamp."""
+    return _assess(data, meta, (rim, side), probes, None)
+
+
+def _assess(data, meta, bounds, probes, reviews):
+    rim, side = bounds
     field = ted.Terrain(data)
     direction, row = meta["attack_direction"], meta["seam_row"]
     report = review(field, rim, row, direction, side)
     z = field.heights[ted.BASE].astype(float) * ted.STEP
-    windows = _windows(finish.seen(z, direction == "north"), rim, row, probes)
+    identity = meta["map_id"], sha256(data).hexdigest()
+    oriented = finish.seen(z, direction == "north")
+    windows = _windows(oriented, rim, row, probes)
+    windows["whole"] = whole_field_checks(windows["whole"], identity=identity, reviews=reviews)
     report["failed"] |= any(c["status"] != "PASS" for checks in windows.values() for c in checks)
-    report.update(metrics=windows, field=meta["map_id"], sha256=sha256(data).hexdigest())
+    if any(c.get("render_review") for c in windows["whole"]):
+        report["look"] = True
+    report.update(metrics=windows, field=identity[0], sha256=identity[1])
     return report
 
 
@@ -290,12 +344,13 @@ def main():
     parser.add_argument("stock", type=Path)
     parser.add_argument("layouts", type=Path)
     parser.add_argument("folders", nargs="+", type=Path)
+    parser.add_argument("--reviews", type=read_reviews)
     args = parser.parse_args()
     probes = _probes()
     print(json.dumps({"calibration": calibration(args.stock, probes)}, allow_nan=False))
     failed = False
     for folder in args.folders:
-        report = inspect(folder, args.layouts / (folder.name + ".json"), probes)
+        report = inspect(folder, args.layouts / (folder.name + ".json"), probes, reviews=args.reviews)
         print(json.dumps(report, allow_nan=False))
         failed |= report["failed"]
     return int(failed)
