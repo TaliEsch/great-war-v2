@@ -1,0 +1,351 @@
+{
+  "schema_version": "1.1",
+  "map_id": "cochem-d0",
+  "leaf": "V2_COCHEM_D0_DRIESCH_1916",
+  "region": {
+    "slug": "cochem",
+    "name": "Cochem",
+    "region_id": 146,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 60.564806,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Driesch heights",
+  "previous_map": null,
+  "battle_summary": "The main road climbs past the ridge wood. Work along the side of the spur to reach the heads of the valleys without taking the road head on.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [990040.992, 7012648.725]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -12380],
+      "reason": "Under the near lip of the plateau.",
+      "elevation_m": 429.25
+    },
+    "N": {
+      "xy": [4340, 11620],
+      "reason": "Where the ridge opens towards Weiler.",
+      "elevation_m": 429.01
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6740, -4970],
+        "reason": "The rise leading to the edge of the trees.",
+        "elevation_m": 412.34
+      },
+      "B": {
+        "xy": [7300, -5810],
+        "reason": "The road up the spur.",
+        "elevation_m": 412.47
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7840, 5670],
+        "reason": "Beyond the arc of the wood.",
+        "elevation_m": 462.19
+      },
+      "Y": {
+        "xy": [4090, 5380],
+        "reason": "High fields covering the far approach.",
+        "elevation_m": 400.35
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2940, 2820],
+    [-9600, -2840, 2920],
+    [-6400, -2570, 3190],
+    [-3200, -2600, 3160],
+    [0, -2760, 3000],
+    [3200, -2970, 2790],
+    [6400, -3220, 2540],
+    [9600, -3160, 2600],
+    [12440, -3010, 2750]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8380, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6200, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4130],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4480],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7390, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [9420, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4390],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3950],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "High road to Gevenich",
+      "width_u": 310,
+      "surface": "gravel",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [560, -14260],
+        [-320, -14860],
+        [-1840, -12300],
+        [-5040, -9940],
+        [-8880, -7300],
+        [-13640, -4325]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Weiler road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [391.0810546875, -16760],
+        [560, -14260],
+        [520, -11340],
+        [680, -9100],
+        [1760, -7140],
+        [2000, -5660],
+        [1800, -3460],
+        [2560, -1700],
+        [3440, 100],
+        [3000, 1780],
+        [2160, 3700],
+        [1880, 6700],
+        [1848.099609375, 6880],
+        [1440, 9180],
+        [1440, 11460],
+        [2120, 13460],
+        [3715.7998046875, 15520],
+        [4320, 16300],
+        [4456.904296875, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Driesch road",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [-13640, 11172.67578125],
+        [-11160, 10020],
+        [-9400, 9540],
+        [-6840, 9180],
+        [-5000, 8780],
+        [-2160, 7140],
+        [-1875.599609375, 6880],
+        [640, 4580],
+        [2160, 3700],
+        [4840, 1940],
+        [6480, 300],
+        [9600, -1420],
+        [13640, -2728.1904296875]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The western lane",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [-13640, 2110],
+        [-12240, 4980],
+        [-11166.099609375, 6880],
+        [-10680, 7740],
+        [-9400, 9540],
+        [-7760, 13300],
+        [-7080, 15420],
+        [-6980, 15520],
+        [-5740, 16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Fields above the Lotterbach",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [7040, -7220],
+        [6360, -3580],
+        [6480, 300],
+        [6200, 3540],
+        [6720, 5940],
+        [6994.7998046875, 6880],
+        [7480, 8540],
+        [8400, 12940],
+        [9240, 14660],
+        [9782.5, 15520],
+        [10564.6259765625, 16760]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "The southern spur",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [560, -14260],
+        [3200, -13620],
+        [5160, -10580],
+        [7040, -7220],
+        [9240, -7700],
+        [11240, -6460],
+        [13640, -5138.2607421875]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "The ridge above Weiler",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78",
+      "pts_xy": [
+        [-6840, 9180],
+        [-3280, 11220],
+        [-680, 12740],
+        [2120, 13460]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Erdenbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [-13640, 1295.068359375],
+        [-11000, -260],
+        [-9600, -860],
+        [-8240, -1220],
+        [-5920, -1020],
+        [-4360, -1700],
+        [-2520, -2460],
+        [0, -3780],
+        [640, -5220],
+        [2000, -4900],
+        [5160, -5380],
+        [6080, -7340],
+        [7040, -7820],
+        [7680, -9860],
+        [9720, -11020],
+        [10840, -10980],
+        [12080, -12060],
+        [13640, -13254.8935546875]
+      ]
+    },
+    {
+      "name": "Weilerbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [-10973.9130859375, 16760],
+        [-10800, 16660],
+        [-10104.900390625, 15520],
+        [-9800, 15020],
+        [-8320, 14260],
+        [-6600, 14940],
+        [-5360, 14500],
+        [-3830, 15520],
+        [-3200, 15940],
+        [-1720, 16580],
+        [-440, 16420],
+        [288.5712890625, 16760]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 25.784,
+    "kept_blocking_wood_pct": 6.804,
+    "open_trees_pct": 1.9
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-6700, -3580],
+    "B": [3860, -6780],
+    "X": [-8140, 3620],
+    "Y": [4340, 3620]
+  }
+}

@@ -297,6 +297,15 @@ class BatchTest(unittest.TestCase):
         ):
             self.assertEqual(gate.main(), 1)
             self.assertEqual(inspect.call_count, 2)
+            self.assertEqual([c.kwargs["reviews"] for c in inspect.call_args_list], [None, None])
+            path = self.folder / "reviews.json"
+            reviews = {"field1": {"approved": False}}
+            path.write_text(json.dumps(reviews))
+            inspect.reset_mock()
+            inspect.side_effect = [{"failed": True}, {"failed": False}]
+            with patch("sys.argv", ["review", "stock", "layout", "field1", "field2", "--reviews", str(path)]):
+                self.assertEqual(gate.main(), 1)
+            self.assertEqual([c.kwargs["reviews"] for c in inspect.call_args_list], [reviews, reviews])
 
 
 load_tests = registered(ReviewTest, BatchTest)

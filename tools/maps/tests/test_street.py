@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from tools.maps.mapformat import frontage, street
+from tools.maps.mapformat import cpd, defence, frontage, street
 from tools.twwf.tests import registered
 
 
@@ -101,6 +101,37 @@ class StreetTest(unittest.TestCase):
                     street.arrivals(spec, play, play)
                 with self.assertRaisesRegex(ValueError, "unreserved gate"):
                     street.arrivals(spec, play, ~play)
+
+    def test_signed_lane_keeps_world_phase_and_rejects_bad_layers(self):
+        shape = (25, 27)
+        play = np.zeros(shape, bool)
+        play[2:-2, 2:-2] = True
+        ring = play.copy()
+        ring[6:-6, 6:-6] = False
+        shared = SimpleNamespace(doc={"bounds": [(-460, -420), (460, 420)]}, cells=play.astype(int))
+        for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            with self.subTest(direction=(dx, dy)):
+                x, y = 7 - dx * 360, 3 - dy * 320
+                data = np.zeros((*shape[::-1], 9), dtype="u1")
+                data[:, :, cpd.RESERVE_LANE] = ring.T * cpd.RESERVE
+                plane = SimpleNamespace(primary=data, movement=data[:, :, 1], elevations=play.astype(float))
+                args = shared, plane, (x, y), (dx, dy, 1), 0
+                expected = [((x + k * dx * 40, y + k * dy * 40), defence.BANK) for k in range(3)]
+                self.assertEqual(list(defence._lane(*args)), expected)
+                i, j = 13 - dx * 7, 12 - dy * 6
+                for mask, key, value in (
+                    (shared.cells, (j, i), 0),
+                    (plane.elevations, (j, i), 0),
+                    (plane.movement, (i, j), 1),
+                    (data, (i, j, 3), 1),
+                    (data, (i, j, cpd.RESERVE_LANE), 1),
+                    (data, (13 - dx * 11, 12 - dy * 10, cpd.RESERVE_LANE), 0),
+                ):
+                    old = mask[key]
+                    mask[key] = value
+                    with self.assertRaises(ValueError):
+                        list(defence._lane(*args))
+                    mask[key] = old
 
     def test_connected_capture(self):
         nd = Mock()

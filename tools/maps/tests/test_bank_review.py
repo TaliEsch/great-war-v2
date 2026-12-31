@@ -86,7 +86,7 @@ class PipelineTest(unittest.TestCase):
             load.assert_called_once_with(b"field")
             reverse.assert_called_once_with(load.return_value)
 
-    def inspect(self, row, broken=None):
+    def inspect(self, row, broken=None, *, reviews=None):
         root, probe = self.folder, self.probe
         (root / bank_review.finish.META).write_text(json.dumps(dict(map_id="test", seam_row=row)))
         rgb = np.zeros((160, 20, 3), dtype=np.uint8)
@@ -100,18 +100,20 @@ class PipelineTest(unittest.TestCase):
             field.bgra[row, 5, 0] = 100
         with (
             patch.object(bank_review.water_region, "review", return_value={"failed": broken == "water"}),
-            patch.object(bank_review.ground_review, "inspect", return_value={"failed": broken == "surface"}),
+            patch.object(bank_review.ground_review, "inspect", return_value={"failed": broken == "surface"}) as ground,
             patch.object(bank_review, "_view", return_value=(Mock(), play)),
             patch.object(ted, "Terrain", return_value=field),
             patch.object(bank_review.finish, "span", return_value=(4, None, None)),
         ):
-            report = bank_review.check(root, self.layout, (), probe)
+            report = bank_review.check(root, self.layout, (), probe, reviews=reviews)
+            ground.assert_called_once_with(root, self.layout, (), reviews=reviews)
         self.assertEqual(report["failed"], broken is not None)
         self.assertEqual("bank" in report, bool(row))
 
     def test_bank_and_first_field(self):
         self.inspect(0)
         self.probe.cm.terrain_finished_rgb.assert_not_called()
+        self.inspect(0, reviews={"test": {"approved": False}})
         for condition in (None, "surface", "soil", "bank", "pond", "water"):
             self.inspect(80, condition)
 
@@ -136,6 +138,18 @@ class PipelineTest(unittest.TestCase):
                 with patch.object(bank_review, attr, "old"), self.assertRaisesRegex(ValueError, "changed"):
                     bank_review.main()
             self.assertEqual(check.call_count, 2)
+            self.assertEqual([c.kwargs["reviews"] for c in check.call_args_list], [None, None])
+            path = self.folder / "reviews.json"
+            reviews = {"a": {"approved": False}}
+            path.write_text(json.dumps(reviews))
+            check.reset_mock()
+            check.side_effect = [dict(failed=True), dict(failed=False)]
+            with (
+                patch("sys.argv", ["bank", "a", "b", "--reviews", str(path)]),
+                self.assertRaisesRegex(ValueError, "bank failed"),
+            ):
+                bank_review.main()
+            self.assertEqual([c.kwargs["reviews"] for c in check.call_args_list], [reviews, reviews])
 
 
 load_tests = registered(BankTest, PipelineTest)

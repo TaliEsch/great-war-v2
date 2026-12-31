@@ -130,7 +130,7 @@ def _blocked(terrain, plane, water, meta=None, *, structure_floor=frontage.COMMA
             radius = BANK
         else:
             radius = max(structure_floor, _saved_radius(kind, item)) if meta is None else frontage.COMMAND
-        hamlet._reserve(blocked, xyz[:2], radius)
+        hamlet.reserve(blocked, xyz[:2], radius)
     return blocked
 
 
@@ -375,25 +375,25 @@ def _lane(shared, plane, start, lane, water):
     (left, bottom), (right, top) = shared.doc["bounds"]
     x, y = start
     require(left <= x < right and bottom <= y < top, "entrance outside playable bounds")
-    # An isolated reserve dot is not an edge entrance.
-    while left <= x < right and bottom <= y < top:
+
+    def inside(x, y):
+        return left <= x < right and bottom <= y < top
+
+    def reserved(x, y):
         i, j = zones.cell(plane.movement.shape, (x, y))
-        require(plane.primary[i, j, cpd.RESERVE_LANE] == cpd.RESERVE, "disconnected reserve")
-        x -= dx * cpd.CELL_SIZE
-        y -= dy * cpd.CELL_SIZE
-    x, y = start
-    while left <= x < right and bottom <= y < top:
+        value = plane.primary[i, j, cpd.RESERVE_LANE]
+        require(value in (0, cpd.RESERVE), "invalid arrival reserve")
+        return value
+
+    step = dx * cpd.CELL_SIZE, dy * cpd.CELL_SIZE
+    for x, y, inward in zones.lane(start, step, inside, reserved):
+        if not inward:
+            require(reserved(x, y), "disconnected reserve")
+            continue
         i, j = zones.cell(plane.movement.shape, (x, y))
         require(shared.cells[j, i] == bit and plane.elevations[j, i] > water, "wrong arrival territory or water")
         require(not plane.movement[i, j] and not plane.primary[i, j, 3], "blocked arrival lane")
         yield (x, y), BANK
-        reserve = plane.primary[i, j, cpd.RESERVE_LANE]
-        if not reserve:
-            return
-        require(reserve == cpd.RESERVE, "invalid arrival reserve")
-        x += dx * cpd.CELL_SIZE
-        y += dy * cpd.CELL_SIZE
-    raise ValueError("no playable arrival exit")
 
 
 def _lanes(shared, plane, order, water):

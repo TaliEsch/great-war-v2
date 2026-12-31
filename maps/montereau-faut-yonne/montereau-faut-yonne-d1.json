@@ -1,0 +1,385 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montereau-faut-yonne-d1",
+  "leaf": "V2_MONTEREAU_FAUT_YONNE_D1_LAVAL_1916",
+  "region": {
+    "slug": "montereau-faut-yonne",
+    "name": "Montereau-faut-Yonne",
+    "region_id": 83,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 205.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Laval clearing",
+  "previous_map": "montereau-faut-yonne-d0",
+  "battle_summary": "Push out of the timber onto the ridge above Laval-en-Brie. Take the road to the village and the path leading towards La Corbinière.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [701109.299, 6816080.599]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-3340, -10780],
+      "reason": "At the edge of the rides in Fresnoy wood.",
+      "elevation_m": 122.09
+    },
+    "N": {
+      "xy": [6260, 11620],
+      "reason": "Beyond the approach to Laval.",
+      "elevation_m": 99.02
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7220, -4580],
+        "reason": "The open end of the wood.",
+        "elevation_m": 127.24
+      },
+      "B": {
+        "xy": [6550, -6250],
+        "reason": "The field beside the last trees.",
+        "elevation_m": 121.49
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4890, 6440],
+        "reason": "The far end of the long ridge.",
+        "elevation_m": 108.13
+      },
+      "Y": {
+        "xy": [3900, 5210],
+        "reason": "The road up to Laval.",
+        "elevation_m": 108.61
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2730, 3030],
+    [-9600, -2510, 3250],
+    [-6400, -2670, 3090],
+    [-3200, -2820, 2940],
+    [0, -2970, 2790],
+    [3200, -3000, 2760],
+    [6400, -3260, 2500],
+    [9600, -3080, 2680],
+    [12440, -2920, 2840]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8120, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6970, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3960],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4560],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6270, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [9680, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4430],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4050],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Grande route through Fresnoy",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5239.9638671875, -16760],
+        [-6352.599609375, -15520],
+        [-8560, -13060],
+        [-13640, -7335.5224609375]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The long cross ride",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8578.7919921875, -16760],
+        [-8572.5, -15520],
+        [-8560, -13060]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The west ride",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-12735, -16760],
+        [-11720, -15780],
+        [-11430.2998046875, -15520],
+        [-10160, -14380],
+        [-8560, -13060]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The short ride",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -11180.94140625],
+        [-10520, -10300],
+        [-6760, -11900],
+        [-2600, -12660],
+        [720, -13260],
+        [2480, -13580],
+        [3400, -14020],
+        [4120, -15220],
+        [4313.2001953125, -15520],
+        [5111.8564453125, -16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Laval road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8560, -13060],
+        [-6760, -11900],
+        [-3160, -8660],
+        [-1344.400390625, -6880],
+        [-1120, -6660],
+        [920, -4980],
+        [5160, -1540],
+        [9440, 1420],
+        [13640, 4195]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "The village turn",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5537.0146484375, 16760],
+        [-5280, 14300],
+        [-4840, 9420],
+        [-4000, 8220],
+        [-3480, 5500],
+        [-2600, 1820],
+        [-1560, -1060],
+        [-1000, -3100],
+        [920, -4980],
+        [2522.400390625, -6880],
+        [3720, -8300],
+        [5240, -10900],
+        [9480, -14700],
+        [10438, -15520],
+        [11886.720703125, -16760]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Laval-en-Brie",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 8248.916015625],
+        [-10640, 10020],
+        [-4840, 9420],
+        [-320, 10980],
+        [2640, 11340],
+        [6240, 11540],
+        [9920, 13460],
+        [13640, 14604.615234375]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "La Corbinière lane",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4000, 8220],
+        [-1840, 7580],
+        [160, 5780],
+        [2640, 4700],
+        [4280, 4100],
+        [6200, 5420],
+        [7720, 8060],
+        [9600, 8020],
+        [11360, 6140],
+        [13640, 4328.4931640625]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "The orchard lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2177.5859375, 16760],
+        [2880, 14820],
+        [3320, 13020],
+        [2640, 11340],
+        [2080, 9180],
+        [2080, 7260],
+        [2640, 4700],
+        [4040, 2020],
+        [5160, -1540]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Road over the west spur",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 3947.77734375],
+        [-11200, 2660],
+        [-9720, 2620],
+        [-7840, 4020],
+        [-6120, 4700],
+        [-4480, 4940],
+        [-3480, 5500],
+        [-1800, 3820],
+        [120, 1940],
+        [2320, 1100],
+        [5160, -1540]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Western farm lane",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -1450.857421875],
+        [-11000, 20],
+        [-9600, -340],
+        [-7840, -820],
+        [-6320, -2420],
+        [-4160, -3100],
+        [-2680, -5340],
+        [-1120, -6660]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "The far woodland ride",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2350.6337890625, -16760],
+        [3775.2998046875, -15520],
+        [4120, -15220],
+        [6080, -14100],
+        [9480, -14700],
+        [13640, -10768.9912109375]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 1.739,
+    "kept_blocking_wood_pct": 0.682,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Laval-en-Brie",
+      "xy": [3022, 9862],
+      "roads": ["R12"],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [6260, -4380],
+    "X": [-5260, 3620],
+    "Y": [4340, 3620]
+  }
+}

@@ -172,9 +172,9 @@ class HamletTest(unittest.TestCase):
         self.assertEqual(second, self.place(second)[0])
 
     def test_arm_only_after_local_miss(self):
-        streets = Mock(access=True, buildings=np.zeros_like(self.blocked))
+        streets = self.survey()
         streets.match.return_value = 0, []
-        streets.arms.return_value = [[3.25, 405.5]]
+        streets.arms = Mock(return_value=[[3.25, 405.5]])
         masks = self.blocked, self.road, streets
         anchor = dict(ANCHOR, roads=["A"])
         self.blocked[:] = True
@@ -208,8 +208,16 @@ class HamletTest(unittest.TestCase):
         self.assertEqual(record["reference"]["uid"], 3)
         self.assertEqual(record["uid"], 2)
 
+    def survey(self):
+        streets = street.Survey.__new__(street.Survey)
+        streets.access = True
+        streets.buildings = np.zeros_like(self.blocked)
+        streets.match = Mock()
+        streets.routes = Mock()
+        return streets
+
     def test_retry_without_rejected_obstruction(self):
-        streets = Mock(access=True, buildings=np.zeros_like(self.blocked))
+        streets = self.survey()
         streets.match.return_value = 0, ["stock"]
         streets.routes.permits.side_effect = [False, True]
         masks = self.blocked, self.road, streets
@@ -223,8 +231,18 @@ class HamletTest(unittest.TestCase):
         self.assertTrue((rejected & ~accepted).any())
         np.testing.assert_array_equal(accepted, streets.buildings)
 
+    def test_failed_row_does_not_change_previous_acceptance(self):
+        streets = self.survey()
+        streets.routes.permits.side_effect = [True, False]
+        pair = self.donor[0][0]
+        self.assertTrue(streets.admit([(p, p.xy) for p in pair]))
+        before = streets.buildings.copy()
+        self.assertFalse(streets.admit([(p, (p.xy[0], 800)) for p in pair]))
+        np.testing.assert_array_equal(streets.buildings, before)
+        self.assertEqual(streets.routes.permits.call_args.args[0].sum(), 4 * 7 * 7)
+
     def test_check_both_rows_together(self):
-        streets = Mock(access=True, buildings=np.zeros_like(self.blocked))
+        streets = self.survey()
         streets.match.return_value = 0, []
         streets.routes.permits.side_effect = lambda occupied: occupied.sum() == 2 * 7 * 7
         masks = self.blocked, self.road, streets
