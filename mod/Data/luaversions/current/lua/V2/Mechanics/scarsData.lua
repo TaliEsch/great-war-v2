@@ -26,6 +26,7 @@
 ---@field max_dead integer
 ---@field max_quiet integer
 ---@field frames table<string, ScarFrameSpec>
+---@field wet_cells table<string, table<integer, string>>
 ---@field budgets table<string, ScarBudgetProfile>
 ---@field materials table<string, string>
 
@@ -48,6 +49,41 @@ return {
         wide = { half_x = 13660, half_y = 15520, clear_x = 12540, clear_y = 14480, shift_rows = 14 },
         standard = { half_x = 12440, half_y = 15520, clear_x = 11080, clear_y = 14480, shift_rows = 14 },
         compact = { half_x = 12620, half_y = 13860, clear_x = 11580, clear_y = 12820, shift_rows = 12 },
+    },
+    -- South-first 1,600 u cells on the wide grid. X suppresses drawing, never damage.
+    -- Clip each surveyed stream chord and pontoon centre to cells expanded by half
+    -- its width + 160 u (rotated patch overhang <= 107 u, plus a 40 u map pixel).
+    -- maps/noyon/noyon-d{0,1}.json streams; the Oise is south of the common strip.
+    wet_cells = {
+        ['38:1'] = {
+            [0] = '...XXX...XXXXXXX..',
+            [1] = '..XXX....XXXXXXXX.',
+            [2] = '..XX......XX...XX.',
+            [3] = '..XXX.....XXX..XX.',
+            [4] = '..XXXX.....XXX..X.',
+            [5] = '.XX.XXX.....XXXXX.',
+            [6] = '.XX..XXX......XXXX',
+            [7] = 'XX....XX.......XXX',
+            [8] = 'X.....XX........XX',
+            [9] = 'X.....XX........XX',
+            [10] = '.....XXX..........',
+            [11] = '....XXX...........',
+            [12] = 'XXXXXX............',
+            [13] = 'XXXXX.............',
+        },
+        ['38:2'] = {
+            [6] = 'X.................',
+            [7] = 'XXX...............',
+            [8] = '.XXX..............',
+            [9] = '..XXX.............',
+            [10] = '...XXX............',
+            [11] = '....XXX...........',
+            [12] = '......XXXX........',
+            [13] = '........XXX.......',
+            [14] = '.........XXXXXX...',
+            [15] = '...........XXXXXXX',
+            [16] = '.................X',
+        },
     },
     -- Realistic-only ground budgets (normal vs weak PC decal limits).
     budgets = {
