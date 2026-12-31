@@ -2363,6 +2363,49 @@ tgwv2::gfx::ReadbackSampleMeta make_pan_meta(const tgwv2::gfx::UpscaleFrameState
     };
 }
 
+bool check_mv_proof_worst_case_format(const tgwv2::gfx::ReadbackSampleMeta& base_meta,
+                                      const tgwv2::gfx::ReadbackAnalysis& base_res) {
+    using namespace tgwv2::gfx;
+    ReadbackSampleMeta meta_wc = base_meta;
+    meta_wc.frame = 999999999999ULL;
+    meta_wc.prev_cam_frame = 999999999998ULL;
+    meta_wc.prev_hdr_frame = 999999999998ULL;
+    meta_wc.epoch = 999999U;
+    meta_wc.burst_id = 999999U;
+    meta_wc.gap_count = 999999U;
+    meta_wc.capture_utc_ms = 1999999999999ULL;
+    meta_wc.reset_reason = CameraResetReason::kInvalidFwd;
+    meta_wc.delta_eye_u = 123456.7891F;
+    meta_wc.view_max_delta = 12345.6789F;
+    meta_wc.proj_max_delta = 12345.6789F;
+    ReadbackAnalysis a_wc = base_res;
+    a_wc.trigger = MvProofTrigger::kPanSubthreshold;
+    a_wc.y_sign = YSignStatus::kNotExercised;
+    a_wc.warp_status = WarpStatus::kInconclusiveOobOrEmpty;
+    a_wc.u1_status = U1Status::kNotExercisedNoParticles;
+    a_wc.mv_p50_px = 1234.5678F;
+    a_wc.mv_p99_px = 1234.5678F;
+    a_wc.mv_max_px = 1234.5678F;
+    a_wc.mv_cpu_x = -1234.5678F;
+    a_wc.mv_cpu_y = -1234.5678F;
+    a_wc.mv_gpu_x = -1234.5678F;
+    a_wc.mv_gpu_y = -1234.5678F;
+    a_wc.mv_err_px = 1234.5678F;
+    a_wc.near_band.mv_err_px = 1234.5678F;
+    a_wc.far_band.mv_err_px = 1234.5678F;
+    a_wc.near_band.err_base = 1234.5678F;
+    a_wc.near_band.err_warp = 1234.5678F;
+    a_wc.far_band.err_base = 1234.5678F;
+    a_wc.far_band.err_warp = 1234.5678F;
+    a_wc.parallax_ratio = 1234.5678F;
+    std::array<char, 1280> fmt_buf{};
+    const std::size_t wc_len = format_mv_proof_event(fmt_buf.data(), fmt_buf.size(), meta_wc, a_wc);
+    std::array<char, 1536> framed_buf{};
+    const std::size_t framed_len =
+        (wc_len > 0U) ? tgwv2::format_utc_log_line(framed_buf, {fmt_buf.data(), wc_len}) : 0U;
+    return wc_len > 900U && wc_len < fmt_buf.size() && framed_len > wc_len && framed_len < framed_buf.size();
+}
+
 bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::UpscaleFrameState& fs_pan) {
     using namespace tgwv2::gfx;
     const ReadbackSampleMeta meta_pan = make_pan_meta(fs_pan, MvProofCandidate::kMove, true);
@@ -2374,12 +2417,13 @@ bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::Ups
                         a_pan.mv_dot_sign == 1 && a_pan.mv_err_px < 0.15F && a_pan.y_sign == YSignStatus::kOk &&
                         a_pan.warp_status == WarpStatus::kOk && a_pan.has_parallax && a_pan.parallax_ratio > 1.5F &&
                         a_pan.u1_status == U1Status::kObserved && a_pan.hdr_diff_px > 0U && a_pan.hdr_diff_u1_px > 0U;
-    std::array<char, 960> fmt_buf{};
+    std::array<char, 1280> fmt_buf{};
     const std::size_t fmt_len = format_mv_proof_event(fmt_buf.data(), fmt_buf.size(), meta_pan, a_pan);
     const std::string line(fmt_buf.data(), fmt_len);
     const bool fmt_ok = fmt_len > 100U && line.find("event=gfx_mv_proof trigger=pan ") != std::string::npos &&
                         line.find("depth_units=norm_linear_01") != std::string::npos &&
-                        line.find("u1_status=observed") != std::string::npos;
+                        line.find("u1_status=observed") != std::string::npos &&
+                        check_mv_proof_worst_case_format(meta_pan, a_pan);
     // Broken all-zero u1 mask with HDR diff MUST report changed_uncorrelated (never not_exercised_no_particles).
     fill_synth_band(rb, meta_pan, true, {.depth = 0.04F, .add_particle = true, .u1_val = 0U, .u2_val = 0U});
     const ReadbackAnalysis a_uncorr = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
@@ -2508,8 +2552,10 @@ struct MockMvGpuState {
     HRESULT removed_reason = S_OK;
     bool fail_signal = false;
     bool fail_cmd_reset = false;
+    bool fail_create_fence = false;
     std::uint32_t depth_fmt = 41U;
     std::uint32_t hdr_fmt = 10U;
+    std::uint32_t last_depth_rb_fp_fmt = 0U;
     std::uint32_t cmd_close_calls = 0U;
     std::uint32_t cmd_reset_calls = 0U;
     std::uint32_t first_close_before_reset = 0U;
@@ -2606,6 +2652,10 @@ template <typename... Args> HRESULT WINAPI mmv_create_res(Args... args) {
 }
 HRESULT WINAPI mmv_create_fence(const ComObject* /*d*/, std::uint64_t /*v*/, std::uint32_t /*f*/,
                                 const tgwv2::d3d12::Guid* /*i*/, void** out) {
+    if (mock_mv_gpu().fail_create_fence) {
+        *out = nullptr;
+        return E_FAIL;
+    }
     *out = &mock_mv_gpu().fence;
     return S_OK;
 }
@@ -2636,8 +2686,18 @@ HRESULT WINAPI mmv_cmd_reset(const ComObject* /*c*/, const ComObject* /*a*/, con
 }
 void WINAPI mmv_cmd_dispatch(const ComObject* /*c*/, std::uint32_t /*x*/, std::uint32_t /*y*/, std::uint32_t /*z*/) {
 }
-template <typename... Args> void WINAPI mmv_cmd_copy_region(Args... /*args*/) {
-    mock_mv_gpu().copy_region_calls += 1U;
+template <typename... Args>
+void WINAPI mmv_cmd_copy_region(const ComObject* /*c*/, const tgwv2::d3d12::TextureCopyLocation* dst,
+                                Args... /*args*/) {
+    auto& g = mock_mv_gpu();
+    g.copy_region_calls += 1U;
+    if (dst != nullptr && dst->type == tgwv2::d3d12::kTextureCopyTypePlacedFootprint) {
+        tgwv2::d3d12::PlacedSubresourceFootprint fp{};
+        std::memcpy(&fp, dst->payload.data(), sizeof(fp));
+        if (fp.offset == tgwv2::gfx::kRbOffDepth && fp.footprint.width == tgwv2::gfx::kMvProofRoiW) {
+            g.last_depth_rb_fp_fmt = fp.footprint.format;
+        }
+    }
 }
 void WINAPI mmv_cmd_copy_res(const ComObject* /*c*/, const ComObject* /*d*/, const ComObject* /*s*/) {
     mock_mv_gpu().copy_res_calls += 1U;
@@ -2749,9 +2809,8 @@ const void* const* mmv_cmd_vtbl() {
     using CopyRegFn =
         void(WINAPI*)(const ComObject*, const tgwv2::d3d12::TextureCopyLocation*, std::uint32_t, std::uint32_t,
                       std::uint32_t, const tgwv2::d3d12::TextureCopyLocation*, const tgwv2::d3d12::Box*);
-    CopyRegFn reg_fn = &mmv_cmd_copy_region<const ComObject*, const tgwv2::d3d12::TextureCopyLocation*, std::uint32_t,
-                                            std::uint32_t, std::uint32_t, const tgwv2::d3d12::TextureCopyLocation*,
-                                            const tgwv2::d3d12::Box*>;
+    CopyRegFn reg_fn = &mmv_cmd_copy_region<std::uint32_t, std::uint32_t, std::uint32_t,
+                                            const tgwv2::d3d12::TextureCopyLocation*, const tgwv2::d3d12::Box*>;
     static std::array<const void*, 40> v{};
     v[2] = reinterpret_cast<const void*>(&mmv_release);
     v[9] = reinterpret_cast<const void*>(&mmv_cmd_close);
@@ -2924,7 +2983,9 @@ bool check_mv_proof_format_and_resize_churn() {
                             .serializer = {.fn = &mmv_serialize_rs},
                             .log_sink = {.fn = &mmv_log_sink}});
     run_mock_mv_frame(ctl_typeless, {.frame_id = 1ULL});
-    const bool typeless_ok = !ctl_typeless.counters().proof_faulted && ctl_typeless.counters().depth_fmt == 39U;
+    run_mock_mv_frame(ctl_typeless, {.frame_id = 2ULL});
+    const bool typeless_ok = !ctl_typeless.counters().proof_faulted && ctl_typeless.counters().depth_fmt == 39U &&
+                             g.last_depth_rb_fp_fmt == tgwv2::d3d12::kDxgiFormatR32Float;
     // Repeated resize churn stays non-blocking, keeps all 3 slots safe, and drains deferred queue to 0 on fence retire.
     init_mock_mv_gpu();
     MvProofController ctl_churn{};
@@ -2959,6 +3020,31 @@ bool check_mv_proof_format_and_resize_churn() {
     ctl_burst.poll_deferred_release(&g.device);
     const bool burst_ok = b1 == 1U && b2 == 2U && !ctl_burst.pan_qualified_in_motion();
     return bad_fmt_ok && typeless_ok && queued_ok && drained_ok && burst_ok;
+}
+
+bool check_mv_proof_first_fault_and_early_release() {
+    using namespace tgwv2::gfx;
+    init_mock_mv_gpu();
+    auto& g = mock_mv_gpu();
+    g.fail_signal = true;
+    MvProofController ctl_init_sig{};
+    ctl_init_sig.configure({.spec_enabled = true,
+                            .cs_blob = make_mock_dxbc(),
+                            .serializer = {.fn = &mmv_serialize_rs},
+                            .log_sink = {.fn = &mmv_log_sink}});
+    run_mock_mv_frame(ctl_init_sig, {.frame_id = 1ULL});
+    const bool init_sig_ok = ctl_init_sig.counters().proof_faulted &&
+                             std::string_view(ctl_init_sig.counters().proof_fault_reason) == "signal_failed";
+    init_mock_mv_gpu();
+    g.fail_create_fence = true;
+    MvProofController ctl_early{};
+    ctl_early.configure({.spec_enabled = true,
+                         .cs_blob = make_mock_dxbc(),
+                         .serializer = {.fn = &mmv_serialize_rs},
+                         .log_sink = {.fn = &mmv_log_sink}});
+    run_mock_mv_frame(ctl_early, {.frame_id = 1ULL});
+    const bool early_rel_ok = ctl_early.counters().proof_faulted && g.releases >= 2U;
+    return init_sig_ok && early_rel_ok;
 }
 
 bool check_mv_proof_fault_and_custody_fixtures() {
@@ -3018,7 +3104,12 @@ bool check_mv_proof_fault_and_custody_fixtures() {
         .active_look = LookMode::kNeutralC,
     });
     const bool dev_lost_ok = g.releases > rel_sig_before;
-    return partial_ok && missed_ok && sig_ok && dev_lost_ok && check_mv_proof_format_and_resize_churn();
+    const std::uint32_t epoch_faulted = ctl_sig.counters().scene_epoch;
+    ctl_sig.on_resize(&g.device, 1920U, 1080U);
+    const bool fault_resize_ok = ctl_sig.counters().scene_epoch == epoch_faulted &&
+                                 std::string_view(ctl_sig.counters().proof_fault_reason) == "signal_failed";
+    return partial_ok && missed_ok && sig_ok && dev_lost_ok && fault_resize_ok &&
+           check_mv_proof_first_fault_and_early_release() && check_mv_proof_format_and_resize_churn();
 }
 
 bool check_dll_mv_proof_inert_and_h04_h13(const char* dll_path, const ClientHostApi& host) {

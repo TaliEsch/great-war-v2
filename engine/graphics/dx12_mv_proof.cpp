@@ -990,7 +990,9 @@ void MvProofController::disable_fail_closed(const d3d12::ComObject* device, cons
     proof_active_ = false;
     proof_faulted_ = true;
     was_active_on_ = false;
-    proof_fault_reason_ = reason;
+    if (!already) {
+        proof_fault_reason_ = reason;
+    }
     camera_tracker_.invalidate();
     break_history();
     cur_slot_ = kNoSlot;
@@ -1004,7 +1006,7 @@ void MvProofController::disable_fail_closed(const d3d12::ComObject* device, cons
     }
     const d3d12::ComObject* dev = (device != nullptr) ? device : last_device_;
     const bool removed_corroborated = device_lost && dev != nullptr && d3d12::device_get_removed_reason(dev) != S_OK;
-    if (removed_corroborated) {
+    if (removed_corroborated || (fence_ == nullptr && !gpu_ownership_uncertain_)) {
         release_all_immediate();
         return;
     }
@@ -1044,7 +1046,7 @@ void MvProofController::consume_completed_slot(std::size_t idx, bool suppress_em
                 s.pending_meta.epoch == scene_epoch_ && s.pending_meta.burst_id == motion_burst_id_) {
                 pan_qualified_in_motion_ = true;
             }
-            std::array<char, 960> line{};
+            std::array<char, 1280> line{};
             const std::size_t len = format_mv_proof_event(line.data(), line.size(), s.pending_meta, res);
             if (len > 0U) {
                 emit_log({line.data(), len});
@@ -1547,7 +1549,8 @@ void MvProofController::record_band_readback(const d3d12::ComObject* cmd, std::s
         const d3d12::TextureCopyLocation src = d3d12::make_copy_loc_subresource(src_res, 0U);
         d3d12::cmd_copy_texture_region(cmd, {.dst = &dst, .src = &src, .src_box = &box});
     };
-    copy_plane(s.t0_depth, kRbOffDepth, depth_fmt_, kRbPitch4B, roi_box);
+    // D3D12 forbids *_TYPELESS in buffer PlacedFootprint; R32_FLOAT is valid for both R32_FLOAT and R32_TYPELESS.
+    copy_plane(s.t0_depth, kRbOffDepth, d3d12::kDxgiFormatR32Float, kRbPitch4B, roi_box);
     copy_plane(u0_mv_, kRbOffMv, d3d12::kDxgiFormatR16G16Float, kRbPitch4B, roi_box);
     copy_plane(u1_reactive_, kRbOffU1, d3d12::kDxgiFormatR8Unorm, kRbPitch1B, roi_box);
     copy_plane(u2_trans_, kRbOffU2, d3d12::kDxgiFormatR8Unorm, kRbPitch1B, roi_box);
@@ -1850,6 +1853,10 @@ void MvProofController::retire_old_size_targets(const d3d12::ComObject* device, 
 void MvProofController::on_resize(const d3d12::ComObject* device, std::uint32_t width, std::uint32_t height) {
     last_device_ = (device != nullptr) ? device : last_device_;
     if (!spec_enabled_) {
+        return;
+    }
+    if (proof_faulted_) {
+        poll_deferred_release(last_device_);
         return;
     }
     if (fence_ != nullptr && !poll_fence_and_retire(last_device_, true)) {

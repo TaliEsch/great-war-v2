@@ -145,7 +145,7 @@ void log_gfx_line(GraphicsState& st, std::string_view body) {
     if (st.host.write_log == nullptr) {
         return;
     }
-    std::array<char, 1024> line{};
+    std::array<char, 1536> line{};
     const std::size_t len = format_utc_log_line(line, body);
     if (len == 0U) {
         return;
