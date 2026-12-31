@@ -6,8 +6,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
 #include <string_view>
 
 #include "graphics/d3d12_abi.hpp"
@@ -17,26 +15,6 @@
 #include "graphics/embedded_shaders.hpp"
 
 namespace tgwv2::gfx {
-
-template <std::size_t N> inline std::size_t format_gfx_utc_line(std::array<char, N>& line, std::string_view body) {
-    constexpr std::size_t kPrefix = 25U;
-    if (body.empty() || body.size() + kPrefix + 1U >= line.size()) {
-        return 0U;
-    }
-    SYSTEMTIME t{};
-    GetSystemTime(&t);
-    const int hdr = _snprintf(line.data(), kPrefix + 1U, "utc=%04u-%02u-%02uT%02u:%02u:%02uZ ",
-                              static_cast<unsigned int>(t.wYear), static_cast<unsigned int>(t.wMonth),
-                              static_cast<unsigned int>(t.wDay), static_cast<unsigned int>(t.wHour),
-                              static_cast<unsigned int>(t.wMinute), static_cast<unsigned int>(t.wSecond));
-    if (hdr != static_cast<int>(kPrefix)) {
-        return 0U;
-    }
-    std::memcpy(line.data() + kPrefix, body.data(), body.size());
-    const std::size_t total = kPrefix + body.size();
-    line[total] = '\n';
-    return total + 1U;
-}
 
 struct MvProofExtent {
     std::uint32_t width = 0U;

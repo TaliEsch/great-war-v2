@@ -542,7 +542,7 @@ inline bool valid_observe_host(const ObserveHost* host, DWORD expected_image_siz
            kRevision == host->revision && host->image_base != nullptr && host->image_size == expected_image_size &&
            host->install_hook != nullptr && host->write_log != nullptr;
 }
-inline std::size_t format_utc_log_line(std::array<char, 768>& line, std::string_view body) {
+template <std::size_t N> inline std::size_t format_utc_log_line(std::array<char, N>& line, std::string_view body) {
     constexpr std::size_t kPrefix = 25U; // "utc=YYYY-MM-DDTHH:MM:SSZ "
     if (body.empty() || body.size() + kPrefix + 1U >= line.size()) {
         return 0U;

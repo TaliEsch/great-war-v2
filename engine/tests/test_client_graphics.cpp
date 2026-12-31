@@ -2409,7 +2409,7 @@ bool check_mv_proof_worst_case_format(const tgwv2::gfx::ReadbackSampleMeta& base
     const std::size_t wc_len = format_mv_proof_event(fmt_buf.data(), fmt_buf.size(), meta_wc, a_wc);
     std::array<char, 1536> framed_buf{};
     const std::size_t framed_len =
-        (wc_len > 0U) ? tgwv2::gfx::format_gfx_utc_line(framed_buf, {fmt_buf.data(), wc_len}) : 0U;
+        (wc_len > 0U) ? tgwv2::format_utc_log_line(framed_buf, {fmt_buf.data(), wc_len}) : 0U;
     return wc_len > 900U && wc_len < fmt_buf.size() && framed_len > wc_len && framed_len < framed_buf.size();
 }
 

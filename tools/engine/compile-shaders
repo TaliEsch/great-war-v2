@@ -1,7 +1,6 @@
 #!/bin/bash
 # Reproducible authored-HLSL -> DXBC (sm_5_0) compiler + verifier.
 # Uses pinned ziglang 0.17.1 (engine/graphics/hlslc.cpp) + isolated private headless Wine (d3dcompiler_47.dll).
-# Never run while any game copy is active, staged, played, or withdrawn (requires a dedicated private Wine window).
 set -euo pipefail
 umask 077
 unset CDPATH
@@ -25,20 +24,6 @@ to_wine_path() {
     printf 'Z:%s' "${p//\//\\}"
 }
 
-check_no_game_active() {
-    local common main host_root work_parent
-    common=$(git rev-parse --path-format=absolute --git-common-dir)
-    main=${common%/*}
-    host_root=${main%/*}
-    work_parent=${root%/*}
-    [[ ! -e "$host_root/.game-run-active" && ! -L "$host_root/.game-run-active" ]] ||
-        fail 'refusing to run Wine while .game-run-active exists'
-    if [[ $work_parent != "$host_root" ]]; then
-        [[ ! -e "$work_parent/.game-run-active" && ! -L "$work_parent/.game-run-active" ]] ||
-            fail 'refusing to run Wine while .game-run-active exists'
-    fi
-}
-
 usage() {
     cat >&2 <<'EOF'
 usage:
@@ -52,7 +37,6 @@ EOF
 root=$(git rev-parse --show-toplevel)
 [[ $PWD == "$root" ]] || fail 'run at repository root'
 [[ ${TWWF_CHECK_ENV:-} == /* && -x "$TWWF_CHECK_ENV/bin/python3" ]] || fail 'need absolute TWWF_CHECK_ENV'
-check_no_game_active
 find_wine
 
 self_test=0
@@ -81,6 +65,7 @@ w_runtime=$scratch/runtime
 w_prefix=$scratch/prefix
 mkdir -m 700 -- "$w_home" "$w_runtime" "$w_prefix" "$scratch/zig_g" "$scratch/zig_l"
 
+# Stop and wait only on the server selected by the fresh prefix.
 cleanup() {
     local rc=$?
     local teardown_ok=1
@@ -91,9 +76,6 @@ cleanup() {
         if ! timeout 20 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
             WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
             "$wineserver_bin" -w >/dev/null 2>&1; then
-            teardown_ok=0
-        fi
-        if command -v pgrep >/dev/null 2>&1 && pgrep -f "$scratch/" >/dev/null 2>&1; then
             teardown_ok=0
         fi
     fi

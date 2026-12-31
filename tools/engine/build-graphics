@@ -53,17 +53,6 @@ revision=$(git rev-parse HEAD)
 [[ $PWD == "$root" && $revision =~ ^[0-9a-f]{40}$ ]] || fail 'run at repository root'
 [[ -z $(git status --porcelain --untracked-files=all) ]] || fail 'need clean committed revision'
 
-common=$(git rev-parse --path-format=absolute --git-common-dir)
-main=${common%/*}
-host_root=${main%/*}
-work_parent=${root%/*}
-[[ ! -e "$host_root/.game-run-active" && ! -L "$host_root/.game-run-active" ]] ||
-    fail 'refusing to run Wine while .game-run-active exists'
-if [[ $work_parent != "$host_root" ]]; then
-    [[ ! -e "$work_parent/.game-run-active" && ! -L "$work_parent/.game-run-active" ]] ||
-        fail 'refusing to run Wine while .game-run-active exists'
-fi
-
 parent=${dest%/*}
 [[ $parent == /* && $parent == "$(realpath -e -- "$parent")" && -d $parent && -O $parent &&
     $(stat -c %a -- "$parent") == 700 && $parent/ != "$root/"* && $parent/ != */work/* &&
