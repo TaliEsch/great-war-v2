@@ -208,7 +208,11 @@
     "langresa": "V2_LANGRES_D0_CHANGEY_1916",
     "langresb": "V2_LANGRES_D1_CHARMES_1916",
     "hasselta": "V2_HASSELT_D0_KOZEN_1916",
-    "hasseltb": "V2_HASSELT_D1_JORIS_1916"
+    "hasseltb": "V2_HASSELT_D1_JORIS_1916",
+    "montereaufautyonnea": "V2_MONTEREAU_FAUT_YONNE_D0_FRESNOY_1916",
+    "montereaufautyonneb": "V2_MONTEREAU_FAUT_YONNE_D1_LAVAL_1916",
+    "cochema": "V2_COCHEM_D0_DRIESCH_1916",
+    "cochemb": "V2_COCHEM_D1_GEVENICH_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -912,6 +916,22 @@
     "hasseltb/save": {
       "mode": "crossing",
       "sha256": "9f469119104d74868a2a617f3374a55f7c3b283951e4b283543886a0b544d97d"
+    },
+    "montereaufautyonnea/save": {
+      "mode": "crossing",
+      "sha256": "bf1618855743294a62c035720c1302c7f11efe7bb146b50ee6101caedc691d6f"
+    },
+    "montereaufautyonneb/save": {
+      "mode": "crossing",
+      "sha256": "f690df80a24dce53eb4b6177fc54d1df09b8f4d361fda2c2b87e0a89cc930121"
+    },
+    "cochema/save": {
+      "mode": "crossing",
+      "sha256": "b727e580738a44d5e7bc4d01069417b08ee74807027b5716a68f267146e2a44f"
+    },
+    "cochemb/save": {
+      "mode": "crossing",
+      "sha256": "f23ccac000d26b67812235ebc0c9ee399c9ce851ee4a825e3d0ea60d2893c396"
     }
   }
 }

@@ -60,6 +60,30 @@ def cell(shape, point):
     return index
 
 
+def lane(start, step, inside, reserved):
+    """Walk by one cell, outward to the edge and inward through the first field cell.
+
+    The caller projects the points: retain sub-cell offsets for signed world sites.
+    A missing reserve behind the magnet invalidates a saved lane, but generation
+    must keep that whole approach clear even before the reserve has been verified.
+    """
+    x, y = start
+    dx, dy = step
+    require(bool(dx) != bool(dy), "arrival direction")
+    while inside(x, y):
+        yield x, y, False
+        x -= dx
+        y -= dy
+    x, y = start
+    while inside(x, y):
+        yield x, y, True
+        if not reserved(x, y):
+            return
+        x += dx
+        y += dy
+    raise ValueError("arrival does not reach the field")
+
+
 def zones(sob, cpd):
     """Compare X-major primary records and SOB region bits at child locations."""
     objects, plane, source = pair(sob, cpd)
