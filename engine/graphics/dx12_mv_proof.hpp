@@ -225,8 +225,20 @@ struct ReadbackAnalysis {
     U1Status u1_status = U1Status::kPreHdrUnavailable;
 };
 
+// Keep the 50 KiB of pixel storage in the controller, not on the render thread stack.
+// Each pass overwrites all luma cells and reads only the populated depth/magnitude prefixes.
+struct ReadbackScratch {
+    static constexpr std::size_t kBandPixels = static_cast<std::size_t>(kMvProofRoiW) * kMvProofRoiH;
+    std::array<float, 2U * kBandPixels> depths{};
+    std::array<float, 2U * kBandPixels> mv_mags{};
+    std::array<float, kBandPixels> valid_depths{};
+    std::array<float, kBandPixels> post_luma{};
+    std::array<std::uint8_t, kBandPixels> luma_valid{};
+};
+
 ReadbackAnalysis analyze_mv_proof_readback(const unsigned char* rb_bytes, std::size_t rb_size,
-                                           const ReadbackSampleMeta& meta);
+                                           const ReadbackSampleMeta& meta, ReadbackScratch& scratch);
+
 std::size_t format_mv_proof_event(char* out_buf, std::size_t cap, const ReadbackSampleMeta& meta,
                                   const ReadbackAnalysis& res);
 
@@ -412,6 +424,7 @@ class MvProofController {
     MotionVectorPipeline mv_pipeline_{};
     std::array<DeferredEntry, kDeferredReleaseCap> deferred_{};
     std::array<Slot, kMvProofSlots> slots_{};
+    ReadbackScratch readback_scratch_{};
     std::uint32_t desc_inc_size_ = 0U;
     std::uint32_t deferred_count_ = 0U;
     std::uint32_t width_ = 0U;

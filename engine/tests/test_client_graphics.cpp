@@ -2415,11 +2415,12 @@ bool check_mv_proof_worst_case_format(const tgwv2::gfx::ReadbackSampleMeta& base
 
 bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::UpscaleFrameState& fs_pan) {
     using namespace tgwv2::gfx;
+    static ReadbackScratch scratch{};
     const ReadbackSampleMeta meta_pan = make_pan_meta(fs_pan, MvProofCandidate::kMove, true);
     fill_synth_band(rb, meta_pan, true, {.depth = 0.04F, .add_particle = true, .u1_val = 120U, .u2_val = 60U});
     fill_synth_band(rb + kRbBandBytes, meta_pan, false,
                     {.depth = 0.12F, .add_particle = false, .u1_val = 0U, .u2_val = 0U});
-    const ReadbackAnalysis a_pan = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
+    const ReadbackAnalysis a_pan = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_pan, scratch);
     const bool pan_ok = a_pan.trigger == MvProofTrigger::kPan && a_pan.mv_nan == 0U && a_pan.depth_nan == 0U &&
                         a_pan.mv_dot_sign == 1 && a_pan.mv_err_px < 0.15F && a_pan.y_sign == YSignStatus::kOk &&
                         a_pan.warp_status == WarpStatus::kOk && a_pan.has_parallax && a_pan.parallax_ratio > 1.5F &&
@@ -2433,11 +2434,10 @@ bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::Ups
                         check_mv_proof_worst_case_format(meta_pan, a_pan);
     // Broken all-zero u1 mask with HDR diff MUST report changed_uncorrelated (never not_exercised_no_particles).
     fill_synth_band(rb, meta_pan, true, {.depth = 0.04F, .add_particle = true, .u1_val = 0U, .u2_val = 0U});
-    const ReadbackAnalysis a_uncorr = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
+    const ReadbackAnalysis a_uncorr = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_pan, scratch);
     // Missing H13 (pre_hdr=0) MUST emit pre_hdr_unavailable while MV/warp stay operational.
     const ReadbackSampleMeta meta_no_pre = make_pan_meta(fs_pan, MvProofCandidate::kMove, false);
-    const ReadbackAnalysis a_nopre =
-        analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_no_pre);
+    const ReadbackAnalysis a_nopre = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_no_pre, scratch);
     // Reversed depth (1 - d) & hyperbolic depth negative controls must fail mv_err_px.
     fill_synth_band(rb, meta_pan, true, {.depth = 0.04F});
     fill_synth_band(rb + kRbBandBytes, meta_pan, false, {.depth = 0.12F});
@@ -2448,7 +2448,7 @@ bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::Ups
             std::memcpy(rb + kRbOffDepth + cell_off, &rev_d, 4U);
         }
     }
-    const ReadbackAnalysis a_rev = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
+    const ReadbackAnalysis a_rev = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_pan, scratch);
     for (std::uint32_t ly = 0U; ly < kMvProofRoiH; ++ly) {
         for (std::uint32_t lx = 0U; lx < kMvProofRoiW; ++lx) {
             const float hyp_d = 0.99F;
@@ -2456,7 +2456,7 @@ bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::Ups
             std::memcpy(rb + kRbOffDepth + cell_off, &hyp_d, 4U);
         }
     }
-    const ReadbackAnalysis a_hyp = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
+    const ReadbackAnalysis a_hyp = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_pan, scratch);
     return pan_ok && fmt_ok && a_uncorr.u1_status == U1Status::kChangedUncorrelated && a_uncorr.hdr_diff_px > 0U &&
            a_uncorr.hdr_diff_u1_px == 0U && a_nopre.u1_status == U1Status::kPreHdrUnavailable &&
            a_nopre.warp_status == WarpStatus::kOk && a_rev.mv_err_px > 2.0F && a_hyp.mv_err_px > 2.0F;
@@ -2465,28 +2465,28 @@ bool check_mv_proof_analyzer_pan_and_u1(unsigned char* rb, const tgwv2::gfx::Ups
 bool check_mv_proof_analyzer_edge_triggers(unsigned char* rb, const tgwv2::gfx::UpscaleFrameState& fs_pan,
                                            const tgwv2::gfx::UpscaleFrameState& fs_sub) {
     using namespace tgwv2::gfx;
+    static ReadbackScratch scratch{};
     // Subthreshold pan (<2.0 px) -> pan_subthreshold.
     const ReadbackSampleMeta meta_sub = make_pan_meta(fs_sub, MvProofCandidate::kMove, true);
     fill_synth_band(rb, meta_sub, true, {.depth = 0.04F});
     fill_synth_band(rb + kRbBandBytes, meta_sub, false, {.depth = 0.12F});
-    const ReadbackAnalysis a_sub = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_sub);
+    const ReadbackAnalysis a_sub = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_sub, scratch);
     // Empty sky band -> pan_unknown + inconclusive_oob_or_empty.
     const ReadbackSampleMeta meta_pan = make_pan_meta(fs_pan, MvProofCandidate::kMove, true);
     fill_synth_band(rb, meta_pan, true, {.depth = 1.0F});
     fill_synth_band(rb + kRbBandBytes, meta_pan, false, {.depth = 0.12F});
-    const ReadbackAnalysis a_empty = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
+    const ReadbackAnalysis a_empty = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_pan, scratch);
     // Halo OOB (>64px displacement) -> inconclusive_oob_or_empty.
     fill_synth_band(rb, meta_pan, true, {.depth = 0.04F, .use_override_mv = true, .override_mv_px_x = 80.0F});
     fill_synth_band(rb + kRbBandBytes, meta_pan, false, {.depth = 0.12F});
-    const ReadbackAnalysis a_oob = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_pan);
+    const ReadbackAnalysis a_oob = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_pan, scratch);
     // recover_pan requires adjacent_history==true; non-adjacent recovers as kRecover only (Prep2 15073).
     ReadbackSampleMeta meta_rec = make_pan_meta(fs_pan, MvProofCandidate::kRecover, true);
     fill_synth_band(rb, meta_rec, true, {.depth = 0.04F});
     fill_synth_band(rb + kRbBandBytes, meta_rec, false, {.depth = 0.12F});
-    const ReadbackAnalysis a_rec_pan = analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_rec);
+    const ReadbackAnalysis a_rec_pan = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_rec, scratch);
     meta_rec.adjacent_history = false;
-    const ReadbackAnalysis a_rec_nonadj =
-        analyze_mv_proof_readback(rb, static_cast<std::size_t>(kRbTotalBytes), meta_rec);
+    const ReadbackAnalysis a_rec_nonadj = analyze_mv_proof_readback(rb, kRbTotalBytes, meta_rec, scratch);
     return a_sub.trigger == MvProofTrigger::kPanSubthreshold && a_sub.u1_status == U1Status::kNotExercisedNoParticles &&
            a_empty.trigger == MvProofTrigger::kPanUnknown &&
            a_empty.warp_status == WarpStatus::kInconclusiveOobOrEmpty &&

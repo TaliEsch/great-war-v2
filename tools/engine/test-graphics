@@ -28,7 +28,7 @@ else
 fi
 [[ -n $wine_bin && -n $wineserver_bin ]] || fail 'headless Wine binaries not found'
 
-scratch=$(mktemp -d "$parent/gfxtest.XXXXXXXX")
+scratch=$(mktemp -d "$parent/t.XXXXXXXX")
 w_home=$scratch/home
 w_runtime=$scratch/runtime
 w_prefix=$scratch/prefix

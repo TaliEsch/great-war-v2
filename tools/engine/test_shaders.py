@@ -184,7 +184,11 @@ class DxbcTests(unittest.TestCase):
             self.assertIn('scratch=$(mktemp -d "$parent/', script)
             self.assertIn('$(realpath -e -- "$parent")', script)
             if script_rel.endswith("build-graphics"):
-                self.assertIn('bash "$root/tools/engine/compile-shaders"', script)
+                self.assertEqual(script.count('bash "$root/tools/engine/compile-shaders"'), 1)
+                outputs = re.findall(r'"\$shader_out/(\w+)\.hpp"', script)
+                self.assertEqual(outputs[-1], "embedded_shaders_gen")
+                self.assertEqual(len(set(outputs[:-1])), 7)
+                self.assertEqual(outputs[:-1], re.findall(r'^#include "(\w+)\.hpp"', script, re.MULTILINE))
                 self.assertIn("! -L $dest", script)
             else:
                 self.assertIn("w_prefix=$scratch/prefix", script)

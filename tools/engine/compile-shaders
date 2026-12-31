@@ -28,7 +28,7 @@ usage() {
     cat >&2 <<'EOF'
 usage:
   tools/engine/compile-shaders --self-test <private-dir>
-  tools/engine/compile-shaders <private-dir> <hlsl-path> <entry> <profile> <symbol> <out-hpp>
+  tools/engine/compile-shaders <private-dir> <hlsl-path> <entry> <profile> <symbol> <out-hpp> [<hlsl-path> <entry> <profile> <symbol> <out-hpp> ...]
 EOF
     exit 2
 }
@@ -45,23 +45,18 @@ if [[ $1 == --self-test ]]; then
     self_test=1
     parent=$2
 else
-    [[ $# == 6 ]] || usage
+    (( ($# - 1) % 5 == 0 )) || usage
     parent=$1
-    in_hlsl=$(realpath -e -- "$2")
-    entry=$3
-    profile=$4
-    symbol=$5
-    out_hpp=$6
-    [[ $out_hpp == /* ]] || fail 'out-hpp must be an absolute path'
+    shift
 fi
 
 [[ $parent == /* && $parent == "$(realpath -e -- "$parent")" && -d $parent && -O $parent &&
     $(stat -c %a -- "$parent") == 700 && $parent/ != "$root/"* && $parent/ != */work/* &&
     $(stat -f -c %T -- "$parent") =~ ^(ext2/ext3|xfs|btrfs)$ ]] || fail 'need private physical 0700 scratch parent'
 
-scratch=$(mktemp -d "$parent/shaders.XXXXXXXX")
+scratch=$(mktemp -d "$parent/s.XXXXXXXX")
 w_home=$scratch/home
-w_runtime=$scratch/runtime
+w_runtime=$scratch/r
 w_prefix=$scratch/prefix
 mkdir -m 700 -- "$w_home" "$w_runtime" "$w_prefix" "$scratch/zig_g" "$scratch/zig_l"
 
@@ -133,10 +128,22 @@ HLSL
     exit 0
 fi
 
-dxbc_out="$scratch/$symbol.dxbc"
-run_hlslc "$in_hlsl" "$entry" "$profile" "$dxbc_out"
-"$py" -IB "$root/tools/engine/dxbc.py" verify "$dxbc_out" --expect-model "$profile" --require-code
-"$py" -IB "$root/tools/engine/dxbc.py" emit-header "$dxbc_out" --symbol "$symbol" --out "$out_hpp"
-if [[ -x "$TWWF_CHECK_ENV/bin/clang-format" ]]; then
-    "$TWWF_CHECK_ENV/bin/clang-format" -i "$out_hpp"
-fi
+# Reuse the compiler and server only inside this build. Never verify stale output.
+while (( $# )); do
+    in_hlsl=$(realpath -e -- "$1")
+    entry=$2
+    profile=$3
+    symbol=$4
+    out_hpp=$5
+    shift 5
+    [[ $out_hpp == /* ]] || fail 'out-hpp must be an absolute path'
+    [[ $symbol =~ ^[a-z][a-z0-9_]{0,63}$ ]] || fail 'invalid shader symbol'
+    dxbc_out="$scratch/$symbol.dxbc"
+    rm -f -- "$dxbc_out"
+    run_hlslc "$in_hlsl" "$entry" "$profile" "$dxbc_out"
+    "$py" -IB "$root/tools/engine/dxbc.py" verify "$dxbc_out" --expect-model "$profile" --require-code
+    "$py" -IB "$root/tools/engine/dxbc.py" emit-header "$dxbc_out" --symbol "$symbol" --out "$out_hpp"
+    if [[ -x "$TWWF_CHECK_ENV/bin/clang-format" ]]; then
+        "$TWWF_CHECK_ENV/bin/clang-format" -i "$out_hpp"
+    fi
+done

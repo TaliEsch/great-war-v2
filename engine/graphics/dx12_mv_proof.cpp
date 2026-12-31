@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <utility>
 
 namespace tgwv2::gfx {
@@ -27,8 +28,6 @@ constexpr float kPanMinCpuPx = 2.0F;
 constexpr float kYSignMinCpuPx = 0.5F;
 constexpr float kParallaxMinFarPx = 0.25F;
 constexpr double kMinClipWD = 1e-5;
-constexpr std::size_t kBandPixels = static_cast<std::size_t>(kMvProofRoiW) * kMvProofRoiH;
-constexpr std::size_t kTotalPixels = 2U * kBandPixels;
 
 struct Vec2F {
     float x = 0.0F;
@@ -214,9 +213,9 @@ float sorted_percentile(const float* data, std::size_t count, std::size_t num, s
 }
 
 struct GlobalAccum {
-    std::array<float, kTotalPixels> depths{};
+    std::span<float> depths{};
     std::size_t depth_n = 0U;
-    std::array<float, kTotalPixels> mv_mags{};
+    std::span<float> mv_mags{};
     std::size_t mv_n = 0U;
     std::uint32_t depth_nan = 0U;
     std::uint32_t mv_nan = 0U;
@@ -227,9 +226,9 @@ struct GlobalAccum {
 };
 
 struct BandAccum {
-    std::array<float, kBandPixels> valid_depths{};
-    std::array<float, kBandPixels> post_luma{};
-    std::array<std::uint8_t, kBandPixels> luma_valid{};
+    std::span<float> valid_depths{};
+    std::span<float> post_luma{};
+    std::span<std::uint8_t> luma_valid{};
     double cpu_x_sum = 0.0;
     double cpu_y_sum = 0.0;
     double gpu_x_sum = 0.0;
@@ -401,8 +400,12 @@ void eval_band_pixel(const unsigned char* band_base, const ReadbackSampleMeta& m
 }
 
 BandMetrics finalize_band(const unsigned char* band_base, const ReadbackSampleMeta& meta, bool is_near,
-                          GlobalAccum& ga) {
-    BandAccum ba{};
+                          GlobalAccum& ga, ReadbackScratch& scratch) {
+    BandAccum ba{
+        .valid_depths = scratch.valid_depths,
+        .post_luma = scratch.post_luma,
+        .luma_valid = scratch.luma_valid,
+    };
     accumulate_band_scalars(band_base, meta, ga, ba);
     const RoiRect roi = compute_band_roi(meta.width, meta.height, is_near);
     for (std::uint32_t ly = 0U; ly < kMvProofRoiH; ++ly) {
@@ -790,14 +793,14 @@ RoiRect compute_band_roi(std::uint32_t width, std::uint32_t height, bool is_near
 }
 
 ReadbackAnalysis analyze_mv_proof_readback(const unsigned char* rb_bytes, std::size_t rb_size,
-                                           const ReadbackSampleMeta& meta) {
+                                           const ReadbackSampleMeta& meta, ReadbackScratch& scratch) {
     ReadbackAnalysis out{};
     if (rb_bytes == nullptr || rb_size < kRbTotalBytes || meta.width < kMvProofHaloW || meta.height < kMvProofHaloH) {
         return out;
     }
-    GlobalAccum ga{};
-    out.near_band = finalize_band(rb_bytes, meta, true, ga);
-    out.far_band = finalize_band(rb_bytes + kRbBandBytes, meta, false, ga);
+    GlobalAccum ga{.depths = scratch.depths, .mv_mags = scratch.mv_mags};
+    out.near_band = finalize_band(rb_bytes, meta, true, ga, scratch);
+    out.far_band = finalize_band(rb_bytes + kRbBandBytes, meta, false, ga, scratch);
     out.depth_nan = ga.depth_nan;
     out.mv_nan = ga.mv_nan;
     if (ga.depth_n > 0U) {
@@ -1063,8 +1066,9 @@ void MvProofController::consume_completed_slot(std::size_t idx, bool suppress_em
         void* mapped = nullptr;
         const d3d12::Range read_rng{.begin = 0U, .end = static_cast<std::size_t>(kRbTotalBytes)};
         if (d3d12::hr_ok(d3d12::resource_map(s.rb_buf, &read_rng, &mapped)) && mapped != nullptr) {
-            const ReadbackAnalysis res = analyze_mv_proof_readback(
-                static_cast<const unsigned char*>(mapped), static_cast<std::size_t>(kRbTotalBytes), s.pending_meta);
+            const auto* bytes = static_cast<const unsigned char*>(mapped);
+            const ReadbackAnalysis res =
+                analyze_mv_proof_readback(bytes, kRbTotalBytes, s.pending_meta, readback_scratch_);
             const d3d12::Range zero_written{.begin = 0U, .end = 0U};
             d3d12::resource_unmap(s.rb_buf, &zero_written);
             emit_readback_analysis(s.pending_meta, res);
