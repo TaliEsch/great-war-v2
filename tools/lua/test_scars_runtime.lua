@@ -2480,12 +2480,17 @@ local function test_spell_scanner_p265h_dips_and_ignored_objects()
     local saved = scars_rt.standing_resume(env, box.api, nil, 'DF_P265H', ticket, field, 'return')
     check(box.store['df.sc.end'] == nil, 'consume the synthetic salvo on strategic return')
     local grid = assert(scars.resolve_field(scars.open_book(saved, scarsData), 32, 1))
-    check(count_grid_cells(grid) == 2 and grid.cells['6,4'].shell == 3 and grid.cells['7,4'].shell == 3,
-        'both sides of the cell seam took concentrated fire')
+    check(
+        count_grid_cells(grid) == 2 and grid.cells['6,4'].shell == 3 and grid.cells['7,4'].shell == 3,
+        'both sides of the cell seam took concentrated fire'
+    )
     check(scars_rt.standing_publish(env, box.api, ticket, saved) == 1, 'publish the returned barrage')
     local calls = install_hooks(box, nil)
     local visit = assert(scars_rt.open(env, { link = box.api, ticket = ticket, field = field }))
-    check(visit.stats().load_mode == 'matched' and visit.stats().batch_committed, 'second visit uses saved cells')
+    check(
+        visit.stats().load_mode == 'matched' and visit.stats().batch_committed,
+        'second visit uses saved cells'
+    )
     check(#calls.patches == 2 and #calls.craters == 2 and #calls.woods == 0, 'two patches with two edge holes')
     local sides = {}
     for _, hole in ipairs(calls.craters) do

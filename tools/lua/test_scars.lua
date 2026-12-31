@@ -423,7 +423,10 @@ local function test_exposed_shoulder()
             local distance = (hole.x - patch.x) ^ 2 + (hole.y - patch.y) ^ 2
             check(distance >= ((patch.size + hole.size) / 2) ^ 2, 'individual hole stays off the patch')
             local again = assert(mark_in(scars.plan_placements(fought, data, opts).craters, col, row))
-            check(again.x == hole.x and again.y == hole.y and again.angle == hole.angle, 'same fringe on reload')
+            check(
+                again.x == hole.x and again.y == hole.y and again.angle == hole.angle,
+                'same fringe on reload'
+            )
         end
         local blocked = { { x = x + dx * 650, y = y + dy * 650, r = 580 } }
         local skip = scars.plan_placements(saved, data, { forbidden = blocked })
