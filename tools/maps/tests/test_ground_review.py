@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -125,16 +126,19 @@ class ReviewTest(unittest.TestCase):
     def test_whole_field_contrast(self):
         for value, status, look in (
             (0.509, "FAIL", False),
-            (0.510, "PASS", True),
-            (0.539, "PASS", True),
+            (0.510, "LOOK", True),
+            (0.539, "LOOK", True),
             (0.540, "PASS", False),
             (1.500, "PASS", False),
             (1.501, "FAIL", False),
         ):
             other = dict(metric="flat_lt003_pct", min=15.5, max=52, value=15.33, status="FAIL")
             original = [_slope(value), other.copy()]
-            actual = gate.whole_field_checks(original)
-            self.assertEqual(actual, [dict(_slope(value), min=0.51, status=status, render_review=look), other])
+            actual = gate.whole_field_checks(iter(original))
+            expected = dict(_slope(value), min=0.51, status=status, render_review=look)
+            if look:
+                expected["approval"] = None
+            self.assertEqual(actual, [expected, other])
             self.assertEqual(original, [_slope(value), other])
         with self.assertRaisesRegex(ValueError, "limits"):
             gate.whole_field_checks([dict(_slope(0.519), min=0.51)])
@@ -153,7 +157,7 @@ class ReviewTest(unittest.TestCase):
         terrain = SimpleNamespace(measure_window=lambda a: a.shape, evaluate_metrics=Mock(return_value=[_slope(0.519)]))
         result = gate._windows(z, 26, 239, (terrain, join))
         self.assertEqual([c.args[0] for c in terrain.evaluate_metrics.call_args_list], [(693, 631), (480, 631)])
-        self.assertEqual(result["whole"], [dict(_slope(0.519), min=0.51, status="PASS", render_review=True)])
+        self.assertEqual(result["whole"], [_slope(0.519)])
         self.assertEqual(result["new"], [_slope(0.519)])
         self.assertEqual(result["join"], 244)
         self.assertEqual(join.RIM, 31)
@@ -193,13 +197,11 @@ class BatchTest(unittest.TestCase):
         with (
             patch.object(gate.finish, "members", return_value={"A.ted": b"x"}),
             patch.object(gate.ted, "Terrain", return_value=self.field),
-            patch.object(gate, "surface", return_value=1) as surface,
+            patch.object(gate, "_assess", return_value=1) as surface,
         ):
             self.assertEqual(gate.inspect(self.folder, layout, ()), 1)
-            if bounds is not None:
-                surface.assert_called_once_with(b"x", meta, 26, (), 13640)
-            else:
-                surface.assert_called_once_with(b"x", meta, 26, ())
+            side = 13640 if bounds is not None else None
+            surface.assert_called_once_with(b"x", meta, (26, side), (), None)
 
     def test_inspect(self):
         self.inspect()
@@ -221,18 +223,43 @@ class BatchTest(unittest.TestCase):
     def test_whole_field_look(self):
         with (
             patch.object(gate.ted, "Terrain", return_value=self.field),
-            patch.object(gate, "review", return_value={"failed": False, "look": False}),
+            patch.object(gate, "review", side_effect=lambda *_: dict(failed=False, look=False)),
         ):
             terrain = SimpleNamespace(measure_window=len, evaluate_metrics=lambda _: [_slope(0.519)])
             result = gate.surface(b"x", self.meta, 26, (terrain, None))
-            self.assertFalse(result["failed"])
+            self.assertTrue(result["failed"])
             self.assertTrue(result["look"])
+            entry = dict(reviewer="Desk", approved=True, terrain=result["sha256"], comparison="a" * 64)
+            path = self.folder / "reviews.json"
+            path.write_text(json.dumps({"V2_A": entry}))
+            signed = gate._assess(b"x", self.meta, (26, None), (terrain, None), gate.read_reviews(path))
+            self.assertFalse(signed["failed"])
+            self.assertTrue(signed["look"])
+            self.assertEqual(signed["metrics"]["whole"][0]["approval"], entry)
+            with self.assertRaisesRegex(ValueError, "stale"):
+                gate._assess(b"y", self.meta, (26, None), (terrain, None), gate.read_reviews(path))
+            path.write_text('{"V2_A":{}, "V2_A":{}}')
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                gate.read_reviews(path)
+
+    def test_named_review(self):
+        identity = "field", sha256(b"field").hexdigest()
+        sign = dict(reviewer="Desk", terrain=identity[1], comparison="a" * 64, approved=True)
+        for change in (dict(reviewer=" "), dict(approved=1), dict(comparison=""), dict(extra=1)):
+            with self.assertRaises(ValueError):
+                gate.whole_field_checks([_slope(0.532)], identity=identity, reviews={"field": sign | change})
+        wrong = gate.whole_field_checks([_slope(0.532)], identity=identity, reviews={"other": sign})
+        self.assertEqual(wrong[0]["status"], "LOOK")
+        flat = dict(metric="flat_lt003_pct", min=15.5, max=52, value=15.33, status="FAIL")
+        for score, status in ((0.479, "FAIL"), (0.532, "PASS"), (1.501, "FAIL")):
+            actual = gate.whole_field_checks([_slope(score), flat], identity=identity, reviews={"field": sign})
+            self.assertEqual([c["status"] for c in actual], [status, "FAIL"])
 
     def test_reversed_failure(self):
         with (
             patch.object(gate.ted, "Terrain", return_value=self.field),
             patch.object(gate, "review", return_value={"failed": False}),
-            patch.object(gate, "_windows", return_value={"whole": [{"status": "FAIL"}]}) as windows,
+            patch.object(gate, "_windows", return_value={"whole": [_slope(0.479)]}) as windows,
         ):
             self.assertTrue(gate.surface(b"x", self.meta, 26, ())["failed"])
             np.testing.assert_array_equal(windows.call_args.args[0], self.z[::-1] * gate.ted.STEP)
@@ -243,14 +270,22 @@ class BatchTest(unittest.TestCase):
         for n in range(13):
             (self.folder / f"FAR_{n}_1916.TED").touch()
         metrics = [dict(metric=str(n), status="PASS", min=0, max=40, value=n) for n in range(20)]
-        with (
-            patch.object(gate.ted, "Terrain", return_value=self.field),
-            patch.object(gate, "_windows", return_value={"whole": metrics[:12], "join": metrics[12:]}),
-        ):
-            self.assertEqual(gate.calibration(self.folder, ())["14"]["stock"], [14, 14])
+        metrics[0] = _slope(0.558)
+        terrain = SimpleNamespace(measure_window=len, evaluate_metrics=lambda _: metrics[:12])
+        join = SimpleNamespace(RIM=31, evaluate_metrics=lambda _: metrics[12:], measure_join_and_rims=Mock())
+        with patch.object(gate.ted, "Terrain", return_value=self.field):
+            probes = terrain, join
+            result = gate.calibration(self.folder, probes)
+            self.assertEqual(result["14"]["stock"], [14, 14])
+            slope = dict(stock=[0.558, 0.558], limits=[0.51, 1.5], stock_limits=[0.54, 1.5], fresh_limits=[0.54, 1.5])
+            self.assertEqual(result["s_loc_cv"], slope)
+            metrics[0] = _slope(0.539)
+            with self.assertRaisesRegex(ValueError, "failed s_loc_cv"):
+                gate.calibration(self.folder, probes)
+            metrics[0] = _slope(0.540)
             metrics[14]["status"] = "FAIL"
             with self.assertRaisesRegex(ValueError, "failed 14"):
-                gate.calibration(self.folder, ())
+                gate.calibration(self.folder, probes)
 
     def test_batch(self):
         with (
