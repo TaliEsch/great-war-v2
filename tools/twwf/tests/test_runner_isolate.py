@@ -178,7 +178,9 @@ class IsolateTest(unittest.TestCase):
         launch_peer = front["launch_peer"]
         states = iter([True, True, False])
         with (
-            patch.dict(launch_peer.__globals__, copy2_active=lambda: next(states), unit_state=lambda: (3, "deactivating")),
+            patch.dict(
+                launch_peer.__globals__, copy2_active=lambda: next(states), unit_state=lambda: (3, "deactivating")
+            ),
             patch.object(time, "sleep") as pause,
         ):
             self.assertEqual(launch_peer(self.home), (None, None))
