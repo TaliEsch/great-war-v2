@@ -156,16 +156,16 @@ local function filter_spell_type(tname, obj, scars_rt, obs)
         return tname
     end
     if upper == ENV_SPELL then
-        obs.env_seen = obs.env_seen + 1
+        obs.tick_env_seen = obs.tick_env_seen + 1
         return tname
     end
     local cls = scars_rt.classify_spell_type(upper)
     if cls == 'ground' then
-        obs.filtered_ground = obs.filtered_ground + 1
+        obs.tick_filtered_ground = obs.tick_filtered_ground + 1
         return FILTERED_NON_HEAVY
     end
     if cls == 'ignore' then
-        obs.ignored_seen = obs.ignored_seen + 1
+        obs.tick_ignored_seen = obs.tick_ignored_seen + 1
     end
     return tname
 end
@@ -233,12 +233,25 @@ local function classify_heavy_tick(obs, next_live)
     return dips, fresh
 end
 
+local function reset_tick_scratch(obs)
+    obs.tick_heavy = {}
+    obs.tick_filtered_ground = 0
+    obs.tick_env_seen = 0
+    obs.tick_ignored_seen = 0
+end
+
 local function record_dip_observation(obs, game, recorded_before, recorded_after, scan_ok)
     local objs = obs.tick_heavy
-    obs.tick_heavy = {}
+    local fg = obs.tick_filtered_ground
+    local es = obs.tick_env_seen
+    local ig = obs.tick_ignored_seen
+    reset_tick_scratch(obs)
     if not scan_ok then
         return
     end
+    obs.filtered_ground = obs.filtered_ground + fg
+    obs.env_seen = obs.env_seen + es
+    obs.ignored_seen = obs.ignored_seen + ig
     local next_live = read_heavy_positions(game, objs)
     local dips, fresh = classify_heavy_tick(obs, next_live)
     if dips > 0 then
@@ -331,16 +344,32 @@ local function scanner_counts(st)
     }
 end
 
-local function driver_counts(drv_st)
-    if type(drv_st) ~= 'table' then
-        return 0, 0
+local function count_snapshot_cells(opened)
+    if type(opened) ~= 'table' or type(opened.snapshot) ~= 'function' then
+        return 0
     end
-    return drv_st.impacts or 0, drv_st.cells or 0
+    local ok, snap = pcall(opened.snapshot)
+    local cells = (ok and type(snap) == 'table') and snap.cells or nil
+    if type(cells) ~= 'table' then
+        return 0
+    end
+    local total = 0
+    for _ in pairs(cells) do
+        total = total + 1
+    end
+    return total
 end
 
-local function format_close_line(obs, st, drv_st, ticket, wrote)
+local function driver_impacts(drv_st)
+    if type(drv_st) ~= 'table' then
+        return 0
+    end
+    return drv_st.impacts or 0
+end
+
+local function format_close_line(obs, st, drv_st, cells, ticket, wrote)
     local sc = scanner_counts(st)
-    local impacts, cells = driver_counts(drv_st)
+    local impacts = driver_impacts(drv_st)
     return string.format(
         'close region=%d depth=%d scans=%d recorded=%d failed=%d truncated=%d'
             .. ' airburst=%d filtered_ground=%d env_seen=%d ignored_seen=%d'
@@ -358,7 +387,7 @@ local function format_close_line(obs, st, drv_st, ticket, wrote)
         obs.dips_seen,
         obs.dips_collapsed,
         impacts,
-        cells,
+        cells or 0,
         wrote == true and 1 or 0,
         tostring(ticket or 'none')
     )
@@ -409,7 +438,8 @@ local function wrap_open(obs, get_ctrl)
                 obs.close_logged = true
                 local ctrl = get_ctrl()
                 local st = ctrl and ctrl.stats() or nil
-                emit(host.link, format_close_line(obs, st, opened.stats(), host.ticket, wrote))
+                local cells = count_snapshot_cells(opened)
+                emit(host.link, format_close_line(obs, st, opened.stats(), cells, host.ticket, wrote))
             end
             return wrote
         end
@@ -432,6 +462,9 @@ local function new_obs()
         dips_seen = 0,
         dips_collapsed = 0,
         tick_heavy = {},
+        tick_filtered_ground = 0,
+        tick_env_seen = 0,
+        tick_ignored_seen = 0,
         live_heavy = {},
         prev_heavy = {},
         stop_reason = 'phase',
@@ -466,7 +499,7 @@ local function read_scanner(ctrl)
 end
 
 local function observe_tick(obs, get_ctrl, tick_fn)
-    obs.tick_heavy = {}
+    reset_tick_scratch(obs)
     local ctrl = get_ctrl()
     local before = read_scanner(ctrl)
     local added = tick_fn()
@@ -476,6 +509,8 @@ local function observe_tick(obs, get_ctrl, tick_fn)
             and after.failed_reads == before.failed_reads
             and after.truncated_ticks == before.truncated_ticks
         record_dip_observation(obs, obs.last_game, before.recorded, after.recorded, scan_ok)
+    else
+        reset_tick_scratch(obs)
     end
     return added
 end
