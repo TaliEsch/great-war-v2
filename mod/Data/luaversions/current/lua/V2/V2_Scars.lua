@@ -678,18 +678,11 @@ local function mailbox_matches(link, name, expected)
     return ok and why == nil and value == expected
 end
 
----Optional strategic handler. Require explicit negative return checks, including
----the interval before a deferred AI return. Never clear any closing key here.
-function runtime.standing_quiet(env, link, state, pending, returning)
-    if type(env) ~= 'table' or not env.scars or not env.scarsData or not env.scar_date then
-        return false
-    end
+local function quiet_mailbox(data, link, state)
     if
-        pending ~= false
-        or returning ~= false
-        or type(state) ~= 'table'
+        type(state) ~= 'table'
         or type(state.scars) ~= 'table'
-        or state.scars.version ~= env.scarsData.version
+        or state.scars.version ~= data.version
         or type(state.scars.fields) ~= 'table'
         or not valid_ticket(state.ticket)
         or type(link) ~= 'table'
@@ -697,12 +690,24 @@ function runtime.standing_quiet(env, link, state, pending, returning)
     then
         return false
     end
-    local data = env.scarsData
     local keys = { 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', runtime.end_key(data) }
     for _, name in ipairs(keys) do
         if not mailbox_matches(link, name, nil) then
             return false
         end
+    end
+    return true
+end
+
+---Optional strategic handler. Require explicit negative return checks, including
+---the interval before a deferred AI return. Never clear any closing key here.
+function runtime.standing_quiet(env, link, state, pending, returning)
+    if type(env) ~= 'table' or not env.scars or not env.scarsData or not env.scar_date then
+        return false
+    end
+    local data = env.scarsData
+    if pending ~= false or returning ~= false or not quiet_mailbox(data, link, state) then
+        return false
     end
     local book = open_saved_book(env, state)
     if not env.scars.advance_book(book, env.scar_date, data) then
