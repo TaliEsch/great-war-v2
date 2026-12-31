@@ -46,7 +46,14 @@ class MotionGuard(unittest.TestCase):
 
     def test_exact_predecessor_and_unique_anchors(self):
         self.assertRaises(ValueError, motion_guard.render, self.base)
-        for marker in (shadow_guard.SPEC.encode(), b'"trial_cycle_ms": "60000"', b'PICTURE_RUNS = tuple("P254"'):
+        for marker in (
+            shadow_guard.SPEC.encode(),
+            b'"trial_cycle_ms": "60000"}',
+            b'PICTURE_RUNS = tuple("P254" + letter for letter in "cdefghijklmnopqrstuvwxyz")',
+            b'require(args.run_id not in ("P243c", "P254a", "P254b"))',
+            b"ca2eda8fa26c049b8bcaa04a5ef9cc1242aaa4a0e27aaeb67329ba28f1a6eabe",
+            b"1baf02cf148d47fd6c42867dcef2cb040d1542ef0174fe58ddc0fa8ea02ad6ac",
+        ):
             with self.subTest(marker=marker):
                 self.assertRaises(ValueError, candidate, self.base.replace(marker, b""))
                 self.assertRaises(ValueError, candidate, self.base + marker)
