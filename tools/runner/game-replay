@@ -24,6 +24,7 @@ EVIDENCE = HOST / "play-evidence"
 AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
+    "P284a/05_load_ready": "17b10591b8e014356ad966171d8784d987a9940312dc32db25a23d5edab26ed5",
     "P268a/82_campaign_menu": "8b4eeeeb9add577b5172f9bbc2265db31a37f395357459ebea5a8105345d41a8",
     "P268a/83_hover_quit": "9ba43387d32f8dbc76ad44c4f95fa138d0d75a63995d3a14d6f9ec083bdcd9f2",
     "P268a/84_quit_confirm": "2ec9242d721ef46536387de5b481c90cfbc047342323e23fe4fad2357dc73afe",
@@ -241,6 +242,10 @@ ROUTES = {
         Step("P14/Q01q", ("game-click", "276", "593"), 7, 8),
         *campaign("allied", "1916", "soldier"),
     ),
+    # Registered loads can show a random tip, not the new campaign's May introduction.
+    "manual-ready": (
+        Step("P284a/05_load_ready", ("game-click", "1125", "683"), None, 3, (*CONTINUE, ((483, 285, 801, 339), 5))),
+    ),
     "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
     "briefing": (
         Step("P19/R03h", ("game-click", "766", "405"), 7, 8),
@@ -402,9 +407,9 @@ RIVER = {
         inspect("P254d/19_player_inf", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
     ),
 }
-# The current campaign can change. Match the menu and its buttons, never a save by row.
+# Continue Campaign can be disabled. Check both titles and Load Different Game, never a save by row.
 CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
-CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), ((925, 581, 1063, 606), 4), ((961, 657, 1103, 683), 4))
+CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), CAMPAIGN_PICKER[0], ((961, 657, 1103, 683), 4))
 SAVE_PICKER = (((325, 120, 464, 150), 5), ((168, 554, 193, 577), 3), ((979, 555, 1058, 580), 4))
 CAMPAIGN_MENU = (((529, 133, 750, 521), 6), ((584, 279, 695, 373), 5), ((590, 469, 690, 501), 5))
 NO_SAVE = (((302, 279, 977, 443), 6), ((505, 322, 775, 345), 4), ((590, 394, 688, 418), 4), ((392, 394, 434, 418), 4))

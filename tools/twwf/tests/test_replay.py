@@ -167,6 +167,26 @@ class Replay(unittest.TestCase):
             clicks = [c for c in self.commands.call_args_list if c.args[0] == "game-click" or c.args[1:2] == ("click",)]
             self.assertEqual(len(clicks), 1 if route.startswith("river-") else 2, route)
 
+    def test_manual_list_ignores_disabled_continue_but_not_load_different_game(self):
+        for step in self.env["ROUTES"]["manual-list"][4:6]:
+            changed = self.image.copy()
+            changed.paste("black", (925, 581, 1063, 606))
+            self.assertTrue(self.env["matches"](step, self.image, changed))
+            changed.paste("black", (961, 657, 1103, 683))
+            self.assertFalse(self.env["matches"](step, self.image, changed))
+
+    def test_manual_ready_requires_both_tip_heading_and_continue(self):
+        self.image.paste("black", (0, 350, 1280, 630))
+        for box in ((483, 285, 801, 339), (1007, 644, 1250, 695)):
+            original = self.image.copy()
+            self.image.paste("black", box)
+            self.assertEqual(self.replay("P99b", "manual-ready"), 1)
+            self.clear_attempts("manual-ready")
+            self.image = original
+        self.assertFalse(self.inputs())
+        self.assertEqual(self.replay("P99b", "manual-ready"), 0)
+        self.assertEqual(self.inputs(), [call("game-click", "1125", "683")])
+
     def test_manual_list_never_selects_or_loads_a_save(self):
         self.assertEqual(self.replay("P99b", "manual-list"), 0)
         points = [(130, 190), (905, 225), (1030, 670)]
@@ -496,7 +516,7 @@ class Replay(unittest.TestCase):
                 if step.alternate:
                     self.assertIn(step.alternate, self.env["DIGESTS"], name)
                 if step.frame is None:
-                    self.assertIn(name, ("may-ready", "may-load-map", "manual-list", "river-manager"))
+                    self.assertIn(name, ("may-ready", "may-load-map", "manual-ready", "manual-list", "river-manager"))
                     if name in ("manual-list", "river-manager"):
                         self.assertGreaterEqual(len(step.regions), 3)
                         self.assertIn(
