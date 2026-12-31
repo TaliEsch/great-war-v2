@@ -28,7 +28,7 @@
 - Require a private physical work directory, slot and prefix lock, reviewed binaries, and read-only Data. A field recipe is data, not an arbitrary script path. Keep handoffs immutable and use fresh run tags.
 - Only `author` can edit a sparse duplicate. `layer` names an earlier save with two digest pins; reopen on a fresh copy read-only via both mount paths. Retry gates are not proof.
   Author and pinned reopen require the private run copy. Sparse `steps` reuse requires same field and digest, no alias chains.
-- Use only `tools/maps/studio/launch TAG FIELD/STEP` under heavy, one editor or game at a time. Never call the driver directly.
+- Use only `tools/maps/studio/launch TAG FIELD/STEP` under heavy. Sandboxed map editors can run alongside games, checks and each other, limited by heat, memory and disk. Never call the driver directly.
 - `fields.stage` requires clean tools, maps, mod and guide. Both receipts must resolve under the supplied physical work root. Do not write through worker work links. An offline edit or editor reopen is not a game test.
 
 ## Side effects
