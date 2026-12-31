@@ -399,8 +399,8 @@ void eval_band_pixel(const unsigned char* band_base, const ReadbackSampleMeta& m
         ba);
 }
 
-BandMetrics finalize_band(const unsigned char* band_base, const ReadbackSampleMeta& meta, bool is_near,
-                          GlobalAccum& ga, ReadbackScratch& scratch) {
+BandMetrics finalize_band(const unsigned char* band_base, const ReadbackSampleMeta& meta, bool is_near, GlobalAccum& ga,
+                          ReadbackScratch& scratch) {
     BandAccum ba{
         .valid_depths = scratch.valid_depths,
         .post_luma = scratch.post_luma,
