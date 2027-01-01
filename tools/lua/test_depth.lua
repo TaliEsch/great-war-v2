@@ -301,6 +301,8 @@ local function regional(confirm, rt, integrated)
         advance(15, 62, true, stars, 2, 3 - stars, 2)
         advance(20, 88, false, stars, 2, 3 - stars, 4)
         advance(13, 100, true, stars, 2, 3 - stars, 2)
+        advance(23, 39, true, stars, 2, 3 - stars, 4, 3)
+        advance(23, 39, true, stars, 2, 3 - stars, 4)
         advance(20, 29, true, stars, 2, 3 - stars, 4)
         advance(16, 134, false, stars, 2, 3 - stars, 4)
         advance(110, 153, true, stars, 2, 3 - stars, 2)
@@ -402,6 +404,8 @@ local function expectedRows(header)
     rows[#rows + 1] = '88,2,ANY,V2_BAR_LE_DUC_D1_RUMONT_1916,-1\n'
     rows[#rows + 1] = '100,1,ANY,V2_MORHANGE_D0_BURLIONCOURT_1916,-1\n'
     rows[#rows + 1] = '100,2,ANY,V2_MORHANGE_D1_HABOUDANGE_1916,-1\n'
+    rows[#rows + 1] = '39,1,ANY,V2_LAON_D0_LIERVAL_1916,-1\n'
+    rows[#rows + 1] = '39,2,ANY,V2_LAON_D1_NOUVION_1916,-1\n'
     rows[#rows + 1] = '29,1,ANY,V2_ST_AVOLD_D0_CREHANGE_1916,-1\n'
     rows[#rows + 1] = '29,2,ANY,V2_ST_AVOLD_D1_FAULQUEMONT_1916,-1\n'
     rows[#rows + 1] = '134,1,ANY,V2_MONTMIRAIL_D0_ARTONGES_1916,-1\n'
@@ -483,7 +487,7 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
     local inherited = { sites = integrated.sites, routes = integrated.routes }
     confirm(export(inherited, rule) == columns .. table.concat(rows))
     -- Independent of the exporter's HQ lookup. The campaign survey puts
-    -- the Allied HQ north in thirteen regions, including Montmirail, south in fifteen.
+    -- the Allied HQ north in thirteen regions, including Montmirail, south in sixteen.
     local north = {
         [14] = true,
         [15] = true,
@@ -509,7 +513,7 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
         end
     end
     table.sort(paired)
-    confirm(#paired == 172 and export(integrated, rule) == columns .. table.concat(paired))
+    confirm(#paired == 176 and export(integrated, rule) == columns .. table.concat(paired))
     for _, y in ipairs({ 0, -5000 }) do
         local wrong = rule.for_region(integrated, 19, rt.util)
         wrong.sites.verduna.awayY = y
