@@ -20,7 +20,7 @@ Use the [production procedure](../production.md) with the bank mask recipe in th
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, boards 19367, 19461 and 19468. Ground comparison: view111. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. No Round 4 failure. The two field tracks serve separate parcels 2,724 units apart. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 50° at (12019, 15074), 50° at (12019, 15074).
+Claude (Coordinator), 1 January 2027, boards 19367, 19461 and 19468. Ground comparison: view111. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. No Round 4 failure. The two field tracks serve separate parcels 2,724 units apart. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 50° at (12019, 15074) on both splines.
 
 Private evidence, SHA-256:
 
@@ -28,4 +28,4 @@ Private evidence, SHA-256:
 - Painted overview beside stock: `37a1adda967b6bd88e9aabe449be29616a275e0a3c93ad95baa75299f2da2151`
 - Stock terrain: `bebc7dd64db07adb3a87468b5d19b46f9ba7267895d83562ca9034c0f7731027`
 - Round 4: `3e781df5d9788cf6a5b2c0f4bc31df67f218194248fb1fa3402aacec89461d44`
-- Surface and banks by field: `3118081bbd72e610399f3634f05168fb185ec93c06463f1d4419b905c09c4417`).
+- Surface and banks by field: `3118081bbd72e610399f3634f05168fb185ec93c06463f1d4419b905c09c4417`

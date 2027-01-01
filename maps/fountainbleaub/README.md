@@ -20,10 +20,14 @@ Use the [production procedure](../production.md) with the bank mask recipe in th
 
 ## Ground review
 
-Projection review, 1 January 2027. The signed survey is the reference for relief and roads. Recheck the saved parent before advancing. No play claim. No Round 4 failure. No two distinct loose road tips come within 12 cells in play.
+Independent review by Claude (Coordinator), 1 January 2027, board 19698. All nine accepted: rolling relief, credible lanes and woods beside stock. Keep the Seine bend at Fontainebleau. Both Dinant style warnings accepted. Blocking wood covers 14.47% of the middle band. All lanes and flag approaches are open. The signed survey is the reference for relief and roads. Recheck the saved parent before advancing. No play claim. No Round 4 failure. No two distinct loose road tips come within 12 cells in play.
 
 Private evidence, SHA-256:
 
+- Height beside stock: `57e020a2a0f8fc7a242518bbb2cdb767fb5aea76ab9fe720bde0355dc0c40019`
+- Painted overview beside stock: `08c28d6206ec8b75f8b31a86bcedd651782fd3201a75ff4fddfa3f2e5d3cdfc2`
+- Stock terrain: `bebc7dd64db07adb3a87468b5d19b46f9ba7267895d83562ca9034c0f7731027`
+- Reviewed sheet: `80c88b062265b29337ab9bd60b3fdacb3bce42bbbdac12da89598e2197a94756`
 - Survey layouts: `e7815be3b2fe3815f902042c660e978a8f4c740ccaeaf32179d218c6ef4e7563`
 - Round 4: `808b17459f90bb756243329765ac7eeddf23003fab3e7d2a01f00ebb4fcca91a`
 - Surface and banks by field: `4404c680641010bd4163a1ff0b4f3c7e7cf43ad98889af69a7f1d87f0acd11e0`

@@ -9,8 +9,11 @@ Keep the long sight lines down the rides. Across them the ground should
 feel very different: wooded rock ledges, folds in the sand, paths turning
 at a junction hidden by trees. Leave no new village in the forest. The
 Route Ronde and the radial rides are better guides than settlement flags.
-All three fields need a canopy review: 60, 99 and 97 percent on the survey
-before distinguishing blocking trees from open cover.
+Wood covers 60%, 99% and 97% of the surveyed ground. On the finished fields,
+blocking woodland occupies 16.05%, 14.47% and 14.60% of the middle band
+respectively. All eight approaches remain open at each depth. See the
+[D0](../fountainbleaua/README.md), [D1](../fountainbleaub/README.md) and
+[D2](../fountainbleauc/README.md) checks.
 
 IGN État-major and RGE ALTI, Licence Ouverte 2.0. Region 77 uses two spellings.
 `Fountainbleau` is the campaign key, hence `fountainbleau` in paths and
@@ -44,3 +47,5 @@ D0 → D1: the captured HQ moves from (3,380, 11,620) to (3,380, -10,780). Share
 D1 → D2: the captured HQ moves from (-5,260, 11,620) to (-5,260, -10,780). Shared centrelines: 7 roads.
 
 Use the built parent for the join. The firing banks are survey clearings, not paid starts. Verify both armies on the finished ground before saving.
+
+Keep the signed December headlands without `next_north` (Coordinator, 1 January, board 19691). Check both physical joins against the saved parents. New series use the [current recipe](../production.md).

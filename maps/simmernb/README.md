@@ -28,4 +28,4 @@ Private evidence, SHA-256:
 - Painted overview beside stock: `e0ec7bbcd5484c26b2e6e0cc06b85106426eb8c8174143c492e7338716b36efb`
 - Stock terrain: `bebc7dd64db07adb3a87468b5d19b46f9ba7267895d83562ca9034c0f7731027`
 - Round 4: `c05cb599b2f3b083117e5abc902bc8f0270307abe2422fc68290bd19bf869824`
-- Surface and banks by field: `a3102079787bb2211b2ef9f392746de2e373bf3c7f4a1918ec3feecfe9428a2b`).
+- Surface and banks by field: `a3102079787bb2211b2ef9f392746de2e373bf3c7f4a1918ec3feecfe9428a2b`

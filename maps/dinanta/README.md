@@ -16,14 +16,18 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) with the bank mask recipe in this revision (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `41a381a7b5634ed0809486d61903e351e449b2bd610657c5da399b6976d37858`, wood and channel mask `da68f014750f849dd8cd4dffd9139bfe50d8374e293dffeb2fd585bfc6ab8724`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
+Use the [production procedure](../production.md) with the bank mask recipe in this revision (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `41a381a7b5634ed0809486d61903e351e449b2bd610657c5da399b6976d37858`, wood and channel mask `da68f014750f849dd8cd4dffd9139bfe50d8374e293dffeb2fd585bfc6ab8724`. Use the local survey in the projected grid. Export the layout’s `places` array to a JSON file and pass it with `--places` and the stock bounds. Begin without a parent.
 
 ## Ground review
 
-Projection review, 1 January 2027. The signed survey is the reference for relief and roads. Recheck the saved parent before advancing. No play claim. Retain the surveyed slope. Stock comparisons flagged variation in landform, not a blocked approach. No two distinct loose road tips come within 12 cells in play.
+Independent review by Claude (Coordinator), 1 January 2027, board 19698. All nine accepted: rolling relief, credible lanes and woods beside stock. Keep the Seine bend at Fontainebleau. Both Dinant style warnings accepted. Raw whole-field `s_loc_cv` 0.539 against 0.540–1.500 (LOOK, above the 0.510 floor). Blocking wood covers 1.80% of the middle band. All lanes and flag approaches are open. The signed survey is the reference for relief and roads. Recheck the saved parent before advancing. No play claim. Retain the surveyed slope. Stock comparisons flagged variation in landform, not a blocked approach. No two distinct loose road tips come within 12 cells in play.
 
 Private evidence, SHA-256:
 
+- Height beside stock: `44b56f7859fac5f0f1c968e635d54a39c511d9893ef10385b844bf5cbaf8588c`
+- Painted overview beside stock: `e9bec6411fecf2b6e5fd48cb5550776ff6fd28006aa96e49eeaa64916dc2420d`
+- Stock terrain: `bebc7dd64db07adb3a87468b5d19b46f9ba7267895d83562ca9034c0f7731027`
+- Reviewed sheet: `80c88b062265b29337ab9bd60b3fdacb3bce42bbbdac12da89598e2197a94756`
 - Survey layouts: `d475c7c005c06e994fcb16f9b145551f381a460697330671152164ae18ddeff0`
 - Round 4: `b05b425a5c41ec6e3104f0bcdfd996a3ac58d4464cf1acd95f0849a7768c6286`
 - Surface and banks by field: `7db18f4cb003f10e18c7734d7fe3bedd8dbf11b2579a858503511747ffb6da4b`

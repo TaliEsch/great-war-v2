@@ -67,3 +67,5 @@ Corrected period forest, selected once on the full corridor. Keep Bois de Foucho
 ## Side effects
 
 Paper data only. No generated terrain, navigation, editor or play result.
+
+Keep the signed December headlands without `next_north` (Coordinator, 1 January, board 19691). Check both physical joins against the saved parents. New series use the [current recipe](../production.md).

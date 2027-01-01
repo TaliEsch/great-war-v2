@@ -37,3 +37,5 @@ D0 → D1: the captured HQ moves from (-2,380, 11,620) to (-2,380, -10,780). Sha
 D1 → D2: the captured HQ moves from (4,340, 11,620) to (4,340, -10,780). Shared centrelines: 3 roads.
 
 Use the built parent for the join. The firing banks are survey clearings, not paid starts. Verify both armies on the finished ground before saving.
+
+Keep the signed December headlands without `next_north` (Coordinator, 1 January, board 19691). Check both physical joins against the saved parents. New series use the [current recipe](../production.md).

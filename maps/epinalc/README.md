@@ -16,14 +16,18 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) with the bank mask recipe in this revision (yard fringe enabled) with this survey’s unchanged calibration, generation modules `0702f5578c953d77ee26c40c10c94aeb884fba23d680a6c8255d2573c650b3e7`, projected parameters `3ed2964b644c2a135fd771bfc095145ffaa76ce410ad905953ea4c0af38c3a48`, wood and channel mask `1de1580b6948e5d662b38e054d26de1766e9c150b2355d2669e6982e0ab4ecbf`. Pass the survey geodata. Use the layout’s places as the landmarks list against the stock bounds. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
+Use the [production procedure](../production.md) with the bank mask recipe in this revision (yard fringe enabled) with this survey’s unchanged calibration, generation modules `0702f5578c953d77ee26c40c10c94aeb884fba23d680a6c8255d2573c650b3e7`, projected parameters `3ed2964b644c2a135fd771bfc095145ffaa76ce410ad905953ea4c0af38c3a48`, wood and channel mask `1de1580b6948e5d662b38e054d26de1766e9c150b2355d2669e6982e0ab4ecbf`. Pass the survey geodata. Pass `--places ../epinal/d2-places.json` (SHA-256 `7246be9035155372988203dd7b509bfdb52905e3457f796c6e981d8e7d4e3796`) with the stock donor and bounds files. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
 
 ## Ground review
 
-Projection review, 1 January 2027. The signed survey is the reference for relief and roads. Recheck the saved parent before advancing. No play claim. No Round 4 failure. No two distinct loose road tips come within 12 cells in play.
+Independent review by Claude (Coordinator), 1 January 2027, board 19698. All nine accepted: rolling relief, credible lanes and woods beside stock. Keep the Seine bend at Fontainebleau. Both Dinant style warnings accepted. Blocking wood covers 12.06% of the middle band. All lanes and flag approaches are open. The signed survey is the reference for relief and roads. Recheck the saved parent before advancing. No play claim. No Round 4 failure. No two distinct loose road tips come within 12 cells in play.
 
 Private evidence, SHA-256:
 
+- Height beside stock: `c62c03bd1ae9a3d4e3fdf395fd6c9e4265e7cdc47895103468b5a81ab1627d4d`
+- Painted overview beside stock: `58f8c8232130dd3191d80947abb003f90511fbfe78786b53554a27dc6c798407`
+- Stock terrain: `bebc7dd64db07adb3a87468b5d19b46f9ba7267895d83562ca9034c0f7731027`
+- Reviewed sheet: `80c88b062265b29337ab9bd60b3fdacb3bce42bbbdac12da89598e2197a94756`
 - Survey layouts: `d6592a0f5d87898fb6b221ddcd2d34f5a02402a2365a945cd125a1eca552a162`
 - Round 4: `5498c2ccaef3241993c80888b3b99995aa742cf2548ee7f6b0b633d1ac9a8a20`
 - Surface and banks by field: `884c3fa136f8bf55530743a60ec6ee968ffb2623842ecda0bf801930c41f06e7`
