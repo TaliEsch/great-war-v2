@@ -44,6 +44,20 @@ def level(terrain):
     return number(struct.unpack("<f", levels[0])[0], -1e7)
 
 
+def grade_level(layout, old, default):
+    """Shape new land against a measured incoming river instead of the dry style datum."""
+    if "grade_at_parent_water" not in layout:
+        return default
+    require(layout["grade_at_parent_water"] is True and old.prior and not old.stock, "expected generated parent")
+    liquid = old.field.layers[37, ted.SURFACE] == LIQUID
+    region, paper = water_region._parent(layout, old.prior, liquid.shape)
+    require(paper and "river" in paper and "river" in layout, "missing river survey")
+    height = level(old.field)
+    require(Reach.read(paper["river"]).level == height == Reach.read(layout["river"]).level, "different river levels")
+    require(old.copy(np.zeros_like(liquid), liquid & region).any(), "no captured river")
+    return height
+
+
 def _setting(root):
     grid = (257, scene._child(root, 257))
     return (40, scene._child(grid, 40))

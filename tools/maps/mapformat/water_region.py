@@ -51,9 +51,17 @@ def _parent(layout, path, shape):
     return water, survey
 
 
+def _shallows(layout, paper, mouth):
+    if "fresh_shallows" in layout:
+        require(layout["fresh_shallows"] is True and paper and not mouth.any(), "expected dry generated mouth")
+        return True
+    return paper is None or mouth.any()
+
+
 def surface(layout, old, wet):
     """Never infer the captured area from the new map's water plane."""
     if not old.prior:
+        require("fresh_shallows" not in layout, "no generated parent")
         return wet
     inherited, paper = _parent(layout, old.prior, wet.shape)
     result = wet.copy()
@@ -61,7 +69,7 @@ def surface(layout, old, wet):
         layout, dict(seam_row=old.count, attack_direction=layout.get("attack_direction", "north")), wet.shape[0]
     )
     mouth = finish.seen(inherited, old.south)[old.shift + old.count - 1, rim:-rim]
-    if paper is None or mouth.any():
+    if _shallows(layout, paper, mouth):
         result |= ford.shallow(layout.get("streams", ()), wet.shape)
     return old.copy(result, inherited)
 
@@ -70,6 +78,7 @@ def review(folder, layout, meta):
     """Read the actual finished cells back; check paper bends and both sides of the join."""
     stop = meta["seam_row"]
     if not stop:
+        require("fresh_shallows" not in layout, "no generated parent")
         return streams.trace(layout, meta, None)
     shape = tuple(meta["shape"])
     rim, _, shift = finish.span(layout, meta, shape[0])
@@ -88,7 +97,7 @@ def review(folder, layout, meta):
     changed = np.count_nonzero(inherited != view[:stop])
     report["changed_cells"] = int(changed)
     report["failed"] |= bool(changed)
-    if paper is None or mouth.any():
+    if _shallows(layout, paper, mouth):
         # Compare the actual mouth widths, not just the nearest line centre.
         measured = ford.shallow(layout.get("streams", ()), shape)
         marked = finish.seen(measured, forward)

@@ -4,7 +4,7 @@ import numpy as np
 
 from tools.twwf.validation import require
 
-from . import banks, cpd, ted
+from . import banks, cpd, street, ted
 
 FLAG_CLEARANCE, HQ_CLEARANCE = 200, 800
 LIQUID = 4
@@ -115,6 +115,23 @@ def channels(streams, roads, editable, shoulders=None, *, inherited=None):
     return pits, clear
 
 
+def _in_reserve(render, reach, play, shoulders):
+    """Water crossing the far margin is real liquid but cannot close a playable lane."""
+    old = render.old
+    require(reach["reserve_water"] is True and reach.get("movement") == "Pit", "expected reserve water")
+    require(old.count and not old.stock and shoulders is not None and not reach.get("crossings"), "reserve crossing")
+    bed = _water(_axes(play.shape), reach, 4)
+    forward = 1 if old.south else -1
+    require(not bed[::forward][: old.count].any() and not (bed & play & ~render.reserve).any(), "water outside reserve")
+    edge = np.flatnonzero(play[::forward].any(axis=1))[-1]
+    across = bed[::forward]
+    require(
+        edge + 1 < len(bed) and (across[edge] & play[::forward][edge] & across[edge + 1]).any(), "missed outer edge"
+    )
+    lanes = street.arrivals(render.spec, play, render.reserve)
+    require(not (bed & (shoulders | lanes)).any(), "blocked arrival or road")
+
+
 def apply(render):
     """Give the channel priority over new forest, not retained works or deployment."""
     spec = render.spec
@@ -124,10 +141,16 @@ def apply(render):
         view = editable if render.old.south else editable[::-1]
         view[: render.old.count] = False
     roads = render.roads.plan.roads if render.roads.plan else render.roads.inputs
-    reaches = banks.reaches(spec.raw_json)
+    shoulders = banks.shoulders(render)
+    reaches = []
+    for reach in banks.reaches(spec.raw_json):
+        if "reserve_water" in reach:
+            _in_reserve(render, reach, playable, shoulders)
+        else:
+            reaches.append(reach)
     single = sum(reach.get("movement") == "Pit" for reach in reaches) == 1
     carry = render if "river" in spec.raw_json and render.old.count and single else None
-    pit, gap = channels(reaches, roads, editable, banks.shoulders(render), inherited=carry)
+    pit, gap = channels(reaches, roads, editable, shoulders, inherited=carry)
     if "river" in spec.raw_json:
         banks.join_forks(render.engine.nd, pit, gap, editable)
     if not pit.any():
