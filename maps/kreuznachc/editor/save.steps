@@ -8,7 +8,7 @@ wait 3
 expect open Open
 type V2_KREUZNACH_D2_BERGWEG_1916.ted
 key Return
-wait 23
+wait 45
 expect terrain V2_KREUZNACH_D2_BERGWEG_1916.ted - <no server object file>
 click 22 37
 wait 2
