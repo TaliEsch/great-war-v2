@@ -1,0 +1,793 @@
+{
+  "schema_version": "1.1",
+  "map_id": "speyer-d0",
+  "leaf": "V2_SPEYER_D0_GOMMERSHEIM_1916",
+  "region": {
+    "slug": "speyer",
+    "name": "Speyer",
+    "region_id": 27,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 60.623014,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The lanes of Gommersheim",
+  "previous_map": null,
+  "battle_summary": "The Kropsbach runs through the meadows beside Gommersheim. Work along the low banks or take the lanes past the village.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      1083103.806,
+      6923943.547
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -3340,
+        -12380
+      ],
+      "reason": "Behind the first meadow lanes.",
+      "elevation_m": 113.99
+    },
+    "N": {
+      "xy": [
+        5300,
+        11620
+      ],
+      "reason": "On the far side of the village road.",
+      "elevation_m": 111.31
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -5300,
+          -5750
+        ],
+        "reason": "The lane across the low ground.",
+        "elevation_m": 112.19
+      },
+      "B": {
+        "xy": [
+          8100,
+          -4610
+        ],
+        "reason": "The approach to Gommersheim.",
+        "elevation_m": 117.16
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6110,
+          5170
+        ],
+        "reason": "The raised way out of the meadows.",
+        "elevation_m": 110.72
+      },
+      "Y": {
+        "xy": [
+          7040,
+          5960
+        ],
+        "reason": "The turn beyond the village.",
+        "elevation_m": 110.55
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3030,
+      2730
+    ],
+    [
+      -9600,
+      -3190,
+      2570
+    ],
+    [
+      -6400,
+      -3080,
+      2680
+    ],
+    [
+      -3200,
+      -2890,
+      2870
+    ],
+    [
+      0,
+      -2730,
+      3030
+    ],
+    [
+      3200,
+      -2810,
+      2950
+    ],
+    [
+      6400,
+      -2640,
+      3120
+    ],
+    [
+      9600,
+      -2580,
+      3180
+    ],
+    [
+      12440,
+      -2760,
+      3000
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9570,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6580,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4460
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3830
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6770,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          9270,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4110
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4470
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The Speyer road",
+      "width_u": 360,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -13640,
+          -2955
+        ],
+        [
+          -11400,
+          -1660
+        ],
+        [
+          -9120,
+          -380
+        ],
+        [
+          -8160,
+          460
+        ],
+        [
+          -7440,
+          2180
+        ],
+        [
+          -6480,
+          2980
+        ],
+        [
+          -5160,
+          3100
+        ],
+        [
+          -5240,
+          5620
+        ],
+        [
+          -5397.5,
+          6880
+        ],
+        [
+          -5640,
+          8820
+        ],
+        [
+          -6440,
+          10140
+        ],
+        [
+          -5920,
+          14140
+        ],
+        [
+          -5536.7001953125,
+          15520
+        ],
+        [
+          -5192.2373046875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Gommersheim road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -5160,
+          3100
+        ],
+        [
+          -4800,
+          2140
+        ],
+        [
+          -2800,
+          1940
+        ],
+        [
+          -1240,
+          1340
+        ],
+        [
+          1080,
+          140
+        ],
+        [
+          4080,
+          -1300
+        ],
+        [
+          6080,
+          -1900
+        ],
+        [
+          7800,
+          -1980
+        ],
+        [
+          10920,
+          -1500
+        ],
+        [
+          13640,
+          -2078
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The old village street",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          7800,
+          -3260
+        ],
+        [
+          7800,
+          -1980
+        ],
+        [
+          8240,
+          20
+        ],
+        [
+          8960,
+          1940
+        ],
+        [
+          9960,
+          4620
+        ],
+        [
+          10878.900390625,
+          6880
+        ],
+        [
+          11440,
+          8260
+        ],
+        [
+          13640,
+          13546.5673828125
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Geinsheim meadow lane",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -12186.25,
+          -16760
+        ],
+        [
+          -11320,
+          -15500
+        ],
+        [
+          -10840,
+          -9700
+        ],
+        [
+          -10760,
+          -4060
+        ],
+        [
+          -10800,
+          -1340
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The lane to the fork",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -796.9560546875,
+          -16760
+        ],
+        [
+          -600,
+          -13740
+        ],
+        [
+          -600,
+          -9700
+        ],
+        [
+          920,
+          -5860
+        ],
+        [
+          4080,
+          -1300
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Eichig ride",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -5160,
+          3100
+        ],
+        [
+          -3560,
+          5940
+        ],
+        [
+          -2855,
+          6880
+        ],
+        [
+          -560,
+          9940
+        ],
+        [
+          2280,
+          13020
+        ],
+        [
+          4800,
+          15180
+        ],
+        [
+          4954,
+          15520
+        ],
+        [
+          5515.4833984375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Woodcutters' track",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -1960,
+          8060
+        ],
+        [
+          -640,
+          7620
+        ],
+        [
+          1025,
+          6880
+        ],
+        [
+          2600,
+          6180
+        ],
+        [
+          5680,
+          5780
+        ],
+        [
+          8960,
+          4740
+        ],
+        [
+          9960,
+          4620
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Track along the clearing",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [
+          -1667.1826171875,
+          16760
+        ],
+        [
+          -490.7998046875,
+          15520
+        ],
+        [
+          -320,
+          15340
+        ],
+        [
+          -111.900390625,
+          15520
+        ],
+        [
+          1160,
+          16620
+        ],
+        [
+          1288.0849609375,
+          16760
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Kropsbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -9365,
+          -16760
+        ],
+        [
+          -8560,
+          -13540
+        ],
+        [
+          -8480,
+          -9900
+        ],
+        [
+          -7840,
+          -6340
+        ],
+        [
+          -7040,
+          -4500
+        ],
+        [
+          -5800,
+          220
+        ],
+        [
+          -5440,
+          3140
+        ],
+        [
+          -5360,
+          5660
+        ],
+        [
+          -4960,
+          6700
+        ],
+        [
+          -4752.2998046875,
+          6880
+        ],
+        [
+          -4360,
+          7220
+        ],
+        [
+          -3680,
+          8780
+        ],
+        [
+          -2560,
+          9740
+        ],
+        [
+          -1440,
+          12780
+        ],
+        [
+          -360,
+          14940
+        ],
+        [
+          -236.599609375,
+          15520
+        ],
+        [
+          27.2333984375,
+          16760
+        ]
+      ]
+    },
+    {
+      "name": "Triefenbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [
+          1429.77734375,
+          -16760
+        ],
+        [
+          1320,
+          -11820
+        ],
+        [
+          1280,
+          -9300
+        ],
+        [
+          1440,
+          -7500
+        ],
+        [
+          1920,
+          -7460
+        ],
+        [
+          2200,
+          -6860
+        ],
+        [
+          3880,
+          -7260
+        ],
+        [
+          4200,
+          -6300
+        ],
+        [
+          4240,
+          -3820
+        ],
+        [
+          4800,
+          -2260
+        ],
+        [
+          5040,
+          -1620
+        ],
+        [
+          4960,
+          -1180
+        ],
+        [
+          5480,
+          940
+        ],
+        [
+          5600,
+          3660
+        ],
+        [
+          6560,
+          6020
+        ],
+        [
+          6625.599609375,
+          6880
+        ],
+        [
+          6920,
+          10740
+        ],
+        [
+          7240,
+          13140
+        ],
+        [
+          7560,
+          13780
+        ],
+        [
+          7723.099609375,
+          15520
+        ],
+        [
+          7839.365234375,
+          16760
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 6.848,
+    "kept_blocking_wood_pct": 3.398,
+    "open_trees_pct": 0.282
+  },
+  "places": [
+    {
+      "name": "Gommersheim",
+      "xy": [
+        8240,
+        20
+      ],
+      "roads": [
+        "R03"
+      ],
+      "source": "Aufnahme der Pfalz 1836–41"
+    },
+    {
+      "name": "Geinsheim",
+      "xy": [
+        -8660,
+        0
+      ],
+      "roads": [
+        "R01"
+      ],
+      "source": "Aufnahme der Pfalz 1836–41"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -4780,
+      -3580
+    ],
+    "B": [
+      8180,
+      -5980
+    ],
+    "X": [
+      -7180,
+      3620
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  }
+}

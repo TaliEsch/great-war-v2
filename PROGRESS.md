@@ -41,6 +41,19 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.32 candidate adds Lierval and Nouvion at Laon for 76 fixed battlefields in 29 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
+**Editor preparation · 1 January.** Nine D0 registrations, no new saves. Eight have numerical failures. Five fall below the former 0.510 slope floor: Homburg (0.479), Bastogne (0.508), Birkenfeld (0.486), La Roche (0.482) and Saarbrücken (0.474). Ingelheim D0 has no style miss.
+
+Claude (Coordinator, independent of these layouts and author of the [comparison rule](maps/ground-review.md#stock-comparison--1-january)) approved the eight D0 exceptions at 02:59 UTC on 1 January 2027 (board 18420, field notes 18503). Each link gives the exact TED and the stock comparisons, in relief and in plan. This is a decision on appearance only. The original failures, with limits, follow.
+
+- [montreuil-d0](maps/montreuila/README.md): `landform_full.s_loc_cv` 0.531 (min 0.54).
+- [homburg-d0](maps/homburga/README.md): `landform_full.flat_lt003_pct` 15.4 (min 15.5), `landform_full.s_loc_cv` 0.479 (min 0.54).
+- [bastogne-d0](maps/bastognea/README.md): `landform_full.flat_lt003_pct` 14.88 (min 15.5), `landform_full.s_loc_cv` 0.508 (min 0.54).
+- [diekrich-d0](maps/diekricha/README.md): `landform_full.s_loc_cv` 0.517 (min 0.54).
+- [birkenfeld-d0](maps/birkenfelda/README.md): `landform_full.flat_lt003_pct` 12.39 (min 15.5), `landform_full.quiet_patch_pct` 13.4 (min 16.0), `landform_full.s_loc_cv` 0.486 (min 0.54).
+- [speyer-d0](maps/speyera/README.md): `landform_full.big_std` 16.89 (min 18.0).
+- [la-roche-en-ardenne-d0](maps/larocheenardennea/README.md): `landform_full.s_loc_cv` 0.482 (min 0.54).
+- [sarrenbrucken-d0](maps/sarrenbruckena/README.md): `landform_full.flat_lt003_pct` 13.98 (min 15.5), `landform_full.quiet_patch_pct` 15.28 (min 16.0), `landform_full.s_loc_cv` 0.474 (min 0.54), `visual_look.r3_max_flat_blob_core` 3790 (<= 3200).
+
 **New ground · 31 December.** The roads and starting trenches line up across both depths at Pontoise, Formerie and Langres. The approach to Feuquières is open ground, not a village fight. At Langres, both approaches skirt the Charmes reservoir. These are six layouts, not six saves. Homburg failed the terrain comparison at both depths. Montreuil failed on landform and appearance. At [Charleroi](maps/charleroi/README.md), the editor saved both the Laubac valley and the Sambre crossing. At [Mazerny](maps/mazerny/README.md), the road and brook continue from Saint-Loup into the field below the Loches estate. Both pairs kept eight starting positions per field. The editor checks covered 13 movement layers per field and six on the shared strips. That makes 72 of 248 custom fields saved. These four are not in a campaign build yet. The campaign still has 68 custom fields and six dated stock fields.
 
 **[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Haguenau’s three fields are saved and independently restored from backup (75/248 overall). The first Laon save stopped during process verification. Save both fields as drawn. No play credit.
@@ -177,6 +190,8 @@
 ## Known debt
 
 - **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
+
+- **Editor scripts · #1150.** Each Save As script repeats the same actions with a different map name. Keep the individual pins. Consider a single pinned template only if the duplication blocks production.
 
 - **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
 
