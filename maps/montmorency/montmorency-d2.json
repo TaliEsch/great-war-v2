@@ -1,0 +1,785 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montmorency-d2",
+  "leaf": "V2_MONTMORENCY_D2_VILLIERS_1916",
+  "region": {
+    "slug": "montmorency",
+    "name": "Montmorency",
+    "region_id": 26,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 25.0,
+    "stock_map_family": "FAR_20X22_MAP_04"
+  },
+  "depth": 2,
+  "label": "Villiers-le-Sec",
+  "previous_map": "montmorency-d1",
+  "battle_summary": "Beyond the château, five lanes descend across open farmland. The roads meet at Villiers-le-Sec, west of the straight road from Paris to Amiens.",
+  "attack_direction": "south",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 693,
+    "playable_cols": 631,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12620,
+        -13860
+      ],
+      [
+        12620,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -14900
+      ],
+      [
+        13660,
+        14900
+      ]
+    ],
+    "corridor_y_center": -33520.0,
+    "origin_en_epsg2154": [
+      657285.526,
+      6890178.644
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "rows": 480,
+    "units": 19200,
+    "captured_seam_y": 5340
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 27,
+    "side_edge_u": 1080,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        6260,
+        -10780
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 126.2
+    },
+    "N": {
+      "xy": [
+        -5740,
+        9220
+      ],
+      "reason": "Captured command",
+      "elevation_m": 152.11
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -4600,
+          4280
+        ],
+        "reason": "The fields below Épinay",
+        "elevation_m": 144.67
+      },
+      "Y": {
+        "xy": [
+          3920,
+          4620
+        ],
+        "reason": "South edge of the château park",
+        "elevation_m": 134.68
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -6020,
+          -5280
+        ],
+        "reason": "The western track above the village",
+        "elevation_m": 131.45
+      },
+      "B": {
+        "xy": [
+          5860,
+          -5580
+        ],
+        "reason": "Farm road dropping towards the Paris highway",
+        "elevation_m": 134.65
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12620,
+      -3040,
+      2720
+    ],
+    [
+      -10000,
+      -2760,
+      3000
+    ],
+    [
+      -7500,
+      -2640,
+      3120
+    ],
+    [
+      -5000,
+      -3080,
+      2680
+    ],
+    [
+      -2480,
+      -3240,
+      2520
+    ],
+    [
+      240,
+      -3160,
+      2600
+    ],
+    [
+      2480,
+      -2920,
+      2840
+    ],
+    [
+      4800,
+      -2560,
+      3200
+    ],
+    [
+      7320,
+      -2680,
+      3080
+    ],
+    [
+      9600,
+      -2840,
+      2920
+    ],
+    [
+      12620,
+      -2960,
+      2800
+    ]
+  ],
+  "entrances": {
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8020,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9200,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -12080,
+          -4120
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          12080,
+          -4280
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -9340,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7260,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -12080,
+          3920
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          12080,
+          4020
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Paris to Amiens",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          12535.616,
+          5340.0
+        ],
+        [
+          12560.0,
+          3000.0
+        ],
+        [
+          12640.0,
+          -40.0
+        ],
+        [
+          12800.0,
+          -3280.0
+        ],
+        [
+          12960.0,
+          -6840.0
+        ],
+        [
+          13120.0,
+          -8800.0
+        ],
+        [
+          13200.0,
+          -11160.0
+        ],
+        [
+          13320.0,
+          -14200.0
+        ],
+        [
+          13400.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Le Colombier",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -941.0,
+          5340.0
+        ],
+        [
+          -680.0,
+          4000.0
+        ],
+        [
+          0.0,
+          600.0
+        ],
+        [
+          560.0,
+          -2760.0
+        ],
+        [
+          1040.0,
+          -4840.0
+        ],
+        [
+          1680.0,
+          -7360.0
+        ],
+        [
+          1280.0,
+          -8560.0
+        ],
+        [
+          1920.0,
+          -10760.0
+        ],
+        [
+          1480.0,
+          -12160.0
+        ],
+        [
+          560.0,
+          -14320.0
+        ],
+        [
+          400.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Épinay path",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -9392.56,
+          5340.0
+        ],
+        [
+          -8000.0,
+          5160.0
+        ],
+        [
+          -5400.0,
+          5280.0
+        ],
+        [
+          -3040.0,
+          5040.0
+        ],
+        [
+          -680.0,
+          4000.0
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Épinay road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -12375.748,
+          5340.0
+        ],
+        [
+          -12960.0,
+          3760.0
+        ],
+        [
+          -13640.0,
+          2120.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Château lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          3576.56,
+          5340.0
+        ],
+        [
+          3840.0,
+          3720.0
+        ],
+        [
+          4080.0,
+          2120.0
+        ],
+        [
+          3720.0,
+          80.0
+        ],
+        [
+          3120.0,
+          -1360.0
+        ],
+        [
+          2720.0,
+          -2880.0
+        ],
+        [
+          2840.0,
+          -4240.0
+        ],
+        [
+          2400.0,
+          -5680.0
+        ],
+        [
+          1680.0,
+          -7360.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Farm spur",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          2400.0,
+          -5680.0
+        ],
+        [
+          3600.0,
+          -5200.0
+        ],
+        [
+          4880.0,
+          -4360.0
+        ],
+        [
+          5480.0,
+          -3720.0
+        ],
+        [
+          6080.0,
+          -2320.0
+        ],
+        [
+          7920.0,
+          240.0
+        ],
+        [
+          9560.0,
+          2600.0
+        ],
+        [
+          10720.0,
+          4520.0
+        ],
+        [
+          11440.0,
+          5320.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Village approach",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -5400.0,
+          5280.0
+        ],
+        [
+          -3920.0,
+          2960.0
+        ],
+        [
+          -2720.0,
+          840.0
+        ],
+        [
+          -1200.0,
+          -1240.0
+        ],
+        [
+          -240.0,
+          -3040.0
+        ],
+        [
+          1040.0,
+          -4840.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Western lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -13640.0,
+          -4840.0
+        ],
+        [
+          -11200.0,
+          -5400.0
+        ],
+        [
+          -8240.0,
+          -6040.0
+        ],
+        [
+          -5080.0,
+          -6880.0
+        ],
+        [
+          -1760.0,
+          -7760.0
+        ],
+        [
+          800.0,
+          -8600.0
+        ],
+        [
+          1280.0,
+          -8560.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Villiers crossroads",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -4040.0,
+          -14920.0
+        ],
+        [
+          -1400.0,
+          -13600.0
+        ],
+        [
+          560.0,
+          -14320.0
+        ],
+        [
+          3800.0,
+          -14120.0
+        ],
+        [
+          5600.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Grande rue",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          1480.0,
+          -12160.0
+        ],
+        [
+          4640.0,
+          -11160.0
+        ],
+        [
+          7920.0,
+          -10240.0
+        ],
+        [
+          10480.0,
+          -9400.0
+        ],
+        [
+          13120.0,
+          -8800.0
+        ],
+        [
+          13680.0,
+          -8640.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Field track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          1680.0,
+          -7360.0
+        ],
+        [
+          4360.0,
+          -8440.0
+        ],
+        [
+          6760.0,
+          -8760.0
+        ],
+        [
+          9200.0,
+          -8160.0
+        ],
+        [
+          12800.0,
+          -7880.0
+        ],
+        [
+          13680.0,
+          -7800.0
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Orchards",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -13640.0,
+          -3240.0
+        ],
+        [
+          -12520.0,
+          -4680.0
+        ],
+        [
+          -11600.0,
+          -6440.0
+        ],
+        [
+          -9880.0,
+          -7600.0
+        ],
+        [
+          -8240.0,
+          -9320.0
+        ],
+        [
+          -6560.0,
+          -10840.0
+        ],
+        [
+          -5400.0,
+          -11920.0
+        ],
+        [
+          -1400.0,
+          -13600.0
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Western sunken way",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          -13640.0,
+          -7760.0
+        ],
+        [
+          -12400.0,
+          -10200.0
+        ],
+        [
+          -10680.0,
+          -12600.0
+        ],
+        [
+          -9440.0,
+          -13760.0
+        ],
+        [
+          -8520.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Mill path",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. The highway, minor roads and farm tracks at Le Colombier, tied to five measured D1 tips. Green administrative boundary not a road or watercourse.",
+      "pts_xy": [
+        [
+          1920.0,
+          -10760.0
+        ],
+        [
+          3040.0,
+          -12600.0
+        ],
+        [
+          4600.0,
+          -14240.0
+        ],
+        [
+          4840.0,
+          -14920.0
+        ]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "yard_fringe": true,
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 10.678,
+    "kept_blocking_wood_pct": 4.481,
+    "open_trees_pct": 4.017
+  },
+  "firing_banks": {
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      5780,
+      -3580
+    ],
+    "X": [
+      -2380,
+      3620
+    ],
+    "Y": [
+      6260,
+      3620
+    ]
+  }
+}
