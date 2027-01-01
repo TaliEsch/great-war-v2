@@ -305,7 +305,8 @@ class InstallerTests(unittest.TestCase):
             capture_output=True,
             text=True,
             env=env,
-            timeout=420,
+            # Cold Zig builds share the machine with the map editors. Bound hangs, not build speed.
+            timeout=900,
             check=False,
         )
         if proc.returncode != 0:
