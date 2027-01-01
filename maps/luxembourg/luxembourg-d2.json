@@ -1,0 +1,1018 @@
+{
+  "schema_version": "1.1",
+  "map_id": "luxembourg-d2",
+  "leaf": "V2_LUXEMBOURG_D2_HAEREBESCH_1916",
+  "region": {
+    "slug": "luxembourg",
+    "name": "Luxembourg",
+    "region_id": 50,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 30.534681,
+    "stock_map_family": "FAR_20X25_MAP_05"
+  },
+  "depth": 2,
+  "label": "The rides of Härebësch",
+  "previous_map": "luxembourg-d1",
+  "battle_summary": "Take the clay ridge and the long diagonal through the rides, or try the route round the east shoulder and the stream crossing below Nospelt.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [
+      913848.643,
+      6953549.117
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        3380,
+        -10780
+      ],
+      "reason": "Use the same shoulder above the Goetzingen road, now behind the advance.",
+      "elevation_m": 323.45
+    },
+    "N": {
+      "xy": [
+        -5260,
+        11620
+      ],
+      "reason": "By the back of the ridge where the lane from Dondelange bends west.",
+      "elevation_m": 357.98
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4780,
+          -4640
+        ],
+        "reason": "Overlooking the open angle between the ridge road and the west ride.",
+        "elevation_m": 345.55
+      },
+      "B": {
+        "xy": [
+          6850,
+          -5770
+        ],
+        "reason": "At the edge of the wood overlooking the east approach to Nospelt.",
+        "elevation_m": 324.44
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -8870,
+          6710
+        ],
+        "reason": "On the upper ground below the western fork for Dondelange.",
+        "elevation_m": 348.18
+      },
+      "Y": {
+        "xy": [
+          5970,
+          4920
+        ],
+        "reason": "On the ridge just beyond the turn on the Nospelt climb.",
+        "elevation_m": 336.62
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2910,
+      2850
+    ],
+    [
+      -9600,
+      -2640,
+      3120
+    ],
+    [
+      -6400,
+      -3020,
+      2740
+    ],
+    [
+      -3200,
+      -3260,
+      2500
+    ],
+    [
+      0,
+      -3040,
+      2720
+    ],
+    [
+      3200,
+      -2760,
+      3000
+    ],
+    [
+      6400,
+      -2610,
+      3150
+    ],
+    [
+      9600,
+      -2690,
+      3070
+    ],
+    [
+      12440,
+      -3150,
+      2610
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8060,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          4790,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3910
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4050
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6730,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          9240,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4060
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3990
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Goetzingen road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          -13940
+        ],
+        [
+          -12440,
+          -13580
+        ],
+        [
+          -11840,
+          -13500
+        ],
+        [
+          -11400,
+          -13420
+        ],
+        [
+          -8440,
+          -13060
+        ],
+        [
+          -6240,
+          -13380
+        ],
+        [
+          -4520,
+          -13340
+        ],
+        [
+          -2440,
+          -13940
+        ],
+        [
+          -600,
+          -14300
+        ],
+        [
+          760,
+          -14820
+        ],
+        [
+          2200,
+          -15300
+        ],
+        [
+          2583,
+          -15520
+        ],
+        [
+          4080,
+          -16380
+        ],
+        [
+          4510.6669921875,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Rue de Windhof",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11656,
+          -15780
+        ],
+        [
+          -11725.2998046875,
+          -15520
+        ],
+        [
+          -11880,
+          -14940
+        ],
+        [
+          -11960,
+          -14220
+        ],
+        [
+          -11840,
+          -13500
+        ]
+      ],
+      "fade_start": true,
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the start meets R24; the end meets R01."
+    },
+    {
+      "id": "R03",
+      "name": "Olm branch",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4080,
+          -16380
+        ],
+        [
+          4753,
+          -15520
+        ],
+        [
+          4800,
+          -15460
+        ],
+        [
+          5190,
+          -15520
+        ],
+        [
+          5840,
+          -15620
+        ],
+        [
+          6760,
+          -15980
+        ],
+        [
+          7760,
+          -15700
+        ],
+        [
+          8360,
+          -15540
+        ],
+        [
+          8365.7998046875,
+          -15520
+        ],
+        [
+          8800,
+          -14020
+        ],
+        [
+          9800,
+          -11260
+        ],
+        [
+          11000,
+          -9180
+        ],
+        [
+          11320,
+          -7740
+        ],
+        [
+          11353.5,
+          -6880
+        ],
+        [
+          11440,
+          -4660
+        ],
+        [
+          11720,
+          -2580
+        ],
+        [
+          11200,
+          -780
+        ],
+        [
+          10616,
+          852
+        ],
+        [
+          10200,
+          1940
+        ],
+        [
+          9640,
+          3380
+        ],
+        [
+          10080,
+          4900
+        ],
+        [
+          10360,
+          6660
+        ],
+        [
+          10417,
+          6880
+        ],
+        [
+          10920,
+          8820
+        ],
+        [
+          10480,
+          9940
+        ],
+        [
+          9560,
+          11380
+        ],
+        [
+          8960,
+          12300
+        ],
+        [
+          7840,
+          13580
+        ],
+        [
+          7200,
+          15060
+        ],
+        [
+          7200,
+          15520
+        ],
+        [
+          7200,
+          16180
+        ],
+        [
+          7109.375,
+          16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01 and R23."
+    },
+    {
+      "id": "R04",
+      "name": "Härebësch ride",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11400,
+          -13420
+        ],
+        [
+          -10840,
+          -12140
+        ],
+        [
+          -10280,
+          -10940
+        ],
+        [
+          -10160,
+          -9100
+        ],
+        [
+          -9961.7998046875,
+          -6880
+        ],
+        [
+          -9960,
+          -6860
+        ],
+        [
+          -9600,
+          -5140
+        ],
+        [
+          -10080,
+          -3180
+        ],
+        [
+          -10160,
+          -1460
+        ],
+        [
+          -10480,
+          -380
+        ],
+        [
+          -11720,
+          940
+        ],
+        [
+          -13640,
+          2032.4140625
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Nospelt climb",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10280,
+          -10940
+        ],
+        [
+          -9120,
+          -10100
+        ],
+        [
+          -7600,
+          -7700
+        ],
+        [
+          -6194.2998046875,
+          -6880
+        ],
+        [
+          -6160,
+          -6860
+        ],
+        [
+          -4920,
+          -6380
+        ],
+        [
+          -3720,
+          -5380
+        ],
+        [
+          -1480,
+          -2820
+        ],
+        [
+          -80,
+          -820
+        ],
+        [
+          2240,
+          1140
+        ],
+        [
+          4040,
+          2700
+        ],
+        [
+          5960,
+          3900
+        ],
+        [
+          7920,
+          5460
+        ],
+        [
+          10000,
+          6500
+        ],
+        [
+          10360,
+          6660
+        ],
+        [
+          10910,
+          6880
+        ],
+        [
+          12160,
+          7380
+        ],
+        [
+          13640,
+          7802.857421875
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Ridge fork",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          11320,
+          -7740
+        ],
+        [
+          12360,
+          -8420
+        ],
+        [
+          13640,
+          -9060
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Village lane",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10920,
+          8820
+        ],
+        [
+          12120,
+          9140
+        ],
+        [
+          13640,
+          9140
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Wood road to Dondelange",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          9560,
+          11380
+        ],
+        [
+          10560,
+          12980
+        ],
+        [
+          10840,
+          14980
+        ],
+        [
+          10816.5,
+          15520
+        ],
+        [
+          10762.607421875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Dondelange to Nospelt",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10480,
+          9940
+        ],
+        [
+          8520,
+          10180
+        ],
+        [
+          5520,
+          10620
+        ],
+        [
+          4400,
+          10660
+        ],
+        [
+          3440,
+          11060
+        ],
+        [
+          2640,
+          10980
+        ],
+        [
+          1400,
+          10060
+        ],
+        [
+          -160,
+          9420
+        ],
+        [
+          -1360,
+          9380
+        ],
+        [
+          -3360,
+          9980
+        ],
+        [
+          -4680,
+          9980
+        ],
+        [
+          -6520,
+          10700
+        ],
+        [
+          -8840,
+          12860
+        ],
+        [
+          -9560,
+          14740
+        ],
+        [
+          -9886.5,
+          15520
+        ],
+        [
+          -10280,
+          16460
+        ],
+        [
+          -10741.5380859375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "Village approach",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4080,
+          -16380
+        ],
+        [
+          3860.76953125,
+          -16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01 and R03."
+    },
+    {
+      "id": "R24",
+      "name": "West bank",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11656,
+          -15780
+        ],
+        [
+          -11087.599609375,
+          -16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R02."
+    },
+    {
+      "id": "R26",
+      "name": "Western arm of the Dondelange bend",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11373.3330078125,
+          16760
+        ],
+        [
+          -11880,
+          16380
+        ],
+        [
+          -12148.7998046875,
+          15520
+        ],
+        [
+          -12480,
+          14460
+        ],
+        [
+          -12880,
+          12540
+        ],
+        [
+          -13640,
+          11282.0693359375
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Windhof brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -13640,
+          -16605.4541015625
+        ],
+        [
+          -13160,
+          -16540
+        ],
+        [
+          -11656,
+          -15780
+        ],
+        [
+          -11568,
+          -15520
+        ],
+        [
+          -11480,
+          -15260
+        ],
+        [
+          -11680,
+          -14740
+        ],
+        [
+          -12520,
+          -13700
+        ],
+        [
+          -13360,
+          -12740
+        ],
+        [
+          -13640,
+          -12657.6474609375
+        ]
+      ]
+    },
+    {
+      "name": "Olmerbaach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          12695.384765625,
+          -16760
+        ],
+        [
+          13080,
+          -16260
+        ],
+        [
+          13629.7001953125,
+          -15520
+        ],
+        [
+          13640,
+          -15506.134765625
+        ]
+      ]
+    },
+    {
+      "name": "Nospelt brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          7440,
+          -1260
+        ],
+        [
+          8520,
+          20
+        ],
+        [
+          9080,
+          300
+        ],
+        [
+          9960,
+          380
+        ],
+        [
+          10616,
+          852
+        ],
+        [
+          12080,
+          1340
+        ],
+        [
+          13480,
+          1180
+        ],
+        [
+          13640,
+          1120
+        ]
+      ]
+    },
+    {
+      "name": "Uesbaach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          7120,
+          15980
+        ],
+        [
+          7920,
+          16380
+        ],
+        [
+          8501.1767578125,
+          16760
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        7440,
+        -1260
+      ],
+      "kind": "marsh",
+      "evidence": "Wet head of the little valley east of Härebësch on the modern comparison."
+    }
+  ],
+  "attack_direction": "north",
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 21.885,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 2.655
+  },
+  "places": [
+    {
+      "name": "Nospelt",
+      "xy": [
+        8610,
+        7140
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -7180,
+      -4380
+    ],
+    "B": [
+      9620,
+      -5180
+    ],
+    "X": [
+      -9580,
+      4420
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  },
+  "yard_fringe": true
+}

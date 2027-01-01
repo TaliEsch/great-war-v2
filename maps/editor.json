@@ -329,7 +329,9 @@
     "provinsb": "V2_PROVINS_D1_FLAIX_1916",
     "calaisb": "V2_CALAIS_D1_BONNINGUES_1916",
     "kreuznachb": "V2_KREUZNACH_D1_BOTZBACH_1916",
-    "montmorencyb": "V2_MONTMORENCY_D1_EPINAY_1916"
+    "montmorencyb": "V2_MONTMORENCY_D1_EPINAY_1916",
+    "luxembourgc": "V2_LUXEMBOURG_D2_HAEREBESCH_1916",
+    "calaisc": "V2_CALAIS_D2_LE_VAL_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1517,6 +1519,14 @@
     "montmorencyb/save": {
       "mode": "crossing",
       "sha256": "5ff13c4eb3a095a3f25a5e3f03512033e355c47b8198ea83baea66da9ab4194f"
+    },
+    "luxembourgc/save": {
+      "mode": "crossing",
+      "sha256": "ecc6d8ef66f267e5d73a723fd0887bd6ab665d6c8d00db90ce5ec9a60d2bdbbb"
+    },
+    "calaisc/save": {
+      "mode": "crossing",
+      "sha256": "f8d8db2f2575b90d604cdf6dc3971e9b646b43bd4083afe02ce9e7322ce5908f"
     }
   }
 }
