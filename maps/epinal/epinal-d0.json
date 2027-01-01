@@ -1257,7 +1257,7 @@
       "name": "La Mortagne",
       "kind": "river",
       "width_u": 120,
-      "movement": "Pit",
+      "movement": "open",
       "pts_xy": [
         [
           10360,
@@ -1323,24 +1323,6 @@
           13660,
           -3300
         ]
-      ],
-      "crossings": [
-        {
-          "road": "R10",
-          "xy": [
-            9840,
-            -7660
-          ],
-          "width_u": 720
-        },
-        {
-          "road": "R11",
-          "xy": [
-            9480,
-            -9380
-          ],
-          "width_u": 640
-        }
       ]
     },
     {
@@ -1701,5 +1683,6 @@
       "kind": "spring",
       "evidence": "IGN État-major 1820–66: the green hollow under Le Faing Die falls from about 395 m to the Domfaing brook. Head inferred, not a mapped spring."
     }
-  ]
+  ],
+  "yard_fringe": true
 }

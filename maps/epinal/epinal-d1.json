@@ -1366,5 +1366,6 @@
       ]
     }
   ],
-  "water_sources": []
+  "water_sources": [],
+  "yard_fringe": true
 }

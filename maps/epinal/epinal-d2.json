@@ -1082,5 +1082,6 @@
       "kind": "pond",
       "evidence": "IGN État-major 1820–66: blue pond below the ridge, about 441 m. Its outflow follows the falling meadow; the precise channel is inferred."
     }
-  ]
+  ],
+  "yard_fringe": true
 }

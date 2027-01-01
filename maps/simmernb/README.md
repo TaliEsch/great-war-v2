@@ -20,7 +20,7 @@ Use the [production procedure](../production.md) with the bank mask recipe in th
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, boards 19367, 19461 and 19468. Ground comparison: view111. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. Retain the surveyed slope. Stock comparisons flagged variation in landform, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 51° at (10321, -2334), 51° at (10321, -2334), 83° at (5797, -1999), 88° at (5828, -2232), 83° at (5797, -1999), 88° at (5828, -2232), 74° at (2284, -421), 67° at (2227, -660).
+Claude (Coordinator), 1 January 2027, boards 19367, 19461 and 19468. Ground comparison: view111. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. Retain the surveyed slope. Stock comparisons flagged variation in landform, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 51° at (10321, -2334), 83° at (5797, -1999), 88° at (5828, -2232), 74° at (2284, -421), 67° at (2227, -660).
 
 Private evidence, SHA-256:
 

@@ -1,0 +1,937 @@
+{
+  "schema_version": "1.1",
+  "map_id": "fountainbleau-d0",
+  "leaf": "V2_FOUNTAINBLEAU_D0_BOURGOGNE_1916",
+  "region": {
+    "slug": "fountainbleau",
+    "name": "Fontainebleau",
+    "region_id": 77,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 210.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The old Burgundy road",
+  "previous_map": null,
+  "battle_summary": "Move off the Seine bank towards the forest. The old road offers a quick approach but a party on the wooded knolls can see the bend ahead.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      675239.881,
+      6819467.758
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        8180,
+        -12380
+      ],
+      "reason": "Beyond the railway on the approach into the trees.",
+      "elevation_m": 88.35
+    },
+    "N": {
+      "xy": [
+        3380,
+        11620
+      ],
+      "reason": "In the shelter of the first deep rides.",
+      "elevation_m": 82.07
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -5540,
+          -4840
+        ],
+        "reason": "The way up to the old road.",
+        "elevation_m": 80.66
+      },
+      "B": {
+        "xy": [
+          6400,
+          -5590
+        ],
+        "reason": "The far side of the first hillock.",
+        "elevation_m": 98.38
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -8310,
+          5520
+        ],
+        "reason": "High ground beyond the Burgundy road.",
+        "elevation_m": 82.76
+      },
+      "Y": {
+        "xy": [
+          2140,
+          5820
+        ],
+        "reason": "The way into the radial rides above the Route Ronde.",
+        "elevation_m": 82.89
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2810,
+      2950
+    ],
+    [
+      -9600,
+      -2650,
+      3110
+    ],
+    [
+      -6400,
+      -2550,
+      3210
+    ],
+    [
+      -3200,
+      -2770,
+      2990
+    ],
+    [
+      0,
+      -2940,
+      2820
+    ],
+    [
+      3200,
+      -3090,
+      2670
+    ],
+    [
+      6400,
+      -3200,
+      2560
+    ],
+    [
+      9600,
+      -2980,
+      2780
+    ],
+    [
+      12440,
+      -2850,
+      2910
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -6200,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9080,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4070
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4340
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6120,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          9610,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4180
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4520
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The old Burgundy road",
+      "width_u": 360,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          2797.732421875
+        ],
+        [
+          -10080,
+          1660
+        ],
+        [
+          -5920,
+          580
+        ],
+        [
+          -2040,
+          -380
+        ],
+        [
+          800,
+          -1100
+        ],
+        [
+          3080,
+          -1660
+        ],
+        [
+          6040,
+          -3300
+        ],
+        [
+          8360,
+          -3980
+        ],
+        [
+          10840,
+          -4060
+        ],
+        [
+          13640,
+          -3855.1220703125
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Route Ronde",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          10400.7412109375
+        ],
+        [
+          -9640,
+          11660
+        ],
+        [
+          -6600,
+          13460
+        ],
+        [
+          -4520,
+          14700
+        ],
+        [
+          -3055.7001953125,
+          15520
+        ],
+        [
+          -1520,
+          16380
+        ],
+        [
+          -967.2724609375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The railway service road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -4640.826171875
+        ],
+        [
+          -9120,
+          -5500
+        ],
+        [
+          -4680,
+          -6220
+        ],
+        [
+          -1760,
+          -7100
+        ],
+        [
+          960,
+          -8220
+        ],
+        [
+          3800,
+          -10020
+        ],
+        [
+          6920,
+          -12700
+        ],
+        [
+          9120,
+          -14900
+        ],
+        [
+          10727.796875,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Route from the Seine",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          13640,
+          -13720.4443359375
+        ],
+        [
+          10480,
+          -10420
+        ],
+        [
+          6920,
+          -6140
+        ],
+        [
+          3080,
+          -1660
+        ],
+        [
+          1680,
+          500
+        ],
+        [
+          -1120,
+          5020
+        ],
+        [
+          -2203.2998046875,
+          6880
+        ],
+        [
+          -3240,
+          8660
+        ],
+        [
+          -5200,
+          11700
+        ],
+        [
+          -6600,
+          13460
+        ],
+        [
+          -7973.2998046875,
+          15520
+        ],
+        [
+          -8520,
+          16340
+        ],
+        [
+          -8850.400390625,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The eastern star",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -5920,
+          580
+        ],
+        [
+          -2360,
+          4220
+        ],
+        [
+          -1120,
+          5020
+        ],
+        [
+          4280,
+          6180
+        ],
+        [
+          7480,
+          6820
+        ],
+        [
+          7788,
+          6880
+        ],
+        [
+          10560,
+          7420
+        ],
+        [
+          13640,
+          8156.521484375
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Rising ride",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -10080,
+          1660
+        ],
+        [
+          -7120,
+          5140
+        ],
+        [
+          -5700.5,
+          6880
+        ],
+        [
+          -4640,
+          8180
+        ],
+        [
+          -1520,
+          12260
+        ],
+        [
+          880,
+          14060
+        ],
+        [
+          1303.900390625,
+          15520
+        ],
+        [
+          1663.8896484375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "The long ride",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          6920,
+          -12700
+        ],
+        [
+          8360,
+          -3980
+        ],
+        [
+          9640,
+          2740
+        ],
+        [
+          10453.7998046875,
+          6880
+        ],
+        [
+          10560,
+          7420
+        ],
+        [
+          12193.599609375,
+          15520
+        ],
+        [
+          12443.6953125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Old oak fork",
+      "width_u": 195,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          6920,
+          -6140
+        ],
+        [
+          4680,
+          -820
+        ],
+        [
+          3000,
+          3980
+        ],
+        [
+          1826.7001953125,
+          6880
+        ],
+        [
+          880,
+          9220
+        ],
+        [
+          -1520,
+          12260
+        ],
+        [
+          -4600,
+          13220
+        ],
+        [
+          -6600,
+          13460
+        ],
+        [
+          -10880,
+          14060
+        ],
+        [
+          -13640,
+          14653.923828125
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Ridge ride",
+      "width_u": 185,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          5673.494140625
+        ],
+        [
+          -10720,
+          4020
+        ],
+        [
+          -8280,
+          2900
+        ],
+        [
+          -5920,
+          580
+        ],
+        [
+          -4040,
+          -3980
+        ],
+        [
+          -1760,
+          -7100
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Route to the rock ledges",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          13640,
+          9707.244140625
+        ],
+        [
+          9000,
+          8940
+        ],
+        [
+          4520,
+          8100
+        ],
+        [
+          880,
+          9220
+        ],
+        [
+          -1040,
+          10660
+        ],
+        [
+          -4520,
+          14700
+        ],
+        [
+          -5196.7998046875,
+          15520
+        ],
+        [
+          -6220.310546875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Route des Hauteurs",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          10560,
+          7420
+        ],
+        [
+          7400,
+          10740
+        ],
+        [
+          5360,
+          14020
+        ],
+        [
+          4946.2001953125,
+          15520
+        ],
+        [
+          4604.1328125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Through the beeches",
+      "width_u": 205,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1510.419921875,
+          16760
+        ],
+        [
+          -1520,
+          16380
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R02."
+    },
+    {
+      "id": "R13",
+      "name": "Sand hollow",
+      "width_u": 195,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -4520,
+          16760
+        ],
+        [
+          -4520,
+          15520
+        ],
+        [
+          -4520,
+          14700
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Forest keeper's road",
+      "width_u": 235,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          13640,
+          16746.0869140625
+        ],
+        [
+          13568.888671875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Western approach",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -4520,
+          14700
+        ],
+        [
+          -4632.2001953125,
+          15520
+        ],
+        [
+          -4801.888671875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Road of the high wood",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          10560,
+          7420
+        ],
+        [
+          8990.2001953125,
+          15520
+        ],
+        [
+          8749.908203125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Pontoon approach from Champagne",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Inferred from IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -6012.7275390625,
+          -16760
+        ],
+        [
+          -5800,
+          -12860
+        ],
+        [
+          -5960,
+          -8260
+        ],
+        [
+          -5960,
+          -6020
+        ],
+        [
+          -5920,
+          580
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Seine",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 1080,
+      "pts_xy": [
+        [
+          -13640,
+          -9892
+        ],
+        [
+          -10920,
+          -8940
+        ],
+        [
+          -5960,
+          -8260
+        ],
+        [
+          -3800,
+          -8500
+        ],
+        [
+          -1080,
+          -9100
+        ],
+        [
+          1160,
+          -10100
+        ],
+        [
+          4360,
+          -12300
+        ],
+        [
+          6000,
+          -13980
+        ],
+        [
+          7641.205078125,
+          -16760
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R26",
+          "xy": [
+            -5958.503033631454,
+            -8063.945336772148
+          ],
+          "width_u": 1400
+        },
+        {
+          "road": "R26",
+          "xy": [
+            -5941.785926533261,
+            -8780.748283636833
+          ],
+          "width_u": 1400
+        }
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 60.356,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 6.348
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [
+      -7660,
+      -3580
+    ],
+    "B": [
+      8660,
+      -5180
+    ],
+    "X": [
+      -8140,
+      3620
+    ],
+    "Y": [
+      1460,
+      3620
+    ]
+  },
+  "yard_fringe": true,
+  "river": {
+    "level_u": -25,
+    "blend_cells": 29,
+    "freeze_next": false
+  }
+}
