@@ -1,0 +1,997 @@
+{
+  "schema_version": "1.1",
+  "map_id": "kreuznach-d2",
+  "leaf": "V2_KREUZNACH_D2_BERGWEG_1916",
+  "region": {
+    "slug": "kreuznach",
+    "name": "Kreuznach",
+    "region_id": 31,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 55.594708,
+    "stock_map_family": "FAR_25X22_MAP_01"
+  },
+  "depth": 2,
+  "label": "The fork above the ravine",
+  "previous_map": "kreuznach-d1",
+  "battle_summary": "The gravel road climbs to a fork on the wooded ridge. A sunken path skirts the western outcrop, and the eastern stream bends through close country.",
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 838,
+    "playable_rows": 693,
+    "playable_cols": 787,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -15740,
+        -13860
+      ],
+      [
+        15740,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -16760,
+        -14900
+      ],
+      [
+        16760,
+        14900
+      ]
+    ],
+    "corridor_y_center": 33520.0,
+    "origin_en_epsg2154": [
+      1034068.534,
+      6977054.54
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "rows": 480,
+    "units": 19200,
+    "captured_seam_y": -5340
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 33,
+    "side_edge_u": 1320,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -9580,
+        -8380
+      ],
+      "reason": "Captured command",
+      "elevation_m": 388.23
+    },
+    "N": {
+      "xy": [
+        7220,
+        10020
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 315.05
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4460,
+          -4640
+        ],
+        "reason": "The climb from the lower hollow",
+        "elevation_m": 372.61
+      },
+      "B": {
+        "xy": [
+          5860,
+          -4860
+        ],
+        "reason": "Shoulder above the southern fork",
+        "elevation_m": 291.16
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -3460,
+          5760
+        ],
+        "reason": "The crest beyond the western crag",
+        "elevation_m": 305.27
+      },
+      "Y": {
+        "xy": [
+          3760,
+          6240
+        ],
+        "reason": "High path overlooking the winding eastern descent",
+        "elevation_m": 310.85
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -15740,
+      -3000,
+      2760
+    ],
+    [
+      -12640,
+      -2960,
+      2800
+    ],
+    [
+      -9520,
+      -2680,
+      3080
+    ],
+    [
+      -6000,
+      -2960,
+      2800
+    ],
+    [
+      -3420,
+      -3120,
+      2640
+    ],
+    [
+      -420,
+      -2880,
+      2880
+    ],
+    [
+      2240,
+      -2560,
+      3200
+    ],
+    [
+      5720,
+      -2800,
+      2960
+    ],
+    [
+      9080,
+      -3080,
+      2680
+    ],
+    [
+      12800,
+      -2760,
+      3000
+    ],
+    [
+      15740,
+      -2880,
+      2880
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -11300,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          7660,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -15080,
+          -4100
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          15060,
+          -4040
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8600,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          10300,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -15080,
+          4040
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          15060,
+          4320
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Ridge road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -6849.68,
+          -5340.0
+        ],
+        [
+          -6540.0,
+          -4280.0
+        ],
+        [
+          -5780.0,
+          -1960.0
+        ],
+        [
+          -4620.0,
+          80.0
+        ],
+        [
+          -3380.0,
+          1760.0
+        ],
+        [
+          -1740.0,
+          3520.0
+        ],
+        [
+          300.0,
+          5240.0
+        ],
+        [
+          1820.0,
+          6360.0
+        ],
+        [
+          3220.0,
+          7680.0
+        ],
+        [
+          4380.0,
+          9120.0
+        ],
+        [
+          5340.0,
+          10800.0
+        ],
+        [
+          6140.0,
+          12160.0
+        ],
+        [
+          6660.0,
+          13440.0
+        ],
+        [
+          7100.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Hollow way",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          3018.64,
+          -5340.0
+        ],
+        [
+          3460.0,
+          -4440.0
+        ],
+        [
+          4540.0,
+          -4200.0
+        ],
+        [
+          5900.0,
+          -3560.0
+        ],
+        [
+          7420.0,
+          -2680.0
+        ],
+        [
+          9580.0,
+          -2360.0
+        ],
+        [
+          11540.0,
+          -1520.0
+        ],
+        [
+          13180.0,
+          -800.0
+        ],
+        [
+          14700.0,
+          280.0
+        ],
+        [
+          15900.0,
+          2000.0
+        ],
+        [
+          16780.0,
+          3240.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Eastern descent",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          13412.24,
+          -5340.0
+        ],
+        [
+          13900.0,
+          -4760.0
+        ],
+        [
+          14660.0,
+          -3880.0
+        ],
+        [
+          15780.0,
+          -2520.0
+        ],
+        [
+          16780.0,
+          -1400.0
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Ravine",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          4540.0,
+          -4200.0
+        ],
+        [
+          5940.0,
+          -2640.0
+        ],
+        [
+          6980.0,
+          -1440.0
+        ],
+        [
+          8260.0,
+          -440.0
+        ],
+        [
+          9660.0,
+          520.0
+        ],
+        [
+          11540.0,
+          560.0
+        ],
+        [
+          13220.0,
+          840.0
+        ],
+        [
+          14980.0,
+          1760.0
+        ],
+        [
+          16780.0,
+          3400.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Ridge fork",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          6140.0,
+          12160.0
+        ],
+        [
+          4940.0,
+          11600.0
+        ],
+        [
+          3860.0,
+          10520.0
+        ],
+        [
+          2100.0,
+          9880.0
+        ],
+        [
+          700.0,
+          9080.0
+        ],
+        [
+          -660.0,
+          10000.0
+        ],
+        [
+          -1100.0,
+          11640.0
+        ],
+        [
+          -1460.0,
+          12920.0
+        ],
+        [
+          -1540.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Slope",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -4140.0,
+          -5320.0
+        ],
+        [
+          -2980.0,
+          -3760.0
+        ],
+        [
+          -1820.0,
+          -2360.0
+        ],
+        [
+          -860.0,
+          -1280.0
+        ],
+        [
+          -100.0,
+          480.0
+        ],
+        [
+          500.0,
+          1640.0
+        ],
+        [
+          1900.0,
+          1960.0
+        ],
+        [
+          3980.0,
+          2000.0
+        ],
+        [
+          5300.0,
+          1920.0
+        ],
+        [
+          6060.0,
+          3160.0
+        ],
+        [
+          7580.0,
+          3800.0
+        ],
+        [
+          8740.0,
+          4440.0
+        ],
+        [
+          9940.0,
+          4960.0
+        ],
+        [
+          10700.0,
+          6520.0
+        ],
+        [
+          11140.0,
+          9240.0
+        ],
+        [
+          11980.0,
+          10960.0
+        ],
+        [
+          12780.0,
+          12960.0
+        ],
+        [
+          13340.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Spur",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -2980.0,
+          -3760.0
+        ],
+        [
+          -3020.0,
+          -1880.0
+        ],
+        [
+          -2540.0,
+          120.0
+        ],
+        [
+          -2140.0,
+          1480.0
+        ],
+        [
+          -2580.0,
+          2360.0
+        ],
+        [
+          -1740.0,
+          3520.0
+        ],
+        [
+          -1820.0,
+          5640.0
+        ],
+        [
+          -1500.0,
+          7600.0
+        ],
+        [
+          -660.0,
+          10000.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "High lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -5340.0,
+          6320.0
+        ],
+        [
+          -4660.0,
+          8040.0
+        ],
+        [
+          -3300.0,
+          9640.0
+        ],
+        [
+          -1940.0,
+          11040.0
+        ],
+        [
+          -1100.0,
+          11640.0
+        ],
+        [
+          100.0,
+          13080.0
+        ],
+        [
+          1700.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Western farms",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -16740.0,
+          9560.0
+        ],
+        [
+          -15300.0,
+          10160.0
+        ],
+        [
+          -13860.0,
+          10280.0
+        ],
+        [
+          -12700.0,
+          10480.0
+        ],
+        [
+          -11980.0,
+          11320.0
+        ],
+        [
+          -10580.0,
+          12360.0
+        ],
+        [
+          -10100.0,
+          13160.0
+        ],
+        [
+          -9940.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Outcrop",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -11980.0,
+          11320.0
+        ],
+        [
+          -11220.0,
+          9800.0
+        ],
+        [
+          -10340.0,
+          8680.0
+        ],
+        [
+          -9740.0,
+          6960.0
+        ],
+        [
+          -9980.0,
+          5880.0
+        ],
+        [
+          -8940.0,
+          5320.0
+        ],
+        [
+          -7580.0,
+          5880.0
+        ],
+        [
+          -6300.0,
+          5960.0
+        ],
+        [
+          -5340.0,
+          6320.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Western fold",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -16740.0,
+          6360.0
+        ],
+        [
+          -15580.0,
+          6920.0
+        ],
+        [
+          -13580.0,
+          7160.0
+        ],
+        [
+          -11620.0,
+          7800.0
+        ],
+        [
+          -11100.0,
+          6840.0
+        ],
+        [
+          -11740.0,
+          4120.0
+        ],
+        [
+          -11780.0,
+          2720.0
+        ],
+        [
+          -11500.0,
+          360.0
+        ],
+        [
+          -10580.0,
+          -1520.0
+        ],
+        [
+          -9060.0,
+          -3280.0
+        ],
+        [
+          -7060.0,
+          -5040.0
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Upper way",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          8740.0,
+          4440.0
+        ],
+        [
+          8140.0,
+          6960.0
+        ],
+        [
+          8940.0,
+          9240.0
+        ],
+        [
+          9780.0,
+          11040.0
+        ],
+        [
+          11140.0,
+          12720.0
+        ],
+        [
+          12780.0,
+          12960.0
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Meadow",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Period tracks with short approaches to three captured tips.",
+      "pts_xy": [
+        [
+          -16740.0,
+          520.0
+        ],
+        [
+          -15020.0,
+          -640.0
+        ],
+        [
+          -12580.0,
+          -1880.0
+        ],
+        [
+          -10580.0,
+          -2760.0
+        ],
+        [
+          -9060.0,
+          -3280.0
+        ],
+        [
+          -7060.0,
+          -5040.0
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Botzbach",
+      "width_u": 100,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          -4916.667,
+          -14880.0
+        ],
+        [
+          -5540.0,
+          -14200.0
+        ],
+        [
+          -5780.0,
+          -13120.0
+        ],
+        [
+          -5460.0,
+          -11480.0
+        ],
+        [
+          -3780.0,
+          -10480.0
+        ],
+        [
+          -2020.0,
+          -10120.0
+        ],
+        [
+          500.0,
+          -9560.0
+        ],
+        [
+          1420.0,
+          -7840.0
+        ],
+        [
+          2220.0,
+          -5960.0
+        ],
+        [
+          2446.829,
+          -5340.0
+        ],
+        [
+          2900.0,
+          -4640.0
+        ],
+        [
+          3740.0,
+          -3680.0
+        ],
+        [
+          5180.0,
+          -3400.0
+        ],
+        [
+          6700.0,
+          -1320.0
+        ],
+        [
+          8540.0,
+          240.0
+        ],
+        [
+          9820.0,
+          920.0
+        ],
+        [
+          11420.0,
+          1160.0
+        ],
+        [
+          12660.0,
+          1080.0
+        ],
+        [
+          14460.0,
+          2680.0
+        ],
+        [
+          15780.0,
+          4560.0
+        ],
+        [
+          16620.0,
+          7040.0
+        ],
+        [
+          16500.0,
+          9000.0
+        ],
+        [
+          15900.0,
+          10680.0
+        ],
+        [
+          16140.0,
+          14880.0
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "yard_fringe": true,
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 58.03,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "firing_banks": {
+    "A": [
+      -6700,
+      -3580
+    ],
+    "B": [
+      7700,
+      -3580
+    ],
+    "X": [
+      -11500,
+      6020
+    ],
+    "Y": [
+      5300,
+      3620
+    ]
+  }
+}
