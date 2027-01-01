@@ -339,9 +339,10 @@ float4 ps_main(PsInput input) : SV_TARGET0 {
     float ao = saturate(1.0f - min(occ * intensity, max_occ));
 
     float slope = far_z * max(receiver_slope(input.uv, uv_dx, d0), receiver_slope(input.uv, uv_dy, d0));
-    // The map cap limits ambient occlusion alone. A separate sun contact
-    // can reduce the remaining 22% to 2.2% before the fog blend.
     ao *= contact_visibility(pos_v, n_v, world_per_px, far_z, slope);
+    // Keep the ambient pass's worst-case visibility (1 - 0.78) after contact too.
+    // Otherwise a sunlit hollow can retain just 2.2% beneath its own rim.
+    ao = max(ao, 0.22f);
 
     // Exact Fog-of-War masking matching stock SSAO_LOD_0 output contract.
     float ao_masked = lerp(1.0f, ao, fow_alpha);
