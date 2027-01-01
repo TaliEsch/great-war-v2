@@ -172,11 +172,12 @@ def _limits(render, recipe):
     return (start, stop) if render.old.south else (n - stop, n - start)
 
 
-def _stock_bank(render, terrain, channel, level):
+def _stock_bank(render, terrain, channel, level, available):
     """Keep the stock wall's last submerged notches from echoing as new ponds."""
     step = 1 if render.old.south else -1
     join = render.old.count
-    end = join + 2 * grading.SAMPLE
+    require(available > 0, "no new stock bank")
+    end = join + min(available, 2 * grading.SAMPLE)
     bank = terrain[::step][join:end]
     free = ~channel[::step][join:end]
     start = np.zeros_like(free)
@@ -211,7 +212,7 @@ def apply(render):
     channel &= (play & ~render.reserve) | ~banks.shoulders(render)
     survey = channel, bends & channel
     low, high = _limits(render, recipe)
-    land = _stock_bank(render, render.z, channel, recipe.level) if render.old.stock else render.z
+    land = _stock_bank(render, render.z, channel, recipe.level, high - low) if render.old.stock else render.z
     bed, crest = cut(render.engine.nd, land, recipe, (*survey, render.gap), (low, high))
     expected = survey[0] & ~render.gap
     expected[:low] = render.wet[:low]

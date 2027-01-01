@@ -76,19 +76,21 @@ class RiverTests(unittest.TestCase):
             distance = np.zeros((9, 5))
             distance[2:] = 60
             nd = SimpleNamespace(
-                distance_transform_edt=lambda _, d=distance: d, binary_propagation=lambda _, mask: mask
+                distance_transform_edt=lambda rows, d=distance: d[: len(rows)], binary_propagation=lambda _, mask: mask
             )
             render = SimpleNamespace(old=old, engine=SimpleNamespace(nd=nd))
             land = np.full(wet.shape, -7.0)
             channel = np.zeros_like(wet)
             channel[::step][4] = True
-            result = river._stock_bank(render, land, channel, 0)[::step]
+            result = river._stock_bank(render, land, channel, 0, 9)[::step]
             self.assertTrue((result[3] > 0).all())
             np.testing.assert_array_equal(result[:3], -7)
             np.testing.assert_array_equal(result[4:], -7)
+            frozen = river._stock_bank(render, land, np.zeros_like(channel), 0, 1)[::step]
+            np.testing.assert_array_equal(frozen, result)
             # A two-row reach is not a lone submerged lip. Leave it to the survey.
             old.field.layers[37, ted.SURFACE][::step][7, 2] = river.LIQUID
-            self.assertIs(river._stock_bank(render, land, channel, 0), land)
+            self.assertIs(river._stock_bank(render, land, channel, 0, 9), land)
 
     def test_plane(self):
         settings = _micro(1, 8) + _micro(54, -10.0) + _micro(99, 2)
