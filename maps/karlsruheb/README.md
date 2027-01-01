@@ -16,7 +16,7 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `bcb57665e298b749cbc7384e70f37be2c16fc79903e1be5b2aa24520a05bac17`, wood and channel mask `b9dcd620b8d23a90398adedf881b11666dfed41e1cb4f58394050320a5f38e32`. Use the local survey in the projected grid. No new landmark list. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `bcb57665e298b749cbc7384e70f37be2c16fc79903e1be5b2aa24520a05bac17`, wood and channel mask `b9dcd620b8d23a90398adedf881b11666dfed41e1cb4f58394050320a5f38e32`. Use the local survey in the projected grid. No new landmark list. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
 
 ## Ground review
 
