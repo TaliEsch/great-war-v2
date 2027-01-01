@@ -1,0 +1,877 @@
+{
+  "schema_version": "1.1",
+  "region": {
+    "slug": "ypres",
+    "name": "Ypres",
+    "region_id": 56,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 238.945327,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "origin_en_epsg2154": [702467.104, 7089651.198],
+    "vertical_scale": 0.16,
+    "corridor_y_center": 16000.0
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "label": "Passchendaele",
+  "leaf": "V2_YPRES_D1_PASSCHENDAELE_1916",
+  "battle_summary": "The village commands the road up the ridge. Beyond it, the folds along the Stroombeek screen a second approach from the plain.",
+  "map_id": "ypres-d1",
+  "depth": 1,
+  "previous_map": "ypres-d0",
+  "woods_and_water_summary": {
+    "real_period_wood_pct": 2.59,
+    "real_period_wood_mid_pct": 7.29,
+    "kept_blocking_wood_pct": 1.154,
+    "open_trees_pct": 0.557
+  },
+  "hqs": {
+    "S": {
+      "xy": [-7180, -10780],
+      "fixed_from_previous_N": [-7180, 11620],
+      "reason": "Captured Dosseweg command post, now covering the back of the village.",
+      "elevation_m": 36.8
+    },
+    "N": {
+      "xy": [2420, 11620],
+      "reason": "Set back from the Stroombeek, between the ridge road and the Tynecot crossing.",
+      "elevation_m": 34.0
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-9120, -5560],
+        "reason": "Turn de Groene Dreef from the open side of the western lane.",
+        "elevation_m": 37.1
+      },
+      "B": {
+        "xy": [-980, -4420],
+        "reason": "Take the road beyond Passchendaele before the rise exposes the column.",
+        "elevation_m": 48.8
+      },
+      "C": {
+        "xy": [7440, -5340],
+        "reason": "Secure the eastern exit of the village and the lane down to the brook.",
+        "elevation_m": 50.4
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8100, 8120],
+        "reason": "Overlook the road back towards Zonnebeke from the western slope.",
+        "elevation_m": 42.0
+      },
+      "Y": {
+        "xy": [-2880, 5360],
+        "reason": "Hold the crest itself where the ridge gives a long view of the approaches.",
+        "elevation_m": 57.6
+      },
+      "Z": {
+        "xy": [8380, 6920],
+        "reason": "Cover Bornstraat from the far bank rather than stand in the stream bed.",
+        "elevation_m": 38.0
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2960,
+      2800
+    ],
+    [
+      -9600,
+      -2800,
+      2960
+    ],
+    [
+      -6400,
+      -2640,
+      3120
+    ],
+    [
+      -3200,
+      -2800,
+      2960
+    ],
+    [
+      0,
+      -2920,
+      2840
+    ],
+    [
+      3200,
+      -2680,
+      3080
+    ],
+    [
+      6400,
+      -2640,
+      3120
+    ],
+    [
+      9600,
+      -2840,
+      2920
+    ],
+    [
+      12440,
+      -3040,
+      2720
+    ]
+  ],
+  "sector_splits": {
+    "attacker_x": [-4860, 3340],
+    "defender_x": [-5380, 2420]
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-4120, -15000],
+        "has_map_spawn_zone": true,
+        "reason": "Enter behind the sector on the back strip.",
+        "elevation_m": 36.4
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [8160, -15000],
+        "has_map_spawn_zone": true,
+        "reason": "Enter behind the sector on the back strip.",
+        "elevation_m": 48.4
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4100],
+        "has_map_spawn_zone": true,
+        "reason": "Reach the flank ahead of the forward flag, behind the line.",
+        "elevation_m": 43.7
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4000],
+        "has_map_spawn_zone": true,
+        "reason": "Reach the flank ahead of the forward flag, behind the line.",
+        "elevation_m": 48.6
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6520, 15000],
+        "has_map_spawn_zone": true,
+        "reason": "Enter behind the sector on the back strip.",
+        "elevation_m": 51.0
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [4520, 15000],
+        "has_map_spawn_zone": true,
+        "reason": "Enter behind the sector on the back strip.",
+        "elevation_m": 31.0
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4840],
+        "has_map_spawn_zone": true,
+        "reason": "Reach the flank ahead of the forward flag, behind the line.",
+        "elevation_m": 36.6
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4120],
+        "has_map_spawn_zone": true,
+        "reason": "Reach the flank ahead of the forward flag, behind the line.",
+        "elevation_m": 41.5
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "Y01",
+      "name": "Molenstraat – Westrozebekestraat",
+      "class": "secondary",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [13660, -11420],
+        [9960, -10100],
+        [8340, -9600],
+        [6960, -9100],
+        [5540, -8720],
+        [4400, -7860],
+        [3280, -7120],
+        [2440, -6500],
+        [1620, -5640],
+        [1020, -4360],
+        [-140, -2160],
+        [-1540, 560],
+        [-2460, 2520],
+        [-3500, 4720],
+        [-4060, 5840],
+        [-5260, 8240],
+        [-6340, 10360],
+        [-7220, 11880],
+        [-7900, 13400],
+        [-9060, 15000],
+        [-9620, 16160],
+        [-10140, 16760]
+      ]
+    },
+    {
+      "id": "Y02",
+      "name": "Statiestraat",
+      "class": "tertiary",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-13053.333, -16760],
+        [-11840, -15480],
+        [-11040, -14740],
+        [-9140, -13080],
+        [-7620, -12020],
+        [-6220, -11080],
+        [-3800, -9340],
+        [-1200, -7460],
+        [-360, -6940],
+        [720, -6580],
+        [1620, -6480],
+        [2440, -6500],
+        [3340, -6060],
+        [4040, -5640],
+        [4500, -5360],
+        [5300, -5080],
+        [6060, -4960],
+        [7060, -4400],
+        [7860, -3760],
+        [8260, -2680],
+        [8340, -1440],
+        [8980, -400],
+        [9780, -280]
+      ]
+    },
+    {
+      "id": "Y03",
+      "name": "Oude Moorsledestraat",
+      "class": "tertiary",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-5697.403, -16760],
+        [-5480, -16400],
+        [-3880, -13460],
+        [-3480, -12660],
+        [-2820, -11720],
+        [-1860, -9720],
+        [-960, -7920],
+        [-360, -6940]
+      ]
+    },
+    {
+      "id": "Y04",
+      "name": "Kraaiveldstraat",
+      "class": "tertiary",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-1143.932, -16760],
+        [-680, -15840],
+        [320, -13360],
+        [1100, -11080],
+        [1500, -9860],
+        [2040, -7600],
+        [2440, -6500]
+      ]
+    },
+    {
+      "id": "Y05",
+      "name": "Grote Roeselarestraat",
+      "class": "tertiary",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [12564.706, -16760],
+        [12160, -15900],
+        [11540, -13860],
+        [10840, -12000],
+        [9960, -10100],
+        [10020, -7980],
+        [9960, -6640],
+        [9940, -5640],
+        [9900, -4480],
+        [9780, -2840],
+        [9780, -280],
+        [9820, 1040],
+        [9980, 2840],
+        [10020, 4880],
+        [9860, 7040],
+        [9580, 8800],
+        [9380, 11560],
+        [9100, 13720],
+        [8622, 15508],
+        [8260, 16760]
+      ]
+    },
+    {
+      "id": "Y06",
+      "name": "Kleine Roeselarestraat",
+      "class": "tertiary",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [8942.025, -16760],
+        [8860, -16640],
+        [8020, -15220],
+        [6840, -13180],
+        [6160, -11560],
+        [5900, -9860],
+        [5540, -8720]
+      ]
+    },
+    {
+      "id": "Y12",
+      "name": "Dosseweg",
+      "class": "track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-7620, -12020],
+        [-5820, -12240],
+        [-3880, -12500],
+        [-3480, -12660]
+      ]
+    },
+    {
+      "id": "Y13",
+      "name": "Sterrestraat",
+      "class": "track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [5540, -8720],
+        [4420, -9300],
+        [2780, -10080],
+        [1100, -11080]
+      ]
+    },
+    {
+      "id": "Y14",
+      "name": "Doornkouterstraat",
+      "class": "track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [5540, -8720],
+        [5900, -7560],
+        [6940, -7840],
+        [8520, -8400]
+      ],
+      "end_reason": "Farm beyond the Molenstraat fork on Vandermaelen 1846–54."
+    },
+    {
+      "id": "Y23",
+      "name": "Farm road",
+      "class": "track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [6976.667, -16760],
+        [7560, -16480],
+        [8860, -16640]
+      ]
+    },
+    {
+      "id": "Y24",
+      "name": "Passchendaele approach",
+      "class": "track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-7620, -12020],
+        [-7040, -10360],
+        [-6340, -9180],
+        [-5460, -8520]
+      ],
+      "end_reason": "Farmstead above Dosseweg on Vandermaelen 1846–54."
+    },
+    {
+      "id": "Y44",
+      "name": "Ridge fork north arm",
+      "class": "track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele east, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [13660, -7440],
+        [11800, -7240],
+        [9960, -6640],
+        [8420, -6200],
+        [7620, -5640],
+        [6860, -5400],
+        [6020, -5120],
+        [5300, -5080]
+      ]
+    },
+    {
+      "id": "Y45",
+      "name": "Zuidstraat",
+      "width_u": 240,
+      "class": "tertiary",
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-13660, -2960],
+        [-11340, -3440],
+        [-9700, -4600],
+        [-8540, -5160],
+        [-7620, -5440],
+        [-5740, -5600],
+        [-4820, -5200],
+        [-3260, -4400],
+        [-1700, -4640],
+        [-620, -5240],
+        [180, -5560],
+        [1620, -5640]
+      ]
+    },
+    {
+      "id": "Y46",
+      "name": "West ridge lane",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-13660, -720],
+        [-11860, -400],
+        [-9500, 0],
+        [-7620, 800],
+        [-6220, 1720],
+        [-4980, 2080],
+        [-3860, 2320],
+        [-2460, 2520],
+        [-1140, 2720],
+        [340, 2960],
+        [1700, 3120],
+        [2900, 3800],
+        [3700, 4520],
+        [4238, 5441]
+      ]
+    },
+    {
+      "id": "Y47",
+      "name": "Zonnebeke road",
+      "width_u": 240,
+      "class": "tertiary",
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-13660, 11880],
+        [-12220, 12000],
+        [-10740, 12240],
+        [-9340, 12600],
+        [-7900, 13400],
+        [-6660, 14160],
+        [-6020, 14320],
+        [-4700, 14720],
+        [-3620, 15120],
+        [-2900, 16760]
+      ]
+    },
+    {
+      "id": "Y48",
+      "name": "Tynecotstraat",
+      "width_u": 240,
+      "class": "tertiary",
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-3620, 15120],
+        [-2540, 15400],
+        [-1580, 15480],
+        [-300, 15200],
+        [820, 15160],
+        [1940, 15000],
+        [3260, 14160],
+        [4620, 13360],
+        [5534, 12812],
+        [6220, 12680],
+        [7300, 12120],
+        [8340, 11680],
+        [9380, 11560]
+      ]
+    },
+    {
+      "id": "Y49",
+      "name": "Mispelarestraat",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-7900, 13400],
+        [-9100, 12760],
+        [-10180, 11960],
+        [-10940, 10960],
+        [-11740, 10400],
+        [-13660, 9880]
+      ]
+    },
+    {
+      "id": "Y50",
+      "name": "’s Graventafelstraat",
+      "width_u": 240,
+      "class": "tertiary",
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [8622, 15508],
+        [9870, 15460],
+        [11060, 16000],
+        [11940, 16280],
+        [12260, 16760]
+      ]
+    },
+    {
+      "id": "Y52",
+      "name": "Canadalaan",
+      "width_u": 240,
+      "class": "tertiary",
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [4040, -5640],
+        [4540, -4240],
+        [4220, -2680],
+        [3660, -1040],
+        [2980, -320],
+        [3140, 640],
+        [3460, 1680],
+        [3660, 2440],
+        [3820, 3360],
+        [4220, 4240],
+        [4238, 5441],
+        [4340, 6480],
+        [4300, 7840],
+        [3980, 9080],
+        [3780, 10360],
+        [3580, 11280],
+        [3820, 12800],
+        [4620, 13360]
+      ]
+    },
+    {
+      "id": "Y53",
+      "name": "Bornstraat",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [2300, -2120],
+        [3140, -1120],
+        [3660, -80],
+        [4020, 1100],
+        [4010, 2550],
+        [3780, 3960],
+        [3690, 5260],
+        [3880, 5640],
+        [4070, 6020],
+        [4750, 6120],
+        [5510, 5704],
+        [6620, 6080],
+        [7900, 6160],
+        [8860, 6640],
+        [9860, 7040],
+        [11180, 7480],
+        [12460, 7920],
+        [13660, 8440]
+      ]
+    },
+    {
+      "id": "Y54",
+      "name": "Ter Gracht",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-140, -2160],
+        [900, -2040],
+        [2300, -2120],
+        [3300, -2400],
+        [4260, -3160],
+        [5300, -5080]
+      ]
+    },
+    {
+      "id": "Y55",
+      "name": "Crest cross lane",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-13660, 5840],
+        [-12300, 6080],
+        [-10020, 5920],
+        [-8060, 6080],
+        [-5980, 6480],
+        [-5100, 6240],
+        [-4060, 5840],
+        [-2700, 5160],
+        [-1260, 4680],
+        [100, 5160],
+        [1380, 5400],
+        [2900, 5640],
+        [4340, 6480]
+      ]
+    },
+    {
+      "id": "Y56",
+      "name": "Mosselmarkt",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-9060, 15000],
+        [-7940, 14080],
+        [-6660, 14160],
+        [-5620, 12400],
+        [-4740, 10720],
+        [-4020, 9240],
+        [-3420, 7000],
+        [-2700, 5160],
+        [-1540, 3400],
+        [260, 880],
+        [1580, -880],
+        [2300, -2120]
+      ]
+    },
+    {
+      "id": "Y57",
+      "name": "Ridge fork",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-12300, 6080],
+        [-11340, 4640],
+        [-10260, 3080],
+        [-9500, 0],
+        [-9700, -1440],
+        [-9700, -4600]
+      ]
+    },
+    {
+      "id": "Y58",
+      "name": "Western descent",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-9700, -1440],
+        [-8620, -1880],
+        [-7140, -2680],
+        [-6060, -3280],
+        [-5220, -3800],
+        [-4220, -4240],
+        [-3260, -4400],
+        [-2220, -3200],
+        [-1540, -1840],
+        [-1540, 560]
+      ]
+    },
+    {
+      "id": "Y59",
+      "name": "Osselstraat",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [9900, -4480],
+        [11220, -4400],
+        [12780, -4600],
+        [13660, -4800]
+      ]
+    },
+    {
+      "id": "Y60",
+      "name": "Ravestraat",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [9860, 7040],
+        [10380, 8200],
+        [10700, 9840],
+        [11340, 11280],
+        [12460, 12240],
+        [13660, 12680]
+      ]
+    },
+    {
+      "id": "Y61",
+      "name": "Mill approach",
+      "width_u": 120,
+      "class": "track",
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Passchendaele – Zonnebeke, Digitaal Vlaanderen / NGI / KBR",
+      "pts_xy": [
+        [-6020, 14320],
+        [-6500, 15280],
+        [-7340, 16080],
+        [-8060, 16760]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Mandel",
+      "kind": "stream",
+      "width_u": 80,
+      "pts_xy": [
+        [2300.0, -9820.0],
+        [2460.0, -10880.0],
+        [2900.0, -12740.0],
+        [3320.0, -13820.0],
+        [3580.0, -15700.0],
+        [3900.0, -16680.0],
+        [3908.163, -16760.0]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Passendalebeek",
+      "kind": "stream",
+      "width_u": 80,
+      "pts_xy": [
+        [-5485.161, -16760.0],
+        [-6600.0, -16220.0],
+        [-7260.0, -16580.0],
+        [-7860.0, -16660.0],
+        [-8740.0, -16340.0],
+        [-9680.0, -16260.0],
+        [-10540.0, -16600.0],
+        [-11700.0, -16320.0],
+        [-12700.0, -16460.0],
+        [-13660.0, -16700.0]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Stroombeek",
+      "kind": "stream",
+      "width_u": 80,
+      "pts_xy": [
+        [6412.0, 288.0],
+        [6120.0, 1160.0],
+        [5600.0, 2200.0],
+        [4790.0, 3550.0],
+        [4238.0, 5441.0],
+        [4660.0, 5560.0],
+        [5510.0, 5704.0],
+        [5860.0, 6740.0],
+        [5980.0, 7820.0],
+        [5760.0, 9470.0],
+        [6050.0, 10500.0],
+        [6149.0, 11153.0],
+        [5960.0, 11980.0],
+        [5534.0, 12812.0],
+        [5880.0, 13410.0],
+        [6720.0, 14240.0],
+        [7490.0, 14850.0],
+        [8622.0, 15508.0],
+        [8990.0, 16030.0],
+        [9230.132, 16760.0]
+      ],
+      "movement": "open"
+    }
+  ],
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [1940, -3580],
+    "C": [7700, -3580],
+    "X": [-8620, 6020],
+    "Y": [-1900, 7620],
+    "Z": [8660, 9220]
+  },
+  "woodland_clearings": {
+    "S": [[-8620, -5180], [20, -5180], [7700, -5180], [-9580, -3580]],
+    "N": [[-8620, 6020], [-1900, 7620], [8660, 9220]]
+  },
+  "water_sources": [
+    {
+      "xy": [
+        2300,
+        -9820
+      ],
+      "kind": "spring",
+      "evidence": "Mandel head in the shared valley above Moorslede. Inferred from relief, not a mapped spring."
+    },
+    {
+      "xy": [
+        6412,
+        288
+      ],
+      "kind": "spring",
+      "evidence": "Stroombeek valley above Canadalaan. Inferred from relief, not a mapped spring."
+    }
+  ]
+}

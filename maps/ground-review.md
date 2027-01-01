@@ -6,7 +6,7 @@ The [Coordinator’s ruling](../OWNER-DECISIONS.md#active-rules) supersedes the 
 
 A track can end in a field or wood. Still stop for a visibly severed main road, an end at or just before a bridge, in water or inside a structure. Keep all checks on playable approaches, numbered sites, headquarters, flags, lanes, props, water, physical joins, file integrity, privacy and safety. Check actual room for deployment rather than inferring it from the fraction of flat ground.
 
-The lead approved the unchanged [Homburg opening](homburga/README.md#ground-review) and [advance](homburgb/README.md#ground-review), and the [Montreuil opening](montreuila/README.md#ground-review) and [advance](montreuilb/README.md#ground-review) on 1 January. All 17 registrations in this group have individual evidence. On the dry fields, four paid sites and 136 deployments per field cleared. Both infantry and tank routes connect the objectives and headquarters. Recheck the editor result before accepting a save.
+Keep the original comparisons, including failures. One image may show multiple depths if each depth has its own comparison with stock. Record an independent visual decision before registration. Map preparation does not grade a mechanic. A child can clear review independently but still needs the actual parent for the physical join.
 
 ## Numerical procedure through 31 December
 
