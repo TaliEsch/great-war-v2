@@ -1167,5 +1167,39 @@ return function(data)
             F2 = { { -8140, 3620 }, { 500, 5220 } },
         },
     }
+    data.routes[39] = {
+        source = 23,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 4,
+        maximum = 2,
+        year = 1916,
+        sites = { 'laona', 'laonb' },
+    }
+    data.sites.laona = {
+        title = 'Laon: Lierval',
+        instance = 'V2_LAON_D0_LIERVAL_1916',
+        homeX = 20,
+        homeY = -13180,
+        awayX = 2420,
+        awayY = 11620,
+        relief = {
+            F1 = { { -3820, -3580 }, { 5300, -4380 } },
+            F2 = { { -5260, 3620 }, { 3380, 3620 } },
+        },
+    }
+    data.sites.laonb = {
+        title = 'Laon: Nouvion',
+        instance = 'V2_LAON_D1_NOUVION_1916',
+        homeX = 2420,
+        homeY = -10780,
+        awayX = -2380,
+        awayY = 13220,
+        relief = {
+            F1 = { { -5740, -3580 }, { 6740, -3580 } },
+            F2 = { { -6700, 4420 }, { 1460, 5220 } },
+        },
+    }
     return data
 end

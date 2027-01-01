@@ -1,4 +1,4 @@
-# The Great War V2 0.31 · Deep Front and campaign orders
+# The Great War V2 0.32 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
@@ -40,10 +40,11 @@ The Allies advance from the bottom at **Lille** and **Vouziers**. At Lille, choo
 
 At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
 
-Five more regions have **two stars**. The first field leads straight into the second. If you take the far command post, look for it behind your own lines in the next battle.
+Six more regions have **two stars**. The first field leads straight into the second. If you take the far command post, look for it behind your own lines in the next battle.
 
 - **Bar-le-Duc:** the Germans advance from the bottom. Cross the Belrain brook between the bare spurs. At one star you fight for the road to Verdun near Rumont.
-- **Noyon:** the Allies advance from the bottom here and on the next three routes. Follow the lane from Pimprez across the Oise meadows. Watch the long, straight rides through Ourscamps forest.
+- **Noyon:** the Allies advance from the bottom here and on the next four routes. Follow the lane from Pimprez across the Oise meadows. Watch the long, straight rides through Ourscamps forest.
+- **Laon:** attacking from Soissons at the start of May? Count the stars at Laon, not those left at Soissons. At two stars you climb towards Lierval. At one, the old German command post marks your starting side below the Nouvion vineyards.
 - **Ghent:** from the rise at Aarsele, look for a crossing of the Reigerbeek. On the flat approach to Vinkt the wood commands the open ground.
 - **Rethel:** the front is shorter. Cross the chalk downs at Bergnicourt and make for the cover of the Garenne Saint-Loup.
 - **Morhange:** take the bare ridge at Burlioncourt for a view down the valley. The next fight is at the Petite Seille.
