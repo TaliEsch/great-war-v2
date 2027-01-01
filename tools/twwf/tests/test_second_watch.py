@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
+from tools.runner import guard_files
 from tools.runner import second_guard as guard
 from tools.runner import second_watch as w
 from tools.twwf import thermal
@@ -18,6 +19,8 @@ from tools.twwf.tests import registered
 class SecondWatch(unittest.TestCase):
     def test_peer_budgets_nest_with_room_for_io(self):
         limits = w.FILES
+        self.assertEqual(limits["LOCK_SECONDS"], guard_files.LOCK_SECONDS)
+        self.assertEqual(limits["REPLAY_SECONDS"], guard_files.REPLAY_SECONDS)
         probe = limits["PROBE_SECONDS"]
         self.assertGreater(probe, w.PEER_SECONDS + 2 * limits["LOCK_SECONDS"])
         self.assertLess(limits["LOCK_SECONDS"], 5)
@@ -87,6 +90,10 @@ class SecondWatch(unittest.TestCase):
             live.sample()
             with self.assertRaises(ValueError):
                 live.sample()
+
+    def test_boot_in_progress_is_neither_closed_nor_ready(self):
+        self.assertEqual(guard_files.service_state(3, "activating"), "starting")
+        self.assertIsNone(guard_files.service_state(0, "activating"))
 
     def test_state_fails_closed(self):
         with patch.object(w.subprocess, "run") as run:
