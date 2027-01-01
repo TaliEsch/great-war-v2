@@ -19,7 +19,7 @@ Use the [production procedure](../production.md) with the registered layout, yar
 
 ## Ground review
 
-Offline projection and strip checks, 1 January 2027. Accepted under the standing no-hard-fault rule (board 19543). The dry check connected 146 points including 136 trench samples. The main objectives share a corridor on the eleven-cell clearance check. The largest offset error among 149 inherited passive objects is 0.000116 units.
+Independent review by Claude (Coordinator), 1 January 2027, board 19761. The colours and relief blend into the stock terrain. Keep the two short gaps at the stock road ends. The dry check connected 146 points including 136 trench samples. The main objectives share a corridor on the eleven-cell clearance check. The largest offset error among 149 inherited passive objects is 0.000116 units.
 
 Private evidence, SHA-256:
 
