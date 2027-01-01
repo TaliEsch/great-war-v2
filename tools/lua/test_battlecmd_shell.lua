@@ -34,18 +34,41 @@ local function make_stock_env(is_normal, is_tutorial)
             end,
         },
         DefenseManager = {
-            Init = bump, AllocateDefenses = bump, SpawnDefenders = bump,
-            SendDefenders = bump, AllocateTrenches = bump, AdjustDefenses = bump,
-            UpdateTimer = { Start = function() counts.timer_restarts = counts.timer_restarts + 1 end },
+            Init = bump,
+            AllocateDefenses = bump,
+            SpawnDefenders = bump,
+            SendDefenders = bump,
+            AllocateTrenches = bump,
+            AdjustDefenses = bump,
+            UpdateTimer = {
+                Start = function()
+                    counts.timer_restarts = counts.timer_restarts + 1
+                end,
+            },
         },
         OffenseManager = {
-            Init = bump, CoordinateAttackers = bump, Director = bump,
-            Director_CheckCeaseFireOrSurrender = bump, ScoutCheck = bump, Rally = bump,
-            IsRallyComplete = bump, AttackWithRalliedForces = bump, Attack = bump,
-            SendAttackForce = bump, ManualAttack = bump, RallyUnits = bump,
-            ReturnToDefense = bump, ContinueAttacking = bump, ConductUndermining = bump,
-            RedirectRally = bump, ReturnAttackers = bump,
-            UpdateTimer = { Start = function() counts.timer_restarts = counts.timer_restarts + 1 end },
+            Init = bump,
+            CoordinateAttackers = bump,
+            Director = bump,
+            Director_CheckCeaseFireOrSurrender = bump,
+            ScoutCheck = bump,
+            Rally = bump,
+            IsRallyComplete = bump,
+            AttackWithRalliedForces = bump,
+            Attack = bump,
+            SendAttackForce = bump,
+            ManualAttack = bump,
+            RallyUnits = bump,
+            ReturnToDefense = bump,
+            ContinueAttacking = bump,
+            ConductUndermining = bump,
+            RedirectRally = bump,
+            ReturnAttackers = bump,
+            UpdateTimer = {
+                Start = function()
+                    counts.timer_restarts = counts.timer_restarts + 1
+                end,
+            },
         },
         AbilityManager = {
             RequestArtillery = bump,
@@ -56,8 +79,12 @@ local function make_stock_env(is_normal, is_tutorial)
         EventManager = { Init = bump, EventFunctions = { FireActions = bump, FireAction = bump } },
         TrenchManager = { EnterTrench = bump },
         CompanyBehaviors = {
-            GetCaptureCP = function() return cb_state end,
-            GetEngageCombat = function() return cb_state end,
+            GetCaptureCP = function()
+                return cb_state
+            end,
+            GetEngageCombat = function()
+                return cb_state
+            end,
         },
         rpc_table = { AIReturnToDefense = bump, AISendAttack = bump },
         V2Engine = {
@@ -74,7 +101,12 @@ end
 local function test_takeover_silence_and_historical()
     local env, counts = make_stock_env(true, false)
     local logs = {}
-    local tk = Takeover.new(env, { enabled = true, on_log = function(m) logs[#logs + 1] = m end })
+    local tk = Takeover.new(env, {
+        enabled = true,
+        on_log = function(m)
+            logs[#logs + 1] = m
+        end,
+    })
     confirm(Takeover.is_active(tk))
     confirm(env.AIData.Currency_CampaignMinimumSupplement == 0)
     confirm(env.PreBattleManager.Supplement() == 0)
@@ -105,12 +137,16 @@ local function test_error_and_liveness_watchdog_fallback()
     local env, counts = make_stock_env(true, false)
     local logs = {}
     local cmd = {
-        on_tick = function() error('boom_test') end,
+        on_tick = function()
+            error('boom_test')
+        end,
     }
     local tk = Takeover.new(env, {
         enabled = true,
         commander = cmd,
-        on_log = function(m) logs[#logs + 1] = m end,
+        on_log = function(m)
+            logs[#logs + 1] = m
+        end,
     })
     Takeover.battle_start(tk, 0)
     confirm(not Takeover.tick(tk, 1.0, 1.0))
@@ -125,13 +161,17 @@ local function test_error_and_liveness_watchdog_fallback()
     local w_env, w_counts = make_stock_env(true, false)
     local w_logs = {}
     local silent_cmd = {
-        on_tick = function() return { issued_valid_order = false, has_idle_or_threat = true } end,
+        on_tick = function()
+            return { issued_valid_order = false, has_idle_or_threat = true }
+        end,
     }
     local w_tk = Takeover.new(w_env, {
         enabled = true,
         liveness_timeout_s = 10.0,
         commander = silent_cmd,
-        on_log = function(m) w_logs[#w_logs + 1] = m end,
+        on_log = function(m)
+            w_logs[#w_logs + 1] = m
+        end,
     })
     Takeover.battle_start(w_tk, 0)
     confirm(Takeover.tick(w_tk, 5.0, 5.0))
@@ -144,7 +184,9 @@ local function test_error_and_liveness_watchdog_fallback()
     -- 3) Compute overrun guard (3 consecutive ticks > 8 ms) triggers clean fallback (MERGE #12).
     local o_env, o_counts = make_stock_env(true, false)
     local slow_cmd = {
-        on_tick = function() return { issued_valid_order = true, tick_ms = 11.5 } end,
+        on_tick = function()
+            return { issued_valid_order = true, tick_ms = 11.5 }
+        end,
     }
     local o_tk = Takeover.new(o_env, { enabled = true, commander = slow_cmd })
     Takeover.battle_start(o_tk, 0)
@@ -161,7 +203,9 @@ local function test_saveload_and_rebuild()
     local snap = {
         observer_id = 10,
         trenches = { { id = 101, x = 0, y = -1000, facing = 90, tier = 2, is_comm = false } },
-        own_trenches = { { id = 101, x = 0, y = -1000, facing = 90, tier = 2, is_comm = false, free_slots = 2 } },
+        own_trenches = {
+            { id = 101, x = 0, y = -1000, facing = 90, tier = 2, is_comm = false, free_slots = 2 },
+        },
         own_companies = { { id = 1, x = 0, y = -1400, occupied_trench_id = nil, under_fire = false } },
         links = {},
         weapons = {},
@@ -171,8 +215,12 @@ local function test_saveload_and_rebuild()
         side = 'def',
         role = 'defend',
         seed = 777,
-        snapshot_fn = function() return snap end,
-        issue_order = function(uid, kind, tid) issued[#issued + 1] = { uid = uid, kind = kind, tid = tid } end,
+        snapshot_fn = function()
+            return snap
+        end,
+        issue_order = function(uid, kind, tid)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid }
+        end,
     })
     local tk = Takeover.new(env, { enabled = true, commander = cmd })
     Takeover.battle_start(tk, 0)
@@ -197,7 +245,9 @@ local function test_saveload_and_rebuild()
         side = 'def',
         role = 'defend',
         seed = 1,
-        snapshot_fn = function() return snap end,
+        snapshot_fn = function()
+            return snap
+        end,
         issue_order = function() end,
     })
     local tk2 = Takeover.new(env2, { enabled = false, commander = cmd2 })

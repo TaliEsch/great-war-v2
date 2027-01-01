@@ -15,25 +15,52 @@ local SUPPLEMENT_KEYS = {
 }
 
 local DEFENSE_METHODS = {
-    'Init', 'AllocateDefenses', 'SpawnDefenders', 'SendDefenders', 'AllocateTrenches', 'AdjustDefenses',
+    'Init',
+    'AllocateDefenses',
+    'SpawnDefenders',
+    'SendDefenders',
+    'AllocateTrenches',
+    'AdjustDefenses',
 }
 
 local OFFENSE_METHODS = {
-    'Init', 'CoordinateAttackers', 'Director', 'Director_CheckCeaseFireOrSurrender',
-    'ScoutCheck', 'Rally', 'IsRallyComplete', 'AttackWithRalliedForces', 'Attack',
-    'SendAttackForce', 'ManualAttack', 'RallyUnits', 'ReturnToDefense',
-    'ContinueAttacking', 'ConductUndermining', 'RedirectRally', 'ReturnAttackers',
+    'Init',
+    'CoordinateAttackers',
+    'Director',
+    'Director_CheckCeaseFireOrSurrender',
+    'ScoutCheck',
+    'Rally',
+    'IsRallyComplete',
+    'AttackWithRalliedForces',
+    'Attack',
+    'SendAttackForce',
+    'ManualAttack',
+    'RallyUnits',
+    'ReturnToDefense',
+    'ContinueAttacking',
+    'ConductUndermining',
+    'RedirectRally',
+    'ReturnAttackers',
 }
 
 local ABILITY_METHODS = { 'RequestArtillery', 'FireArtillery', 'LaunchAirMission', 'AdjustBalloons' }
 
 local EVENT_FN_METHODS = {
-    'FireActions', 'FireAction', 'FireActionDelayed', 'FireActionRepeat', 'FireActionsWithDelay',
+    'FireActions',
+    'FireAction',
+    'FireActionDelayed',
+    'FireActionRepeat',
+    'FireActionsWithDelay',
 }
 
 local RPC_NAMES = {
-    'AIReturnToDefense', 'AIContinueAttacking', 'AIRallyUnits', 'AISendAttack',
-    'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender',
+    'AIReturnToDefense',
+    'AIContinueAttacking',
+    'AIRallyUnits',
+    'AISendAttack',
+    'AISetEventEnabled',
+    'AISetTargetingPriorities',
+    'AIDisableSurrender',
 }
 
 local function trim_str(val)
@@ -194,7 +221,11 @@ local function handoff_live_state(inst)
     end
     if type(om) == 'table' and type(om.UpdateTimer) == 'function' then
         pcall(om.UpdateTimer, om)
-    elseif type(om) == 'table' and type(om.UpdateTimer) == 'table' and type(om.UpdateTimer.Start) == 'function' then
+    elseif
+        type(om) == 'table'
+        and type(om.UpdateTimer) == 'table'
+        and type(om.UpdateTimer.Start) == 'function'
+    then
         pcall(om.UpdateTimer.Start, om.UpdateTimer)
     end
     if type(inst.opts.on_handoff) == 'function' then

@@ -54,7 +54,16 @@ end
 local function step_shell_company(cmd, c, own_trenches, now_s)
     local core = cmd.core
     if not core.reg_owner(cmd.registry, c.id) then
-        core.reg_transfer(cmd.registry, c.id, 'default', 'garrison_shell', 'GARRISON', now_s, 'initial_own', true)
+        core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'default',
+            'garrison_shell',
+            'GARRISON',
+            now_s,
+            'initial_own',
+            true
+        )
     end
     local idle_or_threat = c.under_fire == true or c.occupied_trench_id == nil
     if c.occupied_trench_id == nil and core.reg_can_issue(cmd.registry, c.id, 'garrison_shell') then
@@ -86,7 +95,8 @@ local function default_shell_orders(cmd, ctx, snapshot, now_s)
     end
     core.reg_prune_dead(cmd.registry, live_set)
     if issued > 0 then
-        local line = core.format_decision(now_s, cmd.side, 'group', 'GARRISON_COVER', issued, 'stage_in_own_trenches')
+        local line =
+            core.format_decision(now_s, cmd.side, 'group', 'GARRISON_COVER', issued, 'stage_in_own_trenches')
         cmd.decisions[#cmd.decisions + 1] = line
         ctx.log(line)
         ctx.note_valid_order(now_s)
@@ -145,7 +155,8 @@ function M.new(data, core, opts)
     }
 
     function cmd.on_init(ctx)
-        local line = core.format_decision(0, cmd.side, 'plan', 'INIT_' .. cmd.posture, 0, 'level_' .. cmd.profile.level)
+        local line =
+            core.format_decision(0, cmd.side, 'plan', 'INIT_' .. cmd.posture, 0, 'level_' .. cmd.profile.level)
         cmd.decisions[#cmd.decisions + 1] = line
         ctx.log(line)
     end
@@ -154,7 +165,8 @@ function M.new(data, core, opts)
         if type(cmd.on_prebattle_fn) == 'function' then
             return cmd.on_prebattle_fn(cmd, ctx, player, supply, layout)
         end
-        local line = core.format_decision(0, cmd.side, 'plan', 'PREBATTLE_READY', 0, 'supply_' .. tostring(supply or 0))
+        local line =
+            core.format_decision(0, cmd.side, 'plan', 'PREBATTLE_READY', 0, 'supply_' .. tostring(supply or 0))
         cmd.decisions[#cmd.decisions + 1] = line
         ctx.log(line)
     end
