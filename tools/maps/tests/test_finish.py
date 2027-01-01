@@ -189,6 +189,69 @@ class FinishTest(unittest.TestCase):
                 finish._frame(z, black, wet, 2, (2, 2))
             layer[5, 4] = False
 
+    def test_join_at_stock_frame(self):
+        for direction in ("north", "south"):
+            for bank in (0, 1):
+                with self.subTest(direction=direction, bank=bank), tempfile.TemporaryDirectory() as directory:
+                    self._stock_join(Path(directory), direction, bank)
+
+    def _stock_join(self, root, direction, bank):
+        sign = 1 if direction == "north" else -1
+        stop = 6 - bank
+        edge = dict(
+            previous_playable_max_y=200,
+            stock_frame_rows=1,
+            copy_rows=stop,
+            rows=4,
+            overlap_playable_rows=stop - 1,
+            overlap_units=40 * (stop - 1),
+            captured_seam_y=sign * 40 * (stop - 6),
+        )
+        if bank:
+            edge["stock_bank_rows"] = bank
+        layout = dict(depth=1, previous_map="FAR_A", shift=edge, rim_cells=1, attack_direction=direction)
+        parent = root / "FAR_A_1916.TED"
+        (root / "FAR_A_SHARED.SOB").write_bytes(_scene(200))
+        meta = dict(
+            depth=1,
+            parent_ted_path=str(parent),
+            attack_direction=direction,
+            shape=[12, 4],
+            seam_row=stop,
+            border_frame_paint_lock_row=stop,
+            wall_foot_safe_start=None,
+        )
+        colours = np.zeros((12, 4), np.uint8)
+        colours[::-sign][:2, 1:3] = 1
+        art = _sample(
+            shape=(4, 12),
+            heights=[0] * 48,
+            colour=bytes(192),
+            material=colours.tobytes(),
+            tints={"two": pack("<BB3f", 10, 12, 0, 0, 0)},
+        )
+        parent.write_bytes(art)
+        field = ted.Terrain(art)
+        grid = finish.cpd.Passability(_surface(9))
+        records = np.zeros_like(grid.primary)
+        edge_rows = records[:, ::-sign]
+        edge_rows[:, 0, 1] = finish.cpd.OUTSIDE
+        edge_rows[:, 1:4, finish.cpd.RESERVE_LANE] = finish.cpd.RESERVE
+        paths = parent.with_suffix(".CPD"), root / "FAR_A_SHARED.CPD"
+        for path in paths:
+            path.write_bytes(grid._primary(records))
+        finish.join(layout, meta, field, parent)
+        with self.assertRaisesRegex(ValueError, "retained frame changed"):
+            finish.join(layout, dict(meta, wall_foot_safe_start=stop - 1), field, parent)
+        for path in paths:
+            for row, lane, message in [(0, 1, "missing outside"), (2, finish.cpd.RESERVE_LANE, "exposed stock")]:
+                broken = records.copy()
+                broken[:, ::-sign][1, row, lane] = 0
+                path.write_bytes(grid._primary(broken))
+                with self.assertRaisesRegex(ValueError, message):
+                    finish.join(layout, meta, field, parent)
+                path.write_bytes(grid._primary(records))
+
     def test_only_exterior_paint_and_liquid(self):
         z = np.zeros((12, 12))
         black = np.zeros(z.shape, dtype=bool)

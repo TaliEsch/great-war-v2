@@ -407,11 +407,39 @@ CLIENT_HELD_GROUND_PIN_ORDER = (
     "tgwv2_modules/client_held_ground.spec",
 )
 
+CLIENT_SCARS_PIN_ORDER = (
+    *CLIENT_BASELINE_PIN_ORDER,
+    "tgwv2_modules/TGWV2_ClientScars.dll",
+    "tgwv2_modules/client_scars.spec",
+)
+
+CLIENT_HG_SCARS_PIN_ORDER = (
+    *CLIENT_HELD_GROUND_PIN_ORDER,
+    "tgwv2_modules/TGWV2_ClientScars.dll",
+    "tgwv2_modules/client_scars.spec",
+)
+
 CLIENT_GRAPHICS_PAIR_PIN_ORDER = (
     *STEP4_PIN_ORDER,
     "tgwv2_modules/client_host.spec",
     "tgwv2_modules/TGWV2_ClientGraphics.dll",
     "tgwv2_modules/client_graphics.spec",
+)
+
+MAX_CLIENT_SCARS_BYTES = 2048
+CLIENT_SCARS_MIN_STRUCT_SIZE = 0x30
+CLIENT_SCARS_MAX_STRUCT_SIZE = 0x80
+CLIENT_SCARS_SSO_THRESHOLD = 0x10
+CLIENT_SCARS_HOOKS = (
+    "blob_spawn",
+    "register_dead_body",
+    "start_dead_body_fade",
+)
+CLIENT_SCARS_OFFSETS = (
+    "off_blob_str_len",
+    "off_blob_str_cap",
+    "off_blob_fade_out",
+    "blob_struct_size",
 )
 
 MAX_CLIENT_GFX_BYTES = 4096
@@ -1312,14 +1340,14 @@ class ClientPinFlags:
 def select_pin_order(flags: ClientPinFlags) -> tuple[tuple[str, ...] | None, str | None]:
     if not flags.include_client:
         return STEP4_PIN_ORDER, None
-    if flags.scars_enabled:
-        return None, "pin:unsupported_client_slot_combination"
-    supported: dict[tuple[bool, bool, bool], tuple[str, ...]] = {
-        (True, False, False): CLIENT_BASELINE_PIN_ORDER,
-        (True, True, False): CLIENT_HELD_GROUND_PIN_ORDER,
-        (False, False, True): CLIENT_GRAPHICS_PAIR_PIN_ORDER,
+    supported: dict[tuple[bool, bool, bool, bool], tuple[str, ...]] = {
+        (True, False, False, False): CLIENT_BASELINE_PIN_ORDER,
+        (True, True, False, False): CLIENT_HELD_GROUND_PIN_ORDER,
+        (True, False, False, True): CLIENT_SCARS_PIN_ORDER,
+        (True, True, False, True): CLIENT_HG_SCARS_PIN_ORDER,
+        (False, False, True, False): CLIENT_GRAPHICS_PAIR_PIN_ORDER,
     }
-    order = supported.get((flags.bridge_enabled, flags.hg_enabled, flags.gfx_enabled))
+    order = supported.get((flags.bridge_enabled, flags.hg_enabled, flags.gfx_enabled, flags.scars_enabled))
     if order is None:
         return None, "pin:unsupported_client_slot_combination"
     return order, None
@@ -1811,6 +1839,124 @@ def run_client_gfx_self_test(client_pe: PEImage, gfx_text: str, expected_log_onl
     return errors
 
 
+def _derive_client_scars_fade_offset(pe: PEImage, blob_spawn_rva: int) -> int | None:
+    code = pe.read_rva(blob_spawn_rva, 0x400, require_exec=True)
+    if code is None:
+        return None
+    disp8_sign_bit = 0x80
+    matches = [
+        code[i + 3] for i in range(len(code) - 3) if code[i : i + 3] == b"\x41\x8b\x45" and code[i + 3] < disp8_sign_bit
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _check_client_scars_offsets(
+    pe: PEImage,
+    kv: dict[str, str],
+    blob_rva: int | None,
+    rep: SpecReport,
+) -> None:
+    vals: dict[str, int] = {}
+    for key in CLIENT_SCARS_OFFSETS:
+        val = parse_hex(kv[key])
+        if val is None or val > CLIENT_SCARS_MAX_STRUCT_SIZE:
+            rep.errors.append(f"client_scars.{key}:offset_invalid")
+        else:
+            vals[key] = val
+    if len(vals) != len(CLIENT_SCARS_OFFSETS):
+        return
+    str_len = vals["off_blob_str_len"]
+    str_cap = vals["off_blob_str_cap"]
+    fade_out = vals["off_blob_fade_out"]
+    struct_sz = vals["blob_struct_size"]
+    aligned = (str_len % PTR_ALIGN) == 0 and (str_cap % PTR_ALIGN) == 0 and (fade_out % WORD_ALIGN) == 0
+    ordered = (
+        str_len >= CLIENT_SCARS_SSO_THRESHOLD and str_cap >= str_len + PTR_ALIGN and fade_out >= str_cap + PTR_ALIGN
+    )
+    sized = (
+        CLIENT_SCARS_MIN_STRUCT_SIZE <= struct_sz <= CLIENT_SCARS_MAX_STRUCT_SIZE and fade_out + WORD_ALIGN <= struct_sz
+    )
+    if not (aligned and ordered and sized):
+        rep.errors.append("client_scars:blob_offsets_invalid")
+    derived_fade = _derive_client_scars_fade_offset(pe, blob_rva) if blob_rva is not None else None
+    if derived_fade is not None:
+        if derived_fade == fade_out:
+            rep.code_derived.append("off_blob_fade_out")
+        else:
+            rep.errors.append("client_scars.off_blob_fade_out:code_derivation_mismatch")
+    else:
+        rep.unproven_bounds_only.append("off_blob_fade_out")
+    rep.unproven_bounds_only.extend(["off_blob_str_len", "off_blob_str_cap", "blob_struct_size"])
+
+
+def verify_client_scars_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
+    """Verify client_scars.spec header, 3 hook prologues, derived fade offset, and blob struct bounds."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_CLIENT_SCARS_BYTES:
+        rep.errors.append("client_scars:file_too_large")
+    hook_keys = tuple(
+        k for name in CLIENT_SCARS_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue")
+    )
+    expected_keys = ("schema", "build", "image_size", "log_only", *hook_keys, *CLIENT_SCARS_OFFSETS)
+    if tuple(order) != expected_keys:
+        rep.errors.append("client_scars:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "client_scars", kv, "1", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+    blob_rva: int | None = None
+    for name in CLIENT_SCARS_HOOKS:
+        rva = _check_hook_entry(pe, "client_scars", kv, name, rep)
+        if name == "blob_spawn":
+            blob_rva = rva
+    _check_client_scars_offsets(pe, kv, blob_rva, rep)
+    return rep
+
+
+def run_client_scars_self_test(client_pe: PEImage, scars_text: str, expected_log_only: int | None) -> list[str]:
+    """Verify 1-byte prologue and offset mutations fail cleanly on client_scars.spec."""
+    errors: list[str] = []
+    mutated_lines: list[str] = []
+    for line in scars_text.splitlines():
+        if line.startswith("register_dead_body_prologue="):
+            bad_ch = "0" if line[-1].lower() != "0" else "1"
+            mutated_lines.append(line[:-1] + bad_ch)
+        else:
+            mutated_lines.append(line)
+    rep_pro = verify_client_scars_spec(client_pe, "\n".join(mutated_lines) + "\n", expected_log_only)
+    if not any("prologue_mismatch" in e for e in rep_pro.errors):
+        errors.append("self_test:client_scars_failed_to_catch_prologue_mutation")
+    mutated_off: list[str] = []
+    for line in scars_text.splitlines():
+        if line.startswith("off_blob_fade_out="):
+            cur = parse_hex(line.split("=", 1)[1])
+            mutated_off.append(f"off_blob_fade_out={hex((cur if cur is not None else 0) + 4)}")
+        else:
+            mutated_off.append(line)
+    rep_off = verify_client_scars_spec(client_pe, "\n".join(mutated_off) + "\n", expected_log_only)
+    if "client_scars.off_blob_fade_out:code_derivation_mismatch" not in rep_off.errors:
+        errors.append("self_test:client_scars_failed_to_catch_fade_offset_mutation")
+    return errors
+
+
+def _verify_client_scars_sub(ctx: _ClientSubCtx) -> list[str]:
+    sc_text, sc_err = _read_spec_ascii("client_scars.spec", ctx.mods / "client_scars.spec")
+    if sc_err is not None or sc_text is None:
+        return [sc_err or "client_scars.spec:read_error"]
+    rsc = verify_client_scars_spec(ctx.client_pe, sc_text, ctx.expected_log_only)
+    ctx.summaries.append(_format_summary("client_scars.spec", sc_text, rsc))
+    errors = list(rsc.errors)
+    if ctx.ch_log_only is not None and rsc.log_only is not None and ctx.ch_log_only != rsc.log_only:
+        errors.append("client_host:scars_log_only_mismatch")
+    if ctx.self_test:
+        errors.extend(run_client_scars_self_test(ctx.client_pe, sc_text, ctx.expected_log_only))
+    return errors
+
+
 def _verify_client_graphics_sub(ctx: _ClientSubCtx) -> list[str]:
     gx_text, gx_err = _read_spec_ascii("client_graphics.spec", ctx.mods / "client_graphics.spec")
     if gx_err is not None or gx_text is None:
@@ -1849,6 +1995,8 @@ def _verify_client_sub_specs(ctx: _ClientSubCtx, ch_kv: dict[str, str]) -> list[
                 errors.append("client_host:held_ground_log_only_mismatch")
             if ctx.self_test:
                 errors.extend(run_client_hg_self_test(ctx.client_pe, hg_text, ctx.expected_log_only))
+    if ch_kv["enable_scars"] == "1":
+        errors.extend(_verify_client_scars_sub(ctx))
     if ch_kv.get("enable_graphics") == "1":
         errors.extend(_verify_client_graphics_sub(ctx))
     return errors

@@ -1,0 +1,17 @@
+schema=1
+build=17044257
+image_size=0x4c29000
+log_only=1
+blob_spawn_rva=0x29eb070
+blob_spawn_patch_len=5
+blob_spawn_prologue=48895c24105556574154415541564157
+register_dead_body_rva=0x2c9cb60
+register_dead_body_patch_len=5
+register_dead_body_prologue=405357415641574881ec880000000f29
+start_dead_body_fade_rva=0x2c701c0
+start_dead_body_fade_patch_len=6
+start_dead_body_fade_prologue=40574883ec60488bf90f29742440488b
+off_blob_str_len=0x10
+off_blob_str_cap=0x18
+off_blob_fade_out=0x2c
+blob_struct_size=0x38
