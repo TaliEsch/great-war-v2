@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from tools.twwf import package, pilot
+from tools.twwf.tests import registered
 
 FRAMES = b"""
 local _, _, fixture = dofile('tools/lua/harness.lua')
@@ -47,3 +48,6 @@ class CampaignFrames(unittest.TestCase):
                 self.assertEqual(data["region"]["region_id"], int(region))
                 self.assertEqual(data["depth"], int(depth))
                 self.assertEqual(data["grid"]["playable_bounds_xy"], [[-int(x), -int(y)], [int(x), int(y)]])
+
+
+load_tests = registered(CampaignFrames)
