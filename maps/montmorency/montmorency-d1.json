@@ -1,0 +1,821 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montmorency-d1",
+  "leaf": "V2_MONTMORENCY_D1_EPINAY_1916",
+  "region": {
+    "slug": "montmorency",
+    "name": "Montmorency",
+    "region_id": 26,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 25.0,
+    "stock_map_family": "FAR_20X22_MAP_04"
+  },
+  "depth": 1,
+  "label": "Épinay and Champlâtreux",
+  "previous_map": "FAR_20X22_MAP_04",
+  "battle_summary": "The bends at Épinay lead up to the farm on the shoulder; straight rides radiate from the château park beyond the wood.",
+  "attack_direction": "south",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 693,
+    "playable_cols": 631,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12620,
+        -13860
+      ],
+      [
+        12620,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -14900
+      ],
+      [
+        13660,
+        14900
+      ]
+    ],
+    "corridor_y_center": -14320.0,
+    "origin_en_epsg2154": [
+      657285.526,
+      6890178.644
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "captured_seam_y": 5300,
+    "copy_rows": 240,
+    "previous_playable_max_y": 13876,
+    "rows": 480,
+    "units": 19200
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 27,
+    "side_edge_u": 1080,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5740,
+        -9980
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 152.11
+    },
+    "N": {
+      "xy": [
+        9140,
+        8420
+      ],
+      "reason": "Captured command",
+      "elevation_m": 80.09
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -3960,
+          4720
+        ],
+        "reason": "The high western spur",
+        "elevation_m": 129.75
+      },
+      "Y": {
+        "xy": [
+          4260,
+          4560
+        ],
+        "reason": "Between the farm track and the great road",
+        "elevation_m": 110.07
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -7420,
+          -5040
+        ],
+        "reason": "Fold west of the Épinay lanes",
+        "elevation_m": 150.53
+      },
+      "B": {
+        "xy": [
+          4960,
+          -6200
+        ],
+        "reason": "Field next to the park ride",
+        "elevation_m": 123.45
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12620,
+      -2920,
+      2840
+    ],
+    [
+      -10640,
+      -3000,
+      2760
+    ],
+    [
+      -8720,
+      -2840,
+      2920
+    ],
+    [
+      -6400,
+      -2600,
+      3160
+    ],
+    [
+      -3520,
+      -2680,
+      3080
+    ],
+    [
+      -600,
+      -2960,
+      2800
+    ],
+    [
+      2360,
+      -3400,
+      2360
+    ],
+    [
+      5340,
+      -3400,
+      2360
+    ],
+    [
+      7340,
+      -2680,
+      3080
+    ],
+    [
+      9780,
+      -2920,
+      2840
+    ],
+    [
+      11480,
+      -3000,
+      2760
+    ],
+    [
+      12620,
+      -2840,
+      2920
+    ]
+  ],
+  "entrances": {
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8540,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6740,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -12080,
+          -4120
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          12080,
+          -3960
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8720,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          5460,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -12080,
+          4040
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          12080,
+          3960
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Grande route",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          7892.0,
+          5300.0
+        ],
+        [
+          8120.0,
+          4720.0
+        ],
+        [
+          8640.0,
+          3880.0
+        ],
+        [
+          9040.0,
+          3000.0
+        ],
+        [
+          9160.0,
+          1280.0
+        ],
+        [
+          9200.0,
+          -1400.0
+        ],
+        [
+          9200.0,
+          -4760.0
+        ],
+        [
+          9240.0,
+          -7280.0
+        ],
+        [
+          10720.0,
+          -8080.0
+        ],
+        [
+          12120.0,
+          -9320.0
+        ],
+        [
+          12360.0,
+          -11360.0
+        ],
+        [
+          12440.0,
+          -13520.0
+        ],
+        [
+          12800.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Le Mont",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          -1097.0,
+          5300.0
+        ],
+        [
+          -1280.0,
+          4840.0
+        ],
+        [
+          -1480.0,
+          4360.0
+        ],
+        [
+          -1000.0,
+          3240.0
+        ],
+        [
+          120.0,
+          1880.0
+        ],
+        [
+          480.0,
+          760.0
+        ],
+        [
+          480.0,
+          -1160.0
+        ],
+        [
+          40.0,
+          -2600.0
+        ],
+        [
+          -560.0,
+          -5240.0
+        ],
+        [
+          -1560.0,
+          -7320.0
+        ],
+        [
+          -1640.0,
+          -9360.0
+        ],
+        [
+          -1240.0,
+          -12480.0
+        ],
+        [
+          -720.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Château",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          11873.0,
+          5300.0
+        ],
+        [
+          11800.0,
+          4760.0
+        ],
+        [
+          12160.0,
+          3400.0
+        ],
+        [
+          11800.0,
+          1680.0
+        ],
+        [
+          11040.0,
+          -400.0
+        ],
+        [
+          11240.0,
+          -3240.0
+        ],
+        [
+          10480.0,
+          -5280.0
+        ],
+        [
+          9240.0,
+          -7280.0
+        ],
+        [
+          6800.0,
+          -7840.0
+        ],
+        [
+          4320.0,
+          -8440.0
+        ],
+        [
+          2400.0,
+          -8920.0
+        ],
+        [
+          560.0,
+          -9120.0
+        ],
+        [
+          -1640.0,
+          -9360.0
+        ],
+        [
+          -3080.0,
+          -9840.0
+        ],
+        [
+          -5200.0,
+          -10800.0
+        ],
+        [
+          -7240.0,
+          -12280.0
+        ],
+        [
+          -9800.0,
+          -14160.0
+        ],
+        [
+          -11120.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Épinay",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          -12720.0,
+          -14920.0
+        ],
+        [
+          -11640.0,
+          -11680.0
+        ],
+        [
+          -10560.0,
+          -9680.0
+        ],
+        [
+          -9360.0,
+          -8160.0
+        ],
+        [
+          -8280.0,
+          -4160.0
+        ],
+        [
+          -7680.0,
+          -560.0
+        ],
+        [
+          -6520.0,
+          1200.0
+        ],
+        [
+          -6320.0,
+          3640.0
+        ],
+        [
+          -6680.0,
+          5040.0
+        ],
+        [
+          -6920.0,
+          5280.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Les Verts",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          -13640.0,
+          -6040.0
+        ],
+        [
+          -12520.0,
+          -3840.0
+        ],
+        [
+          -11360.0,
+          -1560.0
+        ],
+        [
+          -10280.0,
+          480.0
+        ],
+        [
+          -9160.0,
+          2920.0
+        ],
+        [
+          -8080.0,
+          5200.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Champlâtreux",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          -13640.0,
+          2160.0
+        ],
+        [
+          -12560.0,
+          1360.0
+        ],
+        [
+          -11960.0,
+          -480.0
+        ],
+        [
+          -11360.0,
+          -1560.0
+        ],
+        [
+          -9960.0,
+          -2840.0
+        ],
+        [
+          -8280.0,
+          -4160.0
+        ],
+        [
+          -7000.0,
+          -4440.0
+        ],
+        [
+          -5600.0,
+          -4600.0
+        ],
+        [
+          -4560.0,
+          -5520.0
+        ],
+        [
+          -2640.0,
+          -6240.0
+        ],
+        [
+          -1560.0,
+          -7320.0
+        ],
+        [
+          480.0,
+          -7920.0
+        ],
+        [
+          2400.0,
+          -8920.0
+        ],
+        [
+          3360.0,
+          -12320.0
+        ],
+        [
+          3720.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Le Trianon",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          -5600.0,
+          -4600.0
+        ],
+        [
+          -4440.0,
+          -3840.0
+        ],
+        [
+          -2720.0,
+          -3200.0
+        ],
+        [
+          -1320.0,
+          -2600.0
+        ],
+        [
+          40.0,
+          -2600.0
+        ],
+        [
+          600.0,
+          -1960.0
+        ],
+        [
+          1920.0,
+          -1640.0
+        ],
+        [
+          4000.0,
+          -1080.0
+        ],
+        [
+          6240.0,
+          0.0
+        ],
+        [
+          6640.0,
+          1400.0
+        ],
+        [
+          6120.0,
+          3880.0
+        ],
+        [
+          7400.0,
+          4200.0
+        ],
+        [
+          8120.0,
+          4720.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Lisière",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          480.0,
+          -1160.0
+        ],
+        [
+          1240.0,
+          2120.0
+        ],
+        [
+          2120.0,
+          4280.0
+        ],
+        [
+          2560.0,
+          5280.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Parc",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          1920.0,
+          -1640.0
+        ],
+        [
+          2240.0,
+          -3280.0
+        ],
+        [
+          4280.0,
+          -4440.0
+        ],
+        [
+          6320.0,
+          -5800.0
+        ],
+        [
+          7960.0,
+          -6720.0
+        ],
+        [
+          9240.0,
+          -7280.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Avenue",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          2240.0,
+          -3280.0
+        ],
+        [
+          3680.0,
+          -3080.0
+        ],
+        [
+          5440.0,
+          -1920.0
+        ],
+        [
+          6680.0,
+          -1120.0
+        ],
+        [
+          9160.0,
+          80.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Orée",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN Carte d’État-major 1820–1866. Inferred approaches to inherited road stubs; radiating rides traced on park margin.",
+      "pts_xy": [
+        [
+          -1240.0,
+          -12480.0
+        ],
+        [
+          600.0,
+          -12120.0
+        ],
+        [
+          2120.0,
+          -10440.0
+        ],
+        [
+          4320.0,
+          -8440.0
+        ]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "yard_fringe": true,
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 27.644,
+    "kept_blocking_wood_pct": 10.876,
+    "open_trees_pct": 7.672
+  },
+  "firing_banks": {
+    "A": [
+      -6700,
+      -3580
+    ],
+    "B": [
+      4340,
+      -4380
+    ],
+    "X": [
+      -1420,
+      3620
+    ],
+    "Y": [
+      3860,
+      2820
+    ]
+  }
+}

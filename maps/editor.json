@@ -327,7 +327,9 @@
     "sezannea": "V2_SEZANNE_D0_CROSSROADS_1916",
     "luxembourgb": "V2_LUXEMBOURG_D1_GOEBLANGE_1916",
     "provinsb": "V2_PROVINS_D1_FLAIX_1916",
-    "calaisb": "V2_CALAIS_D1_BONNINGUES_1916"
+    "calaisb": "V2_CALAIS_D1_BONNINGUES_1916",
+    "kreuznachb": "V2_KREUZNACH_D1_BOTZBACH_1916",
+    "montmorencyb": "V2_MONTMORENCY_D1_EPINAY_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1507,6 +1509,14 @@
     "calaisb/save": {
       "mode": "crossing",
       "sha256": "827fae3418ea9813f1576a83f9755d9588cc944635508c83ee16d409b5a8c957"
+    },
+    "kreuznachb/save": {
+      "mode": "crossing",
+      "sha256": "9041f1eb910d80ae075e93a7312763ee6d90871bb9931fcdcbbb694c464184ee"
+    },
+    "montmorencyb/save": {
+      "mode": "crossing",
+      "sha256": "5ff13c4eb3a095a3f25a5e3f03512033e355c47b8198ea83baea66da9ab4194f"
     }
   }
 }
