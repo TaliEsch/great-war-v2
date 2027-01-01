@@ -243,7 +243,12 @@
     "neufchateaua": "V2_NEUFCHATEAU_D0_CROSSROADS_1916",
     "neufchateaub": "V2_NEUFCHATEAU_D1_CROSSROADS_1916",
     "troyesa": "V2_TROYES_D0_HEIGHTS_1916",
-    "troyesb": "V2_TROYES_D1_HEIGHTS_1916"
+    "troyesb": "V2_TROYES_D1_HEIGHTS_1916",
+    "sedana": "V2_SEDAN_D0_CROSSROADS_1916",
+    "chantillya": "V2_CHANTILLY_D0_WOOD_1916",
+    "chantillyb": "V2_CHANTILLY_D1_ROAD_1916",
+    "chatillonsurseinea": "V2_CHATILLON_SUR_SEINE_D0_HEIGHTS_1916",
+    "chatillonsurseineb": "V2_CHATILLON_SUR_SEINE_D1_HEIGHTS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1087,6 +1092,26 @@
     "troyesb/save": {
       "mode": "crossing",
       "sha256": "a2e3fdf4831e081696aa1998e7699fbaee14d49c781db12dfbad5d16ff0713bb"
+    },
+    "sedana/save": {
+      "mode": "crossing",
+      "sha256": "b105519b190a4aa5e68c016e1085db7e8e8271bc7f38bab7022aec8b4051036b"
+    },
+    "chantillya/save": {
+      "mode": "crossing",
+      "sha256": "e3b16240b30beb6f38cae9f4d59bf81f0d4337b508293827cae55cdee8085fff"
+    },
+    "chantillyb/save": {
+      "mode": "crossing",
+      "sha256": "366f5b05a410ab11188e4faa145995ae4bcac5ef57a755ba1a3a06f11d1e50c5"
+    },
+    "chatillonsurseinea/save": {
+      "mode": "crossing",
+      "sha256": "202dcff7beea3ebb18844a1a236003ca77419be2b109901ffcd53649b28bdea0"
+    },
+    "chatillonsurseineb/save": {
+      "mode": "crossing",
+      "sha256": "16560706d439ee7519fbd439239ec46e96f2341f5547a3840d99fdc220bfd048"
     }
   }
 }

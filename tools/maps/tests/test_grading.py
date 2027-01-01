@@ -1,10 +1,13 @@
 """Pre-painting corrections belong only to fresh dry ground."""
 
 import unittest
+from hashlib import sha256
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
+from tools.maps.mapformat import yard
 from tools.maps.mapformat.grading import (
     NEUTRAL,
     fringe,
@@ -17,6 +20,82 @@ from tools.maps.mapformat.grading import (
     worked_fade,
 )
 from tools.twwf.tests import registered
+
+
+class YardTest(unittest.TestCase):
+    def test_edges(self):
+        for transform in (lambda a: a, np.fliplr, np.transpose, lambda a: np.flipud(a.T)):
+            patch = np.zeros((30, 10), dtype=bool)
+            patch[2:24, :5] = True
+            patch[25:, :5] = True
+            tiles = np.where(patch, 1, 7)
+            tiles[:, 5:] = 21
+            before = tiles.copy()
+            report = yard.soften(transform(tiles), 21, transform(patch))
+            self.assertEqual(report["runs"], 1)
+            self.assertGreater(report["restored"], 0)
+            self.assertEqual(report["remaining"], 0)
+            changed = before != tiles
+            self.assertFalse(changed[24:].any())
+            self.assertFalse(changed[:, :2].any())
+            self.assertFalse(changed[~patch].any())
+            np.testing.assert_array_equal(tiles[changed], 21)
+
+    def test_snapshot(self):
+        profile = SimpleNamespace(base_slot=21, soil_slots=(1, 6))
+        saved = np.ones((20, 5), dtype=np.uint8)
+        saved[:, -1] = 21
+        tiles = saved.copy()
+        grass = np.ones_like(tiles, dtype=bool)
+        tint = np.zeros((*tiles.shape, 4), dtype=np.uint8)
+        colour = tint.copy()
+        reserved = np.zeros_like(grass)
+        # A tree, a yard over bare ground, a later repaint and a changed tint
+        # each interrupt the cut. A different soil slot is still a repaint.
+        reserved[3, 3] = True
+        grass[7, 3] = False
+        tiles[11, 3] = 6
+        colour[15, 3, 1] = 1
+        report = yard._finish((tiles, colour), profile, grass, (saved, tint), reserved)
+        self.assertEqual(report["runs"], 0)
+        self.assertEqual(tiles[11, 3], 6)
+        self.assertEqual(report["restored"], 0)
+
+    def test_paint_stage(self):
+        source = """def soften(mat, bgra, prof):
+    playable_mask = mat == prof.base_slot
+    hard_forbid = open_trees = road_paint = road_center = verge_g = verge_t = ~playable_mask
+    d_stream = 12
+    # 3d. Organic
+    mat[:, :4] = 1
+    # 4. River / stream
+    mat[:, 6:10] = 1
+    stats = {}
+    return mat, bgra, stats
+"""
+        original = yard.soften
+        with (
+            patch.object(yard, "_PAINT", sha256(source.encode()).hexdigest()),
+            patch.object(yard.inspect, "getsource", return_value=source),
+        ):
+            render = yard.painter(original, {"yard_fringe": True})
+        grass = 21
+        tiles = np.full((20, 11), grass, dtype=np.uint8)
+        colour = np.zeros((*tiles.shape, 4), dtype=np.uint8)
+        mat, _, stats = render(tiles, colour, SimpleNamespace(base_slot=grass, soil_slots=(1, 6)))
+        self.assertEqual(stats["yard_fringe"]["runs"], 1)
+        self.assertGreater(stats["yard_fringe"]["restored"], 0)
+        self.assertTrue((mat[:, 3] == grass).any())
+        np.testing.assert_array_equal(mat[:, 6:10], 1)
+        self.assertIs(yard.soften, original)
+        self.assertNotIn("inspect_yard", original.__globals__)
+
+    def test_old_layout(self):
+        self.assertIs(yard.painter(yard.soften, {}), yard.soften)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            yard.painter(yard.soften, {"yard_fringe": 1})
+        with self.assertRaisesRegex(ValueError, "unknown yard projection"):
+            yard.painter(yard.soften, {"yard_fringe": True})
 
 
 class GradeTest(unittest.TestCase):
@@ -282,4 +361,4 @@ class GradeTest(unittest.TestCase):
             grade(heights, (12, 95), 0, copied_is_south=True)
 
 
-load_tests = registered(GradeTest)
+load_tests = registered(YardTest, GradeTest)

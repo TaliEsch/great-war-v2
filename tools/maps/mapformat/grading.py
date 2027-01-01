@@ -146,6 +146,11 @@ def skirts(field, rim, join, plane, *, copied_is_south):
     return (z + taper * band * dry * (soft - z))[::step]
 
 
+def tufts(x):
+    """Depth in tiles of the irregular grass fringe along a cut."""
+    return np.rint(1.5 + np.sin(x / 1.7) + 0.5 * np.cos(x / 3.5)).astype(int)
+
+
 def fringe(material, protected, join, *, copied_is_south):
     """Avoid a ruler-straight cut between the parent's last tile and the fresh grass."""
     step = 1 if copied_is_south else -1
@@ -159,7 +164,7 @@ def fringe(material, protected, join, *, copied_is_south):
     free = ~protected[::step][join - 1 : join + span]
     same = np.logical_and.accumulate((band == source) & free[1:], axis=0)
     x = np.arange(width)
-    extra = np.rint(1.5 + np.sin(x / 1.7) + 0.5 * np.cos(x / 3.5)).astype(int)
+    extra = tufts(x)
     carry = np.arange(len(band))[:, None] < (same.sum(axis=0) + extra)
     np.copyto(band, source, where=carry & np.logical_and.accumulate(free, axis=0)[1:])
 

@@ -1,0 +1,908 @@
+{
+  "schema_version": "1.1",
+  "map_id": "chantilly-d1",
+  "leaf": "V2_CHANTILLY_D1_ROAD_1916",
+  "region": {
+    "slug": "chantilly",
+    "name": "Chantilly",
+    "region_id": 18,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 230.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The road ahead at Raray",
+  "previous_map": "chantilly-d0",
+  "battle_summary": "The open slope guards the left flank and the village approach the right. Neither side has much of a height advantage.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [
+      681436.409,
+      6907291.061
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        500,
+        -12380
+      ],
+      "reason": "Set back from the road in open country.",
+      "elevation_m": 106.3
+    },
+    "N": {
+      "xy": [
+        1460,
+        10020
+      ],
+      "reason": "Set back from the road in open country.",
+      "elevation_m": 90.32
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7900,
+          -5500
+        ],
+        "reason": "Guards the lane across the sector.",
+        "elevation_m": 101.15
+      },
+      "B": {
+        "xy": [
+          5020,
+          -4780
+        ],
+        "reason": "Covers the road junction.",
+        "elevation_m": 93.9
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6220,
+          5740
+        ],
+        "reason": "Commands the open slope.",
+        "elevation_m": 95.72
+      },
+      "Y": {
+        "xy": [
+          8380,
+          5340
+        ],
+        "reason": "Commands the approach to the houses.",
+        "elevation_m": 99.62
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2880,
+      2880
+    ],
+    [
+      -9600,
+      -2860,
+      2900
+    ],
+    [
+      -6400,
+      -2850,
+      2910
+    ],
+    [
+      -3200,
+      -2970,
+      2790
+    ],
+    [
+      0,
+      -3030,
+      2730
+    ],
+    [
+      3200,
+      -2770,
+      2990
+    ],
+    [
+      6400,
+      -2920,
+      2840
+    ],
+    [
+      9600,
+      -2750,
+      3010
+    ],
+    [
+      12440,
+      -2940,
+      2820
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7940,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          8020,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4200
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4160
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8170,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7650,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4160
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4120
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -10857.7705078125,
+          -16760
+        ],
+        [
+          -11069.599609375,
+          -16192.7998046875
+        ],
+        [
+          -11248,
+          -15520
+        ],
+        [
+          -12198.7998046875,
+          -11934.7998046875
+        ],
+        [
+          -12477.599609375,
+          -9667.599609375
+        ],
+        [
+          -12813.7001953125,
+          -6880
+        ],
+        [
+          -13087.599609375,
+          -4608
+        ],
+        [
+          -13640,
+          -2613.888671875
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -9556.3984375,
+          16760
+        ],
+        [
+          -9592.7998046875,
+          16696
+        ],
+        [
+          -9590.2998046875,
+          15520
+        ],
+        [
+          -9589.599609375,
+          15194
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R03."
+    },
+    {
+      "id": "R03",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          13640,
+          291.951171875
+        ],
+        [
+          12262,
+          1869.2001953125
+        ],
+        [
+          9955.599609375,
+          3218.400390625
+        ],
+        [
+          9198.7998046875,
+          3936
+        ],
+        [
+          8582.7998046875,
+          4262.400390625
+        ],
+        [
+          7641.2001953125,
+          4752.400390625
+        ],
+        [
+          4893.2001953125,
+          6151.2001953125
+        ],
+        [
+          3693.599609375,
+          6880
+        ],
+        [
+          3446,
+          7030.400390625
+        ],
+        [
+          -7321.2001953125,
+          13826.400390625
+        ],
+        [
+          -8281.2001953125,
+          14427.2001953125
+        ],
+        [
+          -9589.599609375,
+          15194
+        ],
+        [
+          -11356,
+          14715.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          13640,
+          10863.7001953125
+        ],
+        [
+          12283.2001953125,
+          10258.7998046875
+        ],
+        [
+          10692.400390625,
+          9676
+        ],
+        [
+          9097.2001953125,
+          7723.599609375
+        ],
+        [
+          8594.2001953125,
+          6880
+        ],
+        [
+          8081.599609375,
+          6020.400390625
+        ],
+        [
+          7641.2001953125,
+          4752.400390625
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          15226.4462890625
+        ],
+        [
+          -12289.2001953125,
+          15417.2001953125
+        ],
+        [
+          -11356,
+          14715.599609375
+        ],
+        [
+          -10562.7998046875,
+          13089.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          12262,
+          1869.2001953125
+        ],
+        [
+          13640,
+          1621.2890625
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R03."
+    },
+    {
+      "id": "R13",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          9324.400390625,
+          2305.599609375
+        ],
+        [
+          10722.599609375,
+          -6880
+        ],
+        [
+          10959.2001953125,
+          -8434
+        ],
+        [
+          11309.2001953125,
+          -9041.2001953125
+        ],
+        [
+          13640,
+          -10728.3388671875
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4818.400390625,
+          -3881.2001953125
+        ],
+        [
+          9324.400390625,
+          2305.599609375
+        ],
+        [
+          9955.599609375,
+          3218.400390625
+        ],
+        [
+          11077.599609375,
+          5026
+        ],
+        [
+          10600.400390625,
+          5778.400390625
+        ],
+        [
+          9749.099609375,
+          6880
+        ],
+        [
+          9097.2001953125,
+          7723.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          12453.986328125
+        ],
+        [
+          -10562.7998046875,
+          13089.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          10600.400390625,
+          5778.400390625
+        ],
+        [
+          9722.7998046875,
+          5499.599609375
+        ],
+        [
+          9198.7998046875,
+          3936
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          8582.7998046875,
+          4262.400390625
+        ],
+        [
+          8837.599609375,
+          5484.7998046875
+        ],
+        [
+          8081.599609375,
+          6020.400390625
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          6559.16015625,
+          16760
+        ],
+        [
+          6371,
+          15520
+        ],
+        [
+          5825.599609375,
+          11926
+        ],
+        [
+          5010.900390625,
+          6880
+        ],
+        [
+          4893.2001953125,
+          6151.2001953125
+        ],
+        [
+          3516.7998046875,
+          -2756.7998046875
+        ],
+        [
+          2860,
+          -6880
+        ],
+        [
+          1483.7998046875,
+          -15520
+        ],
+        [
+          1286.2666015625,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -10562.7998046875,
+          13089.599609375
+        ],
+        [
+          -9470,
+          11233.2001953125
+        ],
+        [
+          -9019.7998046875,
+          6880
+        ],
+        [
+          -7936,
+          -3599.2001953125
+        ],
+        [
+          -8617.2001953125,
+          -5482.400390625
+        ],
+        [
+          -7555.2001953125,
+          -6552.7998046875
+        ],
+        [
+          -7531.400390625,
+          -6880
+        ],
+        [
+          -7379.599609375,
+          -8966
+        ],
+        [
+          -12477.599609375,
+          -9667.599609375
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    },
+    {
+      "id": "R21",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          289.2001953125,
+          -9279.599609375
+        ],
+        [
+          -312.5,
+          -6880
+        ],
+        [
+          -1772.400390625,
+          -1057.599609375
+        ],
+        [
+          -3606.400390625,
+          3288.400390625
+        ],
+        [
+          -4404.7001953125,
+          6880
+        ],
+        [
+          -4491.2001953125,
+          7269.2001953125
+        ],
+        [
+          -7321.2001953125,
+          13826.400390625
+        ],
+        [
+          -7433.599609375,
+          14554.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          12283.2001953125,
+          10258.7998046875
+        ],
+        [
+          7270.400390625,
+          11781.2001953125
+        ],
+        [
+          5825.599609375,
+          11926
+        ],
+        [
+          1485.599609375,
+          13448.7998046875
+        ],
+        [
+          -1011.2001953125,
+          13125.2001953125
+        ],
+        [
+          -4326.400390625,
+          14502
+        ],
+        [
+          -7433.599609375,
+          14554.7998046875
+        ],
+        [
+          -8281.2001953125,
+          14427.2001953125
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R05."
+    },
+    {
+      "id": "R26",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          10959.2001953125,
+          -8434
+        ],
+        [
+          8235.7998046875,
+          -6880
+        ],
+        [
+          6778.400390625,
+          -6048.400390625
+        ],
+        [
+          4818.400390625,
+          -3881.2001953125
+        ],
+        [
+          3516.7998046875,
+          -2756.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R28",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          10959.2001953125,
+          -8434
+        ],
+        [
+          11926.400390625,
+          -15482.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R33",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          12094.400390625,
+          -16634.400390625
+        ],
+        [
+          11977.599609375,
+          -16266.400390625
+        ],
+        [
+          10598.2001953125,
+          -15520
+        ],
+        [
+          7018,
+          -13582.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R37",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13365.2001953125,
+          -15342.7998046875
+        ],
+        [
+          -12886.599609375,
+          -15520
+        ],
+        [
+          -11069.599609375,
+          -16192.7998046875
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.339,
+    "kept_blocking_wood_pct": 0.262,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Raray",
+      "xy": [
+        9496,
+        4410
+      ],
+      "source": "IGN État-major 1820–1866",
+      "roads": [
+        "R17"
+      ]
+    },
+    {
+      "name": "Chamicy",
+      "xy": [
+        -10118,
+        14100
+      ],
+      "source": "IGN État-major 1820–1866",
+      "roads": [
+        "R09",
+        "R15"
+      ]
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -7660,
+      -3580
+    ],
+    "B": [
+      6740,
+      -3580
+    ],
+    "X": [
+      -6220,
+      3620
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  },
+  "yard_fringe": true,
+  "next_north": true
+}

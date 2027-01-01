@@ -28,6 +28,7 @@ from . import (
     ted,
     ted_container,
     water_region,
+    yard,
 )
 from .ted_content import _name, fields
 
@@ -449,7 +450,7 @@ class Render:
         play, south, north = self.engine.compute_territory_masks(spec)
         # Keep the accepted Round 4 variation across attack depths and regions.
         seed = 1009 * spec.region_id + 67 * spec.depth + 5
-        mat, colour, self.stats["paint_stats"] = self.engine.paint_composed_terrain(
+        mat, colour, self.stats["paint_stats"] = yard.painter(self.engine.paint_composed_terrain, spec.raw_json)(
             shape=self.shape,
             heights=self.z,
             prof=self.profile,
