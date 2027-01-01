@@ -1,0 +1,1229 @@
+{
+  "schema_version": "1.1",
+  "map_id": "provins-d3",
+  "leaf": "V2_PROVINS_D3_LE_HOUSSET_1916",
+  "region": {
+    "slug": "provins",
+    "name": "Provins",
+    "region_id": 2,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 30.0,
+    "stock_map_family": "FAR_20X22_MAP_05"
+  },
+  "depth": 3,
+  "label": "The rides at Le Housset",
+  "previous_map": "provins-d2",
+  "battle_summary": "The Boôlot road divides at the wood. The long rides offer a covered approach to the château but open straight lines of fire across its avenues.",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 693,
+    "playable_cols": 631,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12620,
+        -13860
+      ],
+      [
+        12620,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -14900
+      ],
+      [
+        13640,
+        14900
+      ]
+    ],
+    "corridor_y_center": -52720.0,
+    "origin_en_epsg2154": [
+      729100.196,
+      6838386.395
+    ]
+  },
+  "shift": {
+    "rows": 480,
+    "units": 19200,
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "captured_seam_y": 5340
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 26,
+    "side_edge_u": 1040,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -6220,
+        -10780
+      ],
+      "reason": "Behind the western boundary ride, on the sheltered side of the estate.",
+      "elevation_m": 166.64
+    },
+    "N": {
+      "xy": [
+        6260,
+        8420
+      ],
+      "reason": "Keep the command post by the lower farm lane taken on the preceding field.",
+      "elevation_m": 167.02
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -5380,
+          4590
+        ],
+        "reason": "On the high side of the Boôlot fork, guarding the lane from the farm.",
+        "elevation_m": 179.99
+      },
+      "Y": {
+        "xy": [
+          2010,
+          4140
+        ],
+        "reason": "Control the entrance to the wood beyond the upper estate road.",
+        "elevation_m": 166.84
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -8090,
+          -5060
+        ],
+        "reason": "Guard the open ground at the approach to the diagonal west ride.",
+        "elevation_m": 173.78
+      },
+      "B": {
+        "xy": [
+          3780,
+          -5370
+        ],
+        "reason": "Hold the eastern avenue leading from the wood towards the château.",
+        "elevation_m": 161.11
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12620,
+      -2770,
+      2990
+    ],
+    [
+      -12440,
+      -2770,
+      2990
+    ],
+    [
+      -9600,
+      -3050,
+      2710
+    ],
+    [
+      -6400,
+      -3240,
+      2520
+    ],
+    [
+      -3200,
+      -2890,
+      2870
+    ],
+    [
+      0,
+      -2530,
+      3230
+    ],
+    [
+      3200,
+      -2760,
+      3000
+    ],
+    [
+      6400,
+      -3030,
+      2730
+    ],
+    [
+      9600,
+      -3150,
+      2610
+    ],
+    [
+      12440,
+      -2900,
+      2860
+    ],
+    [
+      12620,
+      -2900,
+      2860
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6640,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          3020,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3910
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3740
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -3630,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          8640,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4060
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4120
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R13",
+      "name": "Road over the rise",
+      "width_u": 400,
+      "surface": "gravel",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          766.4619140625,
+          14900
+        ],
+        [
+          634.599609375,
+          13860
+        ],
+        [
+          480,
+          12640
+        ],
+        [
+          0,
+          10120
+        ],
+        [
+          -680,
+          8880
+        ],
+        [
+          -1640,
+          7760
+        ],
+        [
+          -2400,
+          6600
+        ],
+        [
+          -2601.599609375,
+          5340
+        ],
+        [
+          -2720,
+          4600
+        ],
+        [
+          -3360,
+          2120
+        ],
+        [
+          -4200,
+          320
+        ],
+        [
+          -5360,
+          -1520
+        ],
+        [
+          -7720,
+          -2480
+        ],
+        [
+          -9640,
+          -3520
+        ],
+        [
+          -13640,
+          -4610.9091796875
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Traconne road",
+      "width_u": 400,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          8499,
+          14900
+        ],
+        [
+          8447,
+          13860
+        ],
+        [
+          8400,
+          12920
+        ],
+        [
+          8960,
+          9840
+        ],
+        [
+          9600,
+          8280
+        ],
+        [
+          10280,
+          5840
+        ],
+        [
+          10336.599609375,
+          5340
+        ],
+        [
+          10520,
+          3720
+        ],
+        [
+          10600,
+          840
+        ],
+        [
+          10576,
+          -994
+        ],
+        [
+          10720,
+          -3120
+        ],
+        [
+          11080,
+          -5760
+        ],
+        [
+          10920,
+          -8720
+        ],
+        [
+          10920,
+          -10840
+        ],
+        [
+          11480,
+          -12840
+        ],
+        [
+          11978.38671875,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Western edge",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13440,
+          14900
+        ],
+        [
+          -13640,
+          14733.3330078125
+        ]
+      ]
+    },
+    {
+      "id": "R24",
+      "name": "Bare plateau track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -8644.2861328125,
+          14900
+        ],
+        [
+          -8570,
+          13860
+        ],
+        [
+          -8520,
+          13160
+        ],
+        [
+          -8800,
+          10840
+        ],
+        [
+          -9200,
+          8680
+        ],
+        [
+          -9400,
+          6480
+        ],
+        [
+          -9500.599609375,
+          5340
+        ],
+        [
+          -9640,
+          3760
+        ],
+        [
+          -9680,
+          1240
+        ],
+        [
+          -9520,
+          -840
+        ],
+        [
+          -9640,
+          -3520
+        ],
+        [
+          -9760,
+          -6120
+        ],
+        [
+          -9640,
+          -8000
+        ],
+        [
+          -8760,
+          -9160
+        ],
+        [
+          -8320,
+          -11680
+        ],
+        [
+          -8603.0771484375,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Upper pasture",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -5224.5458984375,
+          14900
+        ],
+        [
+          -3880,
+          14320
+        ],
+        [
+          -2812.7998046875,
+          13860
+        ],
+        [
+          -1560,
+          13320
+        ],
+        [
+          480,
+          12640
+        ],
+        [
+          2120,
+          12160
+        ],
+        [
+          4440,
+          12240
+        ],
+        [
+          6080,
+          12920
+        ],
+        [
+          6931.900390625,
+          13860
+        ],
+        [
+          7240,
+          14200
+        ],
+        [
+          7721.25,
+          14900
+        ]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Boôlot lane",
+      "width_u": 310,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          8101.052734375
+        ],
+        [
+          -11760,
+          8200
+        ],
+        [
+          -9200,
+          8680
+        ],
+        [
+          -5800,
+          9240
+        ],
+        [
+          -3360,
+          9040
+        ],
+        [
+          -680,
+          8880
+        ],
+        [
+          120,
+          7920
+        ],
+        [
+          640,
+          6200
+        ],
+        [
+          990.400390625,
+          5340
+        ],
+        [
+          1080,
+          5120
+        ],
+        [
+          2400,
+          3560
+        ],
+        [
+          4360,
+          1400
+        ],
+        [
+          5280,
+          280
+        ],
+        [
+          7582,
+          -3478
+        ],
+        [
+          8880,
+          -4800
+        ],
+        [
+          11080,
+          -5760
+        ],
+        [
+          13640,
+          -6433.6845703125
+        ]
+      ]
+    },
+    {
+      "id": "R27",
+      "name": "Farm lane",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -9400,
+          6480
+        ],
+        [
+          -7880,
+          6120
+        ],
+        [
+          -6400,
+          6160
+        ],
+        [
+          -4360,
+          6880
+        ],
+        [
+          -3440,
+          7120
+        ],
+        [
+          -2400,
+          6600
+        ],
+        [
+          -720,
+          5760
+        ],
+        [
+          461.2001953125,
+          5340
+        ],
+        [
+          1080,
+          5120
+        ]
+      ]
+    },
+    {
+      "id": "R28",
+      "name": "Eastern farmstead",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          0,
+          10120
+        ],
+        [
+          1640,
+          11160
+        ],
+        [
+          4000,
+          12160
+        ],
+        [
+          5720,
+          12520
+        ],
+        [
+          8400,
+          12920
+        ],
+        [
+          9640,
+          13520
+        ],
+        [
+          10173,
+          13860
+        ],
+        [
+          11803.24609375,
+          14900
+        ]
+      ]
+    },
+    {
+      "id": "R29",
+      "name": "North estate approach",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          2400,
+          3560
+        ],
+        [
+          3160,
+          5280
+        ],
+        [
+          3190,
+          5340
+        ],
+        [
+          4120,
+          7200
+        ],
+        [
+          6000,
+          8760
+        ],
+        [
+          7280,
+          9320
+        ],
+        [
+          8960,
+          9840
+        ],
+        [
+          11240,
+          9160
+        ],
+        [
+          13640,
+          8226.6669921875
+        ]
+      ]
+    },
+    {
+      "id": "R30",
+      "name": "West ride",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -9760,
+          -6120
+        ],
+        [
+          -7840,
+          -5520
+        ],
+        [
+          -5920,
+          -4680
+        ],
+        [
+          -4920,
+          -3800
+        ],
+        [
+          -3520,
+          -1640
+        ],
+        [
+          -2440,
+          360
+        ],
+        [
+          -1360,
+          2560
+        ],
+        [
+          167.5,
+          5340
+        ],
+        [
+          640,
+          6200
+        ]
+      ]
+    },
+    {
+      "id": "R31",
+      "name": "Le Housset avenue",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -4200,
+          320
+        ],
+        [
+          -2440,
+          360
+        ],
+        [
+          -400,
+          480
+        ],
+        [
+          2000,
+          840
+        ],
+        [
+          3600,
+          960
+        ],
+        [
+          5280,
+          280
+        ],
+        [
+          6800,
+          -1160
+        ],
+        [
+          7582,
+          -3478
+        ],
+        [
+          9400,
+          -5280
+        ],
+        [
+          11080,
+          -5760
+        ]
+      ]
+    },
+    {
+      "id": "R32",
+      "name": "Long estate ride",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -4200,
+          320
+        ],
+        [
+          -4560,
+          -1560
+        ],
+        [
+          -4960,
+          -3680
+        ],
+        [
+          -5440,
+          -5640
+        ],
+        [
+          -5800,
+          -7360
+        ],
+        [
+          -6280,
+          -9160
+        ],
+        [
+          -6320,
+          -9880
+        ],
+        [
+          -5280,
+          -11480
+        ],
+        [
+          -3640,
+          -13520
+        ],
+        [
+          -2536,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R33",
+      "name": "The château road",
+      "width_u": 310,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -7896,
+          -14900
+        ],
+        [
+          -6160,
+          -13920
+        ],
+        [
+          -4800,
+          -12880
+        ],
+        [
+          -2240,
+          -11480
+        ],
+        [
+          -80,
+          -10240
+        ],
+        [
+          2440,
+          -8840
+        ],
+        [
+          5080,
+          -7120
+        ],
+        [
+          6680,
+          -5760
+        ],
+        [
+          7582,
+          -3478
+        ]
+      ]
+    },
+    {
+      "id": "R34",
+      "name": "Central avenue",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -4560,
+          -1560
+        ],
+        [
+          -3200,
+          -2880
+        ],
+        [
+          -1520,
+          -4600
+        ],
+        [
+          80,
+          -6320
+        ],
+        [
+          1560,
+          -7560
+        ],
+        [
+          2440,
+          -8840
+        ]
+      ]
+    },
+    {
+      "id": "R35",
+      "name": "Avenue from the north",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          3600,
+          960
+        ],
+        [
+          3000,
+          -800
+        ],
+        [
+          2600,
+          -3680
+        ],
+        [
+          2400,
+          -6640
+        ],
+        [
+          2440,
+          -8840
+        ],
+        [
+          3800,
+          -10000
+        ],
+        [
+          4880,
+          -11960
+        ],
+        [
+          5400,
+          -14040
+        ],
+        [
+          5722.5,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R36",
+      "name": "Lower diagonal ride",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -6280,
+          -9160
+        ],
+        [
+          -4040,
+          -7320
+        ],
+        [
+          -2040,
+          -5640
+        ],
+        [
+          -400,
+          -4520
+        ],
+        [
+          760,
+          -3640
+        ],
+        [
+          2600,
+          -2520
+        ],
+        [
+          4440,
+          -1120
+        ],
+        [
+          5280,
+          280
+        ]
+      ]
+    },
+    {
+      "id": "R37",
+      "name": "Wood edge lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -5280,
+          -11480
+        ],
+        [
+          -2360,
+          -9560
+        ],
+        [
+          400,
+          -7840
+        ],
+        [
+          3000,
+          -6240
+        ],
+        [
+          5480,
+          -4560
+        ],
+        [
+          7582,
+          -3478
+        ]
+      ]
+    },
+    {
+      "id": "R38",
+      "name": "Le Housset drive",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          2440,
+          -8840
+        ],
+        [
+          4800,
+          -8840
+        ],
+        [
+          6520,
+          -8880
+        ],
+        [
+          8400,
+          -9040
+        ],
+        [
+          10920,
+          -8720
+        ],
+        [
+          13640,
+          -9366
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Ru des Grillons",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          5560,
+          -4760
+        ],
+        [
+          6440,
+          -4160
+        ],
+        [
+          7582,
+          -3478
+        ],
+        [
+          8240,
+          -2840
+        ],
+        [
+          9280,
+          -1920
+        ],
+        [
+          10000,
+          -1480
+        ],
+        [
+          10576,
+          -994
+        ],
+        [
+          11720,
+          -240
+        ],
+        [
+          12400,
+          120
+        ],
+        [
+          13640,
+          898.6044921875
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        5560,
+        -4760
+      ],
+      "kind": "marsh",
+      "evidence": "Head of the wooded estate ditch south of the diagonal ride at Le Housset."
+    }
+  ],
+  "attack_direction": "south",
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 19.308,
+    "kept_blocking_wood_pct": 5.108,
+    "open_trees_pct": 3.074
+  },
+  "places": [
+    {
+      "name": "Boôlot",
+      "xy": [
+        115,
+        7887
+      ],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Le Housset",
+      "xy": [
+        2440,
+        -8840
+      ],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -9580,
+      -3580
+    ],
+    "B": [
+      20,
+      -3580
+    ],
+    "X": [
+      -8140,
+      3620
+    ],
+    "Y": [
+      4340,
+      3620
+    ]
+  },
+  "yard_fringe": true
+}
