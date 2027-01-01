@@ -328,6 +328,9 @@ def terminate_proc(proc: subprocess.Popen) -> None:
         proc.wait(timeout=5)
 
 
+SILENT = {name: subprocess.DEVNULL for name in ("stdin", "stdout", "stderr")}
+
+
 def run_launch(host_dir: Path) -> int:
     require_guarded_session(host_dir)
     # Put game-isolate and its children in a dedicated process group inside game-session's SID.
@@ -340,7 +343,7 @@ def run_launch(host_dir: Path) -> int:
     self_path = str(Path(__file__).resolve())
     link_proc = subprocess.Popen(
         [*SETPRIV_PDEATH, sys.executable, "-I", self_path, "link-host", str(host_dir)],
-        stdin=subprocess.DEVNULL,
+        **SILENT,
     )
     gs_proc = None
     stop_event = threading.Event()
@@ -357,11 +360,11 @@ def run_launch(host_dir: Path) -> int:
             return 0
         env = proton_env(host_dir, install_dir, steam_dir, compat_dir)
         gs_cmd = [*SETPRIV_PDEATH, *GAMESCOPE_ARGS, sys.executable, "-I", self_path, "screen-exec", str(host_dir)]
-        gs_proc = subprocess.Popen(gs_cmd, stdin=subprocess.DEVNULL, env=env)
+        gs_proc = subprocess.Popen(gs_cmd, env=env, **SILENT)
         while gs_proc.poll() is None and not stop_event.is_set():
             time.sleep(0.2)
         if gs_proc.poll() not in (None, 0) and not stop_event.is_set():
-            print("isolate launch: child failed", file=sys.stderr)
+            diagnostic("launch", None)
         return gs_proc.returncode if gs_proc.poll() is not None else 0
     finally:
         if gs_proc is not None:
@@ -388,18 +391,17 @@ def main(argv: list[str]) -> int:
 
 
 def diagnostic(action, error):
-    if action not in ("launch", "screen-exec", "link-host", "link-inner"):
+    if action != "launch":
         return
-    if isinstance(error, FRONT["Blocked"]):
-        labels = {
-            "copy 2 screen transition timed out": "peer timeout",
-            "copy 2 active without screen": "peer missing",
-            "screen overlaps copy 2": "peer overlap",
-        }
-        reason = labels.get(str(error), "screen refused")
+    if error is None:
+        reason = b"child failed"
+    elif isinstance(error, FRONT["Blocked"]):
+        reason = b"screen refused"
     else:
-        reason = "guard refused" if isinstance(error, ValueError) else "system error"
-    print(f"isolate {action}: {reason}", file=sys.stderr, flush=True)
+        reason = b"guard refused" if isinstance(error, ValueError) else b"system error"
+    # The session supplies fd 3. A missing log sink must not skip cleanup.
+    with contextlib.suppress(OSError):
+        os.write(3, b"isolate launch: " + reason + b"\n")
 
 
 if __name__ == "__main__":

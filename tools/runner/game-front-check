@@ -63,7 +63,8 @@ def copy2_active() -> bool:
     """Return True unless Copy 2 is positively verified stopped (fail closed on errors)."""
     try:
         rc, state = unit_state()
-        if rc not in (3, 4) or state not in ("inactive", "dead"):
+        # Desktop admission needs positive absence, not a failed or unknown service.
+        if state != "inactive" or FILES["service_state"](rc, state) != "closed":
             return True
         proc = subprocess.run(
             ["pgrep", "-u", str(os.getuid()), "-f", r"gw-secon[d]|steam-link\.p[y]"],
@@ -104,8 +105,8 @@ def launch_peer(home):
         except Blocked as error:
             if str(error) != "copy 2 active without screen":
                 raise
-            state = unit_state()
-            if state not in ((3, "deactivating"), (3, "activating"), (0, "active")):
+            state = FILES["service_state"](*unit_state())
+            if state not in ("draining", "starting", "open"):
                 # It may already have closed between probes. Require the full check again.
                 return copy2_screen(home)
             if time.monotonic() >= until:

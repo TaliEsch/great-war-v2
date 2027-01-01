@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from tools.runner.bridge_guard import splice
-from tools.runner.guard_files import digest, require
+from tools.runner.guard_files import IDLE_SECONDS, PROBE_SECONDS, digest, require
 
 CONTROL = "e1c19e90c947305e6ec7c01bdb088e1b62d43c8775ad252dd0116e0a08509916"
 SERVICE = "e1c5925fa44c186a771604239fdf5cb6d42e164afd68eac2b95d144e41e5132b"
@@ -34,7 +34,7 @@ permit(){
   current && up || reject
   pid=$(systemctl --user show -p MainPID --value copy2-watch.service) || reject
   [[ $pid =~ ^[1-9][0-9]*$ ]] || reject
-  target=$(timeout -k 1 65 python3 -IB "$W" screen "$job" "$pid") || {
+  target=$(timeout -k 1 @PROBE@ python3 -IB "$W" screen "$job" "$pid") || {
     [[ $? = 76 ]] && exit 76
     reject
   }
@@ -51,15 +51,15 @@ current(){
   local description
   description=$(systemctl --user show -p Description --value "$U") && [[ $description = "Copy2-$job" ]]
 }
-"""
+""".replace("@PROBE@", str(PROBE_SECONDS))
 
 ARM = r"""[[ $# = 3 && $2 =~ ^(0|[1-9][0-9]?|1[01][0-9]|120)$ ]] || reject
   [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
-  [[ $(state) = CLOSED ]] && timeout -k 1 72 python3 -IB "$W" idle "$job" || reject
+  [[ $(state) = CLOSED ]] && timeout -k 1 @IDLE@ python3 -IB "$W" idle "$job" || reject
   serial
   [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
-  [[ $(state) = CLOSED ]] && timeout -k 1 72 python3 -IB "$W" idle "$job" locked || reject
-  M=$2"""
+  [[ $(state) = CLOSED ]] && timeout -k 1 @IDLE@ python3 -IB "$W" idle "$job" locked || reject
+  M=$2""".replace("@IDLE@", str(IDLE_SECONDS))
 
 LAUNCH = r"""[[ ! -e $D/tester2/.operator.sock && ! -L $D/tester2/.operator.sock ]] || reject
   watch_limit=(); play_limit=(); notice='no play limit'
@@ -91,13 +91,13 @@ STATUS = r"""[[ $# = 1 ]] || reject
   state_now=$(state) || exit 75
   echo "$state_now"
   if [[ $state_now = CLOSED ]]; then
-    timeout -k 1 66 python3 -IB "$W" inventory || reject
+    timeout -k 1 @PROBE@ python3 -IB "$W" inventory || reject
     [[ $(state) = CLOSED ]] || reject
   else
     rc=0; n=$(pgrep -u "$UID" -fc 'gw-secon[d]|gamescop[e] |steam-link\.p[y]') || rc=$?
     [[ ( $rc = 0 && $n =~ ^[1-9][0-9]*$ ) || ( $rc = 1 && $n = 0 ) ]] || reject
     echo "programs left: $n"
-  fi"""
+  fi""".replace("@PROBE@", str(PROBE_SECONDS))
 
 ACTIONS = r"""case $1 in
 shot)

@@ -16,6 +16,18 @@ from tools.twwf.tests import registered
 
 
 class SecondWatch(unittest.TestCase):
+    def test_peer_budgets_nest_with_room_for_io(self):
+        limits = w.FILES
+        probe = limits["PROBE_SECONDS"]
+        self.assertGreater(probe, w.PEER_SECONDS + 2 * limits["LOCK_SECONDS"])
+        self.assertLess(limits["LOCK_SECONDS"], 5)
+        self.assertIn(f'timeout -k 1 {probe} python3 -IB "$W" inventory', guard.STATUS)
+        self.assertIn(f'timeout -k 1 {probe} python3 -IB "$W" screen', guard.SETUP)
+        self.assertGreater(limits["STATUS_SECONDS"], probe + 1)
+        self.assertGreater(limits["IDLE_SECONDS"], limits["STATUS_SECONDS"] + 1)
+        self.assertEqual(guard.ARM.count(f"timeout -k 1 {limits['IDLE_SECONDS']} "), 2)
+        self.assertGreater(limits["REPLAY_SECONDS"], probe + 15 + 6 * 0.7)
+
     def test_control_and_service_predecessors_are_pinned(self):
         with self.assertRaises(ValueError):
             guard.controls(b"wrong")
@@ -207,23 +219,28 @@ class Attribution(unittest.TestCase):
         self.use_test_processes()
         members = self.enterContext(patch.object(w, "members"))
 
-        first_scope, next_scope, boot_seconds = 2, 4, 11
+        ready_after = 11
+        elapsed = 0
+        active = self.root / ".game-run-active"
 
-        def results(_pattern):
-            if members.call_count == first_scope:
-                self.private(".game-run-active", "")
+        def results(pattern):
+            if "gamescop" not in pattern:
+                return ()
+            if not active.exists():
+                self.private(active.name, "")
                 return (109,) if fault == "residual" else ()
-            if members.call_count == next_scope:
-                if fault == "identity":
-                    self.process(51, 50, 4, "python3")
-                elif fault == "disappeared":
-                    (self.root / ".game-session-net").unlink()
-                elif fault == "pid":
-                    self.process(100, 50, 4, "gamescope")
-            return (100,) if members.call_count in (4, 6) else ()
+            if fault == "identity":
+                self.process(51, 50, 4, "python3")
+            elif fault == "disappeared":
+                (self.root / ".game-session-net").unlink(missing_ok=True)
+            elif fault == "pid":
+                self.process(100, 50, 4, "gamescope")
+            return (100,)
 
         def publish(seconds):
-            if seconds * delay.call_count == boot_seconds:
+            nonlocal elapsed
+            elapsed += seconds
+            if elapsed >= ready_after:
                 self.private(".game-session-screen", ":67 gamescope-2 100\n")
                 self.network()
 
@@ -232,8 +249,7 @@ class Attribution(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as report:
             w.main(self.root, ["inventory"])
         self.assertEqual(report.getvalue(), "programs left: 0\nraw: 1 Copy 1 PID: 100\n")
-        self.assertEqual(members.call_count, 6)
-        self.assertEqual(delay.call_count, 44)
+        self.assertGreaterEqual(elapsed, ready_after)
 
     def test_first_idle_empty_then_authenticated_peer(self):
         self.split_inventory()
@@ -269,12 +285,15 @@ class Attribution(unittest.TestCase):
         self.addCleanup(os.close, stop)
         w.fcntl.flock(fd, w.fcntl.LOCK_EX)
 
-        boot_seconds = 6
+        ready_after = 6
+        elapsed = 0
 
         def publish(seconds):
+            nonlocal elapsed
+            elapsed += seconds
             w.fcntl.flock(stop, w.fcntl.LOCK_EX | w.fcntl.LOCK_NB)
             w.fcntl.flock(stop, w.fcntl.LOCK_UN)
-            if seconds * delay.call_count < boot_seconds:
+            if elapsed < ready_after:
                 return
             self.private(".game-session-screen", ":67 gamescope-2 100\n")
             self.network()
@@ -287,7 +306,7 @@ class Attribution(unittest.TestCase):
 
         delay.side_effect = publish
         w.locked_idle(self.root, "P281e", fd)
-        self.assertEqual(delay.call_count, 24)
+        self.assertGreaterEqual(elapsed, ready_after)
         with self.assertRaises(BlockingIOError):
             w.fcntl.flock(stop, w.fcntl.LOCK_EX | w.fcntl.LOCK_NB)
 
@@ -478,17 +497,20 @@ class Screen(unittest.TestCase):
     def test_successful_wait_withholds_action_even_during_second_point_gate(self):
         pair = (b":69", b"gamescope-4", b"77")
         for initial in (True, False):
+            deadlines = []
 
-            def transitioning(_root, *, waited, first=initial):
-                if first or probe.call_count > 1:
+            def transitioning(_root, *, probe, first=initial, observed=deadlines):
+                until, waited = probe
+                observed.append(until)
+                if first or len(observed) > 1:
                     if not waited:
                         waited.append(pair)
                     return pair
                 return None
 
-            with patch.object(w, "other", side_effect=transitioning) as probe:
+            with patch.object(w, "other", side_effect=transitioning):
                 self.assertRaises(w.PeerSettledError, self.screen)
-                self.assertEqual(probe.call_count, 2)
+                self.assertEqual(deadlines, [deadlines[0]] * 2)
             self.assertEqual(self.phase.read_text(), "initial")
 
     def test_display_changed_during_permit(self):
@@ -547,6 +569,10 @@ done
         self.assertNotIn("flush", guard.STOP)
         self.assertIn('watching "$@"; read', files["copy2-run.sh"].decode())
         self.assertIn(b"def watch(", files["second_watch.py"])
+        self.assertIn(b"(( LIM && ", files["copy2-run.sh"])
+        self.exercise_control(body)
+
+    def exercise_control(self, body):
         with tempfile.TemporaryDirectory() as directory:
             # No bus or display: only shell functions are visible to the rendered commands.
             (Path(directory) / "Tali/AI/GreatWar/tester2").mkdir(parents=True)
@@ -586,7 +612,6 @@ sleep(){ :; }
             self.assertIn("copy2-run.sh 0 P255a", unlimited.stdout)
             self.assertIn("no play limit", unlimited.stdout)
             self.assertNotIn("RuntimeMaxSec", unlimited.stdout)
-            self.assertIn(b"(( LIM && ", files["copy2-run.sh"])
             self.assertEqual(invoke("start", "121").returncode, 75)
             stop = invoke("stop")
             self.assertEqual(stop.returncode, 0, stop.stderr)

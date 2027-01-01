@@ -683,7 +683,7 @@ def matches(step, reference, current):
 
 def call(tool, *args):
     # Allow one slow screenshot without tying up the rest of the run on a hung helper.
-    timeout = 95 if tool == Path.home() / "setup/copy2.sh" else 35
+    timeout = files["REPLAY_SECONDS"] if tool == Path.home() / "setup/copy2.sh" else 35
     subprocess.run([HOST / tool, *args], check=True, timeout=timeout, stdin=subprocess.DEVNULL)
 
 

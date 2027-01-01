@@ -6,7 +6,7 @@ from tools.engine.speccheck import CLIENT_HELD_GROUND_PIN_ORDER, STEP4_PIN_ORDER
 from tools.runner.bridge_guard import splice
 from tools.runner.guard_files import digest, require
 
-SESSION = "1cb251d51a43e6056391b766918ab272a0702526b05f1d1dff5a86a481e8c349"
+SESSION = "15702de38796c8b13c2109826d6bc53928b0bb1cde72ade7b835b6edfd0f6763"
 EXTENSION = "f0945a003ea47e48a75fdf1f479add8cabace91bd3391605bb43f743b2a21de6"
 FIXTURE = "a3de7ade3277a06d381d187b56579e721d7a350f3ef357b70d9b451a82f57852"
 ORDER = CLIENT_HELD_GROUND_PIN_ORDER

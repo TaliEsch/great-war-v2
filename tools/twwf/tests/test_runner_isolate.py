@@ -401,6 +401,17 @@ class IsolateTest(unittest.TestCase):
                         proc.terminate()
                         proc.wait(timeout=4)
 
+    def test_only_parent_diagnostic_uses_the_session_sink(self):
+        with patch.object(os, "write") as write:
+            MOD["diagnostic"]("screen-exec", ValueError("private-child"))
+            write.assert_not_called()
+            MOD["diagnostic"]("launch", ValueError("private-parent"))
+            write.assert_called_once_with(3, b"isolate launch: guard refused\n")
+            write.side_effect = BrokenPipeError
+            MOD["diagnostic"]("launch", None)
+        session = SCRIPT.with_name("game-session").read_text()
+        self.assertIn('"$D/game-isolate" launch "$D" 3>&1 >/dev/null 2>&1 &', session)
+
     def test_wait_socket_and_run_launch_stop_before_spawning_gamescope(self):
         sock_path = self.host / ".game-session-steam.sock"
         stop = threading.Event()
@@ -413,7 +424,7 @@ class IsolateTest(unittest.TestCase):
 
         class FakeProc:
             def __init__(self, cmd, **_kwargs):
-                spawned.append(cmd)
+                spawned.append((cmd, _kwargs))
                 self.terminated = False
 
             def poll(self):
@@ -450,7 +461,8 @@ class IsolateTest(unittest.TestCase):
             rc = MOD["run_launch"](self.host)
         self.assertEqual(rc, 0)
         self.assertEqual(len(spawned), 1)
-        self.assertIn("link-host", spawned[0])
+        self.assertIn("link-host", spawned[0][0])
+        self.assertEqual(spawned[0][1], dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL))
 
 
 load_tests = registered(IsolateTest)

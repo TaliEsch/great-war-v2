@@ -16,7 +16,8 @@ ROOT = Path(__file__).parent.resolve(strict=True)
 P = runpy.run_path(str(ROOT / "progress.py"))
 require = P["require"]
 CONTROL = Path.home() / "setup" / "copy2.sh"
-PEER_SECONDS = 60
+FILES = P["FILES"]
+PEER_SECONDS = FILES["PEER_SECONDS"]
 START_SECONDS = 15
 DRAIN_SECONDS = 180
 PAIRED_HOT = 88_000
@@ -107,11 +108,11 @@ class PeerPendingError(ValueError):
     """Drop the start lock before waiting for this authenticated owner."""
 
 
-def other(root, proc=Path("/proc"), *, waited=None, locked=False, expected=(None, None)):
+def other(root, proc=Path("/proc"), *, locked=False, expected=(None, None), probe=None):
     screen_path = root / ".game-session-screen"
     active = root / ".game-run-active"
     net = root / ".game-session-net"
-    until = time.monotonic() + PEER_SECONDS
+    until, waited = probe if probe is not None else (time.monotonic() + PEER_SECONDS, None)
     first, owner = expected
     while True:
         pair = None
@@ -147,8 +148,9 @@ def screen(root, name, pid):
     path = Path.home() / "setup/gw-second.env"
     (x, wayland), info = private_screen(path, SCREEN + rb"\n")
     require(since <= info.st_mtime_ns <= time.time_ns())
+    until = time.monotonic() + PEER_SECONDS
     waited = []
-    pair = other(root, waited=waited)
+    pair = other(root, probe=(until, waited))
     require(not pair or (x != pair[0] and wayland != pair[1]))
     key = record.folder / "operator.screen"
     version = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode() + x + b" " + wayland
@@ -158,11 +160,13 @@ def screen(root, name, pid):
         P["private"](key)
         require(P["regular"](key, 256) == version)
     P["permit"](root, "2", name, pid)
-    current = other(root, waited=waited)
+    current = other(root, probe=(until, waited))
     require(path.lstat().st_ctime_ns == info.st_ctime_ns)
     require(not current or (x != current[0] and wayland != current[1]))
     if waited:
         require(current == waited[0] and (not pair or current == pair))
+        # The peer may have arrived during the second probe. A STOP during
+        # that wait is a real refusal, not an invitation to inspect and retry.
         P["permit"](root, "2", name, pid)
         raise PeerSettledError
     require(current == pair)
@@ -253,7 +257,7 @@ def inventory(root, *, locked=False, expected=None):
             raise
         # No lock held. Only this same, authenticated boot can replace empty.
         expected = pending.args
-        other(root, expected=expected)
+        other(root, expected=expected, probe=(until, None))
         pair, launchers, scopes = stable_inventory(root)
         other(root, locked=True, expected=expected)
         require(time.monotonic() < until)
@@ -279,20 +283,13 @@ def game_state():
         text=True,
         timeout=1,
     )
-    return {
-        (0, "active"): "open",
-        (0, "reloading"): "open",
-        (3, "activating"): "starting",
-        (3, "deactivating"): "draining",
-        (3, "inactive"): "closed",
-        (3, "failed"): "closed",
-        (4, "unknown"): "closed",
-        (4, "inactive"): "closed",
-    }.get((result.returncode, result.stdout.strip()))
+    return FILES["service_state"](result.returncode, result.stdout.strip())
 
 
 def status():
-    result = subprocess.run([CONTROL, "status"], check=True, capture_output=True, text=True, timeout=69)
+    result = subprocess.run(
+        [CONTROL, "status"], check=True, capture_output=True, text=True, timeout=FILES["STATUS_SECONDS"]
+    )
     state, count, *_ = result.stdout.splitlines()
     require(state in ("OPEN", "STARTING", "DRAINING", "CLOSED") and re.fullmatch(r"programs left: [0-9]+", count))
     return state == "OPEN", state == "CLOSED" and count == "programs left: 0"
@@ -397,7 +394,7 @@ def watch(root, name):
 def locked_idle(root, name, fd=9):
     # The parent shell retains this same open file description through submission.
     require(os.path.samestat(os.fstat(fd), (root / "tester2").lstat()))
-    signal.alarm(4)
+    signal.alarm(FILES["LOCK_SECONDS"])
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     record = P["Record"](root, "2", name)
     expected = None
@@ -414,7 +411,7 @@ def locked_idle(root, name, fd=9):
             fcntl.flock(fd, fcntl.LOCK_UN)
             signal.alarm(0)
             other(root, expected=expected)
-            signal.alarm(4)
+            signal.alarm(FILES["LOCK_SECONDS"])
             fcntl.flock(fd, fcntl.LOCK_EX)
         else:
             require(game_state() == "closed")
