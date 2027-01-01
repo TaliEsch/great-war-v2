@@ -97,7 +97,9 @@ class ExamHooksTest(unittest.TestCase):
         breach = exam_hooks.BattleMarker("known_breach", "breach", x=0.0, y=0.0, radius=300.0)
         wires = [(-600.0, 0.0), (600.0, 0.0)]
         self.assertEqual(exam_hooks.segment_crosses_breach((0.0, -500.0), (0.0, 500.0), wires, breach), (True, False))
-        self.assertEqual(exam_hooks.segment_crosses_breach((-600.0, -500.0), (-600.0, 500.0), wires, breach), (False, True))
+        self.assertEqual(
+            exam_hooks.segment_crosses_breach((-600.0, -500.0), (-600.0, 500.0), wires, breach), (False, True)
+        )
 
         smoke = [{"x": 0.0, "y": 500.0, "radius": 350.0, "start_t": 10.0, "expires_t": 40.0}]
         self.assertTrue(exam_hooks.smoke_blocks_ray(smoke, 20.0, (0.0, 0.0), (0.0, 1200.0)))
@@ -107,9 +109,7 @@ class ExamHooksTest(unittest.TestCase):
     def test_apply_fixture_constraints_and_scheduled_events(self):
         p0 = SimpleNamespace(id=10, currency=900.0, states=set())
         p1 = SimpleNamespace(id=11, currency=800.0, states=set())
-        objects = {
-            i: _make_obj(i, owner_id=11, x=float(i * 100)) for i in range(1, 9)
-        }
+        objects = {i: _make_obj(i, owner_id=11, x=float(i * 100)) for i in range(1, 9)}
         objects[20] = _make_obj(20, owner_id=10, obj_type="TRENCH_ARTILLERY_COMPANY_BRITISH_00", is_artillery=True)
         killed = []
 
@@ -177,7 +177,9 @@ class ExamHooksTest(unittest.TestCase):
             can_see_position=can_see,
             _smoke_zones=[{"x": 0.0, "y": 0.0, "radius": 250.0, "expires_at": 25.0}],
         )
-        bypass = exam_hooks.BattleMarker("covered_bypass", "corridor", points=((0.0, 500.0), (500.0, 0.0)), radius=200.0)
+        bypass = exam_hooks.BattleMarker(
+            "covered_bypass", "corridor", points=((0.0, 500.0), (500.0, 0.0)), radius=200.0
+        )
         obs = exam_hooks.BattleObserver([p0, p1], markers=(bypass,))
 
         before_ids = {1, 2}

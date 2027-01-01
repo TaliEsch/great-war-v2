@@ -120,7 +120,11 @@ def firing_sector(obj: Any) -> dict[str, Any] | None:
     if weapons.is_turret_object(obj):
         is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in kind)
         is_fort = "TURRET_FORT_" in kind
-        rng = weapons.FORT_CANNON_RANGE if (is_at and is_fort) else (weapons.FIELD_CANNON_RANGE if is_at else weapons.SPUR_MG_RANGE)
+        rng = (
+            weapons.FORT_CANNON_RANGE
+            if (is_at and is_fort)
+            else (weapons.FIELD_CANNON_RANGE if is_at else weapons.SPUR_MG_RANGE)
+        )
         return {
             "id": obj.id,
             "owner_id": obj.owner_id,
@@ -213,8 +217,7 @@ def segment_crosses_breach(
     """Return `(crosses_breach, hits_intact_wire)` for a movement segment `p0 -> p1`."""
     crosses_breach = _segment_hits_circle(p0, p1, (breach.x, breach.y), breach.radius)
     hits_wire = any(
-        _segment_hits_circle(p0, p1, (wx, wy), WIRE_COLLISION_RADIUS_U)
-        and not breach.contains(wx, wy)
+        _segment_hits_circle(p0, p1, (wx, wy), WIRE_COLLISION_RADIUS_U) and not breach.contains(wx, wy)
         for wx, wy in wire_positions
     )
     return crosses_breach, hits_wire
@@ -255,7 +258,10 @@ def apply_fixture_constraints(
             comps = [
                 o
                 for o in sorted(world.objects.values(), key=lambda x: x.id)
-                if o.valid and o.owner_id == pid and o.classification == "Company" and not (o.is_artillery or o.is_aircraft)
+                if o.valid
+                and o.owner_id == pid
+                and o.classification == "Company"
+                and not (o.is_artillery or o.is_aircraft)
             ]
             for extra in comps[max(0, int(cap)) :]:
                 world.kill_object(extra.id, count_as_loss=False)
@@ -322,9 +328,7 @@ class BattleObserver:
         self._last_sample_t: float | None = None
         self._seen_smoke: set[tuple[int, int, int, int]] = set()
 
-    def record_prebattle_purchase(
-        self, world: Any, side_idx: int, before_ids: set[int], before_supply: float
-    ) -> None:
+    def record_prebattle_purchase(self, world: Any, side_idx: int, before_ids: set[int], before_supply: float) -> None:
         """Record newly created prebattle works and Supply spend for `side_idx`."""
         player = self.players[side_idx]
         after_supply = float(player.currency)
@@ -352,9 +356,7 @@ class BattleObserver:
         self._known_ids = set(world.objects.keys())
         self._last_supply = {idx: float(p.currency) for idx, p in enumerate(self.players)}
         self.firing_arcs = [
-            sec
-            for obj in sorted(world.objects.values(), key=lambda o: o.id)
-            if (sec := firing_sector(obj)) is not None
+            sec for obj in sorted(world.objects.values(), key=lambda o: o.id) if (sec := firing_sector(obj)) is not None
         ]
 
     def sample(self, world: Any, hosts: list[Any], elapsed_s: float) -> None:
@@ -532,9 +534,7 @@ class BattleObserver:
                 entry["marker_entries"][marker.name] = t
         entry["samples"].append([t, x, y, cur_tid, 1 if exposed else 0])
 
-    def _sample_sight(
-        self, world: Any, obj: Any, side: int, t: float, trench_counts: dict[int, int]
-    ) -> None:
+    def _sample_sight(self, world: Any, obj: Any, side: int, t: float, trench_counts: dict[int, int]) -> None:
         kind = earthworks.classify_object(obj)
         if kind not in SIGHT_TARGET_KINDS or len(self.players) < 2:
             return
