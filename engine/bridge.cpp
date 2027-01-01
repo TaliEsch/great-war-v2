@@ -4,6 +4,7 @@
 
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -66,6 +67,11 @@ enum class PrimId : std::uint8_t {
     kGraphicsGetCapabilities = 32,
     kGraphicsGetColourLook = 33,
     kGraphicsSetColourLook = 34,
+    kRemainsGetCapabilities = 35,
+    kRemainsGetKeepBodiesAndShellHoles = 36,
+    kRemainsSetKeepBodiesAndShellHoles = 37,
+    kRemainsGetLifetime = 38,
+    kRemainsSetLifetime = 39,
 };
 
 struct PrimEntry {
@@ -124,6 +130,16 @@ constexpr std::array<PrimEntry, 3> kGraphicsPrimitives = {
         {.name = "Get_Capabilities", .id = PrimId::kGraphicsGetCapabilities},
         {.name = "Get_Colour_Look", .id = PrimId::kGraphicsGetColourLook},
         {.name = "Set_Colour_Look", .id = PrimId::kGraphicsSetColourLook},
+    },
+};
+
+constexpr std::array<PrimEntry, 5> kRemainsPrimitives = {
+    {
+        {.name = "Get_Capabilities", .id = PrimId::kRemainsGetCapabilities},
+        {.name = "Get_Keep_Bodies_And_Shell_Holes", .id = PrimId::kRemainsGetKeepBodiesAndShellHoles},
+        {.name = "Set_Keep_Bodies_And_Shell_Holes", .id = PrimId::kRemainsSetKeepBodiesAndShellHoles},
+        {.name = "Get_Lifetime", .id = PrimId::kRemainsGetLifetime},
+        {.name = "Set_Lifetime", .id = PrimId::kRemainsSetLifetime},
     },
 };
 
@@ -1412,6 +1428,112 @@ int handle_graphics_set_colour_look(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+struct RemainsCapsSnapshot {
+    bool armed = false;
+    bool live_switch = false;
+};
+
+RemainsCapsSnapshot read_remains_caps(const BridgeState& st) {
+    RemainsCapsSnapshot caps{};
+    if (!is_client_only(st) || !has_observe_scars_bridge(&st.host)) {
+        return caps;
+    }
+    caps.armed = st.host.scars_bridge->armed.load(std::memory_order_acquire) != 0U;
+    const bool host_allowed =
+        has_workshop_remains_ops(st.host.workshop_ext) && st.host.workshop_ext->remains_live_switch_allowed();
+    caps.live_switch = caps.armed && host_allowed;
+    return caps;
+}
+
+int handle_remains_get_capabilities(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (api.checkstack(state, 6) == 0) {
+        api.pushnil(state);
+        return 1;
+    }
+    const RemainsCapsSnapshot caps = read_remains_caps(st);
+    api.createtable(state, 0, 5);
+    api.pushboolean(state, caps.armed ? 1 : 0);
+    api.setfield(state, -2, "armed");
+    api.pushboolean(state, caps.live_switch ? 1 : 0);
+    api.setfield(state, -2, "live_switch");
+    api.pushboolean(state, caps.live_switch ? 1 : 0);
+    api.setfield(state, -2, "supported");
+    api.pushnumber(state, static_cast<LuaNumber>(kDefaultPersistShellFadeSec));
+    api.setfield(state, -2, "default_shell_fade");
+    api.pushnumber(state, static_cast<LuaNumber>(kDefaultPersistBodyLifetimeSec));
+    api.setfield(state, -2, "default_body_lifetime");
+    return 1;
+}
+
+int push_remains_state(const BridgeState& st, LuaState* state, bool include_lifetimes) {
+    const LuaApi& api = st.api;
+    const RemainsCapsSnapshot caps = read_remains_caps(st);
+    if (!caps.armed || !caps.live_switch) {
+        api.pushnil(state);
+        return 1;
+    }
+    const ScarsBridgeAtomicBlock& blk = *st.host.scars_bridge;
+    const bool active = blk.override_active.load(std::memory_order_acquire) != 0U;
+    api.pushboolean(state, active ? 1 : 0);
+    if (!include_lifetimes) {
+        return 1;
+    }
+    const auto shell_fade = std::bit_cast<float>(blk.shell_fade_bits.load(std::memory_order_acquire));
+    const auto body_life = std::bit_cast<float>(blk.body_life_bits.load(std::memory_order_acquire));
+    api.pushnumber(state, static_cast<LuaNumber>(shell_fade));
+    api.pushnumber(state, static_cast<LuaNumber>(body_life));
+    return 3;
+}
+
+int handle_remains_get_keep(const BridgeState& st, LuaState* state) {
+    return push_remains_state(st, state, false);
+}
+
+int handle_remains_set_keep(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    const RemainsCapsSnapshot caps = read_remains_caps(st);
+    if (!caps.live_switch || api.gettop(state) != 1 || api.type(state, 1) != kLuaTBoolean) {
+        api.pushboolean(state, 0);
+        return 1;
+    }
+    const bool keep = api.toboolean(state, 1) != 0;
+    const bool ok = st.host.workshop_ext->set_keep_bodies_and_shell_holes(keep);
+    api.pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
+int handle_remains_get_lifetime(const BridgeState& st, LuaState* state) {
+    return push_remains_state(st, state, true);
+}
+
+int handle_remains_set_lifetime(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    const RemainsCapsSnapshot caps = read_remains_caps(st);
+    const int top = api.gettop(state);
+    if (!caps.live_switch || (top != 1 && top != 2)) {
+        api.pushboolean(state, 0);
+        return 1;
+    }
+    const int t1 = api.type(state, 1);
+    bool ok = false;
+    if (top == 1 && t1 == kLuaTNil) {
+        ok = st.host.workshop_ext->set_remains_lifetime({.active = false});
+    } else if (top == 1 && t1 == kLuaTBoolean) {
+        const bool enable = api.toboolean(state, 1) != 0;
+        ok = st.host.workshop_ext->set_remains_lifetime({.active = enable});
+    } else if (top == 2) {
+        float shell_fade = 0.0F;
+        float body_life = 0.0F;
+        if (read_finite_float_arg(api, state, 1, shell_fade) && read_finite_float_arg(api, state, 2, body_life)) {
+            ok = st.host.workshop_ext->set_remains_lifetime(
+                {.active = true, .shell_fade_sec = shell_fade, .body_life_sec = body_life});
+        }
+    }
+    api.pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
 struct ModCallArgs {
     const char* mod_id = nullptr;
     std::size_t mod_len = 0;
@@ -1501,6 +1623,29 @@ BridgeState* active_bridge(const LuaState* state) noexcept {
     return (state != nullptr && st.armed.load(std::memory_order_acquire)) ? &st : nullptr;
 }
 
+int dispatch_client_sub_primitive(const BridgeState& st, LuaState* state, PrimId id) {
+    switch (id) {
+    case PrimId::kGraphicsGetCapabilities:
+        return handle_graphics_get_capabilities(st, state);
+    case PrimId::kGraphicsGetColourLook:
+        return handle_graphics_get_colour_look(st, state);
+    case PrimId::kGraphicsSetColourLook:
+        return handle_graphics_set_colour_look(st, state);
+    case PrimId::kRemainsGetCapabilities:
+        return handle_remains_get_capabilities(st, state);
+    case PrimId::kRemainsGetKeepBodiesAndShellHoles:
+        return handle_remains_get_keep(st, state);
+    case PrimId::kRemainsSetKeepBodiesAndShellHoles:
+        return handle_remains_set_keep(st, state);
+    case PrimId::kRemainsGetLifetime:
+        return handle_remains_get_lifetime(st, state);
+    case PrimId::kRemainsSetLifetime:
+        return handle_remains_set_lifetime(st, state);
+    default:
+        return push_err(st.api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
+    }
+}
+
 int v2_primitive_entry(LuaState* state) noexcept {
     BridgeState* st = active_bridge(state);
     if (st == nullptr) {
@@ -1509,6 +1654,9 @@ int v2_primitive_entry(LuaState* state) noexcept {
     const LuaApi& api = st->api;
     const auto id = static_cast<PrimId>(api.tointeger(state, lua_upvalue_index(1)));
     static_cast<void>(lookup_vm_id(state, true));
+    if (static_cast<std::uint8_t>(id) >= static_cast<std::uint8_t>(PrimId::kGraphicsGetCapabilities)) {
+        return dispatch_client_sub_primitive(*st, state, id);
+    }
     switch (id) {
     case PrimId::kGetInfo:
         return handle_get_info(*st, state);
@@ -1572,12 +1720,8 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_mod_call(*st, state);
     case PrimId::kCoreResetCrashStop:
         return handle_core_reset_crash_stop(*st, state);
-    case PrimId::kGraphicsGetCapabilities:
-        return handle_graphics_get_capabilities(*st, state);
-    case PrimId::kGraphicsGetColourLook:
-        return handle_graphics_get_colour_look(*st, state);
-    case PrimId::kGraphicsSetColourLook:
-        return handle_graphics_set_colour_look(*st, state);
+    default:
+        break;
     }
     return push_err(api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
 }
@@ -1740,8 +1884,17 @@ bool push_tgwv2_graphics_proxy(const BridgeState& st, LuaState* state, int black
     return wrap_readonly_proxy(st.api, state, slots, "TGWV2.Graphics");
 }
 
+bool push_tgwv2_remains_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
+    BindSlots slots{};
+    const ProxyBackingSpec cfg{.nrec = static_cast<int>(kRemainsPrimitives.size()), .blacklist_idx = blacklist_idx};
+    if (!init_proxy_backing(st.api, state, cfg, kRemainsPrimitives, slots)) {
+        return false;
+    }
+    return wrap_readonly_proxy(st.api, state, slots, "TGWV2.Remains");
+}
+
 bool push_tgwv2_store_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
-    const int nrec = static_cast<int>(kStorePrimitives.size()) + (is_client_only(st) ? 1 : 0);
+    const int nrec = static_cast<int>(kStorePrimitives.size()) + (is_client_only(st) ? 2 : 0);
     BindSlots slots{};
     if (!init_proxy_backing(st.api, state, {.nrec = nrec, .blacklist_idx = blacklist_idx}, kStorePrimitives, slots)) {
         return false;
@@ -1751,6 +1904,10 @@ bool push_tgwv2_store_proxy(const BridgeState& st, LuaState* state, int blacklis
             return false;
         }
         st.api.setfield(state, slots.backing, "Graphics");
+        if (!push_tgwv2_remains_proxy(st, state, blacklist_idx)) {
+            return false;
+        }
+        st.api.setfield(state, slots.backing, "Remains");
     }
     return wrap_readonly_proxy(st.api, state, slots, "TGWV2");
 }
