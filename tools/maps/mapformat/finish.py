@@ -141,6 +141,7 @@ def _stock_frame(parent, layout, prior, geometry, forward):
         require(
             (rows[rim : rim + trim + max(1, bank), :, cpd.RESERVE_LANE] == cpd.RESERVE).all(), "exposed stock frame"
         )
+    # Material microtag 10 holds three float32 colour components: 12 zero bytes mark the black frame.
     zero = [
         ted_content.fields(block).get(10) == bytes(12)
         for tags, _, block in ted_content.leaves(prior.groups)

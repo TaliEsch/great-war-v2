@@ -61,7 +61,14 @@ def _groups(heights=(1, -2, 3, 4, 5, 6), colour=COLOUR, material=bytes(6), unkno
             grids.append((824, bytes([overlay]) * size))
         blocks.append((plane, grids))
     textures = [
-        (3, _micro(12, name) + _micro(19, "b") + _micro(73, "s") + _micro(20, value))
+        (
+            3,
+            _micro(12, name)
+            + _micro(19, "b")
+            + _micro(73, "s")
+            + _micro(20, value)
+            + options.get("tints", {}).get(name, b""),
+        )
         for name, value in (("one", 2), ("two", surface))
     ]
     blocks.extend([(45, [(2, textures)]), (options.get("tag", 999), unknown)])
