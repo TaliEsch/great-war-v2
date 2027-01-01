@@ -1,0 +1,991 @@
+{
+  "schema_version": "1.1",
+  "map_id": "kreuznach-d3",
+  "leaf": "V2_KREUZNACH_D3_MUEHLGRUND_1916",
+  "region": {
+    "slug": "kreuznach",
+    "name": "Kreuznach",
+    "region_id": 31,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 55.594708,
+    "stock_map_family": "FAR_25X22_MAP_01"
+  },
+  "depth": 3,
+  "label": "The mill hollow",
+  "previous_map": "kreuznach-d2",
+  "battle_summary": "A narrow meadow divides two heights. The east road climbs in a long curve while sunken tracks descend the western shoulder to the brook.",
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 838,
+    "playable_rows": 693,
+    "playable_cols": 787,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -15740,
+        -13860
+      ],
+      [
+        15740,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -16760,
+        -14900
+      ],
+      [
+        16760,
+        14900
+      ]
+    ],
+    "corridor_y_center": 52720.0,
+    "origin_en_epsg2154": [
+      1034068.534,
+      6977054.54
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "rows": 480,
+    "units": 19200,
+    "captured_seam_y": -5340
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 33,
+    "side_edge_u": 1320,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        7220,
+        -9180
+      ],
+      "reason": "Captured command",
+      "elevation_m": 315.05
+    },
+    "N": {
+      "xy": [
+        -5260,
+        10020
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 285.75
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6260,
+          -4740
+        ],
+        "reason": "West spur above the sunken way",
+        "elevation_m": 227.67
+      },
+      "B": {
+        "xy": [
+          3780,
+          -4100
+        ],
+        "reason": "Near the meadow entrance",
+        "elevation_m": 244.21
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -8140,
+          5240
+        ],
+        "reason": "The western ridge track",
+        "elevation_m": 288.64
+      },
+      "Y": {
+        "xy": [
+          5120,
+          5600
+        ],
+        "reason": "The open saddle north of the high road",
+        "elevation_m": 273.65
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -15740,
+      -2720,
+      3040
+    ],
+    [
+      -12800,
+      -2960,
+      2800
+    ],
+    [
+      -9280,
+      -3080,
+      2680
+    ],
+    [
+      -6160,
+      -2840,
+      2920
+    ],
+    [
+      -3720,
+      -2480,
+      3280
+    ],
+    [
+      -1280,
+      -2640,
+      3120
+    ],
+    [
+      1920,
+      -3080,
+      2680
+    ],
+    [
+      4920,
+      -3240,
+      2520
+    ],
+    [
+      7880,
+      -2960,
+      2800
+    ],
+    [
+      11360,
+      -2640,
+      3120
+    ],
+    [
+      15740,
+      -3000,
+      2760
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -10300,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9140,
+          -13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -15080,
+          -4040
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          15060,
+          -4060
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8480,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          8350,
+          13340
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -15080,
+          4260
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          15060,
+          4180
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "High road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          6787.12,
+          -5340.0
+        ],
+        [
+          7100.0,
+          -4240.0
+        ],
+        [
+          7900.0,
+          -3200.0
+        ],
+        [
+          8380.0,
+          -1960.0
+        ],
+        [
+          9260.0,
+          -400.0
+        ],
+        [
+          10740.0,
+          120.0
+        ],
+        [
+          11380.0,
+          1080.0
+        ],
+        [
+          12860.0,
+          1520.0
+        ],
+        [
+          13940.0,
+          3000.0
+        ],
+        [
+          14740.0,
+          3520.0
+        ],
+        [
+          15980.0,
+          3960.0
+        ],
+        [
+          16780.0,
+          4040.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Mill hollow",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -1498.36,
+          -5340.0
+        ],
+        [
+          -1420.0,
+          -3920.0
+        ],
+        [
+          -620.0,
+          -2400.0
+        ],
+        [
+          340.0,
+          -760.0
+        ],
+        [
+          1460.0,
+          -1240.0
+        ],
+        [
+          2580.0,
+          -1920.0
+        ],
+        [
+          3220.0,
+          -1800.0
+        ],
+        [
+          4020.0,
+          -1640.0
+        ],
+        [
+          4980.0,
+          -1960.0
+        ],
+        [
+          6220.0,
+          -1280.0
+        ],
+        [
+          7460.0,
+          -600.0
+        ],
+        [
+          9260.0,
+          -400.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Eastern track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          13042.48,
+          -5340.0
+        ],
+        [
+          13460.0,
+          -4440.0
+        ],
+        [
+          14460.0,
+          -3480.0
+        ],
+        [
+          15100.0,
+          -2760.0
+        ],
+        [
+          16180.0,
+          -1560.0
+        ],
+        [
+          16780.0,
+          -680.0
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Meadow fork",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          793.32,
+          -5340.0
+        ],
+        [
+          1860.0,
+          -4480.0
+        ],
+        [
+          3260.0,
+          -3880.0
+        ],
+        [
+          4860.0,
+          -3360.0
+        ],
+        [
+          6220.0,
+          -1280.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Sunken way",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -10035.08,
+          -5340.0
+        ],
+        [
+          -9660.0,
+          -4160.0
+        ],
+        [
+          -8940.0,
+          -3160.0
+        ],
+        [
+          -8660.0,
+          -1400.0
+        ],
+        [
+          -8460.0,
+          -480.0
+        ],
+        [
+          -8060.0,
+          -1240.0
+        ],
+        [
+          -7300.0,
+          -3920.0
+        ],
+        [
+          -6180.0,
+          -5000.0
+        ],
+        [
+          -5460.0,
+          -5240.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Western shoulder",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -16740.0,
+          -3720.0
+        ],
+        [
+          -15740.0,
+          -3400.0
+        ],
+        [
+          -14500.0,
+          -3640.0
+        ],
+        [
+          -14180.0,
+          -2120.0
+        ],
+        [
+          -14420.0,
+          -1240.0
+        ],
+        [
+          -13660.0,
+          520.0
+        ],
+        [
+          -13420.0,
+          1760.0
+        ],
+        [
+          -12820.0,
+          2960.0
+        ],
+        [
+          -12420.0,
+          7280.0
+        ],
+        [
+          -11260.0,
+          8040.0
+        ],
+        [
+          -11180.0,
+          9440.0
+        ],
+        [
+          -10820.0,
+          11600.0
+        ],
+        [
+          -10540.0,
+          13440.0
+        ],
+        [
+          -9700.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Western ridge",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -12820.0,
+          2960.0
+        ],
+        [
+          -11900.0,
+          4240.0
+        ],
+        [
+          -11300.0,
+          5400.0
+        ],
+        [
+          -9340.0,
+          6600.0
+        ],
+        [
+          -7500.0,
+          7520.0
+        ],
+        [
+          -6540.0,
+          8640.0
+        ],
+        [
+          -4980.0,
+          9360.0
+        ],
+        [
+          -4140.0,
+          11240.0
+        ],
+        [
+          -3380.0,
+          12520.0
+        ],
+        [
+          -1660.0,
+          13640.0
+        ],
+        [
+          -1060.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Ridge farm",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -9700.0,
+          14880.0
+        ],
+        [
+          -9220.0,
+          11880.0
+        ],
+        [
+          -9180.0,
+          10520.0
+        ],
+        [
+          -8460.0,
+          9240.0
+        ],
+        [
+          -7500.0,
+          8840.0
+        ],
+        [
+          -6820.0,
+          6720.0
+        ],
+        [
+          -4980.0,
+          8240.0
+        ],
+        [
+          -4500.0,
+          6000.0
+        ],
+        [
+          -5140.0,
+          1440.0
+        ],
+        [
+          -5300.0,
+          -2400.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Upper lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -4980.0,
+          8240.0
+        ],
+        [
+          -3780.0,
+          8080.0
+        ],
+        [
+          -2540.0,
+          7480.0
+        ],
+        [
+          -740.0,
+          6080.0
+        ],
+        [
+          -740.0,
+          4840.0
+        ],
+        [
+          -1420.0,
+          1960.0
+        ],
+        [
+          -2300.0,
+          200.0
+        ],
+        [
+          -3340.0,
+          -2080.0
+        ],
+        [
+          -4180.0,
+          -4240.0
+        ],
+        [
+          -4700.0,
+          -5320.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Eastern saddle",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          16780.0,
+          6760.0
+        ],
+        [
+          14620.0,
+          7080.0
+        ],
+        [
+          13860.0,
+          8960.0
+        ],
+        [
+          12900.0,
+          10160.0
+        ],
+        [
+          12140.0,
+          12480.0
+        ],
+        [
+          10420.0,
+          12560.0
+        ],
+        [
+          10380.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Saddle descent",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          14740.0,
+          3520.0
+        ],
+        [
+          13820.0,
+          4400.0
+        ],
+        [
+          13140.0,
+          5720.0
+        ],
+        [
+          11980.0,
+          2960.0
+        ],
+        [
+          10620.0,
+          2840.0
+        ],
+        [
+          8940.0,
+          3280.0
+        ],
+        [
+          7420.0,
+          3800.0
+        ],
+        [
+          6260.0,
+          3840.0
+        ],
+        [
+          5060.0,
+          4960.0
+        ],
+        [
+          3580.0,
+          6360.0
+        ],
+        [
+          2820.0,
+          8320.0
+        ],
+        [
+          1980.0,
+          10160.0
+        ],
+        [
+          1140.0,
+          11280.0
+        ],
+        [
+          460.0,
+          12560.0
+        ],
+        [
+          -940.0,
+          14440.0
+        ],
+        [
+          -1780.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Crest",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          11980.0,
+          2960.0
+        ],
+        [
+          13340.0,
+          3200.0
+        ],
+        [
+          13940.0,
+          3000.0
+        ],
+        [
+          15180.0,
+          3720.0
+        ],
+        [
+          15820.0,
+          1880.0
+        ],
+        [
+          16780.0,
+          240.0
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Eastern lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          3580.0,
+          6360.0
+        ],
+        [
+          4100.0,
+          7760.0
+        ],
+        [
+          3940.0,
+          9320.0
+        ],
+        [
+          4340.0,
+          10680.0
+        ],
+        [
+          4020.0,
+          11960.0
+        ],
+        [
+          4180.0,
+          13280.0
+        ],
+        [
+          4700.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Upper slope",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -16740.0,
+          7760.0
+        ],
+        [
+          -15220.0,
+          10280.0
+        ],
+        [
+          -13620.0,
+          12800.0
+        ],
+        [
+          -12900.0,
+          14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Lower slope",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Preußische Kartenaufnahme 1843–78, © GeoBasis-DE / LVermGeoRP dl-de/by-2-0. Surveyed crests, tracks and the mill hollow joined to five inherited roads. Omitted the whole 100u mill brook: it crosses dry inherited ground without a matching D2 reach; no source is shown in the new window.",
+      "pts_xy": [
+        [
+          -16740.0,
+          -1400.0
+        ],
+        [
+          -15140.0,
+          -1560.0
+        ],
+        [
+          -14420.0,
+          -1240.0
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Botzbach",
+      "width_u": 100,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          15611.489,
+          -14880.0
+        ],
+        [
+          15780.0,
+          -14640.0
+        ],
+        [
+          16620.0,
+          -12160.0
+        ],
+        [
+          16500.0,
+          -10200.0
+        ],
+        [
+          15900.0,
+          -8520.0
+        ],
+        [
+          16140.0,
+          -4320.0
+        ],
+        [
+          16340.0,
+          -2840.0
+        ],
+        [
+          16780.0,
+          -1840.0
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "yard_fringe": true,
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 19.614,
+    "kept_blocking_wood_pct": 3.125,
+    "open_trees_pct": 7.9
+  },
+  "firing_banks": {
+    "A": [
+      -9100,
+      -4380
+    ],
+    "B": [
+      7700,
+      -3580
+    ],
+    "X": [
+      -8140,
+      3620
+    ],
+    "Y": [
+      4340,
+      3620
+    ]
+  }
+}
