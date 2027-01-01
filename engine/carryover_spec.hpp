@@ -100,6 +100,8 @@ struct CarryoverSpec {
     bridge_spec::HookSpec sell_structure{};
     bridge_spec::HookSpec upgrade_structure{};
     bridge_spec::HookSpec validate_place{};
+    bool has_remains_lifetime = false;
+    bridge_spec::HookSpec remains_lifetime{};
     std::array<bridge_spec::ApiSpec, kHelperCount> helpers{};
     std::array<unsigned long, kAddrCount> addrs{};
     std::array<unsigned long, kOffsetCount> offsets{};
@@ -292,7 +294,9 @@ constexpr bool valid_spec_bounds(const CarryoverSpec& out) {
         !bridge_spec::detail::valid_hook(out.image_size, out.load_save) ||
         !bridge_spec::detail::valid_hook(out.image_size, out.sell_structure) ||
         !bridge_spec::detail::valid_hook(out.image_size, out.upgrade_structure) ||
-        !bridge_spec::detail::valid_hook(out.image_size, out.validate_place) || !valid_offsets(out)) {
+        !bridge_spec::detail::valid_hook(out.image_size, out.validate_place) ||
+        (out.has_remains_lifetime && !bridge_spec::detail::valid_hook(out.image_size, out.remains_lifetime)) ||
+        !valid_offsets(out)) {
         return false;
     }
     const auto limit = out.image_size;
@@ -314,6 +318,17 @@ constexpr bool parse(std::string_view text, CarryoverSpec& out) {
     if (!detail::parse_helpers(text, out) || !detail::parse_hex_table(text, kAddrKeys, out.addrs) ||
         !detail::parse_hex_table(text, kOffsetKeys, out.offsets)) {
         return false;
+    }
+    if (!text.empty()) {
+        constexpr bridge_spec::detail::HookKeys kRemainsKeys = {
+            .rva = "remains_lifetime_rva",
+            .patch = "remains_lifetime_patch_len",
+            .prologue = "remains_lifetime_prologue",
+        };
+        if (!bridge_spec::detail::parse_hook(text, kRemainsKeys, out.remains_lifetime)) {
+            return false;
+        }
+        out.has_remains_lifetime = true;
     }
     return text.empty() && detail::valid_spec_bounds(out);
 }

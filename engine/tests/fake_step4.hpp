@@ -775,6 +775,17 @@ inline std::uint32_t call_fake_upgrade(void* old_struct_obj) {
     world4().cache_data_calls += 1;
 }
 
+[[gnu::noinline]] inline float __fastcall fake_get_object_remains_lifetime(void* death_comp, bool flag) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = reinterpret_cast<std::uintptr_t>(death_comp);
+    guard[1] = flag ? 1U : 0U;
+    guard[2] = 4018U;
+    if (death_comp == nullptr) {
+        return 0.0F;
+    }
+    return *static_cast<const float*>(death_comp);
+}
+
 [[gnu::noinline]] inline bool __fastcall fake_load_save(FakeObjMgr* mgr, const FakeLoadSettings* settings,
                                                         FakeInstance* inst) {
     std::array<volatile std::uint64_t, 4> guard{};
@@ -1071,6 +1082,8 @@ struct CarryoverSpecOpts {
     DWORD log_only = 1UL;
     bool bad_helper = false;
     bool bad_hook = false;
+    bool with_remains = false;
+    bool bad_remains = false;
 };
 
 inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
@@ -1130,6 +1143,23 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     SpecBuf buf{.data = raw.data(), .cap = raw.size(), .pos = static_cast<std::size_t>(head)};
     if (!append_helpers(buf, opts.bad_helper) || !append_addrs_and_offsets(buf)) {
         return 21;
+    }
+    if (opts.with_remains) {
+        std::array<char, 33> rem_hex{};
+        const auto* rem_fn = reinterpret_cast<const unsigned char*>(&fake_get_object_remains_lifetime);
+        const unsigned long rem_patch = fake_step1::detect_patch_len(rem_fn);
+        if (rem_patch < 5UL) {
+            return 25;
+        }
+        fake_step1::encode_hex(rem_fn, 16U, opts.bad_remains, rem_hex.data());
+        const int add =
+            _snprintf(buf.data + buf.pos, buf.cap - buf.pos,
+                      "remains_lifetime_rva=0x%lx\nremains_lifetime_patch_len=%lu\nremains_lifetime_prologue=%s\n",
+                      static_cast<unsigned long>(fake_step1::rva_of(rem_fn)), rem_patch, rem_hex.data());
+        if (add <= 0 || !std::cmp_less(add, buf.cap - buf.pos)) {
+            return 21;
+        }
+        buf.pos += static_cast<std::size_t>(add);
     }
     HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) {
@@ -2938,12 +2968,34 @@ inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     return verify_step4_tactical_return(vm);
 }
 
+inline int verify_step4_remains(std::string_view mode) {
+    float tank_sec = 300.0F;
+    float short_sec = 10.0F;
+    float rubble_sec = -1.0F;
+    float other_sec = 60.0F;
+    const float got_tank = fake_get_object_remains_lifetime(&tank_sec, false);
+    const float got_short = fake_get_object_remains_lifetime(&short_sec, false);
+    const float got_rubble = fake_get_object_remains_lifetime(&rubble_sec, false);
+    const float got_other = fake_get_object_remains_lifetime(&other_sec, false);
+    const float want_tank = mode == "step4-remains-live" ? -1.0F : 300.0F;
+    if (std::fabs(got_tank - want_tank) > 0.01F || std::fabs(got_short - 10.0F) > 0.01F ||
+        std::fabs(got_rubble - (-1.0F)) > 0.01F || std::fabs(got_other - 60.0F) > 0.01F) {
+        return 161;
+    }
+    // Second call must stay consistent without duplicating the one-shot telemetry line.
+    const float got_tank2 = fake_get_object_remains_lifetime(&tank_sec, true);
+    return std::fabs(got_tank2 - want_tank) <= 0.01F ? 0 : 162;
+}
+
 inline int exercise_step4(std::string_view mode, const fake_step1::BaselineBatch& s1_base, unsigned char orig_cg,
                           unsigned char orig_lc) {
     if (!fake_step3::wait_for_bridge_patch(orig_cg, orig_lc)) {
         return 51;
     }
     Sleep(20);
+    if (mode == "step4-remains-live" || mode == "step4-remains-off" || mode == "step4-remains-dry") {
+        return verify_step4_remains(mode);
+    }
     if (const int swap_rc = fake_step1::verify_step2_swap(s1_base, "step2-positive"); swap_rc != 0) {
         return swap_rc;
     }

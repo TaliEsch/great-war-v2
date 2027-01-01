@@ -843,6 +843,7 @@ class SpecCheckTests(unittest.TestCase):
             *speccheck.CARRYOVER_V4_OFFSETS,
             *speccheck.CARRYOVER_V5_EXTRA_OFFSETS,
             *speccheck.CARRYOVER_V6_EXTRA_OFFSETS,
+            *speccheck.CARRYOVER_REMAINS_OPT_HOOK_KEYS,
         )
         self.assertEqual(tuple(co_order), expected_co_keys)
         self.assertEqual(s2_kv["build"], speccheck.EXPECTED_BUILD)
@@ -1164,6 +1165,45 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(kv["log_only"], "1")
         self.assertEqual(len(speccheck.CLIENT_SCARS_PIN_ORDER), 12)
         self.assertEqual(len(speccheck.CLIENT_HG_SCARS_PIN_ORDER), 14)
+
+    def test_carryover_optional_remains_lifetime_hook(self) -> None:
+        pe_bytes, _, _, co = _build_fixture_pe_and_specs()
+        with tempfile.TemporaryDirectory() as tmp:
+            pe_path = Path(tmp) / "server.bin"
+            pe_path.write_bytes(pe_bytes)
+            pe = speccheck.PEImage(pe_path, expected_sha256=hashlib.sha256(pe_bytes).hexdigest())
+
+            pro = pe.read_rva(0x1100, 16, require_exec=True)
+            assert pro is not None
+            co_with = (
+                co
+                + f"remains_lifetime_rva=0x1100\nremains_lifetime_patch_len=6\nremains_lifetime_prologue={pro.hex()}\n"
+            )
+            rep = speccheck.verify_carryover_spec(pe, co_with, speccheck.SCHEMA_CARRYOVER_V7, expected_log_only=1)
+            self.assertEqual(rep.errors, [])
+            self.assertEqual(rep.total_keys, 85)
+            self.assertIn("remains_lifetime_rva", rep.prologue_verified)
+
+            bad_partial = co + "remains_lifetime_rva=0x1100\nremains_lifetime_patch_len=6\n"
+            self.assertIn(
+                "carryover:key_order_or_set_mismatch",
+                speccheck.verify_carryover_spec(pe, bad_partial, speccheck.SCHEMA_CARRYOVER_V7, 1).errors,
+            )
+
+            flipped = f"{(pro[0] ^ 0xFF):02x}{pro[1:].hex()}"
+            bad_pro = co_with.replace(f"remains_lifetime_prologue={pro.hex()}", f"remains_lifetime_prologue={flipped}")
+            self.assertIn(
+                "carryover.remains_lifetime:prologue_mismatch",
+                speccheck.verify_carryover_spec(pe, bad_pro, speccheck.SCHEMA_CARRYOVER_V7, 1).errors,
+            )
+
+        committed = (speccheck.DEFAULT_SPEC_DIR / "carryover.spec").read_text(encoding="ascii")
+        order, kv, errs = speccheck.parse_spec_lines(committed)
+        self.assertEqual(errs, [])
+        self.assertEqual(len(order), 85)
+        self.assertEqual(tuple(order[-3:]), speccheck.CARRYOVER_REMAINS_OPT_HOOK_KEYS)
+        self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(kv["log_only"], "1")
 
 
 if __name__ == "__main__":

@@ -290,6 +290,11 @@ CARRYOVER_V6_EXTRA_HOOK_KEYS = (
     "validate_place_patch_len",
     "validate_place_prologue",
 )
+CARRYOVER_REMAINS_OPT_HOOK_KEYS = (
+    "remains_lifetime_rva",
+    "remains_lifetime_patch_len",
+    "remains_lifetime_prologue",
+)
 CARRYOVER_V4_HELPERS = (
     "fn_get_current_instance",
     "fn_get_comp_by_type_id",
@@ -1237,7 +1242,9 @@ def verify_carryover_spec(
         return rep
     _, hook_keys, helpers, addrs, offsets = sets
     expected_keys = ("schema", "build", "image_size", "log_only", *hook_keys, *helpers, *addrs, *offsets)
-    if tuple(order) != expected_keys:
+    expected_with_remains = (*expected_keys, *CARRYOVER_REMAINS_OPT_HOOK_KEYS)
+    has_remains = expected_schema == SCHEMA_CARRYOVER_V7 and tuple(order) == expected_with_remains
+    if tuple(order) != expected_keys and not has_remains:
         rep.errors.append("carryover:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
@@ -1247,6 +1254,10 @@ def verify_carryover_spec(
         rep.log_only = lo
 
     parsed = _parse_carryover_entries(pe, kv, sets, rep)
+    if has_remains:
+        rva = _check_hook_entry(pe, "carryover", kv, "remains_lifetime", rep)
+        if rva is not None:
+            parsed.hooks["remains_lifetime"] = rva
     if len(parsed.offsets) == len(offsets):
         check_carryover_offset_bounds(parsed.offsets, expected_schema, rep.errors)
 

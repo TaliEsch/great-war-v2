@@ -318,6 +318,7 @@ struct WorkshopBridgeOps {
     bool (*remains_live_switch_allowed)() = nullptr;
     bool (*set_keep_bodies_and_shell_holes)(bool keep) = nullptr;
     bool (*set_remains_lifetime)(RemainsConfig cfg) = nullptr;
+    bool (*read_keep_bodies_and_shell_holes)() = nullptr;
 };
 // Lock-free POD atomic block owned by TGWV2Host.dll to exchange battlefield remains persistence
 // state between TGWV2_LuaBridge.dll (client Lua TGWV2.Remains) and TGWV2_ClientScars.dll without
@@ -371,6 +372,11 @@ inline bool has_workshop_remains_ops(const WorkshopBridgeOps* ops) {
         static_cast<DWORD>(offsetof(WorkshopBridgeOps, set_remains_lifetime) + sizeof(std::uintptr_t));
     return has_workshop_colour_look_ops(ops) && ops->size >= kMinSize && ops->remains_live_switch_allowed != nullptr &&
            ops->set_keep_bodies_and_shell_holes != nullptr && ops->set_remains_lifetime != nullptr;
+}
+inline bool has_workshop_server_remains_ops(const WorkshopBridgeOps* ops) {
+    constexpr auto kMinSize =
+        static_cast<DWORD>(offsetof(WorkshopBridgeOps, read_keep_bodies_and_shell_holes) + sizeof(std::uintptr_t));
+    return has_workshop_remains_ops(ops) && ops->size >= kMinSize && ops->read_keep_bodies_and_shell_holes != nullptr;
 }
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);
