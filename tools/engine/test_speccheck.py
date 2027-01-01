@@ -1082,11 +1082,12 @@ class SpecCheckTests(unittest.TestCase):
 
     def test_client_scars_spec_pin_orders_and_self_test(self) -> None:
         pe, pe_bytes, _, br_kv = self._fixture_client_pe()
-        # Embed `mov eax, [r13+0x2c]` inside blob_spawn so code derivation is verified.
+        # Embed `mov eax, [r13+0x2c]` in blob_spawn and `comiss xmm6, [rbx+0x548]` in rigid_body_init_timers.
         raw = bytearray(pe_bytes)
         text_vaddr = 0x1000
         text_rptr = next(rptr for vaddr, _span, rptr, _rsize, _chars in pe._sections if vaddr == text_vaddr)
         raw[text_rptr + 0x10 : text_rptr + 0x14] = b"\x41\x8b\x45\x2c"
+        raw[text_rptr + 0x70 : text_rptr + 0x77] = b"\x0f\x2f\xb3\x48\x05\x00\x00"
         patched_bytes = bytes(raw)
         patched_sha = hashlib.sha256(patched_bytes).hexdigest()
         with tempfile.TemporaryDirectory() as tmp:
@@ -1094,7 +1095,7 @@ class SpecCheckTests(unittest.TestCase):
             pe_path.write_bytes(patched_bytes)
             pe = speccheck.PEImage(pe_path, expected_sha256=patched_sha)
         lines = [
-            "schema=1",
+            "schema=2",
             f"build={speccheck.EXPECTED_BUILD}",
             f"image_size={br_kv['image_size']}",
             "log_only=1",
@@ -1110,12 +1111,14 @@ class SpecCheckTests(unittest.TestCase):
                 "off_blob_str_cap=0x18",
                 "off_blob_fade_out=0x2c",
                 "blob_struct_size=0x38",
+                "off_rb_lifetime=0x548",
             ]
         )
         scars_text = "\n".join(lines) + "\n"
         rep = speccheck.verify_client_scars_spec(pe, scars_text, 1)
         self.assertEqual(rep.errors, [])
         self.assertIn("off_blob_fade_out", rep.code_derived)
+        self.assertIn("off_rb_lifetime", rep.code_derived)
         self.assertEqual(len(rep.prologue_verified), len(speccheck.CLIENT_SCARS_HOOKS))
         self.assertEqual(speccheck.run_client_scars_self_test(pe, scars_text, 1), [])
         bad_off = scars_text.replace("off_blob_fade_out=0x2c", "off_blob_fade_out=0x2d")
@@ -1127,6 +1130,11 @@ class SpecCheckTests(unittest.TestCase):
         self.assertIn(
             "client_scars.off_blob_fade_out:code_derivation_mismatch",
             speccheck.verify_client_scars_spec(pe, bad_derived, 1).errors,
+        )
+        bad_rb = scars_text.replace("off_rb_lifetime=0x548", "off_rb_lifetime=0x54c")
+        self.assertIn(
+            "client_scars.off_rb_lifetime:code_derivation_mismatch",
+            speccheck.verify_client_scars_spec(pe, bad_rb, 1).errors,
         )
 
         self.assertEqual(

@@ -41,6 +41,15 @@ struct alignas(16) MisalignedBlobBox {
     SynthBlobFx fx{};
 };
 
+// Synthetic client rigid-body layout matching client_scars.spec off_rb_lifetime (0x548).
+struct SynthRigidBody {
+    std::array<unsigned char, 0x548U> head{};
+    float lifetime = 0.0F;
+    std::array<unsigned char, 0x14U> tail{};
+};
+
+static_assert(offsetof(SynthRigidBody, lifetime) == 0x548U);
+
 struct ScarsWorld {
     float last_blob_fade = -999.0F;
     bool last_blob_aligned16 = false;
@@ -49,6 +58,8 @@ struct ScarsWorld {
     int reg_calls = 0;
     float last_fade_life = -999.0F;
     int fade_calls = 0;
+    float last_rb_life = -999.0F;
+    int rb_calls = 0;
 };
 
 inline ScarsWorld& scars_world() {
@@ -88,10 +99,22 @@ inline ScarsWorld& scars_world() {
     w.last_fade_life = lifetime;
 }
 
+[[gnu::noinline]] inline void __fastcall fake_rigid_body_init_timers(unsigned char* rb, void* /*world_ctx*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 8401U;
+    guard[1] = 8402U;
+    ScarsWorld& w = scars_world();
+    w.rb_calls += 1;
+    if (rb != nullptr) {
+        std::memcpy(&w.last_rb_life, rb + 0x548U, sizeof(w.last_rb_life));
+    }
+}
+
 struct ScarsBaseline {
     unsigned char blob = 0U;
     unsigned char reg = 0U;
     unsigned char fade = 0U;
+    unsigned char rb = 0U;
 };
 
 inline ScarsBaseline capture_scars_baseline() {
@@ -99,6 +122,7 @@ inline ScarsBaseline capture_scars_baseline() {
         .blob = fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_blob_spawn)),
         .reg = fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_register_dead_body)),
         .fade = fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_start_dead_body_fade)),
+        .rb = fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_rigid_body_init_timers)),
     };
 }
 
@@ -109,7 +133,9 @@ inline bool wait_for_scars_patch(ScarsBaseline base) {
             fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_register_dead_body)) != base.reg;
         const bool f_ok =
             fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_start_dead_body_fade)) != base.fade;
-        if (b_ok && r_ok && f_ok) {
+        const bool w_ok =
+            fake_client_hg::first_code_byte(reinterpret_cast<const void*>(&fake_rigid_body_init_timers)) != base.rb;
+        if (b_ok && r_ok && f_ok && w_ok) {
             Sleep(20UL);
             return true;
         }
@@ -127,18 +153,22 @@ inline int write_client_scars_spec_file(const Path& path, unsigned long log_only
     const auto* p_blob = reinterpret_cast<const unsigned char*>(&fake_blob_spawn);
     const auto* p_reg = reinterpret_cast<const unsigned char*>(&fake_register_dead_body);
     const auto* p_fade = reinterpret_cast<const unsigned char*>(&fake_start_dead_body_fade);
+    const auto* p_rb = reinterpret_cast<const unsigned char*>(&fake_rigid_body_init_timers);
     const unsigned long l_blob = fake_step1::detect_patch_len(p_blob);
     const unsigned long l_reg = fake_step1::detect_patch_len(p_reg);
     const unsigned long l_fade = fake_step1::detect_patch_len(p_fade);
-    if (l_blob == 0UL || l_reg == 0UL || l_fade == 0UL) {
+    const unsigned long l_rb = fake_step1::detect_patch_len(p_rb);
+    if (l_blob == 0UL || l_reg == 0UL || l_fade == 0UL || l_rb == 0UL) {
         return 75;
     }
     std::array<char, 64> h_blob{};
     std::array<char, 64> h_reg{};
     std::array<char, 64> h_fade{};
+    std::array<char, 64> h_rb{};
     fake_client_hg::format_hex_bytes(p_blob, 16U, h_blob.data());
     fake_client_hg::format_hex_bytes(p_reg, 16U, h_reg.data());
     fake_client_hg::format_hex_bytes(p_fade, 16U, h_fade.data());
+    fake_client_hg::format_hex_bytes(p_rb, 16U, h_rb.data());
     if (bad_prologue) {
         h_reg[0] = (h_reg[0] == '0') ? '1' : '0';
     }
@@ -146,13 +176,15 @@ inline int write_client_scars_spec_file(const Path& path, unsigned long log_only
     std::array<char, 1024> buf{};
     const int n = std::snprintf(
         buf.data(), buf.size(),
-        "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
+        "schema=2\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
         "blob_spawn_rva=0x%lx\nblob_spawn_patch_len=%lu\nblob_spawn_prologue=%s\n"
         "register_dead_body_rva=0x%lx\nregister_dead_body_patch_len=%lu\nregister_dead_body_prologue=%s\n"
         "start_dead_body_fade_rva=0x%lx\nstart_dead_body_fade_patch_len=%lu\nstart_dead_body_fade_prologue=%s\n"
-        "off_blob_str_len=0x10\noff_blob_str_cap=0x18\noff_blob_fade_out=0x2c\nblob_struct_size=0x38\n",
+        "rigid_body_init_timers_rva=0x%lx\nrigid_body_init_timers_patch_len=%lu\nrigid_body_init_timers_prologue=%s\n"
+        "off_blob_str_len=0x10\noff_blob_str_cap=0x18\noff_blob_fade_out=0x2c\nblob_struct_size=0x38\n"
+        "off_rb_lifetime=0x548\n",
         static_cast<unsigned long>(image_size), log_only, rva(p_blob), l_blob, h_blob.data(), rva(p_reg), l_reg,
-        h_reg.data(), rva(p_fade), l_fade, h_fade.data());
+        h_reg.data(), rva(p_fade), l_fade, h_fade.data(), rva(p_rb), l_rb, h_rb.data());
     if (n <= 0 || static_cast<std::size_t>(n) >= buf.size()) {
         return 76;
     }
@@ -236,8 +268,29 @@ inline bool verify_scars_body_detours(const DetourExpect& want) {
     return near_f(w.last_fade_life, 0.0F);
 }
 
+inline bool verify_scars_wreck_detours(const DetourExpect& want) {
+    const ScarsWorld& w = scars_world();
+    SynthRigidBody hull{};
+    hull.lifetime = 300.0F;
+    fake_rigid_body_init_timers(reinterpret_cast<unsigned char*>(&hull), nullptr);
+    const float expected_hull = want.override_active ? -1.0F : 300.0F;
+    if (!near_f(w.last_rb_life, expected_hull) || !near_f(hull.lifetime, expected_hull)) {
+        return false;
+    }
+    SynthRigidBody debris{};
+    debris.lifetime = 6.0F;
+    fake_rigid_body_init_timers(reinterpret_cast<unsigned char*>(&debris), nullptr);
+    if (!near_f(w.last_rb_life, 6.0F) || !near_f(debris.lifetime, 6.0F)) {
+        return false;
+    }
+    SynthRigidBody rubble{};
+    rubble.lifetime = -1.0F;
+    fake_rigid_body_init_timers(reinterpret_cast<unsigned char*>(&rubble), nullptr);
+    return near_f(w.last_rb_life, -1.0F) && near_f(rubble.lifetime, -1.0F);
+}
+
 inline bool verify_scars_detours(const DetourExpect& want) {
-    return verify_scars_blob_detours(want) && verify_scars_body_detours(want);
+    return verify_scars_blob_detours(want) && verify_scars_body_detours(want) && verify_scars_wreck_detours(want);
 }
 
 struct RemainsCapsExpect {
