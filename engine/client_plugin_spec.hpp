@@ -80,14 +80,7 @@ inline bool read_hook_spec(const ClientHostApi& host, const char* spec_name, Hoo
 }
 
 inline void emit_utc_log(const ClientHostApi& host, std::string_view body) {
-    if (host.write_log == nullptr || body.empty()) {
-        return;
-    }
-    std::array<char, 768> line{};
-    const std::size_t len = format_utc_log_line(line, body);
-    if (len != 0U) {
-        static_cast<void>(host.write_log(line.data(), static_cast<DWORD>(len)));
-    }
+    emit_utc_log_line({.write_log = host.write_log}, body);
 }
 
 inline void set_hook_err(HookErr* hook_err, HookErr err) {
@@ -130,8 +123,8 @@ inline bool load_header_into(const ClientHostApi& host, const char* spec_name, u
 template <typename Spec> struct PluginArmOps {
     bool (*valid_host)(const ClientHostApi*) = nullptr;
     bool (*load_spec)(const ClientHostApi&, Spec&) = nullptr;
-    bool (*preflight)(const ClientHostApi&, const Spec&, HookErr&) = nullptr;
-    DWORD (*do_arm)(const ClientHostApi&, const Spec&, HookErr&) = nullptr;
+    bool (*preflight)(const ClientHostApi&, const Spec&, HookErr*) = nullptr;
+    DWORD (*do_arm)(const ClientHostApi&, const Spec&, HookErr*) = nullptr;
 };
 
 template <typename Spec>
@@ -142,11 +135,11 @@ inline DWORD run_plugin_arm(const ClientHostApi* host, HookErr* hook_err, const 
         return 0UL;
     }
     HookErr err = HookErr::kNone;
-    if (!ops.preflight(*host, spec, err)) {
+    if (!ops.preflight(*host, spec, &err)) {
         set_hook_err(hook_err, err);
         return 0UL;
     }
-    const DWORD hooks = ops.do_arm(*host, spec, err);
+    const DWORD hooks = ops.do_arm(*host, spec, &err);
     set_hook_err(hook_err, err);
     return hooks;
 }

@@ -532,10 +532,10 @@ bool __fastcall detour_is_loc_in_mask(std::uint32_t mask, const float* pos) {
     return allowed;
 }
 
-bool preflight_prologues(const ClientHostApi& host, const ClientHeldGroundSpec& sp, HookErr& err) {
+bool preflight_prologues(const ClientHostApi& host, const ClientHeldGroundSpec& sp, HookErr* err) {
     for (const auto& api : sp.helpers) {
         if (!host.verify_prologue(api.rva, api.prologue.data(), api.prologue_len)) {
-            err = HookErr::kApiPrologue;
+            client_plugin::set_hook_err(err, HookErr::kApiPrologue);
             return false;
         }
     }
@@ -543,7 +543,7 @@ bool preflight_prologues(const ClientHostApi& host, const ClientHeldGroundSpec& 
                               sp.get_friendly_bits.prologue_len) ||
         !host.verify_prologue(sp.is_loc_in_mask.rva, sp.is_loc_in_mask.prologue.data(),
                               sp.is_loc_in_mask.prologue_len)) {
-        err = HookErr::kPrologueMismatch;
+        client_plugin::set_hook_err(err, HookErr::kPrologueMismatch);
         return false;
     }
     return true;
@@ -571,23 +571,25 @@ void bind_resolved_fns(const ClientHostApi& host, const ClientHeldGroundSpec& sp
     };
 }
 
-DWORD arm_hg_impl(const ClientHostApi& host, const ClientHeldGroundSpec& spec, HookErr& err) {
+DWORD arm_hg_impl(const ClientHostApi& host, const ClientHeldGroundSpec& spec, HookErr* err) {
     ClientHgState& st = hg_state();
     st.host = host;
     st.spec = spec;
     bind_resolved_fns(host, spec, st.fns);
-    err = client_plugin::install_hook(host, spec.get_friendly_bits, reinterpret_cast<void*>(&detour_get_friendly_bits),
-                                      st.orig_get_friendly_bits);
-    if (err != HookErr::kNone) {
+    HookErr step_err = client_plugin::install_hook(
+        host, spec.get_friendly_bits, reinterpret_cast<void*>(&detour_get_friendly_bits), st.orig_get_friendly_bits);
+    if (step_err != HookErr::kNone) {
+        client_plugin::set_hook_err(err, step_err);
         return 0UL;
     }
-    err = client_plugin::install_hook(host, spec.is_loc_in_mask, reinterpret_cast<void*>(&detour_is_loc_in_mask),
-                                      st.orig_is_loc_in_mask);
-    if (err != HookErr::kNone) {
+    step_err = client_plugin::install_hook(host, spec.is_loc_in_mask, reinterpret_cast<void*>(&detour_is_loc_in_mask),
+                                           st.orig_is_loc_in_mask);
+    if (step_err != HookErr::kNone) {
+        client_plugin::set_hook_err(err, step_err);
         return 0UL;
     }
     st.armed.store(true, std::memory_order_release);
-    err = HookErr::kNone;
+    client_plugin::set_hook_err(err, HookErr::kNone);
     return 2UL;
 }
 

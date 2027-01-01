@@ -217,7 +217,7 @@ void __fastcall detour_start_dead_body_fade(void* death_comp, float lifetime) {
     orig(death_comp, eff_life);
 }
 
-bool preflight_prologues(const ClientHostApi& host, const ClientScarsSpec& sp, HookErr& err) {
+bool preflight_prologues(const ClientHostApi& host, const ClientScarsSpec& sp, HookErr* err) {
     const bool ok =
         host.verify_prologue(sp.blob_spawn.rva, sp.blob_spawn.prologue.data(), sp.blob_spawn.prologue_len) &&
         host.verify_prologue(sp.register_dead_body.rva, sp.register_dead_body.prologue.data(),
@@ -225,7 +225,7 @@ bool preflight_prologues(const ClientHostApi& host, const ClientScarsSpec& sp, H
         host.verify_prologue(sp.start_dead_body_fade.rva, sp.start_dead_body_fade.prologue.data(),
                              sp.start_dead_body_fade.prologue_len);
     if (!ok) {
-        err = HookErr::kPrologueMismatch;
+        client_plugin::set_hook_err(err, HookErr::kPrologueMismatch);
     }
     return ok;
 }
@@ -254,18 +254,19 @@ HookErr install_all_scars_hooks(const ClientHostApi& host, const ClientScarsSpec
                                        st.orig_start_dead_body_fade);
 }
 
-DWORD arm_scars_impl(const ClientHostApi& host, const ClientScarsSpec& spec, HookErr& err) {
+DWORD arm_scars_impl(const ClientHostApi& host, const ClientScarsSpec& spec, HookErr* err) {
     ClientScarsState& st = scars_state();
     st.host = host;
     st.spec = spec;
     st.logged_mask.store(0U, std::memory_order_relaxed);
-    err = install_all_scars_hooks(host, spec, st);
-    if (err != HookErr::kNone) {
+    const HookErr step_err = install_all_scars_hooks(host, spec, st);
+    if (step_err != HookErr::kNone) {
+        client_plugin::set_hook_err(err, step_err);
         return 0UL;
     }
     st.host.scars_bridge->armed.store(1U, std::memory_order_release);
     st.armed.store(true, std::memory_order_release);
-    err = HookErr::kNone;
+    client_plugin::set_hook_err(err, HookErr::kNone);
     return 3UL;
 }
 
