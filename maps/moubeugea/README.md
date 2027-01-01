@@ -16,7 +16,7 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `2b102b0849218d9c2fdf7600ba4e0c1a66516b1fed63b45fd2ab8c3ec4bfbad9`, wood and channel mask `8c21c1cc9ac1d7a09a0847b054482c292a5e066f2718dd5fdcf2bb8c0461bec2`. Pass the survey geodata. No new landmark list. Begin without a parent.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `2b102b0849218d9c2fdf7600ba4e0c1a66516b1fed63b45fd2ab8c3ec4bfbad9`, wood and channel mask `8c21c1cc9ac1d7a09a0847b054482c292a5e066f2718dd5fdcf2bb8c0461bec2`. Pass the survey geodata. No new landmark list. Begin without a parent.
 
 ## Ground review
 
