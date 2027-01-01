@@ -359,7 +359,8 @@
     "parise": "V2_PARIS_D4_COURCELLE_1916",
     "euskirchenb": "V2_EUSKIRCHEN_D1_WOOD_1916",
     "aachenb": "V2_AACHEN_D1_CROSSROADS_1916",
-    "rochfortb": "V2_ROCHFORT_D1_BANK_1916"
+    "rochfortb": "V2_ROCHFORT_D1_BANK_1916",
+    "sarrebourga": "V2_SARREBOURG_D0_CROSSROADS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1667,6 +1668,10 @@
     "rochfortb/save": {
       "mode": "crossing",
       "sha256": "9decbfe913f0ba52e5b7b5947f25da97b33517a1282786c91b3fdac970fac294"
+    },
+    "sarrebourga/save": {
+      "mode": "crossing",
+      "sha256": "856a0c1a69576afccd74e1d8638ca6168cd7f3e86902134e92451e5b8ca4e371"
     }
   }
 }
