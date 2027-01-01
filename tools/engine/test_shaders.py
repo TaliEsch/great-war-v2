@@ -300,6 +300,22 @@ class DxbcTests(unittest.TestCase):
         self.assertEqual(constants["kReachPixels"] * float(spacing[0]), 2.0)
         self.assertAlmostEqual(constants["kReachPixels"] * float(thickness[0]), 7.6)
 
+    def test_combined_visibility_floor(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        shade = re.sub(r"//[^\n]*", "", hlsl.split("float4 ps_main(")[1])
+        blend = re.search(
+            r"ao\s*\*=\s*contact_visibility\([^;]+\);\s*"
+            r"ao\s*=\s*max\(ao,\s*([0-9.]+)f\);\s*"
+            r"float ao_masked\s*=\s*lerp\(1\.0f,\s*ao,\s*fow_alpha\);",
+            shade,
+        )
+        if not blend:
+            self.fail("Expected a visibility floor after contact and before fog")
+        floor = float(blend[1])
+        # A deep bowl may reach the ambient minimum; ordinary contact must stay darker than lit ground.
+        self.assertAlmostEqual(max(0.22 * 0.1, floor), 0.22)
+        self.assertAlmostEqual(max(0.8 * 0.5, floor), 0.4)
+
     def test_contact_receiver_guard(self) -> None:
         hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
         contact, shade = hlsl.split("float4 ps_main(")
