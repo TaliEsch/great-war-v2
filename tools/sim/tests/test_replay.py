@@ -15,6 +15,14 @@ class ReplayTest(unittest.TestCase):
         args = attack_ab.parse_args(["--record", "out.json", "--defender", "scripted"])
         self.assertEqual((args.record, args.defender), (Path("out.json"), "scripted"))
 
+    def test_trench_price_accepts_default_level(self):
+        prices = {("FIRING_TRENCH_BASIC", "TACTICALPRICE"): 2.0}
+        get = replay.level_zero_lookup(lambda kind, attr: prices.get((kind, attr)))
+        for level in ((), (None,), (0,)):
+            self.assertEqual(get("FIRING_TRENCH_BASIC", "TACTICALPRICE", *level), 2.0)
+        self.assertIsNone(get("UNKNOWN", "TACTICALPRICE", 0))
+        self.assertIsNone(get("FIRING_TRENCH_BASIC", "TACTICALPRICE", 1))
+
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}
         with tempfile.TemporaryDirectory() as temp:

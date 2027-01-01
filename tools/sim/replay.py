@@ -225,6 +225,17 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     )
 
 
+def level_zero_lookup(lookup):
+    """The siting API requests level 0; sim.attack only models the default level."""
+
+    def value(obj_type, attr, level=None):
+        if level not in (None, 0):
+            return None
+        return lookup(obj_type, attr)
+
+    return value
+
+
 def boot_hosts(rt, h, paths, spec, duel):
     world = h.world
     players = [h.ai_player, h.human_player]
@@ -246,6 +257,7 @@ def boot_hosts(rt, h, paths, spec, duel):
                 obj = self.obj(ref)
                 return bool(obj and obj.classification == "Player" and obj.id != self.world.local_ai_player_id)
 
+            lib["Get_Default_Attribute_Value"] = level_zero_lookup(lib["Get_Default_Attribute_Value"])
             lib["Is_Player_Human"] = human
             return lib
 
