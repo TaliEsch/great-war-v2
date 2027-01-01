@@ -106,6 +106,7 @@ class FordTest(unittest.TestCase):
         for south in (True, False):
             render = self._field(south)
             render.old.stock = False
+            render.spec.raw_json["river"] = dict(freeze_next=False)
             sign = 1 if south else -1
             play = np.ones_like(render.reserve)
             play[::sign][-3:] = False
@@ -124,6 +125,16 @@ class FordTest(unittest.TestCase):
                 inspect_pond(pts_xy=[[0, 600 * sign], [80, 600 * sign]])
             with self.assertRaisesRegex(ValueError, "outside reserve"):
                 inspect_pond(pts_xy=[[0, 0], [0, 760 * sign]])
+            render.spec.raw_json["river"]["freeze_next"] = True
+            with self.assertRaisesRegex(ValueError, "frozen reserve"):
+                inspect_pond()
+            render.spec.raw_json["river"]["freeze_next"] = False
+            edge = "north" if south else "south"
+            gates = [SimpleNamespace(edge=edge, xy=(0, 520 * sign))]
+            setattr(render.spec, "entrances_" + edge, gates)
+            with self.assertRaisesRegex(ValueError, "arrival or road"):
+                inspect_pond()
+            gates.clear()
             roads[::sign][-4, 25] = True
             with self.assertRaisesRegex(ValueError, "arrival or road"):
                 inspect_pond()
@@ -161,6 +172,15 @@ class FordTest(unittest.TestCase):
             carry(self.stream)
         with self.assertRaisesRegex(ValueError, "channel moved"):
             carry(stream | dict(width_u=120))
+        old.stock = False
+        pond = dict(movement="Pit", width_u=160, reserve_water=True, pts_xy=[[520, 600], [520, 760]])
+        render.spec.raw_json.update(river=dict(freeze_next=False), streams=[stream, pond])
+        render.spec.entrances_south = render.spec.entrances_north = []
+        play = render.engine.compute_territory_masks.return_value[0]
+        play[-3:] = False
+        render.reserve[-9:-3] = True
+        render.engine.nd.binary_dilation.return_value = road.copy()
+        self.assertFalse(any(mask.any() for mask in ford.apply(render)))
         motion[20, 25] = cpd.BRUSH
         with self.assertRaisesRegex(ValueError, "blocked inherited crossing"):
             carry(stream)
