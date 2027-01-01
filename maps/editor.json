@@ -253,7 +253,13 @@
     "merziga": "V2_MERZIG_D0_CROSSROADS_1916",
     "moubeugea": "V2_MOUBEUGE_D0_RIDES_1916",
     "moubeugeb": "V2_MOUBEUGE_D1_CROSSROADS_1916",
-    "moubeugec": "V2_MOUBEUGE_D2_WOOD_1916"
+    "moubeugec": "V2_MOUBEUGE_D2_WOOD_1916",
+    "ypresa": "V2_YPRES_D0_POTTEGEMS_GOED_1916",
+    "ypresb": "V2_YPRES_D1_PASSCHENDAELE_1916",
+    "ypresc": "V2_YPRES_D2_GRAVENSTAFEL_ZONNEBEKE_1916",
+    "lunevillea": "V2_LUNEVILLE_D0_BOIS_D_EMBERMENIL_1916",
+    "lunevilleb": "V2_LUNEVILLE_D1_EMBERMENIL_PARROY_1916",
+    "lunevillec": "V2_LUNEVILLE_D2_LANEUVEVILLE_AUX_BOIS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1137,6 +1143,30 @@
     "moubeugec/save": {
       "mode": "crossing",
       "sha256": "ff10fae99e4e7dca34ffba5bfdd45ad8fdba3eefec672bd5e389b9df9a5120b0"
+    },
+    "ypresa/save": {
+      "mode": "crossing",
+      "sha256": "7d75edd56616a8e87455ac81b6979034d3532e69ff7634330c29f505f647843a"
+    },
+    "ypresb/save": {
+      "mode": "crossing",
+      "sha256": "ad010524d59fe7f93915d3c019c0377a769c91bd007653509daf35d6f35d7e84"
+    },
+    "ypresc/save": {
+      "mode": "crossing",
+      "sha256": "96a374d035ae87a74a43c3029f7cbd0bfbe34e7538d78f421a6ef01ff298f3a7"
+    },
+    "lunevillea/save": {
+      "mode": "crossing",
+      "sha256": "d8262ceb80699692ac6e976aaf798fbe9e7b60d19e448c5d2a9540a65c4b42fb"
+    },
+    "lunevilleb/save": {
+      "mode": "crossing",
+      "sha256": "d52955798f2f754ffaa12b4bd6f128a5d280a8e31d0dfa22185141ade1e8d78e"
+    },
+    "lunevillec/save": {
+      "mode": "crossing",
+      "sha256": "d2aacc10380a7eeafabaa576f022f659bd1b0bf54970c33d645bc5447f0560a1"
     }
   }
 }
