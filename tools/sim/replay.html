@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulator · Field record</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ede8d9;background:#19221f;font:14px system-ui}main{max-width:1100px;margin:auto;display:grid;grid-template-columns:1fr 290px;height:100dvh}section{display:flex;flex-direction:column;min-height:0;min-width:0}header,nav,aside{padding:12px}header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between}strong{letter-spacing:.12em;text-transform:uppercase}canvas{display:block;width:100%;flex:1;min-height:0;touch-action:none;background:#d0c5a5}aside{overflow:auto;background:#222f29}h2{font:22px Georgia;margin:14px 0 8px}button,select{font:inherit;color:inherit;background:#34453d;border:1px solid #526358;border-radius:6px;padding:7px 10px;cursor:pointer}input{accent-color:#e5bc77}#track{width:100%;margin:0}#clock{font-variant-numeric:tabular-nums;margin-right:auto}.a{color:#ffa789}.d{color:#8acedf}p{line-height:1.5;overflow-wrap:anywhere}small{color:#c4cbbc}#play{background:#ebca86;color:#202722;font-weight:700;min-width:64px}@media(max-width:650px){main{display:block}section{height:72dvh}aside{overflow:visible}nav{gap:5px;padding:8px}button,select{padding:7px}header{font-size:12px}}
+</style>
+<main><section><header><strong>Simulator</strong><span id="supply"></span></header><canvas id="map"></canvas>
+<nav><input id="track" aria-label="Time" type="range" min="0" value="0"><button id="play">Play</button><span id="clock"></span><select aria-label="Speed" id="speed"></select><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button></nav></section>
+<aside><div class="row"><b class="a">▲ Attack</b><b class="d">● Defence</b></div><p id="title"></p><div class="row"><select id="vision" aria-label="Visibility"><option>Both sides</option><option>Attack view</option><option>Defence view</option></select><label><input type="checkbox" id="orders">Orders</label><label><input type="checkbox" id="losses" checked>Losses</label><label><input type="checkbox" id="decisions" checked>Decisions</label></div>
+<h2>Company</h2><p id="info"></p><small>Black enclosure = in trench. Plain marker = in the open. Drag to pan. Tap to inspect.</small><div id="report"></div></aside></main>
+<script>
+const data=/*RECORDING*/;
+const $=id=>document.getElementById(id), canvas=$('map'), g=canvas.getContext('2d'), frames=data.frames, track=$('track');
+const colors=['#bb3f22','#155c85','#615c48'], sides=['Attack','Defence','Neutral'];
+let index=0, zoom=1, dx=0, dy=0, selected=null, running=false, hit=[], last=0, elapsed=0;
+const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+$('title').textContent=data.scenario+' · '+data.defender+' defence';
+track.max=frames.length-1;
+for(let i=1;i<=30;i++)$('speed').add(new Option(i+'×',i,false,i===10));
+function line(x,y,X,Y,c,w){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
+function circle(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function draw(){
+ const W=canvas.clientWidth,H=canvas.clientHeight,dpr=devicePixelRatio||1;
+ canvas.width=W*dpr;canvas.height=H*dpr;g.scale(dpr,dpr);
+ const scale=Math.min(W/16400,H/20000)*zoom, pos=(x,y)=>[W/2+dx+x*scale,H/2+dy-y*scale];
+ const f=frames[index], byId=new Map(f.units.map(u=>[u[0],u])), eye=$('vision').selectedIndex;
+ const units=f.units.filter(u=>!eye||(u[6]&eye)); hit=[];
+ $('clock').textContent=stamp(f.t)+' / '+stamp(frames.at(-1).t);track.value=index;
+ $('supply').textContent='Supply   ▲ '+f.supply[0]+'   ● '+f.supply[1];
+ g.font='bold 11px system-ui';g.textAlign='center';
+ for(const [id,x,y,s] of units){const [X,Y]=pos(x,y),k=data.objects[id][0],c=colors[s];
+ if(k==='trench'||k==='HQ'){line(X-12,Y,X+12,Y,'#463427',7);line(X-12,Y,X+12,Y,c,3);if(k==='HQ'){g.fillStyle=c;g.fillText('HQ',X,Y-7)}}
+ else if(k==='flag'){line(X,Y,X,Y-21,'#332f24',2);g.fillStyle=c;g.fillRect(X,Y-21,17,11);g.fillStyle='white';g.fillText(id,X+9,Y-12)}
+ else if(k==='wire')line(X-6,Y,X+6,Y,'#797368',2);
+ else if(k==='structure'||k==='gun'){g.fillStyle=c;g.fillRect(X-4,Y-4,8,8);if(k==='gun')line(X,Y,X+6,Y-8,c,3)}
+ }
+ for(const [x,y,r] of f.smoke)circle(...pos(x,y),r*scale,'#fff9e5aa');
+ for(const [t,k,e] of data.events){if(t>f.t)break;if(k==='area_strike_resolved'&&f.t-t<2)circle(...pos(e.x,e.y),9,'#ffa827bb');
+ if(k==='object_killed'&&$('losses').checked&&f.t-t<30&&!eye){const u=frames[Math.max(0,Math.ceil(t)-1)]?.units.find(a=>a[0]===e.object_id);if(u){const [X,Y]=pos(u[1],u[2]);line(X-4,Y-4,X+4,Y+4,'#493d36',2);line(X-4,Y+4,X+4,Y-4,'#493d36',2)}}}
+ for(const [id,x,y,s,tr,hp,v,o] of units){const k=data.objects[id][0];if(!['company','tank','plane'].includes(k))continue;
+ const [X,Y]=pos(x,y),c=colors[s];hit.push([X,Y,id]);
+ if(o&&($('orders').checked||selected===id)){const target=byId.get(o[1]);if(target||o[2]!=null){g.setLineDash([4,3]);line(X,Y,...pos(...(target?target.slice(1,3):o.slice(2))),c,1.5);g.setLineDash([])}}
+ if(selected===id)circle(X,Y,12,'#ffda57');if(tr!=null){g.fillStyle='#211e19';g.fillRect(X-10,Y-7,20,14)}
+ g.beginPath();if(k==='tank')g.rect(X-6,Y-4,12,8);else if(s===0){g.moveTo(X,Y+6);g.lineTo(X-6,Y-5);g.lineTo(X+6,Y-5);g.closePath()}else g.arc(X,Y,5,0,Math.PI*2);
+ g.fillStyle=c;g.fill();g.strokeStyle='white';g.lineWidth=1.4;g.stroke();
+ }
+ const u=units.find(a=>a[0]===selected),o=u?.[7];
+ $('info').textContent=u?`${sides[u[3]]} #${selected} · ${data.objects[selected][1]} · ${u[5]}% HP · ${u[4]!=null?'trench #'+u[4]:'open'} · ${o?o[0]+' '+(o[1]!=null?'#'+o[1]:o.slice(2).map(Math.round).join(', ')):'no active order'}`:'Tap a marker to inspect its order.';
+ $('report').replaceChildren();if($('decisions').checked)f.decisions.forEach((d,i)=>{if(eye&&eye!==i+1)return;const h=document.createElement('h2'),p=document.createElement('p');h.textContent=sides[i];p.textContent=Object.entries(d).filter(([k])=>/reason|plan|phase|action|decision|target/i.test(k)).map(([k,v])=>k+': '+v).join(' · ')||'No command reason recorded';$('report').append(h,p)});
+}
+function playing(on){running=on;$('play').textContent=on?'Pause':'Play';last=performance.now();elapsed=frames[index].t}
+$('play').onclick=()=>{if(index===frames.length-1)index=0;playing(!running)};
+track.oninput=()=>{index=+track.value;playing(false);draw()};
+function tick(now){if(running){elapsed+=(now-last)*$('speed').value/1000;last=now;let i=index;while(index+1<frames.length&&frames[index+1].t<=elapsed)index++;if(i!==index)draw();if(index===frames.length-1)playing(false)}requestAnimationFrame(tick)}
+function magnify(m){let z=Math.min(8,Math.max(1,zoom*m));dx*=z/zoom;dy*=z/zoom;zoom=z;draw()}
+$('minus').onclick=()=>magnify(.75);$('plus').onclick=()=>magnify(1.4);$('fit').onclick=()=>{zoom=1;dx=dy=0;draw()};
+canvas.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.2:1/1.2)};
+let drag;canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,dx,dy]};
+canvas.onpointermove=e=>{if(drag){dx=drag[2]+e.clientX-drag[0];dy=drag[3]+e.clientY-drag[1];draw()}};
+canvas.onpointerup=e=>{if(drag&&Math.hypot(dx-drag[2],dy-drag[3])<6){const dist=([x,y])=>Math.hypot(x-e.offsetX,y-e.offsetY);selected=hit.filter(a=>dist(a)<18).sort((a,b)=>dist(a)-dist(b))[0]?.[2];draw()}drag=null};canvas.onpointercancel=()=>drag=null;
+for(const id of ['orders','vision','decisions','losses'])$(id).onchange=draw;
+new ResizeObserver(draw).observe(canvas);draw();requestAnimationFrame(tick);
+</script></html>

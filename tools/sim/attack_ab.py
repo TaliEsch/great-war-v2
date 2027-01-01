@@ -17,6 +17,7 @@ import argparse
 import concurrent.futures
 import importlib
 import json
+import math
 import random
 import statistics
 import subprocess
@@ -24,6 +25,11 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+
+if __package__:
+    from . import replay
+else:
+    import replay
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REPO_LUA = REPO_ROOT / "mod/Data/luaversions/current/lua"
@@ -545,12 +551,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--stock-root", type=Path, default=None)
     ap.add_argument("--eras", type=str, default="early,mid,late")
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--record", type=Path, help="Record first-era battle to .html or .json instead of A/B")
+    ap.add_argument("--defender", choices=("ai", "scripted"), default="ai")
+    ap.add_argument("--battle-index", type=int, default=0)
     args = ap.parse_args(argv)
+    if args.record and args.record.suffix.lower() not in {".json", ".html"}:
+        ap.error("--record needs a .json or .html path")
+    if args.battle_index < 0:
+        ap.error("--battle-index must be nonnegative")
     if args.seeds < 1:
         ap.error("--seeds must be >= 1")
     if args.workers < 1:
         ap.error("--workers must be >= 1")
-    if args.duration <= 0.0:
+    if not math.isfinite(args.duration) or args.duration <= 0.0:
         ap.error("--duration must be > 0")
     era_list = [e.strip() for e in args.eras.split(",") if e.strip()]
     unknown = [e for e in era_list if e not in ERA_SEEDS]
@@ -568,6 +581,9 @@ def main(argv: list[str] | None = None) -> None:
         v2_lua_dir=args.v2_lua if args.v2_lua is not None else REPO_LUA,
         stock_root=args.stock_root,
     )
+    if args.record:
+        replay.record(args, opts, load_sim_runtime(), make_era_suite, configure_sim_paths)
+        return
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
     sim_commit = load_sim_runtime().sim_commit
     t0 = time.time()
