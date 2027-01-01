@@ -176,6 +176,8 @@
 
 ## Known debt
 
+- **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
+
 - **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
 
 - **#1123 · checked setup.** A moving background, different campaign preview or save list can stop a route before a click. P270b and P276a stopped playback before input at the animated menu. Check both retained sets before replacing the installed route. On the next route edit, cover both pointer formats and their edge coordinates in the bounds test. Share the rule that assigns P254d references to Copy 2 before adding a second source. Keep the installed and rehearsed helper identical for these first runs.
