@@ -1,4 +1,4 @@
-# Lead handoff · 1 January 2027 · 23:20 UTC
+# Lead handoff · 1 January 2027 · 23:21 UTC
 
 Read the current assignments, latest private continuity entry and newer board decisions before dispatch. The old two-Prep roster and W4 queue are spent. No grants, launches or withdrawals carry over.
 
@@ -10,7 +10,7 @@ Read the current assignments, latest private continuity entry and newer board de
 
 ## Next actions
 
-1. **P311a before other tests.** Use Prep’s v0.4 draft. No second recording specified. No kit yet. Agree independent evidence. Use the first ready copy once. Record ordinary play, company origins, the early water order and actual arrival. Preserve logs across battles. Add silent takeover as a third short check only if ready. Never wait for it or DLL hooks. No save or load.
+1. **P311a before other tests.** Use the latest Prep card, not v0.4. Record two fights in one launch, about ten minutes each. Reverse AI roles between attack and defence. Use late research first, early or middle second. No kit yet. Agree independent evidence. Use the first ready copy once. Record ordinary play, company origins, the early water order and actual arrival. Preserve logs across battles. Add silent takeover as a third short check only if ready. Never wait for it or DLL hooks. No save or load.
 2. **Maps alongside integration.** 234/248 saved, retired and backed up through W36. Bind registered Sarrebourg (#1200) first, reading the saved parent. Then Sézanne (false openings), Vervins, Montdidier and Sarrewerden. Lead owns both editors. Feed independently, verify automatic cleanup, stay above 82 GB free and send one table per wave.
 3. **Dunkirk.** Lead handles the survey selector and inherited water. Graphics checks D0 before projecting D1–2. Renew access first. Wood colour awaits Tali. Check the revised gun in a planned kit only.
 4. **Cleanup option.** Lead’s `lead/battle-remains` at `bacdbc39` is local only. Native check complete, Wine and PR pending. Do not claim wreck coverage.

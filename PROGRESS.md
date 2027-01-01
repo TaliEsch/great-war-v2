@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. **P311a first:** record an ordinary battle. Include the separate silent takeover check only if ready. Do not delay calibration. No campaign completion, ledger promotion or release.
+**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. **P311a first:** record two ordinary battles on opposite sides of the attack, at different research levels. Include the separate silent takeover check only if ready. Do not delay calibration. No campaign completion, ledger promotion or release.
 
 **[Saclay · P310a](docs/tests/ground-return.md#p310a--saclay).** Claude confirmed the join, dry causeway, fallen and readable crosses. The gun still looked parked. No route or spawn verdict. The server recorded first Jäger damage at +119.6 seconds, not the 63 implied by the display. Both attackers existed before battle. Copy 2 returned to stock.
 
