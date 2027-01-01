@@ -1080,6 +1080,83 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(kv["mv_proof"], "0")
         self.assertEqual(len(speccheck.CLIENT_GRAPHICS_PAIR_PIN_ORDER), 11)
 
+    def test_client_scars_spec_pin_orders_and_self_test(self) -> None:
+        pe, pe_bytes, _, br_kv = self._fixture_client_pe()
+        # Embed `mov eax, [r13+0x2c]` inside blob_spawn so code derivation is verified.
+        raw = bytearray(pe_bytes)
+        text_vaddr = 0x1000
+        text_rptr = next(rptr for vaddr, _span, rptr, _rsize, _chars in pe._sections if vaddr == text_vaddr)
+        raw[text_rptr + 0x10 : text_rptr + 0x14] = b"\x41\x8b\x45\x2c"
+        patched_bytes = bytes(raw)
+        patched_sha = hashlib.sha256(patched_bytes).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            pe_path = Path(tmp) / "client_scars.bin"
+            pe_path.write_bytes(patched_bytes)
+            pe = speccheck.PEImage(pe_path, expected_sha256=patched_sha)
+        lines = [
+            "schema=1",
+            f"build={speccheck.EXPECTED_BUILD}",
+            f"image_size={br_kv['image_size']}",
+            "log_only=1",
+        ]
+        for i, name in enumerate(speccheck.CLIENT_SCARS_HOOKS):
+            rva = 0x1000 + i * 0x20
+            pro = pe.read_rva(rva, 16, require_exec=True)
+            assert pro is not None
+            lines.extend([f"{name}_rva={hex(rva)}", f"{name}_patch_len=5", f"{name}_prologue={pro.hex()}"])
+        lines.extend(
+            [
+                "off_blob_str_len=0x10",
+                "off_blob_str_cap=0x18",
+                "off_blob_fade_out=0x2c",
+                "blob_struct_size=0x38",
+            ]
+        )
+        scars_text = "\n".join(lines) + "\n"
+        rep = speccheck.verify_client_scars_spec(pe, scars_text, 1)
+        self.assertEqual(rep.errors, [])
+        self.assertIn("off_blob_fade_out", rep.code_derived)
+        self.assertEqual(len(rep.prologue_verified), len(speccheck.CLIENT_SCARS_HOOKS))
+        self.assertEqual(speccheck.run_client_scars_self_test(pe, scars_text, 1), [])
+        bad_off = scars_text.replace("off_blob_fade_out=0x2c", "off_blob_fade_out=0x2d")
+        self.assertIn(
+            "client_scars:blob_offsets_invalid",
+            speccheck.verify_client_scars_spec(pe, bad_off, 1).errors,
+        )
+        bad_derived = scars_text.replace("off_blob_fade_out=0x2c", "off_blob_fade_out=0x30")
+        self.assertIn(
+            "client_scars.off_blob_fade_out:code_derivation_mismatch",
+            speccheck.verify_client_scars_spec(pe, bad_derived, 1).errors,
+        )
+
+        self.assertEqual(
+            speccheck.select_pin_order(
+                speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, scars_enabled=True)
+            ),
+            (speccheck.CLIENT_SCARS_PIN_ORDER, None),
+        )
+        self.assertEqual(
+            speccheck.select_pin_order(
+                speccheck.ClientPinFlags(include_client=True, bridge_enabled=True, hg_enabled=True, scars_enabled=True)
+            ),
+            (speccheck.CLIENT_HG_SCARS_PIN_ORDER, None),
+        )
+
+    def test_committed_client_scars_spec_keys(self) -> None:
+        spec_path = speccheck.DEFAULT_SPEC_DIR / "client_scars.spec"
+        text = spec_path.read_text(encoding="ascii")
+        order, kv, errs = speccheck.parse_spec_lines(text)
+        self.assertEqual(errs, [])
+        hook_keys = tuple(
+            k for name in speccheck.CLIENT_SCARS_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue")
+        )
+        expected = ("schema", "build", "image_size", "log_only", *hook_keys, *speccheck.CLIENT_SCARS_OFFSETS)
+        self.assertEqual(tuple(order), expected)
+        self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(kv["log_only"], "1")
+        self.assertEqual(len(speccheck.CLIENT_SCARS_PIN_ORDER), 12)
+        self.assertEqual(len(speccheck.CLIENT_HG_SCARS_PIN_ORDER), 14)
+
 
 if __name__ == "__main__":
     unittest.main()

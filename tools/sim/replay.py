@@ -112,7 +112,7 @@ def observe_decisions(host, name, module):
     elif name == "V2.Mechanics.enemy_commander_attack":
         method, fields = (
             "step",
-            ("last_order", "phase", "axis_id", "axis_kind", "last_target_id", "last_support", "reason"),
+            ("last_order", "phase", "axis_id", "axis_kind", "last_target_id", "last_support", "call_off_reason"),
         )
     else:
         return
@@ -189,7 +189,7 @@ def snapshot(world, players, hosts, elapsed, objects):
 
 def simulate(args, opts, rt, make_suite, configure_paths):
     era = args.era_list[0]
-    spec = make_suite(era, args.battle_index + 1, 20261226, args.duration, runtime=rt)[-1]
+    spec = make_suite(era, args.battle_index + 1, args.record_seed, args.duration, runtime=rt)[-1]
     duel = args.defender == "ai"
     if duel:
         spec = replace(spec, enemy_air_missions=False, enemy_arty_interval_s=1e9, defender_corps_strength=0.0)

@@ -1,0 +1,95 @@
+[
+  {
+    "name": "Tournan-en-Brie",
+    "xy": [
+      1534,
+      12418
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R33",
+      "R45"
+    ]
+  },
+  {
+    "name": "Mocquesouris",
+    "xy": [
+      -11716,
+      -2844
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R24"
+    ]
+  },
+  {
+    "name": "Villé",
+    "xy": [
+      -7065,
+      -4716
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R18",
+      "R24"
+    ]
+  },
+  {
+    "name": "La Marsange",
+    "xy": [
+      4898,
+      453
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R19"
+    ]
+  },
+  {
+    "name": "Saint-Ouen",
+    "xy": [
+      6447,
+      -2854
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R28",
+      "R75"
+    ]
+  },
+  {
+    "name": "Le Baignoir",
+    "xy": [
+      6948,
+      -5077
+    ],
+    "source": "IGN État-major 1820–1866"
+  },
+  {
+    "name": "La Rosière",
+    "xy": [
+      11567,
+      3000
+    ],
+    "source": "IGN État-major 1820–1866"
+  },
+  {
+    "name": "La Ligorne",
+    "xy": [
+      -6590,
+      1085
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R36"
+    ]
+  },
+  {
+    "name": "La Bourgognerie",
+    "xy": [
+      -8584,
+      14960
+    ],
+    "source": "IGN État-major 1820–1866"
+  }
+]
