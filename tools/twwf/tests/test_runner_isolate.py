@@ -173,6 +173,41 @@ class IsolateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             MOD["write_private"](target, ":3 gamescope-1 124\n")
 
+    def test_launch_during_peer_shutdown_checks_until_verified_absent(self):
+        front = MOD["FRONT"]
+        launch_peer = front["launch_peer"]
+        states = iter([True, True, False])
+        with (
+            patch.dict(
+                launch_peer.__globals__, copy2_active=lambda: next(states), unit_state=lambda: (3, "deactivating")
+            ),
+            patch.object(time, "sleep") as pause,
+        ):
+            self.assertEqual(launch_peer(self.home), (None, None))
+            self.assertEqual(pause.call_count, 2)
+        with (
+            patch.dict(launch_peer.__globals__, copy2_active=lambda: True, unit_state=lambda: (3, "deactivating")),
+            patch.object(time, "monotonic", side_effect=[10, 40]),
+        ):
+            self.assertRaisesRegex(front["Blocked"], "transition timed out", launch_peer, self.home)
+
+    def test_only_launcher_waits_and_new_screen_must_be_valid(self):
+        front = MOD["FRONT"]
+        launch_peer = front["launch_peer"]
+        target = self.home / front["COPY2_ENV"]
+        target.parent.mkdir(exist_ok=True)
+        with (
+            patch.dict(launch_peer.__globals__, copy2_active=lambda: True, unit_state=lambda: (3, "activating")),
+            patch.object(time, "sleep") as pause,
+        ):
+            self.assertRaises(front["Blocked"], front["copy2_screen"], self.home)
+            pause.assert_not_called()
+            pause.side_effect = lambda _: target.write_text(":7 gamescope-5\n")
+            self.assertEqual(launch_peer(self.home), (":7", "gamescope-5"))
+            target.write_text("broken")
+            self.assertRaises(front["Blocked"], launch_peer, self.home)
+            pause.assert_called_once()
+
     def test_screen_exec_rejects_visible_copy2_and_malformed_env(self):
         (self.home / "setup").mkdir()
         gw2 = self.home / "setup/gw-second.env"
@@ -366,6 +401,17 @@ class IsolateTest(unittest.TestCase):
                         proc.terminate()
                         proc.wait(timeout=4)
 
+    def test_only_parent_diagnostic_uses_the_session_sink(self):
+        with patch.object(os, "write") as write:
+            MOD["diagnostic"]("screen-exec", ValueError("private-child"))
+            write.assert_not_called()
+            MOD["diagnostic"]("launch", ValueError("private-parent"))
+            write.assert_called_once_with(3, b"isolate launch: guard refused\n")
+            write.side_effect = BrokenPipeError
+            MOD["diagnostic"]("launch", None)
+        session = SCRIPT.with_name("game-session").read_text()
+        self.assertIn('"$D/game-isolate" launch "$D" 3>&1 >/dev/null 2>&1 &', session)
+
     def test_wait_socket_and_run_launch_stop_before_spawning_gamescope(self):
         sock_path = self.host / ".game-session-steam.sock"
         stop = threading.Event()
@@ -378,7 +424,7 @@ class IsolateTest(unittest.TestCase):
 
         class FakeProc:
             def __init__(self, cmd, **_kwargs):
-                spawned.append(cmd)
+                spawned.append((cmd, _kwargs))
                 self.terminated = False
 
             def poll(self):
@@ -415,7 +461,8 @@ class IsolateTest(unittest.TestCase):
             rc = MOD["run_launch"](self.host)
         self.assertEqual(rc, 0)
         self.assertEqual(len(spawned), 1)
-        self.assertIn("link-host", spawned[0])
+        self.assertIn("link-host", spawned[0][0])
+        self.assertEqual(spawned[0][1], dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL))
 
 
 load_tests = registered(IsolateTest)

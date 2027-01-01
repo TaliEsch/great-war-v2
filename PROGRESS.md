@@ -202,8 +202,12 @@ Claude (Coordinator, independent of these layouts and author of the [comparison 
 
 ## Known debt
 
+- **#1158 · Contact floor.** Keep the shader and checks identical to the tested revision for the field comparison. At the next shader change, clarify that contact strength scales partial hits before the combined floor limits full blockers. Derive the floor test from the ambient occlusion cap and replace the redundant fixed product check with a partial-hit case.
+
 - **#1155.** The adapted survey function can still report `<string>` in a diagnostic. The regeneration matches all eight TEDs. Leave working generation code frozen; name the source if a field failure requires reopening it.
 - **#1153.** The survey test compares campaign fields with the scars frame table, not the independent carry bounds. Keep the latter in sync at the next frame change. The map test deliberately uses the package suite’s Lua locator rather than guessing an executable.
+
+- **#1141 · Contact cost and tests.** The shader requests four neighbouring depth samples before rejecting dark or steep receivers. Move those reads after the lighting and slope-orientation checks in a measured shader change, keeping derivatives unconditional. Compare compiler output and the daylight image first: the timing sample did not isolate this cost. The scale test reads coefficients from the shader, but the response and split tests still rely on exact source lines. Replace those assertions with numerical cases alongside that change so the guard order and two independent traces stay covered.
 
 - **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
 

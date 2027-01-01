@@ -1,9 +1,12 @@
 """Copy 2 supervisor, outside the game service. Never touch another job's controls."""
 
+import fcntl
 import os
 import re
 import runpy
 import signal
+import socket
+import struct
 import subprocess
 import sys
 import time
@@ -13,6 +16,8 @@ ROOT = Path(__file__).parent.resolve(strict=True)
 P = runpy.run_path(str(ROOT / "progress.py"))
 require = P["require"]
 CONTROL = Path.home() / "setup" / "copy2.sh"
+FILES = P["FILES"]
+PEER_SECONDS = FILES["PEER_SECONDS"]
 START_SECONDS = 15
 DRAIN_SECONDS = 180
 PAIRED_HOT = 88_000
@@ -49,17 +54,93 @@ def private_screen(path, pattern):
 SCREEN = rb"(:[1-9][0-9]*) (gamescope-(?:0|[1-9][0-9]*))"
 
 
-def other(root):
-    path = root / ".game-session-screen"
+class PeerSettledError(Exception):
+    """Refuse a stale action without converting a successful peer boot to STOP."""
+
+
+def peer_owner(root, proc):
+    try:
+        return watcher_identity(root, proc)
+    except OSError as error:
+        raise ValueError("missing live peer") from error
+
+
+def watcher_identity(root, proc):
+    # Identify the listener, then demand a fresh permit from that same PID.
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(1)
+        client.connect(str(P["endpoint"](root, "1")))
+        pid, uid, _ = struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        require(uid == os.getuid() and pid > 1)
+    name = P["permit"](root, "1", watcher=pid)
+    _, parent, sid, tick = process(pid, proc)
+    command = (proc / str(pid) / "cmdline").read_bytes().split(b"\0")
+    expected = ["python3", "-IB", root / "progress.py", "watch", "1", name, str(parent), ""]
+    require(command == list(map(os.fsencode, expected)))
+    _, _, session, born = process(parent, proc)
+    require(session == sid and sid > 1 and born <= tick)
+    with (proc / str(parent) / "cmdline").open("rb") as args:
+        prefix = b"/bin/bash\0" + os.fsencode(root / "game-session") + b"\0--mod\0"
+        require(args.read(len(prefix)) == prefix)
+    return name, pid, tick, parent, born, sid
+
+
+def marker(path):
+    try:
+        info = P["private"](path)
+    except FileNotFoundError as error:
+        raise ValueError("missing active marker") from error
+    require(info.st_size == 0)
+    if not 0 <= time.time_ns() - info.st_mtime_ns <= PEER_SECONDS * 10**9:
+        raise ValueError("missing paired screen or network")
+    return info.st_dev, info.st_ino, info.st_ctime_ns
+
+
+def present(path):
     try:
         path.lstat()
     except FileNotFoundError:
-        try:
-            (root / ".game-run-active").lstat()
-        except FileNotFoundError:
+        return False
+    return True
+
+
+class PeerPendingError(ValueError):
+    """Drop the start lock before waiting for this authenticated owner."""
+
+
+def other(root, proc=Path("/proc"), *, locked=False, expected=(None, None), probe=None):
+    screen_path = root / ".game-session-screen"
+    active = root / ".game-run-active"
+    net = root / ".game-session-net"
+    until, waited = probe if probe is not None else (time.monotonic() + PEER_SECONDS, None)
+    first, owner = expected
+    while True:
+        pair = None
+        if present(screen_path):
+            pair = private_screen(screen_path, SCREEN + rb" ([1-9][0-9]{0,9})\n")[0]
+        if present(net):
+            if pair is None:  # Screen AND net may have appeared between reads.
+                pair = private_screen(screen_path, SCREEN + rb" ([1-9][0-9]{0,9})\n")[0]
+            if owner is None:
+                return pair
+            require(marker(active) == first and peer_owner(root, proc) == owner)
+            result = attribute(root, proc, pair)
+            require(result[2] == owner[-1] and result[-2][0] == first and time.monotonic() < until)
+            if waited is not None:
+                waited.append(pair)
+            return pair
+        if owner is None and pair is None and not present(active):
             return None
-        raise ValueError("missing paired screen") from None
-    return private_screen(path, SCREEN + rb" ([1-9][0-9]{0,9})\n")[0]
+        identity_now = marker(active)
+        live = peer_owner(root, proc)
+        if owner is None:
+            first, owner = identity_now, live
+        require(first == identity_now and live == owner)
+        if locked:
+            raise PeerPendingError(first, owner)
+        if time.monotonic() >= until:
+            raise ValueError("missing paired screen or network")
+        time.sleep(0.25)
 
 
 def screen(root, name, pid):
@@ -67,7 +148,9 @@ def screen(root, name, pid):
     path = Path.home() / "setup/gw-second.env"
     (x, wayland), info = private_screen(path, SCREEN + rb"\n")
     require(since <= info.st_mtime_ns <= time.time_ns())
-    pair = other(root)
+    until = time.monotonic() + PEER_SECONDS
+    waited = []
+    pair = other(root, probe=(until, waited))
     require(not pair or (x != pair[0] and wayland != pair[1]))
     key = record.folder / "operator.screen"
     version = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns} ".encode() + x + b" " + wayland
@@ -77,7 +160,16 @@ def screen(root, name, pid):
         P["private"](key)
         require(P["regular"](key, 256) == version)
     P["permit"](root, "2", name, pid)
-    require(path.lstat().st_ctime_ns == info.st_ctime_ns and other(root) == pair)
+    current = other(root, probe=(until, waited))
+    require(path.lstat().st_ctime_ns == info.st_ctime_ns)
+    require(not current or (x != current[0] and wayland != current[1]))
+    if waited:
+        require(current == waited[0] and (not pair or current == pair))
+        # The peer may have arrived during the second probe. A STOP during
+        # that wait is a real refusal, not an invitation to inspect and retry.
+        P["permit"](root, "2", name, pid)
+        raise PeerSettledError
+    require(current == pair)
     print(x.decode("ascii"), wayland.decode("ascii"))
 
 
@@ -91,16 +183,14 @@ def process(pid, proc):
     return head, int(fields[1]), int(fields[3]), int(fields[START_TICK])
 
 
-def paired(root, proc=Path("/proc")):
+def paired(root, proc=Path("/proc"), *, locked=False):
     """Attribute only the live ancestor of Copy 1's pinned isolated network anchor."""
-    pair = other(root)
+    pair = other(root, proc, locked=locked)
+    return None if pair is None else attribute(root, proc, pair)
+
+
+def attribute(root, proc, pair):
     net = root / ".game-session-net"
-    if pair is None:
-        try:
-            net.lstat()
-        except FileNotFoundError:
-            return None
-        raise ValueError("orphaned network marker")
     marks = []
     for path in (root / ".game-run-active", root / ".game-session-screen", net):
         info = P["private"](path)
@@ -139,22 +229,48 @@ def members(pattern):
     return tuple(sorted(map(int, result.stdout.split())))
 
 
-def sample(root):
-    pair = paired(root)
+def sample(root, *, locked=False):
+    pair = paired(root, locked=locked)
     launchers = members(r"gw-secon[d]|steam-link\.p[y]")
     scopes = members(r"gamescop[e] ")
     return pair, launchers, scopes
 
 
-def inventory(root):
-    before = sample(root)
-    require(sample(root) == before)
-    pair, launchers, scopes = before
+def stable_inventory(root):
+    # Surface a partial peer to the caller, even between the two samples.
+    before = sample(root, locked=True)
+    try:
+        after = sample(root, locked=True)
+    except PeerPendingError:
+        require(before == (None, (), ()))
+        raise
+    require(before == after)
+    return before
+
+
+def inventory(root, *, locked=False, expected=None):
+    until = time.monotonic() + PEER_SECONDS
+    try:
+        pair, launchers, scopes = stable_inventory(root)
+    except PeerPendingError as pending:
+        if locked:
+            raise
+        # No lock held. Only this same, authenticated boot can replace empty.
+        expected = pending.args
+        other(root, expected=expected, probe=(until, None))
+        pair, launchers, scopes = stable_inventory(root)
+        other(root, locked=True, expected=expected)
+        require(time.monotonic() < until)
+    if expected:
+        require(pair and pair[-2][0] == expected[0] and pair[2] == expected[1][-1])
     raw = len(set(launchers) | set(scopes))
     owner = None
     if pair:
         require(scopes.count(pair[0]) == 1 and pair[0] not in launchers)
         owner = pair[0]
+    if locked:
+        require(raw == int(owner is not None))
+        return
     print(f"programs left: {raw - int(owner is not None)}")
     print(f"raw: {raw} Copy 1 PID: {owner or 'none'}")
 
@@ -167,20 +283,13 @@ def game_state():
         text=True,
         timeout=1,
     )
-    return {
-        (0, "active"): "open",
-        (0, "reloading"): "open",
-        (3, "activating"): "starting",
-        (3, "deactivating"): "draining",
-        (3, "inactive"): "closed",
-        (3, "failed"): "closed",
-        (4, "unknown"): "closed",
-        (4, "inactive"): "closed",
-    }.get((result.returncode, result.stdout.strip()))
+    return FILES["service_state"](result.returncode, result.stdout.strip())
 
 
 def status():
-    result = subprocess.run([CONTROL, "status"], check=True, capture_output=True, text=True, timeout=7)
+    result = subprocess.run(
+        [CONTROL, "status"], check=True, capture_output=True, text=True, timeout=FILES["STATUS_SECONDS"]
+    )
     state, count, *_ = result.stdout.splitlines()
     require(state in ("OPEN", "STARTING", "DRAINING", "CLOSED") and re.fullmatch(r"programs left: [0-9]+", count))
     return state == "OPEN", state == "CLOSED" and count == "programs left: 0"
@@ -282,6 +391,36 @@ def watch(root, name):
         signal.signal(signal.SIGTERM, previous)
 
 
+def locked_idle(root, name, fd=9):
+    # The parent shell retains this same open file description through submission.
+    require(os.path.samestat(os.fstat(fd), (root / "tester2").lstat()))
+    signal.alarm(FILES["LOCK_SECONDS"])
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    record = P["Record"](root, "2", name)
+    expected = None
+    for _ in range(2):
+        record.check()
+        require(game_state() == "closed" and not present(record.folder / "operator.started"))
+        try:
+            if expected:
+                other(root, locked=True, expected=expected)
+            inventory(root, locked=True, expected=expected)
+        except PeerPendingError as pending:
+            require(not expected)
+            expected = pending.args
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            signal.alarm(0)
+            other(root, expected=expected)
+            signal.alarm(FILES["LOCK_SECONDS"])
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        else:
+            require(game_state() == "closed")
+            record.check()
+            signal.alarm(0)
+            return
+    raise ValueError("unstable launch")
+
+
 def main(root, args):
     os.umask(0o077)
     if args == ["inventory"]:
@@ -289,6 +428,9 @@ def main(root, args):
         return
     mode, name, *extra = args
     require(re.fullmatch(P["RUN"], name))
+    if mode == "idle" and extra == ["locked"]:
+        locked_idle(root, name)
+        return
     require(not extra or mode in ("permit", "screen"))
     if mode == "idle":
         require(status() == (False, True))
@@ -309,8 +451,11 @@ def main(root, args):
 if __name__ == "__main__":
     try:
         main(ROOT, sys.argv[1:])
+    except PeerSettledError:
+        print("Peer ready; action withheld, inspect before continuing", file=sys.stderr)
+        sys.exit(76)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        known = {"operator STOP": "STOP"}
+        known = {"operator STOP": "STOP", "missing paired screen or network": "missing-peer-markers"}
         reason = known.get(str(error), type(error).__name__)
         print(f"stop reason=operator need=active got={reason}", flush=True)
         sys.exit(75)

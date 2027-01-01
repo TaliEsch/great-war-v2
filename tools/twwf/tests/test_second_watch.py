@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
+from tools.runner import guard_files
 from tools.runner import second_guard as guard
 from tools.runner import second_watch as w
 from tools.twwf import thermal
@@ -16,6 +17,20 @@ from tools.twwf.tests import registered
 
 
 class SecondWatch(unittest.TestCase):
+    def test_peer_budgets_nest_with_room_for_io(self):
+        limits = w.FILES
+        self.assertEqual(limits["LOCK_SECONDS"], guard_files.LOCK_SECONDS)
+        self.assertEqual(limits["REPLAY_SECONDS"], guard_files.REPLAY_SECONDS)
+        probe = limits["PROBE_SECONDS"]
+        self.assertGreater(probe, w.PEER_SECONDS + 2 * limits["LOCK_SECONDS"])
+        self.assertLess(limits["LOCK_SECONDS"], 5)
+        self.assertIn(f'timeout -k 1 {probe} python3 -IB "$W" inventory', guard.STATUS)
+        self.assertIn(f'timeout -k 1 {probe} python3 -IB "$W" screen', guard.SETUP)
+        self.assertGreater(limits["STATUS_SECONDS"], probe + 1)
+        self.assertGreater(limits["IDLE_SECONDS"], limits["STATUS_SECONDS"] + 1)
+        self.assertEqual(guard.ARM.count(f"timeout -k 1 {limits['IDLE_SECONDS']} "), 2)
+        self.assertGreater(limits["REPLAY_SECONDS"], probe + 15 + 6 * 0.7)
+
     def test_control_and_service_predecessors_are_pinned(self):
         with self.assertRaises(ValueError):
             guard.controls(b"wrong")
@@ -75,6 +90,10 @@ class SecondWatch(unittest.TestCase):
             live.sample()
             with self.assertRaises(ValueError):
                 live.sample()
+
+    def test_boot_in_progress_is_neither_closed_nor_ready(self):
+        self.assertEqual(guard_files.service_state(3, "activating"), "starting")
+        self.assertIsNone(guard_files.service_state(0, "activating"))
 
     def test_state_fails_closed(self):
         with patch.object(w.subprocess, "run") as run:
@@ -179,6 +198,176 @@ class Attribution(unittest.TestCase):
 
     def pair(self):
         return w.paired(self.root, self.proc)
+
+    def boot(self):
+        for leaf in (".game-session-screen", ".game-session-net"):
+            (self.root / leaf).unlink()
+        self.process(51, 50, 2, "python3")
+        self.process(50, 1, 1, "bash")
+        cmd = b"python3\0-IB\0" + os.fsencode(self.root / "progress.py") + b"\0watch\0001\0P286b\00050\0"
+        (self.proc / "51/cmdline").write_bytes(cmd)
+        (self.proc / "50/cmdline").write_bytes(b"/bin/bash\0" + os.fsencode(self.root / "game-session") + b"\0--mod\0")
+        client = self.enterContext(patch.object(w.socket, "socket")).return_value.__enter__.return_value
+        client.getsockopt.return_value = w.struct.pack("3i", 51, os.getuid(), 0)
+        self.enterContext(patch.dict(w.P, permit=Mock(return_value="P286b")))
+        return self.enterContext(patch.object(w.time, "sleep"))
+
+    def use_test_processes(self):
+        other = w.other
+        self.enterContext(patch.object(w, "other", side_effect=lambda root, *_, **kw: other(root, self.proc, **kw)))
+        attribute = w.attribute
+        self.enterContext(
+            patch.object(w, "attribute", side_effect=lambda root, _, pair: attribute(root, self.proc, pair))
+        )
+
+    def split_inventory(self, fault=None):
+        delay = self.boot()
+        (self.root / ".game-run-active").unlink()
+        self.use_test_processes()
+        members = self.enterContext(patch.object(w, "members"))
+
+        ready_after = 11
+        elapsed = 0
+        active = self.root / ".game-run-active"
+
+        def results(pattern):
+            if "gamescop" not in pattern:
+                return ()
+            if not active.exists():
+                self.private(active.name, "")
+                return (109,) if fault == "residual" else ()
+            if fault == "identity":
+                self.process(51, 50, 4, "python3")
+            elif fault == "disappeared":
+                (self.root / ".game-session-net").unlink(missing_ok=True)
+            elif fault == "pid":
+                self.process(100, 50, 4, "gamescope")
+            return (100,)
+
+        def publish(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+            if elapsed >= ready_after:
+                self.private(".game-session-screen", ":67 gamescope-2 100\n")
+                self.network()
+
+        members.side_effect = results
+        delay.side_effect = publish
+        with contextlib.redirect_stdout(io.StringIO()) as report:
+            w.main(self.root, ["inventory"])
+        self.assertEqual(report.getvalue(), "programs left: 0\nraw: 1 Copy 1 PID: 100\n")
+        self.assertGreaterEqual(elapsed, ready_after)
+
+    def test_first_idle_empty_then_authenticated_peer(self):
+        self.split_inventory()
+
+    def test_split_residual(self):
+        self.assertRaises(ValueError, self.split_inventory, "residual")
+
+    def test_split_identity(self):
+        self.assertRaises(ValueError, self.split_inventory, "identity")
+
+    def test_split_pid(self):
+        self.assertRaises(ValueError, self.split_inventory, "pid")
+
+    def test_split_lost_network(self):
+        self.assertRaises(ValueError, self.split_inventory, "disappeared")
+
+    def overlap(self, fault=None):
+        delay = self.boot()
+        directory = self.root / "tester2"
+        directory.mkdir()
+        record = Mock(folder=directory / "P281e")
+        record.folder.mkdir()
+        self.enterContext(patch.dict(w.P, Record=Mock(return_value=record)))
+        self.enterContext(patch.object(w, "game_state", return_value="closed"))
+        self.enterContext(patch.object(w.signal, "alarm"))
+        self.enterContext(patch.object(w, "status", return_value=(False, True)))
+        w.main(self.root, ["idle", "P281e"])
+        self.use_test_processes()
+        self.enterContext(patch.object(w, "members", side_effect=[(), (100,)] * 2))
+        fd = os.open(directory, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        stop = os.open(directory, os.O_RDONLY)
+        self.addCleanup(os.close, stop)
+        w.fcntl.flock(fd, w.fcntl.LOCK_EX)
+
+        ready_after = 6
+        elapsed = 0
+
+        def publish(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+            w.fcntl.flock(stop, w.fcntl.LOCK_EX | w.fcntl.LOCK_NB)
+            w.fcntl.flock(stop, w.fcntl.LOCK_UN)
+            if elapsed < ready_after:
+                return
+            self.private(".game-session-screen", ":67 gamescope-2 100\n")
+            self.network()
+            if fault == "owner":
+                self.process(51, 50, 8, "python3")
+            if fault == "STOP":
+                record.check.side_effect = ValueError("operator STOP")
+            if fault == "spent":
+                (record.folder / "operator.started").touch()
+
+        delay.side_effect = publish
+        w.locked_idle(self.root, "P281e", fd)
+        self.assertGreaterEqual(elapsed, ready_after)
+        with self.assertRaises(BlockingIOError):
+            w.fcntl.flock(stop, w.fcntl.LOCK_EX | w.fcntl.LOCK_NB)
+
+    def test_peer_after_idle_releases_stop_lock_and_rechecks(self):
+        self.overlap()
+
+    def test_peer_changed_while_unlocked(self):
+        with self.assertRaises(ValueError):
+            self.overlap("owner")
+
+    def test_stop_while_unlocked(self):
+        with self.assertRaisesRegex(ValueError, "operator STOP"):
+            self.overlap("STOP")
+
+    def test_spent_during_wait(self):
+        with self.assertRaises(ValueError):
+            self.overlap("spent")
+
+    def test_starting_peer_screen_then_network_same_watcher_and_session(self):
+        delay = self.boot()
+
+        def publish(_seconds):
+            if delay.call_count == 1:
+                self.private(".game-session-screen", ":67 gamescope-2 100\n")
+            else:
+                self.network()
+
+        delay.side_effect = publish
+        self.assertEqual(self.pair()[:5], (100, 3, 50, 102, 7))
+        self.assertEqual(delay.call_count, 2)
+        w.P["permit"].assert_called_with(self.root, "1", watcher=51)
+
+    def test_never_wait_for_stale_marker_or_unrelated_monitor(self):
+        delay = self.boot()
+        w.P["permit"].return_value = "P286c"
+        self.assertRaises(ValueError, self.pair)
+        w.P["permit"].return_value = "P286b"
+        os.utime(self.root / ".game-run-active", ns=(1, 1))
+        self.assertRaises(ValueError, self.pair)
+        delay.assert_not_called()
+
+    def test_peer_deadline_or_changed_active_marker_fails_closed(self):
+        delay = self.boot()
+        with patch.object(w.time, "monotonic", side_effect=[2, 62]):
+            self.assertRaisesRegex(ValueError, "missing paired screen", self.pair)
+        active = self.root / ".game-run-active"
+
+        def replace(_seconds):
+            active.rename(self.root / "old")
+            self.private(active.name, "")
+
+        delay.side_effect = replace
+        self.assertRaises(ValueError, self.pair)
+        delay.assert_called_once()
 
     def test_strict_chain_through_reaper_not_sibling(self):
         self.assertEqual(self.pair()[:5], (100, 3, 50, 102, 7))
@@ -312,6 +501,25 @@ class Screen(unittest.TestCase):
                 self.screen()
         w.P["permit"].assert_not_called()
 
+    def test_successful_wait_withholds_action_even_during_second_point_gate(self):
+        pair = (b":69", b"gamescope-4", b"77")
+        for initial in (True, False):
+            deadlines = []
+
+            def transitioning(_root, *, probe, first=initial, observed=deadlines):
+                until, waited = probe
+                observed.append(until)
+                if first or len(observed) > 1:
+                    if not waited:
+                        waited.append(pair)
+                    return pair
+                return None
+
+            with patch.object(w, "other", side_effect=transitioning):
+                self.assertRaises(w.PeerSettledError, self.screen)
+                self.assertEqual(deadlines, [deadlines[0]] * 2)
+            self.assertEqual(self.phase.read_text(), "initial")
+
     def test_display_changed_during_permit(self):
         w.P["permit"].side_effect = lambda *_: self.write(self.mate, ":69 gamescope-4 77\n")
         with self.assertRaises(ValueError):
@@ -368,6 +576,10 @@ done
         self.assertNotIn("flush", guard.STOP)
         self.assertIn('watching "$@"; read', files["copy2-run.sh"].decode())
         self.assertIn(b"def watch(", files["second_watch.py"])
+        self.assertIn(b"(( LIM && ", files["copy2-run.sh"])
+        self.exercise_control(body)
+
+    def exercise_control(self, body):
         with tempfile.TemporaryDirectory() as directory:
             # No bus or display: only shell functions are visible to the rendered commands.
             (Path(directory) / "Tali/AI/GreatWar/tester2").mkdir(parents=True)
@@ -398,13 +610,15 @@ sleep(){ :; }
             start = invoke("start", "20")
             self.assertEqual(start.returncode, 0, start.stderr)
             self.assertIn("copy2-run.sh 20 P255a", start.stdout)
+            self.assertEqual(start.stdout.count("copy2-run.sh"), 1)
+            self.assertIn("idle P255a locked", start.stdout)
+
             self.assertIn("RuntimeMaxSec=1230", start.stdout)
             unlimited = invoke("start", "0")
             self.assertEqual(unlimited.returncode, 0, unlimited.stderr)
             self.assertIn("copy2-run.sh 0 P255a", unlimited.stdout)
             self.assertIn("no play limit", unlimited.stdout)
             self.assertNotIn("RuntimeMaxSec", unlimited.stdout)
-            self.assertIn(b"(( LIM && ", files["copy2-run.sh"])
             self.assertEqual(invoke("start", "121").returncode, 75)
             stop = invoke("stop")
             self.assertEqual(stop.returncode, 0, stop.stderr)
@@ -413,6 +627,13 @@ sleep(){ :; }
                 ["--user stop --no-block fake.service", "stop requested; check status for drain"],
             )
             self.assertEqual(invoke("click", "11", "44").stdout.splitlines(), ["mousemove 11 44", "click 1"])
+            # If the peer arrived between motion and click, never send the click or flush STOP.
+            normal = prelude
+            prelude = prelude.replace("then echo ':66", "then [[ -z $armed ]] || return 76; echo ':66")
+            held = invoke("click", "11", "44")
+            self.assertEqual((held.returncode, held.stdout), (76, "mousemove 11 44\n"))
+            prelude = normal
+
             for direction, code in (("zoom-in", 4), ("zoom-out", 5)):
                 self.assertEqual(
                     invoke(direction, "640", "360").stdout.splitlines(), ["mousemove 640 360", f"click {code}"]
