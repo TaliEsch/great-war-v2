@@ -28,3 +28,5 @@ Private evidence, SHA-256:
 - D0 and D1 share one overview beside stock. It shows roads, woods and paint, so a change to relief leaves it unchanged. Judge height on the relief sheet above: `40e3f71706a9c2049ca882dfe8471456e1faf7558781febe2f6fb565e1d16737`
 - Round 4: `c01cbe124ef5df2299576b76dcf57a53568be601f3c182933e3c79c336907804`
 - Bank report (surface detail and road mouths, by field ID): `5468edcf10e8661f5b035aa0cd422508be72093f352d3464ef4bfbc17cd3f926`
+
+The repeat build through `production._landforms` matched the registered TED byte for byte. Private repeat log SHA-256 `2aef9f723a0e4ff4ee5266cbfe04eaaea3703222729994ea7d9c804a2e9e5efa`.

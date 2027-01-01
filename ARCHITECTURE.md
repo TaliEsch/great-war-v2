@@ -91,6 +91,8 @@ The deployment heading names the campaign region and, where needed, the battlefi
 
 **Player routes and trial controls.** On a fresh `depthData` table, [V2_CampaignFields](mod/Data/luaversions/current/lua/V2/Mechanics/V2_CampaignFields.lua) binds native 1–4 at Verdun (19) and 1–3 at Meaux (91). Château-Thierry (16), Metz (20), Soissons (23), Stenay (33) and Péronne (40) use a fixed stock parent at 1 and new regional maps at 2–4. Extend Thionville (32) at 4, after Ornes. Compiègne (24), Villers-Bretonneux (37) and Hazebrouck (57) use 1–3.
 
+Laon uses the wide frame at both depths (±13,660 × ±15,520). Campaign depth 1 opens the surveyed D0, Lierval. Depth 2 selects D1, Nouvion. A [direct skirmish](docs/tests/laon.md) checks the second field, not the transition between them.
+
 Eighteen routes use 1–2: Sainte-Menehould (14), Châtillon-sur-Marne (15), Vouziers (21), Saint-Avold (29), Noyon (38), Laon (39), Arras (41), Lille (43), Ghent (61), Rethel (62), Longwy (85), Bar-le-Duc (88), Morhange (100), Châlons-sur-Marne (104), Labuissière (105), Montmirail (134), Strasbourg (153) and Freiburg (154).
 
 The Allied command is north at 14, 15, 16, 23, 24, 37, 41, 57, 88, 91, 104, 105 and 134. It is south on the other sixteen routes. Vouziers and Châlons face each other: the route changes when the destination changes. Source 57 for 105 models a later German approach through Hazebrouck, not German control in May. Selection uses destination and depth, not the order fixture. The advance is +Y except at Verdun. The two compact fronts, Château-Thierry and Rethel, shift 19,200 units instead of 22,400.
