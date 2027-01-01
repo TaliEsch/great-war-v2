@@ -15,6 +15,7 @@ from tools.maps import mapio
 from tools.twwf.validation import require, unique
 
 from . import (
+    banks,
     cpd,
     crossings,
     field_recipe,
@@ -384,7 +385,8 @@ class Render:
         self.roads = Roads(engine, spec, self.old, *approaches)
         self.formation = self.roads
         self.reserve = field_recipe.reserve(spec)
-        self.stream = engine._rasterize_polylines(self.shape, [np.asarray(s.pts_xy, dtype=float) for s in spec.streams])
+        lines = banks.reaches(spec.raw_json)
+        self.stream = engine._rasterize_polylines(self.shape, [np.asarray(s["pts_xy"], dtype=float) for s in lines])
         self.stats = {}
         self.places = None
 

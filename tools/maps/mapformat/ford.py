@@ -101,6 +101,8 @@ def apply(render):
         view[: render.old.count] = False
     roads = render.roads.plan.roads if render.roads.plan else render.roads.inputs
     pit, gap = channels(banks.reaches(spec.raw_json), roads, editable, banks.shoulders(render))
+    if "river" in spec.raw_json:
+        banks.join_forks(render.engine.nd, pit, gap, editable)
     if not pit.any():
         return pit, gap
     axes = _axes(render.shape)

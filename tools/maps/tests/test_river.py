@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from tools.maps.mapformat import river, ted, ted_container
+from tools.maps.mapformat import banks, river, ted, ted_container
 from tools.twwf.tests import registered
 
 from .test_ted import _groups, _micro
@@ -92,6 +92,42 @@ class RiverTests(unittest.TestCase):
         np.testing.assert_array_equal(bed[24:], land[24:])
         self.assertTrue((bed[gaps] >= bank_min).all())
         self.assertTrue(((bed[12] >= bank_min) & (bed[12] <= bank_max)).all())
+
+    def test_bank_tails(self):
+        wet = np.zeros((10, 12), bool)
+        wet[2:8, 3:5] = True
+        wet[5:8, 6] = True
+        wet[5:8, 9] = True
+        bridge = np.zeros_like(wet)
+        bridge[2:8, 5] = True
+        edit = np.ones_like(wet)
+        edit[7:] = False
+        expect = np.zeros_like(wet)
+        expect[5:7, 6] = True
+        np.testing.assert_array_equal(banks._slivers(wet, bridge, edit), expect)
+
+    def test_fork(self):
+        wet = np.zeros((7, 18), bool)
+        wet[2:5, 5:9] = True
+        dry = np.zeros_like(wet)
+        dry[2:5, [4, 9]] = True
+        labels = dry.astype(int)
+        labels[:, 9] *= 2
+        edit = np.ones_like(wet)
+        self.assertTrue(banks._pocket(wet, labels, edit))
+        self.assertFalse(banks._pocket(wet, dry, edit))
+        self.assertFalse(banks._pocket(wet, labels, ~edit))
+        long = wet.copy()
+        long[3, 16] = True
+        self.assertFalse(banks._pocket(long, labels, edit))
+        nd = SimpleNamespace(
+            label=lambda data, _: (data.copy(), 1) if data is wet else (labels, 2),
+            find_objects=lambda _: [(slice(2, 5), slice(5, 9))],
+        )
+        old = wet | dry
+        banks.join_forks(nd, wet, dry, edit)
+        np.testing.assert_array_equal(dry, old)
+        self.assertFalse(wet.any())
 
     def test_mismatch(self):
         wet = np.array([True, True, False, False])
