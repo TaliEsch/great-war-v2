@@ -388,7 +388,7 @@ class Render:
         self.old = Overlap(spec, prior)
         self.profile = self.old.palette(engine, engine.extract_parent_profile(path))
         level, _ = engine.ted_utils.get_water_plane(self.style)
-        self.water = DEFAULT_WATER if level is None else float(level)
+        self.water = river.grade_level(spec.raw_json, self.old, DEFAULT_WATER if level is None else float(level))
         self.roads = Roads(engine, spec, self.old, *approaches)
         self.formation = self.roads
         self.reserve = field_recipe.reserve(spec)

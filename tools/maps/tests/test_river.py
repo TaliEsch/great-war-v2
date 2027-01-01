@@ -25,6 +25,26 @@ class RiverTests(unittest.TestCase):
         old.field = SimpleNamespace(heights=heights, layers={(37, ted.SURFACE): paint})
         return old, old.copy(np.zeros(shape, bool), paint != 0)
 
+    def test_grade_against_actual_carried_water(self):
+        old, wet = self.stock()
+        layout = dict(river=dict(level_u=8, blend_cells=25, freeze_next=False))
+        self.assertEqual(river.grade_level(layout, old, -70), -70)
+        layout.update(grade_at_parent_water=True)
+        with self.assertRaisesRegex(ValueError, "generated parent"):
+            river.grade_level(layout, old, -70)
+        old.stock = False
+        region = np.ones_like(wet)
+        with (
+            patch.object(river.water_region, "_parent", return_value=(region, layout)),
+            patch.object(river, "level", return_value=8),
+        ):
+            self.assertEqual(river.grade_level(layout, old, -70), 8)
+            with self.assertRaisesRegex(ValueError, "different river levels"):
+                river.grade_level(dict(layout, river=dict(layout["river"], level_u=9)), old, -70)
+            region[8] = False
+            with self.assertRaisesRegex(ValueError, "no captured river"):
+                river.grade_level(layout, old, -70)
+
     def test_retired_reserve_is_not_a_ford(self):
         for south in (True, False):
             old, wet = self.stock(south)
