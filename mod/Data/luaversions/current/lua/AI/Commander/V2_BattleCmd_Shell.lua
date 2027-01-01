@@ -1,0 +1,239 @@
+-- Unified 4-layer Battle Commander Shell (`new-battle-commander` OpenSpec).
+-- Pure `stds.v2` Lua: owns BattlePlan -> SectorCmd -> GroupCmd -> UnitExec lifecycle,
+-- single-owner UnitRegistry enforcement, fog-strict IntelStore, FieldMap rebuild on Save/Load,
+-- deliberate ceasefire evaluation, and pluggable Step 2 (Defence) / Step 3 (Attack) modules.
+
+local M = {}
+
+local function rebuild_field_map(cmd, snapshot)
+    local core = cmd.core
+    local fmap = core.new_field_map(cmd.data)
+    local trenches = type(snapshot.trenches) == 'table' and snapshot.trenches or {}
+    for i = 1, #trenches do
+        local tr = trenches[i]
+        core.field_add_trench(fmap, tr.id, tr.x, tr.y, tr.facing, tr.tier, tr.is_comm)
+        if not tr.is_comm then
+            local sec = core.build_sector(cmd.data, tr.id, 'trench', tr.x, tr.y, tr.facing, tr.tier)
+            if sec then
+                fmap.sectors[#fmap.sectors + 1] = sec
+            end
+        end
+    end
+    local links = type(snapshot.links) == 'table' and snapshot.links or {}
+    for i = 1, #links do
+        core.field_connect(fmap, links[i][1], links[i][2])
+    end
+    local weapons = type(snapshot.weapons) == 'table' and snapshot.weapons or {}
+    for i = 1, #weapons do
+        local w = weapons[i]
+        local sec = core.build_sector(cmd.data, w.id, w.kind, w.x, w.y, w.facing, w.tier)
+        if sec then
+            fmap.sectors[#fmap.sectors + 1] = sec
+        end
+    end
+    fmap.smoke = type(snapshot.smoke) == 'table' and snapshot.smoke or {}
+    cmd.field_map = fmap
+end
+
+local function nearest_own_trench(fmap, comp, own_trenches)
+    local best = nil
+    local best_d2 = 1e18
+    for i = 1, #own_trenches do
+        local tr = own_trenches[i]
+        if not tr.is_comm and (tr.free_slots or 1) > 0 then
+            local d2 = (tr.x - comp.x) ^ 2 + (tr.y - comp.y) ^ 2
+            if d2 < best_d2 then
+                best_d2 = d2
+                best = tr
+            end
+        end
+    end
+    return best, fmap
+end
+
+local function step_shell_company(cmd, c, own_trenches, now_s)
+    local core = cmd.core
+    if not core.reg_owner(cmd.registry, c.id) then
+        core.reg_transfer(cmd.registry, c.id, 'default', 'garrison_shell', 'GARRISON', now_s, 'initial_own', true)
+    end
+    local idle_or_threat = c.under_fire == true or c.occupied_trench_id == nil
+    if c.occupied_trench_id == nil and core.reg_can_issue(cmd.registry, c.id, 'garrison_shell') then
+        local tr = nearest_own_trench(cmd.field_map, c, own_trenches)
+        if tr and type(cmd.issue_order) == 'function' then
+            cmd.issue_order(c.id, 'enter_trench', tr.id, tr.x, tr.y)
+            tr.free_slots = (tr.free_slots or 1) - 1
+            return 1, idle_or_threat
+        end
+    end
+    return 0, idle_or_threat
+end
+
+local function default_shell_orders(cmd, ctx, snapshot, now_s)
+    local core = cmd.core
+    local companies = type(snapshot.own_companies) == 'table' and snapshot.own_companies or {}
+    local own_trenches = type(snapshot.own_trenches) == 'table' and snapshot.own_trenches or {}
+    local live_set = {}
+    local issued = 0
+    local has_idle_or_threat = false
+    for i = 1, #companies do
+        local c = companies[i]
+        if c.valid ~= false then
+            live_set[c.id] = true
+            local n, flag = step_shell_company(cmd, c, own_trenches, now_s)
+            issued = issued + n
+            has_idle_or_threat = has_idle_or_threat or flag
+        end
+    end
+    core.reg_prune_dead(cmd.registry, live_set)
+    if issued > 0 then
+        local line = core.format_decision(now_s, cmd.side, 'group', 'GARRISON_COVER', issued, 'stage_in_own_trenches')
+        cmd.decisions[#cmd.decisions + 1] = line
+        ctx.log(line)
+        ctx.note_valid_order(now_s)
+    end
+    return {
+        issued_valid_order = issued > 0,
+        has_idle_or_threat = has_idle_or_threat,
+    }
+end
+
+function M.should_ceasefire(data, elapsed_s, live_companies, corps_stock, supply, flags_held)
+    local cfg = data.CEASEFIRE
+    if (tonumber(elapsed_s) or 0) < cfg.min_elapsed_s then
+        return false, 'too_early_never_habit'
+    end
+    if (tonumber(flags_held) or 0) > 0 and (tonumber(live_companies) or 0) >= cfg.min_live_companies then
+        return false, 'still_holding_ground'
+    end
+    local total = (tonumber(live_companies) or 0) + (tonumber(corps_stock) or 0)
+    if total < cfg.min_total_reserve_plus_live and (tonumber(supply) or 0) < cfg.min_supply_floor then
+        return true, 'exhausted_force_and_supply'
+    end
+    return false, 'combat_power_remaining'
+end
+
+function M.new(data, core, opts)
+    opts = type(opts) == 'table' and opts or {}
+    local cmd = {
+        data = data,
+        core = core,
+        side = tostring(opts.side or 'def'),
+        role = tostring(opts.role or 'defend'),
+        seed = tonumber(opts.seed) or 1917,
+        difficulty = tostring(opts.difficulty or 'Normal'),
+        rng = core.new_rng(opts.seed or 1917),
+        intel = core.new_intel(data),
+        field_map = core.new_field_map(data),
+        registry = core.new_registry(data),
+        traits = core.new_traits(data),
+        fire_desk = core.new_fire_desk(data),
+        profile = core.build_capability_profile(data, opts.own_techs, opts.enemy_techs, opts.difficulty),
+        decisions = {},
+        posture = opts.role == 'attack' and 'STEP_ASSAULT' or 'HOLD_IN_DEPTH',
+        last_plan_t = -1e9,
+        rebuilt_count = 0,
+        snapshot_fn = opts.snapshot_fn,
+        vision_fn = opts.vision_fn,
+        issue_order = opts.issue_order,
+        on_prebattle_fn = opts.on_prebattle_fn,
+        on_deploy_fn = opts.on_deploy_fn,
+        step_plugin = opts.step_plugin,
+    }
+
+    function cmd.on_init(ctx)
+        local line = core.format_decision(0, cmd.side, 'plan', 'INIT_' .. cmd.posture, 0, 'level_' .. cmd.profile.level)
+        cmd.decisions[#cmd.decisions + 1] = line
+        ctx.log(line)
+    end
+
+    function cmd.on_prebattle(ctx, player, supply, layout)
+        if type(cmd.on_prebattle_fn) == 'function' then
+            return cmd.on_prebattle_fn(cmd, ctx, player, supply, layout)
+        end
+        local line = core.format_decision(0, cmd.side, 'plan', 'PREBATTLE_READY', 0, 'supply_' .. tostring(supply or 0))
+        cmd.decisions[#cmd.decisions + 1] = line
+        ctx.log(line)
+    end
+
+    function cmd.on_deploy(ctx, trenches)
+        if type(cmd.on_deploy_fn) == 'function' then
+            return cmd.on_deploy_fn(cmd, ctx, trenches)
+        end
+        local line = core.format_decision(0, cmd.side, 'plan', 'DEPLOY_READY', 0, 'shell_default')
+        cmd.decisions[#cmd.decisions + 1] = line
+        ctx.log(line)
+    end
+
+    function cmd.on_battle_start(ctx)
+        if type(cmd.snapshot_fn) == 'function' then
+            local snap = cmd.snapshot_fn(ctx.now)
+            if type(snap) == 'table' then
+                rebuild_field_map(cmd, snap)
+            end
+        end
+        local line = core.format_decision(ctx.now, cmd.side, 'plan', 'BATTLE_START', 0, cmd.posture)
+        cmd.decisions[#cmd.decisions + 1] = line
+        ctx.log(line)
+    end
+
+    function cmd.on_tick(ctx, dt, needs_rebuild)
+        local snap = type(cmd.snapshot_fn) == 'function' and cmd.snapshot_fn(ctx.now) or {}
+        if needs_rebuild or next(cmd.field_map.trenches) == nil then
+            rebuild_field_map(cmd, snap)
+            if needs_rebuild then
+                cmd.rebuilt_count = cmd.rebuilt_count + 1
+            end
+        end
+        if type(snap.raw_enemies) == 'table' and type(cmd.vision_fn) == 'function' then
+            core.intel_update(cmd.intel, ctx.now, snap.observer_id or 0, snap.raw_enemies, cmd.vision_fn)
+        end
+        if type(cmd.step_plugin) == 'function' then
+            return cmd.step_plugin(cmd, ctx, snap, dt)
+        end
+        return default_shell_orders(cmd, ctx, snap, ctx.now)
+    end
+
+    function cmd.on_rpc(ctx, name, _data)
+        if name == 'AIReturnToDefense' then
+            cmd.posture = 'HOLD_IN_DEPTH'
+        elseif name == 'AIContinueAttacking' then
+            cmd.posture = 'STEP_ASSAULT'
+        end
+        local line = core.format_decision(ctx.now, cmd.side, 'plan', 'RPC_' .. tostring(name), 0, cmd.posture)
+        cmd.decisions[#cmd.decisions + 1] = line
+        ctx.log(line)
+    end
+
+    function cmd.export_state()
+        return {
+            side = cmd.side,
+            role = cmd.role,
+            seed = cmd.seed,
+            rng_state = cmd.rng.state,
+            difficulty = cmd.difficulty,
+            posture = cmd.posture,
+            last_plan_t = cmd.last_plan_t,
+        }
+    end
+
+    function cmd.hydrate_state(saved)
+        if type(saved) ~= 'table' then
+            return false
+        end
+        cmd.side = tostring(saved.side or cmd.side)
+        cmd.role = tostring(saved.role or cmd.role)
+        cmd.seed = tonumber(saved.seed) or cmd.seed
+        cmd.rng = core.new_rng(saved.rng_state or cmd.seed)
+        cmd.difficulty = tostring(saved.difficulty or cmd.difficulty)
+        cmd.posture = tostring(saved.posture or cmd.posture)
+        cmd.last_plan_t = tonumber(saved.last_plan_t) or -1e9
+        cmd.field_map = core.new_field_map(cmd.data)
+        cmd.intel = core.new_intel(cmd.data)
+        cmd.registry = core.new_registry(cmd.data)
+        return true
+    end
+
+    return cmd
+end
+
+return M
