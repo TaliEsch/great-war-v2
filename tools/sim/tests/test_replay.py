@@ -104,7 +104,8 @@ class ReplayTest(unittest.TestCase):
             return data
 
         def buy(fn, request, ref, budget, layout):
-            self.assertEqual((fn, request, ref, budget, layout), ("purchase", "create", 10, 42, rows))
+            self.assertEqual((fn, ref, budget, layout), ("purchase", 10, 42, rows))
+            self.assertTrue(callable(request))
             objects[2] = SimpleNamespace(
                 id=2, owner_id=10, x=1200, y=400, obj_type="COMMUNICATION_TRENCH_01", valid=True
             )
@@ -113,13 +114,66 @@ class ReplayTest(unittest.TestCase):
         host = SimpleNamespace(
             world=SimpleNamespace(objects=objects, connect_trenches=lambda a, b: links.append((a, b))),
             lua=SimpleNamespace(eval=lambda _: buy, table_from=table_from),
-            _build_pgserver_lib=lambda: {"Request_Create_Structure": "create"},
+            _build_pgserver_lib=lambda: {"Request_Create_Structure": lambda *a: (None, None)},
             get_user_global=lambda _: "purchase",
             ref=lambda i: i,
         )
         earthworks.purchase(host, player, hq, 12, rows)
         self.assertEqual(links, [(1, 2), (2, 4)])
         self.assertEqual(earthworks.endpoints(objects[2]), [(960, 0), (1440, 800)])
+
+    def test_wire_tech_and_structure_wrapper(self):
+        players = [SimpleNamespace(states=set()), SimpleNamespace(states=set())]
+        earthworks.grant_wire_tech(players, razorwire=True)
+        for p in players:
+            self.assertIn("TECH_TWAR_FieldDeter_1", p.states)
+            self.assertIn("TECH_TWAR_FieldDeter_3", p.states)
+
+        objects = {}
+        world = SimpleNamespace(objects=objects)
+
+        def raw_create(_p, kind, x, y, _facing, _inst, _pers):
+            oid = len(objects) + 1
+            objects[oid] = SimpleNamespace(
+                id=oid,
+                obj_type=kind,
+                x=x,
+                y=y,
+                valid=True,
+                health=800.0,
+                max_health=800.0,
+                max_occupation=1,
+                is_wire=False,
+                is_razorwire=False,
+                is_turret=False,
+                is_at_turret=False,
+                is_mortar_spur=False,
+                is_balloon=False,
+                damage_group="Armor_Structure",
+                facing=0.0,
+                facing_explicit=False,
+                states={"CanGarrison"},
+            )
+            return oid, None
+
+        create = earthworks.wrap_request_create(world, raw_create)
+        create(1, "GRID_PLACE_RAZORWIRE_02", 10, 20, 149.0, True, False)
+        create(1, "TRENCH_SPUR_MG_CONCRETE_GERMAN", 30, 40, 59.0, True, False)
+        create(1, "TRENCH_SPUR_MORTAR_STOKES", 50, 60, 270.0, True, False)
+        create(1, "TRENCH_SPUR_OBS_BALLOON_ALLIES", 70, 80, 90.0, True, False)
+
+        wire, mg, mortar, balloon = objects[1], objects[2], objects[3], objects[4]
+        self.assertTrue(wire.is_wire and wire.is_razorwire)
+        self.assertEqual((wire.max_occupation, wire.damage_group, wire.facing), (0, "Armor_Wire", 149.0))
+        self.assertNotIn("CanGarrison", wire.states)
+        self.assertTrue(mg.is_turret and not mg.is_at_turret and "SuppressionImmune" in mg.states)
+        self.assertEqual((mg.max_occupation, mg.facing), (0, 59.0))
+        self.assertTrue(mortar.is_mortar_spur and mortar.max_occupation == 0)
+        self.assertTrue(balloon.is_balloon and "IsDeployed" in balloon.states)
+        self.assertEqual(replay.classify_object(wire), "wire")
+        self.assertEqual(replay.classify_object(mg), "mg")
+        self.assertEqual(replay.classify_object(mortar), "mortar")
+        self.assertEqual(replay.classify_object(balloon), "balloon")
 
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}

@@ -129,32 +129,40 @@ def observe_decisions(host, name, module):
     module[method] = host.lua.eval(OBSERVE)(module[method], capture)
 
 
+def classify_object(obj):
+    kind = obj.obj_type.upper()
+    if "HQ" in obj.states:
+        return "HQ"
+    if "CapturePoint" in obj.states:
+        return "flag"
+    if obj.is_wire or "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        return "wire"
+    if getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
+        return "mortar"
+    if getattr(obj, "is_turret", False) or any(tok in kind for tok in earthworks.TURRET_TOKENS):
+        return "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
+    if getattr(obj, "is_balloon", False) or "BALLOON" in kind:
+        return "balloon"
+    if obj.is_artillery:
+        return "gun"
+    if obj.is_aircraft:
+        return "plane"
+    if obj.is_tank:
+        return "tank"
+    if obj.classification == "Company":
+        return "company"
+    if "TRENCH" in kind or "BUNKER" in kind:
+        return "trench"
+    return "structure"
+
+
 def snapshot(world, players, hosts, elapsed, objects):
     rows = []
     for obj in world.objects.values():
         if not obj.valid or obj.classification == "Player":
             continue
         if obj.id not in objects:
-            kind = (
-                "HQ"
-                if "HQ" in obj.states
-                else "flag"
-                if "CapturePoint" in obj.states
-                else "gun"
-                if obj.is_artillery
-                else "plane"
-                if obj.is_aircraft
-                else "tank"
-                if obj.is_tank
-                else "company"
-                if obj.classification == "Company"
-                else "trench"
-                if "TRENCH" in obj.obj_type.upper()
-                else "wire"
-                if obj.is_wire
-                else "structure"
-            )
-            objects[obj.id] = [kind, obj.obj_type, obj.name]
+            objects[obj.id] = [classify_object(obj), obj.obj_type, obj.name]
         order = obj.order
         side = next((i for i, p in enumerate(players) if p.id == obj.owner_id), 2)
         if objects[obj.id][0] == "flag":
@@ -199,6 +207,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     )
     world = h.world
     players = [h.ai_player, h.human_player]
+    earthworks.grant_wire_tech(players, razorwire=(era == "late"))
     world.local_ai_player_id = h.ai_player.id
 
     hosts = boot_hosts(rt, h, paths, spec, duel)

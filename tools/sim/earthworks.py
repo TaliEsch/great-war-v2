@@ -12,6 +12,20 @@ RETURN_STEP = 3
 FRONT = 6
 SUPPORT = 4
 RESERVE = 2
+WIRE_TECH = "TECH_TWAR_FieldDeter_1"
+RAZORWIRE_TECH = "TECH_TWAR_FieldDeter_3"
+WIRE_DEFAULT_HP = 5.0
+WIRE_STATES = frozenset({"Structure", "AR_TYPE_DEF_WIRE", "DefensiveWire", "BombardmentTarget"})
+TURRET_TOKENS = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
+CONCRETE_TOKENS = ("CONCRETE", "FORT")
+LATTICE_PREFIXES = ("FIRING_TRENCH_", "COMMUNICATION_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")
+
+
+def grant_wire_tech(players, *, razorwire=False):
+    """Unlock barbed wire (and optional late-war razor wire) symmetrically for battle sides."""
+    techs = (WIRE_TECH, RAZORWIRE_TECH) if razorwire else (WIRE_TECH,)
+    for player in players:
+        player.states.update(techs)
 
 
 def site(kind, x, y, facing):
@@ -106,9 +120,9 @@ def firing_line(row, width, rng):
 def endpoints(obj):
     """Grid endpoints, not a cosmetic width based on the current zoom."""
     kind = obj.obj_type.upper()
-    if not kind.startswith(("FIRING_TRENCH_", "COMMUNICATION_TRENCH_")) and "HQ" not in obj.states:
+    if not kind.startswith(LATTICE_PREFIXES) and "HQ" not in obj.states:
         return None
-    scale = 0.5 if kind.startswith("COMMUNICATION_") else 1
+    scale = 0.5 if kind.startswith("COMMUNICATION_") else 1.0
     if kind.endswith(("_01", "_04")):
         dx, dy = 480, 800
     elif kind.endswith(("_02", "_05")):
@@ -116,6 +130,60 @@ def endpoints(obj):
     else:
         dx, dy = 960, 0
     return [(round(obj.x + sign * dx * scale), round(obj.y + sign * dy * scale)) for sign in (-1, 1)]
+
+
+def configure_structure(obj, obj_type, facing):
+    """Set real structure physics flags and facing after Request_Create_Structure spawns a piece."""
+    kind = str(obj_type).upper()
+    obj.facing = float(facing) % 360.0
+    obj.facing_explicit = True
+    if "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        obj.is_wire = True
+        obj.is_razorwire = "RAZOR" in kind
+        obj.damage_group = "Armor_Wire"
+        obj.max_occupation = 0
+        obj.health = min(float(getattr(obj, "health", WIRE_DEFAULT_HP)), WIRE_DEFAULT_HP)
+        obj.max_health = min(float(getattr(obj, "max_health", WIRE_DEFAULT_HP)), WIRE_DEFAULT_HP)
+        obj.states.clear()
+        obj.states.update(WIRE_STATES)
+        return
+    if any(token in kind for token in TURRET_TOKENS):
+        obj.is_turret = True
+        obj.is_at_turret = "CANNON" in kind or "SPUR_AT" in kind
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        if any(token in kind for token in CONCRETE_TOKENS):
+            obj.states.add("SuppressionImmune")
+        return
+    if "SPUR_MORTAR" in kind:
+        obj.is_mortar_spur = True
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        if any(token in kind for token in CONCRETE_TOKENS):
+            obj.states.add("SuppressionImmune")
+        return
+    if "BALLOON" in kind:
+        obj.is_balloon = True
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        obj.states.add("IsDeployed")
+
+
+def wrap_request_create(world, raw_request):
+    """Ensure purchased wire, spurs, balloons and trenches receive true physics flags and facing."""
+    objects = world.objects
+
+    def create(player_ref, obj_type, x, y, facing=0.0, instant=True, persisted=False):
+        before = set(objects)
+        ref, err = raw_request(player_ref, obj_type, x, y, facing, instant, persisted)
+        if ref is not None:
+            for oid in set(objects) - before:
+                obj = objects[oid]
+                if obj.valid:
+                    configure_structure(obj, obj_type, facing)
+        return ref, err
+
+    return create
 
 
 PURCHASE = """function(purchase, request, player, supply, layout)
@@ -132,7 +200,7 @@ def purchase(host, player, hq, seed, template=None):
     world = host.world
     rows = layout((hq.x, hq.y), hq.faction, seed, template=template)
     before = set(world.objects)
-    request = host._build_pgserver_lib()["Request_Create_Structure"]
+    request = wrap_request_create(world, host._build_pgserver_lib()["Request_Create_Structure"])
     # _call_fn forwards only three arguments. Use an in-memory table in this
     # host's Lua runtime so the fourth purchase argument reaches the commander.
     host.lua.eval(PURCHASE)(
@@ -151,7 +219,7 @@ def purchase(host, player, hq, seed, template=None):
         points = endpoints(obj)
         if not points:
             continue
-        if obj.obj_type.upper().startswith("FIRING_TRENCH_"):
+        if obj.obj_type.upper().startswith(("FIRING_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")):
             points.append((round(obj.x), round(obj.y)))
         for point in points:
             junctions[point].append(oid)
