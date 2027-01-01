@@ -283,7 +283,12 @@
     "torcyb": "V2_TORCY_D1_CROSSROADS_1916",
     "oudenaardea": "V2_OUDENAARDE_D0_CROSSROADS_1916",
     "oudenaardeb": "V2_OUDENAARDE_D1_LANES_1916",
-    "chantillyc": "V2_CHANTILLY_D2_HEIGHTS_1916"
+    "chantillyc": "V2_CHANTILLY_D2_HEIGHTS_1916",
+    "florennesa": "V2_FLORENNES_D0_VILLERS_1916",
+    "florennesb": "V2_FLORENNES_D1_JAMIOLLE_1916",
+    "florennesc": "V2_FLORENNES_D2_JAMAGNE_1916",
+    "colmara": "V2_COLMAR_D0_MOLKENRAIN_1916",
+    "colmarb": "V2_COLMAR_D1_HARTMANNSWILLERKOPF_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1287,6 +1292,26 @@
     "chantillyc/save": {
       "mode": "crossing",
       "sha256": "ea20c49102f9013d0aef817301fc62b4a08fa83a95392a5a14b0661da27adbb4"
+    },
+    "florennesa/save": {
+      "mode": "crossing",
+      "sha256": "3ca0b9417af8afb6c7ec2027e9e33d31b00fdbacd26abfc6c0e9c6639bc45d0a"
+    },
+    "florennesb/save": {
+      "mode": "crossing",
+      "sha256": "4587d74f3f337792439a6d49b425f1870aa0a6e0a01ac0ab8dbf16e5dfa3ddce"
+    },
+    "florennesc/save": {
+      "mode": "crossing",
+      "sha256": "6002a4387c5f42256ef842ce85e394b6230fdb12e31456f4540cbbb1c35c5152"
+    },
+    "colmara/save": {
+      "mode": "crossing",
+      "sha256": "6dbe8fab055b582d101796ff1a823e3b8d4eb7f9dd47281ef05fe3ce321f78ac"
+    },
+    "colmarb/save": {
+      "mode": "crossing",
+      "sha256": "41d4f1c40fbb8877adaf3a946d62c52e383c14617170a19fe0c60b990be4e1b0"
     }
   }
 }
