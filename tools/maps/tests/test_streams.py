@@ -123,6 +123,25 @@ class WaterTest(unittest.TestCase):
                 )
                 self.assertGreater(water_region.review(root, cut, meta)["mouth_errors"], 0)
 
+    def test_fresh_shallows_beyond_dry_mouth(self):
+        layout, meta = _field()
+        layout.update(streams=[_river((-120, 120), (120, 120))])
+        blank = np.zeros(meta["shape"], bool)
+        old = SimpleNamespace(prior=True, south=True, shift=6, count=5)
+        old.copy = partial(production.Overlap.copy, old)
+        with patch.object(water_region, "_parent", return_value=(blank, dict(streams=[]))):
+            self.assertFalse(water_region.surface(layout, old, blank).any())
+            layout.update(fresh_shallows=True)
+            expected = water_region.surface(layout, old, blank)
+            self.assertTrue(expected.any())
+            with patch.object(water_region, "_xml", return_value=expected):
+                self.assertFalse(water_region.review(Path(), layout, meta)["failed"])
+                expected[:] = False
+                self.assertGreater(water_region.review(Path(), layout, meta)["missing_shallows"], 0)
+            blank[10, 3] = True
+            with self.assertRaisesRegex(ValueError, "dry generated mouth"):
+                water_region.surface(layout, old, blank)
+
     def test_recipe_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
