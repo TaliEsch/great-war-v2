@@ -1,0 +1,1220 @@
+{
+  "schema_version": "1.1",
+  "map_id": "brussels-d4",
+  "leaf": "V2_BRUSSELS_D4_EIZERINGEN_1916",
+  "region": {
+    "slug": "brussels",
+    "name": "Brussels",
+    "region_id": 54,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 73.992235,
+    "stock_map_family": "FAR_20X25_MAP_04"
+  },
+  "depth": 4,
+  "label": "Eizeringen",
+  "previous_map": "brussels-d3",
+  "battle_summary": "Two chaussées meet on the ridge at Eizeringen. The road through Ten Nelleken climbs past the head of the Moeliebeek towards the Keurebeek valley.",
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12420,
+        -15520
+      ],
+      [
+        12420,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "corridor_y_center": 83200.0,
+    "origin_en_epsg2154": [
+      772400.119,
+      7079199.384
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "rows": 560,
+    "units": 22400,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -6700,
+        -9980
+      ],
+      "reason": "Captured command",
+      "elevation_m": 96.14
+    },
+    "N": {
+      "xy": [
+        4820,
+        12420
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 78.09
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -5780,
+          -4710
+        ],
+        "reason": "Field above the western lane to Ten Nelleken",
+        "elevation_m": 88.9
+      },
+      "B": {
+        "xy": [
+          5960,
+          -4590
+        ],
+        "reason": "Eastern approach above the Lombeek road",
+        "elevation_m": 82.28
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6440,
+          5510
+        ],
+        "reason": "Orchards by the Eizeringen crossroads",
+        "elevation_m": 70.83
+      },
+      "Y": {
+        "xy": [
+          5380,
+          5600
+        ],
+        "reason": "Keurebeek headwater ridge",
+        "elevation_m": 79.33
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12420,
+      -3040,
+      2720
+    ],
+    [
+      -9610,
+      -2920,
+      2840
+    ],
+    [
+      -7420,
+      -2700,
+      3060
+    ],
+    [
+      -5090,
+      -2810,
+      2950
+    ],
+    [
+      -3200,
+      -3080,
+      2680
+    ],
+    [
+      -1100,
+      -2940,
+      2820
+    ],
+    [
+      830,
+      -2730,
+      3030
+    ],
+    [
+      2400,
+      -2850,
+      2910
+    ],
+    [
+      4600,
+      -2980,
+      2780
+    ],
+    [
+      6930,
+      -3160,
+      2600
+    ],
+    [
+      8850,
+      -2880,
+      2880
+    ],
+    [
+      10480,
+      -2680,
+      3080
+    ],
+    [
+      12420,
+      -2880,
+      2880
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -6860,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          7460,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11740,
+          -4050
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11740,
+          -3920
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7900,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6320,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11740,
+          4210
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11740,
+          4280
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Ten Nelleken",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          4333.604,
+          -6880.0
+        ],
+        [
+          3760.0,
+          -5980.0
+        ],
+        [
+          2760.0,
+          -5100.0
+        ],
+        [
+          3080.0,
+          -4220.0
+        ],
+        [
+          2960.0,
+          -3220.0
+        ],
+        [
+          2640.0,
+          -2020.0
+        ],
+        [
+          3000.0,
+          -1500.0
+        ],
+        [
+          3200.0,
+          340.0
+        ],
+        [
+          3600.0,
+          2020.0
+        ],
+        [
+          3720.0,
+          3060.0
+        ],
+        [
+          3560.0,
+          3460.0
+        ],
+        [
+          3840.0,
+          4860.0
+        ],
+        [
+          4200.0,
+          5660.0
+        ],
+        [
+          4760.0,
+          6420.0
+        ],
+        [
+          5000.0,
+          8140.0
+        ],
+        [
+          4920.0,
+          9380.0
+        ],
+        [
+          5000.0,
+          10900.0
+        ],
+        [
+          4000.0,
+          13100.0
+        ],
+        [
+          2920.0,
+          14620.0
+        ],
+        [
+          1680.0,
+          16740.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Eastern fork",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          12740.0,
+          -6880.0
+        ],
+        [
+          13640.0,
+          -5980.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Lombeek lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -4747.746,
+          -6880.0
+        ],
+        [
+          -6040.0,
+          -6460.0
+        ],
+        [
+          -5040.0,
+          -5700.0
+        ],
+        [
+          -4560.0,
+          -4540.0
+        ],
+        [
+          -3760.0,
+          -3220.0
+        ],
+        [
+          -2360.0,
+          -1540.0
+        ],
+        [
+          -1720.0,
+          -780.0
+        ],
+        [
+          -160.0,
+          380.0
+        ],
+        [
+          1440.0,
+          1220.0
+        ],
+        [
+          2400.0,
+          2300.0
+        ],
+        [
+          3560.0,
+          3460.0
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Brussels road link",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          11799.055,
+          -6880.0
+        ],
+        [
+          10320.0,
+          -5820.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Chaussée de Bruxelles",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -13640.0,
+          8980.0
+        ],
+        [
+          -10040.0,
+          6900.0
+        ],
+        [
+          -6640.0,
+          4700.0
+        ],
+        [
+          -4240.0,
+          3140.0
+        ],
+        [
+          -2240.0,
+          1740.0
+        ],
+        [
+          -160.0,
+          380.0
+        ],
+        [
+          3000.0,
+          -1500.0
+        ],
+        [
+          6280.0,
+          -3340.0
+        ],
+        [
+          7800.0,
+          -4220.0
+        ],
+        [
+          10320.0,
+          -5820.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Chaussée de Ninove",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -12360.0,
+          -6700.0
+        ],
+        [
+          -11640.0,
+          -2700.0
+        ],
+        [
+          -10960.0,
+          1660.0
+        ],
+        [
+          -10320.0,
+          4980.0
+        ],
+        [
+          -10040.0,
+          6900.0
+        ],
+        [
+          -9520.0,
+          9700.0
+        ],
+        [
+          -9000.0,
+          12740.0
+        ],
+        [
+          -8560.0,
+          16740.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Church ridge",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -13640.0,
+          1540.0
+        ],
+        [
+          -10960.0,
+          1060.0
+        ],
+        [
+          -8360.0,
+          900.0
+        ],
+        [
+          -7080.0,
+          420.0
+        ],
+        [
+          -4680.0,
+          -20.0
+        ],
+        [
+          -1720.0,
+          -780.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Ten Nelleken farms",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -2360.0,
+          -1540.0
+        ],
+        [
+          -1160.0,
+          -2740.0
+        ],
+        [
+          360.0,
+          -4220.0
+        ],
+        [
+          1920.0,
+          -4700.0
+        ],
+        [
+          2760.0,
+          -5100.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Eizeringen orchards",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -8360.0,
+          900.0
+        ],
+        [
+          -7960.0,
+          2140.0
+        ],
+        [
+          -7200.0,
+          3180.0
+        ],
+        [
+          -6640.0,
+          4700.0
+        ],
+        [
+          -5920.0,
+          6620.0
+        ],
+        [
+          -4880.0,
+          8140.0
+        ],
+        [
+          -3080.0,
+          7740.0
+        ],
+        [
+          -1600.0,
+          7180.0
+        ],
+        [
+          160.0,
+          6940.0
+        ],
+        [
+          840.0,
+          6900.0
+        ],
+        [
+          2000.0,
+          7220.0
+        ],
+        [
+          3800.0,
+          7580.0
+        ],
+        [
+          5000.0,
+          8140.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Oplombeek east lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          3720.0,
+          3060.0
+        ],
+        [
+          5120.0,
+          2740.0
+        ],
+        [
+          6560.0,
+          2220.0
+        ],
+        [
+          7800.0,
+          1500.0
+        ],
+        [
+          8760.0,
+          2020.0
+        ],
+        [
+          9480.0,
+          4220.0
+        ],
+        [
+          11240.0,
+          4620.0
+        ],
+        [
+          12320.0,
+          4540.0
+        ],
+        [
+          13640.0,
+          4220.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Keurebeek rise",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          5000.0,
+          8140.0
+        ],
+        [
+          5280.0,
+          9700.0
+        ],
+        [
+          6840.0,
+          11460.0
+        ],
+        [
+          8320.0,
+          13220.0
+        ],
+        [
+          10360.0,
+          15260.0
+        ],
+        [
+          11560.0,
+          16260.0
+        ],
+        [
+          12160.0,
+          16740.0
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Northern lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          -8560.0,
+          16740.0
+        ],
+        [
+          -6840.0,
+          15460.0
+        ],
+        [
+          -4240.0,
+          14940.0
+        ],
+        [
+          -320.0,
+          14820.0
+        ],
+        [
+          1680.0,
+          14900.0
+        ],
+        [
+          2520.0,
+          15300.0
+        ],
+        [
+          2920.0,
+          14620.0
+        ],
+        [
+          4840.0,
+          14780.0
+        ],
+        [
+          6280.0,
+          14740.0
+        ],
+        [
+          8800.0,
+          15460.0
+        ],
+        [
+          10360.0,
+          15260.0
+        ],
+        [
+          12440.0,
+          15580.0
+        ],
+        [
+          13640.0,
+          15660.0
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "East farms",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54, Digitaal Vlaanderen. Traced the two chaussées and farm lanes at Eizeringen and Ten Nelleken. Four links to Lombeek. Open brooks follow local period-confirmed ways; the short northern Keurebeek branch joins at the surveyed fork. Minor drains omitted.",
+      "pts_xy": [
+        [
+          7800.0,
+          -4220.0
+        ],
+        [
+          8840.0,
+          -2700.0
+        ],
+        [
+          9400.0,
+          -1620.0
+        ],
+        [
+          10040.0,
+          -1860.0
+        ],
+        [
+          10320.0,
+          -500.0
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Sambre",
+      "width_u": 80,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          -6433.5,
+          3335.2
+        ],
+        [
+          -6880.0,
+          3900.0
+        ],
+        [
+          -7960.0,
+          4580.0
+        ],
+        [
+          -9120.0,
+          5740.0
+        ],
+        [
+          -9600.0,
+          6340.0
+        ],
+        [
+          -10160.0,
+          7140.0
+        ],
+        [
+          -10640.0,
+          7380.0
+        ],
+        [
+          -11480.0,
+          7940.0
+        ],
+        [
+          -11080.0,
+          8900.0
+        ],
+        [
+          -11000.0,
+          9140.0
+        ],
+        [
+          -11240.0,
+          10140.0
+        ],
+        [
+          -11640.0,
+          11220.0
+        ],
+        [
+          -11960.0,
+          12100.0
+        ],
+        [
+          -12240.0,
+          12700.0
+        ],
+        [
+          -12760.0,
+          13220.0
+        ],
+        [
+          -13280.0,
+          13820.0
+        ],
+        [
+          -13640.0,
+          14580.0
+        ]
+      ]
+    },
+    {
+      "name": "Keurebeek",
+      "width_u": 100,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          2761.8,
+          2850.3
+        ],
+        [
+          2360.0,
+          3740.0
+        ],
+        [
+          2040.0,
+          4740.0
+        ],
+        [
+          840.0,
+          5500.0
+        ],
+        [
+          400.0,
+          6420.0
+        ],
+        [
+          1040.0,
+          6660.0
+        ],
+        [
+          1040.0,
+          6780.0
+        ],
+        [
+          960.0,
+          7660.0
+        ],
+        [
+          40.0,
+          9340.0
+        ],
+        [
+          -1600.0,
+          10740.0
+        ],
+        [
+          -2640.0,
+          10780.0
+        ],
+        [
+          -3840.0,
+          11340.0
+        ],
+        [
+          -4680.0,
+          11820.0
+        ],
+        [
+          -5160.0,
+          11860.0
+        ],
+        [
+          -6000.0,
+          12300.0
+        ],
+        [
+          -7120.0,
+          12860.0
+        ],
+        [
+          -7440.0,
+          12580.0
+        ],
+        [
+          -8720.0,
+          13180.0
+        ],
+        [
+          -9000.0,
+          13420.0
+        ],
+        [
+          -9360.0,
+          13860.0
+        ],
+        [
+          -9920.0,
+          14900.0
+        ],
+        [
+          -10160.0,
+          15500.0
+        ],
+        [
+          -11480.0,
+          15580.0
+        ],
+        [
+          -12920.0,
+          15500.0
+        ],
+        [
+          -13640.0,
+          15540.0
+        ]
+      ]
+    },
+    {
+      "name": "Keurebeek north fork",
+      "width_u": 80,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          -8080.0,
+          16740.0
+        ],
+        [
+          -8120.0,
+          16460.0
+        ],
+        [
+          -8560.0,
+          16300.0
+        ],
+        [
+          -8960.0,
+          16020.0
+        ],
+        [
+          -9360.0,
+          15860.0
+        ],
+        [
+          -9880.0,
+          15620.0
+        ],
+        [
+          -10160.0,
+          15500.0
+        ]
+      ]
+    },
+    {
+      "name": "Kleine Beek",
+      "width_u": 80,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          -11972.1,
+          -4063.0
+        ],
+        [
+          -13120.0,
+          -4420.0
+        ],
+        [
+          -13640.0,
+          -4700.0
+        ]
+      ]
+    },
+    {
+      "name": "Moeliebeek",
+      "width_u": 80,
+      "kind": "stream",
+      "movement": "open",
+      "pts_xy": [
+        [
+          -661.4,
+          -5949.0
+        ],
+        [
+          -120.0,
+          -7180.0
+        ],
+        [
+          -40.0,
+          -8140.0
+        ],
+        [
+          0.0,
+          -9020.0
+        ],
+        [
+          -280.0,
+          -9700.0
+        ],
+        [
+          -480.0,
+          -10020.0
+        ],
+        [
+          -640.0,
+          -10540.0
+        ],
+        [
+          -760.0,
+          -11140.0
+        ],
+        [
+          -520.0,
+          -11140.0
+        ],
+        [
+          -360.0,
+          -11660.0
+        ],
+        [
+          120.0,
+          -12260.0
+        ],
+        [
+          0.0,
+          -12620.0
+        ],
+        [
+          -520.0,
+          -13820.0
+        ],
+        [
+          -720.0,
+          -14580.0
+        ],
+        [
+          -1400.0,
+          -15300.0
+        ],
+        [
+          -1640.0,
+          -15260.0
+        ],
+        [
+          -1960.0,
+          -15700.0
+        ],
+        [
+          -2040.0,
+          -16100.0
+        ],
+        [
+          -2400.0,
+          -16020.0
+        ],
+        [
+          -2600.0,
+          -16740.0
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -6433.5,
+        3335.2
+      ],
+      "kind": "spring",
+      "evidence": "Sambre above Eizeringen, inferred, no spring symbol on the map. Vandermaelen 1846–54; first node way/147204221; surveyed elevations at head, 100 m and downstream: 63.1 m, 59.0 m, 40.0 m."
+    },
+    {
+      "xy": [
+        2761.8,
+        2850.3
+      ],
+      "kind": "spring",
+      "evidence": "Keurebeek above Eizeringen, inferred, no spring symbol on the map. Vandermaelen 1846–54; first node way/536047474; surveyed elevations at head, 100 m and downstream: 70.9 m, 69.2 m, 39.5 m."
+    },
+    {
+      "xy": [
+        -11972.1,
+        -4063.0
+      ],
+      "kind": "spring",
+      "evidence": "Kleine Beek above Eizeringen, inferred, no spring symbol on the map. Vandermaelen 1846–54; first node way/470070677; surveyed elevations at head, 100 m and downstream: 70.9 m, 60.2 m, 55.8 m."
+    },
+    {
+      "xy": [
+        -661.4,
+        -5949.0
+      ],
+      "kind": "spring",
+      "evidence": "Moeliebeek above Eizeringen, inferred, no spring symbol on the map. Vandermaelen 1846–54; first node way/868295468; surveyed elevations at head, 100 m and downstream: 79.7 m, 73.6 m, 44.7 m."
+    }
+  ],
+  "yard_fringe": true,
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "firing_banks": {
+    "A": [
+      -7660,
+      -3580
+    ],
+    "B": [
+      3860,
+      -3580
+    ],
+    "X": [
+      -7180,
+      3620
+    ],
+    "Y": [
+      5300,
+      3620
+    ]
+  }
+}
