@@ -2,6 +2,9 @@
 
 ## Active rules
 
+- **1 Jan · Tali via Claude, 23:09 UTC.** The battle AI is Gemini’s first priority. Battle identifies which generic hooks it needs for side scripts, order control, true vision and unit stance. Gemini prioritises those over tank wrecks. Use the separate practice opponents. P311a calibration comes before other tests.
+- **1 Jan · Tali via Claude, 23:03 UTC.** Keep the cross facing as it is. Turn the mound 90 degrees so it starts at the post and runs away from the crossbar, just over 1.8 m long and about 0.7 m wide. Keep adjacent mounds parallel. Compare a single grave and five together in grey and brown from the game camera angle, offline only.
+
 - **1 Jan · Tali via Claude, 07:26 UTC (18812–14).** DLL work is always allowed when needed. Provide generic Lua hooks and keep the bulk of the work in Lua. Move map selection, no-build zones and look order and timing on the next substantive change to each. Preserve tested behaviour and fallback.
 
 - **1 Jan · Tali via Claude, 20:59 UTC (20435).** Where the join leaves a rim, step or broken road or stream, move the blend farther into stock ground as needed. Keep flags, HQ distances, roads and water consistent. This is not a new check for every field.
