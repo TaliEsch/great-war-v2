@@ -4,7 +4,7 @@
   "leaf": "V2_EPINAL_D2_HAUTS_BOIS_1916",
   "region": {
     "slug": "epinal",
-    "name": "Épinal",
+    "name": "\u00c9pinal",
     "region_id": 9,
     "owner_at_start": "Allied",
     "attacker": "German",
@@ -13,9 +13,9 @@
     "first_field_status": "NEW_REAL_TERRAIN_D0"
   },
   "depth": 2,
-  "label": "Forêt de Faîte – les Hauts Bois",
+  "label": "For\u00eat de Fa\u00eete \u2013 les Hauts Bois",
   "previous_map": "epinal-d1",
-  "battle_summary": "Five rides meet in the Forêt de Faîte. Hold the junction or use the clearings below les Hauts Bois to turn the ridge.",
+  "battle_summary": "Five rides meet in the For\u00eat de Fa\u00eete. Hold the junction or use the clearings below les Hauts Bois to turn the ridge.",
   "grid": {
     "raster_rows": 838,
     "raster_cols": 683,
@@ -45,7 +45,7 @@
     ],
     "origin_en_epsg2154": [
       976490.129,
-      6798928.810
+      6798928.81
     ],
     "vertical_scale": 0.25,
     "z_min_m": 366.42,
@@ -254,20 +254,56 @@
     ]
   },
   "firing_banks": {
-    "A": [-5740, -3580],
-    "B": [-940, -5180],
-    "C": [6740, -3580],
-    "X": [-6220, 5220],
-    "Y": [500, 6820],
-    "Z": [7700, 4420]
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      -940,
+      -5180
+    ],
+    "C": [
+      6740,
+      -3580
+    ],
+    "X": [
+      -6220,
+      5220
+    ],
+    "Y": [
+      500,
+      6820
+    ],
+    "Z": [
+      7700,
+      4420
+    ]
   },
   "woodland_clearings": {
-    "A": [-5740, -3580],
-    "B": [-940, -5180],
-    "C": [6740, -3580],
-    "X": [-6220, 5220],
-    "Y": [500, 6820],
-    "Z": [7700, 4420]
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      -940,
+      -5180
+    ],
+    "C": [
+      6740,
+      -3580
+    ],
+    "X": [
+      -6220,
+      5220
+    ],
+    "Y": [
+      500,
+      6820
+    ],
+    "Z": [
+      7700,
+      4420
+    ]
   },
   "woods_and_water_summary": {
     "real_etatmajor_woodland_pct": 79.49,
@@ -278,9 +314,9 @@
   "roads": [
     {
       "id": "R16",
-      "name": "Route de Bruyères",
+      "name": "Route de Bruy\u00e8res",
       "width_u": 320,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -296,9 +332,9 @@
     },
     {
       "id": "R23",
-      "name": "Forêt de Faîte · traverse basse",
+      "name": "For\u00eat de Fa\u00eete \u00b7 traverse basse",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -394,9 +430,9 @@
     },
     {
       "id": "R24",
-      "name": "Forêt de Faîte · diagonale du vallon",
+      "name": "For\u00eat de Fa\u00eete \u00b7 diagonale du vallon",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -488,9 +524,9 @@
     },
     {
       "id": "R25",
-      "name": "Forêt de Faîte · chemin de crête",
+      "name": "For\u00eat de Fa\u00eete \u00b7 chemin de cr\u00eate",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -602,9 +638,9 @@
     },
     {
       "id": "R26",
-      "name": "Les Hauts Bois · lisière",
+      "name": "Les Hauts Bois \u00b7 lisi\u00e8re",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866: lane along the Hauts Bois clearing and farm approach. Gravel for timber and supply carts is inferred, not a surveyed surface.",
+      "source": "IGN \u00c9tat-major 1820\u20131866: lane along the Hauts Bois clearing and farm approach. Gravel for timber and supply carts is inferred, not a surveyed surface.",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -648,9 +684,9 @@
     },
     {
       "id": "R27",
-      "name": "Les Hauts Bois · traverse",
+      "name": "Les Hauts Bois \u00b7 traverse",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -706,9 +742,9 @@
     },
     {
       "id": "R28",
-      "name": "Chemin de l’étang",
+      "name": "Chemin de l\u2019\u00e9tang",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -790,7 +826,7 @@
       "id": "R29",
       "name": "Chemin du ravin",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -842,9 +878,9 @@
     },
     {
       "id": "R30",
-      "name": "Fourche de l’étang",
+      "name": "Fourche de l\u2019\u00e9tang",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866, narrow forest ride or clearing edge; approximate alignment.",
+      "source": "IGN \u00c9tat-major 1820\u20131866, narrow forest ride or clearing edge; approximate alignment.",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -865,7 +901,7 @@
   ],
   "streams": [
     {
-      "name": "L’Arentèle",
+      "name": "L\u2019Arent\u00e8le",
       "kind": "stream",
       "width_u": 80,
       "movement": "open",
@@ -885,7 +921,7 @@
       ]
     },
     {
-      "name": "Vallon de la Forêt de Faîte",
+      "name": "Vallon de la For\u00eat de Fa\u00eete",
       "kind": "stream",
       "width_u": 40,
       "movement": "open",
@@ -945,7 +981,7 @@
       ]
     },
     {
-      "name": "Pré des Hauts Bois",
+      "name": "Pr\u00e9 des Hauts Bois",
       "kind": "stream",
       "width_u": 40,
       "movement": "open",
@@ -973,7 +1009,7 @@
       ]
     },
     {
-      "name": "Émissaire de l’étang",
+      "name": "\u00c9missaire de l\u2019\u00e9tang",
       "kind": "stream",
       "width_u": 40,
       "movement": "open",
@@ -1064,7 +1100,7 @@
         -6340
       ],
       "kind": "spring",
-      "evidence": "IGN État-major 1820–66: head of the narrow meadow beside the forest buildings at about 407 m. The exact spring is inferred; the east outlet alone has later corroboration."
+      "evidence": "IGN \u00c9tat-major 1820\u201366: head of the narrow meadow beside the forest buildings at about 407 m. The exact spring is inferred; the east outlet alone has later corroboration."
     },
     {
       "xy": [
@@ -1072,7 +1108,7 @@
         2660
       ],
       "kind": "spring",
-      "evidence": "IGN État-major 1820–66: wet hollow below the Hauts Bois buildings. The head is an estimate within the meadow, not a surveyed spring. A later stream at the eastern outlet does not date its source."
+      "evidence": "IGN \u00c9tat-major 1820\u201366: wet hollow below the Hauts Bois buildings. The head is an estimate within the meadow, not a surveyed spring. A later stream at the eastern outlet does not date its source."
     },
     {
       "xy": [
@@ -1080,7 +1116,8 @@
         14620
       ],
       "kind": "pond",
-      "evidence": "IGN État-major 1820–66: blue pond below the ridge, about 441 m. Its outflow follows the falling meadow; the precise channel is inferred."
+      "evidence": "IGN \u00c9tat-major 1820\u201366: blue pond below the ridge, about 441 m. Its outflow follows the falling meadow; the precise channel is inferred."
     }
-  ]
+  ],
+  "yard_fringe": true
 }

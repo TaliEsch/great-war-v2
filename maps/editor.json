@@ -312,7 +312,16 @@
     "simmerna": "V2_SIMMERN_D0_CROSSROADS_1916",
     "simmernb": "V2_SIMMERN_D1_CROSSROADS_1916",
     "fumaya": "V2_FUMAY_D0_ROAD_1916",
-    "fumayb": "V2_FUMAY_D1_WOOD_1916"
+    "fumayb": "V2_FUMAY_D1_WOOD_1916",
+    "epinala": "V2_EPINAL_D0_DOMFAING_1916",
+    "epinalb": "V2_EPINAL_D1_MONPLAISIR_1916",
+    "epinalc": "V2_EPINAL_D2_HAUTS_BOIS_1916",
+    "fountainbleaua": "V2_FOUNTAINBLEAU_D0_BOURGOGNE_1916",
+    "fountainbleaub": "V2_FOUNTAINBLEAU_D1_RONDE_1916",
+    "fountainbleauc": "V2_FOUNTAINBLEAU_D2_FONTAINEBLEAU_1916",
+    "dinanta": "V2_DINANT_D0_GERIN_1916",
+    "dinantb": "V2_DINANT_D1_ONHAYE_1916",
+    "dinantc": "V2_DINANT_D2_MELIN_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1432,6 +1441,42 @@
     "fumayb/save": {
       "mode": "crossing",
       "sha256": "c83da68123fc213988860a4a81f9d03331de3bfc33d98a634151129cf950a839"
+    },
+    "epinala/save": {
+      "mode": "crossing",
+      "sha256": "ea38f0a2c66bff6092513f6c1b72ab4f8465747169435ca9c49521e36f8c7a08"
+    },
+    "epinalb/save": {
+      "mode": "crossing",
+      "sha256": "e83a432e52c3fa0deee82abeaf6f8aa371c531d7d5ff6f16754e9cb399e92871"
+    },
+    "epinalc/save": {
+      "mode": "crossing",
+      "sha256": "bf0750e54d7c3e723d833516cde66cc4419dbf129f50c33de4bbcbd2fba3e9d8"
+    },
+    "fountainbleaua/save": {
+      "mode": "crossing",
+      "sha256": "1c794cbcad3a9e0fd84ffbc14287a091a591fb969ef5a99041601bb9036eef12"
+    },
+    "fountainbleaub/save": {
+      "mode": "crossing",
+      "sha256": "5b7d6348c523e4b11a5744feb1a5da7086e850b184f21252ff19cdb5ab86068f"
+    },
+    "fountainbleauc/save": {
+      "mode": "crossing",
+      "sha256": "da85ae7b642314a024d3d6b680ef33e9bfcc70261cc89df5c09d4d36298f48d1"
+    },
+    "dinanta/save": {
+      "mode": "crossing",
+      "sha256": "2f3e62d019cac62be6dc05e651961be77d1b08c727f0630de14cd6fd7f0a3650"
+    },
+    "dinantb/save": {
+      "mode": "crossing",
+      "sha256": "e3068cbe3ad3fcc5a583328740072b4ebcb12abffa89b69968289493e81d9475"
+    },
+    "dinantc/save": {
+      "mode": "crossing",
+      "sha256": "6391de5743ec384e15706913c59b4529f80af9c0fa009a122bfcb6d4bab688e3"
     }
   }
 }

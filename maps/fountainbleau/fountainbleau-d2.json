@@ -1,0 +1,845 @@
+{
+  "schema_version": "1.1",
+  "map_id": "fountainbleau-d2",
+  "leaf": "V2_FOUNTAINBLEAU_D2_FONTAINEBLEAU_1916",
+  "region": {
+    "slug": "fountainbleau",
+    "name": "Fontainebleau",
+    "region_id": 77,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 210.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "The Fontainebleau glades",
+  "previous_map": "fountainbleau-d1",
+  "battle_summary": "The path between the glades makes a narrow front. Turn through the timber to reach the far ridge or fight straight up the ride.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [
+      675239.881,
+      6819467.758
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5260,
+        -10780
+      ],
+      "reason": "The same sunken clearing behind the first ride.",
+      "elevation_m": 136.1
+    },
+    "N": {
+      "xy": [
+        1460,
+        11620
+      ],
+      "reason": "Back from the edge of the long glade.",
+      "elevation_m": 109.28
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -8100,
+          -4610
+        ],
+        "reason": "An opening under the low ridge.",
+        "elevation_m": 108.46
+      },
+      "B": {
+        "xy": [
+          3670,
+          -5220
+        ],
+        "reason": "The path into the centre of the forest.",
+        "elevation_m": 131.73
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6480,
+          6220
+        ],
+        "reason": "The further edge of the rise.",
+        "elevation_m": 98.38
+      },
+      "Y": {
+        "xy": [
+          5160,
+          5730
+        ],
+        "reason": "The route to the rear glades.",
+        "elevation_m": 84.1
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2830,
+      2930
+    ],
+    [
+      -9600,
+      -2740,
+      3020
+    ],
+    [
+      -6400,
+      -2920,
+      2840
+    ],
+    [
+      -3200,
+      -3100,
+      2660
+    ],
+    [
+      0,
+      -3020,
+      2740
+    ],
+    [
+      3200,
+      -2850,
+      2910
+    ],
+    [
+      6400,
+      -2580,
+      3180
+    ],
+    [
+      9600,
+      -2670,
+      3090
+    ],
+    [
+      12440,
+      -2920,
+      2840
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9550,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6310,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4120
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4260
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7730,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          8610,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4530
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4160
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R02",
+      "name": "Route Ronde",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          13442.77734375,
+          -16760
+        ],
+        [
+          13640,
+          -16615.1015625
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Route to the rock ledges",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13045.6181640625,
+          -16760
+        ],
+        [
+          -13640,
+          -16054.6669921875
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Route des Hauteurs",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1652.009765625,
+          -16760
+        ],
+        [
+          -1691.2001953125,
+          -15520
+        ],
+        [
+          -1760,
+          -13340
+        ],
+        [
+          -2080,
+          -10060
+        ],
+        [
+          -2080,
+          -6880
+        ],
+        [
+          -2080,
+          -6420
+        ],
+        [
+          -2240,
+          -420
+        ],
+        [
+          -2840,
+          2460
+        ],
+        [
+          -5720,
+          4460
+        ],
+        [
+          -8320,
+          6220
+        ],
+        [
+          -11840,
+          8020
+        ],
+        [
+          -13640,
+          8281.818359375
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Forest keeper's road",
+      "width_u": 235,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -6616.2158203125,
+          -16760
+        ],
+        [
+          -8280,
+          -15620
+        ],
+        [
+          -8293.400390625,
+          -15520
+        ],
+        [
+          -8920,
+          -10860
+        ],
+        [
+          -11200,
+          -7780
+        ],
+        [
+          -13079.400390625,
+          -6880
+        ],
+        [
+          -13640,
+          -6611.546875
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Western approach",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -6218.083984375,
+          -16760
+        ],
+        [
+          -6575.7998046875,
+          -15520
+        ],
+        [
+          -6720,
+          -15020
+        ],
+        [
+          -6960,
+          -13900
+        ],
+        [
+          -6600,
+          -10740
+        ],
+        [
+          -6407,
+          -6880
+        ],
+        [
+          -6400,
+          -6740
+        ],
+        [
+          -5720,
+          -2860
+        ],
+        [
+          -5720,
+          -300
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "The diagonal ride",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          13640,
+          -11940.869140625
+        ],
+        [
+          10400,
+          -13420
+        ],
+        [
+          7520,
+          -14860
+        ],
+        [
+          6840,
+          -15520
+        ],
+        [
+          5562.423828125,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Road of the high wood",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          5656.5869140625,
+          -16760
+        ],
+        [
+          5150.7998046875,
+          -15520
+        ],
+        [
+          4800,
+          -14660
+        ],
+        [
+          3480,
+          -10180
+        ],
+        [
+          2754,
+          -6880
+        ],
+        [
+          2160,
+          -4180
+        ],
+        [
+          1360,
+          100
+        ],
+        [
+          600,
+          6300
+        ],
+        [
+          -440,
+          11660
+        ],
+        [
+          -1780.1455078125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "The king's traverse",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          611.1689453125
+        ],
+        [
+          -10920,
+          -60
+        ],
+        [
+          -8920,
+          -460
+        ],
+        [
+          -5720,
+          -300
+        ],
+        [
+          -2680,
+          -220
+        ],
+        [
+          1360,
+          100
+        ],
+        [
+          5840,
+          -300
+        ],
+        [
+          9920,
+          -540
+        ],
+        [
+          13640,
+          -933.4619140625
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "The cross ride",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -10345.1279296875
+        ],
+        [
+          -10920,
+          -9020
+        ],
+        [
+          -6677.5,
+          -6880
+        ],
+        [
+          -6400,
+          -6740
+        ],
+        [
+          -6217.7998046875,
+          -6880
+        ],
+        [
+          -2080,
+          -10060
+        ],
+        [
+          1480,
+          -9420
+        ],
+        [
+          6160,
+          -9020
+        ],
+        [
+          8600,
+          -9980
+        ],
+        [
+          13640,
+          -11083.6494140625
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Route of the glades",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          2518.24609375
+        ],
+        [
+          -9480,
+          3540
+        ],
+        [
+          -5720,
+          4460
+        ],
+        [
+          -2360,
+          5460
+        ],
+        [
+          600,
+          6300
+        ],
+        [
+          4760,
+          7700
+        ],
+        [
+          8000,
+          9140
+        ],
+        [
+          13640,
+          11044.900390625
+        ]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "West forest way",
+      "width_u": 185,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -11840,
+          8020
+        ],
+        [
+          -10000,
+          4260
+        ],
+        [
+          -8920,
+          -460
+        ],
+        [
+          -7960,
+          -3540
+        ],
+        [
+          -6400,
+          -6740
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R11 and R25."
+    },
+    {
+      "id": "R22",
+      "name": "Old boundary ride",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -5720,
+          4460
+        ],
+        [
+          -6000,
+          8300
+        ],
+        [
+          -6680,
+          10500
+        ],
+        [
+          -6760,
+          13140
+        ],
+        [
+          -6480,
+          15460
+        ],
+        [
+          -5682.2724609375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "East approach",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          1360,
+          100
+        ],
+        [
+          5680,
+          1500
+        ],
+        [
+          7520,
+          3420
+        ],
+        [
+          9320,
+          4820
+        ],
+        [
+          12040,
+          5780
+        ],
+        [
+          13640,
+          6980
+        ]
+      ]
+    },
+    {
+      "id": "R24",
+      "name": "Eastern traverse",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          8600,
+          -9980
+        ],
+        [
+          9049.599609375,
+          -6880
+        ],
+        [
+          9360,
+          -4740
+        ],
+        [
+          9920,
+          -540
+        ],
+        [
+          9160,
+          4260
+        ],
+        [
+          8000,
+          9140
+        ],
+        [
+          7040,
+          11660
+        ],
+        [
+          4920,
+          15220
+        ],
+        [
+          3829.1669921875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Road from the west glades",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -11840,
+          8020
+        ],
+        [
+          -8360,
+          10780
+        ],
+        [
+          -4400,
+          12620
+        ],
+        [
+          -120,
+          13260
+        ],
+        [
+          4680,
+          14020
+        ],
+        [
+          10280,
+          15060
+        ],
+        [
+          13640,
+          15505.7138671875
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R11 and R21."
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 96.695,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [
+      -9100,
+      -5980
+    ],
+    "B": [
+      3860,
+      -3580
+    ],
+    "X": [
+      -6220,
+      3620
+    ],
+    "Y": [
+      5300,
+      3620
+    ]
+  },
+  "yard_fringe": true
+}

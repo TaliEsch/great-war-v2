@@ -4,7 +4,7 @@
   "leaf": "V2_EPINAL_D0_DOMFAING_1916",
   "region": {
     "slug": "epinal",
-    "name": "Épinal",
+    "name": "\u00c9pinal",
     "region_id": 9,
     "owner_at_start": "Allied",
     "attacker": "German",
@@ -13,7 +13,7 @@
     "first_field_status": "NEW_REAL_TERRAIN_D0"
   },
   "depth": 0,
-  "label": "Domfaing – Brouvelieures",
+  "label": "Domfaing \u2013 Brouvelieures",
   "previous_map": null,
   "battle_summary": "From Domfaing, cross the mill channels or turn the Bois de Fouchons spur on the road through Brouvelieures.",
   "grid": {
@@ -45,7 +45,7 @@
     ],
     "origin_en_epsg2154": [
       976490.129,
-      6798928.810
+      6798928.81
     ],
     "vertical_scale": 0.25,
     "z_min_m": 366.42,
@@ -255,20 +255,56 @@
     ]
   },
   "firing_banks": {
-    "A": [-6220, -4380],
-    "B": [-940, -5180],
-    "C": [7700, -3580],
-    "X": [-7180, 3620],
-    "Y": [2900, 4420],
-    "Z": [9140, 3620]
+    "A": [
+      -6220,
+      -4380
+    ],
+    "B": [
+      -940,
+      -5180
+    ],
+    "C": [
+      7700,
+      -3580
+    ],
+    "X": [
+      -7180,
+      3620
+    ],
+    "Y": [
+      2900,
+      4420
+    ],
+    "Z": [
+      9140,
+      3620
+    ]
   },
   "woodland_clearings": {
-    "A": [-9100, -5980],
-    "B": [980, -3580],
-    "C": [6740, -3580],
-    "X": [-8620, 4420],
-    "Y": [2900, 4420],
-    "Z": [9140, 3620]
+    "A": [
+      -9100,
+      -5980
+    ],
+    "B": [
+      980,
+      -3580
+    ],
+    "C": [
+      6740,
+      -3580
+    ],
+    "X": [
+      -8620,
+      4420
+    ],
+    "Y": [
+      2900,
+      4420
+    ],
+    "Z": [
+      9140,
+      3620
+    ]
   },
   "woods_and_water_summary": {
     "real_etatmajor_woodland_pct": 31.86,
@@ -281,7 +317,7 @@
       "id": "R01",
       "name": "Route de Brouvelieures",
       "width_u": 320,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -425,9 +461,9 @@
     },
     {
       "id": "R02",
-      "name": "Route de Pointhaie et lisière de Fouchons",
+      "name": "Route de Pointhaie et lisi\u00e8re de Fouchons",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -563,9 +599,9 @@
     },
     {
       "id": "R03",
-      "name": "Pont de l’Arentèle",
+      "name": "Pont de l\u2019Arent\u00e8le",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -581,9 +617,9 @@
     },
     {
       "id": "R04",
-      "name": "Montée du Bois de Fouchons",
+      "name": "Mont\u00e9e du Bois de Fouchons",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -643,9 +679,9 @@
     },
     {
       "id": "R05",
-      "name": "Brouvelieures · tour des maisons",
+      "name": "Brouvelieures \u00b7 tour des maisons",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -671,7 +707,7 @@
       "id": "R06",
       "name": "Chemin du Faing",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -733,7 +769,7 @@
       "id": "R07",
       "name": "Chemin des champs",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -777,9 +813,9 @@
     },
     {
       "id": "R08",
-      "name": "Traversée des prés",
+      "name": "Travers\u00e9e des pr\u00e9s",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -843,9 +879,9 @@
     },
     {
       "id": "R09",
-      "name": "Brouvelieures · chemin du moulin",
+      "name": "Brouvelieures \u00b7 chemin du moulin",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -887,7 +923,7 @@
       "id": "R10",
       "name": "Pont de la Mortagne",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -949,7 +985,7 @@
       "id": "R11",
       "name": "Chemin du bief",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -1039,7 +1075,7 @@
       "id": "R12",
       "name": "Chemin du coteau",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -1065,7 +1101,7 @@
       "id": "R13",
       "name": "Rue de Domfaing",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -1127,7 +1163,7 @@
       "id": "R14",
       "name": "Chemin de Belmont",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -1167,9 +1203,9 @@
     },
     {
       "id": "R15",
-      "name": "Passage du pré",
+      "name": "Passage du pr\u00e9",
       "width_u": 120,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "track",
       "surface": "track",
       "pts_xy": [
@@ -1189,9 +1225,9 @@
     },
     {
       "id": "R16",
-      "name": "Route de Bruyères",
+      "name": "Route de Bruy\u00e8res",
       "width_u": 320,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -1231,9 +1267,9 @@
     },
     {
       "id": "R18",
-      "name": "Chemin des prés",
+      "name": "Chemin des pr\u00e9s",
       "width_u": 240,
-      "source": "IGN État-major 1820–1866",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
       "class": "secondary",
       "surface": "macadam",
       "pts_xy": [
@@ -1257,7 +1293,7 @@
       "name": "La Mortagne",
       "kind": "river",
       "width_u": 120,
-      "movement": "Pit",
+      "movement": "open",
       "pts_xy": [
         [
           10360,
@@ -1323,24 +1359,6 @@
           13660,
           -3300
         ]
-      ],
-      "crossings": [
-        {
-          "road": "R10",
-          "xy": [
-            9840,
-            -7660
-          ],
-          "width_u": 720
-        },
-        {
-          "road": "R11",
-          "xy": [
-            9480,
-            -9380
-          ],
-          "width_u": 640
-        }
       ]
     },
     {
@@ -1480,7 +1498,7 @@
       ]
     },
     {
-      "name": "Pré du Faing",
+      "name": "Pr\u00e9 du Faing",
       "kind": "stream",
       "width_u": 40,
       "movement": "open",
@@ -1520,7 +1538,7 @@
       ]
     },
     {
-      "name": "Prés de Domfaing",
+      "name": "Pr\u00e9s de Domfaing",
       "kind": "stream",
       "width_u": 60,
       "movement": "open",
@@ -1568,7 +1586,7 @@
       ]
     },
     {
-      "name": "Bras des prés",
+      "name": "Bras des pr\u00e9s",
       "kind": "stream",
       "width_u": 40,
       "movement": "open",
@@ -1596,7 +1614,7 @@
       ]
     },
     {
-      "name": "L’Arentèle",
+      "name": "L\u2019Arent\u00e8le",
       "kind": "stream",
       "width_u": 80,
       "movement": "open",
@@ -1699,7 +1717,8 @@
         3900
       ],
       "kind": "spring",
-      "evidence": "IGN État-major 1820–66: the green hollow under Le Faing Die falls from about 395 m to the Domfaing brook. Head inferred, not a mapped spring."
+      "evidence": "IGN \u00c9tat-major 1820\u201366: the green hollow under Le Faing Die falls from about 395 m to the Domfaing brook. Head inferred, not a mapped spring."
     }
-  ]
+  ],
+  "yard_fringe": true
 }

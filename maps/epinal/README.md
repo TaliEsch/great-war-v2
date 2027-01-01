@@ -52,7 +52,7 @@ On D2 the first dry field left German sector A without a paid Basic. Of the two 
 
 The existing line stays at least 6,660 units ahead of the capture cut, crosses no water and turns at most 36° between chords. It passes west of the meadow head before turning east below it. The closest fit is the upper right corner of the Z firing step: about 58 units clear of the proposed gravel edge before smoothing. Check that corner, the farm fork and the visible wheel marks on regenerated ground. No changes to the bank, trees, stream, junctions or endpoints.
 
-Only the 120-unit Mortagne blocks movement. Leave 720 units clear at R10 (9840, −7660) and 640 at R11 (9480, −9380). The first dry generation put one Pit cell on R10 at (10120, −7500), 322.49 units from the crossing centre, just outside the original 320-unit radius. The extra cell on each side extended that radius to 360 and cleared the conflict on regeneration.
+The 120-unit Mortagne is a passable wet bed. Keep its surveyed course and both road approaches. Do not widen it into an impassable channel.
 
 R10 crosses the Domfaing brook and the 60-unit mill leat separately before the river; R11 crosses river and leat separately. Keep R06 over the Faing hollow, R08 over the brook and southern split, and R09 over the branch mouth dry. Check the valley road, R03 bridge, R17–R22 meadow crossings and both approaches to each deck after smoothing. Open water is not a Pit.
 

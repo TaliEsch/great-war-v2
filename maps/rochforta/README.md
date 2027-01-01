@@ -20,7 +20,7 @@ Use the [production procedure](../production.md) with the bank mask recipe in th
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, boards 19367, 19461 and 19468. Ground comparison: view102. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. Retain the surveyed slope. Stock comparisons flagged variation in landform, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 56° at (-2933, -695), 56° at (-2933, -695), 90° at (-9063, 2249), 70° at (-9258, 2097), 64° at (-8879, -12004), 79° at (-9012, -11794).
+Claude (Coordinator), 1 January 2027, boards 19367, 19461 and 19468. Ground comparison: view102. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. Retain the surveyed slope. Stock comparisons flagged variation in landform, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 56° at (-2933, -695), 90° at (-9063, 2249), 70° at (-9258, 2097), 64° at (-8879, -12004), 79° at (-9012, -11794).
 
 Private evidence, SHA-256:
 
@@ -28,4 +28,4 @@ Private evidence, SHA-256:
 - Painted overview beside stock: `31420729a2046379109122b6e42904c464961375a6ca5f8a77d45b06b7778367`
 - Stock terrain: `bebc7dd64db07adb3a87468b5d19b46f9ba7267895d83562ca9034c0f7731027`
 - Round 4: `46e06bde6b6c8df44390c526a3141c06159e034e35c88bea8f957ca9482df918`
-- Surface and banks by field: `666ef54224dff00f7c7543e9a35098e5365f6b3931fed9996d3d5f28bb5467d5`
+- Surface and banks by field: `666ef54224dff00f7c7543e9a35098e5365f6b3931fed9996d3d5f28bb5467d5`).

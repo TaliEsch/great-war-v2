@@ -1,0 +1,824 @@
+{
+  "schema_version": "1.1",
+  "map_id": "dinant-d0",
+  "leaf": "V2_DINANT_D0_GERIN_1916",
+  "region": {
+    "slug": "dinant",
+    "name": "Dinant",
+    "region_id": 47,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 74.028592,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The heights above Gerin",
+  "previous_map": null,
+  "battle_summary": "The open crown commands the road to Gerin. Outflank it through the wood or push over the hill to the brook crossings.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      829610.754,
+      7017825.544
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5260,
+        -12380
+      ],
+      "reason": "On the approach from Serville.",
+      "elevation_m": 237.28
+    },
+    "N": {
+      "xy": [
+        -2380,
+        11620
+      ],
+      "reason": "On the rise beyond Gerin, west of the crossing.",
+      "elevation_m": 248.44
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7060,
+          -4870
+        ],
+        "reason": "Field below the main wood.",
+        "elevation_m": 237.53
+      },
+      "B": {
+        "xy": [
+          5600,
+          -5670
+        ],
+        "reason": "Road approach round the right shoulder of Hill 288.",
+        "elevation_m": 226.58
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -4310,
+          5650
+        ],
+        "reason": "The lip of the descent towards Gerin.",
+        "elevation_m": 252.37
+      },
+      "Y": {
+        "xy": [
+          6910,
+          5780
+        ],
+        "reason": "The spur above the Noire Fontaine.",
+        "elevation_m": 243.51
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2920,
+      2840
+    ],
+    [
+      -9600,
+      -3060,
+      2700
+    ],
+    [
+      -6400,
+      -3140,
+      2620
+    ],
+    [
+      -3200,
+      -2880,
+      2880
+    ],
+    [
+      0,
+      -2630,
+      3130
+    ],
+    [
+      3200,
+      -2510,
+      3250
+    ],
+    [
+      6400,
+      -2670,
+      3090
+    ],
+    [
+      9600,
+      -2860,
+      2900
+    ],
+    [
+      12440,
+      -2960,
+      2800
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9720,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6610,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4200
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4370
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8040,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7540,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4380
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4110
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The Gerin chauss\u00e9e",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1904.07421875,
+          -16760
+        ],
+        [
+          -560,
+          -12940
+        ],
+        [
+          200,
+          -9460
+        ],
+        [
+          1400,
+          -4340
+        ],
+        [
+          2280,
+          -580
+        ],
+        [
+          3200,
+          4700
+        ],
+        [
+          3560,
+          5980
+        ],
+        [
+          3752,
+          6880
+        ],
+        [
+          4200,
+          8980
+        ],
+        [
+          4440,
+          10340
+        ],
+        [
+          5080,
+          13140
+        ],
+        [
+          5520,
+          15140
+        ],
+        [
+          5609.2001953125,
+          15520
+        ],
+        [
+          5900.4228515625,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Rue de la Montagne",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10558.75,
+          -16760
+        ],
+        [
+          -9840,
+          -15380
+        ],
+        [
+          -9000,
+          -14580
+        ],
+        [
+          -7320,
+          -14460
+        ],
+        [
+          -6400,
+          -12380
+        ],
+        [
+          -5280,
+          -9460
+        ],
+        [
+          -4840,
+          -6900
+        ],
+        [
+          -4400,
+          -3860
+        ],
+        [
+          -3840,
+          -2020
+        ],
+        [
+          -3560,
+          -340
+        ],
+        [
+          -2680,
+          620
+        ],
+        [
+          -2360,
+          2740
+        ],
+        [
+          -2000,
+          4740
+        ],
+        [
+          -1508.900390625,
+          6880
+        ],
+        [
+          -1440,
+          7180
+        ],
+        [
+          -640,
+          9540
+        ],
+        [
+          280,
+          10700
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Gerin village street",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -2000,
+          4740
+        ],
+        [
+          -1160,
+          4860
+        ],
+        [
+          -160,
+          5300
+        ],
+        [
+          1640,
+          4820
+        ],
+        [
+          3200,
+          4700
+        ],
+        [
+          4160,
+          4700
+        ],
+        [
+          4320,
+          2260
+        ],
+        [
+          5280,
+          1340
+        ],
+        [
+          6920,
+          220
+        ],
+        [
+          9920,
+          -2940
+        ],
+        [
+          11560,
+          -4260
+        ],
+        [
+          13640,
+          -5349.5234375
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Gerin north approach",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          3560,
+          5980
+        ],
+        [
+          1720,
+          6340
+        ],
+        [
+          800,
+          6780
+        ],
+        [
+          626.7001953125,
+          6880
+        ],
+        [
+          -240,
+          7380
+        ],
+        [
+          -1440,
+          7180
+        ],
+        [
+          -2920,
+          8140
+        ],
+        [
+          -3800,
+          9180
+        ],
+        [
+          -4160,
+          11540
+        ],
+        [
+          -3840,
+          13940
+        ],
+        [
+          -3480,
+          14980
+        ],
+        [
+          -3480,
+          15520
+        ],
+        [
+          -3480,
+          16420
+        ],
+        [
+          -3838.888671875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Northern hollow road",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          5520,
+          15140
+        ],
+        [
+          6400,
+          15180
+        ],
+        [
+          8440,
+          13740
+        ],
+        [
+          9720,
+          13620
+        ],
+        [
+          12600,
+          14500
+        ],
+        [
+          13640,
+          15074.7373046875
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Noire Fontaine",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [
+          3640,
+          9180
+        ],
+        [
+          4400,
+          10220
+        ],
+        [
+          4720,
+          10780
+        ],
+        [
+          5480,
+          10700
+        ],
+        [
+          5840,
+          11020
+        ],
+        [
+          6800,
+          11060
+        ],
+        [
+          7880,
+          11100
+        ],
+        [
+          9000,
+          11140
+        ],
+        [
+          10040,
+          11260
+        ],
+        [
+          11560,
+          11380
+        ],
+        [
+          13640,
+          11572
+        ]
+      ]
+    },
+    {
+      "name": "Le Flavion",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 190,
+      "pts_xy": [
+        [
+          -11673.134765625,
+          -16760
+        ],
+        [
+          -11120,
+          -14580
+        ],
+        [
+          -11080,
+          -13260
+        ],
+        [
+          -10560,
+          -12340
+        ],
+        [
+          -10680,
+          -10620
+        ],
+        [
+          -9800,
+          -8740
+        ],
+        [
+          -10240,
+          -7820
+        ],
+        [
+          -11480,
+          -7380
+        ],
+        [
+          -12480,
+          -7260
+        ],
+        [
+          -12880,
+          -6740
+        ],
+        [
+          -11920,
+          -5820
+        ],
+        [
+          -10560,
+          -5740
+        ],
+        [
+          -10040,
+          -4940
+        ],
+        [
+          -9560,
+          -3020
+        ],
+        [
+          -9080,
+          -1140
+        ],
+        [
+          -9800,
+          -340
+        ],
+        [
+          -9480,
+          580
+        ],
+        [
+          -10120,
+          1460
+        ],
+        [
+          -9960,
+          2900
+        ],
+        [
+          -9400,
+          3420
+        ],
+        [
+          -9200,
+          4900
+        ],
+        [
+          -10040,
+          5780
+        ],
+        [
+          -11160,
+          6260
+        ],
+        [
+          -12520,
+          6660
+        ],
+        [
+          -12625.900390625,
+          6880
+        ],
+        [
+          -13040,
+          7740
+        ],
+        [
+          -13640,
+          9606.6669921875
+        ]
+      ]
+    },
+    {
+      "name": "Gerin spring",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 110,
+      "pts_xy": [
+        [
+          -2480,
+          15740
+        ],
+        [
+          -2851.2001953125,
+          15520
+        ],
+        [
+          -3560,
+          15100
+        ],
+        [
+          -4400,
+          14060
+        ],
+        [
+          -4800,
+          12260
+        ],
+        [
+          -6080,
+          11140
+        ],
+        [
+          -6640,
+          9300
+        ],
+        [
+          -8800,
+          7580
+        ],
+        [
+          -9150,
+          6880
+        ],
+        [
+          -9440,
+          6300
+        ],
+        [
+          -10040,
+          5780
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        3640,
+        9180
+      ],
+      "kind": "marsh",
+      "evidence": "Head of the mapped meadow channel at Gerin. Carry the short breaks and the downstream drain across the right margin."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 25.77,
+    "kept_blocking_wood_pct": 3.905,
+    "open_trees_pct": 1.174
+  },
+  "places": [
+    {
+      "name": "Serville",
+      "xy": [
+        -11185,
+        -15398
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    },
+    {
+      "name": "Gerin",
+      "xy": [
+        -167,
+        7041
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -2380,
+      -4380
+    ],
+    "B": [
+      5780,
+      -3580
+    ],
+    "X": [
+      -4300,
+      3620
+    ],
+    "Y": [
+      6740,
+      4420
+    ]
+  },
+  "yard_fringe": true
+}
