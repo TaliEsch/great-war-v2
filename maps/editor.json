@@ -343,7 +343,9 @@
     "montmorencyd": "V2_MONTMORENCY_D3_LA_PLAINE_1916",
     "kreuznachd": "V2_KREUZNACH_D3_MUEHLGRUND_1916",
     "calaisd": "V2_CALAIS_D3_LICQUES_1916",
-    "brusselsc": "V2_BRUSSELS_D2_WOESTIJN_1916"
+    "brusselsc": "V2_BRUSSELS_D2_WOESTIJN_1916",
+    "brusselsd": "V2_BRUSSELS_D3_LOMBEEK_1916",
+    "kreuznache": "V2_KREUZNACH_D4_SPONHEIM_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1587,6 +1589,14 @@
     "brusselsc/save": {
       "mode": "crossing",
       "sha256": "b80da1dd9ae32bd21fc98d9569a525f5450179401ed2f9a7a346c5de6243b0a2"
+    },
+    "brusselsd/save": {
+      "mode": "crossing",
+      "sha256": "c3a6efbaee30056dd09febe51b245f210fac52834dc92d829a9ed753a519c9a9"
+    },
+    "kreuznache/save": {
+      "mode": "crossing",
+      "sha256": "1fa38063718d5057793cf95a5623c124bdb4a481bfe27df4ef7f32e6c63608c7"
     }
   }
 }
