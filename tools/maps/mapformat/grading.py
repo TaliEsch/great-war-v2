@@ -40,6 +40,37 @@ def _unit(a):
     return np.clip(a, 0, 1)
 
 
+def _fade(distance, start, end):
+    t = _unit((np.asarray(distance, dtype=np.float64) - start) / (end - start))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def worked_fade(site, edge, span, *, copied_is_south, next_north):
+    """Weight only the little folds of worked ground, on a south-first raster.
+
+    Pass the original site and rim weights, not a combined geology mask.
+    For a northbound parent only the shape of edge matters: the original
+    four-sided ramp would erase the detail that the next field inherits.
+    The first fresh row has offset zero. No fresh detail in copied cells.
+    """
+    rim, join = span
+    height, width = site.shape
+    require(edge.shape == site.shape and 0 < rim < min(height, width) / 2, "invalid field rim")
+    require(0 <= join < height - rim and (not next_north or not join or copied_is_south), "invalid advance")
+    y, x = np.ogrid[:height, :width]
+    if next_north:
+        # Carry folds to the last playable row. Fade over eight outer rows
+        # instead, keeping the usual setback on both sides and at the rear.
+        # Round 4 w_rim_feat starts two cells inside play and ends at 12.
+        inside = np.minimum(np.minimum(x, width - 1 - x), y) - rim + 1
+        edge = _fade(inside, 2, 12) * _fade(height - rim - 1 - y, -8, 0)
+    weight = site * edge
+    if not join:
+        return weight
+    distance = (y if copied_is_south else height - 1 - y) - join
+    return weight * _fade(distance, 1, 9)
+
+
 def _blend_detail(field, rim, join, blend):
     # Match the amplitudes of ruts and small folds separately. Do not repeat the
     # old surface or amplify a quiet patch without bound.

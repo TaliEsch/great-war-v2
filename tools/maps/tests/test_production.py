@@ -31,6 +31,34 @@ def _end(north, *, shift=7):
 
 
 class ProductionTest(unittest.TestCase):
+    def test_headlands(self):
+        original = _rectangle
+        engine = SimpleNamespace(_place_landforms_and_craters=original, RIM=12)
+        self.assertIs(production._landforms(engine, {}), original)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            production._landforms(engine, {"next_north": 1})
+        with self.assertRaisesRegex(ValueError, "unknown headland"):
+            production._landforms(engine, {"next_north": True})
+        code = """def _rectangle(w_site, w_rim_feat, seam_row, copied_is_south):
+    shared = w_not_basin = 1
+    w_feat = 0
+    work_mask = shared * w_feat * w_not_basin
+    return work_mask, w_feat
+"""
+        pins = {sha256(code.encode()).hexdigest()}
+        with (
+            patch.object(production, "_HEADLANDS", pins),
+            patch.object(production.inspect, "getsource", return_value=code),
+        ):
+            parent, child = (production._landforms(engine, {"next_north": flag}) for flag in (True, False))
+        weights = np.ones((90, 72))
+        for render, last in ((parent, 0), (child, 1)):
+            mask, other = render(weights, weights, 30, True)
+            self.assertEqual(other, 0)
+            self.assertEqual(mask[35, 30], 0.5)
+            self.assertEqual(mask[-1, 30], last)
+        self.assertIs(engine._place_landforms_and_craters, original)
+
     def test_tie_keeps_opposite_fade(self):
         old = _end(True)
         old.field = Mock()

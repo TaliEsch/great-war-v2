@@ -5,11 +5,49 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from tools.maps.mapformat.grading import NEUTRAL, fringe, grade, meadow, scallop, shelter, skirts, undergrowth
+from tools.maps.mapformat.grading import (
+    NEUTRAL,
+    fringe,
+    grade,
+    meadow,
+    scallop,
+    shelter,
+    skirts,
+    undergrowth,
+    worked_fade,
+)
 from tools.twwf.tests import registered
 
 
 class GradeTest(unittest.TestCase):
+    def test_worked_join(self):
+        site = np.ones((90, 72))
+        edge = np.full_like(site, 0.5)
+        site[35, 29] = 0.25
+        result = worked_fade(site, edge, (12, 30), copied_is_south=True, next_north=False)
+        np.testing.assert_array_equal(result[:32], 0)
+        self.assertEqual(result[35, 29], 0.0625)
+        np.testing.assert_array_equal(result[39:], edge[39:])
+        north = worked_fade(site[::-1], edge[::-1], (12, 30), copied_is_south=False, next_north=False)
+        np.testing.assert_array_equal(north[::-1], result)
+        old = worked_fade(site, edge, (12, 0), copied_is_south=True, next_north=False)
+        np.testing.assert_array_equal(old, site * edge)
+
+    def test_worked_parent(self):
+        site = np.ones((90, 72))
+        edge = np.zeros_like(site)
+        site[77, 30] = 0.25
+        for join in (0, 30):
+            result = worked_fade(site, edge, (12, join), copied_is_south=True, next_north=True)
+            np.testing.assert_array_equal(result[: max(join, 14)], 0)
+            np.testing.assert_array_equal(result[:, :14], 0)
+            np.testing.assert_array_equal(result[:, -14:], 0)
+            np.testing.assert_array_equal(result[77, 23:49], site[77, 23:49])
+            self.assertEqual(result[81, 35], 0.5)
+            np.testing.assert_array_equal(result[85:], 0)
+        with self.assertRaisesRegex(ValueError, "invalid advance"):
+            worked_fade(site, edge, (12, 30), copied_is_south=False, next_north=True)
+
     def test_both_ends(self):
         z = np.random.default_rng(41).normal(70, 12, (281, 120))
         z[:, 40:45] = [-4, 0, 1, 2, -10]
