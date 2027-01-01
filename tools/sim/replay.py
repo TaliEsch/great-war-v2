@@ -7,9 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks
+    from . import earthworks, weapons
 else:
     import earthworks
+    import weapons
 
 NEUTRAL = 2
 
@@ -143,7 +144,7 @@ def classify_object(obj):
         return "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
     if getattr(obj, "is_balloon", False) or "BALLOON" in kind:
         return "balloon"
-    if obj.is_artillery:
+    if obj.is_artillery or "ARTILLERY" in kind or "FIELD_GUN" in kind:
         return "gun"
     if obj.is_aircraft:
         return "plane"
@@ -207,7 +208,10 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     )
     world = h.world
     players = [h.ai_player, h.human_player]
-    earthworks.grant_wire_tech(players, razorwire=(era == "late"))
+    weapons.grant_battlefield_techs(players, era=era)
+    weapons.ensure_sniper_elites(world, players)
+    weapons.ensure_trench_guns(world, players, (h.ai_hq, h.enemy_hq))
+    weapons.install_weapons(world)
     world.local_ai_player_id = h.ai_player.id
 
     hosts = boot_hosts(rt, h, paths, spec, duel)
@@ -223,6 +227,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     advance(7 + spec.prebattle_offset_s)
     for host in hosts:
         host.start_battle_phase()
+    weapons.ensure_sniper_elites(world, players)
     start = world.now
     objects = {}
     frames = []
@@ -236,7 +241,16 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     events = [
         [round(e.t - start, 2), e.kind, e.data]
         for e in world.trace
-        if e.kind in {"object_killed", "cp_captured", "area_strike_resolved"}
+        if e.kind
+        in {
+            "object_killed",
+            "cp_captured",
+            "area_strike_resolved",
+            "mortar_volley",
+            "sniper_shot",
+            "mg_fire",
+            "trench_gun_fire",
+        }
     ]
     trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
     return dict(

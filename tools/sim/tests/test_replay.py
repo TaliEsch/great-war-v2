@@ -82,7 +82,8 @@ class ReplayTest(unittest.TestCase):
                 self.assertEqual((a["X"], 8000 - a["Y"]), (b["X"], b["Y"] + 8500))
                 self.assertGreater(a["Y"], 0)
                 self.assertLess(b["Y"], 0)
-                self.assertEqual((n["Facing"], s["Facing"]), (270, 90))
+                expected_facing = (120, 300) if "SPUR_MG" in n["ObjectType"] else (270, 90)
+                self.assertEqual((n["Facing"], s["Facing"]), expected_facing)
             front = 8000 - earthworks.FRONT * 800
             wire = [r["Position"]["Y"] for r in north if "BARBWIRE" in r["ObjectType"]]
             self.assertLess(max(wire), front)

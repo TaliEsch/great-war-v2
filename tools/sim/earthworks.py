@@ -75,8 +75,14 @@ def layout(hq_position, side, seed, *, template=None):
     for col in (0, 4):
         climb((col, 0), RESERVE, edge, rng)
     army = "BRITISH" if side == "Faction1" else "GERMAN"
+    light_gun = (
+        "TRENCH_ARTILLERY_COMPANY_FRENCH_75_00"
+        if side == "Faction1"
+        else "TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00"
+    )
     for i in range(-2, 3):
-        sites.append(site(f"TRENCH_ARTILLERY_COMPANY_{army}_00", x + i * 2200, y + direction * 700, facing))
+        gun_type = light_gun if abs(i) == 1 else f"TRENCH_ARTILLERY_COMPANY_{army}_00"
+        sites.append(site(gun_type, x + i * 2200, y + direction * 700, facing))
     return sites
 
 
@@ -90,9 +96,14 @@ def climb(start, end, edge, rng):
 
 def accessories(x, y, row, side, direction):
     facing = 270 if direction < 0 else 90
+    # Match stock Trench_Spur_MG_*.xml convention: connector faces back into the trench (opposite enemy)
+    spur_facing = (facing + 180) % 360
     if row != RESERVE:
-        suffix = "" if side == "Faction1" else "_GERMAN"
-        yield site("TRENCH_SPUR_MG" + suffix, x + 330, y + direction * 330, facing)
+        suffix = "_VICKERS_01" if side == "Faction1" else "_GERMAN_04"
+        yield site("TRENCH_SPUR_MG" + suffix, x + 330, y + direction * 330, (spur_facing + 30) % 360)
+    if row == SUPPORT:
+        mortar = "TRENCH_SPUR_MORTAR_STOKES" if side == "Faction1" else "TRENCH_SPUR_MORTAR_GERMAN"
+        yield site(mortar, x - 330, y - direction * 260, facing)
     if row == FRONT:
         for offset in (-480, 480):
             yield site("GRID_PLACE_BARBWIRE_00", x + offset, y + direction * 1250, facing)
@@ -167,6 +178,9 @@ def configure_structure(obj, obj_type, facing):
         obj.max_occupation = 0
         obj.states.discard("CanGarrison")
         obj.states.add("IsDeployed")
+        return
+    if "ARTILLERY" in kind or "FIELD_GUN" in kind:
+        obj.is_artillery = True
 
 
 def wrap_request_create(world, raw_request):
