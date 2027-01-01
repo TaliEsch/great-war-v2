@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Siedlung Billiger Wald",
+    "xy": [
+      994,
+      10742
+    ],
+    "source": "Geobasis NRW, Preußische Uraufnahme 1836–50, dl-de/zero-2-0",
+    "roads": [
+      "R11"
+    ]
+  }
+]
