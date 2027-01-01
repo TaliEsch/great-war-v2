@@ -52,8 +52,8 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "31"
-FRONT = "PRIVATE. 1916: 74 fixed battlefields in 28 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+VERSION_LOW = "32"
+FRONT = "PRIVATE. 1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.

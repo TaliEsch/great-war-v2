@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Build the Lierval campaign route and measure soil draw order in an isolated skirmish. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
+**New work first.** Test the Lierval campaign route and measure soil draw order in an isolated skirmish. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
 
 **[Hardécourt, 1 January](docs/tests/heavy-return.md).** P289a located a replayed mark, but the soil looked black. P290a brought the real May record to the client in June. DirectX 11 could not draw the DirectX 12 comparison. No visible campaign scar credited.
 
@@ -16,7 +16,7 @@
 
 **[The Marne, 31 December](docs/tests/before-spending.md).** P286c showed the loss of cover and an eight-Supply barrage at Beuveille. P287a reached Bergnicourt without the planned guns. P288a ended before battle. P288b distinguished two fresh arrivals from the seven opening companies seen at A. No reserve-purchase claim.
 
-**Map production.** Nine saved fields recorded in #1146. Twelve more backed up. 89 of 248 custom fields saved, not a change to the 0.31 campaign count. Fifteen next for editor preparation.
+**Map production.** Nine saved fields recorded in #1146. Twelve more backed up. The two at Laon are among the nine, for 89 of 248 custom fields saved so far. Editor saves and campaign bindings are separate counts.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
@@ -39,7 +39,7 @@
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.32 candidate adds Lierval and Nouvion at Laon for 76 fixed battlefields in 29 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
 **Editor preparation · 1 January.** Nine D0 registrations, no new saves. Eight have numerical failures. Five fall below the former 0.510 slope floor: Homburg (0.479), Bastogne (0.508), Birkenfeld (0.486), La Roche (0.482) and Saarbrücken (0.474). Ingelheim D0 has no style miss.
 
