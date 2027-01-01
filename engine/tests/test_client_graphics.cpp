@@ -2224,7 +2224,7 @@ bool check_d3d12_sdk_abi_crosscheck() {
     static_assert(sizeof(PlacedSubresourceFootprint) == sizeof(D3D12_PLACED_SUBRESOURCE_FOOTPRINT));
     static_assert(sizeof(SubresourceFootprint) == sizeof(D3D12_SUBRESOURCE_FOOTPRINT));
     static_assert(sizeof(Box) == sizeof(D3D12_BOX));
-    constexpr std::array<std::size_t, 11U> kSlots = {
+    constexpr std::array<std::size_t, 24U> kSdkLayout = {
         kSlotDeviceCreateCommandAllocator,
         kSlotDeviceCreateCommandList,
         kSlotAllocatorReset,
@@ -2236,13 +2236,26 @@ bool check_d3d12_sdk_abi_crosscheck() {
         kSlotQueueExecuteCommandLists,
         kSlotQueueSignal,
         kSlotFenceGetCompletedValue,
+        pipeline_ps::kBlendEnable,
+        pipeline_ps::kSrcBlend,
+        pipeline_ps::kDestBlend,
+        pipeline_ps::kBlendOp,
+        pipeline_ps::kSrcBlendAlpha,
+        pipeline_ps::kDestBlendAlpha,
+        pipeline_ps::kBlendOpAlpha,
+        pipeline_ps::kWriteMask,
+        pipeline_ps::kNumRenderTargets,
+        pipeline_ps::kRtvFormats,
+        pipeline_ps::kSampleDesc,
+        pipeline_ps::kMaxTargets,
+        sizeof(SampleDesc),
     };
     const GUID sdk_alloc = __uuidof(ID3D12CommandAllocator);
     const GUID sdk_list = __uuidof(ID3D12GraphicsCommandList);
     const bool iids_ok = std::memcmp(&sdk_alloc, &kIidId3d12CommandAllocator, sizeof(GUID)) == 0 &&
                          std::memcmp(&sdk_list, &kIidId3d12GraphicsCommandList, sizeof(GUID)) == 0;
-    const bool slots_ok = tgwv2_verify_d3d12_sdk_slots(kSlots.data(), kSlots.size()) == 1;
-    if (!iids_ok || !slots_ok || !abi_layout_verified()) {
+    const bool layout_ok = tgwv2_verify_d3d12_sdk_layout(kSdkLayout.data(), kSdkLayout.size()) == 1;
+    if (!iids_ok || !layout_ok || !abi_layout_verified()) {
         static_cast<void>(std::fprintf(stderr, "FAIL: D3D12 SDK ABI cross-check failed\n"));
         return false;
     }
@@ -2388,14 +2401,16 @@ bool check_proof_decimal_fields() {
     res.depth_p10 = 0.004F;
     res.mv_max_px = std::numeric_limits<float>::max();
     res.has_mv_compare = true;
+    res.parallax_ratio = std::numeric_limits<float>::quiet_NaN();
     res.mv_cpu_x = -12.125F;
     res.mv_cpu_y = std::numeric_limits<float>::quiet_NaN();
     std::array<char, 1280> buf{};
     const std::size_t len = format_mv_proof_event(buf.data(), buf.size(), meta, res);
     const std::string_view line(buf.data(), len);
-    return line.find("delta_eye_u=1.0000 fwd_dot=-0.031250 view_max_delta=na ") != std::string_view::npos &&
+    return line.find("delta_eye_u=1.0000 fwd_dot=-0.031250 view_max_delta=nonfinite ") != std::string_view::npos &&
            line.find("depth_p10=0.00400 ") != std::string_view::npos &&
-           line.find("mv_max_px=na mv_cpu_x=-12.1250 mv_cpu_y=na ") != std::string_view::npos;
+           line.find("parallax_ratio=na ") != std::string_view::npos &&
+           line.find("mv_max_px=range mv_cpu_x=-12.1250 mv_cpu_y=nonfinite ") != std::string_view::npos;
 }
 
 bool check_mv_proof_worst_case_format(const tgwv2::gfx::ReadbackSampleMeta& base_meta,

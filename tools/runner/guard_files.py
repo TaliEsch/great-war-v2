@@ -1,6 +1,7 @@
 """Linux runner transactions: checked reads and durable, same-device exclusive moves."""
 
 import ctypes
+import fcntl
 import hashlib
 import os
 import stat
@@ -21,11 +22,18 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def regular(path, limit):
-    info = path.lstat()
+def regular(path, limit, *, dir_fd=None, mode=None, lock=False):
+    def opener(name, flags):
+        return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+
+    info = os.stat(path, dir_fd=dir_fd, follow_symlinks=False)
     require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid() and info.st_size <= limit)
-    with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
-        require(os.path.samestat(info, os.fstat(f.fileno())))
+    with open(path, "rb", opener=opener) as f:
+        if lock:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        now = os.fstat(f.fileno())
+        require(os.path.samestat(info, now) and now.st_nlink == 1 and now.st_uid == os.getuid())
+        require(mode is None or stat.S_IMODE(now.st_mode) == mode)
         data = f.read(limit + 1)
     require(len(data) == info.st_size)
     return data

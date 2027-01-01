@@ -355,6 +355,8 @@ class RunnerTest(unittest.TestCase):
             ("1", "1", [], "1"),
             ("2", "3", ["left"], "1"),
             ("1279", "719", ["right"], "3"),
+            ("640", "360", ["zoom-in"], "4"),
+            ("320", "270", ["zoom-out"], "5"),
         ]:
             self.invoke("click", x, y, *button)
             self.assertEqual(self.actions, [["xdotool", "mousemove", x, y], ["xdotool", "click", code]])

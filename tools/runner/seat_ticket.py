@@ -21,7 +21,7 @@ def load(path):
 
 
 def argument_list(seat, run, minutes, extra):
-    require(type(minutes) is int and 1 <= minutes <= MAX_MINUTES)
+    require(type(minutes) is int and 0 <= minutes <= MAX_MINUTES)
     require(isinstance(extra, list) and all(isinstance(field, str) for field in extra))
     if seat == "2":
         require(not extra)

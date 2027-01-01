@@ -1,0 +1,1090 @@
+{
+  "schema_version": "1.1",
+  "map_id": "sarrenbrucken-d0",
+  "leaf": "V2_SARRENBRUCKEN_D0_VOELKLINGEN_1916",
+  "region": {
+    "slug": "sarrenbrucken",
+    "name": "Saarbrücken",
+    "region_id": 114,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 50.578022,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Köllerbach crossings",
+  "previous_map": null,
+  "battle_summary": "The stream guards the way out of Völklingen. Secure the crossings and press on to the first wooded spur.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      981981.062,
+      6914181.437
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -3340,
+        -12380
+      ],
+      "reason": "On the bank towards the Saar.",
+      "elevation_m": 215.55
+    },
+    "N": {
+      "xy": [
+        3380,
+        11620
+      ],
+      "reason": "On the spur overlooking the approaches.",
+      "elevation_m": 274.73
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6220,
+          -4980
+        ],
+        "reason": "The left approach from the valley floor.",
+        "elevation_m": 272.8
+      },
+      "B": {
+        "xy": [
+          5880,
+          -6540
+        ],
+        "reason": "The way out of Völklingen.",
+        "elevation_m": 194.43
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -5310,
+          5620
+        ],
+        "reason": "The open slope alongside the trees.",
+        "elevation_m": 228.01
+      },
+      "Y": {
+        "xy": [
+          6420,
+          6390
+        ],
+        "reason": "The foot of the spur.",
+        "elevation_m": 225.74
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2630,
+      3130
+    ],
+    [
+      -9600,
+      -2890,
+      2870
+    ],
+    [
+      -6400,
+      -3040,
+      2720
+    ],
+    [
+      -3200,
+      -2930,
+      2830
+    ],
+    [
+      0,
+      -2740,
+      3020
+    ],
+    [
+      3200,
+      -2540,
+      3220
+    ],
+    [
+      6400,
+      -2680,
+      3080
+    ],
+    [
+      9600,
+      -2900,
+      2860
+    ],
+    [
+      12440,
+      -3150,
+      2610
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8340,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9330,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3960
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -5300
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8180,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          8860,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          5420
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4290
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Völklingen to Püttlingen",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          1409.23046875,
+          -16760
+        ],
+        [
+          2120,
+          -14660
+        ],
+        [
+          1880,
+          -13220
+        ],
+        [
+          960,
+          -11580
+        ],
+        [
+          720,
+          -10500
+        ],
+        [
+          1520,
+          -9540
+        ],
+        [
+          2760,
+          -8540
+        ],
+        [
+          3880,
+          -6940
+        ],
+        [
+          4280,
+          -5740
+        ],
+        [
+          3880,
+          -4220
+        ],
+        [
+          2640,
+          -2660
+        ],
+        [
+          1720,
+          -1300
+        ],
+        [
+          1080,
+          540
+        ],
+        [
+          560,
+          2260
+        ],
+        [
+          -720,
+          3820
+        ],
+        [
+          -1560,
+          5540
+        ],
+        [
+          -2255.7998046875,
+          6880
+        ],
+        [
+          -2640,
+          7620
+        ],
+        [
+          -4120,
+          8660
+        ],
+        [
+          -5120,
+          10140
+        ],
+        [
+          -5800,
+          12260
+        ],
+        [
+          -6640,
+          13900
+        ],
+        [
+          -7800,
+          14860
+        ],
+        [
+          -8931.400390625,
+          15520
+        ],
+        [
+          -9240,
+          15700
+        ],
+        [
+          -11549.2861328125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Saar valley road",
+      "width_u": 330,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          5850.9091796875,
+          -16760
+        ],
+        [
+          6760,
+          -14260
+        ],
+        [
+          7280,
+          -12740
+        ],
+        [
+          7880,
+          -10460
+        ],
+        [
+          8360,
+          -8340
+        ],
+        [
+          8680,
+          -7060
+        ],
+        [
+          9640,
+          -5100
+        ],
+        [
+          10520,
+          -2540
+        ],
+        [
+          11000,
+          -540
+        ],
+        [
+          11080,
+          1940
+        ],
+        [
+          11560,
+          4140
+        ],
+        [
+          11680,
+          6100
+        ],
+        [
+          11704,
+          6880
+        ],
+        [
+          11760,
+          8700
+        ],
+        [
+          11840,
+          11900
+        ],
+        [
+          11640,
+          14180
+        ],
+        [
+          12026.099609375,
+          15520
+        ],
+        [
+          12320,
+          16540
+        ],
+        [
+          12547.5859375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Old town crossing",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -160,
+          -8060
+        ],
+        [
+          1520,
+          -9540
+        ],
+        [
+          2880,
+          -11500
+        ],
+        [
+          4000,
+          -12460
+        ],
+        [
+          5520,
+          -13060
+        ],
+        [
+          6760,
+          -14260
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Market road",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          720,
+          -10500
+        ],
+        [
+          3080,
+          -8380
+        ],
+        [
+          4000,
+          -7660
+        ],
+        [
+          5520,
+          -6740
+        ],
+        [
+          7360,
+          -6940
+        ],
+        [
+          8680,
+          -7060
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Hillside track",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -160,
+          -8060
+        ],
+        [
+          1240,
+          -7340
+        ],
+        [
+          3240,
+          -5660
+        ],
+        [
+          4280,
+          -5740
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Climb from the river",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10520,
+          -2540
+        ],
+        [
+          9360,
+          -1540
+        ],
+        [
+          7920,
+          -1140
+        ],
+        [
+          6080,
+          -1180
+        ],
+        [
+          4520,
+          -1460
+        ],
+        [
+          3320,
+          -1540
+        ],
+        [
+          1720,
+          -1300
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Track through the Stadtwald",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -6640,
+          13900
+        ],
+        [
+          -7200,
+          15340
+        ],
+        [
+          -7274.099609375,
+          15520
+        ],
+        [
+          -7784.7001953125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Road to the wooded spur",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6674.2861328125,
+          16760
+        ],
+        [
+          8080,
+          15940
+        ],
+        [
+          8678.2001953125,
+          15520
+        ],
+        [
+          9960,
+          14620
+        ],
+        [
+          11640,
+          14180
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Forest ride",
+      "width_u": 195,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1560,
+          5540
+        ],
+        [
+          1120,
+          5940
+        ],
+        [
+          2300,
+          6880
+        ],
+        [
+          3480,
+          7820
+        ],
+        [
+          5680,
+          9620
+        ],
+        [
+          8040,
+          10780
+        ],
+        [
+          10080,
+          11660
+        ],
+        [
+          11840,
+          11900
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R02."
+    },
+    {
+      "id": "R13",
+      "name": "Burbach road",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          -10263.6923828125
+        ],
+        [
+          -11480,
+          -9300
+        ],
+        [
+          -9760,
+          -8140
+        ],
+        [
+          -7720,
+          -7060
+        ],
+        [
+          -6200,
+          -6060
+        ],
+        [
+          -5680,
+          -4740
+        ],
+        [
+          -5760,
+          -3060
+        ],
+        [
+          -6640,
+          -340
+        ],
+        [
+          -7320,
+          1740
+        ],
+        [
+          -7840,
+          3660
+        ],
+        [
+          -8396.5,
+          6880
+        ],
+        [
+          -8400,
+          6900
+        ],
+        [
+          -7960,
+          9740
+        ],
+        [
+          -6640,
+          13900
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Inferred pontoon to the Saar road",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          9640,
+          -5100
+        ],
+        [
+          10320,
+          -5100
+        ],
+        [
+          10986.7998046875,
+          -5100
+        ],
+        [
+          11960,
+          -5100
+        ],
+        [
+          12960,
+          -5540
+        ],
+        [
+          13640,
+          -6043.7041015625
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Köllerbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 200,
+      "pts_xy": [
+        [
+          -5700,
+          16760
+        ],
+        [
+          -5680,
+          16740
+        ],
+        [
+          -5600,
+          16260
+        ],
+        [
+          -6400,
+          15700
+        ],
+        [
+          -6457.599609375,
+          15520
+        ],
+        [
+          -6720,
+          14700
+        ],
+        [
+          -6080,
+          13220
+        ],
+        [
+          -5320,
+          12260
+        ],
+        [
+          -5160,
+          11700
+        ],
+        [
+          -4240,
+          11460
+        ],
+        [
+          -4440,
+          9780
+        ],
+        [
+          -3560,
+          9820
+        ],
+        [
+          -2040,
+          8700
+        ],
+        [
+          -1720,
+          8260
+        ],
+        [
+          -1840,
+          7660
+        ],
+        [
+          -1520,
+          6940
+        ],
+        [
+          -1473.2001953125,
+          6880
+        ],
+        [
+          -240,
+          5300
+        ],
+        [
+          640,
+          4860
+        ]
+      ]
+    },
+    {
+      "name": "Köllerbach below the bend",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 200,
+      "pts_xy": [
+        [
+          640,
+          4860
+        ],
+        [
+          1280,
+          5660
+        ],
+        [
+          1840,
+          5940
+        ],
+        [
+          2600,
+          5900
+        ],
+        [
+          3320,
+          6780
+        ],
+        [
+          4080,
+          6380
+        ],
+        [
+          4520,
+          5420
+        ],
+        [
+          4440,
+          4380
+        ],
+        [
+          4840,
+          3260
+        ],
+        [
+          4640,
+          2340
+        ],
+        [
+          4880,
+          -620
+        ],
+        [
+          5920,
+          -2340
+        ],
+        [
+          6920,
+          -3260
+        ],
+        [
+          7000,
+          -4620
+        ],
+        [
+          6800,
+          -5940
+        ],
+        [
+          6920,
+          -6900
+        ],
+        [
+          7440,
+          -7660
+        ],
+        [
+          7160,
+          -8580
+        ],
+        [
+          7360,
+          -9940
+        ],
+        [
+          6640,
+          -10860
+        ],
+        [
+          6440,
+          -11580
+        ],
+        [
+          8720,
+          -13500
+        ],
+        [
+          9640,
+          -13820
+        ],
+        [
+          10480,
+          -13820
+        ],
+        [
+          10920,
+          -14260
+        ]
+      ]
+    },
+    {
+      "name": "Saar",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 620,
+      "pts_xy": [
+        [
+          12324.109375,
+          -16760
+        ],
+        [
+          10920,
+          -14260
+        ],
+        [
+          10320,
+          -12580
+        ],
+        [
+          10000,
+          -10660
+        ],
+        [
+          10280,
+          -7260
+        ],
+        [
+          11800,
+          -2620
+        ],
+        [
+          13640,
+          -69.82421875
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R19",
+          "xy": [
+            10986.7998046875,
+            -5100
+          ],
+          "width_u": 1320
+        }
+      ]
+    },
+    {
+      "name": "Burbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 145,
+      "pts_xy": [
+        [
+          -11720,
+          3860
+        ],
+        [
+          -11040,
+          4100
+        ],
+        [
+          -9888.7001953125,
+          6880
+        ],
+        [
+          -9400,
+          8060
+        ],
+        [
+          -8480,
+          10380
+        ],
+        [
+          -7160,
+          13460
+        ],
+        [
+          -6280,
+          12580
+        ],
+        [
+          -5640,
+          12780
+        ],
+        [
+          -6080,
+          13220
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -11720,
+        3860
+      ],
+      "kind": "marsh",
+      "evidence": "The mapped wet hollow falls down the western side of the Stadtwald."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 39.43,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 5.848
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      4820,
+      -5180
+    ],
+    "X": [
+      -2380,
+      3620
+    ],
+    "Y": [
+      8660,
+      4420
+    ]
+  }
+}

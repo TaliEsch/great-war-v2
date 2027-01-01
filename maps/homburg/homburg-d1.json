@@ -1,0 +1,358 @@
+{
+  "schema_version": "1.1",
+  "next_north": false,
+  "map_id": "homburg-d1",
+  "leaf": "V2_HOMBURG_D1_MOERSBACH_1916",
+  "region": {
+    "slug": "homburg",
+    "name": "Homburg",
+    "region_id": 121,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 45.59389,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Mörsbach plateau",
+  "previous_map": "homburg-d0",
+  "battle_summary": "The plateau offers firm ground all the way to Mörsbach. Watch for troops coming up from the ravines on both flanks.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [1018207.403, 6918303.454]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-4300, -10780],
+      "reason": "The old post above the brook.",
+      "elevation_m": 325.85
+    },
+    "N": {
+      "xy": [500, 11620],
+      "reason": "Beyond the village on the far crest.",
+      "elevation_m": 326.09
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7350, -5110],
+        "reason": "High path skirting the Tubusberg ravines.",
+        "elevation_m": 329.6
+      },
+      "B": {
+        "xy": [5250, -4410],
+        "reason": "Near the first stand on the plateau.",
+        "elevation_m": 361.26
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4760, 5770],
+        "reason": "Approach to Mörsbach across open ground.",
+        "elevation_m": 353.01
+      },
+      "Y": {
+        "xy": [2840, 6220],
+        "reason": "The shoulder above the eastern ravine.",
+        "elevation_m": 339.24
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -3070, 2690],
+    [-9600, -2910, 2850],
+    [-6400, -2650, 3110],
+    [-3200, -2510, 3250],
+    [0, -2680, 3080],
+    [3200, -3020, 2740],
+    [6400, -3110, 2650],
+    [9600, -2780, 2980],
+    [12440, -2590, 3170]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-9480, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7670, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4490],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3910],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7940, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8970, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4070],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4030],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Road over the Einöder Höhe",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [2977.14453125, -16760],
+        [2504.7998046875, -15520],
+        [2040, -14300],
+        [1600, -11620],
+        [880, -9140],
+        [229.900390625, -6880],
+        [40, -6220],
+        [-480, -4220],
+        [-1240, -2620],
+        [-2560, -700],
+        [-2680, 2020],
+        [-2960, 2980],
+        [-5080, 5540],
+        [-6160, 7380],
+        [-7480, 9540],
+        [-9000, 11020],
+        [-10400, 11460],
+        [-13640, 11784]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Northern descent",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [-13640, -11109.4736328125],
+        [-11160, -11860],
+        [-8360, -12460],
+        [-5920, -13380],
+        [-4000, -14260],
+        [-1720, -14860],
+        [-17.900390625, -15520],
+        [240, -15620],
+        [2862, -16760]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Mörsbach village street",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [-5080, 5540],
+        [-3920, 7900],
+        [-2840, 9220],
+        [-920, 10500],
+        [160, 11660],
+        [400, 13260],
+        [840, 15460],
+        [1768.5712890625, 16760]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The ravine rim",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [-1240, -2620],
+        [560, -3380],
+        [2840, -3820],
+        [4560, -4100],
+        [6960, -5300],
+        [8600, -6420],
+        [10920, -6820],
+        [13640, -6252.087890625]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Tubusberg road",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [-5080, 5540],
+        [-2680, 4780],
+        [-240, 3860],
+        [2440, 4820]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Ride across the hollow",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [-7480, 9540],
+        [-8480, 6540],
+        [-10080, 4020],
+        [-11880, 1940],
+        [-13640, 445.66015625]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "The old high way",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Aufnahme der Pfalz 1836–41",
+      "pts_xy": [
+        [-4000, -14260],
+        [-5680, -12860],
+        [-7080, -11820],
+        [-7680, -9620],
+        [-8440, -7380],
+        [-8825.400390625, -6880],
+        [-9920, -5460],
+        [-12080, -4460],
+        [-13640, -4135]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Heilbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 150,
+      "pts_xy": [
+        [8760, -8500],
+        [7840, -9620],
+        [7280, -11020],
+        [6800, -11660],
+        [6720, -12940],
+        [8200, -14580],
+        [8750.2001953125, -15520],
+        [9160, -16220],
+        [9480, -16340],
+        [10933.845703125, -16760]
+      ]
+    },
+    {
+      "name": "Heilbach feeder",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [8472.5, -16760],
+        [8720, -16540],
+        [9480, -16340]
+      ]
+    },
+    {
+      "name": "Northern ravine",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 170,
+      "pts_xy": [
+        [2640, 16760],
+        [2640, 15340],
+        [3720, 12100],
+        [6400, 10180],
+        [7720, 8460],
+        [8600, 6300],
+        [10160, 5020],
+        [12760, 4140],
+        [13200, 4180],
+        [13640, 3948.4208984375]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [8760, -8500],
+      "kind": "marsh",
+      "evidence": "The wet head of the gorge shown on the Pfalz sheet, at the present head of the Heilbach."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 23.6,
+    "kept_blocking_wood_pct": 7.658,
+    "open_trees_pct": 1.752
+  },
+  "places": [
+    {
+      "name": "Mörsbach",
+      "xy": [-5100, 8009],
+      "roads": ["R09"],
+      "source": "Aufnahme der Pfalz 1836–41"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5260, -5980],
+    "B": [2420, -4380],
+    "X": [-5740, 4420],
+    "Y": [1940, 4420]
+  }
+}

@@ -19,6 +19,25 @@ field "$layouts/verdun-d0.json" verdun-d0
 field "$layouts/verdun-d1.json" verdun-d1 --parent "$batch/verdun-d0/clean"
 ```
 
+## Worked ground at a join
+
+Use [grading.worked_fade](../tools/maps/mapformat/grading.py) for **unsaved advances**, starting with the eight second fields signed on 1 January (board 18424 and 18438). For those fields leave the opening TED unchanged and set `next_north=False` on the child. For a **new series** advancing north, set `next_north=True` at every depth that will supply another field, including depth zero (Abbeville trial, 18443). The last field keeps the ordinary rim. Never apply this recipe to a saved field.
+
+Set the layout key `next_north` to a JSON boolean. Omit it to reproduce older fields without this recipe. `production` checks the source digest of the accepted projection function, then binds the new weight to the single fine-fold mask in a local function. It refuses unknown revisions and never writes to the projection. No layout data becomes code.
+
+On a child, multiply the original site and rim weights by a fade from zero at fresh row 1 to full strength at row 9 (first fresh row is 0). On a northbound parent, ignore the values of the four-sided rim mask. Use the same Round 4 setback of 2 to 12 cells on the sides and rear, but keep full strength to the last playable row on the north and fade over the next eight. Sites, roads, woods, water and the geology mask retain their protections.
+
+To repeat a January D1, use the **survey revision** and unmodified projection digest recorded in its Save As README. Keep those settlement rules, masks, D0 `clean/` and survey inputs together. In a private export of that revision apply only the two production changes from the D1 commit (relative to `7dffaa5e`, not later changes). Use the D1 layout from that commit. With `recipe` pointing at the export, `survey` at its accepted projection and the same `field` function as above:
+
+```bash
+git diff 7dffaa5e "$d1_commit" -- tools/maps/mapformat/{grading,production}.py | git -C "$recipe" apply -
+export PYTHONPATH="$recipe:$survey"
+# In the export, supply the original survey options for roads, joins, water and places.
+(cd "$recipe" && field "$layout" "$region-d1" --parent "$prior/clean" "${options[@]}")
+```
+
+Compare the resulting TED digest to the Save As README. Check all inherited rasters byte for byte and repeat road, water, paid-start and access checks against the **actual saved parent** before the child's editor run. Report the quiet strip even when the finished view gets approval.
+
 ## Inputs
 
 - Use the accepted layout from `gq-layout-*/work/layout`. For Verdun d2–3 use `verdun-2`. The new d0 study supplies d0–1. `chateau`, `metz` and `meaux-2` supply their respective series. When the previous map is stock, use the layout's declared stock family and the dated 1916 donor; omit `--parent`. Otherwise name the preceding `clean/`, even if the old paper sheet omitted its predecessor. A missing predecessor must never silently start a fresh field.

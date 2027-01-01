@@ -1,0 +1,879 @@
+{
+  "schema_version": "1.1",
+  "next_north": false,
+  "map_id": "ingelheim-d1",
+  "leaf": "V2_INGELHEIM_D1_APPENHEIM_1916",
+  "region": {
+    "slug": "ingelheim",
+    "name": "Ingelheim",
+    "region_id": 151,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 30.608482,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The spur above Appenheim",
+  "previous_map": "ingelheim-d0",
+  "battle_summary": "Follow the Welzbach towards Appenheim or strike across the open slope. Low banks are the only shelter on the ridge.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [
+      1061683.193,
+      6991127.397
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        5300,
+        -10780
+      ],
+      "reason": "Beyond the last roofs of Nieder-Hilbersheim.",
+      "elevation_m": 201.37
+    },
+    "N": {
+      "xy": [
+        -5260,
+        11620
+      ],
+      "reason": "On the far slope above the path from Appenheim.",
+      "elevation_m": 240.39
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -8220,
+          -4980
+        ],
+        "reason": "The entry into Appenheim.",
+        "elevation_m": 181.69
+      },
+      "B": {
+        "xy": [
+          5430,
+          -5350
+        ],
+        "reason": "The head of the old plateau lane.",
+        "elevation_m": 192.6
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6720,
+          5520
+        ],
+        "reason": "The path out of the valley.",
+        "elevation_m": 238.24
+      },
+      "Y": {
+        "xy": [
+          4240,
+          6730
+        ],
+        "reason": "Open ground beyond the hill.",
+        "elevation_m": 242.17
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2760,
+      3000
+    ],
+    [
+      -9600,
+      -2580,
+      3180
+    ],
+    [
+      -6400,
+      -2630,
+      3130
+    ],
+    [
+      -3200,
+      -2780,
+      2980
+    ],
+    [
+      0,
+      -3030,
+      2730
+    ],
+    [
+      3200,
+      -3190,
+      2570
+    ],
+    [
+      6400,
+      -3050,
+      2710
+    ],
+    [
+      9600,
+      -2970,
+      2790
+    ],
+    [
+      12440,
+      -2860,
+      2900
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -6800,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9350,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3870
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4220
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -9240,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6620,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3990
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4380
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R13",
+      "name": "Valley road north of the crossing",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4701.4140625,
+          -16760
+        ],
+        [
+          4967.099609375,
+          -15520
+        ],
+        [
+          5040,
+          -15180
+        ],
+        [
+          5240,
+          -13700
+        ],
+        [
+          5160,
+          -13100
+        ],
+        [
+          4600,
+          -11900
+        ],
+        [
+          3480,
+          -10340
+        ],
+        [
+          1680,
+          -8060
+        ],
+        [
+          706,
+          -6880
+        ],
+        [
+          -400,
+          -5540
+        ],
+        [
+          -1600,
+          -4460
+        ],
+        [
+          -5240,
+          -2820
+        ],
+        [
+          -6400,
+          -2540
+        ],
+        [
+          -7080,
+          -2740
+        ],
+        [
+          -7920,
+          -3820
+        ],
+        [
+          -10400,
+          -2820
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Nieder-Hilbersheim road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          5040,
+          -15180
+        ],
+        [
+          5280,
+          -14380
+        ],
+        [
+          6200,
+          -14300
+        ],
+        [
+          7240,
+          -14100
+        ],
+        [
+          9040,
+          -11900
+        ],
+        [
+          10200,
+          -11660
+        ],
+        [
+          13640,
+          -11519.591796875
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R13."
+    },
+    {
+      "id": "R04",
+      "name": "Wethbach road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10400,
+          -2820
+        ],
+        [
+          -11320,
+          -6300
+        ],
+        [
+          -11673.7001953125,
+          -6880
+        ],
+        [
+          -12320,
+          -7940
+        ],
+        [
+          -12800,
+          -9300
+        ],
+        [
+          -13080,
+          -12540
+        ],
+        [
+          -12957.099609375,
+          -15520
+        ],
+        [
+          -12920,
+          -16420
+        ],
+        [
+          -13069.2685546875,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Appenheim street",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          -1045.7138671875
+        ],
+        [
+          -12320,
+          -1580
+        ],
+        [
+          -10400,
+          -2820
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Upper vineyards",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -12320,
+          -1580
+        ],
+        [
+          -11200,
+          500
+        ],
+        [
+          -9960,
+          1820
+        ],
+        [
+          -8400,
+          2620
+        ],
+        [
+          -3800,
+          3020
+        ],
+        [
+          -360,
+          3860
+        ],
+        [
+          1360,
+          6020
+        ],
+        [
+          1960,
+          9220
+        ],
+        [
+          2280,
+          12260
+        ],
+        [
+          2760,
+          14340
+        ],
+        [
+          2210,
+          16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R06."
+    },
+    {
+      "id": "R08",
+      "name": "Track from the vines",
+      "width_u": 185,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -9960,
+          1820
+        ],
+        [
+          -8360,
+          1220
+        ],
+        [
+          -5800,
+          1020
+        ],
+        [
+          -2640,
+          1660
+        ],
+        [
+          -440,
+          2020
+        ],
+        [
+          1320,
+          1820
+        ],
+        [
+          3240,
+          500
+        ],
+        [
+          5240,
+          -1260
+        ],
+        [
+          7240,
+          -1660
+        ],
+        [
+          10160,
+          -820
+        ],
+        [
+          13640,
+          -1291.25
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "The long spur",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -252.7001953125,
+          -16760
+        ],
+        [
+          -38.099609375,
+          -15520
+        ],
+        [
+          0,
+          -15300
+        ],
+        [
+          0,
+          -13860
+        ],
+        [
+          840,
+          -11620
+        ],
+        [
+          1680,
+          -8060
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Lane through the fields",
+      "width_u": 185,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          1620,
+          -16760
+        ],
+        [
+          640,
+          -16540
+        ],
+        [
+          -2574.5,
+          -15520
+        ],
+        [
+          -3520,
+          -15220
+        ],
+        [
+          -6680,
+          -14300
+        ],
+        [
+          -11000,
+          -13180
+        ],
+        [
+          -13080,
+          -12540
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R04."
+    },
+    {
+      "id": "R11",
+      "name": "Nieder-Hilbersheim lane",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          5280,
+          -14380
+        ],
+        [
+          5960,
+          -12980
+        ],
+        [
+          6440,
+          -11100
+        ],
+        [
+          6040,
+          -8820
+        ],
+        [
+          5657.5,
+          -6880
+        ],
+        [
+          5480,
+          -5980
+        ],
+        [
+          4360,
+          -2380
+        ],
+        [
+          3240,
+          500
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "The western ridge",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11320,
+          -6300
+        ],
+        [
+          -9909.2001953125,
+          -6880
+        ],
+        [
+          -7720,
+          -7780
+        ],
+        [
+          -4160,
+          -9660
+        ],
+        [
+          -1000,
+          -11580
+        ],
+        [
+          0,
+          -13860
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Welzbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          6167.3916015625,
+          -16760
+        ],
+        [
+          6320,
+          -15980
+        ],
+        [
+          6374.7998046875,
+          -15520
+        ],
+        [
+          6520,
+          -14300
+        ],
+        [
+          7160,
+          -11700
+        ],
+        [
+          7160,
+          -9660
+        ],
+        [
+          6920,
+          -8380
+        ],
+        [
+          7230.2998046875,
+          -6880
+        ],
+        [
+          7400,
+          -6060
+        ],
+        [
+          7280,
+          -3660
+        ],
+        [
+          6480,
+          -2020
+        ],
+        [
+          5680,
+          -1260
+        ],
+        [
+          4560,
+          -500
+        ],
+        [
+          3080,
+          -20
+        ],
+        [
+          2880,
+          1260
+        ],
+        [
+          2280,
+          2140
+        ],
+        [
+          440,
+          2820
+        ],
+        [
+          -2280,
+          1980
+        ],
+        [
+          -7400,
+          940
+        ],
+        [
+          -7880,
+          900
+        ],
+        [
+          -9960,
+          780
+        ],
+        [
+          -10600,
+          940
+        ],
+        [
+          -12560,
+          2220
+        ],
+        [
+          -13640,
+          2645.4541015625
+        ]
+      ]
+    },
+    {
+      "name": "Wethbach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -13537.1376953125,
+          -16760
+        ],
+        [
+          -13210.099609375,
+          -15520
+        ],
+        [
+          -12920,
+          -14420
+        ],
+        [
+          -11720,
+          -10860
+        ],
+        [
+          -12000,
+          -10100
+        ],
+        [
+          -11800,
+          -8980
+        ],
+        [
+          -11190.2998046875,
+          -6880
+        ],
+        [
+          -11080,
+          -6500
+        ],
+        [
+          -10840,
+          -5300
+        ],
+        [
+          -10280,
+          -4740
+        ],
+        [
+          -9000,
+          -1940
+        ],
+        [
+          -8400,
+          -660
+        ],
+        [
+          -7720,
+          580
+        ],
+        [
+          -7880,
+          900
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [
+      -7660,
+      -3580
+    ],
+    "B": [
+      4820,
+      -3580
+    ],
+    "X": [
+      -7180,
+      3620
+    ],
+    "Y": [
+      4340,
+      5220
+    ]
+  }
+}

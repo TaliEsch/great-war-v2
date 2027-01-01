@@ -1,6 +1,7 @@
 """Render a campaign field from the accepted surveys, before editor baking."""
 
 import argparse
+import inspect
 import json
 from copy import copy
 from hashlib import sha256
@@ -334,6 +335,33 @@ def movement_template(style, layout, shape):
     raise ValueError("no stock movement template with the same perimeter")
 
 
+# SHA-256 of the two accepted Round 4 headland functions (light scatter
+# and wooded heights). Never interpolate a layout value into Python source.
+_HEADLANDS = {
+    "f711fc32f3d417b7e4e67ede0104ffda5915dc234c1c90f1b96fd17041a5e51e",
+    "be3dfc2b533928bfecf4ee710f309bfed8b1cf793386ea6689956efd8ff25e07",
+}
+
+
+def _landforms(engine, layout):
+    # The read-only projection has no callback for the fine folds. Bind one
+    # locally at its single use, leaving other consumers of w_feat alone.
+    original = engine._place_landforms_and_craters
+    if "next_north" not in layout:
+        return original
+    advance = layout["next_north"]
+    require(type(advance) is bool, "next_north must be boolean")
+    source = inspect.getsource(original)
+    require(sha256(source.encode()).hexdigest() in _HEADLANDS, "unknown headland projection")
+    old = "work_mask = shared * w_feat * w_not_basin"
+    require(source.count(old) == 1, "missing headland mask")
+    weight = "folds_at_join(w_site, w_rim_feat, (RIM, seam_row), copied_is_south=copied_is_south, next_north=advance)"
+    scope = dict(vars(engine), folds_at_join=grading.worked_fade, advance=advance)
+    adapted = source.replace(old, old.replace("w_feat", weight))
+    exec("from __future__ import annotations\n" + adapted, scope)
+    return scope[original.__name__]
+
+
 class Render:
     """One survey and one qualified predecessor. No global geometry switches."""
 
@@ -382,7 +410,7 @@ class Render:
             self.brush[edge] = 0
         self.channel, self.gap = ford.apply(self)
         self.stats["channel_cells"] = int(self.channel.sum())
-        raw, self.hollows, self.stats["landform_counts"] = g._place_landforms_and_craters(
+        raw, self.hollows, self.stats["landform_counts"] = _landforms(g, self.spec.raw_json)(
             self.spec,
             dem,
             arch_params=self.params,

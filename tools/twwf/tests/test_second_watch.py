@@ -507,8 +507,9 @@ class Controls(unittest.TestCase):
 U=fake.service; L=/dev/null
 up(){ return 0; }
 case $1 in
-start) M=${2:-15};
-  systemd-run --user -q --unit=${U%.service} copy2-run.sh $M || { echo "start failed, try once more"; exit 1; }; exit;;
+start) M=${2:-15}; (( M >= 1 && M <= 120 )) || { echo "minutes 1 to 120"; exit 2; };
+  systemd-run --user -q --unit=${U%.service} -p RuntimeMaxSec=$((M*60+30)) bash \
+copy2-run.sh $M && echo "started, limit $M min" || { echo "start failed, try once more"; exit 1; }; exit;;
 stop) exit;;
 status) echo status; free -m; exit;; esac
 # old up
@@ -531,7 +532,7 @@ while false; do
   p=1
   w=$(risk "$t" "$m" "$s" "$p")
   # old comment
-  :
+  (( $(date +%s) - t0 > LIM*60 )) || :
   :
 done
 """
@@ -578,6 +579,15 @@ sleep(){ :; }
             self.assertIn("copy2-run.sh 20 P255a", start.stdout)
             self.assertEqual(start.stdout.count("copy2-run.sh"), 1)
             self.assertIn("idle P255a locked", start.stdout)
+
+            self.assertIn("RuntimeMaxSec=1230", start.stdout)
+            unlimited = invoke("start", "0")
+            self.assertEqual(unlimited.returncode, 0, unlimited.stderr)
+            self.assertIn("copy2-run.sh 0 P255a", unlimited.stdout)
+            self.assertIn("no play limit", unlimited.stdout)
+            self.assertNotIn("RuntimeMaxSec", unlimited.stdout)
+            self.assertIn(b"(( LIM && ", files["copy2-run.sh"])
+            self.assertEqual(invoke("start", "121").returncode, 75)
             stop = invoke("stop")
             self.assertEqual(stop.returncode, 0, stop.stderr)
             self.assertEqual(
@@ -591,6 +601,12 @@ sleep(){ :; }
             held = invoke("click", "11", "44")
             self.assertEqual((held.returncode, held.stdout), (76, "mousemove 11 44\n"))
             prelude = normal
+
+            for direction, code in (("zoom-in", 4), ("zoom-out", 5)):
+                self.assertEqual(
+                    invoke(direction, "640", "360").stdout.splitlines(), ["mousemove 640 360", f"click {code}"]
+                )
+                self.assertEqual(invoke(direction, "640", "360", "2").returncode, 75)
             self.assertEqual(invoke("move", "1280", "5").returncode, 75)
             self.assertEqual(invoke("key", "").returncode, 75)
 

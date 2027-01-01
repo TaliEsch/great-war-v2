@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Survey overlay: Check the steep join in profile. Keep the natural scarp even where it is too steep to dig. Follow both approaches down into the vineyards, by the road and by Laval. No play claim.
 11. 2 traced reaches. Carry the marsh and Laval brook below the church. Check the drains by the Presles roadside. The marsh at (-10760, -10420) is a surveyed source. The marsh at (-5960, 15220) is a surveyed source.
+
+## Saved field · 31 December 2026
+
+`w4-laonpair4-laonb`. [Six layer hashes](land.json). Mesh 15: 508,403 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009451 units.
+The bounds did not change. The final SHARED SOB is the unmodified editor save.
+
+SHARED SOB before Save As: `f68cae302c732b035a4d8837bc0559435f1c5c12f88d7daca436f40f9659d88f`.
+Raw saved SHARED SOB: `5c9e995e8100d280397db414fbfcc40567bee4e66fafc356118cf9bf070e9092`.

@@ -6,10 +6,10 @@ from tools.runner.bridge_guard import splice
 from tools.runner.guard_files import digest, require
 
 HERE = Path(__file__).resolve().parent
-STANDARD = "b05a066d52474bdc10acdbb98b39db5010b0887a233a90b260aafb63c983ed6d"
-HELD = "122a20e6d382da43e28cd9b4f70ed2f256580586ca590a1092cf9caf2a8fcfa7"
-INPUT = "00ee984dca214ab7f0b3a217ca38c2f56adf4c41e287ddeae5cae611aca76bae"
-SHOT = "16699e6b751b6edbe5d32fe94cd2040e67f2019381afa2504b8b63bbf942ba2b"
+STANDARD = "1cb251d51a43e6056391b766918ab272a0702526b05f1d1dff5a86a481e8c349"
+HELD = "43ba67b22597ffa8d6b24a5b0b85eb2e1aa2aea2b437b4bbadc25df0b88ab154"
+INPUT = "3fce87b9d1ef39f975ca17e73c99094ec33484588661dd974bf4a76c1583566a"
+SHOT = "9853cfedf44367fce93cb9b5390a9cbfa915fc76ed2c1195c4be8bcdfa1e8149"
 
 # Start before the first admission, under the runner locks. Never signal or bypass its drain.
 START = """operator_socket=$evidence/.operator.sock

@@ -25,6 +25,41 @@ AI_LABEL = "P124/auto-campaign-3-try5"
 AI_PIN = b"953e586f56eb62b4d571f3fddf0466c1bf1690e6b3cc148abd5dd4dc78f60890\n"
 DIGESTS = {
     "P283a/auto-river-map-5-try5": "42b900bc4dd2279647e1fd6e1444e37fc04d47bc43e96e965b606cd85be38088",
+    "P289a/18_setup": "47ddcfef099735276d0df893462029ffb5b8b8a428e964842e6142b930a0a171",
+    "P289a/19_next": "43e85f25dc8491ea21dcdde2f5a25cab4e16a975d7077d28d9c8aad4000ca9a6",
+    "P289a/20_roster": "af3b99fd6b428b899dfba631302f6389589592d681d3d5bfb98f2b78830ac623",
+    "P289a/21_player": "2b6cc639b3454e8e5abd80c8cb8c6a820234978f46d445d8dcbdde0e28d85c1a",
+    "P289a/22_list": "b6aa69773c8338743e7ea6f461a99899e7dd2ad281389c90ce9e9e99802dfdf8",
+    "P289a/23_infantry": "0188186f71ec7c1d00a6b8f809b08e94779308f1d87ccc896404005a154119e0",
+    "P289a/24_rosters": "1aae437aa01fe5a2fb991afb09b266704137316b73d23a83d34f32aa74c2aec4",
+    "P281h/22_return": "c45effd70bce8e82549270ad578481c9324597616458bf56b12ae2787b44a87f",
+    "P281h/23_back": "72170b10af9f58af9f42e024103e7bae53ca270b59267a38f973eadc1d50c465",
+    "P289a/auto-river-quit-1-try5": "d1ff793c480755d0a1bf7e74595323dd94c0d491c736cd7f653f1d645f91fffc",
+    "P289a/38_gear": "97bc5befdda86f2c995f7a8e065970833a79b4151117ac4c7e85e5943d5fc34c",
+    "P289a/auto-river-back-1-try5": "0884b53b8c1e2d5d9ec0876c0fd3250a6566933d825d764575a5ba1ee8fe090a",
+    "P289a/39_menu": "ab93284d84ca064bf7a3db7b8aca047e588ebc962d8145da2681781252a9a2b2",
+    "P289a/40_quit": "981b8f1d29582772c534bb8671ac57315d24c768da1ef3cc3f7bd0a8a68e1bec",
+    "P289a/41_prompt": "6706c251d18426f6eb11e80119e97c77493f84f0c906130e471f29a4d9b9dc37",
+    "P289a/42_confirm": "9d83506e870e370b3f9bc947191a3d5ebaf7ab770c72417ece952e6890b86903",
+    "P289a/44_back": "bc2fb21abfe71ee0bacdff804bd3a27211f78b5fa779a24eb09cc71cad3db844",
+    "P289a/45_main": "a1bffd2feae7efc87ea833dab6a1ff35bdac0722bc02352dd873d0fb7ca17eb5",
+    "P289a/auto-river-exit-dialog-2-try5": "feb08da309ef6121f3ec132d93986c6a24c6eb6cfc1cb8eb73e481354c3d4311",
+    "P286c/55_ready_begin": "71c71d2cf78fd5466c71528d43004a416e3e83d08217e3cd8852f98bd06de8ad",
+    "P286c/56_begin_hover": "2e4cb3b74830091ec767e0fde64f09b39babb45a6b786d8a4bf919eb7cf477ca",
+    "P286c/57_confirm_begin": "bd105b8e6f6b5daac03009963dd1f8627039a7fef61bf1c80e369bacf5b7837d",
+    "P286c/58_confirm_hover": "c30f1392409a3aa870d5b6e99ea77071c55ba8ed45953a3c1f1496cd6ad3e5b3",
+    "P286c/59_tactical_ready": "e0c8f4de28793bf82241bd118800c7d1048882e69f2c176542bd89d161dac7d6",
+    "P286c/60_tac_cont_hover": "60e22cfd07e8bbfa7b52092750904da6f22c9d3d7f1426da5969ca35575528d0",
+    "P286c/73_pause_menu": "9472fa98dc41f97b3c9bd225eab723cca845b4bf3217eb79e68e5950babf7bc1",
+    "P286c/74_quit_hover": "9aa695d0a7db9be51bbccece73968a5fa73adae0ecbce7c93d09e92ce5f47634",
+    "P286c/75_quit_confirm": "f7f8b25eb48c6aae199d374f1e8489b80af7d813c142498359803e9ea5c1dff0",
+    "P286c/76_quit_confirm_hover": "243ee354fc03256fbad4bc98b2a1891f8da0b63b96a55181445102befacd337b",
+    "P286c/11_camp_load": "a98b5cb7522f9fdf624f315f5fe4ad97d17ac0e1606bc9abca210cb3e56cc7fc",
+    "P286c/12_continue_hover": "cdd75ce23840b46a5c41d55773020eac8d37fed8e82b0e4bc3df8d57824975a9",
+    "P287a/auto-manual-list-5-try5": "a942fdfca0522c681ebac2088f0d1a600c27903184adeeb2e5883c95db7e16a2",
+    "P287a/05_ld_hover": "61795a65f82ea70adeb158462db366a923e93b80560139cd89ddc8422a6c71eb",
+    "P286c/auto-campaign-exit-dialog-2-try5": "8cb942a68cab836e5998707ed0d65c7adba2c712c8645dada23a1c6477eb1bb0",
+    "P286c/auto-may-attack-units-1-try5": "daf402034b628a333cd9d8337a4cc5626e5e45ba05db2dd84c1d527ccff4ad2b",
     "P282b/12_battle_loading": "d6f8469280d76f5d847f09dbe70c9f603f4684c3d52fc25eca12c1d764a7b884",
     "P282b/13_marvaux_hq_deploy": "d318357683990096a626ce73786c8d26f5030f41f9a46ea52c3d26ed8c03dbef",
     "P284a/05_load_ready": "17b10591b8e014356ad966171d8784d987a9940312dc32db25a23d5edab26ed5",
@@ -182,6 +217,7 @@ class Step(NamedTuple):
     target: float
     regions: tuple = ()
     alternate: str | None = None
+    align: bool = False
 
 
 MAIN = Step("P19/R01l", ("game-click", "125", "192"), 18, 8)
@@ -227,13 +263,20 @@ ATTACK_LOAD = (
     ((996, 661, 1233, 703), 4),  # opposing-armies button frame extends below the tip button
     ((1077, 670, 1152, 694), 3),  # lit Continue label
 )
+# Same Continue wording, different button placement and surround. Ignore loading tips.
+CAMPAIGN_READY = (((939, 663, 980, 697), 5), ((991, 659, 1236, 704), 5), ((1074, 669, 1154, 693), 4))
+BATTLE_READY = (*CONTINUE, ((1089, 655, 1168, 682), 4))
+# Never borrow a common modal frame or the right-hand Cancel as confirmation.
+LEFT_CHOICE = (((480, 322, 800, 344), 5), ((481, 394, 571, 417), 4), ((704, 394, 796, 417), 5))
+BEGIN = (((562, 117, 721, 142), 8), ((568, 120, 646, 138), 7))
+PAUSE_QUIT = (((590, 442, 693, 465), 5), ((570, 395, 706, 429), 5), ((554, 304, 722, 332), 6))
 INITIAL_TRENCHES = (
-    DEPLOY[1],  # Begin Battle is a landmark only
+    ((60, 656, 87, 680), 5),  # selected trench symbol
     ((68, 632, 129, 652), 5),  # Trenches heading
     ((50, 654, 97, 682), 5),  # active tab
     ((1, 654, 47, 682), 5),  # inactive infantry tab
     ((21, 691, 83, 713), 5),  # zero occupied slots
-    ((5, 505, 191, 538), 6),  # trench tools
+    ((100, 654, 143, 682), 5),  # inactive emplacement tab
 )
 ROUTES = {
     "notice": (Step("P17/R01h", ("game-key", "space"), 1, 0, (((266, 108, 1014, 530), 1),)),),
@@ -265,7 +308,7 @@ ROUTES = {
     ),
     # Registered loads can show a random tip, not the new campaign's May introduction.
     "manual-ready": (
-        Step("P284a/05_load_ready", ("game-click", "1125", "683"), None, 3, (*CONTINUE, ((483, 285, 801, 339), 5))),
+        Step("P284a/05_load_ready", ("game-click", "1125", "683"), None, 3, CAMPAIGN_READY, "P286c/12_continue_hover"),
     ),
     "continue": (Step("P19/R03b", ("game-click", "1110", "683"), 6, 8),),
     "briefing": (
@@ -286,14 +329,27 @@ ROUTES = {
     # P109g: the operator verifies the month and objective before each single click.
     "may-fight": (Step("P109g/auto-front-end", ("game-click", "783", "696"), 10, 7, PENDING),),
     "may-attack-load": (Step("P282b/12_battle_loading", ("game-click", "1116", "682"), None, 3, ATTACK_LOAD),),
-    "may-attack-units": (Step("P282b/13_marvaux_hq_deploy", ("game-click", "20", "670"), None, 6, INITIAL_TRENCHES),),
+    "may-attack-units": (
+        Step(
+            "P282b/13_marvaux_hq_deploy",
+            ("game-click", "20", "670"),
+            None,
+            6,
+            INITIAL_TRENCHES,
+            "P286c/auto-may-attack-units-1-try5",
+        ),
+    ),
     "may-load": (Step("P109g/07_may_deploy", ("game-click", "1116", "682"), 10, 7),),
     "may-units": (Step("P109g/08_may_tactical", ("game-click", "20", "670"), 18, 7, EMPTY_HAND),),
-    "may-begin": (
-        Step("P109g/10_infantry_placed", ("game-click", "640", "130"), 18, 7, (*DEPLOY, ((709, 234, 751, 273), 14))),
+    "may-begin": (Step("P286c/55_ready_begin", ("game-click", "640", "130"), None, 7, BEGIN, "P286c/56_begin_hover"),),
+    "may-confirm": (
+        Step("P286c/57_confirm_begin", ("game-click", "526", "406"), None, 5, LEFT_CHOICE, "P286c/58_confirm_hover"),
     ),
-    "may-confirm": (Step("P109g/11_may_started", ("game-click", "535", "406"), 10, 7, QUESTION),),
-    "may-ready": (Step("P109g/12_may_surrender_check", ("game-click", "1126", "672"), None, 3, CONTINUE),),
+    "may-ready": (
+        Step(
+            "P286c/59_tactical_ready", ("game-click", "1126", "672"), None, 4, BATTLE_READY, "P286c/60_tac_cont_hover"
+        ),
+    ),
     "may-offer": (Step("P109g/13_may_surrender_offer", ("game-click", "833", "480"), 10, 7, QUESTION),),
     "may-win": (Step("P109g/14_may_victory", ("game-click", "568", "428"), 10, 7, QUESTION),),
     "may-sweep": (Step("P109g/15_may_great_victory", ("game-click", "1126", "672"), 10, 7),),
@@ -310,8 +366,14 @@ ROUTES = {
     "june-spies": (Step("P109g/21_june_map", ("game-click", "868", "417"), 10, 7, QUESTION),),
     "june-fight": (Step("P109g/auto-return-end", ("game-click", "783", "696"), 10, 7, PENDING),),
     "june-load": (Step("P109g/23_june_ready", ("game-click", "1116", "682"), 10, 7),),
-    "quit-battle": (Step("P109g/25_pause_menu", ("game-click", "640", "427"), 10, 7, QUESTION),),
-    "quit-confirm": (Step("P109g/26_quit_dialog", ("game-click", "535", "406"), 10, 7, QUESTION),),
+    "quit-battle": (
+        Step("P286c/73_pause_menu", ("game-click", "640", "453"), None, 5, PAUSE_QUIT, "P286c/74_quit_hover"),
+    ),
+    "quit-confirm": (
+        Step(
+            "P286c/75_quit_confirm", ("game-click", "526", "406"), None, 5, LEFT_CHOICE, "P286c/76_quit_confirm_hover"
+        ),
+    ),
     "exit-menu": (Step("P109g/27_main_menu_exit", ("game-click", "250", "40"), 18, 7),),
     "may-fork": (Step("P109g/08_may_tactical", ("game-click", "1112", "62"), 35, 18, EMPTY_HAND),),
     "may-joint": (Step("P109g/08_may_tactical", ("game-click", "1192", "67"), 35, 18, EMPTY_HAND),),
@@ -337,7 +399,7 @@ ROUTES = {
 # Each setup click is preceded by a matched screen, motion, then a matched hover.
 # Leave Begin, unit inspection and the choice to spend anything to the tester.
 def second_reference(name):
-    return name.startswith(("P254d/", "P283a/"))
+    return name.startswith(("P254d/", "P281h/", "P283a/", "P289a/"))
 
 
 def point(before, hover, location, regions=(), *, frame=7):
@@ -394,13 +456,28 @@ def exit_dialog(menu, icon, dialog, highlighted):
     )
 
 
+GEAR = (*BEGIN, ((617, 27, 663, 44), 7), ((1, 2, 32, 29), 4))
 PAUSE = (((528, 196, 750, 459), 6), ((553, 109, 724, 149), 5))
 RIVER_QUIT = (((504, 322, 777, 345), 4), LEFT_LABEL, ((415, 279, 864, 444), 6))
 RIVER_RETURN = (*RIVER_NAME, ((490, 28, 792, 64), 5))
+# The card choices differ. Never accept a Road fork picker for a River order.
 RIVER = {
+    "fork-infantry": (
+        *point("P289a/18_setup", "P289a/19_next", (814, 662), RIVER_OPTIONS),
+        *point("P289a/20_roster", "P289a/21_player", (334, 234), RIVER_BATTLE),
+        *point("P289a/22_list", "P289a/23_infantry", (260, 278), RIVER_BATTLE),
+        inspect("P289a/24_rosters", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
+    ),
+    # Moving terrain is not a menu control. Verify deployment, clock, gear and
+    # the Menu tooltip. Stop on the pause panel, without selecting Quit.
+    "river-pause": (
+        Step("P289a/auto-river-quit-1-try5", ("move", "16", "15"), None, 8, GEAR),
+        Step("P289a/38_gear", ("click", "16", "15"), None, 8, (*GEAR, ((75, 81, 129, 105), 4))),
+        inspect("P289a/39_menu", PAUSE, frame=None),
+    ),
     "river-quit": (
-        *point("P254d/31_pause_menu", "P254d/32_hover_quit", (639, 421), PAUSE),
-        *point("P254d/33_quit_confirm", "P254d/34_hover_quit_confirm", (526, 406), RIVER_QUIT),
+        *point("P254d/31_pause_menu", "P254d/32_hover_quit", (639, 421), PAUSE, frame=None),
+        *point("P254d/33_quit_confirm", "P254d/34_hover_quit_confirm", (526, 406), RIVER_QUIT, frame=None),
         inspect("P254d/35_after_quit", RIVER_RETURN),
     ),
     "river-back": (
@@ -431,9 +508,12 @@ RIVER = {
         inspect("P254d/19_player_inf", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
     ),
 }
+# P289a was already on the empty roster, not the picker. Give that
+# checkpoint its own command instead of guessing whether to press Next.
+RIVER["fork-roster"] = RIVER["fork-infantry"][2:]
 # Continue Campaign can be disabled. Check both titles and Load Different Game, never a save by row.
 CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
-CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 5), CAMPAIGN_PICKER[0], ((961, 657, 1103, 683), 4))
+CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 6), CAMPAIGN_PICKER[0], ((961, 657, 1103, 683), 4))
 SAVE_PICKER = (((325, 120, 464, 150), 5), ((168, 554, 193, 577), 3), ((979, 555, 1058, 580), 4))
 CAMPAIGN_MENU = (((529, 133, 750, 521), 6), ((584, 279, 695, 373), 5), ((590, 469, 690, 501), 5))
 NO_SAVE = (((302, 279, 977, 443), 6), ((505, 322, 775, 345), 4), ((590, 394, 688, 418), 4), ((392, 394, 434, 418), 4))
@@ -445,13 +525,51 @@ ROUTES["campaign-quit-no-save"] = (
 ROUTES["campaign-exit-dialog"] = exit_dialog(
     "P268a/86_main_menu_exit", "P268a/87_hover_exit_icon", "P268a/88_exit_confirm", "P268a/89_hover_exit_confirm"
 )
+exit_move, exit_click, *exit_rest = ROUTES["campaign-exit-dialog"]
+ROUTES["campaign-exit-dialog"] = (
+    exit_move,
+    exit_click._replace(frame=None, alternate="P286c/auto-campaign-exit-dialog-2-try5", align=True),
+    *exit_rest,
+)
+# The map decision is over. Both exit routes still require the pause menu,
+# then Quit and its own confirmation. Neither starts on a live battlefield.
+for segment, witnesses in (
+    ("river-quit", ("39_menu", "40_quit", "41_prompt", "42_confirm", "auto-river-back-1-try5")),
+    ("river-back", ("auto-river-back-1-try5", "44_back", "45_main")),
+):
+    RIVER[segment] = tuple(
+        step._replace(alternate="P289a/" + name) for step, name in zip(RIVER[segment], witnesses, strict=True)
+    )
+river_move, river_click, *river_rest = RIVER["river-exit-dialog"]
+RIVER["river-exit-dialog"] = (
+    river_move,
+    river_click._replace(alternate="P289a/auto-river-exit-dialog-2-try5"),
+    *river_rest,
+)
 ROUTES.update(RIVER)
 ROUTES.update(
     {
         "manual-list": (
             *point("P268a/08_menu_after_modmgr", "P268a/09_hover_campaign", (130, 190), CAMPAIGN_BUTTON, frame=18),
             *point("P268a/11_campaign_select", "P268a/12_hover_continue", (905, 225), CAMPAIGN_PICKER),
-            *point("P268a/13_continue_panel", "P268a/14_hover_load_diff", (1030, 670), CURRENT_CAMPAIGN, frame=None),
+            Step(
+                "P268a/13_continue_panel",
+                ("hover", "1030", "670"),
+                None,
+                8,
+                CURRENT_CAMPAIGN,
+                "P287a/auto-manual-list-5-try5",
+                align=True,
+            ),
+            Step(
+                "P268a/14_hover_load_diff",
+                ("game-click", "1030", "670"),
+                None,
+                8,
+                CURRENT_CAMPAIGN,
+                "P287a/05_ld_hover",
+                align=True,
+            ),
             inspect("P268a/15_load_list", SAVE_PICKER, frame=None),
         ),
         "may-allied": (
@@ -521,6 +639,20 @@ def recorded(name):
     return preview(raw)
 
 
+def aligned(reference, current, regions):
+    # One shared translation for the panel, caption and target. Never move the click.
+    crops = [(reference.crop(box), box, limit) for box, limit in regions]
+    for dx in (0, -1, 1, -2, 2, -3, 3):
+        for dy in (0, -1, 1, -2, 2, -3, 3):
+            for want, (left, top, right, bottom), limit in crops:
+                got = current.crop((left + dx, top + dy, right + dx, bottom + dy))
+                if sum(ImageStat.Stat(ImageChops.difference(want, got)).mean) > 3 * limit:
+                    break
+            else:
+                return True
+    return False
+
+
 def matches(step, reference, current):
     delta = ImageChops.difference(reference, current)
     regions = list(step.regions)
@@ -533,6 +665,8 @@ def matches(step, reference, current):
         # Cover the central 100 x 32 label, independent of the surrounding panel.
         box = (max(0, x - 50), max(0, y - 16), min(SIZE[0], x + 50), min(SIZE[1], y + 16))
         regions.append((box, step.target))
+    if step.align:
+        return aligned(reference, current, regions)
     for box, limit in regions:
         mask = None
         if box in CAMPAIGN_TEXT:
@@ -650,6 +784,15 @@ def observe(play, stem, step, references, past):
     return None, False
 
 
+# The River title moved relative to the highlighted row. Match all regions
+# from ONE settled picker, never a mixture of titles, rows and buttons.
+SETTLED = {"P254d/35_after_quit": "P281h/22_return", "P254d/36_hover_back": "P281h/23_back"}
+
+
+def witnesses_for(step):
+    return [name for name in (step.reference, step.alternate, SETTLED.get(step.reference)) if name is not None]
+
+
 def references_for(run, route, selection):
     if route == "ai-year":
         # Only the label reference changes. Stop at the first unseen screen:
@@ -659,11 +802,11 @@ def references_for(run, route, selection):
         plan = (MAIN, SIDES["allied"], YEARS["allied", "1916"])
     else:
         plan = ROUTES[route] if selection is None else selection
-    steps = [(step, [recorded(name) for name in (step.reference, step.alternate) if name is not None]) for step in plan]
-    if route in RIVER:
+    steps = [(step, [recorded(name) for name in witnesses_for(step)]) for step in plan]
+    if route in ("river-map", "river-late", "river-infantry"):
         # P283a renders the same gold title one pixel left. Never borrow
         # year, season, selected row, target or any other pixels from Early.
-        titles = [images for step, images in steps if RIVER_NAME[0] in step.regions]
+        titles = [images for step, images in steps if step.regions == RIVER_OPTIONS]
         if titles:
             title = recorded("P283a/auto-river-map-5-try5").crop(RIVER_TITLE)
             for images in titles:
@@ -677,6 +820,14 @@ def references_for(run, route, selection):
     return steps, past
 
 
+def next_series(directory, route):
+    # Count retries, native originals and interrupted series too. Capture still
+    # refuses any collision at write time, including another concurrent call.
+    used = re.compile(rf"auto-{re.escape(route)}(?:-run([1-9][0-9]*))?-(?:[0-9]+|end)(?:-try[0-9]+)?(?:-full)?\.png")
+    last = max((int(m[1] or 1) for p in directory.iterdir() if (m := used.fullmatch(p.name))), default=0)
+    return f"auto-{route}-run{last + 1}" if last else f"auto-{route}"
+
+
 def replay(run, route, selection=None):
     steps, past = references_for(run, route, selection)
     directory = (HOST / "tester2" if route in RIVER else EVIDENCE) / run
@@ -685,8 +836,9 @@ def replay(run, route, selection=None):
         (expected,) = ROUTES[panel]
         witness = recorded(expected.reference)
     play = Second(directory) if route in RIVER else Playback(directory)
+    series = next_series(directory, route)
     for i, (step, references) in enumerate(steps, 1):
-        frame, send = observe(play, directory / f"auto-{route}-{i}", step, references, past)
+        frame, send = observe(play, directory / f"{series}-{i}", step, references, past)
         if frame is None:
             log("wrong screen", route, i, step.reference)
             return 1
@@ -704,7 +856,7 @@ def replay(run, route, selection=None):
             play(*step.action)
         # Let panel fades finish; the next check, not the delay, confirms arrival.
         time.sleep(1.5)
-    result = directory / f"auto-{route}-end.png"
+    result = directory / f"{series}-end.png"
     capture(play, result)
     if panel and not matches(expected, witness, preview(result.read_bytes())):
         log("pending Thionville attack not confirmed; inspect the result and correct a miss manually", route)
@@ -740,6 +892,13 @@ def main(argv):
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         log("Playback ended: guard, input or evidence error. Honor stops. If safe, inspect and correct a miss.")
         return 3
+    finally:
+        try:
+            notes = Path(__file__).resolve().with_name("run_notes.py")
+            if notes.is_file():
+                runpy.run_path(str(notes))["notify"](HOST, "tester2" if route in RIVER else "play-evidence", run)
+        except (Exception, SystemExit):
+            print("Check board directly; notes unavailable", file=sys.stderr)
 
 
 if __name__ == "__main__":

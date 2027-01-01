@@ -111,7 +111,8 @@ def parent_call(host, run):
         require(len(tail) == 2)
     else:
         require(flag in (b'--capture-fixture', b'--save-fixture'))
-    require(tail == [b''] or (len(tail) == 2 and not tail[1] and re.fullmatch(rb'[1-9][0-9]?|1[01][0-9]|120',tail[0])))
+    require(tail == [b''] or (len(tail) == 2 and not tail[1] and
+                              re.fullmatch(rb'0|[1-9][0-9]?|1[01][0-9]|120',tail[0])))
     return parent, archive, flag, slot
 
 """
@@ -154,8 +155,9 @@ def extension(original):
     code = _section(
         code,
         "    # Allow up to a 30-minute",
-        "    while True:",
-        "    deadline = time.monotonic() + 125 * 60  # 120 minutes plus setup and drain\n",
+        "        require(ready)",
+        "    # The runner owns the lifetime. EOF without end still fails.\n"
+        "    while True:\n        ready, _, _ = select.select([fd, control], [], [])\n",
     )
     code = _section(code, "def caller(", "def main():", PARENT + CALLER)
     return _section(

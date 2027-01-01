@@ -189,3 +189,15 @@ In the same May save, German Noyon had both stars and four corps. French Compiè
 A curved green arrow from Compiègne faded (originals 23–24). From Soissons the player saw a small green marker near Noyon (28). Neither sign proves that the game accepted an order. No troops, money or Supply moved. The player neither fought nor advanced the turn.
 
 **The first right-click previews the order.** Right-click the same destination name again while the arrow is green to open Battlefield Deployment. In a fresh May campaign (P279a, pictures 75–76), the British did this from Villers-Bretonneux and saw an attack cost of 100 Supply and a forecast of Major Loss against Noyon’s four corps. That quote belongs to the British approach alone. Neither French approach here reached confirmation. There is no evidence of a fault in the mod or the Noyon map.
+
+## Rethel and the Marne · 31 December
+
+**Earlier attacks.** P282b reached Marvaux from Sainte-Menehould. Vouziers retained both stars. P284a used the approved Lille fallback when Ghent was off screen. It showed fighting and a barrage for a shorter sample than planned (4:36 of 5:00). No Ghent result. P285a reached Bergnicourt with only two infantry companies and made no enemy contact.
+
+**P286c, Longwy.** From Verdun the player attacked two-star Longwy despite a forecast of Minor Loss. At Beuveille four French infantry companies deployed with a Heavy and a Field Gun. The first company’s displayed cover dropped from 40% in the trench to 25% moving towards X. It was lost in the craters. B fell while the reserve stayed sheltered. A Precision Barrage on the contested ground cost eight Supply, from 1,326 to 1,318. Gemini confirmed 7:57 on the battle clock. No inference about which weapon killed the company.
+
+**P287a, Rethel.** The player attacked from Châtillon. Rethel had both stars. The campaign and the field agreed on Bergnicourt. Four French infantry companies and two Basic firing trenches went in without the planned guns. The Germans took A. Two French companies pushed past B towards Y and were lost. Gemini confirmed contact and a clean return without saving. The incomplete setup cannot tell us how a supported attack would have fared.
+
+**P288a and P288b, Jonquery.** In the first run the German attack reached deployment at two-star Châtillon, but the old timer ended the test before Begin. In the second run, were the full companies seen at A after the retreat new arrivals?
+
+Gemini matched company identities against the opening roster and combat records. All seven German companies fighting at A at 06:52–06:28 were present at setup. Two other German infantry companies really did enter after losses at B, **before** the retreat banner at 13:17. Both fought the same French company later. Neither was in that group at A. No German ground company first appeared after the banner. This distinguishes fresh units from survivors. It does not establish why the AI called them in or how it paid for them.

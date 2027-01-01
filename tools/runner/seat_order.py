@@ -135,7 +135,7 @@ def spend(job, args, check):
         B["validate"](board.active, expected, job.run)
         issued = T["load"](job.path / "issued")["issued"]
         now = time.time()
-        require(0 <= now - issued < B["P"]["EXPIRE"])
+        require(0 <= now - issued < B["P"]["BOARD_FRESHNESS"])
         record = B["P"]["Record"](job.root, job.seat, job.run)
         stamp, last = record.observations(Q["FILES"]["regular"](record.path, B["P"]["LIMIT"]), now)
         require(issued <= stamp <= last <= now)

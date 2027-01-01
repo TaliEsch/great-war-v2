@@ -142,11 +142,19 @@ def capture(out):
 os.umask(0o077)
 if len(sys.argv) != SHOT_ARGC:
     sys.exit("usage: game-shot OUT.png")
+base = Path(__file__).parent.resolve()
+notes = Path(__file__).resolve().with_name("run_notes.py")
+out = Path(sys.argv[1])
 try:
-    out = Path(sys.argv[1])
     if os.path.basename(sys.argv[1]) != out.name:  # Path drops trailing / and /.
         raise ValueError
     capture(out)
 except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, guard["Blocked"]):
     sys.exit("Screenshot refused or capture failed; check private run directory and fresh names")
+finally:
+    try:
+        if notes.is_file() and out.parent.parent.name == "play-evidence":
+            runpy.run_path(str(notes))["notify"](base, "play-evidence", out.parent.name)
+    except (Exception, SystemExit):
+        print("Check board directly; notes unavailable", file=sys.stderr)
 print(sys.argv[1])

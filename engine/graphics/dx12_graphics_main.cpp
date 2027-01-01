@@ -1,7 +1,5 @@
 #include <windows.h>
 
-#include <d3d12.h>
-
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -916,12 +914,8 @@ void sample_pending_directional_pso(GraphicsState& st, const unsigned char* ps) 
     if (st.frame_dir_light_draws != 0U || (st.frame_count + 1ULL) % kGpuLogIntervalFrames != 0ULL) {
         return;
     }
-    using Desc = D3D12_GRAPHICS_PIPELINE_STATE_DESC;
-    using Blend = D3D12_RENDER_TARGET_BLEND_DESC;
-    constexpr std::size_t kBase = offsetof(Desc, PS);
-    constexpr std::size_t kBlend = offsetof(Desc, BlendState) + offsetof(D3D12_BLEND_DESC, RenderTarget) - kBase;
-    constexpr std::size_t kSamples = offsetof(Desc, SampleDesc) - kBase;
-    if (!readable_range(ps, kSamples + sizeof(DXGI_SAMPLE_DESC))) {
+    namespace layout = d3d12::pipeline_ps;
+    if (!readable_range(ps, layout::kSampleDesc + sizeof(d3d12::SampleDesc))) {
         return;
     }
     // Read integers, not arbitrary enum or pointer values from the pending descriptor.
@@ -930,9 +924,9 @@ void sample_pending_directional_pso(GraphicsState& st, const unsigned char* ps) 
         std::memcpy(&value, ps + off, sizeof(value));
         return value;
     };
-    const auto rt = field(offsetof(Desc, NumRenderTargets) - kBase);
-    const auto count = field(kSamples);
-    if (rt == 0U || rt > D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT || count == 0U || count > 32U) {
+    const auto rt = field(layout::kNumRenderTargets);
+    const auto count = field(layout::kSampleDesc);
+    if (rt == 0U || rt > layout::kMaxTargets || count == 0U || count > 32U) {
         return;
     }
     auto& line = st.pending_dir_pso;
@@ -940,12 +934,10 @@ void sample_pending_directional_pso(GraphicsState& st, const unsigned char* ps) 
         _snprintf(line.data(), line.size(),
                   "event=gfx_dir_pending frame=%llu rt_count=%u rt0_fmt=%u samples=%u blend=%u src=%u dst=%u op=%u "
                   "src_a=%u dst_a=%u op_a=%u write_mask=%u",
-                  st.frame_count + 1ULL, rt, field(offsetof(Desc, RTVFormats) - kBase), count,
-                  field(kBlend + offsetof(Blend, BlendEnable)), field(kBlend + offsetof(Blend, SrcBlend)),
-                  field(kBlend + offsetof(Blend, DestBlend)), field(kBlend + offsetof(Blend, BlendOp)),
-                  field(kBlend + offsetof(Blend, SrcBlendAlpha)), field(kBlend + offsetof(Blend, DestBlendAlpha)),
-                  field(kBlend + offsetof(Blend, BlendOpAlpha)),
-                  static_cast<unsigned int>(ps[kBlend + offsetof(Blend, RenderTargetWriteMask)]));
+                  st.frame_count + 1ULL, rt, field(layout::kRtvFormats), count, field(layout::kBlendEnable),
+                  field(layout::kSrcBlend), field(layout::kDestBlend), field(layout::kBlendOp),
+                  field(layout::kSrcBlendAlpha), field(layout::kDestBlendAlpha), field(layout::kBlendOpAlpha),
+                  static_cast<unsigned int>(ps[layout::kWriteMask]));
     if (n <= 0 || std::cmp_greater_equal(n, line.size())) {
         line[0] = '\0';
     }

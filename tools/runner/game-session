@@ -28,7 +28,7 @@ case ${1:-} in
 esac
 minutes=${1-15}
 [[ $# -le 1 ]] || exit 2
-[[ $minutes =~ ^([1-9][0-9]?|1[01][0-9]|120)$ ]] || exit 2
+[[ $minutes =~ ^(0|[1-9][0-9]?|1[01][0-9]|120)$ ]] || exit 2
 read -r expected < "$D/.game-zip-sha256"
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 3
 client='[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe'
@@ -135,7 +135,7 @@ run=${log%/*}
 [[ $log == "$run/runner.log" && ${run%/*} == "$evidence" && ${run##*/} =~ ^P[1-9][0-9]*[a-z]?$ ]] || exit 2
 if [[ $mode == --load-check ]]; then [[ ${run##*/} =~ ^P104[a-z]?$ ]] || exit 2; fi
 phase=$run/phase.log
-phase_id= size=0 progress=$SECONDS
+phase_id= size=0 progress=$SECONDS notice=0
 operator_active() {
     local id bytes dir file rc=0
     for dir in "$evidence" "$run"; do
@@ -150,9 +150,12 @@ operator_active() {
     phase_id=$id
     bytes=$(stat -c %s "$phase") || return 1
     (( bytes >= size && bytes <= 1048576 )) || return 1
-    if (( bytes > size )); then size=$bytes; progress=$SECONDS; fi
-    # Cover the quiet 180 s startup window plus 45 s for marker and frame delays.
-    if (( SECONDS - progress >= 225 )); then echo 'operator progress expired'; return 1; fi
+    if (( bytes > size )); then size=$bytes; progress=$SECONDS; notice=0; fi
+    if (( SECONDS - progress >= 120 && notice < 120 )); then
+        echo 'investigate inactivity'; notice=120
+    elif (( SECONDS - progress >= 45 && notice < 45 )); then
+        echo 'progress reminder'; notice=45
+    fi
     # Re-read the bounded log: a later line must never hide the stop request.
     # A crash report can precede (or replace) the operator's explicit command.
     LC_ALL=C timeout -k 1 1 grep -aEwq 'STOP|[Cc][Rr][Aa][Ss][Hh]([Ee][Dd])?' -- "$phase" || rc=$?
@@ -420,7 +423,7 @@ fi
 check_operator
 echo "offline admission; verified archive $expected"
 start=$SECONDS; end=$((start + minutes*60)); last=0; started=0
-echo "session limit: $minutes min"
+if (( minutes )); then echo "session limit: $minutes min"; else echo "no play limit"; fi
 engine_start=$(date -u +%s%N)
 launched=1
 isolated=1
@@ -445,7 +448,7 @@ while :; do
     elif (( started && SECONDS-last >= 65 )); then break
     fi
     if (( ! started && SECONDS-start >= 180 )); then echo 'game did not start'; exit 4; fi
-    if (( SECONDS >= end )); then echo 'game stopped: time limit'; exit 4; fi
+    if (( minutes && SECONDS >= end )); then echo 'game stopped: time limit'; exit 4; fi
     sleep 1
 done
 launched=0

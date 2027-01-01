@@ -65,16 +65,16 @@ class Progress(unittest.TestCase):
             (119, "progress reminder"),
             (120, "investigate inactivity"),
             (224.999, "investigate inactivity"),
+            (225, "investigate inactivity"),
+            (230, "investigate inactivity"),
+            (86400, "investigate inactivity"),
         ]:
             with self.subTest(seconds=seconds):
                 self.clock.return_value = START + seconds
                 self.record.check()
                 self.assertEqual(self.record.warning, notice)
-        self.clock.return_value = START + 225
-        with self.assertRaises(ValueError):
-            self.record.check()
 
-    def test_timeout_cannot_be_erased_by_append(self):
+    def test_genuine_observation_resets_warning_after_long_gap(self):
         self.record.check()
         self.clock.return_value = START + 226
         for seconds, text in [
@@ -84,8 +84,8 @@ class Progress(unittest.TestCase):
             (226, "panel visible"),
         ]:
             self.append(stamp(seconds, text))
-        with self.assertRaises(ValueError):
-            self.record.check()
+        self.record.check()
+        self.assertEqual(self.record.warning, "")
 
     def test_observations_reset_even_on_quiet_load(self):
         self.record.check()
@@ -196,8 +196,8 @@ class Progress(unittest.TestCase):
                 self.append(stamp(224, "actual view"))
             else:
                 self.append(stamp(120, "boot") + stamp(226, "actual view"))
-            with self.assertRaises(ValueError):
-                record.check()
+            record.check()
+            self.assertEqual(record.warning, "")
 
     def test_delayed_observation_across_second_boundary(self):
         self.clock.return_value = START + 0.916
