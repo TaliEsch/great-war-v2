@@ -3,10 +3,223 @@
 import json
 import tempfile
 import unittest
+from dataclasses import make_dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, earthworks, replay
+from tools.sim import attack_ab, earthworks, exam_hooks, replay
+
+FAKE_ATK_ID = 10
+FAKE_DEF_ID = 11
+FAKE_FLAG_Y = -2000.0
+
+
+_FakeSpec = make_dataclass(
+    "_FakeSpec",
+    [
+        ("scenario_id", str, "fake_sim"),
+        ("seed", int, 42),
+        ("prebattle_offset_s", float, 0.0),
+        ("ai_tank_stock", int, 0),
+        ("ai_stormtrooper_stock", int, 0),
+        ("ai_air_wings", int, 0),
+        ("has_ai_balloon", bool, False),
+        ("ai_siege_artillery_count", int, 0),
+        ("ai_researched_techs", tuple, ()),
+        ("enemy_researched_techs", tuple, ()),
+        ("human_air_wings", int, 0),
+        ("has_late_war_tech", bool, False),
+        ("use_razorwire", bool, False),
+        ("concrete_turrets", bool, False),
+        ("has_at_turret", bool, False),
+    ],
+    frozen=True,
+)
+
+
+class _FakeWorld:
+    def __init__(self):
+        self.now = 0.0
+        self.local_ai_player_id = FAKE_ATK_ID
+        self.always_visible = False
+        self.trace = []
+        self.lua_errors = []
+        self._smoke_zones = []
+        self.on_health_changed = None
+        self.objects = {
+            FAKE_ATK_ID: SimpleNamespace(
+                id=FAKE_ATK_ID,
+                name="P0",
+                obj_type="PLAYER",
+                valid=True,
+                classification="Player",
+                owner_id=FAKE_ATK_ID,
+                team_id=1,
+                faction="Faction1",
+                currency=500.0,
+                states=set(),
+            ),
+            FAKE_DEF_ID: SimpleNamespace(
+                id=FAKE_DEF_ID,
+                name="P1",
+                obj_type="PLAYER",
+                valid=True,
+                classification="Player",
+                owner_id=FAKE_DEF_ID,
+                team_id=2,
+                faction="Faction2",
+                currency=500.0,
+                states=set(),
+            ),
+            1: _fake_entity(1, "HQ0", "HQ_ALLIES", FAKE_ATK_ID, y=8000.0, states={"HQ"}),
+            2: _fake_entity(2, "HQ1", "HQ_GERMAN", FAKE_DEF_ID, y=-8000.0, states={"HQ"}),
+            3: _fake_entity(3, "CP1", "CAPTURE_POINT", FAKE_DEF_ID, y=FAKE_FLAG_Y, states={"CapturePoint"}),
+            4: _fake_entity(
+                4,
+                "C0",
+                "COMPANY_INFANTRY_BRITISH",
+                FAKE_ATK_ID,
+                y=2000.0,
+                classification="Company",
+                order=SimpleNamespace(kind="move", target_id=None, target_x=0.0, target_y=FAKE_FLAG_Y),
+            ),
+        }
+
+    def record(self, kind, **data):
+        self.trace.append(SimpleNamespace(t=self.now, kind=kind, data=data))
+
+    def can_see_position(self, player_id, x, y):
+        self.trace.append(SimpleNamespace(t=self.now, kind="probe", data={"p": player_id, "x": x, "y": y}))
+        return True
+
+    def is_los_blocked_by_smoke(self, *_a, **_kw):
+        return False
+
+    def set_external_creation_hook(self, _fn):
+        return None
+
+    def add_turret(self, *, name, obj_type, owner_id, x, y):
+        oid = max(self.objects) + 1
+        obj = _fake_entity(oid, name, obj_type, owner_id, x=x, y=y, is_turret=True, is_at_turret=True)
+        self.objects[oid] = obj
+        return obj
+
+    def kill_object(self, oid, *, count_as_loss=True):
+        self.objects[oid].valid = False
+        if count_as_loss:
+            self.record("object_killed", id=oid)
+
+    def _step_combat_and_capture(self, dt):
+        comp = self.objects[4]
+        if comp.valid:
+            comp.y -= 25.0 * dt
+            if comp.y <= FAKE_FLAG_Y and self.objects[3].capture_owning_team != 1:
+                self.objects[3].capture_owning_team = 1
+                self.record("cp_captured", id=3, team=1)
+
+
+def _fake_entity(oid, name, obj_type, owner_id, **extra):
+    is_atk = owner_id == FAKE_ATK_ID
+    fields = dict(
+        id=oid,
+        name=name,
+        obj_type=obj_type,
+        valid=True,
+        classification="Building",
+        owner_id=owner_id,
+        team_id=1 if is_atk else 2,
+        capture_owning_team=1 if is_atk else 2,
+        faction="Faction1" if is_atk else "Faction2",
+        x=0.0,
+        y=0.0,
+        facing=270.0 if is_atk else 90.0,
+        health=100.0,
+        max_health=100.0,
+        morale=100.0,
+        occupied_trench_id=None,
+        order=None,
+        suppressed_until=-1.0,
+        next_sniper_inf_at=-1.0,
+        next_sniper_tank_at=-1.0,
+        damage_group="Armor_Infantry",
+        is_artillery=False,
+        is_aircraft=False,
+        is_tank=False,
+        is_stormtrooper=False,
+        is_pioneer=False,
+        is_wire=False,
+        is_turret=False,
+        is_at_turret=False,
+        is_mortar_spur=False,
+        is_aa_spur=False,
+        is_balloon=False,
+        states=set(),
+    )
+    fields.update(extra)
+    return SimpleNamespace(**fields)
+
+
+class _FakeHost:
+    def __init__(self, world, **_kw):
+        self.world = world
+        self.decision = {"action": "advance", "reason": "test"}
+        self.lua = SimpleNamespace(
+            eval=lambda _src: (lambda *_a: None),
+            table_from=lambda rows, recursive=True: rows,
+        )
+
+    def _build_pggame_lib(self):
+        return {"Get_Default_Attribute_Value": lambda *_a: 10.0}
+
+    def _build_pgserver_lib(self):
+        return {"Request_Create_Structure": lambda *_a: (None, None)}
+
+    def get_user_global(self, _name):
+        return lambda *_a: None
+
+    def ref(self, oid):
+        return oid
+
+    def boot_commander(self, *_a, **_kw):
+        return None
+
+    def start_battle_phase(self):
+        return None
+
+    def advance_to(self, target, physics_dt=0.25):
+        while self.world.now < target - 1e-9:
+            dt = min(physics_dt, target - self.world.now)
+            self.world.now += dt
+            self.world._step_combat_and_capture(dt)
+
+
+def _make_fake_runtime():
+    def build_world(_spec, **_kw):
+        w = _FakeWorld()
+        return SimpleNamespace(
+            world=w,
+            ai_player=w.objects[FAKE_ATK_ID],
+            human_player=w.objects[FAKE_DEF_ID],
+            ai_hq=w.objects[1],
+            enemy_hq=w.objects[2],
+            ai_cps=[],
+            enemy_cps=[w.objects[3]],
+            ai_heavy_arty=[],
+            ai_light_arty=[],
+            human_arty=[],
+            ai_balloon=None,
+            enemy_balloon=None,
+            enemy_wires=[],
+            enemy_turrets=[],
+            trench_templates={},
+        )
+
+    return SimpleNamespace(
+        host_cls=_FakeHost,
+        paths_cls=object,
+        scen_mod=SimpleNamespace(build_attack_world=build_world),
+        runner_mod=SimpleNamespace(register_preplaced_attack_assets=lambda *_a: None),
+    )
 
 
 class ReplayTest(unittest.TestCase):
@@ -209,6 +422,43 @@ class ReplayTest(unittest.TestCase):
         on_summary = replay.battle_summary(world, players, 2.0, [])
         self.assertEqual(off_summary, on_summary)
         self.assertEqual(trace, ["seed"])
+
+    def test_simulate_record_on_and_off_yield_identical_summary_and_events(self):
+        """Exercise replay.simulate directly with record=None vs record=Path and verify bit-identical results."""
+        rt = _make_fake_runtime()
+        opts = SimpleNamespace(v2_lua_dir=Path("/tmp"), stock_root=None)
+        base_args = dict(
+            era_list=["early"],
+            tech_level="early",
+            battle_index=0,
+            record_seed=42,
+            duration=6.0,
+            defender="scripted",
+            map_id="synthetic",
+        )
+
+        def make_suite(_e, _n, seed, _d, **_kw):
+            return [_FakeSpec(seed=seed)]
+
+        def cfg_paths(_c, v2_lua, _s):
+            return SimpleNamespace(v2_lua=v2_lua, modtools_lua=None)
+
+        off = replay.simulate(SimpleNamespace(record=None, **base_args), opts, rt, make_suite, cfg_paths)
+        on = replay.simulate(SimpleNamespace(record=Path("out.json"), **base_args), opts, rt, make_suite, cfg_paths)
+        self.assertEqual(off["frames"], [])
+        self.assertEqual(len(on["frames"]), 7)
+        self.assertEqual(off["summary"], on["summary"])
+        self.assertEqual(off["events"], on["events"])
+        self.assertNotIn("observations", off)
+        self.assertIn("observations", on)
+
+        fx = exam_hooks.ExamFixture(budgets={0: 275.0}, deadlines={"victory_clock_s": 60.0})
+        with_fx = replay.simulate(
+            SimpleNamespace(record=None, fixture=fx, **base_args), opts, rt, make_suite, cfg_paths
+        )
+        self.assertEqual(with_fx["frames"], [])
+        self.assertEqual(with_fx["summary"]["supply"][0], 275.0)
+        self.assertEqual(with_fx["observations"]["clock"]["victory_clock_s"], 60.0)
 
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}

@@ -117,6 +117,36 @@ def firing_line(row, width, rng):
     return points
 
 
+def classify_object(obj):
+    """Classify a tactical simulator object into its canonical viewer/observation category."""
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    states = getattr(obj, "states", ())
+    label = "structure"
+    if "HQ" in states:
+        label = "HQ"
+    elif "CapturePoint" in states:
+        label = "flag"
+    elif getattr(obj, "is_wire", False) or "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        label = "wire"
+    elif getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
+        label = "mortar"
+    elif getattr(obj, "is_turret", False) or any(tok in kind for tok in TURRET_TOKENS):
+        label = "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
+    elif getattr(obj, "is_balloon", False) or "BALLOON" in kind:
+        label = "balloon"
+    elif getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
+        label = "gun"
+    elif getattr(obj, "is_aircraft", False):
+        label = "plane"
+    elif getattr(obj, "is_tank", False):
+        label = "tank"
+    elif getattr(obj, "classification", "") == "Company":
+        label = "company"
+    elif "TRENCH" in kind or "BUNKER" in kind:
+        label = "trench"
+    return label
+
+
 def endpoints(obj):
     """Grid endpoints, not a cosmetic width based on the current zoom."""
     kind = obj.obj_type.upper()

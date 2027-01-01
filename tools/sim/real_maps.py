@@ -210,7 +210,7 @@ def _eye_height(obj: Any) -> float:
     return height
 
 
-def _dist_point_to_segment_sq(pt: tuple[float, float], seg_a: tuple[float, float], seg_b: tuple[float, float]) -> float:
+def dist_point_to_segment_sq(pt: tuple[float, float], seg_a: tuple[float, float], seg_b: tuple[float, float]) -> float:
     px, py = pt
     ax, ay = seg_a
     bx, by = seg_b
@@ -225,7 +225,7 @@ def _dist_point_to_segment_sq(pt: tuple[float, float], seg_a: tuple[float, float
 
 def _point_near_polyline(px: float, py: float, pts: tuple[tuple[float, float], ...], radius: float) -> bool:
     r2 = radius * radius
-    return any(_dist_point_to_segment_sq((px, py), pts[i], pts[i + 1]) <= r2 for i in range(len(pts) - 1))
+    return any(dist_point_to_segment_sq((px, py), pts[i], pts[i + 1]) <= r2 for i in range(len(pts) - 1))
 
 
 def _segment_intersection(

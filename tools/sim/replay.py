@@ -7,9 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, real_maps, tech_levels, weapons
+    from . import earthworks, exam_hooks, real_maps, tech_levels, weapons
 else:
     import earthworks
+    import exam_hooks
     import real_maps
     import tech_levels
     import weapons
@@ -132,32 +133,7 @@ def observe_decisions(host, name, module):
     module[method] = host.lua.eval(OBSERVE)(module[method], capture)
 
 
-def classify_object(obj):
-    kind = obj.obj_type.upper()
-    label = "structure"
-    if "HQ" in obj.states:
-        label = "HQ"
-    elif "CapturePoint" in obj.states:
-        label = "flag"
-    elif obj.is_wire or "BARBWIRE" in kind or "RAZORWIRE" in kind:
-        label = "wire"
-    elif getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
-        label = "mortar"
-    elif getattr(obj, "is_turret", False) or any(tok in kind for tok in earthworks.TURRET_TOKENS):
-        label = "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
-    elif getattr(obj, "is_balloon", False) or "BALLOON" in kind:
-        label = "balloon"
-    elif obj.is_artillery or "ARTILLERY" in kind or "FIELD_GUN" in kind:
-        label = "gun"
-    elif obj.is_aircraft:
-        label = "plane"
-    elif obj.is_tank:
-        label = "tank"
-    elif obj.classification == "Company":
-        label = "company"
-    elif "TRENCH" in kind or "BUNKER" in kind:
-        label = "trench"
-    return label
+classify_object = earthworks.classify_object
 
 
 def snapshot(world, players, hosts, elapsed, objects):
@@ -272,8 +248,44 @@ def _collect_events(world, start):
     return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
 
 
-def simulate(args, opts, rt, make_suite, configure_paths):
+def _run_prebattle_purchases(h, hosts, profs, templates, observer):
+    world = h.world
+    players = (h.ai_player, h.human_player)
+    hqs = (h.ai_hq, h.enemy_hq)
+    for side_idx, (host, player, hq, prof) in enumerate(zip(hosts, players, hqs, profs, strict=False)):
+        before_ids = set(world.objects)
+        before_supply = float(player.currency)
+        earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
+        tech_levels.upgrade_starting_works(world, player, prof)
+        if observer is not None:
+            observer.record_prebattle_purchase(world, side_idx, before_ids, before_supply)
+
+
+def _step_battle_loop(h, hosts, args, observer, fixture):
+    world = h.world
+    players = [h.ai_player, h.human_player]
     record_frames = bool(getattr(args, "record", None))
+    start = world.now
+    objects = {}
+    frames = []
+    scheduled = list(fixture.scheduled_events) if fixture is not None else []
+    fired: set[int] = set()
+    advance = make_clock(hosts)
+    while True:
+        elapsed = world.now - start
+        if scheduled:
+            exam_hooks.run_scheduled_events(scheduled, fired, elapsed, world, h)
+        if observer is not None:
+            observer.sample(world, hosts, elapsed)
+        if record_frames:
+            frames.append(snapshot(world, players, hosts, elapsed, objects))
+        if world.now >= start + args.duration - 1e-9:
+            break
+        advance(min(start + args.duration, world.now + 1))
+    return start, objects, frames
+
+
+def _prepare_world(args, opts, rt, make_suite, configure_paths):
     level_name = getattr(args, "tech_level", None) or args.era_list[0]
     atk_prof, def_prof = tech_levels.resolve_pair(level_name)
     base_era = "mid" if atk_prof.name == "middle" else atk_prof.name
@@ -284,8 +296,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     h = rt.scen_mod.build_attack_world(
         spec, difficulty=2, apply_stock_difficulty_cheats=False, enable_reserve_shift=not duel
     )
-    world = h.world
-    players = [h.ai_player, h.human_player]
+    h.seed = spec.seed
     map_id = getattr(args, "map_id", None) or real_maps.DEFAULT_MAP_ID
     bmap = None if map_id == "synthetic" else real_maps.load_battlefield_map(map_id)
     templates = dict(getattr(h, "trench_templates", {}))
@@ -299,36 +310,44 @@ def simulate(args, opts, rt, make_suite, configure_paths):
                 variant=args.battle_index % 3,
             )
         )
+    return h, paths, spec, bmap, templates, level_name, duel
+
+
+def simulate(args, opts, rt, make_suite, configure_paths):
+    fixture = getattr(args, "fixture", None)
+    observe_opt = getattr(args, "observe", None)
+    record_frames = bool(getattr(args, "record", None))
+    observe_on = bool(record_frames or fixture is not None) if observe_opt is None else bool(observe_opt)
+    h, paths, spec, bmap, templates, level_name, duel = _prepare_world(args, opts, rt, make_suite, configure_paths)
+    world = h.world
+    players = [h.ai_player, h.human_player]
     atk_prof, def_prof = _apply_tech_profiles(world, h, players, level_name)
     promoted_counts: dict[int, int] = {}
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
     weapons.ensure_trench_guns(world, players, (h.ai_hq, h.enemy_hq))
     weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None), promoted_counts=promoted_counts)
+    if fixture is not None:
+        exam_hooks.apply_fixture_constraints(world, h, players, fixture, templates, bmap=bmap)
     world.local_ai_player_id = h.ai_player.id
 
+    observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
     hosts = boot_hosts(rt, h, paths, spec, duel)
     advance = make_clock(hosts)
     advance(2.0)
-    for host, player, hq, prof in zip(hosts, players, (h.ai_hq, h.enemy_hq), (atk_prof, def_prof), strict=False):
-        earthworks.purchase(host, player, hq, spec.seed, templates.get(player.id))
-        tech_levels.upgrade_starting_works(world, player, prof)
+    _run_prebattle_purchases(h, hosts, (atk_prof, def_prof), templates, observer)
     advance(5.5)
     rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
     if duel:
         rt.runner_mod.register_preplaced_attack_assets(hosts[1], reverse_assets(h))
     advance(7 + spec.prebattle_offset_s)
+    if fixture is not None and fixture.post_purchase_fn is not None:
+        fixture.post_purchase_fn(world, h, players)
     for host in hosts:
         host.start_battle_phase()
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
-    start = world.now
-    objects = {}
-    frames = []
-    while True:
-        if record_frames:
-            frames.append(snapshot(world, players, hosts, world.now - start, objects))
-        if world.now >= start + args.duration - 1e-9:
-            break
-        advance(min(start + args.duration, world.now + 1))
+    if observer is not None:
+        observer.snapshot_initial_state(world)
+    start, objects, frames = _step_battle_loop(h, hosts, args, observer, fixture)
     if world.lua_errors:
         raise RuntimeError(world.lua_errors[:3])
     events = _collect_events(world, start)
@@ -345,6 +364,8 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         events=events,
         summary=battle_summary(world, players, start, events),
     )
+    if observer is not None:
+        result["observations"] = observer.to_dict(world, start, args.duration, fixture=fixture)
     if bmap is not None:
         result["map"] = bmap.to_viewer_dict()
     return result
@@ -423,8 +444,10 @@ def make_clock(hosts):
 
 
 def write_recording(path, data):
-    payload = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
-    if path.suffix.lower() == ".html":
+    is_html = path.suffix.lower() == ".html"
+    body = {k: v for k, v in data.items() if k != "observations"} if is_html else data
+    payload = json.dumps(body, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+    if is_html:
         template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
         payload = template.replace("/*RECORDING*/", payload)
     path.write_text(payload, encoding="utf-8")
