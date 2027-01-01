@@ -336,7 +336,11 @@
     "montmorencyc": "V2_MONTMORENCY_D2_VILLIERS_1916",
     "provinsc": "V2_PROVINS_D2_TRACONNE_1916",
     "luxembourgd": "V2_LUXEMBOURG_D3_ROODT_1916",
-    "brusselsb": "V2_BRUSSELS_D1_NEIGEM_1916"
+    "brusselsb": "V2_BRUSSELS_D1_NEIGEM_1916",
+    "remagenb": "V2_REMAGEN_D1_KIRCHDAUN_1916",
+    "remagena": "V2_REMAGEN_D0_NEUENAHR_1916",
+    "provinsd": "V2_PROVINS_D3_LE_HOUSSET_1916",
+    "montmorencyd": "V2_MONTMORENCY_D3_LA_PLAINE_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1552,6 +1556,22 @@
     "brusselsb/save": {
       "mode": "crossing",
       "sha256": "5ce853b0c077c03e1c1bc79a30f7dd19bc3ab0d3b6631e9b1b7083b03ec5732a"
+    },
+    "remagena/save": {
+      "mode": "crossing",
+      "sha256": "dee30011550b332671fbbf68bc0caf5b718812fc95adcdcfbe3338b572bfc7f6"
+    },
+    "remagenb/save": {
+      "mode": "crossing",
+      "sha256": "788b6d4195fcd99e20eb0109685904300cd23d4ebc5f342ecee56e70717a2a2b"
+    },
+    "provinsd/save": {
+      "mode": "crossing",
+      "sha256": "6fbb4d689339c86ee7b93900737c8654b834031ebb890057e4f22261e1a11e16"
+    },
+    "montmorencyd/save": {
+      "mode": "crossing",
+      "sha256": "bbc0487fcb35a898be878eb56afd53d739fd731840b73a5937dd0e2a5c8a00c2"
     }
   }
 }
