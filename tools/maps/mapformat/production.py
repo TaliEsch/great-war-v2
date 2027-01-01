@@ -256,7 +256,7 @@ class Roads:
         }
 
 
-def _inherited(old, height):
+def _inherited(old, height, sample):
     if not old.prior:
         return [], 1000
     sign = 1 if old.south else -1
@@ -264,19 +264,26 @@ def _inherited(old, height):
     boundary = edge + old.count * grading.CELL
     retained = []
     last = 0
-    for uid, (x, y, _), item, component in scene._props(old.field):
+    # Stock tents, lamps and effects can be deliberately above or below the
+    # ground. Sample *before* translation: the copied grid excludes the rim.
+    require(not old.stock or callable(sample), "missing stock elevation sampler")
+    original = old.field.heights[ted.BASE] * ted.STEP if old.stock else None
+    for uid, (x, y, z), item, component in scene._props(old.field):
         last = max(uid, last)
         station = sign * y - old.shift * grading.CELL
         # Stay two cells inside the outer boundary, like the seasonal scatter.
         if edge + field_recipe.CLEARANCE <= station < boundary:
             target = station * sign
-            retained.append((uid, scene._move(item, component, (x, target, height(x, target)))))
+            ground = height(x, target)
+            if original is not None:
+                ground += z - sample(original, x, y)
+            retained.append((uid, scene._move(item, component, (x, target, ground))))
     return retained, last
 
 
-def props(old, fresh, height):
+def props(old, fresh, height, *, sample=None):
     """Keep unique strip IDs and allocate fresh IDs beyond all predecessor objects."""
-    inherited, last = _inherited(old, height)
+    inherited, last = _inherited(old, height, sample)
     retained, seen = [], set()
     for previous, item in inherited:
         uid = previous
@@ -518,7 +525,7 @@ class Render:
         new = g._place_seasonal_trees(
             tree_source(self.style), self.spec, self.z, self.woods, self.open, self.formation.mask, **self.old.options
         )
-        objects = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y))
+        objects = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y), sample=g._bilinear_z)
         objects = frontage.settle(self, objects, len(new), self.places)
         self.stats.update(
             n_roads_input=len(self.spec.roads), n_splines_written=len(nodes), n_props_written=len(objects)
