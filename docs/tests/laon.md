@@ -15,3 +15,9 @@ Gemini checked both sides of the Nouvion join and saw continuous grass, tracks a
 Neutral daylight and DirectX 12 were active after the automatic restart. There was one contact pass per sampled field frame. Zero shadow replacements or restores were expected on this uninterrupted setting. Graphics measured 85 consecutive 120-frame intervals of four seconds in combat. The 86 GPU samples had median 14.679 ms, 95th percentile 17.004 ms and maximum 22.155 ms. This measures sample cadence and GPU time, not skipped presents. Still pictures cannot rule out flicker.
 
 The second field was selected directly. Neither run proves a campaign advance to Nouvion or a complete campaign. No feature promotion.
+
+## P298a · the first star, 1 January
+
+Gemini’s independent readback matched the manual May save to P277a. P293a had lost at Lierval. This time a TEST-only surrender fired once at tick 60, with all three points still held. The game settled Great Victory, 3,300 to 900, and Laon fell from two stars to one. The test did not set the stars, points or next order.
+
+After one turn the player made a normal June attack from Soissons for 100. The offer showed three opposing corps. The campaign selected Nouvion and deployment showed 990 plus 330 Supply. The French headquarters stood on the former German site. The north–south road, crossroad, western bend and woods matched the Lierval view. No second trigger, battle or save. This tests the transition after a win, not whether the player can earn that win.
