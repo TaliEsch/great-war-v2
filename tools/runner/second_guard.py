@@ -50,14 +50,20 @@ current(){
 }
 """
 
-ARM = r"""[[ $# = 3 && $2 =~ ^[1-9][0-9]{0,2}$ ]] || reject
+ARM = r"""[[ $# = 3 && $2 =~ ^(0|[1-9][0-9]?|1[01][0-9]|120)$ ]] || reject
   serial
   [[ ! -e $D/tester2/$job/operator.started && ! -L $D/tester2/$job/operator.started ]] || reject
   [[ $(state) = CLOSED ]] && timeout -k 1 5 python3 -IB "$W" idle "$job" || reject
   M=$2"""
 
 LAUNCH = r"""[[ ! -e $D/tester2/.operator.sock && ! -L $D/tester2/.operator.sock ]] || reject
-  systemd-run --user -q --unit=copy2-watch --collect -p RuntimeMaxSec=$((M*60+240)) \
+  watch_limit=(); play_limit=(); notice='no play limit'
+  if (( M )); then
+    watch_limit=(-p RuntimeMaxSec=$((M*60+240)))
+    play_limit=(-p RuntimeMaxSec=$((M*60+30)))
+    notice="limit $M min"
+  fi
+  systemd-run --user -q --unit=copy2-watch --collect "${watch_limit[@]}" \
       -p "StandardOutput=append:$L" python3 -IB "$W" watch "$job" || reject
   for ((i=0; i<100; i++)); do
     [[ ! -S $D/tester2/.operator.sock ]] || break
@@ -90,6 +96,7 @@ STATUS = r"""[[ $# = 1 ]] || reject
 
 ACTIONS = r"""case $1 in
 shot)
+  trap 'python3 -IB "$D/run_notes.py" "$job" || echo "Check board directly; notes unavailable" >&2' EXIT
   [[ $# = 3 ]] || reject
   f=$(realpath -m -- "$2") || reject
   [[ ${f%/*} = "$D/tester2/$job" && ${f##*/} =~ ^[A-Za-z0-9_-]+\.png$ ]] || reject
@@ -101,13 +108,13 @@ shot)
     [[ -s $f && -f $f && ! -L $f ]] && { echo "$f"; exit; }
   done
   reject;;
-move|click|rclick)
+move|click|rclick|zoom-in|zoom-out)
   [[ $# = 4 && $2 =~ ^[0-9]{1,4}$ && $3 =~ ^[0-9]{1,3}$ ]] && ((10#$2 < 1280 && 10#$3 < 720)) || reject
   permit
   DISPLAY=$d timeout -k 1 3 xdotool mousemove "$2" "$3" || reject
   [[ $1 != move ]] || exit 0
   sleep .4 || reject
-  button=1; [[ $1 != rclick ]] || button=3
+  case $1 in click) button=1;; rclick) button=3;; zoom-in) button=4;; zoom-out) button=5;; esac
   permit
   DISPLAY=$d timeout -k 1 3 xdotool click "$button" || reject;;
 key)
@@ -125,10 +132,14 @@ def controls(data):
     changes = [
         (
             lines[1],
-            "# Copy 2: append RUN to start MINUTES, stop, shot, move, click, rclick and key. status unchanged.\n",
+            "# Copy 2: append RUN to start MINUTES, stop, shot, move, click, rclick, zoom-in/out and key.\n",
         ),
         (lines[3], lines[3] + SETUP),
         ("M=${2:-15}", ARM),
+        ("M >= 1 && M <= 120", "M >= 0 && M <= 120"),
+        ("minutes 1 to 120", "minutes 0 to 120"),
+        (" -p RuntimeMaxSec=$((M*60+30)) bash", ' "${play_limit[@]}" bash'),
+        ("started, limit $M min", "started, $notice"),
         (launch, LAUNCH),
         ("copy2-run.sh $M", 'copy2-run.sh "$M" "$job" && exec 9>&-'),
         ('echo "start failed, try once more"; exit 1;', "reject;"),
@@ -154,7 +165,10 @@ def guarded_service(service):
 watching "$@"
 """
     changes = [
-        (lines[1], "# Copy 2 only. Monitor owns the timed thermal limits; retain memory and time caps here.\n"),
+        (
+            lines[1],
+            "# Copy 2 only. Monitor owns thermal limits; keep memory and explicit positive time caps here.\n",
+        ),
         (
             "  elif (( m < 700 ));",
             '  else memory_risk "$m" "$s" "$p"; fi; }\nmemory_risk() { local m=$1 s=$2 p=$3; if (( m < 700 ));',
@@ -163,6 +177,7 @@ watching "$@"
         ("rm -f ~/setup/gw-second.env;", "umask 077; rm -f ~/setup/gw-second.env || exit 75;"),
         (lines[12].split("read -r m s")[0], '  watching "$@"; '),
         ('w=$(risk "$t" "$m" "$s" "$p")', 'w=$(memory_risk "$m" "$s" "$p")'),
+        ("(( $(date +%s) - t0 > LIM*60 ))", "(( LIM && $(date +%s) - t0 > LIM*60 ))"),
         (lines[15], "  # Five consecutive memory readings. A brief dip does not stop play.\n"),
     ]
     return splice(service.decode(), changes).encode()

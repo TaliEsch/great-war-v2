@@ -18,8 +18,6 @@
 
 Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC (board 18420). Appearance only. Field note from the reviewer (18503): “cratered quiet centre between worked slopes, highest ground around Y and below A and B, no step.”
 
-Compared with stock, fine detail is more evenly spread and fewer areas are completely level. No straight shelf or terrace seen. This does not clear access, objects or files.
-
 Layout notes: The notch beside the fork remains open. The flatter shelf stands out against the broken banks.
 
 Original Round 4 failures (style): `landform_full.s_loc_cv` 0.531 (min 0.54).

@@ -2,7 +2,7 @@
 
 Keep both approaches to the Köllerbach open. The crossing below the wooded spur leads into a succession of narrow clearings.
 
-The clearings are breaks in woodland, not surveyed house plots. The field models the road links and woods only. The layout does not specify a settlement or a separate places file.
+The clearings are breaks in woodland, not surveyed house plots. Both fields model the road links and woods only. Neither layout specifies a settlement or a separate places file.
 
 ## Survey
 
@@ -14,3 +14,4 @@ Modern ways: © OpenStreetMap contributors, ODbL (`a123942be61b`). Copernicus DE
 ## First save
 
 The firing banks in the survey mark clearings, not the final paid sites. Use the numbered positions checked on the generated ground. Recheck approaches and obstacles on the saved meshes.
+Use the accepted first save for the overlap. Shift its northern headquarters 22,400 units south.

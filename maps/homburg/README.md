@@ -22,7 +22,11 @@ under COPERNICUS by the EU and ESA.
 | Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
 |---|---:|---:|---:|---:|
 | D0 · The Einöder Höhe | 23,680 | 6,263 | 144,713 / 150,104 | 5.93% / 1.54% |
+| D1 · The Mörsbach plateau | 22,909 | 5,885 | 152,161 / 135,810 | 7.66% / 1.75% |
+
+D0 → D1: the captured HQ moves from (-4,300, 11,620) to (-4,300, -10,780). Shared centrelines: 3 roads and 1 watercourse.
 
 ## First save
 
 The firing banks in the survey mark clearings, not the final paid sites. Use the numbered positions checked on the generated ground. Recheck approaches and obstacles on the saved meshes.
+Use the accepted first save for the overlap. Shift its northern headquarters 22,400 units south.

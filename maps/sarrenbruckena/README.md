@@ -18,8 +18,6 @@
 
 Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC (board 18420). Appearance only. Field note from the reviewer (18503): “steep patches west and north-west of X, otherwise moderate and busy.”
 
-Compared with stock, fine detail is more evenly spread and fewer areas are completely level. No straight shelf or terrace seen. This does not clear access, objects or files.
-
 Layout notes: The quiet ground lies under woodland. The banks remain visible and the large patch has no hard square edge.
 
 Original Round 4 failures (style): `landform_full.flat_lt003_pct` 13.98 (min 15.5), `landform_full.quiet_patch_pct` 15.28 (min 16.0), `landform_full.s_loc_cv` 0.474 (min 0.54), `visual_look.r3_max_flat_blob_core` 3790 (<= 3200).
@@ -30,3 +28,9 @@ Private evidence, SHA-256:
 - Overview beside stock (roads, woods and paint only, not height): `cb60ec10aaa06a64144a1dbcc5ba50c6ca216efeeff111adc4f0659d53a80555`
 - Round 4: `eaaf620876bd55f7a70ac75b5189a557ffcc17db687e1c38fe58a78e41e562b1`
 - Bank report (surface detail and road mouths, by field ID): `13133b9744742583ae8e7a2ac09aa367628a73d318bb31a451041ff52ef820bf`
+
+## Room to deploy
+
+On the generated field, both HQs and all flags cleared the pad check. Each paid firing position fit with the 136 deployment lanes reserved. The four template hashes matched. All entrances and objectives connected at radius 2 cells. The objectives also connected at radius 5. Repeat on the saved field. This is not a construction test in play.
+
+One private report covers both Birkenfeld D0 and Sarrenbrucken D0, with separate results by field. SHA-256: `2ac240ccb07b6cd502439adedbac86cb69907945a1f2114396ed2d13897aaf6e`.

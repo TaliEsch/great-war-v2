@@ -13,7 +13,7 @@ from unittest.mock import patch
 from tools.runner import named_slot
 from tools.runner import sector_campaign as guard
 from tools.runner.guard_files import digest
-from tools.twwf.tests import registered
+from tools.twwf.tests import registered, test_named_slot
 
 SESSION = (
     rb"[[ $result =~ ^host=[01]\ module=[01]\ bridge=[01]\ spec=[01]\ maps=[01]\ "
@@ -47,6 +47,14 @@ class SectorCampaign(unittest.TestCase):
             for replacement in (b"", anchor * 2):
                 with self.subTest(anchor=anchor, replacement=replacement), self.assertRaises(ValueError):
                     render("extension", EXTENSION.replace(anchor, replacement))
+
+    def test_named_extension_lifetime(self):
+        data = test_named_slot.TEMPLATE + EXTENSION
+        with patch.object(named_slot, "EXTENSION", digest(data)):
+            code = render("extension", named_slot.extension(data))
+        self.assertIn(b"select.select([fd, control], [], [])", code)
+        self.assertNotIn(b"deadline", code)
+        self.assertIn(b"0|[1-9]", code)
 
     def test_named_session_receipt(self):
         with patch.object(named_slot, "SESSION", digest(b"inert")):
