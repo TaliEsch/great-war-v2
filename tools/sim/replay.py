@@ -256,9 +256,10 @@ def _run_prebattle_purchases(h, hosts, templates, observer):
         before_ids = set(world.objects)
         before_supply = float(player.currency)
         earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
+        tech_levels.upgrade_starting_works(world, player)
         if observer is not None:
             observer.record_prebattle_purchase(world, side_idx, before_ids, before_supply)
-    for player in players:
+    for player in players[len(hosts) :]:
         tech_levels.upgrade_starting_works(world, player)
 
 

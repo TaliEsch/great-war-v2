@@ -74,6 +74,7 @@ class _FakeWorld:
             1: _fake_entity(1, "HQ0", "HQ_ALLIES", FAKE_ATK_ID, y=8000.0, states={"HQ"}),
             2: _fake_entity(2, "HQ1", "HQ_GERMAN", FAKE_DEF_ID, y=-8000.0, states={"HQ"}),
             3: _fake_entity(3, "CP1", "CAPTURE_POINT", FAKE_DEF_ID, y=FAKE_FLAG_Y, states={"CapturePoint"}),
+            5: _fake_entity(5, "TR1", "FIRING_TRENCH_BASIC_00", FAKE_DEF_ID, y=FAKE_FLAG_Y + 400.0),
             4: _fake_entity(
                 4,
                 "C0",
@@ -470,6 +471,10 @@ class ReplayTest(unittest.TestCase):
             len([a for a in late_res["observations"]["firing_arcs"] if a["kind"] == "trench_gun"]),
             2,
         )
+        trench_arcs = [a for a in late_res["observations"]["firing_arcs"] if a["kind"] == "trench"]
+        self.assertEqual(len(trench_arcs), 1)
+        self.assertEqual(trench_arcs[0]["obj_type"], "FIRING_TRENCH_ADVANCED")
+        self.assertEqual(trench_arcs[0]["range_u"], exam_hooks.DEFAULT_RIFLE_RANGE_U + 300.0)
 
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}
