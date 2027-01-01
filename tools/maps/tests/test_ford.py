@@ -102,6 +102,44 @@ class FordTest(unittest.TestCase):
         render.roads.surface.return_value = ~all_cells
         return render
 
+    def test_only_inherited_reach(self):
+        stream = self.stream | dict(crossings=[])
+        render = self._field(True)
+        old = render.old
+        old.count = 26
+        editable = np.ones_like(self.fresh)
+        editable[: old.count] = False
+        footprint = ford._water(ford._axes(self.fresh.shape), stream)
+        road = np.zeros_like(footprint)
+        road[:, 25] = True
+        render.roads.surface.return_value = road
+        wet = footprint & ~road
+        old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
+        old.copy = lambda target, source: source.copy()
+        old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
+        motion = old.primary[:, :, 1].T
+        motion[wet] = cpd.PIT
+        render.engine.nd.label.side_effect = lambda gap, structure: (gap.astype(int), 1)
+
+        def carry(reach):
+            return ford.channels([reach], [], editable, inherited=render)
+
+        self.assertFalse(any(m.any() for m in carry(stream)))
+        with self.assertRaisesRegex(ValueError, "missed field"):
+            carry(self.stream)
+        with self.assertRaisesRegex(ValueError, "channel moved"):
+            carry(stream | dict(width_u=120))
+        motion[20, 25] = cpd.BRUSH
+        with self.assertRaisesRegex(ValueError, "blocked inherited crossing"):
+            carry(stream)
+        motion[20, 25] = 0
+        road[:] = False
+        with self.assertRaisesRegex(ValueError, "missing inherited road"):
+            carry(stream)
+        motion[wet] = 0
+        with self.assertRaisesRegex(ValueError, "missing inherited water"):
+            carry(stream)
+
     def test_clear_channel_not_rear(self):
         self.stream["pts_xy"] = [[0, -850], [0, 850]]
         for south in (True, False):
