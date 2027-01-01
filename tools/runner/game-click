@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""One absolute hidden-screen click or hover, with the same game window before and after motion."""
+"""One absolute hidden-screen click, wheel detent or hover, with the same game window before and after motion."""
 
 import re
 import runpy
@@ -11,7 +11,7 @@ WIDTH, HEIGHT = 1280, 720
 WITH_BUTTON = 3
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
-buttons = {"left": "1", "right": "3"}
+buttons = {"left": "1", "right": "3", "zoom-in": "4", "zoom-out": "5"}
 hover = sys.argv[1:2] == ["--hover"]
 args = sys.argv[2:] if hover else sys.argv[1:]
 if (
@@ -21,7 +21,9 @@ if (
     or int(args[1]) >= HEIGHT
     or (len(args) == WITH_BUTTON and (hover or args[2] not in buttons))
 ):
-    print("usage: game-click X(1..1279) Y(1..719) [left|right] | game-click --hover X Y", file=sys.stderr)
+    print(
+        "usage: game-click X(1..1279) Y(1..719) [left|right|zoom-in|zoom-out] | game-click --hover X Y", file=sys.stderr
+    )
     sys.exit(2)
 x, y = args[:2]
 try:

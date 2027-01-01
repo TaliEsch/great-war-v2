@@ -21,6 +21,7 @@ regular = FILES["regular"]
 PRIVATE = 0o600
 FOLDER = 0o700
 LIMIT = 1 << 20
+# A minute-stamped GO covers launch and startup (180 seconds plus 45 seconds of scheduling margin).
 REMIND, INVESTIGATE, BOARD_FRESHNESS = 45, 120, 225
 WRITE_SKEW = 5
 RUN = r"P[1-9][0-9]*[a-z]?"
@@ -282,7 +283,7 @@ def main(root, args):
             (watcher,) = extra
             permit(root, seat, name, int(watcher))
     except (OSError, ValueError, OverflowError) as error:
-        if str(error) in ("operator STOP", "operator progress expired"):
+        if str(error) == "operator STOP":
             print(error, flush=True)
         sys.exit("stop reason=operator need=active got=stop-expiry-or-lost-evidence")
 

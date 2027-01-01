@@ -26,7 +26,7 @@ case ${1:-} in
     [[ ${2:-} =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,47}$ ]] || exit 2
     mode=$1; name=$2; shift 2;;
 esac
-minutes=${1-0}
+minutes=${1-15}
 [[ $# -le 1 ]] || exit 2
 [[ $minutes =~ ^(0|[1-9][0-9]?|1[01][0-9]|120)$ ]] || exit 2
 read -r expected < "$D/.game-zip-sha256"

@@ -1,8 +1,8 @@
 """Advisory messages for a busy tester. Never issue input, alter progress or authorize play."""
 
-import fcntl
 import os
 import re
+import runpy
 import stat
 import sys
 from pathlib import Path
@@ -12,19 +12,17 @@ MAX_LINES = 64
 FLAGS = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 
 
-def private(fd, mode):
+REGULAR = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))["regular"]
+
+
+def private(fd):
     st = os.fstat(fd)
-    if st.st_uid != os.getuid() or st.st_mode != mode:
+    if st.st_uid != os.getuid() or st.st_mode != stat.S_IFDIR | 0o700:
         raise ValueError
-    return st
 
 
-def messages(fd):
-    st = private(fd, stat.S_IFREG | 0o600)
-    if st.st_nlink != 1 or st.st_size > LIMIT:
-        raise ValueError
-    raw = os.read(fd, LIMIT + 1)
-    if len(raw) != st.st_size or raw.count(b"\n") > MAX_LINES:
+def messages(raw):
+    if raw.count(b"\n") > MAX_LINES:
         raise ValueError
     # Never acknowledge a partial append or relay terminal control sequences.
     lines = raw.split(b"\n")[:-1]
@@ -32,21 +30,19 @@ def messages(fd):
 
 
 def deliver(directory, run):
-    private(directory, stat.S_IFDIR | 0o700)
+    private(directory)
     try:
-        fd = os.open("NOTES.txt", os.O_RDONLY | FLAGS, dir_fd=directory)
+        raw = REGULAR("NOTES.txt", LIMIT, dir_fd=directory, mode=0o600, lock=True)
     except FileNotFoundError:
         return
-    with os.fdopen(fd, "rb"):
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for index, text in enumerate(messages(fd), 1):
-            receipt = f".note-{index}"
-            try:
-                seen = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL | FLAGS, 0o600, dir_fd=directory)
-            except FileExistsError:
-                continue
-            os.close(seen)
-            print(f"NOTE {run}: {text}", file=sys.stderr, flush=True)
+    for index, text in enumerate(messages(raw), 1):
+        receipt = f".note-{index}"
+        try:
+            seen = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL | FLAGS, 0o600, dir_fd=directory)
+        except FileExistsError:
+            continue
+        os.close(seen)
+        print(f"NOTE {run}: {text}", file=sys.stderr, flush=True)
 
 
 def notify(host, seat, run):
@@ -55,7 +51,7 @@ def notify(host, seat, run):
     try:
         root = os.open(host / seat, os.O_RDONLY | os.O_DIRECTORY | FLAGS)
         try:
-            private(root, stat.S_IFDIR | 0o700)
+            private(root)
             directory = os.open(run, os.O_RDONLY | os.O_DIRECTORY | FLAGS, dir_fd=root)
             try:
                 deliver(directory, run)

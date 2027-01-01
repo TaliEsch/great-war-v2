@@ -462,7 +462,7 @@ wait "$child"
         self.phase.write_text("STOPPED is not a command; CRASHSERVER=disabled; crashing; stop")
         result, _ = self.play(mode="", minutes=None)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("no play limit", result.stdout)
+        self.assertIn("session limit: 15 min", result.stdout)
 
     def test_uniform_limit(self):
         for mode in ("--capture-fixture", "--save-fixture", ""):

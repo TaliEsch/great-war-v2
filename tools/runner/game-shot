@@ -152,6 +152,9 @@ try:
 except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, guard["Blocked"]):
     sys.exit("Screenshot refused or capture failed; check private run directory and fresh names")
 finally:
-    if notes.is_file() and out.parent.parent.name == "play-evidence":
-        runpy.run_path(str(notes))["notify"](base, "play-evidence", out.parent.name)
+    try:
+        if notes.is_file() and out.parent.parent.name == "play-evidence":
+            runpy.run_path(str(notes))["notify"](base, "play-evidence", out.parent.name)
+    except (Exception, SystemExit):
+        print("Check board directly; notes unavailable", file=sys.stderr)
 print(sys.argv[1])

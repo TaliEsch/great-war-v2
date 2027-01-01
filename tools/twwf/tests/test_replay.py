@@ -111,6 +111,20 @@ class Replay(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.env["recorded"](name)
 
+    def test_repeat_after_full_and_interrupted_series(self):
+        for folder, route in ((self.run2, "river-manager"), (self.run_dir, "manager")):
+            self.assertEqual(self.replay("P99b", route), 0)
+            first = folder / f"auto-{route}-1.png"
+            original = first.read_bytes()
+            self.assertEqual(self.replay("P99b", route), 0)
+            self.assertTrue((folder / f"auto-{route}-run2-1.png").is_file())
+            interrupted = folder / f"auto-{route}-run9-3-try2-full.png"
+            interrupted.write_bytes(b"retained")
+            self.assertEqual(self.replay("P99b", route), 0)
+            self.assertTrue((folder / f"auto-{route}-run10-1.png").is_file())
+            self.assertEqual(interrupted.read_bytes(), b"retained")
+            self.assertEqual(first.read_bytes(), original)
+
     def test_second_abort_after_motion_or_label_mismatch(self):
         def interrupted(tool, *args):
             if args[0] == "move":
@@ -513,6 +527,13 @@ class Replay(unittest.TestCase):
         for name, steps in self.env["ROUTES"].items():
             for step in steps:
                 self.assertIn(step.reference, self.env["DIGESTS"], name)
+                if step.align:
+                    self.assertIsNone(step.frame, name)
+                    self.assertIsNotNone(step.target, name)
+                    for region, limit in step.regions:
+                        self.assertIsNotNone(region, name)
+                        self.assertIsNotNone(limit, name)
+                        self.assertNotIn(region, self.env["CAMPAIGN_TEXT"], name)
                 if step.alternate:
                     self.assertIn(step.alternate, self.env["DIGESTS"], name)
                 if step.frame is None:
@@ -603,7 +624,7 @@ class Replay(unittest.TestCase):
         self.assertEqual(self.replay("P99b", "may-attack-units"), 1)
         self.assertFalse(self.inputs())
 
-    def test_no_company_at_may_witness(self):
+    def test_legacy_company_witness(self):
         self.image.paste("black", (709, 234, 751, 273))
         old = self.env["Step"](
             "P109g/10_infantry_placed",
@@ -613,6 +634,8 @@ class Replay(unittest.TestCase):
             (*self.env["DEPLOY"], ((709, 234, 751, 273), 14)),
         )
         self.assertFalse(self.env["matches"](old, Image.new("RGB", self.env["SIZE"], "gray"), self.image))
+
+    def test_may_begin_requires_visible_label(self):
         self.image.paste("black", (562, 117, 721, 142))
         self.assertEqual(self.replay("P99b", "may-begin"), 1)
         self.assertFalse(self.inputs())
