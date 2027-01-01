@@ -280,7 +280,10 @@
     "karlsruhea": "V2_KARLSRUHE_D0_WOOD_1916",
     "karlsruheb": "V2_KARLSRUHE_D1_CROSSROADS_1916",
     "torcya": "V2_TORCY_D0_CROSSROADS_1916",
-    "torcyb": "V2_TORCY_D1_CROSSROADS_1916"
+    "torcyb": "V2_TORCY_D1_CROSSROADS_1916",
+    "oudenaardea": "V2_OUDENAARDE_D0_CROSSROADS_1916",
+    "oudenaardeb": "V2_OUDENAARDE_D1_LANES_1916",
+    "chantillyc": "V2_CHANTILLY_D2_HEIGHTS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1272,6 +1275,18 @@
     "torcyb/save": {
       "mode": "crossing",
       "sha256": "d66065f48be07f5097cec605d2c26ee1a562b79a303cc9e73f357843c1e00c85"
+    },
+    "oudenaardea/save": {
+      "mode": "crossing",
+      "sha256": "92b892b462b145b57415f2d7a9cea87cef6b73bfa9b0fd7ba104875455f6dc8f"
+    },
+    "oudenaardeb/save": {
+      "mode": "crossing",
+      "sha256": "927754aa538a4635bdd211c4cf1b5bde507ecb609ca31fe6eb89ada180676d9c"
+    },
+    "chantillyc/save": {
+      "mode": "crossing",
+      "sha256": "ea20c49102f9013d0aef817301fc62b4a08fa83a95392a5a14b0661da27adbb4"
     }
   }
 }
