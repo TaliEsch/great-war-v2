@@ -336,7 +336,16 @@
     "montmorencyc": "V2_MONTMORENCY_D2_VILLIERS_1916",
     "provinsc": "V2_PROVINS_D2_TRACONNE_1916",
     "luxembourgd": "V2_LUXEMBOURG_D3_ROODT_1916",
-    "brusselsb": "V2_BRUSSELS_D1_NEIGEM_1916"
+    "brusselsb": "V2_BRUSSELS_D1_NEIGEM_1916",
+    "remagenb": "V2_REMAGEN_D1_KIRCHDAUN_1916",
+    "remagena": "V2_REMAGEN_D0_NEUENAHR_1916",
+    "provinsd": "V2_PROVINS_D3_LE_HOUSSET_1916",
+    "montmorencyd": "V2_MONTMORENCY_D3_LA_PLAINE_1916",
+    "kreuznachd": "V2_KREUZNACH_D3_MUEHLGRUND_1916",
+    "calaisd": "V2_CALAIS_D3_LICQUES_1916",
+    "brusselsc": "V2_BRUSSELS_D2_WOESTIJN_1916",
+    "brusselsd": "V2_BRUSSELS_D3_LOMBEEK_1916",
+    "kreuznache": "V2_KREUZNACH_D4_SPONHEIM_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1552,6 +1561,42 @@
     "brusselsb/save": {
       "mode": "crossing",
       "sha256": "5ce853b0c077c03e1c1bc79a30f7dd19bc3ab0d3b6631e9b1b7083b03ec5732a"
+    },
+    "remagena/save": {
+      "mode": "crossing",
+      "sha256": "dee30011550b332671fbbf68bc0caf5b718812fc95adcdcfbe3338b572bfc7f6"
+    },
+    "remagenb/save": {
+      "mode": "crossing",
+      "sha256": "788b6d4195fcd99e20eb0109685904300cd23d4ebc5f342ecee56e70717a2a2b"
+    },
+    "provinsd/save": {
+      "mode": "crossing",
+      "sha256": "6fbb4d689339c86ee7b93900737c8654b834031ebb890057e4f22261e1a11e16"
+    },
+    "montmorencyd/save": {
+      "mode": "crossing",
+      "sha256": "bbc0487fcb35a898be878eb56afd53d739fd731840b73a5937dd0e2a5c8a00c2"
+    },
+    "kreuznachd/save": {
+      "mode": "crossing",
+      "sha256": "06af9f3cfc0fe3dfe8f2d17c13d040cbcc1cda41c768681ad70e84a553aaa396"
+    },
+    "calaisd/save": {
+      "mode": "crossing",
+      "sha256": "347ee8a414f2290b595928647aa91804240393a676ad634f11380f1b20b48726"
+    },
+    "brusselsc/save": {
+      "mode": "crossing",
+      "sha256": "b80da1dd9ae32bd21fc98d9569a525f5450179401ed2f9a7a346c5de6243b0a2"
+    },
+    "brusselsd/save": {
+      "mode": "crossing",
+      "sha256": "c3a6efbaee30056dd09febe51b245f210fac52834dc92d829a9ed753a519c9a9"
+    },
+    "kreuznache/save": {
+      "mode": "crossing",
+      "sha256": "1fa38063718d5057793cf95a5623c124bdb4a481bfe27df4ef7f32e6c63608c7"
     }
   }
 }

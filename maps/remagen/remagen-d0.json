@@ -1,0 +1,924 @@
+{
+  "schema_version": "1.1",
+  "map_id": "remagen-d0",
+  "leaf": "V2_REMAGEN_D0_NEUENAHR_1916",
+  "region": {
+    "slug": "remagen",
+    "name": "Remagen",
+    "region_id": 150,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 60.55976,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Neuenahr slopes",
+  "previous_map": null,
+  "battle_summary": "Start from the Ahr valley and take the spurs over the old railway. The slope on the left leads to the outskirts of Bengen.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      993367.577,
+      7058550.631
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        2420,
+        -12380
+      ],
+      "reason": "On the approach alongside Neuenahr.",
+      "elevation_m": 101.48
+    },
+    "N": {
+      "xy": [
+        -5260,
+        11620
+      ],
+      "reason": "Above the hollow leading to Bengen.",
+      "elevation_m": 173.89
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -8550,
+          -4970
+        ],
+        "reason": "The approach up from Lantershofen.",
+        "elevation_m": 136.38
+      },
+      "B": {
+        "xy": [
+          4830,
+          -5320
+        ],
+        "reason": "The open slope above Neuenahr.",
+        "elevation_m": 99.97
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6050,
+          5320
+        ],
+        "reason": "The turn towards Bengen.",
+        "elevation_m": 195.76
+      },
+      "Y": {
+        "xy": [
+          7260,
+          6420
+        ],
+        "reason": "The near end of the wooded spur.",
+        "elevation_m": 99.02
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2760,
+      3000
+    ],
+    [
+      -9600,
+      -2580,
+      3180
+    ],
+    [
+      -6400,
+      -2680,
+      3080
+    ],
+    [
+      -3200,
+      -2880,
+      2880
+    ],
+    [
+      0,
+      -3060,
+      2700
+    ],
+    [
+      3200,
+      -3230,
+      2530
+    ],
+    [
+      6400,
+      -3080,
+      2680
+    ],
+    [
+      9600,
+      -2950,
+      2810
+    ],
+    [
+      12440,
+      -3030,
+      2730
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7260,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          8890,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3930
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4470
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -9460,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6670,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4050
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4430
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Ahr valley road",
+      "width_u": 360,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          411.4892578125,
+          -16760
+        ],
+        [
+          1720,
+          -15260
+        ],
+        [
+          2400,
+          -12860
+        ],
+        [
+          3520,
+          -11660
+        ],
+        [
+          4080,
+          -9580
+        ],
+        [
+          5440,
+          -6820
+        ],
+        [
+          6800,
+          -5140
+        ],
+        [
+          8320,
+          -1300
+        ],
+        [
+          9200,
+          1460
+        ],
+        [
+          10720,
+          4580
+        ],
+        [
+          11880,
+          6660
+        ],
+        [
+          11992.2001953125,
+          6880
+        ],
+        [
+          12920,
+          8700
+        ],
+        [
+          13640,
+          9510
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Neuenahr crossing",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          5440,
+          -6820
+        ],
+        [
+          6520,
+          -7300
+        ],
+        [
+          8280,
+          -8220
+        ],
+        [
+          9720,
+          -7220
+        ],
+        [
+          10760,
+          -5820
+        ],
+        [
+          11960,
+          -5540
+        ],
+        [
+          13640,
+          -5475.384765625
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Lantershofen road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -13640,
+          -15606.0322265625
+        ],
+        [
+          -11440,
+          -13860
+        ],
+        [
+          -9480,
+          -12820
+        ],
+        [
+          -8200,
+          -11260
+        ],
+        [
+          -8000,
+          -7980
+        ],
+        [
+          -5280,
+          -6300
+        ],
+        [
+          -2960,
+          -5580
+        ],
+        [
+          -1600,
+          -5100
+        ],
+        [
+          600,
+          -5540
+        ],
+        [
+          3000,
+          -6260
+        ],
+        [
+          5440,
+          -6820
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The ridge road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          2280,
+          -13220
+        ],
+        [
+          960,
+          -11460
+        ],
+        [
+          -200,
+          -8180
+        ],
+        [
+          -200,
+          -6140
+        ],
+        [
+          240,
+          -3340
+        ],
+        [
+          -640,
+          -1420
+        ],
+        [
+          -2520,
+          140
+        ],
+        [
+          -3760,
+          3180
+        ],
+        [
+          -3600,
+          4700
+        ],
+        [
+          -2472.400390625,
+          6880
+        ],
+        [
+          -2400,
+          7020
+        ],
+        [
+          -600,
+          8300
+        ],
+        [
+          2400,
+          8700
+        ],
+        [
+          4200,
+          10180
+        ],
+        [
+          5880,
+          9740
+        ],
+        [
+          7853.400390625,
+          6880
+        ],
+        [
+          8640,
+          5740
+        ],
+        [
+          10720,
+          4580
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Bengen road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -13640,
+          12310.98046875
+        ],
+        [
+          -11920,
+          11940
+        ],
+        [
+          -9240,
+          10700
+        ],
+        [
+          -5760,
+          9660
+        ],
+        [
+          -3920,
+          8460
+        ],
+        [
+          -2400,
+          8060
+        ],
+        [
+          -600,
+          8300
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Bengen valley road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -13640,
+          11638.4619140625
+        ],
+        [
+          -11880,
+          13500
+        ],
+        [
+          -9860,
+          15520
+        ],
+        [
+          -9640,
+          15740
+        ],
+        [
+          -8762.990234375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Road to the old wood",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          13640,
+          9522.0693359375
+        ],
+        [
+          12720,
+          12060
+        ],
+        [
+          12360,
+          14180
+        ],
+        [
+          11522.5,
+          15520
+        ],
+        [
+          11360,
+          15780
+        ],
+        [
+          11600.376953125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "The track over the spur",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -2390,
+          16760
+        ],
+        [
+          480,
+          15940
+        ],
+        [
+          1085.2998046875,
+          15520
+        ],
+        [
+          2440,
+          14580
+        ],
+        [
+          5000,
+          15140
+        ],
+        [
+          8120,
+          14340
+        ],
+        [
+          12360,
+          14180
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R11."
+    },
+    {
+      "id": "R13",
+      "name": "Field road above the vineyards",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -8000,
+          -7980
+        ],
+        [
+          -6520,
+          -5580
+        ],
+        [
+          -5480,
+          -4020
+        ],
+        [
+          -5400,
+          -2380
+        ],
+        [
+          -6640,
+          -180
+        ],
+        [
+          -5800,
+          1980
+        ],
+        [
+          -3760,
+          3180
+        ],
+        [
+          -1360,
+          2660
+        ],
+        [
+          440,
+          2100
+        ],
+        [
+          2600,
+          260
+        ],
+        [
+          4480,
+          -780
+        ],
+        [
+          6240,
+          -1220
+        ],
+        [
+          8320,
+          -1300
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Upper lane",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -13640,
+          -3512.2666015625
+        ],
+        [
+          -10960,
+          -1940
+        ],
+        [
+          -9480,
+          -260
+        ],
+        [
+          -6640,
+          1020
+        ],
+        [
+          -3760,
+          3180
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Hollow way",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          -8200,
+          -11260
+        ],
+        [
+          -5800,
+          -9300
+        ],
+        [
+          -3640,
+          -6540
+        ],
+        [
+          -1600,
+          -5100
+        ],
+        [
+          -1400,
+          -3740
+        ],
+        [
+          -2920,
+          -1420
+        ],
+        [
+          -3920,
+          -460
+        ],
+        [
+          -6640,
+          1020
+        ],
+        [
+          -9360,
+          2140
+        ],
+        [
+          -13640,
+          2661.0439453125
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "The upper ride",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378",
+      "pts_xy": [
+        [
+          480,
+          15940
+        ],
+        [
+          480,
+          16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R12."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Ahr",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 320,
+      "pts_xy": [
+        [
+          5780.689453125,
+          -16760
+        ],
+        [
+          5920,
+          -14740
+        ],
+        [
+          6640,
+          -11260
+        ],
+        [
+          8280,
+          -8220
+        ],
+        [
+          9720,
+          -4100
+        ],
+        [
+          10800,
+          -2100
+        ],
+        [
+          11880,
+          -580
+        ],
+        [
+          13640,
+          3736.9814453125
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R02",
+          "xy": [
+            8358.003442212812,
+            -8018.428997642415
+          ],
+          "width_u": 800
+        }
+      ]
+    },
+    {
+      "name": "Bengener Bach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -13640,
+          13180.7275390625
+        ],
+        [
+          -11720,
+          15380
+        ],
+        [
+          -10348,
+          15520
+        ],
+        [
+          -9760,
+          15580
+        ],
+        [
+          -8720,
+          16700
+        ],
+        [
+          -8637.142578125,
+          16760
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 2.774,
+    "kept_blocking_wood_pct": 0.938,
+    "open_trees_pct": 0.105
+  },
+  "places": [
+    {
+      "name": "Neuenahr",
+      "xy": [
+        5346,
+        -9186
+      ],
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378"
+    },
+    {
+      "name": "Bengen",
+      "xy": [
+        -12091,
+        12702
+      ],
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378"
+    },
+    {
+      "name": "Lantershofen",
+      "xy": [
+        -9199,
+        -10775
+      ],
+      "source": "Preu\u00dfische Kartenaufnahme 1843\u201378"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -8620,
+      -3580
+    ],
+    "B": [
+      5780,
+      -3580
+    ],
+    "X": [
+      -6220,
+      3620
+    ],
+    "Y": [
+      7700,
+      4420
+    ]
+  },
+  "yard_fringe": true,
+  "next_north": true,
+  "river": {
+    "level_u": 30,
+    "blend_cells": 29,
+    "freeze_next": true
+  }
+}
