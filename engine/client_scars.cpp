@@ -51,14 +51,34 @@ struct ScarsLogHit {
     float eff_v = 0.0F;
 };
 
+struct TenthsFmt {
+    const char* sign = "";
+    unsigned long whole = 0UL;
+    unsigned long frac = 0UL;
+};
+
+TenthsFmt split_tenths(float v) {
+    const bool neg = v < 0.0F;
+    const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
+    const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
+    const auto tenths = static_cast<unsigned long>(clamped);
+    return {
+        .sign = (neg && tenths > 0UL) ? "-" : "",
+        .whole = tenths / 10UL,
+        .frac = tenths % 10UL,
+    };
+}
+
 void maybe_log_once(ClientScarsState& st, const ScarsLogHit& hit) {
     if ((st.logged_mask.fetch_or(hit.bit, std::memory_order_acq_rel) & hit.bit) != 0U) {
         return;
     }
+    const TenthsFmt orig_f = split_tenths(hit.orig_v);
+    const TenthsFmt eff_f = split_tenths(hit.eff_v);
     std::array<char, 160> body{};
-    const int n = _snprintf(body.data(), body.size(), "event=%s active=%u orig=%.1f eff=%.1f dry_run=%u", hit.tag,
-                            hit.active ? 1U : 0U, static_cast<double>(hit.orig_v), static_cast<double>(hit.eff_v),
-                            st.host.is_dry_run ? 1U : 0U);
+    const int n = _snprintf(body.data(), body.size(), "event=%s active=%u orig=%s%lu.%lu eff=%s%lu.%lu dry_run=%u",
+                            hit.tag, hit.active ? 1U : 0U, orig_f.sign, orig_f.whole, orig_f.frac, eff_f.sign,
+                            eff_f.whole, eff_f.frac, st.host.is_dry_run ? 1U : 0U);
     if (n > 0 && std::cmp_less(n, body.size())) {
         client_plugin::emit_utc_log(st.host, {body.data(), static_cast<std::size_t>(n)});
     }

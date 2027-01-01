@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "ai_hooks_spec.hpp"
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
 #include "client_host_spec.hpp"
@@ -51,6 +52,8 @@ struct WorkerScratch {
     bridge_spec::BridgeSpec bridge_layout{};
     std::array<char, carryover_spec::kMaxSpecBytes> raw_carryover_spec{};
     carryover_spec::CarryoverSpec carryover_layout{};
+    std::array<char, ai_hooks_spec::kMaxSpecBytes> raw_ai_hooks_spec{};
+    ai_hooks_spec::AiHooksSpec ai_hooks_layout{};
     std::array<char, client_host_spec::kMaxSpecBytes> raw_client_host_spec{};
     client_host_spec::ClientHostSpec client_host_layout{};
     spec::Step1Spec swap_layout{};
@@ -260,6 +263,18 @@ SpecErr read_carryover_spec(const Path& path, WorkerScratch& scratch) {
                ? SpecErr::kNone
                : SpecErr::kParse;
 }
+SpecErr read_ai_hooks_spec(const Path& path, WorkerScratch& scratch) {
+    const SmallFileRead res = read_small_file(path, scratch.raw_ai_hooks_spec.data(), scratch.raw_ai_hooks_spec.size());
+    if (!res.opened) {
+        return SpecErr::kOpen;
+    }
+    if (!res.ok) {
+        return SpecErr::kRead;
+    }
+    return ai_hooks_spec::parse({scratch.raw_ai_hooks_spec.data(), res.count}, scratch.ai_hooks_layout)
+               ? SpecErr::kNone
+               : SpecErr::kParse;
+}
 SpecErr read_client_host_spec(const Path& path, WorkerScratch& scratch) {
     const SmallFileRead res =
         read_small_file(path, scratch.raw_client_host_spec.data(), scratch.raw_client_host_spec.size());
@@ -409,6 +424,13 @@ bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, A
         status.obs.spec_err = SpecErr::kNone;
         return false;
     }
+    // Optional generic V2Engine.AI hooks: absent or invalid ai_hooks.spec leaves AI hooks disarmed
+    // without disturbing carryover, map swap, or Lua bridge arming.
+    const ai_hooks_spec::AiHooksSpec* ai_layout = nullptr;
+    Path ai_path = path;
+    if (sibling(ai_path, L"ai_hooks.spec") && read_ai_hooks_spec(ai_path, scratch) == SpecErr::kNone) {
+        ai_layout = &scratch.ai_hooks_layout;
+    }
     return dispatch_observe(api, ctx,
                             {
                                 .layout = &scratch.swap_layout,
@@ -416,6 +438,7 @@ bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, A
                                 .map_table = map_table,
                                 .bridge_layout = &scratch.bridge_layout,
                                 .carryover_layout = &scratch.carryover_layout,
+                                .ai_hooks_layout = ai_layout,
                             },
                             status);
 }

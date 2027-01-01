@@ -66,7 +66,7 @@ struct FakeEntry {
 
 struct FakeTable {
     int mt_id = -1;
-    std::array<FakeEntry, 24> entries{};
+    std::array<FakeEntry, 36> entries{};
 };
 
 struct FakeClosure {
@@ -85,9 +85,9 @@ struct FakeVm {
     int sandbox_tid = -1;
     int blacklisted_count = 0;
     int orig_setup_calls = 0;
-    std::array<FakeTable, 128> tables{};
+    std::array<FakeTable, 256> tables{};
     int table_count = 0;
-    std::array<FakeClosure, 160> closures{};
+    std::array<FakeClosure, 512> closures{};
     int closure_count = 0;
 };
 

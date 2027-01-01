@@ -1,0 +1,902 @@
+#ifndef TGWV2_FAKE_AI_HOOKS_HPP
+#define TGWV2_FAKE_AI_HOOKS_HPP
+
+#include <windows.h>
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string_view>
+#include <utility>
+
+#include "../ai_hooks_spec.hpp"
+#include "../step.hpp"
+#include "fake_client_hg.hpp"
+#include "fake_step1.hpp"
+#include "fake_step3.hpp"
+#include "fake_step4.hpp"
+
+namespace tgwv2::fake_ai_hooks {
+
+struct AiRttiNode {
+    const char* name = "";
+    const AiRttiNode* parent = nullptr;
+};
+
+struct AiWorld;
+inline AiWorld& ai_world();
+
+struct FakePosComp {
+    std::array<unsigned char, 0x160> pad{};
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+struct FakeDmgComp {
+    std::array<unsigned char, 0x20> pad{};
+    float cur_hp = 100.0F;
+};
+
+struct FakeWeaponComp {
+    void* vtable = nullptr;
+    void* type_ptr = nullptr;
+    void* owner_obj = nullptr;
+};
+
+struct FakeGameObj {
+    void* const* vtable = nullptr;
+    std::array<unsigned char, 0x10> pad0{};
+    std::uint32_t id = 0U;
+    std::array<unsigned char, 0x2c> pad1{};
+    std::uint64_t flags = 0ULL;
+    std::array<unsigned char, 0xdc> pad2{};
+    std::uint8_t is_human = 0U;
+    // Test-only tail metadata (outside game offsets).
+    const AiRttiNode* rtti = nullptr;
+    FakeGameObj* owner = nullptr;
+    FakePosComp pos{};
+    FakeDmgComp dmg{};
+    bool in_brush = false;
+    bool is_stealth = false;
+    bool is_revealed = false;
+    bool hold_fire_state = false;
+};
+
+static_assert(offsetof(FakeGameObj, id) == 0x18U);
+static_assert(offsetof(FakeGameObj, flags) == 0x48U);
+static_assert(offsetof(FakeGameObj, is_human) == 0x12cU);
+static_assert(offsetof(FakePosComp, x) == 0x160U);
+static_assert(offsetof(FakePosComp, y) == 0x164U);
+static_assert(offsetof(FakeDmgComp, cur_hp) == 0x20U);
+static_assert(offsetof(FakeWeaponComp, owner_obj) == 0x10U);
+
+struct FakeObjRefInner {
+    std::uintptr_t reserved = 0U;
+    FakeGameObj* object = nullptr;
+};
+
+struct FakeObjRef {
+    FakeObjRefInner* inner = nullptr;
+};
+
+struct FakeObjMgr {
+    void* const* vtable = nullptr;
+};
+
+struct FakeInstance {
+    void* const* vtable = nullptr;
+    std::array<unsigned char, 0x90> pad{};
+    FakeObjMgr* obj_mgr = nullptr;
+};
+
+static_assert(offsetof(FakeInstance, obj_mgr) == 0x98U);
+
+struct AiWorld {
+    AiRttiNode rtti_player{.name = "Player", .parent = nullptr};
+    AiRttiNode rtti_ai_player{.name = "ServerAIPlayer", .parent = &rtti_player};
+    AiRttiNode rtti_unit{.name = "Unit", .parent = nullptr};
+
+    std::uint16_t comp_id_pos = 11U;
+    std::uint16_t comp_id_dmg = 12U;
+    std::uint16_t* p_comp_id_pos = &comp_id_pos;
+    std::uint16_t* p_comp_id_dmg = &comp_id_dmg;
+
+    std::array<void*, 64> inst_vt{};
+    std::array<void*, 32> mgr_vt{};
+    std::array<void*, 32> obj_vt{};
+
+    FakeObjMgr obj_mgr{};
+    FakeInstance inst{};
+    FakeGameObj ai_player{};
+    FakeGameObj human_player{};
+    FakeGameObj ai_unit{};
+    FakeGameObj enemy_unit{};
+    FakeGameObj human_unit{};
+    FakeWeaponComp ai_weapon{};
+
+    bool ai_enabled = true;
+    int order_object_calls = 0;
+    int order_garrison_calls = 0;
+    int order_ungarrison_calls = 0;
+    int order_target_obj_calls = 0;
+    int order_target_pos_calls = 0;
+    int order_no_target_calls = 0;
+    int set_formation_calls = 0;
+    int retreat_calls = 0;
+    int ability_obj_calls = 0;
+    int ability_pos_calls = 0;
+    int ability_none_calls = 0;
+    int ability_lead_calls = 0;
+    int create_struct_calls = 0;
+    int call_reinf_calls = 0;
+    int prebattle_arty_calls = 0;
+    int strategic_event_calls = 0;
+    int auto_acquire_calls = 0;
+};
+
+inline AiWorld& ai_world() {
+    static AiWorld w{};
+    return w;
+}
+
+inline void* __fastcall vslot_get_rtti(void* self) {
+    auto* obj = static_cast<FakeGameObj*>(self);
+    return obj != nullptr ? const_cast<AiRttiNode*>(obj->rtti) : nullptr;
+}
+
+inline void* __fastcall vslot_get_owner(void* self) {
+    auto* obj = static_cast<FakeGameObj*>(self);
+    return obj != nullptr ? obj->owner : nullptr;
+}
+
+inline void* __fastcall vslot_find_by_id(void* /*mgr*/, std::uint32_t obj_id) {
+    AiWorld& w = ai_world();
+    if (obj_id == w.ai_player.id) {
+        return &w.ai_player;
+    }
+    if (obj_id == w.human_player.id) {
+        return &w.human_player;
+    }
+    if (obj_id == w.ai_unit.id) {
+        return &w.ai_unit;
+    }
+    if (obj_id == w.enemy_unit.id) {
+        return &w.enemy_unit;
+    }
+    if (obj_id == w.human_unit.id) {
+        return &w.human_unit;
+    }
+    return nullptr;
+}
+
+struct FakePoint2D {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+// Vision rule for synthetic tests: observer sees x >= 0.0f, hidden for x < 0.0f.
+inline bool __fastcall vslot_can_see_pos(void* /*inst*/, void* /*player*/, const FakePoint2D* pos, bool /*alt*/) {
+    return pos != nullptr && pos->x >= 0.0F;
+}
+
+// --- Synthetic engine helpers ---
+
+[[gnu::noinline]] inline void* __fastcall fake_get_current_instance() {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9001U;
+    return &ai_world().inst;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_get_comp_by_type_id(void* game_obj, std::uint16_t comp_id) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9002U;
+    auto* obj = static_cast<FakeGameObj*>(game_obj);
+    if (obj == nullptr) {
+        return nullptr;
+    }
+    const AiWorld& w = ai_world();
+    if (comp_id == w.comp_id_pos) {
+        return &obj->pos;
+    }
+    if (comp_id == w.comp_id_dmg) {
+        return &obj->dmg;
+    }
+    return nullptr;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_is_object_in_state(const FakeObjRef* ref, const char* state_name) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9003U;
+    if (ref == nullptr || ref->inner == nullptr || ref->inner->object == nullptr || state_name == nullptr) {
+        return false;
+    }
+    const FakeGameObj* obj = ref->inner->object;
+    const std::string_view sv(state_name);
+    if (sv == "IsInBrush") {
+        return obj->in_brush;
+    }
+    if (sv == "Stealth") {
+        return obj->is_stealth;
+    }
+    if (sv == "IsRevealed") {
+        return obj->is_revealed;
+    }
+    if (sv == "TemporaryHoldFireAutonomous") {
+        return obj->hold_fire_state;
+    }
+    return false;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_add_object_state(const FakeObjRef* ref, const char* state_name) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9004U;
+    if (ref == nullptr || ref->inner == nullptr || ref->inner->object == nullptr || state_name == nullptr) {
+        return false;
+    }
+    if (std::string_view(state_name) == "TemporaryHoldFireAutonomous") {
+        ref->inner->object->hold_fire_state = true;
+        return true;
+    }
+    return false;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_remove_object_state(const FakeObjRef* ref, const char* state_name) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9005U;
+    if (ref == nullptr || ref->inner == nullptr || ref->inner->object == nullptr || state_name == nullptr) {
+        return false;
+    }
+    if (std::string_view(state_name) == "TemporaryHoldFireAutonomous") {
+        ref->inner->object->hold_fire_state = false;
+        return true;
+    }
+    return false;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_set_ai_player_enabled(void* ai_player, bool enabled) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9006U;
+    if (ai_player == &ai_world().ai_player) {
+        ai_world().ai_enabled = enabled;
+    }
+}
+
+// --- Synthetic hooked order/stance targets (including a real 9-byte `test rcx,rcx; je rel32` function!) ---
+
+[[gnu::noinline]] inline void __fastcall fake_order_object(void* /*ref*/, void* /*ord*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9101U;
+    ai_world().order_object_calls += 1;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_order_garrison(void* /*ref*/, void* /*tr*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9102U;
+    ai_world().order_garrison_calls += 1;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_order_ungarrison(void* /*ref*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9103U;
+    ai_world().order_ungarrison_calls += 1;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_order_target_obj(void* /*ref*/, const char* /*t*/, void* /*tgt*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9104U;
+    ai_world().order_target_obj_calls += 1;
+}
+
+extern "C" [[gnu::noinline, gnu::used]] inline void __fastcall
+fake_reloc_target_pos_body(void* /*ref*/, const char* /*t*/, float /*x*/, float /*y*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9105U;
+    ai_world().order_target_pos_calls += 1;
+}
+
+// Exact 9-byte `test rcx, rcx; je rel32` prologue matching real LuaAPI_Order_Company_With_Target_Position.
+extern "C" void __fastcall fake_order_target_pos(void* ref, const char* order_type, float x, float y);
+__asm__(".text\n"
+        ".p2align 4\n"
+        "fake_order_target_pos:\n"
+        ".byte 0x48, 0x85, 0xc9, 0x0f, 0x84\n"
+        ".long 1f - (. + 4)\n"
+        "jmp fake_reloc_target_pos_body\n"
+        "1:\n"
+        "ret\n"
+        ".byte 0x90, 0x90, 0x90, 0x90, 0x90, 0x90\n");
+
+[[gnu::noinline]] inline void __fastcall fake_order_no_target(void* /*ref*/, const char* /*t*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9106U;
+    ai_world().order_no_target_calls += 1;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_set_formation(void* /*ref*/, const char* /*f*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9107U;
+    ai_world().set_formation_calls += 1;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_retreat_company(void* /*ref*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9108U;
+    ai_world().retreat_calls += 1;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_ability_target_obj(void* /*ref*/, const char* /*n*/, void* /*t*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9109U;
+    ai_world().ability_obj_calls += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_ability_target_pos(void* /*ref*/, const char* /*n*/, float /*x*/,
+                                                                 float /*y*/, float /*f*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9110U;
+    ai_world().ability_pos_calls += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_ability_no_target(void* /*ref*/, const char* /*n*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9111U;
+    ai_world().ability_none_calls += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_ability_lead_target(void* /*ref*/, const char* /*n*/, void* /*t*/,
+                                                                  float /*l*/, float /*f*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9112U;
+    ai_world().ability_lead_calls += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_create_structure(void* /*p*/, const char* /*t*/, float /*x*/,
+                                                                float /*y*/, float /*f*/, bool /*a*/, bool /*fp*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9113U;
+    ai_world().create_struct_calls += 1;
+    return &ai_world().ai_unit;
+}
+
+[[gnu::noinline]] inline void* __fastcall fake_call_reinforcement(void* /*p*/, const char* /*t*/, float /*x*/,
+                                                                  float /*y*/, void* /*tgt*/, void* /*out*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9114U;
+    ai_world().call_reinf_calls += 1;
+    return &ai_world().ai_unit;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_prebattle_arty(void* /*p*/, float /*d*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9115U;
+    ai_world().prebattle_arty_calls += 1;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_strategic_event(const char* /*name*/) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9116U;
+    ai_world().strategic_event_calls += 1;
+    return true;
+}
+
+[[gnu::noinline]] inline void __fastcall fake_auto_acquire(void* /*comp*/, unsigned char* out_acquired) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9117U;
+    ai_world().auto_acquire_calls += 1;
+    if (out_acquired != nullptr) {
+        *out_acquired = 1U;
+    }
+}
+
+inline void init_ai_world() {
+    AiWorld& w = ai_world();
+    w.inst_vt.fill(nullptr);
+    w.mgr_vt.fill(nullptr);
+    w.obj_vt.fill(nullptr);
+    w.inst_vt[0x190U / 8U] = reinterpret_cast<void*>(&vslot_can_see_pos);
+    w.mgr_vt[0x48U / 8U] = reinterpret_cast<void*>(&vslot_find_by_id);
+    w.obj_vt[0x10U / 8U] = reinterpret_cast<void*>(&vslot_get_rtti);
+    w.obj_vt[0xa8U / 8U] = reinterpret_cast<void*>(&vslot_get_owner);
+
+    w.obj_mgr.vtable = w.mgr_vt.data();
+    w.inst.vtable = w.inst_vt.data();
+    w.inst.obj_mgr = &w.obj_mgr;
+
+    w.ai_player = {};
+    w.ai_player.vtable = w.obj_vt.data();
+    w.ai_player.id = 10U;
+    w.ai_player.is_human = 0U;
+    w.ai_player.rtti = &w.rtti_ai_player;
+
+    w.human_player = {};
+    w.human_player.vtable = w.obj_vt.data();
+    w.human_player.id = 20U;
+    w.human_player.is_human = 1U;
+    w.human_player.rtti = &w.rtti_player;
+
+    w.ai_unit = {};
+    w.ai_unit.vtable = w.obj_vt.data();
+    w.ai_unit.id = 101U;
+    w.ai_unit.rtti = &w.rtti_unit;
+    w.ai_unit.owner = &w.ai_player;
+    w.ai_unit.pos.x = 50.0F;
+    w.ai_unit.pos.y = 10.0F;
+    w.ai_unit.dmg.cur_hp = 100.0F;
+
+    w.enemy_unit = {};
+    w.enemy_unit.vtable = w.obj_vt.data();
+    w.enemy_unit.id = 202U;
+    w.enemy_unit.rtti = &w.rtti_unit;
+    w.enemy_unit.owner = &w.human_player;
+    w.enemy_unit.pos.x = 25.0F;
+    w.enemy_unit.pos.y = 5.0F;
+    w.enemy_unit.dmg.cur_hp = 100.0F;
+
+    w.human_unit = {};
+    w.human_unit.vtable = w.obj_vt.data();
+    w.human_unit.id = 203U;
+    w.human_unit.rtti = &w.rtti_unit;
+    w.human_unit.owner = &w.human_player;
+    w.human_unit.pos.x = 40.0F;
+    w.human_unit.pos.y = 8.0F;
+
+    w.ai_weapon = {.owner_obj = &w.ai_unit};
+    w.ai_enabled = true;
+}
+
+inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
+    const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+    const DWORD image_size = fake_client_hg::hg_image_size(base);
+    if (base == nullptr || image_size == 0UL) {
+        return 71;
+    }
+    init_ai_world();
+    const AiWorld& w = ai_world();
+    const std::array<const void*, ai_hooks_spec::kHookCount> hook_ptrs = {
+        reinterpret_cast<const void*>(&fake_order_object),
+        reinterpret_cast<const void*>(&fake_order_garrison),
+        reinterpret_cast<const void*>(&fake_order_ungarrison),
+        reinterpret_cast<const void*>(&fake_order_target_obj),
+        reinterpret_cast<const void*>(&fake_order_target_pos),
+        reinterpret_cast<const void*>(&fake_order_no_target),
+        reinterpret_cast<const void*>(&fake_set_formation),
+        reinterpret_cast<const void*>(&fake_retreat_company),
+        reinterpret_cast<const void*>(&fake_ability_target_obj),
+        reinterpret_cast<const void*>(&fake_ability_target_pos),
+        reinterpret_cast<const void*>(&fake_ability_no_target),
+        reinterpret_cast<const void*>(&fake_ability_lead_target),
+        reinterpret_cast<const void*>(&fake_create_structure),
+        reinterpret_cast<const void*>(&fake_call_reinforcement),
+        reinterpret_cast<const void*>(&fake_prebattle_arty),
+        reinterpret_cast<const void*>(&fake_strategic_event),
+        reinterpret_cast<const void*>(&fake_auto_acquire),
+    };
+    const std::array<const void*, ai_hooks_spec::kHelperCount> helper_ptrs = {
+        reinterpret_cast<const void*>(&fake_get_current_instance),
+        reinterpret_cast<const void*>(&fake_get_comp_by_type_id),
+        reinterpret_cast<const void*>(&fake_is_object_in_state),
+        reinterpret_cast<const void*>(&fake_add_object_state),
+        reinterpret_cast<const void*>(&fake_remove_object_state),
+        reinterpret_cast<const void*>(&fake_set_ai_player_enabled),
+    };
+    const auto rva_of = [base](const void* p) {
+        return static_cast<unsigned long>(reinterpret_cast<const unsigned char*>(p) - base);
+    };
+    std::array<char, 6144> text{};
+    int pos = _snprintf(text.data(), text.size(), "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n",
+                        static_cast<unsigned long>(image_size), log_only);
+    if (pos <= 0) {
+        return 72;
+    }
+    for (std::size_t i = 0; i < ai_hooks_spec::kHookCount; ++i) {
+        const auto* fn_bytes = static_cast<const unsigned char*>(hook_ptrs[i]);
+        const unsigned long plen = (i == static_cast<std::size_t>(ai_hooks_spec::HookId::kOrderTargetPos))
+                                       ? 9UL
+                                       : fake_step1::detect_patch_len(fn_bytes);
+        if (plen < 5UL || plen > 9UL) {
+            return 73;
+        }
+        std::array<char, 33> pro_hex{};
+        fake_step1::encode_hex(fn_bytes, 16U, false, pro_hex.data());
+        const auto& k = ai_hooks_spec::kHookKeys[i];
+        const int n =
+            _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos), "%.*s=0x%lx\n%.*s=%lu\n%.*s=%s\n",
+                      static_cast<int>(k.rva.size()), k.rva.data(), rva_of(fn_bytes), static_cast<int>(k.patch.size()),
+                      k.patch.data(), plen, static_cast<int>(k.prologue.size()), k.prologue.data(), pro_hex.data());
+        if (n <= 0 || static_cast<std::size_t>(pos + n) >= text.size()) {
+            return 74;
+        }
+        pos += n;
+    }
+    for (std::size_t i = 0; i < ai_hooks_spec::kHelperCount; ++i) {
+        const auto* fn_bytes = static_cast<const unsigned char*>(helper_ptrs[i]);
+        std::array<char, 25> pro_hex{};
+        fake_step1::encode_hex(fn_bytes, 12U, false, pro_hex.data());
+        const auto k = ai_hooks_spec::kHelperKeys[i];
+        const int n = _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos), "%.*s=0x%lx:%s\n",
+                                static_cast<int>(k.size()), k.data(), rva_of(fn_bytes), pro_hex.data());
+        if (n <= 0 || static_cast<std::size_t>(pos + n) >= text.size()) {
+            return 75;
+        }
+        pos += n;
+    }
+    const int tail = _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos),
+                               "rva_rtti_player=0x%lx\n"
+                               "rva_rtti_ai_player=0x%lx\n"
+                               "rva_comp_id_position=0x%lx\n"
+                               "rva_comp_id_damageable=0x%lx\n"
+                               "off_inst_obj_mgr=0x98\n"
+                               "off_obj_mgr_find_vslot=0x48\n"
+                               "off_inst_can_see_pos_vslot=0x190\n"
+                               "off_go_id=0x18\n"
+                               "off_go_flags=0x48\n"
+                               "off_go_get_owner_vslot=0xa8\n"
+                               "off_player_is_human=0x12c\n"
+                               "off_comp_owner=0x10\n"
+                               "off_pos_x=0x160\n"
+                               "off_pos_y=0x164\n"
+                               "off_dmg_cur_hp=0x20\n",
+                               rva_of(&w.rtti_player), rva_of(&w.rtti_ai_player), rva_of(&w.p_comp_id_pos),
+                               rva_of(&w.p_comp_id_dmg));
+    if (tail <= 0 || static_cast<std::size_t>(pos + tail) >= text.size()) {
+        return 76;
+    }
+    pos += tail;
+    HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        return 77;
+    }
+    DWORD written = 0;
+    const BOOL ok = WriteFile(f, text.data(), static_cast<DWORD>(pos), &written, nullptr);
+    static_cast<void>(CloseHandle(f));
+    return (ok != 0 && written == static_cast<DWORD>(pos)) ? 0 : 78;
+}
+
+inline int invoke_v2_ai(fake_step3::FakeVm& vm, const char* fn_name, const fake_step3::FakeVal* args, int nargs,
+                        fake_step3::LuaNResults nres) {
+    const fake_step3::FakeVal ai_tbl = fake_step3::lookup_global_member(vm, {.global = "V2Engine", .name = "AI"});
+    if (ai_tbl.type != fake_step3::kLuaTTable || ai_tbl.table_id < 0) {
+        return 1;
+    }
+    const int mt_id = vm.tables[static_cast<std::size_t>(ai_tbl.table_id)].mt_id;
+    const fake_step3::FakeVal idx = fake_step3::table_get_str(&vm, mt_id, "__index");
+    if (idx.type != fake_step3::kLuaTTable || idx.table_id < 0) {
+        return 1;
+    }
+    const fake_step3::FakeVal fn = fake_step3::table_get_str(&vm, idx.table_id, fn_name);
+    if (fn.type != fake_step3::kLuaTFunction) {
+        return 1;
+    }
+    fake_step3::push_val(&vm, fn);
+    for (int i = 0; i < nargs; ++i) {
+        fake_step3::push_val(&vm, args[i]);
+    }
+    return fake_step3::fake_lua_pcall(fake_step3::as_lua(&vm), nargs, nres, 0);
+}
+
+inline bool expect_ai_caps(fake_step3::FakeVm& vm, bool want_armed, bool want_log_only) {
+    if (invoke_v2_ai(vm, "Get_Capabilities", nullptr, 0, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal caps = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (caps.type != fake_step3::kLuaTTable || caps.table_id < 0) {
+        return false;
+    }
+    const auto b = [&](const char* k, bool exp) {
+        const fake_step3::FakeVal v = fake_step3::table_get_str(&vm, caps.table_id, k);
+        return v.type == fake_step3::kLuaTBoolean && (v.bool_val != 0) == exp;
+    };
+    return b("armed", want_armed) && b("log_only", want_log_only) && b("vision", want_armed) &&
+           b("firewall", want_armed) && b("side_script", want_armed) && b("human_seat_vm", false) &&
+           b("stance", want_armed);
+}
+
+inline bool check_vision(fake_step3::FakeVm& vm) {
+    AiWorld& w = ai_world();
+    const auto q_pos = [&](double obs, double x, double y, bool exp_vis) {
+        const std::array<fake_step3::FakeVal, 3> a = {
+            fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = obs},
+            fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = x},
+            fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = y},
+        };
+        if (invoke_v2_ai(vm, "Query_Vision", a.data(), 3, fake_step3::LuaNResults::kThree) != fake_step3::kLuaOk) {
+            return false;
+        }
+        const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -3);
+        const fake_step3::FakeVal b = fake_step3::read_slot(&vm, -2);
+        const fake_step3::FakeVal br = fake_step3::read_slot(&vm, -1);
+        vm.top -= 3;
+        return v.type == fake_step3::kLuaTBoolean && (v.bool_val != 0) == exp_vis &&
+               b.type == fake_step3::kLuaTBoolean && b.bool_val == 0 && br.type == fake_step3::kLuaTBoolean &&
+               br.bool_val == 0;
+    };
+    const auto q_obj = [&](double obs, double tgt, bool exp_v, bool exp_b, bool exp_br) {
+        const std::array<fake_step3::FakeVal, 2> a = {
+            fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = obs},
+            fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = tgt},
+        };
+        if (invoke_v2_ai(vm, "Query_Vision", a.data(), 2, fake_step3::LuaNResults::kThree) != fake_step3::kLuaOk) {
+            return false;
+        }
+        const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -3);
+        const fake_step3::FakeVal b = fake_step3::read_slot(&vm, -2);
+        const fake_step3::FakeVal br = fake_step3::read_slot(&vm, -1);
+        vm.top -= 3;
+        return v.type == fake_step3::kLuaTBoolean && (v.bool_val != 0) == exp_v && b.type == fake_step3::kLuaTBoolean &&
+               (b.bool_val != 0) == exp_b && br.type == fake_step3::kLuaTBoolean && (br.bool_val != 0) == exp_br;
+    };
+    if (!q_pos(10.0, 25.0, 0.0, true) || !q_pos(10.0, -5.0, 0.0, false) || !q_pos(101.0, 25.0, 0.0, true)) {
+        return false;
+    }
+    // Enemy visible in open; hidden in brush; revealed by balloon when IsRevealed is set; friendly always visible.
+    w.enemy_unit.in_brush = false;
+    w.enemy_unit.is_revealed = false;
+    if (!q_obj(10.0, 202.0, true, false, false)) {
+        return false;
+    }
+    w.enemy_unit.in_brush = true;
+    if (!q_obj(10.0, 202.0, false, false, true)) {
+        return false;
+    }
+    w.enemy_unit.is_revealed = true;
+    if (!q_obj(10.0, 202.0, true, true, true)) {
+        return false;
+    }
+    w.ai_unit.in_brush = true;
+    w.ai_unit.pos.x = -100.0F;
+    return q_obj(10.0, 101.0, true, false, true);
+}
+
+inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
+    AiWorld& w = ai_world();
+    FakeObjRefInner ai_inner{.object = &w.ai_unit};
+    FakeObjRef ai_ref{.inner = &ai_inner};
+    FakeObjRefInner hu_inner{.object = &w.human_unit};
+    FakeObjRef hu_ref{.inner = &hu_inner};
+
+    // Exercise 9-byte relocated `test rcx, rcx; je +5` on nullptr first (must NOT call body!).
+    const int before_null = w.order_target_pos_calls;
+    fake_order_target_pos(nullptr, "Move", 1.0F, 2.0F);
+    if (w.order_target_pos_calls != before_null) {
+        return false;
+    }
+    // Live mode blocks non-commander orders; dry-run rejects block_non_commander with ERR_LOG_ONLY.
+    const std::array<fake_step3::FakeVal, 2> blk_args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 10.0},
+        fake_step3::make_str("block_non_commander"),
+    };
+    if (invoke_v2_ai(vm, "Set_Order_Firewall", blk_args.data(), 2, fake_step3::LuaNResults::kTwo) !=
+        fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal ok_v = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal err_v = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    if (!live_writes) {
+        return ok_v.type == fake_step3::kLuaTBoolean && ok_v.bool_val == 0 && err_v.type == fake_step3::kLuaTString &&
+               std::string_view(err_v.str.data(), err_v.str_len) == "ERR_LOG_ONLY";
+    }
+    if (ok_v.type != fake_step3::kLuaTBoolean || ok_v.bool_val == 0) {
+        return false;
+    }
+    // Outside commander bracket & outside Lua call -> classified as cpp_ai and BLOCKED!
+    const int c0 = w.order_target_pos_calls;
+    fake_order_target_pos(&ai_ref, "Move", 10.0F, 20.0F);
+    if (w.order_target_pos_calls != c0) {
+        return false;
+    }
+    // Human unit order is NEVER blocked!
+    fake_order_target_pos(&hu_ref, "Move", 10.0F, 20.0F);
+    if (w.order_target_pos_calls != c0 + 1) {
+        return false;
+    }
+    // Inside Begin_Commander_Orders(10) -> ALLOWED (classified as lua_commander)!
+    const fake_step3::FakeVal p10{.type = fake_step3::kLuaTNumber, .num_val = 10.0};
+    if (invoke_v2_ai(vm, "Begin_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    fake_order_target_pos(&ai_ref, "Move", 15.0F, 25.0F);
+    if (w.order_target_pos_calls != c0 + 2) {
+        return false;
+    }
+    if (invoke_v2_ai(vm, "End_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    // Check Get_Firewall_Stats(10): lua_commander==1, cpp_ai==1, blocked==1!
+    if (invoke_v2_ai(vm, "Get_Firewall_Stats", &p10, 1, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal st_tbl = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (st_tbl.type != fake_step3::kLuaTTable || st_tbl.table_id < 0) {
+        return false;
+    }
+    const auto num_eq = [&](const char* k, double exp) {
+        const fake_step3::FakeVal v = fake_step3::table_get_str(&vm, st_tbl.table_id, k);
+        return v.type == fake_step3::kLuaTNumber && v.num_val == exp;
+    };
+    return num_eq("lua_commander", 1.0) && num_eq("cpp_ai", 1.0) && num_eq("blocked", 1.0);
+}
+
+inline bool check_side_script(fake_step3::FakeVm& vm, bool live_writes) {
+    AiWorld& w = ai_world();
+    // Reject path traversal "../evil.lua".
+    const int bad_t = fake_step3::new_table(&vm);
+    fake_step3::table_set_str(&vm, bad_t, "action", fake_step3::make_str("replace"));
+    fake_step3::table_set_str(&vm, bad_t, "script_path", fake_step3::make_str("../evil.lua"));
+    const fake_step3::FakeVal bad_arg{.type = fake_step3::kLuaTTable, .table_id = bad_t};
+    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &bad_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal bad_ok = fake_step3::read_slot(&vm, -2);
+    vm.top -= 2;
+    if (bad_ok.type != fake_step3::kLuaTBoolean || bad_ok.bool_val != 0) {
+        return false;
+    }
+    // Add a valid Skirmish ATTACKER replace rule + a DEFENDER disable rule.
+    const int r1 = fake_step3::new_table(&vm);
+    fake_step3::table_set_str(&vm, r1, "role", fake_step3::make_str("ATTACKER"));
+    fake_step3::table_set_str(&vm, r1, "mode", fake_step3::make_str("SKIRMISH"));
+    fake_step3::table_set_str(&vm, r1, "action", fake_step3::make_str("replace"));
+    fake_step3::table_set_str(&vm, r1, "script_path", fake_step3::make_str("AI/V2_BattleCommander.lua"));
+    const fake_step3::FakeVal r1_arg{.type = fake_step3::kLuaTTable, .table_id = r1};
+    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &r1_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    const auto resolve_expect = [&](bool hist, bool human, const char* role, const char* want_act,
+                                    const char* want_path) {
+        const int qt = fake_step3::new_table(&vm);
+        fake_step3::table_set_str(&vm, qt, "player_id",
+                                  fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 10.0});
+        fake_step3::table_set_str(&vm, qt, "role", fake_step3::make_str(role));
+        fake_step3::table_set_str(&vm, qt, "mode", fake_step3::make_str("SKIRMISH"));
+        fake_step3::table_set_str(&vm, qt, "is_historical",
+                                  fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = hist ? 1 : 0});
+        fake_step3::table_set_str(&vm, qt, "is_human_seat",
+                                  fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = human ? 1 : 0});
+        const fake_step3::FakeVal q_arg{.type = fake_step3::kLuaTTable, .table_id = qt};
+        if (invoke_v2_ai(vm, "Resolve_Side_Script", &q_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+            return false;
+        }
+        const fake_step3::FakeVal act = fake_step3::read_slot(&vm, -2);
+        const fake_step3::FakeVal path_v = fake_step3::read_slot(&vm, -1);
+        vm.top -= 2;
+        if (act.type != fake_step3::kLuaTString || std::string_view(act.str.data(), act.str_len) != want_act) {
+            return false;
+        }
+        if (want_path == nullptr) {
+            return path_v.type == fake_step3::kLuaTNil;
+        }
+        return path_v.type == fake_step3::kLuaTString &&
+               std::string_view(path_v.str.data(), path_v.str_len) == want_path;
+    };
+    if (!resolve_expect(false, false, "ATTACKER", "replace", "AI/V2_BattleCommander.lua") ||
+        !resolve_expect(true, false, "ATTACKER", "stock", nullptr) ||
+        !resolve_expect(false, true, "ATTACKER", "stock", nullptr)) {
+        return false;
+    }
+    // Disable rule triggers ServerAIPlayer::Set_Enabled(false) when live_writes==true!
+    const int r2 = fake_step3::new_table(&vm);
+    fake_step3::table_set_str(&vm, r2, "role", fake_step3::make_str("DEFENDER"));
+    fake_step3::table_set_str(&vm, r2, "action", fake_step3::make_str("disable"));
+    const fake_step3::FakeVal r2_arg{.type = fake_step3::kLuaTTable, .table_id = r2};
+    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &r2_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    w.ai_enabled = true;
+    if (!resolve_expect(false, false, "DEFENDER", "disable", nullptr)) {
+        return false;
+    }
+    return live_writes ? !w.ai_enabled : w.ai_enabled;
+}
+
+inline bool check_stance(fake_step3::FakeVm& vm, bool live_writes) {
+    AiWorld& w = ai_world();
+    const std::array<fake_step3::FakeVal, 3> hold_args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 101.0},
+        fake_step3::make_str("hold_fire"),
+        fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = 0},
+    };
+    if (invoke_v2_ai(vm, "Set_Unit_Stance", hold_args.data(), 3, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal err = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    if (!live_writes) {
+        return ok.type == fake_step3::kLuaTBoolean && ok.bool_val == 0 && err.type == fake_step3::kLuaTString &&
+               std::string_view(err.str.data(), err.str_len) == "ERR_LOG_ONLY";
+    }
+    if (ok.type != fake_step3::kLuaTBoolean || ok.bool_val == 0 || !w.ai_unit.hold_fire_state) {
+        return false;
+    }
+    unsigned char acquired = 9U;
+    const int a0 = w.auto_acquire_calls;
+    fake_auto_acquire(&w.ai_weapon, &acquired);
+    if (w.auto_acquire_calls != a0 || acquired != 0U) {
+        return false;
+    }
+    // Switch to return_fire: removes TemporaryHoldFireAutonomous, blocks auto-acquire until HP drops!
+    const std::array<fake_step3::FakeVal, 2> ret_args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 101.0},
+        fake_step3::make_str("return_fire"),
+    };
+    if (invoke_v2_ai(vm, "Set_Unit_Stance", ret_args.data(), 2, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 1;
+    if (w.ai_unit.hold_fire_state) {
+        return false;
+    }
+    fake_auto_acquire(&w.ai_weapon, &acquired);
+    if (w.auto_acquire_calls != a0 || acquired != 0U) {
+        return false;
+    }
+    // Damage unit -> return_fire now allows auto-acquire!
+    w.ai_unit.dmg.cur_hp = 85.0F;
+    fake_auto_acquire(&w.ai_weapon, &acquired);
+    if (w.auto_acquire_calls != a0 + 1 || acquired != 1U) {
+        return false;
+    }
+    // Get_Unit_Stance(101) -> ("return_fire", false)
+    const fake_step3::FakeVal u101{.type = fake_step3::kLuaTNumber, .num_val = 101.0};
+    if (invoke_v2_ai(vm, "Get_Unit_Stance", &u101, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal st_s = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal st_m = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    return st_s.type == fake_step3::kLuaTString && std::string_view(st_s.str.data(), st_s.str_len) == "return_fire" &&
+           st_m.type == fake_step3::kLuaTBoolean && st_m.bool_val == 0;
+}
+
+inline int exercise_ai_hooks(std::string_view mode, unsigned char orig_cg, unsigned char orig_lc) {
+    init_ai_world();
+    if (!fake_step3::wait_for_bridge_patch(orig_cg, orig_lc)) {
+        return 80;
+    }
+    Sleep(20);
+    fake_step3::Step3World& w3 = fake_step3::world();
+    fake_step3::fake_call_global_function(&w3.managed1, "PG_Initialize_Sandbox", nullptr);
+    if (mode == "ai-hooks-absent") {
+        if (!expect_ai_caps(w3.vm1, false, true)) {
+            return 82;
+        }
+        fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
+        return 0;
+    }
+    const bool live_writes = (mode == "ai-hooks-live");
+    if (!expect_ai_caps(w3.vm1, true, !live_writes)) {
+        return 83;
+    }
+    if (!check_vision(w3.vm1)) {
+        return 84;
+    }
+    if (!check_firewall(w3.vm1, live_writes)) {
+        return 85;
+    }
+    if (!check_side_script(w3.vm1, live_writes)) {
+        return 86;
+    }
+    if (!check_stance(w3.vm1, live_writes)) {
+        return 87;
+    }
+    fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
+    return 0;
+}
+
+} // namespace tgwv2::fake_ai_hooks
+
+#endif
