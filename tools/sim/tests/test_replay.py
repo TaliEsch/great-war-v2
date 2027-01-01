@@ -176,6 +176,42 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(replay.classify_object(mortar), "mortar")
         self.assertEqual(replay.classify_object(balloon), "balloon")
 
+    def test_recording_on_and_off_yield_identical_summary(self):
+        # Verify passive snapshot never mutates world objects or trace during a recorded run.
+        obj = SimpleNamespace(
+            id=1,
+            name="c1",
+            obj_type="COMPANY_INFANTRY_BRITISH",
+            valid=True,
+            classification="Company",
+            owner_id=10,
+            order=None,
+            x=7.0,
+            y=8.0,
+            occupied_trench_id=51,
+            health=75.0,
+            max_health=100.0,
+            morale=80.0,
+            is_artillery=False,
+            is_aircraft=False,
+            is_tank=False,
+            is_wire=False,
+            states=set(),
+        )
+        players = [SimpleNamespace(id=10, currency=500.0), SimpleNamespace(id=11, currency=450.0)]
+        trace = ["seed"]
+
+        def see(pid, x, y):
+            trace.append((pid, x, y))
+            return True
+
+        world = SimpleNamespace(now=12.0, objects={1: obj}, trace=trace, can_see_position=see, _smoke_zones=[])
+        off_summary = replay.battle_summary(world, players, 2.0, [])
+        _ = replay.snapshot(world, players, [], 10.0, {})
+        on_summary = replay.battle_summary(world, players, 2.0, [])
+        self.assertEqual(off_summary, on_summary)
+        self.assertEqual(trace, ["seed"])
+
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}
         with tempfile.TemporaryDirectory() as temp:

@@ -64,6 +64,7 @@ SOLDIER_HP_REGULAR = 4.0
 OVERRUN_ENEMY_RADIUS = 260.0
 OVERRUN_FRIENDLY_RADIUS = 450.0
 ELITE_QUOTA_PER_SIDE = 2
+PREFERRED_RPS_THRESHOLD = 0.5
 
 TURRET_MATCH = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
 AA_MATCH = ("ANTIAIR", "ANTI_AIR", "SPUR_AA")
@@ -238,9 +239,7 @@ def is_spur_crewed(obj: Any, companies: list[Any]) -> bool:
 def _has_direct_los(world: Any, los_fn: Any, src: Any, tgt: Any) -> bool:
     if getattr(world, "_smoke_zones", None) and world.is_los_blocked_by_smoke(src.x, src.y, tgt.x, tgt.y):
         return False
-    if los_fn is not None and not los_fn(src, tgt):
-        return False
-    return True
+    return los_fn is None or bool(los_fn(src, tgt))
 
 
 def _can_spot_target(world: Any, src: Any, tgt: Any, *, self_reveal: float = 0.0) -> bool:
@@ -324,7 +323,10 @@ def _select_turret_target(
             continue
         dmg_type = "Damage_Cannon" if is_at else "Damage_MachineGun"
         rps_val = _rps(world, dmg_type, tgt.damage_group)
-        tier = 0 if ((is_at and (tgt.is_tank or rps_val >= 0.5)) or (not is_at and rps_val >= 0.5)) else 1
+        preferred = (
+            (tgt.is_tank or rps_val >= PREFERRED_RPS_THRESHOLD) if is_at else (rps_val >= PREFERRED_RPS_THRESHOLD)
+        )
+        tier = 0 if preferred else 1
         cand = (tier, d2)
         if cand >= best_score:
             continue
@@ -403,20 +405,18 @@ def mortar_max_range(obj_type: str) -> float:
 def _suppress_radius(
     world: Any,
     team_id: int,
-    cx: float,
-    cy: float,
+    center: tuple[float, float],
     targets: list[Any],
-    radius: float,
-    duration_s: float,
 ) -> None:
-    r2 = radius * radius
+    cx, cy = center
+    r2 = MORTAR_SUPPRESS_RADIUS * MORTAR_SUPPRESS_RADIUS
     for tgt in targets:
         if not tgt.valid or tgt.team_id == team_id or "SuppressionImmune" in tgt.states:
             continue
         if getattr(tgt, "is_tank", False) or getattr(tgt, "is_artillery", False):
             continue
         if (tgt.x - cx) ** 2 + (tgt.y - cy) ** 2 <= r2:
-            tgt.suppressed_until = max(tgt.suppressed_until, world.now + duration_s)
+            tgt.suppressed_until = max(tgt.suppressed_until, world.now + MORTAR_SUPPRESS_DURATION_S)
             tgt.states.add("UnderSuppression")
             tgt.states.add("HitBySuppression")
 
@@ -464,15 +464,7 @@ def step_mortars(world: Any, dt: float, companies: list[Any], mortars: list[Any]
             attackers.setdefault(best_tgt.id, obj.id)
         if world.now >= obj.next_mortar_volley_at - 1e-9:
             obj.next_mortar_volley_at = world.now + MORTAR_VOLLEY_CYCLE_S
-            _suppress_radius(
-                world,
-                obj.team_id,
-                best_tgt.x,
-                best_tgt.y,
-                suppressibles,
-                MORTAR_SUPPRESS_RADIUS,
-                MORTAR_SUPPRESS_DURATION_S,
-            )
+            _suppress_radius(world, obj.team_id, (best_tgt.x, best_tgt.y), suppressibles)
             world.record(
                 "mortar_volley",
                 source_id=obj.id,
@@ -615,9 +607,7 @@ def install_weapons(world: Any, *, los_fn: Any = None) -> None:
         for spur in masked_spurs:
             spur.states.add("UnderSuppression")
 
-        masked_players = [
-            o for o in world.objects.values() if o.classification == "Player" and SNIPER_TECH in o.states
-        ]
+        masked_players = [o for o in world.objects.values() if o.classification == "Player" and SNIPER_TECH in o.states]
         for pl in masked_players:
             pl.states.discard(SNIPER_TECH)
         masked_elites = [

@@ -76,9 +76,7 @@ def layout(hq_position, side, seed, *, template=None):
         climb((col, 0), RESERVE, edge, rng)
     army = "BRITISH" if side == "Faction1" else "GERMAN"
     light_gun = (
-        "TRENCH_ARTILLERY_COMPANY_FRENCH_75_00"
-        if side == "Faction1"
-        else "TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00"
+        "TRENCH_ARTILLERY_COMPANY_FRENCH_75_00" if side == "Faction1" else "TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00"
     )
     for i in range(-2, 3):
         gun_type = light_gun if abs(i) == 1 else f"TRENCH_ARTILLERY_COMPANY_{army}_00"
@@ -183,14 +181,19 @@ def configure_structure(obj, obj_type, facing):
         obj.is_artillery = True
 
 
+FACING_ARG_INDEX = 4
+
+
 def wrap_request_create(world, raw_request):
     """Ensure purchased wire, spurs, balloons and trenches receive true physics flags and facing."""
     objects = world.objects
 
-    def create(player_ref, obj_type, x, y, facing=0.0, instant=True, persisted=False):
+    def create(*args):
         before = set(objects)
-        ref, err = raw_request(player_ref, obj_type, x, y, facing, instant, persisted)
+        ref, err = raw_request(*args)
         if ref is not None:
+            obj_type = args[1]
+            facing = args[FACING_ARG_INDEX] if len(args) > FACING_ARG_INDEX else 0.0
             for oid in set(objects) - before:
                 obj = objects[oid]
                 if obj.valid:

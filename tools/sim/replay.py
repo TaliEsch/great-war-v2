@@ -133,29 +133,30 @@ def observe_decisions(host, name, module):
 
 def classify_object(obj):
     kind = obj.obj_type.upper()
+    label = "structure"
     if "HQ" in obj.states:
-        return "HQ"
-    if "CapturePoint" in obj.states:
-        return "flag"
-    if obj.is_wire or "BARBWIRE" in kind or "RAZORWIRE" in kind:
-        return "wire"
-    if getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
-        return "mortar"
-    if getattr(obj, "is_turret", False) or any(tok in kind for tok in earthworks.TURRET_TOKENS):
-        return "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
-    if getattr(obj, "is_balloon", False) or "BALLOON" in kind:
-        return "balloon"
-    if obj.is_artillery or "ARTILLERY" in kind or "FIELD_GUN" in kind:
-        return "gun"
-    if obj.is_aircraft:
-        return "plane"
-    if obj.is_tank:
-        return "tank"
-    if obj.classification == "Company":
-        return "company"
-    if "TRENCH" in kind or "BUNKER" in kind:
-        return "trench"
-    return "structure"
+        label = "HQ"
+    elif "CapturePoint" in obj.states:
+        label = "flag"
+    elif obj.is_wire or "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        label = "wire"
+    elif getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
+        label = "mortar"
+    elif getattr(obj, "is_turret", False) or any(tok in kind for tok in earthworks.TURRET_TOKENS):
+        label = "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
+    elif getattr(obj, "is_balloon", False) or "BALLOON" in kind:
+        label = "balloon"
+    elif obj.is_artillery or "ARTILLERY" in kind or "FIELD_GUN" in kind:
+        label = "gun"
+    elif obj.is_aircraft:
+        label = "plane"
+    elif obj.is_tank:
+        label = "tank"
+    elif obj.classification == "Company":
+        label = "company"
+    elif "TRENCH" in kind or "BUNKER" in kind:
+        label = "trench"
+    return label
 
 
 def snapshot(world, players, hosts, elapsed, objects):
@@ -197,7 +198,37 @@ def snapshot(world, players, hosts, elapsed, objects):
     )
 
 
+def battle_summary(world, players, start, events):
+    """Deterministic end-of-battle state for bit-identical on/off visualization checks."""
+    live_units = [
+        [
+            obj.id,
+            round(obj.x, 2),
+            round(obj.y, 2),
+            round(obj.health, 2),
+            round(obj.morale, 2),
+            obj.occupied_trench_id,
+            obj.owner_id,
+        ]
+        for obj in sorted(world.objects.values(), key=lambda o: o.id)
+        if obj.valid and obj.classification == "Company"
+    ]
+    flags = [
+        [obj.id, obj.capture_owning_team]
+        for obj in sorted(world.objects.values(), key=lambda o: o.id)
+        if obj.valid and "CapturePoint" in obj.states
+    ]
+    return {
+        "elapsed": round(world.now - start, 2),
+        "supply": [round(p.currency, 2) for p in players],
+        "flags": flags,
+        "live_units": live_units,
+        "event_count": len(events),
+    }
+
+
 def simulate(args, opts, rt, make_suite, configure_paths):
+    record_frames = bool(getattr(args, "record", None))
     era = args.era_list[0]
     spec = make_suite(era, args.battle_index + 1, args.record_seed, args.duration, runtime=rt)[-1]
     duel = args.defender == "ai"
@@ -245,7 +276,8 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     objects = {}
     frames = []
     while True:
-        frames.append(snapshot(world, players, hosts, world.now - start, objects))
+        if record_frames:
+            frames.append(snapshot(world, players, hosts, world.now - start, objects))
         if world.now >= start + args.duration - 1e-9:
             break
         advance(min(start + args.duration, world.now + 1))
@@ -274,6 +306,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         objects=objects,
         frames=frames,
         events=events,
+        summary=battle_summary(world, players, start, events),
     )
     if bmap is not None:
         result["map"] = bmap.to_viewer_dict()

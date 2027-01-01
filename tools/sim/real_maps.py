@@ -38,6 +38,9 @@ STREAM_DEEP_MULT = 0.25
 FORD_RADIUS = 320.0
 MIN_WOOD_RADIUS = 420.0
 MAX_WOOD_RADIUS = 920.0
+GEOM_EPS = 1e-6
+MIN_WOOD_PCT = 0.05
+MIN_POLYLINE_PTS = 2
 
 _BLOCK_RE = re.compile(r"\{[^{}]*\{\s*[^{}]*\}[^{}]*\}")
 _X_RE = re.compile(r'\["X"\]\s*=\s*([-\d.]+)')
@@ -145,9 +148,13 @@ class BattlefieldMap:
             ray_z = z0 + (z1 - z0) * frac
             if self.elevation_at(mx, my) > ray_z + LOS_CLEARANCE_Z:
                 return False
-            if not aerial and self.in_woods(mx, my, blocking_only=True):
-                if not self.in_woods(sx, sy, blocking_only=True) and not self.in_woods(tx, ty, blocking_only=True):
-                    return False
+            if (
+                not aerial
+                and self.in_woods(mx, my, blocking_only=True)
+                and not self.in_woods(sx, sy, blocking_only=True)
+                and not self.in_woods(tx, ty, blocking_only=True)
+            ):
+                return False
         return True
 
     def to_viewer_dict(self) -> dict[str, Any]:
@@ -183,26 +190,29 @@ class BattlefieldMap:
 
 
 def _eye_height(obj: Any) -> float:
+    height = EYE_HEIGHT_INFANTRY
     if getattr(obj, "is_aircraft", False):
-        return EYE_HEIGHT_AIRCRAFT
-    if getattr(obj, "is_balloon", False):
-        return EYE_HEIGHT_BALLOON
-    if getattr(obj, "is_tank", False):
-        return EYE_HEIGHT_TANK
-    if getattr(obj, "is_turret", False):
-        return EYE_HEIGHT_TURRET
-    states = getattr(obj, "states", ())
-    if "HQ" in states:
-        return EYE_HEIGHT_HQ
-    if getattr(obj, "occupied_trench_id", None) is not None:
-        return EYE_HEIGHT_TRENCH
-    return EYE_HEIGHT_INFANTRY
+        height = EYE_HEIGHT_AIRCRAFT
+    elif getattr(obj, "is_balloon", False):
+        height = EYE_HEIGHT_BALLOON
+    elif getattr(obj, "is_tank", False):
+        height = EYE_HEIGHT_TANK
+    elif getattr(obj, "is_turret", False):
+        height = EYE_HEIGHT_TURRET
+    elif "HQ" in getattr(obj, "states", ()):
+        height = EYE_HEIGHT_HQ
+    elif getattr(obj, "occupied_trench_id", None) is not None:
+        height = EYE_HEIGHT_TRENCH
+    return height
 
 
-def _dist_point_to_segment_sq(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+def _dist_point_to_segment_sq(pt: tuple[float, float], seg_a: tuple[float, float], seg_b: tuple[float, float]) -> float:
+    px, py = pt
+    ax, ay = seg_a
+    bx, by = seg_b
     dx, dy = bx - ax, by - ay
     denom = dx * dx + dy * dy
-    if denom <= 1e-6:
+    if denom <= GEOM_EPS:
         return (px - ax) ** 2 + (py - ay) ** 2
     t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / denom))
     cx, cy = ax + t * dx, ay + t * dy
@@ -211,12 +221,7 @@ def _dist_point_to_segment_sq(px: float, py: float, ax: float, ay: float, bx: fl
 
 def _point_near_polyline(px: float, py: float, pts: tuple[tuple[float, float], ...], radius: float) -> bool:
     r2 = radius * radius
-    for i in range(len(pts) - 1):
-        ax, ay = pts[i]
-        bx, by = pts[i + 1]
-        if _dist_point_to_segment_sq(px, py, ax, ay, bx, by) <= r2:
-            return True
-    return False
+    return any(_dist_point_to_segment_sq((px, py), pts[i], pts[i + 1]) <= r2 for i in range(len(pts) - 1))
 
 
 def _segment_intersection(
@@ -225,7 +230,7 @@ def _segment_intersection(
     ax, ay = a1[0] - a0[0], a1[1] - a0[1]
     bx, by = b1[0] - b0[0], b1[1] - b0[1]
     denom = ax * by - ay * bx
-    if abs(denom) < 1e-6:
+    if abs(denom) < GEOM_EPS:
         return None
     dx, dy = b0[0] - a0[0], b0[1] - a0[1]
     t = (dx * by - dy * bx) / denom
@@ -256,13 +261,12 @@ def _generate_woods(
     map_id: str,
     bounds: tuple[tuple[float, float], tuple[float, float]],
     summary: dict[str, Any],
-    keep_clear: list[tuple[float, float]],
-    roads: tuple[tuple[tuple[float, float], ...], ...],
-    streams: tuple[StreamCourse, ...],
+    obstacles: tuple[list[tuple[float, float]], tuple[tuple[tuple[float, float], ...], ...], tuple[StreamCourse, ...]],
 ) -> tuple[WoodCopse, ...]:
+    keep_clear, roads, streams = obstacles
     blocking_pct = float(summary.get("kept_blocking_wood_pct", 0.0) or 0.0)
     open_pct = float(summary.get("open_trees_pct", 0.0) or 0.0)
-    if blocking_pct <= 0.05 and open_pct <= 0.05:
+    if blocking_pct <= MIN_WOOD_PCT and open_pct <= MIN_WOOD_PCT:
         return ()
     (xmin, ymin), (xmax, ymax) = bounds
     area = max(1.0, (xmax - xmin) * (ymax - ymin))
@@ -339,7 +343,7 @@ def load_battlefield_map(map_id: str = DEFAULT_MAP_ID, maps_dir: Path = MAPS_DIR
     roads = tuple(
         tuple((float(p[0]), float(p[1])) for p in r.get("pts_xy", ()))
         for r in doc.get("roads", ())
-        if len(r.get("pts_xy", ())) >= 2
+        if len(r.get("pts_xy", ())) >= MIN_POLYLINE_PTS
     )
     streams = tuple(
         StreamCourse(
@@ -349,7 +353,7 @@ def load_battlefield_map(map_id: str = DEFAULT_MAP_ID, maps_dir: Path = MAPS_DIR
             pts_xy=tuple((float(p[0]), float(p[1])) for p in s.get("pts_xy", ())),
         )
         for s in doc.get("streams", ())
-        if len(s.get("pts_xy", ())) >= 2
+        if len(s.get("pts_xy", ())) >= MIN_POLYLINE_PTS
     )
     if elev_pts and streams:
         valley_z = min(z for _, _, z in elev_pts) - 45.0
@@ -363,9 +367,7 @@ def load_battlefield_map(map_id: str = DEFAULT_MAP_ID, maps_dir: Path = MAPS_DIR
         doc.get("map_id", map_id),
         bounds,
         doc.get("woods_and_water_summary", {}),
-        keep_clear,
-        roads,
-        streams,
+        (keep_clear, roads, streams),
     )
     relief_path = path.parent / "relief.json"
     relief_hills: tuple[tuple[float, ...], ...] = ()
@@ -455,138 +457,143 @@ def _reposition_flags(world: Any, cps: list[Any], targets: tuple[tuple[str, floa
     return kept
 
 
-def _reposition_side_assets(
-    world: Any,
-    handles: Any,
-    bmap: BattlefieldMap,
-    *,
-    duel: bool,
-) -> None:
+def _is_plain_defender_trench(obj: Any, owner_id: int) -> bool:
+    return (
+        obj.valid
+        and obj.owner_id == owner_id
+        and obj.classification == "Building"
+        and "HQ" not in obj.states
+        and "CapturePoint" not in obj.states
+        and not (obj.is_wire or obj.is_turret or obj.is_balloon or getattr(obj, "is_mortar_spur", False))
+    )
+
+
+def _reposition_defender_garrison(world: Any, handles: Any) -> None:
+    south_flags = handles.enemy_cps
+    if not south_flags:
+        return
+    owner_id = handles.human_player.id
+    def_comps = [
+        o
+        for o in world.objects.values()
+        if o.valid and o.owner_id == owner_id and o.classification == "Company" and not o.is_artillery
+    ]
+    def_trenches = [o for o in world.objects.values() if _is_plain_defender_trench(o, owner_id)]
+    used_trenches: set[int] = set()
+    for idx, flag in enumerate(south_flags):
+        if idx < len(def_trenches):
+            tr = def_trenches[idx]
+            _move_obj(tr, flag.x, flag.y + 420.0)
+            tr.facing = 90.0
+            used_trenches.add(tr.id)
+    for tr in def_trenches:
+        if tr.id not in used_trenches:
+            world.kill_object(tr.id, count_as_loss=False)
+    kept_trs = [world.objects[tid] for tid in sorted(used_trenches)]
+    for i, comp in enumerate(def_comps):
+        tr = kept_trs[i % len(kept_trs)] if kept_trs else handles.enemy_hq
+        _move_obj(comp, tr.x, tr.y)
+        comp.occupied_trench_id = tr.id
+        comp.states.add("InTrench")
+
+
+def _reposition_duel_mgs(world: Any, handles: Any) -> None:
+    for obj in list(handles.enemy_wires):
+        if obj.valid:
+            world.kill_object(obj.id, count_as_loss=False)
+    handles.enemy_wires.clear()
+    kept_turrets: list[Any] = []
+    mg_turrets = [t for t in handles.enemy_turrets if t.valid and not getattr(t, "is_at_turret", False)]
+    for idx, flag in enumerate(handles.enemy_cps):
+        offset_x = 520.0 if idx % 2 == 0 else -520.0
+        if idx < len(mg_turrets):
+            tur = mg_turrets[idx]
+            _move_obj(tur, flag.x + offset_x, flag.y + 380.0)
+            tur.facing = 115.0 if offset_x > 0 else 65.0
+            tur.facing_explicit = True
+            kept_turrets.append(tur)
+    for extra in list(handles.enemy_turrets):
+        if extra.valid and extra not in kept_turrets:
+            world.kill_object(extra.id, count_as_loss=False)
+    handles.enemy_turrets[:] = kept_turrets
+    north_mg_type = "TURRET_MG_GERMAN" if handles.ai_player.faction == "Faction2" else "TURRET_MG_VICKERS"
+    for idx, flag in enumerate(handles.ai_cps):
+        offset_x = 520.0 if idx % 2 == 0 else -520.0
+        tur = world.add_turret(
+            name=f"NORTH_MG_{idx + 1}",
+            obj_type=north_mg_type,
+            owner_id=handles.ai_player.id,
+            x=flag.x + offset_x,
+            y=flag.y - 380.0,
+        )
+        tur.facing = 245.0 if offset_x > 0 else 295.0
+        tur.facing_explicit = True
+
+
+def _reposition_side_assets(world: Any, handles: Any, bmap: BattlefieldMap, *, duel: bool) -> None:
     north_hq, south_hq = bmap.north_hq, bmap.south_hq
     _move_obj(handles.ai_hq, *north_hq)
     _move_obj(handles.enemy_hq, *south_hq)
     handles.ai_hq.facing = 270.0
     handles.enemy_hq.facing = 90.0
-
     handles.ai_cps = _reposition_flags(world, list(handles.ai_cps), bmap.north_flags)
     handles.enemy_cps = _reposition_flags(world, list(handles.enemy_cps), bmap.south_flags)
-
-    # Shift attacker artillery & balloon near real North HQ
     for i, gun in enumerate(list(handles.ai_heavy_arty) + list(handles.ai_light_arty)):
         _move_obj(gun, north_hq[0] + (i - 1.5) * 1800.0, min(bmap.bounds_xy[1][1] - 600.0, north_hq[1] + 700.0))
     if handles.ai_balloon is not None:
         _move_obj(handles.ai_balloon, north_hq[0] - 1200.0, north_hq[1] - 1800.0)
-
-    # Shift defender artillery & balloon near real South HQ
     for i, gun in enumerate(list(handles.human_arty)):
         _move_obj(gun, south_hq[0] + (i - 0.5) * 2000.0, max(bmap.bounds_xy[0][1] + 600.0, south_hq[1] - 700.0))
     if handles.enemy_balloon is not None:
         _move_obj(handles.enemy_balloon, south_hq[0] + 1200.0, south_hq[1] + 1800.0)
-
-    # Anchor defender starting companies & their trenches onto the real South flags
-    south_flags = handles.enemy_cps
-    def_comps = [
-        o
-        for o in world.objects.values()
-        if o.valid and o.owner_id == handles.human_player.id and o.classification == "Company" and not o.is_artillery
-    ]
-    def_trenches = [
-        o
-        for o in world.objects.values()
-        if o.valid
-        and o.owner_id == handles.human_player.id
-        and o.classification == "Building"
-        and "HQ" not in o.states
-        and "CapturePoint" not in o.states
-        and not o.is_wire
-        and not o.is_turret
-        and not o.is_balloon
-        and not getattr(o, "is_mortar_spur", False)
-    ]
-    if south_flags:
-        used_trenches: set[int] = set()
-        for idx, flag in enumerate(south_flags):
-            if idx < len(def_trenches):
-                tr = def_trenches[idx]
-                _move_obj(tr, flag.x, flag.y + 420.0)
-                tr.facing = 90.0
-                used_trenches.add(tr.id)
-        for tr in def_trenches:
-            if tr.id not in used_trenches:
-                world.kill_object(tr.id, count_as_loss=False)
-        kept_trs = [world.objects[tid] for tid in sorted(used_trenches)]
-        for i, comp in enumerate(def_comps):
-            tr = kept_trs[i % len(kept_trs)] if kept_trs else handles.enemy_hq
-            _move_obj(comp, tr.x, tr.y)
-            comp.occupied_trench_id = tr.id
-            comp.states.add("InTrench")
+    _reposition_defender_garrison(world, handles)
     if duel:
-        # Remove synthetic preplaced wire so commanders lay wire from the real game template.
-        for obj in list(handles.enemy_wires):
-            if obj.valid:
-                world.kill_object(obj.id, count_as_loss=False)
-        handles.enemy_wires.clear()
-        # Reposition preplaced defender MG nests onto the real South flags with crossing-fire arcs,
-        # and place matching symmetric MG posts on the North flags so both sides start fair.
-        kept_turrets: list[Any] = []
-        mg_turrets = [t for t in handles.enemy_turrets if t.valid and not getattr(t, "is_at_turret", False)]
-        for idx, flag in enumerate(south_flags):
-            offset_x = 520.0 if idx % 2 == 0 else -520.0
-            facing = 115.0 if offset_x > 0 else 65.0
-            if idx < len(mg_turrets):
-                tur = mg_turrets[idx]
-                _move_obj(tur, flag.x + offset_x, flag.y + 380.0)
-                tur.facing = facing
-                tur.facing_explicit = True
-                kept_turrets.append(tur)
-        for extra in list(handles.enemy_turrets):
-            if extra.valid and extra not in kept_turrets:
-                world.kill_object(extra.id, count_as_loss=False)
-        handles.enemy_turrets[:] = kept_turrets
-        north_mg_type = "TURRET_MG_GERMAN" if handles.ai_player.faction == "Faction2" else "TURRET_MG_VICKERS"
-        for idx, flag in enumerate(handles.ai_cps):
-            offset_x = 520.0 if idx % 2 == 0 else -520.0
-            facing = 245.0 if offset_x > 0 else 295.0
-            tur = world.add_turret(
-                name=f"NORTH_MG_{idx + 1}",
-                obj_type=north_mg_type,
-                owner_id=handles.ai_player.id,
-                x=flag.x + offset_x,
-                y=flag.y - 380.0,
-            )
-            tur.facing = facing
-            tur.facing_explicit = True
+        _reposition_duel_mgs(world, handles)
+
+
+def _step_terrain_movement(world: Any, bmap: BattlefieldMap, prev_positions: dict[int, tuple[float, float]]) -> None:
+    for obj in world.objects.values():
+        if not obj.valid or obj.classification != "Company" or obj.is_aircraft or obj.is_artillery:
+            continue
+        if obj.occupied_trench_id is not None:
+            obj.states.discard("IsInBrush")
+            prev_positions[obj.id] = (obj.x, obj.y)
+            continue
+        in_wood = bmap.in_woods(obj.x, obj.y)
+        if in_wood:
+            obj.states.add("IsInBrush")
+        else:
+            obj.states.discard("IsInBrush")
+        mult = (WOODS_TANK_MULT if obj.is_tank else WOODS_INFANTRY_MULT) if in_wood else 1.0
+        mult *= bmap.water_speed_mult(obj.x, obj.y)
+        prev = prev_positions.get(obj.id)
+        if prev is not None and mult < 1.0:
+            obj.x = prev[0] + (obj.x - prev[0]) * mult
+            obj.y = prev[1] + (obj.y - prev[1]) * mult
+        prev_positions[obj.id] = (obj.x, obj.y)
+
+
+def _ground_point(x: float, y: float) -> Any:
+    return type("_P", (), {"x": x, "y": y, "is_aircraft": False, "is_balloon": False, "is_tank": False})()
+
+
+def _observer_sees_point(world: Any, bmap: BattlefieldMap, obj: Any, tgt: Any) -> bool:
+    if obj.is_aircraft or (getattr(obj, "is_balloon", False) and "IsDeployed" in obj.states):
+        return True
+    if obj.classification == "Company" and not obj.is_artillery:
+        r = world.vision_radius
+    elif "HQ" in obj.states:
+        r = world.hq_vision_radius
+    else:
+        return False
+    return (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2 <= r * r and bmap.has_los(obj, tgt)
 
 
 def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
     """Wire elevation LOS, blocking woods, IsInBrush concealment, and stream crossing slows onto `world`."""
     world.battlefield_map = bmap
     prev_positions: dict[int, tuple[float, float]] = {}
-
-    def terrain_hook(w: Any, _dt: float) -> None:
-        for obj in w.objects.values():
-            if not obj.valid or obj.classification != "Company" or obj.is_aircraft or obj.is_artillery:
-                continue
-            if obj.occupied_trench_id is not None:
-                obj.states.discard("IsInBrush")
-                prev_positions[obj.id] = (obj.x, obj.y)
-                continue
-            in_wood = bmap.in_woods(obj.x, obj.y)
-            if in_wood:
-                obj.states.add("IsInBrush")
-            else:
-                obj.states.discard("IsInBrush")
-            mult = 1.0
-            if in_wood:
-                mult *= WOODS_TANK_MULT if obj.is_tank else WOODS_INFANTRY_MULT
-            mult *= bmap.water_speed_mult(obj.x, obj.y)
-            prev = prev_positions.get(obj.id)
-            if prev is not None and mult < 1.0:
-                obj.x = prev[0] + (obj.x - prev[0]) * mult
-                obj.y = prev[1] + (obj.y - prev[1]) * mult
-            prev_positions[obj.id] = (obj.x, obj.y)
-
-    world.add_physics_hook(terrain_hook)
+    world.add_physics_hook(lambda w, _dt: _step_terrain_movement(w, bmap, prev_positions))
 
     base_smoke_los = world.is_los_blocked_by_smoke
 
@@ -597,9 +604,7 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
             return True
         if is_aircraft_observer:
             return False
-        p0 = type("_P", (), {"x": x0, "y": y0, "is_aircraft": False, "is_balloon": False, "is_tank": False})()
-        p1 = type("_P", (), {"x": x1, "y": y1, "is_aircraft": False, "is_balloon": False, "is_tank": False})()
-        return not bmap.has_los(p0, p1)
+        return not bmap.has_los(_ground_point(x0, y0), _ground_point(x1, y1))
 
     world.is_los_blocked_by_smoke = terrain_and_smoke_blocked
 
@@ -610,21 +615,12 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
             return False
         if world.always_visible:
             return True
-        tgt = type("_P", (), {"x": x, "y": y, "is_aircraft": False, "is_balloon": False, "is_tank": False})()
-        for obj in world.objects.values():
-            if not obj.valid or obj.owner_id != player_id or obj.classification == "Player":
-                continue
-            if obj.is_aircraft or (getattr(obj, "is_balloon", False) and "IsDeployed" in obj.states):
-                return True
-            if obj.classification == "Company" and not obj.is_artillery:
-                r = world.vision_radius
-                if (x - obj.x) ** 2 + (y - obj.y) ** 2 <= r * r and bmap.has_los(obj, tgt):
-                    return True
-            elif "HQ" in obj.states:
-                r = world.hq_vision_radius
-                if (x - obj.x) ** 2 + (y - obj.y) ** 2 <= r * r and bmap.has_los(obj, tgt):
-                    return True
-        return False
+        tgt = _ground_point(x, y)
+        return any(
+            _observer_sees_point(world, bmap, obj, tgt)
+            for obj in world.objects.values()
+            if obj.valid and obj.owner_id == player_id and obj.classification != "Player"
+        )
 
     world.can_see_position = terrain_can_see
 
