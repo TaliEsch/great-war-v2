@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** Test the Lierval campaign route and Nouvion in skirmish. P291a counted material changes, not draws. It does not establish which layer covered the soil. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
+**New work first.** Fight from A towards X at Lierval and check rear-area shadows at Losange. [P277a and P292a](docs/tests/laon.md) reached Lierval and Nouvion respectively. P291a counted material changes, not draws. It does not establish which layer covered the soil. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
 
 **[Hardécourt, 1 January](docs/tests/heavy-return.md).** P289a located a replayed mark, but the soil looked black. P290a brought the real May record to the client in June. DirectX 11 could not draw the DirectX 12 comparison. No visible campaign scar credited.
 
@@ -18,7 +18,7 @@
 
 **[Playback](tools/runner/game-replay).** Keep repeat pictures, match the Hardécourt roster and check the controls on the way back. Until both live helpers are replaced, use the original timed orders.
 
-**Map production.** Nine saved fields recorded in #1146. Twelve more backed up. The two at Laon are among the nine, for 89 of 248 custom fields saved so far. Editor saves and campaign bindings are separate counts.
+**Map production.** 106 of 248 custom fields saved. After the nine in #1146 (including Laon), independent backups cover another twelve, then nine openings and eight advances. Fourteen layouts for seven more regions are ready for the editor, not counted as saves. See the [map ledger](MAPS-HANDOFF.md). Editor saves and campaign bindings are separate counts.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
@@ -201,6 +201,9 @@ Claude (Coordinator, independent of these layouts and author of the [comparison 
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- **#1155.** The adapted survey function can still report `<string>` in a diagnostic. The regeneration matches all eight TEDs. Leave working generation code frozen; name the source if a field failure requires reopening it.
+- **#1153.** The survey test compares campaign fields with the scars frame table, not the independent carry bounds. Keep the latter in sync at the next frame change. The map test deliberately uses the package suite’s Lua locator rather than guessing an executable.
 
 - **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
 

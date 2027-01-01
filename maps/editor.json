@@ -229,7 +229,21 @@
     "sarrenbruckena": "V2_SARRENBRUCKEN_D0_VOELKLINGEN_1916",
     "sarrenbruckenb": "V2_SARRENBRUCKEN_D1_PUETTLINGEN_1916",
     "ingelheima": "V2_INGELHEIM_D0_HILBERSHEIM_1916",
-    "ingelheimb": "V2_INGELHEIM_D1_APPENHEIM_1916"
+    "ingelheimb": "V2_INGELHEIM_D1_APPENHEIM_1916",
+    "leplessisbellevillea": "V2_LE_PLESSIS_BELLEVILLE_D0_ROAD_1916",
+    "leplessisbellevilleb": "V2_LE_PLESSIS_BELLEVILLE_D1_HEIGHTS_1916",
+    "leplessisbellevillec": "V2_LE_PLESSIS_BELLEVILLE_D2_ROAD_1916",
+    "briennelechateaua": "V2_BRIENNE_LE_CHATEAU_D0_ROAD_1916",
+    "briennelechateaub": "V2_BRIENNE_LE_CHATEAU_D1_HEIGHTS_1916",
+    "stdiziera": "V2_ST_DIZIER_D0_CROSSROADS_1916",
+    "stdizierb": "V2_ST_DIZIER_D1_HEIGHTS_1916",
+    "sensa": "V2_SENS_D0_WOOD_1916",
+    "abbevillea": "V2_ABBEVILLE_D0_DOMQUEUR_1916",
+    "abbevilleb": "V2_ABBEVILLE_D1_MAISON_ROLAND_1916",
+    "neufchateaua": "V2_NEUFCHATEAU_D0_CROSSROADS_1916",
+    "neufchateaub": "V2_NEUFCHATEAU_D1_CROSSROADS_1916",
+    "troyesa": "V2_TROYES_D0_HEIGHTS_1916",
+    "troyesb": "V2_TROYES_D1_HEIGHTS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1017,6 +1031,62 @@
     "ingelheimb/save": {
       "mode": "crossing",
       "sha256": "1f6b3fa07a0220269616bbc9815e07fcc1b2441ac96a9ab9dda9d9f2112e3585"
+    },
+    "leplessisbellevillea/save": {
+      "mode": "crossing",
+      "sha256": "75e0c4cf0f87bb4f88a965265c440a2a5006e8eada4b153729dff06ab16e3251"
+    },
+    "leplessisbellevilleb/save": {
+      "mode": "crossing",
+      "sha256": "9163be672c574a334e4d916f24535c40d1b9daed1cc1a90d8f3ac40a05012104"
+    },
+    "leplessisbellevillec/save": {
+      "mode": "crossing",
+      "sha256": "e1b3c91c01d55633a84b2eb204fd93bf9c1827c1bccf30b6f818045e5de9021b"
+    },
+    "briennelechateaua/save": {
+      "mode": "crossing",
+      "sha256": "88e0b67e42b2f40a86e0d85ae8ab0ef985959d1d64bd2c2247a4a7fa308acff5"
+    },
+    "briennelechateaub/save": {
+      "mode": "crossing",
+      "sha256": "0c84eb63ffd955d679c155b3581bde1a9517fe0f2db310ec523bf80ecda8df36"
+    },
+    "stdiziera/save": {
+      "mode": "crossing",
+      "sha256": "b415c2098433e5b5899c64032be78700b694b3bea3993c4eb45f9a3fa9210c67"
+    },
+    "stdizierb/save": {
+      "mode": "crossing",
+      "sha256": "c675c1a00dd2a4893d4c4ce5fdfba4628cf79016b592bbafcaf5e9ad4be60d01"
+    },
+    "sensa/save": {
+      "mode": "crossing",
+      "sha256": "83f1f0bee06e1e2f949e4283116c66a5e796d78e9dbee7f3291fc1e892ca0e0d"
+    },
+    "abbevillea/save": {
+      "mode": "crossing",
+      "sha256": "f527e0a3ae541160a0acbe2c2fce3a7488964bb81c2f54547fed3da087203f21"
+    },
+    "abbevilleb/save": {
+      "mode": "crossing",
+      "sha256": "99035786c2ccb3eaf79cd976aade6126dfb9c02461b65727635ce1c6a63a2541"
+    },
+    "neufchateaua/save": {
+      "mode": "crossing",
+      "sha256": "77f5e9ab4e7e0f9e355ae721447071760471ef3581d8fcfd476e093b3bf61f8e"
+    },
+    "neufchateaub/save": {
+      "mode": "crossing",
+      "sha256": "1ab4757ee3d27688a6845da66f6b9be1d0c918bb2938002db380e6f6fa69dee3"
+    },
+    "troyesa/save": {
+      "mode": "crossing",
+      "sha256": "2388d43263b7a293ef8bf114d1db07404b2efef757f3aac3c830e4ab7190b061"
+    },
+    "troyesb/save": {
+      "mode": "crossing",
+      "sha256": "a2e3fdf4831e081696aa1998e7699fbaee14d49c781db12dfbad5d16ff0713bb"
     }
   }
 }
