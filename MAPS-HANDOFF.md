@@ -1,4 +1,16 @@
-# Maps desk · 31 December 2026
+# Maps desk · 1 January 2027
+
+**106 of 248 custom battlefields saved.** The seventeen latest editor saves (nine openings, eight advances) were independently backed up after the previous twelve. La Roche has only its opening in this set. No campaign or skirmish credit follows from an editor save.
+
+## Seven French approaches · fourteen layouts
+
+[Le Plessis-Belleville](maps/le-plessis-belleville/README.md) runs three fields from the Grivette. [Sens](maps/sens/README.md) uses one. [Brienne](maps/brienne-le-chateau/README.md), [Saint-Dizier](maps/st-dizier/README.md), [Abbeville](maps/abbeville/README.md), [Neufchâteau](maps/neufchateau/README.md) and [Troyes](maps/troyes/README.md) each use two. Save each opening first. Use its actual result for the next field. At Le Plessis the third field requires the second, not the opening.
+
+Each field cleared four numbered starts, four defence templates, 136 deployment cases and both sets of approaches on dry ground. The original stock comparisons stand, including three exceptions signed by the Coordinator on 1 January at 06:01 UTC: [Andernay](maps/stdiziera/README.md), [the rides beyond](maps/stdizierb/README.md), [the chalk plain](maps/troyesa/README.md). Site names describe survey anchors, not a promise of buildings. No pads were levelled to force houses onto slopes. Record the accepted plots and the outstanding streets for the final scenery pass.
+
+The earlier Abbeville, Neufchâteau and Troyes trials were repeated with the registered `next_north` settings. All six generated files per field matched the reviewed versions. The two wide road ends on the Troyes opening coincide with another road. The other interior ends on these fourteen fields are field or wood tracks. None ends at a crossing, in a building or in water. Recheck the saved meshes, overlap and props before accepting any save.
+
+## Previous desk · 31 December 2026
 
 **75 of 248 battlefields saved**, not 75 regions tested. The tracker counts 50 advances; another 25 openings are recorded in the first advance notes. Maps owns 104 fields: 35 saved, two approved for the editor, six more built and signed offline, 16 on paper and 45 held. No final game sample yet.
 
