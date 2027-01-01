@@ -20,9 +20,11 @@ Claude (Coordinator, independent of the layouts and author of the [comparison ru
 
 Round 4: `landform_full.flat_lt003_pct` 13.25 (min 15.5), `landform_full.s_loc_cv` 0.527 (min 0.54), `landform_247.flat_lt003_pct` 13.62 (min 15.5).
 
+For the [repeat build](../production.md#worked-ground-at-a-join) use survey and settlement rules `6659eccd` with projection `generate.py` SHA-256 `e18dfae2e35b0f5cbf1da34807660722b911c8040f646e8d58b52edb67da88ac`.
+
 Private evidence, SHA-256:
 
 - Relief beside stock: `20df7b95c7b12b3c7d5bb3e811554867082144a0d16a4e0e3377fab2d39a7ecc`
-- Overview from the finished TED (roads, woods and paint only). Unchanged because it omits hill shading. Judge height on the relief sheet above: `cb60ec10aaa06a64144a1dbcc5ba50c6ca216efeeff111adc4f0659d53a80555`
+- D0 and D1 share one overview beside stock. It shows roads, woods and paint, so a change to relief leaves it unchanged. Judge height on the relief sheet above: `cb60ec10aaa06a64144a1dbcc5ba50c6ca216efeeff111adc4f0659d53a80555`
 - Round 4: `9f6452d8f567b7e143cad63663d9afa6374de575b97314ad4810eeba99a98fcb`
 - Bank report (surface detail and road mouths, by field ID): `666e63c8581f9216b886c2938493702fb98e7d30fccf18866ecb4e3a776d70c2`

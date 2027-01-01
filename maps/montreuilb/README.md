@@ -20,9 +20,11 @@ Claude (Coordinator, independent of the layouts and author of the [comparison ru
 
 Round 4: `visual_look.p8_hard_ring_score` 0.236 (<= 0.21).
 
+For the [repeat build](../production.md#worked-ground-at-a-join) use survey and settlement rules `7fcaa2bb` with projection `generate.py` SHA-256 `e18dfae2e35b0f5cbf1da34807660722b911c8040f646e8d58b52edb67da88ac`.
+
 Private evidence, SHA-256:
 
 - Relief beside stock: `36220454ee1e583eb391df9534480af6fd80410f0af5a1150d22d741595e209c`
-- Overview from the finished TED (roads, woods and paint only). Unchanged because it omits hill shading. Judge height on the relief sheet above: `209528373e394c5463de0b163dc42a7d0bda01f76382e5e20cc8b40091160372`
+- D0 and D1 share one overview beside stock. It shows roads, woods and paint, so a change to relief leaves it unchanged. Judge height on the relief sheet above: `209528373e394c5463de0b163dc42a7d0bda01f76382e5e20cc8b40091160372`
 - Round 4: `1132aa25a60f9331cdfce08a340a4f5f2eba538313b0a31265fe2e9f09a9dda6`
 - Bank report (surface detail and road mouths, by field ID): `11dbc961dd32db49d5a214067ca1af78de1c106aa61fd19222ec0d99d8383947`

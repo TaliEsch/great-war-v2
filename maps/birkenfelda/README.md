@@ -33,4 +33,4 @@ Private evidence, SHA-256:
 
 On the generated field, both HQs and all flags cleared the pad check. Each paid firing position fit with the 136 deployment lanes reserved. The four template hashes matched. All entrances and objectives connected at radius 2 cells. The objectives also connected at radius 5. Repeat on the saved field. This is not a construction test in play.
 
-Private check, SHA-256: `2ac240ccb07b6cd502439adedbac86cb69907945a1f2114396ed2d13897aaf6e`.
+One private report covers both Birkenfeld D0 and Sarrenbrucken D0, with separate results by field. SHA-256: `2ac240ccb07b6cd502439adedbac86cb69907945a1f2114396ed2d13897aaf6e`.

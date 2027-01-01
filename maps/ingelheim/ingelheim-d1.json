@@ -1,5 +1,6 @@
 {
   "schema_version": "1.1",
+  "next_north": false,
   "map_id": "ingelheim-d1",
   "leaf": "V2_INGELHEIM_D1_APPENHEIM_1916",
   "region": {

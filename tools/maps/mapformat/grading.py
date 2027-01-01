@@ -49,6 +49,8 @@ def worked_fade(site, edge, span, *, copied_is_south, next_north):
     """Weight only the little folds of worked ground, on a south-first raster.
 
     Pass the original site and rim weights, not a combined geology mask.
+    For a northbound parent only the shape of edge matters: the original
+    four-sided ramp would erase the detail that the next field inherits.
     The first fresh row has offset zero. No fresh detail in copied cells.
     """
     rim, join = span
@@ -59,6 +61,7 @@ def worked_fade(site, edge, span, *, copied_is_south, next_north):
     if next_north:
         # Carry folds to the last playable row. Fade over eight outer rows
         # instead, keeping the usual setback on both sides and at the rear.
+        # Round 4 w_rim_feat starts two cells inside play and ends at 12.
         inside = np.minimum(np.minimum(x, width - 1 - x), y) - rim + 1
         edge = _fade(inside, 2, 12) * _fade(height - rim - 1 - y, -8, 0)
     weight = site * edge

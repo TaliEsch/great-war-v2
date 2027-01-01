@@ -20,9 +20,11 @@ Claude (Coordinator, independent of the layouts and author of the [comparison ru
 
 Round 4: No numerical style misses.
 
+For the [repeat build](../production.md#worked-ground-at-a-join) use survey and settlement rules `6659eccd` with projection `generate.py` SHA-256 `3d87a3742fe999f5e0c91439f5c822d2ae2b17150df2acc645e490bdad45f4d3`.
+
 Private evidence, SHA-256:
 
 - Relief beside stock: `5b9e957b8179229a73ec97d5721a3cb8f46e66b072f283a0aed9850ca52b99dc`
-- Overview from the finished TED (roads, woods and paint only). Unchanged because it omits hill shading. Judge height on the relief sheet above: `908ce6a1daa8288c59f5b26f3156747ad7ce8bd4643f2f137eb338faf67d62aa`
+- D0 and D1 share one overview beside stock. It shows roads, woods and paint, so a change to relief leaves it unchanged. Judge height on the relief sheet above: `908ce6a1daa8288c59f5b26f3156747ad7ce8bd4643f2f137eb338faf67d62aa`
 - Round 4: `05fb41cad0bdae6a804678e96cb7ef49805344b913ba5f8270a83dc890960092`
 - Bank report (surface detail and road mouths, by field ID): `8f557942a0ef9af7568bf55daf26a47b3d8e6f356b87bfd9f7e81996708d7072`

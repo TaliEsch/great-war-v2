@@ -1,5 +1,6 @@
 {
   "schema_version": "1.1",
+  "next_north": false,
   "map_id": "bastogne-d1",
   "leaf": "V2_BASTOGNE_D1_LUTREBOIS_1916",
   "region": {
