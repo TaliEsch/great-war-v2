@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "bridge_spec.hpp"
+#include "client_plugin_spec.hpp"
 #include "spec.hpp"
 #include "step.hpp"
 
@@ -77,46 +78,14 @@ constexpr unsigned long off(const ClientHeldGroundSpec& s, OffId id) {
 
 namespace detail {
 
-inline bool read_key(const ClientHostApi& host, const char* key, std::array<char, 160>& buf, std::string_view& val) {
-    DWORD len = 0UL;
-    if (!host.read_spec_key("client_held_ground.spec", key, buf.data(), static_cast<DWORD>(buf.size()), &len) ||
-        len == 0UL || len >= buf.size()) {
-        return false;
-    }
-    val = {buf.data(), len};
-    return true;
-}
+inline constexpr const char* kSpecName = "client_held_ground.spec";
 
-inline bool read_dec_key(const ClientHostApi& host, const char* key, unsigned long& out) {
-    std::array<char, 160> buf{};
-    std::string_view val;
-    return read_key(host, key, buf, val) && spec::detail::parse_dec(val, out);
+inline bool read_key(const ClientHostApi& host, const char* key, std::array<char, 160>& buf, std::string_view& val) {
+    return client_plugin::read_key(host, {.spec_name = kSpecName, .key = key}, buf, val);
 }
 
 inline bool read_hex_key(const ClientHostApi& host, const char* key, unsigned long& out) {
-    std::array<char, 160> buf{};
-    std::string_view val;
-    return read_key(host, key, buf, val) && spec::detail::parse_hex32(val, out);
-}
-
-struct HookKeyNames {
-    const char* rva;
-    const char* len;
-    const char* pro;
-};
-
-inline bool read_hook_spec(const ClientHostApi& host, HookKeyNames keys, unsigned long image_size,
-                           bridge_spec::HookSpec& out) {
-    std::array<char, 160> buf{};
-    std::string_view pro;
-    if (!read_hex_key(host, keys.rva, out.rva) || !read_dec_key(host, keys.len, out.patch_len) ||
-        !read_key(host, keys.pro, buf, pro)) {
-        return false;
-    }
-    if (!spec::detail::parse_hex_bytes(pro, out.prologue, out.prologue_len)) {
-        return false;
-    }
-    return bridge_spec::detail::valid_hook(image_size, out);
+    return client_plugin::read_hex_key(host, {.spec_name = kSpecName, .key = key}, out);
 }
 
 inline bool read_api_spec(const ClientHostApi& host, const char* key, unsigned long image_size,
@@ -195,27 +164,22 @@ inline bool load_offs(const ClientHostApi& host, ClientHeldGroundSpec& out) {
 
 inline bool load_from_host(const ClientHostApi& host, ClientHeldGroundSpec& out) {
     out = {};
-    if (!detail::read_dec_key(host, "schema", out.schema) || out.schema != kSchema ||
-        !detail::read_dec_key(host, "build", out.build) || out.build != spec::kBuildId ||
-        !detail::read_hex_key(host, "image_size", out.image_size) || out.image_size != host.image_size ||
-        !detail::read_dec_key(host, "log_only", out.log_only) || out.log_only > 1UL) {
+    if (!client_plugin::load_header_into(host, detail::kSpecName, kSchema, out)) {
         return false;
     }
-    if ((out.log_only != 0UL) != host.is_dry_run) {
-        return false;
-    }
-    static constexpr detail::HookKeyNames kFriendlyKeys{
+    static constexpr client_plugin::HookKeyNames kFriendlyKeys{
         .rva = "get_friendly_bits_rva",
         .len = "get_friendly_bits_patch_len",
         .pro = "get_friendly_bits_prologue",
     };
-    static constexpr detail::HookKeyNames kLocMaskKeys{
+    static constexpr client_plugin::HookKeyNames kLocMaskKeys{
         .rva = "is_loc_in_mask_rva",
         .len = "is_loc_in_mask_patch_len",
         .pro = "is_loc_in_mask_prologue",
     };
-    return detail::read_hook_spec(host, kFriendlyKeys, out.image_size, out.get_friendly_bits) &&
-           detail::read_hook_spec(host, kLocMaskKeys, out.image_size, out.is_loc_in_mask) &&
+    return client_plugin::read_hook_spec(host, detail::kSpecName, kFriendlyKeys, out.image_size,
+                                         out.get_friendly_bits) &&
+           client_plugin::read_hook_spec(host, detail::kSpecName, kLocMaskKeys, out.image_size, out.is_loc_in_mask) &&
            detail::load_helpers(host, out) && detail::load_addrs(host, out) && detail::load_offs(host, out);
 }
 

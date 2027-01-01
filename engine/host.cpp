@@ -718,14 +718,18 @@ bool dx12_live_non_faulted(const GraphicsBridgeAtomicBlock& blk) {
     return blk.dx12_active.load(std::memory_order_acquire) != 0U && blk.faulted.load(std::memory_order_acquire) == 0U;
 }
 
+void emit_host_utc_fmt(bool locked, const char* body, int n, std::size_t cap) {
+    if (n > 0 && std::cmp_less(n, cap)) {
+        const ObserveHost log_host{.write_log = locked ? &write_log_locked : &host_write_log};
+        emit_utc_log_line(log_host, {body, static_cast<std::size_t>(n)});
+    }
+}
+
 void emit_colour_look_set_event(std::string_view mode_tok, bool ok) {
     std::array<char, 96> body{};
     const int n = _snprintf(body.data(), body.size(), "event=gfx_look_set mode=%.*s ok=%u",
                             static_cast<int>(mode_tok.size()), mode_tok.data(), ok ? 1U : 0U);
-    if (n > 0 && std::cmp_less(n, body.size())) {
-        const ObserveHost log_host{.write_log = &host_write_log};
-        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
-    }
+    emit_host_utc_fmt(false, body.data(), n, body.size());
 }
 
 bool host_set_colour_look(const char* mode, DWORD length) {
@@ -766,10 +770,7 @@ void emit_remains_set_event(bool keep, bool ok) {
     std::array<char, 96> body{};
     const int n =
         _snprintf(body.data(), body.size(), "event=scars_remains_set keep=%u ok=%u", keep ? 1U : 0U, ok ? 1U : 0U);
-    if (n > 0 && std::cmp_less(n, body.size())) {
-        const ObserveHost log_host{.write_log = &host_write_log};
-        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
-    }
+    emit_host_utc_fmt(false, body.data(), n, body.size());
 }
 
 bool host_set_keep_bodies_and_shell_holes(bool keep) {
@@ -1398,10 +1399,7 @@ void emit_colour_look_seed_locked(const SeedRecord& seed) {
     std::array<char, 128> body{};
     const int n = _snprintf(body.data(), body.size(), "event=gfx_look_seed source=%.*s look=%.*s",
                             static_cast<int>(src.size()), src.data(), static_cast<int>(tok.size()), tok.data());
-    if (n > 0 && std::cmp_less(n, body.size())) {
-        const ObserveHost log_host{.write_log = &write_log_locked};
-        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
-    }
+    emit_host_utc_fmt(true, body.data(), n, body.size());
 }
 
 struct RemainsSeedRecord {
@@ -1434,10 +1432,7 @@ void emit_remains_seed_locked(const RemainsSeedRecord& seed) {
     std::array<char, 128> body{};
     const int n = _snprintf(body.data(), body.size(), "event=scars_remains_seed source=%.*s keep=%u",
                             static_cast<int>(src.size()), src.data(), seed.info.keep_bodies_and_shell_holes ? 1U : 0U);
-    if (n > 0 && std::cmp_less(n, body.size())) {
-        const ObserveHost log_host{.write_log = &write_log_locked};
-        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
-    }
+    emit_host_utc_fmt(true, body.data(), n, body.size());
 }
 
 void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err,

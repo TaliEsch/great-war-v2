@@ -43,17 +43,6 @@ ClientScarsState& scars_state() {
     return state;
 }
 
-void emit_scars_log(const ClientScarsState& st, std::string_view body) {
-    if (st.host.write_log == nullptr || body.empty()) {
-        return;
-    }
-    std::array<char, 256> line{};
-    const std::size_t len = format_utc_log_line(line, body);
-    if (len != 0U) {
-        static_cast<void>(st.host.write_log(line.data(), static_cast<DWORD>(len)));
-    }
-}
-
 struct ScarsLogHit {
     std::uint32_t bit = 0U;
     const char* tag = "";
@@ -71,7 +60,7 @@ void maybe_log_once(ClientScarsState& st, const ScarsLogHit& hit) {
                             hit.active ? 1U : 0U, static_cast<double>(hit.orig_v), static_cast<double>(hit.eff_v),
                             st.host.is_dry_run ? 1U : 0U);
     if (n > 0 && std::cmp_less(n, body.size())) {
-        emit_scars_log(st, {body.data(), static_cast<std::size_t>(n)});
+        client_plugin::emit_utc_log(st.host, {body.data(), static_cast<std::size_t>(n)});
     }
 }
 
@@ -249,79 +238,52 @@ bool valid_scars_host(const ClientHostApi* host) {
            host->clear_graphics_latch == nullptr;
 }
 
-void set_hook_err(HookErr* hook_err, HookErr err) {
-    if (hook_err != nullptr) {
-        *hook_err = err;
+HookErr install_all_scars_hooks(const ClientHostApi& host, const ClientScarsSpec& spec, ClientScarsState& st) {
+    HookErr err = client_plugin::install_hook(host, spec.blob_spawn, reinterpret_cast<void*>(&detour_blob_spawn),
+                                              st.orig_blob_spawn);
+    if (err != HookErr::kNone) {
+        return err;
     }
+    err = client_plugin::install_hook(host, spec.register_dead_body,
+                                      reinterpret_cast<void*>(&detour_register_dead_body), st.orig_register_dead_body);
+    if (err != HookErr::kNone) {
+        return err;
+    }
+    return client_plugin::install_hook(host, spec.start_dead_body_fade,
+                                       reinterpret_cast<void*>(&detour_start_dead_body_fade),
+                                       st.orig_start_dead_body_fade);
 }
 
-HookErr install_one_scars_hook(const ClientHostApi& host, const bridge_spec::HookSpec& hs, void* detour,
-                               void*& trampoline_out) {
-    const HookRequest req{
-        .rva = hs.rva,
-        .patch_len = hs.patch_len,
-        .prologue_len = hs.prologue_len,
-        .prologue = hs.prologue.data(),
-        .detour = detour,
-        .trampoline_out = &trampoline_out,
-    };
-    const HookInstallResult res = host.install_hook(&req);
-    if (res.ok == 0UL || res.trampoline == nullptr) {
-        return res.error;
-    }
-    return HookErr::kNone;
-}
-
-DWORD check_client_scars_abi(DWORD host_abi, const char* revision) {
-    const bool ok = host_abi == kClientHostAbi && revision != nullptr && kRevision == revision;
-    return ok ? kClientHostAbi : 0UL;
-}
-
-} // namespace
-} // namespace tgwv2
-
-extern "C" __declspec(dllexport) DWORD tgwv2_client_module_info(DWORD host_abi, const char* revision) {
-    return tgwv2::check_client_scars_abi(host_abi, revision);
-}
-
-extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::ClientHostApi* host,
-                                                               tgwv2::HookErr* hook_err) {
-    using namespace tgwv2;
-    set_hook_err(hook_err, HookErr::kBounds);
-    ClientScarsSpec spec{};
-    if (!valid_scars_host(host) || !client_scars_spec::load_from_host(*host, spec)) {
-        return 0UL;
-    }
-    HookErr err = HookErr::kNone;
-    if (!preflight_prologues(*host, spec, err)) {
-        set_hook_err(hook_err, err);
-        return 0UL;
-    }
+DWORD arm_scars_impl(const ClientHostApi& host, const ClientScarsSpec& spec, HookErr& err) {
     ClientScarsState& st = scars_state();
-    st.host = *host;
+    st.host = host;
     st.spec = spec;
     st.logged_mask.store(0U, std::memory_order_relaxed);
-
-    err =
-        install_one_scars_hook(*host, spec.blob_spawn, reinterpret_cast<void*>(&detour_blob_spawn), st.orig_blob_spawn);
+    err = install_all_scars_hooks(host, spec, st);
     if (err != HookErr::kNone) {
-        set_hook_err(hook_err, err);
-        return 0UL;
-    }
-    err = install_one_scars_hook(*host, spec.register_dead_body, reinterpret_cast<void*>(&detour_register_dead_body),
-                                 st.orig_register_dead_body);
-    if (err != HookErr::kNone) {
-        set_hook_err(hook_err, err);
-        return 0UL;
-    }
-    err = install_one_scars_hook(*host, spec.start_dead_body_fade,
-                                 reinterpret_cast<void*>(&detour_start_dead_body_fade), st.orig_start_dead_body_fade);
-    if (err != HookErr::kNone) {
-        set_hook_err(hook_err, err);
         return 0UL;
     }
     st.host.scars_bridge->armed.store(1U, std::memory_order_release);
     st.armed.store(true, std::memory_order_release);
-    set_hook_err(hook_err, HookErr::kNone);
+    err = HookErr::kNone;
     return 3UL;
+}
+
+constexpr client_plugin::PluginArmOps<ClientScarsSpec> kScarsArmOps{
+    .valid_host = &valid_scars_host,
+    .load_spec = &client_scars_spec::load_from_host,
+    .preflight = &preflight_prologues,
+    .do_arm = &arm_scars_impl,
+};
+
+} // namespace
+} // namespace tgwv2
+
+extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::ClientHostApi* host,
+                                                               tgwv2::HookErr* hook_err) {
+    return tgwv2::client_plugin::run_plugin_arm(host, hook_err, tgwv2::kScarsArmOps);
+}
+
+extern "C" __declspec(dllexport) DWORD tgwv2_client_module_info(DWORD host_abi, const char* revision) {
+    return tgwv2::client_plugin::check_abi(host_abi, revision);
 }
