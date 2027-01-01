@@ -288,7 +288,29 @@
     "florennesb": "V2_FLORENNES_D1_JAMIOLLE_1916",
     "florennesc": "V2_FLORENNES_D2_JAMAGNE_1916",
     "colmara": "V2_COLMAR_D0_MOLKENRAIN_1916",
-    "colmarb": "V2_COLMAR_D1_HARTMANNSWILLERKOPF_1916"
+    "colmarb": "V2_COLMAR_D1_HARTMANNSWILLERKOPF_1916",
+    "gemblouxa": "V2_GEMBLOUX_D0_ROAD_1916",
+    "nancya": "V2_NANCY_D0_WOOD_1916",
+    "nogentsurseinea": "V2_NOGENT_SUR_SEINE_D0_BANK_1916",
+    "nancyb": "V2_NANCY_D1_HEIGHTS_1916",
+    "malmedya": "V2_MALMEDY_D0_WOOD_1916",
+    "malmedyb": "V2_MALMEDY_D1_HEIGHTS_1916",
+    "aachena": "V2_AACHEN_D0_HEIGHTS_1916",
+    "euskirchena": "V2_EUSKIRCHEN_D0_HEIGHTS_1916",
+    "huyb": "V2_HUY_D1_BANK_1916",
+    "rochforta": "V2_ROCHFORT_D0_CROSSROADS_1916",
+    "chaumonta": "V2_CHAUMONT_D0_CROSSROADS_1916",
+    "sezanneb": "V2_SEZANNE_D1_CROSSROADS_1916",
+    "nogentsurseineb": "V2_NOGENT_SUR_SEINE_D1_WOOD_1916",
+    "sarrebourgb": "V2_SARREBOURG_D1_CROSSROADS_1916",
+    "charmesa": "V2_CHARMES_D0_CROSSROADS_1916",
+    "charmesb": "V2_CHARMES_D1_BANK_1916",
+    "torcyc": "V2_TORCY_D2_HEIGHTS_1916",
+    "torcyd": "V2_TORCY_D3_CROSSROADS_1916",
+    "guisea": "V2_GUISE_D0_BANK_1916",
+    "guiseb": "V2_GUISE_D1_ROAD_1916",
+    "simmerna": "V2_SIMMERN_D0_CROSSROADS_1916",
+    "simmernb": "V2_SIMMERN_D1_CROSSROADS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1312,6 +1334,94 @@
     "colmarb/save": {
       "mode": "crossing",
       "sha256": "41d4f1c40fbb8877adaf3a946d62c52e383c14617170a19fe0c60b990be4e1b0"
+    },
+    "gemblouxa/save": {
+      "mode": "crossing",
+      "sha256": "3a031467336a9aa2dca0a56163fe784d930874862fc0d4780347d15e88cf66c6"
+    },
+    "nancya/save": {
+      "mode": "crossing",
+      "sha256": "b9d3522c8f63caed8b11d43898b5a2de9e8b935af224a5714043402105dace1a"
+    },
+    "nogentsurseinea/save": {
+      "mode": "crossing",
+      "sha256": "10c71f42feb9d13b7e8f147f67043b260af280b1cdb21fde3cb0a3b460b13269"
+    },
+    "nancyb/save": {
+      "mode": "crossing",
+      "sha256": "4c35526371fdda86dd45d1d4e8b294c48f28f9becd3d9c0b289db9052c96609c"
+    },
+    "malmedya/save": {
+      "mode": "crossing",
+      "sha256": "45030efbc734957258bdf4e8b1f91aaec44186a273629fc0009788d8e796a46a"
+    },
+    "malmedyb/save": {
+      "mode": "crossing",
+      "sha256": "b08aac75bbfc37fe8be14ed3c0a3093bb7026f426b249029884ff367bccc733c"
+    },
+    "aachena/save": {
+      "mode": "crossing",
+      "sha256": "47dad7821d6d126698a621312d2bce80c26b00a7d13e09d50e1b15d75ba6f73b"
+    },
+    "euskirchena/save": {
+      "mode": "crossing",
+      "sha256": "6430457287c4d0a8a5597a6eb74106cad50f1580957b19d95e3d1ea38f2216b4"
+    },
+    "huyb/save": {
+      "mode": "crossing",
+      "sha256": "4ee3575b5f8c44843d6b920eaa649bb601be87da17d02abf7602124de0fc0b03"
+    },
+    "rochforta/save": {
+      "mode": "crossing",
+      "sha256": "87854aa248e615b30beec7e27bcfe293cda9eff1351439d06aba670a1b99a7e6"
+    },
+    "chaumonta/save": {
+      "mode": "crossing",
+      "sha256": "f867754577a1549be7b74bff43e84cb20edcf6b5faee9afe115d6e9f0f5edf0c"
+    },
+    "sezanneb/save": {
+      "mode": "crossing",
+      "sha256": "212160869934c75be2e1298eea9dda590bad2c3e4e235adf57368e8ccf5b3c87"
+    },
+    "nogentsurseineb/save": {
+      "mode": "crossing",
+      "sha256": "2f203aeb32d96f1681d82318a237e33601e36092f8846633602b87a8d7e95a5e"
+    },
+    "sarrebourgb/save": {
+      "mode": "crossing",
+      "sha256": "67c2fba679c46a0886952d3582a6d290432764061bff8dd38a1f16638e5b97eb"
+    },
+    "charmesa/save": {
+      "mode": "crossing",
+      "sha256": "7cb5b9196bc6cdf2963ee80baffe75e1302ec65d1715f198007734d49b4d5696"
+    },
+    "charmesb/save": {
+      "mode": "crossing",
+      "sha256": "a946af976cfb223390830e4ef0b3d72f42bae593f8788b0b71833217632a28e9"
+    },
+    "torcyc/save": {
+      "mode": "crossing",
+      "sha256": "ff62cb7ed90ea02905682107de192eaf6616446564ce1abfc5c601a4c568b96c"
+    },
+    "torcyd/save": {
+      "mode": "crossing",
+      "sha256": "822d1d9743ae70b6179266ebcd42749b39b51e477d6dfd76076934f1163fe703"
+    },
+    "guisea/save": {
+      "mode": "crossing",
+      "sha256": "f06453f0fe7f38328d6b2da46e5a1dd7d1fcbc28868e397df426c1c6d1fc0b62"
+    },
+    "guiseb/save": {
+      "mode": "crossing",
+      "sha256": "7e87aa99726477621bf8b31fcf45dc841a4270bc5798a6da51e0d2ba5e343631"
+    },
+    "simmerna/save": {
+      "mode": "crossing",
+      "sha256": "2c089bc4d722a2d81c727f307fbb34765bb9b64b71a398bf685e51c35abe6733"
+    },
+    "simmernb/save": {
+      "mode": "crossing",
+      "sha256": "d90a1328987242811656c6f32133913316cc71182b482dace53eb14fdff76d65"
     }
   }
 }
