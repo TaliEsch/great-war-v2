@@ -1,0 +1,1241 @@
+{
+  "schema_version": "1.1",
+  "map_id": "colmar-d1",
+  "leaf": "V2_COLMAR_D1_HARTMANNSWILLERKOPF_1916",
+  "region": {
+    "slug": "colmar",
+    "name": "Colmar",
+    "region_id": 155,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 75,
+    "attack_from": "Épinal (9)",
+    "stock_map_family": "FAR_20X25_MAP_06"
+  },
+  "depth": 1,
+  "label": "Silberloch – Hartmannswillerkopf",
+  "previous_map": "colmar-d0",
+  "battle_summary": "The French now hold the supply road to Silberloch. Take the bare summit head on or turn it above the Gutenbach or the Goldbach. German reinforcements climb from the sheltered eastern spurs.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "vertical_scale": 0.125,
+    "z_intercept_u": -472.6454162597656,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "corridor_y_center": 16000,
+    "origin_en_epsg2154": [
+      1009341.571,
+      6758931.314
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        1940,
+        -11580
+      ],
+      "fixed_from_previous_N": [
+        1940,
+        10820
+      ],
+      "reason": "The captured Molkenrain supply post now feeds the French advance over the saddle."
+    },
+    "N": {
+      "xy": [
+        -460,
+        11620
+      ],
+      "reason": "A sheltered shelf below Cantine Zeller, between the Wuenheim and Wattwiller woods, controls the German climb."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4800,
+          -4280
+        ],
+        "reason": "The ledge above the Gutenbach turn leads to the northern shoulder of Roche Sermet."
+      },
+      "B": {
+        "xy": [
+          960,
+          -5680
+        ],
+        "reason": "At the east lip of Col du Silberloch the mule columns divide between the crest and the lower flank."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -5200,
+          5580
+        ],
+        "reason": "The bend on the Löwenpfad controls the ascent from Wuenheim before the path turns towards the summit."
+      },
+      "Y": {
+        "xy": [
+          7400,
+          8080
+        ],
+        "reason": "The spur beyond Hirzstein covers the upper Wattwiller approach and the back of the Bergpfad."
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2740,
+      3020
+    ],
+    [
+      -9800,
+      -2660,
+      3100
+    ],
+    [
+      -7100,
+      -2780,
+      2980
+    ],
+    [
+      -4700,
+      -3020,
+      2740
+    ],
+    [
+      -1800,
+      -2820,
+      2940
+    ],
+    [
+      720,
+      -2580,
+      3180
+    ],
+    [
+      3500,
+      -2860,
+      2900
+    ],
+    [
+      6200,
+      -3080,
+      2680
+    ],
+    [
+      8900,
+      -2920,
+      2840
+    ],
+    [
+      12440,
+      -2720,
+      3040
+    ]
+  ],
+  "sector_splits": {
+    "attacker_x": -2000,
+    "defender_x": 1000
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7600,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          800,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3640
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3800
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8000,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          400,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          6960
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 97.67,
+    "standing_1915_pct": 11.05,
+    "broken_timber_pct": 19.26
+  },
+  "roads": [
+    {
+      "id": "T1",
+      "name": "Camp Turenne – Molkenrain – Silberloch supply road",
+      "class": "secondary",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "Continue the inferred D0 military improvement to the Silberloch pack transfer. No gravel on the summit climb.",
+      "pts_xy": [
+        [
+          3490,
+          -16760
+        ],
+        [
+          3140,
+          -16200
+        ],
+        [
+          2890,
+          -14880
+        ],
+        [
+          2700,
+          -12640
+        ],
+        [
+          2190,
+          -10320
+        ],
+        [
+          1540,
+          -8350
+        ],
+        [
+          1400,
+          -6880
+        ],
+        [
+          1280,
+          -5640
+        ]
+      ]
+    },
+    {
+      "id": "T8",
+      "name": "Silberloch – summit supply track",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          1280,
+          -5640
+        ],
+        [
+          890,
+          -5160
+        ],
+        [
+          320,
+          -4620
+        ],
+        [
+          60,
+          -3870
+        ],
+        [
+          20,
+          -3130
+        ],
+        [
+          340,
+          -1800
+        ],
+        [
+          140,
+          -700
+        ],
+        [
+          310,
+          530
+        ],
+        [
+          160,
+          1500
+        ],
+        [
+          120,
+          2340
+        ],
+        [
+          480,
+          3130
+        ],
+        [
+          1010,
+          4280
+        ],
+        [
+          1770,
+          5150
+        ],
+        [
+          2860,
+          6040
+        ],
+        [
+          3320,
+          6980
+        ],
+        [
+          4130,
+          7860
+        ]
+      ]
+    },
+    {
+      "id": "T3",
+      "name": "Sentier Steyer (captured traverse)",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          6510,
+          -16760
+        ],
+        [
+          7700,
+          -15010
+        ],
+        [
+          8270,
+          -13980
+        ],
+        [
+          8910,
+          -13440
+        ],
+        [
+          9700,
+          -13220
+        ],
+        [
+          10700,
+          -13740
+        ],
+        [
+          11850,
+          -14560
+        ],
+        [
+          12720,
+          -15230
+        ],
+        [
+          13640,
+          -15880
+        ]
+      ]
+    },
+    {
+      "id": "T4",
+      "name": "Gutenbach – Chemin des Parisiennes – Wuenheim approach",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -10450,
+          -16630
+        ],
+        [
+          -9720,
+          -16100
+        ],
+        [
+          -8590,
+          -16210
+        ],
+        [
+          -7850,
+          -16000
+        ],
+        [
+          -7310,
+          -15200
+        ],
+        [
+          -6500,
+          -14630
+        ],
+        [
+          -6220,
+          -13390
+        ],
+        [
+          -6430,
+          -12320
+        ],
+        [
+          -7090,
+          -11570
+        ],
+        [
+          -8140,
+          -11150
+        ],
+        [
+          -8700,
+          -10300
+        ],
+        [
+          -8840,
+          -8680
+        ],
+        [
+          -8480,
+          -7760
+        ],
+        [
+          -7670,
+          -7300
+        ],
+        [
+          -6510,
+          -7200
+        ],
+        [
+          -6040,
+          -6880
+        ],
+        [
+          -5650,
+          -6260
+        ],
+        [
+          -5730,
+          -5640
+        ],
+        [
+          -6220,
+          -4650
+        ],
+        [
+          -6440,
+          -4080
+        ],
+        [
+          -7060,
+          -3340
+        ],
+        [
+          -7850,
+          -2250
+        ],
+        [
+          -8260,
+          -1270
+        ],
+        [
+          -8660,
+          -260
+        ],
+        [
+          -9400,
+          680
+        ],
+        [
+          -10340,
+          2130
+        ],
+        [
+          -11100,
+          2980
+        ],
+        [
+          -12260,
+          3660
+        ],
+        [
+          -13640,
+          4300
+        ]
+      ]
+    },
+    {
+      "id": "T5",
+      "name": "Löwenpfad – Cantine Zeller – Voie serpentine",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -7060,
+          -3340
+        ],
+        [
+          -6360,
+          -1200
+        ],
+        [
+          -5920,
+          710
+        ],
+        [
+          -6090,
+          1660
+        ],
+        [
+          -5500,
+          3380
+        ],
+        [
+          -5640,
+          4940
+        ],
+        [
+          -5290,
+          5760
+        ],
+        [
+          -4180,
+          6920
+        ],
+        [
+          -2190,
+          7090
+        ],
+        [
+          -1260,
+          7780
+        ],
+        [
+          -380,
+          8750
+        ],
+        [
+          830,
+          8830
+        ],
+        [
+          2200,
+          9010
+        ],
+        [
+          3150,
+          9750
+        ],
+        [
+          4050,
+          10950
+        ],
+        [
+          4400,
+          12120
+        ],
+        [
+          4130,
+          13230
+        ],
+        [
+          3190,
+          14240
+        ],
+        [
+          2160,
+          14910
+        ],
+        [
+          1430,
+          15600
+        ],
+        [
+          860,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "T6",
+      "name": "Bergpfad – Sturmpfad",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          4130,
+          7860
+        ],
+        [
+          4650,
+          7060
+        ],
+        [
+          5030,
+          6230
+        ],
+        [
+          4830,
+          4970
+        ],
+        [
+          4660,
+          3670
+        ],
+        [
+          4950,
+          2470
+        ],
+        [
+          5440,
+          1890
+        ],
+        [
+          6520,
+          1670
+        ],
+        [
+          6990,
+          1180
+        ],
+        [
+          7210,
+          -120
+        ],
+        [
+          7020,
+          -1290
+        ],
+        [
+          6500,
+          -1760
+        ],
+        [
+          5510,
+          -1890
+        ],
+        [
+          3950,
+          -2270
+        ],
+        [
+          2590,
+          -2860
+        ],
+        [
+          1850,
+          -3740
+        ],
+        [
+          1280,
+          -5640
+        ]
+      ]
+    },
+    {
+      "id": "T7",
+      "name": "Cantine Zeller spur",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          4130,
+          7860
+        ],
+        [
+          3350,
+          8380
+        ],
+        [
+          2560,
+          8470
+        ],
+        [
+          1570,
+          8490
+        ],
+        [
+          830,
+          8830
+        ]
+      ]
+    },
+    {
+      "id": "R1",
+      "name": "Route du Col Amic",
+      "class": "secondary",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866, Tieffenbach valley; survey 6, period check.",
+      "pts_xy": [
+        [
+          -13640,
+          5000
+        ],
+        [
+          -12960,
+          5900
+        ],
+        [
+          -12530,
+          6780
+        ],
+        [
+          -12450,
+          8050
+        ],
+        [
+          -11960,
+          9430
+        ],
+        [
+          -11340,
+          11200
+        ],
+        [
+          -11260,
+          12200
+        ],
+        [
+          -10870,
+          12740
+        ],
+        [
+          -10230,
+          13530
+        ],
+        [
+          -9740,
+          14360
+        ],
+        [
+          -9850,
+          15190
+        ],
+        [
+          -10320,
+          16760
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Neuwegbaechle – Gutenbach",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -12840,
+          -17120
+        ],
+        [
+          -11200,
+          -14150
+        ],
+        [
+          -10950,
+          -12250
+        ],
+        [
+          -11020,
+          -11480
+        ],
+        [
+          -11110,
+          -10270
+        ],
+        [
+          -10330,
+          -8820
+        ],
+        [
+          -10470,
+          -8280
+        ],
+        [
+          -11050,
+          -7720
+        ],
+        [
+          -11210,
+          -6530
+        ],
+        [
+          -11010,
+          -4980
+        ],
+        [
+          -10630,
+          -4330
+        ],
+        [
+          -10200,
+          -2970
+        ],
+        [
+          -11660,
+          -180
+        ],
+        [
+          -12340,
+          1120
+        ],
+        [
+          -12660,
+          1350
+        ],
+        [
+          -13640,
+          2290
+        ]
+      ]
+    },
+    {
+      "name": "Freundstein runnel",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -7370,
+          -17210
+        ],
+        [
+          -9750,
+          -13380
+        ],
+        [
+          -10190,
+          -11840
+        ],
+        [
+          -11020,
+          -11480
+        ]
+      ]
+    },
+    {
+      "name": "Gutenbachrunz",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -5460,
+          -17180
+        ],
+        [
+          -6510,
+          -14640
+        ],
+        [
+          -6640,
+          -12570
+        ],
+        [
+          -6990,
+          -11880
+        ],
+        [
+          -8410,
+          -11130
+        ],
+        [
+          -10330,
+          -8820
+        ]
+      ]
+    },
+    {
+      "name": "Vordere Gutenbachrunz (upper)",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -1480,
+          -15030
+        ],
+        [
+          -2980,
+          -14460
+        ],
+        [
+          -4500,
+          -12890
+        ],
+        [
+          -5570,
+          -12780
+        ],
+        [
+          -6990,
+          -11880
+        ]
+      ]
+    },
+    {
+      "name": "Vordere Gutenbachrunz (lower)",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          270,
+          -8450
+        ],
+        [
+          -2230,
+          -8540
+        ],
+        [
+          -4870,
+          -7850
+        ],
+        [
+          -10630,
+          -4330
+        ]
+      ]
+    },
+    {
+      "name": "Siehlbaechle",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          3030,
+          -16110
+        ],
+        [
+          6310,
+          -10530
+        ],
+        [
+          7150,
+          -8570
+        ],
+        [
+          9460,
+          -8130
+        ],
+        [
+          11420,
+          -5360
+        ],
+        [
+          13640,
+          -3850
+        ]
+      ]
+    },
+    {
+      "name": "Gutenbach lateral runnel",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -13210,
+          -2540
+        ],
+        [
+          -11660,
+          -180
+        ]
+      ]
+    },
+    {
+      "name": "Gutenbach spur feeder",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -7460,
+          440
+        ],
+        [
+          -8570,
+          280
+        ],
+        [
+          -9020,
+          760
+        ],
+        [
+          -9710,
+          720
+        ],
+        [
+          -11290,
+          1470
+        ],
+        [
+          -12140,
+          1570
+        ],
+        [
+          -12660,
+          1350
+        ]
+      ]
+    },
+    {
+      "name": "Silberlochrunz",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          4080,
+          -3470
+        ],
+        [
+          4600,
+          -2760
+        ],
+        [
+          6820,
+          -1970
+        ],
+        [
+          7390,
+          -1330
+        ],
+        [
+          9130,
+          -440
+        ],
+        [
+          9900,
+          800
+        ],
+        [
+          12350,
+          2860
+        ],
+        [
+          13100,
+          4270
+        ],
+        [
+          13640,
+          5110
+        ]
+      ]
+    },
+    {
+      "name": "Goldbach",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          6110,
+          2450
+        ],
+        [
+          10220,
+          4610
+        ],
+        [
+          11110,
+          4780
+        ],
+        [
+          13230,
+          4450
+        ]
+      ]
+    },
+    {
+      "name": "Wuenheimerbach",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -13640,
+          4740
+        ],
+        [
+          -11820,
+          7000
+        ],
+        [
+          -11550,
+          8030
+        ],
+        [
+          -11680,
+          8810
+        ],
+        [
+          -10990,
+          11090
+        ],
+        [
+          -9910,
+          14070
+        ],
+        [
+          -9470,
+          14600
+        ],
+        [
+          -9910,
+          16760
+        ]
+      ]
+    },
+    {
+      "name": "Wuenheim feeder",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -4870,
+          13450
+        ],
+        [
+          -6060,
+          15490
+        ],
+        [
+          -6380,
+          16760
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -1480,
+        -15030
+      ],
+      "kind": "spring",
+      "evidence": "Captured upper Gutenbach feeder, survey 9."
+    },
+    {
+      "xy": [
+        270,
+        -8450
+      ],
+      "kind": "spring",
+      "evidence": "Captured lower Gutenbach feeder, survey 9."
+    },
+    {
+      "xy": [
+        -7460,
+        440
+      ],
+      "kind": "spring",
+      "evidence": "Survey 6, short tributary below the north spur."
+    },
+    {
+      "xy": [
+        4080,
+        -3470
+      ],
+      "kind": "spring",
+      "evidence": "Survey 6, southern hollow below Silberloch."
+    },
+    {
+      "xy": [
+        6110,
+        2450
+      ],
+      "kind": "spring",
+      "evidence": "Survey 6, Goldbach head below Hirzstein."
+    },
+    {
+      "xy": [
+        -4870,
+        13450
+      ],
+      "kind": "spring",
+      "evidence": "Survey 6, hollow in the lower Wuenheim wood."
+    }
+  ],
+  "next_north": false,
+  "yard_fringe": true
+}

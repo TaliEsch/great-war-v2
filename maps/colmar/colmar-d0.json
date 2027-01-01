@@ -1,0 +1,990 @@
+{
+  "schema_version": "1.1",
+  "map_id": "colmar-d0",
+  "leaf": "V2_COLMAR_D0_MOLKENRAIN_1916",
+  "region": {
+    "slug": "colmar",
+    "name": "Colmar",
+    "region_id": 155,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 75,
+    "attack_from": "Épinal (9)",
+    "stock_map_family": "FAR_20X25_MAP_06"
+  },
+  "depth": 0,
+  "label": "Camp Turenne – Molkenrain",
+  "previous_map": null,
+  "battle_summary": "Climb either side of the Hoellwand timber. Cross the saddle below Riesenkopf or take the open grazing ground above Camp Turenne to cut the German supply road to Silberloch.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "vertical_scale": 0.125,
+    "z_intercept_u": -472.6454162597656,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400,
+    "origin_en_epsg2154": [
+      1009341.571,
+      6758931.314
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        1460,
+        -12380
+      ],
+      "reason": "The sheltered shelf below the Camp Turenne supply road keeps the French command and both rear arrivals off the western ravines."
+    },
+    "N": {
+      "xy": [
+        1940,
+        10820
+      ],
+      "reason": "Behind the Molkenrain crest, the supply road descends between two headwaters. Its dry shoulder can supply the next climb in either direction."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7800,
+          -5100
+        ],
+        "reason": "The lip of the Freundstein clearing commands the way around Riesenkopf from the valley."
+      },
+      "B": {
+        "xy": [
+          4000,
+          -6000
+        ],
+        "reason": "Guard the turn above the Camp Turenne saddle where the mule column can leave the spur for the high pasture."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -3800,
+          6580
+        ],
+        "reason": "Hold the tongue of land between the Gutenbachrunz and its eastern feeder, above the fords."
+      },
+      "Y": {
+        "xy": [
+          5400,
+          6200
+        ],
+        "reason": "The far shoulder of the chaume covers the Steyer turn and the way down to the Siehlbaechle."
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2760,
+      3000
+    ],
+    [
+      -9500,
+      -2680,
+      3080
+    ],
+    [
+      -6200,
+      -2840,
+      2920
+    ],
+    [
+      -3800,
+      -3060,
+      2700
+    ],
+    [
+      -1600,
+      -2900,
+      2860
+    ],
+    [
+      1200,
+      -2640,
+      3120
+    ],
+    [
+      3600,
+      -2440,
+      3320
+    ],
+    [
+      6400,
+      -2560,
+      3200
+    ],
+    [
+      9800,
+      -2800,
+      2960
+    ],
+    [
+      12440,
+      -2880,
+      2880
+    ]
+  ],
+  "sector_splits": {
+    "attacker_x": -1600,
+    "defender_x": 400
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -400,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          2400,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -5000
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -2800,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          3200,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4800
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          5400
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 84.77,
+    "standing_1915_pct": 10.54,
+    "broken_timber_pct": 11.1
+  },
+  "roads": [
+    {
+      "id": "T1",
+      "name": "Camp Turenne – Molkenrain – Silberloch supply road",
+      "class": "secondary",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "Survey 9 Camp Turenne pack route and open chaume approach. Wartime road improvement inferred for play, not a mapped gravel surface.",
+      "pts_xy": [
+        [
+          9000,
+          -16760
+        ],
+        [
+          8560,
+          -15800
+        ],
+        [
+          7740,
+          -15100
+        ],
+        [
+          6980,
+          -14300
+        ],
+        [
+          6520,
+          -13200
+        ],
+        [
+          6540,
+          -11500
+        ],
+        [
+          6850,
+          -9600
+        ],
+        [
+          7020,
+          -8510
+        ],
+        [
+          6550,
+          -7720
+        ],
+        [
+          5600,
+          -6930
+        ],
+        [
+          4620,
+          -6090
+        ],
+        [
+          4270,
+          -5230
+        ],
+        [
+          4100,
+          -3860
+        ],
+        [
+          3840,
+          -2250
+        ],
+        [
+          3900,
+          -500
+        ],
+        [
+          4300,
+          1180
+        ],
+        [
+          4620,
+          3340
+        ],
+        [
+          3980,
+          4840
+        ],
+        [
+          3140,
+          6200
+        ],
+        [
+          2890,
+          7520
+        ],
+        [
+          2700,
+          9760
+        ],
+        [
+          2190,
+          12080
+        ],
+        [
+          1540,
+          14050
+        ],
+        [
+          1400,
+          15520
+        ],
+        [
+          1280,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "T2",
+      "name": "Freundstein – Riesenkopf saddle",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -13640,
+          -3040
+        ],
+        [
+          -11600,
+          -3330
+        ],
+        [
+          -9990,
+          -3830
+        ],
+        [
+          -8380,
+          -4750
+        ],
+        [
+          -6860,
+          -5540
+        ],
+        [
+          -5870,
+          -5780
+        ],
+        [
+          -4930,
+          -5480
+        ],
+        [
+          -4290,
+          -4720
+        ],
+        [
+          -3650,
+          -2980
+        ],
+        [
+          -2780,
+          -2230
+        ],
+        [
+          -1730,
+          -1860
+        ],
+        [
+          -870,
+          -1960
+        ],
+        [
+          680,
+          -2720
+        ],
+        [
+          2650,
+          -4720
+        ],
+        [
+          4620,
+          -6090
+        ]
+      ]
+    },
+    {
+      "id": "T3",
+      "name": "Sentier Steyer approach",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          4620,
+          3340
+        ],
+        [
+          5780,
+          4340
+        ],
+        [
+          6510,
+          5640
+        ],
+        [
+          7700,
+          7390
+        ],
+        [
+          8270,
+          8420
+        ],
+        [
+          8910,
+          8960
+        ],
+        [
+          9700,
+          9180
+        ],
+        [
+          10700,
+          8660
+        ],
+        [
+          11850,
+          7840
+        ],
+        [
+          12720,
+          7170
+        ],
+        [
+          13640,
+          6520
+        ]
+      ]
+    },
+    {
+      "id": "T4",
+      "name": "Gutenbach fords – Chemin des Parisiennes",
+      "class": "track",
+      "surface": "dirt",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -13640,
+          3470
+        ],
+        [
+          -11800,
+          3850
+        ],
+        [
+          -10900,
+          4750
+        ],
+        [
+          -10450,
+          5770
+        ],
+        [
+          -9720,
+          6300
+        ],
+        [
+          -8590,
+          6190
+        ],
+        [
+          -7850,
+          6400
+        ],
+        [
+          -7310,
+          7200
+        ],
+        [
+          -6500,
+          7770
+        ],
+        [
+          -6220,
+          9010
+        ],
+        [
+          -6430,
+          10080
+        ],
+        [
+          -7090,
+          10830
+        ],
+        [
+          -8140,
+          11250
+        ],
+        [
+          -8700,
+          12100
+        ],
+        [
+          -8840,
+          13720
+        ],
+        [
+          -8480,
+          14640
+        ],
+        [
+          -7670,
+          15100
+        ],
+        [
+          -6510,
+          15200
+        ],
+        [
+          -6040,
+          15520
+        ],
+        [
+          -5650,
+          16140
+        ],
+        [
+          -5730,
+          16760
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Kuhleagerrunz",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -11000,
+          -5200
+        ],
+        [
+          -10600,
+          -6700
+        ],
+        [
+          -11040,
+          -8000
+        ],
+        [
+          -10840,
+          -9160
+        ],
+        [
+          -10900,
+          -12300
+        ],
+        [
+          -9860,
+          -14400
+        ],
+        [
+          -9800,
+          -16760
+        ]
+      ]
+    },
+    {
+      "name": "Kurschbaechelrunz",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -2020,
+          -8220
+        ],
+        [
+          -1700,
+          -9470
+        ],
+        [
+          -1810,
+          -9930
+        ],
+        [
+          -3070,
+          -11590
+        ],
+        [
+          -3140,
+          -12100
+        ],
+        [
+          -2480,
+          -13700
+        ],
+        [
+          -2160,
+          -14400
+        ],
+        [
+          -780,
+          -16000
+        ],
+        [
+          -440,
+          -16760
+        ]
+      ]
+    },
+    {
+      "name": "Erzenbach",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          8040,
+          -4250
+        ],
+        [
+          9180,
+          -5030
+        ],
+        [
+          9620,
+          -5710
+        ],
+        [
+          9840,
+          -7470
+        ],
+        [
+          11100,
+          -9080
+        ],
+        [
+          11660,
+          -9300
+        ],
+        [
+          13640,
+          -9060
+        ]
+      ]
+    },
+    {
+      "name": "Erzenbach feeder",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          9570,
+          -3250
+        ],
+        [
+          9620,
+          -5710
+        ]
+      ]
+    },
+    {
+      "name": "Neuwegbaechle – Gutenbach",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -13640,
+          2870
+        ],
+        [
+          -13070,
+          3120
+        ],
+        [
+          -12840,
+          5280
+        ],
+        [
+          -11200,
+          8250
+        ],
+        [
+          -10950,
+          10150
+        ],
+        [
+          -11020,
+          10920
+        ],
+        [
+          -11110,
+          12130
+        ],
+        [
+          -10330,
+          13580
+        ],
+        [
+          -10470,
+          14120
+        ],
+        [
+          -11050,
+          14680
+        ],
+        [
+          -11210,
+          15870
+        ],
+        [
+          -11010,
+          17420
+        ]
+      ]
+    },
+    {
+      "name": "Freundstein runnel",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -7160,
+          3050
+        ],
+        [
+          -7370,
+          5190
+        ],
+        [
+          -9750,
+          9020
+        ],
+        [
+          -10190,
+          10560
+        ],
+        [
+          -11020,
+          10920
+        ]
+      ]
+    },
+    {
+      "name": "Gutenbachrunz",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -4170,
+          2530
+        ],
+        [
+          -4260,
+          3710
+        ],
+        [
+          -5460,
+          5220
+        ],
+        [
+          -6510,
+          7760
+        ],
+        [
+          -6640,
+          9830
+        ],
+        [
+          -6990,
+          10520
+        ],
+        [
+          -8410,
+          11270
+        ],
+        [
+          -10330,
+          13580
+        ]
+      ]
+    },
+    {
+      "name": "Vordere Gutenbachrunz (upper)",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -1480,
+          7370
+        ],
+        [
+          -2980,
+          7940
+        ],
+        [
+          -4500,
+          9510
+        ],
+        [
+          -5570,
+          9620
+        ],
+        [
+          -6990,
+          10520
+        ]
+      ]
+    },
+    {
+      "name": "Vordere Gutenbachrunz (lower)",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          270,
+          13950
+        ],
+        [
+          -2230,
+          13860
+        ],
+        [
+          -4870,
+          14550
+        ],
+        [
+          -10630,
+          18070
+        ]
+      ]
+    },
+    {
+      "name": "Siehlbaechle",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          3030,
+          6290
+        ],
+        [
+          6310,
+          11870
+        ],
+        [
+          7150,
+          13830
+        ],
+        [
+          9460,
+          14270
+        ],
+        [
+          11420,
+          17040
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -11000,
+        -5200
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, hollow beneath Freundstein."
+    },
+    {
+      "xy": [
+        -2020,
+        -8220
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, Hoellwand gully head."
+    },
+    {
+      "xy": [
+        8040,
+        -4250
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, western Erzenbach head."
+    },
+    {
+      "xy": [
+        9570,
+        -3250
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, shorter Erzenbach head."
+    },
+    {
+      "xy": [
+        -7160,
+        3050
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, northern hollow below Riesenkopf."
+    },
+    {
+      "xy": [
+        -4170,
+        2530
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, Gutenbachrunz head below the saddle."
+    },
+    {
+      "xy": [
+        -1480,
+        7370
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, upper feeder below Molkenrain."
+    },
+    {
+      "xy": [
+        270,
+        13950
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, lower feeder on the Silberloch approach."
+    },
+    {
+      "xy": [
+        3030,
+        6290
+      ],
+      "kind": "spring",
+      "evidence": "Survey 9, Siehlbaechle head on the pasture edge."
+    }
+  ],
+  "next_north": true,
+  "yard_fringe": true
+}
