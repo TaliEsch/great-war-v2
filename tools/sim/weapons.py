@@ -16,14 +16,14 @@ from __future__ import annotations
 import math
 from typing import Any
 
-WIRE_TECH = "TECH_TWAR_FieldDeter_1"
-RAZORWIRE_TECH = "TECH_TWAR_FieldDeter_3"
-MORTAR_TECH = "TECH_TWAR_IndirectWeapon_1"
-SNIPER_TECH = "TECH_INFCOM_SniperTraining"
-BUNKER_TECH = "TECH_TWAR_StagingArea_1"
+if __package__:
+    from . import earthworks, tech_levels
+else:
+    import earthworks
+    import tech_levels
 
-BASE_BATTLEFIELD_TECHS: tuple[str, ...] = (WIRE_TECH, MORTAR_TECH, SNIPER_TECH)
-LATE_BATTLEFIELD_TECHS: tuple[str, ...] = (WIRE_TECH, RAZORWIRE_TECH, MORTAR_TECH, SNIPER_TECH, BUNKER_TECH)
+SNIPER_TECH = tech_levels.SNIPER_TECH
+MASK_SUPPRESS_EPS_S = 1e-3
 
 SPUR_MG_RANGE = 4000.0
 SPUR_MG_DPS = 13.5
@@ -66,15 +66,8 @@ OVERRUN_FRIENDLY_RADIUS = 450.0
 ELITE_QUOTA_PER_SIDE = 2
 PREFERRED_RPS_THRESHOLD = 0.5
 
-TURRET_MATCH = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
+TURRET_MATCH = earthworks.TURRET_TOKENS
 AA_MATCH = ("ANTIAIR", "ANTI_AIR", "SPUR_AA")
-
-
-def grant_battlefield_techs(players: Any, *, era: str = "late") -> None:
-    """Unlock symmetric trench-warfare weapon techs (wire, mortars, snipers, bunkers) for all sides."""
-    techs = LATE_BATTLEFIELD_TECHS if era == "late" else BASE_BATTLEFIELD_TECHS
-    for player in players:
-        player.states.update(techs)
 
 
 def is_sniper_elite(obj_type: str) -> bool:
@@ -95,10 +88,19 @@ def elite_type_for_company(obj_type: str, faction: str) -> str:
     return "COMPANY_INFANTRY_BRITISH_ELITE"
 
 
-def ensure_sniper_elites(world: Any, players: Any, *, quota: int = ELITE_QUOTA_PER_SIDE) -> list[int]:
-    """Promote up to `quota` existing front regular infantry companies per side to Elite (fair, zero free units)."""
+def ensure_sniper_elites(
+    world: Any,
+    players: Any,
+    *,
+    quota: int = ELITE_QUOTA_PER_SIDE,
+    promoted_counts: dict[int, int] | None = None,
+) -> list[int]:
+    """Promote up to `quota` regular infantry companies per sniper-unlocked side (never refilling losses)."""
     promoted: list[int] = []
+    counts = promoted_counts if promoted_counts is not None else {}
     for player in players:
+        if SNIPER_TECH not in getattr(player, "states", ()):
+            continue
         comps = [
             o
             for o in world.objects.values()
@@ -113,8 +115,10 @@ def ensure_sniper_elites(world: Any, players: Any, *, quota: int = ELITE_QUOTA_P
             and "INFANTRY" in o.obj_type.upper()
         ]
         existing = sum(1 for c in comps if is_sniper_elite(c.obj_type))
-        need = max(0, quota - existing)
+        used = max(existing, counts.get(player.id, 0))
+        need = max(0, quota - used)
         if need <= 0:
+            counts[player.id] = used
             continue
         regulars = [c for c in comps if not is_sniper_elite(c.obj_type)]
         regulars.sort(key=lambda c: (0 if c.occupied_trench_id is not None else 1, abs(c.y), c.id))
@@ -122,6 +126,8 @@ def ensure_sniper_elites(world: Any, players: Any, *, quota: int = ELITE_QUOTA_P
             comp.obj_type = elite_type_for_company(comp.obj_type, comp.faction)
             comp.states.add("AllowSniper")
             promoted.append(comp.id)
+            used += 1
+        counts[player.id] = used
     return promoted
 
 
@@ -154,7 +160,6 @@ def ensure_trench_guns(world: Any, players: Any, hqs: Any) -> list[int]:
             y=anchor.y + direction * 260.0,
         )
         gun.facing = facing
-        gun.facing_explicit = True
         gun.states.add("SuppressionImmune")
         added.append(gun.id)
     return added
@@ -237,7 +242,8 @@ def is_spur_crewed(obj: Any, companies: list[Any]) -> bool:
 
 
 def _has_direct_los(world: Any, los_fn: Any, src: Any, tgt: Any) -> bool:
-    if getattr(world, "_smoke_zones", None) and world.is_los_blocked_by_smoke(src.x, src.y, tgt.x, tgt.y):
+    smoke_fn = getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
+    if getattr(world, "_smoke_zones", None) and smoke_fn(src.x, src.y, tgt.x, tgt.y):
         return False
     return los_fn is None or bool(los_fn(src, tgt))
 
@@ -596,49 +602,66 @@ def step_snipers(world: Any, companies: list[Any], *, los_fn: Any = None) -> Non
     _apply_damage(world, damage_buffer, attackers)
 
 
-def install_weapons(world: Any, *, los_fn: Any = None) -> None:
+def _mask_base_weapons(world: Any, spurs: list[Any]) -> tuple[float, list[Any], list[Any], list[Any], dict[int, Any]]:
+    mask_until = world.now + MASK_SUPPRESS_EPS_S
+    saved_spurs: list[tuple[Any, float, bool]] = []
+    for spur in spurs:
+        was_sup = "UnderSuppression" in spur.states
+        saved_spurs.append((spur, float(spur.suppressed_until), was_sup))
+        if not was_sup:
+            spur.states.add("UnderSuppression")
+        if spur.suppressed_until <= world.now:
+            spur.suppressed_until = mask_until
+    masked_players = [o for o in world.objects.values() if o.classification == "Player" and SNIPER_TECH in o.states]
+    for pl in masked_players:
+        pl.states.discard(SNIPER_TECH)
+    masked_elites = [o for o in world.objects.values() if o.classification == "Company" and "AllowSniper" in o.states]
+    saved_timers = {
+        o.id: (o.next_sniper_inf_at, o.next_sniper_tank_at)
+        for o in world.objects.values()
+        if o.classification == "Company" and is_sniper_elite(o.obj_type)
+    }
+    for comp in masked_elites:
+        comp.states.discard("AllowSniper")
+    return mask_until, saved_spurs, masked_players, masked_elites, saved_timers
+
+
+def _restore_base_weapons(
+    world: Any, mask_state: tuple[float, list[Any], list[Any], list[Any], dict[int, Any]]
+) -> None:
+    mask_until, saved_spurs, masked_players, masked_elites, saved_timers = mask_state
+    for spur, orig_until, was_sup in saved_spurs:
+        if spur.suppressed_until <= mask_until + 1e-9:
+            spur.suppressed_until = orig_until
+            if not was_sup and world.now >= orig_until:
+                spur.states.discard("UnderSuppression")
+    for pl in masked_players:
+        pl.states.add(SNIPER_TECH)
+    for comp in masked_elites:
+        comp.states.add("AllowSniper")
+    for oid, (t_inf, t_tank) in saved_timers.items():
+        comp = world.objects.get(oid)
+        if comp is not None:
+            comp.next_sniper_inf_at = t_inf
+            comp.next_sniper_tank_at = t_tank
+
+
+def install_weapons(world: Any, *, los_fn: Any = None, promoted_counts: dict[int, int] | None = None) -> None:
     """Replace base turret/mortar/sniper resolution on `world` with arc-, LOS-, and suppression-aware rules."""
     base_step = world._step_combat_and_capture
+    counts = promoted_counts if promoted_counts is not None else {}
 
     def wrapped_step(dt: float) -> None:
         turrets = [o for o in world.objects.values() if is_turret_object(o)]
         mortars = [o for o in world.objects.values() if is_mortar_object(o)]
-        masked_spurs = [o for o in turrets + mortars if "UnderSuppression" not in o.states]
-        for spur in masked_spurs:
-            spur.states.add("UnderSuppression")
-
-        masked_players = [o for o in world.objects.values() if o.classification == "Player" and SNIPER_TECH in o.states]
-        for pl in masked_players:
-            pl.states.discard(SNIPER_TECH)
-        masked_elites = [
-            o for o in world.objects.values() if o.classification == "Company" and "AllowSniper" in o.states
-        ]
-        saved_timers = {
-            o.id: (o.next_sniper_inf_at, o.next_sniper_tank_at)
-            for o in world.objects.values()
-            if o.classification == "Company" and is_sniper_elite(o.obj_type)
-        }
-        for comp in masked_elites:
-            comp.states.discard("AllowSniper")
-
+        mask_state = _mask_base_weapons(world, turrets + mortars)
         try:
             base_step(dt)
         finally:
-            for spur in masked_spurs:
-                if world.now >= spur.suppressed_until:
-                    spur.states.discard("UnderSuppression")
-            for pl in masked_players:
-                pl.states.add(SNIPER_TECH)
-            for comp in masked_elites:
-                comp.states.add("AllowSniper")
-            for oid, (t_inf, t_tank) in saved_timers.items():
-                comp = world.objects.get(oid)
-                if comp is not None:
-                    comp.next_sniper_inf_at = t_inf
-                    comp.next_sniper_tank_at = t_tank
+            _restore_base_weapons(world, mask_state)
 
         players = [o for o in world.objects.values() if o.valid and o.classification == "Player"]
-        ensure_sniper_elites(world, players)
+        ensure_sniper_elites(world, players, promoted_counts=counts)
         companies = [
             o for o in world.objects.values() if o.valid and o.classification == "Company" and not o.is_aircraft
         ]

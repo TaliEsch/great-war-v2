@@ -12,8 +12,12 @@ from tools.sim import attack_ab, earthworks, replay
 class ReplayTest(unittest.TestCase):
     def test_opt_in(self):
         self.assertIsNone(attack_ab.parse_args([]).record)
-        args = attack_ab.parse_args(["--record", "out.json", "--defender", "scripted"])
-        self.assertEqual((args.record, args.defender), (Path("out.json"), "scripted"))
+        args = attack_ab.parse_args(["--record", "out.json", "--defender", "scripted", "--tech-level", "uneven_atk"])
+        self.assertEqual((args.record, args.defender, args.tech_level), (Path("out.json"), "scripted", "uneven_atk"))
+        with self.assertRaises(SystemExit):
+            attack_ab.parse_args(["--map", "provins-d2"])
+        with self.assertRaises(SystemExit):
+            attack_ab.parse_args(["--tech-level", "early"])
 
     def test_record_uses_benchmark_seed(self):
         for era, seed in attack_ab.ERA_SEEDS.items():
@@ -124,12 +128,6 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(earthworks.endpoints(objects[2]), [(960, 0), (1440, 800)])
 
     def test_wire_tech_and_structure_wrapper(self):
-        players = [SimpleNamespace(states=set()), SimpleNamespace(states=set())]
-        earthworks.grant_wire_tech(players, razorwire=True)
-        for p in players:
-            self.assertIn("TECH_TWAR_FieldDeter_1", p.states)
-            self.assertIn("TECH_TWAR_FieldDeter_3", p.states)
-
         objects = {}
         world = SimpleNamespace(objects=objects)
 

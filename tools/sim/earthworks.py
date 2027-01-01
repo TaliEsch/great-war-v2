@@ -12,20 +12,11 @@ RETURN_STEP = 3
 FRONT = 6
 SUPPORT = 4
 RESERVE = 2
-WIRE_TECH = "TECH_TWAR_FieldDeter_1"
-RAZORWIRE_TECH = "TECH_TWAR_FieldDeter_3"
 WIRE_DEFAULT_HP = 5.0
 WIRE_STATES = frozenset({"Structure", "AR_TYPE_DEF_WIRE", "DefensiveWire", "BombardmentTarget"})
 TURRET_TOKENS = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
 CONCRETE_TOKENS = ("CONCRETE", "FORT")
 LATTICE_PREFIXES = ("FIRING_TRENCH_", "COMMUNICATION_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")
-
-
-def grant_wire_tech(players, *, razorwire=False):
-    """Unlock barbed wire (and optional late-war razor wire) symmetrically for battle sides."""
-    techs = (WIRE_TECH, RAZORWIRE_TECH) if razorwire else (WIRE_TECH,)
-    for player in players:
-        player.states.update(techs)
 
 
 def site(kind, x, y, facing):
@@ -145,7 +136,6 @@ def configure_structure(obj, obj_type, facing):
     """Set real structure physics flags and facing after Request_Create_Structure spawns a piece."""
     kind = str(obj_type).upper()
     obj.facing = float(facing) % 360.0
-    obj.facing_explicit = True
     if "BARBWIRE" in kind or "RAZORWIRE" in kind:
         obj.is_wire = True
         obj.is_razorwire = "RAZOR" in kind

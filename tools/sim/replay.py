@@ -7,10 +7,11 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, real_maps, weapons
+    from . import earthworks, real_maps, tech_levels, weapons
 else:
     import earthworks
     import real_maps
+    import tech_levels
     import weapons
 
 NEUTRAL = 2
@@ -227,20 +228,65 @@ def battle_summary(world, players, start, events):
     }
 
 
-def simulate(args, opts, rt, make_suite, configure_paths):
-    record_frames = bool(getattr(args, "record", None))
-    era = args.era_list[0]
-    spec = make_suite(era, args.battle_index + 1, args.record_seed, args.duration, runtime=rt)[-1]
-    duel = args.defender == "ai"
+def _apply_tech_profiles(world, h, players, level_name):
+    atk_prof, def_prof = tech_levels.resolve_pair(level_name)
+    tech_levels.apply_side_techs(players[0], atk_prof)
+    tech_levels.apply_side_techs(players[1], def_prof)
+    if not atk_prof.has_balloon and h.ai_balloon is not None and h.ai_balloon.valid:
+        world.kill_object(h.ai_balloon.id, count_as_loss=False)
+    if not def_prof.has_balloon and h.enemy_balloon is not None and h.enemy_balloon.valid:
+        world.kill_object(h.enemy_balloon.id, count_as_loss=False)
+    return atk_prof, def_prof
+
+
+def _apply_spec_techs(spec, atk_prof, def_prof, *, duel):
     if duel:
         spec = replace(spec, enemy_air_missions=False, enemy_arty_interval_s=1e9, defender_corps_strength=0.0)
+    return replace(
+        spec,
+        ai_tank_stock=atk_prof.tanks,
+        ai_stormtrooper_stock=atk_prof.stormtroopers,
+        ai_air_wings=atk_prof.air_wings,
+        has_ai_balloon=atk_prof.has_balloon,
+        ai_siege_artillery_count=atk_prof.siege_arty,
+        ai_researched_techs=atk_prof.techs,
+        enemy_researched_techs=def_prof.techs,
+        human_air_wings=def_prof.air_wings,
+        has_late_war_tech=(atk_prof.name == "late"),
+        use_razorwire=(def_prof.name == "late"),
+        concrete_turrets=(def_prof.name == "late"),
+        has_at_turret=(def_prof.name != "early"),
+    )
+
+
+def _collect_events(world, start):
+    kept = {
+        "object_killed",
+        "cp_captured",
+        "area_strike_resolved",
+        "mortar_volley",
+        "sniper_shot",
+        "mg_fire",
+        "trench_gun_fire",
+    }
+    return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
+
+
+def simulate(args, opts, rt, make_suite, configure_paths):
+    record_frames = bool(getattr(args, "record", None))
+    level_name = getattr(args, "tech_level", None) or args.era_list[0]
+    atk_prof, def_prof = tech_levels.resolve_pair(level_name)
+    base_era = "mid" if atk_prof.name == "middle" else atk_prof.name
+    spec = make_suite(base_era, args.battle_index + 1, args.record_seed, args.duration, runtime=rt)[-1]
+    duel = args.defender == "ai"
+    spec = _apply_spec_techs(spec, atk_prof, def_prof, duel=duel)
     paths = configure_paths(rt.paths_cls, opts.v2_lua_dir, opts.stock_root)
     h = rt.scen_mod.build_attack_world(
         spec, difficulty=2, apply_stock_difficulty_cheats=False, enable_reserve_shift=not duel
     )
     world = h.world
     players = [h.ai_player, h.human_player]
-    map_id = getattr(args, "map_id", real_maps.DEFAULT_MAP_ID)
+    map_id = getattr(args, "map_id", None) or real_maps.DEFAULT_MAP_ID
     bmap = None if map_id == "synthetic" else real_maps.load_battlefield_map(map_id)
     templates = dict(getattr(h, "trench_templates", {}))
     if bmap is not None:
@@ -253,17 +299,19 @@ def simulate(args, opts, rt, make_suite, configure_paths):
                 variant=args.battle_index % 3,
             )
         )
-    weapons.grant_battlefield_techs(players, era=era)
-    weapons.ensure_sniper_elites(world, players)
+    atk_prof, def_prof = _apply_tech_profiles(world, h, players, level_name)
+    promoted_counts: dict[int, int] = {}
+    weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
     weapons.ensure_trench_guns(world, players, (h.ai_hq, h.enemy_hq))
-    weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None))
+    weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None), promoted_counts=promoted_counts)
     world.local_ai_player_id = h.ai_player.id
 
     hosts = boot_hosts(rt, h, paths, spec, duel)
     advance = make_clock(hosts)
     advance(2.0)
-    for host, player, hq in zip(hosts, players, (h.ai_hq, h.enemy_hq), strict=False):
+    for host, player, hq, prof in zip(hosts, players, (h.ai_hq, h.enemy_hq), (atk_prof, def_prof), strict=False):
         earthworks.purchase(host, player, hq, spec.seed, templates.get(player.id))
+        tech_levels.upgrade_starting_works(world, player, prof)
     advance(5.5)
     rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
     if duel:
@@ -271,7 +319,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     advance(7 + spec.prebattle_offset_s)
     for host in hosts:
         host.start_battle_phase()
-    weapons.ensure_sniper_elites(world, players)
+    weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
     start = world.now
     objects = {}
     frames = []
@@ -283,24 +331,13 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         advance(min(start + args.duration, world.now + 1))
     if world.lua_errors:
         raise RuntimeError(world.lua_errors[:3])
-    events = [
-        [round(e.t - start, 2), e.kind, e.data]
-        for e in world.trace
-        if e.kind
-        in {
-            "object_killed",
-            "cp_captured",
-            "area_strike_resolved",
-            "mortar_volley",
-            "sniper_shot",
-            "mg_fire",
-            "trench_gun_fire",
-        }
-    ]
+    events = _collect_events(world, start)
     trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
     result = dict(
         trenches=trenches,
         scenario=spec.scenario_id,
+        tech_level=level_name,
+        sim_limitations=list(tech_levels.SIM_LIMITATIONS),
         seed=spec.seed,
         defender=args.defender,
         objects=objects,
@@ -352,7 +389,8 @@ def boot_hosts(rt, h, paths, spec, duel):
     hosts = [Commander(world, paths=paths, seed=spec.seed, extra_user_paths=[paths.v2_lua])]
     if duel:
         world._physics_hooks[:] = [f for f in world._physics_hooks if f.__name__ != "defender_counterplay_hook"]
-        h.human_player.states.update(h.ai_player.states)
+        non_tech_states = {s for s in h.ai_player.states if not str(s).startswith("TECH_")}
+        h.human_player.states.update(non_tech_states)
         view = defender_view(world, h.human_player.id)
         hosts.append(Commander(view, paths=paths, seed=spec.seed + 1, extra_user_paths=[paths.v2_lua]))
         join_hosts(world, view, h.human_player.id)

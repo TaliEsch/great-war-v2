@@ -95,7 +95,7 @@ function draw(){
  $('clock').textContent=stamp(t);$('done').style.width=$('knob').style.left=(N?100*T/N:0)+'%';
  const su=sel!=null?byId.get(sel):null;
  if(su){const m=objs[sel],o=su[7];$('say').textContent=`${SIDES[su[3]]} ${m[1]} · ${su[5]}% · ${su[4]!=null?'in trench':'in open'}${o?' · '+o[0]:''}`}
- else{const mp=data.map?data.map.label+' · ':'';const ev=(data.events||[]).filter(e=>e[0]<=t&&t-e[0]<15&&['cp_captured','mortar_volley','sniper_shot','trench_gun_fire'].includes(e[1])).at(-1);$('say').textContent=mp+(ev?`${stamp(ev[0])} ${ev[1].replaceAll('_',' ')}`:`${data.scenario} · ${stamp(t)}`)}
+ else{const name=data.map?.label||'Battlefield';$('say').textContent=`${name} · ${stamp(t)}`}
 }
 function size(){W=$('field').clientWidth;H=$('field').clientHeight;dpr=Math.min(3,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;S=Math.min(W/BX,H/BY)*zoom;draw()}
 function setPlay(p){if(p&&T>=N)T=0;play=p;$('play').textContent=p?'Pause':'Play';last=performance.now();if(p)requestAnimationFrame(tick)}
@@ -105,8 +105,9 @@ $('speed').onclick=()=>{sp={5:10,10:20,20:5}[sp];$('speed').textContent=sp+'x'};
 function seek(e){const r=$('line').getBoundingClientRect();T=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*N;draw()}
 let was=false;$('line').onpointerdown=e=>{was=play;setPlay(false);$('line').setPointerCapture(e.pointerId);seek(e)};$('line').onpointermove=e=>{if(e.buttons)seek(e)};$('line').onpointerup=()=>{if(was)setPlay(true)};
 let drag=null;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.offsetX,e.offsetY,cx,cy,0]};
-cv.onpointermove=e=>{if(!drag)return;const dx=e.offsetX-drag[0],dy=e.offsetY-drag[1];drag[4]+=Math.hypot(dx,dy);if(drag[4]>6){cx=drag[2]-dx/S;cy=drag[3]+dy/S;draw()}};
+cv.onpointermove=e=>{if(!drag)return;const dx=e.offsetX-drag[0],dy=e.offsetY-drag[1];drag[4]=Math.max(drag[4],Math.hypot(dx,dy));if(drag[4]>6){cx=drag[2]-dx/S;cy=drag[3]+dy/S;draw()}};
 cv.onpointerup=e=>{if(drag&&drag[4]<8){const b=hit.filter(a=>Math.hypot(a[0]-e.offsetX,a[1]-e.offsetY)<20).sort((a,b)=>Math.hypot(a[0]-e.offsetX,a[1]-e.offsetY)-Math.hypot(b[0]-e.offsetX,b[1]-e.offsetY))[0];sel=b?(b[2]===sel?null:b[2]):null;draw()}drag=null};
+cv.onpointercancel=()=>{drag=null};
 cv.onwheel=e=>{e.preventDefault();zoom=Math.max(1,Math.min(8,zoom*(e.deltaY<0?1.18:1/1.18)));S=Math.min(W/BX,H/BY)*zoom;draw()};
 onkeydown=e=>{if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.code==='ArrowRight'||e.code==='ArrowLeft'){T=Math.max(0,Math.min(N,T+(e.code==='ArrowRight'?5:-5)));draw()}};
 new ResizeObserver(size).observe($('field'));size();setPlay(true);

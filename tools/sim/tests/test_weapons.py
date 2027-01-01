@@ -57,7 +57,7 @@ def _make_world(objects, *, now=10.0, always_visible=True):
     def record(kind, **data):
         trace.append((kind, data))
 
-    def kill(oid, count_as_loss=True):
+    def kill(oid, **_kw):
         objects[oid].valid = False
 
     return SimpleNamespace(
@@ -102,6 +102,7 @@ class WeaponsTest(unittest.TestCase):
         weapons.step_turrets(world, 1.0, [behind, front], [mg])
         self.assertEqual(behind.health, 100.0)
         self.assertLess(front.health, 100.0)
+        self.assertEqual(front.last_combat_time, world.now)
         self.assertIn("UnderSuppression", front.states)
         self.assertGreater(front.suppressed_until, world.now)
         self.assertTrue(any(k == "mg_fire" for k, _ in world.trace))
@@ -204,7 +205,7 @@ class WeaponsTest(unittest.TestCase):
         self.assertTrue(any(k == "trench_gun_fire" for k, _ in world.trace))
 
     def test_ensure_sniper_elites_promotes_without_adding_units(self):
-        p1 = _make_obj(100, owner_id=100, team_id=0, classification="Player", states=set())
+        p1 = _make_obj(100, owner_id=100, team_id=0, classification="Player", states={weapons.SNIPER_TECH})
         c1 = _make_obj(1, owner_id=100, team_id=0, y=-2000.0, occupied_trench_id=50)
         c2 = _make_obj(2, owner_id=100, team_id=0, y=-4000.0)
         c3 = _make_obj(3, owner_id=100, team_id=0, y=-6000.0)
@@ -214,3 +215,56 @@ class WeaponsTest(unittest.TestCase):
         self.assertEqual(len(world.objects), 4)
         self.assertTrue(weapons.is_sniper_elite(c1.obj_type))
         self.assertFalse(weapons.is_sniper_elite(c3.obj_type))
+
+    def test_install_weapons_masks_base_preserves_suppression_and_never_refills_elites(self):
+        p1 = _make_obj(100, owner_id=100, team_id=0, classification="Player", states={weapons.SNIPER_TECH})
+        mg = _make_obj(
+            10, owner_id=100, team_id=0, obj_type="TRENCH_SPUR_MG_VICKERS_01", classification="Building", is_turret=True
+        )
+        c1 = _make_obj(1, owner_id=100, team_id=0, y=-1000.0)
+        c2 = _make_obj(2, owner_id=100, team_id=0, y=-2000.0)
+        c3 = _make_obj(3, owner_id=100, team_id=0, y=-3000.0)
+        world = _make_world({100: p1, 10: mg, 1: c1, 2: c2, 3: c3}, now=10.0)
+        seen_masked = []
+        suppress_at = 12.0
+
+        def base_step(_dt):
+            seen_masked.append(
+                ("UnderSuppression" in mg.states, mg.suppressed_until > world.now, weapons.SNIPER_TECH in p1.states)
+            )
+            if world.now >= suppress_at:
+                mg.suppressed_until = world.now + 5.0
+                mg.states.add("UnderSuppression")
+
+        world._step_combat_and_capture = base_step
+        counts = {}
+        weapons.install_weapons(world, promoted_counts=counts)
+        world._step_combat_and_capture(0.25)
+        self.assertEqual(seen_masked[0], (True, True, False))
+        self.assertNotIn("UnderSuppression", mg.states)
+        self.assertEqual(counts[100], 2)
+        c1.valid = False
+        world.now = 12.0
+        world._step_combat_and_capture(0.25)
+        self.assertFalse(weapons.is_sniper_elite(c3.obj_type))  # quota never refilled after loss
+        self.assertAlmostEqual(mg.suppressed_until, 17.0)  # real suppression preserved
+
+    def test_ensure_trench_guns_adds_one_per_side_when_missing(self):
+        p1 = _make_obj(100, owner_id=100, team_id=0, classification="Player")
+        hq1 = _make_obj(1, owner_id=100, team_id=0, classification="Building", y=-8000.0, states={"HQ"})
+        world = _make_world({100: p1, 1: hq1})
+        world.add_turret = lambda **kw: world.objects.setdefault(
+            99,
+            _make_obj(
+                99,
+                owner_id=kw["owner_id"],
+                team_id=0,
+                obj_type=kw["obj_type"],
+                classification="Building",
+                is_turret=True,
+                is_at_turret=True,
+            ),
+        )
+        added = weapons.ensure_trench_guns(world, [p1], [hq1])
+        self.assertEqual(added, [99])
+        self.assertEqual(weapons.ensure_trench_guns(world, [p1], [hq1]), [])
