@@ -1,16 +1,21 @@
-# Lead handoff · 1 January 2027 · night shift
+# Lead handoff · 1 January 2027 · 23:21 UTC
 
-[Ledger](PROGRESS.md): 9/14 mechanics, 0/8 systems. Keep Day 10 as the played control. Distribution held. Check the latest private continuity entry, assignments and board first. Nothing transfers by default: no grants, approvals to launch, orders or pending withdrawals.
+Read the current assignments, latest private continuity entry and newer board decisions before dispatch. The old two-Prep roster and W4 queue are spent. No grants, launches or withdrawals carry over.
 
-## First decisions
+## State
 
-1. **Headquarters.** Resolve the [Saclay question](docs/tests/ground-return.md) before the remaining editor runs. Compare recorded unit origins with team, territory and reserve coordinates. A list of legal sites is not a log of which one fired. If the log lacks a spawn record, report the gap and arrange the missing observation with the next ordinary battle. No separate pond replay.
-2. **Fields.** Start from the last CLOSED, retired and backed-up wave. Use the signed Sarrebourg pair first. Resolve the false road openings along the Petit Morin before Sézanne goes for review. Then Vervins, Montdidier and Sarrewerden. Check the Dunkirk survey and inherited water with Graphics. Preserve original parents. Lead alone runs the two sandboxed editors. Feed each independently, verify automatic cleanup and keep more than 82 GB free. One table per wave.
-3. **P311a.** First ready copy, once. Read the two Lua reports. Bind distinct TEST identities and persistent logs. Record an ordinary fight first. On suitable water, order a crossing early and observe the route and arrival. In the second fight observe marked AI companies under fire, fog controls, one caught fault after 90 seconds and handback to the base game. No saves or loads. Agree evidence with the evaluator before launch.
-4. **Local cleanup.** Finish the settings change against the engine capability. Check the switch and persistence separately from campaign damage. Do not promise wreck handling. Move campaign selection policy to Lua at its next substantive change.
+- Both testers available. Both copies drained and STOCK after P306a and P310a. Evidence archived, locks released. One Prep desk checks each copy separately. The packer cannot clear the kit. Lead issues a fresh single-use order to one tester per job. Loads may overlap. Coordinate exits.
+- [Ledger](PROGRESS.md): 9/14 mechanics, 0/8 systems. Day 10 remains the control. Distribution held. [Saclay correction](docs/tests/ground-return.md#p310a--saclay): the HUD stopped counting while the server advanced. No identified close spawn or evidence for changing all maps. No standalone replay.
+- #1147 installed on both seats. #1145 merged, not activated. Retain checked playback, advisory notes, explicit zero for no deadline and existing safety stops. Only Tali may restrict playback.
 
-## Custody
+## Next actions
 
-Check drain and STOCK for each copy. One Prep desk, separate readbacks. Packer never clears own kit. Only testers launch with single-use lead orders. Loads may overlap. Coordinate exits. Explicit zero means no deadline. At 45 seconds remind, at 120 investigate. No inactivity cutoff. Safety stops take priority. Checked playback is standard. Only Tali restricts it.
+1. **P311a before other tests.** Use the latest Prep card, not v0.4. Record two fights in one launch, about ten minutes each. Reverse AI roles between attack and defence. Use late research first, early or middle second. No kit yet. Agree independent evidence. Use the first ready copy once. Record ordinary play, company origins, the early water order and actual arrival. Preserve logs across battles. Add silent takeover as a third short check only if ready. Never wait for it or DLL hooks. No save or load.
+2. **Maps alongside integration.** 234/248 saved, retired and backed up through W36. Bind registered Sarrebourg (#1200) first, reading the saved parent. Then Sézanne (false openings), Vervins, Montdidier and Sarrewerden. Lead owns both editors. Feed independently, verify automatic cleanup, stay above 82 GB free and send one table per wave.
+3. **Dunkirk.** Lead handles the survey selector and inherited water. Graphics checks D0 before projecting D1–2. Renew access first. Wood colour awaits Tali. Check the revised gun in a planned kit only.
+4. **Cleanup option.** Lead’s `lead/battle-remains` at `bacdbc39` is local only. Native check complete, Wine and PR pending. Do not claim wreck coverage.
 
-Retain W127 and W129 for signature reconciliation, W125 after six attempts, W124 on hold and W72/W83 stopped. Keep review fixes with authors.
+## Ownership
+
+- Battle owns #1191, `w/battle-sim-battlefield`, local and submitted `d589073e`. Changes requested and CI failed. Battle fixes both and resubmits. Design approved as a base. Common core then defence, with Prep’s hidden cases. Gemini owns generic AI hooks before wrecks (`w/gemini-wreck-remains`, local `4e3c4499`). Leave review fixes with authors.
+- Lead retains dormant `w/W124` (hold), `w/W125` (six attempts), `w/W72` and `w/W83` (stopped). Keep `squashed/w/W127-97a0244a` and `squashed/w/W129-dba15d58` for the 29 signatures. No worker restart.

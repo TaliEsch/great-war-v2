@@ -18,4 +18,10 @@ Claude accepted the scattered fallen, the soft old earth and the unchanged retur
 
 Claude confirmed that the roads continued into the original ground without a black line, bank or height step. Both ponds and the dry causeway were visible. All nine fallen lay flat. The crosses read as graves at normal zoom, pending owner approval. The gun still looked parked.
 
-The British player paid five Supply for one infantry company at headquarters. By 18:57 on a 20-minute clock the position was under attack. The company retreated before the tester could confirm arrival at the first waypoint. There was no second order. The test tells us neither how troops route around the ponds nor where the attackers started. Record the route early in the next suitable battle.
+The British player paid five Supply for one infantry company at headquarters. The display read 18:57 both at full strength and later under attack. The company retreated before the tester could confirm arrival at the first waypoint. There was no second order. The route around the ponds remains unmeasured.
+
+**Clock correction.** The server clock advanced while the display stayed at 18:57. The first recorded Jäger damage to British infantry came 119.6 seconds after the server clock resumed, not 63 seconds. German elite infantry joined 52.4 seconds later. The damage log shows infantry taking hits, not the headquarters building. The defeat notice is not a building damage receipt.
+
+Both German companies already existed before battle. The log identifies their owner but not their starting positions. The AI queried ground near headquarters without identifying a company. Neither an entry point nor a travel distance can be recovered. There is no evidence for a nearby reinforcement exploit or a TEST placement error. Record company identity, entry, first position and server time together in the next ordinary battle. Order the crossing early and follow the company to its destination.
+
+DirectX 12 initialized before all three menus, including both restarts. The tester verified all nine entries off after unloading. The guard closed cleanly and the copy returned to stock.
