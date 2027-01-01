@@ -190,6 +190,25 @@ class ProductionTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scene.play_rectangle((1, layers), bounds)
 
+    def test_stock_scenery_keeps_vertical_offsets(self):
+        for step in (-1, 1):
+            old = _end(step == 1)
+            old.stock = True
+            old.field = _field(
+                [], [_item(15, 15, "tent", (5, step * 160, 11)), _item(16, 16, "lamp", (-5, step * 160, -2))], 80
+            )
+            with self.assertRaisesRegex(ValueError, "stock elevation sampler"):
+                production.props(old, [], lambda x, y: 1)
+            sample = Mock(side_effect=[5.5, 4.25])
+            objects = production.props(old, [], lambda x, y: x + y / 2, sample=sample)
+            self.assertEqual(sample.call_count, 2)
+            for call, x in zip(sample.call_args_list, [5, -5], strict=True):
+                heights, u, v = call.args
+                np.testing.assert_array_equal(heights, old.field.heights[ted.BASE] * ted.STEP)
+                self.assertEqual((u, v), (x, 160 * step))
+            pts = [xyz for _, xyz, _, _ in scene._props(_field([], objects, 0))]
+            self.assertEqual(pts, [(5, -120 * step, 10.5 - 60 * step), (-5, -120 * step, -11.25 - 60 * step)])
+
     def test_road_and_scene(self):
         for north, step in ((True, 1), (False, -1)):
             old = _end(north)
