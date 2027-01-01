@@ -248,7 +248,12 @@
     "chantillya": "V2_CHANTILLY_D0_WOOD_1916",
     "chantillyb": "V2_CHANTILLY_D1_ROAD_1916",
     "chatillonsurseinea": "V2_CHATILLON_SUR_SEINE_D0_HEIGHTS_1916",
-    "chatillonsurseineb": "V2_CHATILLON_SUR_SEINE_D1_HEIGHTS_1916"
+    "chatillonsurseineb": "V2_CHATILLON_SUR_SEINE_D1_HEIGHTS_1916",
+    "amiensa": "V2_AMIENS_D0_ROAD_1916",
+    "merziga": "V2_MERZIG_D0_CROSSROADS_1916",
+    "moubeugea": "V2_MOUBEUGE_D0_RIDES_1916",
+    "moubeugeb": "V2_MOUBEUGE_D1_CROSSROADS_1916",
+    "moubeugec": "V2_MOUBEUGE_D2_WOOD_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1112,6 +1117,26 @@
     "chatillonsurseineb/save": {
       "mode": "crossing",
       "sha256": "16560706d439ee7519fbd439239ec46e96f2341f5547a3840d99fdc220bfd048"
+    },
+    "amiensa/save": {
+      "mode": "crossing",
+      "sha256": "c8407fd5b7972d65d6f671d0159cf26ecb276e99eee55fc2e3055d65f1a1b125"
+    },
+    "merziga/save": {
+      "mode": "crossing",
+      "sha256": "670dfff4816ab0807a42ad95fa5ce1384751854cea7ee6eaf2aa55a50847eb20"
+    },
+    "moubeugea/save": {
+      "mode": "crossing",
+      "sha256": "445ba7980915bba67728ba0299e78ff50b7bbfa1d6ffdf73f3c3ac45077d4de3"
+    },
+    "moubeugeb/save": {
+      "mode": "crossing",
+      "sha256": "1b495ef469fac3bdd6468541aa4012562f5bf60889832e877eb5cb49ad3fceab"
+    },
+    "moubeugec/save": {
+      "mode": "crossing",
+      "sha256": "ff10fae99e4e7dca34ffba5bfdd45ad8fdba3eefec672bd5e389b9df9a5120b0"
     }
   }
 }
