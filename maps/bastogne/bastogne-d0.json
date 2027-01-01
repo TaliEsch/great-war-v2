@@ -1,0 +1,436 @@
+{
+  "schema_version": "1.1",
+  "map_id": "bastogne-d0",
+  "leaf": "V2_BASTOGNE_D0_LOSANGE_1916",
+  "region": {
+    "slug": "bastogne",
+    "name": "Bastogne",
+    "region_id": 49,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 9.06969,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Losange road",
+  "previous_map": null,
+  "battle_summary": "Take the forest rides on the shoulder above the stream. The road through the meadows leads past the bridge and up to the château.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [895385.896, 6985740.825]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -12380],
+      "reason": "The approach from the southern plateau, short of the forest.",
+      "elevation_m": 493.52
+    },
+    "N": {
+      "xy": [-2380, 11620],
+      "reason": "High fields west of the château, above the road from the valley.",
+      "elevation_m": 483.87
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7310, -4560],
+        "reason": "Keep the high path round the western side of the woods.",
+        "elevation_m": 499.23
+      },
+      "B": {
+        "xy": [5740, -6260],
+        "reason": "The entry to the long ride towards the Noulef crossing.",
+        "elevation_m": 461.15
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6120, 5400],
+        "reason": "The western spur screening the approach to Losange.",
+        "elevation_m": 502.01
+      },
+      "Y": {
+        "xy": [2790, 5680],
+        "reason": "The approach above the bridge, below the woods.",
+        "elevation_m": 496.44
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2750, 3010],
+    [-9600, -2950, 2810],
+    [-6400, -3100, 2660],
+    [-3200, -3020, 2740],
+    [0, -2830, 2930],
+    [3200, -2620, 3140],
+    [6400, -2540, 3220],
+    [9600, -2710, 3050],
+    [12440, -2830, 2930]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8060, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6010, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4210],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4130],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-9710, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7290, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4170],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4260],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The château road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-13640, 14348.6748046875],
+        [-10640, 15180],
+        [-8880, 15500],
+        [-7880, 15220],
+        [-6400, 14340],
+        [-4560, 13060],
+        [-3000, 12660],
+        [-1440, 12420],
+        [40, 11180],
+        [1600, 9860],
+        [2920, 9780],
+        [4000, 10020],
+        [6080, 11260],
+        [7960, 13100],
+        [9000, 13780],
+        [9800, 13860],
+        [10640, 13620],
+        [11360, 11900],
+        [12320, 9660],
+        [12960, 8660],
+        [13640, 8192.5]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Remoifosse to the upper plateau",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [9701.6123046875, 16760],
+        [10072.2001953125, 15520],
+        [10640, 13620]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Western forest ride",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-7880, 15220],
+        [-7760, 10100],
+        [-7788.2001953125, 6880],
+        [-7800, 5540],
+        [-8080, 2020],
+        [-8240, -1820],
+        [-7960, -4860],
+        [-7840, -8340],
+        [-7800, -11020],
+        [-6840, -13380],
+        [-5187.5556640625, -16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01."
+    },
+    {
+      "id": "R08",
+      "name": "Livarchamps road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-503.7041015625, -16760],
+        [-240, -14980],
+        [-840, -13540],
+        [-760, -11780],
+        [-160, -10500],
+        [2320, -9220],
+        [4480, -7940],
+        [6000, -7340],
+        [8520, -7060],
+        [11000, -6980],
+        [13640, -7173.1708984375]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Southern track",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-9129.310546875, -16760],
+        [-9600, -14940],
+        [-9560, -13140],
+        [-9080, -12060],
+        [-7880, -11300],
+        [-6840, -11380],
+        [-6000, -12060],
+        [-4280, -14100],
+        [-2840, -15660],
+        [-1400, -15940],
+        [160, -14900],
+        [3280, -14380],
+        [5160, -14140],
+        [9000, -14380],
+        [10800, -14060],
+        [13640, -12823.7646484375]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Meadow approach",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-240, -14980],
+        [-1760, -13580],
+        [-3080, -11500],
+        [-4320, -9380],
+        [-5560, -7700],
+        [-7240, -6500],
+        [-9720, -5780],
+        [-13640, -5252.3076171875]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R08."
+    },
+    {
+      "id": "R11",
+      "name": "Eastern forest ride",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-160, -10500],
+        [1040, -7580],
+        [2120, -4900],
+        [2400, -2700],
+        [2720, -420],
+        [3920, 1460],
+        [6120, 2660],
+        [8280, 3140],
+        [10880, 3220],
+        [13640, 4093.41796875]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Noulef crossing",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [1600, 9860],
+        [2200, 8980],
+        [3440, 8100],
+        [4960, 7140],
+        [5337, 6880],
+        [7280, 5540],
+        [8280, 3140]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Lower ride",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [-8080, 2020],
+        [-6120, 1940],
+        [-4400, 1180],
+        [-3200, -660],
+        [-1760, -1660],
+        [-160, -2140],
+        [1200, -2060],
+        [2400, -2700]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Ruisseau de Noulef",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [892.1796875, 16760],
+        [1300.2998046875, 15520],
+        [1320, 15460],
+        [1120, 14460],
+        [1360, 13500],
+        [960, 11420],
+        [1960, 10620],
+        [4120, 9860],
+        [5680, 8660],
+        [6280, 8020],
+        [8560, 6980],
+        [8605.7001953125, 6880],
+        [9200, 5580],
+        [11200, 3900],
+        [12440, 3060],
+        [13560, 2740],
+        [13640, 2682.400390625]
+      ]
+    },
+    {
+      "name": "Ruisseau de Livarchamps",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [-4360, 7020],
+        [-4002.2001953125, 6880],
+        [-3440, 6660],
+        [-2520, 4940],
+        [-1960, 3300],
+        [-1480, 1220],
+        [-40, -20],
+        [840, -1900],
+        [2160, -3660],
+        [3160, -4140],
+        [4920, -5500],
+        [7800, -5260],
+        [8800, -5380],
+        [11080, -6100],
+        [11000, -6940],
+        [10360, -7820],
+        [10960, -8900],
+        [12240, -9420],
+        [13640, -9828.3330078125]
+      ]
+    },
+    {
+      "name": "Lower Noulef",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [13640, -2078.181640625],
+        [13240, -2460],
+        [12160, -3060],
+        [11360, -4100],
+        [11040, -5020],
+        [11080, -6100]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-4360, 7020],
+      "kind": "marsh",
+      "evidence": "Field drain feeding the Livarchamps brook below the rides."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 49.148,
+    "kept_blocking_wood_pct": 6.658,
+    "open_trees_pct": 2.343
+  },
+  "places": [
+    {
+      "name": "Losange",
+      "xy": [-10724, 14622],
+      "source": "Lower confidence: filtered modern survey"
+    },
+    {
+      "name": "Château de Losange",
+      "xy": [279, 13153],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [-4780, -3580],
+    "B": [6260, -4380],
+    "X": [-5260, 3620],
+    "Y": [4340, 3620]
+  }
+}
