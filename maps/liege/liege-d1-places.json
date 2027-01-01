@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Trooz",
+    "xy": [
+      -1962,
+      14631
+    ],
+    "source": "Lower confidence: filtered modern survey"
+  },
+  {
+    "name": "Le Péry",
+    "xy": [
+      5522,
+      -6812
+    ],
+    "source": "Lower confidence: filtered modern survey"
+  },
+  {
+    "name": "Péry-Hameau",
+    "xy": [
+      4200,
+      -3415
+    ],
+    "source": "Lower confidence: filtered modern survey"
+  }
+]

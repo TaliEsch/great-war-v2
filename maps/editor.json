@@ -347,7 +347,8 @@
     "brusselsd": "V2_BRUSSELS_D3_LOMBEEK_1916",
     "kreuznache": "V2_KREUZNACH_D4_SPONHEIM_1916",
     "brusselse": "V2_BRUSSELS_D4_EIZERINGEN_1916",
-    "luxembourge": "V2_LUXEMBOURG_D4_TUNTANGE_1916"
+    "luxembourge": "V2_LUXEMBOURG_D4_TUNTANGE_1916",
+    "liegeb": "V2_LIEGE_D1_PERY_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1607,6 +1608,10 @@
     "luxembourge/save": {
       "mode": "crossing",
       "sha256": "c7cc7e10fa3ab54d6a1e2d540a96862826955a42d5166a3b24ebb835f17f7656"
+    },
+    "liegeb/save": {
+      "mode": "crossing",
+      "sha256": "73876188fd1b219d89b5a751f325c5e639570aa60bb7eda241f34f7cb23dea40"
     }
   }
 }
