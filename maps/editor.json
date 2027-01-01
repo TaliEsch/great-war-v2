@@ -310,7 +310,9 @@
     "guisea": "V2_GUISE_D0_BANK_1916",
     "guiseb": "V2_GUISE_D1_ROAD_1916",
     "simmerna": "V2_SIMMERN_D0_CROSSROADS_1916",
-    "simmernb": "V2_SIMMERN_D1_CROSSROADS_1916"
+    "simmernb": "V2_SIMMERN_D1_CROSSROADS_1916",
+    "fumaya": "V2_FUMAY_D0_ROAD_1916",
+    "fumayb": "V2_FUMAY_D1_WOOD_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1422,6 +1424,14 @@
     "simmernb/save": {
       "mode": "crossing",
       "sha256": "d90a1328987242811656c6f32133913316cc71182b482dace53eb14fdff76d65"
+    },
+    "fumaya/save": {
+      "mode": "crossing",
+      "sha256": "b72fc96eab933a6aeba1a1b6e508dbc2c3f9e145a3f0f47f945953f1cb425aa1"
+    },
+    "fumayb/save": {
+      "mode": "crossing",
+      "sha256": "c83da68123fc213988860a4a81f9d03331de3bfc33d98a634151129cf950a839"
     }
   }
 }

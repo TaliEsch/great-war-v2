@@ -61,7 +61,9 @@ def datum(style, level, donor=None):
     require(fields.keys() == ted_content.fields(scene._child(water, 41)).keys(), "water setting schema")
     fields[54] = struct.pack("<f", level)
     if donor is not None:
+        # Retain both stock water tints and alpha; mute blue most for the surveyed silt.
         for tag in (59, 60):
+            require(len(fields.get(tag, b"")) == struct.calcsize("<4f"), "river tint")
             red, green, blue, alpha = struct.unpack("<4f", fields[tag])
             fields[tag] = struct.pack("<4f", red * 0.83, green * 0.81, blue * 0.76, alpha)
     patch = b"".join(bytes((key, len(value))) + value for key, value in fields.items())
@@ -195,6 +197,9 @@ def apply(render):
     pads = grading.shelter(
         bed, render.sites, (render.spec.rim_cells, render.old.count), recipe.level, copied_is_south=render.old.south
     )
+    if recipe.freeze_next:
+        edge = high - 1 if render.old.south else low
+        require(np.array_equal(bed[edge], pads[edge]), "pad touches frozen edge")
     bed[low:high] = pads[low:high]
     render.planes = render.old.quantize(bed)
     render.z = render.planes[ted.BASE].astype(float) * ted.STEP
@@ -208,6 +213,7 @@ def apply(render):
     # Stock uses the truncated plane, not a rounded waterline. Preserve both
     # the captured ground and any signed outgoing rows, including their envelopes.
     waterline(render.planes, render.water, (low, high), render.engine.nd)
+    # River & Fields has a verified reflective channel, unlike the dry style parents.
     donor = ted.Terrain((render.stock / "FAR_30X22_MAP_01_1918.TED").read_bytes())
     render.style = datum(render.style, recipe.level, donor)
     render.fresh_water = np.zeros_like(render.wet)
@@ -244,6 +250,7 @@ def pave(render, layers):
         layers["bgra"][centre] = render.profile.road_soil_bgra
         layers["material"][render.fresh_water] = render.profile.stream_mud_slot
         mud = render.profile.stream_mud_bgra.copy()
+        # Darken only submerged soil by a fifth, leaving the stock opacity intact.
         mud[:3] = np.asarray(mud[:3]) * 0.8
         layers["bgra"][render.fresh_water] = mud
         verify(layers["surf37"] == LIQUID, render.wet, render.channel, render.gap)

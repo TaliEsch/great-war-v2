@@ -20,7 +20,7 @@ Use the [production procedure](../production.md) with this revision’s river re
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, boards 19367 and 19461. Ground comparison: view81. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. No Round 4 failure. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 56° at (4440, 10910), 56° at (4440, 10910).
+Claude (Coordinator), 1 January 2027, boards 19367 and 19461. Ground comparison: view81. The overview predates the water cut. River recipe checked at Pimprez, not a play claim here. No Round 4 failure. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 56° at (4440, 10910) on both splines.
 
 Private evidence, SHA-256:
 

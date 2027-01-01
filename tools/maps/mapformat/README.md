@@ -49,6 +49,9 @@ surveyed Pit reaches at least four cells across; leave smaller brooks open.
 Ease banks over 20–30 cells. A natural bank varies along the surveyed bends;
 a canal keeps the straight cut. Declared openings have dry paved crests.
 `freeze_next` protects the outgoing overlap of an already signed successor.
+Road forks share one crest. Where a road runs along a bank, keep a cell
+of dry verge. Fill only narrow tails beside that verge and enclosed scraps
+shorter than twelve cells between crossings, never on the inherited strip.
 Incoming ground always stays fixed. If a captured obstruction is dry, start
 with the parent rather than changing its captured rows here.
 
