@@ -338,6 +338,92 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
     saved_tk.rolled_back = true
     confirm(Takeover.hydrate_state(tk2, saved_tk))
     confirm(not tk2.installed and counts2.firewall[#counts2.firewall].mode == 'off')
+
+    -- Build-17044257 SaveLoad: globals already hold wrappers & zeroed supplements on load.
+    local env3, counts3 = make_stock_env(true, false, nil)
+    local orig3 = Takeover.capture_originals(env3)
+    local slot3 = {}
+    local w3 = {}
+    local specs = Takeover.hook_keys()
+    for i = 1, #specs do
+        local sp = specs[i]
+        w3[sp.name] = function(...)
+            return Takeover.dispatch_slot(slot3, orig3, sp.group, sp.key, ...)
+        end
+    end
+    env3.DefenseManager.SendDefenders = w3.dm_SendDefenders
+    env3.CompanyBehaviors.GetCaptureCP().STATE_IDLE.ENTER = w3.cb_capture
+    env3.AIData.Currency_CampaignMinimumSupplement = 0
+    -- Before hydrate binds slot3.inst, dispatch_slot safely forwards to pre-captured stock original.
+    confirm(Takeover.dispatch(nil, 'dm', 'SendDefenders') == nil)
+    env3.DefenseManager.SendDefenders()
+    confirm(counts3.stock_calls == 1, 'pre-hydrate restored callback forwards to stock original')
+    local tk3 = Takeover.new(env3, {
+        enabled = false,
+        wrappers = w3,
+        originals = orig3,
+        on_bind = function(inst)
+            slot3.inst = inst
+        end,
+    })
+    saved_tk.rolled_back = false
+    confirm(Takeover.hydrate_state(tk3, saved_tk))
+    confirm(Takeover.is_active(tk3))
+    Takeover.rollback(tk3, 'post_load_test', 'test')
+    confirm(env3.DefenseManager.SendDefenders == orig3.dm.SendDefenders, 'rollback restores true stock fn')
+    confirm(env3.AIData.Currency_CampaignMinimumSupplement == 100, 'rollback restores true stock supplement')
+    env3.DefenseManager.SendDefenders()
+    env3.CompanyBehaviors.GetCaptureCP().STATE_IDLE.ENTER()
+    confirm(counts3.stock_calls == 3, 'post-rollback stock fns execute without recursion')
+
+    -- Missing wrappers fails closed: inactive, supplements & firewall untouched, on_init skipped.
+    local env4, counts4, _, _, set_fw4 = make_stock_env(true, false, nil)
+    local init_ran = false
+    local tk4 = Takeover.new(env4, {
+        enabled = true,
+        set_order_firewall = set_fw4,
+        commander = {
+            on_init = function()
+                init_ran = true
+            end,
+        },
+    })
+    confirm(not Takeover.is_active(tk4) and tk4.state.fallback_reason == 'missing_wrappers')
+    confirm(
+        env4.AIData.Currency_CampaignMinimumSupplement == 100
+            and counts4.firewall[#counts4.firewall].mode == 'off'
+            and not init_ran
+    )
+
+    -- Erroring RPC rolls back and forwards to stock RPC; on_bind binds slot before on_init.
+    local env5, counts5 = make_stock_env(true, false, nil)
+    local orig5 = Takeover.capture_originals(env5)
+    local slot5 = {}
+    local w5 = make_entry_wrappers(slot5)
+    local bound_in_init = false
+    Takeover.new(env5, {
+        enabled = true,
+        wrappers = w5,
+        originals = orig5,
+        on_bind = function(inst)
+            slot5.inst = inst
+        end,
+        commander = {
+            on_init = function()
+                bound_in_init = (slot5.inst ~= nil)
+                env5.DefenseManager.SendDefenders()
+            end,
+            on_rpc = function()
+                error('rpc_boom')
+            end,
+        },
+    })
+    confirm(bound_in_init and counts5.stock_calls == 0, 'on_bind makes dispatch safe during on_init')
+    env5.rpc_table.AISendAttack('target')
+    confirm(
+        slot5.inst.state.rolled_back and counts5.stock_calls == 1,
+        'erroring RPC rolls back and runs stock RPC'
+    )
 end
 
 local function test_fog_field_registry_rng_traits_and_desks()

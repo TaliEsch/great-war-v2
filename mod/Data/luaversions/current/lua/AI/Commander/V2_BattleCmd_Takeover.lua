@@ -188,10 +188,16 @@ local function save_and_zero_supplements(inst)
     if type(gd) ~= 'table' then
         return
     end
+    local orig_ai = type(inst.originals) == 'table' and inst.originals.aidata or nil
     for i = 1, #SUPPLEMENT_KEYS do
         local k = SUPPLEMENT_KEYS[i]
         if inst.saved_aidata[k] == nil then
-            inst.saved_aidata[k] = gd[k]
+            local cur = gd[k]
+            if (cur == nil or cur == 0) and type(orig_ai) == 'table' and orig_ai[k] ~= nil then
+                inst.saved_aidata[k] = orig_ai[k]
+            else
+                inst.saved_aidata[k] = cur
+            end
         end
         gd[k] = 0
     end
@@ -314,23 +320,103 @@ local function run_commander(inst, stage, method, now_s, a1, a2, a3)
     return true, res
 end
 
-local function bind_wrapper(tbl, saved, key, wrapper_fn)
-    if type(tbl) == 'table' and type(tbl[key]) == 'function' and type(wrapper_fn) == 'function' then
-        if saved[key] == nil then
-            saved[key] = tbl[key]
+local function copy_methods(tbl, keys)
+    local out = {}
+    if type(tbl) ~= 'table' then
+        return out
+    end
+    for i = 1, #keys do
+        local k = keys[i]
+        if type(tbl[k]) == 'function' then
+            out[k] = tbl[k]
         end
+    end
+    return out
+end
+
+local function capture_cb_originals(cb)
+    local out = {}
+    if type(cb) ~= 'table' then
+        return out
+    end
+    for i = 1, #CB_SPECS do
+        local spec = CB_SPECS[i]
+        if type(cb[spec.getter]) == 'function' then
+            local ok, tbl = pcall(cb[spec.getter])
+            if ok and type(tbl) == 'table' then
+                local target = spec.sub and tbl[spec.sub] or tbl
+                if type(target) == 'table' and type(target[spec.key]) == 'function' then
+                    out[#out + 1] = { id = spec.id, tbl = target, key = spec.key, fn = target[spec.key] }
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Snapshot stock manager functions and supplement defaults once at script load (before Save/Load).
+function M.capture_originals(env)
+    env = type(env) == 'table' and env or {}
+    local orig = fresh_saved()
+    orig.pbm = copy_methods(env.PreBattleManager, { 'Init', 'PurchaseTrenches', 'Supplement' })
+    orig.dm = copy_methods(env.DefenseManager, DEFENSE_METHODS)
+    if type(env.DefenseManager) == 'table' and type(env.DefenseManager.AllocateDefenses) == 'function' then
+        orig.dm.AllocateDefenses = env.DefenseManager.AllocateDefenses
+    end
+    orig.om = copy_methods(env.OffenseManager, OFFENSE_METHODS)
+    orig.am = copy_methods(env.AbilityManager, ABILITY_METHODS)
+    orig.em = copy_methods(env.EventManager, { 'Init' })
+    if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
+        orig.em_fns = copy_methods(env.EventManager.EventFunctions, EVENT_FN_METHODS)
+    end
+    orig.tm = copy_methods(env.TrenchManager, { 'EnterTrench' })
+    orig.rpcs = copy_methods(env.rpc_table, RPC_NAMES)
+    orig.cb = capture_cb_originals(env.CompanyBehaviors)
+    orig.aidata = {}
+    if type(env.AIData) == 'table' then
+        for i = 1, #SUPPLEMENT_KEYS do
+            local k = SUPPLEMENT_KEYS[i]
+            orig.aidata[k] = env.AIData[k]
+        end
+    end
+    return orig
+end
+
+local function pick_original_fn(tbl, saved, orig_bucket, key, wrapper_fn)
+    if type(saved[key]) == 'function' and saved[key] ~= wrapper_fn then
+        return saved[key]
+    end
+    if type(tbl[key]) == 'function' and tbl[key] ~= wrapper_fn then
+        return tbl[key]
+    end
+    if
+        type(orig_bucket) == 'table'
+        and type(orig_bucket[key]) == 'function'
+        and orig_bucket[key] ~= wrapper_fn
+    then
+        return orig_bucket[key]
+    end
+    return nil
+end
+
+local function bind_wrapper(tbl, saved, orig_bucket, key, wrapper_fn)
+    if type(tbl) ~= 'table' or type(wrapper_fn) ~= 'function' then
+        return
+    end
+    local orig_fn = pick_original_fn(tbl, saved, orig_bucket, key, wrapper_fn)
+    if orig_fn ~= nil then
+        saved[key] = orig_fn
         tbl[key] = wrapper_fn
     end
 end
 
-local function bind_list(tbl, saved, keys, wrappers, prefix)
+local function bind_list(tbl, saved, orig_bucket, keys, wrappers, prefix)
     if type(tbl) ~= 'table' then
         return
     end
     for i = 1, #keys do
         local key = keys[i]
-        local w = wrappers[prefix .. '_' .. key]
-        bind_wrapper(tbl, saved, key, w)
+        bind_wrapper(tbl, saved, orig_bucket, key, wrappers[prefix .. '_' .. key])
     end
 end
 
@@ -343,31 +429,44 @@ local function cb_already_saved(cb_list, tbl, key)
     return false
 end
 
+local function find_cb_in_list(cb_list, id)
+    if type(cb_list) ~= 'table' then
+        return nil
+    end
+    for i = 1, #cb_list do
+        if cb_list[i].id == id then
+            return cb_list[i].fn
+        end
+    end
+    return nil
+end
+
+local function bind_one_cb_hook(inst, cb, orig_cb, spec, w)
+    if type(cb[spec.getter]) ~= 'function' or type(w) ~= 'function' then
+        return
+    end
+    local ok, tbl = pcall(cb[spec.getter])
+    local target = (ok and type(tbl) == 'table') and (spec.sub and tbl[spec.sub] or tbl) or nil
+    if type(target) ~= 'table' or cb_already_saved(inst.saved.cb, target, spec.key) then
+        return
+    end
+    local cur = target[spec.key]
+    local orig_fn = (type(cur) == 'function' and cur ~= w) and cur or find_cb_in_list(orig_cb, spec.id)
+    if type(orig_fn) == 'function' and orig_fn ~= w then
+        inst.saved.cb[#inst.saved.cb + 1] = { id = spec.id, tbl = target, key = spec.key, fn = orig_fn }
+        target[spec.key] = w
+    end
+end
+
 local function bind_cb_hooks(inst, wrappers)
     local cb = inst.env.CompanyBehaviors
     if type(cb) ~= 'table' then
         return
     end
+    local orig_cb = type(inst.originals) == 'table' and inst.originals.cb or nil
     for i = 1, #CB_SPECS do
         local spec = CB_SPECS[i]
-        local w = wrappers[spec.id]
-        if type(cb[spec.getter]) == 'function' and type(w) == 'function' then
-            local ok, tbl = pcall(cb[spec.getter])
-            if ok and type(tbl) == 'table' then
-                local target = spec.sub and tbl[spec.sub] or tbl
-                if type(target) == 'table' and type(target[spec.key]) == 'function' then
-                    if not cb_already_saved(inst.saved.cb, target, spec.key) then
-                        inst.saved.cb[#inst.saved.cb + 1] = {
-                            id = spec.id,
-                            tbl = target,
-                            key = spec.key,
-                            fn = target[spec.key],
-                        }
-                        target[spec.key] = w
-                    end
-                end
-            end
-        end
+        bind_one_cb_hook(inst, cb, orig_cb, spec, wrappers[spec.id])
     end
 end
 
@@ -375,29 +474,37 @@ end
 -- so build-17044257 SaveLoad serialization never sees closures with upvalues.
 local function install_all_hooks(inst)
     if inst.installed then
-        return
+        return true
     end
     local wrappers = inst.opts.wrappers
     if type(wrappers) ~= 'table' then
-        return
+        return false
     end
     local env = inst.env
-    bind_wrapper(env.PreBattleManager, inst.saved.pbm, 'Init', wrappers.pbm_Init)
-    bind_wrapper(env.PreBattleManager, inst.saved.pbm, 'PurchaseTrenches', wrappers.pbm_PurchaseTrenches)
-    bind_wrapper(env.PreBattleManager, inst.saved.pbm, 'Supplement', wrappers.pbm_Supplement)
-    bind_wrapper(env.DefenseManager, inst.saved.dm, 'AllocateDefenses', wrappers.dm_AllocateDefenses)
-    bind_list(env.DefenseManager, inst.saved.dm, DEFENSE_METHODS, wrappers, 'dm')
-    bind_list(env.OffenseManager, inst.saved.om, OFFENSE_METHODS, wrappers, 'om')
-    bind_list(env.AbilityManager, inst.saved.am, ABILITY_METHODS, wrappers, 'am')
-    bind_wrapper(env.EventManager, inst.saved.em, 'Init', wrappers.em_Init)
+    local orig = type(inst.originals) == 'table' and inst.originals or {}
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, orig.pbm, 'Init', wrappers.pbm_Init)
+    bind_wrapper(
+        env.PreBattleManager,
+        inst.saved.pbm,
+        orig.pbm,
+        'PurchaseTrenches',
+        wrappers.pbm_PurchaseTrenches
+    )
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, orig.pbm, 'Supplement', wrappers.pbm_Supplement)
+    bind_wrapper(env.DefenseManager, inst.saved.dm, orig.dm, 'AllocateDefenses', wrappers.dm_AllocateDefenses)
+    bind_list(env.DefenseManager, inst.saved.dm, orig.dm, DEFENSE_METHODS, wrappers, 'dm')
+    bind_list(env.OffenseManager, inst.saved.om, orig.om, OFFENSE_METHODS, wrappers, 'om')
+    bind_list(env.AbilityManager, inst.saved.am, orig.am, ABILITY_METHODS, wrappers, 'am')
+    bind_wrapper(env.EventManager, inst.saved.em, orig.em, 'Init', wrappers.em_Init)
     if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
         inst.saved_em_fn_tbl = env.EventManager.EventFunctions
-        bind_list(inst.saved_em_fn_tbl, inst.saved.em_fns, EVENT_FN_METHODS, wrappers, 'em_fn')
+        bind_list(inst.saved_em_fn_tbl, inst.saved.em_fns, orig.em_fns, EVENT_FN_METHODS, wrappers, 'em_fn')
     end
-    bind_wrapper(env.TrenchManager, inst.saved.tm, 'EnterTrench', wrappers.tm_EnterTrench)
-    bind_list(env.rpc_table, inst.saved.rpcs, RPC_NAMES, wrappers, 'rpc')
+    bind_wrapper(env.TrenchManager, inst.saved.tm, orig.tm, 'EnterTrench', wrappers.tm_EnterTrench)
+    bind_list(env.rpc_table, inst.saved.rpcs, orig.rpcs, RPC_NAMES, wrappers, 'rpc')
     bind_cb_hooks(inst, wrappers)
     inst.installed = true
+    return true
 end
 
 -- Returns the canonical wrapper keys an entry script binds as zero-upvalue top-level functions.
@@ -429,31 +536,33 @@ function M.hook_keys()
     return keys
 end
 
-local function find_saved_cb(inst, id)
-    for i = 1, #inst.saved.cb do
-        if inst.saved.cb[i].id == id then
-            return inst.saved.cb[i].fn
-        end
+local function lookup_in_bag(bag, group, key)
+    if type(bag) ~= 'table' then
+        return nil
     end
-    return nil
-end
-
-local function lookup_saved(inst, group, key)
     if group == 'cb' then
-        return find_saved_cb(inst, key)
+        return find_cb_in_list(bag.cb, key)
     end
     local map = {
-        pbm = inst.saved.pbm,
-        dm = inst.saved.dm,
-        om = inst.saved.om,
-        am = inst.saved.am,
-        em = inst.saved.em,
-        em_fn = inst.saved.em_fns,
-        tm = inst.saved.tm,
-        rpc = inst.saved.rpcs,
+        pbm = bag.pbm,
+        dm = bag.dm,
+        om = bag.om,
+        am = bag.am,
+        em = bag.em,
+        em_fn = bag.em_fns,
+        tm = bag.tm,
+        rpc = bag.rpcs,
     }
     local bucket = map[group]
     return bucket and bucket[key] or nil
+end
+
+local function lookup_saved(inst, group, key)
+    local fn = lookup_in_bag(inst.saved, group, key)
+    if type(fn) == 'function' then
+        return fn
+    end
+    return lookup_in_bag(inst.originals, group, key)
 end
 
 local function dispatch_special(inst, group, key, ...)
@@ -478,14 +587,18 @@ local function dispatch_special(inst, group, key, ...)
     end
     if group == 'rpc' then
         local data = ...
-        run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
-        return true, nil
+        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
+        return ok, nil
     end
     return true, nil
 end
 
 -- Entry-point dispatcher invoked by the entry script's zero-upvalue top-level hook functions.
+-- Safe when `inst` is nil (e.g. a restored SaveLoad callback firing before hydration binds the slot).
 function M.dispatch(inst, group, key, ...)
+    if type(inst) ~= 'table' then
+        return nil
+    end
     local orig = lookup_saved(inst, group, key)
     if not is_active(inst) then
         if type(orig) == 'function' then
@@ -508,6 +621,30 @@ function M.dispatch(inst, group, key, ...)
     return nil
 end
 
+-- Dispatch via a runtime slot with pre-captured stock originals fallback when `slot.inst` is nil.
+function M.dispatch_slot(slot, originals, group, key, ...)
+    local inst = type(slot) == 'table' and slot.inst or nil
+    if type(inst) == 'table' then
+        return M.dispatch(inst, group, key, ...)
+    end
+    local orig = lookup_in_bag(originals, group, key)
+    if type(orig) == 'function' then
+        return orig(...)
+    end
+    return nil
+end
+
+local function fail_closed_missing_wrappers(inst, stage)
+    inst.state.rolled_back = true
+    inst.state.fallback_reason = 'missing_wrappers'
+    inst.state.fallback_stage = stage
+    emit_stop(inst, stage, 'missing_wrappers')
+    if inst.installed then
+        restore_all_hooks(inst)
+    end
+    firewall_set(inst, 'off')
+end
+
 function M.new(env, opts)
     opts = type(opts) == 'table' and opts or {}
     local norm_opts = {
@@ -518,8 +655,10 @@ function M.new(env, opts)
         overrun_max_streak = tonumber(opts.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
         on_log = opts.on_log,
         on_handoff = opts.on_handoff,
+        on_bind = opts.on_bind,
         set_order_firewall = opts.set_order_firewall,
         wrappers = opts.wrappers,
+        originals = type(opts.originals) == 'table' and opts.originals or nil,
     }
     local inst = {
         env = type(env) == 'table' and env or {},
@@ -527,16 +666,23 @@ function M.new(env, opts)
         commander = type(opts.commander) == 'table' and opts.commander or nil,
         state = make_state(norm_opts),
         saved = fresh_saved(),
+        originals = norm_opts.originals,
         saved_aidata = {},
         saved_em_fn_tbl = nil,
         installed = false,
         in_fallback = false,
     }
+    if type(norm_opts.on_bind) == 'function' then
+        norm_opts.on_bind(inst)
+    end
     if is_active(inst) then
-        install_all_hooks(inst)
-        save_and_zero_supplements(inst)
-        firewall_set(inst, 'block_non_commander')
-        run_commander(inst, 'on_init', 'on_init', 0)
+        if not install_all_hooks(inst) then
+            fail_closed_missing_wrappers(inst, 'on_init')
+        else
+            save_and_zero_supplements(inst)
+            firewall_set(inst, 'block_non_commander')
+            run_commander(inst, 'on_init', 'on_init', 0)
+        end
     end
     return inst
 end
@@ -657,9 +803,12 @@ function M.hydrate_state(inst, saved)
     s.needs_rebuild = true
     inst.state = s
     if is_active(inst) then
-        install_all_hooks(inst)
-        save_and_zero_supplements(inst)
-        firewall_set(inst, 'block_non_commander')
+        if not install_all_hooks(inst) then
+            fail_closed_missing_wrappers(inst, 'hydrate')
+        else
+            save_and_zero_supplements(inst)
+            firewall_set(inst, 'block_non_commander')
+        end
     else
         if inst.installed then
             restore_all_hooks(inst)
