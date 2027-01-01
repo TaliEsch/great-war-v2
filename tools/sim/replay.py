@@ -7,9 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, weapons
+    from . import earthworks, real_maps, weapons
 else:
     import earthworks
+    import real_maps
     import weapons
 
 NEUTRAL = 2
@@ -208,16 +209,28 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     )
     world = h.world
     players = [h.ai_player, h.human_player]
+    map_id = getattr(args, "map_id", real_maps.DEFAULT_MAP_ID)
+    bmap = None if map_id == "synthetic" else real_maps.load_battlefield_map(map_id)
+    templates = dict(getattr(h, "trench_templates", {}))
+    if bmap is not None:
+        templates.update(
+            real_maps.apply_real_map(
+                h,
+                bmap,
+                modtools_lua=getattr(paths, "modtools_lua", None),
+                duel=duel,
+                variant=args.battle_index % 3,
+            )
+        )
     weapons.grant_battlefield_techs(players, era=era)
     weapons.ensure_sniper_elites(world, players)
     weapons.ensure_trench_guns(world, players, (h.ai_hq, h.enemy_hq))
-    weapons.install_weapons(world)
+    weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None))
     world.local_ai_player_id = h.ai_player.id
 
     hosts = boot_hosts(rt, h, paths, spec, duel)
     advance = make_clock(hosts)
     advance(2.0)
-    templates = getattr(h, "trench_templates", {})
     for host, player, hq in zip(hosts, players, (h.ai_hq, h.enemy_hq), strict=False):
         earthworks.purchase(host, player, hq, spec.seed, templates.get(player.id))
     advance(5.5)
@@ -253,7 +266,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         }
     ]
     trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
-    return dict(
+    result = dict(
         trenches=trenches,
         scenario=spec.scenario_id,
         seed=spec.seed,
@@ -262,6 +275,9 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         frames=frames,
         events=events,
     )
+    if bmap is not None:
+        result["map"] = bmap.to_viewer_dict()
+    return result
 
 
 def level_zero_lookup(lookup):
