@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.mapformat import banks, production, river, ted, ted_container
+from tools.maps.mapformat import banks, cpd, production, river, ted, ted_container
 from tools.twwf.tests import registered
 
 from .test_ted import _groups, _micro
@@ -24,6 +24,57 @@ class RiverTests(unittest.TestCase):
         heights[ted.BASE][paint != 0] = -3
         old.field = SimpleNamespace(heights=heights, layers={(37, ted.SURFACE): paint})
         return old, old.copy(np.zeros(shape, bool), paint != 0)
+
+    def test_retired_reserve_is_not_a_ford(self):
+        for south in (True, False):
+            old, wet = self.stock(south)
+            blank = np.zeros_like(wet)
+            old.primary = np.zeros((*wet.T.shape, cpd.PRIMARY), np.uint8)
+            old.primary[:, :, cpd.RESERVE_LANE].T[wet] = cpd.RESERVE
+            roads = SimpleNamespace(surface=lambda mask=blank: mask)
+            prior = old.field.layers[37, ted.SURFACE] == river.LIQUID
+            render = SimpleNamespace(
+                old=old,
+                spec=SimpleNamespace(raw_json={"river": {}}),
+                wet=wet,
+                water=0,
+                gap=blank,
+                woods=blank,
+                open=blank,
+                brush=blank,
+                reserve=blank,
+                roads=roads,
+                engine=SimpleNamespace(compute_territory_masks=lambda _, mask=blank: (~mask, None, None)),
+            )
+            self.assertFalse(river.retired_bank(render).any())
+            old.stock = False
+            old.prior = "earlier.ted"
+            with (
+                patch.object(river.water_region, "_parent", return_value=(prior, {"river": {}})) as parent,
+                patch.object(river, "masks", return_value=(prior, None)),
+                patch.object(river, "level", return_value=0),
+            ):
+                np.testing.assert_array_equal(river.retired_bank(render), wet)
+                self.assertFalse(old.primary[:, :, 1].any())
+                render.reserve = wet
+                self.assertFalse(river.retired_bank(render).any())
+                render.reserve = blank
+                for field in ("gap", "brush", "woods", "open"):
+                    setattr(render, field, wet)
+                    with self.assertRaisesRegex(ValueError, "obstructed"):
+                        river.retired_bank(render)
+                    setattr(render, field, blank)
+                old.primary[:, :, 1].T[wet] = cpd.BRUSH
+                with self.assertRaisesRegex(ValueError, "occupied"):
+                    river.retired_bank(render)
+                old.primary[:, :, 1] = 0
+                render.water = -1
+                with self.assertRaisesRegex(ValueError, "unverified"):
+                    river.retired_bank(render)
+                render.water = 0
+                parent.return_value = blank, {"river": {}}
+                with self.assertRaisesRegex(ValueError, "unmapped"):
+                    river.retired_bank(render)
 
     def test_stock_ceiling(self):
         for south in (True, False):
@@ -76,19 +127,21 @@ class RiverTests(unittest.TestCase):
             distance = np.zeros((9, 5))
             distance[2:] = 60
             nd = SimpleNamespace(
-                distance_transform_edt=lambda _, d=distance: d, binary_propagation=lambda _, mask: mask
+                distance_transform_edt=lambda rows, d=distance: d[: len(rows)], binary_propagation=lambda _, mask: mask
             )
             render = SimpleNamespace(old=old, engine=SimpleNamespace(nd=nd))
             land = np.full(wet.shape, -7.0)
             channel = np.zeros_like(wet)
             channel[::step][4] = True
-            result = river._stock_bank(render, land, channel, 0)[::step]
+            result = river._stock_bank(render, land, channel, 0, 9)[::step]
             self.assertTrue((result[3] > 0).all())
             np.testing.assert_array_equal(result[:3], -7)
             np.testing.assert_array_equal(result[4:], -7)
+            frozen = river._stock_bank(render, land, np.zeros_like(channel), 0, 1)[::step]
+            np.testing.assert_array_equal(frozen, result)
             # A two-row reach is not a lone submerged lip. Leave it to the survey.
             old.field.layers[37, ted.SURFACE][::step][7, 2] = river.LIQUID
-            self.assertIs(river._stock_bank(render, land, channel, 0), land)
+            self.assertIs(river._stock_bank(render, land, channel, 0, 9), land)
 
     def test_plane(self):
         settings = _micro(1, 8) + _micro(54, -10.0) + _micro(99, 2)

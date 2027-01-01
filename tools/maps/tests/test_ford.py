@@ -125,6 +125,12 @@ class FordTest(unittest.TestCase):
             return ford.channels([reach], [], editable, inherited=render)
 
         self.assertFalse(any(m.any() for m in carry(stream)))
+        render.spec.raw_json["streams"] = [stream]
+        with self.assertRaisesRegex(ValueError, "missed field"):
+            ford.apply(render)
+        render.spec.raw_json.update(river={}, streams=[stream, stream])
+        with self.assertRaisesRegex(ValueError, "missed field"):
+            ford.apply(render)
         with self.assertRaisesRegex(ValueError, "missed field"):
             carry(self.stream)
         with self.assertRaisesRegex(ValueError, "channel moved"):

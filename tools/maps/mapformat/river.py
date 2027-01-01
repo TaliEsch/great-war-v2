@@ -172,11 +172,12 @@ def _limits(render, recipe):
     return (start, stop) if render.old.south else (n - stop, n - start)
 
 
-def _stock_bank(render, terrain, channel, level):
+def _stock_bank(render, terrain, channel, level, available):
     """Keep the stock wall's last submerged notches from echoing as new ponds."""
     step = 1 if render.old.south else -1
     join = render.old.count
-    end = join + 2 * grading.SAMPLE
+    require(available > 0, "no new stock bank")
+    end = join + min(available, 2 * grading.SAMPLE)
     bank = terrain[::step][join:end]
     free = ~channel[::step][join:end]
     start = np.zeros_like(free)
@@ -211,7 +212,7 @@ def apply(render):
     channel &= (play & ~render.reserve) | ~banks.shoulders(render)
     survey = channel, bends & channel
     low, high = _limits(render, recipe)
-    land = _stock_bank(render, render.z, channel, recipe.level) if render.old.stock else render.z
+    land = _stock_bank(render, render.z, channel, recipe.level, high - low) if render.old.stock else render.z
     bed, crest = cut(render.engine.nd, land, recipe, (*survey, render.gap), (low, high))
     expected = survey[0] & ~render.gap
     expected[:low] = render.wet[:low]
@@ -274,6 +275,29 @@ def check_surface(planes, height, wet, old=None):
         captured = old.copy(np.zeros_like(wet), touch, old.wall)
         invalid &= ~captured | (planes[38] != planes[39])
     require(not invalid.any(), "submerged upper envelope")
+
+
+def retired_bank(render):
+    """Restore only a generated river's submerged bed when its deployment strip expires."""
+    old, layout = render.old, render.spec.raw_json
+    empty = np.zeros_like(render.wet)
+    if old.stock or not old.prior or "river" not in layout:
+        return empty
+    primary = old.primary.swapaxes(0, 1)
+    play, _, _ = render.engine.compute_territory_masks(render.spec)
+    retired = (primary[:, :, cpd.RESERVE_LANE] == cpd.RESERVE) & play & ~render.reserve
+    restore = retired & old.copy(empty.copy(), old.field.layers[37, ted.SURFACE] == LIQUID)
+    if not restore.any():
+        return empty
+    region, paper = water_region._parent(layout, old.prior, render.wet.shape)
+    require(paper and "river" in paper and level(old.field) == render.water, "unverified former river")
+    bed, _ = masks(render.wet.shape, banks.reaches(paper))
+    verified = old.copy(empty.copy(), bed & region)
+    require((verified & render.wet)[restore].all(), "unmapped former river")
+    require(not primary[restore, 1].any() and not primary[restore, 3].any(), "occupied former river")
+    for layer in (render.gap, render.roads.surface(), render.woods, render.brush, render.open):
+        require(not layer[restore].any(), "obstructed former river")
+    return restore
 
 
 def pave(render, layers):
