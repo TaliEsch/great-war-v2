@@ -1,0 +1,1239 @@
+{
+  "schema_version": "1.1",
+  "map_id": "liege-d0",
+  "leaf": "V2_LIEGE_D0_BEAUFAYS_1916",
+  "region": {
+    "slug": "liege",
+    "name": "Li\u00e8ge",
+    "region_id": 143,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 64.067001,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Beaufays ridge",
+  "previous_map": null,
+  "battle_summary": "The old road meets the ridge in Beaufays. Seize both exits from the village or follow the higher ground around the hollow.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      888042.617,
+      7054580.298
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5260,
+        -12380
+      ],
+      "reason": "On the high approach to Beaufays.",
+      "elevation_m": 267.81
+    },
+    "N": {
+      "xy": [
+        1460,
+        11620
+      ],
+      "reason": "Where the shoulder narrows towards Le P\u00e9ry.",
+      "elevation_m": 262.1
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4370,
+          -4720
+        ],
+        "reason": "The road into Beaufays.",
+        "elevation_m": 286.65
+      },
+      "B": {
+        "xy": [
+          6990,
+          -5510
+        ],
+        "reason": "The turn along the shoulder.",
+        "elevation_m": 263.96
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6690,
+          5530
+        ],
+        "reason": "The spur beyond the village.",
+        "elevation_m": 278.97
+      },
+      "Y": {
+        "xy": [
+          4520,
+          6440
+        ],
+        "reason": "The wooded lip of the hollow.",
+        "elevation_m": 283.33
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2920,
+      2840
+    ],
+    [
+      -9600,
+      -2780,
+      2980
+    ],
+    [
+      -6400,
+      -2480,
+      3280
+    ],
+    [
+      -3200,
+      -2640,
+      3120
+    ],
+    [
+      0,
+      -2870,
+      2890
+    ],
+    [
+      3200,
+      -3030,
+      2730
+    ],
+    [
+      6400,
+      -3190,
+      2570
+    ],
+    [
+      9600,
+      -3150,
+      2610
+    ],
+    [
+      12440,
+      -2960,
+      2800
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8210,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6970,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4010
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4390
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7880,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6830,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4280
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4030
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Road to Beaufays",
+      "width_u": 330,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -7257.4541015625,
+          -16760
+        ],
+        [
+          -6000,
+          -14940
+        ],
+        [
+          -4920,
+          -13220
+        ],
+        [
+          -3920,
+          -11580
+        ],
+        [
+          -2880,
+          -9500
+        ],
+        [
+          -1960,
+          -6500
+        ],
+        [
+          -1480,
+          -4020
+        ],
+        [
+          -1480,
+          -2500
+        ],
+        [
+          -1760,
+          -1260
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "High road from Beaufays",
+      "width_u": 330,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1760,
+          -1260
+        ],
+        [
+          -1120,
+          -940
+        ],
+        [
+          560,
+          380
+        ],
+        [
+          2280,
+          2220
+        ],
+        [
+          4720,
+          4420
+        ],
+        [
+          7280,
+          6660
+        ],
+        [
+          7601.5,
+          6880
+        ],
+        [
+          8800,
+          7700
+        ],
+        [
+          10840,
+          8540
+        ],
+        [
+          12320,
+          9420
+        ],
+        [
+          13640,
+          10241.3330078125
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Road down to Le P\u00e9ry",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1760,
+          -1260
+        ],
+        [
+          -1440,
+          300
+        ],
+        [
+          -440,
+          2060
+        ],
+        [
+          680,
+          3620
+        ],
+        [
+          1320,
+          5420
+        ],
+        [
+          2020,
+          6880
+        ],
+        [
+          2720,
+          8340
+        ],
+        [
+          4080,
+          12300
+        ],
+        [
+          5840,
+          14220
+        ],
+        [
+          6336.400390625,
+          15520
+        ],
+        [
+          6680,
+          16420
+        ],
+        [
+          6995.7138671875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Road down to Trooz",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          5840,
+          14220
+        ],
+        [
+          5160,
+          14940
+        ],
+        [
+          4917.2001953125,
+          15520
+        ],
+        [
+          4440,
+          16660
+        ],
+        [
+          4414.6474609375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Western approach to Beaufays",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          -14300
+        ],
+        [
+          -11120,
+          -12620
+        ],
+        [
+          -8960,
+          -11260
+        ],
+        [
+          -7400,
+          -11260
+        ],
+        [
+          -5000,
+          -11460
+        ],
+        [
+          -3920,
+          -11580
+        ],
+        [
+          -2840,
+          -11420
+        ],
+        [
+          -1760,
+          -10660
+        ],
+        [
+          -800,
+          -9460
+        ],
+        [
+          2360,
+          -6580
+        ],
+        [
+          4400,
+          -4820
+        ],
+        [
+          5760,
+          -3820
+        ],
+        [
+          6400,
+          -2340
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Crossroads by the church",
+      "width_u": 255,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          -691.4287109375
+        ],
+        [
+          -11200,
+          -2260
+        ],
+        [
+          -8960,
+          -1500
+        ],
+        [
+          -6640,
+          -1500
+        ],
+        [
+          -4400,
+          -1700
+        ],
+        [
+          -2840,
+          -1820
+        ],
+        [
+          -1760,
+          -1260
+        ],
+        [
+          -400,
+          -1860
+        ],
+        [
+          2320,
+          -2740
+        ],
+        [
+          3560,
+          -4220
+        ],
+        [
+          4720,
+          -6140
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Lane above the Chawresse",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -8960,
+          -1500
+        ],
+        [
+          -9640,
+          140
+        ],
+        [
+          -10760,
+          1620
+        ],
+        [
+          -11840,
+          3460
+        ],
+        [
+          -11880,
+          5900
+        ],
+        [
+          -11796.900390625,
+          6880
+        ],
+        [
+          -11680,
+          8260
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Western shoulder road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -6640,
+          -1500
+        ],
+        [
+          -6520,
+          660
+        ],
+        [
+          -6480,
+          3500
+        ],
+        [
+          -6040,
+          5060
+        ],
+        [
+          -4560,
+          6820
+        ],
+        [
+          -4510.7001953125,
+          6880
+        ],
+        [
+          -2360,
+          9500
+        ],
+        [
+          -1560,
+          9780
+        ],
+        [
+          -400,
+          11100
+        ],
+        [
+          440,
+          13220
+        ],
+        [
+          1760,
+          14900
+        ],
+        [
+          1935.5,
+          15520
+        ],
+        [
+          2286.419921875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Crossing of the low spur",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          4893.3330078125
+        ],
+        [
+          -11840,
+          3460
+        ],
+        [
+          -9160,
+          3380
+        ],
+        [
+          -7920,
+          4420
+        ],
+        [
+          -6040,
+          5060
+        ],
+        [
+          -3480,
+          4500
+        ],
+        [
+          -1280,
+          4300
+        ],
+        [
+          680,
+          3620
+        ],
+        [
+          2280,
+          2220
+        ],
+        [
+          3520,
+          420
+        ],
+        [
+          4400,
+          -980
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "South road below the church",
+      "width_u": 255,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1120,
+          -940
+        ],
+        [
+          1480,
+          -1020
+        ],
+        [
+          4400,
+          -980
+        ],
+        [
+          6600,
+          -340
+        ],
+        [
+          9240,
+          60
+        ],
+        [
+          11240,
+          220
+        ],
+        [
+          13640,
+          20
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "The eastern lane",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6585.0908203125,
+          -16760
+        ],
+        [
+          7280,
+          -14940
+        ],
+        [
+          8040,
+          -12700
+        ],
+        [
+          7920,
+          -10100
+        ],
+        [
+          6880,
+          -7500
+        ],
+        [
+          6480,
+          -5500
+        ],
+        [
+          5760,
+          -3820
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Ridge lane to the east",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          2720,
+          8340
+        ],
+        [
+          1640,
+          9140
+        ],
+        [
+          280,
+          9340
+        ],
+        [
+          -1560,
+          9780
+        ]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "Lane through P\u00e9ry-Hameau",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          12320,
+          9420
+        ],
+        [
+          10960,
+          11540
+        ],
+        [
+          9640,
+          13420
+        ],
+        [
+          9000,
+          13980
+        ],
+        [
+          8160,
+          14060
+        ],
+        [
+          7480,
+          12820
+        ],
+        [
+          7640,
+          11900
+        ],
+        [
+          8480,
+          10740
+        ],
+        [
+          8400,
+          9380
+        ],
+        [
+          8320,
+          8260
+        ],
+        [
+          8800,
+          7700
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R02."
+    },
+    {
+      "id": "R22",
+      "name": "Climb to the P\u00e9ry high road",
+      "width_u": 235,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4080,
+          12300
+        ],
+        [
+          6440,
+          15020
+        ],
+        [
+          6525.7001953125,
+          15520
+        ],
+        [
+          6680,
+          16420
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R03."
+    },
+    {
+      "id": "R23",
+      "name": "Road to the eastern farms",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          5160,
+          14940
+        ],
+        [
+          6474.7001953125,
+          15520
+        ],
+        [
+          6520,
+          15540
+        ],
+        [
+          7288.1484375,
+          16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R05."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Walthinne",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [
+          -9200,
+          4260
+        ],
+        [
+          -9680,
+          5980
+        ],
+        [
+          -9320,
+          6580
+        ],
+        [
+          -9278.2998046875,
+          6880
+        ],
+        [
+          -9120,
+          8020
+        ],
+        [
+          -9080,
+          9980
+        ],
+        [
+          -8720,
+          10540
+        ],
+        [
+          -8640,
+          11100
+        ],
+        [
+          -8200,
+          12900
+        ],
+        [
+          -8240,
+          13300
+        ],
+        [
+          -8520,
+          13340
+        ],
+        [
+          -8280,
+          13660
+        ],
+        [
+          -8480,
+          13980
+        ],
+        [
+          -8440,
+          14820
+        ],
+        [
+          -8885.5,
+          15520
+        ],
+        [
+          -9000,
+          15700
+        ],
+        [
+          -8888.4208984375,
+          16760
+        ]
+      ]
+    },
+    {
+      "name": "Chawresse",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [
+          -9200,
+          -3300
+        ],
+        [
+          -9480,
+          -4460
+        ],
+        [
+          -9200,
+          -5820
+        ],
+        [
+          -8840,
+          -8100
+        ],
+        [
+          -8600,
+          -9060
+        ],
+        [
+          -8640,
+          -10100
+        ],
+        [
+          -9000,
+          -10660
+        ],
+        [
+          -9440,
+          -12460
+        ],
+        [
+          -9320,
+          -13820
+        ],
+        [
+          -9760,
+          -14620
+        ],
+        [
+          -9680,
+          -15180
+        ],
+        [
+          -9120,
+          -14740
+        ],
+        [
+          -8680,
+          -15460
+        ],
+        [
+          -8339.5234375,
+          -16760
+        ]
+      ]
+    },
+    {
+      "name": "Ruisseau de Rothys",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 90,
+      "pts_xy": [
+        [
+          9080,
+          -12860
+        ],
+        [
+          9200,
+          -13700
+        ],
+        [
+          8920,
+          -14580
+        ],
+        [
+          7680,
+          -15940
+        ],
+        [
+          7270,
+          -16760
+        ]
+      ]
+    },
+    {
+      "name": "Gobry",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 105,
+      "pts_xy": [
+        [
+          7520,
+          -2460
+        ],
+        [
+          7040,
+          -2420
+        ],
+        [
+          6400,
+          -2660
+        ],
+        [
+          5880,
+          -3820
+        ],
+        [
+          5240,
+          -4220
+        ],
+        [
+          5120,
+          -4540
+        ],
+        [
+          5000,
+          -5300
+        ],
+        [
+          4480,
+          -5740
+        ],
+        [
+          4800,
+          -6340
+        ],
+        [
+          4440,
+          -6620
+        ],
+        [
+          4120,
+          -7820
+        ],
+        [
+          3800,
+          -8340
+        ],
+        [
+          3360,
+          -9340
+        ],
+        [
+          2840,
+          -10060
+        ],
+        [
+          3200,
+          -10540
+        ],
+        [
+          2120,
+          -11940
+        ],
+        [
+          1560,
+          -13180
+        ],
+        [
+          720,
+          -14140
+        ],
+        [
+          240,
+          -14860
+        ],
+        [
+          -520,
+          -15580
+        ],
+        [
+          -943.58984375,
+          -16760
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -9200,
+        4260
+      ],
+      "kind": "marsh",
+      "evidence": "Head of the Walthinne reach shown above the ravine in the filtered hydrographic survey."
+    },
+    {
+      "xy": [
+        -9200,
+        -3300
+      ],
+      "kind": "marsh",
+      "evidence": "Head of the mapped brook feeding the Chawresse on the far side of the ridge."
+    },
+    {
+      "xy": [
+        9080,
+        -12860
+      ],
+      "kind": "marsh",
+      "evidence": "First wet ground mapped in the short Rothys hollow at the edge of the sheet."
+    },
+    {
+      "xy": [
+        7520,
+        -2460
+      ],
+      "kind": "marsh",
+      "evidence": "The channel first appears on the surveyed flank below Beaufays."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 26.739,
+    "kept_blocking_wood_pct": 5.329,
+    "open_trees_pct": 1.385
+  },
+  "places": [
+    {
+      "name": "Beaufays",
+      "xy": [
+        -2336,
+        -1425
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -6700,
+      -3580
+    ],
+    "B": [
+      2900,
+      -3580
+    ],
+    "X": [
+      -3340,
+      3620
+    ],
+    "Y": [
+      4820,
+      4420
+    ]
+  },
+  "yard_fringe": true,
+  "next_north": true
+}

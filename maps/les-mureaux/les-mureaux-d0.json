@@ -1,0 +1,665 @@
+{
+  "schema_version": "1.1",
+  "map_id": "les-mureaux-d0",
+  "leaf": "V2_LES_MUREAUX_D0_ALLUETS_1916",
+  "region": {
+    "slug": "les-mureaux",
+    "name": "Les Mureaux",
+    "region_id": 22,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 245.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Alluets woods",
+  "previous_map": null,
+  "battle_summary": "The Route Royale leads into the heart of the wood. Take the little heights beside it to keep the road open to the edge of the plateau.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      618321.946,
+      6871690.987
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        5300,
+        -12380
+      ],
+      "reason": "On the near side of the plateau.",
+      "elevation_m": 100.88
+    },
+    "N": {
+      "xy": [
+        -2380,
+        11620
+      ],
+      "reason": "Near the far end of the wooded crown.",
+      "elevation_m": 177.47
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7220,
+          -4540
+        ],
+        "reason": "The low spur leading into the trees.",
+        "elevation_m": 172.16
+      },
+      "B": {
+        "xy": [
+          3620,
+          -6110
+        ],
+        "reason": "The way round the right of the enclosure.",
+        "elevation_m": 118.17
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7460,
+          5380
+        ],
+        "reason": "The head of the left ride.",
+        "elevation_m": 177.18
+      },
+      "Y": {
+        "xy": [
+          5850,
+          5310
+        ],
+        "reason": "Above the clearing on the far slope.",
+        "elevation_m": 176.77
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2790,
+      2970
+    ],
+    [
+      -9600,
+      -2560,
+      3200
+    ],
+    [
+      -6400,
+      -2630,
+      3130
+    ],
+    [
+      -3200,
+      -2850,
+      2910
+    ],
+    [
+      0,
+      -3030,
+      2730
+    ],
+    [
+      3200,
+      -3180,
+      2580
+    ],
+    [
+      6400,
+      -3070,
+      2690
+    ],
+    [
+      9600,
+      -2940,
+      2820
+    ],
+    [
+      12440,
+      -2980,
+      2780
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -6560,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9140,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3940
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4310
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8720,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7330,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4290
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4060
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Route Royale, west approach",
+      "width_u": 345,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          430.3701171875
+        ],
+        [
+          -9720,
+          4060
+        ],
+        [
+          -7800,
+          5820
+        ],
+        [
+          -6466.5,
+          6880
+        ],
+        [
+          -6240,
+          7060
+        ],
+        [
+          -5400,
+          7420
+        ],
+        [
+          -4600,
+          6940
+        ],
+        [
+          -4552.099609375,
+          6880
+        ],
+        [
+          -1760,
+          3380
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Alluets ride",
+      "width_u": 225,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -9720,
+          4060
+        ],
+        [
+          -7680,
+          1460
+        ],
+        [
+          -6040,
+          -380
+        ],
+        [
+          -4280,
+          -100
+        ],
+        [
+          -2320,
+          -740
+        ],
+        [
+          -600,
+          -2060
+        ],
+        [
+          2120,
+          -3460
+        ],
+        [
+          4040,
+          -5220
+        ],
+        [
+          5480,
+          -5740
+        ],
+        [
+          8080,
+          -9420
+        ],
+        [
+          10480,
+          -13980
+        ],
+        [
+          12872.9111328125,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The long forest ride",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          5480,
+          -5740
+        ],
+        [
+          8400,
+          -2820
+        ],
+        [
+          10960,
+          -220
+        ],
+        [
+          13640,
+          1944.615234375
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Bois des Alluets",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -511.4287109375
+        ],
+        [
+          -11320,
+          -1340
+        ],
+        [
+          -7720,
+          -1980
+        ],
+        [
+          -3640,
+          -2740
+        ],
+        [
+          -600,
+          -2060
+        ],
+        [
+          2080,
+          -180
+        ],
+        [
+          4800,
+          2260
+        ],
+        [
+          7400,
+          4340
+        ],
+        [
+          10640,
+          5460
+        ],
+        [
+          13640,
+          6730.580078125
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Bazemont approach",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1760,
+          3380
+        ],
+        [
+          -200,
+          5540
+        ],
+        [
+          648.099609375,
+          6880
+        ],
+        [
+          1800,
+          8700
+        ],
+        [
+          3560,
+          12100
+        ],
+        [
+          5360,
+          14820
+        ],
+        [
+          5570,
+          15520
+        ],
+        [
+          5840,
+          16420
+        ],
+        [
+          5929.669921875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Woodcutters' ride",
+      "width_u": 205,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          6837.6953125
+        ],
+        [
+          -13580.900390625,
+          6880
+        ],
+        [
+          -10200,
+          9300
+        ],
+        [
+          -7040,
+          9660
+        ],
+        [
+          -4280,
+          10500
+        ],
+        [
+          0,
+          13140
+        ],
+        [
+          2400,
+          14180
+        ],
+        [
+          5360,
+          14820
+        ],
+        [
+          7640,
+          14180
+        ],
+        [
+          11200,
+          13620
+        ],
+        [
+          13400,
+          12300
+        ],
+        [
+          13640,
+          11932.94140625
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Steep ride",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          0,
+          13140
+        ],
+        [
+          1960,
+          11100
+        ],
+        [
+          5360,
+          8020
+        ],
+        [
+          6500,
+          6880
+        ],
+        [
+          7920,
+          5460
+        ],
+        [
+          9440,
+          4100
+        ],
+        [
+          11600,
+          1980
+        ],
+        [
+          13640,
+          -595.08203125
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Boundary of the woods",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          15730.2041015625
+        ],
+        [
+          -10276,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Route Royale, east approach",
+      "width_u": 345,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1760,
+          3380
+        ],
+        [
+          800,
+          6180
+        ],
+        [
+          1476.2998046875,
+          6880
+        ],
+        [
+          5360,
+          10900
+        ],
+        [
+          11200,
+          13620
+        ],
+        [
+          13640,
+          14670.5556640625
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Rouase",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 137,
+      "pts_xy": [
+        [
+          -11040,
+          16300
+        ],
+        [
+          -10103.5712890625,
+          16760
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 64.968,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [
+      -9580,
+      -3580
+    ],
+    "B": [
+      7220,
+      -5980
+    ],
+    "X": [
+      -2380,
+      5220
+    ],
+    "Y": [
+      1460,
+      3620
+    ]
+  },
+  "yard_fringe": true,
+  "next_north": true
+}
