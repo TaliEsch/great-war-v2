@@ -1,0 +1,1339 @@
+{
+  "schema_version": "1.1",
+  "map_id": "luxembourg-d3",
+  "leaf": "V2_LUXEMBOURG_D3_ROODT_1916",
+  "region": {
+    "slug": "luxembourg",
+    "name": "Luxembourg",
+    "region_id": 50,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 30.534681,
+    "stock_map_family": "FAR_20X25_MAP_05"
+  },
+  "depth": 3,
+  "label": "The ravine at Roodt-sur-Eisch",
+  "previous_map": "luxembourg-d2",
+  "battle_summary": "The Eisch cuts across the front and bends north below Bour. Turn the Roodt bridge from the open field or fight along the wooded bank towards the mill.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 60800.0,
+    "origin_en_epsg2154": [
+      913848.643,
+      6953549.117
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5260,
+        -10780
+      ],
+      "reason": "Hold the bend of the Dondelange lane captured on the last ridge.",
+      "elevation_m": 357.98
+    },
+    "N": {
+      "xy": [
+        5300,
+        11620
+      ],
+      "reason": "On the Bour road above the mill, beyond the inside of the bend.",
+      "elevation_m": 263.49
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -3580,
+          -4550
+        ],
+        "reason": "On the shoulder commanding the last turn down to Roodt.",
+        "elevation_m": 342.74
+      },
+      "B": {
+        "xy": [
+          8650,
+          -6370
+        ],
+        "reason": "On the Dondelange approach to the eastern rim of the valley.",
+        "elevation_m": 337.32
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -5950,
+          5340
+        ],
+        "reason": "Beyond the Eisch, on the upper pasture beside the spur track.",
+        "elevation_m": 274.42
+      },
+      "Y": {
+        "xy": [
+          7860,
+          6570
+        ],
+        "reason": "Above the wooded right bank, overlooking the long approach to the mill.",
+        "elevation_m": 379.23
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2770,
+      2990
+    ],
+    [
+      -9600,
+      -2840,
+      2920
+    ],
+    [
+      -6400,
+      -2960,
+      2800
+    ],
+    [
+      -3200,
+      -3270,
+      2490
+    ],
+    [
+      0,
+      -3080,
+      2680
+    ],
+    [
+      3200,
+      -2780,
+      2980
+    ],
+    [
+      6400,
+      -2530,
+      3230
+    ],
+    [
+      9600,
+      -2780,
+      2980
+    ],
+    [
+      12440,
+      -2880,
+      2880
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9510,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          5810,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4040
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4460
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7760,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7710,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4240
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4400
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R03",
+      "name": "Olm branch",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10197.7275390625,
+          -16760
+        ],
+        [
+          10360,
+          -15740
+        ],
+        [
+          10417,
+          -15520
+        ],
+        [
+          10920,
+          -13580
+        ],
+        [
+          10480,
+          -12460
+        ],
+        [
+          9560,
+          -11020
+        ],
+        [
+          8960,
+          -10100
+        ],
+        [
+          7840,
+          -8820
+        ],
+        [
+          7200,
+          -7340
+        ],
+        [
+          7200,
+          -6880
+        ],
+        [
+          7200,
+          -6220
+        ],
+        [
+          7000,
+          -4940
+        ],
+        [
+          6000,
+          -3580
+        ],
+        [
+          4600,
+          -2420
+        ],
+        [
+          3760,
+          -1580
+        ],
+        [
+          3000,
+          -140
+        ],
+        [
+          2360,
+          700
+        ],
+        [
+          1600,
+          540
+        ],
+        [
+          600,
+          -60
+        ],
+        [
+          -480,
+          -580
+        ],
+        [
+          -1280,
+          -1220
+        ],
+        [
+          -2360,
+          -1780
+        ],
+        [
+          -3360,
+          -2220
+        ],
+        [
+          -3760,
+          -2900
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Nospelt climb",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          8280,
+          -16760
+        ],
+        [
+          10000,
+          -15900
+        ],
+        [
+          10360,
+          -15740
+        ],
+        [
+          10910,
+          -15520
+        ],
+        [
+          12160,
+          -15020
+        ],
+        [
+          13640,
+          -14597.142578125
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Village lane",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10920,
+          -13580
+        ],
+        [
+          12120,
+          -13260
+        ],
+        [
+          13640,
+          -13260
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Roodt ridge road",
+      "width_u": 330,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          -2122.857421875
+        ],
+        [
+          -12640,
+          -980
+        ],
+        [
+          -11640,
+          340
+        ],
+        [
+          -10680,
+          980
+        ],
+        [
+          -8880,
+          1300
+        ],
+        [
+          -6880,
+          1500
+        ],
+        [
+          -5320,
+          1620
+        ],
+        [
+          -3920,
+          2460
+        ],
+        [
+          -2960,
+          3740
+        ],
+        [
+          -1600,
+          6020
+        ],
+        [
+          -1212.2001953125,
+          6880
+        ],
+        [
+          -680,
+          8060
+        ],
+        [
+          0,
+          9820
+        ],
+        [
+          640,
+          11940
+        ],
+        [
+          1360,
+          14220
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Nouspelterstrooss",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -5320,
+          1620
+        ],
+        [
+          -4748,
+          1068
+        ],
+        [
+          -3680,
+          100
+        ],
+        [
+          -3600,
+          -1020
+        ],
+        [
+          -3760,
+          -1820
+        ],
+        [
+          -3760,
+          -2900
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Upper pasture lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -5320,
+          1620
+        ],
+        [
+          -5880,
+          2100
+        ],
+        [
+          -7040,
+          3460
+        ],
+        [
+          -8080,
+          4820
+        ],
+        [
+          -8760,
+          5700
+        ],
+        [
+          -9638.099609375,
+          6880
+        ],
+        [
+          -10040,
+          7420
+        ],
+        [
+          -10640,
+          8700
+        ],
+        [
+          -11000,
+          9940
+        ],
+        [
+          -10640,
+          10980
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Roodt lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -3680,
+          100
+        ],
+        [
+          -3040,
+          -380
+        ],
+        [
+          -2200,
+          -620
+        ],
+        [
+          -1280,
+          -1220
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Wood road to Dondelange",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          9560,
+          -11020
+        ],
+        [
+          10560,
+          -9420
+        ],
+        [
+          10840,
+          -7420
+        ],
+        [
+          10816.5,
+          -6880
+        ],
+        [
+          10760,
+          -5580
+        ],
+        [
+          10800,
+          -3460
+        ],
+        [
+          11120,
+          -1620
+        ],
+        [
+          12320,
+          -740
+        ],
+        [
+          13240,
+          -20
+        ],
+        [
+          13640,
+          507.2724609375
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Dondelange to Nospelt",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10480,
+          -12460
+        ],
+        [
+          8520,
+          -12220
+        ],
+        [
+          5520,
+          -11780
+        ],
+        [
+          4400,
+          -11740
+        ],
+        [
+          3440,
+          -11340
+        ],
+        [
+          2640,
+          -11420
+        ],
+        [
+          1400,
+          -12340
+        ],
+        [
+          -160,
+          -12980
+        ],
+        [
+          -1360,
+          -13020
+        ],
+        [
+          -3360,
+          -12420
+        ],
+        [
+          -4680,
+          -12420
+        ],
+        [
+          -6520,
+          -11700
+        ],
+        [
+          -8840,
+          -9540
+        ],
+        [
+          -9560,
+          -7660
+        ],
+        [
+          -9886.5,
+          -6880
+        ],
+        [
+          -10280,
+          -5940
+        ],
+        [
+          -11080,
+          -5420
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Rue de Luxembourg",
+      "width_u": 400,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -9600,
+          13580
+        ],
+        [
+          -8560,
+          13020
+        ],
+        [
+          -7160,
+          13100
+        ],
+        [
+          -5920,
+          13460
+        ],
+        [
+          -4240,
+          14100
+        ],
+        [
+          -2680,
+          14180
+        ],
+        [
+          -1320,
+          14220
+        ],
+        [
+          -400,
+          14460
+        ],
+        [
+          800,
+          14540
+        ],
+        [
+          1360,
+          14220
+        ],
+        [
+          3360,
+          13860
+        ],
+        [
+          5280,
+          13700
+        ],
+        [
+          6360,
+          13580
+        ],
+        [
+          7324,
+          12812
+        ],
+        [
+          8440,
+          12220
+        ],
+        [
+          9200,
+          11900
+        ],
+        [
+          10840,
+          11980
+        ],
+        [
+          12360,
+          12180
+        ],
+        [
+          13640,
+          11860
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Bour hairpin",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -9600,
+          13580
+        ],
+        [
+          -9520,
+          14660
+        ],
+        [
+          -9225.5,
+          15520
+        ],
+        [
+          -8800.830078125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Bour western approach",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -9600,
+          13580
+        ],
+        [
+          -10200,
+          12540
+        ],
+        [
+          -10640,
+          10980
+        ],
+        [
+          -11480,
+          9660
+        ],
+        [
+          -12600,
+          8860
+        ],
+        [
+          -13640,
+          8715.5556640625
+        ]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "Mill road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6360,
+          13580
+        ],
+        [
+          9360,
+          14140
+        ],
+        [
+          10840,
+          14820
+        ],
+        [
+          11925,
+          15520
+        ],
+        [
+          12080,
+          15620
+        ],
+        [
+          12878,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Western descent",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10682.5458984375,
+          16760
+        ],
+        [
+          -10800,
+          16420
+        ],
+        [
+          -11089.2998046875,
+          15520
+        ],
+        [
+          -11520,
+          14180
+        ],
+        [
+          -11680,
+          12660
+        ],
+        [
+          -11480,
+          11340
+        ],
+        [
+          -10640,
+          10980
+        ]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Western arm of the Dondelange bend",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11080,
+          -5420
+        ],
+        [
+          -11880,
+          -6020
+        ],
+        [
+          -12148.7998046875,
+          -6880
+        ],
+        [
+          -12480,
+          -7940
+        ],
+        [
+          -12880,
+          -9860
+        ],
+        [
+          -13640,
+          -11117.9306640625
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Eisch",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 240,
+      "pts_xy": [
+        [
+          -13640,
+          -3210
+        ],
+        [
+          -12760,
+          -2220
+        ],
+        [
+          -11680,
+          -1660
+        ],
+        [
+          -11400,
+          -700
+        ],
+        [
+          -11240,
+          60
+        ],
+        [
+          -10200,
+          100
+        ],
+        [
+          -9560,
+          -180
+        ],
+        [
+          -9200,
+          140
+        ],
+        [
+          -9240,
+          500
+        ],
+        [
+          -8400,
+          300
+        ],
+        [
+          -7880,
+          660
+        ],
+        [
+          -7240,
+          660
+        ],
+        [
+          -6560,
+          980
+        ],
+        [
+          -5680,
+          1060
+        ],
+        [
+          -4748,
+          1068
+        ],
+        [
+          -4040,
+          300
+        ],
+        [
+          -3480,
+          180
+        ],
+        [
+          -2960,
+          660
+        ],
+        [
+          -2480,
+          1260
+        ],
+        [
+          -2160,
+          2220
+        ],
+        [
+          -1880,
+          3180
+        ],
+        [
+          -1240,
+          4100
+        ],
+        [
+          -760,
+          4980
+        ],
+        [
+          40,
+          5700
+        ],
+        [
+          160,
+          6420
+        ],
+        [
+          374.7001953125,
+          6880
+        ],
+        [
+          440,
+          7020
+        ],
+        [
+          280,
+          7740
+        ],
+        [
+          640,
+          8420
+        ],
+        [
+          1120,
+          9100
+        ],
+        [
+          1280,
+          9620
+        ],
+        [
+          960,
+          10220
+        ],
+        [
+          1560,
+          10980
+        ],
+        [
+          2000,
+          11780
+        ],
+        [
+          2200,
+          12180
+        ],
+        [
+          1960,
+          12860
+        ],
+        [
+          2680,
+          12500
+        ],
+        [
+          2920,
+          13220
+        ],
+        [
+          3560,
+          13220
+        ],
+        [
+          4240,
+          13060
+        ],
+        [
+          5120,
+          12820
+        ],
+        [
+          6240,
+          13020
+        ],
+        [
+          7324,
+          12812
+        ],
+        [
+          8360,
+          13060
+        ],
+        [
+          9880,
+          13100
+        ],
+        [
+          11240,
+          13500
+        ],
+        [
+          12320,
+          14260
+        ],
+        [
+          13061.2001953125,
+          15520
+        ],
+        [
+          13120,
+          15620
+        ],
+        [
+          13640,
+          16119.2001953125
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R09",
+          "xy": [
+            -4748,
+            1068
+          ],
+          "width_u": 1720
+        },
+        {
+          "road": "R14",
+          "xy": [
+            7324,
+            12812
+          ],
+          "width_u": 1720
+        },
+        {
+          "road": "R09",
+          "xy": [
+            -4084.488460302161,
+            457.5479898056253
+          ],
+          "width_u": 720
+        },
+        {
+          "road": "R09",
+          "xy": [
+            -3836.7008111717555,
+            144.54842408307127
+          ],
+          "width_u": 720
+        }
+      ]
+    },
+    {
+      "name": "Uesbaach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          7120,
+          -6420
+        ],
+        [
+          7920,
+          -6020
+        ],
+        [
+          8960,
+          -5340
+        ],
+        [
+          9640,
+          -3740
+        ],
+        [
+          10280,
+          -2940
+        ],
+        [
+          10720,
+          -1700
+        ],
+        [
+          12040,
+          -900
+        ],
+        [
+          13360,
+          100
+        ],
+        [
+          13640,
+          645.2626953125
+        ]
+      ]
+    },
+    {
+      "name": "Mëlleschbaach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          1598.8232421875,
+          16760
+        ],
+        [
+          1560,
+          16540
+        ],
+        [
+          1209.400390625,
+          15520
+        ],
+        [
+          1120,
+          15260
+        ],
+        [
+          1280,
+          14420
+        ],
+        [
+          1560,
+          13460
+        ],
+        [
+          2200,
+          12180
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        7120,
+        -6420
+      ],
+      "kind": "marsh",
+      "evidence": "Wet hollow off the ridge road on the comparison survey."
+    }
+  ],
+  "attack_direction": "north",
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 38.049,
+    "kept_blocking_wood_pct": 10.353,
+    "open_trees_pct": 5.06
+  },
+  "places": [
+    {
+      "name": "Roodt-sur-Eisch",
+      "xy": [
+        -3230,
+        -220
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    },
+    {
+      "name": "Bour",
+      "xy": [
+        1410,
+        13320
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      20,
+      -3580
+    ],
+    "B": [
+      6260,
+      -4380
+    ],
+    "X": [
+      -5260,
+      3620
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  },
+  "yard_fringe": true,
+  "river": {
+    "level_u": -70,
+    "blend_cells": 29,
+    "freeze_next": false
+  }
+}
