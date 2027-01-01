@@ -1,5 +1,15 @@
 # Check the ground before opening the editor
 
+## Stock comparison · 1 January
+
+The [Coordinator’s ruling](../OWNER-DECISIONS.md#active-rules) supersedes the style stops in the older procedure below, including those for new land. Keep every raw result and threshold. Compare the field with the same kind of stock ground. Record the reviewer, paired view and TED hashes, warnings and decision. A warning on relief, contrast, flat or quiet area, paint or rings does not by itself reject the field. For a visible defect make one automatic recipe correction and compare again. Hold an unresolved defect. Do not change stock controls or report an old failure as a numerical pass.
+
+A track can end in a field or wood. Still stop for a visibly severed main road, an end at or just before a bridge, in water or inside a structure. Keep all checks on playable approaches, numbered sites, headquarters, flags, lanes, props, water, physical joins, file integrity, privacy and safety. Check actual room for deployment rather than inferring it from the fraction of flat ground.
+
+Keep the original comparisons, including failures. One image may show multiple depths if each depth has its own comparison with stock. Record an independent visual decision before registration. Map preparation does not grade a mechanic. A child can clear review independently but still needs the actual parent for the physical join.
+
+## Numerical procedure through 31 December
+
 Use the private Round 4 environment. Start with a fresh `finish` directory per field. Keep the name of the layout without `.json`, and leave the actual previous field at its recorded path.
 
 ```bash

@@ -13,7 +13,8 @@
 
 - Metz D1: separating the two trench buffers alone placed **no** buildings. With whole footprints, actual access and signed starts, the in-memory revision found one House04 at Vionville and one west of Flavigny. The closer Flavigny plot conflicts with a paid start. Neither an intact pair nor a second building fit. The western house reads as an outlying farm.
 - Compare both villages with road 118 in `FAR_20X25_MAP_04_1916` (341/388) and the isolated house on road 1 in `FAR_20X22_MAP_05_1916` (487). Apply that comparison across generation. Preserve roads, foundations, trenches, capture access and joins. Use the [corrected control](maps/hq-approaches.md) and [six current pins](maps/metzb/land.json), not the old N2 survey or a terrain repaint. No revised save or play claim.
-- Homburg and Montreuil failed relief. Keep the original failures. Under the [31 December slope rule](maps/ground-review.md#slope-comparison--31-december), Montreuil D0 (0.531) needs a named visual review. D1 still fails the hard ring (0.236 against 0.21 maximum). Homburg still lacks flat ground. Fix shared recipes, never tune a field or move another limit. Other holds include inherited rivers, disputed road crossings, Calais rear slope and Paris overlap.
+- **1 January:** Follow the [stock comparison](maps/ground-review.md#stock-comparison--1-january) for all style warnings. Keep the earlier results and shared recipes. No field is registered by this decision.
+- **31 December (historical):** Homburg and Montreuil failed relief. Keep the original failures. Under the [31 December slope rule](maps/ground-review.md#slope-comparison--31-december), Montreuil D0 (0.531) needs a named visual review. D1 still fails the hard ring (0.236 against 0.21 maximum). Homburg still lacks flat ground. Fix shared recipes, never tune a field or move another limit. Other holds include inherited rivers, disputed road crossings, Calais rear slope and Paris overlap.
 
 ## Custody and publication
 
