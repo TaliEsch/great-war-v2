@@ -1,0 +1,894 @@
+{
+  "schema_version": "1.1",
+  "map_id": "paris-d2",
+  "leaf": "V2_PARIS_D2_ORSIGNY_1916",
+  "region": {
+    "slug": "paris",
+    "name": "Paris",
+    "region_id": 1,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 55.0,
+    "stock_map_family": "FAR_30X22_MAP_01"
+  },
+  "depth": 2,
+  "label": "Ferme d’Orsigny",
+  "previous_map": "paris-d1",
+  "battle_summary": "The German advance leaves the old reservoirs and crosses open agricultural ground. The approaches to Orsigny divide near the farm. Watch the long road through the eastern fields towards Villiers.",
+  "attack_direction": "south",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 993,
+    "playable_rows": 683,
+    "playable_cols": 931,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -18620,
+        -13660
+      ],
+      [
+        18620,
+        13660
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -19860,
+        -14900
+      ],
+      [
+        19860,
+        14900
+      ]
+    ],
+    "corridor_y_center": -33320.0,
+    "origin_en_epsg2154": [
+      640084.864,
+      6850852.592
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 203,
+    "overlap_units": 8120,
+    "rows": 480,
+    "units": 19200,
+    "captured_seam_y": 5540
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 33,
+    "side_edge_u": 1320,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5740,
+        -9980
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 154.1
+    },
+    "N": {
+      "xy": [
+        8660,
+        7620
+      ],
+      "reason": "Captured command",
+      "elevation_m": 154.3
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -9170,
+          4610
+        ],
+        "reason": "Open approach to Orsigny",
+        "elevation_m": 149.6
+      },
+      "Y": {
+        "xy": [
+          13920,
+          5090
+        ],
+        "reason": "Beside the avenue beyond Saclay",
+        "elevation_m": 156.27
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -10180,
+          -5920
+        ],
+        "reason": "On the low rise beside the western lanes",
+        "elevation_m": 150.53
+      },
+      "B": {
+        "xy": [
+          7760,
+          -5550
+        ],
+        "reason": "Across the Villiers road from the farm track",
+        "elevation_m": 158.2
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -18620,
+      -2960,
+      2800
+    ],
+    [
+      -15840,
+      -2640,
+      3120
+    ],
+    [
+      -12480,
+      -2840,
+      2920
+    ],
+    [
+      -10160,
+      -3080,
+      2680
+    ],
+    [
+      -8160,
+      -2800,
+      2960
+    ],
+    [
+      -5620,
+      -2640,
+      3120
+    ],
+    [
+      -2040,
+      -2880,
+      2880
+    ],
+    [
+      1240,
+      -3080,
+      2680
+    ],
+    [
+      4620,
+      -2720,
+      3040
+    ],
+    [
+      7580,
+      -2840,
+      2920
+    ],
+    [
+      10120,
+      -3120,
+      2640
+    ],
+    [
+      12480,
+      -3000,
+      2760
+    ],
+    [
+      15760,
+      -2640,
+      3120
+    ],
+    [
+      18620,
+      -2820,
+      2940
+    ]
+  ],
+  "entrances": {
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -13440,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          12560,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -17960,
+          -4140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          17960,
+          -4350
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -11520,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          11960,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -17960,
+          3960
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          17960,
+          4240
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Saclay",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          11971.316,
+          5540.0
+        ],
+        [
+          12840.0,
+          4640.0
+        ],
+        [
+          13320.0,
+          3640.0
+        ],
+        [
+          14040.0,
+          2080.0
+        ],
+        [
+          14880.0,
+          -360.0
+        ],
+        [
+          16120.0,
+          -3880.0
+        ],
+        [
+          17080.0,
+          -7240.0
+        ],
+        [
+          17520.0,
+          -8360.0
+        ],
+        [
+          18960.0,
+          -12240.0
+        ],
+        [
+          19800.0,
+          -14680.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Villiers",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          1200.0,
+          2880.0
+        ],
+        [
+          3160.0,
+          2240.0
+        ],
+        [
+          4680.0,
+          -2480.0
+        ],
+        [
+          6400.0,
+          -7600.0
+        ],
+        [
+          7560.0,
+          -11720.0
+        ],
+        [
+          7760.0,
+          -12720.0
+        ],
+        [
+          7800.0,
+          -13480.0
+        ],
+        [
+          8320.0,
+          -14680.0
+        ],
+        [
+          8480.0,
+          -14880.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Orsigny lanes",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -7240.0,
+          -1560.0
+        ],
+        [
+          -6280.0,
+          -3440.0
+        ],
+        [
+          -4680.0,
+          -7480.0
+        ],
+        [
+          -5840.0,
+          -8560.0
+        ],
+        [
+          -6680.0,
+          -8320.0
+        ],
+        [
+          -9040.0,
+          -10080.0
+        ],
+        [
+          -11040.0,
+          -11360.0
+        ],
+        [
+          -13120.0,
+          -13000.0
+        ],
+        [
+          -15600.0,
+          -13680.0
+        ],
+        [
+          -19840.0,
+          -14160.0
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Ferme",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -8280.0,
+          -1600.0
+        ],
+        [
+          -6320.0,
+          -1560.0
+        ],
+        [
+          -3200.0,
+          -1480.0
+        ],
+        [
+          -200.0,
+          -400.0
+        ],
+        [
+          3320.0,
+          840.0
+        ],
+        [
+          5480.0,
+          1920.0
+        ],
+        [
+          7480.0,
+          2760.0
+        ],
+        [
+          8600.0,
+          2960.0
+        ],
+        [
+          10720.0,
+          2800.0
+        ],
+        [
+          13080.0,
+          3800.0
+        ],
+        [
+          15800.0,
+          5320.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "North farm",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -3676.427,
+          5540.0
+        ],
+        [
+          -3560.0,
+          2160.0
+        ],
+        [
+          -3200.0,
+          -1480.0
+        ],
+        [
+          -1600.0,
+          -4280.0
+        ],
+        [
+          1400.0,
+          -6600.0
+        ],
+        [
+          2320.0,
+          -7240.0
+        ],
+        [
+          4440.0,
+          -10040.0
+        ],
+        [
+          6640.0,
+          -12880.0
+        ],
+        [
+          7800.0,
+          -13480.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Old approach",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -19840.0,
+          -4640.0
+        ],
+        [
+          -16640.0,
+          -3040.0
+        ],
+        [
+          -13400.0,
+          -1320.0
+        ],
+        [
+          -11200.0,
+          -280.0
+        ],
+        [
+          -9360.0,
+          1680.0
+        ],
+        [
+          -8280.0,
+          2560.0
+        ],
+        [
+          -6920.0,
+          3520.0
+        ],
+        [
+          -5560.0,
+          3120.0
+        ],
+        [
+          -3560.0,
+          2160.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Les haies",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -19840.0,
+          -8360.0
+        ],
+        [
+          -17080.0,
+          -7200.0
+        ],
+        [
+          -14480.0,
+          -5560.0
+        ],
+        [
+          -10560.0,
+          -3240.0
+        ],
+        [
+          -8280.0,
+          -1600.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Prairie",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -17280.0,
+          2520.0
+        ],
+        [
+          -17280.0,
+          2520.0
+        ],
+        [
+          -16200.0,
+          -1760.0
+        ],
+        [
+          -15880.0,
+          -2680.0
+        ],
+        [
+          -14480.0,
+          -5560.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "East lanes",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          1200.0,
+          2880.0
+        ],
+        [
+          5520.0,
+          3840.0
+        ],
+        [
+          7640.0,
+          2760.0
+        ],
+        [
+          10480.0,
+          720.0
+        ],
+        [
+          12680.0,
+          -1480.0
+        ],
+        [
+          16120.0,
+          -3880.0
+        ],
+        [
+          19840.0,
+          -6200.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Rigole",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          7760.0,
+          -12720.0
+        ],
+        [
+          9480.0,
+          -11800.0
+        ],
+        [
+          11240.0,
+          -11240.0
+        ],
+        [
+          13160.0,
+          -9880.0
+        ],
+        [
+          15120.0,
+          -9040.0
+        ],
+        [
+          17520.0,
+          -8360.0
+        ],
+        [
+          19840.0,
+          -7800.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Avenue de Saclay",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          13348.086,
+          5540.0
+        ],
+        [
+          13400.0,
+          4480.0
+        ],
+        [
+          13320.0,
+          3640.0
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Les terres",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -9889.901,
+          5540.0
+        ],
+        [
+          -9520.0,
+          3800.0
+        ],
+        [
+          -8920.0,
+          3040.0
+        ],
+        [
+          -8280.0,
+          2560.0
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Plateau",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -2046.786,
+          5540.0
+        ],
+        [
+          -1680.0,
+          4400.0
+        ],
+        [
+          -360.0,
+          3520.0
+        ],
+        [
+          1200.0,
+          2880.0
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Ferme occidentale",
+      "width_u": 140,
+      "surface": "track",
+      "source": "État-major 1820–1866, farm lanes and long avenues. The five approach knots continue the actual captured lanes.",
+      "pts_xy": [
+        [
+          -17280.0,
+          2520.0
+        ],
+        [
+          -15000.0,
+          1440.0
+        ],
+        [
+          -11200.0,
+          -280.0
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Étang Vieux",
+      "width_u": 3920,
+      "kind": "river",
+      "movement": "Pit",
+      "crossings": [],
+      "pts_xy": [
+        [
+          1200.0,
+          11280.0
+        ],
+        [
+          1480.0,
+          10560.0
+        ],
+        [
+          600.0,
+          9600.0
+        ],
+        [
+          320.0,
+          8720.0
+        ]
+      ]
+    },
+    {
+      "reserve_water": true,
+      "name": "Étang de Villiers",
+      "width_u": 920,
+      "kind": "river",
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          9920.0,
+          -13180.0
+        ],
+        [
+          9560.0,
+          -13360.0
+        ],
+        [
+          9120.0,
+          -13680.0
+        ],
+        [
+          8900.0,
+          -13940.0
+        ]
+      ],
+      "crossings": []
+    }
+  ],
+  "water_sources": [
+    {
+      "kind": "pond",
+      "xy": [
+        1200.0,
+        11280.0
+      ],
+      "evidence": "Étang Vieux · État-major et relevé way/14350350, axe médian de la retenue"
+    },
+    {
+      "kind": "pond",
+      "xy": [
+        320.0,
+        8720.0
+      ],
+      "evidence": "Étang Vieux · État-major et relevé way/14350350, axe médian de la retenue"
+    },
+    {
+      "xy": [
+        9920.0,
+        -13180.0
+      ],
+      "kind": "pond",
+      "evidence": "Étang de Villiers · relevé way/23440167, axe médian de la retenue"
+    }
+  ],
+  "yard_fringe": true,
+  "river": {
+    "level_u": -67.0,
+    "blend_cells": 29,
+    "freeze_next": false
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 3.22,
+    "kept_blocking_wood_pct": 1.165,
+    "open_trees_pct": 0.562
+  },
+  "firing_banks": {
+    "A": [
+      -10060,
+      -4380
+    ],
+    "B": [
+      7700,
+      -3580
+    ],
+    "X": [
+      -11500,
+      4420
+    ],
+    "Y": [
+      11060,
+      3620
+    ]
+  }
+}

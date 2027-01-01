@@ -349,7 +349,12 @@
     "brusselse": "V2_BRUSSELS_D4_EIZERINGEN_1916",
     "luxembourge": "V2_LUXEMBOURG_D4_TUNTANGE_1916",
     "liegeb": "V2_LIEGE_D1_PERY_1916",
-    "parisb": "V2_PARIS_D1_SACLAY_1916"
+    "parisb": "V2_PARIS_D1_SACLAY_1916",
+    "lesmureauxb": "V2_LES_MUREAUX_D1_BAZEMONT_1916",
+    "lesmureauxc": "V2_LES_MUREAUX_D2_AULNAY_1916",
+    "parisc": "V2_PARIS_D2_ORSIGNY_1916",
+    "amiensb": "V2_AMIENS_D1_WOOD_1916",
+    "amiensc": "V2_AMIENS_D2_CROSSROADS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1617,6 +1622,26 @@
     "parisb/save": {
       "mode": "crossing",
       "sha256": "bc6a951acf168009ea5ba9f8f029b1dec13f9d7d5eb844c09408e28d48e7579d"
+    },
+    "lesmureauxb/save": {
+      "mode": "crossing",
+      "sha256": "df0e83905aed665ead5d8bca138305b56dd9f0205138cfc46ccde17389878579"
+    },
+    "lesmureauxc/save": {
+      "mode": "crossing",
+      "sha256": "1c3b61fa7dbe8cd5e2ccbdaaf44fbedb192c359869c99a48ca9c96bdc26f83a6"
+    },
+    "parisc/save": {
+      "mode": "crossing",
+      "sha256": "85086a3173eef7c9627ec0c5f38460d19caf6812a8570019d1717c1606a1fc28"
+    },
+    "amiensb/save": {
+      "mode": "crossing",
+      "sha256": "8ae2310819ea3b6d1372a25db340c1df77e03b5ecfd34ae50a1f92f3d173215b"
+    },
+    "amiensc/save": {
+      "mode": "crossing",
+      "sha256": "08eae404a62a073154b2f204e44cba93d1c216feebeaf8d24c83e46178085484"
     }
   }
 }
