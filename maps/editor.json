@@ -333,7 +333,9 @@
     "luxembourgc": "V2_LUXEMBOURG_D2_HAEREBESCH_1916",
     "calaisc": "V2_CALAIS_D2_LE_VAL_1916",
     "kreuznachc": "V2_KREUZNACH_D2_BERGWEG_1916",
-    "montmorencyc": "V2_MONTMORENCY_D2_VILLIERS_1916"
+    "montmorencyc": "V2_MONTMORENCY_D2_VILLIERS_1916",
+    "provinsc": "V2_PROVINS_D2_TRACONNE_1916",
+    "luxembourgd": "V2_LUXEMBOURG_D3_ROODT_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1537,6 +1539,14 @@
     "montmorencyc/save": {
       "mode": "crossing",
       "sha256": "c9dfa46f52b82edccebcedfde2270b94588efda601a6a831a92c350e03c7a969"
+    },
+    "provinsc/save": {
+      "mode": "crossing",
+      "sha256": "14f496a812012245ead1d2a59bb8378bbf74ba3ac81010f1c042451a56e496d8"
+    },
+    "luxembourgd/save": {
+      "mode": "crossing",
+      "sha256": "730de856dd7865b98182908e682cc25fa840784b2535abfce43f51e7a9d276aa"
     }
   }
 }
