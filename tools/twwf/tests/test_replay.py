@@ -111,6 +111,25 @@ class Replay(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.env["recorded"](name)
 
+    def test_river_offset_is_title_only_not_an_early_war_substitute(self):
+        key = "P283a/auto-river-map-5-try5"
+        path = self.second / (key + ".png")
+        changed = Image.new("RGB", self.image.size, "black")
+        changed.save(path)
+        self.env["DIGESTS"][key] = hashlib.sha256(path.read_bytes()).hexdigest()
+        steps, _ = self.env["references_for"]("P99b", "river-late", None)
+        shifted = self.image.copy()
+        shifted.paste("black", self.env["RIVER_TITLE"])
+        for step, (normal, alternate) in steps:
+            self.assertEqual(normal, self.image)
+            self.assertEqual(alternate, shifted)
+            self.assertFalse(self.env["matches"](step, normal, shifted))
+            self.assertTrue(self.env["matches"](step, alternate, shifted))
+            for box, _ in step.regions[1:]:
+                wrong = shifted.copy()
+                wrong.paste("black", box)
+                self.assertFalse(self.env["matches"](step, alternate, wrong))
+
     def test_repeat_after_full_and_interrupted_series(self):
         for folder, route in ((self.run2, "river-manager"), (self.run_dir, "manager")):
             self.assertEqual(self.replay("P99b", route), 0)

@@ -427,7 +427,9 @@ if (( minutes )); then echo "session limit: $minutes min"; else echo "no play li
 engine_start=$(date -u +%s%N)
 launched=1
 isolated=1
-"$D/game-isolate" launch "$D" >/dev/null 2>&1 &
+# Only game-isolate can write fixed launch failures to fd 3. Its children
+# inherit neither that descriptor nor a pipe feeding the session log.
+"$D/game-isolate" launch "$D" 3>&1 >/dev/null 2>&1 &
 isolate=$!
 "$D/game-markers" "$$" &
 markers=$!

@@ -1,10 +1,38 @@
-"""Linux runner transactions: checked reads and durable, same-device exclusive moves."""
+"""Shared Linux runner guards: checked files, paired service states and time budgets."""
 
 import ctypes
 import fcntl
 import hashlib
 import os
 import stat
+
+# One authenticated peer boot, not a fresh 60 s per screen probe. Reserve
+# twelve seconds for the final socket checks, process scans and helper startup.
+PEER_SECONDS = 60
+PROBE_SECONDS = PEER_SECONDS + 12
+# status runs the inventory subprocess, and the first idle runs status.
+STATUS_SECONDS = PROBE_SECONDS + 4
+IDLE_SECONDS = STATUS_SECONDS + 4
+# The stop shell takes the same lock with flock -w 5. Release before that
+# expires; the boot wait happens unlocked, with fresh checks after reacquiring.
+LOCK_SECONDS = 4
+# One successful peer wait withholds the action. Allow the slower path of a
+# 15 s capture, 6 x .7 s file checks and shell/notification overhead as well.
+REPLAY_SECONDS = PROBE_SECONDS + 32
+
+
+def service_state(rc, state):
+    return {
+        (0, "active"): "open",
+        (0, "reloading"): "open",
+        (3, "activating"): "starting",
+        (3, "deactivating"): "draining",
+        (3, "inactive"): "closed",
+        (3, "failed"): "closed",
+        (4, "unknown"): "closed",
+        (4, "inactive"): "closed",
+    }.get((rc, state))
+
 
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
