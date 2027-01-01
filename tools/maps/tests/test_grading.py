@@ -10,6 +10,7 @@ import numpy as np
 from tools.maps.mapformat import yard
 from tools.maps.mapformat.grading import (
     NEUTRAL,
+    Relief,
     fringe,
     grade,
     meadow,
@@ -143,14 +144,26 @@ class GradeTest(unittest.TestCase):
         self.assertFalse(np.array_equal(z, field))
         np.testing.assert_array_equal(z, grade(z, (10, 0), 0, copied_is_south=False))
 
+    def test_steep_stock_bank(self):
+        z = np.full((180, 90), 100.0)
+        z[:60] = np.random.default_rng(7).normal(100, 250, (60, 90))
+        z[78:80, 40:42] = 12
+        with self.assertRaisesRegex(ValueError, "water's edge"):
+            grade(z, (10, 60), 0, copied_is_south=True)
+        for step in (1, -1):
+            graded = grade(z[::step], (10, 60), 0, copied_is_south=step == 1, relief=Relief(stock_river=True))[::step]
+            np.testing.assert_array_equal(graded[:60], z[:60])
+            np.testing.assert_array_equal(graded < 0, z < 0)
+            self.assertGreater(graded[78, 40], 2)
+
     def test_corridor_grade(self):
         y, x = np.indices((300, 140))
         relief = 400.0 + 3.0 * x + 2 * np.cos(y / 2)
-        field = grade(relief, (12, 95), 0, copied_is_south=True, corridor=True)
+        field = grade(relief, (12, 95), 0, copied_is_south=True, relief=Relief(corridor=True))
         stock = grade(relief, (12, 95), 0, copied_is_south=True)
         np.testing.assert_array_equal(field[:98], relief[:98])
         self.assertLess(np.ptp(field[215:264, 70]), np.ptp(stock[215:264, 70]))
-        north = grade(relief[::-1], (12, 95), 0, copied_is_south=False, corridor=True)
+        north = grade(relief[::-1], (12, 95), 0, copied_is_south=False, relief=Relief(corridor=True))
         np.testing.assert_array_equal(field, north[::-1])
 
     def test_steep_flag(self):

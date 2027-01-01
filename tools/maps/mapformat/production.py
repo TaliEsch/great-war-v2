@@ -441,7 +441,9 @@ class Render:
             (self.spec.rim_cells, old.count),
             self.water,
             copied_is_south=old.south,
-            corridor=self.cfg.get("corridor", False),
+            relief=grading.Relief(
+                corridor=self.cfg.get("corridor", False), stock_river=bool(old.stock and "river" in self.spec.raw_json)
+            ),
         )
         graded = grading.skirts(graded, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
         sites = [*self.spec.hqs.values(), *self.spec.flags_south, *self.spec.flags_north]
