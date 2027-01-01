@@ -570,6 +570,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if not era_list or unknown:
         ap.error(f"invalid --eras {args.eras!r}; expected comma-separated subset of {sorted(ERA_SEEDS)}")
     args.era_list = era_list
+    args.record_seed = ERA_SEEDS[era_list[0]]
     return args
 
 

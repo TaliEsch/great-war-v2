@@ -7,8 +7,10 @@ from collections import defaultdict
 from itertools import combinations, pairwise
 
 RETURN_STEP = 3
-FRONT = 8
-SUPPORT = 5
+# The nearer HQ is 8000 from midfield. Even the furthest wire must
+# stay on its own half: (6 + 2 salient rows) * 800 + 1250 = 7650.
+FRONT = 6
+SUPPORT = 4
 RESERVE = 2
 
 
@@ -45,14 +47,14 @@ def layout(hq_position, side, seed, *, template=None):
         sites.append(site(kind + suffix, (x0 + x1) / 2, (y0 + y1) / 2, facing))
 
     for row, width in ((FRONT, 14), (SUPPORT, 12), (RESERVE, 8)):
-        points = firing_line(row, width, direction, rng)
+        points = firing_line(row, width, rng)
         for a, b in pairwise(points):
             edge("FIRING_TRENCH_BASIC_", a, b)
             (ax, ay), (bx, by) = point(*a), point(*b)
             sites.extend(accessories((ax + bx) / 2, (ay + by) / 2, row, side, direction))
         if row != FRONT:
             for a in points:
-                climb(a, row + 3, edge, rng)
+                climb(a, FRONT if row == SUPPORT else SUPPORT, edge, rng)
         for col in range(-12, 17, 2):
             start = col + row % 2
             edge("COMMUNICATION_TRENCH_", (start, row), (start + 2, row))
@@ -82,7 +84,7 @@ def accessories(x, y, row, side, direction):
             yield site("GRID_PLACE_BARBWIRE_00", x + offset, y + direction * 1250, facing)
 
 
-def firing_line(row, width, direction, rng):
+def firing_line(row, width, rng):
     col = 2 - width + row % 2
     points = [(col, row)]
     step = rng.randrange(3)
@@ -90,7 +92,7 @@ def firing_line(row, width, direction, rng):
         depth = points[-1][1]
         if row == FRONT and step % 4 == 1:
             col += 2
-            depth = row + 2 * direction if depth == row else row
+            depth = row + 2 if depth == row else row
         elif row == FRONT and step % 4 == RETURN_STEP and depth != row:
             col += 2
             depth = row
@@ -141,10 +143,13 @@ def purchase(host, player, hq, seed, template=None):
         host.lua.table_from(rows, recursive=True),
     )
     junctions = defaultdict(list)
-    for oid in sorted((set(world.objects) - before) | {hq.id}):
+    new = set(world.objects) - before
+    for oid in sorted(world.objects):
         obj = world.objects[oid]
+        if not obj.valid or obj.owner_id != player.id:
+            continue
         points = endpoints(obj)
-        if not points or not obj.valid:
+        if not points:
             continue
         if obj.obj_type.upper().startswith("FIRING_TRENCH_"):
             points.append((round(obj.x), round(obj.y)))
@@ -152,4 +157,5 @@ def purchase(host, player, hq, seed, template=None):
             junctions[point].append(oid)
     for ids in junctions.values():
         for a, b in combinations(ids, 2):
-            world.connect_trenches(a, b)
+            if a in new or b in new:
+                world.connect_trenches(a, b)

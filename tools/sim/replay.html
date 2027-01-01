@@ -28,7 +28,10 @@ function draw(){
  $('supply').textContent='Supply   ▲ '+f.supply[0]+'   ● '+f.supply[1];
  g.font='bold 11px system-ui';g.textAlign='center';
  for(const [id,x,y,s] of units){const [X,Y]=pos(x,y),k=data.objects[id][0],c=colors[s];
- if(k==='trench'||k==='HQ'){line(X-12,Y,X+12,Y,'#463427',7);line(X-12,Y,X+12,Y,c,3);if(k==='HQ'){g.fillStyle=c;g.fillText('HQ',X,Y-7)}}
+ if(k==='trench'||k==='HQ'){
+ const ends=data.trenches?.[id];
+ const [a,b]=ends?ends.map(([x,y])=>pos(x,y)):[[X-12,Y],[X+12,Y]];
+ line(...a,...b,'#463427',7);line(...a,...b,c,3);if(k==='HQ'){g.fillStyle=c;g.fillText('HQ',X,Y-7)}}
  else if(k==='flag'){line(X,Y,X,Y-21,'#332f24',2);g.fillStyle=c;g.fillRect(X,Y-21,17,11);g.fillStyle='white';g.fillText(id,X+9,Y-12)}
  else if(k==='wire')line(X-6,Y,X+6,Y,'#797368',2);
  else if(k==='structure'||k==='gun'){g.fillStyle=c;g.fillRect(X-4,Y-4,8,8);if(k==='gun')line(X,Y,X+6,Y-8,c,3)}
