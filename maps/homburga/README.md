@@ -18,8 +18,6 @@
 
 Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC (board 18420). Appearance only. Field note from the reviewer (18503): “a broad diagonal valley from B down to the south-east edge is the strongest form, north-west slope runs off the rim, quieter ground round both HQs.”
 
-Compared with stock, fine detail is more evenly spread and fewer areas are completely level. No straight shelf or terrace seen. This does not clear access, objects or files.
-
 Layout notes: The crossing is clear between the wooded bends. Small shelves break up the slopes.
 
 Original Round 4 failures (style): `landform_full.flat_lt003_pct` 15.4 (min 15.5), `landform_full.s_loc_cv` 0.479 (min 0.54).

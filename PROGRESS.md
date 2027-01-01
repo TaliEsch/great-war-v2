@@ -41,6 +41,17 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.32 candidate adds Lierval and Nouvion at Laon for 76 fixed battlefields in 29 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
+**Second fields · 1 January, 03:18 UTC.** Eight D1 registrations after independent visual approval by Claude (Coordinator, board 18438). The [shared recipe](maps/production.md#worked-ground-at-a-join) restores the small folds on new ground over rows 1–9, not 8–18. The copied rows and the original opening fields do not change. The quiet band at the join remains a warning on all eight. Compare the same twenty shaded rows across the join before and after the change: mean horizontal detail divided by the median for playable rows. Higher is less smooth. Hardécourt at 0.42 showed no band in play (P291a, `join_left` and `join_right`, 03:09–03:10 UTC). That does not settle visibility at these lower ratios. Nouvion still needs a game view. No editor save or play claim here. Require the actual saved parent before each child. Exact terrain, painted overview and relief comparisons in the linked reviews. Numerical misses retain the original limits.
+
+- [montreuil-d1](maps/montreuilb/README.md): 0.200 to 0.2286. `visual_look.p8_hard_ring_score` 0.236 (<= 0.21).
+- [homburg-d1](maps/homburgb/README.md): 0.252 to 0.2715. `landform_full.flat_lt003_pct` 15.33 (min 15.5), `landform_full.s_loc_cv` 0.532 (min 0.54), `landform_247.flat_lt003_pct` 15.05 (min 15.5), `landform_247.s_loc_cv` 0.535 (min 0.54).
+- [bastogne-d1](maps/bastogneb/README.md): 0.305 to 0.3313. `visual_look.p8_hard_ring_score` 0.215 (<= 0.21).
+- [diekrich-d1](maps/diekrichb/README.md): 0.292 to 0.3222. `landform_full.flat_lt003_pct` 13.93 (min 15.5), `landform_full.quiet_patch_pct` 15.71 (min 16.0), `landform_247.flat_lt003_pct` 13.67 (min 15.5), `landform_247.quiet_patch_pct` 15.74 (min 16.0).
+- [birkenfeld-d1](maps/birkenfeldb/README.md): 0.308 to 0.3386. No numerical style misses.
+- [speyer-d1](maps/speyerb/README.md): 0.320 to 0.3268. No numerical style misses.
+- [sarrenbrucken-d1](maps/sarrenbruckenb/README.md): 0.303 to 0.3072. `landform_full.flat_lt003_pct` 13.25 (min 15.5), `landform_full.s_loc_cv` 0.527 (min 0.54), `landform_247.flat_lt003_pct` 13.62 (min 15.5).
+- [ingelheim-d1](maps/ingelheimb/README.md): 0.262 to 0.3033. No numerical style misses.
+
 **Editor preparation · 1 January.** Nine D0 registrations, no new saves. Eight have numerical failures. Five fall below the former 0.510 slope floor: Homburg (0.479), Bastogne (0.508), Birkenfeld (0.486), La Roche (0.482) and Saarbrücken (0.474). Ingelheim D0 has no style miss.
 
 Claude (Coordinator, independent of these layouts and author of the [comparison rule](maps/ground-review.md#stock-comparison--1-january)) approved the eight D0 exceptions at 02:59 UTC on 1 January 2027 (board 18420, field notes 18503). Each link gives the exact TED and the stock comparisons, in relief and in plan. This is a decision on appearance only. The original failures, with limits, follow.

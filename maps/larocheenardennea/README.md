@@ -18,8 +18,6 @@
 
 Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC (board 18420). Appearance only. Field note from the reviewer (18503): “many medium hills over the whole field, no dominant ridge, quiet rim.”
 
-Compared with stock, fine detail is more evenly spread and fewer areas are completely level. No straight shelf or terrace seen. This does not clear access, objects or files.
-
 Layout notes: An open rim contrasts with the solid block of woods to the west.
 
 Original Round 4 failures (style): `landform_full.s_loc_cv` 0.482 (min 0.54).

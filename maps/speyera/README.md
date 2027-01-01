@@ -18,8 +18,6 @@
 
 Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC (board 18420). Appearance only. Field note from the reviewer (18503): “this is a PLAIN with low broad relief, which is exactly the miss 16.89 against 18; only short banks and fine worked ground break it up, and for this landscape that is right.”
 
-Compared with stock, fine detail is more evenly spread and fewer areas are completely level. No straight shelf or terrace seen. This does not clear access, objects or files.
-
 Layout notes: The plain between the two streams should be flat. The short road ends at the village site, not a through route.
 
 Original Round 4 failures (style): `landform_full.big_std` 16.89 (min 18.0).
