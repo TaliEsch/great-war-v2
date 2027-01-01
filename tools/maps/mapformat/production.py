@@ -569,6 +569,11 @@ class Render:
         g = self.engine
         pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
         pit = (pit | self.channel) & ~self.gap
+        copied = self.old.primary
+        retired = river.retired_bank(self)
+        if retired.any():
+            copied = copied.copy()
+            copied[:, :, 1].T[retired] = cpd.PIT
         path = movement_template(self.stock / self.family, self.spec.raw_json, self.shape)
         self.stats["movement_template"] = path.name
         with TemporaryDirectory(dir=base("_SHARED.cpd").parent) as scratch:
@@ -580,10 +585,10 @@ class Render:
                 self.brush,
                 pit,
                 self.reserve,
-                copied_cpd_primary=self.old.primary,
+                copied_cpd_primary=copied,
                 **self.old.options,
             )
-        ford.verify(grid, self.channel, self.gap)
+        ford.verify(grid, self.channel | retired, self.gap)
         base("_SHARED.cpd").write_bytes(grid)
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
