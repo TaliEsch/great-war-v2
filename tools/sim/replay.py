@@ -1,0 +1,296 @@
+"""Record an isolated tactical simulation, never a benchmark arm or game session."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+NEUTRAL = 2
+
+LOCAL = {"timers", "global_signals", "object_signals", "local_ai_player_id", "is_human_attacker"}
+SIGNALS = {
+    "on_object_killed",
+    "on_health_changed",
+    "on_capture_event",
+    "on_state_changed",
+    "on_combat_changed",
+    "on_terrain_region_changed",
+}
+HOOKS = SIGNALS | {"has_terrain_region_listener", "invoke_ability_pos"}
+
+
+def defender_view(world, player_id):
+    """Keep host-local callbacks, signals and time apart; share objects and physics."""
+
+    class View(type(world)):
+        def __init__(self):
+            self.__dict__.update(
+                real=world,
+                hooks={},
+                timers=type(world.timers)(),
+                global_signals={},
+                object_signals={},
+                local_ai_player_id=player_id,
+                is_human_attacker=True,
+            )
+            self.timers.now = world.now
+
+        def __getattr__(self, name):
+            return getattr(world, name)
+
+        def __setattr__(self, name, value):
+            if name in LOCAL:
+                self.__dict__[name] = value
+            elif name in HOOKS:
+                self.hooks[name] = value
+            else:
+                setattr(world, name, value)
+
+    return View()
+
+
+def join_hosts(world, view, defender_id):
+    first = {key: getattr(world, key) for key in HOOKS}
+    second = view.hooks
+
+    def broadcast(key):
+        def notify(*args):
+            for hooks in (first, second):
+                if hooks.get(key):
+                    hooks[key](*args)
+
+        return notify
+
+    def invoke(source, *args):
+        hooks = second if world.objects[source].owner_id == defender_id else first
+        return hooks["invoke_ability_pos"](source, *args)
+
+    for key in SIGNALS:
+        setattr(world, key, broadcast(key))
+    world.has_terrain_region_listener = lambda: any(h["has_terrain_region_listener"]() for h in (first, second))
+    world.invoke_ability_pos = invoke
+
+
+def reverse_assets(h):
+    return replace(
+        h,
+        ai_player=h.human_player,
+        human_player=h.ai_player,
+        ai_hq=h.enemy_hq,
+        enemy_hq=h.ai_hq,
+        ai_cps=h.enemy_cps,
+        enemy_cps=h.ai_cps,
+        ai_heavy_arty=h.human_arty[1:],
+        ai_light_arty=h.human_arty[:1],
+        enemy_wires=[],
+        enemy_turrets=[],
+        ai_balloon=h.enemy_balloon,
+        enemy_balloon=h.ai_balloon,
+    )
+
+
+# Observe returned values, not a second invocation with possibly changed inputs.
+# Lua varargs preserve nil holes, multiple results and the original table identities.
+OBSERVE = """function(fn, observe)
+    local function forward(...)
+        observe((...))
+        return ...
+    end
+    return function(...) return forward(fn(...)) end
+end"""
+
+
+def observe_decisions(host, name, module):
+    if name == "V2.Mechanics.enemy_commander":
+        method, fields = "decide_defense", ("action", "reason", "pressure", "willingness", "fire_arty", "stop_feeding")
+    elif name == "V2.Mechanics.enemy_commander_attack":
+        method, fields = (
+            "step",
+            ("last_order", "phase", "axis_id", "axis_kind", "last_target_id", "last_support", "reason"),
+        )
+    else:
+        return
+
+    def capture(result):
+        if result is None:
+            return
+        decision = {k: result[k] for k in fields if k in result and isinstance(result[k], (str, int, float, bool))}
+        if "last_order" in decision:
+            decision["action"] = decision.pop("last_order")
+        if "action" in decision:
+            host.decision = decision
+
+    module[method] = host.lua.eval(OBSERVE)(module[method], capture)
+
+
+def snapshot(world, players, hosts, elapsed, objects):
+    rows = []
+    for obj in world.objects.values():
+        if not obj.valid or obj.classification == "Player":
+            continue
+        if obj.id not in objects:
+            kind = (
+                "HQ"
+                if "HQ" in obj.states
+                else "flag"
+                if "CapturePoint" in obj.states
+                else "gun"
+                if obj.is_artillery
+                else "plane"
+                if obj.is_aircraft
+                else "tank"
+                if obj.is_tank
+                else "company"
+                if obj.classification == "Company"
+                else "trench"
+                if "TRENCH" in obj.obj_type.upper()
+                else "wire"
+                if obj.is_wire
+                else "structure"
+            )
+            objects[obj.id] = [kind, obj.obj_type, obj.name]
+        order = obj.order
+        side = next((i for i, p in enumerate(players) if p.id == obj.owner_id), 2)
+        if objects[obj.id][0] == "flag":
+            side = next((i for i, p in enumerate(players) if p.team_id == obj.capture_owning_team), 2)
+        visible = 3
+        if side < NEUTRAL and obj.classification == "Company":
+            # Visibility probes normally append diagnostics. Don't put our own queries in the trace.
+            start = len(world.trace)
+            if not world.can_see_position(players[1 - side].id, obj.x, obj.y):
+                visible = 1 << side
+            del world.trace[start:]
+        rows.append(
+            [
+                obj.id,
+                round(obj.x),
+                round(obj.y),
+                side,
+                obj.occupied_trench_id,
+                round(100 * obj.health / max(1, obj.max_health)),
+                visible,
+                [order.kind, order.target_id, order.target_x, order.target_y] if order else None,
+            ]
+        )
+    return dict(
+        t=round(elapsed, 2),
+        units=rows,
+        supply=[round(p.currency) for p in players],
+        smoke=[[z["x"], z["y"], z["radius"]] for z in world._smoke_zones if z["expires_at"] > world.now],
+        decisions=[host.decision or {} for host in hosts],
+    )
+
+
+def simulate(args, opts, rt, make_suite, configure_paths):
+    era = args.era_list[0]
+    spec = make_suite(era, args.battle_index + 1, 20261226, args.duration, runtime=rt)[-1]
+    duel = args.defender == "ai"
+    if duel:
+        spec = replace(spec, enemy_air_missions=False, enemy_arty_interval_s=1e9, defender_corps_strength=0.0)
+    paths = configure_paths(rt.paths_cls, opts.v2_lua_dir, opts.stock_root)
+    h = rt.scen_mod.build_attack_world(
+        spec, difficulty=2, apply_stock_difficulty_cheats=False, enable_reserve_shift=not duel
+    )
+    world = h.world
+    players = [h.ai_player, h.human_player]
+    world.local_ai_player_id = h.ai_player.id
+
+    hosts = boot_hosts(rt, h, paths, spec, duel)
+    advance = make_clock(hosts)
+    advance(5.5)
+    rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
+    if duel:
+        rt.runner_mod.register_preplaced_attack_assets(hosts[1], reverse_assets(h))
+    advance(7 + spec.prebattle_offset_s)
+    for host in hosts:
+        host.start_battle_phase()
+    start = world.now
+    objects = {}
+    frames = []
+    while True:
+        frames.append(snapshot(world, players, hosts, world.now - start, objects))
+        if world.now >= start + args.duration - 1e-9:
+            break
+        advance(min(start + args.duration, world.now + 1))
+    if world.lua_errors:
+        raise RuntimeError(world.lua_errors[:3])
+    events = [
+        [round(e.t - start, 2), e.kind, e.data]
+        for e in world.trace
+        if e.kind in {"object_killed", "cp_captured", "area_strike_resolved"}
+    ]
+    return dict(
+        scenario=spec.scenario_id, seed=spec.seed, defender=args.defender, objects=objects, frames=frames, events=events
+    )
+
+
+def boot_hosts(rt, h, paths, spec, duel):
+    world = h.world
+    players = [h.ai_player, h.human_player]
+
+    class Commander(rt.host_cls):
+        decision = None
+
+        def _user_require(self, name):
+            fresh = name not in self._user_cache
+            module = super()._user_require(name)
+            if fresh:
+                observe_decisions(self, name, module)
+            return module
+
+        def _build_pggame_lib(self):
+            lib = super()._build_pggame_lib()
+
+            def human(ref):
+                obj = self.obj(ref)
+                return bool(obj and obj.classification == "Player" and obj.id != self.world.local_ai_player_id)
+
+            lib["Is_Player_Human"] = human
+            return lib
+
+    hosts = [Commander(world, paths=paths, seed=spec.seed, extra_user_paths=[paths.v2_lua])]
+    if duel:
+        world._physics_hooks[:] = [f for f in world._physics_hooks if f.__name__ != "defender_counterplay_hook"]
+        h.human_player.states.update(h.ai_player.states)
+        view = defender_view(world, h.human_player.id)
+        hosts.append(Commander(view, paths=paths, seed=spec.seed + 1, extra_user_paths=[paths.v2_lua]))
+        join_hosts(world, view, h.human_player.id)
+
+    def created(oid):
+        for host in hosts:
+            host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+
+    world.set_external_creation_hook(created)
+    for host, player in zip(hosts, players, strict=False):
+        host.boot_commander(paths.v2_lua / "AI/V2_BestAI_Tactical.lua", ai_player_id=player.id)
+    return hosts
+
+
+def make_clock(hosts):
+    world = hosts[0].world
+    duel = len(hosts) > 1
+    if duel:
+        view = hosts[1].world
+
+    def advance(target):
+        while world.now < target - 1e-9:
+            hosts[0].advance_to(min(target, world.now + 0.25), physics_dt=0.25)
+            if duel:
+                while (event := view.timers.pop_due(world.now)) is not None:
+                    hosts[1]._fire_timer(event)
+                view.timers.now = world.now
+
+    return advance
+
+
+def write_recording(path, data):
+    payload = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+    if path.suffix.lower() == ".html":
+        template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
+        payload = template.replace("/*RECORDING*/", payload)
+    path.write_text(payload, encoding="utf-8")
+
+
+def record(args, opts, runtime, make_suite, configure_paths):
+    write_recording(args.record, simulate(args, opts, runtime, make_suite, configure_paths))
