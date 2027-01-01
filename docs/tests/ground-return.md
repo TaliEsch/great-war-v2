@@ -13,3 +13,9 @@ P291a measured changed materials, not which layer was visible. On the first leg 
 ## P309a · objects
 
 Claude accepted the scattered fallen, the soft old earth and the unchanged return view. The gun looked parked and the crosses looked like stakes. Tali approved only small groups lying flat. Do not infer approval of wrecks, crosses or other poses. Nothing here promotes a feature or clears distribution.
+
+## P310a · Saclay
+
+Claude confirmed that the roads continued into the original ground without a black line, bank or height step. Both ponds and the dry causeway were visible. All nine fallen lay flat. The crosses read as graves at normal zoom, pending owner approval. The gun still looked parked.
+
+The British player paid five Supply for one infantry company at headquarters. By 18:57 on a 20-minute clock the position was under attack. The company retreated before the tester could confirm arrival at the first waypoint. There was no second order. The test tells us neither how troops route around the ponds nor where the attackers started. Record the route early in the next suitable battle.

@@ -20,7 +20,7 @@ Use the [production procedure](../production.md) with the bank mask recipe in th
 
 ## Ground review
 
-Projection review, 1 January 2027. The signed survey is the reference for relief and roads. See the region notes for the canal crossings. Recheck the saved parent before advancing. No play claim. No Round 4 failure. No two distinct loose road tips come within 12 cells in play.
+Projection review, 1 January 2027. The signed survey is the reference for relief and roads. This opening has the Ruisseau des Oiseaux. The canal crossings are on the D1 advance only. Recheck the saved parent before advancing. No play claim. No Round 4 failure. No two distinct loose road tips come within 12 cells in play.
 
 Private evidence, SHA-256:
 

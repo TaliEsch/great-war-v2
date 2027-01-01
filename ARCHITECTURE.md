@@ -6,6 +6,8 @@
 
 **Engine boundary.** Expose reusable engine capabilities through generic Lua hooks. Keep gameplay decisions in Lua. Move selection policy, no-build zones and look timing with the next real change to each, retaining the tested fallback. Campaign damage and the local battle cleanup switch have separate lifetimes. [Real and staged marks](docs/tests/ground-return.md) require different evidence.
 
+**Two-battle TEST design.** Select the recorder and the silent trial by distinct skirmish identities, not by launch count. Preserve the ordinary battle log when the next battle opens. Only the trial may interrupt the AI. A caught failure must restore base game control. Keep this dispatch out of normal packages.
+
 ## In ten lines
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
