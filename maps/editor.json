@@ -214,22 +214,14 @@
     "cochema": "V2_COCHEM_D0_DRIESCH_1916",
     "cochemb": "V2_COCHEM_D1_GEVENICH_1916",
     "montreuila": "V2_MONTREUIL_D0_BOUBERS_1916",
-    "montreuilb": "V2_MONTREUIL_D1_SAINTDENOEUX_1916",
     "homburga": "V2_HOMBURG_D0_EINOEDER_1916",
-    "homburgb": "V2_HOMBURG_D1_MOERSBACH_1916",
     "bastognea": "V2_BASTOGNE_D0_LOSANGE_1916",
-    "bastogneb": "V2_BASTOGNE_D1_LUTREBOIS_1916",
     "diekricha": "V2_DIEKRICH_D0_OBERFEULEN_1916",
-    "diekrichb": "V2_DIEKRICH_D1_NIEDERFEULEN_1916",
     "birkenfelda": "V2_BIRKENFELD_D0_HOMRICH_1916",
-    "birkenfeldb": "V2_BIRKENFELD_D1_DAMBACH_1916",
     "speyera": "V2_SPEYER_D0_GOMMERSHEIM_1916",
-    "speyerb": "V2_SPEYER_D1_EICHIG_1916",
     "larocheenardennea": "V2_LA_ROCHE_EN_ARDENNE_D0_BUISSON_1916",
     "sarrenbruckena": "V2_SARRENBRUCKEN_D0_VOELKLINGEN_1916",
-    "sarrenbruckenb": "V2_SARRENBRUCKEN_D1_PUETTLINGEN_1916",
-    "ingelheima": "V2_INGELHEIM_D0_HILBERSHEIM_1916",
-    "ingelheimb": "V2_INGELHEIM_D1_APPENHEIM_1916"
+    "ingelheima": "V2_INGELHEIM_D0_HILBERSHEIM_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -954,49 +946,25 @@
       "mode": "crossing",
       "sha256": "cced6622a389bcfb45a2e01c230b74d05b3516842dec3065f77c38faa783f470"
     },
-    "montreuilb/save": {
-      "mode": "crossing",
-      "sha256": "7598d6ae88a9221674a187aabe9be3e8e623e7258a4bd823a13b2800b65a16ff"
-    },
     "homburga/save": {
       "mode": "crossing",
       "sha256": "6f5d48296ee04adcc6f640abce145067e8691384a3fa50a67cd8d2da25ef4cac"
-    },
-    "homburgb/save": {
-      "mode": "crossing",
-      "sha256": "ba1a44a86f3ca831ae48eeece6f9dd95235ef302455b64c2bdaeddcf1426b602"
     },
     "bastognea/save": {
       "mode": "crossing",
       "sha256": "0fabab5fecd1fe65dbe49d186db7477ffa039d0f77b63c158a4eced795612927"
     },
-    "bastogneb/save": {
-      "mode": "crossing",
-      "sha256": "3717103ef628fe7f60b4cfd7838b89aaed982f024a2d4aa75b78517eee65ab64"
-    },
     "diekricha/save": {
       "mode": "crossing",
       "sha256": "16e3b146f5c5a0c42a3cca86c6a8c730085e2ecc3043811de243c248b6eb8233"
-    },
-    "diekrichb/save": {
-      "mode": "crossing",
-      "sha256": "1c400a50830f75859cad9c9667a25a20a729dbbbea42096d162d7e7b01ff67fb"
     },
     "birkenfelda/save": {
       "mode": "crossing",
       "sha256": "066549e68d20f7605dba62b648a059c35718551533e9ed6c2931af4d28c1b0c9"
     },
-    "birkenfeldb/save": {
-      "mode": "crossing",
-      "sha256": "c24603d86e6104fa013d96c18fa755fd861a28c291a12c64630dd741ec674eb9"
-    },
     "speyera/save": {
       "mode": "crossing",
       "sha256": "cced4acbf091114d1a74016f1cdf5a52c801215c6bc92731288adf25b0e68f2b"
-    },
-    "speyerb/save": {
-      "mode": "crossing",
-      "sha256": "3e2d620f06b291b3265d11784cb7f4e152fbbefac0d20c0b223af8890aa50140"
     },
     "larocheenardennea/save": {
       "mode": "crossing",
@@ -1006,17 +974,9 @@
       "mode": "crossing",
       "sha256": "723c51e2a3822916cf458aab05777447474a7228847bdc9921ae65cf0c20eb6f"
     },
-    "sarrenbruckenb/save": {
-      "mode": "crossing",
-      "sha256": "1efb6abca75f2a167641b37426ed4c7e2fdec67c1593a77ef7f5b72af2b0d78d"
-    },
     "ingelheima/save": {
       "mode": "crossing",
       "sha256": "c3c8d2b6fbec3fe91aa3a17d566097b68c8954cadd2d3405aeaf5db9fc84f593"
-    },
-    "ingelheimb/save": {
-      "mode": "crossing",
-      "sha256": "1f6b3fa07a0220269616bbc9815e07fcc1b2441ac96a9ab9dda9d9f2112e3585"
     }
   }
 }

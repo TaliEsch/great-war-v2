@@ -16,12 +16,15 @@
 
 ## Ground review
 
-Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The short ride ends in timber at the lip of a clearing. The woods frame quieter ground on the bends.
+Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC: accepted the style failures for this TED only. The field is busier and less flat than stock but the slopes and valleys are continuous. Worked and quieter ground alternate. No terrace or straight shelf. Flags and headquarters are clear of cliffs. This comparison does not clear access, objects or files.
+
+Layout notes: The short ride ends in timber at the lip of a clearing. The woods frame quieter ground on the bends.
 
 Original Round 4 failures (style): `landform_full.flat_lt003_pct` 12.39 (min 15.5), `landform_full.quiet_patch_pct` 13.4 (min 16.0), `landform_full.s_loc_cv` 0.486 (min 0.54).
 
 Private evidence, SHA-256:
 
-- Paired stock view: `01a83fdb57139d93d40df0ff1842758321cbed94a532dfb80ca9bc8ea95044bd`
+- Relief beside stock: `1450d58d37b0b185c8f2b0b57a49f9f016afcea6f00db97391bcb115346d2e94`
+- Overview beside stock: `01a83fdb57139d93d40df0ff1842758321cbed94a532dfb80ca9bc8ea95044bd`
 - Round 4: `036528680abe3edbc7e72c8ba4cd8ff55ecf19fa02cedd6c84df67e8f2c3b8c5`
 - Bank report (surface detail and road mouths, by field ID): `f17a85da04ac2273e275de7dee2a464ef7c968dfc465fa06b1a5599dd49706f0`

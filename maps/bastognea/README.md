@@ -16,12 +16,15 @@
 
 ## Ground review
 
-Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The long ridge reads as one feature, broken by cover along the lanes.
+Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC: accepted the style failures for this TED only. The field is busier and less flat than stock but the slopes and valleys are continuous. Worked and quieter ground alternate. No terrace or straight shelf. Flags and headquarters are clear of cliffs. This comparison does not clear access, objects or files.
+
+Layout notes: The long ridge reads as one feature, broken by cover along the lanes.
 
 Original Round 4 failures (style): `landform_full.flat_lt003_pct` 14.88 (min 15.5), `landform_full.s_loc_cv` 0.508 (min 0.54).
 
 Private evidence, SHA-256:
 
-- Paired stock view: `aa7059671f168f1c7e0290735280e7471bba8108f955097ff1d9362217f3787d`
+- Relief beside stock: `c9dde081be2ce7ed02d824935adcb098166d477200801f6fd2b9d04d63856256`
+- Overview beside stock: `aa7059671f168f1c7e0290735280e7471bba8108f955097ff1d9362217f3787d`
 - Round 4: `108ffa819a95b33c4993e7bf9d22fe562a04b3a69905eede9340079fd65fa595`
 - Bank report (surface detail and road mouths, by field ID): `339fdc82e74db4f9664b6971d21c63c7527b0914962299e7cf396aae3ab0998f`

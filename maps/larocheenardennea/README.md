@@ -16,12 +16,15 @@
 
 ## Ground review
 
-Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). An open rim contrasts with the solid block of woods to the west.
+Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC: accepted the style failures for this TED only. The field is busier and less flat than stock but the slopes and valleys are continuous. Worked and quieter ground alternate. No terrace or straight shelf. Flags and headquarters are clear of cliffs. This comparison does not clear access, objects or files.
+
+Layout notes: An open rim contrasts with the solid block of woods to the west.
 
 Original Round 4 failures (style): `landform_full.s_loc_cv` 0.482 (min 0.54).
 
 Private evidence, SHA-256:
 
-- Paired stock view: `c35197baad4984e5c92f8c288052e8bb0358d0568c233cffc3091ac3d5698ccf`
+- Relief beside stock: `04aef49dec9a7ac2ab4eea9d62d78b999032e6990f69cd381c8cf79ff36a3c4a`
+- Overview beside stock: `c35197baad4984e5c92f8c288052e8bb0358d0568c233cffc3091ac3d5698ccf`
 - Round 4: `1a1b744907ee3407c3ddd588eea1e16fdff872f4db675f3b01c53799a525d424`
 - Bank report (surface detail and road mouths, by field ID): `33e52d7c1f1789868557c4fb6c22aaea22447819da5227dce5569424e692607d`

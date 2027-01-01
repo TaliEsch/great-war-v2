@@ -16,12 +16,15 @@
 
 ## Ground review
 
-Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The four valley arms meet. The short spur ends in a field.
+No style exception needed.
+
+Layout notes: The four valley arms meet. The short spur ends in a field.
 
 No Round 4 style failures.
 
 Private evidence, SHA-256:
 
-- Paired stock view: `908ce6a1daa8288c59f5b26f3156747ad7ce8bd4643f2f137eb338faf67d62aa`
+- Relief beside stock: `f3cc6e72873f95c1201182e063de0c6161617a0908063d774bba74147e4652a4`
+- Overview beside stock: `908ce6a1daa8288c59f5b26f3156747ad7ce8bd4643f2f137eb338faf67d62aa`
 - Round 4: `f1f3b8692e69c98ce557000ca2a12a650b78bacc32cc630e8b42303dc797bbad`
 - Bank report (surface detail and road mouths, by field ID): `ab25bf27dd3c0d3d130170d1b9cb246d970d0f77f5ac462afecf58c8d88f07de`

@@ -41,7 +41,18 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Editor preparation · 1 January.** Registered 17 fields in nine regions, not new saves. The [stock comparison](maps/ground-review.md#stock-comparison--1-january) released both depths of Montreuil and Homburg without changing the terrain. The original numerical failures below stand.
+**Editor preparation · 1 January.** Nine D0 registrations, no new saves. Eight have numerical failures. Five fall below the former 0.510 slope floor: Homburg (0.479), Bastogne (0.508), Birkenfeld (0.486), La Roche (0.482) and Saarbrücken (0.474). Ingelheim D0 has no style miss. No D1 script is registered here. The eight D1 surveys are plans only: a smooth band across the join needs a new relief comparison before saving.
+
+Claude (Coordinator, independent of these layouts and author of the [comparison rule](maps/ground-review.md#stock-comparison--1-january)) approved the eight D0 exceptions at 02:59 UTC on 1 January 2027. Each link gives the exact TED and the stock comparisons, in relief and in plan. This is a decision on appearance only. The original failures, with limits, follow.
+
+- [montreuil-d0](maps/montreuila/README.md): `landform_full.s_loc_cv` 0.531 (min 0.54).
+- [homburg-d0](maps/homburga/README.md): `landform_full.flat_lt003_pct` 15.4 (min 15.5), `landform_full.s_loc_cv` 0.479 (min 0.54).
+- [bastogne-d0](maps/bastognea/README.md): `landform_full.flat_lt003_pct` 14.88 (min 15.5), `landform_full.s_loc_cv` 0.508 (min 0.54).
+- [diekrich-d0](maps/diekricha/README.md): `landform_full.s_loc_cv` 0.517 (min 0.54).
+- [birkenfeld-d0](maps/birkenfelda/README.md): `landform_full.flat_lt003_pct` 12.39 (min 15.5), `landform_full.quiet_patch_pct` 13.4 (min 16.0), `landform_full.s_loc_cv` 0.486 (min 0.54).
+- [speyer-d0](maps/speyera/README.md): `landform_full.big_std` 16.89 (min 18.0).
+- [la-roche-en-ardenne-d0](maps/larocheenardennea/README.md): `landform_full.s_loc_cv` 0.482 (min 0.54).
+- [sarrenbrucken-d0](maps/sarrenbruckena/README.md): `landform_full.flat_lt003_pct` 13.98 (min 15.5), `landform_full.quiet_patch_pct` 15.28 (min 16.0), `landform_full.s_loc_cv` 0.474 (min 0.54), `visual_look.r3_max_flat_blob_core` 3790 (<= 3200).
 
 **New ground · 31 December.** The roads and starting trenches line up across both depths at Pontoise, Formerie and Langres. The approach to Feuquières is open ground, not a village fight. At Langres, both approaches skirt the Charmes reservoir. These are six layouts, not six saves. Homburg failed the terrain comparison at both depths. Montreuil failed on landform and appearance. At [Charleroi](maps/charleroi/README.md), the editor saved both the Laubac valley and the Sambre crossing. At [Mazerny](maps/mazerny/README.md), the road and brook continue from Saint-Loup into the field below the Loches estate. Both pairs kept eight starting positions per field. The editor checks covered 13 movement layers per field and six on the shared strips. That makes 72 of 248 custom fields saved. These four are not in a campaign build yet. The campaign still has 68 custom fields and six dated stock fields.
 

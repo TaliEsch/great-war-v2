@@ -16,12 +16,15 @@
 
 ## Ground review
 
-Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The crossing is clear between the wooded bends. Small shelves break up the slopes.
+Claude (Coordinator, independent of the layouts and author of the [comparison rule](../ground-review.md#stock-comparison--1-january)), 1 January 2027, 02:59 UTC: accepted the style failures for this TED only. The field is busier and less flat than stock but the slopes and valleys are continuous. Worked and quieter ground alternate. No terrace or straight shelf. Flags and headquarters are clear of cliffs. This comparison does not clear access, objects or files.
+
+Layout notes: The crossing is clear between the wooded bends. Small shelves break up the slopes.
 
 Original Round 4 failures (style): `landform_full.flat_lt003_pct` 15.4 (min 15.5), `landform_full.s_loc_cv` 0.479 (min 0.54).
 
 Private evidence, SHA-256:
 
-- Paired stock view: `871411c79d8aefffe9303ae80daa1f7aa063537ddccdaae2b5caf6d1773525bc`
+- Relief beside stock: `9c150e73227bdb3434352a479a38fa95ccfbc90d1d37d5bbeb90a4990b0676e2`
+- Overview beside stock: `871411c79d8aefffe9303ae80daa1f7aa063537ddccdaae2b5caf6d1773525bc`
 - Round 4: `2423fc6016850c41ae148a4cd7d9619405ac2f3d3bb311a8f3e6ffdfc07eee6d`
 - Bank report (surface detail and road mouths, by field ID): `50dca0bd2a0b7780750be91f978c554e09f2b0f98cc6327ba3756c8f134577d7`
