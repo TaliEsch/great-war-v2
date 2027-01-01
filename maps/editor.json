@@ -212,7 +212,16 @@
     "montereaufautyonnea": "V2_MONTEREAU_FAUT_YONNE_D0_FRESNOY_1916",
     "montereaufautyonneb": "V2_MONTEREAU_FAUT_YONNE_D1_LAVAL_1916",
     "cochema": "V2_COCHEM_D0_DRIESCH_1916",
-    "cochemb": "V2_COCHEM_D1_GEVENICH_1916"
+    "cochemb": "V2_COCHEM_D1_GEVENICH_1916",
+    "montreuila": "V2_MONTREUIL_D0_BOUBERS_1916",
+    "homburga": "V2_HOMBURG_D0_EINOEDER_1916",
+    "bastognea": "V2_BASTOGNE_D0_LOSANGE_1916",
+    "diekricha": "V2_DIEKRICH_D0_OBERFEULEN_1916",
+    "birkenfelda": "V2_BIRKENFELD_D0_HOMRICH_1916",
+    "speyera": "V2_SPEYER_D0_GOMMERSHEIM_1916",
+    "larocheenardennea": "V2_LA_ROCHE_EN_ARDENNE_D0_BUISSON_1916",
+    "sarrenbruckena": "V2_SARRENBRUCKEN_D0_VOELKLINGEN_1916",
+    "ingelheima": "V2_INGELHEIM_D0_HILBERSHEIM_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -932,6 +941,42 @@
     "cochemb/save": {
       "mode": "crossing",
       "sha256": "f23ccac000d26b67812235ebc0c9ee399c9ce851ee4a825e3d0ea60d2893c396"
+    },
+    "montreuila/save": {
+      "mode": "crossing",
+      "sha256": "cced6622a389bcfb45a2e01c230b74d05b3516842dec3065f77c38faa783f470"
+    },
+    "homburga/save": {
+      "mode": "crossing",
+      "sha256": "6f5d48296ee04adcc6f640abce145067e8691384a3fa50a67cd8d2da25ef4cac"
+    },
+    "bastognea/save": {
+      "mode": "crossing",
+      "sha256": "0fabab5fecd1fe65dbe49d186db7477ffa039d0f77b63c158a4eced795612927"
+    },
+    "diekricha/save": {
+      "mode": "crossing",
+      "sha256": "16e3b146f5c5a0c42a3cca86c6a8c730085e2ecc3043811de243c248b6eb8233"
+    },
+    "birkenfelda/save": {
+      "mode": "crossing",
+      "sha256": "066549e68d20f7605dba62b648a059c35718551533e9ed6c2931af4d28c1b0c9"
+    },
+    "speyera/save": {
+      "mode": "crossing",
+      "sha256": "cced4acbf091114d1a74016f1cdf5a52c801215c6bc92731288adf25b0e68f2b"
+    },
+    "larocheenardennea/save": {
+      "mode": "crossing",
+      "sha256": "a9c8ea22a4aad65984f508092db1dd16566162e6b298a6ba31a349426c05d75a"
+    },
+    "sarrenbruckena/save": {
+      "mode": "crossing",
+      "sha256": "723c51e2a3822916cf458aab05777447474a7228847bdc9921ae65cf0c20eb6f"
+    },
+    "ingelheima/save": {
+      "mode": "crossing",
+      "sha256": "c3c8d2b6fbec3fe91aa3a17d566097b68c8954cadd2d3405aeaf5db9fc84f593"
     }
   }
 }

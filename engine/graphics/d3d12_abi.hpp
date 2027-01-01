@@ -189,6 +189,23 @@ struct ShaderBytecode {
     std::size_t length = 0;
 };
 
+// Public Win64 D3D12_GRAPHICS_PIPELINE_STATE_DESC layout, measured from its PS member.
+// test_d3d12_abi_c.c checks these constants against the SDK, including the first RT blend record.
+namespace pipeline_ps {
+inline constexpr std::size_t kBlendEnable = 104U;
+inline constexpr std::size_t kSrcBlend = kBlendEnable + 8U;
+inline constexpr std::size_t kDestBlend = kBlendEnable + 12U;
+inline constexpr std::size_t kBlendOp = kBlendEnable + 16U;
+inline constexpr std::size_t kSrcBlendAlpha = kBlendEnable + 20U;
+inline constexpr std::size_t kDestBlendAlpha = kBlendEnable + 24U;
+inline constexpr std::size_t kBlendOpAlpha = kBlendEnable + 28U;
+inline constexpr std::size_t kWriteMask = kBlendEnable + 36U;
+inline constexpr std::size_t kNumRenderTargets = 552U;
+inline constexpr std::size_t kRtvFormats = 556U;
+inline constexpr std::size_t kSampleDesc = 592U;
+inline constexpr std::uint32_t kMaxTargets = 8U;
+} // namespace pipeline_ps
+
 struct SamplerDesc {
     std::uint32_t filter = 0;
     std::uint32_t address_u = 0;

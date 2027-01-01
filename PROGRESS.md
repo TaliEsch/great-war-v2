@@ -1,4 +1,4 @@
-# V2 feature ledger · 31 December 2026 · day 10
+# V2 feature ledger · 1 January 2027 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
@@ -8,9 +8,17 @@
 
 ## Active slots
 
-- P288a loaded the German attack at Jonquery but did not answer the fresh-company question. The Units shortcut selects a tab, not troops. For the repeat field infantry, verify the count rises and begin without trenches. Pair [control-label checks](tools/runner/game-replay) with goal-based sessions and mid-turn notes. Offline only until reviewed and installed.
+**New work first.** Test the Lierval campaign route and Nouvion in skirmish. P291a counted material changes, not draws. It does not establish which layer covered the soil. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
 
-**New work first.** Prepare the attack from Soissons to Laon once Lierval is ready. For a visible return, look for a contested crossing at Pimprez where a player can compare churned ground with untouched meadow. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check older work only if a tester would otherwise be idle and it will not delay new work. Battlefield names and recovery dates are separate changes.
+**[Hardécourt, 1 January](docs/tests/heavy-return.md).** P289a located a replayed mark, but the soil looked black. P290a brought the real May record to the client in June. DirectX 11 could not draw the DirectX 12 comparison. No visible campaign scar credited.
+
+**[Ground contact](docs/tests/graphics-dx12.md).** P271b measured horizontal motion. P281g still striped grass. P281h preserved contact and cleared the tent fronts, but a wall step remains measurable. Keep appearance, rendering cost and saved damage separate.
+
+**[The Marne, 31 December](docs/tests/before-spending.md).** P286c showed the loss of cover and an eight-Supply barrage at Beuveille. P287a reached Bergnicourt without the planned guns. P288a ended before battle. P288b distinguished two fresh arrivals from the seven opening companies seen at A. No reserve-purchase claim.
+
+**[Playback](tools/runner/game-replay).** Keep repeat pictures, match the Hardécourt roster and check the controls on the way back. Until both live helpers are replaced, use the original timed orders.
+
+**Map production.** Nine saved fields recorded in #1146. Twelve more backed up. The two at Laon are among the nine, for 89 of 248 custom fields saved so far. Editor saves and campaign bindings are separate counts.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
@@ -33,7 +41,20 @@
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.32 candidate adds Lierval and Nouvion at Laon for 76 fixed battlefields in 29 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+
+**Editor preparation · 1 January.** Nine D0 registrations, no new saves. Eight have numerical failures. Five fall below the former 0.510 slope floor: Homburg (0.479), Bastogne (0.508), Birkenfeld (0.486), La Roche (0.482) and Saarbrücken (0.474). Ingelheim D0 has no style miss.
+
+Claude (Coordinator, independent of these layouts and author of the [comparison rule](maps/ground-review.md#stock-comparison--1-january)) approved the eight D0 exceptions at 02:59 UTC on 1 January 2027 (board 18420, field notes 18503). Each link gives the exact TED and the stock comparisons, in relief and in plan. This is a decision on appearance only. The original failures, with limits, follow.
+
+- [montreuil-d0](maps/montreuila/README.md): `landform_full.s_loc_cv` 0.531 (min 0.54).
+- [homburg-d0](maps/homburga/README.md): `landform_full.flat_lt003_pct` 15.4 (min 15.5), `landform_full.s_loc_cv` 0.479 (min 0.54).
+- [bastogne-d0](maps/bastognea/README.md): `landform_full.flat_lt003_pct` 14.88 (min 15.5), `landform_full.s_loc_cv` 0.508 (min 0.54).
+- [diekrich-d0](maps/diekricha/README.md): `landform_full.s_loc_cv` 0.517 (min 0.54).
+- [birkenfeld-d0](maps/birkenfelda/README.md): `landform_full.flat_lt003_pct` 12.39 (min 15.5), `landform_full.quiet_patch_pct` 13.4 (min 16.0), `landform_full.s_loc_cv` 0.486 (min 0.54).
+- [speyer-d0](maps/speyera/README.md): `landform_full.big_std` 16.89 (min 18.0).
+- [la-roche-en-ardenne-d0](maps/larocheenardennea/README.md): `landform_full.s_loc_cv` 0.482 (min 0.54).
+- [sarrenbrucken-d0](maps/sarrenbruckena/README.md): `landform_full.flat_lt003_pct` 13.98 (min 15.5), `landform_full.quiet_patch_pct` 15.28 (min 16.0), `landform_full.s_loc_cv` 0.474 (min 0.54), `visual_look.r3_max_flat_blob_core` 3790 (<= 3200).
 
 **New ground · 31 December.** The roads and starting trenches line up across both depths at Pontoise, Formerie and Langres. The approach to Feuquières is open ground, not a village fight. At Langres, both approaches skirt the Charmes reservoir. These are six layouts, not six saves. Homburg failed the terrain comparison at both depths. Montreuil failed on landform and appearance. At [Charleroi](maps/charleroi/README.md), the editor saved both the Laubac valley and the Sambre crossing. At [Mazerny](maps/mazerny/README.md), the road and brook continue from Saint-Loup into the field below the Loches estate. Both pairs kept eight starting positions per field. The editor checks covered 13 movement layers per field and six on the shared strips. That makes 72 of 248 custom fields saved. These four are not in a campaign build yet. The campaign still has 68 custom fields and six dated stock fields.
 
@@ -169,6 +190,10 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
+
+- **Editor scripts · #1150.** Each Save As script repeats the same actions with a different map name. Keep the individual pins. Consider a single pinned template only if the duplication blocks production.
 
 - **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
 

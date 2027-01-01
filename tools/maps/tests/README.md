@@ -1,5 +1,6 @@
 # Map controls
 ## Interface
+- `test_frames.py` compares the live campaign Lua frame for each surveyed leaf with its playable rectangle, region and depth. Five earlier regions without published layout JSON retain their original frames.
 - `test_defence.py` checks numbered starts in both army orientations, footprint and prop clearance, impossible assignments, invalid layers and paired Lua offers on synthetic fields.
 - `test_copse.py` bounds corridor-wide paper woods, depth alignment and sampling pitch.
 - `test_command_grade.py` checks synthetic binary control layers (including V1), XML spawners and both layout formats, the exact 7×7 measurement, independent caps, flag clearance to both HQs before generation and after export, invalid input refusal and batch exit status.
@@ -13,8 +14,7 @@
 - `test_route.py` checks one four-claim TEST recipe, typed starts, XML and text, exact copies, transposed room/ownership lookups, offer gaps and a synthetic TEST-only seal.
 - `tools/check` discovers the map suites, including [format tests](../mapformat/README.md), under a heavy claim.
 - Run one suite as `python3 -B -m unittest tools.maps.tests.test_windows` from the repository root.
-- `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown.
-  It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
+- `test_isolate.py` checks pinned recipes and SHARED digest pins, mounts, links, admission order and coordinator teardown. It covers independent edits, changed-input refusal, author and pinned reopen evidence, shared control steps and drag timeout headroom.
 - `test_editor_imports.py` checks both preview selector imports and compares legacy script and module CLIs in fresh Python processes.
 - `test_variant.py` uses temporary synthetic XML for `tools.maps.selector` and `variant.forecast` (string or Path). Check monthly starts, conditioned pool output and CLI refusal on missing XML.
 - `test_masks.Stepped` rejects holes, touching or missing strips, stray marks, wrong colours and retry probes sampling a previous strip.

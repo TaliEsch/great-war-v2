@@ -233,9 +233,15 @@ class DxbcTests(unittest.TestCase):
             "register(b0)",
             "register(b1)",
             "register(b4)",
-            "float4 g_pf_pad0[34];",
+            "float4 g_pf_pad0[3];",
+            "float4 g_light0_vec;",
+            "float4 g_light0_diff;",
+            "float4 g_pf_pad5[27];",
+            "float4 g_day_night;",
+            "float4 g_pf_pad33;",
             "float4 g_pf_pad36[16];",
-            "float4 g_pd_pad0[28];",
+            "float4 g_pd_pad0[24];",
+            "float4 g_proj_tex3;",
             "SV_POSITION",
             "TEXCOORD0",
             "TEXCOORD1",
@@ -257,6 +263,100 @@ class DxbcTests(unittest.TestCase):
         if m_rad is None:
             self.fail("radius_w clamp not found in XeGTAO HLSL")
         self.assertGreaterEqual(float(m_rad.group(2)), 200.0)
+
+    def test_contact_visibility(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"float4 ps_(\w+)\(", hlsl), ["main"])
+        self.assertLess(hlsl.index("ao *= contact_visibility("), hlsl.index("lerp(1.0f, ao, fow_alpha)"))
+        for needle in (
+            "edge <= 0.0f",
+            "float gap = -caster_depth - point_v.z;",
+            "hit * edge * fog_visibility(caster_v)",
+            "smoothstep(0.45f, 1.0f, t / reach)",
+            "daylight <= 0.0f",
+            "dot(n_v, light_v)",
+            "1.0f - daylight * facing * receiver * response",
+            "float clear = saturate(1.0f - blocker);",
+            "return kContactStrength * (1.0f - clear * sqrt(clear));",
+            "1.0f - smoothstep(thickness * 0.65f, thickness, gap)",
+            "float single_hit = i < 10 ? hit : 0.0f;",
+            "max(single_hit, paired_hit)",
+            "abs(caster_depth - previous_depth) <= 3.0f * footprint",
+            "continuous ? min(hit, previous_hit) * extension : 0.0f",
+            "1.0f - smoothstep(2.0f * footprint, 4.0f * footprint, slope)",
+        ):
+            self.assertIn(needle, hlsl)
+        constants = {k: float(v) for k, v in re.findall(r"static const float (k\w+) = ([0-9.]+)f;", hlsl)}
+        self.assertEqual(constants["kContactStrength"], 0.90)
+        self.assertEqual(constants["kReachLimit"], 360.0)
+        self.assertEqual(constants["kReachPixels"], 40.0)
+        trace = hlsl.split("float contact_lane(")[1].split("float contact_visibility(")[0]
+        # The paired extension must use the same fogged hit as the near trace.
+        self.assertEqual(re.findall(r"\bprevious_hit\s*=\s*([^;]+);", trace), ["0.0f", "hit"])
+        taps = re.findall(r"i < (\d+);", trace)
+        spacing = re.findall(r"reach \* ([0-9.]+)f", trace)
+        thickness = re.findall(r"thickness = max\(footprint \* 3.0f, reach \* ([0-9.]+)f", hlsl)
+        self.assertEqual(taps, ["20"])
+        self.assertEqual(constants["kReachPixels"] * float(spacing[0]), 2.0)
+        self.assertAlmostEqual(constants["kReachPixels"] * float(thickness[0]), 7.6)
+
+    def test_contact_receiver_guard(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        contact, shade = hlsl.split("float4 ps_main(")
+        trace = contact.split("float contact_response(")[1]
+        self.assertIn("float t = (float(i) + phase) * (reach * 0.05f);", trace)
+        self.assertNotIn("noise_step", trace)
+        self.assertIn("effective_radius_w, noise_step);", shade)
+        self.assertIn("contact_visibility(pos_v, n_v, world_per_px, far_z, slope)", shade)
+        self.assertIn("float bias = footprint * 0.40f + t * 0.025f;", trace)
+        # Gate the receiver once before the loop; a vertical face can still cast onto a road.
+        loop, setup = trace.split("float contact_visibility(")
+        self.assertIn("float receiver = smoothstep(0.25f, 0.60f, dot(n_v, g_view_inv2.xyz));", setup)
+        self.assertIn("if (receiver <= 0.0f || facing <= 0.0f", setup)
+        self.assertNotIn("receiver", loop)
+        self.assertLess(setup.index("if (receiver <="), setup.index("contact_lane("))
+        self.assertNotIn("g_normal_tex", trace)
+        self.assertNotRegex(shade, r"\breceiver\b")
+
+    def test_split_independent_histories(self) -> None:
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+        lane, setup = hlsl.split("float contact_lane(")[1].split("float contact_visibility(")
+        for field in ("blocker", "previous_hit", "previous_depth"):
+            self.assertIn(f"float {field} = 0.0f;", lane)
+        self.assertIn("return contact_response(blocker);", lane)
+        self.assertNotIn("contact_response(", setup)
+        call = "contact_lane(origin, light_v, footprint, far_z, reach, extension, "
+        self.assertEqual(setup.count("contact_lane("), 2)
+        self.assertIn(f"float early = {call}0.375f);", setup)
+        self.assertIn(f"float late = {call}0.875f);", setup)
+        self.assertIn("response = 0.5f * (early + late);", setup)
+
+    def test_contact_shadow_world_scale(self) -> None:
+        # The trace moved from the shadow mask to AO. Read the footprint and
+        # distance coefficients from the shader rather than mirroring its tuning.
+        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_xegtao_ps.hlsl").read_text(encoding="utf-8")
+
+        def coefficients(pattern: str) -> tuple[float, ...]:
+            match = re.search(pattern.replace("#", r"([0-9.]+)f"), hlsl)
+            if not match:
+                self.fail(f"contact scale expression missing: {pattern}")
+            return tuple(map(float, match.groups()))
+
+        (pixels,) = coefficients("kReachPixels = #;")
+        (limit,) = coefficients("kReachLimit = #;")
+        (lift,) = coefficients(r"origin = pos_v \+ n_v \* \(# \* footprint\);")
+        bias, growth = coefficients(r"bias = footprint \* # \+ t \* #;")
+        floor, ratio = coefficients(r"thickness = max\(footprint \* #, reach \* #\);")
+        (ramp,) = coefficients(r"smoothstep\(bias, bias \+ footprint \* #, gap\)")
+        (fade,) = coefficients(r"smoothstep\(thickness \* #, thickness, gap\)")
+        self.assertIn("min(kReachPixels * footprint, kReachLimit)", hlsl)
+        for footprint in (0.5, 3.0, 6.0, 10.0, 12.0):
+            reach = min(limit, pixels * footprint)
+            thickness = max(floor * footprint, ratio * reach)
+            mid_bias = bias * footprint + growth * 0.5 * reach
+            self.assertGreaterEqual(reach / footprint, 12.0)
+            self.assertGreater(thickness, lift * footprint + mid_bias)
+            self.assertLess(mid_bias + ramp * footprint, thickness * fade)
 
     def test_xegtao_hlsl_arc_integral_regression(self) -> None:
         # Parse and evaluate the actual gtao_arc_integral formula from the HLSL source.
@@ -302,8 +402,7 @@ class DxbcTests(unittest.TestCase):
             "float4 g_pf_pad0[3];",
             "float4 g_pf_pad4[35];",
             "float4 g_pf_pad43[8];",
-            "float4 g_pd_pad0[4];",
-            "float4 g_pd_pad8[16];",
+            "float4 g_pd_pad0[28];",
             "float4 g_pd_pad32[4];",
             "TEXCOORD0",
             "TEXCOORD1",
@@ -311,18 +410,15 @@ class DxbcTests(unittest.TestCase):
             "SV_TARGET0",
             "float3 to_sun_w = (raw_light_w.z >= 0.0f) ? raw_light_w : -raw_light_w;",
             "biased_w.xy += to_sun_w.xy *",
-            "if (proj_w > 1e-5f)",
             "float sm_z = saturate(dot(pw4, g_world_to_shadow2) * inv_w);",
-            "float direct_vis = min(pcf_vis, contact_vis);",
-            "float out_vis = lerp(shadow_floor, 1.0f, direct_vis);",
+            "float out_vis = lerp(shadow_floor, 1.0f, pcf_vis);",
         ):
             self.assertIn(needle, hlsl)
         self.assertNotIn(".Sample(", hlsl)
         self.assertNotIn("(-light_w.xy)", hlsl)
         self.assertNotIn("(-to_sun_w.xy)", hlsl)
-        self.assertNotIn("abs(proj_w)", hlsl)
-        ps_body = hlsl.split("float4 ps_main(", 1)[1]
-        self.assertLess(ps_body.index("ddx(input.view_ray)"), ps_body.index("if ("))
+        self.assertNotIn("contact", hlsl.lower())
+        self.assertNotIn("g_proj_tex", hlsl)
 
     def test_shadow_mask_hlsl_vogel_regression(self) -> None:
         # Parse and verify vogel_disk_offset directly from the HLSL source.
@@ -341,20 +437,6 @@ class DxbcTests(unittest.TestCase):
             sx += ox
             sy += oy
         self.assertLess(math.hypot(sx / taps, sy / taps), 0.12)
-
-    def test_shadow_mask_contact_shadow_world_scale(self) -> None:
-        # Parse contact-shadow GlyphX world-unit constants from HLSL and verify play-height scaling.
-        hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_shadow_mask_ps.hlsl").read_text(encoding="utf-8")
-        cfg = _parse_hlsl_contact_shadow_cfg(hlsl)
-        for world_per_px in (0.5, 3.0, 6.0, 10.0, 12.0):
-            march_len = max(cfg["march_min"], min(cfg["march_max"], world_per_px * cfg["march_px"]))
-            thickness = max(cfg["thick_min"], march_len * cfg["thick_ratio"])
-            start_bias = max(cfg["start_min"], world_per_px * cfg["start_px"])
-            mid_depth_bias = max(cfg["depth_min"], 0.5 * march_len * cfg["depth_step"] + world_per_px * cfg["depth_px"])
-            hit_ramp = max(cfg["ramp_min"], thickness * cfg["ramp_ratio"])
-            self.assertGreaterEqual(march_len / world_per_px, 12.0)
-            self.assertGreater(thickness, start_bias + mid_depth_bias)
-            self.assertLess(mid_depth_bias + hit_ramp, thickness * 0.65)
 
     def test_motion_vectors_hlsl_contract(self) -> None:
         hlsl = (REPO_ROOT / "engine/graphics/shaders/ww1_motion_vectors_cs.hlsl").read_text(encoding="utf-8")
@@ -453,30 +535,6 @@ def _parse_hlsl_vogel_disk(hlsl: str) -> tuple[Callable[[int, int, float], tuple
         return (math.cos(theta) * r, math.sin(theta) * r)
 
     return evaluate, golden
-
-
-def _parse_hlsl_contact_shadow_cfg(hlsl: str) -> dict[str, float]:
-    names = {
-        "march_px": "kContactMarchPx",
-        "march_min": "kContactMarchMinW",
-        "march_max": "kContactMarchMaxW",
-        "start_px": "kContactStartBiasPx",
-        "start_min": "kContactStartBiasMinW",
-        "thick_ratio": "kContactThicknessRatio",
-        "thick_min": "kContactThicknessMinW",
-        "depth_px": "kContactDepthBiasPx",
-        "depth_step": "kContactDepthBiasStep",
-        "depth_min": "kContactDepthBiasMinW",
-        "ramp_ratio": "kContactRampRatio",
-        "ramp_min": "kContactRampMinW",
-    }
-    out: dict[str, float] = {}
-    for key, const_name in names.items():
-        m = re.search(rf"static const float {const_name} = ([0-9.]+)f;", hlsl)
-        if m is None:
-            raise AssertionError(f"{const_name} not found in shadow mask HLSL")
-        out[key] = float(m.group(1))
-    return out
 
 
 def _parse_hlsl_motion_vectors(

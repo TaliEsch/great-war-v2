@@ -1,0 +1,1078 @@
+{
+  "schema_version": "1.1",
+  "map_id": "la-roche-en-ardenne-d0",
+  "leaf": "V2_LA_ROCHE_EN_ARDENNE_D0_BUISSON_1916",
+  "region": {
+    "slug": "la-roche-en-ardenne",
+    "name": "La Roche-en-Ardenne",
+    "region_id": 74,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 359.063811,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The paths to Buisson",
+  "previous_map": null,
+  "battle_summary": "The road to Buisson and the turn towards Roupage lead through heavy timber. Cross the hollow early or follow the paths on the high ground towards Hives.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 0.0,
+    "origin_en_epsg2154": [
+      885685.725,
+      7007471.741
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -2380,
+        -12380
+      ],
+      "reason": "On the southern approach to the wood.",
+      "elevation_m": 464.76
+    },
+    "N": {
+      "xy": [
+        1460,
+        11620
+      ],
+      "reason": "Above the lane into Buisson.",
+      "elevation_m": 389.75
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7730,
+          -5410
+        ],
+        "reason": "The path along the high side of the hollow.",
+        "elevation_m": 461.49
+      },
+      "B": {
+        "xy": [
+          5450,
+          -4610
+        ],
+        "reason": "The road into the forest.",
+        "elevation_m": 459.32
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7230,
+          5320
+        ],
+        "reason": "The crest on the way to Hives.",
+        "elevation_m": 392.54
+      },
+      "Y": {
+        "xy": [
+          6700,
+          5740
+        ],
+        "reason": "The turn for Roupage before Buisson.",
+        "elevation_m": 373.35
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3080,
+      2680
+    ],
+    [
+      -9600,
+      -3130,
+      2630
+    ],
+    [
+      -6400,
+      -3020,
+      2740
+    ],
+    [
+      -3200,
+      -2870,
+      2890
+    ],
+    [
+      0,
+      -2620,
+      3140
+    ],
+    [
+      3200,
+      -2690,
+      3070
+    ],
+    [
+      6400,
+      -2560,
+      3200
+    ],
+    [
+      9600,
+      -2780,
+      2980
+    ],
+    [
+      12440,
+      -2970,
+      2790
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7960,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6830,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4500
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3900
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7220,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          8790,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3980
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4510
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Thimont road",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          9818.9287109375,
+          16760
+        ],
+        [
+          9520,
+          14900
+        ],
+        [
+          9600,
+          11860
+        ],
+        [
+          9880,
+          9980
+        ],
+        [
+          10280,
+          8660
+        ],
+        [
+          9680,
+          7180
+        ],
+        [
+          9040,
+          6300
+        ],
+        [
+          9480,
+          5060
+        ],
+        [
+          10280,
+          4220
+        ],
+        [
+          10440,
+          3780
+        ],
+        [
+          10520,
+          3220
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Road from Hives",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11792.857421875,
+          16760
+        ],
+        [
+          -11760,
+          15380
+        ],
+        [
+          -10600,
+          12860
+        ],
+        [
+          -8880,
+          11300
+        ],
+        [
+          -6640,
+          9020
+        ],
+        [
+          -6840,
+          6860
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Hollow road to Buisson",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -6840,
+          6860
+        ],
+        [
+          -5560,
+          6500
+        ],
+        [
+          -4040,
+          4900
+        ],
+        [
+          -2920,
+          4900
+        ],
+        [
+          -800,
+          6500
+        ],
+        [
+          800,
+          7020
+        ],
+        [
+          2920,
+          6780
+        ],
+        [
+          4480,
+          7260
+        ],
+        [
+          5280,
+          8100
+        ],
+        [
+          6560,
+          7740
+        ],
+        [
+          8960,
+          8420
+        ],
+        [
+          9880,
+          9980
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The forest road",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11920,
+          5460
+        ],
+        [
+          -10560,
+          4300
+        ],
+        [
+          -9120,
+          2980
+        ],
+        [
+          -7920,
+          1260
+        ],
+        [
+          -6840,
+          -1300
+        ],
+        [
+          -5560,
+          -4500
+        ],
+        [
+          -4960,
+          -5540
+        ],
+        [
+          -4520,
+          -6460
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R04."
+    },
+    {
+      "id": "R09",
+      "name": "Turn on the forest road",
+      "width_u": 255,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -4520,
+          -6460
+        ],
+        [
+          -2520,
+          -5660
+        ],
+        [
+          -1240,
+          -5180
+        ],
+        [
+          -760,
+          -5460
+        ],
+        [
+          120,
+          -7060
+        ],
+        [
+          3680,
+          -8420
+        ],
+        [
+          6720,
+          -9740
+        ],
+        [
+          11280,
+          -11620
+        ],
+        [
+          12360,
+          -12380
+        ],
+        [
+          12600,
+          -14660
+        ],
+        [
+          12152.458984375,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "High road west of the wood",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10497.05859375,
+          16760
+        ],
+        [
+          -11280,
+          14340
+        ],
+        [
+          -10800,
+          12660
+        ],
+        [
+          -11040,
+          9940
+        ],
+        [
+          -11360,
+          7940
+        ],
+        [
+          -11920,
+          5460
+        ],
+        [
+          -12880,
+          2340
+        ],
+        [
+          -12600,
+          -4020
+        ],
+        [
+          -13320,
+          -6620
+        ],
+        [
+          -13520,
+          -9740
+        ],
+        [
+          -13640,
+          -10520
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Roupage lane",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          13640,
+          5337.6474609375
+        ],
+        [
+          12080,
+          5460
+        ],
+        [
+          10440,
+          5140
+        ],
+        [
+          9480,
+          5060
+        ],
+        [
+          8080,
+          5900
+        ],
+        [
+          6680,
+          6420
+        ],
+        [
+          6200,
+          7420
+        ],
+        [
+          6560,
+          7740
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Path above Thimont",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          13640,
+          11797.77734375
+        ],
+        [
+          11960,
+          11580
+        ],
+        [
+          10920,
+          12180
+        ],
+        [
+          9600,
+          11860
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Ride through the high wood",
+      "width_u": 185,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -12600,
+          -4020
+        ],
+        [
+          -11320,
+          -5180
+        ],
+        [
+          -8840,
+          -6380
+        ],
+        [
+          -6440,
+          -6780
+        ],
+        [
+          -4520,
+          -6460
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R04."
+    },
+    {
+      "id": "R08",
+      "name": "The southern ride",
+      "width_u": 185,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -8935.1728515625,
+          -16760
+        ],
+        [
+          -7680,
+          -14940
+        ],
+        [
+          -5880,
+          -13060
+        ],
+        [
+          -3920,
+          -11700
+        ],
+        [
+          -2400,
+          -11540
+        ],
+        [
+          -480,
+          -11340
+        ],
+        [
+          3360,
+          -11340
+        ],
+        [
+          6040,
+          -11860
+        ],
+        [
+          8760,
+          -11900
+        ],
+        [
+          11280,
+          -11620
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Climb from the hollow",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -4040,
+          4900
+        ],
+        [
+          -2040,
+          3900
+        ],
+        [
+          -160,
+          3180
+        ],
+        [
+          1680,
+          2420
+        ],
+        [
+          3600,
+          1020
+        ],
+        [
+          4600,
+          580
+        ],
+        [
+          5240,
+          420
+        ],
+        [
+          5760,
+          540
+        ],
+        [
+          6280,
+          900
+        ],
+        [
+          6720,
+          1300
+        ],
+        [
+          7760,
+          1900
+        ],
+        [
+          8320,
+          2260
+        ],
+        [
+          8680,
+          2420
+        ],
+        [
+          8880,
+          2460
+        ],
+        [
+          9120,
+          2380
+        ],
+        [
+          9360,
+          2220
+        ],
+        [
+          9600,
+          2220
+        ],
+        [
+          9880,
+          2460
+        ],
+        [
+          10160,
+          2860
+        ],
+        [
+          10520,
+          3220
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "The eastern ride",
+      "width_u": 195,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          3680,
+          -8420
+        ],
+        [
+          5680,
+          -7220
+        ],
+        [
+          7840,
+          -5940
+        ],
+        [
+          10760,
+          -5980
+        ],
+        [
+          13640,
+          -6115.529296875
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Link across the plateau",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -8880,
+          11300
+        ],
+        [
+          -7560,
+          10860
+        ],
+        [
+          -5640,
+          11580
+        ],
+        [
+          -3840,
+          12580
+        ],
+        [
+          -2200,
+          12780
+        ],
+        [
+          -760,
+          12100
+        ],
+        [
+          320,
+          10900
+        ],
+        [
+          1120,
+          9180
+        ],
+        [
+          800,
+          7020
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "The high track",
+      "width_u": 195,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          1680,
+          2420
+        ],
+        [
+          1760,
+          860
+        ],
+        [
+          1840,
+          -900
+        ],
+        [
+          760,
+          -3260
+        ],
+        [
+          -760,
+          -5460
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Descent from the fork",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10520,
+          3220
+        ],
+        [
+          10560,
+          2340
+        ],
+        [
+          10600,
+          1420
+        ],
+        [
+          10720,
+          620
+        ],
+        [
+          11120,
+          -1220
+        ],
+        [
+          13200,
+          -5100
+        ],
+        [
+          13640,
+          -5620
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Hollow below Buisson",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [
+          5880,
+          6620
+        ],
+        [
+          6040,
+          7220
+        ],
+        [
+          6640,
+          8140
+        ],
+        [
+          6360,
+          8940
+        ],
+        [
+          5440,
+          10940
+        ],
+        [
+          5640,
+          12740
+        ],
+        [
+          5280,
+          13380
+        ],
+        [
+          4680,
+          13780
+        ],
+        [
+          4040,
+          14940
+        ],
+        [
+          3120,
+          16140
+        ],
+        [
+          3091.818359375,
+          16760
+        ]
+      ]
+    },
+    {
+      "name": "East fork",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [
+          9720,
+          8700
+        ],
+        [
+          8080,
+          8060
+        ],
+        [
+          6640,
+          8140
+        ]
+      ]
+    },
+    {
+      "name": "Hives brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 90,
+      "pts_xy": [
+        [
+          -4480,
+          4660
+        ],
+        [
+          -5280,
+          6140
+        ],
+        [
+          -5240,
+          7340
+        ],
+        [
+          -4840,
+          8340
+        ],
+        [
+          -2800,
+          11660
+        ],
+        [
+          -1800,
+          12540
+        ],
+        [
+          3120,
+          16140
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        5880,
+        6620
+      ],
+      "kind": "marsh",
+      "evidence": "Upper mapped hollow immediately below the houses near Roupage."
+    },
+    {
+      "xy": [
+        9720,
+        8700
+      ],
+      "kind": "marsh",
+      "evidence": "Side spring in the small wood east of the village."
+    },
+    {
+      "xy": [
+        -4480,
+        4660
+      ],
+      "kind": "marsh",
+      "evidence": "Upper tip in the fold below the village road on the approach from Hives."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 56.106,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [
+      -7660,
+      -3580
+    ],
+    "B": [
+      9620,
+      -6780
+    ],
+    "X": [
+      -8140,
+      3620
+    ],
+    "Y": [
+      6260,
+      3620
+    ]
+  }
+}
