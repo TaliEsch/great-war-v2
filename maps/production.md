@@ -19,6 +19,20 @@ field "$layouts/verdun-d0.json" verdun-d0
 field "$layouts/verdun-d1.json" verdun-d1 --parent "$batch/verdun-d0/clean"
 ```
 
+## Worked ground at a join
+
+Use [grading.worked_fade](../tools/maps/mapformat/grading.py) for **unsaved advances**, starting with the eight second fields signed on 1 January (board 18424 and 18438). For those fields leave the opening TED unchanged and set `next_north=False` on the child. For a **new series** advancing north, set `next_north=True` at every depth that will supply another field, including depth zero (Abbeville trial, 18443). The last field keeps the ordinary rim. Never apply this recipe to a saved field.
+
+In a private working copy of the pinned Round 4 projection, in `_place_landforms_and_craters`, replace only the `w_feat` factor in the first `work_mask` assignment. Use the following expression for that factor, with `next_north` as above:
+
+```python
+from tools.maps.mapformat.grading import worked_fade
+
+worked_fade(w_site, w_rim_feat, (RIM, seam_row), copied_is_south=copied_is_south, next_north=next_north)
+```
+
+This is a multiplier for the fine folds only. It rises from zero at offset 1 to full strength at 9, counting from zero on the first fresh row. On a new parent it reaches the last playable row and fades over the next eight. Sites, roads, woods, water and the geology mask retain their own protections. Keep the original projection and record both module hashes. Compare all inherited rasters byte for byte and repeat the road, water, paid-start and access checks. These use the actual saved parent before the child's editor run. Report the quiet strip even when the finished view gets approval.
+
 ## Inputs
 
 - Use the accepted layout from `gq-layout-*/work/layout`. For Verdun d2–3 use `verdun-2`. The new d0 study supplies d0–1. `chateau`, `metz` and `meaux-2` supply their respective series. When the previous map is stock, use the layout's declared stock family and the dated 1916 donor; omit `--parent`. Otherwise name the preceding `clean/`, even if the old paper sheet omitted its predecessor. A missing predecessor must never silently start a fresh field.
