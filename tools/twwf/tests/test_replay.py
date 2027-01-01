@@ -46,7 +46,7 @@ class Replay(unittest.TestCase):
         self.run2.mkdir(mode=0o700)
         (self.run2 / "phase.log").touch(mode=0o600)
         for ref in self.env["DIGESTS"]:
-            root = self.second if ref.startswith("P254d/") else self.evidence
+            root = self.second if self.env["second_reference"](ref) else self.evidence
             path = root / (ref + ".png")
             path.parent.mkdir(exist_ok=True)
             self.image.save(path)
@@ -156,6 +156,20 @@ class Replay(unittest.TestCase):
         expected = [call("game-click", *args, str(x), str(y)) for x, y in points for args in [("--hover",), ()]]
         self.assertEqual(self.inputs(), [*expected, call("game-click", "--hover", "526", "406")])
         self.assertTrue((self.run_dir / "auto-campaign-exit-dialog-4.png").is_file())
+
+    def test_road_fork_and_deployment_gear_stop_for_inspection(self):
+        for route in ("fork-infantry", "fork-roster", "river-pause"):
+            self.assertEqual(self.replay("P99b", route), 0)
+        points = [(814, 662), (334, 234), (260, 278), (334, 234), (260, 278), (16, 15)]
+        expected = [(cmd, str(x), str(y), "P99b") for x, y in points for cmd in ("move", "click")]
+        self.assertEqual([c.args[1:] for c in self.commands.call_args_list if c.args[1] != "shot"], expected)
+        self.assertFalse(self.inputs())
+
+    def test_missing_menu_tooltip_stops_before_gear_click(self):
+        self.image.paste("black", (75, 81, 129, 105))
+        self.assertEqual(self.replay("P99b", "river-pause"), 1)
+        actions = [c.args[1:] for c in self.commands.call_args_list if c.args[1] != "shot"]
+        self.assertEqual(actions, [("move", "16", "15", "P99b")])
 
     def test_river_quit_and_desktop_use_different_confirmations(self):
         for route in ("river-quit", "river-back", "river-exit-dialog"):
@@ -527,6 +541,9 @@ class Replay(unittest.TestCase):
         for name, steps in self.env["ROUTES"].items():
             for step in steps:
                 self.assertIn(step.reference, self.env["DIGESTS"], name)
+                for witness in self.env["witnesses_for"](step):
+                    self.assertIn(witness, self.env["DIGESTS"], name)
+                    self.assertEqual(self.env["second_reference"](witness), name in self.env["RIVER"], name)
                 if step.align:
                     self.assertIsNone(step.frame, name)
                     self.assertIsNotNone(step.target, name)
@@ -550,6 +567,8 @@ class Replay(unittest.TestCase):
                             "manual-ready",
                             "manual-list",
                             "river-manager",
+                            "river-pause",
+                            "river-quit",
                             "may-attack-load",
                             "may-attack-units",
                         ),

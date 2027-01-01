@@ -31,11 +31,15 @@ DIGESTS = {
     "P289a/22_list": "b6aa69773c8338743e7ea6f461a99899e7dd2ad281389c90ce9e9e99802dfdf8",
     "P289a/23_infantry": "0188186f71ec7c1d00a6b8f809b08e94779308f1d87ccc896404005a154119e0",
     "P289a/24_rosters": "1aae437aa01fe5a2fb991afb09b266704137316b73d23a83d34f32aa74c2aec4",
+    "P281h/22_return": "c45effd70bce8e82549270ad578481c9324597616458bf56b12ae2787b44a87f",
+    "P281h/23_back": "72170b10af9f58af9f42e024103e7bae53ca270b59267a38f973eadc1d50c465",
+    "P289a/auto-river-quit-1-try5": "d1ff793c480755d0a1bf7e74595323dd94c0d491c736cd7f653f1d645f91fffc",
+    "P289a/38_gear": "97bc5befdda86f2c995f7a8e065970833a79b4151117ac4c7e85e5943d5fc34c",
+    "P289a/auto-river-back-1-try5": "0884b53b8c1e2d5d9ec0876c0fd3250a6566933d825d764575a5ba1ee8fe090a",
     "P289a/39_menu": "ab93284d84ca064bf7a3db7b8aca047e588ebc962d8145da2681781252a9a2b2",
     "P289a/40_quit": "981b8f1d29582772c534bb8671ac57315d24c768da1ef3cc3f7bd0a8a68e1bec",
     "P289a/41_prompt": "6706c251d18426f6eb11e80119e97c77493f84f0c906130e471f29a4d9b9dc37",
     "P289a/42_confirm": "9d83506e870e370b3f9bc947191a3d5ebaf7ab770c72417ece952e6890b86903",
-    "P289a/43_return": "9783c01ea1c2d3bcdfb3179f3f7d128059cee809c5ca5840819df65e8611e4d7",
     "P289a/44_back": "bc2fb21abfe71ee0bacdff804bd3a27211f78b5fa779a24eb09cc71cad3db844",
     "P289a/45_main": "a1bffd2feae7efc87ea833dab6a1ff35bdac0722bc02352dd873d0fb7ca17eb5",
     "P289a/auto-river-exit-dialog-2-try5": "feb08da309ef6121f3ec132d93986c6a24c6eb6cfc1cb8eb73e481354c3d4311",
@@ -394,7 +398,7 @@ ROUTES = {
 # Each setup click is preceded by a matched screen, motion, then a matched hover.
 # Leave Begin, unit inspection and the choice to spend anything to the tester.
 def second_reference(name):
-    return name.startswith(("P254d/", "P289a/"))
+    return name.startswith(("P254d/", "P281h/", "P289a/"))
 
 
 def point(before, hover, location, regions=(), *, frame=7):
@@ -450,6 +454,7 @@ def exit_dialog(menu, icon, dialog, highlighted):
     )
 
 
+GEAR = (*BEGIN, ((617, 27, 663, 44), 7), ((1, 2, 32, 29), 4))
 PAUSE = (((528, 196, 750, 459), 6), ((553, 109, 724, 149), 5))
 RIVER_QUIT = (((504, 322, 777, 345), 4), LEFT_LABEL, ((415, 279, 864, 444), 6))
 RIVER_RETURN = (*RIVER_NAME, ((490, 28, 792, 64), 5))
@@ -461,9 +466,16 @@ RIVER = {
         *point("P289a/22_list", "P289a/23_infantry", (260, 278), RIVER_BATTLE),
         inspect("P289a/24_rosters", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
     ),
+    # Moving terrain is not a menu control. Verify deployment, clock, gear and
+    # the Menu tooltip. Stop on the pause panel, without selecting Quit.
+    "river-pause": (
+        Step("P289a/auto-river-quit-1-try5", ("move", "16", "15"), None, 8, GEAR),
+        Step("P289a/38_gear", ("click", "16", "15"), None, 8, (*GEAR, ((75, 81, 129, 105), 4))),
+        inspect("P289a/39_menu", PAUSE, frame=None),
+    ),
     "river-quit": (
-        *point("P254d/31_pause_menu", "P254d/32_hover_quit", (639, 421), PAUSE),
-        *point("P254d/33_quit_confirm", "P254d/34_hover_quit_confirm", (526, 406), RIVER_QUIT),
+        *point("P254d/31_pause_menu", "P254d/32_hover_quit", (639, 421), PAUSE, frame=None),
+        *point("P254d/33_quit_confirm", "P254d/34_hover_quit_confirm", (526, 406), RIVER_QUIT, frame=None),
         inspect("P254d/35_after_quit", RIVER_RETURN),
     ),
     "river-back": (
@@ -494,6 +506,9 @@ RIVER = {
         inspect("P254d/19_player_inf", (*RIVER_BATTLE, ((175, 224, 304, 245), 4))),
     ),
 }
+# P289a was already on the empty roster, not the picker. Give that
+# checkpoint its own command instead of guessing whether to press Next.
+RIVER["fork-roster"] = RIVER["fork-infantry"][2:]
 # Continue Campaign can be disabled. Check both titles and Load Different Game, never a save by row.
 CAMPAIGN_PICKER = (((548, 20, 735, 52), 5), ((882, 330, 1012, 353), 5))
 CURRENT_CAMPAIGN = (((955, 145, 1107, 172), 6), CAMPAIGN_PICKER[0], ((961, 657, 1103, 683), 4))
@@ -517,8 +532,8 @@ ROUTES["campaign-exit-dialog"] = (
 # The map decision is over. Both exit routes still require the pause menu,
 # then Quit and its own confirmation. Neither starts on a live battlefield.
 for segment, witnesses in (
-    ("river-quit", ("39_menu", "40_quit", "41_prompt", "42_confirm", "43_return")),
-    ("river-back", ("43_return", "44_back", "45_main")),
+    ("river-quit", ("39_menu", "40_quit", "41_prompt", "42_confirm", "auto-river-back-1-try5")),
+    ("river-back", ("auto-river-back-1-try5", "44_back", "45_main")),
 ):
     RIVER[segment] = tuple(
         step._replace(alternate="P289a/" + name) for step, name in zip(RIVER[segment], witnesses, strict=True)
@@ -766,6 +781,15 @@ def observe(play, stem, step, references, past):
     return None, False
 
 
+# The River title moved relative to the highlighted row. Match all regions
+# from ONE settled picker, never a mixture of titles, rows and buttons.
+SETTLED = {"P254d/35_after_quit": "P281h/22_return", "P254d/36_hover_back": "P281h/23_back"}
+
+
+def witnesses_for(step):
+    return [name for name in (step.reference, step.alternate, SETTLED.get(step.reference)) if name is not None]
+
+
 def references_for(run, route, selection):
     if route == "ai-year":
         # Only the label reference changes. Stop at the first unseen screen:
@@ -775,7 +799,7 @@ def references_for(run, route, selection):
         plan = (MAIN, SIDES["allied"], YEARS["allied", "1916"])
     else:
         plan = ROUTES[route] if selection is None else selection
-    steps = [(step, [recorded(name) for name in (step.reference, step.alternate) if name is not None]) for step in plan]
+    steps = [(step, [recorded(name) for name in witnesses_for(step)]) for step in plan]
     if route == "ai-year":
         label = DIFFICULTY_TEXT
         steps[-1][1][0].paste(recorded(AI_LABEL).crop(label), label)
