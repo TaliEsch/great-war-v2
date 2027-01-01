@@ -1,6 +1,6 @@
 # Sedan
 
-Take the upland junction on the road towards Sedan. The hill on the right overlooks the lower village approach. Keep the oblique lane west of the junction around its short 54° turn. The tracks that stop south of the works and at the northern field boundary are farm access. This release covers only the opening field; the next survey includes the Ennemane.
+Take the upland junction on the road towards Sedan. The hill on the right overlooks the lower village approach. Keep the oblique lane west of the junction around its short 54° turn. The tracks that stop south of the works and at the northern field boundary are farm access. Take the bend near the eastern edge on the second. Follow the lane round the parcel at Le Lavoir on the third. The Ennemane here is a narrow, passable stream.
 
 ## Survey
 

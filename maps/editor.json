@@ -259,7 +259,21 @@
     "ypresc": "V2_YPRES_D2_GRAVENSTAFEL_ZONNEBEKE_1916",
     "lunevillea": "V2_LUNEVILLE_D0_BOIS_D_EMBERMENIL_1916",
     "lunevilleb": "V2_LUNEVILLE_D1_EMBERMENIL_PARROY_1916",
-    "lunevillec": "V2_LUNEVILLE_D2_LANEUVEVILLE_AUX_BOIS_1916"
+    "lunevillec": "V2_LUNEVILLE_D2_LANEUVEVILLE_AUX_BOIS_1916",
+    "kaiserlauterna": "V2_KAISERLAUTERN_D0_WOOD_1916",
+    "kaiserlauternb": "V2_KAISERLAUTERN_D1_CROSSROADS_1916",
+    "kaiserlauternc": "V2_KAISERLAUTERN_D2_WOOD_1916",
+    "merzigb": "V2_MERZIG_D1_CROSSROADS_1916",
+    "sedanb": "V2_SEDAN_D1_WOOD_1916",
+    "sedanc": "V2_SEDAN_D2_ROAD_1916",
+    "limburga": "V2_LIMBURG_D0_CROSSROADS_1916",
+    "limburgb": "V2_LIMBURG_D1_CROSSROADS_1916",
+    "echternacha": "V2_ECHTERNACH_D0_WOOD_1916",
+    "echternachb": "V2_ECHTERNACH_D1_HEIGHTS_1916",
+    "leuvena": "V2_LEUVEN_D0_CROSSROADS_1916",
+    "leuvenb": "V2_LEUVEN_D1_CROSSROADS_1916",
+    "pruema": "V2_PRUEM_D0_CROSSROADS_1916",
+    "pruemb": "V2_PRUEM_D1_HEIGHTS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1167,6 +1181,62 @@
     "lunevillec/save": {
       "mode": "crossing",
       "sha256": "d2aacc10380a7eeafabaa576f022f659bd1b0bf54970c33d645bc5447f0560a1"
+    },
+    "kaiserlauterna/save": {
+      "mode": "crossing",
+      "sha256": "edaeba94ae8c86bdfb9995a4ed8555bd16426ac67219d581c67eba3d65af5228"
+    },
+    "kaiserlauternb/save": {
+      "mode": "crossing",
+      "sha256": "cdc59dd3c6afc825907a4f02a4ae99988f2a9c42b061915ffb9d77ae2b575343"
+    },
+    "kaiserlauternc/save": {
+      "mode": "crossing",
+      "sha256": "e53f7a8767e821c10a21fd98620f5ce48245f1db49385e1175ce57c640c02025"
+    },
+    "merzigb/save": {
+      "mode": "crossing",
+      "sha256": "e006f7c16acb9aaa06296893a3065182a36edac4f191637797e37d9d51d706d7"
+    },
+    "sedanb/save": {
+      "mode": "crossing",
+      "sha256": "d9999c5f367b5d860c62b76bc2da873a29cb3e50a73a1ace3e3fa6110b4f0acb"
+    },
+    "sedanc/save": {
+      "mode": "crossing",
+      "sha256": "ffe6a2062db1df81ef16d69b0b8710a61d04b64852c8784c59a6927eca23f967"
+    },
+    "limburga/save": {
+      "mode": "crossing",
+      "sha256": "281b2b0f724040eae16842c47f8990202e72f67539f4e65b1e28312f97aba857"
+    },
+    "limburgb/save": {
+      "mode": "crossing",
+      "sha256": "13dd285a6816f05016b596dd35714b4c78fd36f4b4dad72143cba3b19bda2d75"
+    },
+    "echternacha/save": {
+      "mode": "crossing",
+      "sha256": "87bff2b727b12d14756c1be4827d9cf055e611012dd4c5b9005c21a51288e281"
+    },
+    "echternachb/save": {
+      "mode": "crossing",
+      "sha256": "5e11ba5f514ae520a4d1c66a4aab40cbe144ed775ac249c5957c7cbadf0d6a50"
+    },
+    "leuvena/save": {
+      "mode": "crossing",
+      "sha256": "5ea610cf6784dc6c6dd28d0155bb78bee9913441219e6d06faf5c8c7698d480c"
+    },
+    "leuvenb/save": {
+      "mode": "crossing",
+      "sha256": "2d9a1c8981431609106918b015fb365719f25d46d1a4483dc1bd31e73732e45d"
+    },
+    "pruema/save": {
+      "mode": "crossing",
+      "sha256": "66c915f99fef9808401e8ad89301fdfa745353fb8f42f2601e1b9145e7c5675a"
+    },
+    "pruemb/save": {
+      "mode": "crossing",
+      "sha256": "34c68a616dd8c1f524898361e0e441ca5fe08fb9b67ff9cd93ec87346c9df9c0"
     }
   }
 }
