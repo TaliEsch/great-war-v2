@@ -1,0 +1,805 @@
+{
+  "schema_version": "1.1",
+  "map_id": "luxembourg-d1",
+  "leaf": "V2_LUXEMBOURG_D1_GOEBLANGE_1916",
+  "region": {
+    "slug": "luxembourg",
+    "name": "Luxembourg",
+    "region_id": 50,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 30.534681,
+    "stock_map_family": "FAR_20X25_MAP_05"
+  },
+  "depth": 1,
+  "label": "Goeblange and the Goetzingen road",
+  "previous_map": "FAR_20X25_MAP_05",
+  "battle_summary": "The Windhof lane crosses the brook under the western rise. Follow the longer village road to outflank the woods above the Olmerbaach.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [
+      913848.643,
+      6953549.117
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6840,
+    "previous_playable_max_y": 15540,
+    "copy_rows": 248
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -8140,
+        -10780
+      ],
+      "reason": "Hold the headquarters taken on the old field, west of the approach to Goeblange.",
+      "elevation_m": 325.7
+    },
+    "N": {
+      "xy": [
+        3380,
+        11620
+      ],
+      "reason": "Behind the village road, on the shoulder below the fork for Nospelt.",
+      "elevation_m": 323.45
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6450,
+          -4130
+        ],
+        "reason": "On the open ground commanding the approach out of the inherited strip.",
+        "elevation_m": 318.08
+      },
+      "B": {
+        "xy": [
+          3370,
+          -5740
+        ],
+        "reason": "On the lane above the bend south of the eastern hamlet."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7930,
+          5340
+        ],
+        "reason": "On the rise from which the Windhof crossing can be turned.",
+        "elevation_m": 310.87
+      },
+      "Y": {
+        "xy": [
+          7910,
+          6140
+        ],
+        "reason": "At the turn above the Olmerbaach, guarding the road out of the village.",
+        "elevation_m": 322.31
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2860,
+      2900
+    ],
+    [
+      -9600,
+      -2960,
+      2800
+    ],
+    [
+      -6400,
+      -2820,
+      2940
+    ],
+    [
+      -3200,
+      -2520,
+      3240
+    ],
+    [
+      0,
+      -2690,
+      3070
+    ],
+    [
+      3200,
+      -3180,
+      2580
+    ],
+    [
+      6400,
+      -3320,
+      2440
+    ],
+    [
+      9600,
+      -2930,
+      2830
+    ],
+    [
+      12440,
+      -3020,
+      2740
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -5900,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6790,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3850
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4260
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -9060,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6260,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4170
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          5030
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Goetzingen road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          8460
+        ],
+        [
+          -12440,
+          8820
+        ],
+        [
+          -11840,
+          8900
+        ],
+        [
+          -11400,
+          8980
+        ],
+        [
+          -8440,
+          9340
+        ],
+        [
+          -6240,
+          9020
+        ],
+        [
+          -4520,
+          9060
+        ],
+        [
+          -2440,
+          8460
+        ],
+        [
+          -600,
+          8100
+        ],
+        [
+          760,
+          7580
+        ],
+        [
+          2200,
+          7100
+        ],
+        [
+          2583,
+          6880
+        ],
+        [
+          4080,
+          6020
+        ],
+        [
+          5440,
+          4820
+        ],
+        [
+          7120,
+          4100
+        ],
+        [
+          8880,
+          3660
+        ],
+        [
+          11360,
+          3540
+        ],
+        [
+          13120,
+          3700
+        ],
+        [
+          13640,
+          3575.2001953125
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Rue de Windhof",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11656,
+          6620
+        ],
+        [
+          -11725.2998046875,
+          6880
+        ],
+        [
+          -11880,
+          7460
+        ],
+        [
+          -11960,
+          8180
+        ],
+        [
+          -11840,
+          8900
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    },
+    {
+      "id": "R03",
+      "name": "Olm branch",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4080,
+          6020
+        ],
+        [
+          4753,
+          6880
+        ],
+        [
+          4800,
+          6940
+        ],
+        [
+          5190,
+          6880
+        ],
+        [
+          5840,
+          6780
+        ],
+        [
+          6760,
+          6420
+        ],
+        [
+          7760,
+          6700
+        ],
+        [
+          8360,
+          6860
+        ],
+        [
+          8365.7998046875,
+          6880
+        ],
+        [
+          8800,
+          8380
+        ],
+        [
+          9800,
+          11140
+        ],
+        [
+          11000,
+          13220
+        ],
+        [
+          11320,
+          14660
+        ],
+        [
+          11353.5,
+          15520
+        ],
+        [
+          11401.8154296875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Härebësch ride",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11400,
+          8980
+        ],
+        [
+          -10840,
+          10260
+        ],
+        [
+          -10280,
+          11460
+        ],
+        [
+          -10160,
+          13300
+        ],
+        [
+          -9961.7998046875,
+          15520
+        ],
+        [
+          -9960,
+          15540
+        ],
+        [
+          -9704.6513671875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Nospelt climb",
+      "width_u": 350,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10280,
+          11460
+        ],
+        [
+          -9120,
+          12300
+        ],
+        [
+          -7600,
+          14700
+        ],
+        [
+          -6194.2998046875,
+          15520
+        ],
+        [
+          -6160,
+          15540
+        ],
+        [
+          -4920,
+          16020
+        ],
+        [
+          -4032,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Ridge fork",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          11320,
+          14660
+        ],
+        [
+          12360,
+          13980
+        ],
+        [
+          13640,
+          13340
+        ]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "Village approach",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4080,
+          6020
+        ],
+        [
+          3480,
+          4980
+        ],
+        [
+          2800,
+          3500
+        ],
+        [
+          2200,
+          1180
+        ],
+        [
+          2160,
+          -780
+        ],
+        [
+          1600,
+          -2540
+        ],
+        [
+          920,
+          -5140
+        ],
+        [
+          -320,
+          -6460
+        ],
+        [
+          -1160,
+          -6620
+        ]
+      ]
+    },
+    {
+      "id": "R24",
+      "name": "West bank",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11656,
+          6620
+        ],
+        [
+          -10960,
+          5420
+        ],
+        [
+          -10840,
+          4100
+        ],
+        [
+          -10120,
+          2380
+        ],
+        [
+          -10120,
+          -380
+        ],
+        [
+          -9400,
+          -1740
+        ],
+        [
+          -9040,
+          -3020
+        ],
+        [
+          -8720,
+          -5500
+        ],
+        [
+          -7680,
+          -6460
+        ]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Upper valley lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "Inferred from Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -7680,
+          -6460
+        ],
+        [
+          -5800,
+          -6540
+        ],
+        [
+          -4360,
+          -5980
+        ],
+        [
+          -3320,
+          -5940
+        ],
+        [
+          -2160,
+          -6380
+        ],
+        [
+          -1160,
+          -6620
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Windhof brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [
+          -13640,
+          5794.5458984375
+        ],
+        [
+          -13160,
+          5860
+        ],
+        [
+          -11656,
+          6620
+        ],
+        [
+          -11568,
+          6880
+        ],
+        [
+          -11480,
+          7140
+        ],
+        [
+          -11680,
+          7660
+        ],
+        [
+          -12520,
+          8700
+        ],
+        [
+          -13360,
+          9660
+        ],
+        [
+          -13640,
+          9742.3525390625
+        ]
+      ]
+    },
+    {
+      "name": "Olmerbaach",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          4480,
+          -2100
+        ],
+        [
+          5600,
+          -2140
+        ],
+        [
+          7160,
+          -2060
+        ],
+        [
+          9000,
+          -1140
+        ],
+        [
+          9720,
+          100
+        ],
+        [
+          10280,
+          2140
+        ],
+        [
+          11360,
+          3540
+        ],
+        [
+          12280,
+          5100
+        ],
+        [
+          13080,
+          6140
+        ],
+        [
+          13629.7001953125,
+          6880
+        ],
+        [
+          13640,
+          6893.865234375
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        4480,
+        -2100
+      ],
+      "kind": "marsh",
+      "evidence": "Wooded valley head south of the Goetzingen road on the modern comparison."
+    }
+  ],
+  "attack_direction": "north",
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 10.413,
+    "kept_blocking_wood_pct": 6.611,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Goeblange",
+      "xy": [
+        4120,
+        5890
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    },
+    {
+      "name": "Goetzingen",
+      "xy": [
+        8270,
+        4120
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -3820,
+      -3580
+    ],
+    "B": [
+      5780,
+      -5180
+    ],
+    "X": [
+      -8140,
+      3620
+    ],
+    "Y": [
+      8660,
+      4420
+    ]
+  },
+  "yard_fringe": true
+}
