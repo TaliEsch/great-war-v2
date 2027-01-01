@@ -406,9 +406,20 @@ class Replay(unittest.TestCase):
             ],
         )
         self.assertTrue((self.run_dir / "auto-front-end.png").is_file())
-        with self.assertRaises(FileExistsError):
+
+        # A competing writer takes the chosen series after enumeration.
+        def racing(directory, route):
+            self.assertEqual((directory, route), (self.run_dir, "front"))
+            (directory / "auto-front-run2-1.png").write_bytes(b"other observer")
+            return "auto-front-run2"
+
+        with patch.dict(self.env, next_series=racing), self.assertRaises(FileExistsError):
             self.replay("P99b", "front")
         self.assertEqual(len(self.inputs()), 3)
+        self.assertEqual((self.run_dir / "auto-front-run2-1.png").read_bytes(), b"other observer")
+        self.assertEqual(self.replay("P99b", "front"), 0)
+        self.assertTrue((self.run_dir / "auto-front-run3-end.png").is_file())
+        self.assertEqual(self.inputs()[3:], self.inputs()[:3])
 
     def test_stop_on_wrong_selection_or_missing_target(self):
         for route, box in [
