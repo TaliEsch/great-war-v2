@@ -630,11 +630,12 @@ def _restore_base_weapons(
     world: Any, mask_state: tuple[float, list[Any], list[Any], list[Any], dict[int, Any]]
 ) -> None:
     mask_until, saved_spurs, masked_players, masked_elites, saved_timers = mask_state
-    for spur, orig_until, was_sup in saved_spurs:
+    for spur, orig_until, _was_sup in saved_spurs:
         if spur.suppressed_until <= mask_until + 1e-9:
             spur.suppressed_until = orig_until
-            if not was_sup and world.now >= orig_until:
-                spur.states.discard("UnderSuppression")
+        if world.now >= spur.suppressed_until:
+            spur.states.discard("UnderSuppression")
+            spur.states.discard("HitBySuppression")
     for pl in masked_players:
         pl.states.add(SNIPER_TECH)
     for comp in masked_elites:

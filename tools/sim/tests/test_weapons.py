@@ -248,6 +248,14 @@ class WeaponsTest(unittest.TestCase):
         world._step_combat_and_capture(0.25)
         self.assertFalse(weapons.is_sniper_elite(c3.obj_type))  # quota never refilled after loss
         self.assertAlmostEqual(mg.suppressed_until, 17.0)  # real suppression preserved
+        self.assertIn("UnderSuppression", mg.states)
+        # Once world.now passes suppressed_until, suppression must expire cleanly (never permanently stuck).
+        suppress_at = 999.0
+        mg.states.add("HitBySuppression")
+        world.now = 18.0
+        world._step_combat_and_capture(0.25)
+        self.assertNotIn("UnderSuppression", mg.states)
+        self.assertNotIn("HitBySuppression", mg.states)
 
     def test_ensure_trench_guns_adds_one_per_side_when_missing(self):
         p1 = _make_obj(100, owner_id=100, team_id=0, classification="Player")

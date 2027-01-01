@@ -459,6 +459,17 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(with_fx["frames"], [])
         self.assertEqual(with_fx["summary"]["supply"][0], 275.0)
         self.assertEqual(with_fx["observations"]["clock"]["victory_clock_s"], 60.0)
+        # Early tech level must never spawn fort trench cannons; late scripted defender upgrades trenches & spawns them.
+        self.assertEqual(
+            [a for a in on["observations"]["firing_arcs"] if a["kind"] == "trench_gun"],
+            [],
+        )
+        late_args = dict(base_args, era_list=["late"], tech_level="late", record=None, observe=True)
+        late_res = replay.simulate(SimpleNamespace(**late_args), opts, rt, make_suite, cfg_paths)
+        self.assertEqual(
+            len([a for a in late_res["observations"]["firing_arcs"] if a["kind"] == "trench_gun"]),
+            2,
+        )
 
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}

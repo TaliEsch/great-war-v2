@@ -168,7 +168,7 @@ def apply_side_techs(player: Any, profile: SideTechProfile) -> None:
     player.states.update(profile.techs)
 
 
-def upgrade_starting_works(world: Any, player: Any, profile: SideTechProfile) -> int:
+def upgrade_starting_works(world: Any, player: Any) -> int:
     """Promote pre-existing basic firing trenches / spurs on `player`'s side to unlocked tier."""
     level = unlocked_trench_level(player.states)
     promoted = 0

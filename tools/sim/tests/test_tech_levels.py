@@ -76,7 +76,7 @@ class TechLevelsTest(unittest.TestCase):
             states=set(),
         )
         world = SimpleNamespace(objects={1: tr, 2: mg})
-        count = tech_levels.upgrade_starting_works(world, player, prof)
+        count = tech_levels.upgrade_starting_works(world, player)
         self.assertEqual(count, 2)
         self.assertEqual(tr.obj_type, "FIRING_TRENCH_ADVANCED_01")
         self.assertEqual(mg.obj_type, "TRENCH_SPUR_MG_CONCRETE_ALLIES")

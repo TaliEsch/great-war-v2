@@ -9,8 +9,9 @@ constraints (`ExamFixture`) for repeatable short tactical checks without mutatin
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 if __package__:
     from . import earthworks, real_maps, weapons
@@ -26,6 +27,8 @@ ARTILLERY_RANGE_U = 14000.0
 GEOM_EPS = 1e-6
 WIRE_COLLISION_RADIUS_U = 180.0
 MIN_ANGLE_SEPARATION_DEG = 20.0
+FULL_CIRCLE_HALF_ARC_DEG = 180.0
+NUM_SIDES = 2
 SIGHT_TARGET_KINDS = frozenset({"company", "tank", "mg", "mortar", "trench_gun", "gun", "balloon", "trench"})
 
 
@@ -95,80 +98,61 @@ def _trench_tier(obj_type: str) -> int:
     return 1
 
 
+def _sector_row(
+    obj: Any, kind: str, bearing: float, half_arc: float, range_bounds: tuple[float, float]
+) -> dict[str, Any]:
+    min_range, max_range = range_bounds
+    return {
+        "id": obj.id,
+        "owner_id": obj.owner_id,
+        "obj_type": obj.obj_type,
+        "kind": kind,
+        "x": round(float(obj.x), 1),
+        "y": round(float(obj.y), 1),
+        "facing": round(float(getattr(obj, "facing", 0.0)) % 360.0, 1),
+        "fire_bearing_deg": round(bearing % 360.0, 1),
+        "half_arc_deg": round(half_arc, 1),
+        "min_range_u": min_range,
+        "range_u": max_range,
+    }
+
+
 def firing_sector(obj: Any) -> dict[str, Any] | None:
     """Return real weapon or firing-trench arc/range geometry for `obj`, or None if non-firing."""
-    if not getattr(obj, "valid", True):
-        return None
+    sector: dict[str, Any] | None = None
     kind = str(getattr(obj, "obj_type", "")).upper()
     states = getattr(obj, "states", ())
-    if "HQ" in states or "CapturePoint" in states:
-        return None
-    if weapons.is_mortar_object(obj):
-        return {
-            "id": obj.id,
-            "owner_id": obj.owner_id,
-            "obj_type": obj.obj_type,
-            "kind": "mortar",
-            "x": round(float(obj.x), 1),
-            "y": round(float(obj.y), 1),
-            "facing": round(float(getattr(obj, "facing", 0.0)) % 360.0, 1),
-            "fire_bearing_deg": round(float(getattr(obj, "facing", 0.0)) % 360.0, 1),
-            "half_arc_deg": 180.0,
-            "min_range_u": weapons.MORTAR_MIN_RANGE,
-            "range_u": weapons.mortar_max_range(obj.obj_type),
-        }
-    if weapons.is_turret_object(obj):
-        is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in kind)
-        is_fort = "TURRET_FORT_" in kind
-        rng = (
-            weapons.FORT_CANNON_RANGE
-            if (is_at and is_fort)
-            else (weapons.FIELD_CANNON_RANGE if is_at else weapons.SPUR_MG_RANGE)
-        )
-        return {
-            "id": obj.id,
-            "owner_id": obj.owner_id,
-            "obj_type": obj.obj_type,
-            "kind": "trench_gun" if is_at else "mg",
-            "x": round(float(obj.x), 1),
-            "y": round(float(obj.y), 1),
-            "facing": round(float(getattr(obj, "facing", 0.0)) % 360.0, 1),
-            "fire_bearing_deg": round(weapons.weapon_fire_bearing_deg(obj), 1),
-            "half_arc_deg": round(weapons.weapon_half_arc_deg(obj), 1),
-            "min_range_u": 0.0,
-            "range_u": rng,
-        }
-    if getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
-        return {
-            "id": obj.id,
-            "owner_id": obj.owner_id,
-            "obj_type": obj.obj_type,
-            "kind": "gun",
-            "x": round(float(obj.x), 1),
-            "y": round(float(obj.y), 1),
-            "facing": round(float(getattr(obj, "facing", 0.0)) % 360.0, 1),
-            "fire_bearing_deg": round(float(getattr(obj, "facing", 0.0)) % 360.0, 1),
-            "half_arc_deg": 180.0,
-            "min_range_u": 0.0,
-            "range_u": ARTILLERY_RANGE_U,
-        }
-    if kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")):
+    if getattr(obj, "valid", True) and "HQ" not in states and "CapturePoint" not in states:
         facing = float(getattr(obj, "facing", 0.0)) % 360.0
-        tier = _trench_tier(kind)
-        return {
-            "id": obj.id,
-            "owner_id": obj.owner_id,
-            "obj_type": obj.obj_type,
-            "kind": "trench",
-            "x": round(float(obj.x), 1),
-            "y": round(float(obj.y), 1),
-            "facing": round(facing, 1),
-            "fire_bearing_deg": round(facing, 1),
-            "half_arc_deg": FIRING_TRENCH_HALF_ARC_DEG,
-            "min_range_u": 0.0,
-            "range_u": DEFAULT_RIFLE_RANGE_U + TRENCH_RANGE_BONUS_U[tier],
-        }
-    return None
+        if weapons.is_mortar_object(obj):
+            sector = _sector_row(
+                obj,
+                "mortar",
+                facing,
+                FULL_CIRCLE_HALF_ARC_DEG,
+                (weapons.MORTAR_MIN_RANGE, weapons.mortar_max_range(obj.obj_type)),
+            )
+        elif weapons.is_turret_object(obj):
+            is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in kind)
+            is_fort = "TURRET_FORT_" in kind
+            rng = (
+                weapons.FORT_CANNON_RANGE
+                if (is_at and is_fort)
+                else (weapons.FIELD_CANNON_RANGE if is_at else weapons.SPUR_MG_RANGE)
+            )
+            sector = _sector_row(
+                obj,
+                "trench_gun" if is_at else "mg",
+                weapons.weapon_fire_bearing_deg(obj),
+                weapons.weapon_half_arc_deg(obj),
+                (0.0, rng),
+            )
+        elif getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
+            sector = _sector_row(obj, "gun", facing, FULL_CIRCLE_HALF_ARC_DEG, (0.0, ARTILLERY_RANGE_U))
+        elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")):
+            rng = DEFAULT_RIFLE_RANGE_U + TRENCH_RANGE_BONUS_U[_trench_tier(kind)]
+            sector = _sector_row(obj, "trench", facing, FIRING_TRENCH_HALF_ARC_DEG, (0.0, rng))
+    return sector
 
 
 def sector_covers_point(sector: dict[str, Any], x: float, y: float) -> bool:
@@ -179,11 +163,11 @@ def sector_covers_point(sector: dict[str, Any], x: float, y: float) -> bool:
     if dist < float(sector.get("min_range_u", 0.0)) - GEOM_EPS or dist > float(sector["range_u"]) + GEOM_EPS:
         return False
     half_arc = float(sector["half_arc_deg"])
-    if half_arc >= 180.0 or dist <= 1.0:
+    if half_arc >= FULL_CIRCLE_HALF_ARC_DEG or dist <= 1.0:
         return True
     bearing = math.degrees(math.atan2(dy, dx)) % 360.0
     centre = float(sector["fire_bearing_deg"]) % 360.0
-    delta = abs(((bearing - centre + 180.0) % 360.0) - 180.0)
+    delta = abs(((bearing - centre + FULL_CIRCLE_HALF_ARC_DEG) % 360.0) - FULL_CIRCLE_HALF_ARC_DEG)
     return delta <= half_arc + GEOM_EPS
 
 
@@ -231,21 +215,43 @@ def smoke_blocks_ray(
 ) -> bool:
     """Return True if any recorded smoke cloud active at `t` blocks the sightline `p0 -> p1`."""
     for zone in smoke_events:
-        if float(zone["start_t"]) <= t <= float(zone["expires_t"]):
-            if _segment_hits_circle(p0, p1, (float(zone["x"]), float(zone["y"])), float(zone["radius"])):
-                return True
+        if float(zone["start_t"]) <= t <= float(zone["expires_t"]) and _segment_hits_circle(
+            p0, p1, (float(zone["x"]), float(zone["y"])), float(zone["radius"])
+        ):
+            return True
     return False
 
 
+def _cap_side_companies(world: Any, player_id: int, cap: int) -> None:
+    comps = [
+        o
+        for o in sorted(world.objects.values(), key=lambda x: x.id)
+        if o.valid
+        and o.owner_id == player_id
+        and o.classification == "Company"
+        and not (o.is_artillery or o.is_aircraft)
+    ]
+    for extra in comps[max(0, int(cap)) :]:
+        world.kill_object(extra.id, count_as_loss=False)
+
+
+def _strip_side_guns(world: Any, player: Any, *, enable_smoke: bool) -> None:
+    for obj in list(world.objects.values()):
+        if obj.valid and obj.owner_id == player.id and (obj.is_artillery or "ARTILLERY" in str(obj.obj_type).upper()):
+            world.kill_object(obj.id, count_as_loss=False)
+    if enable_smoke:
+        player.states.add("TECH_MECH_OrdersSmokeRounds")
+
+
 def apply_fixture_constraints(
-    world: Any,
     handles: Any,
-    players: list[Any],
     fixture: ExamFixture,
     templates: dict[int, list[dict[str, Any]]],
     bmap: Any = None,
 ) -> None:
     """Apply `ExamFixture` budgets, company caps, site constraints, gun stripping, and custom setup."""
+    world = handles.world
+    players = [handles.ai_player, handles.human_player]
     for side_idx, budget in fixture.budgets.items():
         if 0 <= side_idx < len(players):
             players[side_idx].currency = float(budget)
@@ -254,25 +260,10 @@ def apply_fixture_constraints(
             templates[players[side_idx].id] = list(sites)
     for side_idx, cap in fixture.company_caps.items():
         if 0 <= side_idx < len(players):
-            pid = players[side_idx].id
-            comps = [
-                o
-                for o in sorted(world.objects.values(), key=lambda x: x.id)
-                if o.valid
-                and o.owner_id == pid
-                and o.classification == "Company"
-                and not (o.is_artillery or o.is_aircraft)
-            ]
-            for extra in comps[max(0, int(cap)) :]:
-                world.kill_object(extra.id, count_as_loss=False)
+            _cap_side_companies(world, players[side_idx].id, cap)
     for side_idx in fixture.strip_guns_for_sides:
         if 0 <= side_idx < len(players):
-            pid = players[side_idx].id
-            for obj in list(world.objects.values()):
-                if obj.valid and obj.owner_id == pid and (obj.is_artillery or "ARTILLERY" in str(obj.obj_type).upper()):
-                    world.kill_object(obj.id, count_as_loss=False)
-            if fixture.enable_smoke_without_guns:
-                players[side_idx].states.add("TECH_MECH_OrdersSmokeRounds")
+            _strip_side_guns(world, players[side_idx], enable_smoke=fixture.enable_smoke_without_guns)
     if fixture.setup_fn is not None:
         fixture.setup_fn(world, handles, players, bmap)
 
@@ -476,7 +467,9 @@ class BattleObserver:
 
     def _sample_company(self, obj: Any, side: int, t: float, dt: float) -> None:
         order = getattr(obj, "order", None)
-        sig = (order.kind, order.target_id, round(order.target_x, 1), round(order.target_y, 1)) if order else None
+        tx = None if (order is None or order.target_x is None) else round(float(order.target_x), 1)
+        ty = None if (order is None or order.target_y is None) else round(float(order.target_y), 1)
+        sig = (order.kind, order.target_id, tx, ty) if order else None
         if sig is not None and sig != self._last_order.get(obj.id):
             self._last_order[obj.id] = sig
             self.orders.append(
@@ -486,8 +479,8 @@ class BattleObserver:
                     "side": side,
                     "kind": order.kind,
                     "target_id": order.target_id,
-                    "target_x": round(float(order.target_x), 1),
-                    "target_y": round(float(order.target_y), 1),
+                    "target_x": tx,
+                    "target_y": ty,
                     "from_x": round(float(obj.x), 1),
                     "from_y": round(float(obj.y), 1),
                     "in_trench_id": obj.occupied_trench_id,
@@ -536,7 +529,7 @@ class BattleObserver:
 
     def _sample_sight(self, world: Any, obj: Any, side: int, t: float, trench_counts: dict[int, int]) -> None:
         kind = earthworks.classify_object(obj)
-        if kind not in SIGHT_TARGET_KINDS or len(self.players) < 2:
+        if kind not in SIGHT_TARGET_KINDS or len(self.players) < NUM_SIDES:
             return
         obs_side = 1 - side
         obs_player = self.players[obs_side]

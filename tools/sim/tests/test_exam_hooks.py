@@ -7,6 +7,9 @@ from types import SimpleNamespace
 
 from tools.sim import earthworks, exam_hooks
 
+DEF_OWNER_ID = 11
+COMP_UNIT_ID = 2
+
 
 def _make_obj(oid: int, **kwargs):
     defaults = dict(
@@ -118,7 +121,7 @@ class ExamHooksTest(unittest.TestCase):
             killed.append((oid, count_as_loss))
 
         world = SimpleNamespace(objects=objects, kill_object=kill_obj)
-        handles = SimpleNamespace(world=world)
+        handles = SimpleNamespace(world=world, ai_player=p0, human_player=p1)
         templates: dict[int, list[dict]] = {}
         custom_sites = [earthworks.site("FIRING_TRENCH_BASIC_00", 100, -500, 90)]
         setup_called = []
@@ -132,10 +135,10 @@ class ExamHooksTest(unittest.TestCase):
             setup_fn=lambda w, h, ps, b: setup_called.append((len(ps), b)),
             scheduled_events=((15.0, lambda w, h: scheduled_hits.append("feint_lost")),),
         )
-        exam_hooks.apply_fixture_constraints(world, handles, [p0, p1], fx, templates, bmap="map")
+        exam_hooks.apply_fixture_constraints(handles, fx, templates, bmap="map")
         self.assertEqual((p0.currency, p1.currency), (320.0, 450.0))
-        self.assertEqual(templates[11], custom_sites)
-        live_p1 = [o for o in objects.values() if o.valid and o.owner_id == 11]
+        self.assertEqual(templates[DEF_OWNER_ID], custom_sites)
+        live_p1 = [o for o in objects.values() if o.valid and o.owner_id == DEF_OWNER_ID]
         self.assertEqual(len(live_p1), 6)
         self.assertFalse(objects[20].valid)
         self.assertIn("TECH_MECH_OrdersSmokeRounds", p0.states)
@@ -191,9 +194,10 @@ class ExamHooksTest(unittest.TestCase):
         comp.order = SimpleNamespace(kind="move", target_id=None, target_x=500.0, target_y=0.0)
         obs.sample(world, hosts, 0.0)
 
-        # Advance 5s: company moves along bypass, enemy feint disappears into fog, suppression toggles, supply spent.
+        # Advance 5s: company moves along bypass with target-only order (None coords), enemy feint disappears, etc.
         world.now = 15.0
         comp.x, comp.y = 500.0, 0.0
+        comp.order = SimpleNamespace(kind="garrison", target_id=1, target_x=None, target_y=None)
         comp.occupied_trench_id = 1
         comp.suppressed_until = 18.0
         p0.currency = 420.0
@@ -206,7 +210,8 @@ class ExamHooksTest(unittest.TestCase):
 
         self.assertEqual(len(data["spend_ledger"]), 2)
         self.assertEqual(len(data["placements"]), 1)
-        self.assertEqual(len(data["orders"]), 1)
+        self.assertEqual(len(data["orders"]), 2)
+        self.assertIsNone(data["orders"][1]["target_x"])
         self.assertEqual(len(data["occupancy_events"]), 1)
         self.assertEqual(data["occupancy_events"][0]["event"], "enter")
         self.assertEqual(
@@ -216,7 +221,7 @@ class ExamHooksTest(unittest.TestCase):
         self.assertEqual([(e["unit_id"], e["state"]) for e in data["suppression_events"]], [(2, "suppressed")])
         self.assertEqual(len(data["smoke_events"]), 1)
         self.assertEqual(len(data["decisions"]), 1)
-        comp_path = next(p for p in data["paths"] if p["unit_id"] == 2)
+        comp_path = next(p for p in data["paths"] if p["unit_id"] == COMP_UNIT_ID)
         self.assertIn("covered_bypass", comp_path["marker_entries"])
         self.assertGreater(comp_path["distance_u"], 600.0)
         self.assertEqual(data["clock"]["remaining_s"], 55.0)

@@ -248,17 +248,18 @@ def _collect_events(world, start):
     return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
 
 
-def _run_prebattle_purchases(h, hosts, profs, templates, observer):
+def _run_prebattle_purchases(h, hosts, templates, observer):
     world = h.world
     players = (h.ai_player, h.human_player)
     hqs = (h.ai_hq, h.enemy_hq)
-    for side_idx, (host, player, hq, prof) in enumerate(zip(hosts, players, hqs, profs, strict=False)):
+    for side_idx, (host, player, hq) in enumerate(zip(hosts, players, hqs, strict=False)):
         before_ids = set(world.objects)
         before_supply = float(player.currency)
         earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
-        tech_levels.upgrade_starting_works(world, player, prof)
         if observer is not None:
             observer.record_prebattle_purchase(world, side_idx, before_ids, before_supply)
+    for player in players:
+        tech_levels.upgrade_starting_works(world, player)
 
 
 def _step_battle_loop(h, hosts, args, observer, fixture):
@@ -322,19 +323,25 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     world = h.world
     players = [h.ai_player, h.human_player]
     atk_prof, def_prof = _apply_tech_profiles(world, h, players, level_name)
+    if fixture is not None:
+        exam_hooks.apply_fixture_constraints(h, fixture, templates, bmap=bmap)
     promoted_counts: dict[int, int] = {}
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
-    weapons.ensure_trench_guns(world, players, (h.ai_hq, h.enemy_hq))
+    gun_sides = [
+        (p, hq)
+        for p, hq, prof in zip(players, (h.ai_hq, h.enemy_hq), (atk_prof, def_prof), strict=True)
+        if prof.name != "early"
+    ]
+    if gun_sides:
+        weapons.ensure_trench_guns(world, [p for p, _ in gun_sides], [hq for _, hq in gun_sides])
     weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None), promoted_counts=promoted_counts)
-    if fixture is not None:
-        exam_hooks.apply_fixture_constraints(world, h, players, fixture, templates, bmap=bmap)
     world.local_ai_player_id = h.ai_player.id
 
     observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
     hosts = boot_hosts(rt, h, paths, spec, duel)
     advance = make_clock(hosts)
     advance(2.0)
-    _run_prebattle_purchases(h, hosts, (atk_prof, def_prof), templates, observer)
+    _run_prebattle_purchases(h, hosts, templates, observer)
     advance(5.5)
     rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
     if duel:
