@@ -51,6 +51,7 @@ def copied(layout, height, shift, rim):
     """A deeper stock rear may include cells touched only by the end of the playable area."""
     regular = height - rim - shift
     settings = layout.get("shift", {})
+    require("stock_bank_rows" not in settings or "stock_frame_rows" in settings, "bank without frame")
     if "previous_playable_max_y" not in settings:
         require("stock_frame_rows" not in settings, "unbounded stock frame")
         return regular
@@ -61,6 +62,8 @@ def copied(layout, height, shift, rim):
     if "stock_frame_rows" in settings:
         trim = integer(settings["stock_frame_rows"], 1, rim)
         require(end == height - rim and maximum == (height - 2 * rim) * cpd.CELL_SIZE // 2, "inexact frame edge")
+        if "stock_bank_rows" in settings:
+            trim += integer(settings["stock_bank_rows"], 1, rim)
         stop -= trim
         require(
             stop > rim
@@ -105,14 +108,15 @@ def shared(family, layout):
     return "_".join(part for part in (family, variant, "SHARED") if part)
 
 
-def _frame(heights, black, water, rim, trim):
-    """A stock wall continues the exterior. Stop before the first row clear of its paint."""
+def _frame(heights, black, water, rim, widths):
+    """A stock wall continues the exterior. Keep the bank beyond its paint dry."""
+    trim, bank = widths
     edge = slice(rim, -rim)
     require(np.array_equal(heights[rim, edge], heights[rim - 1, edge]), "not an extruded edge")
     end = rim + trim
-    require(np.array_equal(water[rim], water[rim - 1]) and not water[rim + 1 : end + 1].any(), "interior liquid")
+    require(np.array_equal(water[rim], water[rim - 1]) and not water[rim + 1 : end + bank + 1].any(), "interior liquid")
     band = black[rim:end, edge]
-    require(band[-1].any() and not black[end, edge].any(), "wrong frame width")
+    require(band[-1].any() and not black[end : end + bank + 1, edge].any(), "wrong frame width")
     reached = np.zeros_like(band)
     reached[0] = band[0] & black[rim - 1, edge]
     while True:
@@ -127,13 +131,16 @@ def _frame(heights, black, water, rim, trim):
 def _stock_frame(parent, layout, prior, geometry, forward):
     rim, stop, shift = geometry
     trim = layout["shift"]["stock_frame_rows"]
-    require(parent.name.startswith("FAR_") and shift + stop + trim + rim == prior.shape[0], "not a stock frame")
+    bank = layout["shift"].get("stock_bank_rows", 0)
+    require(parent.name.startswith("FAR_") and shift + stop + trim + bank + rim == prior.shape[0], "not a stock frame")
     family = shared(layout["previous_map"], layout)
     for path in {parent.with_suffix(".CPD"), parent.with_name(family + ".CPD")}:
         old = cpd.stock_grid(path.read_bytes(), prior.shape[::-1]).swapaxes(0, 1)
         rows = seen(old, not forward)[:, rim:-rim]
         require((rows[rim - 1, :, 1] & cpd.OUTSIDE).all(), "missing outside edge")
-        require((rows[rim : rim + trim + 1, :, cpd.RESERVE_LANE] == cpd.RESERVE).all(), "exposed stock frame")
+        require(
+            (rows[rim : rim + trim + max(1, bank), :, cpd.RESERVE_LANE] == cpd.RESERVE).all(), "exposed stock frame"
+        )
     zero = [
         ted_content.fields(block).get(10) == bytes(12)
         for tags, _, block in ted_content.leaves(prior.groups)
@@ -144,7 +151,7 @@ def _stock_frame(parent, layout, prior, geometry, forward):
         seen(np.array(zero)[prior.material], not forward),
         seen(prior.layers[37, ted.SURFACE] == LIQUID, not forward),
         rim,
-        trim,
+        (trim, bank),
     )
 
 

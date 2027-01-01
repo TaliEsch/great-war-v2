@@ -160,13 +160,42 @@ class FinishTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             finish.copied(layout | dict(depth=2), 745, 480, 31)
 
+    def test_dry_stock_bank(self):
+        edge = dict(
+            previous_playable_max_y=13660,
+            stock_frame_rows=8,
+            stock_bank_rows=20,
+            copy_rows=206,
+            overlap_playable_rows=175,
+            overlap_units=7000,
+            captured_seam_y=6660,
+        )
+        layout = dict(previous_map="FAR_A", depth=1, attack_direction="south", shift=edge)
+        self.assertEqual(finish.copied(layout, 745, 480, 31), 206)
+        for bad in (False, 0, 32, 19):
+            with self.assertRaises(ValueError):
+                finish.copied(layout | dict(shift=edge | dict(stock_bank_rows=bad)), 745, 480, 31)
+        del edge["stock_frame_rows"]
+        with self.assertRaisesRegex(ValueError, "bank without frame"):
+            finish.copied(layout, 745, 480, 31)
+        z = np.zeros((12, 12))
+        black = np.zeros_like(z, dtype=bool)
+        wet = np.zeros_like(black)
+        black[1:4, 3] = True
+        finish._frame(z, black, wet, 2, (2, 2))
+        for layer in (wet, black):
+            layer[5, 4] = True
+            with self.assertRaises(ValueError):
+                finish._frame(z, black, wet, 2, (2, 2))
+            layer[5, 4] = False
+
     def test_only_exterior_paint_and_liquid(self):
         z = np.zeros((12, 12))
         black = np.zeros(z.shape, dtype=bool)
         black[1:4, 3] = True
         wet = np.zeros_like(black)
         wet[1:3, 5] = wet[6, 5] = True
-        finish._frame(z, black, wet, 2, 2)
+        finish._frame(z, black, wet, 2, (2, 0))
         for layer, y, x, message in (
             (wet, 3, 5, "interior"),
             (wet, 2, 8, "interior"),
@@ -176,7 +205,7 @@ class FinishTest(unittest.TestCase):
         ):
             layer[y, x] = 1
             with self.assertRaisesRegex(ValueError, message):
-                finish._frame(z, black, wet, 2, 2)
+                finish._frame(z, black, wet, 2, (2, 0))
             layer[y, x] = 0
 
     def test_shorter_play_rectangle(self):
