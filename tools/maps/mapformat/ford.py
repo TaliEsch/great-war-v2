@@ -4,7 +4,7 @@ import numpy as np
 
 from tools.twwf.validation import require
 
-from . import cpd
+from . import banks, cpd
 
 FLAG_CLEARANCE, HQ_CLEARANCE = 200, 800
 
@@ -62,7 +62,7 @@ def shallow(streams, shape):
     return mask
 
 
-def channels(streams, roads, editable):
+def channels(streams, roads, editable, shoulders=None):
     """Return blocking water and separate approach masks on new ground only."""
     axes = _axes(editable.shape)
     pits = np.zeros_like(editable)
@@ -82,6 +82,8 @@ def channels(streams, roads, editable):
             visits = routes.get(entry["road"])
             require(visits is not None, "missing bridge road")
             opened |= _bridge(axes, visits, entry, bed) & editable
+        if shoulders is not None:
+            opened &= shoulders
         require((bed & ~opened).any(), "crossing removed entire channel")
         pits |= bed & ~opened
         clear |= opened
@@ -98,7 +100,7 @@ def apply(render):
         view = editable if render.old.south else editable[::-1]
         view[: render.old.count] = False
     roads = render.roads.plan.roads if render.roads.plan else render.roads.inputs
-    pit, gap = channels(spec.raw_json.get("streams", ()), roads, editable)
+    pit, gap = channels(banks.reaches(spec.raw_json), roads, editable, banks.shoulders(render))
     if not pit.any():
         return pit, gap
     axes = _axes(render.shape)

@@ -38,3 +38,21 @@
 - `edge.files(rev, src, dig=False)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. The May gate uses only the pilot leaf, never Longwy. Use `dig=True` for the stock-age player control. `edge.replay(lua, root, src, dig=False)` checks the extracted scripts, never installs.
 - `calibrate` reads the fixed W20 checkpoint and stages a temporary independent copy. For it and offline edits, set `TMPDIR` to a dedicated physical 0700 directory on the checkout filesystem, outside the checkpoint area. There is no fallback. Edits create a fresh subdirectory and 0600 layer there, or accept `--output` for an absent absolute file in a private physical 0700 subdirectory of that scratch root. Retain evidence separately before releasing scratch.
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Keep outputs private; no CLI launches, installs or packaging.
+
+## Visible rivers
+
+`river` is an optional layout record, for example
+`{"level_u": 8, "blend_cells": 29, "freeze_next": true}`. The editor uses
+one flat float32 plane for the whole field, not a separate level per bend.
+Choose it against the full dry terrain, including the captured strip. Cut
+surveyed Pit reaches at least four cells across; leave smaller brooks open.
+Ease banks over 20–30 cells. A natural bank varies along the surveyed bends;
+a canal keeps the straight cut. Declared openings have dry paved crests.
+`freeze_next` protects the outgoing overlap of an already signed successor.
+Incoming ground always stays fixed. If a captured obstruction is dry, start
+with the parent rather than changing its captured rows here.
+
+The export checks the encoded plane, liquid markers, shared region and
+movement cells. Dry Pit, wet crossings and extra flooding stop the build.
+Maps without this record keep their original recipe. Never infer a successful
+crossing in play from an offline cut.

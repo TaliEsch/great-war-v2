@@ -23,6 +23,7 @@ from . import (
     frontage,
     grading,
     junctions,
+    river,
     scene,
     scenery,
     ted,
@@ -443,6 +444,7 @@ class Render:
         self.planes = old.quantize(graded)
         self.z = self.planes[ted.BASE].astype(float) * ted.STEP
         self.wet = self.z < self.water
+        river.apply(self)
 
     def _bed(self, roads):
         """Paint the land with its actual roads, shell holes and woods."""
@@ -527,7 +529,7 @@ class Render:
             new_props_nodes=objects,
             z_grid_f32=self.z.astype("<f4"),
             min_editable_y=-np.inf,
-            **self.colours(),
+            **river.pave(self, self.colours()),
         )
 
         placed = [item for _, _, item, _ in scene._props(ted.Terrain(data))]
@@ -594,9 +596,11 @@ class Render:
         if self.places:
             self.movement = cpd.Passability(grid).movement.T
         data = self.surface()
+        terrain = ted.Terrain(data)
+        river.check(self, terrain, grid, base("_SHARED.sob"))
         base(".ted").write_bytes(data)
         self.stats["minimap"] = self.engine.render_minimap_tga(
-            ted.Terrain(data),
+            terrain,
             self.woods,
             self.open,
             self.wet,
