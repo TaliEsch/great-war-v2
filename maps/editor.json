@@ -356,7 +356,9 @@
     "amiensb": "V2_AMIENS_D1_WOOD_1916",
     "amiensc": "V2_AMIENS_D2_CROSSROADS_1916",
     "parisd": "V2_PARIS_D3_VILLIERS_1916",
-    "parise": "V2_PARIS_D4_COURCELLE_1916"
+    "parise": "V2_PARIS_D4_COURCELLE_1916",
+    "euskirchenb": "V2_EUSKIRCHEN_D1_WOOD_1916",
+    "aachenb": "V2_AACHEN_D1_CROSSROADS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1652,6 +1654,14 @@
     "parise/save": {
       "mode": "crossing",
       "sha256": "f89bbfe123cb4199abfed22ad8fdb572f686714766d6636747e6d077818b5c0e"
+    },
+    "euskirchenb/save": {
+      "mode": "crossing",
+      "sha256": "32669c70ac5774837883e62987e45a656d6e135689dfc241d9d130323abc0d15"
+    },
+    "aachenb/save": {
+      "mode": "crossing",
+      "sha256": "3ded1f8cb31ced92ae89beb32776bddad75346b2913d3a7bda140c23f3978942"
     }
   }
 }
