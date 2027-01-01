@@ -1151,8 +1151,9 @@ inline bool check_workshop_store_if_requested(FakeVm& vm, bool expect_log_only, 
     if (!expect_workshop_store) {
         return true;
     }
-    // Server process MUST NEVER expose TGWV2.Graphics.
-    if (lookup_global_member(vm, {.global = "TGWV2", .name = "Graphics"}).type != kLuaTNil) {
+    // Server process MUST NEVER expose TGWV2.Graphics or TGWV2.Remains.
+    if (lookup_global_member(vm, {.global = "TGWV2", .name = "Graphics"}).type != kLuaTNil ||
+        lookup_global_member(vm, {.global = "TGWV2", .name = "Remains"}).type != kLuaTNil) {
         return false;
     }
     return expect_log_only ? check_tgwv2_read_and_dryrun(vm) : check_tgwv2_writes(vm);
@@ -1246,17 +1247,22 @@ inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, co
     return 0;
 }
 
-inline int invoke_tgwv2_graphics(FakeVm& vm, std::string_view name, const FakeVal* args, int nargs, LuaNResults nres) {
-    const FakeVal gfx = lookup_global_member(vm, {.global = "TGWV2", .name = "Graphics"});
-    if (gfx.type != kLuaTTable || gfx.table_id < 0) {
+struct SubMethodRef {
+    std::string_view sub;
+    std::string_view fn;
+};
+
+inline int invoke_tgwv2_sub(FakeVm& vm, SubMethodRef ref, const FakeVal* args, int nargs, LuaNResults nres) {
+    const FakeVal sub = lookup_global_member(vm, {.global = "TGWV2", .name = ref.sub});
+    if (sub.type != kLuaTTable || sub.table_id < 0) {
         return 1;
     }
-    const int gfx_mt = vm.tables[static_cast<std::size_t>(gfx.table_id)].mt_id;
-    const FakeVal backing = table_get_str(&vm, gfx_mt, "__index");
+    const int sub_mt = vm.tables[static_cast<std::size_t>(sub.table_id)].mt_id;
+    const FakeVal backing = table_get_str(&vm, sub_mt, "__index");
     if (backing.type != kLuaTTable || backing.table_id < 0) {
         return 1;
     }
-    const FakeVal fn = table_get_str(&vm, backing.table_id, name);
+    const FakeVal fn = table_get_str(&vm, backing.table_id, ref.fn);
     if (fn.type != kLuaTFunction) {
         return 1;
     }
@@ -1265,6 +1271,10 @@ inline int invoke_tgwv2_graphics(FakeVm& vm, std::string_view name, const FakeVa
         push_val(&vm, args[i]);
     }
     return fake_lua_pcall(as_lua(&vm), nargs, nres, 0);
+}
+
+inline int invoke_tgwv2_graphics(FakeVm& vm, std::string_view name, const FakeVal* args, int nargs, LuaNResults nres) {
+    return invoke_tgwv2_sub(vm, {.sub = "Graphics", .fn = name}, args, nargs, nres);
 }
 
 struct GfxCapsExpect {
