@@ -638,6 +638,80 @@ local function verify_look_picker(scene, btn, fire, sends)
     return graphics
 end
 
+local function verify_remains(scene, btn, fire, sends)
+    local current, writes, before = true, 0, sends()
+    local caps = { armed = true, live_switch = true, supported = true }
+    local client = {
+        Get_Capabilities = function()
+            return caps
+        end,
+        Get_Keep_Bodies_And_Shell_Holes = function()
+            return current
+        end,
+        Set_Keep_Bodies_And_Shell_Holes = function(keep)
+            writes = writes + 1
+            current = keep
+            return true
+        end,
+    }
+    ModStore.set_bridge({ Remains = client })
+    for key in pairs(caps) do
+        caps[key] = false
+        check(ModStore.current_remains() == nil, 'requires ' .. key)
+        caps[key] = true
+    end
+    local function open()
+        fire('Button_Clicked', scene.comps.Video_Settings_Button)
+        fire('Button_Clicked', btn)
+    end
+    open()
+    local group = scene.comps.Main_Group.children
+    local box, label = group.V2ModBoolBtn_1, group.V2ModBoolLbl_1
+    check(group.V2ModHdr_1.text == 'TEXT_V2_MODS_RAW:Battlefield', 'local battlefield section')
+    check(
+        label.text == 'TEXT_V2_MODS_RAW:Keep bodies, shell holes and wrecks until battle ends',
+        'named preference'
+    )
+    check(
+        label.bounds.x + label.bounds.width < box.bounds.x and label.bounds.width > 0.7,
+        'wide row, clear switch'
+    )
+    check(not box.hidden and box.check_state == 1 and writes == 0, 'reads client without writing')
+    local function click(on)
+        box.check_state = on and 1 or 0
+        fire(on and 'Button_Set_Checked' or 'Button_Set_Unchecked', box)
+        fire('Button_Clicked', box, { skip_auto_flip = true })
+    end
+    click(false)
+    open()
+    check(current == false and box.check_state == 0 and writes == 1, 'stock timing persists across tabs')
+    click(true)
+    check(current == true and box.check_state == 1 and writes == 2, 'keep through battle, one write')
+    current = false
+    click(false)
+    check(writes == 2 and box.check_state == 0, 'stale choice refreshes without a write')
+    for _, reject in ipairs({
+        function()
+            return false
+        end,
+        function()
+            error('lost client')
+        end,
+        function()
+            return true
+        end,
+    }) do
+        client.Set_Keep_Bodies_And_Shell_Holes = reject
+        click(true)
+        check(box.check_state == 0, 'false, error or unconfirmed write restores stock timing')
+    end
+    caps.armed = false
+    click(true)
+    check(box.hidden and group.V2ModHdr_1.text == 'TEXT_V2_MODS_EMPTY', 'disarmed client hides setting')
+    check(sends() == before, 'no gameplay message for local effect timing')
+    ModStore.set_bridge(nil)
+end
+
 local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
     UI._reset_for_test()
     Server._reset_for_test()
@@ -662,6 +736,7 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
     end
 
     local graphics = verify_look_picker(empty_scene, empty_btn, fire, sends)
+    verify_remains(empty_scene, empty_btn, fire, sends)
 
     local dense_settings = {}
     for i = 1, 18 do

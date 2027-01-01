@@ -879,6 +879,37 @@ end
 
 local set_checkbox_silent = UiCommon.sync_checkbox
 
+local function place_remains_row(state, slot, row_idx, keep)
+    local lo = state.layout
+    local x = lo.row_x + lo.row_w * 0.98 - lo.chk_w
+    local item = {
+        key = 'keep_bodies_and_shell_holes',
+        type = 'bool',
+        default = true,
+        label = 'Keep bodies, shell holes and wrecks until battle ends',
+        tooltip = 'Turn off to restore the original timing. Campaign damage is unchanged.',
+    }
+    local y, store = place_row_chrome(state, slot, row_idx, item, x, lo.chk_dy, lo.chk_w, lo.chk_h)
+    if slot.lbl then
+        slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, x - lo.lbl_x - lo.row_w * 0.02, lo.lbl_h)
+    end
+    if not slot.ctrl then
+        return
+    end
+    set_checkbox_silent(slot.ctrl, keep)
+    slot.on_change = function(forced_val)
+        local choice = UiCommon.resolve_checkbox_next(slot.ctrl, forced_val, keep)
+        if choice == keep then
+            return
+        end
+        if ModStore.choose_remains(keep, choice) then
+            play_sfx(store, SFX_CHECK)
+        end
+        -- Re-read even on refusal, including a stale control or lost client.
+        rebuild_rows(state)
+    end
+end
+
 ---@param state ModSettingsUIState
 ---@param slot table
 ---@param row_idx integer
@@ -1034,7 +1065,12 @@ local function build_row_entries(mods)
         entries[#entries + 1] = { kind = 'header', text = 'Graphics' }
         entries[#entries + 1] = { kind = 'setting', mod_id = '', item = COLOUR_LOOK, look = look }
     end
-    if #mods == 0 and not look then
+    local keep = ModStore.current_remains()
+    if keep ~= nil then
+        entries[#entries + 1] = { kind = 'header', text = 'Battlefield' }
+        entries[#entries + 1] = { kind = 'remains', keep = keep }
+    end
+    if #mods == 0 and #entries == 0 then
         entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_MODS_EMPTY' }
     else
         for m = 1, #mods do
@@ -1203,6 +1239,9 @@ local function rebuild_rows_inner(state)
         if entry.kind == 'header' then
             counts.headers = counts.headers + 1
             place_header(state, get_header_slot(state, counts.headers), row_idx, entry.text)
+        elseif entry.kind == 'remains' then
+            counts.bools = counts.bools + 1
+            place_remains_row(state, get_bool_slot(state, counts.bools, row_idx), row_idx, entry.keep)
         else
             render_setting_item(state, counts, row_idx, entry.mod_id, entry.item, entry.look)
         end
