@@ -120,6 +120,7 @@ def _in_reserve(render, reach, play, shoulders):
     old = render.old
     require(reach["reserve_water"] is True and reach.get("movement") == "Pit", "expected reserve water")
     require(old.count and not old.stock and shoulders is not None and not reach.get("crossings"), "reserve crossing")
+    require(render.spec.raw_json["river"].get("freeze_next") is False, "frozen reserve water")
     bed = _water(_axes(play.shape), reach, 4)
     forward = 1 if old.south else -1
     require(not bed[::forward][: old.count].any() and not (bed & play & ~render.reserve).any(), "water outside reserve")
