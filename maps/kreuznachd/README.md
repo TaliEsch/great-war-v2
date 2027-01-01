@@ -11,7 +11,7 @@
 7. Keep the same water region in the strip. The dry check found no changed water cells or flooded road samples in play.
 8. Recheck both headquarters, the four flags, paid starts and entrances on both principal meshes after saving.
 9. Carry whole firing and communication trenches and headquarters only. No captured wire.
-10. A narrow meadow divides two heights. The east road climbs in a long curve while sunken tracks descend the western shoulder to the brook. No play claim.
+10. A narrow meadow divides two heights. The east road climbs in a long curve while sunken tracks descend the western shoulder into the hollow. No play claim.
 
 ## Reproduction
 
