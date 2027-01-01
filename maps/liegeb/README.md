@@ -17,6 +17,11 @@
 
 Follow the [production procedure](../production.md) with `--parent` pointing to the exact clean liege-d0 directory. Use the registered layout, yard fringe, survey mask `9406f4a479ad45b2c836345cdb66b9a212960670c9357015513c54972182adb3` and projected styles `585344bbc1138ac0bf83daacb25f9ed2877963cc4592c8fcc4da93e56250e9bc`. Pass `--places ../liege/liege-d1-places.json` with stock bounds. Use the projected survey grid without a geodata argument.
 
+This final field uses the original Vesdre survey without `next_north`.
+Keep the ordinary detail mask on the fresh side of the join. Adding even
+`next_north: false` would request a different fade from the one reviewed
+above. The opening still supplies its existing worked edge.
+
 ## Ground review
 
 The dry check connected 146 points including 136 trench samples. The main objectives share a corridor on the eleven-cell clearance check. The maximum grounding error among the inherited props is 0.000015 units.
