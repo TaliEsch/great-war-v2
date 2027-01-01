@@ -452,6 +452,89 @@ StoreErr build_default_colour_look_json(ColourLook look, JsonBuffer& out_buf) {
         {R"({"schema":1,"ui":{"colour_look":")", colour_look_token(look), R"("},"mods":{}})", "", ""}, out_buf);
 }
 
+std::string_view bool_json_token(bool val) {
+    return val ? "true" : "false";
+}
+
+bool is_json_object_slice(std::string_view sv) {
+    return sv.size() >= 2U && sv.front() == '{' && sv.back() == '}';
+}
+
+StoreErr splice_inside_battlefield_object(std::string_view existing_json, std::size_t bf_abs_start,
+                                          std::string_view bf_sv, bool keep, JsonBuffer& out_buf) {
+    const ObjectScanResult key_scan = scan_object_member({.obj_json = bf_sv, .key = "keep_bodies_and_shell_holes"});
+    if (key_scan.status == MemberFindStatus::kParseError || key_scan.status == MemberFindStatus::kDuplicate) {
+        return StoreErr::kInvalidJson;
+    }
+    const std::string_view tok = bool_json_token(keep);
+    if (key_scan.status == MemberFindStatus::kFound) {
+        const std::size_t abs_start = bf_abs_start + key_scan.val_start;
+        const std::size_t abs_end = bf_abs_start + key_scan.val_end;
+        return assemble_validated_json(
+            {
+                sv_slice(existing_json, {.pos = 0U, .count = abs_start}),
+                tok,
+                sv_slice(existing_json, {.pos = abs_end}),
+                "",
+                "",
+            },
+            out_buf);
+    }
+    const std::size_t insert_pos = bf_abs_start + key_scan.close_brace_pos;
+    const std::string_view prefix =
+        key_scan.empty_object ? R"("keep_bodies_and_shell_holes":)" : R"(,"keep_bodies_and_shell_holes":)";
+    return assemble_validated_json(
+        {
+            sv_slice(existing_json, {.pos = 0U, .count = insert_pos}),
+            prefix,
+            tok,
+            sv_slice(existing_json, {.pos = insert_pos}),
+            "",
+        },
+        out_buf);
+}
+
+StoreErr splice_inside_mods_object(std::string_view existing_json, const ObjectScanResult& mods_scan, bool keep,
+                                   JsonBuffer& out_buf) {
+    const std::string_view mods_sv =
+        sv_slice(existing_json, {.pos = mods_scan.val_start, .count = mods_scan.val_end - mods_scan.val_start});
+    if (!is_json_object_slice(mods_sv)) {
+        return StoreErr::kInvalidJson;
+    }
+    const ObjectScanResult bf_scan = scan_object_member({.obj_json = mods_sv, .key = "v2_battlefield"});
+    if (bf_scan.status == MemberFindStatus::kParseError || bf_scan.status == MemberFindStatus::kDuplicate) {
+        return StoreErr::kInvalidJson;
+    }
+    if (bf_scan.status == MemberFindStatus::kFound) {
+        const std::string_view bf_sv =
+            sv_slice(mods_sv, {.pos = bf_scan.val_start, .count = bf_scan.val_end - bf_scan.val_start});
+        if (!is_json_object_slice(bf_sv)) {
+            return StoreErr::kInvalidJson;
+        }
+        return splice_inside_battlefield_object(existing_json, mods_scan.val_start + bf_scan.val_start, bf_sv, keep,
+                                                out_buf);
+    }
+    const std::size_t insert_pos = mods_scan.val_start + bf_scan.close_brace_pos;
+    const std::string_view prefix = bf_scan.empty_object ? R"("v2_battlefield":{"keep_bodies_and_shell_holes":)"
+                                                         : R"(,"v2_battlefield":{"keep_bodies_and_shell_holes":)";
+    return assemble_validated_json(
+        {
+            sv_slice(existing_json, {.pos = 0U, .count = insert_pos}),
+            prefix,
+            bool_json_token(keep),
+            "}",
+            sv_slice(existing_json, {.pos = insert_pos}),
+        },
+        out_buf);
+}
+
+StoreErr build_default_remains_json(bool keep, JsonBuffer& out_buf) {
+    const std::array<std::string_view, 5> parts{
+        R"({"schema":1,"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":)", bool_json_token(keep), "}}}", "", "",
+    };
+    return assemble_validated_json(parts, out_buf);
+}
+
 constexpr DWORD kStoreMutexTimeoutMs = 2000UL;
 
 std::uint64_t hash_store_dir(std::wstring_view base_dir) {
@@ -980,6 +1063,120 @@ StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
             res = build_default_colour_look_json(look, scratch.write_buf);
         } else if (res == StoreErr::kOk) {
             res = splice_colour_look_json(buf_view(scratch.read_buf), look, scratch.write_buf);
+        }
+        return res == StoreErr::kOk ? write_store_json(base_dir, StoreFile::kModSettings, buf_view(scratch.write_buf))
+                                    : res;
+    });
+}
+
+namespace {
+
+struct SubObjectLookup {
+    ColourLookSource status = ColourLookSource::kDefault;
+    std::string_view slice;
+};
+
+SubObjectLookup lookup_sub_object(MemberQuery query) {
+    const ObjectScanResult scan = scan_object_member(query);
+    if (scan.status == MemberFindStatus::kMissing) {
+        return {.status = ColourLookSource::kDefault, .slice = {}};
+    }
+    if (scan.status != MemberFindStatus::kFound) {
+        return {.status = ColourLookSource::kFallback, .slice = {}};
+    }
+    const std::string_view sub =
+        sv_slice(query.obj_json, {.pos = scan.val_start, .count = scan.val_end - scan.val_start});
+    if (!is_json_object_slice(sub)) {
+        return {.status = ColourLookSource::kFallback, .slice = {}};
+    }
+    return {.status = ColourLookSource::kStore, .slice = sub};
+}
+
+} // namespace
+
+RemainsSettingLoad classify_keep_bodies_and_shell_holes_json(std::string_view json_text) {
+    if (!is_valid_json_object(json_text)) {
+        return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kFallback};
+    }
+    const SubObjectLookup mods = lookup_sub_object({.obj_json = json_text, .key = "mods"});
+    if (mods.status != ColourLookSource::kStore) {
+        return {.keep_bodies_and_shell_holes = true, .source = mods.status};
+    }
+    const SubObjectLookup bf = lookup_sub_object({.obj_json = mods.slice, .key = "v2_battlefield"});
+    if (bf.status != ColourLookSource::kStore) {
+        return {.keep_bodies_and_shell_holes = true, .source = bf.status};
+    }
+    const ObjectScanResult key_scan = scan_object_member({.obj_json = bf.slice, .key = "keep_bodies_and_shell_holes"});
+    if (key_scan.status == MemberFindStatus::kMissing) {
+        return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kDefault};
+    }
+    if (key_scan.status != MemberFindStatus::kFound) {
+        return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kFallback};
+    }
+    const std::string_view raw_val =
+        sv_slice(bf.slice, {.pos = key_scan.val_start, .count = key_scan.val_end - key_scan.val_start});
+    if (raw_val == "true" || raw_val == "false") {
+        return {.keep_bodies_and_shell_holes = raw_val == "true", .source = ColourLookSource::kStore};
+    }
+    return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kFallback};
+}
+
+bool extract_keep_bodies_and_shell_holes_from_json(std::string_view json_text, bool& out_keep) {
+    const RemainsSettingLoad res = classify_keep_bodies_and_shell_holes_json(json_text);
+    if (res.source != ColourLookSource::kStore) {
+        return false;
+    }
+    out_keep = res.keep_bodies_and_shell_holes;
+    return true;
+}
+
+StoreErr splice_keep_bodies_and_shell_holes_json(std::string_view existing_json, bool keep, JsonBuffer& out_buf) {
+    out_buf.len = 0;
+    if (existing_json.empty() || !is_valid_json_object(existing_json)) {
+        return StoreErr::kInvalidJson;
+    }
+    const ObjectScanResult mods_scan = scan_object_member({.obj_json = existing_json, .key = "mods"});
+    if (mods_scan.status == MemberFindStatus::kParseError || mods_scan.status == MemberFindStatus::kDuplicate) {
+        return StoreErr::kInvalidJson;
+    }
+    if (mods_scan.status == MemberFindStatus::kFound) {
+        return splice_inside_mods_object(existing_json, mods_scan, keep, out_buf);
+    }
+    const std::string_view prefix = mods_scan.empty_object
+                                        ? R"("mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":)"
+                                        : R"(,"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":)";
+    return assemble_validated_json(
+        {
+            sv_slice(existing_json, {.pos = 0U, .count = mods_scan.close_brace_pos}),
+            prefix,
+            bool_json_token(keep),
+            "}}",
+            sv_slice(existing_json, {.pos = mods_scan.close_brace_pos}),
+        },
+        out_buf);
+}
+
+RemainsSettingLoad load_keep_bodies_and_shell_holes_with_source(std::wstring_view base_dir) {
+    ModSettingsScratch& scratch = mod_settings_scratch();
+    AcquireSRWLockExclusive(&scratch.lock);
+    RemainsSettingLoad result{.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kDefault};
+    const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+    if (err == StoreErr::kOk) {
+        result = classify_keep_bodies_and_shell_holes_json(buf_view(scratch.read_buf));
+    } else if (err != StoreErr::kNotFound) {
+        result.source = ColourLookSource::kFallback;
+    }
+    ReleaseSRWLockExclusive(&scratch.lock);
+    return result;
+}
+
+StoreErr write_keep_bodies_and_shell_holes(std::wstring_view base_dir, bool keep) {
+    return with_mod_settings_lock(base_dir, [&](ModSettingsScratch& scratch) {
+        StoreErr res = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+        if (res == StoreErr::kNotFound) {
+            res = build_default_remains_json(keep, scratch.write_buf);
+        } else if (res == StoreErr::kOk) {
+            res = splice_keep_bodies_and_shell_holes_json(buf_view(scratch.read_buf), keep, scratch.write_buf);
         }
         return res == StoreErr::kOk ? write_store_json(base_dir, StoreFile::kModSettings, buf_view(scratch.write_buf))
                                     : res;

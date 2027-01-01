@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -289,6 +290,17 @@ struct ModHookReq {
     const char* arg = nullptr;
     DWORD arg_len = 0;
 };
+inline constexpr DWORD kGraphicsBridgeAbi = 1UL;
+inline constexpr DWORD kScarsBridgeAbi = 1UL;
+inline constexpr float kDefaultPersistShellFadeSec = 0.0F;
+inline constexpr float kDefaultPersistBodyLifetimeSec = 8640000.0F;
+inline constexpr float kMinBodyLifetimeSec = 1.0F;
+inline constexpr float kMaxRemainsLifetimeSec = 31536000.0F;
+struct RemainsConfig {
+    bool active = true;
+    float shell_fade_sec = kDefaultPersistShellFadeSec;
+    float body_life_sec = kDefaultPersistBodyLifetimeSec;
+};
 struct WorkshopBridgeOps {
     DWORD abi = 0;
     DWORD size = 0;
@@ -303,8 +315,21 @@ struct WorkshopBridgeOps {
     bool (*reset_graphics_crash_stop)() = nullptr;
     bool (*graphics_live_switch_allowed)() = nullptr;
     bool (*set_colour_look)(const char* mode, DWORD length) = nullptr;
+    bool (*remains_live_switch_allowed)() = nullptr;
+    bool (*set_keep_bodies_and_shell_holes)(bool keep) = nullptr;
+    bool (*set_remains_lifetime)(RemainsConfig cfg) = nullptr;
 };
-inline constexpr DWORD kGraphicsBridgeAbi = 1UL;
+// Lock-free POD atomic block owned by TGWV2Host.dll to exchange battlefield remains persistence
+// state between TGWV2_LuaBridge.dll (client Lua TGWV2.Remains) and TGWV2_ClientScars.dll without
+// ever passing lua_State* to the scars module.
+struct ScarsBridgeAtomicBlock {
+    DWORD abi = kScarsBridgeAbi;
+    DWORD size = sizeof(ScarsBridgeAtomicBlock);
+    std::atomic<std::uint32_t> armed{0U};
+    std::atomic<std::uint32_t> override_active{1U};
+    std::atomic<std::uint32_t> shell_fade_bits{std::bit_cast<std::uint32_t>(kDefaultPersistShellFadeSec)};
+    std::atomic<std::uint32_t> body_life_bits{std::bit_cast<std::uint32_t>(kDefaultPersistBodyLifetimeSec)};
+};
 // Lock-free POD atomic block owned by TGWV2Host.dll to exchange clamped visual settings and telemetry
 // between TGWV2_LuaBridge.dll (client Lua TGWV2.Graphics) and TGWV2_ClientGraphics.dll without ever
 // passing lua_State* to the graphics module.
@@ -341,6 +366,12 @@ inline bool has_workshop_colour_look_ops(const WorkshopBridgeOps* ops) {
     return has_workshop_graphics_ops(ops) && ops->size >= kMinSize && ops->graphics_live_switch_allowed != nullptr &&
            ops->set_colour_look != nullptr;
 }
+inline bool has_workshop_remains_ops(const WorkshopBridgeOps* ops) {
+    constexpr auto kMinSize =
+        static_cast<DWORD>(offsetof(WorkshopBridgeOps, set_remains_lifetime) + sizeof(std::uintptr_t));
+    return has_workshop_colour_look_ops(ops) && ops->size >= kMinSize && ops->remains_live_switch_allowed != nullptr &&
+           ops->set_keep_bodies_and_shell_holes != nullptr && ops->set_remains_lifetime != nullptr;
+}
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);
 struct ObserveHost {
@@ -359,12 +390,14 @@ struct ObserveHost {
     const WorkshopBridgeOps* workshop_ext = nullptr;
     bool client_only = false;
     GraphicsBridgeAtomicBlock* graphics_bridge = nullptr;
+    ScarsBridgeAtomicBlock* scars_bridge = nullptr;
 };
 inline constexpr DWORD kClientHostAbi = 1UL;
 // Versioned host interface passed to client plugins (held_ground, scars, graphics) during tgwv2_client_module_arm.
 // - install_hook and read_spec_key are init-time-only (valid only during tgwv2_client_module_arm).
 // - write_log is for runtime hooks after arming completes (do not invoke during tgwv2_client_module_arm).
 // - graphics_bridge and clear_graphics_latch are populated exclusively for the graphics slot (nullptr otherwise).
+// - scars_bridge is populated exclusively for the scars slot (nullptr otherwise).
 struct ClientHostApi {
     DWORD abi = 0;
     DWORD size = 0;
@@ -379,12 +412,18 @@ struct ClientHostApi {
     const WorkshopBridgeOps* workshop_ext = nullptr;
     GraphicsBridgeAtomicBlock* graphics_bridge = nullptr;
     void (*clear_graphics_latch)() = nullptr;
+    ScarsBridgeAtomicBlock* scars_bridge = nullptr;
 };
 inline bool has_observe_graphics_bridge(const ObserveHost* host) {
     constexpr auto kMinSize = static_cast<DWORD>(offsetof(ObserveHost, graphics_bridge) + sizeof(std::uintptr_t));
     return host != nullptr && host->abi == kAbi && host->size >= kMinSize && host->graphics_bridge != nullptr &&
            host->graphics_bridge->abi == kGraphicsBridgeAbi &&
            host->graphics_bridge->size >= sizeof(GraphicsBridgeAtomicBlock);
+}
+inline bool has_observe_scars_bridge(const ObserveHost* host) {
+    constexpr auto kMinSize = static_cast<DWORD>(offsetof(ObserveHost, scars_bridge) + sizeof(std::uintptr_t));
+    return host != nullptr && host->abi == kAbi && host->size >= kMinSize && host->scars_bridge != nullptr &&
+           host->scars_bridge->abi == kScarsBridgeAbi && host->scars_bridge->size >= sizeof(ScarsBridgeAtomicBlock);
 }
 inline bool has_client_graphics_api(const ClientHostApi* host) {
     constexpr auto kMinSize =
@@ -393,6 +432,11 @@ inline bool has_client_graphics_api(const ClientHostApi* host) {
            host->graphics_bridge != nullptr && host->clear_graphics_latch != nullptr &&
            host->graphics_bridge->abi == kGraphicsBridgeAbi &&
            host->graphics_bridge->size >= sizeof(GraphicsBridgeAtomicBlock);
+}
+inline bool has_client_scars_api(const ClientHostApi* host) {
+    constexpr auto kMinSize = static_cast<DWORD>(offsetof(ClientHostApi, scars_bridge) + sizeof(std::uintptr_t));
+    return host != nullptr && host->abi == kClientHostAbi && host->size >= kMinSize && host->scars_bridge != nullptr &&
+           host->scars_bridge->abi == kScarsBridgeAbi && host->scars_bridge->size >= sizeof(ScarsBridgeAtomicBlock);
 }
 using ClientModuleInfo = DWORD (*)(DWORD, const char*);
 using ClientModuleArm = DWORD (*)(const ClientHostApi*, HookErr*);

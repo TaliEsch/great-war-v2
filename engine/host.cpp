@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <ranges>
@@ -39,7 +41,9 @@ struct HostState {
     bool graphics_latch_armed = false;
     std::atomic<bool> graphics_latch_cleared{true};
     std::atomic<bool> graphics_live_switch_allowed{false};
+    std::atomic<bool> scars_live_switch_allowed{false};
     GraphicsBridgeAtomicBlock graphics_bridge{};
+    ScarsBridgeAtomicBlock scars_bridge{};
     bool is_client_host = false;
     bool client_arming_active = false;
 };
@@ -481,10 +485,27 @@ StoreBridgeErr host_settings_read(StoreOut* out) {
     });
 }
 
+void store_remains_to_bridge(ScarsBridgeAtomicBlock& block, RemainsConfig cfg) {
+    block.shell_fade_bits.store(std::bit_cast<std::uint32_t>(cfg.shell_fade_sec), std::memory_order_release);
+    block.body_life_bits.store(std::bit_cast<std::uint32_t>(cfg.body_life_sec), std::memory_order_release);
+    block.override_active.store(cfg.active ? 1U : 0U, std::memory_order_release);
+}
+
 StoreBridgeErr host_settings_write(const char* json, DWORD length) {
-    return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
+    const StoreBridgeErr res = with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
         return write_mod_settings_preserving_colour_look(spec_store_dir(spec), view);
     });
+    if (res == StoreBridgeErr::kOk && json != nullptr) {
+        HostState& state = host_state();
+        if (state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
+            state.scars_bridge.armed.load(std::memory_order_acquire) != 0U) {
+            const RemainsSettingLoad parsed = classify_keep_bodies_and_shell_holes_json({json, length});
+            if (parsed.source != ColourLookSource::kFallback) {
+                store_remains_to_bridge(state.scars_bridge, {.active = parsed.keep_bodies_and_shell_holes});
+            }
+        }
+    }
+    return res;
 }
 
 StoreBridgeErr host_dll_state_read(StoreOut* out) {
@@ -735,6 +756,60 @@ bool host_set_colour_look(const char* mode, DWORD length) {
     return ok;
 }
 
+bool host_remains_live_switch_allowed() {
+    const HostState& state = host_state();
+    return state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
+           state.scars_bridge.armed.load(std::memory_order_acquire) != 0U;
+}
+
+void emit_remains_set_event(bool keep, bool ok) {
+    std::array<char, 96> body{};
+    const int n =
+        _snprintf(body.data(), body.size(), "event=scars_remains_set keep=%u ok=%u", keep ? 1U : 0U, ok ? 1U : 0U);
+    if (n > 0 && std::cmp_less(n, body.size())) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+bool host_set_keep_bodies_and_shell_holes(bool keep) {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    const bool pre_ok = state.is_client_host && state.workshop_spec_ok && !state.workshop_dry_run &&
+                        state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
+                        state.scars_bridge.armed.load(std::memory_order_acquire) != 0U;
+    const bool log_attempt = state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire);
+    bool ok = false;
+    if (pre_ok && write_keep_bodies_and_shell_holes(spec_store_dir(state.workshop_spec), keep) == StoreErr::kOk) {
+        store_remains_to_bridge(state.scars_bridge, {.active = keep});
+        ok = true;
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+    if (log_attempt) {
+        emit_remains_set_event(keep, ok);
+    }
+    return ok;
+}
+
+bool host_set_remains_lifetime(RemainsConfig cfg) {
+    HostState& state = host_state();
+    if (!state.is_client_host || !state.scars_live_switch_allowed.load(std::memory_order_acquire) ||
+        state.scars_bridge.armed.load(std::memory_order_acquire) == 0U) {
+        return false;
+    }
+    if (cfg.active) {
+        if (!std::isfinite(cfg.shell_fade_sec) || cfg.shell_fade_sec < 0.0F ||
+            cfg.shell_fade_sec > kMaxRemainsLifetimeSec || !std::isfinite(cfg.body_life_sec) ||
+            cfg.body_life_sec < kMinBodyLifetimeSec || cfg.body_life_sec > kMaxRemainsLifetimeSec) {
+            return false;
+        }
+        store_remains_to_bridge(state.scars_bridge, cfg);
+    } else {
+        state.scars_bridge.override_active.store(0U, std::memory_order_release);
+    }
+    return true;
+}
+
 const WorkshopBridgeOps* workshop_bridge_ops() {
     static constexpr WorkshopBridgeOps kOps{
         .abi = kAbi,
@@ -750,12 +825,21 @@ const WorkshopBridgeOps* workshop_bridge_ops() {
         .reset_graphics_crash_stop = &host_reset_graphics_crash_stop,
         .graphics_live_switch_allowed = &host_graphics_live_switch_allowed,
         .set_colour_look = &host_set_colour_look,
+        .remains_live_switch_allowed = &host_remains_live_switch_allowed,
+        .set_keep_bodies_and_shell_holes = &host_set_keep_bodies_and_shell_holes,
+        .set_remains_lifetime = &host_set_remains_lifetime,
     };
     return &kOps;
 }
 
+struct ObserveClientFlags {
+    bool client_only = false;
+    bool with_graphics_bridge = false;
+    bool with_scars_bridge = false;
+};
+
 ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext,
-                               bool client_only = false, bool with_graphics_bridge = false) {
+                               ObserveClientFlags flags = {}) {
     HostState& state = host_state();
     return {
         .abi = kAbi,
@@ -769,10 +853,11 @@ ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, cons
         .kv_get = &host_kv_get,
         .kv_del = &host_kv_del,
         .kv_clear = &host_kv_clear,
-        .ext = client_only ? nullptr : ext,
+        .ext = flags.client_only ? nullptr : ext,
         .workshop_ext = state.workshop_spec_ok ? workshop_bridge_ops() : nullptr,
-        .client_only = client_only,
-        .graphics_bridge = (client_only && with_graphics_bridge) ? &state.graphics_bridge : nullptr,
+        .client_only = flags.client_only,
+        .graphics_bridge = (flags.client_only && flags.with_graphics_bridge) ? &state.graphics_bridge : nullptr,
+        .scars_bridge = (flags.client_only && flags.with_scars_bridge) ? &state.scars_bridge : nullptr,
     };
 }
 
@@ -879,7 +964,7 @@ ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveAr
     if (args.mode == RunMode::kCarryover) {
         hooked = arm_carryover_chain(primary, secondary, state, args, hook_err);
     } else {
-        const ObserveHost iface = build_observe_host(base, image_size, nullptr, false);
+        const ObserveHost iface = build_observe_host(base, image_size, nullptr);
         hooked = invoke_module_arm(primary, iface, args, hook_err);
     }
     if (hooked == 0UL) {
@@ -1098,7 +1183,15 @@ bool load_and_recover_graphics_disabled(const HostState& state, bool use_latch) 
     return disabled;
 }
 
-ClientHostApi build_client_host_api(HostState& state, bool dry_run, bool for_graphics = false) {
+enum class ClientSlotKind : std::uint8_t {
+    kGeneric = 0,
+    kScars = 1,
+    kGraphics = 2,
+};
+
+ClientHostApi build_client_host_api(HostState& state, bool dry_run, ClientSlotKind slot = ClientSlotKind::kGeneric) {
+    const bool for_graphics = (slot == ClientSlotKind::kGraphics);
+    const bool for_scars = (slot == ClientSlotKind::kScars);
     return {
         .abi = kClientHostAbi,
         .size = sizeof(ClientHostApi),
@@ -1113,6 +1206,7 @@ ClientHostApi build_client_host_api(HostState& state, bool dry_run, bool for_gra
         .workshop_ext = nullptr,
         .graphics_bridge = for_graphics ? &state.graphics_bridge : nullptr,
         .clear_graphics_latch = for_graphics ? &host_clear_graphics_latch : nullptr,
+        .scars_bridge = for_scars ? &state.scars_bridge : nullptr,
     };
 }
 
@@ -1188,8 +1282,12 @@ void arm_client_bridge_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, 
         return;
     }
     const DWORD hooks_before = ctx.state->hook_count;
-    const bool with_gfx = ctx.args->client_host_layout->enable_graphics != 0UL;
-    const ObserveHost iface = build_observe_host(ctx.state->image_base, ctx.state->image_size, nullptr, true, with_gfx);
+    const ObserveClientFlags flags{
+        .client_only = true,
+        .with_graphics_bridge = ctx.args->client_host_layout->enable_graphics != 0UL,
+        .with_scars_bridge = ctx.args->client_host_layout->enable_scars != 0UL,
+    };
+    const ObserveHost iface = build_observe_host(ctx.state->image_base, ctx.state->image_size, nullptr, flags);
     HookErr mod_err = HookErr::kSkipped;
     const DWORD hooks = bridge_fn(&iface, ctx.args->bridge_layout, &mod_err);
     finalize_client_slot_arm(*ctx.state,
@@ -1223,7 +1321,7 @@ bool preflight_client_plugin_slot(const ClientArmContext& ctx, const ClientPlugi
 
 struct ClientPluginInvoke {
     HMODULE mod = nullptr;
-    bool for_graphics = false;
+    ClientSlotKind slot = ClientSlotKind::kGeneric;
 };
 
 void invoke_client_plugin_module(const ClientArmContext& ctx, ClientPluginInvoke req, ClientSlotRecord& rec,
@@ -1237,7 +1335,7 @@ void invoke_client_plugin_module(const ClientArmContext& ctx, ClientPluginInvoke
     }
     const DWORD hooks_before = ctx.state->hook_count;
     const ClientHostApi api =
-        build_client_host_api(*ctx.state, ctx.args->client_host_layout->log_only != 0UL, req.for_graphics);
+        build_client_host_api(*ctx.state, ctx.args->client_host_layout->log_only != 0UL, req.slot);
     HookErr mod_err = HookErr::kSkipped;
     const DWORD hooks = arm_fn(&api, &mod_err);
     finalize_client_slot_arm(*ctx.state,
@@ -1266,7 +1364,9 @@ void arm_client_plugin_slot(const ClientArmContext& ctx, const ClientPluginDesc&
         rec.reason = "module_missing";
         return;
     }
-    invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = false}, rec, last_err);
+    const ClientSlotKind slot =
+        std::string_view(desc.name) == "scars" ? ClientSlotKind::kScars : ClientSlotKind::kGeneric;
+    invoke_client_plugin_module(ctx, {.mod = mod, .slot = slot}, rec, last_err);
 }
 
 bool can_enable_live_colour_look(const ClientArmContext& ctx) {
@@ -1298,6 +1398,42 @@ void emit_colour_look_seed_locked(const SeedRecord& seed) {
     std::array<char, 128> body{};
     const int n = _snprintf(body.data(), body.size(), "event=gfx_look_seed source=%.*s look=%.*s",
                             static_cast<int>(src.size()), src.data(), static_cast<int>(tok.size()), tok.data());
+    if (n > 0 && std::cmp_less(n, body.size())) {
+        const ObserveHost log_host{.write_log = &write_log_locked};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+struct RemainsSeedRecord {
+    bool seeded = false;
+    RemainsSettingLoad info{};
+};
+
+RemainsSeedRecord seed_scars_remains_after_arm(const ClientArmContext& ctx) {
+    RemainsSeedRecord out{};
+    if (ctx.args->client_host_layout->log_only != 0UL) {
+        return out;
+    }
+    HostState& state = *ctx.state;
+    AcquireSRWLockExclusive(&state.store_lock);
+    state.scars_live_switch_allowed.store(true, std::memory_order_release);
+    if (state.workshop_spec_ok && !state.workshop_dry_run) {
+        out.info = load_keep_bodies_and_shell_holes_with_source(spec_store_dir(state.workshop_spec));
+        store_remains_to_bridge(state.scars_bridge, {.active = out.info.keep_bodies_and_shell_holes});
+        out.seeded = true;
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+    return out;
+}
+
+void emit_remains_seed_locked(const RemainsSeedRecord& seed) {
+    if (!seed.seeded) {
+        return;
+    }
+    const std::string_view src = colour_look_source_token(seed.info.source);
+    std::array<char, 128> body{};
+    const int n = _snprintf(body.data(), body.size(), "event=scars_remains_seed source=%.*s keep=%u",
+                            static_cast<int>(src.size()), src.data(), seed.info.keep_bodies_and_shell_holes ? 1U : 0U);
     if (n > 0 && std::cmp_less(n, body.size())) {
         const ObserveHost log_host{.write_log = &write_log_locked};
         emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
@@ -1339,7 +1475,7 @@ void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec
         return;
     }
     const bool can_live_look = can_enable_live_colour_look(ctx);
-    invoke_client_plugin_module(ctx, {.mod = mod, .for_graphics = true}, rec, last_err);
+    invoke_client_plugin_module(ctx, {.mod = mod, .slot = ClientSlotKind::kGraphics}, rec, last_err);
     if (rec.armed == 1UL && can_live_look) {
         seed_out = {.seeded = true, .info = seed_live_colour_look_from_store(*ctx.state)};
     }
@@ -1449,9 +1585,13 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
         .enabled = args.client_host_layout->enable_scars != 0UL,
     };
     SeedRecord gfx_seed{};
+    RemainsSeedRecord scars_seed{};
     set_client_arming_active(state, true);
     arm_client_plugin_slot(ctx, hg_desc, slots[1], last_err);
     arm_client_plugin_slot(ctx, scars_desc, slots[2], last_err);
+    if (slots[2].armed == 1UL) {
+        scars_seed = seed_scars_remains_after_arm(ctx);
+    }
     if (gfx_enabled) {
         arm_client_graphics_slot(ctx, slots[3], last_err, gfx_seed);
     }
@@ -1467,6 +1607,7 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
     }
     write_armed_header(args, total_hooks);
     emit_client_module_records_locked(slots, slot_count);
+    emit_remains_seed_locked(scars_seed);
     emit_colour_look_seed_locked(gfx_seed);
     ReleaseSRWLockExclusive(&state.lock);
     return {
@@ -1536,6 +1677,13 @@ void reset_graphics_bridge(GraphicsBridgeAtomicBlock& block) {
     block.battle_frames_ok.store(0U, std::memory_order_relaxed);
 }
 
+void reset_scars_bridge(ScarsBridgeAtomicBlock& block) {
+    block.armed.store(0U, std::memory_order_relaxed);
+    block.override_active.store(1U, std::memory_order_relaxed);
+    block.shell_fade_bits.store(std::bit_cast<std::uint32_t>(kDefaultPersistShellFadeSec), std::memory_order_relaxed);
+    block.body_life_bits.store(std::bit_cast<std::uint32_t>(kDefaultPersistBodyLifetimeSec), std::memory_order_relaxed);
+}
+
 void init_workshop_state(const ObserveArgs& args) {
     HostState& state = host_state();
     AcquireSRWLockExclusive(&state.store_lock);
@@ -1549,7 +1697,9 @@ void init_workshop_state(const ObserveArgs& args) {
     state.graphics_latch_armed = false;
     state.graphics_latch_cleared.store(true, std::memory_order_release);
     state.graphics_live_switch_allowed.store(false, std::memory_order_release);
+    state.scars_live_switch_allowed.store(false, std::memory_order_release);
     reset_graphics_bridge(state.graphics_bridge);
+    reset_scars_bridge(state.scars_bridge);
     state.is_client_host = (args.mode == RunMode::kClientHost);
     HMODULE host = nullptr;
     constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;

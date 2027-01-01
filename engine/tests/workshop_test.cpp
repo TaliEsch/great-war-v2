@@ -225,6 +225,63 @@ void test_colour_look_store(std::wstring_view base_dir) {
     test_colour_look_fail_closed(dir);
 }
 
+void test_remains_setting_splice(std::wstring_view dir) {
+    const tgwv2::RemainsSettingLoad miss = tgwv2::load_keep_bodies_and_shell_holes_with_source(dir);
+    require_true(miss.keep_bodies_and_shell_holes && miss.source == tgwv2::ColourLookSource::kDefault,
+                 "missing defaults keep_bodies_and_shell_holes=true");
+    require_true(!tgwv2::store_file_exists(dir, tgwv2::StoreFile::kModSettings), "missing read does not create file");
+
+    static tgwv2::JsonBuffer spliced{};
+    require_true(tgwv2::splice_keep_bodies_and_shell_holes_json("", false, spliced) == tgwv2::StoreErr::kInvalidJson,
+                 "remains splice rejects empty");
+    require_true(tgwv2::splice_keep_bodies_and_shell_holes_json(R"({"mods":123})", false, spliced) ==
+                     tgwv2::StoreErr::kInvalidJson,
+                 "remains splice rejects non-object mods");
+    require_true(tgwv2::splice_keep_bodies_and_shell_holes_json(R"({"mods":{"v2_battlefield":1}})", false, spliced) ==
+                     tgwv2::StoreErr::kInvalidJson,
+                 "remains splice rejects non-object v2_battlefield");
+    require_true(tgwv2::splice_keep_bodies_and_shell_holes_json("{}", false, spliced) == tgwv2::StoreErr::kOk &&
+                     tgwv2::buf_view(spliced) == R"({"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":false}}})",
+                 "remains splice empty object");
+    require_true(tgwv2::splice_keep_bodies_and_shell_holes_json(
+                     R"({"ui":{"colour_look":"warm"},"mods":{"srv":{"k":1}}})", false, spliced) == tgwv2::StoreErr::kOk,
+                 "remains splice preserves ui and sibling mods");
+    bool extracted = true;
+    require_true(tgwv2::extract_keep_bodies_and_shell_holes_from_json(tgwv2::buf_view(spliced), extracted) &&
+                     !extracted,
+                 "extract false after splice");
+    require_true(tgwv2::buf_view(spliced).find(R"("colour_look":"warm")") != std::string_view::npos &&
+                     tgwv2::buf_view(spliced).find(R"("srv":{"k":1})") != std::string_view::npos,
+                 "unrelated ui and mods intact");
+}
+
+void test_remains_setting_store(std::wstring_view base_dir) {
+    tgwv2::StorePath sub_dir{};
+    join_w(base_dir, L"remains_setting_test", sub_dir);
+    require_true(CreateDirectoryW(sub_dir.data(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS,
+                 "create remains_setting_test dir");
+    const std::wstring_view dir(sub_dir.data());
+    test_remains_setting_splice(dir);
+
+    require_true(tgwv2::write_keep_bodies_and_shell_holes(dir, false) == tgwv2::StoreErr::kOk, "write false");
+    const tgwv2::RemainsSettingLoad off = tgwv2::load_keep_bodies_and_shell_holes_with_source(dir);
+    require_true(!off.keep_bodies_and_shell_holes && off.source == tgwv2::ColourLookSource::kStore, "reload false");
+    require_true(tgwv2::write_keep_bodies_and_shell_holes(dir, true) == tgwv2::StoreErr::kOk, "write true");
+    const tgwv2::RemainsSettingLoad on = tgwv2::load_keep_bodies_and_shell_holes_with_source(dir);
+    require_true(on.keep_bodies_and_shell_holes && on.source == tgwv2::ColourLookSource::kStore, "reload true");
+
+    tgwv2::StorePath ms_path{};
+    join_w(dir, L"mod_settings.json", ms_path);
+    require_true(write_raw_file(ms_path.data(), R"({"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":"yes"}}})"),
+                 "plant non-bool remains setting");
+    const tgwv2::RemainsSettingLoad bad_tok = tgwv2::load_keep_bodies_and_shell_holes_with_source(dir);
+    require_true(bad_tok.keep_bodies_and_shell_holes && bad_tok.source == tgwv2::ColourLookSource::kFallback,
+                 "non-bool falls back to default true");
+    require_true(write_raw_file(ms_path.data(), "{broken"), "plant corrupt remains json");
+    require_true(tgwv2::write_keep_bodies_and_shell_holes(dir, false) == tgwv2::StoreErr::kInvalidJson,
+                 "corrupt blocks write_keep_bodies_and_shell_holes");
+}
+
 void test_crash_latch(std::wstring_view store_dir) {
     tgwv2::PendingBoot stale{};
     require_true(!tgwv2::recover_stale_boot_latch(store_dir, stale), "clean start has no stale latch");
@@ -732,6 +789,7 @@ int main(int argc, const char* const* argv) {
     test_json_reader_edge_cases();
     test_settings_store(store_dir.data());
     test_colour_look_store(store_dir.data());
+    test_remains_setting_store(store_dir.data());
     test_crash_latch(store_dir.data());
     test_workshop_loader(store_dir.data(), workshop_root.data(), dummy_dll.data());
     static_cast<void>(std::puts("workshop_test: PASS"));
