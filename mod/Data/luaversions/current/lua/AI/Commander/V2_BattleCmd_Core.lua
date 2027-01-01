@@ -1,7 +1,7 @@
 -- Shared Core for the unified Battle Commander (`new-battle-commander` OpenSpec).
 -- Pure `stds.v2` Lua: SeedRng, Fog-strict IntelStore, FieldMap (trench BFS, XML fire arcs,
--- smoke ray blocking), Single-Owner UnitRegistry, CapabilityProfile, UnitTraits (OTT-safe),
--- FireSupportDesk, ReinforcementDesk, and one-line DecisionLog.
+-- smoke ray blocking), Single-Owner UnitRegistry, CapabilityProfile, FireSupportDesk,
+-- ReinforcementDesk, and one-line DecisionLog. Reuses `V2_AI_UnitTraits` for unit roles.
 
 local M = {}
 
@@ -79,6 +79,15 @@ function M.new_rng(seed)
     local rng = { state = s }
     M.rng_next(rng)
     return rng
+end
+
+function M.restore_rng(saved_state)
+    local s = math.floor(math.abs(tonumber(saved_state) or 1917))
+    s = math.fmod(s, 2147483647)
+    if s <= 0 then
+        s = 1917
+    end
+    return { state = s }
 end
 
 function M.rng_next(rng)
@@ -428,6 +437,10 @@ function M.reg_transfer(reg, unit_id, sector_id, group_id, role, now_s, reason, 
         lock_until_t = t + lock_s,
         reason = tostring(reason or 'assigned'),
     }
+    local max_n = reg.data.MAX_LOG_HISTORY or 200
+    if #reg.transfers >= max_n then
+        table.remove(reg.transfers, 1)
+    end
     reg.transfers[#reg.transfers + 1] = {
         t = t,
         unit_id = unit_id,
@@ -522,38 +535,7 @@ function M.build_capability_profile(data, own_techs, observed_enemy_techs, diffi
 end
 
 -- ==========================================================================
--- 6. UnitTraits (clean built-in + optional external OTT modder registration)
--- ==========================================================================
-
-function M.new_traits(data)
-    return {
-        data = data,
-        external = {},
-    }
-end
-
-function M.register_external_trait(traits, obj_type_upper, spec)
-    if type(obj_type_upper) == 'string' and type(spec) == 'table' then
-        traits.external[string.upper(obj_type_upper)] = spec
-    end
-end
-
-function M.classify_unit(traits, obj_type)
-    local upper = string.upper(tostring(obj_type or ''))
-    if traits.external[upper] then
-        return traits.external[upper]
-    end
-    local pats = traits.data.UNIT_TRAIT_PATTERNS
-    for i = 1, #pats do
-        if string.find(upper, pats[i].token, 1, true) then
-            return pats[i]
-        end
-    end
-    return { role = 'infantry', class = 'line', slot = 'main' }
-end
-
--- ==========================================================================
--- 7. FireSupportDesk & ReinforcementDesk (single desk per side)
+-- 6. FireSupportDesk & ReinforcementDesk (single desk per side)
 -- ==========================================================================
 
 function M.new_fire_desk(data)

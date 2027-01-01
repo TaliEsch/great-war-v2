@@ -1,11 +1,16 @@
 -- Pure `stds.v2` battle takeover layer for the new Battle Commander.
--- Silences all 13 stock tactical Lua AI parts on normal battles, preserves Historical Battles
--- and Tutorials 100% stock, enforces fair Supply, supports mid-battle Save/Load state export,
--- and falls back cleanly to the base game AI on ANY runtime error OR silent-failure timeout.
+-- Silences all 13 stock tactical Lua AI parts on normal battles, leaves Historical Battles
+-- and Tutorials untouched stock (zero hooks installed), enforces fair Supply, binds only
+-- caller-supplied zero-upvalue entry wrappers (build-17044257 SaveLoad-safe), supports
+-- mid-battle Save/Load state export/hydration, and falls back cleanly to base-game stock AI
+-- on any runtime error, consecutive compute overrun, or silent-failure liveness timeout.
 
 local M = {}
 
 local MAX_SAVE_STR = 240
+local DEFAULT_LIVENESS_S = 20.0
+local DEFAULT_OVERRUN_MS = 8.0
+local DEFAULT_OVERRUN_STREAK = 3
 
 local SUPPLEMENT_KEYS = {
     'Currency_CampaignMinimumSupplement',
@@ -14,9 +19,9 @@ local SUPPLEMENT_KEYS = {
     'Currency_CommunicationsTrenchPurchaseMinimumSupplement',
 }
 
+-- AllocateDefenses is handled separately in prebattle/deploy dispatch (never double-wrapped).
 local DEFENSE_METHODS = {
     'Init',
-    'AllocateDefenses',
     'SpawnDefenders',
     'SendDefenders',
     'AllocateTrenches',
@@ -63,6 +68,14 @@ local RPC_NAMES = {
     'AIDisableSurrender',
 }
 
+local CB_SPECS = {
+    { id = 'cb_capture', getter = 'GetCaptureCP', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_combat', getter = 'GetEngageCombat', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_control', getter = 'GetControlArea', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_arty', getter = 'GetArtilleryTargeting', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_help', getter = 'GetCallForHelpListen', sub = nil, key = 'HelpTimer' },
+}
+
 local function trim_str(val)
     local s = tostring(val or '')
     if #s > MAX_SAVE_STR then
@@ -71,9 +84,13 @@ local function trim_str(val)
     return s
 end
 
-local function make_state(enabled, liveness_timeout_s)
+local function fresh_saved()
+    return { pbm = {}, dm = {}, om = {}, am = {}, em = {}, em_fns = {}, tm = {}, rpcs = {}, cb = {} }
+end
+
+local function make_state(opts)
     return {
-        enabled = enabled == true,
+        enabled = opts.enabled == true,
         rolled_back = false,
         fallback_reason = '',
         fallback_stage = '',
@@ -87,10 +104,10 @@ local function make_state(enabled, liveness_timeout_s)
         deploy_handled = false,
         last_valid_order_t = 0,
         idle_threat_since_t = -1,
-        liveness_timeout_s = tonumber(liveness_timeout_s) or 20.0,
+        liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
         overrun_streak = 0,
-        overrun_ceiling_ms = 8.0,
-        overrun_max_streak = 3,
+        overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
+        overrun_max_streak = tonumber(opts.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
     }
 end
 
@@ -199,7 +216,7 @@ local function restore_all_hooks(inst)
     restore_table_methods(inst.saved_em_fn_tbl, inst.saved.em_fns)
     restore_table_methods(env.TrenchManager, inst.saved.tm)
     restore_table_methods(env.rpc_table, inst.saved.rpcs)
-    for i = 1, #inst.saved.cb do
+    for i = #inst.saved.cb, 1, -1 do
         local entry = inst.saved.cb[i]
         entry.tbl[entry.key] = entry.fn
     end
@@ -209,7 +226,7 @@ local function restore_all_hooks(inst)
         end
     end
     inst.saved_aidata = {}
-    inst.saved = { pbm = {}, dm = {}, om = {}, am = {}, em = {}, em_fns = {}, tm = {}, rpcs = {}, cb = {} }
+    inst.saved = fresh_saved()
     inst.installed = false
 end
 
@@ -234,12 +251,12 @@ local function handoff_live_state(inst)
 end
 
 local function firewall_set(inst, mode)
-    local eng = inst.env.V2Engine
-    if type(eng) == 'table' and type(eng.AI) == 'table' and type(eng.AI.Set_Order_Firewall) == 'function' then
+    local cb = inst.opts.set_order_firewall
+    if type(cb) == 'function' then
         local gd = inst.env.AIData
         local pid = type(gd) == 'table' and gd.AIPlayerID or nil
         if pid ~= nil then
-            pcall(eng.AI.Set_Order_Firewall, pid, mode)
+            pcall(cb, pid, mode)
         end
     end
 end
@@ -297,193 +314,229 @@ local function run_commander(inst, stage, method, now_s, a1, a2, a3)
     return true, res
 end
 
-local function wrap_method(tbl, saved, key, fn)
-    if type(tbl) == 'table' and type(tbl[key]) == 'function' then
-        saved[key] = tbl[key]
-        tbl[key] = fn
+local function bind_wrapper(tbl, saved, key, wrapper_fn)
+    if type(tbl) == 'table' and type(tbl[key]) == 'function' and type(wrapper_fn) == 'function' then
+        if saved[key] == nil then
+            saved[key] = tbl[key]
+        end
+        tbl[key] = wrapper_fn
     end
 end
 
-local function silence_list(inst, tbl, saved, keys)
+local function bind_list(tbl, saved, keys, wrappers, prefix)
     if type(tbl) ~= 'table' then
         return
     end
     for i = 1, #keys do
         local key = keys[i]
-        if type(tbl[key]) == 'function' then
-            local orig = tbl[key]
-            saved[key] = orig
-            tbl[key] = function(...)
-                if is_active(inst) then
-                    note_suppressed(inst)
-                    return nil
-                end
-                return orig(...)
-            end
-        end
+        local w = wrappers[prefix .. '_' .. key]
+        bind_wrapper(tbl, saved, key, w)
     end
 end
 
-local function wrap_cb_field(inst, tbl, key)
-    if type(tbl) ~= 'table' or type(tbl[key]) ~= 'function' then
-        return
-    end
-    local orig = tbl[key]
-    inst.saved.cb[#inst.saved.cb + 1] = { tbl = tbl, key = key, fn = orig }
-    tbl[key] = function(...)
-        if is_active(inst) then
-            note_suppressed(inst)
-            return nil
+local function cb_already_saved(cb_list, tbl, key)
+    for i = 1, #cb_list do
+        if cb_list[i].tbl == tbl and cb_list[i].key == key then
+            return true
         end
-        return orig(...)
     end
+    return false
 end
 
-local function install_cb_hooks(inst)
+local function bind_cb_hooks(inst, wrappers)
     local cb = inst.env.CompanyBehaviors
     if type(cb) ~= 'table' then
         return
     end
-    local getters = {
-        { 'GetCaptureCP', 'STATE_IDLE', 'ENTER' },
-        { 'GetEngageCombat', 'STATE_IDLE', 'ENTER' },
-        { 'GetControlArea', 'STATE_IDLE', 'ENTER' },
-        { 'GetArtilleryTargeting', 'STATE_IDLE', 'ENTER' },
-        { 'GetCallForHelpListen', nil, 'HelpTimer' },
-    }
-    for i = 1, #getters do
-        local spec = getters[i]
-        if type(cb[spec[1]]) == 'function' then
-            local ok, tbl = pcall(cb[spec[1]])
+    for i = 1, #CB_SPECS do
+        local spec = CB_SPECS[i]
+        local w = wrappers[spec.id]
+        if type(cb[spec.getter]) == 'function' and type(w) == 'function' then
+            local ok, tbl = pcall(cb[spec.getter])
             if ok and type(tbl) == 'table' then
-                local target = spec[2] and tbl[spec[2]] or tbl
-                wrap_cb_field(inst, target, spec[3])
+                local target = spec.sub and tbl[spec.sub] or tbl
+                if type(target) == 'table' and type(target[spec.key]) == 'function' then
+                    if not cb_already_saved(inst.saved.cb, target, spec.key) then
+                        inst.saved.cb[#inst.saved.cb + 1] = {
+                            id = spec.id,
+                            tbl = target,
+                            key = spec.key,
+                            fn = target[spec.key],
+                        }
+                        target[spec.key] = w
+                    end
+                end
             end
         end
     end
 end
 
-local function install_prebattle_and_deploy(inst)
-    local pbm = inst.env.PreBattleManager
-    if type(pbm) == 'table' then
-        local orig_init = pbm.Init
-        wrap_method(pbm, inst.saved.pbm, 'Init', function(self, ...)
-            if is_active(inst) then
-                note_suppressed(inst)
-                save_and_zero_supplements(inst)
-                return nil
-            end
-            return orig_init(self, ...)
-        end)
-        local orig_buy = pbm.PurchaseTrenches
-        wrap_method(pbm, inst.saved.pbm, 'PurchaseTrenches', function(self, player, supply, layout)
-            if is_active(inst) then
-                note_suppressed(inst)
-                inst.state.prebattle_handled = true
-                local ok = run_commander(inst, 'on_prebattle', 'on_prebattle', 0, player, supply, layout)
-                if not ok then
-                    return orig_buy(self, player, supply, layout)
-                end
-                return nil
-            end
-            return orig_buy(self, player, supply, layout)
-        end)
-        local orig_sup = pbm.Supplement
-        wrap_method(pbm, inst.saved.pbm, 'Supplement', function(self, ...)
-            if is_active(inst) then
-                note_suppressed(inst)
-                return 0
-            end
-            return orig_sup(self, ...)
-        end)
-    end
-    local dm = inst.env.DefenseManager
-    if type(dm) == 'table' and type(dm.AllocateDefenses) == 'function' then
-        local orig_alloc = dm.AllocateDefenses
-        inst.saved.dm.AllocateDefenses = orig_alloc
-        dm.AllocateDefenses = function(self, trenches)
-            if is_active(inst) then
-                note_suppressed(inst)
-                inst.state.deploy_handled = true
-                local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
-                if not ok then
-                    local res = orig_alloc(self, trenches)
-                    handoff_live_state(inst)
-                    return res
-                end
-                return nil
-            end
-            return orig_alloc(self, trenches)
-        end
-    end
-end
-
+-- Only caller-supplied top-level zero-upvalue wrappers are bound onto stock manager tables
+-- so build-17044257 SaveLoad serialization never sees closures with upvalues.
 local function install_all_hooks(inst)
     if inst.installed then
         return
     end
+    local wrappers = inst.opts.wrappers
+    if type(wrappers) ~= 'table' then
+        return
+    end
     local env = inst.env
-    silence_list(inst, env.DefenseManager, inst.saved.dm, DEFENSE_METHODS)
-    silence_list(inst, env.OffenseManager, inst.saved.om, OFFENSE_METHODS)
-    silence_list(inst, env.AbilityManager, inst.saved.am, ABILITY_METHODS)
-    silence_list(inst, env.EventManager, inst.saved.em, { 'Init' })
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, 'Init', wrappers.pbm_Init)
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, 'PurchaseTrenches', wrappers.pbm_PurchaseTrenches)
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, 'Supplement', wrappers.pbm_Supplement)
+    bind_wrapper(env.DefenseManager, inst.saved.dm, 'AllocateDefenses', wrappers.dm_AllocateDefenses)
+    bind_list(env.DefenseManager, inst.saved.dm, DEFENSE_METHODS, wrappers, 'dm')
+    bind_list(env.OffenseManager, inst.saved.om, OFFENSE_METHODS, wrappers, 'om')
+    bind_list(env.AbilityManager, inst.saved.am, ABILITY_METHODS, wrappers, 'am')
+    bind_wrapper(env.EventManager, inst.saved.em, 'Init', wrappers.em_Init)
     if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
         inst.saved_em_fn_tbl = env.EventManager.EventFunctions
-        silence_list(inst, inst.saved_em_fn_tbl, inst.saved.em_fns, EVENT_FN_METHODS)
+        bind_list(inst.saved_em_fn_tbl, inst.saved.em_fns, EVENT_FN_METHODS, wrappers, 'em_fn')
     end
-    silence_list(inst, env.TrenchManager, inst.saved.tm, { 'EnterTrench' })
-    if type(env.rpc_table) == 'table' then
-        for i = 1, #RPC_NAMES do
-            local name = RPC_NAMES[i]
-            if type(env.rpc_table[name]) == 'function' then
-                local orig = env.rpc_table[name]
-                inst.saved.rpcs[name] = orig
-                env.rpc_table[name] = function(data)
-                    if is_active(inst) then
-                        note_suppressed(inst)
-                        run_commander(inst, 'on_rpc:' .. name, 'on_rpc', 0, name, data)
-                        return nil
-                    end
-                    return orig(data)
-                end
-            end
+    bind_wrapper(env.TrenchManager, inst.saved.tm, 'EnterTrench', wrappers.tm_EnterTrench)
+    bind_list(env.rpc_table, inst.saved.rpcs, RPC_NAMES, wrappers, 'rpc')
+    bind_cb_hooks(inst, wrappers)
+    inst.installed = true
+end
+
+-- Returns the canonical wrapper keys an entry script binds as zero-upvalue top-level functions.
+function M.hook_keys()
+    local keys = {
+        { group = 'pbm', key = 'Init', name = 'pbm_Init' },
+        { group = 'pbm', key = 'PurchaseTrenches', name = 'pbm_PurchaseTrenches' },
+        { group = 'pbm', key = 'Supplement', name = 'pbm_Supplement' },
+        { group = 'dm', key = 'AllocateDefenses', name = 'dm_AllocateDefenses' },
+        { group = 'em', key = 'Init', name = 'em_Init' },
+        { group = 'tm', key = 'EnterTrench', name = 'tm_EnterTrench' },
+    }
+    local lists = {
+        { 'dm', DEFENSE_METHODS },
+        { 'om', OFFENSE_METHODS },
+        { 'am', ABILITY_METHODS },
+        { 'em_fn', EVENT_FN_METHODS },
+        { 'rpc', RPC_NAMES },
+    }
+    for i = 1, #lists do
+        local grp, arr = lists[i][1], lists[i][2]
+        for j = 1, #arr do
+            keys[#keys + 1] = { group = grp, key = arr[j], name = grp .. '_' .. arr[j] }
         end
     end
-    install_prebattle_and_deploy(inst)
-    install_cb_hooks(inst)
-    inst.installed = true
+    for i = 1, #CB_SPECS do
+        keys[#keys + 1] = { group = 'cb', key = CB_SPECS[i].id, name = CB_SPECS[i].id }
+    end
+    return keys
+end
+
+local function find_saved_cb(inst, id)
+    for i = 1, #inst.saved.cb do
+        if inst.saved.cb[i].id == id then
+            return inst.saved.cb[i].fn
+        end
+    end
+    return nil
+end
+
+local function lookup_saved(inst, group, key)
+    if group == 'cb' then
+        return find_saved_cb(inst, key)
+    end
+    local map = {
+        pbm = inst.saved.pbm,
+        dm = inst.saved.dm,
+        om = inst.saved.om,
+        am = inst.saved.am,
+        em = inst.saved.em,
+        em_fn = inst.saved.em_fns,
+        tm = inst.saved.tm,
+        rpc = inst.saved.rpcs,
+    }
+    local bucket = map[group]
+    return bucket and bucket[key] or nil
+end
+
+local function dispatch_special(inst, group, key, ...)
+    if group == 'pbm' and key == 'Init' then
+        save_and_zero_supplements(inst)
+        return true, nil
+    end
+    if group == 'pbm' and key == 'Supplement' then
+        return true, 0
+    end
+    if group == 'pbm' and key == 'PurchaseTrenches' then
+        inst.state.prebattle_handled = true
+        local _, player, supply, layout = ...
+        local ok = run_commander(inst, 'on_prebattle', 'on_prebattle', 0, player, supply, layout)
+        return ok, nil
+    end
+    if group == 'dm' and key == 'AllocateDefenses' then
+        inst.state.deploy_handled = true
+        local _, trenches = ...
+        local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
+        return ok, nil
+    end
+    if group == 'rpc' then
+        local data = ...
+        run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
+        return true, nil
+    end
+    return true, nil
+end
+
+-- Entry-point dispatcher invoked by the entry script's zero-upvalue top-level hook functions.
+function M.dispatch(inst, group, key, ...)
+    local orig = lookup_saved(inst, group, key)
+    if not is_active(inst) then
+        if type(orig) == 'function' then
+            return orig(...)
+        end
+        return nil
+    end
+    note_suppressed(inst)
+    local handled, ret = dispatch_special(inst, group, key, ...)
+    if handled then
+        return ret
+    end
+    if type(orig) == 'function' then
+        local res = orig(...)
+        if group == 'dm' and key == 'AllocateDefenses' then
+            handoff_live_state(inst)
+        end
+        return res
+    end
+    return nil
 end
 
 function M.new(env, opts)
     opts = type(opts) == 'table' and opts or {}
+    local norm_opts = {
+        enabled = opts.enabled == true,
+        preserve_historical_and_tutorial = opts.preserve_historical_and_tutorial ~= false,
+        liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
+        overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
+        overrun_max_streak = tonumber(opts.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
+        on_log = opts.on_log,
+        on_handoff = opts.on_handoff,
+        set_order_firewall = opts.set_order_firewall,
+        wrappers = opts.wrappers,
+    }
     local inst = {
         env = type(env) == 'table' and env or {},
-        opts = {
-            enabled = opts.enabled == true,
-            preserve_historical_and_tutorial = opts.preserve_historical_and_tutorial ~= false,
-            liveness_timeout_s = tonumber(opts.liveness_timeout_s) or 20.0,
-            overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or 8.0,
-            overrun_max_streak = tonumber(opts.overrun_max_streak) or 3,
-            on_log = opts.on_log,
-            on_handoff = opts.on_handoff,
-        },
+        opts = norm_opts,
         commander = type(opts.commander) == 'table' and opts.commander or nil,
-        state = make_state(opts.enabled == true, opts.liveness_timeout_s),
-        saved = { pbm = {}, dm = {}, om = {}, am = {}, em = {}, em_fns = {}, tm = {}, rpcs = {}, cb = {} },
+        state = make_state(norm_opts),
+        saved = fresh_saved(),
         saved_aidata = {},
         saved_em_fn_tbl = nil,
         installed = false,
         in_fallback = false,
     }
-    inst.state.overrun_ceiling_ms = inst.opts.overrun_ceiling_ms
-    inst.state.overrun_max_streak = inst.opts.overrun_max_streak
-    if inst.opts.enabled then
+    if is_active(inst) then
         install_all_hooks(inst)
-        if is_active(inst) then
-            save_and_zero_supplements(inst)
-            firewall_set(inst, 'block_non_commander')
-            run_commander(inst, 'on_init', 'on_init', 0)
-        end
+        save_and_zero_supplements(inst)
+        firewall_set(inst, 'block_non_commander')
+        run_commander(inst, 'on_init', 'on_init', 0)
     end
     return inst
 end
@@ -504,9 +557,9 @@ end
 
 local function check_overrun_guard(inst, act)
     local ms = tonumber(act.tick_ms)
-    if ms ~= nil and ms > (inst.state.overrun_ceiling_ms or 8.0) then
+    if ms ~= nil and ms > (inst.state.overrun_ceiling_ms or DEFAULT_OVERRUN_MS) then
         inst.state.overrun_streak = (inst.state.overrun_streak or 0) + 1
-        if inst.state.overrun_streak >= (inst.state.overrun_max_streak or 3) then
+        if inst.state.overrun_streak >= (inst.state.overrun_max_streak or DEFAULT_OVERRUN_STREAK) then
             rollback(inst, 'overrun_' .. tostring(inst.state.overrun_streak) .. 'x', 'overrun_guard', false)
             return false
         end
@@ -516,8 +569,7 @@ local function check_overrun_guard(inst, act)
     return true
 end
 
--- Runs one commander tick and enforces the overrun guard and silent-failure liveness watchdog.
--- `activity` optional table: { has_idle_or_threat = bool, issued_valid_order = bool, tick_ms = number }.
+-- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
 function M.tick(inst, now_s, dt, activity)
     if not is_active(inst) then
         return false
@@ -573,7 +625,10 @@ function M.export_state(inst)
         deploy_handled = s.deploy_handled == true,
         last_valid_order_t = tonumber(s.last_valid_order_t) or 0,
         idle_threat_since_t = tonumber(s.idle_threat_since_t) or -1,
-        liveness_timeout_s = tonumber(s.liveness_timeout_s) or 45.0,
+        liveness_timeout_s = tonumber(s.liveness_timeout_s) or DEFAULT_LIVENESS_S,
+        overrun_streak = tonumber(s.overrun_streak) or 0,
+        overrun_ceiling_ms = tonumber(s.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
+        overrun_max_streak = tonumber(s.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
     }
 end
 
@@ -581,7 +636,8 @@ function M.hydrate_state(inst, saved)
     if type(saved) ~= 'table' then
         return false
     end
-    local s = make_state(saved.enabled == true, saved.liveness_timeout_s)
+    local s = make_state(inst.opts)
+    s.enabled = saved.enabled == true
     s.rolled_back = saved.rolled_back == true
     s.fallback_reason = trim_str(saved.fallback_reason)
     s.fallback_stage = trim_str(saved.fallback_stage)
@@ -594,10 +650,21 @@ function M.hydrate_state(inst, saved)
     s.deploy_handled = saved.deploy_handled == true
     s.last_valid_order_t = tonumber(saved.last_valid_order_t) or 0
     s.idle_threat_since_t = tonumber(saved.idle_threat_since_t) or -1
+    s.liveness_timeout_s = tonumber(saved.liveness_timeout_s) or inst.opts.liveness_timeout_s
+    s.overrun_streak = tonumber(saved.overrun_streak) or 0
+    s.overrun_ceiling_ms = tonumber(saved.overrun_ceiling_ms) or inst.opts.overrun_ceiling_ms
+    s.overrun_max_streak = tonumber(saved.overrun_max_streak) or inst.opts.overrun_max_streak
     s.needs_rebuild = true
     inst.state = s
-    if s.enabled and not s.rolled_back then
+    if is_active(inst) then
         install_all_hooks(inst)
+        save_and_zero_supplements(inst)
+        firewall_set(inst, 'block_non_commander')
+    else
+        if inst.installed then
+            restore_all_hooks(inst)
+        end
+        firewall_set(inst, 'off')
     end
     return true
 end

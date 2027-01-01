@@ -1,9 +1,17 @@
 -- Unified 4-layer Battle Commander Shell (`new-battle-commander` OpenSpec).
 -- Pure `stds.v2` Lua: owns BattlePlan -> SectorCmd -> GroupCmd -> UnitExec lifecycle,
 -- single-owner UnitRegistry enforcement, fog-strict IntelStore, FieldMap rebuild on Save/Load,
--- deliberate ceasefire evaluation, and pluggable Step 2 (Defence) / Step 3 (Attack) modules.
+-- objective ceasefire evaluation, and pluggable Step 2 (Defence) / Step 3 (Attack) modules.
 
 local M = {}
+
+local function record_decision(cmd, line)
+    local cap = cmd.data.MAX_LOG_HISTORY or 200
+    if #cmd.decisions >= cap then
+        table.remove(cmd.decisions, 1)
+    end
+    cmd.decisions[#cmd.decisions + 1] = line
+end
 
 local function rebuild_field_map(cmd, snapshot)
     local core = cmd.core
@@ -35,12 +43,13 @@ local function rebuild_field_map(cmd, snapshot)
     cmd.field_map = fmap
 end
 
-local function nearest_own_trench(fmap, comp, own_trenches)
+local function nearest_own_trench(comp, own_trenches, reserved_slots)
     local best = nil
     local best_d2 = 1e18
     for i = 1, #own_trenches do
         local tr = own_trenches[i]
-        if not tr.is_comm and (tr.free_slots or 1) > 0 then
+        local avail = (tr.free_slots or 1) - (reserved_slots[tr.id] or 0)
+        if not tr.is_comm and avail > 0 then
             local d2 = (tr.x - comp.x) ^ 2 + (tr.y - comp.y) ^ 2
             if d2 < best_d2 then
                 best_d2 = d2
@@ -48,10 +57,10 @@ local function nearest_own_trench(fmap, comp, own_trenches)
             end
         end
     end
-    return best, fmap
+    return best
 end
 
-local function step_shell_company(cmd, c, own_trenches, now_s)
+local function step_shell_company(cmd, c, own_trenches, reserved_slots, now_s)
     local core = cmd.core
     if not core.reg_owner(cmd.registry, c.id) then
         core.reg_transfer(
@@ -67,10 +76,10 @@ local function step_shell_company(cmd, c, own_trenches, now_s)
     end
     local idle_or_threat = c.under_fire == true or c.occupied_trench_id == nil
     if c.occupied_trench_id == nil and core.reg_can_issue(cmd.registry, c.id, 'garrison_shell') then
-        local tr = nearest_own_trench(cmd.field_map, c, own_trenches)
+        local tr = nearest_own_trench(c, own_trenches, reserved_slots)
         if tr and type(cmd.issue_order) == 'function' then
             cmd.issue_order(c.id, 'enter_trench', tr.id, tr.x, tr.y)
-            tr.free_slots = (tr.free_slots or 1) - 1
+            reserved_slots[tr.id] = (reserved_slots[tr.id] or 0) + 1
             return 1, idle_or_threat
         end
     end
@@ -82,13 +91,14 @@ local function default_shell_orders(cmd, ctx, snapshot, now_s)
     local companies = type(snapshot.own_companies) == 'table' and snapshot.own_companies or {}
     local own_trenches = type(snapshot.own_trenches) == 'table' and snapshot.own_trenches or {}
     local live_set = {}
+    local reserved_slots = {}
     local issued = 0
     local has_idle_or_threat = false
     for i = 1, #companies do
         local c = companies[i]
         if c.valid ~= false then
             live_set[c.id] = true
-            local n, flag = step_shell_company(cmd, c, own_trenches, now_s)
+            local n, flag = step_shell_company(cmd, c, own_trenches, reserved_slots, now_s)
             issued = issued + n
             has_idle_or_threat = has_idle_or_threat or flag
         end
@@ -97,7 +107,7 @@ local function default_shell_orders(cmd, ctx, snapshot, now_s)
     if issued > 0 then
         local line =
             core.format_decision(now_s, cmd.side, 'group', 'GARRISON_COVER', issued, 'stage_in_own_trenches')
-        cmd.decisions[#cmd.decisions + 1] = line
+        record_decision(cmd, line)
         ctx.log(line)
         ctx.note_valid_order(now_s)
     end
@@ -112,8 +122,11 @@ function M.should_ceasefire(data, elapsed_s, live_companies, corps_stock, supply
     if (tonumber(elapsed_s) or 0) < cfg.min_elapsed_s then
         return false, 'too_early_never_habit'
     end
-    local own_f = tonumber(own_flags) or 0
-    local foe_f = tonumber(enemy_flags) or (own_f + 1)
+    local own_f = tonumber(own_flags)
+    local foe_f = tonumber(enemy_flags)
+    if own_f == nil or foe_f == nil then
+        return false, 'unknown_flag_score'
+    end
     if own_f >= foe_f then
         return false, 'ahead_or_tied_on_flags'
     end
@@ -139,7 +152,8 @@ function M.new(data, core, opts)
         intel = core.new_intel(data),
         field_map = core.new_field_map(data),
         registry = core.new_registry(data),
-        traits = core.new_traits(data),
+        -- Injected shared `V2_AI_UnitTraits` module (single unit-trait source across the mod).
+        unit_traits = opts.unit_traits,
         fire_desk = core.new_fire_desk(data),
         profile = core.build_capability_profile(data, opts.own_techs, opts.enemy_techs, opts.difficulty),
         decisions = {},
@@ -157,7 +171,7 @@ function M.new(data, core, opts)
     function cmd.on_init(ctx)
         local line =
             core.format_decision(0, cmd.side, 'plan', 'INIT_' .. cmd.posture, 0, 'level_' .. cmd.profile.level)
-        cmd.decisions[#cmd.decisions + 1] = line
+        record_decision(cmd, line)
         ctx.log(line)
     end
 
@@ -167,7 +181,7 @@ function M.new(data, core, opts)
         end
         local line =
             core.format_decision(0, cmd.side, 'plan', 'PREBATTLE_READY', 0, 'supply_' .. tostring(supply or 0))
-        cmd.decisions[#cmd.decisions + 1] = line
+        record_decision(cmd, line)
         ctx.log(line)
     end
 
@@ -176,7 +190,7 @@ function M.new(data, core, opts)
             return cmd.on_deploy_fn(cmd, ctx, trenches)
         end
         local line = core.format_decision(0, cmd.side, 'plan', 'DEPLOY_READY', 0, 'shell_default')
-        cmd.decisions[#cmd.decisions + 1] = line
+        record_decision(cmd, line)
         ctx.log(line)
     end
 
@@ -188,7 +202,7 @@ function M.new(data, core, opts)
             end
         end
         local line = core.format_decision(ctx.now, cmd.side, 'plan', 'BATTLE_START', 0, cmd.posture)
-        cmd.decisions[#cmd.decisions + 1] = line
+        record_decision(cmd, line)
         ctx.log(line)
     end
 
@@ -216,7 +230,7 @@ function M.new(data, core, opts)
             cmd.posture = 'STEP_ASSAULT'
         end
         local line = core.format_decision(ctx.now, cmd.side, 'plan', 'RPC_' .. tostring(name), 0, cmd.posture)
-        cmd.decisions[#cmd.decisions + 1] = line
+        record_decision(cmd, line)
         ctx.log(line)
     end
 
@@ -239,13 +253,15 @@ function M.new(data, core, opts)
         cmd.side = tostring(saved.side or cmd.side)
         cmd.role = tostring(saved.role or cmd.role)
         cmd.seed = tonumber(saved.seed) or cmd.seed
-        cmd.rng = core.new_rng(saved.rng_state or cmd.seed)
+        cmd.rng = core.restore_rng(saved.rng_state or cmd.seed)
         cmd.difficulty = tostring(saved.difficulty or cmd.difficulty)
         cmd.posture = tostring(saved.posture or cmd.posture)
         cmd.last_plan_t = tonumber(saved.last_plan_t) or -1e9
+        cmd.profile.cadence_mult = cmd.data.DIFFICULTY_CADENCE[cmd.difficulty] or 1.0
         cmd.field_map = core.new_field_map(cmd.data)
         cmd.intel = core.new_intel(cmd.data)
         cmd.registry = core.new_registry(cmd.data)
+        cmd.fire_desk = core.new_fire_desk(cmd.data)
         return true
     end
 

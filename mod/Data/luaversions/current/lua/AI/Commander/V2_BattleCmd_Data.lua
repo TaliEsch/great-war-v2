@@ -6,7 +6,7 @@ local M = {}
 
 M.VERSION = 1
 
--- Liveness watchdog, overrun guard, and memory decay constants (MERGE #12).
+-- Liveness watchdog, compute overrun guard, and memory decay constants.
 M.LIVENESS_TIMEOUT_S = 20.0
 M.OVERRUN_CEILING_MS = 8.0
 M.OVERRUN_MAX_CONSECUTIVE = 3
@@ -169,7 +169,7 @@ M.REINFORCE = {
     reserve_keep_supply = 90,
 }
 
--- Objective ceasefire thresholds (MERGE #11: never quit ahead/tied or after one stall).
+-- Objective ceasefire thresholds (never quit while ahead/tied or after one stall).
 M.CEASEFIRE = {
     min_elapsed_s = 300,
     max_live_companies = 3,
@@ -177,17 +177,6 @@ M.CEASEFIRE = {
     min_supply_floor = 60,
 }
 
--- Unit-trait classification patterns (clean built-in defaults; optional external OTT hooks extend).
-M.UNIT_TRAIT_PATTERNS = {
-    { token = 'STORMTROOPER', role = 'infantry', class = 'assault', slot = 'lead_assault', storm = true },
-    { token = 'PIONEER', role = 'infantry', class = 'assault', slot = 'lead_wire', storm = true },
-    { token = 'BELGIAN', role = 'infantry', class = 'line', slot = 'reserve_trench', morale_hold = true },
-    { token = 'ELITE', role = 'infantry', class = 'assault', slot = 'lead_assault', sniper = true },
-    { token = 'TANK', role = 'tank', class = 'assault', slot = 'lead_assault', armor = true },
-    { token = 'ARTILLERY', role = 'artillery', class = 'fire_support', slot = 'overwatch' },
-    { token = 'FIELD_GUN', role = 'artillery', class = 'fire_support', slot = 'overwatch' },
-    { token = 'BALLOON', role = 'support', class = 'fire_support', slot = 'overwatch' },
-    { token = 'AIRCRAFT', role = 'support', class = 'fire_support', slot = 'overwatch' },
-}
+M.MAX_LOG_HISTORY = 200
 
 return M
