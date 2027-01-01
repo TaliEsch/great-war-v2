@@ -12,6 +12,11 @@ RETURN_STEP = 3
 FRONT = 6
 SUPPORT = 4
 RESERVE = 2
+WIRE_DEFAULT_HP = 5.0
+WIRE_STATES = frozenset({"Structure", "AR_TYPE_DEF_WIRE", "DefensiveWire", "BombardmentTarget"})
+TURRET_TOKENS = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
+CONCRETE_TOKENS = ("CONCRETE", "FORT")
+LATTICE_PREFIXES = ("FIRING_TRENCH_", "COMMUNICATION_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")
 
 
 def site(kind, x, y, facing):
@@ -61,8 +66,12 @@ def layout(hq_position, side, seed, *, template=None):
     for col in (0, 4):
         climb((col, 0), RESERVE, edge, rng)
     army = "BRITISH" if side == "Faction1" else "GERMAN"
+    light_gun = (
+        "TRENCH_ARTILLERY_COMPANY_FRENCH_75_00" if side == "Faction1" else "TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00"
+    )
     for i in range(-2, 3):
-        sites.append(site(f"TRENCH_ARTILLERY_COMPANY_{army}_00", x + i * 2200, y + direction * 700, facing))
+        gun_type = light_gun if abs(i) == 1 else f"TRENCH_ARTILLERY_COMPANY_{army}_00"
+        sites.append(site(gun_type, x + i * 2200, y + direction * 700, facing))
     return sites
 
 
@@ -76,9 +85,14 @@ def climb(start, end, edge, rng):
 
 def accessories(x, y, row, side, direction):
     facing = 270 if direction < 0 else 90
+    # Match stock Trench_Spur_MG_*.xml convention: connector faces back into the trench (opposite enemy)
+    spur_facing = (facing + 180) % 360
     if row != RESERVE:
-        suffix = "" if side == "Faction1" else "_GERMAN"
-        yield site("TRENCH_SPUR_MG" + suffix, x + 330, y + direction * 330, facing)
+        suffix = "_VICKERS_01" if side == "Faction1" else "_GERMAN_04"
+        yield site("TRENCH_SPUR_MG" + suffix, x + 330, y + direction * 330, (spur_facing + 30) % 360)
+    if row == SUPPORT:
+        mortar = "TRENCH_SPUR_MORTAR_STOKES" if side == "Faction1" else "TRENCH_SPUR_MORTAR_GERMAN"
+        yield site(mortar, x - 330, y - direction * 260, facing)
     if row == FRONT:
         for offset in (-480, 480):
             yield site("GRID_PLACE_BARBWIRE_00", x + offset, y + direction * 1250, facing)
@@ -103,12 +117,42 @@ def firing_line(row, width, rng):
     return points
 
 
+def classify_object(obj):
+    """Classify a tactical simulator object into its canonical viewer/observation category."""
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    states = getattr(obj, "states", ())
+    label = "structure"
+    if "HQ" in states:
+        label = "HQ"
+    elif "CapturePoint" in states:
+        label = "flag"
+    elif getattr(obj, "is_wire", False) or "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        label = "wire"
+    elif getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
+        label = "mortar"
+    elif getattr(obj, "is_turret", False) or any(tok in kind for tok in TURRET_TOKENS):
+        label = "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
+    elif getattr(obj, "is_balloon", False) or "BALLOON" in kind:
+        label = "balloon"
+    elif getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
+        label = "gun"
+    elif getattr(obj, "is_aircraft", False):
+        label = "plane"
+    elif getattr(obj, "is_tank", False):
+        label = "tank"
+    elif getattr(obj, "classification", "") == "Company":
+        label = "company"
+    elif "TRENCH" in kind or "BUNKER" in kind:
+        label = "trench"
+    return label
+
+
 def endpoints(obj):
     """Grid endpoints, not a cosmetic width based on the current zoom."""
     kind = obj.obj_type.upper()
-    if not kind.startswith(("FIRING_TRENCH_", "COMMUNICATION_TRENCH_")) and "HQ" not in obj.states:
+    if not kind.startswith(LATTICE_PREFIXES) and "HQ" not in obj.states:
         return None
-    scale = 0.5 if kind.startswith("COMMUNICATION_") else 1
+    scale = 0.5 if kind.startswith("COMMUNICATION_") else 1.0
     if kind.endswith(("_01", "_04")):
         dx, dy = 480, 800
     elif kind.endswith(("_02", "_05")):
@@ -116,6 +160,67 @@ def endpoints(obj):
     else:
         dx, dy = 960, 0
     return [(round(obj.x + sign * dx * scale), round(obj.y + sign * dy * scale)) for sign in (-1, 1)]
+
+
+def configure_structure(obj, obj_type, facing):
+    """Set real structure physics flags and facing after Request_Create_Structure spawns a piece."""
+    kind = str(obj_type).upper()
+    obj.facing = float(facing) % 360.0
+    if "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        obj.is_wire = True
+        obj.is_razorwire = "RAZOR" in kind
+        obj.damage_group = "Armor_Wire"
+        obj.max_occupation = 0
+        obj.health = min(float(getattr(obj, "health", WIRE_DEFAULT_HP)), WIRE_DEFAULT_HP)
+        obj.max_health = min(float(getattr(obj, "max_health", WIRE_DEFAULT_HP)), WIRE_DEFAULT_HP)
+        obj.states.clear()
+        obj.states.update(WIRE_STATES)
+        return
+    if any(token in kind for token in TURRET_TOKENS):
+        obj.is_turret = True
+        obj.is_at_turret = "CANNON" in kind or "SPUR_AT" in kind
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        if any(token in kind for token in CONCRETE_TOKENS):
+            obj.states.add("SuppressionImmune")
+        return
+    if "SPUR_MORTAR" in kind:
+        obj.is_mortar_spur = True
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        if any(token in kind for token in CONCRETE_TOKENS):
+            obj.states.add("SuppressionImmune")
+        return
+    if "BALLOON" in kind:
+        obj.is_balloon = True
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        obj.states.add("IsDeployed")
+        return
+    if "ARTILLERY" in kind or "FIELD_GUN" in kind:
+        obj.is_artillery = True
+
+
+FACING_ARG_INDEX = 4
+
+
+def wrap_request_create(world, raw_request):
+    """Ensure purchased wire, spurs, balloons and trenches receive true physics flags and facing."""
+    objects = world.objects
+
+    def create(*args):
+        before = set(objects)
+        ref, err = raw_request(*args)
+        if ref is not None:
+            obj_type = args[1]
+            facing = args[FACING_ARG_INDEX] if len(args) > FACING_ARG_INDEX else 0.0
+            for oid in set(objects) - before:
+                obj = objects[oid]
+                if obj.valid:
+                    configure_structure(obj, obj_type, facing)
+        return ref, err
+
+    return create
 
 
 PURCHASE = """function(purchase, request, player, supply, layout)
@@ -132,7 +237,7 @@ def purchase(host, player, hq, seed, template=None):
     world = host.world
     rows = layout((hq.x, hq.y), hq.faction, seed, template=template)
     before = set(world.objects)
-    request = host._build_pgserver_lib()["Request_Create_Structure"]
+    request = wrap_request_create(world, host._build_pgserver_lib()["Request_Create_Structure"])
     # _call_fn forwards only three arguments. Use an in-memory table in this
     # host's Lua runtime so the fourth purchase argument reaches the commander.
     host.lua.eval(PURCHASE)(
@@ -151,7 +256,7 @@ def purchase(host, player, hq, seed, template=None):
         points = endpoints(obj)
         if not points:
             continue
-        if obj.obj_type.upper().startswith("FIRING_TRENCH_"):
+        if obj.obj_type.upper().startswith(("FIRING_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")):
             points.append((round(obj.x), round(obj.y)))
         for point in points:
             junctions[point].append(oid)
