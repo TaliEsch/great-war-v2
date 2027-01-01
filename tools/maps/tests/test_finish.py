@@ -130,6 +130,147 @@ class FinishTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     finish.copied(layout | dict(depth=True), 745, 480, 26)
 
+    def test_frame_cut_is_bounded_by_stock(self):
+        edge = dict(
+            previous_playable_max_y=13660,
+            stock_frame_rows=8,
+            copy_rows=226,
+            overlap_playable_rows=195,
+            overlap_units=7800,
+            captured_seam_y=5860,
+        )
+        layout = dict(previous_map="FAR_A", depth=1, attack_direction="south", shift=edge)
+        self.assertEqual(finish.copied(layout, 745, 480, 31), 226)
+        self.assertEqual(
+            finish.copied(
+                layout | dict(attack_direction="north", shift=edge | dict(captured_seam_y=-5860)), 745, 480, 31
+            ),
+            226,
+        )
+        for bad in (
+            dict(stock_frame_rows=True),
+            dict(previous_playable_max_y=13661),
+            dict(overlap_units=8120),
+            dict(copy_rows=234),
+        ):
+            with self.assertRaises(ValueError):
+                finish.copied(layout | dict(shift=edge | bad), 745, 480, 31)
+        with self.assertRaises(ValueError):
+            finish.copied(layout | dict(shift=dict(stock_frame_rows=8)), 745, 480, 31)
+        with self.assertRaises(ValueError):
+            finish.copied(layout | dict(depth=2), 745, 480, 31)
+
+    def test_dry_stock_bank(self):
+        edge = dict(
+            previous_playable_max_y=13660,
+            stock_frame_rows=8,
+            stock_bank_rows=20,
+            copy_rows=206,
+            overlap_playable_rows=175,
+            overlap_units=7000,
+            captured_seam_y=6660,
+        )
+        layout = dict(previous_map="FAR_A", depth=1, attack_direction="south", shift=edge)
+        self.assertEqual(finish.copied(layout, 745, 480, 31), 206)
+        for bad in (False, 0, 32, 19):
+            with self.assertRaises(ValueError):
+                finish.copied(layout | dict(shift=edge | dict(stock_bank_rows=bad)), 745, 480, 31)
+        del edge["stock_frame_rows"]
+        with self.assertRaisesRegex(ValueError, "bank without frame"):
+            finish.copied(layout, 745, 480, 31)
+        z = np.zeros((12, 12))
+        black = np.zeros_like(z, dtype=bool)
+        wet = np.zeros_like(black)
+        black[1:4, 3] = True
+        finish._frame(z, black, wet, 2, (2, 2))
+        for layer in (wet, black):
+            layer[5, 4] = True
+            with self.assertRaises(ValueError):
+                finish._frame(z, black, wet, 2, (2, 2))
+            layer[5, 4] = False
+
+    def test_join_at_stock_frame(self):
+        for direction in ("north", "south"):
+            for bank in (0, 1):
+                with self.subTest(direction=direction, bank=bank), tempfile.TemporaryDirectory() as directory:
+                    self._stock_join(Path(directory), direction, bank)
+
+    def _stock_join(self, root, direction, bank):
+        sign = 1 if direction == "north" else -1
+        stop = 6 - bank
+        edge = dict(
+            previous_playable_max_y=200,
+            stock_frame_rows=1,
+            copy_rows=stop,
+            rows=4,
+            overlap_playable_rows=stop - 1,
+            overlap_units=40 * (stop - 1),
+            captured_seam_y=sign * 40 * (stop - 6),
+        )
+        if bank:
+            edge["stock_bank_rows"] = bank
+        layout = dict(depth=1, previous_map="FAR_A", shift=edge, rim_cells=1, attack_direction=direction)
+        parent = root / "FAR_A_1916.TED"
+        (root / "FAR_A_SHARED.SOB").write_bytes(_scene(200))
+        meta = dict(
+            depth=1,
+            parent_ted_path=str(parent),
+            attack_direction=direction,
+            shape=[12, 4],
+            seam_row=stop,
+            border_frame_paint_lock_row=stop,
+            wall_foot_safe_start=None,
+        )
+        colours = np.zeros((12, 4), np.uint8)
+        colours[::-sign][:2, 1:3] = 1
+        art = _sample(
+            shape=(4, 12),
+            heights=[0] * 48,
+            colour=bytes(192),
+            material=colours.tobytes(),
+            tints={"two": pack("<BB3f", 10, 12, 0, 0, 0)},
+        )
+        parent.write_bytes(art)
+        field = ted.Terrain(art)
+        grid = finish.cpd.Passability(_surface(9))
+        records = np.zeros_like(grid.primary)
+        edge_rows = records[:, ::-sign]
+        edge_rows[:, 0, 1] = finish.cpd.OUTSIDE
+        edge_rows[:, 1:4, finish.cpd.RESERVE_LANE] = finish.cpd.RESERVE
+        paths = parent.with_suffix(".CPD"), root / "FAR_A_SHARED.CPD"
+        for path in paths:
+            path.write_bytes(grid._primary(records))
+        finish.join(layout, meta, field, parent)
+        with self.assertRaisesRegex(ValueError, "retained frame changed"):
+            finish.join(layout, dict(meta, wall_foot_safe_start=stop - 1), field, parent)
+        for path in paths:
+            for row, lane, message in [(0, 1, "missing outside"), (2, finish.cpd.RESERVE_LANE, "exposed stock")]:
+                broken = records.copy()
+                broken[:, ::-sign][1, row, lane] = 0
+                path.write_bytes(grid._primary(broken))
+                with self.assertRaisesRegex(ValueError, message):
+                    finish.join(layout, meta, field, parent)
+                path.write_bytes(grid._primary(records))
+
+    def test_only_exterior_paint_and_liquid(self):
+        z = np.zeros((12, 12))
+        black = np.zeros(z.shape, dtype=bool)
+        black[1:4, 3] = True
+        wet = np.zeros_like(black)
+        wet[1:3, 5] = wet[6, 5] = True
+        finish._frame(z, black, wet, 2, (2, 0))
+        for layer, y, x, message in (
+            (wet, 3, 5, "interior"),
+            (wet, 2, 8, "interior"),
+            (black, 4, 3, "width"),
+            (black, 3, 8, "detached"),
+            (z, 2, 3, "extruded"),
+        ):
+            layer[y, x] = 1
+            with self.assertRaisesRegex(ValueError, message):
+                finish._frame(z, black, wet, 2, (2, 0))
+            layer[y, x] = 0
+
     def test_shorter_play_rectangle(self):
         render = production.Render.__new__(production.Render)
         render.family = "FAR_A_1916"
