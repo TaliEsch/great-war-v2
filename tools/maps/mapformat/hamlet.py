@@ -47,7 +47,8 @@ def _span(radius):
     return floor(radius / CELL_SIZE) + 1
 
 
-def _reserve(mask, xy, radius):
+def reserve(mask, xy, radius):
+    """Mark the conservative square covering a plot on the south-first raster."""
     x, y = zones.cell(mask.shape[::-1], xy)
     n = _span(radius) if radius else 0
     mask[max(0, y - n) : y + n + 1, max(0, x - n) : x + n + 1] = True
@@ -72,7 +73,7 @@ def _occupied(nodes, groups, shape):
         if not kind.startswith("P_TREE_"):
             radius = max((p.radius for p in examples if p.kind == kind and _same(p.item, node)), default=0)
             require(radius, "unknown existing footprint")
-        _reserve(taken, xy, radius)
+        reserve(taken, xy, radius)
     return taken
 
 
@@ -145,13 +146,9 @@ def _try_row(choices, streets, report, counts):
         return None
     for _, shift, plots, record in sorted(choices, key=lambda c: c[0]):
         if streets:
-            occupied = streets.buildings.copy()
-            for prop, xy in plots:
-                _reserve(occupied, xy, prop.radius)
-            if not streets.routes.permits(occupied):
+            if not streets.admit(plots):
                 counts["access"] += 1
                 continue
-            streets.buildings = occupied
             report["street"] = record
         return shift
     return None
@@ -224,6 +221,8 @@ def place(donor, nodes, anchors, z, masks):
     groups, _ = donor
     result = list(nodes)
     last = max(unique((scenery.uid(node), node) for node in result), default=0)
+    # Collision includes existing trees and carried actors; Survey tracks only
+    # the additional route obstructions not already represented by movement.
     taken = _occupied(result, groups, z.shape)
     z = z.astype(float, copy=False)
     layers = dict(road=_sum(roads), blocked=_sum(blocked))
@@ -239,7 +238,7 @@ def place(donor, nodes, anchors, z, masks):
             last += 1
             node, record = _move(prop, shift, z, last)
             result.append(node)
-            _reserve(taken, record["xyz"][:2], prop.radius)
+            reserve(taken, record["xyz"][:2], prop.radius)
             report["placed"].append(record)
             cluster.append(record)
     return result, reports

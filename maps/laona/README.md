@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Survey overlay: Check the two branches on the Laval road and the open approach round the limestone scarp. Vineyards are not dense woods. No play claim.
 11. 2 traced reaches. Follow the Trucy rill out of the hollow east of the crossing. Look for the wet ground above Rue de l’Église. The marsh at (-10760, 11980) is a surveyed source. The marsh at (12480, -9180) is a surveyed source.
+
+## Saved field · 31 December 2026
+
+`w4-laonpair4-laona`. [Six layer hashes](land.json). Mesh 15: 507,020 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009924 units.
+The bounds did not change. The final SHARED SOB is the unmodified editor save.
+
+SHARED SOB before Save As: `5a1ac75a6b4177c089e3bbcf5c58d65f64d1046a06b6615fc52bf9475659723b`.
+Raw saved SHARED SOB: `6ed5d82b0d512496d17e2a9e8c3937632468127dd2b7a62a8028e9770dd2c3fd`.

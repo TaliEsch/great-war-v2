@@ -7,7 +7,7 @@ import numpy as np
 
 from tools.twwf.validation import label, require
 
-from . import approach, road_strip, scene, scenery, ted, zones
+from . import approach, hamlet, road_strip, scene, scenery, ted, zones
 from .cpd import CELL_SIZE
 from .farmstead import PAIR_RANGE
 
@@ -18,33 +18,22 @@ def _cell(mask, site):
     return zones.cell(mask.shape[::-1], site.xy)[::-1]
 
 
-def _mouth(gate, play, ring):
-    y, x = _cell(play, gate)
-    dy, dx = INWARD[gate.edge]
-    h, w = play.shape
-    require(ring[y, x] and play[y, x], "unreserved gate")
-    while 0 <= y < h and 0 <= x < w and play[y, x]:
-        yield y, x
-        if not ring[y, x]:
-            return
-        y += dy
-        x += dx
-    raise ValueError("arrival does not reach the field")
-
-
 def arrivals(spec, play, ring):
     """Keep each straight arrival from edge through its magnet to ordinary ground."""
     lanes = np.zeros_like(ring)
+    h, w = play.shape
+
+    def inside(y, x):
+        return 0 <= y < h and 0 <= x < w and play[y, x]
+
+    def reserved(y, x):
+        return ring[y, x]
+
     for gate in spec.entrances_south + spec.entrances_north:
-        for y, x in _mouth(gate, play, ring):
+        start = _cell(play, gate)
+        require(inside(*start) and reserved(*start), "unreserved gate")
+        for y, x, _ in zones.lane(start, INWARD[gate.edge], inside, reserved):
             lanes[y, x] = True
-        y, x = _cell(play, gate)
-        dy, dx = INWARD[gate.edge]
-        h, w = play.shape
-        while 0 <= y < h and 0 <= x < w and play[y, x]:
-            lanes[y, x] = True
-            y -= dy
-            x -= dx
     return lanes
 
 
@@ -209,6 +198,16 @@ class Survey:
         self.routes = Routes(render)
         self.buildings = np.zeros(render.shape, bool)
         self.access = self.routes.permits(self.buildings)
+
+    def admit(self, plots):
+        """Commit all new footprints together only if cumulative access survives."""
+        trial = self.buildings.copy()
+        for prop, xy in plots:
+            hamlet.reserve(trial, xy, prop.radius)
+        if not self.routes.permits(trial):
+            return False
+        self.buildings = trial
+        return True
 
     def arms(self, anchor):
         """Follow only the named period roads; a missing arm cannot license a wider search."""

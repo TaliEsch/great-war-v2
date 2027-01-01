@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Survey overlay: Follow the Loches track onto the rounded village road. Check the junction on the ground, not just on the paint layer. No play claim.
 11. 4 traced reaches. Keep the branches of the Saint-Lambert open down to the captured valley.
+
+## Saved field · 31 December 2026
+
+`w4-mazerny1-mazernyb`. [Six layer hashes](land.json). Mesh 15: 446,156 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009848 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `de1195c24321c13521ac844a400d87d2e23ae60b8d8fe5d865125251989efc1e`.
+Raw saved SHARED SOB: `b392a1254e69d52faad40b810f1dffa6121ee1cfed3c8d20e29a551a5a3f623e`.

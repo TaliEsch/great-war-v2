@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Survey overlay: Keep the last two stands on the flank and the steep bank above the brook. No play claim.
 11. 2 traced reaches. Carry the Minversheimerbach and the lane from Ettendorf together. The marsh at (5880, 7460) is a surveyed source.
+
+## Saved field · 31 December 2026
+
+`w4-lastfive4-haguenauc`. [Six layer hashes](land.json). Mesh 15: 463,618 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009451 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `4ea44bb3c6620bc01190991a68303a42a6a8766a0360e31e138417c7e65eb9c2`.
+Raw saved SHARED SOB: `2326b9a1a6f2c1bff8d4d095d15e170f9d31c1ebd3153cefaaf38e81cff2e18c`.

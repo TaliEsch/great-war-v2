@@ -28,7 +28,7 @@ VIEW_TOP = 186
 VIEW_BOTTOM = 1440
 REQUIRED_NICE = 19
 LAST_ATTEMPT = 4
-# The editor slot reserves 512 MiB total for these private filesystems.
+# Minimum free space only, not an allocation or cap. Budget 512 MiB in host RAM admission.
 # /dev/shm normally shares the fresh /dev tmpfs rather than being a mount.
 SCRATCH = {"/tmp": (256 << 20, 4096), "/run": (64 << 20, 1024), "/dev/shm": (192 << 20, 2048)}
 
