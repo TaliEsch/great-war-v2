@@ -2,6 +2,18 @@
 
 ## Active rules
 
+- **1 Jan · Tali via Claude, 07:26 UTC (18812–14).** DLL work is always allowed when needed. Provide generic Lua hooks and keep the bulk of the work in Lua. Move map selection, no-build zones and look order and timing on the next substantive change to each. Preserve tested behaviour and fallback.
+
+- **1 Jan · Tali via Claude, 20:59 UTC (20435).** Where the join leaves a rim, step or broken road or stream, move the blend farther into stock ground as needed. Keep flags, HQ distances, roads and water consistent. This is not a new check for every field.
+
+- **1 Jan · Tali via Claude, 20:34–35 UTC (20356–57).** Only fallen soldiers lying flat are approved for battlefields: realistic, in small groups, varied angles, no explicit gore. Check every nation’s poses. Guns and crosses still need a new picture and approval.
+- **1 Jan · Tali via Claude, 19:21 UTC (20166).** Replace the stock AI in ordinary battles with a new battle AI. Gemini has full freedom to implement it in the DLL.
+- **1 Jan · Tali via Claude, 22:12 UTC (20634).** Keep the old V2 tactical commander until the replacement passes real play and is approved. Fix breakage only. Then remove the old commander; a failure during battle hands control back to the base game AI. Do not change campaign AI, Historical Battles or tutorials.
+- **1 Jan · Tali via Claude (19796, 19820, 19892).** One option, “Keep bodies, shell holes and wrecks until battle ends”, on by default. Include tank wrecks and their effects. Off restores stock timing. No extra eviction rules or dedicated performance battle. Campaign damage is always on, with no switch.
+- **1 Jan · Tali via Claude (19790).** Use shade 2 for battle damage. Choose shapes by what happened: A for the heaviest shelling, B along former trenches, C at the edges and D for ordinary fighting.
+- **1 Jan · Tali via Claude, 17:25 UTC (19785).** Set city fronts such as Paris and Brussels in the open country outside the city: fields, woods, villages or at most the suburban edge. No dense streets or city blocks. Preserve any built-up ground inherited from stock.
+- **1 Jan · Tali via Claude, 14:59 UTC (19492).** If a bank trench dries up a stock river too, leave ours alone: no digging ban or other fix. Only if stock stays wet should we find and match its treatment.
+
 - **31 Dec · Tali via Claude, 21:46 UTC.** “Remove the hard limit for tests instead monitor them yourself.” Game tests on either copy have no play deadline once the runner supports it. Claude monitors them. A test ends when its goal is reached or clearly cannot be reached. Heat, memory, disk, crash, STOP, startup and drain guards stay, and so do single-use orders. Runs already started keep their own limit. This supersedes the play-time limits in the 24, 26 and 30 Dec entries below, nothing else in them.
 
 - **31 Dec · Tali via Claude, 18:49 UTC.** “Build on more tolerance then.” Use several verified pictures of the target control where needed. Allow small shifts and lighting or hover changes. Ignore unrelated scenery and tips. Still verify the right button before every click and refuse the wrong screen.

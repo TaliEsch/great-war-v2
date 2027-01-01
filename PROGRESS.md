@@ -8,17 +8,17 @@
 
 ## Active slots
 
-**New work first.** Fight from A towards X at Lierval and check rear-area shadows at Losange. [P277a and P292a](docs/tests/laon.md) reached Lierval and Nouvion respectively. P291a counted material changes, not draws. It does not establish which layer covered the soil. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
+**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. Check Saclay in skirmish, then record an ordinary battle and test the new commander’s handback separately. No campaign completion, ledger promotion or release.
 
-**[Hardécourt, 1 January](docs/tests/heavy-return.md).** P289a located a replayed mark, but the soil looked black. P290a brought the real May record to the client in June. DirectX 11 could not draw the DirectX 12 comparison. No visible campaign scar credited.
+**[Returning ground, 1 January](docs/tests/ground-return.md).** P306a showed May shelling in June. The mark represents a cell, not an exact hit. P309a distinguished fallen soldiers from the less convincing gun and crosses.
 
 **[Ground contact](docs/tests/graphics-dx12.md).** P271b measured horizontal motion. P281g still striped grass. P281h preserved contact and cleared the tent fronts, but a wall step remains measurable. Keep appearance, rendering cost and saved damage separate.
 
 **[The Marne, 31 December](docs/tests/before-spending.md).** P286c showed the loss of cover and an eight-Supply barrage at Beuveille. P287a reached Bergnicourt without the planned guns. P288a ended before battle. P288b distinguished two fresh arrivals from the seven opening companies seen at A. No reserve-purchase claim.
 
-**[Playback](tools/runner/game-replay).** Keep repeat pictures, match the Hardécourt roster and check the controls on the way back. Until both live helpers are replaced, use the original timed orders.
+**[Playback](tools/runner/game-replay).** Both seats have numbered repeat pictures, guarded zoom, the advisory mailbox and explicit zero-minute starts. A reference miss hands control back to the tester. The independent-start changes in #1145 are merged, not installed.
 
-**Map production.** 106 of 248 custom fields saved. After the nine in #1146 (including Laon), independent backups cover another twelve, then nine openings and eight advances. Fourteen layouts for seven more regions are ready for the editor, not counted as saves. See the [map ledger](MAPS-HANDOFF.md). Editor saves and campaign bindings are separate counts.
+**Map production.** 227 of 248 custom fields saved, retired and backed up through wave 33. Count replacements once. Paris D3–4, Aachen and Euskirchen are next. Map registration and campaign selection are separate from editor saves.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
