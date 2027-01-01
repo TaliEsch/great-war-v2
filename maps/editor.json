@@ -345,7 +345,8 @@
     "calaisd": "V2_CALAIS_D3_LICQUES_1916",
     "brusselsc": "V2_BRUSSELS_D2_WOESTIJN_1916",
     "brusselsd": "V2_BRUSSELS_D3_LOMBEEK_1916",
-    "kreuznache": "V2_KREUZNACH_D4_SPONHEIM_1916"
+    "kreuznache": "V2_KREUZNACH_D4_SPONHEIM_1916",
+    "brusselse": "V2_BRUSSELS_D4_EIZERINGEN_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1597,6 +1598,10 @@
     "kreuznache/save": {
       "mode": "crossing",
       "sha256": "1fa38063718d5057793cf95a5623c124bdb4a481bfe27df4ef7f32e6c63608c7"
+    },
+    "brusselse/save": {
+      "mode": "crossing",
+      "sha256": "7560623d75a6d861e456824a7ca44aedc3d20f8bef33f619d38d85841b64b413"
     }
   }
 }
