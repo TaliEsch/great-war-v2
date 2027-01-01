@@ -2,7 +2,6 @@
 
 import json
 import re
-import struct
 from collections import Counter
 from math import ceil, hypot
 
@@ -27,11 +26,11 @@ from . import (
     scenery,
     sob,
     ted,
-    ted_container,
     waist,
     zones,
 )
-from .ted_content import GRID, _name, fields
+from .river import level as _water
+from .ted_content import _name, fields
 
 SIDES = ("SOUTH", "NORTH")
 ARMIES = {"Allied", "German"}
@@ -80,15 +79,6 @@ def _decode(folder, leaf, data):
         "different defence frames or elevations",
     )
     return control, shared, plane, terrain
-
-
-def _water(terrain):
-    # Editor water settings are a single grid record, independent of surface paint.
-    levels = [
-        fields(data).get(54, b"") for tags, _, data in ted_container.leaves(terrain.groups) if tags == (*GRID, 40, 41)
-    ]
-    require(len(levels) == 1 and len(levels[0]) == struct.calcsize("<f"), "missing or ambiguous water plane")
-    return number(struct.unpack("<f", levels[0])[0], -1e7)
 
 
 def _saved_radius(kind, item):

@@ -7,7 +7,7 @@ import numpy as np
 
 from tools.twwf.validation import integer, require, unique
 
-from . import finish, ford, sob, streams, woods
+from . import banks, finish, ford, sob, streams, woods
 from .command_grade import _one, _records
 from .ted_content import _name, fields
 
@@ -92,8 +92,14 @@ def review(folder, layout, meta):
         # Compare the actual mouth widths, not just the nearest line centre.
         measured = ford.shallow(layout.get("streams", ()), shape)
         marked = finish.seen(measured, forward)
-        missed = mouth != marked[stop - 1, columns]
         missing = marked[stop:, columns] & ~view[stop:, columns]
+        # The occupied region carries the broad channel too. Compare its full
+        # surveyed mouth here; river.check verifies the new bed, minus causeways.
+        if "river" in layout:
+            for reach in banks.reaches(layout):
+                if reach.get("movement") == "Pit":
+                    measured |= ford._water(ford._axes(shape), reach, 4)
+        missed = mouth != finish.seen(measured, forward)[stop - 1, columns]
         report.update(mouth_errors=int(missed.sum()), missing_shallows=int(missing.sum()))
         report["failed"] |= bool(missed.any() or missing.any())
     return report
