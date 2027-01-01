@@ -335,7 +335,8 @@
     "kreuznachc": "V2_KREUZNACH_D2_BERGWEG_1916",
     "montmorencyc": "V2_MONTMORENCY_D2_VILLIERS_1916",
     "provinsc": "V2_PROVINS_D2_TRACONNE_1916",
-    "luxembourgd": "V2_LUXEMBOURG_D3_ROODT_1916"
+    "luxembourgd": "V2_LUXEMBOURG_D3_ROODT_1916",
+    "brusselsb": "V2_BRUSSELS_D1_NEIGEM_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1547,6 +1548,10 @@
     "luxembourgd/save": {
       "mode": "crossing",
       "sha256": "730de856dd7865b98182908e682cc25fa840784b2535abfce43f51e7a9d276aa"
+    },
+    "brusselsb/save": {
+      "mode": "crossing",
+      "sha256": "5ce853b0c077c03e1c1bc79a30f7dd19bc3ab0d3b6631e9b1b7083b03ec5732a"
     }
   }
 }

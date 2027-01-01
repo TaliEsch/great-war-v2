@@ -30,4 +30,4 @@ Private evidence, SHA-256:
 - Paired sheet: `31a7ffc80b7aa2de477309966b78dc1a7833aead2bb227fdde1a697522fd7061`
 - Strip, water, scenery and lanes: `c30beb0653e7691a5c34991669de4b526603d21d3e516177677f3b6fd9e6f2c7`
 
-Independent look by Claude, 1 January 2027: good country, the Eisch valley reads very well, two crossings, no seam.
+Claude approved the paired Provins and Luxembourg sheet on 1 January 2027. The comments about the Eisch valley and its two crossings refer to Luxembourg D3.
