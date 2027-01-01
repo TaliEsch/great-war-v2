@@ -1,6 +1,6 @@
 # Chantilly
 
-Keep the lanes round La Borde and the approach to Huleux. The eastern ride turns twice (64° and 73°) on the hillside. The two light tracks northeast of La Borde end 116 metres apart on the survey. Do not join them across the fields. Follow the uphill road into the next defence. The watercourse on the later heights is outside these two sheets.
+Keep the lanes round La Borde and the approach to Huleux. The eastern ride turns twice (64° and 73°) on the hillside. The two light tracks northeast of La Borde end 116 metres apart on the survey. Do not join them across the fields. Follow the uphill road into the next defence. On the third field a narrow brook crosses the heights. Keep its banks open between the junction and the lane.
 
 ## Survey
 
