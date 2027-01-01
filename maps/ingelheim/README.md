@@ -2,7 +2,7 @@
 
 The road through the two Hilbersheim villages follows the Welzbach. Leave the spur above the road to Appenheim bare, so the choice between valley cover and the high ground remains visible.
 
-The survey locates the two villages by their road links, not by verified plots. Both fields model open lanes. Do not count on houses or trees for cover. Neither layout specifies a settlement or a separate places file.
+The survey locates the two villages by their road links, not by verified plots. The field models open lanes. Do not count on houses or trees for cover. The layout does not specify a settlement or a separate places file.
 
 ## Survey
 
@@ -14,4 +14,3 @@ Modern ways: © OpenStreetMap contributors, ODbL (`d38dd7736689`). Copernicus DE
 ## First save
 
 The firing banks in the survey mark clearings, not the final paid sites. Use the numbered positions checked on the generated ground. Recheck approaches and obstacles on the saved meshes.
-Use the accepted first save for the overlap. Shift its northern headquarters 22,400 units south.

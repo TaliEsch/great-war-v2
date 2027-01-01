@@ -12,4 +12,3 @@ Modern ways: © OpenStreetMap contributors, ODbL (`265b62d8445c`). Copernicus DE
 ## First save
 
 The firing banks in the survey mark clearings, not the final paid sites. Use the numbered positions checked on the generated ground. Recheck approaches and obstacles on the saved meshes.
-Use the accepted first save for the overlap. Shift its northern headquarters 22,400 units south.
