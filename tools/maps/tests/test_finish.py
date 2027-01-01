@@ -130,6 +130,55 @@ class FinishTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     finish.copied(layout | dict(depth=True), 745, 480, 26)
 
+    def test_frame_cut_is_bounded_by_stock(self):
+        edge = dict(
+            previous_playable_max_y=13660,
+            stock_frame_rows=8,
+            copy_rows=226,
+            overlap_playable_rows=195,
+            overlap_units=7800,
+            captured_seam_y=5860,
+        )
+        layout = dict(previous_map="FAR_A", depth=1, attack_direction="south", shift=edge)
+        self.assertEqual(finish.copied(layout, 745, 480, 31), 226)
+        self.assertEqual(
+            finish.copied(
+                layout | dict(attack_direction="north", shift=edge | dict(captured_seam_y=-5860)), 745, 480, 31
+            ),
+            226,
+        )
+        for bad in (
+            dict(stock_frame_rows=True),
+            dict(previous_playable_max_y=13661),
+            dict(overlap_units=8120),
+            dict(copy_rows=234),
+        ):
+            with self.assertRaises(ValueError):
+                finish.copied(layout | dict(shift=edge | bad), 745, 480, 31)
+        with self.assertRaises(ValueError):
+            finish.copied(layout | dict(shift=dict(stock_frame_rows=8)), 745, 480, 31)
+        with self.assertRaises(ValueError):
+            finish.copied(layout | dict(depth=2), 745, 480, 31)
+
+    def test_only_exterior_paint_and_liquid(self):
+        z = np.zeros((12, 12))
+        black = np.zeros(z.shape, dtype=bool)
+        black[1:4, 3] = True
+        wet = np.zeros_like(black)
+        wet[1:3, 5] = wet[6, 5] = True
+        finish._frame(z, black, wet, 2, 2)
+        for layer, y, x, message in (
+            (wet, 3, 5, "interior"),
+            (wet, 2, 8, "interior"),
+            (black, 4, 3, "width"),
+            (black, 3, 8, "detached"),
+            (z, 2, 3, "extruded"),
+        ):
+            layer[y, x] = 1
+            with self.assertRaisesRegex(ValueError, message):
+                finish._frame(z, black, wet, 2, 2)
+            layer[y, x] = 0
+
     def test_shorter_play_rectangle(self):
         render = production.Render.__new__(production.Render)
         render.family = "FAR_A_1916"
