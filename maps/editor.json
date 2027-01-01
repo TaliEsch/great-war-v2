@@ -348,7 +348,8 @@
     "kreuznache": "V2_KREUZNACH_D4_SPONHEIM_1916",
     "brusselse": "V2_BRUSSELS_D4_EIZERINGEN_1916",
     "luxembourge": "V2_LUXEMBOURG_D4_TUNTANGE_1916",
-    "liegeb": "V2_LIEGE_D1_PERY_1916"
+    "liegeb": "V2_LIEGE_D1_PERY_1916",
+    "parisb": "V2_PARIS_D1_SACLAY_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1612,6 +1613,10 @@
     "liegeb/save": {
       "mode": "crossing",
       "sha256": "73876188fd1b219d89b5a751f325c5e639570aa60bb7eda241f34f7cb23dea40"
+    },
+    "parisb/save": {
+      "mode": "crossing",
+      "sha256": "bc6a951acf168009ea5ba9f8f029b1dec13f9d7d5eb844c09408e28d48e7579d"
     }
   }
 }
