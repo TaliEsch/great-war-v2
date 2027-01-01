@@ -8,8 +8,20 @@
 4. No unexplained turn of 50° or more. No road join yet.
 5. Keep the [surveyed ends](../diekrich/README.md). Do not extend farm tracks to the nearest road.
 6. Preserve the arms at each fork. No cut roads at the capture line.
-7. Small-scale relief standard deviation 15.35. Keep the turf intact. Keep the surveyed relief despite the stock comparison warning. No extra damage layer.
+7. Small-scale relief standard deviation 15.35. Keep the turf intact. No extra damage layer.
 8. 2 flags per side. Recheck all entrances, headquarters and objectives on both principal meshes after saving.
 9. Keep the paid firing positions clear on both banks. Carry only whole firing and communication trenches and HQs.
 10. The valley road through Oberfeulen runs beneath the open hills. Take the high ground or advance by the crossings. No play claim.
 11. 4 surveyed watercourses or branches. Keep the recorded widths and crossings.
+
+## Ground review
+
+Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The diagonal lane crosses quiet ground between distinct wooded rises.
+
+Original Round 4 failures (style): `landform_full.s_loc_cv` 0.517 (min 0.54).
+
+Private evidence, SHA-256:
+
+- Paired stock view: `40e3f71706a9c2049ca882dfe8471456e1faf7558781febe2f6fb565e1d16737`
+- Round 4: `483b12d4cca6222ee38ea6e22bad585e09aec736576d112806bd6201b096c07f`
+- Bank report (surface detail and road mouths, by field ID): `83adcad887ae09042e186dea839967a56770e044cba8a0baa36dd3c1ee92114b`

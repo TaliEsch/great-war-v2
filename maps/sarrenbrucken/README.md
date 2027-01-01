@@ -2,6 +2,8 @@
 
 Keep both approaches to the Köllerbach open. The crossing below the wooded spur leads into a succession of narrow clearings.
 
+The clearings are breaks in woodland, not surveyed house plots. Both fields model the road links and woods only. Neither layout specifies a settlement or a separate places file.
+
 ## Survey
 
 Lower confidence: retain older village links, lanes, water and large woods from the filtered modern survey. Do not follow recent highways.

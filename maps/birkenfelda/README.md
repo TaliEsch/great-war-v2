@@ -8,8 +8,20 @@
 4. No unexplained turn of 50° or more. No road join yet.
 5. Keep the [surveyed ends](../birkenfeld/README.md). Do not extend farm tracks to the nearest road.
 6. Preserve the arms at each fork. No cut roads at the capture line.
-7. Small-scale relief standard deviation 17.35. Keep the turf intact. Keep the surveyed relief despite the stock comparison warning. No extra damage layer.
+7. Small-scale relief standard deviation 17.35. Keep the turf intact. No extra damage layer.
 8. 2 flags per side. Recheck all entrances, headquarters and objectives on both principal meshes after saving.
 9. Keep the paid firing positions clear on both banks. Carry only whole firing and communication trenches and HQs.
 10. The woods rise steeply beyond Meckenbach. Win a path through the trees to the open ground above the Traunbach. No play claim.
 11. 3 surveyed watercourses or branches. Keep the recorded widths and crossings.
+
+## Ground review
+
+Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The short ride ends in timber at the lip of a clearing. The woods frame quieter ground on the bends.
+
+Original Round 4 failures (style): `landform_full.flat_lt003_pct` 12.39 (min 15.5), `landform_full.quiet_patch_pct` 13.4 (min 16.0), `landform_full.s_loc_cv` 0.486 (min 0.54).
+
+Private evidence, SHA-256:
+
+- Paired stock view: `01a83fdb57139d93d40df0ff1842758321cbed94a532dfb80ca9bc8ea95044bd`
+- Round 4: `036528680abe3edbc7e72c8ba4cd8ff55ecf19fa02cedd6c84df67e8f2c3b8c5`
+- Bank report (surface detail and road mouths, by field ID): `f17a85da04ac2273e275de7dee2a464ef7c968dfc465fa06b1a5599dd49706f0`

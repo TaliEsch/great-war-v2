@@ -15,6 +15,17 @@ contributors, ODbL (`b287c8f24bad`). Copernicus DEM GLO-30 (`e721df49e9bd`),
 © DLR e.V. 2010–2014 / © Airbus Defence and Space GmbH 2014–2018, provided
 under COPERNICUS by the EU and ESA.
 
+## Paper measurements
+
+621 × 776 playable cells at four metres. Advance 560 rows (22,400 units) north on screen. Carry 216 playable rows. Distances below are centre to centre in game units. Cell counts exclude edge strips, blocking woodland, closed water and survey slopes above 0.154.
+
+| Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
+|---|---:|---:|---:|---:|
+| D0 · The Einöder Höhe | 23,680 | 6,263 | 144,713 / 150,104 | 5.93% / 1.54% |
+| D1 · The Mörsbach plateau | 22,909 | 5,885 | 152,161 / 135,810 | 7.66% / 1.75% |
+
+D0 → D1: the captured HQ moves from (-4,300, 11,620) to (-4,300, -10,780). Shared centrelines: 3 roads and 1 watercourse.
+
 ## First save
 
 The firing banks in the survey mark clearings, not the final paid sites. Use the numbered positions checked on the generated ground. Recheck approaches and obstacles on the saved meshes.

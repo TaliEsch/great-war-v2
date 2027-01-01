@@ -8,8 +8,20 @@
 4. No unexplained turn of 50° or more. No road join yet.
 5. Keep the [surveyed ends](../bastogne/README.md). Do not extend farm tracks to the nearest road.
 6. Preserve the arms at each fork. No cut roads at the capture line.
-7. Small-scale relief standard deviation 16.59. Keep the turf intact. Keep the surveyed relief despite the stock comparison warning. No extra damage layer.
+7. Small-scale relief standard deviation 16.59. Keep the turf intact. No extra damage layer.
 8. 2 flags per side. Recheck all entrances, headquarters and objectives on both principal meshes after saving.
 9. Keep the paid firing positions clear on both banks. Carry only whole firing and communication trenches and HQs.
 10. Take the forest rides on the shoulder above the stream. The road through the meadows leads past the bridge and up to the château. No play claim.
 11. 3 surveyed watercourses or branches. Keep the recorded widths and crossings.
+
+## Ground review
+
+Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The long ridge reads as one feature, broken by cover along the lanes.
+
+Original Round 4 failures (style): `landform_full.flat_lt003_pct` 14.88 (min 15.5), `landform_full.s_loc_cv` 0.508 (min 0.54).
+
+Private evidence, SHA-256:
+
+- Paired stock view: `aa7059671f168f1c7e0290735280e7471bba8108f955097ff1d9362217f3787d`
+- Round 4: `108ffa819a95b33c4993e7bf9d22fe562a04b3a69905eede9340079fd65fa595`
+- Bank report (surface detail and road mouths, by field ID): `339fdc82e74db4f9664b6971d21c63c7527b0914962299e7cf396aae3ab0998f`

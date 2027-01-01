@@ -13,3 +13,15 @@
 9. Keep the paid firing positions clear on both banks. Carry only whole firing and communication trenches and HQs.
 10. Between the arms of the brook the ground is open. Hold the tracks through the Eichig to turn the far end of the line. No play claim.
 11. 3 surveyed watercourses or branches. Keep the recorded widths and crossings.
+
+## Ground review
+
+Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The stream banks break up the open approach to the wood.
+
+No Round 4 style failures.
+
+Private evidence, SHA-256:
+
+- Paired stock view: `2779b5e9e929280b435b97635e7a8b8d85b1cb1a8f85b8b1b10b43a6bb89f433`
+- Round 4: `93db6d2d4a00b38e6ffdceefc95e29b363074ad3d31ebfc80a96bf86d0473b35`
+- Bank report (surface detail and road mouths, by field ID): `e64cd34e49aadd80a23bf19b1c1898539a1b05e88c3f0817ce84710e80b82f1b`

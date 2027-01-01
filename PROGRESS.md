@@ -41,6 +41,8 @@
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.31 candidate has 74 fixed battlefields in 28 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
+**Editor preparation · 1 January.** Registered 17 fields in nine regions, not new saves. The [stock comparison](maps/ground-review.md#stock-comparison--1-january) released both depths of Montreuil and Homburg without changing the terrain. The original numerical failures below stand.
+
 **New ground · 31 December.** The roads and starting trenches line up across both depths at Pontoise, Formerie and Langres. The approach to Feuquières is open ground, not a village fight. At Langres, both approaches skirt the Charmes reservoir. These are six layouts, not six saves. Homburg failed the terrain comparison at both depths. Montreuil failed on landform and appearance. At [Charleroi](maps/charleroi/README.md), the editor saved both the Laubac valley and the Sambre crossing. At [Mazerny](maps/mazerny/README.md), the road and brook continue from Saint-Loup into the field below the Loches estate. Both pairs kept eight starting positions per field. The editor checks covered 13 movement layers per field and six on the shared strips. That makes 72 of 248 custom fields saved. These four are not in a campaign build yet. The campaign still has 68 custom fields and six dated stock fields.
 
 **[Villages at Metz](docs/designs/map-layout.md#checklist-before-the-map-editor).** Neither Vionville nor Flavigny had a house in the original depth 1 layout. Protecting just the two trench lines still left both empty in simulation. Compare a stock village and road with both saved views. The revised save is outstanding. Haguenau’s three fields are saved and independently restored from backup (75/248 overall). The first Laon save stopped during process verification. Save both fields as drawn. No play credit.
@@ -175,6 +177,8 @@
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- **Editor scripts · #1150.** Each Save As script repeats the same actions with a different map name. Keep the individual pins. Consider a single pinned template only if the duplication blocks production.
 
 - **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
 

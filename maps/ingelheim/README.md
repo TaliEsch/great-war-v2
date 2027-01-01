@@ -2,6 +2,8 @@
 
 The road through the two Hilbersheim villages follows the Welzbach. Leave the spur above the road to Appenheim bare, so the choice between valley cover and the high ground remains visible.
 
+The survey locates the two villages by their road links, not by verified plots. Both fields model open lanes. Do not count on houses or trees for cover. Neither layout specifies a settlement or a separate places file.
+
 ## Survey
 
 Lower confidence: retain older village links, lanes, water and large woods from the filtered modern survey. Do not follow recent highways.

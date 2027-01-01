@@ -8,8 +8,20 @@
 4. No unexplained turn of 50° or more. No road join yet.
 5. Keep the [surveyed ends](../homburg/README.md). Do not extend farm tracks to the nearest road.
 6. Preserve the arms at each fork. No cut roads at the capture line.
-7. Small-scale relief standard deviation 16.14. Keep the turf intact. Keep the surveyed relief despite the stock comparison warning. No extra damage layer.
+7. Small-scale relief standard deviation 16.14. Keep the turf intact. No extra damage layer.
 8. 2 flags per side. Recheck all entrances, headquarters and objectives on both principal meshes after saving.
 9. Keep the paid firing positions clear on both banks. Carry only whole firing and communication trenches and HQs.
 10. The open ridge passes between wooded gullies. Push across the high ground before descending towards the Heilbach. No play claim.
 11. 4 surveyed watercourses or branches. Keep the recorded widths and crossings.
+
+## Ground review
+
+Lead, 1 January 2027: approved the TED above for editor preparation under the [stock comparison rule](../ground-review.md#stock-comparison--1-january). The crossing is clear between the wooded bends. Small shelves break up the slopes.
+
+Original Round 4 failures (style): `landform_full.flat_lt003_pct` 15.4 (min 15.5), `landform_full.s_loc_cv` 0.479 (min 0.54).
+
+Private evidence, SHA-256:
+
+- Paired stock view: `871411c79d8aefffe9303ae80daa1f7aa063537ddccdaae2b5caf6d1773525bc`
+- Round 4: `2423fc6016850c41ae148a4cd7d9619405ac2f3d3bb311a8f3e6ffdfc07eee6d`
+- Bank report (surface detail and road mouths, by field ID): `50dca0bd2a0b7780750be91f978c554e09f2b0f98cc6327ba3756c8f134577d7`

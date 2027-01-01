@@ -13,6 +13,17 @@ windmill height commands the exposed slopes above the village.
 outlines `6c740b1f7d02`, `39b44d39daaf`. Modern comparison:
 © OpenStreetMap contributors, ODbL (`7f7135c7688b`).
 
+## Paper measurements
+
+621 × 776 playable cells at four metres. Advance 560 rows (22,400 units) north on screen. Carry 216 playable rows. Distances below are centre to centre in game units. Cell counts exclude edge strips, blocking woodland, closed water and survey slopes above 0.154.
+
+| Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
+|---|---:|---:|---:|---:|
+| D0 · The Embrienne | 23,680 | 5,824 | 147,411 / 159,932 | 3.29% / 0.00% |
+| D1 · The windmill height | 23,129 | 5,982 | 159,231 / 160,537 | 0.77% / 0.00% |
+
+D0 → D1: the captured HQ moves from (3,380, 11,620) to (3,380, -10,780). Shared centrelines: 4 roads.
+
 ## First save
 
 The firing banks in the survey mark clearings, not the final paid sites. Use the numbered positions checked on the generated ground. Recheck approaches and obstacles on the saved meshes.
