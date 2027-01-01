@@ -342,7 +342,8 @@
     "provinsd": "V2_PROVINS_D3_LE_HOUSSET_1916",
     "montmorencyd": "V2_MONTMORENCY_D3_LA_PLAINE_1916",
     "kreuznachd": "V2_KREUZNACH_D3_MUEHLGRUND_1916",
-    "calaisd": "V2_CALAIS_D3_LICQUES_1916"
+    "calaisd": "V2_CALAIS_D3_LICQUES_1916",
+    "brusselsc": "V2_BRUSSELS_D2_WOESTIJN_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1582,6 +1583,10 @@
     "calaisd/save": {
       "mode": "crossing",
       "sha256": "347ee8a414f2290b595928647aa91804240393a676ad634f11380f1b20b48726"
+    },
+    "brusselsc/save": {
+      "mode": "crossing",
+      "sha256": "b80da1dd9ae32bd21fc98d9569a525f5450179401ed2f9a7a346c5de6243b0a2"
     }
   }
 }
