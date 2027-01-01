@@ -28,10 +28,6 @@ using client_gfx_spec::GlobalId;
 using client_gfx_spec::HookId;
 using client_gfx_spec::OffId;
 
-constexpr bool kContactTrial = kEmbeddedContactAPs.size >= 32U && kEmbeddedContactBPs.size >= 32U;
-#ifdef TGWV2_CONTACT_TRIAL
-static_assert(kContactTrial);
-#endif
 constexpr std::uint32_t kCleanBattleFramesToClear = 3U;
 constexpr std::uint64_t kGpuLogIntervalFrames = 120ULL;
 constexpr std::uint32_t kToggleDebounceFrames = 10U;
@@ -74,7 +70,6 @@ struct GraphicsState {
     std::uint32_t frame_wb_uploads = 0U;
     std::uint32_t frame_pso_swaps = 0U;
     std::uint32_t frame_ssao_swaps = 0U;
-    std::uint32_t frame_contact_swaps = 0U;
     std::uint32_t frame_shadow_swaps = 0U;
     std::uint32_t frame_pso_restores = 0U;
     std::uint32_t frame_dir_light_draws = 0U;
@@ -89,8 +84,6 @@ struct GraphicsState {
     std::uint64_t last_cycle_elapsed_ms = 0ULL;
     std::uint64_t last_cycle_phase = 0ULL;
     bool last_cycle_stalled = false;
-    bool contact_cancelled = false;
-    ContactMode frame_contact = ContactMode::kMissing;
     bool first_3d_apply_logged = false;
 };
 
@@ -185,22 +178,19 @@ template <std::size_t N> void emit_gfx_buf(GraphicsState& st, const std::array<c
 }
 
 void log_gfx_state(GraphicsState& st, const char* event_name) {
-    std::array<char, 512> body{};
-    emit_gfx_buf(
-        st, body,
-        _snprintf(body.data(), body.size(),
-                  "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
-                  "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u "
-                  "pso_restores=%u dir_light_draws=%u contact_swaps=%u contact_phase=%s contact_mode=%s",
-                  event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
-                  static_cast<unsigned long long>(st.frame_count),
-                  static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
-                  static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
-                  st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
-                  st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us, st.frame_ssao_swaps, st.frame_shadow_swaps,
-                  st.frame_pso_restores, st.frame_dir_light_draws, st.frame_contact_swaps,
-                  kContactTrial && !st.contact_cancelled ? contact_name(contact_from_phase(st.last_cycle_phase)) : "na",
-                  contact_name(st.frame_contact)));
+    std::array<char, 384> body{};
+    emit_gfx_buf(st, body,
+                 _snprintf(body.data(), body.size(),
+                           "event=%s state=%u look=%s frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
+                           "wb_applied=%u wb_uploads=%u af_16x=%u gpu_us=%u ssao_swaps=%u shadow_swaps=%u "
+                           "pso_restores=%u dir_light_draws=%u",
+                           event_name, static_cast<unsigned int>(st.active_look), look_mode_name(st.active_look),
+                           static_cast<unsigned long long>(st.frame_count),
+                           static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
+                           static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
+                           st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.frame_wb_uploads,
+                           st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us, st.frame_ssao_swaps,
+                           st.frame_shadow_swaps, st.frame_pso_restores, st.frame_dir_light_draws));
 }
 
 void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
@@ -504,32 +494,16 @@ void apply_desired_look(GraphicsState& st, LookMode want) {
     st.wb_force_dirty = true;
 }
 
-constexpr EmbeddedDxbc trial_ao_shader(ContactMode mode) {
-    switch (mode) {
-    case ContactMode::kA:
-        return kEmbeddedContactAPs;
-    case ContactMode::kB:
-        return kEmbeddedContactBPs;
-    default:
-        return kEmbeddedXegtaoPs;
-    }
-}
-
 void poll_cycle_and_sync_state(GraphicsState& st) {
     const TrialCycleStep step = st.trial_cycle.step({
         .now_ms = GetTickCount64(),
         .cycle_ms = static_cast<std::uint32_t>(st.spec.trial_cycle_ms),
-        .contact_trial = kContactTrial,
     });
     const bool stalled = step.stalled || step.clock_reverted;
     st.last_cycle_elapsed_ms = step.elapsed_ms;
     st.last_cycle_phase = step.phase;
     st.last_cycle_stalled = stalled;
     const LookMode want = step.want_look;
-    if (kContactTrial && (step.transitioned || stalled)) {
-        const EmbeddedDxbc ao = trial_ao_shader(step.contact);
-        st.pso_override.configure(OverrideSlot::kSsao, st.spec.ssao_ps_md5, ao, ao);
-    }
     if (has_client_graphics_api(&st.host)) {
         store_look_to_bridge(*st.host.graphics_bridge, want);
     }
@@ -554,19 +528,12 @@ void poll_toggle_and_sync_state(GraphicsState& st) {
     if (st.host.is_dry_run) {
         return;
     }
-    // A trial starts with a possibly unseeded bridge. Once Neutral is active,
-    // respect a host master-off request instead of re-enabling it on every tick.
-    if (kContactTrial && st.active_look != LookMode::kOff && has_client_graphics_api(&st.host) &&
-        look_from_bridge(*st.host.graphics_bridge) == LookMode::kOff) {
-        st.contact_cancelled = true;
-        store_look_to_bridge(*st.host.graphics_bridge, LookMode::kOff);
-    }
-    if (st.spec.trial_cycle_ms != 0UL && !st.contact_cancelled) {
+    if (st.spec.trial_cycle_ms != 0UL) {
         poll_cycle_and_sync_state(st);
         return;
     }
     const bool vk_triggered = poll_trial_toggle_edge(st);
-    const LookMode want = st.contact_cancelled ? LookMode::kOff : read_or_cycle_master_look(st, vk_triggered);
+    const LookMode want = read_or_cycle_master_look(st, vk_triggered);
     if (want == st.active_look && !vk_triggered) {
         return;
     }
@@ -593,9 +560,9 @@ void capture_stock_samplers(GraphicsState& st) {
 
 std::uint32_t count_embedded_ps() {
     std::uint32_t count = 0U;
-    const std::array<EmbeddedDxbc, 8> shaders = {
-        kEmbeddedToneMapCPs, kEmbeddedTempChromaLumaCPs, kEmbeddedToneMapBPs, kEmbeddedTempChromaLumaBPs,
-        kEmbeddedXegtaoPs,   kEmbeddedShadowMaskPs,      kEmbeddedContactAPs, kEmbeddedContactBPs,
+    const std::array<EmbeddedDxbc, 6> shaders = {
+        kEmbeddedToneMapCPs,        kEmbeddedTempChromaLumaCPs, kEmbeddedToneMapBPs,
+        kEmbeddedTempChromaLumaBPs, kEmbeddedXegtaoPs,          kEmbeddedShadowMaskPs,
     };
     for (const EmbeddedDxbc& shader : shaders) {
         if (shader.size >= 32U) {
@@ -635,9 +602,6 @@ void on_dx12_init_complete(GraphicsState& st, std::uint32_t width, std::uint32_t
     static_cast<void>(poll_trial_toggle_edge(st));
     st.dx12_init_seen.store(true, std::memory_order_release);
     publish_dx12_init_telemetry(st, dxr11, width, height);
-    if (kContactTrial) {
-        log_gfx_line(st, "event=gfx_contact_trial build=contact_v2 cycle_ms=30000");
-    }
 }
 
 struct ResizeResult {
@@ -744,8 +708,6 @@ void __fastcall detour_h03_begin_frame(void* self) {
     }
     st.frame_pso_swaps = 0U;
     st.frame_ssao_swaps = 0U;
-    st.frame_contact_swaps = 0U;
-    st.frame_contact = ContactMode::kMissing;
     st.frame_shadow_swaps = 0U;
     st.frame_pso_restores = 0U;
     st.frame_dir_light_draws = 0U;
@@ -831,34 +793,8 @@ void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint
     st.frame_wb_uploads += 1U;
 }
 
-// Count the bytecode actually present on return from H07, never the clock's
-// requested mode. A missing apply or conflicting applies cannot grade as Off.
-void record_contact_shader(GraphicsState& st, const unsigned char* ps_bytes) {
-    d3d12::ShaderBytecode applied{};
-    std::memcpy(&applied, ps_bytes, sizeof(applied));
-    ContactMode observed = ContactMode::kMismatch;
-    constexpr std::array kModes{ContactMode::kOff, ContactMode::kA, ContactMode::kB};
-    for (const ContactMode mode : kModes) {
-        const auto shader = trial_ao_shader(mode);
-        if (applied.bytecode == shader.data && applied.length == shader.size) {
-            observed = mode;
-            break;
-        }
-    }
-    if (observed == ContactMode::kA || observed == ContactMode::kB) {
-        st.frame_contact_swaps += 1U;
-    }
-    if (st.frame_contact != ContactMode::kMissing && st.frame_contact != observed) {
-        observed = ContactMode::kMismatch;
-    }
-    st.frame_contact = observed;
-}
-
 void finish_pso_swap(GraphicsState& st, unsigned char* ctx_bytes, unsigned long off_ps, const PsoSwapGuard& guard) {
     if (guard.swapped) {
-        if (kContactTrial && guard.slot == OverrideSlot::kSsao) {
-            record_contact_shader(st, ctx_bytes + off_ps);
-        }
         PsoOverrideTable::end_apply_pso(ctx_bytes, off_ps, guard);
         st.frame_pso_swaps += 1U;
         if (guard.slot == OverrideSlot::kSsao) {
@@ -1157,10 +1093,6 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     if (!client_gfx_spec::load_spec(*host, spec)) {
         return 0UL;
     }
-    if (kContactTrial && (spec.log_only != 0UL || spec.trial_cycle_ms != 30000UL || spec.trial_toggle_vk != 0UL ||
-                          spec.mv_proof != 0UL)) {
-        return 0UL;
-    }
     HookErr err = HookErr::kNone;
     if (!preflight_all_hooks(*host, spec, err)) {
         set_hook_err(hook_err, err);
@@ -1174,10 +1106,8 @@ DWORD arm_graphics_plugin(const ClientHostApi* host, HookErr* hook_err) {
     st.pso_override.configure(OverrideSlot::kTempChromaLuma, spec.tempchromaluma_ps_md5, kEmbeddedTempChromaLumaCPs,
                               kEmbeddedTempChromaLumaBPs);
     st.pso_override.configure(OverrideSlot::kSsao, spec.ssao_ps_md5, kEmbeddedXegtaoPs, kEmbeddedXegtaoPs);
-    if (!kContactTrial) {
-        st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
-                                  kEmbeddedShadowMaskPs);
-    }
+    st.pso_override.configure(OverrideSlot::kShadowMask, spec.shadow_mask_ps_md5, kEmbeddedShadowMaskPs,
+                              kEmbeddedShadowMaskPs);
     st.pso_override.configure_passive_dir_light(spec.dir_light_shadow_ps_md5);
     st.mv_proof.configure({
         .spec_enabled = (spec.mv_proof != 0UL && !host->is_dry_run),

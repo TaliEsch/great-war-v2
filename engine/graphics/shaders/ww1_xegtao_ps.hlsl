@@ -158,34 +158,27 @@ float fog_visibility(float3 pos_v) {
     return saturate(g_fow_tex.SampleLevel(g_linear_clamp, fow_uv, 0.0f).a);
 }
 
-// Contact trial only. The AO pass has no shadow map. Trace toward the daylight
+// The AO pass has no shadow map. Trace toward the daylight
 // source against visible linear depth, never extrapolating an off-screen caster.
-// Twice the original reach at the same two-footprint spacing. Only B can
-// admit a deeper caster, and only with support from a neighbouring tap.
+// Only the extra contact term fades on steep receivers. A wall can still
+// cast onto the road, but a fold cannot stripe an upright canvas panel.
 static const float kReachPixels = 40.0f;
 static const float kReachLimit = 360.0f;
-static const float kContactStrengthA = 0.90f;
-static const float kContactStrengthB = 0.99f;
+static const float kContactStrength = 0.90f;
 
-// Gate the extension and deeper casters. A one-sided difference tolerates a
-// wall on one side of flat ground. Fade steps over 2..4 pixel footprints to
-// keep the new reach from painting thin rooflines or the crowns of trees.
+// Gate the extension on depth steps, tolerating a wall on one side of flat ground.
 float receiver_slope(float2 uv, float2 step_uv, float center) {
     float before = g_depth_tex.SampleLevel(g_point_clamp, uv - step_uv, 0.0f).x;
     float after = g_depth_tex.SampleLevel(g_point_clamp, uv + step_uv, 0.0f).x;
     return min(abs(before - center), abs(after - center));
 }
 
-float contact_response(float blocker, bool strong) {
-    // A lifts partial hits with a 3/2 power;
-    // B is a deliberate upper bracket, near-black even on half hits.
+float contact_response(float blocker) {
     float clear = saturate(1.0f - blocker);
-    float square = clear * clear;
-    return strong ? kContactStrengthB * (1.0f - square * square) :
-                    kContactStrengthA * (1.0f - clear * sqrt(clear));
+    return kContactStrength * (1.0f - clear * sqrt(clear));
 }
 
-float2 contact_hit(float3 point_v, float t, float reach, float footprint, float far_z, out float caster_depth) {
+float contact_hit(float3 point_v, float t, float reach, float footprint, float far_z, out float caster_depth) {
     caster_depth = 0.0f;
     float4 point_h = float4(point_v, 1.0f);
     float w = dot(point_h, g_proj_tex3);
@@ -208,28 +201,50 @@ float2 contact_hit(float3 point_v, float t, float reach, float footprint, float 
     // silhouettes as well as near-coplanar self hits. The hit fades toward the ray tip.
     caster_depth = far_z * depth;
     float gap = -caster_depth - point_v.z;
-    // Ignore subpixel depth quantization (0.40 px) plus 2.5% of travel for
-    // slope error. A 0.65 px ramp brings a one-pixel step in gradually.
+    // Start below one sample of point-depth error; allow another footprint
+    // at full reach for shallow rays. Ramp over the normal offset instead
+    // of switching on at a hard crossing.
     float bias = footprint * 0.40f + t * 0.025f;
-    // X keeps the original lip (3..7.6 footprints). Y tests whether a taller
-    // object hides the base from the camera: allow twice the depth, feather
-    // the last 35% of either window. Both scores use the same depth sample.
+    // Keep a three-footprint minimum on capped rays. At normal reach,
+    // fade the last 35% of the 7.6-footprint window to reject foreground
+    // silhouettes without cutting a sharp edge through a thin rail.
     float thickness = max(footprint * 3.0f, reach * 0.19f);
-    float2 windows = float2(thickness, thickness * 2.0f);
-    float2 hit = smoothstep(bias, bias + footprint * 0.65f, gap) *
-                 (1.0f - smoothstep(windows * 0.65f, windows, gap.xx));
-    if (hit.y <= 0.0f) {
+    float hit = smoothstep(bias, bias + footprint * 0.65f, gap) *
+                (1.0f - smoothstep(thickness * 0.65f, thickness, gap));
+    if (hit <= 0.0f) {
         return 0.0f;
     }
     float3 caster_v = point_v * (caster_depth / max(-point_v.z, 1e-5f));
     return hit * edge * fog_visibility(caster_v) * (1.0f - smoothstep(0.45f, 1.0f, t / reach));
 }
 
-float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z, float jitter,
-                         float slope, bool strong) {
+// One independent 20-tap history. Near single hits keep narrow rails;
+// far pairs must be neighbours in this lane, never across the two phases.
+float contact_lane(float3 origin, float3 light_v, float footprint, float far_z, float reach, float extension, float phase) {
+    float blocker = 0.0f;
+    float previous_hit = 0.0f;
+    float previous_depth = 0.0f;
+    [loop]
+    for (int i = 0; i < 20; ++i) {
+        float t = (float(i) + phase) * (reach * 0.05f);
+        float caster_depth;
+        float hit = contact_hit(origin + light_v * t, t, reach, footprint, far_z, caster_depth);
+        // Preserve single hits for thin rails on the near half. The extension
+        // needs adjacent support within three footprints at a two-footprint stride.
+        float single_hit = i < 10 ? hit : 0.0f;
+        bool continuous = abs(caster_depth - previous_depth) <= 3.0f * footprint;
+        float paired_hit = continuous ? min(hit, previous_hit) * extension : 0.0f;
+        blocker = max(blocker, max(single_hit, paired_hit));
+        previous_hit = hit;
+        previous_depth = caster_depth;
+    }
+    return contact_response(blocker);
+}
+
+float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z, float slope) {
     float light_len2 = dot(g_light0_vec.xyz, g_light0_vec.xyz);
     float sun = max(g_light0_diff.r, max(g_light0_diff.g, g_light0_diff.b));
-    // Deliberately use the uploaded, post-H05 Neutral colour in all phases.
+    // Use the uploaded light, after white balance when active (Neutral).
     // Suppress near-black fill (<=0.05), reaching full strength at half-scale
     // direct light. Fade over the middle half of twilight (0.25..0.75) so a
     // bright night light cannot suddenly restore a daytime contact shadow.
@@ -240,36 +255,28 @@ float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z,
     // The rigid inverse-view basis already used for fog gives world-to-view by transposition.
     float3 world = g_light0_vec.xyz * rsqrt(light_len2);
     float3 light_v = world.x * g_view_inv0.xyz + world.y * g_view_inv1.xyz + world.z * g_view_inv2.xyz;
-    float facing = smoothstep(0.05f, 0.40f, dot(n_v, light_v));
+    float incidence = dot(n_v, light_v);
+    float facing = smoothstep(0.05f, 0.40f, incidence);
+    // World +Z in the same rigid basis as the light. No change on gentle
+    // slopes (<=53 degrees from up); no contacts on steep faces (>=76).
+    // This is an orientation test, not a terrain or material classifier.
+    float receiver = smoothstep(0.25f, 0.60f, dot(n_v, g_view_inv2.xyz));
     float reach = min(kReachPixels * footprint, kReachLimit);
-    if (facing <= 0.0f || reach < 6.0f * footprint || pos_v.z >= -1e-5f) {
+    if (receiver <= 0.0f || facing <= 0.0f || reach < 6.0f * footprint || pos_v.z >= -1e-5f) {
         return 1.0f;
     }
+    // Lift just over half a depth sample off the receiver to avoid self-hits.
     float3 origin = pos_v + n_v * (0.65f * footprint);
     float extension = 1.0f - smoothstep(2.0f * footprint, 4.0f * footprint, slope);
-    float blocker = 0.0f;
-    float previous_hit = 0.0f;
-    float previous_depth = 0.0f;
-    [loop]
-    for (int i = 0; i < 20; ++i) {
-        float t = (float(i) + 0.35f + 0.55f * jitter) * (reach * 0.05f);
-        float caster_depth;
-        float2 hit = contact_hit(origin + light_v * t, t, reach, footprint, far_z, caster_depth);
-        // A single sample can only ever claim an ordinary near hit. For
-        // longer rays or B's wider depth window, require a pair on the same
-        // surface. Three footprints cover the two-pixel stride with margin.
-        float single_hit = i < 10 ? hit.x : 0.0f;
-        float candidate = strong ? hit.y : hit.x;
-        bool continuous = abs(caster_depth - previous_depth) <= 3.0f * footprint;
-        float paired_hit = continuous ? min(candidate, previous_hit) * extension : 0.0f;
-        blocker = max(blocker, max(single_hit, paired_hit));
-        previous_hit = candidate;
-        previous_depth = caster_depth;
-    }
-    return 1.0f - daylight * facing * contact_response(blocker, strong);
+    // Interleave at half a stride to reduce repeated teeth along walls.
+    // Average the two visibility losses, not depths or peak blockers.
+    float early = contact_lane(origin, light_v, footprint, far_z, reach, extension, 0.375f);
+    float late = contact_lane(origin, light_v, footprint, far_z, reach, extension, 0.875f);
+    float response = 0.5f * (early + late);
+    return 1.0f - daylight * facing * receiver * response;
 }
 
-float4 shade_ao(PsInput input, bool contacts, bool strong) {
+float4 ps_main(PsInput input) : SV_TARGET0 {
     // Compute screen-space derivatives unconditionally before any dynamic early-out.
     float2 uv_dx = ddx(input.uv);
     float2 uv_dy = ddy(input.uv);
@@ -321,24 +328,10 @@ float4 shade_ao(PsInput input, bool contacts, bool strong) {
     float max_occ = clamp(g_ao_max_occlusion, 0.15f, 0.78f);
     float ao = saturate(1.0f - min(occ * intensity, max_occ));
 
-    if (contacts) {
-        float slope = far_z * max(receiver_slope(input.uv, uv_dx, d0), receiver_slope(input.uv, uv_dy, d0));
-        ao *= contact_visibility(pos_v, n_v, world_per_px, far_z, noise_step, slope, strong);
-    }
+    float slope = far_z * max(receiver_slope(input.uv, uv_dx, d0), receiver_slope(input.uv, uv_dy, d0));
+    ao *= contact_visibility(pos_v, n_v, world_per_px, far_z, slope);
 
     // Exact Fog-of-War masking matching stock SSAO_LOD_0 output contract.
     float ao_masked = lerp(1.0f, ao, fow_alpha);
     return float4(ao_masked, ao_masked, ao_masked, 0.0f);
-}
-
-float4 ps_main(PsInput input) : SV_TARGET0 {
-    return shade_ao(input, false, false);
-}
-
-float4 ps_contact_a(PsInput input) : SV_TARGET0 {
-    return shade_ao(input, true, false);
-}
-
-float4 ps_contact_b(PsInput input) : SV_TARGET0 {
-    return shade_ao(input, true, true);
 }

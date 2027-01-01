@@ -53,20 +53,6 @@ inline constexpr EmbeddedDxbc kEmbeddedShadowMaskPs{};
 inline constexpr EmbeddedDxbc kEmbeddedMotionVectorsCs{};
 #endif
 
-#ifdef TGWV2_CONTACT_TRIAL
-inline constexpr EmbeddedDxbc kEmbeddedContactAPs{
-    .data = tgwv2::shaders::kContactAPsDxbc.data(),
-    .size = tgwv2::shaders::kContactAPsDxbc.size(),
-};
-inline constexpr EmbeddedDxbc kEmbeddedContactBPs{
-    .data = tgwv2::shaders::kContactBPsDxbc.data(),
-    .size = tgwv2::shaders::kContactBPsDxbc.size(),
-};
-#else
-inline constexpr EmbeddedDxbc kEmbeddedContactAPs{};
-inline constexpr EmbeddedDxbc kEmbeddedContactBPs{};
-#endif
-
 } // namespace tgwv2::gfx
 
 #endif

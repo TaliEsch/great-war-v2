@@ -168,7 +168,7 @@
 
 ## Known debt
 
-- **#1136 · P271a directional sample.** `gfx_dir_pending` is a read-only sample of the pending pipeline for the sun-shadow investigation, not proof of a draw. It still shares the private motion-proof switch because P271a pins the existing spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. P281a runs with motion proof off and does not use this sample.
+- **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
 
 - **Direct dispatch · 30 Dec review of `bba2e2b2`.** The inactive seat-order check compares a fractional issue time with a start that may omit fractions. A genuine start in the same second can look too early. Before activating direct dispatch, use a precise start timestamp and test both sides of the issue boundary. Keep rejection of pre-order starts. This path did not issue P273b or P265h.
 

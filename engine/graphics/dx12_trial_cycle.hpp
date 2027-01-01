@@ -35,45 +35,14 @@ constexpr LookMode look_mode_from_phase(std::uint64_t phase) {
     }
 }
 
-enum class ContactMode : std::uint8_t { kOff, kA, kB, kMissing, kMismatch };
-
-constexpr ContactMode contact_from_phase(std::uint64_t phase) {
-    switch (phase % 4ULL) {
-    case 1ULL:
-        return ContactMode::kA;
-    case 3ULL:
-        return ContactMode::kB;
-    default:
-        return ContactMode::kOff;
-    }
-}
-
-constexpr const char* contact_name(ContactMode mode) {
-    switch (mode) {
-    case ContactMode::kOff:
-        return "off";
-    case ContactMode::kA:
-        return "a";
-    case ContactMode::kB:
-        return "b";
-    case ContactMode::kMismatch:
-        return "mismatch";
-    case ContactMode::kMissing:
-    default:
-        return "na";
-    }
-}
-
 struct TrialTick {
     std::uint64_t now_ms = 0ULL;
     std::uint32_t cycle_ms = 0U;
-    bool contact_trial = false;
 };
 
 struct TrialCycleStep {
     bool active = false;
     LookMode want_look = LookMode::kOff;
-    ContactMode contact = ContactMode::kOff;
     bool transitioned = false;
     bool stalled = false;
     bool clock_reverted = false;
@@ -93,8 +62,6 @@ class TrialCycleClock {
             return out;
         }
         out.active = true;
-        // A contact comparison must keep its colour grade and base AO fixed.
-        out.want_look = tick.contact_trial ? LookMode::kNeutralC : LookMode::kOff;
         if (!started_) {
             started_ = true;
             origin_ms_ = tick.now_ms;
@@ -106,7 +73,7 @@ class TrialCycleClock {
             out.clock_reverted = true;
             out.elapsed_ms = last_ms_ - origin_ms_;
             out.phase = last_phase_;
-            select_variant(out, tick.contact_trial);
+            out.want_look = look_mode_from_phase(last_phase_);
             return out;
         }
         const std::uint64_t frame_delta = tick.now_ms - last_ms_;
@@ -114,7 +81,7 @@ class TrialCycleClock {
         const std::uint64_t phase = elapsed / static_cast<std::uint64_t>(tick.cycle_ms);
         out.elapsed_ms = elapsed;
         out.phase = phase;
-        select_variant(out, tick.contact_trial);
+        out.want_look = look_mode_from_phase(phase);
         out.transitioned = (phase != last_phase_);
         out.stalled = frame_delta >= static_cast<std::uint64_t>(tick.cycle_ms) || (phase > last_phase_ + 1ULL);
         last_ms_ = tick.now_ms;
@@ -123,11 +90,6 @@ class TrialCycleClock {
     }
 
   private:
-    static void select_variant(TrialCycleStep& out, bool contact_trial) {
-        out.want_look = contact_trial ? LookMode::kNeutralC : look_mode_from_phase(out.phase);
-        out.contact = contact_trial ? contact_from_phase(out.phase) : ContactMode::kOff;
-    }
-
     bool started_ = false;
     std::uint64_t origin_ms_ = 0ULL;
     std::uint64_t last_ms_ = 0ULL;
