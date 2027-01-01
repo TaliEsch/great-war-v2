@@ -1,5 +1,7 @@
 """Grade the fresh side of an advance before painting or quantizing the terrain."""
 
+from typing import NamedTuple
+
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
@@ -269,7 +271,17 @@ def scallop(reserve, join, *, copied_is_south):
     return (fresh >= join) & (clearance < GLADE + SWELL + RIPPLE + waves)
 
 
-def grade(heights, span, plane, *, copied_is_south, corridor=False):
+class Relief(NamedTuple):
+    """Survey contrast and protection against inherited shore detail."""
+
+    corridor: bool = False
+    stock_river: bool = False
+
+
+STANDARD = Relief()
+
+
+def grade(heights, span, plane, *, copied_is_south, relief=STANDARD):
     """Return world heights. The first field has no join and keeps the survey as generated."""
     rim, join = span
     z = np.asarray(heights, dtype=float)
@@ -283,9 +295,16 @@ def grade(heights, span, plane, *, copied_is_south, corridor=False):
     level = _interior(z, rim, join, plane)
     # Reduce texture on flats, retain it on steep ground beyond the join.
     hills = _blur(np.hypot(*np.gradient(z, CELL)), 6, 6)
-    factor = np.clip((hills - 0.118) * (6.3 if corridor else 5.2), -0.42, 0.24)
+    factor = np.clip((hills - 0.118) * (6.3 if relief.corridor else 5.2), -0.42, 0.24)
     field = z + level * factor * (z - _blur(z, 5, 5)) * _unit((rows - 34) / 36)
     _blend_detail(field, rim, join, _unit((72 - rows) / 42) * level)
+    if relief.stock_river:
+        # Strong detail in the old strip can drag a shallow dry bank under
+        # water. Past half the available clearance, roll off the downward
+        # correction smoothly instead of flattening the bank at one height.
+        half = np.maximum(z - plane - SHORE, 0) / 2
+        excess = np.maximum(z - field - half, 0)
+        field += excess * np.divide(excess, half + excess, out=np.zeros_like(field), where=excess > 0)
     # Suppress the long straight cuts made by dragging a road profile uphill.
     cut = np.maximum(0.0, _blur(field, 1, 11) - field)
     weight = _blur(_unit((_blur(cut, 13, 2) - 14) / 12), 2, 2)

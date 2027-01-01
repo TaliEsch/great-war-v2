@@ -135,14 +135,7 @@ unsigned long bounded_caller_rva(const ClientHostApi& host, const void* ret_ptr)
 }
 
 void emit_hg_log(const ClientHgState& st, std::string_view body) {
-    if (st.host.write_log == nullptr || body.empty()) {
-        return;
-    }
-    std::array<char, 768> line{};
-    const std::size_t len = format_utc_log_line(line, body);
-    if (len != 0U) {
-        static_cast<void>(st.host.write_log(line.data(), static_cast<DWORD>(len)));
-    }
+    client_plugin::emit_utc_log(st.host, body);
 }
 
 void emit_hg_fmt(const ClientHgState& st, const char* body, int n, std::size_t cap) {
@@ -539,10 +532,10 @@ bool __fastcall detour_is_loc_in_mask(std::uint32_t mask, const float* pos) {
     return allowed;
 }
 
-bool preflight_prologues(const ClientHostApi& host, const ClientHeldGroundSpec& sp, HookErr& err) {
+bool preflight_prologues(const ClientHostApi& host, const ClientHeldGroundSpec& sp, HookErr* err) {
     for (const auto& api : sp.helpers) {
         if (!host.verify_prologue(api.rva, api.prologue.data(), api.prologue_len)) {
-            err = HookErr::kApiPrologue;
+            client_plugin::set_hook_err(err, HookErr::kApiPrologue);
             return false;
         }
     }
@@ -550,7 +543,7 @@ bool preflight_prologues(const ClientHostApi& host, const ClientHeldGroundSpec& 
                               sp.get_friendly_bits.prologue_len) ||
         !host.verify_prologue(sp.is_loc_in_mask.rva, sp.is_loc_in_mask.prologue.data(),
                               sp.is_loc_in_mask.prologue_len)) {
-        err = HookErr::kPrologueMismatch;
+        client_plugin::set_hook_err(err, HookErr::kPrologueMismatch);
         return false;
     }
     return true;
@@ -561,29 +554,6 @@ bool valid_client_host(const ClientHostApi* host) {
            host->revision != nullptr && kRevision == host->revision && host->image_base != nullptr &&
            host->image_size != 0UL && host->write_log != nullptr && host->install_hook != nullptr &&
            host->verify_prologue != nullptr && host->read_spec_key != nullptr && host->workshop_ext == nullptr;
-}
-
-void set_hook_err(HookErr* hook_err, HookErr err) {
-    if (hook_err != nullptr) {
-        *hook_err = err;
-    }
-}
-
-HookErr install_one_hg_hook(const ClientHostApi& host, const bridge_spec::HookSpec& hs, void* detour,
-                            void*& trampoline_out) {
-    const HookRequest req{
-        .rva = hs.rva,
-        .patch_len = hs.patch_len,
-        .prologue_len = hs.prologue_len,
-        .prologue = hs.prologue.data(),
-        .detour = detour,
-        .trampoline_out = &trampoline_out,
-    };
-    const HookInstallResult res = host.install_hook(&req);
-    if (res.ok == 0UL || res.trampoline == nullptr) {
-        return res.error;
-    }
-    return HookErr::kNone;
 }
 
 void bind_resolved_fns(const ClientHostApi& host, const ClientHeldGroundSpec& spec, ResolvedFns& fns) {
@@ -601,49 +571,43 @@ void bind_resolved_fns(const ClientHostApi& host, const ClientHeldGroundSpec& sp
     };
 }
 
-DWORD check_client_hg_abi(DWORD host_abi, const char* revision) {
-    const bool ok = host_abi == kClientHostAbi && revision != nullptr && kRevision == revision;
-    return ok ? kClientHostAbi : 0UL;
+DWORD arm_hg_impl(const ClientHostApi& host, const ClientHeldGroundSpec& spec, HookErr* err) {
+    ClientHgState& st = hg_state();
+    st.host = host;
+    st.spec = spec;
+    bind_resolved_fns(host, spec, st.fns);
+    HookErr step_err = client_plugin::install_hook(
+        host, spec.get_friendly_bits, reinterpret_cast<void*>(&detour_get_friendly_bits), st.orig_get_friendly_bits);
+    if (step_err != HookErr::kNone) {
+        client_plugin::set_hook_err(err, step_err);
+        return 0UL;
+    }
+    step_err = client_plugin::install_hook(host, spec.is_loc_in_mask, reinterpret_cast<void*>(&detour_is_loc_in_mask),
+                                           st.orig_is_loc_in_mask);
+    if (step_err != HookErr::kNone) {
+        client_plugin::set_hook_err(err, step_err);
+        return 0UL;
+    }
+    st.armed.store(true, std::memory_order_release);
+    client_plugin::set_hook_err(err, HookErr::kNone);
+    return 2UL;
 }
 
 } // namespace
 } // namespace tgwv2
 
 extern "C" __declspec(dllexport) DWORD tgwv2_client_module_info(DWORD host_abi, const char* revision) {
-    return tgwv2::check_client_hg_abi(host_abi, revision);
+    return tgwv2::client_plugin::check_abi(host_abi, revision);
 }
 
 extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::ClientHostApi* host,
                                                                tgwv2::HookErr* hook_err) {
     using namespace tgwv2;
-    set_hook_err(hook_err, HookErr::kBounds);
-    ClientHeldGroundSpec spec{};
-    if (!valid_client_host(host) || !client_hg_spec::load_from_host(*host, spec)) {
-        return 0UL;
-    }
-    HookErr err = HookErr::kNone;
-    if (!preflight_prologues(*host, spec, err)) {
-        set_hook_err(hook_err, err);
-        return 0UL;
-    }
-    ClientHgState& st = hg_state();
-    st.host = *host;
-    st.spec = spec;
-    bind_resolved_fns(*host, spec, st.fns);
-
-    err = install_one_hg_hook(*host, spec.get_friendly_bits, reinterpret_cast<void*>(&detour_get_friendly_bits),
-                              st.orig_get_friendly_bits);
-    if (err != HookErr::kNone) {
-        set_hook_err(hook_err, err);
-        return 0UL;
-    }
-    err = install_one_hg_hook(*host, spec.is_loc_in_mask, reinterpret_cast<void*>(&detour_is_loc_in_mask),
-                              st.orig_is_loc_in_mask);
-    if (err != HookErr::kNone) {
-        set_hook_err(hook_err, err);
-        return 0UL;
-    }
-    st.armed.store(true, std::memory_order_release);
-    set_hook_err(hook_err, HookErr::kNone);
-    return 2UL;
+    return client_plugin::run_plugin_arm<ClientHeldGroundSpec>(host, hook_err,
+                                                               {
+                                                                   .valid_host = &valid_client_host,
+                                                                   .load_spec = &client_hg_spec::load_from_host,
+                                                                   .preflight = &preflight_prologues,
+                                                                   .do_arm = &arm_hg_impl,
+                                                               });
 }

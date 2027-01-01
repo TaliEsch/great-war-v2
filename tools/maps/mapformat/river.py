@@ -9,7 +9,7 @@ from tools.twwf.validation import integer, number, require
 
 from . import banks, cpd, ford, grading, scene, ted, ted_container, ted_content, water_region
 
-LIQUID = 4
+LIQUID = ford.LIQUID
 APRON = 6
 SHELF = 2
 
@@ -42,6 +42,20 @@ def level(terrain):
     ]
     require(len(levels) == 1 and len(levels[0]) == struct.calcsize("<f"), "missing or ambiguous water plane")
     return number(struct.unpack("<f", levels[0])[0], -1e7)
+
+
+def grade_level(layout, old, default):
+    """Shape new land against a measured incoming river instead of the dry style datum."""
+    if "grade_at_parent_water" not in layout:
+        return default
+    require(layout["grade_at_parent_water"] is True and old.prior and not old.stock, "expected generated parent")
+    liquid = old.field.layers[37, ted.SURFACE] == LIQUID
+    region, paper = water_region._parent(layout, old.prior, liquid.shape)
+    require(paper and "river" in paper and "river" in layout, "missing river survey")
+    height = level(old.field)
+    require(Reach.read(paper["river"]).level == height == Reach.read(layout["river"]).level, "different river levels")
+    require(old.copy(np.zeros_like(liquid), liquid & region).any(), "no captured river")
+    return height
 
 
 def _setting(root):
@@ -172,6 +186,32 @@ def _limits(render, recipe):
     return (start, stop) if render.old.south else (n - stop, n - start)
 
 
+def _stock_bank(render, terrain, channel, level, available):
+    """Keep the stock wall's last submerged notches from echoing as new ponds."""
+    step = 1 if render.old.south else -1
+    join = render.old.count
+    require(available > 0, "no new stock bank")
+    end = join + min(available, 2 * grading.SAMPLE)
+    bank = terrain[::step][join:end]
+    free = ~channel[::step][join:end]
+    start = np.zeros_like(free)
+    captured = render.old.copy(np.zeros_like(channel), render.old.field.layers[37, ted.SURFACE] == LIQUID)
+    edge = captured[::step][join - 1] & ~captured[::step][join - 2]
+    start[0] = edge & (bank[0] < level) & free[0]
+    if not start.any():
+        return terrain
+    # Only the low hollows connected to a submerged edge, never survey
+    # channels or the old field. Roll off below one bank's worth of relief.
+    span = grading.SAMPLE
+    distance = render.engine.nd.distance_transform_edt(~start)
+    mask = free & (distance < 2 * span) & (bank < level + grading.SHORE + span)
+    echo = render.engine.nd.binary_propagation(start, mask=mask)
+    depth = level + grading.SHORE + span - bank[echo]
+    result = terrain.copy()
+    result[::step][join:end][echo] += depth**2 / (span + depth)
+    return result
+
+
 def apply(render):
     """Lower only the new ground, retaining existing liquid in the captured strip."""
     layout = render.spec.raw_json
@@ -186,7 +226,8 @@ def apply(render):
     channel &= (play & ~render.reserve) | ~banks.shoulders(render)
     survey = channel, bends & channel
     low, high = _limits(render, recipe)
-    bed, crest = cut(render.engine.nd, render.z, recipe, (*survey, render.gap), (low, high))
+    land = _stock_bank(render, render.z, channel, recipe.level, high - low) if render.old.stock else render.z
+    bed, crest = cut(render.engine.nd, land, recipe, (*survey, render.gap), (low, high))
     expected = survey[0] & ~render.gap
     expected[:low] = render.wet[:low]
     expected[high:] = render.wet[high:]
@@ -212,7 +253,7 @@ def apply(render):
         require(not vegetation[low:high][fresh].any(), "flooded trees")
     # Stock uses the truncated plane, not a rounded waterline. Preserve both
     # the captured ground and any signed outgoing rows, including their envelopes.
-    waterline(render.planes, render.water, (low, high), render.engine.nd)
+    waterline(render.planes, render.water, (low, high), render.engine.nd, render.old)
     # River & Fields has a verified reflective channel, unlike the dry style parents.
     donor = ted.Terrain((render.stock / "FAR_30X22_MAP_01_1918.TED").read_bytes())
     render.style = datum(render.style, recipe.level, donor)
@@ -221,7 +262,7 @@ def apply(render):
     render.causeway = crest
 
 
-def waterline(planes, height, limits, nd):
+def waterline(planes, height, limits, nd, old=None):
     """Separate the liquid surface from the bed. Lift the upper envelope locally."""
     low, high = limits
     surface = planes[39]
@@ -232,13 +273,45 @@ def waterline(planes, height, limits, nd):
     above = nd.maximum_filter(surface, 9)
     upper = planes[38][low:high]
     np.maximum(upper, np.where(wet[low:high], np.maximum(above[low:high], flat + 1), upper), out=upper)
-    check_surface(planes, height, wet)
+    check_surface(planes, height, wet, old)
 
 
-def check_surface(planes, height, wet):
+def check_surface(planes, height, wet, old=None):
     """Refuse a dry channel posing as water, including in the inherited strip."""
     require(np.all(planes[39][wet] == int(height / ted.STEP)), "missing flat water surface")
-    require(np.all(planes[38][wet] > planes[39][wet]), "submerged upper envelope")
+    invalid = wet & (planes[38] <= planes[39])
+    if old and old.stock and invalid.any():
+        # Some shipped river interiors have a ceiling exactly at water level.
+        # Accept equality only at matching liquid samples copied from stock.
+        source = old.field.heights
+        touch = old.field.layers[37, ted.SURFACE] == LIQUID
+        touch &= (source[38] == source[39]) & (source[39] == int(height / ted.STEP))
+        captured = old.copy(np.zeros_like(wet), touch, old.wall)
+        invalid &= ~captured | (planes[38] != planes[39])
+    require(not invalid.any(), "submerged upper envelope")
+
+
+def retired_bank(render):
+    """Restore only a generated river's submerged bed when its deployment strip expires."""
+    old, layout = render.old, render.spec.raw_json
+    empty = np.zeros_like(render.wet)
+    if old.stock or not old.prior or "river" not in layout:
+        return empty
+    primary = old.primary.swapaxes(0, 1)
+    play, _, _ = render.engine.compute_territory_masks(render.spec)
+    retired = (primary[:, :, cpd.RESERVE_LANE] == cpd.RESERVE) & play & ~render.reserve
+    restore = retired & old.copy(empty.copy(), old.field.layers[37, ted.SURFACE] == LIQUID)
+    if not restore.any():
+        return empty
+    region, paper = water_region._parent(layout, old.prior, render.wet.shape)
+    require(paper and "river" in paper and level(old.field) == render.water, "unverified former river")
+    bed, _ = masks(render.wet.shape, banks.reaches(paper))
+    verified = old.copy(empty.copy(), bed & region)
+    require((verified & render.wet)[restore].all(), "unmapped former river")
+    require(not primary[restore, 1].any() and not primary[restore, 3].any(), "occupied former river")
+    for layer in (render.gap, render.roads.surface(), render.woods, render.brush, render.open):
+        require(not layer[restore].any(), "obstructed former river")
+    return restore
 
 
 def pave(render, layers):
@@ -265,8 +338,32 @@ def check(render, terrain, grid, shared):
     liquid = terrain.layers[37, ted.SURFACE] == LIQUID
     height = terrain.heights[ted.BASE].astype(float) * ted.STEP
     require(np.array_equal(height < render.water, liquid), "river level and paint disagree")
-    check_surface(terrain.heights, render.water, liquid)
-    pit = (cpd.Passability(grid).movement.T & cpd.PIT) != 0
+    check_surface(terrain.heights, render.water, liquid, render.old)
+    movement = cpd.Passability(grid).movement.T
+    pit = (movement & cpd.PIT) != 0
     verify(liquid, render.wet, pit, render.gap)
     region = water_region._xml(shared, terrain.shape)
-    require(not (liquid & ~region).any(), "missing river region")
+    missing = liquid & ~region
+    if render.old.stock:
+        missing &= ~_stock_liquid(render, terrain, movement, region)
+    require(not missing.any(), "missing river region")
+
+
+def _stock_liquid(render, terrain, movement, region):
+    """Only stock liquid with no shared water mask may stay unmarked."""
+    old = render.old
+    source, paper = water_region._parent(render.spec.raw_json, old.prior, terrain.shape)
+    require(paper == {}, "expected stock water region")
+    if source.any():
+        return np.zeros_like(region)
+    wet = old.copy(np.zeros_like(region), old.field.layers[37, ted.SURFACE] == LIQUID, old.wall)
+    copied = old.copy(np.zeros_like(region), np.ones_like(region))
+    painted = terrain.layers[37, ted.SURFACE] == LIQUID
+    require(np.array_equal(wet, painted & copied), "changed stock liquid")
+    require(not region[copied].any(), "changed stock water region")
+    for plane in (ted.BASE, 38, 39):
+        original = old.copy(np.zeros_like(terrain.heights[plane]), old.field.heights[plane], old.wall)
+        require(np.array_equal(original[wet], terrain.heights[plane][wet]), "changed stock river height")
+    prior = old.primary[:, :, 1].T
+    require(np.array_equal(movement[wet], prior[wet]), "changed stock river movement")
+    return wet

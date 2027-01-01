@@ -102,6 +102,96 @@ class FordTest(unittest.TestCase):
         render.roads.surface.return_value = ~all_cells
         return render
 
+    def test_pond_over_outer_reserve(self):
+        for south in (True, False):
+            render = self._field(south)
+            render.old.stock = False
+            render.spec.raw_json["river"] = dict(freeze_next=False)
+            sign = 1 if south else -1
+            play = np.ones_like(render.reserve)
+            play[::sign][-3:] = False
+            render.reserve[::sign][-9:-3] = True
+            render.spec.entrances_south = render.spec.entrances_north = []
+            pond = dict(movement="Pit", width_u=160, reserve_water=True, pts_xy=[[0, 600 * sign], [0, 760 * sign]])
+            roads = np.zeros_like(play)
+
+            def inspect_pond(render=render, pond=pond, play=play, roads=roads, **extra):
+                ford._in_reserve(render, dict(pond, **extra), play, roads)
+
+            inspect_pond()
+            with self.assertRaisesRegex(ValueError, "reserve crossing"):
+                inspect_pond(crossings=[self.crossing])
+            with self.assertRaisesRegex(ValueError, "missed outer edge"):
+                inspect_pond(pts_xy=[[0, 600 * sign], [80, 600 * sign]])
+            with self.assertRaisesRegex(ValueError, "outside reserve"):
+                inspect_pond(pts_xy=[[0, 0], [0, 760 * sign]])
+            render.spec.raw_json["river"]["freeze_next"] = True
+            with self.assertRaisesRegex(ValueError, "frozen reserve"):
+                inspect_pond()
+            render.spec.raw_json["river"]["freeze_next"] = False
+            edge = "north" if south else "south"
+            gates = [SimpleNamespace(edge=edge, xy=(0, 520 * sign))]
+            setattr(render.spec, "entrances_" + edge, gates)
+            with self.assertRaisesRegex(ValueError, "arrival or road"):
+                inspect_pond()
+            gates.clear()
+            roads[::sign][-4, 25] = True
+            with self.assertRaisesRegex(ValueError, "arrival or road"):
+                inspect_pond()
+
+    def test_only_inherited_reach(self):
+        stream = self.stream | dict(crossings=[])
+        render = self._field(True)
+        old = render.old
+        old.count = 26
+        editable = np.ones_like(self.fresh)
+        editable[: old.count] = False
+        footprint = ford._water(ford._axes(self.fresh.shape), stream)
+        road = np.zeros_like(footprint)
+        road[:, 25] = True
+        render.roads.surface.return_value = road
+        wet = footprint & ~road
+        old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
+        old.copy = lambda target, source: source.copy()
+        old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
+        motion = old.primary[:, :, 1].T
+        motion[wet] = cpd.PIT
+        render.engine.nd.label.side_effect = lambda gap, structure: (gap.astype(int), 1)
+
+        def carry(reach):
+            return ford.channels([reach], [], editable, inherited=render)
+
+        self.assertFalse(any(m.any() for m in carry(stream)))
+        render.spec.raw_json["streams"] = [stream]
+        with self.assertRaisesRegex(ValueError, "missed field"):
+            ford.apply(render)
+        render.spec.raw_json.update(river={}, streams=[stream, stream])
+        with self.assertRaisesRegex(ValueError, "missed field"):
+            ford.apply(render)
+        with self.assertRaisesRegex(ValueError, "missed field"):
+            carry(self.stream)
+        with self.assertRaisesRegex(ValueError, "channel moved"):
+            carry(stream | dict(width_u=120))
+        old.stock = False
+        pond = dict(movement="Pit", width_u=160, reserve_water=True, pts_xy=[[520, 600], [520, 760]])
+        render.spec.raw_json.update(river=dict(freeze_next=False), streams=[stream, pond])
+        render.spec.entrances_south = render.spec.entrances_north = []
+        play = render.engine.compute_territory_masks.return_value[0]
+        play[-3:] = False
+        render.reserve[-9:-3] = True
+        render.engine.nd.binary_dilation.return_value = road.copy()
+        self.assertFalse(any(mask.any() for mask in ford.apply(render)))
+        motion[20, 25] = cpd.BRUSH
+        with self.assertRaisesRegex(ValueError, "blocked inherited crossing"):
+            carry(stream)
+        motion[20, 25] = 0
+        road[:] = False
+        with self.assertRaisesRegex(ValueError, "missing inherited road"):
+            carry(stream)
+        motion[wet] = 0
+        with self.assertRaisesRegex(ValueError, "missing inherited water"):
+            carry(stream)
+
     def test_clear_channel_not_rear(self):
         self.stream["pts_xy"] = [[0, -850], [0, 850]]
         for south in (True, False):

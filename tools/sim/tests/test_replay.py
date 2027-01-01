@@ -15,6 +15,31 @@ class ReplayTest(unittest.TestCase):
         args = attack_ab.parse_args(["--record", "out.json", "--defender", "scripted"])
         self.assertEqual((args.record, args.defender), (Path("out.json"), "scripted"))
 
+    def test_record_uses_benchmark_seed(self):
+        for era, seed in attack_ab.ERA_SEEDS.items():
+            args = attack_ab.parse_args(["--record", "battle.json", "--eras", era])
+            self.assertEqual(args.record_seed, seed)
+
+    def test_defender_clock_is_local_and_signals_reach_both_hosts(self):
+        calls = []
+        world = SimpleNamespace(now=5, timers=SimpleNamespace(now=5), global_signals={}, local_ai_player_id=10)
+        view = replay.defender_view(world, 11)
+        self.assertEqual(view.timers.now, 5)
+        view.timers.now = 7
+        view.global_signals[1] = True
+        view.now = 6
+        self.assertEqual((world.now, world.timers.now, world.global_signals), (6, 5, {}))
+        self.assertEqual((world.local_ai_player_id, view.local_ai_player_id), (10, 11))
+        for signal in replay.SIGNALS:
+            setattr(world, signal, lambda arg, key=signal: calls.append((key, 10, arg)))
+            setattr(view, signal, lambda arg, key=signal: calls.append((key, 11, arg)))
+        world.has_terrain_region_listener = lambda: False
+        world.invoke_ability_pos = None
+        replay.join_hosts(world, view, 11)
+        for signal in replay.SIGNALS:
+            getattr(world, signal)(42)
+            self.assertEqual(calls[-2:], [(signal, 10, 42), (signal, 11, 42)])
+
     def test_joined_hosts_share_listeners_but_route_abilities_by_owner(self):
         objects = {1: SimpleNamespace(owner_id=10), 2: SimpleNamespace(owner_id=11)}
         world = SimpleNamespace(objects=objects, **dict.fromkeys(replay.SIGNALS))
@@ -48,11 +73,30 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(generated, earthworks.layout(*args))
         self.assertTrue(any(row["ObjectType"].startswith("COMMUNICATION_") for row in generated))
 
+    def test_salients_and_wire_mirror_without_crossing_midfield(self):
+        for seed in range(8):
+            north = earthworks.layout((0, 8000), "Faction2", seed)
+            south = earthworks.layout((0, -8500), "Faction1", seed)
+            for n, s in zip(north, south, strict=True):
+                a, b = n["Position"], s["Position"]
+                self.assertEqual((a["X"], 8000 - a["Y"]), (b["X"], b["Y"] + 8500))
+                self.assertGreater(a["Y"], 0)
+                self.assertLess(b["Y"], 0)
+                self.assertEqual((n["Facing"], s["Facing"]), (270, 90))
+            front = 8000 - earthworks.FRONT * 800
+            wire = [r["Position"]["Y"] for r in north if "BARBWIRE" in r["ObjectType"]]
+            self.assertLess(max(wire), front)
+            self.assertTrue(any(r["Position"]["Y"] < front for r in north if "FIRING" in r["ObjectType"]))
+
     def test_purchase_forwards_layout_and_connects_only_matching_ends(self):
-        hq = SimpleNamespace(id=1, x=0, y=0, faction="Faction1", states={"HQ"}, obj_type="HQ", valid=True)
+        hq = SimpleNamespace(id=1, owner_id=10, x=0, y=0, faction="Faction1", states={"HQ"}, obj_type="HQ", valid=True)
         player = SimpleNamespace(id=10, currency=42)
         links = []
-        objects = {1: hq}
+
+        def existing(owner, x):
+            return SimpleNamespace(owner_id=owner, x=x, y=800, obj_type="FIRING_TRENCH_BASIC_00", valid=True)
+
+        objects = {1: hq, 4: existing(10, 2400), 5: existing(11, 480), 6: existing(10, 4320)}
         rows = [earthworks.site("COMMUNICATION_TRENCH_01", 1200, 400, 90)]
 
         def table_from(data, *, recursive):
@@ -61,8 +105,10 @@ class ReplayTest(unittest.TestCase):
 
         def buy(fn, request, ref, budget, layout):
             self.assertEqual((fn, request, ref, budget, layout), ("purchase", "create", 10, 42, rows))
-            objects[2] = SimpleNamespace(id=2, x=1200, y=400, obj_type="COMMUNICATION_TRENCH_01", valid=True)
-            objects[3] = SimpleNamespace(id=3, x=2000, y=0, obj_type="FIRING_TRENCH_BASIC_00", valid=True)
+            objects[2] = SimpleNamespace(
+                id=2, owner_id=10, x=1200, y=400, obj_type="COMMUNICATION_TRENCH_01", valid=True
+            )
+            objects[3] = SimpleNamespace(id=3, owner_id=10, x=2000, y=0, obj_type="FIRING_TRENCH_BASIC_00", valid=True)
 
         host = SimpleNamespace(
             world=SimpleNamespace(objects=objects, connect_trenches=lambda a, b: links.append((a, b))),
@@ -72,7 +118,7 @@ class ReplayTest(unittest.TestCase):
             ref=lambda i: i,
         )
         earthworks.purchase(host, player, hq, 12, rows)
-        self.assertEqual(links, [(1, 2)])
+        self.assertEqual(links, [(1, 2), (2, 4)])
         self.assertEqual(earthworks.endpoints(objects[2]), [(960, 0), (1440, 800)])
 
     def test_embed(self):
@@ -137,3 +183,8 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(calls, [1])
         output.clear()
         self.assertEqual(host.decision, {"action": "HOLD", "reason": "line_stable"})
+        attack = {"step": decide}
+        output.update(last_order="withdraw", call_off_reason="losses")
+        replay.observe_decisions(host, "V2.Mechanics.enemy_commander_attack", attack)
+        self.assertIs(attack["step"](), output)
+        self.assertEqual(host.decision, {"action": "withdraw", "call_off_reason": "losses"})

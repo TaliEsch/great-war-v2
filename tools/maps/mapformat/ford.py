@@ -4,9 +4,10 @@ import numpy as np
 
 from tools.twwf.validation import require
 
-from . import banks, cpd
+from . import banks, cpd, street, ted
 
 FLAG_CLEARANCE, HQ_CLEARANCE = 200, 800
+LIQUID = 4
 
 
 def _axes(shape):
@@ -62,7 +63,26 @@ def shallow(streams, shape):
     return mask
 
 
-def channels(streams, roads, editable, shoulders=None):
+def _captured(render, footprint):
+    """A single inherited reach, including the actual dry road through it."""
+    old = render.old
+    play, _, _ = render.engine.compute_territory_masks(render.spec)
+    inside = play & ~render.reserve
+    movement = old.primary[:, :, 1].T
+    pit = movement == cpd.PIT
+    wet = old.copy(np.zeros_like(inside), old.field.layers[37, ted.SURFACE] == LIQUID)
+    bed = footprint & inside
+    require((bed & pit).any() and np.array_equal(wet & inside, pit & inside), "missing inherited water")
+    require(not (pit & inside & ~bed).any(), "inherited channel moved")
+    # A dry interval is legal only at a real inherited causeway. A clipped
+    # bend, an absent tributary or a dry obstruction cannot stand in for it.
+    gap = bed & ~wet
+    require(not (movement[gap] != 0).any(), "blocked inherited crossing")
+    slots, count = render.engine.nd.label(gap, np.ones((3, 3)))
+    require(len(np.unique(slots[gap & render.roads.surface()])) == count, "missing inherited road")
+
+
+def channels(streams, roads, editable, shoulders=None, *, inherited=None):
     """Return blocking water and separate approach masks on new ground only."""
     axes = _axes(editable.shape)
     pits = np.zeros_like(editable)
@@ -75,8 +95,12 @@ def channels(streams, roads, editable, shoulders=None):
         require(mode in ("open", "Pit"), "unknown stream movement")
         if mode == "open":
             continue
-        bed = _water(axes, stream) & editable
-        require(bed.any(), "channel missed field")
+        footprint = _water(axes, stream)
+        bed = footprint & editable
+        if not bed.any():
+            require(inherited is not None and not stream.get("crossings"), "channel missed field")
+            _captured(inherited, footprint)
+            continue
         opened = np.zeros_like(editable)
         for entry in stream.get("crossings", ()):
             visits = routes.get(entry["road"])
@@ -91,6 +115,24 @@ def channels(streams, roads, editable, shoulders=None):
     return pits, clear
 
 
+def _in_reserve(render, reach, play, shoulders):
+    """Water crossing the far margin is real liquid but cannot close a playable lane."""
+    old = render.old
+    require(reach["reserve_water"] is True and reach.get("movement") == "Pit", "expected reserve water")
+    require(old.count and not old.stock and shoulders is not None and not reach.get("crossings"), "reserve crossing")
+    require(render.spec.raw_json["river"].get("freeze_next") is False, "frozen reserve water")
+    bed = _water(_axes(play.shape), reach, 4)
+    forward = 1 if old.south else -1
+    require(not bed[::forward][: old.count].any() and not (bed & play & ~render.reserve).any(), "water outside reserve")
+    edge = np.flatnonzero(play[::forward].any(axis=1))[-1]
+    across = bed[::forward]
+    require(
+        edge + 1 < len(bed) and (across[edge] & play[::forward][edge] & across[edge + 1]).any(), "missed outer edge"
+    )
+    lanes = street.arrivals(render.spec, play, render.reserve)
+    require(not (bed & (shoulders | lanes)).any(), "blocked arrival or road")
+
+
 def apply(render):
     """Give the channel priority over new forest, not retained works or deployment."""
     spec = render.spec
@@ -100,7 +142,16 @@ def apply(render):
         view = editable if render.old.south else editable[::-1]
         view[: render.old.count] = False
     roads = render.roads.plan.roads if render.roads.plan else render.roads.inputs
-    pit, gap = channels(banks.reaches(spec.raw_json), roads, editable, banks.shoulders(render))
+    shoulders = banks.shoulders(render)
+    reaches = []
+    for reach in banks.reaches(spec.raw_json):
+        if "reserve_water" in reach:
+            _in_reserve(render, reach, playable, shoulders)
+        else:
+            reaches.append(reach)
+    single = sum(reach.get("movement") == "Pit" for reach in reaches) == 1
+    carry = render if "river" in spec.raw_json and render.old.count and single else None
+    pit, gap = channels(reaches, roads, editable, shoulders, inherited=carry)
     if "river" in spec.raw_json:
         banks.join_forks(render.engine.nd, pit, gap, editable)
     if not pit.any():

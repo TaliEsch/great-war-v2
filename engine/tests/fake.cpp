@@ -10,6 +10,7 @@
 #include "spec.hpp"
 #include "step.hpp"
 #include "tests/fake_client_hg.hpp"
+#include "tests/fake_client_scars.hpp"
 #include "tests/fake_step1.hpp"
 #include "tests/fake_step3.hpp"
 #include "tests/fake_step4.hpp"
@@ -560,9 +561,23 @@ int handle_write_client_hg_spec(std::string_view mode) {
     return tgwv2::fake_client_hg::write_client_hg_spec_file(path, log_only, mode == "client-hg-write-spec-bad-pro");
 }
 
+int handle_write_client_scars_spec(std::string_view mode) {
+    tgwv2::Path path{};
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\client_scars.spec")) {
+        return 36;
+    }
+    const unsigned long log_only = mode == "client-scars-write-spec-dry" ? 1UL : 0UL;
+    return tgwv2::fake_client_scars::write_client_scars_spec_file(path, log_only,
+                                                                  mode == "client-scars-write-spec-bad-pro");
+}
+
 bool is_client_hg_mode(std::string_view mode) {
     return mode == "client-hg-live" || mode == "client-hg-dry-run" || mode == "client-hg-unmodded" ||
            mode == "client-hg-multiplayer";
+}
+
+bool is_client_scars_mode(std::string_view mode) {
+    return mode == "client-scars-live" || mode == "client-scars-boot-false" || mode == "client-scars-dry-run";
 }
 
 bool is_client_gfx_look_mode(std::string_view mode) {
@@ -608,7 +623,37 @@ struct RunBaselines {
     tgwv2::fake_step1::BaselineBatch step1{};
     Step3Baseline step3{};
     tgwv2::fake_client_hg::HgBaseline hg{};
+    tgwv2::fake_client_scars::ScarsBaseline scars{};
 };
+
+bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& out_rc) {
+    if (mode == "step1-positive" || mode == "step1-bad-vtable") {
+        out_rc = tgwv2::fake_step1::verify_armed_readonly(bases.step1, mode == "step1-bad-vtable");
+        return true;
+    }
+    if (is_step2_armed_mode(mode)) {
+        out_rc = tgwv2::fake_step1::verify_step2_swap(bases.step1, mode);
+        return true;
+    }
+    if (is_step3_only_mode(mode)) {
+        out_rc = run_step3_mode(mode, bases.step3);
+        return true;
+    }
+    if (is_client_hg_mode(mode)) {
+        out_rc = tgwv2::fake_client_hg::exercise_client_hg(mode, bases.hg);
+        return true;
+    }
+    if (is_client_scars_mode(mode)) {
+        out_rc = tgwv2::fake_client_scars::exercise_client_scars(
+            mode, {.scars = bases.scars, .orig_cg = bases.step3.orig_cg, .orig_lc = bases.step3.orig_lc});
+        return true;
+    }
+    if (mode == "step4-positive" || mode == "step4-writes") {
+        out_rc = tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
+        return true;
+    }
+    return false;
+}
 
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode, const RunBaselines& bases) {
     if (mode != "nocall") {
@@ -616,20 +661,9 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
             return failed;
         }
     }
-    if (mode == "step1-positive" || mode == "step1-bad-vtable") {
-        return tgwv2::fake_step1::verify_armed_readonly(bases.step1, mode == "step1-bad-vtable");
-    }
-    if (is_step2_armed_mode(mode)) {
-        return tgwv2::fake_step1::verify_step2_swap(bases.step1, mode);
-    }
-    if (is_step3_only_mode(mode)) {
-        return run_step3_mode(mode, bases.step3);
-    }
-    if (is_client_hg_mode(mode)) {
-        return tgwv2::fake_client_hg::exercise_client_hg(mode, bases.hg);
-    }
-    if (mode == "step4-positive" || mode == "step4-writes") {
-        return tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
+    int armed_rc = 0;
+    if (dispatch_armed_mode(mode, bases, armed_rc)) {
+        return armed_rc;
     }
     if (FreeLibrary(dll) == 0) {
         return 8;
@@ -639,9 +673,13 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
 bool is_write_spec_mode(std::string_view mode) {
     return mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec") ||
            mode.starts_with("step3-write-spec") || mode.starts_with("step4-write-spec") ||
-           mode.starts_with("client-write-spec") || mode.starts_with("client-hg-write-spec");
+           mode.starts_with("client-write-spec") || mode.starts_with("client-hg-write-spec") ||
+           mode.starts_with("client-scars-write-spec");
 }
 int handle_write_mode(std::string_view mode) {
+    if (mode.starts_with("client-scars-write-spec")) {
+        return handle_write_client_scars_spec(mode);
+    }
     if (mode.starts_with("client-hg-write-spec")) {
         return handle_write_client_hg_spec(mode);
     }
@@ -657,7 +695,8 @@ RunBaselines prepare_baselines(std::string_view mode) {
     const bool step4_mode = mode == "step4-positive" || mode == "step4-writes";
     const bool armed_mode =
         mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode) || step4_mode;
-    const bool step3_mode = is_step3_only_mode(mode) || step4_mode;
+    const bool scars_mode = is_client_scars_mode(mode);
+    const bool step3_mode = is_step3_only_mode(mode) || step4_mode || scars_mode;
     if (step4_mode) {
         tgwv2::fake_step4::init_world4();
     }
@@ -666,6 +705,8 @@ RunBaselines prepare_baselines(std::string_view mode) {
         .step3 = step3_mode ? capture_step3_baseline() : Step3Baseline{},
         .hg = is_client_hg_mode(mode) ? tgwv2::fake_client_hg::capture_hg_baseline()
                                       : tgwv2::fake_client_hg::HgBaseline{},
+        .scars =
+            scars_mode ? tgwv2::fake_client_scars::capture_scars_baseline() : tgwv2::fake_client_scars::ScarsBaseline{},
     };
 }
 int exercise(std::string_view mode) {

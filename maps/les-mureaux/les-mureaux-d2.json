@@ -1,0 +1,1138 @@
+{
+  "schema_version": "1.1",
+  "map_id": "les-mureaux-d2",
+  "leaf": "V2_LES_MUREAUX_D2_AULNAY_1916",
+  "region": {
+    "slug": "les-mureaux",
+    "name": "Les Mureaux",
+    "region_id": 22,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 245.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "The Mauldre crossings",
+  "previous_map": "les-mureaux-d1",
+  "battle_summary": "Road and rail draw close in the valley. Hold Aulnay and cover the crossings or come down on Le Val from the heights.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [
+      618321.946,
+      6871690.987
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5740,
+        -11580
+      ],
+      "reason": "On the captured shoulder above the village road.",
+      "elevation_m": 110.77
+    },
+    "N": {
+      "xy": [
+        6260,
+        11620
+      ],
+      "reason": "Back from the valley on the far side.",
+      "elevation_m": 128.39
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6640,
+          -4820
+        ],
+        "reason": "The field beside the Aulnay road, above the west crossing.",
+        "elevation_m": 28.73
+      },
+      "B": {
+        "xy": [
+          4280,
+          -6620
+        ],
+        "reason": "The southern houses of Aulnay.",
+        "elevation_m": 26.04
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7210,
+          6550
+        ],
+        "reason": "The path along the far shoulder.",
+        "elevation_m": 104.95
+      },
+      "Y": {
+        "xy": [
+          6870,
+          4980
+        ],
+        "reason": "The approach to Le Val along the low road.",
+        "elevation_m": 109.58
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2830,
+      2930
+    ],
+    [
+      -9600,
+      -2760,
+      3000
+    ],
+    [
+      -6400,
+      -2960,
+      2800
+    ],
+    [
+      -3200,
+      -3190,
+      2570
+    ],
+    [
+      0,
+      -3070,
+      2690
+    ],
+    [
+      3200,
+      -2880,
+      2880
+    ],
+    [
+      6400,
+      -2790,
+      2970
+    ],
+    [
+      9600,
+      -2660,
+      3100
+    ],
+    [
+      12440,
+      -2820,
+      2940
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9230,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          7630,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4510
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4140
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6810,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          9770,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4450
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3950
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R08",
+      "name": "Bazemont road",
+      "width_u": 285,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          8370,
+          -16760
+        ],
+        [
+          7440,
+          -15860
+        ],
+        [
+          7094.7001953125,
+          -15520
+        ],
+        [
+          4840,
+          -13300
+        ],
+        [
+          2600,
+          -11500
+        ],
+        [
+          760,
+          -10860
+        ],
+        [
+          -1160,
+          -10740
+        ],
+        [
+          -3960,
+          -10940
+        ],
+        [
+          -5880,
+          -10660
+        ],
+        [
+          -8800,
+          -9620
+        ],
+        [
+          -13640,
+          -8682.015625
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Les Montgiberts",
+      "width_u": 245,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -8764,
+          -16760
+        ],
+        [
+          -8020,
+          -15520
+        ],
+        [
+          -7840,
+          -15220
+        ],
+        [
+          -6920,
+          -14220
+        ],
+        [
+          -5880,
+          -10660
+        ],
+        [
+          -6000,
+          -8620
+        ],
+        [
+          -6000,
+          -6880
+        ],
+        [
+          -6000,
+          -5420
+        ],
+        [
+          -6120,
+          -4500
+        ],
+        [
+          -5600,
+          -2860
+        ],
+        [
+          -4200,
+          -540
+        ],
+        [
+          -1040,
+          1780
+        ],
+        [
+          2040,
+          3180
+        ],
+        [
+          4360,
+          5780
+        ],
+        [
+          6000,
+          7860
+        ],
+        [
+          8920,
+          11180
+        ],
+        [
+          10320,
+          14460
+        ],
+        [
+          10217.0146484375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Bazemont fork",
+      "width_u": 195,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -3773.0439453125,
+          -16760
+        ],
+        [
+          -2160,
+          -16060
+        ],
+        [
+          -1318.2001953125,
+          -15520
+        ],
+        [
+          -40,
+          -14700
+        ],
+        [
+          2600,
+          -11500
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Sainte-Colombe road",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -1315.1728515625,
+          -16760
+        ],
+        [
+          -2160,
+          -16060
+        ],
+        [
+          -3024,
+          -15520
+        ],
+        [
+          -4080,
+          -14860
+        ],
+        [
+          -7320,
+          -13180
+        ],
+        [
+          -10000,
+          -12660
+        ],
+        [
+          -13640,
+          -12182.0205078125
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Boundary of the woods",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          5273.3330078125,
+          -16760
+        ],
+        [
+          7440,
+          -15860
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R08."
+    },
+    {
+      "id": "R13",
+      "name": "The high farm lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          760,
+          -10860
+        ],
+        [
+          2120,
+          -12500
+        ],
+        [
+          5120,
+          -15020
+        ],
+        [
+          6079.5,
+          -15520
+        ],
+        [
+          7960,
+          -16500
+        ],
+        [
+          9427.142578125,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Aulnay valley road",
+      "width_u": 265,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4840,
+          -13300
+        ],
+        [
+          5520,
+          -12060
+        ],
+        [
+          6000,
+          -10340
+        ],
+        [
+          6360,
+          -7780
+        ],
+        [
+          6280.599609375,
+          -6880
+        ],
+        [
+          6120,
+          -5060
+        ],
+        [
+          6040,
+          -3300
+        ],
+        [
+          6720,
+          -20
+        ],
+        [
+          7000,
+          4300
+        ],
+        [
+          7120,
+          6380
+        ],
+        [
+          8800,
+          10380
+        ],
+        [
+          11040,
+          12900
+        ],
+        [
+          13640,
+          14344.4443359375
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Way to Le Val",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          6000,
+          -10340
+        ],
+        [
+          7600,
+          -11100
+        ],
+        [
+          9200,
+          -12300
+        ],
+        [
+          10000,
+          -12820
+        ],
+        [
+          10800,
+          -11900
+        ],
+        [
+          11520,
+          -10820
+        ],
+        [
+          13640,
+          -10136.12890625
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Lower valley road",
+      "width_u": 195,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          -4529.677734375
+        ],
+        [
+          -11560,
+          -5100
+        ],
+        [
+          -9080,
+          -6260
+        ],
+        [
+          -7090.7998046875,
+          -6880
+        ],
+        [
+          -6000,
+          -7220
+        ],
+        [
+          -2640,
+          -7620
+        ],
+        [
+          1000,
+          -8140
+        ],
+        [
+          4000,
+          -9060
+        ],
+        [
+          6000,
+          -10340
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "The road from the west",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          203.23828125
+        ],
+        [
+          -9880,
+          60
+        ],
+        [
+          -7440,
+          -500
+        ],
+        [
+          -4240,
+          300
+        ],
+        [
+          -1600,
+          1460
+        ],
+        [
+          80,
+          2380
+        ],
+        [
+          2760,
+          4100
+        ],
+        [
+          4360,
+          5780
+        ],
+        [
+          7120,
+          6380
+        ],
+        [
+          10920,
+          6820
+        ],
+        [
+          13640,
+          7466
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "West valley approach",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4360,
+          5780
+        ],
+        [
+          2040,
+          5900
+        ],
+        [
+          -520,
+          6780
+        ],
+        [
+          -2880,
+          6900
+        ],
+        [
+          -6680,
+          5900
+        ],
+        [
+          -9000,
+          5220
+        ],
+        [
+          -13000,
+          3060
+        ],
+        [
+          -13640,
+          2395.384765625
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Lane by the stream",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4360,
+          5780
+        ],
+        [
+          4320,
+          8820
+        ],
+        [
+          3840,
+          11660
+        ],
+        [
+          3480,
+          14060
+        ],
+        [
+          4012.89453125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "The way to the plateau",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          5010.6494140625
+        ],
+        [
+          -11040,
+          6260
+        ],
+        [
+          -9000,
+          8380
+        ],
+        [
+          -6520,
+          11020
+        ],
+        [
+          -4360,
+          13500
+        ],
+        [
+          -2520,
+          15900
+        ],
+        [
+          -1982.5,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "The high road",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -9000,
+          5220
+        ],
+        [
+          -7680,
+          6780
+        ],
+        [
+          -6080,
+          8820
+        ],
+        [
+          -4000,
+          10100
+        ],
+        [
+          -2000,
+          10700
+        ],
+        [
+          2680,
+          10780
+        ],
+        [
+          7000,
+          11540
+        ],
+        [
+          8800,
+          12100
+        ],
+        [
+          11040,
+          12900
+        ]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Aulnay village ford",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Inferred village lane between the two banks at Aulnay, IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          1360,
+          -6420
+        ],
+        [
+          1480,
+          -5980
+        ],
+        [
+          1800,
+          -5260
+        ],
+        [
+          2000,
+          -4580
+        ],
+        [
+          2120,
+          -4020
+        ],
+        [
+          2440,
+          -3380
+        ],
+        [
+          2640,
+          -2980
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Mauldre",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 520,
+      "pts_xy": [
+        [
+          -13640,
+          -1763.7041015625
+        ],
+        [
+          -11800,
+          -1900
+        ],
+        [
+          -8840,
+          -4420
+        ],
+        [
+          -7440,
+          -5220
+        ],
+        [
+          -6000,
+          -5420
+        ],
+        [
+          -4640,
+          -5180
+        ],
+        [
+          -3040,
+          -5300
+        ],
+        [
+          -1960,
+          -5100
+        ],
+        [
+          -1600,
+          -4980
+        ],
+        [
+          -240,
+          -4580
+        ],
+        [
+          1360,
+          -4300
+        ],
+        [
+          2120,
+          -4380
+        ],
+        [
+          2880,
+          -5140
+        ],
+        [
+          3360,
+          -6740
+        ],
+        [
+          3616.7001953125,
+          -6880
+        ],
+        [
+          4240,
+          -7220
+        ],
+        [
+          5640,
+          -7380
+        ],
+        [
+          6360,
+          -7780
+        ],
+        [
+          6880,
+          -7620
+        ],
+        [
+          7435,
+          -6880
+        ],
+        [
+          7840,
+          -6340
+        ],
+        [
+          8800,
+          -6260
+        ],
+        [
+          9440,
+          -5780
+        ],
+        [
+          9800,
+          -5180
+        ],
+        [
+          13640,
+          -5770.76953125
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R22",
+          "xy": [
+            2002.5445407245597,
+            -4538.669442716395
+          ],
+          "width_u": 840
+        },
+        {
+          "road": "R09",
+          "xy": [
+            -6039.060544644751,
+            -5136.740560201297
+          ],
+          "width_u": 880
+        },
+        {
+          "road": "R09",
+          "xy": [
+            -6005.875854444121,
+            -5614.76249451846
+          ],
+          "width_u": 880
+        }
+      ]
+    },
+    {
+      "name": "Rouase",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 137,
+      "pts_xy": [
+        [
+          3398.845703125,
+          -16760
+        ],
+        [
+          3400,
+          -16740
+        ],
+        [
+          3872.2998046875,
+          -15520
+        ],
+        [
+          3880,
+          -15500
+        ],
+        [
+          4800,
+          -13700
+        ],
+        [
+          7560,
+          -12580
+        ],
+        [
+          9640,
+          -11700
+        ],
+        [
+          10000,
+          -10380
+        ],
+        [
+          9720,
+          -8860
+        ],
+        [
+          9680,
+          -6980
+        ],
+        [
+          9660,
+          -6880
+        ],
+        [
+          9440,
+          -5780
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 1.064,
+    "kept_blocking_wood_pct": 0.205,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Aulnay-sur-Mauldre",
+      "xy": [
+        3672,
+        -4485
+      ],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Les Montgiberts",
+      "xy": [
+        1000,
+        -13419
+      ],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Le Val",
+      "xy": [
+        7280,
+        1182
+      ],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -4780,
+      -3580
+    ],
+    "B": [
+      3860,
+      -3580
+    ],
+    "X": [
+      -7660,
+      4420
+    ],
+    "Y": [
+      7220,
+      3620
+    ]
+  },
+  "yard_fringe": true,
+  "next_north": false,
+  "grade_at_parent_water": true,
+  "river": {
+    "level_u": -20,
+    "blend_cells": 29,
+    "freeze_next": false
+  }
+}

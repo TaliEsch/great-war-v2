@@ -1,0 +1,850 @@
+{
+  "schema_version": "1.1",
+  "map_id": "paris-d1",
+  "leaf": "V2_PARIS_D1_SACLAY_1916",
+  "region": {
+    "slug": "paris",
+    "name": "Paris",
+    "region_id": 1,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 55.0,
+    "stock_map_family": "FAR_30X22_MAP_01"
+  },
+  "depth": 1,
+  "label": "\u00c9tangs de Saclay",
+  "previous_map": "FAR_30X22_MAP_01",
+  "battle_summary": "Between the farm avenues and the shoulder of the Bi\u00e8vre valley, the Versailles road threads the dry bank between the two reservoirs.",
+  "attack_direction": "south",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 993,
+    "playable_rows": 683,
+    "playable_cols": 931,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -18620,
+        -13660
+      ],
+      [
+        18620,
+        13660
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -19860,
+        -14900
+      ],
+      [
+        19860,
+        14900
+      ]
+    ],
+    "corridor_y_center": -14120.0,
+    "origin_en_epsg2154": [
+      640084.864,
+      6850852.592
+    ]
+  },
+  "shift": {
+    "overlap_playable_rows": 175,
+    "overlap_units": 7000,
+    "captured_seam_y": 6660,
+    "copy_rows": 206,
+    "previous_playable_max_y": 13660,
+    "rows": 480,
+    "units": 19200,
+    "stock_frame_rows": 8,
+    "stock_bank_rows": 20
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 33,
+    "side_edge_u": 1320,
+    "west_trench_gap_u": 40,
+    "east_trench_gap_u": 0
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        8660,
+        -11580
+      ],
+      "reason": "Rear command on the paired advance lattice",
+      "elevation_m": 154.3
+    },
+    "N": {
+      "xy": [
+        -460,
+        8420
+      ],
+      "reason": "Captured command",
+      "elevation_m": 150.58
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -7530,
+          4510
+        ],
+        "reason": "Viltain approach",
+        "elevation_m": 151.47
+      },
+      "Y": {
+        "xy": [
+          8070,
+          5010
+        ],
+        "reason": "High fields on the approach to the ponds",
+        "elevation_m": 157.56
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -8740,
+          -5560
+        ],
+        "reason": "Farm turn on the western shoulder",
+        "elevation_m": 154.97
+      },
+      "B": {
+        "xy": [
+          12840,
+          -6360
+        ],
+        "reason": "East of the two impoundments, beside the long avenue",
+        "elevation_m": 148.14
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -18620,
+      -2920,
+      2840
+    ],
+    [
+      -16320,
+      -3120,
+      2640
+    ],
+    [
+      -13440,
+      -2800,
+      2960
+    ],
+    [
+      -10040,
+      -2680,
+      3080
+    ],
+    [
+      -6920,
+      -3040,
+      2720
+    ],
+    [
+      -5400,
+      -3000,
+      2760
+    ],
+    [
+      -3020,
+      -2640,
+      3120
+    ],
+    [
+      160,
+      -2800,
+      2960
+    ],
+    [
+      3040,
+      -3080,
+      2680
+    ],
+    [
+      5360,
+      -2840,
+      2920
+    ],
+    [
+      8240,
+      -2560,
+      3200
+    ],
+    [
+      10640,
+      -2800,
+      2960
+    ],
+    [
+      12720,
+      -3080,
+      2680
+    ],
+    [
+      14400,
+      -2880,
+      2880
+    ],
+    [
+      17120,
+      -2680,
+      3080
+    ],
+    [
+      18620,
+      -2840,
+      2920
+    ]
+  ],
+  "entrances": {
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -11440,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          14160,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -17960,
+          -4160
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          17960,
+          -3960
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -12860,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          10400,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -17960,
+          4060
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          17960,
+          4000
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Chauss\u00e9e des \u00c9tangs",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches. Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          -4600,
+          6660
+        ],
+        [
+          -4650,
+          5200
+        ],
+        [
+          -4870,
+          3940
+        ],
+        [
+          -4280.0,
+          2240.0
+        ],
+        [
+          -2560.0,
+          -1360.0
+        ],
+        [
+          -680.0,
+          -3240.0
+        ],
+        [
+          1880.0,
+          -5160.0
+        ],
+        [
+          3360.0,
+          -6360.0
+        ],
+        [
+          6320.0,
+          -8680.0
+        ],
+        [
+          9840.0,
+          -11840.0
+        ],
+        [
+          13400.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Avenue",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches. Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          10880,
+          6660
+        ],
+        [
+          11120,
+          5800
+        ],
+        [
+          11980,
+          4980
+        ],
+        [
+          12720,
+          4360
+        ],
+        [
+          12840,
+          2660
+        ],
+        [
+          12920.0,
+          -1800.0
+        ],
+        [
+          13160.0,
+          -8720.0
+        ],
+        [
+          13240.0,
+          -11120.0
+        ],
+        [
+          13400.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Viltain",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches. Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          -19840.0,
+          -4240.0
+        ],
+        [
+          -16640.0,
+          -3400.0
+        ],
+        [
+          -11600.0,
+          -3120.0
+        ],
+        [
+          -6160.0,
+          -920.0
+        ],
+        [
+          -3000.0,
+          -400.0
+        ],
+        [
+          -1880.0,
+          80.0
+        ],
+        [
+          -480.0,
+          2040.0
+        ],
+        [
+          560.0,
+          2880.0
+        ],
+        [
+          2720.0,
+          3960.0
+        ],
+        [
+          4900,
+          5180
+        ],
+        [
+          5740,
+          5630
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Villeras",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches.",
+      "pts_xy": [
+        [
+          13160.0,
+          -8720.0
+        ],
+        [
+          16000.0,
+          -8000.0
+        ],
+        [
+          16880.0,
+          -7360.0
+        ],
+        [
+          19880.0,
+          -6520.0
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Plateau",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches.",
+      "pts_xy": [
+        [
+          -11600.0,
+          -3120.0
+        ],
+        [
+          -7440.0,
+          -5600.0
+        ],
+        [
+          -4120.0,
+          -8320.0
+        ],
+        [
+          -2880.0,
+          -10280.0
+        ],
+        [
+          -2320.0,
+          -12640.0
+        ],
+        [
+          -1720.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Chemin des terres",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches. Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          -13400,
+          5180
+        ],
+        [
+          -14040.0,
+          2640.0
+        ],
+        [
+          -14400.0,
+          -240.0
+        ],
+        [
+          -11600.0,
+          -3120.0
+        ],
+        [
+          -10480.0,
+          -7800.0
+        ],
+        [
+          -10560.0,
+          -10840.0
+        ],
+        [
+          -9600.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Rive ouest",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches.",
+      "pts_xy": [
+        [
+          -2560.0,
+          -1360.0
+        ],
+        [
+          -2240.0,
+          -2840.0
+        ],
+        [
+          -3800.0,
+          -5880.0
+        ],
+        [
+          -4120.0,
+          -8320.0
+        ],
+        [
+          -3680.0,
+          -13680.0
+        ],
+        [
+          -3520.0,
+          -14920.0
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Vilvert",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches. Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          -680.0,
+          -3240.0
+        ],
+        [
+          4920.0,
+          800.0
+        ],
+        [
+          8680.0,
+          1640.0
+        ],
+        [
+          11640.0,
+          3880.0
+        ],
+        [
+          12720.0,
+          4360.0
+        ],
+        [
+          14760,
+          5280
+        ],
+        [
+          16097.975736828972,
+          6660.0
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Or\u00e9e",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches.",
+      "pts_xy": [
+        [
+          11640.0,
+          3880.0
+        ],
+        [
+          12080.0,
+          1640.0
+        ],
+        [
+          12920.0,
+          -1800.0
+        ],
+        [
+          15800.0,
+          -3720.0
+        ],
+        [
+          19880.0,
+          -4960.0
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Chemin de Saclay",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches.",
+      "pts_xy": [
+        [
+          6320.0,
+          -8680.0
+        ],
+        [
+          8520.0,
+          -7840.0
+        ],
+        [
+          10480.0,
+          -7640.0
+        ],
+        [
+          13160.0,
+          -8720.0
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Chemin de ferme",
+      "width_u": 140,
+      "surface": "track",
+      "source": "\u00c9tat-major 1820\u20131866, farms and causeway; confirmed water perimeters in the Paris survey, rounded to median reaches.",
+      "pts_xy": [
+        [
+          -14400.0,
+          -240.0
+        ],
+        [
+          -16160.0,
+          1160.0
+        ],
+        [
+          -18520.0,
+          1680.0
+        ],
+        [
+          -19840.0,
+          2200.0
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Viltain field lane",
+      "width_u": 120,
+      "surface": "track",
+      "source": "Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          5740,
+          5630
+        ],
+        [
+          6330,
+          6120
+        ],
+        [
+          6431.936923690309,
+          6660.0
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Western farm lane",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Approach between the surveyed field lane and the retained road at the stock bank.",
+      "pts_xy": [
+        [
+          -14503.482891329182,
+          6660.0
+        ],
+        [
+          -14420,
+          6060
+        ],
+        [
+          -13980,
+          5560
+        ],
+        [
+          -13400,
+          5180
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "\u00c9tang de Saclay",
+      "width_u": 3280,
+      "kind": "river",
+      "movement": "Pit",
+      "crossings": [],
+      "pts_xy": [
+        [
+          4680.0,
+          -4320.0
+        ],
+        [
+          5480.0,
+          -3200.0
+        ],
+        [
+          6800.0,
+          -2320.0
+        ],
+        [
+          8320.0,
+          -1480.0
+        ],
+        [
+          8800.0,
+          -2040.0
+        ]
+      ]
+    },
+    {
+      "name": "\u00c9tang Vieux",
+      "width_u": 3920,
+      "kind": "river",
+      "movement": "Pit",
+      "crossings": [],
+      "pts_xy": [
+        [
+          1200.0,
+          -7920.0
+        ],
+        [
+          1480.0,
+          -8640.0
+        ],
+        [
+          600.0,
+          -9600.0
+        ],
+        [
+          320.0,
+          -10480.0
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "kind": "pond",
+      "xy": [
+        4680.0,
+        -4320.0
+      ],
+      "evidence": "\u00c9tang de Saclay \u00b7 \u00c9tat-major et relev\u00e9 way/14350345, axe m\u00e9dian de la retenue"
+    },
+    {
+      "kind": "pond",
+      "xy": [
+        8800.0,
+        -2040.0
+      ],
+      "evidence": "\u00c9tang de Saclay \u00b7 \u00c9tat-major et relev\u00e9 way/14350345, axe m\u00e9dian de la retenue"
+    },
+    {
+      "kind": "pond",
+      "xy": [
+        1200.0,
+        -7920.0
+      ],
+      "evidence": "\u00c9tang Vieux \u00b7 \u00c9tat-major et relev\u00e9 way/14350350, axe m\u00e9dian de la retenue"
+    },
+    {
+      "kind": "pond",
+      "xy": [
+        320.0,
+        -10480.0
+      ],
+      "evidence": "\u00c9tang Vieux \u00b7 \u00c9tat-major et relev\u00e9 way/14350350, axe m\u00e9dian de la retenue"
+    }
+  ],
+  "yard_fringe": true,
+  "river": {
+    "level_u": -67.0,
+    "blend_cells": 29,
+    "freeze_next": false
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 4.422,
+    "kept_blocking_wood_pct": 0.508,
+    "open_trees_pct": 1.584
+  },
+  "firing_banks": {
+    "A": [
+      -8620,
+      -3580
+    ],
+    "B": [
+      10580,
+      -5180
+    ],
+    "X": [
+      -10060,
+      3620
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  }
+}

@@ -2,16 +2,167 @@
 
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.mapformat import banks, river, ted, ted_container
+from tools.maps.mapformat import banks, cpd, production, river, ted, ted_container
 from tools.twwf.tests import registered
 
 from .test_ted import _groups, _micro
 
 
 class RiverTests(unittest.TestCase):
+    def stock(self, south=True):
+        shape = (12, 5)
+        old = production.Overlap.__new__(production.Overlap)
+        old.south, old.stock, old.count, old.shift, old.wall, old.prior = south, True, 3, 6, None, "stock.TED"
+        old.primary = np.zeros((5, 12, 2), np.uint8)
+        paint = np.zeros(shape, np.uint8)
+        paint[:: 1 if south else -1][8, 2] = river.LIQUID
+        heights = {k: np.zeros(shape, np.int16) for k in ted.PLANES}
+        heights[ted.BASE][paint != 0] = -3
+        old.field = SimpleNamespace(heights=heights, layers={(37, ted.SURFACE): paint})
+        return old, old.copy(np.zeros(shape, bool), paint != 0)
+
+    def test_grade_against_actual_carried_water(self):
+        old, wet = self.stock()
+        layout = dict(river=dict(level_u=8, blend_cells=25, freeze_next=False))
+        self.assertEqual(river.grade_level(layout, old, -70), -70)
+        layout.update(grade_at_parent_water=True)
+        with self.assertRaisesRegex(ValueError, "generated parent"):
+            river.grade_level(layout, old, -70)
+        old.stock = False
+        region = np.ones_like(wet)
+        with (
+            patch.object(river.water_region, "_parent", return_value=(region, layout)),
+            patch.object(river, "level", return_value=8),
+        ):
+            self.assertEqual(river.grade_level(layout, old, -70), 8)
+            with self.assertRaisesRegex(ValueError, "different river levels"):
+                river.grade_level(dict(layout, river=dict(layout["river"], level_u=9)), old, -70)
+            region[8] = False
+            with self.assertRaisesRegex(ValueError, "no captured river"):
+                river.grade_level(layout, old, -70)
+
+    def test_retired_reserve_is_not_a_ford(self):
+        for south in (True, False):
+            old, wet = self.stock(south)
+            blank = np.zeros_like(wet)
+            old.primary = np.zeros((*wet.T.shape, cpd.PRIMARY), np.uint8)
+            old.primary[:, :, cpd.RESERVE_LANE].T[wet] = cpd.RESERVE
+            roads = SimpleNamespace(surface=lambda mask=blank: mask)
+            prior = old.field.layers[37, ted.SURFACE] == river.LIQUID
+            render = SimpleNamespace(
+                old=old,
+                spec=SimpleNamespace(raw_json={"river": {}}),
+                wet=wet,
+                water=0,
+                gap=blank,
+                woods=blank,
+                open=blank,
+                brush=blank,
+                reserve=blank,
+                roads=roads,
+                engine=SimpleNamespace(compute_territory_masks=lambda _, mask=blank: (~mask, None, None)),
+            )
+            self.assertFalse(river.retired_bank(render).any())
+            old.stock = False
+            old.prior = "earlier.ted"
+            with (
+                patch.object(river.water_region, "_parent", return_value=(prior, {"river": {}})) as parent,
+                patch.object(river, "masks", return_value=(prior, None)),
+                patch.object(river, "level", return_value=0),
+            ):
+                np.testing.assert_array_equal(river.retired_bank(render), wet)
+                self.assertFalse(old.primary[:, :, 1].any())
+                render.reserve = wet
+                self.assertFalse(river.retired_bank(render).any())
+                render.reserve = blank
+                for field in ("gap", "brush", "woods", "open"):
+                    setattr(render, field, wet)
+                    with self.assertRaisesRegex(ValueError, "obstructed"):
+                        river.retired_bank(render)
+                    setattr(render, field, blank)
+                old.primary[:, :, 1].T[wet] = cpd.BRUSH
+                with self.assertRaisesRegex(ValueError, "occupied"):
+                    river.retired_bank(render)
+                old.primary[:, :, 1] = 0
+                render.water = -1
+                with self.assertRaisesRegex(ValueError, "unverified"):
+                    river.retired_bank(render)
+                render.water = 0
+                parent.return_value = blank, {"river": {}}
+                with self.assertRaisesRegex(ValueError, "unmapped"):
+                    river.retired_bank(render)
+
+    def test_stock_ceiling(self):
+        for south in (True, False):
+            old, wet = self.stock(south)
+            planes = old.quantize(np.full(wet.shape, 10.0))
+            river.check_surface(planes, 0, wet, old)
+            with self.assertRaisesRegex(ValueError, "envelope"):
+                river.check_surface(planes, 0, wet)
+            planes[38][wet] = -1
+            with self.assertRaisesRegex(ValueError, "envelope"):
+                river.check_surface(planes, 0, wet, old)
+            planes[38][wet] = 0
+            old.wall = 2
+            with self.assertRaisesRegex(ValueError, "envelope"):
+                river.check_surface(planes, 0, wet, old)
+            old.wall = None
+            wet[5, 2] = True
+            planes[38][5, 2] = planes[39][5, 2] = 0
+            with self.assertRaisesRegex(ValueError, "envelope"):
+                river.check_surface(planes, 0, wet, old)
+
+    def test_stock_water(self):
+        old, wet = self.stock(False)
+        paint = wet.astype(np.uint8) * river.LIQUID
+        planes = old.quantize(np.full(wet.shape, 10.0))
+        terrain = SimpleNamespace(shape=wet.shape, heights=planes, layers={(37, ted.SURFACE): paint})
+        render = SimpleNamespace(old=old, spec=SimpleNamespace(raw_json={}))
+        movement = np.zeros_like(paint)
+        region = np.zeros_like(wet)
+
+        def match():
+            return river._stock_liquid(render, terrain, movement, region)
+
+        with patch.object(river.water_region, "_parent", return_value=(np.zeros_like(wet), {})):
+            np.testing.assert_array_equal(match(), wet)
+            for layer in (planes[ted.BASE], planes[38], planes[39], movement, paint, region):
+                original = layer.copy()
+                layer[wet] = 1
+                with self.assertRaisesRegex(ValueError, "changed stock"):
+                    match()
+                layer[:] = original
+            paint[6, 1] = river.LIQUID
+            self.assertFalse(match()[6, 1])
+        with patch.object(river.water_region, "_parent", return_value=(wet, {})):
+            self.assertFalse(match().any())
+
+    def test_submerged_edge(self):
+        for step in (1, -1):
+            old, wet = self.stock(step == 1)
+            distance = np.zeros((9, 5))
+            distance[2:] = 60
+            nd = SimpleNamespace(
+                distance_transform_edt=lambda rows, d=distance: d[: len(rows)], binary_propagation=lambda _, mask: mask
+            )
+            render = SimpleNamespace(old=old, engine=SimpleNamespace(nd=nd))
+            land = np.full(wet.shape, -7.0)
+            channel = np.zeros_like(wet)
+            channel[::step][4] = True
+            result = river._stock_bank(render, land, channel, 0, 9)[::step]
+            self.assertTrue((result[3] > 0).all())
+            np.testing.assert_array_equal(result[:3], -7)
+            np.testing.assert_array_equal(result[4:], -7)
+            frozen = river._stock_bank(render, land, np.zeros_like(channel), 0, 1)[::step]
+            np.testing.assert_array_equal(frozen, result)
+            # A two-row reach is not a lone submerged lip. Leave it to the survey.
+            old.field.layers[37, ted.SURFACE][::step][7, 2] = river.LIQUID
+            self.assertIs(river._stock_bank(render, land, channel, 0, 9), land)
+
     def test_plane(self):
         settings = _micro(1, 8) + _micro(54, -10.0) + _micro(99, 2)
         groups = _groups(extras=[(40, [(41, settings)])])
