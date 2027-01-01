@@ -358,7 +358,8 @@
     "parisd": "V2_PARIS_D3_VILLIERS_1916",
     "parise": "V2_PARIS_D4_COURCELLE_1916",
     "euskirchenb": "V2_EUSKIRCHEN_D1_WOOD_1916",
-    "aachenb": "V2_AACHEN_D1_CROSSROADS_1916"
+    "aachenb": "V2_AACHEN_D1_CROSSROADS_1916",
+    "rochfortb": "V2_ROCHFORT_D1_BANK_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1662,6 +1663,10 @@
     "aachenb/save": {
       "mode": "crossing",
       "sha256": "3ded1f8cb31ced92ae89beb32776bddad75346b2913d3a7bda140c23f3978942"
+    },
+    "rochfortb/save": {
+      "mode": "crossing",
+      "sha256": "9decbfe913f0ba52e5b7b5947f25da97b33517a1282786c91b3fdac970fac294"
     }
   }
 }

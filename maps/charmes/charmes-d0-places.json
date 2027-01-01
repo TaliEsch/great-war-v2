@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Vennezey",
+    "xy": [
+      -6049,
+      -4334
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R08",
+      "R20"
+    ]
+  },
+  {
+    "name": "Rozelieures",
+    "xy": [
+      10896,
+      14945
+    ],
+    "source": "IGN État-major 1820–1866",
+    "roads": [
+      "R09",
+      "R14"
+    ]
+  }
+]
