@@ -18,7 +18,10 @@ def predecessor():
     previous = shadow.candidate(template.replace(b"P42a|P243c", b"P42a|P243c|P254a|P254b|P254c|P254d|P271a|P271b"))
     with patch.object(shadow_guard, "FIRST", digest(previous)):
         paired = shadow.paired_stage(shadow_guard.render_field(previous))
-        # Freeze the historical watcher in the synthetic P271a predecessor.
+        # Freeze the historical watcher and progress reader in the synthetic P271a predecessor.
+        paired = paired.replace(
+            release_guard.SHARED.encode(), b"1baf02cf148d47fd6c42867dcef2cb040d1542ef0174fe58ddc0fa8ea02ad6ac"
+        )
         return paired.replace(
             release_guard.WATCH.encode(), b"ca2eda8fa26c049b8bcaa04a5ef9cc1242aaa4a0e27aaeb67329ba28f1a6eabe"
         )

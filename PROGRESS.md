@@ -8,13 +8,15 @@
 
 ## Active slots
 
-**New work first.** Test the Lierval campaign route and measure soil draw order in an isolated skirmish. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
+**New work first.** Test the Lierval campaign route and Nouvion in skirmish. P291a counted material changes, not draws. It does not establish which layer covered the soil. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
 
 **[Hardécourt, 1 January](docs/tests/heavy-return.md).** P289a located a replayed mark, but the soil looked black. P290a brought the real May record to the client in June. DirectX 11 could not draw the DirectX 12 comparison. No visible campaign scar credited.
 
 **[Ground contact](docs/tests/graphics-dx12.md).** P271b measured horizontal motion. P281g still striped grass. P281h preserved contact and cleared the tent fronts, but a wall step remains measurable. Keep appearance, rendering cost and saved damage separate.
 
 **[The Marne, 31 December](docs/tests/before-spending.md).** P286c showed the loss of cover and an eight-Supply barrage at Beuveille. P287a reached Bergnicourt without the planned guns. P288a ended before battle. P288b distinguished two fresh arrivals from the seven opening companies seen at A. No reserve-purchase claim.
+
+**[Playback](tools/runner/game-replay).** Keep repeat pictures, match the Hardécourt roster and check the controls on the way back. Until both live helpers are replaced, use the original timed orders.
 
 **Map production.** Nine saved fields recorded in #1146. Twelve more backed up. The two at Laon are among the nine, for 89 of 248 custom fields saved so far. Editor saves and campaign bindings are separate counts.
 
