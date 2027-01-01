@@ -16,11 +16,11 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `25689c703a3d00087fecfc557bcf8e0f334c81bbd42ebfda556605f007b077b1`, wood and channel mask `2778700bd8dd57fb86381dbb0223958698082dff095752d65a09a0af816e7bd5`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `25689c703a3d00087fecfc557bcf8e0f334c81bbd42ebfda556605f007b077b1`, wood and channel mask `2778700bd8dd57fb86381dbb0223958698082dff095752d65a09a0af816e7bd5`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. No Round 4 failure. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 57° at (1950, -313), 57° at (1950, -313).
+Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. No Round 4 failure. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 57° at (1950, -313).
 
 Private evidence, SHA-256:
 

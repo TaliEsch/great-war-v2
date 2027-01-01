@@ -16,7 +16,7 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `b39a82a8fbc55d0d4bd016c392d42aaf316815bb6c303704ebf63ff38c6837fa`, wood and channel mask `1a3393494901bb300ef2b12e0b7d5034299c004897eedecbdf12aae4aaf4e289`. Pass the survey geodata. Use the layout’s places as the landmarks list against the stock bounds. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `b39a82a8fbc55d0d4bd016c392d42aaf316815bb6c303704ebf63ff38c6837fa`, wood and channel mask `1a3393494901bb300ef2b12e0b7d5034299c004897eedecbdf12aae4aaf4e289`. Pass the survey geodata. Use the layout’s places as the landmarks list against the stock bounds. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
 
 ## Ground review
 

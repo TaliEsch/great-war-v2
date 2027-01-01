@@ -16,11 +16,11 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `f674d8ddb9b48c94914ff37c4814e5112ecb035be1f5e6630d7f329bc1f8164e`, wood and channel mask `0710dc2a57ff2ced07582d991d70bed657268875bc00c34b012285e492c05cea`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `f674d8ddb9b48c94914ff37c4814e5112ecb035be1f5e6630d7f329bc1f8164e`, wood and channel mask `0710dc2a57ff2ced07582d991d70bed657268875bc00c34b012285e492c05cea`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. Retain the surveyed slope. The stock relief comparison flagged the local slope variation, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 93° at (12065, -8643), 93° at (12065, -8643), 57° at (-2642, 14678), 57° at (-2402, 14691).
+Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. Retain the surveyed slope. The stock relief comparison flagged the local slope variation, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 93° at (12065, -8643), 57° at (-2642, 14678), 57° at (-2402, 14691).
 
 Private evidence, SHA-256:
 

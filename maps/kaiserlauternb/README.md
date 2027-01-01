@@ -16,11 +16,11 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `9de7b34423ff2467a95709cdf020f28663151d199c5624b06d30e0b4ee9e7857`, wood and channel mask `e542cce0190fe89a6cf117b2766d190a7ee0de5449ac9ea8549dc4bce737a143`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `9de7b34423ff2467a95709cdf020f28663151d199c5624b06d30e0b4ee9e7857`, wood and channel mask `e542cce0190fe89a6cf117b2766d190a7ee0de5449ac9ea8549dc4bce737a143`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. The approval includes the subsequent road-only change. The hashes below describe the revised field. Retain the surveyed slope. The stock relief comparison flagged the local slope variation, not a blocked approach. The two flagged tracks lie on opposite skirts, outside play. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 58° at (-6790, -2689), 58° at (-6790, -2689).
+Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. The approval includes the subsequent road-only change. The hashes below describe the revised field. Retain the surveyed slope. The stock relief comparison flagged the local slope variation, not a blocked approach. The two flagged tracks lie on opposite skirts, outside play. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 58° at (-6790, -2689).
 
 Private evidence, SHA-256:
 

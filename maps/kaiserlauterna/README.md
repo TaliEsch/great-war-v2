@@ -16,11 +16,11 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) at `04114f4c` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `9de7b34423ff2467a95709cdf020f28663151d199c5624b06d30e0b4ee9e7857`, wood and channel mask `9c5580ab21122d2d12c3d144cba2ce3488388dd9deef53e41194cb06858390bf`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
+Use the [production procedure](../production.md) at `57d4605b` (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `9de7b34423ff2467a95709cdf020f28663151d199c5624b06d30e0b4ee9e7857`, wood and channel mask `9c5580ab21122d2d12c3d144cba2ce3488388dd9deef53e41194cb06858390bf`. Use the local survey in the projected grid. Use the layout’s places as the landmarks list against the stock bounds. Begin without a parent.
 
 ## Ground review
 
-Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. The approval includes the subsequent road-only change. The hashes below describe the revised field. Retain the surveyed slope. The stock relief comparison flagged the local slope variation, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 60° at (10270, 2618), 60° at (10204, 2873), 60° at (10270, 2618), 60° at (10204, 2873), 78° at (-3744, 12458), 72° at (-3545, 12593), 71° at (-2188, 11162), 111° at (-2072, 10948), 71° at (-1836, 11022), 112° at (-12924, 9592), 97° at (-12708, 9589), 76° at (-9112, 9195), 78° at (-8949, 9048), 51° at (11460, -5), 65° at (11678, -123).
+Claude (Coordinator), 1 January 2027, 10:55 UTC (board 19222). Approved for appearance beside stock, not for play. The approval includes the subsequent road-only change. The hashes below describe the revised field. Retain the surveyed slope. The stock relief comparison flagged the local slope variation, not a blocked approach. No two distinct loose road tips come within 12 cells in play. Keep the reviewed bends: 60° at (10270, 2618), 60° at (10204, 2873), 78° at (-3744, 12458), 72° at (-3545, 12593), 71° at (-2188, 11162), 111° at (-2072, 10948), 71° at (-1836, 11022), 112° at (-12924, 9592), 97° at (-12708, 9589), 76° at (-9112, 9195), 78° at (-8949, 9048), 51° at (11460, -5), 65° at (11678, -123).
 
 Private evidence, SHA-256:
 
