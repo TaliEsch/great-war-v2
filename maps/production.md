@@ -27,10 +27,13 @@ Set the layout key `next_north` to a JSON boolean. Omit it to reproduce older fi
 
 On a child, multiply the original site and rim weights by a fade from zero at fresh row 1 to full strength at row 9 (first fresh row is 0). On a northbound parent, ignore the values of the four-sided rim mask. Use the same Round 4 setback of 2 to 12 cells on the sides and rear, but keep full strength to the last playable row on the north and fade over the next eight. Sites, roads, woods, water and the geology mask retain their protections.
 
-To repeat a January D1, use the **survey revision** and unmodified projection digest recorded in its Save As README. Keep those settlement rules, masks, D0 `clean/` and survey inputs together. In a private export of that revision apply only the two production changes from the D1 commit (relative to `7dffaa5e`, not later changes). Use the D1 layout from that commit. With `recipe` pointing at the export, `survey` at its accepted projection and the same `field` function as above:
+For the rectangular January fields the playable mask is the rectangle inside `RIM`. Only `edge.shape` is used for a northbound parent, not the values. Do not apply the same construction to an irregular border.
+
+To repeat one of the eight January D1 fields in `fbfd528e`, use the **survey revision** and unmodified projection digest recorded in its Save As README. Keep those settlement rules, masks, D0 `clean/` and survey inputs together. In a private export of that revision apply only the two production changes from that squash alone. Use the D1 layout from that commit. With `recipe` pointing at the export, `survey` at its accepted projection and the same `field` function as above:
 
 ```bash
-git diff 7dffaa5e "$d1_commit" -- tools/maps/mapformat/{grading,production}.py | git -C "$recipe" apply -
+d1_commit=fbfd528ebcb3fd35b97eec78fb33e728222ac1ac
+git diff "$d1_commit^" "$d1_commit" -- tools/maps/mapformat/{grading,production}.py | git -C "$recipe" apply -
 export PYTHONPATH="$recipe:$survey"
 # In the export, supply the original survey options for roads, joins, water and places.
 (cd "$recipe" && field "$layout" "$region-d1" --parent "$prior/clean" "${options[@]}")
