@@ -6,7 +6,7 @@ The [Coordinator’s ruling](../OWNER-DECISIONS.md#active-rules) supersedes the 
 
 A track can end in a field or wood. Still stop for a visibly severed main road, an end at or just before a bridge, in water or inside a structure. Keep all checks on playable approaches, numbered sites, headquarters, flags, lanes, props, water, physical joins, file integrity, privacy and safety. Check actual room for deployment rather than inferring it from the fraction of flat ground.
 
-Keep the original comparisons, including failures. One image may show multiple depths if each depth has its own comparison with stock. Record an independent visual decision before registration. Map preparation does not grade a mechanic. A child can clear review independently but still needs the actual parent for the physical join.
+Keep the original comparisons, including failures. One image may show multiple depths if each depth has its own comparison with stock. For a warning, record the independent reviewer (not the layout author), the two image hashes and the exact TED digest before registration. Use both a painted overview and a shaded height view from the finished TED. Match light, scale and vertical exaggeration across all panels. Label each field and hash and mark flags, headquarters and approaches. Inspect the inherited strip as well as the new ground. Name each miss, value and limit in the ledger. Map preparation does not grade a mechanic. A child can clear review independently but still needs the actual parent for the physical join.
 
 ## Numerical procedure through 31 December
 
