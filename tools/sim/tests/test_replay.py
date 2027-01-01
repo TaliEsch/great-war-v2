@@ -92,6 +92,7 @@ class ReplayTest(unittest.TestCase):
         hq = SimpleNamespace(id=1, owner_id=10, x=0, y=0, faction="Faction1", states={"HQ"}, obj_type="HQ", valid=True)
         player = SimpleNamespace(id=10, currency=42)
         links = []
+
         def existing(owner, x):
             return SimpleNamespace(owner_id=owner, x=x, y=800, obj_type="FIRING_TRENCH_BASIC_00", valid=True)
 
