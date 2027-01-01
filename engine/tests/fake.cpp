@@ -626,30 +626,44 @@ struct RunBaselines {
     tgwv2::fake_client_scars::ScarsBaseline scars{};
 };
 
+bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& out_rc) {
+    if (mode == "step1-positive" || mode == "step1-bad-vtable") {
+        out_rc = tgwv2::fake_step1::verify_armed_readonly(bases.step1, mode == "step1-bad-vtable");
+        return true;
+    }
+    if (is_step2_armed_mode(mode)) {
+        out_rc = tgwv2::fake_step1::verify_step2_swap(bases.step1, mode);
+        return true;
+    }
+    if (is_step3_only_mode(mode)) {
+        out_rc = run_step3_mode(mode, bases.step3);
+        return true;
+    }
+    if (is_client_hg_mode(mode)) {
+        out_rc = tgwv2::fake_client_hg::exercise_client_hg(mode, bases.hg);
+        return true;
+    }
+    if (is_client_scars_mode(mode)) {
+        out_rc = tgwv2::fake_client_scars::exercise_client_scars(
+            mode, {.scars = bases.scars, .orig_cg = bases.step3.orig_cg, .orig_lc = bases.step3.orig_lc});
+        return true;
+    }
+    if (mode == "step4-positive" || mode == "step4-writes") {
+        out_rc = tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
+        return true;
+    }
+    return false;
+}
+
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode, const RunBaselines& bases) {
     if (mode != "nocall") {
         if (const int failed = check_exports(dll); failed != 0) {
             return failed;
         }
     }
-    if (mode == "step1-positive" || mode == "step1-bad-vtable") {
-        return tgwv2::fake_step1::verify_armed_readonly(bases.step1, mode == "step1-bad-vtable");
-    }
-    if (is_step2_armed_mode(mode)) {
-        return tgwv2::fake_step1::verify_step2_swap(bases.step1, mode);
-    }
-    if (is_step3_only_mode(mode)) {
-        return run_step3_mode(mode, bases.step3);
-    }
-    if (is_client_hg_mode(mode)) {
-        return tgwv2::fake_client_hg::exercise_client_hg(mode, bases.hg);
-    }
-    if (is_client_scars_mode(mode)) {
-        return tgwv2::fake_client_scars::exercise_client_scars(
-            mode, {.scars = bases.scars, .orig_cg = bases.step3.orig_cg, .orig_lc = bases.step3.orig_lc});
-    }
-    if (mode == "step4-positive" || mode == "step4-writes") {
-        return tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
+    int armed_rc = 0;
+    if (dispatch_armed_mode(mode, bases, armed_rc)) {
+        return armed_rc;
     }
     if (FreeLibrary(dll) == 0) {
         return 8;

@@ -1466,16 +1466,28 @@ int handle_remains_get_capabilities(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
-int handle_remains_get_keep(const BridgeState& st, LuaState* state) {
+int push_remains_state(const BridgeState& st, LuaState* state, bool include_lifetimes) {
     const LuaApi& api = st.api;
     const RemainsCapsSnapshot caps = read_remains_caps(st);
     if (!caps.armed || !caps.live_switch) {
         api.pushnil(state);
         return 1;
     }
-    const bool active = st.host.scars_bridge->override_active.load(std::memory_order_acquire) != 0U;
+    const ScarsBridgeAtomicBlock& blk = *st.host.scars_bridge;
+    const bool active = blk.override_active.load(std::memory_order_acquire) != 0U;
     api.pushboolean(state, active ? 1 : 0);
-    return 1;
+    if (!include_lifetimes) {
+        return 1;
+    }
+    const auto shell_fade = std::bit_cast<float>(blk.shell_fade_bits.load(std::memory_order_acquire));
+    const auto body_life = std::bit_cast<float>(blk.body_life_bits.load(std::memory_order_acquire));
+    api.pushnumber(state, static_cast<LuaNumber>(shell_fade));
+    api.pushnumber(state, static_cast<LuaNumber>(body_life));
+    return 3;
+}
+
+int handle_remains_get_keep(const BridgeState& st, LuaState* state) {
+    return push_remains_state(st, state, false);
 }
 
 int handle_remains_set_keep(const BridgeState& st, LuaState* state) {
@@ -1492,20 +1504,7 @@ int handle_remains_set_keep(const BridgeState& st, LuaState* state) {
 }
 
 int handle_remains_get_lifetime(const BridgeState& st, LuaState* state) {
-    const LuaApi& api = st.api;
-    const RemainsCapsSnapshot caps = read_remains_caps(st);
-    if (!caps.armed || !caps.live_switch) {
-        api.pushnil(state);
-        return 1;
-    }
-    const ScarsBridgeAtomicBlock& blk = *st.host.scars_bridge;
-    const bool active = blk.override_active.load(std::memory_order_acquire) != 0U;
-    const auto shell_fade = std::bit_cast<float>(blk.shell_fade_bits.load(std::memory_order_acquire));
-    const auto body_life = std::bit_cast<float>(blk.body_life_bits.load(std::memory_order_acquire));
-    api.pushboolean(state, active ? 1 : 0);
-    api.pushnumber(state, static_cast<LuaNumber>(shell_fade));
-    api.pushnumber(state, static_cast<LuaNumber>(body_life));
-    return 3;
+    return push_remains_state(st, state, true);
 }
 
 int handle_remains_set_lifetime(const BridgeState& st, LuaState* state) {

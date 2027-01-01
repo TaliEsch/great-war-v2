@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <utility>
 
 #include "../step.hpp"
 #include "fake_client_hg.hpp"
@@ -19,7 +20,7 @@
 namespace tgwv2::fake_client_scars {
 
 // Synthetic client blob descriptor matching the committed client_scars.spec offsets (0x10/0x18/0x2c/0x38).
-struct alignas(16) SynthBlobFx {
+struct SynthBlobFx {
     std::array<char, 16> storage{};
     std::uint64_t str_len = 0U;
     std::uint64_t str_cap = 15U;
@@ -32,6 +33,13 @@ static_assert(offsetof(SynthBlobFx, str_len) == 0x10U);
 static_assert(offsetof(SynthBlobFx, str_cap) == 0x18U);
 static_assert(offsetof(SynthBlobFx, fade_out) == 0x2cU);
 static_assert(sizeof(SynthBlobFx) == 0x38U);
+
+// Places fx at +8 inside a 16-byte-aligned box so &box.fx is always 8-byte-misaligned (proving
+// detour_blob_spawn's alignas(16) stack copy aligns the pointer passed to orig when active).
+struct alignas(16) MisalignedBlobBox {
+    std::uint64_t lead_pad = 0U;
+    SynthBlobFx fx{};
+};
 
 struct ScarsWorld {
     float last_blob_fade = -999.0F;
@@ -155,7 +163,7 @@ inline int write_client_scars_spec_file(const Path& path, unsigned long log_only
     DWORD wrote = 0;
     const BOOL ok = WriteFile(f, buf.data(), static_cast<DWORD>(n), &wrote, nullptr);
     static_cast<void>(CloseHandle(f));
-    return (ok != 0 && wrote == static_cast<DWORD>(n)) ? 0 : 78;
+    return (ok != 0 && std::cmp_equal(wrote, n)) ? 0 : 78;
 }
 
 inline SynthBlobFx make_sso_blob(std::string_view mat, float fade) {
@@ -167,10 +175,11 @@ inline SynthBlobFx make_sso_blob(std::string_view mat, float fade) {
     return fx;
 }
 
-inline SynthBlobFx make_heap_blob(const char* mat, std::size_t len, float fade) {
+inline SynthBlobFx make_heap_blob(std::string_view mat, float fade) {
     SynthBlobFx fx{};
-    std::memcpy(fx.storage.data(), &mat, sizeof(mat));
-    fx.str_len = len;
+    const char* const ptr = mat.data();
+    std::memcpy(fx.storage.data(), static_cast<const void*>(&ptr), sizeof(ptr));
+    fx.str_len = mat.size();
     fx.str_cap = 63U;
     fx.fade_out = fade;
     return fx;
@@ -186,45 +195,33 @@ inline bool near_f(float a, float b) {
     return std::fabs(a - b) < 0.01F;
 }
 
-inline bool verify_scars_detours(const DetourExpect& want) {
-    ScarsWorld& w = scars_world();
-    static constexpr const char kCraterA[] = "Shadowblob_Generic_Artillery_Explosion";
-    static constexpr const char kCraterB[] = "Shadowblob_Generic_Artillery_Explosion_Alt";
-    static constexpr const char kScorch[] = "Shadowblob_Generic_Scortch_Mark";
+inline bool call_blob_expect(const SynthBlobFx& fx, float want_fade, bool require_aligned16) {
+    MisalignedBlobBox box{};
+    box.fx = fx;
+    fake_blob_spawn(nullptr, reinterpret_cast<const unsigned char*>(&box.fx), nullptr);
+    const ScarsWorld& w = scars_world();
+    return (!require_aligned16 || w.last_blob_aligned16) && near_f(w.last_blob_fade, want_fade);
+}
 
-    // Heap crater A (30s stock) -> overridden when active, 16-byte aligned copy passed to orig.
-    const SynthBlobFx fx_a = make_heap_blob(kCraterA, sizeof(kCraterA) - 1U, 30.0F);
-    fake_blob_spawn(nullptr, reinterpret_cast<const unsigned char*>(&fx_a), nullptr);
-    if (!w.last_blob_aligned16 || !near_f(w.last_blob_fade, want.override_active ? want.eff_shell_fade : 30.0F)) {
-        return false;
-    }
-    // Heap crater B (45s stock) -> overridden when active.
-    const SynthBlobFx fx_b = make_heap_blob(kCraterB, sizeof(kCraterB) - 1U, 45.0F);
-    fake_blob_spawn(nullptr, reinterpret_cast<const unsigned char*>(&fx_b), nullptr);
-    if (!w.last_blob_aligned16 || !near_f(w.last_blob_fade, want.override_active ? want.eff_shell_fade : 45.0F)) {
-        return false;
-    }
-    // SSO non-crater -> NEVER overridden.
-    const SynthBlobFx fx_sso = make_sso_blob("Shadowblob_Dirt", 30.0F);
-    fake_blob_spawn(nullptr, reinterpret_cast<const unsigned char*>(&fx_sso), nullptr);
-    if (!near_f(w.last_blob_fade, 30.0F)) {
-        return false;
-    }
-    // Heap non-crater -> NEVER overridden.
-    const SynthBlobFx fx_scorch = make_heap_blob(kScorch, sizeof(kScorch) - 1U, 30.0F);
-    fake_blob_spawn(nullptr, reinterpret_cast<const unsigned char*>(&fx_scorch), nullptr);
-    if (!near_f(w.last_blob_fade, 30.0F)) {
-        return false;
-    }
-    // Campaign persistent crater (fade <= 0) -> NEVER altered.
-    const SynthBlobFx fx_perm = make_heap_blob(kCraterA, sizeof(kCraterA) - 1U, 0.0F);
-    fake_blob_spawn(nullptr, reinterpret_cast<const unsigned char*>(&fx_perm), nullptr);
-    if (!near_f(w.last_blob_fade, 0.0F)) {
-        return false;
-    }
-    // Dead-body register & fade-start detours (positive overridden, non-positive passed through).
+inline bool verify_scars_blob_detours(const DetourExpect& want) {
+    constexpr std::string_view kCraterA = "Shadowblob_Bump_Crater_01";
+    constexpr std::string_view kCraterB = "Shadowblob_Bump_Crater_Mud_00";
+    constexpr std::string_view kScorch = "Shadowblob_Generic_Scortch_Mark";
+
+    const float exp_a = want.override_active ? want.eff_shell_fade : 30.0F;
+    const float exp_b = want.override_active ? want.eff_shell_fade : 45.0F;
+    return call_blob_expect(make_heap_blob(kCraterA, 30.0F), exp_a, want.override_active) &&
+           call_blob_expect(make_heap_blob(kCraterB, 45.0F), exp_b, want.override_active) &&
+           call_blob_expect(make_sso_blob("Shadowblob_Dirt", 30.0F), 30.0F, false) &&
+           call_blob_expect(make_heap_blob(kScorch, 30.0F), 30.0F, false) &&
+           call_blob_expect(make_heap_blob(kCraterA, 0.0F), 0.0F, false);
+}
+
+inline bool verify_scars_body_detours(const DetourExpect& want) {
+    const ScarsWorld& w = scars_world();
+    const float expected_life = want.override_active ? want.eff_body_life : 60.0F;
     fake_register_dead_body(nullptr, nullptr, 60.0F);
-    if (!near_f(w.last_reg_life, want.override_active ? want.eff_body_life : 60.0F)) {
+    if (!near_f(w.last_reg_life, expected_life)) {
         return false;
     }
     fake_register_dead_body(nullptr, nullptr, -1.0F);
@@ -232,11 +229,15 @@ inline bool verify_scars_detours(const DetourExpect& want) {
         return false;
     }
     fake_start_dead_body_fade(nullptr, 60.0F);
-    if (!near_f(w.last_fade_life, want.override_active ? want.eff_body_life : 60.0F)) {
+    if (!near_f(w.last_fade_life, expected_life)) {
         return false;
     }
     fake_start_dead_body_fade(nullptr, 0.0F);
     return near_f(w.last_fade_life, 0.0F);
+}
+
+inline bool verify_scars_detours(const DetourExpect& want) {
+    return verify_scars_blob_detours(want) && verify_scars_body_detours(want);
 }
 
 struct RemainsCapsExpect {
@@ -244,14 +245,36 @@ struct RemainsCapsExpect {
     bool live_switch = false;
 };
 
-inline bool expect_remains_caps(fake_step3::FakeVm& vm, const RemainsCapsExpect& want) {
-    if (fake_step3::invoke_tgwv2_sub(vm, {.sub = "Remains", .fn = "Get_Capabilities"}, nullptr, 0,
+struct RemainsCall {
+    const char* fn = "";
+    const fake_step3::FakeVal* args = nullptr;
+    int nargs = 0;
+};
+
+inline bool call_remains_one(fake_step3::FakeVm& vm, RemainsCall call, fake_step3::FakeVal& out) {
+    if (fake_step3::invoke_tgwv2_sub(vm, {.sub = "Remains", .fn = call.fn}, call.args, call.nargs,
                                      fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
         return false;
     }
-    const fake_step3::FakeVal caps = fake_step3::read_slot(&vm, -1);
+    out = fake_step3::read_slot(&vm, -1);
     vm.top -= 1;
-    if (caps.type != fake_step3::kLuaTTable || caps.table_id < 0) {
+    return true;
+}
+
+inline bool expect_remains_bool_call(fake_step3::FakeVm& vm, RemainsCall call, bool want) {
+    fake_step3::FakeVal got{};
+    return call_remains_one(vm, call, got) && got.type == fake_step3::kLuaTBoolean && (got.bool_val != 0) == want;
+}
+
+inline bool expect_remains_nil_call(fake_step3::FakeVm& vm, const char* fn) {
+    fake_step3::FakeVal got{};
+    return call_remains_one(vm, {.fn = fn}, got) && got.type == fake_step3::kLuaTNil;
+}
+
+inline bool expect_remains_caps(fake_step3::FakeVm& vm, const RemainsCapsExpect& want) {
+    fake_step3::FakeVal caps{};
+    if (!call_remains_one(vm, {.fn = "Get_Capabilities"}, caps) || caps.type != fake_step3::kLuaTTable ||
+        caps.table_id < 0) {
         return false;
     }
     const auto bool_eq = [&](const char* key, bool expected) {
@@ -265,39 +288,6 @@ inline bool expect_remains_caps(fake_step3::FakeVm& vm, const RemainsCapsExpect&
            near_f(static_cast<float>(d_sh.num_val), kDefaultPersistShellFadeSec) &&
            d_bd.type == fake_step3::kLuaTNumber &&
            near_f(static_cast<float>(d_bd.num_val), kDefaultPersistBodyLifetimeSec);
-}
-
-inline bool expect_remains_keep(fake_step3::FakeVm& vm, bool want_val, bool want_nil = false) {
-    if (fake_step3::invoke_tgwv2_sub(vm, {.sub = "Remains", .fn = "Get_Keep_Bodies_And_Shell_Holes"}, nullptr, 0,
-                                     fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal got = fake_step3::read_slot(&vm, -1);
-    vm.top -= 1;
-    if (want_nil) {
-        return got.type == fake_step3::kLuaTNil;
-    }
-    return got.type == fake_step3::kLuaTBoolean && (got.bool_val != 0) == want_val;
-}
-
-inline bool expect_remains_set_keep(fake_step3::FakeVm& vm, const fake_step3::FakeVal* arg, int nargs, bool want_ok) {
-    if (fake_step3::invoke_tgwv2_sub(vm, {.sub = "Remains", .fn = "Set_Keep_Bodies_And_Shell_Holes"}, arg, nargs,
-                                     fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal got = fake_step3::read_slot(&vm, -1);
-    vm.top -= 1;
-    return got.type == fake_step3::kLuaTBoolean && (got.bool_val != 0) == want_ok;
-}
-
-inline bool expect_remains_lifetime_nil(fake_step3::FakeVm& vm) {
-    if (fake_step3::invoke_tgwv2_sub(vm, {.sub = "Remains", .fn = "Get_Lifetime"}, nullptr, 0,
-                                     fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal got = fake_step3::read_slot(&vm, -1);
-    vm.top -= 1;
-    return got.type == fake_step3::kLuaTNil;
 }
 
 inline bool expect_remains_lifetime(fake_step3::FakeVm& vm, const DetourExpect& want) {
@@ -314,20 +304,10 @@ inline bool expect_remains_lifetime(fake_step3::FakeVm& vm, const DetourExpect& 
            v_bd.type == fake_step3::kLuaTNumber && near_f(static_cast<float>(v_bd.num_val), want.eff_body_life);
 }
 
-inline bool expect_remains_set_lifetime(fake_step3::FakeVm& vm, const fake_step3::FakeVal* args, int nargs,
-                                        bool want_ok) {
-    if (fake_step3::invoke_tgwv2_sub(vm, {.sub = "Remains", .fn = "Set_Lifetime"}, args, nargs,
-                                     fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal got = fake_step3::read_slot(&vm, -1);
-    vm.top -= 1;
-    return got.type == fake_step3::kLuaTBoolean && (got.bool_val != 0) == want_ok;
-}
-
 inline bool check_scars_live_flow(fake_step3::FakeVm& vm) {
     const DetourExpect def_on{.override_active = true, .eff_shell_fade = 0.0F, .eff_body_life = 8640000.0F};
-    if (!expect_remains_caps(vm, {.armed = true, .live_switch = true}) || !expect_remains_keep(vm, true) ||
+    if (!expect_remains_caps(vm, {.armed = true, .live_switch = true}) ||
+        !expect_remains_bool_call(vm, {.fn = "Get_Keep_Bodies_And_Shell_Holes"}, true) ||
         !expect_remains_lifetime(vm, def_on) || !verify_scars_detours(def_on)) {
         return false;
     }
@@ -337,8 +317,8 @@ inline bool check_scars_live_flow(fake_step3::FakeVm& vm) {
         fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 900.0},
     };
     const DetourExpect custom_on{.override_active = true, .eff_shell_fade = 120.0F, .eff_body_life = 900.0F};
-    if (!expect_remains_set_lifetime(vm, custom.data(), 2, true) || !expect_remains_lifetime(vm, custom_on) ||
-        !verify_scars_detours(custom_on)) {
+    if (!expect_remains_bool_call(vm, {.fn = "Set_Lifetime", .args = custom.data(), .nargs = 2}, true) ||
+        !expect_remains_lifetime(vm, custom_on) || !verify_scars_detours(custom_on)) {
         return false;
     }
     const fake_step3::FakeVal unrelated = fake_step3::make_str(R"({"schema":1,"mods":{"other":{"x":1}}})");
@@ -352,35 +332,43 @@ inline bool check_scars_live_flow(fake_step3::FakeVm& vm) {
         fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = -1.0},
         fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 60.0},
     };
-    if (!expect_remains_set_keep(vm, &bad_str, 1, false) ||
-        !expect_remains_set_lifetime(vm, bad_rng.data(), 2, false)) {
+    if (!expect_remains_bool_call(vm, {.fn = "Set_Keep_Bodies_And_Shell_Holes", .args = &bad_str, .nargs = 1}, false) ||
+        !expect_remains_bool_call(vm, {.fn = "Set_Lifetime", .args = bad_rng.data(), .nargs = 2}, false)) {
         return false;
     }
     // Persist false -> live detours immediately revert to stock timing.
     const fake_step3::FakeVal v_false{.type = fake_step3::kLuaTBoolean, .bool_val = 0};
     const DetourExpect off_st{.override_active = false, .eff_shell_fade = 120.0F, .eff_body_life = 900.0F};
-    return expect_remains_set_keep(vm, &v_false, 1, true) && expect_remains_keep(vm, false) &&
+    return expect_remains_bool_call(vm, {.fn = "Set_Keep_Bodies_And_Shell_Holes", .args = &v_false, .nargs = 1},
+                                    true) &&
+           expect_remains_bool_call(vm, {.fn = "Get_Keep_Bodies_And_Shell_Holes"}, false) &&
            expect_remains_lifetime(vm, off_st) && verify_scars_detours(off_st);
 }
 
 inline bool check_scars_boot_false_flow(fake_step3::FakeVm& vm) {
     const DetourExpect off_def{.override_active = false, .eff_shell_fade = 0.0F, .eff_body_life = 8640000.0F};
-    if (!expect_remains_caps(vm, {.armed = true, .live_switch = true}) || !expect_remains_keep(vm, false) ||
+    if (!expect_remains_caps(vm, {.armed = true, .live_switch = true}) ||
+        !expect_remains_bool_call(vm, {.fn = "Get_Keep_Bodies_And_Shell_Holes"}, false) ||
         !expect_remains_lifetime(vm, off_def) || !verify_scars_detours(off_def)) {
         return false;
     }
     const fake_step3::FakeVal v_true{.type = fake_step3::kLuaTBoolean, .bool_val = 1};
     const DetourExpect on_def{.override_active = true, .eff_shell_fade = 0.0F, .eff_body_life = 8640000.0F};
-    return expect_remains_set_keep(vm, &v_true, 1, true) && expect_remains_keep(vm, true) &&
+    return expect_remains_bool_call(vm, {.fn = "Set_Keep_Bodies_And_Shell_Holes", .args = &v_true, .nargs = 1}, true) &&
+           expect_remains_bool_call(vm, {.fn = "Get_Keep_Bodies_And_Shell_Holes"}, true) &&
            verify_scars_detours(on_def);
 }
 
 inline bool check_scars_dryrun_flow(fake_step3::FakeVm& vm) {
     const fake_step3::FakeVal v_false{.type = fake_step3::kLuaTBoolean, .bool_val = 0};
     const DetourExpect off_def{.override_active = false};
-    return expect_remains_caps(vm, {.armed = true, .live_switch = false}) && expect_remains_keep(vm, false, true) &&
-           expect_remains_lifetime_nil(vm) && expect_remains_set_keep(vm, &v_false, 1, false) &&
-           expect_remains_set_lifetime(vm, &v_false, 1, false) && verify_scars_detours(off_def);
+    return expect_remains_caps(vm, {.armed = true, .live_switch = false}) &&
+           expect_remains_nil_call(vm, "Get_Keep_Bodies_And_Shell_Holes") &&
+           expect_remains_nil_call(vm, "Get_Lifetime") &&
+           expect_remains_bool_call(vm, {.fn = "Set_Keep_Bodies_And_Shell_Holes", .args = &v_false, .nargs = 1},
+                                    false) &&
+           expect_remains_bool_call(vm, {.fn = "Set_Lifetime", .args = &v_false, .nargs = 1}, false) &&
+           verify_scars_detours(off_def);
 }
 
 struct ScarsRunBases {

@@ -1049,10 +1049,10 @@ done
         if [[ $name == client-scars-live ]]; then
             grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=3 reason=ok$' "${files[0]}" || fail "$name: scars module armed"
             grep -q 'event=scars_remains_seed source=default keep=1$' "${files[0]}" || fail "$name: missing default seed log"
-            grep -q 'event=scars_blob_hit active=1 dry_run=0 ' "${files[0]}" || fail "$name: missing blob hit on"
-            grep -q 'event=scars_blob_hit active=0 dry_run=0 ' "${files[0]}" || fail "$name: missing blob hit off"
-            grep -q 'event=scars_body_reg_hit active=1 dry_run=0 ' "${files[0]}" || fail "$name: missing reg hit on"
-            grep -q 'event=scars_body_fade_hit active=1 dry_run=0 ' "${files[0]}" || fail "$name: missing fade hit on"
+            grep -q 'event=scars_blob_hit active=1 orig=30\.0 eff=0\.0 dry_run=0$' "${files[0]}" || fail "$name: missing blob hit on"
+            grep -q 'event=scars_blob_hit active=0 orig=30\.0 eff=30\.0 dry_run=0$' "${files[0]}" || fail "$name: missing blob hit off"
+            grep -q 'event=scars_body_reg_hit active=1 orig=60\.0 eff=8640000\.0 dry_run=0$' "${files[0]}" || fail "$name: missing reg hit on"
+            grep -q 'event=scars_body_fade_hit active=1 orig=60\.0 eff=8640000\.0 dry_run=0$' "${files[0]}" || fail "$name: missing fade hit on"
             grep -q 'event=scars_remains_set keep=0 ok=1$' "${files[0]}" || fail "$name: missing set keep=0"
             grep -q '"keep_bodies_and_shell_holes":false' "$PWD/store/mod_settings.json" || fail "$name: false not persisted"
             # Boot 2 verifies roundtrip false persistence from startup (zero startup race) and live toggle back to true.
@@ -1065,7 +1065,7 @@ done
             grep -q '"keep_bodies_and_shell_holes":true' "$PWD/store/mod_settings.json" || fail "$name: boot2 true not persisted"
         elif [[ $name == client-scars-dry-run ]]; then
             grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=3 reason=ok$' "${files[0]}" || fail "$name: dry scars armed"
-            grep -q 'event=scars_blob_hit active=0 dry_run=1 ' "${files[0]}" || fail "$name: dry blob log"
+            grep -q 'event=scars_blob_hit active=0 orig=30\.0 eff=30\.0 dry_run=1$' "${files[0]}" || fail "$name: dry blob log"
             if grep -q 'event=scars_remains_seed ' "${files[0]}"; then fail "$name: dry-run must not emit seed"; fi
             [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: dry-run must not create mod_settings.json"
         elif [[ $name == client-scars-log-only-mismatch ]]; then

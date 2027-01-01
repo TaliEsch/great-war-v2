@@ -491,19 +491,23 @@ void store_remains_to_bridge(ScarsBridgeAtomicBlock& block, RemainsConfig cfg) {
     block.override_active.store(cfg.active ? 1U : 0U, std::memory_order_release);
 }
 
+void sync_scars_active_from_settings_locked(HostState& state, std::string_view view) {
+    if (!state.is_client_host || !state.scars_live_switch_allowed.load(std::memory_order_acquire) ||
+        state.scars_bridge.armed.load(std::memory_order_acquire) == 0U) {
+        return;
+    }
+    const RemainsSettingLoad parsed = classify_keep_bodies_and_shell_holes_json(view);
+    if (parsed.source != SettingLoadSource::kFallback) {
+        state.scars_bridge.override_active.store(parsed.keep_bodies_and_shell_holes ? 1U : 0U,
+                                                 std::memory_order_release);
+    }
+}
+
 StoreBridgeErr host_settings_write(const char* json, DWORD length) {
     return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
         const StoreErr err = write_mod_settings_preserving_colour_look(spec_store_dir(spec), view);
         if (err == StoreErr::kOk) {
-            HostState& state = host_state();
-            if (state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
-                state.scars_bridge.armed.load(std::memory_order_acquire) != 0U) {
-                const RemainsSettingLoad parsed = classify_keep_bodies_and_shell_holes_json(view);
-                if (parsed.source == SettingLoadSource::kStore) {
-                    state.scars_bridge.override_active.store(parsed.keep_bodies_and_shell_holes ? 1U : 0U,
-                                                             std::memory_order_release);
-                }
-            }
+            sync_scars_active_from_settings_locked(host_state(), view);
         }
         return err;
     });
@@ -1545,6 +1549,26 @@ ObserveResult build_disarmed_client_result(const ObserveArgs& args, DWORD instal
     };
 }
 
+void arm_client_scars_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err,
+                           RemainsSeedRecord& seed_out) {
+    const ClientPluginDesc scars_desc{
+        .name = "scars",
+        .dll_leaf = L"TGWV2_ClientScars.dll",
+        .spec_leaf = L"client_scars.spec",
+        .enabled = ctx.args->client_host_layout->enable_scars != 0UL,
+    };
+    if (scars_desc.enabled && !ctx.disabled.scars) {
+        seed_out = seed_scars_remains_before_arm(ctx);
+    }
+    arm_client_plugin_slot(ctx, scars_desc, rec, last_err);
+    if (rec.armed == 1UL && ctx.args->client_host_layout->log_only == 0UL) {
+        ctx.state->scars_live_switch_allowed.store(true, std::memory_order_release);
+    } else {
+        seed_out = {};
+        ctx.state->scars_bridge.override_active.store(0U, std::memory_order_release);
+    }
+}
+
 ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
     if (args.client_host_layout == nullptr) {
         return {.spec_ok = 0, .spec_err = SpecErr::kParse};
@@ -1578,26 +1602,11 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
         .spec_leaf = L"client_held_ground.spec",
         .enabled = args.client_host_layout->enable_held_ground != 0UL,
     };
-    const ClientPluginDesc scars_desc{
-        .name = "scars",
-        .dll_leaf = L"TGWV2_ClientScars.dll",
-        .spec_leaf = L"client_scars.spec",
-        .enabled = args.client_host_layout->enable_scars != 0UL,
-    };
     SeedRecord gfx_seed{};
     RemainsSeedRecord scars_seed{};
     set_client_arming_active(state, true);
     arm_client_plugin_slot(ctx, hg_desc, slots[1], last_err);
-    if (scars_desc.enabled && !ctx.disabled.scars) {
-        scars_seed = seed_scars_remains_before_arm(ctx);
-    }
-    arm_client_plugin_slot(ctx, scars_desc, slots[2], last_err);
-    if (slots[2].armed == 1UL && args.client_host_layout->log_only == 0UL) {
-        state.scars_live_switch_allowed.store(true, std::memory_order_release);
-    } else {
-        scars_seed = {};
-        state.scars_bridge.override_active.store(0U, std::memory_order_release);
-    }
+    arm_client_scars_slot(ctx, slots[2], last_err, scars_seed);
     if (gfx_enabled) {
         arm_client_graphics_slot(ctx, slots[3], last_err, gfx_seed);
     }

@@ -326,7 +326,7 @@ struct ScarsBridgeAtomicBlock {
     DWORD abi = kScarsBridgeAbi;
     DWORD size = sizeof(ScarsBridgeAtomicBlock);
     std::atomic<std::uint32_t> armed{0U};
-    std::atomic<std::uint32_t> override_active{1U};
+    std::atomic<std::uint32_t> override_active{0U};
     std::atomic<std::uint32_t> shell_fade_bits{std::bit_cast<std::uint32_t>(kDefaultPersistShellFadeSec)};
     std::atomic<std::uint32_t> body_life_bits{std::bit_cast<std::uint32_t>(kDefaultPersistBodyLifetimeSec)};
 };
