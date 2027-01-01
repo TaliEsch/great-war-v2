@@ -6,6 +6,11 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+if __package__:
+    from . import earthworks
+else:
+    import earthworks
+
 NEUTRAL = 2
 
 LOCAL = {"timers", "global_signals", "object_signals", "local_ai_player_id", "is_human_attacker"}
@@ -198,6 +203,10 @@ def simulate(args, opts, rt, make_suite, configure_paths):
 
     hosts = boot_hosts(rt, h, paths, spec, duel)
     advance = make_clock(hosts)
+    advance(2.0)
+    templates = getattr(h, "trench_templates", {})
+    for host, player, hq in zip(hosts, players, (h.ai_hq, h.enemy_hq), strict=False):
+        earthworks.purchase(host, player, hq, spec.seed, templates.get(player.id))
     advance(5.5)
     rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
     if duel:
@@ -220,8 +229,15 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         for e in world.trace
         if e.kind in {"object_killed", "cp_captured", "area_strike_resolved"}
     ]
+    trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
     return dict(
-        scenario=spec.scenario_id, seed=spec.seed, defender=args.defender, objects=objects, frames=frames, events=events
+        trenches=trenches,
+        scenario=spec.scenario_id,
+        seed=spec.seed,
+        defender=args.defender,
+        objects=objects,
+        frames=frames,
+        events=events,
     )
 
 

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, replay
+from tools.sim import attack_ab, earthworks, replay
 
 
 class ReplayTest(unittest.TestCase):
@@ -22,6 +22,38 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(get("FIRING_TRENCH_BASIC", "TACTICALPRICE", *level), 2.0)
         self.assertIsNone(get("UNKNOWN", "TACTICALPRICE", 0))
         self.assertIsNone(get("FIRING_TRENCH_BASIC", "TACTICALPRICE", 1))
+
+    def test_authored_layout_wins_even_when_empty(self):
+        args = ((100, -8500), "Faction1", 12)
+        authored = [earthworks.site("FIRING_TRENCH_BASIC_00", 42, 10, 90)]
+        self.assertEqual(earthworks.layout(*args, template=authored), authored)
+        self.assertEqual(earthworks.layout(*args, template=[]), [])
+        generated = earthworks.layout(*args)
+        self.assertEqual(generated, earthworks.layout(*args))
+        self.assertTrue(any(row["ObjectType"].startswith("COMMUNICATION_") for row in generated))
+
+    def test_purchase_forwards_layout_and_connects_only_matching_ends(self):
+        hq = SimpleNamespace(id=1, x=0, y=0, faction="Faction1", states={"HQ"}, obj_type="HQ", valid=True)
+        player = SimpleNamespace(id=10, currency=42)
+        links = []
+        objects = {1: hq}
+        rows = [earthworks.site("COMMUNICATION_TRENCH_01", 1200, 400, 90)]
+
+        def buy(fn, request, ref, budget, layout):
+            self.assertEqual((fn, request, ref, budget, layout), ("purchase", "create", 10, 42, rows))
+            objects[2] = SimpleNamespace(id=2, x=1200, y=400, obj_type="COMMUNICATION_TRENCH_01", valid=True)
+            objects[3] = SimpleNamespace(id=3, x=2000, y=0, obj_type="FIRING_TRENCH_BASIC_00", valid=True)
+
+        host = SimpleNamespace(
+            world=SimpleNamespace(objects=objects, connect_trenches=lambda a, b: links.append((a, b))),
+            lua=SimpleNamespace(eval=lambda _: buy, table_from=lambda data, *, recursive: data),
+            _build_pgserver_lib=lambda: {"Request_Create_Structure": "create"},
+            get_user_global=lambda _: "purchase",
+            ref=lambda i: i,
+        )
+        earthworks.purchase(host, player, hq, 12, rows)
+        self.assertEqual(links, [(1, 2)])
+        self.assertEqual(earthworks.endpoints(objects[2]), [(960, 0), (1440, 800)])
 
     def test_embed(self):
         data = {"scenario": "</script><script>bad()", "frames": []}
