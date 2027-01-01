@@ -1169,7 +1169,7 @@ return function(data)
     }
     data.routes[39] = {
         source = 23,
-        frame = 'standard',
+        frame = 'wide',
         attacker = 'Faction1_Strategic',
         defender = 'Faction2_Strategic',
         originMaximum = 4,
