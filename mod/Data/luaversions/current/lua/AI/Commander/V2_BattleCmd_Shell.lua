@@ -97,16 +97,20 @@ local function default_shell_orders(cmd, ctx, snapshot, now_s)
     }
 end
 
-function M.should_ceasefire(data, elapsed_s, live_companies, corps_stock, supply, flags_held)
+function M.should_ceasefire(data, elapsed_s, live_companies, corps_stock, supply, own_flags, enemy_flags)
     local cfg = data.CEASEFIRE
     if (tonumber(elapsed_s) or 0) < cfg.min_elapsed_s then
         return false, 'too_early_never_habit'
     end
-    if (tonumber(flags_held) or 0) > 0 and (tonumber(live_companies) or 0) >= cfg.min_live_companies then
-        return false, 'still_holding_ground'
+    local own_f = tonumber(own_flags) or 0
+    local foe_f = tonumber(enemy_flags) or (own_f + 1)
+    if own_f >= foe_f then
+        return false, 'ahead_or_tied_on_flags'
     end
-    local total = (tonumber(live_companies) or 0) + (tonumber(corps_stock) or 0)
-    if total < cfg.min_total_reserve_plus_live and (tonumber(supply) or 0) < cfg.min_supply_floor then
+    local live = tonumber(live_companies) or 0
+    local res = tonumber(corps_stock) or 0
+    local sup = tonumber(supply) or 0
+    if live <= cfg.max_live_companies and res <= cfg.max_reserve_companies and sup < cfg.min_supply_floor then
         return true, 'exhausted_force_and_supply'
     end
     return false, 'combat_power_remaining'

@@ -60,7 +60,10 @@ local function make_state(enabled, liveness_timeout_s)
         deploy_handled = false,
         last_valid_order_t = 0,
         idle_threat_since_t = -1,
-        liveness_timeout_s = tonumber(liveness_timeout_s) or 45.0,
+        liveness_timeout_s = tonumber(liveness_timeout_s) or 20.0,
+        overrun_streak = 0,
+        overrun_ceiling_ms = 8.0,
+        overrun_max_streak = 3,
     }
 end
 
@@ -427,7 +430,9 @@ function M.new(env, opts)
         opts = {
             enabled = opts.enabled == true,
             preserve_historical_and_tutorial = opts.preserve_historical_and_tutorial ~= false,
-            liveness_timeout_s = tonumber(opts.liveness_timeout_s) or 45.0,
+            liveness_timeout_s = tonumber(opts.liveness_timeout_s) or 20.0,
+            overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or 8.0,
+            overrun_max_streak = tonumber(opts.overrun_max_streak) or 3,
             on_log = opts.on_log,
             on_handoff = opts.on_handoff,
         },
@@ -439,6 +444,8 @@ function M.new(env, opts)
         installed = false,
         in_fallback = false,
     }
+    inst.state.overrun_ceiling_ms = inst.opts.overrun_ceiling_ms
+    inst.state.overrun_max_streak = inst.opts.overrun_max_streak
     if inst.opts.enabled then
         install_all_hooks(inst)
         if is_active(inst) then
@@ -464,8 +471,22 @@ function M.battle_start(inst, now_s)
     return run_commander(inst, 'on_battle_start', 'on_battle_start', now_s)
 end
 
--- Runs one commander tick and enforces the silent-failure liveness watchdog.
--- `activity` optional table: { has_idle_or_threat = bool, issued_valid_order = bool }.
+local function check_overrun_guard(inst, act)
+    local ms = tonumber(act.tick_ms)
+    if ms ~= nil and ms > (inst.state.overrun_ceiling_ms or 8.0) then
+        inst.state.overrun_streak = (inst.state.overrun_streak or 0) + 1
+        if inst.state.overrun_streak >= (inst.state.overrun_max_streak or 3) then
+            rollback(inst, 'overrun_' .. tostring(inst.state.overrun_streak) .. 'x', 'overrun_guard', false)
+            return false
+        end
+    else
+        inst.state.overrun_streak = 0
+    end
+    return true
+end
+
+-- Runs one commander tick and enforces the overrun guard and silent-failure liveness watchdog.
+-- `activity` optional table: { has_idle_or_threat = bool, issued_valid_order = bool, tick_ms = number }.
 function M.tick(inst, now_s, dt, activity)
     if not is_active(inst) then
         return false
@@ -478,6 +499,9 @@ function M.tick(inst, now_s, dt, activity)
         return false
     end
     local act = type(activity) == 'table' and activity or (type(res) == 'table' and res or {})
+    if not check_overrun_guard(inst, act) then
+        return false
+    end
     if act.issued_valid_order then
         inst.state.last_valid_order_t = t
         inst.state.idle_threat_since_t = -1

@@ -140,6 +140,19 @@ local function test_error_and_liveness_watchdog_fallback()
     confirm(w_tk.state.rolled_back and w_tk.state.fallback_stage == 'liveness_watchdog')
     confirm(w_counts.timer_restarts >= 2)
     confirm(string.find(w_logs[#w_logs], 'stage=liveness_watchdog', 1, true) ~= nil)
+
+    -- 3) Compute overrun guard (3 consecutive ticks > 8 ms) triggers clean fallback (MERGE #12).
+    local o_env, o_counts = make_stock_env(true, false)
+    local slow_cmd = {
+        on_tick = function() return { issued_valid_order = true, tick_ms = 11.5 } end,
+    }
+    local o_tk = Takeover.new(o_env, { enabled = true, commander = slow_cmd })
+    Takeover.battle_start(o_tk, 0)
+    confirm(Takeover.tick(o_tk, 1.0, 1.0))
+    confirm(Takeover.tick(o_tk, 2.0, 1.0))
+    confirm(not Takeover.tick(o_tk, 3.0, 1.0))
+    confirm(o_tk.state.rolled_back and o_tk.state.fallback_stage == 'overrun_guard')
+    confirm(o_counts.timer_restarts >= 2)
 end
 
 local function test_saveload_and_rebuild()
@@ -220,6 +233,10 @@ local function test_fog_field_registry_rng_and_desks()
     Core.field_connect(fmap, 2, 3)
     local path, dist = Core.field_bfs_path(fmap, 1, 3)
     confirm(path and #path == 3 and dist > 1700)
+    -- Blown communication trench immediately becomes impassable in FieldMap (MERGE #12).
+    Core.field_mark_destroyed(fmap, 2)
+    confirm(Core.field_bfs_path(fmap, 1, 3) == nil, 'blown comm breaks BFS path')
+    confirm(Core.intel_accounted_ratio(intel, 4) == 0.0)
     local mg_l = Core.build_sector(Data, 10, 'spur_mg', -900, 0, 215)
     local mg_r = Core.build_sector(Data, 11, 'turret_mg', 900, 0, 145)
     confirm(Core.sector_covers_point(mg_l, 0, 600) and Core.sector_covers_point(mg_r, 0, 600))
@@ -261,15 +278,20 @@ local function test_fog_field_registry_rng_and_desks()
     Core.register_external_trait(traits, 'COMPANY_WEAPONS_GERMAN', ott_spec)
     confirm(Core.classify_unit(traits, 'COMPANY_WEAPONS_GERMAN').class == 'fire_support')
 
-    -- FireSupportDesk priority + gas friendly-safety + ReinforcementDesk batching + Ceasefire.
+    -- FireSupportDesk priority + 1000u gas safety + weather air lockout + ReinforcementDesk + Ceasefire.
     local desk = Core.new_fire_desk(Data)
     Core.fire_request(desk, { kind = 'gas_cluster', x = 0, y = 0 })
+    Core.fire_request(desk, { kind = 'counter_balloon', x = 1000, y = 0, is_air = true })
     Core.fire_request(desk, { kind = 'counter_mg', x = 2000, y = 0 })
-    local best = Core.fire_pop_best(desk, { { x = 100, y = 0 } })
-    confirm(best and best.kind == 'counter_mg')
-    local blocked_gas = Core.fire_pop_best(desk, { { x = 100, y = 0 } })
-    confirm(blocked_gas == nil, 'refuses gas near friendly unit')
-    local safe_gas = Core.fire_pop_best(desk, { { x = 2000, y = 0 } })
+    local rain_pick = Core.fire_pop_best(desk, { { x = 100, y = 0 } }, { weather = 'Rain', supply = 300 })
+    confirm(rain_pick and rain_pick.kind == 'counter_mg', 'air skipped in Rain lockout')
+    local clear_air = Core.fire_pop_best(desk, { { x = 100, y = 0 } }, { weather = 'Clear', supply = 300 })
+    confirm(clear_air and clear_air.kind == 'counter_balloon')
+    local blocked_gas = Core.fire_pop_best(desk, { { x = 800, y = 0 } }, { supply = 300 })
+    confirm(blocked_gas == nil, 'refuses gas within 1000u of friendly')
+    local low_sup_gas = Core.fire_pop_best(desk, { { x = 2000, y = 0 } }, { supply = 180 })
+    confirm(low_sup_gas == nil, 'refuses gas below GAS_MIN_SUPPLY')
+    local safe_gas = Core.fire_pop_best(desk, { { x = 2000, y = 0 } }, { supply = 300 })
     confirm(safe_gas and safe_gas.kind == 'gas_cluster')
 
     local n_hold = Core.plan_reinforcement_batch(Data, 100, 10, 3, 101)
@@ -277,10 +299,12 @@ local function test_fog_field_registry_rng_and_desks()
     local n_go, tr_go = Core.plan_reinforcement_batch(Data, 300, 10, 3, 101)
     confirm(n_go == 3 and tr_go == 101)
 
-    local cf_early = Shell.should_ceasefire(Data, 120, 1, 0, 0, 0)
+    local cf_early = Shell.should_ceasefire(Data, 120, 1, 0, 0, 0, 2)
     confirm(not cf_early, 'never quits early by habit')
-    local cf_done = Shell.should_ceasefire(Data, 400, 2, 1, 30, 0)
-    confirm(cf_done, 'allows ceasefire when truly exhausted')
+    local cf_ahead = Shell.should_ceasefire(Data, 400, 2, 1, 30, 2, 1)
+    confirm(not cf_ahead, 'never offers ceasefire while ahead on flags')
+    local cf_done = Shell.should_ceasefire(Data, 400, 2, 1, 30, 1, 2)
+    confirm(cf_done, 'allows ceasefire when behind and truly exhausted')
 end
 
 test_takeover_silence_and_historical()

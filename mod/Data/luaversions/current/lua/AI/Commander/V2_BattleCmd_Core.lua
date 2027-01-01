@@ -188,6 +188,17 @@ function M.intel_targetable(intel, contact_id)
     return (c.confidence or 0) >= (intel.data.INTEL_MIN_TARGET_CONF or 0.20)
 end
 
+function M.intel_accounted_ratio(intel, expected_companies)
+    local exp = math.max(1, tonumber(expected_companies) or 1)
+    local seen = 0
+    for _, c in pairs(intel.contacts) do
+        if not c.is_static and (c.confidence or 0) >= (intel.data.INTEL_MIN_TARGET_CONF or 0.20) then
+            seen = seen + 1
+        end
+    end
+    return math.min(1.0, seen / exp)
+end
+
 -- ==========================================================================
 -- 3. FieldMap (trench graph BFS, XML fire arcs, smoke ray blocking)
 -- ==========================================================================
@@ -225,6 +236,21 @@ function M.field_connect(fmap, a, b)
     end
     fmap.adj[a][b] = true
     fmap.adj[b][a] = true
+end
+
+function M.field_mark_destroyed(fmap, id)
+    local tr = fmap.trenches[id]
+    if tr then
+        tr.destroyed = true
+    end
+    if fmap.adj[id] then
+        for nbr in pairs(fmap.adj[id]) do
+            if fmap.adj[nbr] then
+                fmap.adj[nbr][id] = nil
+            end
+        end
+        fmap.adj[id] = nil
+    end
 end
 
 function M.field_bfs_path(fmap, start_id, goal_id)
@@ -546,6 +572,7 @@ function M.fire_request(desk, req)
         y = req.y,
         target_id = req.target_id,
         sector_id = req.sector_id,
+        is_air = req.is_air == true,
         reason = tostring(req.reason or req.kind),
     }
 end
@@ -561,19 +588,31 @@ local function has_friendly_in_radius(friendlies, x, y, radius)
     return false
 end
 
-function M.fire_pop_best(desk, friendlies)
+local function request_is_safe(desk, r, friendlies, ctx_opts)
+    local opts = type(ctx_opts) == 'table' and ctx_opts or {}
+    local weather = opts.weather
+    if r.is_air and weather and desk.data.AIR_LOCKOUT_WEATHERS[weather] then
+        return false
+    end
+    if r.kind == 'gas_cluster' then
+        if opts.supply ~= nil and opts.supply < desk.data.GAS_MIN_SUPPLY then
+            return false
+        end
+        return not has_friendly_in_radius(friendlies or {}, r.x, r.y, desk.data.GAS_FRIENDLY_SAFE_RADIUS_U)
+    end
+    if r.kind == 'barrage_lift' or r.kind == 'pin_target' or r.kind == 'anti_clump' then
+        return not has_friendly_in_radius(friendlies or {}, r.x, r.y, desk.data.HE_FRIENDLY_SAFE_RADIUS_U)
+    end
+    return true
+end
+
+function M.fire_pop_best(desk, friendlies, ctx_opts)
     table.sort(desk.requests, function(a, b)
         return a.priority > b.priority
     end)
     for i = 1, #desk.requests do
         local r = desk.requests[i]
-        local safe = true
-        if r.kind == 'gas_cluster' then
-            safe = not has_friendly_in_radius(friendlies or {}, r.x, r.y, desk.data.GAS_FRIENDLY_SAFE_RADIUS_U)
-        elseif r.kind == 'barrage_lift' or r.kind == 'pin_target' or r.kind == 'anti_clump' then
-            safe = not has_friendly_in_radius(friendlies or {}, r.x, r.y, desk.data.HE_FRIENDLY_SAFE_RADIUS_U)
-        end
-        if safe then
+        if request_is_safe(desk, r, friendlies, ctx_opts) then
             table.remove(desk.requests, i)
             return r
         end

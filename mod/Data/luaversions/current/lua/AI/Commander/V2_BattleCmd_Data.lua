@@ -6,13 +6,22 @@ local M = {}
 
 M.VERSION = 1
 
--- Liveness watchdog and memory decay constants.
-M.LIVENESS_TIMEOUT_S = 45.0
+-- Liveness watchdog, overrun guard, and memory decay constants (MERGE #12).
+M.LIVENESS_TIMEOUT_S = 20.0
+M.OVERRUN_CEILING_MS = 8.0
+M.OVERRUN_MAX_CONSECUTIVE = 3
 M.PLAN_BEAT_S = 4.0
 M.SECTOR_BEAT_S = 2.0
 M.GROUP_BEAT_S = 1.0
 M.OWNER_LOCK_S = 8.0
 M.TIE_EQUIVALENCE_BAND = 0.10
+M.RESERVE_SHIFT_HYSTERESIS_S = 15.0
+M.UNCOMMITTED_FAR_DIST_U = 3500
+M.UNCOMMITTED_FAR_NEED_WEIGHT = 0.35
+M.LONE_TANK_NEED_WEIGHT = 0.25
+M.TANK_LEASH_U = 600
+M.ACCOUNTED_MASS_RAID_FLOOR = 0.50
+M.HOLD_CLOCK_WINDOW_S = 120
 
 -- Fog-of-war contact memory decay (seconds) and minimum confidence to target.
 M.INTEL_HALF_LIFE_MOBILE_S = 20.0
@@ -145,8 +154,12 @@ M.FIRE_PRIORITY = {
     seal_lost_flag = 50,
 }
 
-M.GAS_FRIENDLY_SAFE_RADIUS_U = 550
-M.HE_FRIENDLY_SAFE_RADIUS_U = 450
+M.GAS_FRIENDLY_SAFE_RADIUS_U = 1000
+M.GAS_MIN_SUPPLY = 220
+M.HE_FRIENDLY_SAFE_RADIUS_U = 350
+M.BALLOON_RETRACT_RANGE_U = 5000
+M.AIR_REACTIVE_PURSE_SHARE = 0.25
+M.AIR_LOCKOUT_WEATHERS = { Rain = true, HeavyFog = true }
 
 -- Reinforcement batching rules (never trickle single companies into beaten ground).
 M.REINFORCE = {
@@ -156,11 +169,11 @@ M.REINFORCE = {
     reserve_keep_supply = 90,
 }
 
--- Ceasefire thresholds (never quit by habit after a single failed wave).
+-- Objective ceasefire thresholds (MERGE #11: never quit ahead/tied or after one stall).
 M.CEASEFIRE = {
     min_elapsed_s = 300,
-    min_live_companies = 3,
-    min_total_reserve_plus_live = 5,
+    max_live_companies = 3,
+    max_reserve_companies = 2,
     min_supply_floor = 60,
 }
 
