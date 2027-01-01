@@ -6,6 +6,7 @@
 // interleaved-gradient-rotated horizon integration with thickness attenuation (no dark
 // foreground halos), exact Fog-of-War alpha masking, and pairs with the engine's
 // downstream 3x3 Gaussian blur pass.
+// Daylight contacts also read sun direction, diffuse colour and day/night from b0.
 
 cbuffer PerFrameCB : register(b0) {
     float4 g_pf_pad0[3];
@@ -162,8 +163,13 @@ float fog_visibility(float3 pos_v) {
 // source against visible linear depth, never extrapolating an off-screen caster.
 // Only the extra contact term fades on steep receivers. A wall can still
 // cast onto the road, but a fold cannot stripe an upright canvas panel.
+// Forty footprints give each of the 20 taps a two-footprint stride; the
+// second lane fills the gaps while the far half reaches beyond wheel rims.
 static const float kReachPixels = 40.0f;
+// Limit the trace to nine 40-unit terrain cells so zooming out cannot
+// turn a nearby contact into a shadow across a distant stretch of road.
 static const float kReachLimit = 360.0f;
+// Keep at least a tenth of the AO result even under a fully blocking wheel.
 static const float kContactStrength = 0.90f;
 
 // Gate the extension on depth steps, tolerating a wall on one side of flat ground.
@@ -175,6 +181,8 @@ float receiver_slope(float2 uv, float2 step_uv, float center) {
 
 float contact_response(float blocker) {
     float clear = saturate(1.0f - blocker);
+    // Raising clear to 1.5 lifts weak rail hits above a linear response
+    // without the heavier midtone darkening of a square.
     return kContactStrength * (1.0f - clear * sqrt(clear));
 }
 
@@ -244,7 +252,7 @@ float contact_lane(float3 origin, float3 light_v, float footprint, float far_z, 
 float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z, float slope) {
     float light_len2 = dot(g_light0_vec.xyz, g_light0_vec.xyz);
     float sun = max(g_light0_diff.r, max(g_light0_diff.g, g_light0_diff.b));
-    // Use the uploaded light, after white balance when active (Neutral).
+    // Neutral can rebalance the uploaded light. Warm uses the original diffuse colour.
     // Suppress near-black fill (<=0.05), reaching full strength at half-scale
     // direct light. Fade over the middle half of twilight (0.25..0.75) so a
     // bright night light cannot suddenly restore a daytime contact shadow.
@@ -256,6 +264,8 @@ float contact_visibility(float3 pos_v, float3 n_v, float footprint, float far_z,
     float3 world = g_light0_vec.xyz * rsqrt(light_len2);
     float3 light_v = world.x * g_view_inv0.xyz + world.y * g_view_inv1.xyz + world.z * g_view_inv2.xyz;
     float incidence = dot(n_v, light_v);
+    // Ignore grazing cosines below 0.05 where normal error can flip the
+    // lit side. Reach full weight at 0.40 so oblique daylight still grounds wheels.
     float facing = smoothstep(0.05f, 0.40f, incidence);
     // World +Z in the same rigid basis as the light. No change on gentle
     // slopes (<=53 degrees from up); no contacts on steep faces (>=76).
@@ -329,6 +339,8 @@ float4 ps_main(PsInput input) : SV_TARGET0 {
     float ao = saturate(1.0f - min(occ * intensity, max_occ));
 
     float slope = far_z * max(receiver_slope(input.uv, uv_dx, d0), receiver_slope(input.uv, uv_dy, d0));
+    // The map cap limits ambient occlusion alone. A separate sun contact
+    // can reduce the remaining 22% to 2.2% before the fog blend.
     ao *= contact_visibility(pos_v, n_v, world_per_px, far_z, slope);
 
     // Exact Fog-of-War masking matching stock SSAO_LOD_0 output contract.

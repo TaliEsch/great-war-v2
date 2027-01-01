@@ -202,6 +202,8 @@ Claude (Coordinator, independent of these layouts and author of the [comparison 
 
 ## Known debt
 
+- **#1141 · Contact cost and tests.** The shader requests four neighbouring depth samples before rejecting dark or steep receivers. Move those reads after the lighting and slope-orientation checks in a measured shader change, keeping derivatives unconditional. Compare compiler output and the daylight image first: the timing sample did not isolate this cost. The scale test reads coefficients from the shader, but the response and split tests still rely on exact source lines. Replace those assertions with numerical cases alongside that change so the guard order and two independent traces stay covered.
+
 - **#1136 · P271a directional sample.** `gfx_dir_pending` samples the pending pipeline, not a draw. It shares the private motion-proof switch to keep the P271a spec and guard together. Give any independent directional trial its own opt-in, schema checks and negative tests before reuse. Normal contact shadows do not use this sample.
 
 - **Editor scripts · #1150.** Each Save As script repeats the same actions with a different map name. Keep the individual pins. Consider a single pinned template only if the duplication blocks production.
