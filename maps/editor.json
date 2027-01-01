@@ -273,7 +273,14 @@
     "leuvena": "V2_LEUVEN_D0_CROSSROADS_1916",
     "leuvenb": "V2_LEUVEN_D1_CROSSROADS_1916",
     "pruema": "V2_PRUEM_D0_CROSSROADS_1916",
-    "pruemb": "V2_PRUEM_D1_HEIGHTS_1916"
+    "pruemb": "V2_PRUEM_D1_HEIGHTS_1916",
+    "huya": "V2_HUY_D0_ROAD_1916",
+    "beauvaisa": "V2_BEAUVAIS_D0_CROSSROADS_1916",
+    "beauvaisb": "V2_BEAUVAIS_D1_ROAD_1916",
+    "karlsruhea": "V2_KARLSRUHE_D0_WOOD_1916",
+    "karlsruheb": "V2_KARLSRUHE_D1_CROSSROADS_1916",
+    "torcya": "V2_TORCY_D0_CROSSROADS_1916",
+    "torcyb": "V2_TORCY_D1_CROSSROADS_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1237,6 +1244,34 @@
     "pruemb/save": {
       "mode": "crossing",
       "sha256": "34c68a616dd8c1f524898361e0e441ca5fe08fb9b67ff9cd93ec87346c9df9c0"
+    },
+    "huya/save": {
+      "mode": "crossing",
+      "sha256": "3121e2e94aa46865c6c62a4a61bdb8582399cc180c6d2c73465eda2c3beb2383"
+    },
+    "beauvaisa/save": {
+      "mode": "crossing",
+      "sha256": "72b09fc07ccfec19096efbd7707342950574ffc989dd6fcb40e1cb7c902d1ef7"
+    },
+    "beauvaisb/save": {
+      "mode": "crossing",
+      "sha256": "c820425c2640ea113ff096ee7018cb4f00bc0e697f5d639165dd4b8bf4acb8a5"
+    },
+    "karlsruhea/save": {
+      "mode": "crossing",
+      "sha256": "c867393dc460e16a054dc1ab0d11015559b7b19ad9d4b9c2ec572a885f9a5457"
+    },
+    "karlsruheb/save": {
+      "mode": "crossing",
+      "sha256": "7ac4bc2dff9ebb06b5e30ecdeb72714587214245fedfbf514aaef7ddad5fe294"
+    },
+    "torcya/save": {
+      "mode": "crossing",
+      "sha256": "c3831aad89709f4d7b958e9248d11659f6d15e58780fcf006da84e4a62a9e377"
+    },
+    "torcyb/save": {
+      "mode": "crossing",
+      "sha256": "d66065f48be07f5097cec605d2c26ee1a562b79a303cc9e73f357843c1e00c85"
     }
   }
 }
