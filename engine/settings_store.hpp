@@ -65,7 +65,7 @@ enum class ColourLook : std::uint8_t {
     kNeutralDaylight = 1,
 };
 
-enum class ColourLookSource : std::uint8_t {
+enum class SettingLoadSource : std::uint8_t {
     kDefault = 0,
     kStore = 1,
     kFallback = 2,
@@ -73,12 +73,12 @@ enum class ColourLookSource : std::uint8_t {
 
 struct ColourLookLoad {
     ColourLook look = ColourLook::kNeutralDaylight;
-    ColourLookSource source = ColourLookSource::kDefault;
+    SettingLoadSource source = SettingLoadSource::kDefault;
 };
 
 struct RemainsSettingLoad {
     bool keep_bodies_and_shell_holes = true;
-    ColourLookSource source = ColourLookSource::kDefault;
+    SettingLoadSource source = SettingLoadSource::kDefault;
 };
 
 // Fixed leaf names under the add-on's own config directory; Lua can never pass paths or file names.
@@ -90,8 +90,8 @@ bool parse_colour_look_token(std::string_view token, ColourLook& out_look);
 // Return the canonical token string ("warm" | "neutral_daylight") for a ColourLook value.
 std::string_view colour_look_token(ColourLook look);
 
-// Return the canonical source token ("default" | "store" | "fallback") for a ColourLookSource value.
-std::string_view colour_look_source_token(ColourLookSource source);
+// Return the canonical source token ("default" | "store" | "fallback") for a SettingLoadSource value.
+std::string_view setting_load_source_token(SettingLoadSource source);
 
 // Validate a bounded JSON object payload ({...}) with no NUL/control bytes and no recursion.
 bool is_valid_json_object(std::string_view text);

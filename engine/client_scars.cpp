@@ -166,7 +166,7 @@ void __fastcall detour_blob_spawn(void* mgr, const unsigned char* fx, const void
         orig(mgr, fx, matrix);
         return;
     }
-    std::array<unsigned char, client_scars_spec::kMaxBlobStructSize> copy{};
+    alignas(16) std::array<unsigned char, client_scars_spec::kMaxBlobStructSize> copy{};
     std::memcpy(copy.data(), fx, st.spec.blob_struct_size);
     std::memcpy(copy.data() + st.spec.off_blob_fade_out, &eff_fade, sizeof(eff_fade));
     orig(mgr, copy.data(), matrix);

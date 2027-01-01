@@ -492,20 +492,21 @@ void store_remains_to_bridge(ScarsBridgeAtomicBlock& block, RemainsConfig cfg) {
 }
 
 StoreBridgeErr host_settings_write(const char* json, DWORD length) {
-    const StoreBridgeErr res = with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
-        return write_mod_settings_preserving_colour_look(spec_store_dir(spec), view);
-    });
-    if (res == StoreBridgeErr::kOk && json != nullptr) {
-        HostState& state = host_state();
-        if (state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
-            state.scars_bridge.armed.load(std::memory_order_acquire) != 0U) {
-            const RemainsSettingLoad parsed = classify_keep_bodies_and_shell_holes_json({json, length});
-            if (parsed.source != ColourLookSource::kFallback) {
-                store_remains_to_bridge(state.scars_bridge, {.active = parsed.keep_bodies_and_shell_holes});
+    return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
+        const StoreErr err = write_mod_settings_preserving_colour_look(spec_store_dir(spec), view);
+        if (err == StoreErr::kOk) {
+            HostState& state = host_state();
+            if (state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
+                state.scars_bridge.armed.load(std::memory_order_acquire) != 0U) {
+                const RemainsSettingLoad parsed = classify_keep_bodies_and_shell_holes_json(view);
+                if (parsed.source == SettingLoadSource::kStore) {
+                    state.scars_bridge.override_active.store(parsed.keep_bodies_and_shell_holes ? 1U : 0U,
+                                                             std::memory_order_release);
+                }
             }
         }
-    }
-    return res;
+        return err;
+    });
 }
 
 StoreBridgeErr host_dll_state_read(StoreOut* out) {
@@ -782,7 +783,7 @@ bool host_set_keep_bodies_and_shell_holes(bool keep) {
     const bool log_attempt = state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire);
     bool ok = false;
     if (pre_ok && write_keep_bodies_and_shell_holes(spec_store_dir(state.workshop_spec), keep) == StoreErr::kOk) {
-        store_remains_to_bridge(state.scars_bridge, {.active = keep});
+        state.scars_bridge.override_active.store(keep ? 1U : 0U, std::memory_order_release);
         ok = true;
     }
     ReleaseSRWLockExclusive(&state.store_lock);
@@ -794,21 +795,24 @@ bool host_set_keep_bodies_and_shell_holes(bool keep) {
 
 bool host_set_remains_lifetime(RemainsConfig cfg) {
     HostState& state = host_state();
-    if (!state.is_client_host || !state.scars_live_switch_allowed.load(std::memory_order_acquire) ||
-        state.scars_bridge.armed.load(std::memory_order_acquire) == 0U) {
-        return false;
-    }
-    if (cfg.active) {
-        if (!std::isfinite(cfg.shell_fade_sec) || cfg.shell_fade_sec < 0.0F ||
-            cfg.shell_fade_sec > kMaxRemainsLifetimeSec || !std::isfinite(cfg.body_life_sec) ||
-            cfg.body_life_sec < kMinBodyLifetimeSec || cfg.body_life_sec > kMaxRemainsLifetimeSec) {
-            return false;
+    AcquireSRWLockExclusive(&state.store_lock);
+    bool ok = false;
+    if (state.is_client_host && state.scars_live_switch_allowed.load(std::memory_order_acquire) &&
+        state.scars_bridge.armed.load(std::memory_order_acquire) != 0U) {
+        if (cfg.active) {
+            if (std::isfinite(cfg.shell_fade_sec) && cfg.shell_fade_sec >= 0.0F &&
+                cfg.shell_fade_sec <= kMaxRemainsLifetimeSec && std::isfinite(cfg.body_life_sec) &&
+                cfg.body_life_sec >= kMinBodyLifetimeSec && cfg.body_life_sec <= kMaxRemainsLifetimeSec) {
+                store_remains_to_bridge(state.scars_bridge, cfg);
+                ok = true;
+            }
+        } else {
+            state.scars_bridge.override_active.store(0U, std::memory_order_release);
+            ok = true;
         }
-        store_remains_to_bridge(state.scars_bridge, cfg);
-    } else {
-        state.scars_bridge.override_active.store(0U, std::memory_order_release);
     }
-    return true;
+    ReleaseSRWLockExclusive(&state.store_lock);
+    return ok;
 }
 
 const WorkshopBridgeOps* workshop_bridge_ops() {
@@ -1394,7 +1398,7 @@ void emit_colour_look_seed_locked(const SeedRecord& seed) {
     if (!seed.seeded) {
         return;
     }
-    const std::string_view src = colour_look_source_token(seed.info.source);
+    const std::string_view src = setting_load_source_token(seed.info.source);
     const std::string_view tok = colour_look_token(seed.info.look);
     std::array<char, 128> body{};
     const int n = _snprintf(body.data(), body.size(), "event=gfx_look_seed source=%.*s look=%.*s",
@@ -1407,18 +1411,19 @@ struct RemainsSeedRecord {
     RemainsSettingLoad info{};
 };
 
-RemainsSeedRecord seed_scars_remains_after_arm(const ClientArmContext& ctx) {
+RemainsSeedRecord seed_scars_remains_before_arm(const ClientArmContext& ctx) {
     RemainsSeedRecord out{};
     if (ctx.args->client_host_layout->log_only != 0UL) {
         return out;
     }
     HostState& state = *ctx.state;
     AcquireSRWLockExclusive(&state.store_lock);
-    state.scars_live_switch_allowed.store(true, std::memory_order_release);
     if (state.workshop_spec_ok && !state.workshop_dry_run) {
         out.info = load_keep_bodies_and_shell_holes_with_source(spec_store_dir(state.workshop_spec));
         store_remains_to_bridge(state.scars_bridge, {.active = out.info.keep_bodies_and_shell_holes});
         out.seeded = true;
+    } else {
+        store_remains_to_bridge(state.scars_bridge, {.active = true});
     }
     ReleaseSRWLockExclusive(&state.store_lock);
     return out;
@@ -1428,7 +1433,7 @@ void emit_remains_seed_locked(const RemainsSeedRecord& seed) {
     if (!seed.seeded) {
         return;
     }
-    const std::string_view src = colour_look_source_token(seed.info.source);
+    const std::string_view src = setting_load_source_token(seed.info.source);
     std::array<char, 128> body{};
     const int n = _snprintf(body.data(), body.size(), "event=scars_remains_seed source=%.*s keep=%u",
                             static_cast<int>(src.size()), src.data(), seed.info.keep_bodies_and_shell_holes ? 1U : 0U);
@@ -1583,9 +1588,15 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
     RemainsSeedRecord scars_seed{};
     set_client_arming_active(state, true);
     arm_client_plugin_slot(ctx, hg_desc, slots[1], last_err);
+    if (scars_desc.enabled && !ctx.disabled.scars) {
+        scars_seed = seed_scars_remains_before_arm(ctx);
+    }
     arm_client_plugin_slot(ctx, scars_desc, slots[2], last_err);
-    if (slots[2].armed == 1UL) {
-        scars_seed = seed_scars_remains_after_arm(ctx);
+    if (slots[2].armed == 1UL && args.client_host_layout->log_only == 0UL) {
+        state.scars_live_switch_allowed.store(true, std::memory_order_release);
+    } else {
+        scars_seed = {};
+        state.scars_bridge.override_active.store(0U, std::memory_order_release);
     }
     if (gfx_enabled) {
         arm_client_graphics_slot(ctx, slots[3], last_err, gfx_seed);
@@ -1674,7 +1685,7 @@ void reset_graphics_bridge(GraphicsBridgeAtomicBlock& block) {
 
 void reset_scars_bridge(ScarsBridgeAtomicBlock& block) {
     block.armed.store(0U, std::memory_order_relaxed);
-    block.override_active.store(1U, std::memory_order_relaxed);
+    block.override_active.store(0U, std::memory_order_relaxed);
     block.shell_fade_bits.store(std::bit_cast<std::uint32_t>(kDefaultPersistShellFadeSec), std::memory_order_relaxed);
     block.body_life_bits.store(std::bit_cast<std::uint32_t>(kDefaultPersistBodyLifetimeSec), std::memory_order_relaxed);
 }

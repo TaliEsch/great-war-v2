@@ -999,4 +999,83 @@ done
     for scenario in client-gfx-look-roundtrip client-gfx-look-dx11 client-gfx-look-faulted client-gfx-look-trial client-gfx-look-dryrun client-gfx-look-corrupt client-gfx-look-crash-stopped; do
         check_client_gfx_look_case "$scenario"
     done
+
+    # Production TGWV2_ClientScars.dll + TGWV2.Remains synthetic Wine suite.
+    check_client_scars_case() (
+        local name=$1 line1='' line2=''
+        mkdir -p "$scratch/cases/$name/play-evidence/P107s/loader" "$scratch/cases/$name/store" "$scratch/cases/$name/mods"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P107s/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" ClientG64.exe
+        printf 'enable=1\nstep=4\nrun_id=P107s\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+        printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' \
+            "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+        case $name in
+            client-scars-live)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec >scars-spec-output 2>&1 || fail "$name: write scars spec"
+                write_client_host_spec 0 1 0 1
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=5 hook_err=none armed=1 shutdown=0' ;;
+            client-scars-dry-run)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec-dry >scars-spec-output 2>&1 || fail "$name: write scars spec"
+                write_client_host_spec 1 1 0 1
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=5 hook_err=none armed=1 shutdown=0' ;;
+            client-scars-log-only-mismatch)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec-dry >scars-spec-output 2>&1 || fail "$name: write scars spec"
+                write_client_host_spec 0 0 0 1
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=0 hooks=0 hook_err=bounds armed=0 shutdown=1' ;;
+            client-scars-bad-prologue)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec-bad-pro >scars-spec-output 2>&1 || fail "$name: write scars spec"
+                write_client_host_spec 0 0 0 1
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=0 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" "$name" >wine-output 2>&1 || fail "$name: run ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^client-step4-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one client-step4 log"
+        local pid=${BASH_REMATCH[1]} utc
+        utc=$(head -n 1 "${files[0]}" | cut -d' ' -f1)
+        printf '%s process=ClientG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+            "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+        if [[ $name == client-scars-live ]]; then
+            grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=3 reason=ok$' "${files[0]}" || fail "$name: scars module armed"
+            grep -q 'event=scars_remains_seed source=default keep=1$' "${files[0]}" || fail "$name: missing default seed log"
+            grep -q 'event=scars_blob_hit active=1 dry_run=0 ' "${files[0]}" || fail "$name: missing blob hit on"
+            grep -q 'event=scars_blob_hit active=0 dry_run=0 ' "${files[0]}" || fail "$name: missing blob hit off"
+            grep -q 'event=scars_body_reg_hit active=1 dry_run=0 ' "${files[0]}" || fail "$name: missing reg hit on"
+            grep -q 'event=scars_body_fade_hit active=1 dry_run=0 ' "${files[0]}" || fail "$name: missing fade hit on"
+            grep -q 'event=scars_remains_set keep=0 ok=1$' "${files[0]}" || fail "$name: missing set keep=0"
+            grep -q '"keep_bodies_and_shell_holes":false' "$PWD/store/mod_settings.json" || fail "$name: false not persisted"
+            # Boot 2 verifies roundtrip false persistence from startup (zero startup race) and live toggle back to true.
+            rm -f "$dir"/*
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-boot-false >wine-b2 2>&1 || fail "$name: boot2 ($?)"
+            files=("$dir"/*)
+            [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 2"
+            grep -q 'event=scars_remains_seed source=store keep=0$' "${files[0]}" || fail "$name: boot2 missing store keep=0 seed"
+            grep -q 'event=scars_remains_set keep=1 ok=1$' "${files[0]}" || fail "$name: boot2 missing set keep=1"
+            grep -q '"keep_bodies_and_shell_holes":true' "$PWD/store/mod_settings.json" || fail "$name: boot2 true not persisted"
+        elif [[ $name == client-scars-dry-run ]]; then
+            grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=3 reason=ok$' "${files[0]}" || fail "$name: dry scars armed"
+            grep -q 'event=scars_blob_hit active=0 dry_run=1 ' "${files[0]}" || fail "$name: dry blob log"
+            if grep -q 'event=scars_remains_seed ' "${files[0]}"; then fail "$name: dry-run must not emit seed"; fi
+            [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: dry-run must not create mod_settings.json"
+        elif [[ $name == client-scars-log-only-mismatch ]]; then
+            grep -q 'event=client_module name=scars enabled=1 armed=0 hooks=0 reason=bounds$' "${files[0]}" || fail "$name: mismatch diag"
+        elif [[ $name == client-scars-bad-prologue ]]; then
+            grep -q 'event=client_module name=scars enabled=1 armed=0 hooks=0 reason=prologue_mismatch$' "${files[0]}" || fail "$name: bad pro diag"
+        fi
+        echo "Client scars synthetic: $name"
+    )
+    for scenario in client-scars-live client-scars-dry-run client-scars-log-only-mismatch client-scars-bad-prologue; do
+        check_client_scars_case "$scenario"
+    done
 )

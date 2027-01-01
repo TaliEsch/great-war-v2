@@ -1843,7 +1843,10 @@ def _derive_client_scars_fade_offset(pe: PEImage, blob_spawn_rva: int) -> int | 
     code = pe.read_rva(blob_spawn_rva, 0x400, require_exec=True)
     if code is None:
         return None
-    matches = [code[i + 3] for i in range(len(code) - 4) if code[i : i + 3] == b"\x41\x8b\x45"]
+    disp8_sign_bit = 0x80
+    matches = [
+        code[i + 3] for i in range(len(code) - 3) if code[i : i + 3] == b"\x41\x8b\x45" and code[i + 3] < disp8_sign_bit
+    ]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -1927,10 +1930,15 @@ def run_client_scars_self_test(client_pe: PEImage, scars_text: str, expected_log
     rep_pro = verify_client_scars_spec(client_pe, "\n".join(mutated_lines) + "\n", expected_log_only)
     if not any("prologue_mismatch" in e for e in rep_pro.errors):
         errors.append("self_test:client_scars_failed_to_catch_prologue_mutation")
-    rep_off = verify_client_scars_spec(
-        client_pe, _mutate_line(scars_text, "off_blob_fade_out", "derived"), expected_log_only
-    )
-    if not rep_off.errors:
+    mutated_off: list[str] = []
+    for line in scars_text.splitlines():
+        if line.startswith("off_blob_fade_out="):
+            cur = parse_hex(line.split("=", 1)[1])
+            mutated_off.append(f"off_blob_fade_out={hex((cur if cur is not None else 0) + 4)}")
+        else:
+            mutated_off.append(line)
+    rep_off = verify_client_scars_spec(client_pe, "\n".join(mutated_off) + "\n", expected_log_only)
+    if "client_scars.off_blob_fade_out:code_derivation_mismatch" not in rep_off.errors:
         errors.append("self_test:client_scars_failed_to_catch_fade_offset_mutation")
     return errors
 

@@ -1469,7 +1469,7 @@ int handle_remains_get_capabilities(const BridgeState& st, LuaState* state) {
 int handle_remains_get_keep(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     const RemainsCapsSnapshot caps = read_remains_caps(st);
-    if (!caps.armed) {
+    if (!caps.armed || !caps.live_switch) {
         api.pushnil(state);
         return 1;
     }
@@ -1494,7 +1494,7 @@ int handle_remains_set_keep(const BridgeState& st, LuaState* state) {
 int handle_remains_get_lifetime(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     const RemainsCapsSnapshot caps = read_remains_caps(st);
-    if (!caps.armed) {
+    if (!caps.armed || !caps.live_switch) {
         api.pushnil(state);
         return 1;
     }

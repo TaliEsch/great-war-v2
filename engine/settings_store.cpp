@@ -964,37 +964,37 @@ std::string_view colour_look_token(ColourLook look) {
     return look == ColourLook::kNeutralDaylight ? "neutral_daylight" : "warm";
 }
 
-std::string_view colour_look_source_token(ColourLookSource source) {
-    if (source == ColourLookSource::kStore) {
+std::string_view setting_load_source_token(SettingLoadSource source) {
+    if (source == SettingLoadSource::kStore) {
         return "store";
     }
-    return source == ColourLookSource::kFallback ? "fallback" : "default";
+    return source == SettingLoadSource::kFallback ? "fallback" : "default";
 }
 
 namespace {
 
 ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     if (!is_valid_json_object(json_text)) {
-        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kFallback};
     }
     const ObjectScanResult ui_scan = scan_object_member({.obj_json = json_text, .key = "ui"});
     if (ui_scan.status == MemberFindStatus::kMissing) {
-        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kDefault};
+        return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kDefault};
     }
     if (ui_scan.status != MemberFindStatus::kFound) {
-        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kFallback};
     }
     const std::string_view ui_sv =
         sv_slice(json_text, {.pos = ui_scan.val_start, .count = ui_scan.val_end - ui_scan.val_start});
     if (ui_sv.size() < 2U || ui_sv.front() != '{' || ui_sv.back() != '}') {
-        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kFallback};
     }
     const ObjectScanResult cl_scan = scan_object_member({.obj_json = ui_sv, .key = "colour_look"});
     if (cl_scan.status == MemberFindStatus::kMissing) {
-        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kDefault};
+        return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kDefault};
     }
     if (cl_scan.status != MemberFindStatus::kFound) {
-        return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
+        return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kFallback};
     }
     const std::string_view raw_look =
         sv_slice(ui_sv, {.pos = cl_scan.val_start, .count = cl_scan.val_end - cl_scan.val_start});
@@ -1003,16 +1003,16 @@ ColourLookLoad classify_colour_look_json(std::string_view json_text) {
     ColourLook parsed = ColourLook::kNeutralDaylight;
     if (json_decode_string(raw_look, decoded.data(), decoded.size(), dlen) &&
         parse_colour_look_token({decoded.data(), dlen}, parsed)) {
-        return {.look = parsed, .source = ColourLookSource::kStore};
+        return {.look = parsed, .source = SettingLoadSource::kStore};
     }
-    return {.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kFallback};
+    return {.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kFallback};
 }
 
 } // namespace
 
 bool extract_colour_look_from_json(std::string_view json_text, ColourLook& out_look) {
     const ColourLookLoad res = classify_colour_look_json(json_text);
-    if (res.source != ColourLookSource::kStore) {
+    if (res.source != SettingLoadSource::kStore) {
         return false;
     }
     out_look = res.look;
@@ -1045,12 +1045,12 @@ StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look
 ColourLookLoad load_colour_look_with_source(std::wstring_view base_dir) {
     ModSettingsScratch& scratch = mod_settings_scratch();
     AcquireSRWLockExclusive(&scratch.lock);
-    ColourLookLoad result{.look = ColourLook::kNeutralDaylight, .source = ColourLookSource::kDefault};
+    ColourLookLoad result{.look = ColourLook::kNeutralDaylight, .source = SettingLoadSource::kDefault};
     const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
     if (err == StoreErr::kOk) {
         result = classify_colour_look_json(buf_view(scratch.read_buf));
     } else if (err != StoreErr::kNotFound) {
-        result.source = ColourLookSource::kFallback;
+        result.source = SettingLoadSource::kFallback;
     }
     ReleaseSRWLockExclusive(&scratch.lock);
     return result;
@@ -1072,58 +1072,58 @@ StoreErr write_colour_look(std::wstring_view base_dir, ColourLook look) {
 namespace {
 
 struct SubObjectLookup {
-    ColourLookSource status = ColourLookSource::kDefault;
+    SettingLoadSource status = SettingLoadSource::kDefault;
     std::string_view slice;
 };
 
 SubObjectLookup lookup_sub_object(MemberQuery query) {
     const ObjectScanResult scan = scan_object_member(query);
     if (scan.status == MemberFindStatus::kMissing) {
-        return {.status = ColourLookSource::kDefault, .slice = {}};
+        return {.status = SettingLoadSource::kDefault, .slice = {}};
     }
     if (scan.status != MemberFindStatus::kFound) {
-        return {.status = ColourLookSource::kFallback, .slice = {}};
+        return {.status = SettingLoadSource::kFallback, .slice = {}};
     }
     const std::string_view sub =
         sv_slice(query.obj_json, {.pos = scan.val_start, .count = scan.val_end - scan.val_start});
     if (!is_json_object_slice(sub)) {
-        return {.status = ColourLookSource::kFallback, .slice = {}};
+        return {.status = SettingLoadSource::kFallback, .slice = {}};
     }
-    return {.status = ColourLookSource::kStore, .slice = sub};
+    return {.status = SettingLoadSource::kStore, .slice = sub};
 }
 
 } // namespace
 
 RemainsSettingLoad classify_keep_bodies_and_shell_holes_json(std::string_view json_text) {
     if (!is_valid_json_object(json_text)) {
-        return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kFallback};
+        return {.keep_bodies_and_shell_holes = true, .source = SettingLoadSource::kFallback};
     }
     const SubObjectLookup mods = lookup_sub_object({.obj_json = json_text, .key = "mods"});
-    if (mods.status != ColourLookSource::kStore) {
+    if (mods.status != SettingLoadSource::kStore) {
         return {.keep_bodies_and_shell_holes = true, .source = mods.status};
     }
     const SubObjectLookup bf = lookup_sub_object({.obj_json = mods.slice, .key = "v2_battlefield"});
-    if (bf.status != ColourLookSource::kStore) {
+    if (bf.status != SettingLoadSource::kStore) {
         return {.keep_bodies_and_shell_holes = true, .source = bf.status};
     }
     const ObjectScanResult key_scan = scan_object_member({.obj_json = bf.slice, .key = "keep_bodies_and_shell_holes"});
     if (key_scan.status == MemberFindStatus::kMissing) {
-        return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kDefault};
+        return {.keep_bodies_and_shell_holes = true, .source = SettingLoadSource::kDefault};
     }
     if (key_scan.status != MemberFindStatus::kFound) {
-        return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kFallback};
+        return {.keep_bodies_and_shell_holes = true, .source = SettingLoadSource::kFallback};
     }
     const std::string_view raw_val =
         sv_slice(bf.slice, {.pos = key_scan.val_start, .count = key_scan.val_end - key_scan.val_start});
     if (raw_val == "true" || raw_val == "false") {
-        return {.keep_bodies_and_shell_holes = raw_val == "true", .source = ColourLookSource::kStore};
+        return {.keep_bodies_and_shell_holes = raw_val == "true", .source = SettingLoadSource::kStore};
     }
-    return {.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kFallback};
+    return {.keep_bodies_and_shell_holes = true, .source = SettingLoadSource::kFallback};
 }
 
 bool extract_keep_bodies_and_shell_holes_from_json(std::string_view json_text, bool& out_keep) {
     const RemainsSettingLoad res = classify_keep_bodies_and_shell_holes_json(json_text);
-    if (res.source != ColourLookSource::kStore) {
+    if (res.source != SettingLoadSource::kStore) {
         return false;
     }
     out_keep = res.keep_bodies_and_shell_holes;
@@ -1159,12 +1159,12 @@ StoreErr splice_keep_bodies_and_shell_holes_json(std::string_view existing_json,
 RemainsSettingLoad load_keep_bodies_and_shell_holes_with_source(std::wstring_view base_dir) {
     ModSettingsScratch& scratch = mod_settings_scratch();
     AcquireSRWLockExclusive(&scratch.lock);
-    RemainsSettingLoad result{.keep_bodies_and_shell_holes = true, .source = ColourLookSource::kDefault};
+    RemainsSettingLoad result{.keep_bodies_and_shell_holes = true, .source = SettingLoadSource::kDefault};
     const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
     if (err == StoreErr::kOk) {
         result = classify_keep_bodies_and_shell_holes_json(buf_view(scratch.read_buf));
     } else if (err != StoreErr::kNotFound) {
-        result.source = ColourLookSource::kFallback;
+        result.source = SettingLoadSource::kFallback;
     }
     ReleaseSRWLockExclusive(&scratch.lock);
     return result;
