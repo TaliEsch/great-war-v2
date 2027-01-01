@@ -354,7 +354,9 @@
     "lesmureauxc": "V2_LES_MUREAUX_D2_AULNAY_1916",
     "parisc": "V2_PARIS_D2_ORSIGNY_1916",
     "amiensb": "V2_AMIENS_D1_WOOD_1916",
-    "amiensc": "V2_AMIENS_D2_CROSSROADS_1916"
+    "amiensc": "V2_AMIENS_D2_CROSSROADS_1916",
+    "parisd": "V2_PARIS_D3_VILLIERS_1916",
+    "parise": "V2_PARIS_D4_COURCELLE_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1642,6 +1644,14 @@
     "amiensc/save": {
       "mode": "crossing",
       "sha256": "08eae404a62a073154b2f204e44cba93d1c216feebeaf8d24c83e46178085484"
+    },
+    "parisd/save": {
+      "mode": "crossing",
+      "sha256": "8f6196e653ea2daf75458eeae1aab407c4377e5e1461eed862f655480773acfe"
+    },
+    "parise/save": {
+      "mode": "crossing",
+      "sha256": "f89bbfe123cb4199abfed22ad8fdb572f686714766d6636747e6d077818b5c0e"
     }
   }
 }
