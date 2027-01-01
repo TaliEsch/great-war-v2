@@ -1,0 +1,1497 @@
+{
+  "schema_version": "1.1",
+  "map_id": "calais-d1",
+  "leaf": "V2_CALAIS_D1_BONNINGUES_1916",
+  "region": {
+    "slug": "calais",
+    "name": "Calais",
+    "region_id": 58,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 115.0,
+    "stock_map_family": "FAR_20X22_MAP_06"
+  },
+  "depth": 1,
+  "label": "The Hem at Bonningues",
+  "previous_map": "FAR_20X22_MAP_06",
+  "battle_summary": "Climb above Le Hamel or hold the road inland from Clerques. The Hem bends across the approach, with the paths near Bonningues offering shorter crossings than the bridge road.",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 693,
+    "playable_cols": 631,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12620,
+        -13860
+      ],
+      [
+        12620,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -14900
+      ],
+      [
+        13640,
+        14900
+      ]
+    ],
+    "corridor_y_center": -14320.0,
+    "origin_en_epsg2154": [
+      631112.864,
+      7076923.068
+    ]
+  },
+  "shift": {
+    "rows": 480,
+    "units": 19200,
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "captured_seam_y": 5300,
+    "previous_playable_max_y": 13876,
+    "copy_rows": 240
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 26,
+    "side_edge_u": 1040,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -7180,
+        -10780
+      ],
+      "reason": "Shelter just off the chalk crown on the falling ground above the traverse.",
+      "elevation_m": 152.61
+    },
+    "N": {
+      "xy": [
+        3380,
+        8420
+      ],
+      "reason": "Take over the southern post of the old field, now above Bonningues.",
+      "elevation_m": 105.48
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -6600,
+          4280
+        ],
+        "reason": "Contest the lane descending to the Bonningues side of the river.",
+        "elevation_m": 45.57
+      },
+      "Y": {
+        "xy": [
+          8250,
+          4520
+        ],
+        "reason": "Guard the eastern track below the shelf and the turn of the farm lane.",
+        "elevation_m": 85.07
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -5480,
+          -5010
+        ],
+        "reason": "Hold the western approach from Le Hamel to the two river roads.",
+        "elevation_m": 48.43
+      },
+      "B": {
+        "xy": [
+          5950,
+          -5740
+        ],
+        "reason": "Keep the dry shoulder east of the Clerques bend in view.",
+        "elevation_m": 54.65
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12620,
+      -2940,
+      2820
+    ],
+    [
+      -12440,
+      -2940,
+      2820
+    ],
+    [
+      -9600,
+      -3030,
+      2730
+    ],
+    [
+      -6400,
+      -3140,
+      2620
+    ],
+    [
+      -5200,
+      -3160,
+      2360
+    ],
+    [
+      -2440,
+      -3160,
+      2360
+    ],
+    [
+      0,
+      -2750,
+      3010
+    ],
+    [
+      3200,
+      -2600,
+      3160
+    ],
+    [
+      4400,
+      -3160,
+      2360
+    ],
+    [
+      7160,
+      -3160,
+      2360
+    ],
+    [
+      9600,
+      -3010,
+      2750
+    ],
+    [
+      12440,
+      -2960,
+      2800
+    ],
+    [
+      12620,
+      -2960,
+      2800
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -9160,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6410,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4110
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3840
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -4640,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          8580,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4020
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4160
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Lane to the Hem",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -7888.900390625,
+          5300
+        ],
+        [
+          -7960,
+          4480
+        ],
+        [
+          -8440,
+          3680
+        ],
+        [
+          -9200,
+          3520
+        ],
+        [
+          -10120,
+          3800
+        ],
+        [
+          -10948,
+          3671
+        ],
+        [
+          -11640,
+          3160
+        ],
+        [
+          -12280,
+          2400
+        ],
+        [
+          -13640,
+          1799.0693359375
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "East ridge track",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4411.599609375,
+          5300
+        ],
+        [
+          4400,
+          3880
+        ],
+        [
+          3840,
+          2640
+        ],
+        [
+          2960,
+          1240
+        ],
+        [
+          2374,
+          -80
+        ],
+        [
+          1800,
+          -1560
+        ],
+        [
+          1400,
+          -2800
+        ],
+        [
+          520,
+          -3720
+        ],
+        [
+          -440,
+          -4080
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Ridge fork",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4224.2001953125,
+          5300
+        ],
+        [
+          5320,
+          4960
+        ],
+        [
+          7200,
+          3880
+        ],
+        [
+          8680,
+          2520
+        ],
+        [
+          9920,
+          800
+        ],
+        [
+          10240,
+          -640
+        ],
+        [
+          10960,
+          -1720
+        ],
+        [
+          12760,
+          -2680
+        ],
+        [
+          13640,
+          -2912.94140625
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Bonningues yard",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -3499.400390625,
+          5300
+        ],
+        [
+          -3240,
+          4960
+        ],
+        [
+          -2920,
+          4760
+        ],
+        [
+          -2600,
+          4360
+        ],
+        [
+          -2240,
+          3240
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Western yard return",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -2626.7998046875,
+          5300
+        ],
+        [
+          -3000,
+          5200
+        ],
+        [
+          -3560,
+          4840
+        ],
+        [
+          -4080,
+          4240
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Farm lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -2683.599609375,
+          5300
+        ],
+        [
+          -3120,
+          5140
+        ],
+        [
+          -3520,
+          4720
+        ],
+        [
+          -3560,
+          3560
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Bonningues high road",
+      "width_u": 500,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -4171.599609375,
+          5300
+        ],
+        [
+          -4080,
+          4240
+        ],
+        [
+          -3800,
+          2880
+        ],
+        [
+          -3760,
+          1520
+        ],
+        [
+          -3520,
+          120
+        ],
+        [
+          -3160,
+          -1520
+        ],
+        [
+          -3000,
+          -3080
+        ],
+        [
+          -3163,
+          -4221
+        ],
+        [
+          -3680,
+          -5240
+        ],
+        [
+          -3677.099609375,
+          -5340
+        ],
+        [
+          -3640,
+          -6640
+        ],
+        [
+          -3160,
+          -8040
+        ],
+        [
+          -2240,
+          -8520
+        ],
+        [
+          -840,
+          -9000
+        ],
+        [
+          600,
+          -9680
+        ],
+        [
+          2600,
+          -10720
+        ],
+        [
+          4520,
+          -12080
+        ],
+        [
+          6360,
+          -13360
+        ],
+        [
+          7068.2998046875,
+          -13860
+        ],
+        [
+          7720,
+          -14320
+        ],
+        [
+          8563.63671875,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "West verge lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -4162.900390625,
+          5300
+        ],
+        [
+          -4120,
+          4800
+        ],
+        [
+          -4360,
+          4280
+        ],
+        [
+          -4880,
+          3840
+        ],
+        [
+          -6127,
+          2212
+        ],
+        [
+          -6680,
+          1680
+        ],
+        [
+          -6800,
+          160
+        ],
+        [
+          -7840,
+          -1280
+        ],
+        [
+          -8560,
+          -2760
+        ],
+        [
+          -9920,
+          -3960
+        ],
+        [
+          -11360,
+          -4480
+        ],
+        [
+          -13640,
+          -4549.0908203125
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "East verge lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -4083.2001953125,
+          5300
+        ],
+        [
+          -4040,
+          4840
+        ],
+        [
+          -3840,
+          4000
+        ],
+        [
+          -3560,
+          3560
+        ],
+        [
+          -2960,
+          3320
+        ],
+        [
+          -2240,
+          3240
+        ],
+        [
+          -800,
+          2200
+        ],
+        [
+          760,
+          1200
+        ],
+        [
+          2374,
+          -80
+        ],
+        [
+          3600,
+          -960
+        ],
+        [
+          4520,
+          -2200
+        ],
+        [
+          5920,
+          -3080
+        ],
+        [
+          7640,
+          -3480
+        ],
+        [
+          9520,
+          -4360
+        ],
+        [
+          11400,
+          -4920
+        ],
+        [
+          13640,
+          -5150.587890625
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Bonningues east fork",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -3397.599609375,
+          5300
+        ],
+        [
+          -2920,
+          4640
+        ],
+        [
+          -2080,
+          4160
+        ],
+        [
+          -960,
+          4160
+        ],
+        [
+          520,
+          3560
+        ],
+        [
+          2200,
+          2760
+        ],
+        [
+          3840,
+          2640
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Le Hamel lane",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          -8513.220703125
+        ],
+        [
+          -11640,
+          -6920
+        ],
+        [
+          -9840,
+          -5960
+        ],
+        [
+          -7688.2001953125,
+          -5340
+        ],
+        [
+          -7480,
+          -5280
+        ],
+        [
+          -5080,
+          -4720
+        ],
+        [
+          -3680,
+          -5240
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Hamel rise",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -8560,
+          -2760
+        ],
+        [
+          -7640,
+          -3040
+        ],
+        [
+          -6440,
+          -3760
+        ],
+        [
+          -5480,
+          -4360
+        ],
+        [
+          -5080,
+          -4720
+        ],
+        [
+          -5014.7001953125,
+          -5340
+        ],
+        [
+          -5000,
+          -5480
+        ],
+        [
+          -5160,
+          -6240
+        ],
+        [
+          -4720,
+          -7080
+        ],
+        [
+          -3160,
+          -8040
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Clerques bridge road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -2240,
+          3240
+        ],
+        [
+          -1880,
+          2040
+        ],
+        [
+          -1760,
+          720
+        ],
+        [
+          -2240,
+          -760
+        ],
+        [
+          -1920,
+          -2440
+        ],
+        [
+          -1400,
+          -3400
+        ],
+        [
+          -440,
+          -4080
+        ],
+        [
+          360,
+          -4760
+        ],
+        [
+          600,
+          -5200
+        ],
+        [
+          619.599609375,
+          -5340
+        ],
+        [
+          667,
+          -5679
+        ],
+        [
+          1480,
+          -6720
+        ],
+        [
+          1652,
+          -7874
+        ],
+        [
+          1320,
+          -8720
+        ],
+        [
+          600,
+          -9680
+        ],
+        [
+          -360,
+          -10840
+        ],
+        [
+          -1520,
+          -11960
+        ],
+        [
+          -2720,
+          -13360
+        ],
+        [
+          -2953.2998046875,
+          -13860
+        ],
+        [
+          -3438.66015625,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Val road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          600,
+          -9680
+        ],
+        [
+          920,
+          -11320
+        ],
+        [
+          1480,
+          -13280
+        ],
+        [
+          1732.7998046875,
+          -13860
+        ],
+        [
+          2160,
+          -14840
+        ],
+        [
+          2175.2724609375,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "West chalk traverse",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          -14457.6748046875
+        ],
+        [
+          -12280,
+          -13920
+        ],
+        [
+          -12081.099609375,
+          -13860
+        ],
+        [
+          -9760,
+          -13160
+        ],
+        [
+          -7920,
+          -12400
+        ],
+        [
+          -6800,
+          -11840
+        ],
+        [
+          -5640,
+          -11440
+        ],
+        [
+          -4360,
+          -11800
+        ],
+        [
+          -2720,
+          -13360
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R13."
+    },
+    {
+      "id": "R16",
+      "name": "Old mill track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4520,
+          -2200
+        ],
+        [
+          4120,
+          -4200
+        ],
+        [
+          3400,
+          -5320
+        ],
+        [
+          3374,
+          -5340
+        ],
+        [
+          2880,
+          -5720
+        ],
+        [
+          2000,
+          -5920
+        ],
+        [
+          667,
+          -5679
+        ],
+        [
+          -440,
+          -6000
+        ],
+        [
+          -1160,
+          -6840
+        ],
+        [
+          -2240,
+          -8520
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "La Motte lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          7720,
+          -14320
+        ],
+        [
+          8080,
+          -13860
+        ],
+        [
+          8440,
+          -13400
+        ],
+        [
+          8840,
+          -12480
+        ],
+        [
+          9120,
+          -12080
+        ],
+        [
+          9600,
+          -11920
+        ],
+        [
+          10080,
+          -12000
+        ],
+        [
+          10880,
+          -12640
+        ],
+        [
+          11697,
+          -13654
+        ],
+        [
+          12049,
+          -13860
+        ],
+        [
+          13040,
+          -14440
+        ],
+        [
+          13640,
+          -14617.77734375
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R07."
+    },
+    {
+      "id": "R18",
+      "name": "Clerques flank road",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          2160,
+          -14840
+        ],
+        [
+          4560,
+          -14320
+        ],
+        [
+          5422.5,
+          -13860
+        ],
+        [
+          6360,
+          -13360
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R07."
+    }
+  ],
+  "streams": [
+    {
+      "name": "La Hem",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 230,
+      "pts_xy": [
+        [
+          -13640,
+          2061.25
+        ],
+        [
+          -12720,
+          2320
+        ],
+        [
+          -11600,
+          3480
+        ],
+        [
+          -10948,
+          3671
+        ],
+        [
+          -10520,
+          3040
+        ],
+        [
+          -9760,
+          2840
+        ],
+        [
+          -9320,
+          2440
+        ],
+        [
+          -8000,
+          2320
+        ],
+        [
+          -6880,
+          2640
+        ],
+        [
+          -6127,
+          2212
+        ],
+        [
+          -5640,
+          1720
+        ],
+        [
+          -5040,
+          640
+        ],
+        [
+          -4480,
+          120
+        ],
+        [
+          -4200,
+          -1480
+        ],
+        [
+          -3960,
+          -2760
+        ],
+        [
+          -3600,
+          -3400
+        ],
+        [
+          -3163,
+          -4221
+        ],
+        [
+          -2240,
+          -4720
+        ],
+        [
+          -1040,
+          -5040
+        ],
+        [
+          40,
+          -5200
+        ],
+        [
+          223.2998046875,
+          -5340
+        ],
+        [
+          667,
+          -5679
+        ],
+        [
+          720,
+          -6280
+        ],
+        [
+          1080,
+          -7360
+        ],
+        [
+          1652,
+          -7874
+        ],
+        [
+          2360,
+          -8280
+        ],
+        [
+          2960,
+          -8800
+        ],
+        [
+          3960,
+          -9440
+        ],
+        [
+          5000,
+          -9960
+        ],
+        [
+          5920,
+          -11040
+        ],
+        [
+          7360,
+          -11720
+        ],
+        [
+          8120,
+          -12080
+        ],
+        [
+          8840,
+          -12480
+        ],
+        [
+          9680,
+          -12960
+        ],
+        [
+          10560,
+          -13120
+        ],
+        [
+          10700,
+          -13860
+        ],
+        [
+          10840,
+          -14600
+        ],
+        [
+          10877.5,
+          -14900
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R01",
+          "xy": [
+            -10948,
+            3671
+          ],
+          "width_u": 1500
+        },
+        {
+          "road": "R08",
+          "xy": [
+            -6127,
+            2212
+          ],
+          "width_u": 1480
+        },
+        {
+          "road": "R07",
+          "xy": [
+            -3163,
+            -4221
+          ],
+          "width_u": 1760
+        },
+        {
+          "road": "R13",
+          "xy": [
+            667,
+            -5679
+          ],
+          "width_u": 1480
+        },
+        {
+          "road": "R16",
+          "xy": [
+            667,
+            -5679
+          ],
+          "width_u": 1480
+        },
+        {
+          "road": "R13",
+          "xy": [
+            1652,
+            -7874
+          ],
+          "width_u": 1800
+        },
+        {
+          "road": "R17",
+          "xy": [
+            8840,
+            -12480
+          ],
+          "width_u": 1480
+        }
+      ]
+    },
+    {
+      "name": "Le Loquin",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          13640,
+          -11089.0322265625
+        ],
+        [
+          12880,
+          -11800
+        ],
+        [
+          12120,
+          -12280
+        ],
+        [
+          11895,
+          -12471
+        ],
+        [
+          11697,
+          -13654
+        ],
+        [
+          11476,
+          -13860
+        ],
+        [
+          11240,
+          -14080
+        ],
+        [
+          10840,
+          -14600
+        ]
+      ]
+    },
+    {
+      "name": "The meadow ditch",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [
+          4200,
+          1160
+        ],
+        [
+          3240,
+          760
+        ],
+        [
+          2374,
+          -80
+        ],
+        [
+          1800,
+          -800
+        ],
+        [
+          960,
+          -1480
+        ],
+        [
+          -80,
+          -2760
+        ],
+        [
+          -1040,
+          -3880
+        ],
+        [
+          -1040,
+          -5040
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        4200,
+        1160
+      ],
+      "kind": "marsh",
+      "evidence": "The wet meadow on the high side of the ditch crossing on the Bonningues road."
+    }
+  ],
+  "attack_direction": "south",
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 10.421,
+    "kept_blocking_wood_pct": 5.266,
+    "open_trees_pct": 0.394
+  },
+  "places": [
+    {
+      "name": "Bonningues-lès-Ardres",
+      "xy": [
+        -3577,
+        3560
+      ],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Clerques",
+      "xy": [
+        615,
+        -9683
+      ],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Le Hamel",
+      "xy": [
+        -5078,
+        -4705
+      ],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      6260,
+      -4380
+    ],
+    "X": [
+      -4300,
+      3620
+    ],
+    "Y": [
+      6260,
+      3620
+    ]
+  },
+  "yard_fringe": true
+}

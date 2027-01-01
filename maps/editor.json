@@ -324,7 +324,10 @@
     "dinantc": "V2_DINANT_D2_MELIN_1916",
     "lesmureauxa": "V2_LES_MUREAUX_D0_ALLUETS_1916",
     "liegea": "V2_LIEGE_D0_BEAUFAYS_1916",
-    "sezannea": "V2_SEZANNE_D0_CROSSROADS_1916"
+    "sezannea": "V2_SEZANNE_D0_CROSSROADS_1916",
+    "luxembourgb": "V2_LUXEMBOURG_D1_GOEBLANGE_1916",
+    "provinsb": "V2_PROVINS_D1_FLAIX_1916",
+    "calaisb": "V2_CALAIS_D1_BONNINGUES_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1492,6 +1495,18 @@
     "sezannea/save": {
       "mode": "crossing",
       "sha256": "58d73c07ff999402c78584409c349748894dc5bd3e35179ab07fa710820e03e4"
+    },
+    "luxembourgb/save": {
+      "mode": "crossing",
+      "sha256": "3602e663a5c59ce76fae02189b451fbe1ebcdb341bae8cace72106b7a56b7c1b"
+    },
+    "provinsb/save": {
+      "mode": "crossing",
+      "sha256": "cbc0127208a3af642e2b5374fc58e5bb42d175578f78b4bb1070cf667d866925"
+    },
+    "calaisb/save": {
+      "mode": "crossing",
+      "sha256": "827fae3418ea9813f1576a83f9755d9588cc944635508c83ee16d409b5a8c957"
     }
   }
 }

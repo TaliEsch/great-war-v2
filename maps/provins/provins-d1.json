@@ -1,0 +1,1311 @@
+{
+  "schema_version": "1.1",
+  "map_id": "provins-d1",
+  "leaf": "V2_PROVINS_D1_FLAIX_1916",
+  "region": {
+    "slug": "provins",
+    "name": "Provins",
+    "region_id": 2,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 30.0,
+    "stock_map_family": "FAR_20X22_MAP_05"
+  },
+  "depth": 1,
+  "label": "The Flaix woods",
+  "previous_map": "FAR_20X22_MAP_05",
+  "battle_summary": "Take the farm road through Flaix or follow the longer highway past the high shoulder. The woods screen the approaches but leave the field tracks open on both sides.",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 693,
+    "playable_cols": 631,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12620,
+        -13860
+      ],
+      [
+        12620,
+        13860
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -14900
+      ],
+      [
+        13640,
+        14900
+      ]
+    ],
+    "corridor_y_center": -14320.0,
+    "origin_en_epsg2154": [
+      729100.196,
+      6838386.395
+    ]
+  },
+  "shift": {
+    "rows": 480,
+    "units": 19200,
+    "overlap_playable_rows": 213,
+    "overlap_units": 8520,
+    "captured_seam_y": 5300,
+    "previous_playable_max_y": 13876,
+    "copy_rows": 240
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 26,
+    "side_edge_u": 1040,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -5260,
+        -10780
+      ],
+      "reason": "Below the long traverse, in the notch between the fields above the brook.",
+      "elevation_m": 157.44
+    },
+    "N": {
+      "xy": [
+        7220,
+        8420
+      ],
+      "reason": "The post at the eastern crossroads on the former southern bank comes forward with the old lanes.",
+      "elevation_m": 162.52
+    }
+  },
+  "flags": {
+    "attacker": {
+      "X": {
+        "xy": [
+          -6800,
+          4380
+        ],
+        "reason": "Hold the ground just above the turn down into the western village.",
+        "elevation_m": 155.61
+      },
+      "Y": {
+        "xy": [
+          3320,
+          4150
+        ],
+        "reason": "The low rise watching the farm approach between the two roads.",
+        "elevation_m": 178.19
+      }
+    },
+    "defender": {
+      "A": {
+        "xy": [
+          -8290,
+          -5060
+        ],
+        "reason": "Watch the approach from the farm at Flaix on the western side of the road.",
+        "elevation_m": 163.52
+      },
+      "B": {
+        "xy": [
+          6260,
+          -5420
+        ],
+        "reason": "Guard the fork beyond the sharp bend in the eastern highway.",
+        "elevation_m": 163.18
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12620,
+      -2990,
+      2770
+    ],
+    [
+      -12440,
+      -2990,
+      2770
+    ],
+    [
+      -9600,
+      -2970,
+      2790
+    ],
+    [
+      -6400,
+      -2690,
+      3070
+    ],
+    [
+      -3200,
+      -2770,
+      2990
+    ],
+    [
+      0,
+      -3040,
+      2720
+    ],
+    [
+      3200,
+      -3010,
+      2750
+    ],
+    [
+      6400,
+      -3250,
+      2510
+    ],
+    [
+      9600,
+      -2980,
+      2780
+    ],
+    [
+      12440,
+      -2910,
+      2850
+    ],
+    [
+      12620,
+      -2910,
+      2850
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6530,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          4250,
+          13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3840
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3780
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8580,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6480,
+          -13140
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4200
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4050
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Wood lip",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -9130.2998046875,
+          5300
+        ],
+        [
+          -9840,
+          5212
+        ],
+        [
+          -10640,
+          5120
+        ],
+        [
+          -11440,
+          4880
+        ],
+        [
+          -12160,
+          4360
+        ],
+        [
+          -13640,
+          4013.6171875
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Flaix wood track",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -9163.2001953125,
+          5300
+        ],
+        [
+          -8640,
+          4680
+        ],
+        [
+          -8360,
+          3640
+        ],
+        [
+          -7840,
+          2480
+        ],
+        [
+          -7261.599609375,
+          1396
+        ],
+        [
+          -6800,
+          360
+        ],
+        [
+          -6440,
+          -560
+        ],
+        [
+          -6360,
+          -960
+        ],
+        [
+          -6440,
+          -1400
+        ],
+        [
+          -7040,
+          -1960
+        ],
+        [
+          -7840,
+          -2440
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Eastern traverse",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          7533.2998046875,
+          5300
+        ],
+        [
+          7520,
+          4120
+        ],
+        [
+          7360,
+          2680
+        ],
+        [
+          6880,
+          1000
+        ],
+        [
+          6360,
+          40
+        ],
+        [
+          5800,
+          -1400
+        ],
+        [
+          5160,
+          -3160
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Old road parallel",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4740.2998046875,
+          5300
+        ],
+        [
+          4960,
+          4600
+        ],
+        [
+          5120,
+          3320
+        ],
+        [
+          5680,
+          2040
+        ],
+        [
+          6360,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Farm approach",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          5597.400390625,
+          5300
+        ],
+        [
+          6200,
+          5286.7998046875
+        ],
+        [
+          6920,
+          5120
+        ],
+        [
+          7520,
+          4120
+        ],
+        [
+          7800,
+          3080
+        ],
+        [
+          8280,
+          1880
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Eastern headland",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          10354.400390625,
+          5300
+        ],
+        [
+          10640,
+          4400
+        ],
+        [
+          11280,
+          2920
+        ],
+        [
+          12720,
+          1560
+        ],
+        [
+          13640,
+          1060.5712890625
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Upper farm lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          9666.099609375,
+          5300
+        ],
+        [
+          10080,
+          4640
+        ],
+        [
+          10280,
+          4000
+        ],
+        [
+          10160,
+          3360
+        ],
+        [
+          9520,
+          2640
+        ],
+        [
+          8280,
+          1880
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Eastern yard",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          9799.900390625,
+          5300
+        ],
+        [
+          10240,
+          4560
+        ],
+        [
+          10400,
+          3760
+        ],
+        [
+          10280,
+          2880
+        ],
+        [
+          10240,
+          1680
+        ],
+        [
+          9600,
+          400
+        ],
+        [
+          8960,
+          -760
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Farm return",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          9797.2998046875,
+          5300
+        ],
+        [
+          10360,
+          4720
+        ],
+        [
+          10760,
+          4160
+        ],
+        [
+          11360,
+          3800
+        ],
+        [
+          12440,
+          3400
+        ],
+        [
+          13640,
+          2971.4287109375
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Upper track",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          8375.7001953125,
+          5300
+        ],
+        [
+          8280,
+          4600
+        ],
+        [
+          8080,
+          3520
+        ],
+        [
+          8280,
+          1880
+        ],
+        [
+          7640,
+          560
+        ],
+        [
+          7080,
+          -440
+        ],
+        [
+          6200,
+          -1600
+        ],
+        [
+          5160,
+          -3160
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Half-moon lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          7804,
+          5300
+        ],
+        [
+          7840,
+          4840
+        ],
+        [
+          8040,
+          4120
+        ],
+        [
+          8080,
+          3520
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "West road to Flaix",
+      "width_u": 500,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -8461.2001953125,
+          5300
+        ],
+        [
+          -9080,
+          4920
+        ],
+        [
+          -10200,
+          4080
+        ],
+        [
+          -11600,
+          3200
+        ],
+        [
+          -12640,
+          2240
+        ],
+        [
+          -13640,
+          1925.7138671875
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Road over the rise",
+      "width_u": 400,
+      "surface": "gravel",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          11979.2998046875,
+          5300
+        ],
+        [
+          12400,
+          4320
+        ],
+        [
+          12640,
+          3400
+        ],
+        [
+          12640,
+          2160
+        ],
+        [
+          11360,
+          920
+        ],
+        [
+          10200,
+          80
+        ],
+        [
+          8960,
+          -760
+        ],
+        [
+          6752,
+          -4416
+        ],
+        [
+          6290,
+          -5340
+        ],
+        [
+          5680,
+          -6560
+        ],
+        [
+          5280,
+          -8800
+        ],
+        [
+          4640,
+          -10320
+        ],
+        [
+          3640,
+          -12760
+        ],
+        [
+          2960,
+          -13860
+        ],
+        [
+          2317.0908203125,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Traconne road",
+      "width_u": 400,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          4515.900390625,
+          5300
+        ],
+        [
+          4680,
+          4000
+        ],
+        [
+          5120,
+          2720
+        ],
+        [
+          5640,
+          600
+        ],
+        [
+          5360,
+          -1160
+        ],
+        [
+          5160,
+          -2240
+        ],
+        [
+          5160,
+          -3160
+        ],
+        [
+          5640,
+          -3800
+        ],
+        [
+          6752,
+          -4416
+        ],
+        [
+          7463.900390625,
+          -5340
+        ],
+        [
+          7880,
+          -5880
+        ],
+        [
+          8680,
+          -7920
+        ],
+        [
+          9160,
+          -10360
+        ],
+        [
+          9400,
+          -12920
+        ],
+        [
+          9231.5,
+          -13860
+        ],
+        [
+          9045.142578125,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "The two farmsteads",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -11600,
+          3200
+        ],
+        [
+          -11080,
+          1720
+        ],
+        [
+          -10760,
+          1040
+        ],
+        [
+          -10280,
+          840
+        ],
+        [
+          -9840,
+          840
+        ],
+        [
+          -8240,
+          680
+        ],
+        [
+          -6800,
+          360
+        ],
+        [
+          -5000,
+          80
+        ],
+        [
+          -3120,
+          -440
+        ],
+        [
+          -1840,
+          -1320
+        ],
+        [
+          -600,
+          -1880
+        ],
+        [
+          1600,
+          -2040
+        ],
+        [
+          3520,
+          -2280
+        ],
+        [
+          5160,
+          -3160
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Flaix to the long lane",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -13640,
+          -4542.5
+        ],
+        [
+          -11480,
+          -3800
+        ],
+        [
+          -9680,
+          -3200
+        ],
+        [
+          -7840,
+          -2440
+        ],
+        [
+          -6440,
+          -1400
+        ],
+        [
+          -4920,
+          -1120
+        ],
+        [
+          -3120,
+          -440
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Road through the copses",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -7840,
+          -2440
+        ],
+        [
+          -7120,
+          -3920
+        ],
+        [
+          -5673.7001953125,
+          -5340
+        ],
+        [
+          -4920,
+          -6080
+        ],
+        [
+          -3240,
+          -7520
+        ],
+        [
+          -1360,
+          -8880
+        ],
+        [
+          2200,
+          -10320
+        ],
+        [
+          4520,
+          -10760
+        ],
+        [
+          6960,
+          -10160
+        ],
+        [
+          9160,
+          -10360
+        ],
+        [
+          11160,
+          -8800
+        ],
+        [
+          13640,
+          -8163.2431640625
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Western edge",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -10760,
+          1040
+        ],
+        [
+          -11560,
+          -40
+        ],
+        [
+          -11320,
+          -1640
+        ],
+        [
+          -10480,
+          -3280
+        ],
+        [
+          -9880,
+          -5280
+        ],
+        [
+          -9878.599609375,
+          -5340
+        ],
+        [
+          -9840,
+          -7000
+        ],
+        [
+          -9200,
+          -9000
+        ],
+        [
+          -8400,
+          -11320
+        ],
+        [
+          -7960,
+          -13160
+        ],
+        [
+          -8012.7998046875,
+          -13860
+        ],
+        [
+          -8091.3125,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Cross-track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -8400,
+          -11320
+        ],
+        [
+          -6640,
+          -10320
+        ],
+        [
+          -4480,
+          -9280
+        ],
+        [
+          -2920,
+          -8800
+        ],
+        [
+          -1880,
+          -8720
+        ],
+        [
+          -1360,
+          -8880
+        ],
+        [
+          -1160,
+          -9320
+        ],
+        [
+          -1400,
+          -10760
+        ],
+        [
+          -1480,
+          -12760
+        ],
+        [
+          -2290.5,
+          -13860
+        ],
+        [
+          -2600,
+          -14280
+        ],
+        [
+          -3116.6669921875,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Upper bank road",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -7960,
+          -13160
+        ],
+        [
+          -5680,
+          -12560
+        ],
+        [
+          -3560,
+          -12040
+        ],
+        [
+          -1400,
+          -10760
+        ],
+        [
+          160,
+          -10760
+        ],
+        [
+          760,
+          -11240
+        ],
+        [
+          1560,
+          -12160
+        ],
+        [
+          2080,
+          -13800
+        ],
+        [
+          2090.2998046875,
+          -13860
+        ],
+        [
+          2269.65234375,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "Traconne ford lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          -1480,
+          -12760
+        ],
+        [
+          -40,
+          -13280
+        ],
+        [
+          482,
+          -13860
+        ],
+        [
+          680,
+          -14080
+        ],
+        [
+          1138.6064453125,
+          -14900
+        ]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "The eastern fork",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Inferred from IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          13200.48828125,
+          -14900
+        ],
+        [
+          13640,
+          -14622.76953125
+        ]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "East traverse",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [
+          5160,
+          -3160
+        ],
+        [
+          7080,
+          -4200
+        ],
+        [
+          8555.2998046875,
+          -5340
+        ],
+        [
+          8840,
+          -5560
+        ],
+        [
+          11320,
+          -7160
+        ],
+        [
+          13640,
+          -8452.5712890625
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "La Traconne",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          -3245.5556640625,
+          -14900
+        ],
+        [
+          -3160,
+          -14760
+        ],
+        [
+          -2680,
+          -14200
+        ],
+        [
+          -2302.2001953125,
+          -13860
+        ],
+        [
+          -2280,
+          -13840
+        ],
+        [
+          -1480,
+          -13000
+        ],
+        [
+          -840,
+          -12960
+        ],
+        [
+          200,
+          -13280
+        ],
+        [
+          671.2001953125,
+          -13860
+        ],
+        [
+          720,
+          -13920
+        ],
+        [
+          1167.7783203125,
+          -14900
+        ]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "attack_direction": "south",
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 20.768,
+    "kept_blocking_wood_pct": 7.478,
+    "open_trees_pct": 3.387
+  },
+  "places": [
+    {
+      "name": "Flaix",
+      "xy": [
+        -7910,
+        -2380
+      ],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -9580,
+      -3580
+    ],
+    "B": [
+      9140,
+      -4380
+    ],
+    "X": [
+      -3340,
+      3620
+    ],
+    "Y": [
+      500,
+      3620
+    ]
+  },
+  "yard_fringe": true
+}

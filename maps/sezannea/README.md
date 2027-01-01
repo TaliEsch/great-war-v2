@@ -20,7 +20,7 @@ Use the [production procedure](../production.md) with the bank mask recipe (yard
 
 ## Ground review
 
-Independent review by Claude (Coordinator), 1 January 2027, board 19748. Accepted alongside stock. Keep the surveyed 53° turn on R47 at (231, −6128). The eastern tip of R31 lies outside play. Blocking wood covers 0.00% of the middle band. All lanes and flag approaches are open. No play claim.
+Independent review by Claude (Coordinator), 1 January 2027, board 19748. Accepted alongside stock. Keep the surveyed 53° turn on TED spline 47 (layout R63) at (231, −6128). The eastern tip of TED spline 31 lies outside play. Blocking wood covers 0.00% of the middle band. All lanes and flag approaches are open. No play claim.
 
 Private evidence, SHA-256:
 
