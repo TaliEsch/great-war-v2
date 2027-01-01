@@ -15,6 +15,22 @@ class ReplayTest(unittest.TestCase):
         args = attack_ab.parse_args(["--record", "out.json", "--defender", "scripted"])
         self.assertEqual((args.record, args.defender), (Path("out.json"), "scripted"))
 
+    def test_joined_hosts_share_listeners_but_route_abilities_by_owner(self):
+        objects = {1: SimpleNamespace(owner_id=10), 2: SimpleNamespace(owner_id=11)}
+        world = SimpleNamespace(objects=objects, **dict.fromkeys(replay.SIGNALS))
+        world.has_terrain_region_listener = lambda: False
+        world.invoke_ability_pos = lambda source, pos: ("attack", source, pos)
+        defender = SimpleNamespace(
+            hooks={
+                "has_terrain_region_listener": lambda: True,
+                "invoke_ability_pos": lambda source, pos: ("defend", source, pos),
+            }
+        )
+        replay.join_hosts(world, defender, 11)
+        self.assertTrue(world.has_terrain_region_listener())
+        self.assertEqual(world.invoke_ability_pos(1, 42), ("attack", 1, 42))
+        self.assertEqual(world.invoke_ability_pos(2, 43), ("defend", 2, 43))
+
     def test_trench_price_accepts_default_level(self):
         prices = {("FIRING_TRENCH_BASIC", "TACTICALPRICE"): 2.0}
         get = replay.level_zero_lookup(lambda kind, attr: prices.get((kind, attr)))
@@ -39,6 +55,10 @@ class ReplayTest(unittest.TestCase):
         objects = {1: hq}
         rows = [earthworks.site("COMMUNICATION_TRENCH_01", 1200, 400, 90)]
 
+        def table_from(data, *, recursive):
+            self.assertTrue(recursive)
+            return data
+
         def buy(fn, request, ref, budget, layout):
             self.assertEqual((fn, request, ref, budget, layout), ("purchase", "create", 10, 42, rows))
             objects[2] = SimpleNamespace(id=2, x=1200, y=400, obj_type="COMMUNICATION_TRENCH_01", valid=True)
@@ -46,7 +66,7 @@ class ReplayTest(unittest.TestCase):
 
         host = SimpleNamespace(
             world=SimpleNamespace(objects=objects, connect_trenches=lambda a, b: links.append((a, b))),
-            lua=SimpleNamespace(eval=lambda _: buy, table_from=lambda data, *, recursive: data),
+            lua=SimpleNamespace(eval=lambda _: buy, table_from=table_from),
             _build_pgserver_lib=lambda: {"Request_Create_Structure": "create"},
             get_user_global=lambda _: "purchase",
             ref=lambda i: i,
