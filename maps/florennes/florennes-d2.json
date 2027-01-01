@@ -1,0 +1,728 @@
+{
+  "schema_version": "1.1",
+  "map_id": "florennes-d2",
+  "leaf": "V2_FLORENNES_D2_JAMAGNE_1916",
+  "region": {
+    "slug": "florennes",
+    "name": "Florennes",
+    "region_id": 46,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 44.012982,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "The Jamagne brook",
+  "previous_map": "florennes-d1",
+  "battle_summary": "Descend from Jamiolle into the brook valley. The flank past the Bois de Fontaine gives cover from the heights above Jamagne.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [
+      805795.587,
+      7011759.143
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -2380,
+        -10780
+      ],
+      "reason": "The captured position on the outskirts of Jamiolle.",
+      "elevation_m": 246.42
+    },
+    "N": {
+      "xy": [
+        3380,
+        11620
+      ],
+      "reason": "Behind Jamagne on the far side of the valley.",
+      "elevation_m": 251.08
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6620,
+          -4670
+        ],
+        "reason": "The approach to the Bois de Fontaine.",
+        "elevation_m": 240.83
+      },
+      "B": {
+        "xy": [
+          7600,
+          -6200
+        ],
+        "reason": "The spur of Hill 273 above the descent."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7560,
+          5740
+        ],
+        "reason": "Approach out of the valley beyond the wood.",
+        "elevation_m": 219.15
+      },
+      "Y": {
+        "xy": [
+          6580,
+          6100
+        ],
+        "reason": "The higher bank by Jamagne.",
+        "elevation_m": 238.07
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2690,
+      3070
+    ],
+    [
+      -9600,
+      -2900,
+      2860
+    ],
+    [
+      -6400,
+      -3080,
+      2680
+    ],
+    [
+      -3200,
+      -3030,
+      2730
+    ],
+    [
+      0,
+      -2780,
+      2980
+    ],
+    [
+      3200,
+      -2590,
+      3170
+    ],
+    [
+      6400,
+      -2680,
+      3080
+    ],
+    [
+      9600,
+      -2910,
+      2850
+    ],
+    [
+      12440,
+      -3100,
+      2660
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9190,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6410,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4130
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4880
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7520,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          9530,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4350
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4150
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Senzeilles to Villers-Deux-Églises",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          2040,
+          -16760
+        ],
+        [
+          2040,
+          -16100
+        ],
+        [
+          2210.599609375,
+          -15520
+        ],
+        [
+          2640,
+          -14060
+        ],
+        [
+          3560,
+          -12620
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Below Jamiolle",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          2640,
+          -14060
+        ],
+        [
+          1680,
+          -13060
+        ],
+        [
+          720,
+          -12300
+        ],
+        [
+          200,
+          -10820
+        ],
+        [
+          -80,
+          -9860
+        ],
+        [
+          -1440,
+          -8020
+        ],
+        [
+          -1733.599609375,
+          -6880
+        ],
+        [
+          -2120,
+          -5380
+        ],
+        [
+          -2560,
+          -1980
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Lane through Jamiolle",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          200,
+          -10820
+        ],
+        [
+          -880,
+          -11460
+        ],
+        [
+          -1560,
+          -12100
+        ],
+        [
+          -2760,
+          -12260
+        ],
+        [
+          -4880,
+          -11220
+        ],
+        [
+          -6880,
+          -11020
+        ],
+        [
+          -8600,
+          -10540
+        ],
+        [
+          -10600,
+          -10820
+        ],
+        [
+          -12440,
+          -10700
+        ],
+        [
+          -13640,
+          -9680
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "High ground road to Jamagne",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1440,
+          -8020
+        ],
+        [
+          -200,
+          -7180
+        ],
+        [
+          16,
+          -6880
+        ],
+        [
+          1240,
+          -5180
+        ],
+        [
+          3160,
+          -3060
+        ],
+        [
+          5160,
+          -780
+        ],
+        [
+          6960,
+          2620
+        ],
+        [
+          7160,
+          4180
+        ],
+        [
+          8000,
+          5100
+        ],
+        [
+          7480,
+          6860
+        ],
+        [
+          8400,
+          8620
+        ],
+        [
+          9680,
+          10300
+        ],
+        [
+          11240,
+          13300
+        ],
+        [
+          12213.125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "The last rise",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          8400,
+          8620
+        ],
+        [
+          7360,
+          8940
+        ],
+        [
+          7080,
+          10500
+        ],
+        [
+          5920,
+          12180
+        ],
+        [
+          5760,
+          13420
+        ],
+        [
+          4880,
+          15580
+        ],
+        [
+          3560,
+          16580
+        ],
+        [
+          3116,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "The steep exit east",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          7160,
+          4180
+        ],
+        [
+          8320,
+          2980
+        ],
+        [
+          9680,
+          2020
+        ],
+        [
+          11040,
+          300
+        ],
+        [
+          12240,
+          -1780
+        ],
+        [
+          13640,
+          -3267.5
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Jamagne meadow lane",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6960,
+          2620
+        ],
+        [
+          8200,
+          1940
+        ],
+        [
+          8880,
+          -1340
+        ],
+        [
+          8880,
+          -3180
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Ry des Gattes",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 170,
+      "pts_xy": [
+        [
+          -9636.09765625,
+          16760
+        ],
+        [
+          -8600,
+          15580
+        ],
+        [
+          -8760,
+          13900
+        ],
+        [
+          -8160,
+          11220
+        ],
+        [
+          -7920,
+          9260
+        ],
+        [
+          -5960,
+          7100
+        ],
+        [
+          -5200,
+          5660
+        ],
+        [
+          -4760,
+          5580
+        ],
+        [
+          -4000,
+          6260
+        ],
+        [
+          -2880,
+          6420
+        ],
+        [
+          -2160,
+          4940
+        ],
+        [
+          -1160,
+          4220
+        ],
+        [
+          -280,
+          4020
+        ],
+        [
+          640,
+          4660
+        ],
+        [
+          2000,
+          5540
+        ],
+        [
+          2680,
+          5740
+        ],
+        [
+          3080,
+          5140
+        ],
+        [
+          4520,
+          5540
+        ],
+        [
+          7160,
+          4380
+        ],
+        [
+          8160,
+          3580
+        ],
+        [
+          8640,
+          3140
+        ],
+        [
+          9400,
+          2060
+        ],
+        [
+          10880,
+          620
+        ],
+        [
+          12200,
+          -900
+        ],
+        [
+          12000,
+          -1620
+        ],
+        [
+          12960,
+          -2340
+        ],
+        [
+          13640,
+          -2778.7099609375
+        ]
+      ]
+    },
+    {
+      "name": "Ruisseau Bouloin",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 130,
+      "pts_xy": [
+        [
+          -5200,
+          1020
+        ],
+        [
+          -4760,
+          2980
+        ],
+        [
+          -4760,
+          5580
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -5200,
+        1020
+      ],
+      "kind": "marsh",
+      "evidence": "Trace the head of the mapped hollow to its meeting with the Ry des Gattes."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 7.851,
+    "kept_blocking_wood_pct": 2.553,
+    "open_trees_pct": 0.094
+  },
+  "places": [
+    {
+      "name": "Jamiolle",
+      "xy": [
+        478,
+        -10754
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    },
+    {
+      "name": "Jamagne",
+      "xy": [
+        7641,
+        5666
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -4300,
+      -4380
+    ],
+    "B": [
+      7700,
+      -5180
+    ],
+    "X": [
+      -7180,
+      3620
+    ],
+    "Y": [
+      5300,
+      3620
+    ]
+  },
+  "next_north": false,
+  "yard_fringe": true
+}

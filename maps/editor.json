@@ -248,7 +248,47 @@
     "chantillya": "V2_CHANTILLY_D0_WOOD_1916",
     "chantillyb": "V2_CHANTILLY_D1_ROAD_1916",
     "chatillonsurseinea": "V2_CHATILLON_SUR_SEINE_D0_HEIGHTS_1916",
-    "chatillonsurseineb": "V2_CHATILLON_SUR_SEINE_D1_HEIGHTS_1916"
+    "chatillonsurseineb": "V2_CHATILLON_SUR_SEINE_D1_HEIGHTS_1916",
+    "amiensa": "V2_AMIENS_D0_ROAD_1916",
+    "merziga": "V2_MERZIG_D0_CROSSROADS_1916",
+    "moubeugea": "V2_MOUBEUGE_D0_RIDES_1916",
+    "moubeugeb": "V2_MOUBEUGE_D1_CROSSROADS_1916",
+    "moubeugec": "V2_MOUBEUGE_D2_WOOD_1916",
+    "ypresa": "V2_YPRES_D0_POTTEGEMS_GOED_1916",
+    "ypresb": "V2_YPRES_D1_PASSCHENDAELE_1916",
+    "ypresc": "V2_YPRES_D2_GRAVENSTAFEL_ZONNEBEKE_1916",
+    "lunevillea": "V2_LUNEVILLE_D0_BOIS_D_EMBERMENIL_1916",
+    "lunevilleb": "V2_LUNEVILLE_D1_EMBERMENIL_PARROY_1916",
+    "lunevillec": "V2_LUNEVILLE_D2_LANEUVEVILLE_AUX_BOIS_1916",
+    "kaiserlauterna": "V2_KAISERLAUTERN_D0_WOOD_1916",
+    "kaiserlauternb": "V2_KAISERLAUTERN_D1_CROSSROADS_1916",
+    "kaiserlauternc": "V2_KAISERLAUTERN_D2_WOOD_1916",
+    "merzigb": "V2_MERZIG_D1_CROSSROADS_1916",
+    "sedanb": "V2_SEDAN_D1_WOOD_1916",
+    "sedanc": "V2_SEDAN_D2_ROAD_1916",
+    "limburga": "V2_LIMBURG_D0_CROSSROADS_1916",
+    "limburgb": "V2_LIMBURG_D1_CROSSROADS_1916",
+    "echternacha": "V2_ECHTERNACH_D0_WOOD_1916",
+    "echternachb": "V2_ECHTERNACH_D1_HEIGHTS_1916",
+    "leuvena": "V2_LEUVEN_D0_CROSSROADS_1916",
+    "leuvenb": "V2_LEUVEN_D1_CROSSROADS_1916",
+    "pruema": "V2_PRUEM_D0_CROSSROADS_1916",
+    "pruemb": "V2_PRUEM_D1_HEIGHTS_1916",
+    "huya": "V2_HUY_D0_ROAD_1916",
+    "beauvaisa": "V2_BEAUVAIS_D0_CROSSROADS_1916",
+    "beauvaisb": "V2_BEAUVAIS_D1_ROAD_1916",
+    "karlsruhea": "V2_KARLSRUHE_D0_WOOD_1916",
+    "karlsruheb": "V2_KARLSRUHE_D1_CROSSROADS_1916",
+    "torcya": "V2_TORCY_D0_CROSSROADS_1916",
+    "torcyb": "V2_TORCY_D1_CROSSROADS_1916",
+    "oudenaardea": "V2_OUDENAARDE_D0_CROSSROADS_1916",
+    "oudenaardeb": "V2_OUDENAARDE_D1_LANES_1916",
+    "chantillyc": "V2_CHANTILLY_D2_HEIGHTS_1916",
+    "florennesa": "V2_FLORENNES_D0_VILLERS_1916",
+    "florennesb": "V2_FLORENNES_D1_JAMIOLLE_1916",
+    "florennesc": "V2_FLORENNES_D2_JAMAGNE_1916",
+    "colmara": "V2_COLMAR_D0_MOLKENRAIN_1916",
+    "colmarb": "V2_COLMAR_D1_HARTMANNSWILLERKOPF_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1112,6 +1152,166 @@
     "chatillonsurseineb/save": {
       "mode": "crossing",
       "sha256": "16560706d439ee7519fbd439239ec46e96f2341f5547a3840d99fdc220bfd048"
+    },
+    "amiensa/save": {
+      "mode": "crossing",
+      "sha256": "c8407fd5b7972d65d6f671d0159cf26ecb276e99eee55fc2e3055d65f1a1b125"
+    },
+    "merziga/save": {
+      "mode": "crossing",
+      "sha256": "670dfff4816ab0807a42ad95fa5ce1384751854cea7ee6eaf2aa55a50847eb20"
+    },
+    "moubeugea/save": {
+      "mode": "crossing",
+      "sha256": "445ba7980915bba67728ba0299e78ff50b7bbfa1d6ffdf73f3c3ac45077d4de3"
+    },
+    "moubeugeb/save": {
+      "mode": "crossing",
+      "sha256": "1b495ef469fac3bdd6468541aa4012562f5bf60889832e877eb5cb49ad3fceab"
+    },
+    "moubeugec/save": {
+      "mode": "crossing",
+      "sha256": "ff10fae99e4e7dca34ffba5bfdd45ad8fdba3eefec672bd5e389b9df9a5120b0"
+    },
+    "ypresa/save": {
+      "mode": "crossing",
+      "sha256": "7d75edd56616a8e87455ac81b6979034d3532e69ff7634330c29f505f647843a"
+    },
+    "ypresb/save": {
+      "mode": "crossing",
+      "sha256": "ad010524d59fe7f93915d3c019c0377a769c91bd007653509daf35d6f35d7e84"
+    },
+    "ypresc/save": {
+      "mode": "crossing",
+      "sha256": "96a374d035ae87a74a43c3029f7cbd0bfbe34e7538d78f421a6ef01ff298f3a7"
+    },
+    "lunevillea/save": {
+      "mode": "crossing",
+      "sha256": "d8262ceb80699692ac6e976aaf798fbe9e7b60d19e448c5d2a9540a65c4b42fb"
+    },
+    "lunevilleb/save": {
+      "mode": "crossing",
+      "sha256": "d52955798f2f754ffaa12b4bd6f128a5d280a8e31d0dfa22185141ade1e8d78e"
+    },
+    "lunevillec/save": {
+      "mode": "crossing",
+      "sha256": "d2aacc10380a7eeafabaa576f022f659bd1b0bf54970c33d645bc5447f0560a1"
+    },
+    "kaiserlauterna/save": {
+      "mode": "crossing",
+      "sha256": "edaeba94ae8c86bdfb9995a4ed8555bd16426ac67219d581c67eba3d65af5228"
+    },
+    "kaiserlauternb/save": {
+      "mode": "crossing",
+      "sha256": "cdc59dd3c6afc825907a4f02a4ae99988f2a9c42b061915ffb9d77ae2b575343"
+    },
+    "kaiserlauternc/save": {
+      "mode": "crossing",
+      "sha256": "e53f7a8767e821c10a21fd98620f5ce48245f1db49385e1175ce57c640c02025"
+    },
+    "merzigb/save": {
+      "mode": "crossing",
+      "sha256": "e006f7c16acb9aaa06296893a3065182a36edac4f191637797e37d9d51d706d7"
+    },
+    "sedanb/save": {
+      "mode": "crossing",
+      "sha256": "d9999c5f367b5d860c62b76bc2da873a29cb3e50a73a1ace3e3fa6110b4f0acb"
+    },
+    "sedanc/save": {
+      "mode": "crossing",
+      "sha256": "ffe6a2062db1df81ef16d69b0b8710a61d04b64852c8784c59a6927eca23f967"
+    },
+    "limburga/save": {
+      "mode": "crossing",
+      "sha256": "281b2b0f724040eae16842c47f8990202e72f67539f4e65b1e28312f97aba857"
+    },
+    "limburgb/save": {
+      "mode": "crossing",
+      "sha256": "13dd285a6816f05016b596dd35714b4c78fd36f4b4dad72143cba3b19bda2d75"
+    },
+    "echternacha/save": {
+      "mode": "crossing",
+      "sha256": "87bff2b727b12d14756c1be4827d9cf055e611012dd4c5b9005c21a51288e281"
+    },
+    "echternachb/save": {
+      "mode": "crossing",
+      "sha256": "5e11ba5f514ae520a4d1c66a4aab40cbe144ed775ac249c5957c7cbadf0d6a50"
+    },
+    "leuvena/save": {
+      "mode": "crossing",
+      "sha256": "5ea610cf6784dc6c6dd28d0155bb78bee9913441219e6d06faf5c8c7698d480c"
+    },
+    "leuvenb/save": {
+      "mode": "crossing",
+      "sha256": "2d9a1c8981431609106918b015fb365719f25d46d1a4483dc1bd31e73732e45d"
+    },
+    "pruema/save": {
+      "mode": "crossing",
+      "sha256": "66c915f99fef9808401e8ad89301fdfa745353fb8f42f2601e1b9145e7c5675a"
+    },
+    "pruemb/save": {
+      "mode": "crossing",
+      "sha256": "34c68a616dd8c1f524898361e0e441ca5fe08fb9b67ff9cd93ec87346c9df9c0"
+    },
+    "huya/save": {
+      "mode": "crossing",
+      "sha256": "3121e2e94aa46865c6c62a4a61bdb8582399cc180c6d2c73465eda2c3beb2383"
+    },
+    "beauvaisa/save": {
+      "mode": "crossing",
+      "sha256": "72b09fc07ccfec19096efbd7707342950574ffc989dd6fcb40e1cb7c902d1ef7"
+    },
+    "beauvaisb/save": {
+      "mode": "crossing",
+      "sha256": "c820425c2640ea113ff096ee7018cb4f00bc0e697f5d639165dd4b8bf4acb8a5"
+    },
+    "karlsruhea/save": {
+      "mode": "crossing",
+      "sha256": "c867393dc460e16a054dc1ab0d11015559b7b19ad9d4b9c2ec572a885f9a5457"
+    },
+    "karlsruheb/save": {
+      "mode": "crossing",
+      "sha256": "7ac4bc2dff9ebb06b5e30ecdeb72714587214245fedfbf514aaef7ddad5fe294"
+    },
+    "torcya/save": {
+      "mode": "crossing",
+      "sha256": "c3831aad89709f4d7b958e9248d11659f6d15e58780fcf006da84e4a62a9e377"
+    },
+    "torcyb/save": {
+      "mode": "crossing",
+      "sha256": "d66065f48be07f5097cec605d2c26ee1a562b79a303cc9e73f357843c1e00c85"
+    },
+    "oudenaardea/save": {
+      "mode": "crossing",
+      "sha256": "92b892b462b145b57415f2d7a9cea87cef6b73bfa9b0fd7ba104875455f6dc8f"
+    },
+    "oudenaardeb/save": {
+      "mode": "crossing",
+      "sha256": "927754aa538a4635bdd211c4cf1b5bde507ecb609ca31fe6eb89ada180676d9c"
+    },
+    "chantillyc/save": {
+      "mode": "crossing",
+      "sha256": "ea20c49102f9013d0aef817301fc62b4a08fa83a95392a5a14b0661da27adbb4"
+    },
+    "florennesa/save": {
+      "mode": "crossing",
+      "sha256": "3ca0b9417af8afb6c7ec2027e9e33d31b00fdbacd26abfc6c0e9c6639bc45d0a"
+    },
+    "florennesb/save": {
+      "mode": "crossing",
+      "sha256": "4587d74f3f337792439a6d49b425f1870aa0a6e0a01ac0ab8dbf16e5dfa3ddce"
+    },
+    "florennesc/save": {
+      "mode": "crossing",
+      "sha256": "6002a4387c5f42256ef842ce85e394b6230fdb12e31456f4540cbbb1c35c5152"
+    },
+    "colmara/save": {
+      "mode": "crossing",
+      "sha256": "6dbe8fab055b582d101796ff1a823e3b8d4eb7f9dd47281ef05fe3ce321f78ac"
+    },
+    "colmarb/save": {
+      "mode": "crossing",
+      "sha256": "41d4f1c40fbb8877adaf3a946d62c52e383c14617170a19fe0c60b990be4e1b0"
     }
   }
 }

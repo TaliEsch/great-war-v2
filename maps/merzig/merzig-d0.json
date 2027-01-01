@@ -1,0 +1,1497 @@
+{
+  "schema_version": "1.1",
+  "map_id": "merzig-d0",
+  "leaf": "V2_MERZIG_D0_CROSSROADS_1916",
+  "region": {
+    "slug": "merzig",
+    "name": "Merzig",
+    "region_id": 60,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 55.562485,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The crossroads at Waldwisse",
+  "previous_map": null,
+  "battle_summary": "The junction guards the left flank and the lane the right. Neither side has much of a height advantage.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      956460.232,
+      6930802.376
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        3380,
+        -13980
+      ],
+      "reason": "Set back from the road behind the rise.",
+      "elevation_m": 273.92
+    },
+    "N": {
+      "xy": [
+        1460,
+        11620
+      ],
+      "reason": "Set back from the road behind the rise.",
+      "elevation_m": 338.27
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4660,
+          -5660
+        ],
+        "reason": "Covers the road junction.",
+        "elevation_m": 299.04
+      },
+      "B": {
+        "xy": [
+          5980,
+          -5020
+        ],
+        "reason": "Holds the crest above the approach.",
+        "elevation_m": 285.26
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6340,
+          5500
+        ],
+        "reason": "Covers the road junction.",
+        "elevation_m": 316.51
+      },
+      "Y": {
+        "xy": [
+          6340,
+          5820
+        ],
+        "reason": "Guards the lane across the sector.",
+        "elevation_m": 312.35
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2810,
+      2950
+    ],
+    [
+      -9600,
+      -2820,
+      2940
+    ],
+    [
+      -6400,
+      -2980,
+      2780
+    ],
+    [
+      -3200,
+      -2850,
+      2910
+    ],
+    [
+      0,
+      -2620,
+      3140
+    ],
+    [
+      3200,
+      -2610,
+      3150
+    ],
+    [
+      6400,
+      -2690,
+      3070
+    ],
+    [
+      9600,
+      -2730,
+      3030
+    ],
+    [
+      12440,
+      -2890,
+      2870
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7940,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          8020,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4200
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4160
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8170,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7650,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4160
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4120
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Main road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          8224.6455078125,
+          -16760
+        ],
+        [
+          9467.2001953125,
+          -15018.400390625
+        ],
+        [
+          10296.400390625,
+          -9138.7998046875
+        ],
+        [
+          10358,
+          -7743.2001953125
+        ],
+        [
+          8386,
+          -3939.2001953125
+        ],
+        [
+          7753.2001953125,
+          -3059.599609375
+        ],
+        [
+          7210.7998046875,
+          -2257.599609375
+        ],
+        [
+          6558.400390625,
+          -878.7998046875
+        ],
+        [
+          6370.7998046875,
+          -256.400390625
+        ],
+        [
+          6354.7998046875,
+          1626.400390625
+        ],
+        [
+          7010.7998046875,
+          5251.2001953125
+        ],
+        [
+          7126.400390625,
+          6880
+        ],
+        [
+          7206.7998046875,
+          8012.7998046875
+        ],
+        [
+          6969.2001953125,
+          10186
+        ],
+        [
+          5184.400390625,
+          13228
+        ],
+        [
+          5420.599609375,
+          15520
+        ],
+        [
+          5518,
+          16465.599609375
+        ],
+        [
+          5439.447265625,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Main road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          13640,
+          1779.7158203125
+        ],
+        [
+          13160.7998046875,
+          1168.7998046875
+        ],
+        [
+          12297.599609375,
+          826.7998046875
+        ],
+        [
+          12084.7998046875,
+          290
+        ],
+        [
+          10774.400390625,
+          -857.599609375
+        ],
+        [
+          10252.7998046875,
+          -1962
+        ],
+        [
+          9882,
+          -3180.400390625
+        ],
+        [
+          9223.2001953125,
+          -3694.7998046875
+        ],
+        [
+          8386,
+          -3939.2001953125
+        ],
+        [
+          7296.7998046875,
+          -4800
+        ],
+        [
+          5282.7998046875,
+          -5952.400390625
+        ],
+        [
+          2032.7998046875,
+          -5747.2001953125
+        ],
+        [
+          -1938.7998046875,
+          -6197.599609375
+        ],
+        [
+          -2582.7998046875,
+          -6216.400390625
+        ],
+        [
+          -4368.7998046875,
+          -6135.599609375
+        ],
+        [
+          -5890,
+          -5970.7998046875
+        ],
+        [
+          -8542.400390625,
+          -7055.2001953125
+        ],
+        [
+          -10223.599609375,
+          -6816
+        ],
+        [
+          -13640,
+          -5665.5107421875
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -6612.5341796875,
+          -16760
+        ],
+        [
+          -4796.400390625,
+          -15865.2001953125
+        ],
+        [
+          -2404.400390625,
+          -15749.2001953125
+        ],
+        [
+          -1727.2001953125,
+          -15037.599609375
+        ],
+        [
+          -156,
+          -13966.400390625
+        ],
+        [
+          1611.2001953125,
+          -13485.2001953125
+        ],
+        [
+          3552.400390625,
+          -12090.400390625
+        ],
+        [
+          4975.599609375,
+          -9045.599609375
+        ],
+        [
+          5636,
+          -7674
+        ],
+        [
+          7366.400390625,
+          -6112.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -5276,
+          -8280
+        ],
+        [
+          -7814,
+          -9691.599609375
+        ],
+        [
+          -9184.400390625,
+          -11534
+        ],
+        [
+          -10990.400390625,
+          -12209.599609375
+        ],
+        [
+          -12330,
+          -12513.2001953125
+        ],
+        [
+          -13640,
+          -12842.07421875
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          7366.400390625,
+          -6112.7998046875
+        ],
+        [
+          7296.7998046875,
+          -4800
+        ],
+        [
+          6819.599609375,
+          -3361.599609375
+        ],
+        [
+          6156.400390625,
+          -2312.400390625
+        ],
+        [
+          6151.2001953125,
+          -1618.400390625
+        ],
+        [
+          6558.400390625,
+          -878.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -4368.7998046875,
+          -6135.599609375
+        ],
+        [
+          -5381.2001953125,
+          -7188
+        ],
+        [
+          -5276,
+          -8280
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "District road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          9467.2001953125,
+          -15018.400390625
+        ],
+        [
+          9831.2001953125,
+          -15296.7998046875
+        ],
+        [
+          9984.8955078125,
+          -16760
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01."
+    },
+    {
+      "id": "R10",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6969.2001953125,
+          10186
+        ],
+        [
+          3877.599609375,
+          10301.599609375
+        ],
+        [
+          -1580,
+          9616
+        ],
+        [
+          -7759.599609375,
+          8436.7998046875
+        ],
+        [
+          -7419.7998046875,
+          6880
+        ],
+        [
+          -7276,
+          6221.2001953125
+        ],
+        [
+          -8003.599609375,
+          2324.400390625
+        ],
+        [
+          -6922.7998046875,
+          -138
+        ],
+        [
+          -4778.400390625,
+          -1931.599609375
+        ],
+        [
+          -3754.400390625,
+          -3649.2001953125
+        ],
+        [
+          -3375.599609375,
+          -4663.599609375
+        ],
+        [
+          -1938.7998046875,
+          -6197.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          15271.025390625
+        ],
+        [
+          -12227.599609375,
+          14786.400390625
+        ],
+        [
+          -11070,
+          14914.7998046875
+        ],
+        [
+          -10464.400390625,
+          15520
+        ],
+        [
+          -10447.599609375,
+          15536.7998046875
+        ],
+        [
+          -9755.099609375,
+          15520
+        ],
+        [
+          -8403.2001953125,
+          15487.2001953125
+        ],
+        [
+          -10237.2001953125,
+          12265.2001953125
+        ],
+        [
+          -12346.400390625,
+          8315.599609375
+        ],
+        [
+          -13383.7001953125,
+          6880
+        ],
+        [
+          -13640,
+          6525.2880859375
+        ]
+      ]
+    },
+    {
+      "id": "R11_2",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -13640,
+          6005.404296875
+        ],
+        [
+          -13055.2001953125,
+          1226
+        ],
+        [
+          -12694.7998046875,
+          -1311.2001953125
+        ],
+        [
+          -11405.2001953125,
+          -5045.599609375
+        ],
+        [
+          -11620,
+          -5699.599609375
+        ],
+        [
+          -10218.7998046875,
+          -5939.599609375
+        ],
+        [
+          -10223.599609375,
+          -6816
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -2582.7998046875,
+          -6216.400390625
+        ],
+        [
+          -3027.2001953125,
+          -6915.2001953125
+        ],
+        [
+          -2718.400390625,
+          -8338.7998046875
+        ],
+        [
+          -2718.7998046875,
+          -8981.599609375
+        ],
+        [
+          -2174.400390625,
+          -13984.7998046875
+        ],
+        [
+          -1727.2001953125,
+          -15037.599609375
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R05."
+    },
+    {
+      "id": "R17",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -3754.400390625,
+          -3649.2001953125
+        ],
+        [
+          -3307.599609375,
+          -1379.2001953125
+        ],
+        [
+          -1753.2001953125,
+          2275.599609375
+        ],
+        [
+          -1072.400390625,
+          3462
+        ],
+        [
+          -1214.400390625,
+          4890.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10990.400390625,
+          -12209.599609375
+        ],
+        [
+          -7393.2001953125,
+          -14007.2001953125
+        ],
+        [
+          -4796.400390625,
+          -15865.2001953125
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R05."
+    },
+    {
+      "id": "R19",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          9223.2001953125,
+          -3694.7998046875
+        ],
+        [
+          9716.400390625,
+          -4974.400390625
+        ],
+        [
+          10707.2001953125,
+          -5792
+        ],
+        [
+          11379.2001953125,
+          -7018.7998046875
+        ],
+        [
+          12606,
+          -7584
+        ],
+        [
+          13640,
+          -7644.5703125
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11066,
+          -7313.599609375
+        ],
+        [
+          -11642.7998046875,
+          -10640.400390625
+        ],
+        [
+          -12330,
+          -12513.2001953125
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R06."
+    },
+    {
+      "id": "R21",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          7628.400390625,
+          -1231.599609375
+        ],
+        [
+          11630.400390625,
+          1435.2001953125
+        ]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6354.7998046875,
+          1626.400390625
+        ],
+        [
+          7600,
+          -2.7998046875
+        ],
+        [
+          7628.400390625,
+          -1231.599609375
+        ],
+        [
+          7210.7998046875,
+          -2257.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10223.599609375,
+          -6816
+        ],
+        [
+          -11066,
+          -7313.599609375
+        ],
+        [
+          -13640,
+          -6488.5634765625
+        ]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          10252.7998046875,
+          -1962
+        ],
+        [
+          11870.400390625,
+          -2226.400390625
+        ],
+        [
+          13640,
+          -2455.8408203125
+        ]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          8386,
+          -3939.2001953125
+        ],
+        [
+          7210.7998046875,
+          -2257.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R28",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6819.599609375,
+          -3361.599609375
+        ],
+        [
+          8386,
+          -3939.2001953125
+        ]
+      ]
+    },
+    {
+      "id": "R29",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1800.0625,
+          -16760
+        ],
+        [
+          -2208.7998046875,
+          -16428.400390625
+        ],
+        [
+          -2404.400390625,
+          -15749.2001953125
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R05."
+    },
+    {
+      "id": "R30",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          7210.7998046875,
+          -2257.599609375
+        ],
+        [
+          6156.400390625,
+          -2312.400390625
+        ]
+      ]
+    },
+    {
+      "id": "R31",
+      "name": "Lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6819.599609375,
+          -3361.599609375
+        ],
+        [
+          7753.2001953125,
+          -3059.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R32",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          12084.7998046875,
+          290
+        ],
+        [
+          11630.400390625,
+          1435.2001953125
+        ],
+        [
+          10529.2001953125,
+          4984.400390625
+        ],
+        [
+          7010.7998046875,
+          5251.2001953125
+        ],
+        [
+          3014,
+          5421.599609375
+        ],
+        [
+          -1214.400390625,
+          4890.7998046875
+        ],
+        [
+          -4886.7998046875,
+          5385.2001953125
+        ],
+        [
+          -5904.400390625,
+          5842.7998046875
+        ],
+        [
+          -7276,
+          6221.2001953125
+        ],
+        [
+          -9878.7998046875,
+          6822
+        ],
+        [
+          -13640,
+          6455.3037109375
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R02."
+    },
+    {
+      "id": "R37",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          6370.7998046875,
+          -256.400390625
+        ],
+        [
+          1746.7998046875,
+          883.2001953125
+        ],
+        [
+          -1753.2001953125,
+          2275.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R39",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -699.599609375,
+          14719.2001953125
+        ],
+        [
+          1615.2998046875,
+          15520
+        ],
+        [
+          2326.400390625,
+          15766
+        ],
+        [
+          1991.9755859375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R40",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          4975.599609375,
+          -9045.599609375
+        ],
+        [
+          3669.599609375,
+          -8629.599609375
+        ],
+        [
+          -411.2001953125,
+          -8890.400390625
+        ],
+        [
+          -2718.7998046875,
+          -8981.599609375
+        ]
+      ]
+    },
+    {
+      "id": "R42",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -8003.599609375,
+          2324.400390625
+        ],
+        [
+          -5491.599609375,
+          1831.2001953125
+        ],
+        [
+          -5904.400390625,
+          5842.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R44",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -12694.7998046875,
+          -1311.2001953125
+        ],
+        [
+          -6922.7998046875,
+          -138
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R11_2."
+    },
+    {
+      "id": "R45",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -1580,
+          9616
+        ],
+        [
+          -2179.599609375,
+          12629.2001953125
+        ],
+        [
+          -4385.599609375,
+          14019.2001953125
+        ]
+      ]
+    },
+    {
+      "id": "R46",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -411.2001953125,
+          -8890.400390625
+        ],
+        [
+          -276.400390625,
+          -11842.7998046875
+        ],
+        [
+          -156,
+          -13966.400390625
+        ]
+      ]
+    },
+    {
+      "id": "R48",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          3552.400390625,
+          -12090.400390625
+        ],
+        [
+          2623.2001953125,
+          -10849.599609375
+        ],
+        [
+          -276.400390625,
+          -11842.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R49",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          7366.400390625,
+          -6112.7998046875
+        ],
+        [
+          9302.400390625,
+          -7008.400390625
+        ],
+        [
+          10296.400390625,
+          -9138.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R50",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          13640,
+          -9523.2490234375
+        ],
+        [
+          12042.400390625,
+          -9638.400390625
+        ],
+        [
+          11147.599609375,
+          -8996
+        ],
+        [
+          10358,
+          -7743.2001953125
+        ]
+      ]
+    },
+    {
+      "id": "R53",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -10237.2001953125,
+          12265.2001953125
+        ],
+        [
+          -13640,
+          12349.623046875
+        ]
+      ]
+    },
+    {
+      "id": "R54",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -5276,
+          -8280
+        ],
+        [
+          -2718.400390625,
+          -8338.7998046875
+        ]
+      ]
+    },
+    {
+      "id": "R55",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -11642.7998046875,
+          -10640.400390625
+        ],
+        [
+          -13345.2001953125,
+          -10620
+        ],
+        [
+          -13640,
+          -10214.6142578125
+        ]
+      ]
+    },
+    {
+      "id": "R58",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          -12346.400390625,
+          8315.599609375
+        ],
+        [
+          -13640,
+          9862.685546875
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R11."
+    },
+    {
+      "id": "R59",
+      "name": "Field track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "Lower confidence: filtered modern survey",
+      "pts_xy": [
+        [
+          13164.400390625,
+          -1107.2001953125
+        ],
+        [
+          13353.2001953125,
+          -1524.400390625
+        ],
+        [
+          11870.400390625,
+          -2226.400390625
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R25."
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 7.952,
+    "kept_blocking_wood_pct": 2.904,
+    "open_trees_pct": 0.45
+  },
+  "places": [
+    {
+      "name": "Waldwisse",
+      "xy": [
+        8526,
+        -3588
+      ],
+      "source": "Lower confidence: filtered modern survey",
+      "roads": [
+        "R01",
+        "R02"
+      ]
+    },
+    {
+      "name": "Flatten",
+      "xy": [
+        -10161,
+        -6379
+      ],
+      "source": "Lower confidence: filtered modern survey",
+      "roads": [
+        "R02",
+        "R11_2"
+      ]
+    },
+    {
+      "name": "Betting",
+      "xy": [
+        -2450,
+        -15467
+      ],
+      "source": "Lower confidence: filtered modern survey",
+      "roads": [
+        "R05",
+        "R29"
+      ]
+    },
+    {
+      "name": "Gongelfang",
+      "xy": [
+        -3154,
+        -5452
+      ],
+      "source": "Lower confidence: filtered modern survey",
+      "roads": [
+        "R10"
+      ]
+    },
+    {
+      "name": "Hentingerhof",
+      "xy": [
+        6002,
+        -11117
+      ],
+      "source": "Lower confidence: filtered modern survey"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      5780,
+      -3580
+    ],
+    "X": [
+      -6220,
+      3620
+    ],
+    "Y": [
+      6740,
+      4420
+    ]
+  },
+  "yard_fringe": true,
+  "next_north": true
+}
