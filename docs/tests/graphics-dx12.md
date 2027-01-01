@@ -315,3 +315,9 @@ optional**, superseding the 28 December ruling while preserving explicit saved c
 **Limits.** Dry sunlit summer view only; zero PCF or contact-shadow credit; AO not
 visually isolated from colour/16× AF; no vignette, performance, restart, menu, weather,
 campaign, or release claims.
+
+## Motion and contact · 31 December to 1 January
+
+- **P271b:** Graphics matched a horizontal camera movement to the native picture. The two estimates were 2.3935 and 2.3932 pixels horizontally. The ground aligned better after correction both near and far. A camera jump reset history. This does not verify vertical motion, particles or a reconstructed frame.
+- **P281g:** Gemini confirmed better contact beneath the wall and trucks. Broad dark patches on the tents were gone. Fine vertical stripes still repeated on grass beside the wall and birch. Keep the change out. Exclude frames on a switch boundary.
+- **P281h:** The tester returned to both views and exited normally. The two series were unevenly spaced. Gemini and Graphics agreed that contact remained, the birch pattern receded and the split treatment left the tent fronts clear. There was no clean current-treatment tent frame. Graphics no longer saw the old comb at native size. Gemini still measured a repeating two-to-three-pixel step along the wall in all five clean split frames. Do not call the wall artifact eliminated. Both farm samples had a median of 33.333 ms per frame over 120-frame blocks. The 30 fps ceiling hides the cost of the shader.

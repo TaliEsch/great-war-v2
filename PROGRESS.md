@@ -1,4 +1,4 @@
-# V2 feature ledger · 31 December 2026 · day 10
+# V2 feature ledger · 1 January 2027 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
@@ -8,7 +8,15 @@
 
 ## Active slots
 
-**New work first.** Prepare the attack from Soissons to Laon once Lierval is ready. For a visible return, look for a contested crossing at Pimprez where a player can compare churned ground with untouched meadow. On Copy 2, check how the ground moves with the camera before trying image reconstruction. Check older work only if a tester would otherwise be idle and it will not delay new work. Battlefield names and recovery dates are separate changes.
+**New work first.** Build the Lierval campaign route and measure soil draw order in an isolated skirmish. The original six stages and Deep Front milestones do not make a verified campaign. No ledger promotion. Distribution remains on hold.
+
+**[Hardécourt, 1 January](docs/tests/heavy-return.md).** P289a located a replayed mark, but the soil looked black. P290a brought the real May record to the client in June. DirectX 11 could not draw the DirectX 12 comparison. No visible campaign scar credited.
+
+**[Ground contact](docs/tests/graphics-dx12.md).** P271b measured horizontal motion. P281g still striped grass. P281h preserved contact and cleared the tent fronts, but a wall step remains measurable. Keep appearance, rendering cost and saved damage separate.
+
+**[The Marne, 31 December](docs/tests/before-spending.md).** P286c showed the loss of cover and an eight-Supply barrage at Beuveille. P287a reached Bergnicourt without the planned guns. P288a ended before battle. P288b distinguished two fresh arrivals from the seven opening companies seen at A. No reserve-purchase claim.
+
+**Map production.** Nine saved fields recorded in #1146. Twelve more backed up. 89 of 248 custom fields saved, not a change to the 0.31 campaign count. Fifteen next for editor preparation.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
