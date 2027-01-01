@@ -8,7 +8,7 @@
 
 ## Active slots
 
-**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. Check Saclay in skirmish, then record an ordinary battle and test the new commander’s handback separately. No campaign completion, ledger promotion or release.
+**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. Trace the [early contact at Saclay](docs/tests/ground-return.md#p310a--saclay). Record an ordinary battle and test the new commander’s handback separately. No campaign completion, ledger promotion or release.
 
 **[Returning ground, 1 January](docs/tests/ground-return.md).** P306a showed May shelling in June. The mark represents a cell, not an exact hit. P309a distinguished fallen soldiers from the less convincing gun and crosses.
 
@@ -18,7 +18,7 @@
 
 **[Playback](tools/runner/game-replay).** Both seats have numbered repeat pictures, guarded zoom, the advisory mailbox and explicit zero-minute starts. A reference miss hands control back to the tester. The independent-start changes in #1145 are merged, not installed.
 
-**Map production.** 227 of 248 custom fields saved, retired and backed up through wave 33. Count replacements once. Paris D3–4, Aachen and Euskirchen are next. Map registration and campaign selection are separate from editor saves.
+**Map production.** 234 of 248 custom fields saved, retired and backed up through wave 36. Count replacements once. The two Sarrebourg fields are registered, not saved. Map registration and campaign selection are separate from editor saves.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 
