@@ -64,6 +64,14 @@ Unless a measured approach changes the paving, shape and paint from the same pat
 
 This is **not a bake**. Reject partial outputs. Before editor review check the [ten layout rules](../docs/designs/map-layout.md#checklist-before-the-map-editor), calibrated ground and joins, the full Round 4 gameplay and visual checks, each road question, seasonal trees and all looks. Claude checks the overlay. Check the saved movement mesh after baking. No manual repairs.
 
+### Yard edges on fresh ground
+
+Set `"yard_fringe": true` in every new unsealed layout. Leave it out when reproducing signed ground, including the January W7 fields. P294a showed a straight cut east of the Losange HQ: the yard stamp had painted right up to its rectangular edge. This is a material boundary, not a road, height step or placed object.
+
+`yard.painter` checks the projection digest and records the turf immediately before the yards, then the soil and colour immediately after them. Only surviving soil over that turf is eligible. Exclude protected ground (including roads, water, trees and the captured strip), later colour or slot changes and all non-yard paint. For each horizontal or vertical run of at least six tiles against grass, return up to three tiles to turf with `grading.tufts`. Stop at the first ineligible tile. Combine all four directions before writing once, without a new random draw. Check `paint_stats.yard_fringe` for runs, restored tiles and remaining cuts; inspect any remaining cut on the paint overlay rather than repeating the pass.
+
+To check the recipe on the original Losange survey, use its pinned projection and old settlement rules in a private export as for the D1 repeat above. Apply just the changes to `production.py`, `grading.py` and `yard.py` from this recipe to the original production code. First reproduce the unmodified layout, then set only `yard_fringe` on a private copy. The comparison restored 50 material cells, 16 on the east edge of the HQ yard. Every other TED payload matched. Neither output replaces the saved field.
+
 ### Farms and road landmarks
 
 Pass `--places maps/verdun/d0-places.json "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML"` to the `production` command, using the private stock terrain folder and ModTools `src`. Places are paper junctions (`name`, `xy`, `source`), never forced placements. Only actual tree names qualify for scattering: a street sign isn't a tree.

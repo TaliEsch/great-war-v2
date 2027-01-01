@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from tools.maps.mapformat import yard
 from tools.maps.mapformat.grading import (
     NEUTRAL,
     fringe,
@@ -17,6 +18,53 @@ from tools.maps.mapformat.grading import (
     worked_fade,
 )
 from tools.twwf.tests import registered
+
+
+class YardTest(unittest.TestCase):
+    def test_edges(self):
+        for transform in (lambda a: a, np.fliplr, np.transpose, lambda a: np.flipud(a.T)):
+            patch = np.zeros((30, 10), dtype=bool)
+            patch[2:24, :5] = True
+            patch[25:, :5] = True
+            tiles = np.where(patch, 1, 7)
+            tiles[:, 5:] = 21
+            before = tiles.copy()
+            report = yard.soften(transform(tiles), 21, transform(patch))
+            self.assertEqual(report["runs"], 1)
+            self.assertGreater(report["restored"], 0)
+            self.assertEqual(report["remaining"], 0)
+            changed = before != tiles
+            self.assertFalse(changed[24:].any())
+            self.assertFalse(changed[:, :2].any())
+            self.assertFalse(changed[~patch].any())
+            np.testing.assert_array_equal(tiles[changed], 21)
+
+    def test_snapshot(self):
+        profile = SimpleNamespace(base_slot=21, soil_slots=(1, 6))
+        saved = np.ones((18, 5), dtype=np.uint8)
+        saved[:, -1] = 21
+        tiles = saved.copy()
+        grass = np.ones_like(tiles, dtype=bool)
+        tint = np.zeros((*tiles.shape, 4), dtype=np.uint8)
+        colour = tint.copy()
+        reserved = np.zeros_like(grass)
+        # A tree, a yard over bare ground, a later repaint and a changed tint
+        # each interrupt the cut. A different soil slot is still a repaint.
+        reserved[1, 3] = True
+        grass[5, 3] = False
+        tiles[9, 3] = 6
+        colour[13, 3, 1] = 1
+        report = yard._finish((tiles, colour), profile, grass, (saved, tint), reserved)
+        self.assertEqual(report["runs"], 0)
+        self.assertEqual(tiles[9, 3], 6)
+        self.assertEqual(report["restored"], 0)
+
+    def test_old_layout(self):
+        self.assertIs(yard.painter(yard.soften, {}), yard.soften)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            yard.painter(yard.soften, {"yard_fringe": 1})
+        with self.assertRaisesRegex(ValueError, "unknown yard projection"):
+            yard.painter(yard.soften, {"yard_fringe": True})
 
 
 class GradeTest(unittest.TestCase):
