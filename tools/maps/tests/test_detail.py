@@ -208,6 +208,7 @@ def _make_synthetic_layout(
     }
     if depth > 0:
         seam = 1100.0 if attack_direction == "south" else -1100.0
+        lay["previous_map"] = f"synth-d{depth - 1}"
         lay["shift"] = {"rows": 20, "units": 800.0, "captured_seam_y": seam}
     return lay
 
@@ -645,6 +646,7 @@ class DetailModuleTest(unittest.TestCase):
                 json.dumps(
                     {
                         "leaf": leaf,
+                        "map_id": "synth-d0",
                         "source_sha256": {
                             f"{leaf}{s}": sha256((src / f"{leaf}{s}").read_bytes()).hexdigest()
                             for s in detail.SOURCE_PIN_SUFFIXES
@@ -1208,7 +1210,7 @@ class DetailModuleTest(unittest.TestCase):
                 encoding="utf-8",
             )
             out_dup_key = tmp / "out_dup_key"
-            with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            with self.assertRaisesRegex(ValueError, "duplicate key"):
                 detail.detail_map(
                     detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=pins_dup_key),
                     out_dup_key,
@@ -1277,6 +1279,91 @@ class DetailModuleTest(unittest.TestCase):
                 )
             self.assertFalse(out_tampered.exists())
             prior_sob.write_bytes(orig_sob)
+
+    def test_source_pin_guard_wrong_parent_and_stale_grandparent_chain(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaves = ("V2_CHN_D0_1916", "V2_CHN_D1_1916", "V2_CHN_D2_1916")
+            cfg_path = _make_synthetic_config(tmp)
+            pins = tmp / "maps"
+            srcs, lays, osms = [], [], []
+            for depth, leaf in enumerate(leaves):
+                src = tmp / f"src{depth}"
+                _write_synthetic_source(src, leaf, (-900.0, -600.0), pins_root=pins)
+                lay_p = tmp / f"lay{depth}.json"
+                lay_p.write_text(
+                    json.dumps(_make_synthetic_layout(leaf, depth=depth, cy=depth * 800.0)), encoding="utf-8"
+                )
+                osm_p = tmp / f"osm{depth}.json"
+                osm_p.write_text(json.dumps(_make_synthetic_osm(cy=depth * 800.0)), encoding="utf-8")
+                srcs.append(src)
+                lays.append(lay_p)
+                osms.append(osm_p)
+
+            out0, out1, out2 = tmp / "out0", tmp / "out1", tmp / "out2"
+            detail.detail_map(
+                detail.DetailInputs(srcs[0], lays[0], osms[0], "intact", config_path=cfg_path, pins_root=pins), out0
+            )
+            rep1 = detail.detail_map(
+                detail.DetailInputs(
+                    srcs[1], lays[1], osms[1], "intact", prior_dir=out0, config_path=cfg_path, pins_root=pins
+                ),
+                out1,
+            )
+            self.assertTrue(rep1["inherited_from_prior"])
+            self.assertEqual(rep1["prior_source_pins"]["leaf"], leaves[0])
+
+            # 1. Wrong parent (D2 pointing at D0 instead of D1) must fail previous_map identity check before output.
+            out_wrong = tmp / "out_wrong_parent"
+            with self.assertRaisesRegex(ValueError, "prior_dir map mismatch"):
+                detail.detail_map(
+                    detail.DetailInputs(
+                        srcs[2], lays[2], osms[2], "intact", prior_dir=out0, config_path=cfg_path, pins_root=pins
+                    ),
+                    out_wrong,
+                )
+            self.assertFalse(out_wrong.exists())
+
+            # 2. Valid D0 -> D1 -> D2 chain passes and records recursive ancestor provenance.
+            rep2 = detail.detail_map(
+                detail.DetailInputs(
+                    srcs[2], lays[2], osms[2], "intact", prior_dir=out1, config_path=cfg_path, pins_root=pins
+                ),
+                out2,
+            )
+            self.assertTrue(rep2["checks"]["all_passed"])
+            self.assertEqual(rep2["prior_source_pins"]["leaf"], leaves[1])
+            self.assertEqual(rep2["prior_source_pins"]["prior_source_pins"]["leaf"], leaves[0])
+
+            # 3. Stale grandparent (D0 digest in D1's prior_source_pins tampered) must block D2 before output.
+            rep1_path = out1 / f"{leaves[1]}_detail_report.json"
+            orig_rep1 = rep1_path.read_text(encoding="utf-8")
+            stale_rep1 = json.loads(orig_rep1)
+            stale_rep1["prior_source_pins"]["expected_source_sha256"][f"{leaves[0]}_SHARED.sob"] = "0" * 64
+            rep1_path.write_text(json.dumps(stale_rep1), encoding="utf-8")
+            out_stale_gp = tmp / "out_stale_gp"
+            with self.assertRaisesRegex(ValueError, "stale ancestor source .*_SHARED[.]sob"):
+                detail.detail_map(
+                    detail.DetailInputs(
+                        srcs[2], lays[2], osms[2], "intact", prior_dir=out1, config_path=cfg_path, pins_root=pins
+                    ),
+                    out_stale_gp,
+                )
+            self.assertFalse(out_stale_gp.exists())
+
+            # 4. Pre-guard D1 report (inherited_from_prior=True but prior_source_pins missing) must also block D2.
+            missing_gp = json.loads(orig_rep1)
+            missing_gp["prior_source_pins"] = None
+            rep1_path.write_text(json.dumps(missing_gp), encoding="utf-8")
+            out_miss_gp = tmp / "out_miss_gp"
+            with self.assertRaisesRegex(ValueError, "missing prior_source_pins"):
+                detail.detail_map(
+                    detail.DetailInputs(
+                        srcs[2], lays[2], osms[2], "intact", prior_dir=out1, config_path=cfg_path, pins_root=pins
+                    ),
+                    out_miss_gp,
+                )
+            self.assertFalse(out_miss_gp.exists())
 
 
 load_tests = registered(DetailModuleTest)

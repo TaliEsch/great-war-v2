@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageDraw
 
-from tools.twwf.validation import require
+from tools.twwf.validation import require, unique
 
 from . import cpd, defence, hamlet, scene, scenery, sob, street, ted, zones
 from .ted_content import _name, fields
@@ -67,14 +67,7 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
 
 
 def _load_unique_json_object(path: Path) -> dict[str, Any]:
-    def _no_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        out: dict[str, Any] = {}
-        for key, value in pairs:
-            require(key not in out, f"duplicate JSON key {key!r} in {path}")
-            out[key] = value
-        return out
-
-    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_dups)
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
     require(isinstance(data, dict), f"expected JSON object in {path}")
     return data
 
@@ -147,7 +140,28 @@ def _relative_pin_path(pin_path: Path, pins_root: Path) -> str:
     return str(pin_path)
 
 
-def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
+def _verify_ancestor_chain(chain: Any, pins_root: Path, seen: set[str] | None = None) -> dict[str, Any]:
+    require(isinstance(chain, dict), "prior detail report missing prior_source_pins for inherited strip")
+    anc_leaf = str(chain.get("leaf", ""))
+    require(bool(anc_leaf), "ancestor prior_source_pins missing leaf")
+    visited = set() if seen is None else set(seen)
+    anc_key = anc_leaf.upper()
+    require(anc_key not in visited, f"cyclic prior_source_pins chain at {anc_leaf}")
+    visited.add(anc_key)
+    anc_expected = chain.get("expected_source_sha256")
+    require(isinstance(anc_expected, dict), f"ancestor prior_source_pins missing expected_source_sha256 for {anc_leaf}")
+    anc_pin_path, verified_expected = verify_source_hashes(anc_leaf, anc_expected, pins_root, label="ancestor source")
+    nested = chain.get("prior_source_pins")
+    verified_nested = _verify_ancestor_chain(nested, pins_root, visited) if nested is not None else None
+    return {
+        "leaf": anc_leaf,
+        "source_pins_path": _relative_pin_path(anc_pin_path, pins_root),
+        "expected_source_sha256": verified_expected,
+        "prior_source_pins": verified_nested,
+    }
+
+
+def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path, previous_map: str | None = None) -> dict[str, Any]:
     reports = sorted(prior_dir.glob("*_detail_report.json"))
     require(len(reports) == 1, f"expected one prior detail report in {prior_dir}, got {len(reports)}")
     require(len(sorted(prior_dir.glob("*.ted"))) == 1, f"expected one prior .ted in {prior_dir}")
@@ -155,9 +169,20 @@ def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
     rep = _load_unique_json_object(reports[0])
     prior_leaf = str(rep.get("leaf", ""))
     require(bool(prior_leaf), f"prior detail report missing leaf: {reports[0]}")
+    if previous_map and not previous_map.startswith("FAR_"):
+        prior_map_id = rep.get("map_id")
+        require(
+            previous_map in {prior_map_id, prior_leaf},
+            f"prior_dir map mismatch: expected {previous_map}, got map_id={prior_map_id!r} leaf={prior_leaf!r}",
+        )
     prior_src = rep.get("source_sha256")
     require(isinstance(prior_src, dict), f"prior detail report missing source_sha256: {reports[0]}")
     pin_path, expected = verify_source_hashes(prior_leaf, prior_src, pins_root, label="prior source")
+    ancestor_pins = (
+        _verify_ancestor_chain(rep.get("prior_source_pins"), pins_root, {prior_leaf.upper()})
+        if rep.get("inherited_from_prior")
+        else None
+    )
     prior_out = rep.get("output_sha256")
     require(isinstance(prior_out, dict), f"prior detail report missing output_sha256: {reports[0]}")
     for suffix in (".ted", "_SHARED.sob"):
@@ -174,6 +199,7 @@ def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
         "leaf": prior_leaf,
         "source_pins_path": _relative_pin_path(pin_path, pins_root),
         "expected_source_sha256": expected,
+        "prior_source_pins": ancestor_pins,
     }
 
 
@@ -2463,7 +2489,9 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
     cfg = load_config(inputs.config_path)
     ctx, layout, cpd_bytes, sob_bytes, ted_bytes, leaf = _build_context(inputs, cfg)
     prior_pin_info = (
-        _verify_prior_dir_pins(inputs.prior_dir, inputs.pins_root) if inputs.prior_dir is not None else None
+        _verify_prior_dir_pins(inputs.prior_dir, inputs.pins_root, layout.get("previous_map"))
+        if inputs.prior_dir is not None
+        else None
     )
     baseline_routes = street.check_routes(
         ctx.play_free, ctx.reserve, ctx.sob_occ, ctx.hqs_rc + ctx.flags_rc, ctx.gates_rc
