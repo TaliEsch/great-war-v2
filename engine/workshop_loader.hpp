@@ -150,6 +150,9 @@ void reset_workshop_lua_hooks();
 // Validate enabled_dlls JSON against the Workshop schema and atomically persist it to enabled_dlls.json.
 StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_view json_text);
 
+// Load one verified Workshop DLL behind a scoped boot_pending.json crash latch.
+bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& man, EnabledDllEntry& entry);
+
 // Run the full startup sequence: crash recovery, discovery, verification, dep sort, guarded load, and report.
 WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg);
 
