@@ -26,7 +26,13 @@ local function is_lone_tank(enemy, all_enemies)
     local ex, ey = enemy.x, enemy.y
     for i = 1, #all_enemies do
         local other = all_enemies[i]
-        if other.id ~= enemy.id and not other.is_tank and not other.is_artillery and not other.is_aircraft then
+        if
+            other.id ~= enemy.id
+            and not other.is_static
+            and not other.is_tank
+            and not other.is_artillery
+            and not other.is_aircraft
+        then
             local dx, dy = other.x - ex, other.y - ey
             if dx * dx + dy * dy <= LONE_TANK_INF_RADIUS_SQ then
                 return false
@@ -302,13 +308,15 @@ local function compute_trench_threat(data, tr, enemies, lone_map, far_dist_sq)
     local tx, ty = tr.x, tr.y
     for j = 1, #enemies do
         local e = enemies[j]
-        local dx, dy = e.x - tx, e.y - ty
-        local d2 = dx * dx + dy * dy
-        if d2 <= THREAT_MAX_DIST_SQ then
-            local w = enemy_threat_weight(data, e, enemies, d2, lone_map, far_dist_sq)
-            threat = threat + w * (d2 <= THREAT_CLOSE_DIST_SQ and 1.15 or 0.55)
-            if not e.is_tank and d2 <= CLOSE_INF_DIST_SQ and (e.hp or 1.0) >= 0.50 then
-                close_inf = close_inf + 1
+        if not e.is_static then
+            local dx, dy = e.x - tx, e.y - ty
+            local d2 = dx * dx + dy * dy
+            if d2 <= THREAT_MAX_DIST_SQ then
+                local w = enemy_threat_weight(data, e, enemies, d2, lone_map, far_dist_sq)
+                threat = threat + w * (d2 <= THREAT_CLOSE_DIST_SQ and 1.15 or 0.55)
+                if not e.is_tank and d2 <= CLOSE_INF_DIST_SQ and (e.hp or 1.0) >= 0.50 then
+                    close_inf = close_inf + 1
+                end
             end
         end
     end
@@ -1667,7 +1675,7 @@ local function flag_has_threat(fl, enemies)
         return true
     end
     for i = 1, #(enemies or {}) do
-        if dist(fl.x, fl.y, enemies[i].x, enemies[i].y) <= 2600.0 then
+        if not enemies[i].is_static and dist(fl.x, fl.y, enemies[i].x, enemies[i].y) <= 2600.0 then
             return true
         end
     end

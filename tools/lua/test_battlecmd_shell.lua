@@ -749,6 +749,17 @@ local function test_takeover_f02_f03_f10_f11_guards()
     )
 end
 
+local function bind_new_takeover(env)
+    local slot = {}
+    return Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        on_bind = function(i)
+            slot.inst = i
+        end,
+    })
+end
+
 local function test_takeover_f3_event_offense_ability_silence()
     -- F3a: EventManager exporting only GetEventFunctions() pre-Init must be hooked BEFORE RegisterEvents fires.
     local leaked_actions = 0
@@ -823,14 +834,7 @@ local function test_takeover_f3_event_offense_ability_silence()
         },
         AbilityManager = am,
     }
-    local slot = {}
-    local tk = Takeover.new(env, {
-        enabled = true,
-        wrappers = make_entry_wrappers(slot),
-        on_bind = function(i)
-            slot.inst = i
-        end,
-    })
+    local tk = bind_new_takeover(env)
     env.EventManager:Init(env.AIData)
     confirm(leaked_actions == 0, 'F3a: EventManager:Init hooks GetEventFunctions before RegisterEvents')
     env.OffenseManager:Init(ai_p, env.AIData)
@@ -964,12 +968,131 @@ local function test_takeover_pgs_order_leak_counter_and_status()
     confirm(forwarded == 5 and #logs == before_logs, 'post-rollback stock order does not emit V2_BC_STOCK_LEAK')
 end
 
+local function test_takeover_rollback_replays_suppressed_managers_and_rehooks()
+    local ai_p = { id = 2 }
+    local am_inits, am_phases, om_phases, ef_leaks = 0, 0, 0, 0
+    local om_timer_started = false
+    local ef = {
+        FireActions = function()
+            ef_leaks = ef_leaks + 1
+        end,
+        FireAction = function() end,
+        FireActionDelayed = function() end,
+        FireActionRepeat = function() end,
+        FireActionsWithDelay = function() end,
+    }
+    local env = {
+        AIData = { AIPlayer = ai_p, IsNotHistorical = true },
+        PGGame = {
+            Get_Object_Owner_Player = function(o)
+                return o.owner
+            end,
+            Get_Object_ID = function(o)
+                return o.id
+            end,
+        },
+        PGServer = {
+            Order_Company_With_Target_Position = function(...)
+                local _ = ...
+                return true
+            end,
+        },
+        EventManager = {
+            GetEventFunctions = function()
+                return ef
+            end,
+            Init = function(self, gd)
+                self.GameplayData = gd
+                self.EventFunctions = self:GetEventFunctions()
+            end,
+        },
+        OffenseManager = {
+            Init = function(self, p, gd)
+                self.Player = p
+                self.GameplayData = gd
+            end,
+            GamePhase_Start = function(ev, params)
+                if ev.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then
+                    om_phases = om_phases + 1
+                    params.self.UpdateTimer = {
+                        Start = function()
+                            om_timer_started = true
+                        end,
+                        Stop = function()
+                            om_timer_started = false
+                        end,
+                    }
+                    params.self.UpdateTimer:Start()
+                end
+            end,
+        },
+        AbilityManager = {
+            Init = function(self, gd)
+                am_inits = am_inits + 1
+                self.GameplayData = gd
+            end,
+            GamePhase_Start = function(ev)
+                if ev.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' then
+                    am_phases = am_phases + 1
+                end
+            end,
+            RequestArtillery = function() end,
+            FireArtillery = function() end,
+            LaunchAirMission = function() end,
+            AdjustBalloons = function() end,
+        },
+    }
+    local tk = bind_new_takeover(env)
+    env.EventManager:Init(env.AIData)
+    env.OffenseManager:Init(ai_p, env.AIData)
+    env.AbilityManager:Init(env.AIData)
+    Takeover.battle_start(tk, 0.0)
+    confirm(am_inits == 0 and am_phases == 0 and om_phases == 0 and not om_timer_started)
+
+    -- Mid-battle rollback replays AbilityManager:Init, AbilityManager.GamePhase_Start,
+    -- and OffenseManager.GamePhase_Start.
+    Takeover.rollback(tk, 'mid_battle_err', 'on_tick')
+    confirm(am_inits == 1, 'rollback replays suppressed AbilityManager:Init')
+    confirm(am_phases == 1, 'rollback replays AbilityManager.GamePhase_Start when battle_started')
+    confirm(
+        om_phases == 1 and om_timer_started,
+        'rollback replays OffenseManager.GamePhase_Start when UpdateTimer nil'
+    )
+
+    -- Re-hydrating hooks onto the same instance after restore_all_hooks must re-hook EventManager.EventFunctions.
+    confirm(Takeover.hydrate_state(tk, { enabled = true, rolled_back = false, is_normal_battle = true }))
+    env.EventManager.EventFunctions.FireActions(env.EventManager)
+    confirm(ef_leaks == 0, 'restore_all_hooks clears saved_em_fn_tbl so re-hydrate re-hooks EventFunctions')
+
+    -- Nil AIPlayer increments stock_order_unresolved; should_persist_dispatch skips
+    -- unchanged/scoped calls.
+    tk.env.AIData.AIPlayer = nil
+    local prev_l, prev_u = Takeover.order_leak_counts(tk)
+    env.PGServer.Order_Company_With_Target_Position({ id = 7, owner = { id = 99 } }, 'MoveToLocation', 0, 0)
+    confirm(tk.state.stock_order_unresolved == prev_u + 1, 'nil AIPlayer increments stock_order_unresolved')
+    confirm(Takeover.should_persist_dispatch(tk, 'pgs', 'Order_Company_With_Target_Position', prev_l, prev_u))
+    confirm(
+        not Takeover.should_persist_dispatch(
+            tk,
+            'pgs',
+            'Order_Company_With_Target_Position',
+            tk.state.stock_order_leaks,
+            tk.state.stock_order_unresolved
+        ),
+        'should_persist_dispatch skips unchanged pgs order passthrough'
+    )
+    tk.cmd_depth = 1
+    confirm(not Takeover.should_persist_dispatch(tk, 'dm', 'Init', 0, 0), 'skips persist inside cmd_depth > 0')
+    tk.cmd_depth = 0
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
 test_takeover_f02_f03_f10_f11_guards()
 test_takeover_f3_event_offense_ability_silence()
 test_takeover_pgs_order_leak_counter_and_status()
+test_takeover_rollback_replays_suppressed_managers_and_rehooks()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()

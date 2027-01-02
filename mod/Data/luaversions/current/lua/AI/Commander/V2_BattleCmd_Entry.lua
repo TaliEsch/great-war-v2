@@ -3013,8 +3013,11 @@ function V2_BC_Dispatch(group, key, ...)
         if RUNTIME.inst ~= nil and type(AIData) == 'table' and type(Takeover.sync_aidata) == 'function' then
             Takeover.sync_aidata(RUNTIME.inst, AIData)
         end
+        local prev_l, prev_u = Takeover.order_leak_counts(RUNTIME.inst)
         local res = Takeover.dispatch_slot(RUNTIME, RUNTIME.originals, group, key, ...)
-        persist_state()
+        if Takeover.should_persist_dispatch(RUNTIME.inst, group, key, prev_l, prev_u) then
+            persist_state()
+        end
         return res
     end
     return nil
@@ -3621,18 +3624,24 @@ local function handoff_companies_to_stock(env)
     stop_tick_timer()
     local dm = type(env) == 'table' and env.DefenseManager or DefenseManager
     local player = get_ai_player()
-    local list = (type(dm) == 'table' and type(dm.Assets) == 'table') and dm.Assets.DefensiveCompanies or nil
-    if type(list) ~= 'table' or type(list.Add) ~= 'function' or player == nil then
+    if type(dm) ~= 'table' or type(dm.Assets) ~= 'table' or player == nil then
         return
     end
-    local gd = (type(dm) == 'table' and dm.GameplayData) or live_aidata()
+    local list = dm.Assets.DefensiveCompanies
+    if type(list) ~= 'table' or type(list.Add) ~= 'function' then
+        return
+    end
+    local gd = dm.GameplayData or live_aidata()
     local seen = collect_existing_list_ids(list)
     local objs = list_player_objects(player)
     for i = 1, #objs do
         add_handoff_company(list, seen, objs[i], gd)
     end
-    if type(dm) == 'table' and type(dm.AllocateTrenches) == 'function' and type(list.GetList) == 'function' then
-        pcall(dm.AllocateTrenches, dm, list:GetList())
+    if type(dm.AllocateTrenches) == 'function' and type(list.GetList) == 'function' then
+        local ok_l, items = pcall(list.GetList, list)
+        if ok_l and type(items) == 'table' then
+            pcall(dm.AllocateTrenches, dm, items)
+        end
     end
 end
 

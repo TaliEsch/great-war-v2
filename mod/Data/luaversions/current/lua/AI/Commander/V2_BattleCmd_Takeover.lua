@@ -165,6 +165,7 @@ local function make_state(opts)
         stock_order_leaks = 0,
         stock_order_unresolved = 0,
         order_leak_wrapped = 0,
+        am_init_suppressed = false,
         prebattle_handled = false,
         deploy_handled = false,
         last_valid_order_t = 0,
@@ -413,6 +414,7 @@ local function restore_all_hooks(inst)
         end
     end
     inst.saved_aidata = {}
+    inst.saved_em_fn_tbl = nil
     inst.saved = fresh_saved()
     inst.installed = false
 end
@@ -455,11 +457,31 @@ local function ensure_defensive_companies(inst, self_dm)
     end
 end
 
+local function replay_suppressed_managers(inst, om)
+    local am = inst.ability_mgr or inst.env.AbilityManager
+    local gd = inst.env.AIData
+    if inst.state.am_init_suppressed and type(am) == 'table' and type(am.Init) == 'function' then
+        inst.state.am_init_suppressed = false
+        pcall(am.Init, am, gd)
+    end
+    if not inst.state.battle_started then
+        return
+    end
+    local phase_ev = { PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }
+    if type(am) == 'table' and type(am.GamePhase_Start) == 'function' then
+        pcall(am.GamePhase_Start, phase_ev, { self = am })
+    end
+    if type(om) == 'table' and om.UpdateTimer == nil and type(om.GamePhase_Start) == 'function' then
+        pcall(om.GamePhase_Start, phase_ev, { self = om })
+    end
+end
+
 local function handoff_live_state(inst)
     local dm = inst.defense_mgr or inst.env.DefenseManager
     local om = inst.offense_mgr or inst.env.OffenseManager
     ensure_defensive_companies(inst, dm)
     ensure_stock_allocation(dm, inst.env.AIData)
+    replay_suppressed_managers(inst, om)
     if type(inst.opts.on_handoff) == 'function' then
         pcall(inst.opts.on_handoff, inst.env)
     end
@@ -1091,6 +1113,16 @@ local function should_suppress_currency_topup(inst, p, val)
     return ok_c and type(cur) == 'number' and val > cur
 end
 
+local function resolve_comp_id_str(pgg, comp)
+    if type(pgg.Get_Object_ID) == 'function' then
+        local ok_i, got_id = pcall(pgg.Get_Object_ID, comp)
+        if ok_i and got_id ~= nil then
+            return tostring(got_id)
+        end
+    end
+    return '?'
+end
+
 local function observe_pgs_order_call(inst, key, comp)
     if (inst.cmd_depth or 0) ~= 0 then
         return
@@ -1101,19 +1133,12 @@ local function observe_pgs_order_call(inst, key, comp)
         return
     end
     local ok_o, owner = pcall(pgg.Get_Object_Owner_Player, comp)
-    if not ok_o or owner == nil then
+    if not ok_o or owner == nil or resolve_ai_player(inst) == nil then
         inst.state.stock_order_unresolved = (inst.state.stock_order_unresolved or 0) + 1
         return
     end
     if not is_ai_player_ref(inst, owner) then
         return
-    end
-    local uid = '?'
-    if type(pgg.Get_Object_ID) == 'function' then
-        local ok_i, got_id = pcall(pgg.Get_Object_ID, comp)
-        if ok_i and got_id ~= nil then
-            uid = tostring(got_id)
-        end
     end
     inst.state.stock_order_leaks = (inst.state.stock_order_leaks or 0) + 1
     emit_log(
@@ -1121,7 +1146,7 @@ local function observe_pgs_order_call(inst, key, comp)
         string.format(
             'V2_BC_STOCK_LEAK api=%s unit=%s player=%s total=%d tick=%d',
             key,
-            uid,
+            resolve_comp_id_str(pgg, comp),
             resolve_player_id_str(inst),
             inst.state.stock_order_leaks,
             tonumber(inst.state.ticks) or 0
@@ -1148,11 +1173,32 @@ local function dispatch_pgs(inst, key, orig, ...)
     return true, nil
 end
 
+function M.order_leak_counts(inst)
+    local st = type(inst) == 'table' and inst.state or nil
+    if type(st) ~= 'table' then
+        return 0, 0
+    end
+    return st.stock_order_leaks or 0, st.stock_order_unresolved or 0
+end
+
+function M.should_persist_dispatch(inst, group, key, prev_leaks, prev_unresolved)
+    if type(inst) == 'table' and (inst.cmd_depth or 0) > 0 then
+        return false
+    end
+    if group == 'pgs' and ORDER_LEAK_SET[key] then
+        local cur_l, cur_u = M.order_leak_counts(inst)
+        return cur_l ~= (prev_leaks or 0) or cur_u ~= (prev_unresolved or 0)
+    end
+    return true
+end
+
 local function dispatch_am_init(inst, orig, ...)
     local self_am, gd = ...
     if not bind_live_gameplay_data(inst, gd) then
         return true, call_orig_if_fn(orig, ...)
     end
+    inst.ability_mgr = self_am
+    inst.state.am_init_suppressed = true
     if type(self_am) == 'table' then
         self_am.GameplayData = gd
         self_am.Player = type(gd) == 'table' and gd.AIPlayer or nil
@@ -1435,6 +1481,7 @@ function M.export_state(inst)
         stock_order_leaks = tonumber(s.stock_order_leaks) or 0,
         stock_order_unresolved = tonumber(s.stock_order_unresolved) or 0,
         order_leak_wrapped = tonumber(s.order_leak_wrapped) or 0,
+        am_init_suppressed = s.am_init_suppressed == true,
         prebattle_handled = s.prebattle_handled == true,
         deploy_handled = s.deploy_handled == true,
         last_valid_order_t = tonumber(s.last_valid_order_t) or 0,
@@ -1472,6 +1519,7 @@ function M.hydrate_state(inst, saved)
     s.side_matched = saved.side_matched ~= false
     s.is_normal_battle = saved.is_normal_battle ~= false
     s.battle_started = saved.battle_started == true
+    s.am_init_suppressed = saved.am_init_suppressed == true
     s.prebattle_handled = saved.prebattle_handled == true
     s.deploy_handled = saved.deploy_handled == true
     hydrate_counters(s, saved, inst.opts)
