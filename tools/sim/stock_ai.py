@@ -272,7 +272,7 @@ class StockAICommander:
             edge = ent.edge if ent is not None else "north"
             sx = float(spawn_xy[0]) + (0.0 if edge in ("east", "west") else jitter)
             sy = float(spawn_xy[1]) + (jitter if edge in ("east", "west") else 0.0)
-            (xmin, ymin), (xmax, ymax) = deployment._world_bounds(world)
+            (xmin, ymin), (xmax, ymax) = deployment.world_bounds(world)
             sx = max(xmin, min(xmax, sx))
             sy = max(ymin, min(ymax, sy))
             comp = world.add_company(

@@ -114,7 +114,8 @@ class EntrancePoint:
     y: float
 
 
-def _world_bounds(world: Any) -> tuple[tuple[float, float], tuple[float, float]]:
+def world_bounds(world: Any) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Return playable `(xmin, ymin), (xmax, ymax)` bounds for `world`."""
     bmap = getattr(world, "_terrain_bmap", None)
     if bmap is not None and hasattr(bmap, "bounds_xy"):
         return bmap.bounds_xy
@@ -208,7 +209,7 @@ def spawn_map_entrances(world: Any, north_player: Any, south_player: Any, bmap: 
     for oid, obj in list(world.objects.items()):
         if MAGNET_STATE in getattr(obj, "states", ()) or str(getattr(obj, "obj_type", "")).upper() == MAGNET_OBJ_TYPE:
             del world.objects[oid]
-    bounds_xy = bmap.bounds_xy if bmap is not None else _world_bounds(world)
+    bounds_xy = bmap.bounds_xy if bmap is not None else world_bounds(world)
     if bmap is not None and getattr(bmap, "north_entrances", ()) and getattr(bmap, "south_entrances", ()):
         north_specs = tuple((e.name, e.edge, e.x, e.y) for e in bmap.north_entrances)
         south_specs = tuple((e.name, e.edge, e.x, e.y) for e in bmap.south_entrances)
@@ -297,7 +298,7 @@ def nearest_passable_point(
     world: Any, move_class: str, x: float, y: float, *, side_sign: float | None = None
 ) -> tuple[bool, float, float]:
     """Clamp `(x, y)` inside playable bounds (and optional owner half) and nudge vehicles clear of dense woods."""
-    (xmin, ymin), (xmax, ymax) = _world_bounds(world)
+    (xmin, ymin), (xmax, ymax) = world_bounds(world)
     y_lo = (
         max(ymin + BOUNDS_MARGIN_U, LEGAL_HALF_MARGIN_U)
         if side_sign is not None and side_sign > 0.0
@@ -337,9 +338,9 @@ def nearest_passable_point(
 
 
 def _owner_side_sign(world: Any, owner_id: int) -> float:
-    for obj in world.objects.values():
-        if getattr(obj, "valid", False) and obj.owner_id == owner_id and "HQ" in getattr(obj, "states", ()):
-            return 1.0 if float(obj.y) >= 0.0 else -1.0
+    hq_sign = _hq_side_sign(world, owner_id)
+    if hq_sign is not None:
+        return hq_sign
     pts = owner_entrances(world, owner_id)
     if pts:
         avg_y = sum(p.y for p in pts) / len(pts)
@@ -361,6 +362,8 @@ def resolve_prebattle_ground_xy(
     return px, py
 
 
+# NOTE: `COMPANY_INFANTRY_INDIAN_RAIDER` is intentionally omitted — stock `Faction1_Unit_Voters.xml:216`
+# unlocks Indian Raiders without `TECH_INFCOM_EliteTraining`.
 _OFFLINE_TECH_VOTERS: dict[str, tuple[str, ...]] = {
     "COMPANY_INFANTRY_GERMAN_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
     "COMPANY_INFANTRY_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
@@ -376,7 +379,7 @@ _OFFLINE_TECH_VOTERS: dict[str, tuple[str, ...]] = {
 
 def _check_unit_tech_voter(owner: Any, ot_up: str) -> tuple[bool, str]:
     states = getattr(owner, "states", None)
-    if not states:
+    if states is None:
         return True, ""
     req_techs: tuple[str, ...] = _OFFLINE_TECH_VOTERS.get(ot_up, ())
     if "TANK" in ot_up and not req_techs:
