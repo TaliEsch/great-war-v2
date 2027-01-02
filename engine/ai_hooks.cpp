@@ -674,12 +674,12 @@ bool __fastcall detour_strategic_event(const char* event_name) {
     return trampoline_as<StrategicEventFn>(orig_ptr(st, HookId::kStrategicEvent))(event_name);
 }
 
-bool is_human_owner(const AiHooksState& st, const void* player) {
+bool is_non_human_owner(const AiHooksState& st, const void* player) {
     if (player == nullptr) {
         return false;
     }
     std::uint8_t is_human = 0U;
-    return engine_mem::read_pod(player, spec_off(st.spec, OffId::kPlayerIsHuman), is_human) && is_human != 0U;
+    return engine_mem::read_pod(player, spec_off(st.spec, OffId::kPlayerIsHuman), is_human) && is_human == 0U;
 }
 
 bool matches_stance_identity(const StanceSlot& slot, StanceIdentity id) {
@@ -726,7 +726,7 @@ bool stance_target_valid(const AiHooksState& st, void* obj, StanceIdentity id) {
         return false;
     }
     const void* cur_owner = resolve_owner_player(st, obj);
-    return cur_owner != nullptr && cur_owner == id.owner_player && !is_human_owner(st, cur_owner);
+    return cur_owner != nullptr && cur_owner == id.owner_player && is_non_human_owner(st, cur_owner);
 }
 
 bool should_suppress_auto_acquire(AiHooksState& st, const void* comp) {
@@ -1356,7 +1356,7 @@ AiErr op_set_unit_stance(DWORD company_id, AiUnitStance stance, bool disable_cpp
         return AiErr::kBadTarget;
     }
     const void* owner = resolve_owner_player(st, obj);
-    if (owner == nullptr || is_human_owner(st, owner)) {
+    if (!is_non_human_owner(st, owner)) {
         return AiErr::kBadTarget;
     }
     float cur_hp = 0.0F;
