@@ -277,7 +277,21 @@ def _make_synthetic_config(tmp: Path) -> Path:
     return out
 
 
-def _write_synthetic_source(src: Path, leaf: str, tree_xy: tuple[float, float]) -> dict[str, bytes]:
+def _write_synthetic_pins(pins_root: Path, leaf: str, src: Path, field_dir: str | None = None) -> Path:
+    dest_dir = pins_root / (field_dir or leaf.lower())
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    pins = {
+        f"{leaf}{suffix}": sha256((src / f"{leaf}{suffix}").read_bytes()).hexdigest()
+        for suffix in detail.SOURCE_PIN_SUFFIXES
+    }
+    pin_path = dest_dir / "land.json"
+    pin_path.write_text(json.dumps(pins, indent=2), encoding="utf-8")
+    return pin_path
+
+
+def _write_synthetic_source(
+    src: Path, leaf: str, tree_xy: tuple[float, float], pins_root: Path | None = None
+) -> dict[str, bytes]:
     src.mkdir(parents=True, exist_ok=True)
     files = {
         ".ted": _make_synthetic_ted(SYNTH_H, SYNTH_W, tree_xy),
@@ -287,6 +301,8 @@ def _write_synthetic_source(src: Path, leaf: str, tree_xy: tuple[float, float]) 
     }
     for suffix, data in files.items():
         (src / f"{leaf}{suffix}").write_bytes(data)
+    if pins_root is not None:
+        _write_synthetic_pins(pins_root, leaf, src)
     return files
 
 
@@ -302,12 +318,13 @@ def _ted_with(roads: list, props: list) -> bytes:
     return ted_container.encode(groups)
 
 
-def _setup_guard_fixture(tmp: Path, leaf: str) -> tuple[Path, Path, Path]:
+def _setup_guard_fixture(tmp: Path, leaf: str) -> tuple[Path, Path, Path, Path]:
     src = tmp / "src"
-    _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+    pins = tmp / "maps"
+    _write_synthetic_source(src, leaf, (-900.0, -1200.0), pins_root=pins)
     osm = tmp / "osm.json"
     osm.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
-    return src, osm, _make_synthetic_config(tmp)
+    return src, osm, _make_synthetic_config(tmp), pins
 
 
 class DetailModuleTest(unittest.TestCase):
@@ -401,9 +418,9 @@ class DetailModuleTest(unittest.TestCase):
     def test_detail_map_read_only_permissions_and_all_checks(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src = tmp / "source"
+            src, pins = tmp / "source", tmp / "maps"
             leaf = "V2_SYNTH_D0_1916"
-            raws = _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+            raws = _write_synthetic_source(src, leaf, (-900.0, -1200.0), pins_root=pins)
             layout_path = tmp / "layout.json"
             layout_path.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
             osm_path = tmp / "osm.json"
@@ -411,13 +428,16 @@ class DetailModuleTest(unittest.TestCase):
             cfg_path = _make_synthetic_config(tmp)
 
             with self.assertRaises(ValueError):
-                detail.detail_map(detail.DetailInputs(src, layout_path, osm_path, "intact", config_path=cfg_path), src)
+                detail.detail_map(
+                    detail.DetailInputs(src, layout_path, osm_path, "intact", config_path=cfg_path, pins_root=pins),
+                    src,
+                )
 
             reports = {}
             for tier in ("intact", "damaged", "front"):
                 out = tmp / f"out_{tier}"
                 rep = detail.detail_map(
-                    detail.DetailInputs(src, layout_path, osm_path, tier, config_path=cfg_path), out
+                    detail.DetailInputs(src, layout_path, osm_path, tier, config_path=cfg_path, pins_root=pins), out
                 )
                 reports[tier] = rep
                 self.assertTrue(rep["checks"]["all_passed"], f"{tier}: {rep['checks']}")
@@ -446,15 +466,16 @@ class DetailModuleTest(unittest.TestCase):
     def test_depth_without_prior_never_marks_fresh_props_inherited(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, out = tmp / "src", tmp / "out"
+            src, out, pins = tmp / "src", tmp / "out", tmp / "maps"
             leaf = "V2_SYNTH_D1_1916"
-            _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+            _write_synthetic_source(src, leaf, (-900.0, -1200.0), pins_root=pins)
             lay = tmp / "lay.json"
             lay.write_text(json.dumps(_make_synthetic_layout(leaf, depth=1, cy=800.0)), encoding="utf-8")
             osm = tmp / "osm.json"
             osm.write_text(json.dumps(_make_synthetic_osm(cy=800.0)), encoding="utf-8")
             rep = detail.detail_map(
-                detail.DetailInputs(src, lay, osm, "damaged", config_path=_make_synthetic_config(tmp)), out
+                detail.DetailInputs(src, lay, osm, "damaged", config_path=_make_synthetic_config(tmp), pins_root=pins),
+                out,
             )
             self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
             self.assertFalse(rep["inherited_from_prior"])
@@ -465,10 +486,11 @@ class DetailModuleTest(unittest.TestCase):
             with self.subTest(direction=direction), tempfile.TemporaryDirectory() as tmp_str:
                 tmp = Path(tmp_str)
                 cfg_path = _make_synthetic_config(tmp)
+                pins = tmp / "maps"
                 src0, out0 = tmp / "src0", tmp / "out0"
                 leaf0 = "V2_SYNTH_D0_1916"
                 tree_y0 = -200.0 if direction == "north" else 200.0
-                _write_synthetic_source(src0, leaf0, (-900.0, tree_y0))
+                _write_synthetic_source(src0, leaf0, (-900.0, tree_y0), pins_root=pins)
                 lay0 = tmp / "lay0.json"
                 lay0.write_text(
                     json.dumps(_make_synthetic_layout(leaf0, depth=0, cy=0.0, attack_direction=direction)),
@@ -476,13 +498,15 @@ class DetailModuleTest(unittest.TestCase):
                 )
                 osm0 = tmp / "osm0.json"
                 osm0.write_text(json.dumps(_make_synthetic_osm(cy=0.0)), encoding="utf-8")
-                rep0 = detail.detail_map(detail.DetailInputs(src0, lay0, osm0, "damaged", config_path=cfg_path), out0)
+                rep0 = detail.detail_map(
+                    detail.DetailInputs(src0, lay0, osm0, "damaged", config_path=cfg_path, pins_root=pins), out0
+                )
                 self.assertTrue(rep0["checks"]["all_passed"])
 
                 src1, out1 = tmp / "src1", tmp / "out1"
                 leaf1 = "V2_SYNTH_D1_1916"
                 cy1 = 800.0 if direction == "north" else -800.0
-                _write_synthetic_source(src1, leaf1, (-900.0, -600.0))
+                _write_synthetic_source(src1, leaf1, (-900.0, -600.0), pins_root=pins)
                 lay1 = tmp / "lay1.json"
                 lay1.write_text(
                     json.dumps(_make_synthetic_layout(leaf1, depth=1, cy=cy1, attack_direction=direction)),
@@ -495,7 +519,14 @@ class DetailModuleTest(unittest.TestCase):
                 places1.write_text(json.dumps([{"name": "Carryham", "xy": [-700.0, inh_y]}]), encoding="utf-8")
                 rep1 = detail.detail_map(
                     detail.DetailInputs(
-                        src1, lay1, osm1, "damaged", places_path=places1, prior_dir=out0, config_path=cfg_path
+                        src1,
+                        lay1,
+                        osm1,
+                        "damaged",
+                        places_path=places1,
+                        prior_dir=out0,
+                        config_path=cfg_path,
+                        pins_root=pins,
                     ),
                     out1,
                 )
@@ -526,7 +557,7 @@ class DetailModuleTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
             leaf = "V2_SYNTH_D1_1916"
-            src, osm, cfg_path = _setup_guard_fixture(tmp, leaf)
+            src, osm, cfg_path, pins = _setup_guard_fixture(tmp, leaf)
 
             # Missing shift.captured_seam_y on Depth >= 1 must fail
             bad_lay = _make_synthetic_layout(leaf, depth=1)
@@ -535,7 +566,8 @@ class DetailModuleTest(unittest.TestCase):
             bad_lay_path.write_text(json.dumps(bad_lay), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "captured_seam_y"):
                 detail.detail_map(
-                    detail.DetailInputs(src, bad_lay_path, osm, "intact", config_path=cfg_path), tmp / "o1"
+                    detail.DetailInputs(src, bad_lay_path, osm, "intact", config_path=cfg_path, pins_root=pins),
+                    tmp / "o1",
                 )
 
             # prior_dir with out_dir == prior_dir must fail
@@ -545,16 +577,23 @@ class DetailModuleTest(unittest.TestCase):
             prior.mkdir()
             with self.assertRaisesRegex(ValueError, "prior_dir"):
                 detail.detail_map(
-                    detail.DetailInputs(src, good_lay_path, osm, "intact", prior_dir=prior, config_path=cfg_path), prior
+                    detail.DetailInputs(
+                        src, good_lay_path, osm, "intact", prior_dir=prior, config_path=cfg_path, pins_root=pins
+                    ),
+                    prior,
                 )
 
             # CPD/TED shape mismatch must fail
-            bad_src = tmp / "bad_src"
+            bad_src, bad_pins = tmp / "bad_src", tmp / "bad_maps"
             _write_synthetic_source(bad_src, leaf, (-900.0, -1200.0))
             (bad_src / f"{leaf}_SHARED.cpd").write_bytes(_make_synthetic_cpd(SYNTH_H - 4, SYNTH_W))
+            _write_synthetic_pins(bad_pins, leaf, bad_src)
             with self.assertRaisesRegex(ValueError, "shape mismatch"):
                 detail.detail_map(
-                    detail.DetailInputs(bad_src, good_lay_path, osm, "intact", config_path=cfg_path), tmp / "o2"
+                    detail.DetailInputs(
+                        bad_src, good_lay_path, osm, "intact", config_path=cfg_path, pins_root=bad_pins
+                    ),
+                    tmp / "o2",
                 )
 
             # Tight prop caps must be respected even with churches/buildings/camps
@@ -566,7 +605,7 @@ class DetailModuleTest(unittest.TestCase):
             d0_lay = tmp / "d0_lay.json"
             d0_lay.write_text(json.dumps(_make_synthetic_layout(leaf, depth=0)), encoding="utf-8")
             rep = detail.detail_map(
-                detail.DetailInputs(src, d0_lay, osm, "damaged", config_path=tight_path), tmp / "o3"
+                detail.DetailInputs(src, d0_lay, osm, "damaged", config_path=tight_path, pins_root=pins), tmp / "o3"
             )
             self.assertLessEqual(rep["total_sob_props"], 2)
             self.assertLessEqual(rep["total_ted_props"], 3)
@@ -576,7 +615,7 @@ class DetailModuleTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
             leaf = "V2_SYNTH_D1_1916"
-            src, osm, cfg_path = _setup_guard_fixture(tmp, leaf)
+            src, osm, cfg_path, pins = _setup_guard_fixture(tmp, leaf)
             cfg = detail.load_config(cfg_path)
             lay = _make_synthetic_layout(leaf, depth=0)
             d0_lay = tmp / "d0_lay.json"
@@ -598,12 +637,30 @@ class DetailModuleTest(unittest.TestCase):
             clash_ruin = scenery.build(
                 "p_farms_House_01_RuinA", (0.0, -1300.0, 0.0, 0.0), 2002, defaults=cfg["ted_defaults"]
             )
-            (prior_ted_dir / f"{leaf}.ted").write_bytes(
-                _ted_with([_textured_road(road_strip.GRAVEL, -2800.0, 2800.0, -400.0, 1)], [clash_ruin])
+            prior_ted_bytes = _ted_with([_textured_road(road_strip.GRAVEL, -2800.0, 2800.0, -400.0, 1)], [clash_ruin])
+            prior_sob_bytes = _make_synthetic_sob(SYNTH_H, SYNTH_W, leaf)
+            (prior_ted_dir / f"{leaf}.ted").write_bytes(prior_ted_bytes)
+            (prior_ted_dir / f"{leaf}_SHARED.sob").write_bytes(prior_sob_bytes)
+            (prior_ted_dir / f"{leaf}_detail_report.json").write_text(
+                json.dumps(
+                    {
+                        "leaf": leaf,
+                        "source_sha256": {
+                            f"{leaf}{s}": sha256((src / f"{leaf}{s}").read_bytes()).hexdigest()
+                            for s in detail.SOURCE_PIN_SUFFIXES
+                        },
+                        "output_sha256": {
+                            f"{leaf}.ted": sha256(prior_ted_bytes).hexdigest(),
+                            f"{leaf}_SHARED.sob": sha256(prior_sob_bytes).hexdigest(),
+                        },
+                    }
+                ),
+                encoding="utf-8",
             )
-            (prior_ted_dir / f"{leaf}_SHARED.sob").write_bytes(_make_synthetic_sob(SYNTH_H, SYNTH_W, leaf))
             rep_clash = detail.detail_map(
-                detail.DetailInputs(src, good_lay_path, osm, "damaged", prior_dir=prior_ted_dir, config_path=cfg_path),
+                detail.DetailInputs(
+                    src, good_lay_path, osm, "damaged", prior_dir=prior_ted_dir, config_path=cfg_path, pins_root=pins
+                ),
                 tmp / "o4",
             )
             self.assertGreaterEqual(rep_clash["inheritance_counts"]["inherited_ted_skipped"], 1)
@@ -632,9 +689,9 @@ class DetailModuleTest(unittest.TestCase):
     def test_cli_entrypoint(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, out = tmp / "src", tmp / "out"
+            src, out, pins = tmp / "src", tmp / "out", tmp / "maps"
             leaf = "V2_SYNTH_D0_1916"
-            _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+            _write_synthetic_source(src, leaf, (-900.0, -1200.0), pins_root=pins)
             lay = tmp / "lay.json"
             lay.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
             osm = tmp / "osm.json"
@@ -653,6 +710,8 @@ class DetailModuleTest(unittest.TestCase):
                     "intact",
                     "--out-dir",
                     str(out),
+                    "--pins-root",
+                    str(pins),
                     "--period-sheet",
                     str(sheet_path),
                     "--period-bbox",
@@ -673,9 +732,9 @@ class DetailModuleTest(unittest.TestCase):
     def test_village_runs_church_setting_axis_and_rear_gardens(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, out = tmp / "src", tmp / "out"
+            src, out, pins = tmp / "src", tmp / "out", tmp / "maps"
             leaf = "V2_VILL_D0_1916"
-            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0), pins_root=pins)
             lay = _make_synthetic_layout(leaf)
             # Move flags slightly off-road so we can test a >=4-house run + opposite return + pair + lone rollback.
             lay["flags"]["attacker"]["A"]["xy"] = [-1150.0, -700.0]
@@ -729,7 +788,9 @@ class DetailModuleTest(unittest.TestCase):
             osm_path = tmp / "osm.json"
             osm_path.write_text(json.dumps({"elements": elements}), encoding="utf-8")
             rep = detail.detail_map(
-                detail.DetailInputs(src, lay_path, osm_path, "intact", survey_path=survey_path, config_path=cfg_path),
+                detail.DetailInputs(
+                    src, lay_path, osm_path, "intact", survey_path=survey_path, config_path=cfg_path, pins_root=pins
+                ),
                 out,
             )
             self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
@@ -764,8 +825,8 @@ class DetailModuleTest(unittest.TestCase):
     def test_church_fallback_pose_selection(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, leaf = tmp / "src", "V2_CHFB_D0_1916"
-            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            src, leaf, pins = tmp / "src", "V2_CHFB_D0_1916", tmp / "maps"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0), pins_root=pins)
             lay_path = tmp / "lay.json"
             lay_path.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
             osm_path = tmp / "osm.json"
@@ -775,7 +836,7 @@ class DetailModuleTest(unittest.TestCase):
             cfg["guards"]["church_setting_radius_u"] = 650.0
             cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
             ctx_fb, *_ = detail._build_context(
-                detail.DetailInputs(src, lay_path, osm_path, "intact", config_path=cfg_path), cfg
+                detail.DetailInputs(src, lay_path, osm_path, "intact", config_path=cfg_path, pins_root=pins), cfg
             )
             detail._add_prop(
                 ctx_fb,
@@ -802,7 +863,7 @@ class DetailModuleTest(unittest.TestCase):
     def test_church_cap_spacing_and_round3_guards(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, out = tmp / "src", tmp / "out"
+            src, out, pins = tmp / "src", tmp / "out", tmp / "maps"
             leaf = "V2_R3_D0_1916"
             _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
             sh_path = src / f"{leaf}_SHARED.sob"
@@ -812,6 +873,7 @@ class DetailModuleTest(unittest.TestCase):
                 [{"prop_type": "P_BARBED_WIRE_00_DESTROYABLE", "x": 100.0, "y": 500.0, "z": 10.0, "yaw_deg": 90.0}]
             )
             sh_path.write_bytes(sh_with_wire)
+            _write_synthetic_pins(pins, leaf, src)
             lay = _make_synthetic_layout(leaf)
             lay["grid"]["origin_en_epsg2154"] = [ORIGIN_E + 2000.0, ORIGIN_N + 2000.0]
             lay_path = tmp / "lay.json"
@@ -868,6 +930,7 @@ class DetailModuleTest(unittest.TestCase):
                     places_path=places_path,
                     config_path=cfg_path,
                     copy_untouched=False,
+                    pins_root=pins,
                 ),
                 out,
             )
@@ -913,8 +976,8 @@ class DetailModuleTest(unittest.TestCase):
         # 2. Full-width river with 3 dry crossings detected and narrowing one crossing is caught.
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, leaf = tmp / "src", "V2_RIV_D0_1916"
-            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            src, leaf, pins = tmp / "src", "V2_RIV_D0_1916", tmp / "maps"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0), pins_root=pins)
             cpd_p = src / f"{leaf}_SHARED.cpd"
             pl = cpd.Passability(cpd_p.read_bytes())
             ring_sf = (pl.primary[:, :, cpd.RESERVE_LANE].T != 0).copy()
@@ -947,7 +1010,7 @@ class DetailModuleTest(unittest.TestCase):
             lay_p.write_text(json.dumps(lay), encoding="utf-8")
             osm_p = tmp / "osm.json"
             osm_p.write_text(json.dumps({"elements": []}), encoding="utf-8")
-            ctx, *_ = detail._build_context(detail.DetailInputs(src, lay_p, osm_p, "intact"), cfg)
+            ctx, *_ = detail._build_context(detail.DetailInputs(src, lay_p, osm_p, "intact", pins_root=pins), cfg)
             ctx.existing_wire = [(100.0, 500.0, 90.0, (160.0, 120.0))]
             self.assertTrue(detail._wire_check(ctx, np.zeros(ctx.z.shape, dtype=bool)))
             # Blocking the entire apron fails _wire_check.
@@ -962,12 +1025,13 @@ class DetailModuleTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
             leaf = "V2_R4_D0_1916"
-            src, osm_path, cfg_path = _setup_guard_fixture(tmp, leaf)
+            src, osm_path, cfg_path, pins = _setup_guard_fixture(tmp, leaf)
             lay = _make_synthetic_layout(leaf)
             lay_path = tmp / "lay.json"
             lay_path.write_text(json.dumps(lay), encoding="utf-8")
             rep = detail.detail_map(
-                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), tmp / "out"
+                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path, pins_root=pins),
+                tmp / "out",
             )
             self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
             self.assertTrue(rep["checks"]["dead_trees_in_woods_or_shelled_ok"])
@@ -984,7 +1048,7 @@ class DetailModuleTest(unittest.TestCase):
                     self.assertTrue(any(math.hypot(prop["x"] - hx, prop["y"] - hy) <= camp_max for hx, hy in hqs))
             # Direct negative checks: bush next to wall, dead tree in open meadow, and open-meadow sandbag must fail.
             ctx, *_ = detail._build_context(
-                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), cfg
+                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path, pins_root=pins), cfg
             )
             base_routes = street.check_routes(
                 ctx.play_free, ctx.reserve, ctx.sob_occ, ctx.hqs_rc + ctx.flags_rc, ctx.gates_rc
@@ -1007,7 +1071,7 @@ class DetailModuleTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
             leaf = "V2_R4B_D0_1916"
-            src, osm_path, cfg_path = _setup_guard_fixture(tmp, leaf)
+            src, osm_path, cfg_path, pins = _setup_guard_fixture(tmp, leaf)
             lay = _make_synthetic_layout(leaf)
             lay_path = tmp / "lay_rb.json"
             lay_path.write_text(json.dumps(lay), encoding="utf-8")
@@ -1015,7 +1079,7 @@ class DetailModuleTest(unittest.TestCase):
 
             # Verify _snapshot_ctx/_restore_ctx rolls back wall_bush_blocked cleanly.
             ctx_rb, *_ = detail._build_context(
-                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), cfg
+                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path, pins_root=pins), cfg
             )
             snap = detail._snapshot_ctx(ctx_rb)
             detail._add_prop(
@@ -1067,6 +1131,152 @@ class DetailModuleTest(unittest.TestCase):
                 ctx_rb, ("SOB", "building_intact", "p_farm_House_03A_Destroyable"), (700.0, 600.0, 0.0), (210.0, 210.0)
             )
             self.assertFalse(detail._can_place_dead_tree(ctx_rb, 600.0, 600.0))
+
+    def test_source_pin_guard_stale_missing_and_duplicate(self):
+        # Real repository maps/ signed pins must load cleanly with all 248 unique campaign leaves.
+        master_pins = detail.load_signed_source_pins()
+        self.assertGreaterEqual(len(master_pins), 248)
+        self.assertEqual(master_pins["V2_THIONVILLE_EXT_SLICE2_ALLIED_1916"][0].name, "revised.json")
+
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaf0 = "V2_PIN_D0_1916"
+            src0, osm0, cfg_path, _ = _setup_guard_fixture(tmp, leaf0)
+            lay0 = tmp / "lay0.json"
+            lay0.write_text(json.dumps(_make_synthetic_layout(leaf0, depth=0)), encoding="utf-8")
+
+            # 1. Each of the three inputs stale in isolation must be refused BEFORE creating out_dir.
+            stale_hex = "0" * detail.SHA256_HEX_LEN
+            for suffix in detail.SOURCE_PIN_SUFFIXES:
+                with self.subTest(stale_input=suffix):
+                    stale_pins = tmp / f"pins_stale_{suffix.replace('.', '_')}"
+                    pin_file = _write_synthetic_pins(stale_pins, leaf0, src0)
+                    rec = json.loads(pin_file.read_text(encoding="utf-8"))
+                    rec[f"{leaf0}{suffix}"] = stale_hex if rec[f"{leaf0}{suffix}"] != stale_hex else "f" * 64
+                    pin_file.write_text(json.dumps(rec), encoding="utf-8")
+                    out_stale = tmp / f"out_stale_{suffix.replace('.', '_')}"
+                    with self.assertRaisesRegex(ValueError, f"stale source .*{suffix.replace('.', r'[.]')}"):
+                        detail.detail_map(
+                            detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=stale_pins),
+                            out_stale,
+                        )
+                    self.assertFalse(out_stale.exists())
+
+            # 2. Missing field record and missing key inside land.json must fail closed before any output.
+            empty_other = tmp / "pins_missing_field"
+            _write_synthetic_source(tmp / "other_src", "V2_OTHER_1916", (-900.0, -1200.0), pins_root=empty_other)
+            out_miss = tmp / "out_missing_field"
+            with self.assertRaisesRegex(ValueError, "missing signed pin record"):
+                detail.detail_map(
+                    detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=empty_other),
+                    out_miss,
+                )
+            self.assertFalse(out_miss.exists())
+
+            pins_miss_key = tmp / "pins_missing_key"
+            pk_file = _write_synthetic_pins(pins_miss_key, leaf0, src0)
+            pk_rec = json.loads(pk_file.read_text(encoding="utf-8"))
+            del pk_rec[f"{leaf0}_SHARED.cpd"]
+            pk_file.write_text(json.dumps(pk_rec), encoding="utf-8")
+            out_miss_key = tmp / "out_missing_key"
+            with self.assertRaisesRegex(ValueError, "missing signed pin"):
+                detail.detail_map(
+                    detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=pins_miss_key),
+                    out_miss_key,
+                )
+            self.assertFalse(out_miss_key.exists())
+
+            # 3. Duplicate field records (across directories AND duplicate JSON keys) must fail closed.
+            pins_dup_dir = tmp / "pins_dup_dir"
+            for fdir in ("field_a", "field_b"):
+                _write_synthetic_pins(pins_dup_dir, leaf0, src0, field_dir=fdir)
+            out_dup_dir = tmp / "out_dup_dir"
+            with self.assertRaisesRegex(ValueError, "duplicate signed pin record"):
+                detail.detail_map(
+                    detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=pins_dup_dir),
+                    out_dup_dir,
+                )
+            self.assertFalse(out_dup_dir.exists())
+
+            pins_dup_key = tmp / "pins_dup_key"
+            dk_file = _write_synthetic_pins(pins_dup_key, leaf0, src0)
+            dk_rec = json.loads(dk_file.read_text(encoding="utf-8"))
+            dk_file.write_text(
+                f'{{"{leaf0}.ted": "{dk_rec[f"{leaf0}.ted"]}", "{leaf0}.ted": "{dk_rec[f"{leaf0}.ted"]}", '
+                f'"{leaf0}_SHARED.sob": "{dk_rec[f"{leaf0}_SHARED.sob"]}", '
+                f'"{leaf0}_SHARED.cpd": "{dk_rec[f"{leaf0}_SHARED.cpd"]}"}}',
+                encoding="utf-8",
+            )
+            out_dup_key = tmp / "out_dup_key"
+            with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+                detail.detail_map(
+                    detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=pins_dup_key),
+                    out_dup_key,
+                )
+            self.assertFalse(out_dup_key.exists())
+
+    def test_source_pin_guard_revised_and_stale_prior(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaf0, leaf1 = "V2_PIN_D0_1916", "V2_PIN_D1_1916"
+            src0, osm0, cfg_path, _ = _setup_guard_fixture(tmp, leaf0)
+            lay0 = tmp / "lay0.json"
+            lay0.write_text(json.dumps(_make_synthetic_layout(leaf0, depth=0)), encoding="utf-8")
+            stale_hex = "0" * detail.SHA256_HEX_LEN
+            k_ted, k_sob, k_cpd = f"{leaf0}.ted", f"{leaf0}_SHARED.sob", f"{leaf0}_SHARED.cpd"
+
+            # revised.json supersedes stale land.json in the same field directory (matching bezonvaux/ornes).
+            pins_rev = tmp / "pins_revised"
+            rev_land = _write_synthetic_pins(pins_rev, leaf0, src0)
+            rev_land.with_name("revised.json").write_text(rev_land.read_text(encoding="utf-8"), encoding="utf-8")
+            rev_land.write_text(json.dumps({k_ted: stale_hex, k_sob: stale_hex, k_cpd: stale_hex}), encoding="utf-8")
+            out0 = tmp / "out0"
+            rep0 = detail.detail_map(
+                detail.DetailInputs(src0, lay0, osm0, "intact", config_path=cfg_path, pins_root=pins_rev), out0
+            )
+            self.assertTrue(rep0["checks"]["all_passed"])
+            self.assertEqual(rep0["expected_source_sha256"], rep0["source_sha256"])
+            self.assertTrue(rep0["source_pins_path"].endswith("revised.json"))
+
+            # Stale prior_dir parent (for any of the 3 source hashes) must block child inheritance before output.
+            src1 = tmp / "src1"
+            _write_synthetic_source(src1, leaf1, (-900.0, -600.0), pins_root=pins_rev)
+            lay1 = tmp / "lay1.json"
+            lay1.write_text(json.dumps(_make_synthetic_layout(leaf1, depth=1, cy=800.0)), encoding="utf-8")
+            osm1 = tmp / "osm1.json"
+            osm1.write_text(json.dumps(_make_synthetic_osm(cy=800.0)), encoding="utf-8")
+            prior_rep_path = out0 / f"{leaf0}_detail_report.json"
+            orig_prior_rep = prior_rep_path.read_text(encoding="utf-8")
+            for suffix in detail.SOURCE_PIN_SUFFIXES:
+                with self.subTest(stale_prior=suffix):
+                    tampered = json.loads(orig_prior_rep)
+                    tampered["source_sha256"][f"{leaf0}{suffix}"] = stale_hex
+                    prior_rep_path.write_text(json.dumps(tampered), encoding="utf-8")
+                    out_child = tmp / f"out_child_stale_{suffix.replace('.', '_')}"
+                    with self.assertRaisesRegex(ValueError, f"stale prior source .*{suffix.replace('.', r'[.]')}"):
+                        detail.detail_map(
+                            detail.DetailInputs(
+                                src1, lay1, osm1, "intact", prior_dir=out0, config_path=cfg_path, pins_root=pins_rev
+                            ),
+                            out_child,
+                        )
+                    self.assertFalse(out_child.exists())
+            prior_rep_path.write_text(orig_prior_rep, encoding="utf-8")
+
+            # Tampered prior output .sob on disk must also be refused before child output.
+            prior_sob = out0 / f"{leaf0}_SHARED.sob"
+            orig_sob = prior_sob.read_bytes()
+            prior_sob.write_bytes(orig_sob + b"\n")
+            out_tampered = tmp / "out_child_tampered"
+            with self.assertRaisesRegex(ValueError, "prior output mismatch"):
+                detail.detail_map(
+                    detail.DetailInputs(
+                        src1, lay1, osm1, "intact", prior_dir=out0, config_path=cfg_path, pins_root=pins_rev
+                    ),
+                    out_tampered,
+                )
+            self.assertFalse(out_tampered.exists())
+            prior_sob.write_bytes(orig_sob)
 
 
 load_tests = registered(DetailModuleTest)

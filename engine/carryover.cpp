@@ -2232,6 +2232,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
 void record_tactical_launch(TacticalLaunchInfo info) {
     CarryoverState& st = carryover_state();
     st.battle_cached.store(false, std::memory_order_release);
+    st.tactical_return.store(false, std::memory_order_release);
     const SrwExclusiveGuard guard(st.state_lock);
     st.last_suppressed = {};
     clear_veto_circles_locked(st);
