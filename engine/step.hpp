@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -120,6 +121,33 @@ inline constexpr std::size_t kKvMaxEntries = 320U;
 inline constexpr std::size_t kKvMaxKeyBytes = 64U;
 inline constexpr std::size_t kKvMaxValBytes = 16384U;
 inline constexpr std::size_t kMaxRecreateRules = 512U;
+// Stock tank-hull wreck debris uses a 300.0s lifetime ([299..301s] guard); -1.0s is the
+// engine's permanent immobilized-rubble sentinel (leaving <=10s flying fragments untouched).
+inline constexpr float kTankWreckMinLifetimeSec = 299.0F;
+inline constexpr float kTankWreckMaxLifetimeSec = 301.0F;
+inline constexpr float kPermanentWreckLifetimeSec = -1.0F;
+
+// ntdll _snprintf under -nostdlib has no %f/%.1f formatter, so log floats as signed tenths.
+struct TenthsFmt {
+    const char* sign = "";
+    unsigned long whole = 0UL;
+    unsigned long frac = 0UL;
+};
+
+inline TenthsFmt split_tenths(float v) {
+    if (!std::isfinite(v)) {
+        return {};
+    }
+    const bool neg = v < 0.0F;
+    const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
+    const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
+    const auto tenths = static_cast<unsigned long>(clamped);
+    return {
+        .sign = (neg && tenths > 0UL) ? "-" : "",
+        .whole = tenths / 10UL,
+        .frac = tenths % 10UL,
+    };
+}
 struct KvView {
     const char* data = nullptr;
     DWORD length = 0;
@@ -444,6 +472,7 @@ struct WorkshopBridgeOps {
     bool (*remains_live_switch_allowed)() = nullptr;
     bool (*set_keep_bodies_and_shell_holes)(bool keep) = nullptr;
     bool (*set_remains_lifetime)(RemainsConfig cfg) = nullptr;
+    bool (*read_keep_bodies_and_shell_holes)() = nullptr;
 };
 // Lock-free POD atomic block owned by TGWV2Host.dll to exchange battlefield remains persistence
 // state between TGWV2_LuaBridge.dll (client Lua TGWV2.Remains) and TGWV2_ClientScars.dll without
@@ -497,6 +526,11 @@ inline bool has_workshop_remains_ops(const WorkshopBridgeOps* ops) {
         static_cast<DWORD>(offsetof(WorkshopBridgeOps, set_remains_lifetime) + sizeof(std::uintptr_t));
     return has_workshop_colour_look_ops(ops) && ops->size >= kMinSize && ops->remains_live_switch_allowed != nullptr &&
            ops->set_keep_bodies_and_shell_holes != nullptr && ops->set_remains_lifetime != nullptr;
+}
+inline bool has_workshop_server_remains_ops(const WorkshopBridgeOps* ops) {
+    constexpr auto kMinSize =
+        static_cast<DWORD>(offsetof(WorkshopBridgeOps, read_keep_bodies_and_shell_holes) + sizeof(std::uintptr_t));
+    return has_workshop_remains_ops(ops) && ops->size >= kMinSize && ops->read_keep_bodies_and_shell_holes != nullptr;
 }
 // Internal TGWV2_DeepFront handoffs between Step 2/Step 4 modules inside the same DLL.
 void record_tactical_launch(TacticalLaunchInfo info);
