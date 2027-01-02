@@ -565,11 +565,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Canonical research setup (--record mode only; defaults to --eras)",
     )
+    ap.add_argument(
+        "--inherited-state",
+        choices=("none", "own_intact", "own_damaged", "captured_reversed", "both_inherited"),
+        default="none",
+        help="Point 15 inherited trench network start state (--record mode only; default: none)",
+    )
+    ap.add_argument(
+        "--inherited-side",
+        type=int,
+        choices=(0, 1),
+        default=0,
+        help="Subject side for single-side inherited trench start state (0=attack, 1=defend)",
+    )
     args = ap.parse_args(argv)
     if args.record and args.record.suffix.lower() not in {".json", ".html"}:
         ap.error("--record needs a .json or .html path")
-    if not args.record and (args.map_id is not None or args.tech_level is not None):
-        ap.error("--map and --tech-level are only supported with --record")
+    if not args.record and (args.map_id is not None or args.tech_level is not None or args.inherited_state != "none"):
+        ap.error("--map, --tech-level, and --inherited-state are only supported with --record")
     if args.battle_index < 0:
         ap.error("--battle-index must be nonnegative")
     if args.seeds < 1:

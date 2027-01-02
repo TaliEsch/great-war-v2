@@ -7,11 +7,22 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import deployment, earthworks, exam_hooks, real_maps, sim_truth, stock_ai, tech_levels, weapons
+    from . import (
+        deployment,
+        earthworks,
+        exam_hooks,
+        inherited_networks,
+        real_maps,
+        sim_truth,
+        stock_ai,
+        tech_levels,
+        weapons,
+    )
 else:
     import deployment
     import earthworks
     import exam_hooks
+    import inherited_networks
     import real_maps
     import sim_truth
     import stock_ai
@@ -384,6 +395,15 @@ def setup_prebattle_world(args, opts, rt, make_suite, configure_paths):
     world.local_ai_player_id = h.ai_player.id
 
     observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
+    inh_state = getattr(args, "inherited_state", "none") or "none"
+    if inh_state != "none":
+        inh_side = int(getattr(args, "inherited_side", 0) or 0)
+        inherited_networks.apply_inherited_state(world, players, inh_state, bmap=bmap, subject_side=inh_side)
+        world._pre_plan_ledger = inherited_networks.freeze_pre_plan_ledger(
+            world, players, bmap=bmap, state_name=inh_state, subject_side=inh_side
+        )
+        world._prebattle_tx = []
+        world._prebattle_pid_sides = {p.id: idx for idx, p in enumerate(players)}
     world._prebattle_supply = [round(float(p.currency), 1) for p in players]
     atk_cmd = getattr(args, "attacker_cmd", "old") or "old"
     def_cmd = getattr(args, "defender_cmd", "old") or "old"
@@ -451,6 +471,9 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         result["observations"] = observer.to_dict(world, start, args.duration, fixture=fixture)
     if bmap is not None:
         result["map"] = bmap.to_viewer_dict()
+    if getattr(world, "_pre_plan_ledger", None) is not None:
+        result["pre_plan_ledger"] = world._pre_plan_ledger
+        result["prebattle_transactions"] = list(getattr(world, "_prebattle_tx", ()))
     return result
 
 
