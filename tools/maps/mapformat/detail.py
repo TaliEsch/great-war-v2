@@ -205,6 +205,7 @@ class _FieldContext:
     existing_ted_props: int
     existing_trees: int
     sob_occ: np.ndarray
+    bldg_occ: np.ndarray
     rng: np.random.Generator
     placed: list[PlacedProp]
     placed_bldgs: list[tuple[float, float, float]]
@@ -607,24 +608,26 @@ def _spacing_ok(ctx: _FieldContext, x: float, y: float, extent_xy: tuple[float, 
     return True
 
 
-def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, Counter[str]]:
+def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, np.ndarray, Counter[str]]:
     return (
         len(ctx.placed),
         len(ctx.placed_bldgs),
         ctx.sob_count,
         ctx.ted_count,
         ctx.sob_occ.copy(),
+        ctx.bldg_occ.copy(),
         ctx.flag_ring_counts.copy(),
     )
 
 
-def _restore_ctx(ctx: _FieldContext, snap: tuple[int, int, int, int, np.ndarray, Counter[str]]) -> None:
-    n_placed, n_bldgs, sob_c, ted_c, occ, rings = snap
+def _restore_ctx(ctx: _FieldContext, snap: tuple[int, int, int, int, np.ndarray, np.ndarray, Counter[str]]) -> None:
+    n_placed, n_bldgs, sob_c, ted_c, occ, bocc, rings = snap
     del ctx.placed[n_placed:]
     del ctx.placed_bldgs[n_bldgs:]
     ctx.sob_count = sob_c
     ctx.ted_count = ted_c
     ctx.sob_occ[:] = occ
+    ctx.bldg_occ[:] = bocc
     ctx.flag_ring_counts = rings
 
 
@@ -658,6 +661,8 @@ def _add_prop(
         ctx.ted_count += 1
     if category in BUILDING_CATEGORIES:
         ctx.placed_bldgs.append((rx, ry, max(extent_xy) * HALF))
+        if layer == "SOB":
+            _stamp_obb(ctx.bldg_occ, (rx, ry, yaw), extent_xy, 0.0)
         flag_ring = float(ctx.cfg["guards"]["flag_capture_ring_u"])
         for fx, fy, fk, _ in ctx.flags:
             if math.hypot(rx - fx, ry - fy) <= flag_ring:
@@ -1366,26 +1371,29 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
     depth_half = HALF * (bp.extent_xy[0] * abs(ct * nx + st * ny) + bp.extent_xy[1] * abs(-st * nx + ct * ny))
     base_rear = max(float(guards["garden_min_dist_u"]), depth_half + float(guards["garden_extra_depth_u"]))
     max_rear = max(base_rear, float(guards["garden_max_dist_u"]))
+    wall_step = float(guards["garden_wall_step_u"])
     step_u = float(guards["garden_row_step_u"])
     jit_u = float(guards["garden_row_jitter_u"])
     side_bias = 1.0 if float(ctx.rng.random()) >= HALF else -1.0
     n_bushes = int(ctx.recipe["bushes_per_bldg"])
-    garden_mask = ctx.dress_blocked | ctx.sob_occ
+    garden_mask = ctx.dress_blocked | ctx.bldg_occ
     for i in range(n_bushes):
         if ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
             break
         # Leave an open entrance on the opposite side while grouping hedges along rear/shared side.
         lat = side_bias * (i - HALF * max(0, n_bushes - 2)) * step_u + float(ctx.rng.uniform(-jit_u, jit_u))
-        rear = min(max_rear, base_rear + float(ctx.rng.uniform(0.0, jit_u * 2.0)))
-        gx, gy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
-        if (ctx.inherited_strip_locked and _in_captured_strip(ctx, gy)) or not _in_nearest_bldg_rear(
-            ctx, (gx, gy), bp, (nx, ny)
-        ):
-            continue
+        rear0 = min(max_rear, base_rear + float(ctx.rng.uniform(0.0, jit_u * 2.0)))
         yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
-        if _footprint_blocked(ctx, garden_mask, (gx, gy, yaw), g_ext):
-            continue
-        _add_prop(ctx, ("TED", "garden", pools["garden"]), (gx, gy, yaw), g_ext, (False, bp.village))
+        for extra in (0.0, wall_step):
+            rear = min(max_rear + wall_step, rear0 + extra)
+            gx, gy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
+            if (ctx.inherited_strip_locked and _in_captured_strip(ctx, gy)) or not _in_nearest_bldg_rear(
+                ctx, (gx, gy), bp, (nx, ny)
+            ):
+                continue
+            if not _footprint_blocked(ctx, garden_mask, (gx, gy, yaw), g_ext):
+                _add_prop(ctx, ("TED", "garden", pools["garden"]), (gx, gy, yaw), g_ext, (False, bp.village))
+                break
 
     orch_min = max(float(guards["orchard_min_dist_u"]), base_rear + step_u * HALF)
     orch_max = max(float(guards["orchard_max_dist_u"]), orch_min + step_u)
@@ -1877,6 +1885,7 @@ def _build_context(
         existing_ted_props=len(existing_nodes),
         existing_trees=existing_trees,
         sob_occ=np.zeros((h, w), dtype=bool),
+        bldg_occ=np.zeros((h, w), dtype=bool),
         rng=np.random.default_rng(seed),
         placed=[],
         placed_bldgs=[],

@@ -695,14 +695,13 @@ class DetailModuleTest(unittest.TestCase):
             elements: list[dict] = []
             nid, wid = 1, 2000
             spots = [
-                # Runville: 4-house skewed run on west side of x=-400 road + 2 opposite return houses + village church.
-                (-700.0, 560.0, "house", 38.0),
-                (-700.0, 920.0, "house", 36.0),
-                (-700.0, 1280.0, "house", 40.0),
+                # Runville: 4-house skewed run on west side + church at y=740 + far east opposite return at y=1410.
+                (-700.0, 580.0, "house", 38.0),
+                (-700.0, 960.0, "house", 36.0),
+                (-700.0, 1340.0, "house", 40.0),
                 (-700.0, 1620.0, "house", 35.0),
-                (-100.0, 740.0, "house", 42.0),
-                (-100.0, 1140.0, "church", 42.0),
-                (-100.0, 1540.0, "house", 39.0),
+                (-100.0, 740.0, "church", 42.0),
+                (-100.0, 1410.0, "house", 39.0),
                 # Pairham: 2-house hamlet (tests _attach_village_pair).
                 (700.0, -760.0, "house", 33.0),
                 (700.0, -1180.0, "house", 31.0),
@@ -725,20 +724,21 @@ class DetailModuleTest(unittest.TestCase):
             # Village church in Runville placed; road-adjacent NoChurchHam church with 0 neighbours rolled back.
             self.assertEqual(len(churches), 1)
             self.assertEqual(churches[0]["village"], "Runville")
-            # Runville builds a >=3-house run on the west side plus an opposite return on the east side.
+            # Runville builds a >=3-house run on the west side plus an opposite return outside church_setting_radius_u.
             run_bldgs = [p for p in bldgs if p["village"] == "Runville"]
             west_road_x = -400.0
+            opp_return_min_y = 1350.0
             self.assertGreaterEqual(sum(1 for p in run_bldgs if p["x"] < west_road_x), 3)
-            self.assertGreaterEqual(sum(1 for p in run_bldgs if p["x"] > west_road_x), 2)
+            self.assertTrue(any(p["x"] > west_road_x and p["y"] > opp_return_min_y for p in run_bldgs))
             # Pairham places both paired cottages; Loneham lone singleton is omitted.
             self.assertEqual(sum(1 for p in bldgs if p["village"] == "Pairham"), 2)
             self.assertEqual(sum(1 for p in bldgs if p["village"] == "Loneham"), 0)
             # Every village building aligned within 15 deg of the north-south street axis (90 deg or 0 deg).
             for bp in bldgs:
                 self.assertLessEqual(detail._axis_dev_90(bp["yaw_deg"], 90.0), 15.0)
-            # Every garden bush lies strictly in the rear half-plane of its nearest house (away from nearest road).
+            # Intact SOB houses (including large footprints) receive rear gardens strictly behind their nearest house.
             gardens = [p for p in rep["props"] if p["category"] == "garden"]
-            self.assertGreater(len(gardens), 0)
+            self.assertGreaterEqual(len(gardens), len(bldgs))
             for gp in gardens:
                 nb = min(bldgs, key=lambda b: math.hypot(gp["x"] - b["x"], gp["y"] - b["y"]))
                 road_x = west_road_x if nb["x"] < 0.0 else 400.0
@@ -746,6 +746,44 @@ class DetailModuleTest(unittest.TestCase):
                     self.assertLess(gp["x"], nb["x"])
                 else:
                     self.assertGreater(gp["x"], nb["x"])
+
+    def test_church_fallback_pose_selection(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, leaf = tmp / "src", "V2_CHFB_D0_1916"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            lay_path = tmp / "lay.json"
+            lay_path.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
+            osm_path = tmp / "osm.json"
+            osm_path.write_text(json.dumps({"elements": []}), encoding="utf-8")
+            cfg_path = _make_synthetic_config(tmp)
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            cfg["guards"]["church_setting_radius_u"] = 650.0
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+            ctx_fb, *_ = detail._build_context(
+                detail.DetailInputs(src, lay_path, osm_path, "intact", config_path=cfg_path), cfg
+            )
+            detail._add_prop(
+                ctx_fb,
+                ("SOB", "building_intact", "p_farm_House_03A_Destroyable"),
+                (-700.0, 580.0, 90.0),
+                (210.0, 210.0),
+            )
+            detail._add_prop(
+                ctx_fb,
+                ("SOB", "building_intact", "p_farm_House_03A_Destroyable"),
+                (-700.0, 960.0, 90.0),
+                (210.0, 210.0),
+            )
+            ok_fb = detail._try_admit_church_with_setting(
+                ctx_fb,
+                ("church_intact", "p_town_church_00_Destroyable", (350.0, 380.0), "Runville"),
+                [(0.0, 700.0, 1500.0, 90.0), (120.0, -100.0, 740.0, 90.0)],
+                [],
+                float(cfg["guards"]["max_foundation_dev_u"]),
+            )
+            self.assertTrue(ok_fb)
+            self.assertEqual(ctx_fb.placed[-1].x, -100.0)
 
 
 load_tests = registered(DetailModuleTest)
