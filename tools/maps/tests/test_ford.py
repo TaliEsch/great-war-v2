@@ -192,6 +192,25 @@ class FordTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing inherited water"):
             carry(stream)
 
+    def _nested(self, render, pools, raw, sign):
+        pools.append(dict(pools[0], pts_xy=[[-400, -560 * sign], [-400, -440 * sign]]))
+        raw["held_pools"] = [0, 1, 3]
+        with self.assertRaisesRegex(ValueError, "missing inherited pool"):
+            ford.apply(render)
+        raw["nested_pools"] = [3]
+        ford.apply(render)
+        raw["nested_pools"] = [1, 3]
+        with self.assertRaisesRegex(ValueError, "uncovered nested pool"):
+            ford.apply(render)
+        raw["nested_pools"] = [3, 4]
+        pools.append(pools[3])
+        raw["held_pools"].append(4)
+        with self.assertRaisesRegex(ValueError, "duplicate pool"):
+            ford.apply(render)
+        del pools[3:]
+        del raw["nested_pools"]
+        raw["held_pools"] = [0, 1]
+
     def test_held_marsh(self):
         for south in (True, False):
             render = self._field(south)
@@ -221,6 +240,7 @@ class FordTest(unittest.TestCase):
             fresh, gap = ford.apply(render)
             np.testing.assert_array_equal(fresh, arms[2] & ~wet)
             self.assertFalse(gap.any())
+            self._nested(render, pools, raw, sign)
             # A rear pool can survive exclusively in the new reserve. Its
             # liquid still has to be present; movement belongs to the reserve.
             render.reserve[arms[0]] = True

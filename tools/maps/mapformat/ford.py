@@ -99,7 +99,22 @@ def _pools(render, count, held):
     require(np.array_equal(wet & captured, (count > 0) & captured), "captured marsh moved")
     require((motion[inside & wet & ring] == 0).all(), "blocked former pool")
     require(np.array_equal((motion == cpd.PIT) & inside, wet & inside & ~ring), "missing marsh movement")
-    require(all((patch & captured & wet & (count == 1)).any() for patch in held), "missing inherited pool")
+    # A surveyed arm can run wholly inside a wider flood. Do not discard
+    # its centreline: streams.trace still checks it against the parent.
+    nested = render.spec.raw_json.get("nested_pools", [])
+    require(isinstance(nested, list) and all(type(k) is int for k in nested), "nested pool indices")
+    require(nested == sorted(set(nested)) and set(nested) <= held.keys(), "unknown nested pool")
+    cover = np.zeros_like(captured)
+    for index, patch in held.items():
+        if index not in nested:
+            require((patch & captured & wet & (count == 1)).any(), "missing inherited pool")
+            cover |= patch & captured & wet
+    for index in nested:
+        patch = held[index] & captured
+        require(patch.any() and not (patch & ~cover).any(), "uncovered nested pool")
+        for other, arm in held.items():
+            if other != index:
+                require(not np.array_equal(patch, arm & captured), "duplicate pool")
 
 
 def channels(streams, roads, editable, shoulders=None, *, inherited=None):
@@ -142,7 +157,7 @@ def channels(streams, roads, editable, shoulders=None, *, inherited=None):
         clear |= opened
     if pools:
         require(list(held) == pools, "wrong inherited pools")
-        _pools(inherited, count, held.values())
+        _pools(inherited, count, held)
     require(not (pits & clear).any(), "water blocks another crossing")
     return pits, clear
 
@@ -183,6 +198,8 @@ def apply(render):
             reaches.append(reach)
     single = sum(reach.get("movement") == "Pit" for reach in reaches) == 1
     pools = spec.raw_json.get("held_pools", ())
+    if "nested_pools" in spec.raw_json:
+        require(pools and spec.raw_json["nested_pools"], "empty pool list")
     if "held_pools" in spec.raw_json:
         require(isinstance(pools, list) and pools and len(reaches) == len(spec.raw_json["streams"]), "pool list")
         require("river" in spec.raw_json and render.old.count and not render.old.stock, "expected generated marsh")
