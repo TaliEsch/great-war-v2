@@ -443,25 +443,7 @@ local function split_chunk_faults(confirm, env, frame, survey, s2, first)
     confirm(not frame(env, dirty.api, first, true, true) and not next(dirty.values))
 end
 
-local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
-    local box = mailbox()
-    local s0 = assert(frame(env, box.api, first, true))
-    local rep1 = deliver_split(env, box, 32, 1, 20, 0)
-    local s1, _, p1 = frame(env, box.api, s0, true)
-    confirm(s1 and p1 == 'return' and box.values['df.oldBegin.2'] and box.values['df.oldEnd.2'])
-    -- Stray df.before.2 when earlier == nil must be rejected by offer/exact.
-    box.values['df.before.2'] = 'orphan'
-    confirm(not pcall(offer, env, box.api, s1))
-    box.values['df.before.2'] = nil
-    confirm(offer(env, box.api, s1))
-    -- Second consecutive depth carries both prior (.2) and earlier (df.before.2/df.after.2).
-    local rep2 = deliver_split(env, box, 32, 2, 21, 1)
-    local s2, _, p2 = frame(env, box.api, s1, true)
-    confirm(s2 and p2 == 'return' and box.values['df.oldBegin.2'] and box.values['df.before.2'])
-    confirm(box.values['df.oldEnd.2'] and box.values['df.after.2'])
-    local f2, _, earlier = offer(env, box.api, s2)
-    confirm(f2 and earlier and earlier.field.depth == 1 and rep1.count == 175 and rep2.count == 175)
-    -- Survey.open consumes valid split .2 inputs cleanly on a different field and returns a detached nomination.
+local function verify_split_survey(confirm, env, survey, box)
     box.api.Log = function()
         return true
     end
@@ -486,7 +468,31 @@ local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
             error('unused on different field')
         end,
     })
-    confirm(begin_ok and cand and cand.earlier and cand.earlier.field.depth == 1 and not next(box.values))
+    confirm(begin_ok and cand and cand.earlier)
+    confirm(cand.earlier.field.depth == 1 and not next(box.values))
+end
+
+local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
+    local box = mailbox()
+    local s0 = assert(frame(env, box.api, first, true))
+    local rep1 = deliver_split(env, box, 32, 1, 20, 0)
+    local s1, _, p1 = frame(env, box.api, s0, true)
+    confirm(s1 and p1 == 'return' and box.values['df.oldBegin.2'] and box.values['df.oldEnd.2'])
+    -- Stray df.before.2 when earlier == nil must be rejected by offer/exact.
+    box.values['df.before.2'] = 'orphan'
+    confirm(not pcall(offer, env, box.api, s1))
+    box.values['df.before.2'] = nil
+    confirm(offer(env, box.api, s1))
+    -- Second consecutive depth carries both prior (.2) and earlier (df.before.2/df.after.2).
+    local rep2 = deliver_split(env, box, 32, 2, 21, 1)
+    local s2, _, p2 = frame(env, box.api, s1, true)
+    confirm(s2 and p2 == 'return' and box.values['df.oldBegin.2'] and box.values['df.before.2'])
+    confirm(box.values['df.oldEnd.2'] and box.values['df.after.2'])
+    local f2, _, earlier = offer(env, box.api, s2)
+    confirm(f2 and earlier and earlier.field.depth == 1)
+    confirm(rep1.count == 175 and rep2.count == 175)
+    -- Survey.open consumes valid split .2 inputs cleanly on a different field and returns a detached nomination.
+    verify_split_survey(confirm, env, survey, box)
     split_chunk_faults(confirm, env, frame, survey, s2, first)
 end
 
