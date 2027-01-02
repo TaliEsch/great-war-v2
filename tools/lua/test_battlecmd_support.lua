@@ -1573,6 +1573,44 @@ local function test_gap08_moving_target_lead_and_ff_guard()
     assert_gap08_ff_fallback_and_stationary(api, rt, p1, p2, foe_objs, log)
 end
 
+local function assert_anti_clump_fail_closed_and_non_infantry()
+    local function step_clump(vis, req_id, guns)
+        return FireSupport.step_desk(FireSupport.new_state(), {
+            now = 26.0,
+            supply = 1200,
+            techs = { TECH_MECH_TimedExplShells = true },
+            guns = guns,
+            friendlies = {},
+            visible_enemies = vis,
+            requests = {
+                { id = req_id, kind = 'anti_clump', x = 0, y = 1000, cluster_size = 3, trench_tier = 1 },
+            },
+        }, Cfg, MODS)
+    end
+    local fog_clump_cmds = step_clump({}, 'ac_decayed', {
+        { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true },
+        { id = 'L1', battery_class = 'light', x = 100, y = -3800, alive = true },
+    })
+    confirm(#fog_clump_cmds == 0, 'Gap 4: decayed/fogged anti_clump fails closed (no airburst or blind HE)')
+
+    local air_pad_cmds = step_clump({
+        { id = 401, x = 0, y = 1000, visible = true, alive = true, kind = 'infantry' },
+        { id = 402, x = 50, y = 1000, visible = true, alive = true, kind = 'aircraft', is_aircraft = true },
+        {
+            id = 403,
+            x = -50,
+            y = 1000,
+            visible = true,
+            alive = true,
+            kind = 'artillery',
+            is_artillery = true,
+        },
+    }, 'ac_airpad', { { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true } })
+    for i = 1, #air_pad_cmds do
+        confirm(air_pad_cmds[i].weapon ~= 'airburst', 'Gap 4: aircraft/arty do not pad open_n for airburst')
+    end
+end
+
 -- 13. Gap 4: Attack & Defence fire-support producers (`gas_cluster`, `anti_clump`, `trench_harass`, rolling).
 local function test_gap04_fire_support_producers_and_rolling_barrage()
     local Attack = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Attack.lua', sandbox())
@@ -1752,51 +1790,7 @@ local function test_gap04_fire_support_producers_and_rolling_barrage()
         confirm(hard_cmds[i].mission ~= 'harassment', 'Gap 4: no harassment on fogged/L2/L3 trench')
         confirm(hard_cmds[i].weapon ~= 'airburst', 'Gap 4: no 70-Supply airburst on entrenched defenders')
     end
-
-    -- Decayed/fogged anti_clump contact (req.visible == nil and visible_enemies empty or far away) fails closed!
-    local fog_clump_cmds = FireSupport.step_desk(FireSupport.new_state(), {
-        now = 26.0,
-        supply = 1200,
-        techs = { TECH_MECH_TimedExplShells = true },
-        guns = {
-            { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true },
-            { id = 'L1', battery_class = 'light', x = 100, y = -3800, alive = true },
-        },
-        friendlies = {},
-        visible_enemies = {},
-        requests = {
-            { id = 'ac_decayed', kind = 'anti_clump', x = 0, y = 1000, cluster_size = 3, trench_tier = 1 },
-        },
-    }, Cfg, MODS)
-    confirm(#fog_clump_cmds == 0, 'Gap 4: decayed/fogged anti_clump fails closed (no airburst or blind HE)')
-
-    -- Overhead aircraft or nearby artillery must NOT pad open infantry count for 70-Supply airburst.
-    local air_pad_cmds = FireSupport.step_desk(FireSupport.new_state(), {
-        now = 26.0,
-        supply = 1200,
-        techs = { TECH_MECH_TimedExplShells = true },
-        guns = { { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true } },
-        friendlies = {},
-        visible_enemies = {
-            { id = 401, x = 0, y = 1000, visible = true, alive = true, kind = 'infantry' },
-            { id = 402, x = 50, y = 1000, visible = true, alive = true, kind = 'aircraft', is_aircraft = true },
-            {
-                id = 403,
-                x = -50,
-                y = 1000,
-                visible = true,
-                alive = true,
-                kind = 'artillery',
-                is_artillery = true,
-            },
-        },
-        requests = {
-            { id = 'ac_airpad', kind = 'anti_clump', x = 0, y = 1000, cluster_size = 2, trench_tier = 1 },
-        },
-    }, Cfg, MODS)
-    for i = 1, #air_pad_cmds do
-        confirm(air_pad_cmds[i].weapon ~= 'airburst', 'Gap 4: aircraft/arty do not pad open_n for airburst')
-    end
+    assert_anti_clump_fail_closed_and_non_infantry()
 
     -- SupportBridge classifies TRENCH_RESERVE_BUNKER as hard tier-3 concrete, rejecting trench_harass.
     local p1 = {

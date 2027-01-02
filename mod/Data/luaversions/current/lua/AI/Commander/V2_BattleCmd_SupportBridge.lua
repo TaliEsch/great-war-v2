@@ -289,13 +289,17 @@ local function append_siege_caster(g, ref, oid, x, y, now, runtime, out)
     out.has_siege_gun = true
 end
 
-local function is_hq_structure(g, ref, tu, runtime)
-    return safe_state(g, ref, 'HeadQuarters', runtime)
-        or safe_state(g, ref, 'ScoreTrackCapturePointHQ', runtime)
-        or string.find(tu, 'TRENCH_HQ', 1, true) ~= nil
+local function is_hq_type_name(tu)
+    return string.find(tu, 'TRENCH_HQ', 1, true) ~= nil
         or string.find(tu, 'COMMAND_TRENCH', 1, true) ~= nil
         or string.find(tu, 'COMMAND_TRNCH', 1, true) ~= nil
         or string.find(tu, '_HQ_', 1, true) ~= nil
+end
+
+local function is_hq_structure(g, ref, tu, runtime)
+    return safe_state(g, ref, 'HeadQuarters', runtime)
+        or safe_state(g, ref, 'ScoreTrackCapturePointHQ', runtime)
+        or is_hq_type_name(tu)
 end
 
 local function is_cp_structure(g, ref, tu, runtime)
@@ -462,9 +466,7 @@ local function is_concrete_type(tu)
         or string.find(tu, 'ADVANCED', 1, true) ~= nil
         or string.find(tu, 'FORT', 1, true) ~= nil
         or string.find(tu, 'BUNKER', 1, true) ~= nil
-        or string.find(tu, 'COMMAND_TRENCH', 1, true) ~= nil
-        or string.find(tu, 'COMMAND_TRNCH', 1, true) ~= nil
-        or string.find(tu, '_HQ_', 1, true) ~= nil
+        or is_hq_type_name(tu)
 end
 
 local function resolve_trench_tier(tu)
