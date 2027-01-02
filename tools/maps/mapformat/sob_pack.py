@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.maps import mapio
 from tools.twwf.validation import require
 
 from . import ch, identity
@@ -27,6 +28,7 @@ INT32_MIN = -(1 << 31)
 INT32_MAX = (1 << 31) - 1
 VECTOR_LEN = 3
 COMPONENT_PAIR = 2
+BOOL_BYTES = 1
 GRID32_BYTES = 4
 GRID64_BYTES = 8
 GRID32_BITS = 32
@@ -84,7 +86,7 @@ WORD64 = np.dtype("<u8")
 PACKED_PREFIX = ch.PAIR.pack(ch.MAGIC, ch.SOB)
 HEX_RE = re.compile(r"^[0-9A-Fa-f]*$")
 EXPECTED_USER_DATA = "0, 0"
-SIBLING_SUFFIXES = (".ted", ".tga", "_SHARED.cpd", "_SHARED.gpd")
+SIBLING_SUFFIXES_LOWER = (".ted", ".tga", "_shared.cpd", "_shared.gpd")
 
 
 def is_binary(data):
@@ -106,19 +108,6 @@ def _parse_float(token):
     return value
 
 
-def _encode_string_bytes(text):
-    encoded = (text or "").encode("utf-8")
-    require(len(encoded) <= MAX_STRING, "SOB string exceeds uint16 length")
-    return STRING_LEN.pack(len(encoded)) + encoded
-
-
-def _decode_string_bytes(payload):
-    require(len(payload) >= STRING_LEN.size, "truncated SOB string")
-    (length,) = STRING_LEN.unpack_from(payload)
-    require(len(payload) == STRING_LEN.size + length, "SOB string length mismatch")
-    return payload[STRING_LEN.size :].decode("utf-8")
-
-
 def _pack_float32(token):
     value = _parse_float(token)
     try:
@@ -127,6 +116,41 @@ def _pack_float32(token):
         raise ValueError(f"SOB float out of float32 range: {token!r}") from err
     require(math.isfinite(FLOAT32.unpack(packed)[0]), "SOB float overflowed float32")
     return packed
+
+
+def _unpack_int32(payload, label):
+    require(isinstance(payload, bytes) and len(payload) == INT32.size, f"bad Int32 payload for {label}")
+    return INT32.unpack(payload)[0]
+
+
+def _unpack_float32(payload, label):
+    require(isinstance(payload, bytes) and len(payload) == FLOAT32.size, f"bad Float payload for {label}")
+    value = FLOAT32.unpack(payload)[0]
+    require(math.isfinite(value), f"non-finite Float payload for {label}")
+    return value
+
+
+def _unpack_vec3(payload, label):
+    require(isinstance(payload, bytes) and len(payload) == VEC3.size, f"bad Vector3 payload for {label}")
+    values = list(VEC3.unpack(payload))
+    require(all(math.isfinite(v) for v in values), f"non-finite Vector3 payload for {label}")
+    return values
+
+
+def _encode_string_bytes(text):
+    encoded = (text or "").encode("utf-8")
+    require(len(encoded) <= MAX_STRING, "SOB string exceeds uint16 length")
+    return STRING_LEN.pack(len(encoded)) + encoded
+
+
+def _decode_string_bytes(payload):
+    require(isinstance(payload, bytes) and len(payload) >= STRING_LEN.size, "truncated SOB string")
+    (length,) = STRING_LEN.unpack_from(payload)
+    require(len(payload) == STRING_LEN.size + length, "SOB string length mismatch")
+    try:
+        return payload[STRING_LEN.size :].decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise ValueError("invalid UTF-8 in SOB string") from err
 
 
 def _encode_micro_value(element):
@@ -165,6 +189,7 @@ def _encode_microchunks(children):
 
 
 def _decode_microchunks(payload):
+    require(isinstance(payload, bytes), "expected bytes leaf for MicroChunks")
     pos = 0
     end = len(payload)
     items = []
@@ -228,10 +253,10 @@ def _region_dims(vars_payload):
         MICRO_REGION_W in items and MICRO_REGION_H in items and MICRO_REGION_CELL in items,
         "incomplete TERRAIN_REGION_VARS_CHUNK",
     )
-    (width,) = INT32.unpack(items[MICRO_REGION_W])
-    (height,) = INT32.unpack(items[MICRO_REGION_H])
-    (cell,) = FLOAT32.unpack(items[MICRO_REGION_CELL])
-    require(width > 0 and height > 0 and math.isfinite(cell) and cell > 0, "invalid region grid dimensions")
+    width = _unpack_int32(items[MICRO_REGION_W], "TERRAIN_REGION_WIDTH")
+    height = _unpack_int32(items[MICRO_REGION_H], "TERRAIN_REGION_HEIGHT")
+    cell = _unpack_float32(items[MICRO_REGION_CELL], "TERRAIN_REGION_CELLSIZE")
+    require(width > 0 and height > 0 and cell > 0, "invalid region grid dimensions")
     return width, height, cell
 
 
@@ -246,7 +271,7 @@ def _declared_bits(instances_val):
         require(CHUNK_REGION_INST_VARS in vars_map, "missing region instance variables")
         mc = dict(_decode_microchunks(vars_map[CHUNK_REGION_INST_VARS]))
         require(MICRO_REGION_BIT in mc, "missing region instance bit index")
-        (bit,) = INT32.unpack(mc[MICRO_REGION_BIT])
+        bit = _unpack_int32(mc[MICRO_REGION_BIT], "TERRAIN_REGION_INSTANCE_BITINDEX")
         require(0 <= bit < GRID64_BITS, "region bit index out of range")
         bits.append(bit)
     return bits
@@ -304,9 +329,7 @@ def encode_tree(nodes):
     return ch.encode(bytes(out), ch.SOB)
 
 
-def unpack_tree(data):
-    """Decode a canonical binary CH (0xFFFFFF01) SOB into its ordered (chunk_id, payload_or_children) tree."""
-    plain = ch.decode(data, ch.SOB)
+def _unpack_plain(plain):
     pos = 0
     end = len(plain)
 
@@ -330,15 +353,43 @@ def unpack_tree(data):
     return roots
 
 
+def unpack_tree(data):
+    """Decode a canonical binary CH (0xFFFFFF01) SOB into its ordered (chunk_id, payload_or_children) tree."""
+    return _unpack_plain(ch.decode(data, ch.SOB))
+
+
 def _grid_array(cid, payload, width, height):
     cells = width * height
     if cid == CHUNK_REGION_GRID64:
-        require(len(payload) == cells * GRID64_BYTES, "64-bit region grid size mismatch")
+        require(isinstance(payload, bytes) and len(payload) == cells * GRID64_BYTES, "64-bit region grid size mismatch")
         return np.frombuffer(payload, dtype=WORD64).reshape(height, width)
     if cid == CHUNK_REGION_GRID32:
-        require(len(payload) == cells * GRID32_BYTES, "32-bit region grid size mismatch")
+        require(isinstance(payload, bytes) and len(payload) == cells * GRID32_BYTES, "32-bit region grid size mismatch")
         return np.frombuffer(payload, dtype=WORD32).astype(WORD64).reshape(height, width)
     raise ValueError(f"unexpected region grid chunk ID: {cid}")
+
+
+def _verify_micro_value(val_el, bin_val):
+    tag = val_el.tag
+    txt = val_el.text or ""
+    if tag == "String":
+        require(_decode_string_bytes(bin_val) == txt, "String MicroChunk readback mismatch")
+    elif tag == "Bool":
+        require(len(bin_val) == BOOL_BYTES and bin_val[0] in (0, 1), "invalid binary Bool payload")
+        require(txt in ("true", "false") and (bin_val[0] == 1) == (txt == "true"), "Bool MicroChunk readback mismatch")
+    elif tag == "Int32":
+        require(_unpack_int32(bin_val, "MicroChunk") == int(txt), "Int32 MicroChunk readback mismatch")
+    elif tag == "Float":
+        decoded = _unpack_float32(bin_val, "MicroChunk")
+        require(FLOAT32.pack(decoded) == _pack_float32(txt), "Float MicroChunk readback mismatch")
+    elif tag in ("Vector3", "Facing"):
+        parts = txt.split()
+        require(len(parts) == VECTOR_LEN, f"expected 3 components in {tag}")
+        decoded = _unpack_vec3(bin_val, tag)
+        for dv, tok in zip(decoded, parts, strict=True):
+            require(FLOAT32.pack(dv) == _pack_float32(tok), f"{tag} MicroChunk readback mismatch")
+    else:
+        raise ValueError(f"unsupported SOB microchunk value tag: {tag}")
 
 
 def _verify_microchunks(xml_children, bin_payload, stats):
@@ -346,14 +397,7 @@ def _verify_microchunks(xml_children, bin_payload, stats):
     require(len(decoded) == len(xml_children), "MicroChunk count mismatch")
     for mc, (bin_mid, bin_val) in zip(xml_children, decoded, strict=True):
         require(int(mc.get("Id")) == bin_mid and len(mc) == 1, "MicroChunk ID mismatch")
-        val_el = mc[0]
-        tag = val_el.tag
-        txt = val_el.text or ""
-        if tag == "String":
-            require(_decode_string_bytes(bin_val) == txt, "String MicroChunk readback mismatch")
-        else:
-            expected = _encode_micro_value(val_el)
-            require(bin_val == expected, f"{tag} MicroChunk readback mismatch")
+        _verify_micro_value(mc[0], bin_val)
         stats["microchunks"] += 1
 
 
@@ -423,7 +467,7 @@ def verify_sob(xml_bytes, bin_bytes):
     """Independently read back a binary CH SOB and prove exact content equivalence with XML."""
     xml_chunks = _parse_xml_root(xml_bytes)
     plain = ch.decode(bin_bytes, ch.SOB)
-    bin_chunks = unpack_tree(bin_bytes)
+    bin_chunks = _unpack_plain(plain)
     require(len(xml_chunks) == len(bin_chunks), "top-level chunk count mismatch")
     stats = {"chunks": 0, "microchunks": 0, "grid_chunk_id": None, "grid_cells": 0, "grid_nonzero": 0}
     for xch, bch in zip(xml_chunks, bin_chunks, strict=True):
@@ -459,11 +503,11 @@ def _component_fields(children, comp_chunk_id):
         if inner_id == CHUNK_POS_COMP and isinstance(inner_val, bytes):
             mc = dict(_decode_microchunks(inner_val))
             require(MICRO_POS in mc, "missing POSITION_DATAPACK_CHUNK")
-            pos = list(VEC3.unpack(mc[MICRO_POS]))
+            pos = _unpack_vec3(mc[MICRO_POS], "POSITION_DATAPACK_CHUNK")
         elif inner_id == CHUNK_NAME_COMP and isinstance(inner_val, bytes):
             mc = dict(_decode_microchunks(inner_val))
             if MICRO_NAME in mc:
-                name = _decode_string_bytes(mc[MICRO_NAME])
+                name = _decode_string_bytes(mc[MICRO_NAME]) or None
     require(pos is not None, "missing object PositionComponent")
     return pos, name
 
@@ -478,13 +522,13 @@ def _extract_object(path_name, obj_children, parent, entries):
     require(meta_bytes is not None, "missing SOB object metadata chunk")
     meta = dict(_decode_microchunks(meta_bytes))
     require(type_mid in meta and id_mid in meta, "incomplete SOB object metadata")
-    (idx,) = INT32.unpack(meta[id_mid])
+    idx = _unpack_int32(meta[id_mid], "MAP_OBJECT_EDITOR_ID")
     pos, name = _component_fields(obj_children, comp_cid)
     entry = {
         "id": f"{path_name}#{idx}",
         "parent": parent,
         "type": _decode_string_bytes(meta[type_mid]),
-        "faction": _decode_string_bytes(meta[faction_mid]) if faction_mid in meta else None,
+        "faction": (_decode_string_bytes(meta[faction_mid]) or None) if faction_mid in meta else None,
         "name": name,
         "xyz": pos,
     }
@@ -517,13 +561,16 @@ def _extract_regions(tree):
     if main is None:
         return None, [], None
     by_id = {cid: val for cid, val in main}
+    require(CHUNK_REGION_VARS in by_id, "missing TERRAIN_REGION_VARS_CHUNK")
     width, height, cell = _region_dims(by_id[CHUNK_REGION_VARS])
     grid_cid = CHUNK_REGION_GRID64 if CHUNK_REGION_GRID64 in by_id else CHUNK_REGION_GRID32
     require(grid_cid in by_id and isinstance(by_id[grid_cid], bytes), "missing binary region grid")
     cells = _grid_array(grid_cid, by_id[grid_cid], width, height)
     names = []
     insts = by_id.get(CHUNK_REGION_INSTANCES, b"")
-    if isinstance(insts, list):
+    if isinstance(insts, bytes):
+        require(len(insts) == 0, "non-empty leaf TERRAIN_REGION_INSTANCES_CHUNK")
+    else:
         for inst_id, inst_children in insts:
             require(inst_id == CHUNK_REGION_INSTANCE and isinstance(inst_children, list), "bad region instance")
             name_bytes = next((v for c, v in inst_children if c == CHUNK_REGION_INST_NAME), None)
@@ -543,16 +590,21 @@ def parse_binary_sob(path, data):
         MICRO_MAP_WIDTH in hdr and MICRO_MAP_HEIGHT in hdr and MICRO_MIN_BOUNDS in bnds and MICRO_MAX_BOUNDS in bnds,
         "incomplete binary SOB header or bounds",
     )
-    size = [FLOAT32.unpack(hdr[MICRO_MAP_WIDTH])[0], FLOAT32.unpack(hdr[MICRO_MAP_HEIGHT])[0]]
-    lo = list(VEC3.unpack(bnds[MICRO_MIN_BOUNDS])[:2])
-    hi = list(VEC3.unpack(bnds[MICRO_MAX_BOUNDS])[:2])
+    size = [
+        _unpack_float32(hdr[MICRO_MAP_WIDTH], "MAP_WIDTH"),
+        _unpack_float32(hdr[MICRO_MAP_HEIGHT], "MAP_HEIGHT"),
+    ]
+    lo = _unpack_vec3(bnds[MICRO_MIN_BOUNDS], "MAP_MIN_BOUNDS")[:2]
+    hi = _unpack_vec3(bnds[MICRO_MAX_BOUNDS], "MAP_MAX_BOUNDS")[:2]
     require(all(0 < b - a <= limit for a, b, limit in zip(lo, hi, size, strict=True)), "invalid binary SOB bounds")
     grid, regions, _ = _extract_regions(tree)
     if grid is not None:
         require([grid["columns"] * grid["cell"], grid["rows"] * grid["cell"]] == size, "binary SOB grid/size mismatch")
     entries = []
     obj_list = top.get(CHUNK_OBJECTS, b"")
-    if isinstance(obj_list, list):
+    if isinstance(obj_list, bytes):
+        require(len(obj_list) == 0, "non-empty leaf Chunk 140")
+    else:
         for cid, obj_children in obj_list:
             require(cid == CHUNK_OBJECT and isinstance(obj_children, list), "unexpected chunk in Chunk 140")
             parent_id = _extract_object(Path(path).name, obj_children, None, entries)
@@ -570,38 +622,72 @@ def parse_binary_sob(path, data):
     }
 
 
-def _write_new_private(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    require(not path.parent.is_symlink(), "output parent must not be a symlink")
-    os.chmod(path.parent, PRIVATE_DIR_MODE)
+def _ensure_private_dir(root, rel_parts):
+    cur = root
+    for part in rel_parts:
+        require(part not in ("", ".", ".."), "invalid relative output directory")
+        cur = cur / part
+        if not cur.exists() and not cur.is_symlink():
+            os.mkdir(cur, PRIVATE_DIR_MODE)
+            os.chmod(cur, PRIVATE_DIR_MODE)
+        mapio.private(cur, exact=True)
+    return cur
+
+
+def _write_new_private(dst_root, rel_path, data):
+    parent = _ensure_private_dir(dst_root, rel_path.parts[:-1])
     flags = os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY
-    with os.fdopen(os.open(path, flags, PRIVATE_FILE_MODE), "wb") as out:
+    with (
+        mapio.directory(parent) as dir_fd,
+        os.fdopen(os.open(rel_path.name, flags, PRIVATE_FILE_MODE, dir_fd=dir_fd), "wb") as out,
+    ):
         out.write(data)
+    target = parent / rel_path.name
+    mapio.private(target, folder=False, exact=True)
+    return target
 
 
-def _check_separate_dirs(src, dst):
+def _prepare_dirs(src, dst):
+    require(not src.is_symlink() and ".." not in src.parts, "source must be a real directory")
     src_real = src.resolve(strict=True)
-    require(src_real.is_dir() and not src.is_symlink(), "source must be a real directory")
-    require(not dst.is_symlink(), "destination must not be a symlink")
-    dst_real = dst.resolve()
+    require(src_real.is_dir(), "source must be a real directory")
+    require(not dst.is_symlink() and ".." not in dst.parts, "destination must not be a symlink or contain '..'")
+    dst_abs = dst if dst.is_absolute() else (Path.cwd() / dst)
+    for ancestor in reversed(dst_abs.parents):
+        require(not ancestor.is_symlink(), "destination ancestor must not be a symlink")
+    dst_real = dst_abs.resolve()
     require(
         dst_real != src_real and not dst_real.is_relative_to(src_real) and not src_real.is_relative_to(dst_real),
         "destination must be separate from source directory",
     )
+    if dst_real.exists():
+        mapio.private(dst_real, exact=True)
+    else:
+        missing = []
+        probe = dst_real
+        while not probe.exists():
+            require(not probe.is_symlink(), "destination ancestor must not be a symlink")
+            missing.append(probe)
+            probe = probe.parent
+        for folder in reversed(missing):
+            os.mkdir(folder, PRIVATE_DIR_MODE)
+            os.chmod(folder, PRIVATE_DIR_MODE)
+        mapio.private(dst_real, exact=True)
     return src_real, dst_real
 
 
 def pack_directory(src_dir, dst_dir, *, copy_siblings=False, compact_empty_grid=True):
     """Pack every text SOB under src_dir into a separate dst_dir, verifying every file on readback."""
-    src_real, dst_real = _check_separate_dirs(Path(src_dir), Path(dst_dir))
-    dst_real.mkdir(parents=True, exist_ok=True)
-    os.chmod(dst_real, PRIVATE_DIR_MODE)
+    src_real, dst_real = _prepare_dirs(Path(src_dir), Path(dst_dir))
     t0 = time.monotonic()
     records = []
     sob_paths = sorted(
         p
-        for p in src_real.rglob("*.sob")
-        if p.is_file() and not p.is_symlink() and p.resolve(strict=True).is_relative_to(src_real)
+        for p in src_real.rglob("*")
+        if p.is_file()
+        and not p.is_symlink()
+        and p.suffix.lower() == ".sob"
+        and p.resolve(strict=True).is_relative_to(src_real)
     )
     require(len(sob_paths) > 0, "no .sob files found in source directory")
     for src_path in sob_paths:
@@ -611,10 +697,8 @@ def pack_directory(src_dir, dst_dir, *, copy_siblings=False, compact_empty_grid=
         packed = pack_sob(raw, compact_empty_grid=compact_empty_grid, verify=False)
         proof = verify_sob(raw, packed)
         elapsed = time.monotonic() - f_t0
-        dst_path = dst_real / rel
-        _write_new_private(dst_path, packed)
-        readback = dst_path.read_bytes()
-        require(readback == packed, f"disk readback mismatch for {rel}")
+        dst_path = _write_new_private(dst_real, rel, packed)
+        require(dst_path.read_bytes() == packed, f"disk readback mismatch for {rel}")
         records.append(
             {
                 "path": rel.as_posix(),
@@ -634,8 +718,8 @@ def pack_directory(src_dir, dst_dir, *, copy_siblings=False, compact_empty_grid=
                 or not path.resolve(strict=True).is_relative_to(src_real)
             ):
                 continue
-            if path.name.endswith(SIBLING_SUFFIXES):
-                _write_new_private(dst_real / path.relative_to(src_real), path.read_bytes())
+            if path.name.lower().endswith(SIBLING_SUFFIXES_LOWER):
+                _write_new_private(dst_real, path.relative_to(src_real), path.read_bytes())
                 copied += 1
     report = {
         "files": len(records),
@@ -645,7 +729,7 @@ def pack_directory(src_dir, dst_dir, *, copy_siblings=False, compact_empty_grid=
         "seconds_total": round(time.monotonic() - t0, 3),
         "records": records,
     }
-    _write_new_private(dst_real / "sob_pack_report.json", (json.dumps(report, indent=2) + "\n").encode("utf-8"))
+    _write_new_private(dst_real, Path("sob_pack_report.json"), (json.dumps(report, indent=2) + "\n").encode())
     return report
 
 

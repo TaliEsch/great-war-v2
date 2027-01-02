@@ -1,16 +1,27 @@
 """Binary CH SOB packing, empty-grid compaction, readback verification and batch CLI."""
 
+import io
+import json
 import os
+import stat
 import struct
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from tools.maps import editor
 from tools.maps.mapformat import ch, identity, sob, sob_pack
 from tools.maps.mapformat.sob_pack import (
+    CHUNK_BOUNDS,
+    CHUNK_HEADER,
+    CHUNK_OBJECTS,
     CHUNK_REGION_GRID32,
     CHUNK_REGION_GRID64,
+    MICRO_MAP_HEIGHT,
+    MICRO_MAP_WIDTH,
+    MICRO_MAX_BOUNDS,
+    MICRO_MIN_BOUNDS,
     encode_tree,
     is_binary,
     pack_directory,
@@ -181,6 +192,8 @@ class BinarySobPack(unittest.TestCase):
     def test_parse_binary_sob_matches_xml_parser(self):
         for with_regions in (False, True):
             raw = _synthetic_sob(with_regions=with_regions, bit_index=28)
+            # Also exercise empty optional <String /> name/faction parity with editor.parse_sob.
+            raw = raw.replace(b"<String>MARKER_PLAYER_START_000</String>", b"<String />", 1)
             packed = pack_sob(raw)
             xml_doc = editor.parse_sob(Path("FIELD_CTRL.sob"), raw)[1]
             bin_doc = parse_binary_sob(Path("FIELD_CTRL.sob"), packed)
@@ -200,10 +213,16 @@ class BinarySobPack(unittest.TestCase):
         bad_crc = packed[:-1] + bytes([packed[-1] ^ 0xFF])
         with self.assertRaises(ValueError):
             verify_sob(raw, bad_crc)
-        # Flip a region grid bit in XML -> verify_sob rejects.
-        mutated = raw.replace(b"<String>HUMANPLAYER</String>", b"<String>ENEMYPLAYER</String>", 1)
+        # Mutate a string value in XML -> verify_sob rejects.
+        mutated_str = raw.replace(b"<String>HUMANPLAYER</String>", b"<String>ENEMYPLAYER</String>", 1)
         with self.assertRaises(ValueError):
-            verify_sob(mutated, packed)
+            verify_sob(mutated_str, packed)
+        # Flip one cell bit inside the XML <Raw> region grid -> verify_sob rejects.
+        raw_start = raw.index(b"<Raw>") + len(b"<Raw>")
+        flipped_hex = b"1" if raw[raw_start : raw_start + 1] == b"0" else b"0"
+        mutated_grid = raw[:raw_start] + flipped_hex + raw[raw_start + 1 :]
+        with self.assertRaises(ValueError):
+            verify_sob(mutated_grid, packed)
         # Double-packing binary input must fail closed.
         with self.assertRaises(ValueError):
             pack_sob(packed)
@@ -225,7 +244,27 @@ class BinarySobPack(unittest.TestCase):
         proof_hi = verify_sob(raw_hi, pack_sob(raw_hi))
         self.assertEqual(proof_hi["grid_chunk_id"], CHUNK_REGION_GRID64)
 
-    def test_directory_batch_and_cli_safety(self):
+    def test_parse_binary_sob_rejects_malformed_chunks(self):
+        # Non-finite width (+inf) in binary header must raise ValueError.
+        hdr_inf = struct.pack("<BBf", MICRO_MAP_WIDTH, 4, float("inf")) + struct.pack(
+            "<BBf", MICRO_MAP_HEIGHT, 4, 120.0
+        )
+        bnds_ok = struct.pack("<BB3f", MICRO_MIN_BOUNDS, 12, -80.0, -60.0, 0.0) + struct.pack(
+            "<BB3f", MICRO_MAX_BOUNDS, 12, 80.0, 60.0, 0.0
+        )
+        with self.assertRaises(ValueError):
+            parse_binary_sob(Path("BAD.sob"), encode_tree([(CHUNK_HEADER, hdr_inf), (CHUNK_BOUNDS, bnds_ok)]))
+        # Non-empty leaf bytes in CHUNK_OBJECTS must raise ValueError.
+        hdr_ok = struct.pack("<BBf", MICRO_MAP_WIDTH, 4, 160.0) + struct.pack("<BBf", MICRO_MAP_HEIGHT, 4, 120.0)
+        bad_objs = encode_tree([(CHUNK_HEADER, hdr_ok), (CHUNK_BOUNDS, bnds_ok), (CHUNK_OBJECTS, b"\x01")])
+        with self.assertRaises(ValueError):
+            parse_binary_sob(Path("BAD.sob"), bad_objs)
+        # Truncated Float microchunk must raise ValueError, not struct.error.
+        hdr_short = struct.pack("<BBH", MICRO_MAP_WIDTH, 2, 0) + struct.pack("<BBf", MICRO_MAP_HEIGHT, 4, 120.0)
+        with self.assertRaises(ValueError):
+            parse_binary_sob(Path("BAD.sob"), encode_tree([(CHUNK_HEADER, hdr_short), (CHUNK_BOUNDS, bnds_ok)]))
+
+    def test_directory_batch_permissions_and_case_insensitivity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "src"
@@ -233,24 +272,67 @@ class BinarySobPack(unittest.TestCase):
             field.mkdir(parents=True, mode=0o700)
             ctrl = _synthetic_sob(with_regions=False)
             shared = _synthetic_sob(with_regions=True)
-            (field / "F_CTRL.sob").write_bytes(ctrl)
+            (field / "F_CTRL.SOB").write_bytes(ctrl)
             (field / "F_SHARED.sob").write_bytes(shared)
-            (field / "F.ted").write_bytes(b"ted-bytes")
+            (field / "F.TED").write_bytes(b"ted-bytes")
             dst = root / "dst"
             report = pack_directory(src, dst, copy_siblings=True)
             self.assertEqual(report["files"], 2)
             self.assertEqual(report["copied_siblings"], 1)
             self.assertTrue((dst / "sob_pack_report.json").is_file())
-            self.assertEqual((dst / "field_a/game/F.ted").read_bytes(), b"ted-bytes")
+            self.assertEqual((dst / "field_a/game/F.TED").read_bytes(), b"ted-bytes")
+            # Verify 0700 on dst and every intermediate directory, and 0600 on every written file.
+            for folder in (dst, dst / "field_a", dst / "field_a/game"):
+                self.assertEqual(stat.S_IMODE(folder.lstat().st_mode), 0o700)
+            for out_file in (
+                dst / "sob_pack_report.json",
+                dst / "field_a/game/F_CTRL.SOB",
+                dst / "field_a/game/F_SHARED.sob",
+                dst / "field_a/game/F.TED",
+            ):
+                self.assertEqual(stat.S_IMODE(out_file.lstat().st_mode), 0o600)
             # Source files remain untouched plain text.
-            self.assertEqual((field / "F_CTRL.sob").read_bytes(), ctrl)
-            # Refuses overwriting or nested destination.
+            self.assertEqual((field / "F_CTRL.SOB").read_bytes(), ctrl)
+            # Refuses overwriting, nested destination, non-private pre-existing dst, or symlinked intermediate dir.
             with self.assertRaises(ValueError):
                 pack_directory(src, src)
             with self.assertRaises(ValueError):
                 pack_directory(src, src / "nested")
             with self.assertRaises(FileExistsError):
                 pack_directory(src, dst)
+            wide_dst = root / "wide_dst"
+            wide_dst.mkdir(mode=0o755)
+            os.chmod(wide_dst, 0o755)
+            with self.assertRaises(ValueError):
+                pack_directory(src, wide_dst)
+            self.assertEqual(stat.S_IMODE(wide_dst.lstat().st_mode), 0o755)
+            link_dst = root / "link_dst"
+            link_dst.mkdir(mode=0o700)
+            escape = root / "escape"
+            escape.mkdir(mode=0o700)
+            (link_dst / "field_a").symlink_to(escape)
+            with self.assertRaises(ValueError):
+                pack_directory(src, link_dst)
+
+    def test_standalone_cli_main(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            src.mkdir(mode=0o700)
+            ctrl = _synthetic_sob(with_regions=False)
+            (src / "CLI_CTRL.sob").write_bytes(ctrl)
+            (src / "CLI.ted").write_bytes(b"ted")
+            dst = root / "out"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                sob_pack.main(["--src", str(src), "--dst", str(dst), "--copy-siblings", "--keep-grid64"])
+            summary = json.loads(buf.getvalue())
+            self.assertEqual(summary["files"], 1)
+            self.assertEqual(summary["copied_siblings"], 1)
+            packed = (dst / "CLI_CTRL.sob").read_bytes()
+            proof = verify_sob(ctrl, packed)
+            self.assertEqual(proof["grid_chunk_id"], CHUNK_REGION_GRID64)
+            self.assertEqual((dst / "CLI.ted").read_bytes(), b"ted")
 
     def test_mapformat_cli_pack_sob(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -307,8 +389,6 @@ class BinarySobPack(unittest.TestCase):
             self.assertEqual(bin_doc["regions"], xml_doc["regions"])
             self.assertEqual(bin_doc["counts"], xml_doc["counts"])
             self.assertEqual(len(bin_doc["objects"]), len(xml_doc["objects"]))
-            # Verify standalone CLI wrapper entry point parses args cleanly.
-            self.assertTrue(callable(sob_pack.main))
 
 
 load_tests = registered(BinarySobPack)
