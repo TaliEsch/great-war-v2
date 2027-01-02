@@ -23,22 +23,32 @@ function line(x,y,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();c
 function poly(pts,c,w){if(pts.length<2)return;ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke()}
 function drawGround(){
  ctx.fillStyle='#5c563a';ctx.fillRect(0,0,W,H);
- const m=data.map;if(!m)return;
- const ev=m.elev;
- if(ev&&ev.length>1){
-  const ny=ev.length,nx=ev[0].length,[[x0,y0],[x1,y1]]=m.bounds;
-  let lo=1e9,hi=-1e9;for(const r of ev)for(const v of r){if(v<lo)lo=v;if(v>hi)hi=v}
-  const span=Math.max(1,hi-lo),cw=(x1-x0)/(nx-1),ch=(y1-y0)/(ny-1);
-  for(let iy=0;iy<ny-1;iy++)for(let ix=0;ix<nx-1;ix++){
-   const h=(ev[iy][ix]-lo)/span,l=Math.round(33+h*15);
-   ctx.fillStyle=`hsl(48,22%,${l}%)`;
-   ctx.fillRect(X(x0+ix*cw),Y(y0+(iy+1)*ch),cw*S+1,ch*S+1);
+ const m=data.map;
+ if(m){
+  const ev=m.elev;
+  if(ev&&ev.length>1){
+   const ny=ev.length,nx=ev[0].length,[[x0,y0],[x1,y1]]=m.bounds;
+   let lo=1e9,hi=-1e9;for(const r of ev)for(const v of r){if(v<lo)lo=v;if(v>hi)hi=v}
+   const span=Math.max(1,hi-lo),cw=(x1-x0)/(nx-1),ch=(y1-y0)/(ny-1);
+   for(let iy=0;iy<ny-1;iy++)for(let ix=0;ix<nx-1;ix++){
+    const h=(ev[iy][ix]-lo)/span,l=Math.round(33+h*15);
+    ctx.fillStyle=`hsl(48,22%,${l}%)`;
+    ctx.fillRect(X(x0+ix*cw),Y(y0+(iy+1)*ch),cw*S+1,ch*S+1);
+   }
   }
+  for(const w of m.woods||[]){disc(X(w[0]),Y(w[1]),w[2]*S,w[3]?'#2f4726cc':'#425b3280')}
+  for(const r of m.roads||[]){poly(r,'#9d8e6f88',Math.max(1.5,140*S))}
+  for(const s of m.streams||[]){poly(s.pts,'#2f6286cc',Math.max(2.5,(s.w||130)*S*1.1))}
+  for(const f of m.fords||[]){disc(X(f[0]),Y(f[1]),Math.max(3,120*S),'#b7a781')}
  }
- for(const w of m.woods||[]){disc(X(w[0]),Y(w[1]),w[2]*S,w[3]?'#2f4726cc':'#425b3280')}
- for(const r of m.roads||[]){poly(r,'#9d8e6f88',Math.max(1.5,140*S))}
- for(const s of m.streams||[]){poly(s.pts,'#2f6286cc',Math.max(2.5,(s.w||130)*S*1.1))}
- for(const f of m.fords||[]){disc(X(f[0]),Y(f[1]),Math.max(3,120*S),'#b7a781')}
+ for(const [,ex,ey,es,edge] of data.entrances||[]){
+  const px=X(ex),py=Y(ey),c=COL[es]||COL[2],sz=Math.max(5,6.5*Math.min(1.5,Math.max(.7,S/.032)));
+  ctx.save();ctx.translate(px,py);
+  const ang=edge==='north'?Math.PI/2:edge==='south'?-Math.PI/2:edge==='west'?0:Math.PI;
+  ctx.rotate(ang);ctx.fillStyle=c;ctx.strokeStyle='#fff';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(sz,0);ctx.lineTo(-sz*0.7,-sz*0.75);ctx.lineTo(-sz*0.35,0);ctx.lineTo(-sz*0.7,sz*0.75);ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();
+ }
 }
 function draw(){
  ctx.setTransform(dpr,0,0,dpr,0,0);drawGround();
@@ -75,6 +85,7 @@ function draw(){
   else if(ek==='mortar_volley'&&age<2.0){ctx.globalAlpha=1-age/2.0;disc(X(e.x),Y(e.y),Math.max(5,(e.radius||300)*S),'#ffd480aa');ctx.globalAlpha=1}
   else if(ek==='sniper_shot'&&age<1.5&&e.tx!=null){ctx.globalAlpha=1-age/1.5;line(X(e.x),Y(e.y),X(e.tx),Y(e.ty),'#fff59d',1.6);ctx.globalAlpha=1}
   else if((ek==='mg_fire'||ek==='trench_gun_fire')&&age<1.5&&e.tx!=null){ctx.globalAlpha=1-age/1.5;line(X(e.x),Y(e.y),X(e.tx),Y(e.ty),ek==='trench_gun_fire'?'#ff7043':'#ffe082',ek==='trench_gun_fire'?2.2:1.2);ctx.globalAlpha=1}
+  else if(ek==='spawn_reinforcement'&&!e.direct_placed&&age<7.5){const sx=X(e.entrance_x??e.x),sy=Y(e.entrance_y??e.y),a=1-age/7.5;ctx.globalAlpha=a;ctx.strokeStyle='#ffe066';ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(sx,sy,(8+age*2.2)*z,0,Math.PI*2);ctx.stroke();if(e.target_x!=null&&e.target_y!=null){ctx.setLineDash([5,4]);line(sx,sy,X(e.target_x),Y(e.target_y),'#ffe066aa',1.5);ctx.setLineDash([])}ctx.globalAlpha=1}
   else if(ek==='object_killed'&&age<25){const pf=frames[Math.max(0,Math.ceil(et)-1)],u=pf?.units.find(a=>a[0]===e.object_id);if(u){const px=X(u[1]),py=Y(u[2]),k=4*z;ctx.globalAlpha=Math.min(1,(25-age)/15);line(px-k,py-k,px+k,py+k,'#17140f',2.6);line(px+k,py-k,px-k,py+k,'#17140f',2.6);ctx.globalAlpha=1}}
  }
  // 5. Mobile companies, tanks, planes

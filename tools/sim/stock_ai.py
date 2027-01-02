@@ -17,8 +17,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 if __package__:
-    from . import earthworks, sim_truth
+    from . import deployment, earthworks, sim_truth
 else:
+    import deployment
     import earthworks
     import sim_truth
 
@@ -249,10 +250,17 @@ class StockAICommander:
             self._next_reinf_at = elapsed + DEFEND_EARLY_REINF_S
             return
         batch = ATTACK_REINF_BATCH if self.role == "attack" else DEFEND_REINF_BATCH
-        spawn_xy = getattr(world, "spawn_points", {}).get(self.player_id)
-        if spawn_xy is None:
-            hq = ctx["own_hq"]
-            spawn_xy = (float(hq.x), float(hq.y)) if hq is not None else (0.0, 9000.0)
+        focus = ctx["enemy_cps"][0] if (self.role == "attack" and ctx["enemy_cps"]) else ctx["own_hq"]
+        tx = float(focus.x) if focus is not None else 0.0
+        ty = float(focus.y) if focus is not None else 0.0
+        ent = deployment.pick_nearest_entrance(world, self.player_id, tx, ty)
+        if ent is not None:
+            spawn_xy = (ent.x, ent.y)
+        else:
+            spawn_xy = getattr(world, "spawn_points", {}).get(self.player_id)
+            if spawn_xy is None:
+                hq = ctx["own_hq"]
+                spawn_xy = (float(hq.x), float(hq.y)) if hq is not None else (0.0, 9000.0)
         for spawned in range(batch):
             if cur_pop + spawned >= max_pop or self._reinforcements_called >= max_reinf:
                 break
@@ -267,6 +275,24 @@ class StockAICommander:
                 x=float(spawn_xy[0]) + jitter_x,
                 y=float(spawn_xy[1]),
             )
+            if hasattr(world, "record"):
+                world.record(
+                    "spawn_reinforcement",
+                    company_id=comp.id,
+                    obj_type=comp.obj_type,
+                    owner_id=self.player_id,
+                    x=comp.x,
+                    y=comp.y,
+                    target_x=tx,
+                    target_y=ty,
+                    cost=cost,
+                    is_aircraft=False,
+                    direct_placed=False,
+                    entrance_id=ent.obj_id if ent is not None else None,
+                    entrance_edge=ent.edge if ent is not None else "edge",
+                    entrance_x=float(spawn_xy[0]),
+                    entrance_y=float(spawn_xy[1]),
+                )
             on_created = getattr(world, "_on_external_object_created", None)
             if callable(on_created):
                 on_created(comp.id)

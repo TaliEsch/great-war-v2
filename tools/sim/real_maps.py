@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import earthworks, sim_truth
+from . import deployment, earthworks, sim_truth
 
 
 def _default_maps_dir() -> Path:
@@ -87,6 +87,14 @@ class StreamCourse:
 
 
 @dataclass(frozen=True)
+class MapEntrance:
+    name: str
+    edge: str
+    x: float
+    y: float
+
+
+@dataclass(frozen=True)
 class BattlefieldMap:
     """Authored battlefield geometry, elevation, woods, water, roads, and stock family linkage."""
 
@@ -105,6 +113,8 @@ class BattlefieldMap:
     woods: tuple[WoodCopse, ...]
     elevation_points: tuple[tuple[float, float, float], ...]
     relief_hills: tuple[tuple[float, ...], ...] = field(default_factory=tuple)
+    north_entrances: tuple[MapEntrance, ...] = field(default_factory=tuple)
+    south_entrances: tuple[MapEntrance, ...] = field(default_factory=tuple)
 
     def elevation_at(self, x: float, y: float) -> float:
         """Smooth deterministic terrain height in world units (1 m ~= 10 u)."""
@@ -206,6 +216,10 @@ class BattlefieldMap:
             ],
             "woods": [[round(w.x), round(w.y), round(w.radius), 1 if w.blocking else 0] for w in self.woods],
             "fords": [[round(x), round(y)] for x, y, _ in self.fords],
+            "entrances": {
+                "north": [[round(e.x), round(e.y), e.edge, e.name] for e in self.north_entrances],
+                "south": [[round(e.x), round(e.y), e.edge, e.name] for e in self.south_entrances],
+            },
             "elev": elev_grid,
         }
 
@@ -398,6 +412,7 @@ def load_battlefield_map(map_id: str = DEFAULT_MAP_ID, maps_dir: Path = MAPS_DIR
 
     front_lines = tuple((float(r[0]), float(r[1]), float(r[2])) for r in doc.get("front_lines", ()))
     family = str(doc.get("region", {}).get("stock_map_family") or "")
+    north_ent, south_ent = _load_entrances(doc.get("entrances"), bounds)
     return BattlefieldMap(
         map_id=str(doc.get("map_id", map_id)),
         label=str(doc.get("label", map_id)),
@@ -414,7 +429,38 @@ def load_battlefield_map(map_id: str = DEFAULT_MAP_ID, maps_dir: Path = MAPS_DIR
         woods=woods,
         elevation_points=tuple(elev_pts),
         relief_hills=relief_hills,
+        north_entrances=north_ent,
+        south_entrances=south_ent,
     )
+
+
+def _load_entrances(
+    raw: Any, bounds: tuple[tuple[float, float], tuple[float, float]]
+) -> tuple[tuple[MapEntrance, ...], tuple[MapEntrance, ...]]:
+    north: list[MapEntrance] = []
+    south: list[MapEntrance] = []
+    if isinstance(raw, dict):
+        for rows in raw.values():
+            if not isinstance(rows, list):
+                continue
+            for item in rows:
+                if not isinstance(item, dict) or "xy" not in item:
+                    continue
+                ex, ey = float(item["xy"][0]), float(item["xy"][1])
+                ent = MapEntrance(
+                    name=str(item.get("id", "EDGE")),
+                    edge=str(item.get("edge", "north" if ey >= 0.0 else "south")),
+                    x=ex,
+                    y=ey,
+                )
+                (north if ey >= 0.0 else south).append(ent)
+    if not north or not south:
+        def_n, def_s = deployment.default_entrances_for_bounds(bounds)
+        if not north:
+            north = [MapEntrance(n, e, x, y) for n, e, x, y in def_n]
+        if not south:
+            south = [MapEntrance(n, e, x, y) for n, e, x, y in def_s]
+    return tuple(north), tuple(south)
 
 
 def parse_trench_template_lua(text: str) -> list[dict[str, Any]]:
@@ -485,8 +531,45 @@ def _is_plain_defender_trench(obj: Any, owner_id: int) -> bool:
         and obj.classification == "Building"
         and "HQ" not in obj.states
         and "CapturePoint" not in obj.states
+        and deployment.MAGNET_STATE not in obj.states
         and not (obj.is_wire or obj.is_turret or obj.is_balloon or getattr(obj, "is_mortar_spur", False))
     )
+
+
+def _slot_companies_into_trenches(
+    world: Any,
+    comps: list[Any],
+    trenches: list[Any],
+    hq: Any,
+    *,
+    hq_dx: float,
+    hq_dy: float,
+) -> None:
+    for tr in trenches:
+        if hasattr(tr, "occupants"):
+            tr.occupants.clear()
+    for comp in comps:
+        old_tid = getattr(comp, "occupied_trench_id", None)
+        if old_tid is not None:
+            old_tr = world.objects.get(old_tid)
+            if old_tr is not None and hasattr(old_tr, "occupants") and comp.id in old_tr.occupants:
+                old_tr.occupants.remove(comp.id)
+        comp.occupied_trench_id = None
+        comp.states.discard("InTrench")
+    slots: list[Any] = []
+    for tr in trenches:
+        cap = max(1, int(getattr(tr, "max_occupation", 1) or 1))
+        slots.extend([tr] * cap)
+    for idx, comp in enumerate(comps):
+        if idx < len(slots):
+            tr = slots[idx]
+            _move_obj(comp, tr.x, tr.y)
+            comp.occupied_trench_id = tr.id
+            comp.states.add("InTrench")
+            if hasattr(tr, "occupants") and comp.id not in tr.occupants:
+                tr.occupants.append(comp.id)
+        else:
+            _move_obj(comp, hq.x + (idx - len(slots)) * hq_dx, hq.y + hq_dy)
 
 
 def _reposition_defender_garrison(world: Any, handles: Any) -> None:
@@ -521,20 +604,7 @@ def _reposition_defender_garrison(world: Any, handles: Any) -> None:
     for tr in def_trenches:
         if tr.id not in kept_ids:
             world.kill_object(tr.id, count_as_loss=False)
-    slots: list[Any] = []
-    for tr in kept_trs:
-        cap = max(1, int(getattr(tr, "max_occupation", 1) or 1))
-        slots.extend([tr] * cap)
-    for i, comp in enumerate(def_comps):
-        if i < len(slots):
-            tr = slots[i]
-            _move_obj(comp, tr.x, tr.y)
-            comp.occupied_trench_id = tr.id
-            comp.states.add("InTrench")
-        else:
-            _move_obj(comp, handles.enemy_hq.x + (i - len(slots)) * 240.0, handles.enemy_hq.y + 300.0)
-            comp.occupied_trench_id = None
-            comp.states.discard("InTrench")
+    _slot_companies_into_trenches(world, def_comps, kept_trs, handles.enemy_hq, hq_dx=240.0, hq_dy=300.0)
 
 
 def _reposition_duel_mgs(world: Any, handles: Any) -> None:
@@ -602,12 +672,9 @@ def _reposition_attacker_staging(world: Any, handles: Any) -> None:
         if o.valid
         and o.owner_id == owner_id
         and o.classification == "Company"
-        and not (o.is_artillery or o.is_aircraft)
+        and not (o.is_artillery or o.is_aircraft or o.is_tank)
     ]
-    for idx, comp in enumerate(atk_comps):
-        _move_obj(comp, north_hq.x + (idx - 1) * 260.0, north_hq.y - 320.0)
-        comp.occupied_trench_id = None
-        comp.states.discard("InTrench")
+    _slot_companies_into_trenches(world, atk_comps, atk_trenches, north_hq, hq_dx=260.0, hq_dy=-320.0)
 
 
 def _reposition_side_assets(world: Any, handles: Any, bmap: BattlefieldMap, *, duel: bool) -> None:
@@ -616,10 +683,10 @@ def _reposition_side_assets(world: Any, handles: Any, bmap: BattlefieldMap, *, d
     _move_obj(handles.enemy_hq, *south_hq)
     handles.ai_hq.facing = 270.0
     handles.enemy_hq.facing = 90.0
-    spawn_points = getattr(world, "spawn_points", None)
-    if isinstance(spawn_points, dict):
-        spawn_points[handles.ai_player.id] = (north_hq[0], min(bmap.bounds_xy[1][1] - 300.0, north_hq[1] + 500.0))
-        spawn_points[handles.human_player.id] = (south_hq[0], max(bmap.bounds_xy[0][1] + 300.0, south_hq[1] - 500.0))
+    (xmin, ymin), (xmax, ymax) = bmap.bounds_xy
+    if hasattr(world, "playable_bounds"):
+        world.playable_bounds = (xmin, ymin, xmax, ymax)
+    deployment.spawn_map_entrances(world, handles.ai_player, handles.human_player, bmap)
     handles.ai_cps = _reposition_flags(world, list(handles.ai_cps), bmap.north_flags)
     handles.enemy_cps = _reposition_flags(world, list(handles.enemy_cps), bmap.south_flags)
     for i, gun in enumerate(list(handles.ai_heavy_arty) + list(handles.ai_light_arty)):

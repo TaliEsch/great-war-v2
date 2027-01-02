@@ -11,6 +11,8 @@ import inspect
 import math
 from typing import Any
 
+from . import deployment
+
 # Stock structure TacticalPrice values
 XML_STRUCTURE_PRICE_PATTERNS: tuple[tuple[str, float], ...] = (
     ("COMMUNICATION_TRENCH", 2.0),
@@ -1069,39 +1071,8 @@ def _make_air_balloon_retreat_wrappers(host: Any, world: Any, pgsrv: Any) -> dic
         updates["Use_Ability_Item_With_No_Target"] = xml_use_ability_no_target
 
     raw_create_reinf = _tbl_get(pgsrv, "Create_Reinforcement")
-    if callable(raw_create_reinf):
-
-        def xml_create_reinforcement(*args: Any, **kwargs: Any) -> Any:
-            ref = raw_create_reinf(*args, **kwargs)
-            player_ref = args[0] if args else kwargs.get("player_ref")
-            obj_type = args[1] if len(args) > 1 else kwargs.get("obj_type", "")
-            if ref is not None and "AIR_SUPERIORITY" in str(obj_type).upper():
-                comp = host.obj(ref)
-                owner = host.obj(player_ref)
-                if comp is not None and owner is not None:
-                    bonus = AIR_ENGINE_UPGRADE_BONUS_S if "TECH_AIRSUP_EngineUpgrades" in owner.states else 0.0
-                    comp.despawn_at = world.now + AIR_SUPERIORITY_FUEL_S + bonus
-            return ref
-
-        updates["Create_Reinforcement"] = xml_create_reinforcement
-
     raw_retreat = _tbl_get(pgsrv, "Retreat_Company")
-    if callable(raw_retreat):
-
-        def xml_retreat_company(comp_ref: Any) -> None:
-            raw_retreat(comp_ref)
-            comp = host.obj(comp_ref)
-            if comp is not None and comp.valid and comp.order is not None:
-                retreating_ids: set[int] = getattr(world, "_retreating_ids", set())
-                retreating_ids.add(comp.id)
-                world._retreating_ids = retreating_ids
-                exit_xy = getattr(world, "spawn_points", {}).get(comp.owner_id)
-                if exit_xy is not None:
-                    comp.order.target_x = float(exit_xy[0])
-                    comp.order.target_y = float(exit_xy[1])
-
-        updates["Retreat_Company"] = xml_retreat_company
-
+    updates.update(deployment.make_reinforcement_wrappers(host, world, raw_create_reinf, raw_retreat))
     return updates
 
 
@@ -1132,6 +1103,22 @@ def _apply_pgserver_truth(host: Any, pgsrv: Any) -> None:
         host._use_ability_pos_fn = use_pos
 
 
+def _apply_pggame_truth(host: Any, pggame: Any) -> None:
+    world = host.world
+
+    def passable_point(_player_ref: Any, move_class: str, x: float, y: float) -> tuple[bool, float, float]:
+        return deployment.nearest_passable_point(world, str(move_class), float(x), float(y))
+
+    wrap_py_fn = getattr(host, "_wrap_py_fn", None)
+    wrapped = wrap_py_fn(passable_point) if callable(wrap_py_fn) else passable_point
+    seen_ids: set[int] = set()
+    for tbl in (pggame, getattr(host, "_public_libs", {}).get("Libs.PGGame")):
+        if tbl is None or id(tbl) in seen_ids:
+            continue
+        seen_ids.add(id(tbl))
+        tbl["Get_Nearest_Passable_Point"] = wrapped
+
+
 def _install_non_caching_user_require(host: Any) -> None:
     """Match build-17044257 Sandbox:restricted_require: re-run user modules on every require()."""
     raw_require = getattr(host, "_user_require", None)
@@ -1158,6 +1145,19 @@ def wrap_host_truth(host: Any) -> None:
     host._sim_truth_host_wrapped = True
     _install_non_caching_user_require(host)
     pglua_cache = getattr(host, "_pglua_cache", None)
+    if isinstance(pglua_cache, dict) and "Libs.PGGame" in pglua_cache:
+        _apply_pggame_truth(host, pglua_cache["Libs.PGGame"])
+    else:
+        raw_game_builder = getattr(host, "_build_pggame_lib", None)
+        if callable(raw_game_builder):
+
+            def wrapped_game_builder() -> Any:
+                lib = raw_game_builder()
+                if isinstance(lib, dict):
+                    _apply_pggame_truth(host, lib)
+                return lib
+
+            host._build_pggame_lib = wrapped_game_builder
     if isinstance(pglua_cache, dict) and "Libs.PGServer" in pglua_cache:
         _apply_pgserver_truth(host, pglua_cache["Libs.PGServer"])
         return
