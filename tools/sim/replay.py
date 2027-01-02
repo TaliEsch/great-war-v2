@@ -7,12 +7,13 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, exam_hooks, real_maps, sim_truth, tech_levels, weapons
+    from . import earthworks, exam_hooks, real_maps, sim_truth, stock_ai, tech_levels, weapons
 else:
     import earthworks
     import exam_hooks
     import real_maps
     import sim_truth
+    import stock_ai
     import tech_levels
     import weapons
 
@@ -344,14 +345,20 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     advance(2.0)
     _run_prebattle_purchases(h, hosts, templates, observer)
     advance(5.5)
-    rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
-    if duel:
+    if not getattr(hosts[0], "is_stock_ai", False):
+        rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
+    if duel and not getattr(hosts[1], "is_stock_ai", False):
         rt.runner_mod.register_preplaced_attack_assets(hosts[1], reverse_assets(h))
     advance(7 + spec.prebattle_offset_s)
     if fixture is not None and fixture.post_purchase_fn is not None:
         fixture.post_purchase_fn(world, h, players)
+    started_any = False
     for host in hosts:
-        host.start_battle_phase()
+        if not getattr(host, "is_stock_ai", False):
+            host.start_battle_phase()
+            started_any = True
+    if not started_any and hasattr(world, "begin_battle_phase"):
+        world.begin_battle_phase()
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
     if observer is not None:
         observer.snapshot_initial_state(world)
@@ -400,6 +407,23 @@ def _commander_entry(paths, kind):
     return paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
 
 
+def _boot_one_host(world, host, player, spec, boot_cfg):
+    idx, kind, paths, strategy_router, use_lua_stock = boot_cfg
+    sim_truth.wrap_host_truth(host)
+    role = "attack" if idx == 0 else "defend"
+    if kind == "stock" and use_lua_stock:
+        host.is_stock_ai = False
+        host.boot_commander(strategy_router, ai_player_id=player.id)
+        host.decision = {"kind": "stock_lua", "role": role}
+    elif kind == "stock":
+        stock_ai.install_stock_ai(world, player, role=role, seed=spec.seed + idx)
+        host.is_stock_ai = True
+        host.decision = {"kind": "stock_python", "role": role}
+    else:
+        host.is_stock_ai = False
+        host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
+
+
 def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
     world = h.world
     players = [h.ai_player, h.human_player]
@@ -426,23 +450,32 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
             lib["Is_Player_Human"] = human
             return lib
 
-    hosts = [Commander(world, paths=paths, seed=spec.seed, extra_user_paths=[paths.v2_lua])]
+    strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
+    use_lua_stock = bool(strategy_router is not None and getattr(paths, "modtools_lua", None) is not None)
+
+    def _host_kwargs(side_idx, host_seed):
+        kw = {"paths": paths, "seed": host_seed, "extra_user_paths": [paths.v2_lua]}
+        if side_idx < len(cmd_kinds) and cmd_kinds[side_idx] == "stock" and use_lua_stock:
+            kw["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
+        return kw
+
+    hosts = [Commander(world, **_host_kwargs(0, spec.seed))]
     if duel:
         world._physics_hooks[:] = [f for f in world._physics_hooks if f.__name__ != "defender_counterplay_hook"]
         non_tech_states = {s for s in h.ai_player.states if not str(s).startswith("TECH_")}
         h.human_player.states.update(non_tech_states)
         view = defender_view(world, h.human_player.id)
-        hosts.append(Commander(view, paths=paths, seed=spec.seed + 1, extra_user_paths=[paths.v2_lua]))
+        hosts.append(Commander(view, **_host_kwargs(1, spec.seed + 1)))
         join_hosts(world, view, h.human_player.id)
 
     def created(oid):
         for host in hosts:
-            host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+            if not getattr(host, "is_stock_ai", False):
+                host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
 
     world.set_external_creation_hook(created)
-    for host, player, kind in zip(hosts, players, cmd_kinds, strict=False):
-        sim_truth.wrap_host_truth(host)
-        host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
+    for idx, (host, player, kind) in enumerate(zip(hosts, players, cmd_kinds, strict=False)):
+        _boot_one_host(world, host, player, spec, (idx, kind, paths, strategy_router, use_lua_stock))
     return hosts
 
 

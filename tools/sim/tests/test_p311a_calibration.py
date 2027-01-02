@@ -69,13 +69,19 @@ class P311aCalibrationToleranceTest(unittest.TestCase):
         errs_b = cal.evaluate_recording_metrics(cal.RIVER_ATTACK_REF, bad_b)
         self.assertEqual(len(errs_b), 3)
 
-        # Unknown keys, missing required keys, and None scalar values are rejected cleanly.
+        # Unknown keys, missing required keys, None values (incl. south_hq_captured), and bad physics fail cleanly.
         errs_schema = cal.evaluate_recording_metrics(
             cal.RIVER_ATTACK_REF,
-            {"bogus_metric": 1.0, "ai_losses": None},
+            {
+                "bogus_metric": 1.0,
+                "ai_losses": None,
+                "south_hq_captured": None,
+                "assault_speed_u_s": 50.0,
+                "supply_trickle_delta": 10.0,
+            },
             require_keys=("open_speed_u_s", "ai_losses"),
         )
-        self.assertEqual(len(errs_schema), 3)
+        self.assertEqual(len(errs_schema), 6)
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")

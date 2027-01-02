@@ -61,7 +61,8 @@ ASSAULT_SPEED_RANGE = (190.0, 220.0)
 RIVER_ATTACK_INIT_AI = 23
 RIVER_DEFEND_INIT_AI = 25
 CP_CAPTURE_TIMEOUT_S = 100.0
-KNOWN_METRIC_KEYS: frozenset[str] = frozenset(
+ZERO_EPS = 1e-6
+PHYSICS_METRIC_KEYS: frozenset[str] = frozenset(
     {
         "open_speed_u_s",
         "assault_speed_u_s",
@@ -71,6 +72,10 @@ KNOWN_METRIC_KEYS: frozenset[str] = frozenset(
         "tank_cp_progress",
         "rifle_dmg_to_trenched",
         "trench_melee_dmg_10s",
+    }
+)
+SCENARIO_METRIC_KEYS: frozenset[str] = frozenset(
+    {
         "first_contact_4500_s",
         "first_contact_3200_s",
         "ai_losses",
@@ -84,6 +89,7 @@ KNOWN_METRIC_KEYS: frozenset[str] = frozenset(
         "south_hq_captured",
     }
 )
+KNOWN_METRIC_KEYS: frozenset[str] = PHYSICS_METRIC_KEYS | SCENARIO_METRIC_KEYS
 
 
 @dataclass(frozen=True)
@@ -162,7 +168,30 @@ def _check_bounds(violations: list[str], label: str, val: float, bounds: tuple[f
         violations.append(f"{label}={val:.2f} outside [{lo:.2f}, {hi:.2f}]")
 
 
-def _check_wing_and_hq_metrics(ref: CalibrationWindow, measured: dict[str, Any], violations: list[str]) -> None:
+def _check_physics_metrics(measured: dict[str, Any], violations: list[str]) -> None:
+    if "assault_speed_u_s" in measured:
+        val = measured["assault_speed_u_s"]
+        if val is None:
+            violations.append("assault_speed_u_s=None")
+        else:
+            _check_bounds(violations, "assault_speed_u_s", float(val), ASSAULT_SPEED_RANGE)
+    for zero_key in ("supply_trickle_delta", "tank_cp_progress", "rifle_dmg_to_trenched"):
+        if zero_key not in measured:
+            continue
+        val = measured[zero_key]
+        if val is None:
+            violations.append(f"{zero_key}=None")
+        elif abs(float(val)) > ZERO_EPS:
+            violations.append(f"{zero_key}={float(val):.2f} != 0.00")
+    if "trench_melee_dmg_10s" in measured:
+        val = measured["trench_melee_dmg_10s"]
+        if val is None:
+            violations.append("trench_melee_dmg_10s=None")
+        elif float(val) <= 0.0:
+            violations.append(f"trench_melee_dmg_10s={float(val):.2f} <= 0.00")
+
+
+def _check_wing_metrics(ref: CalibrationWindow, measured: dict[str, Any], violations: list[str]) -> None:
     for wing_key in ("wing_left_share", "wing_right_share"):
         if wing_key not in measured:
             continue
@@ -177,6 +206,9 @@ def _check_wing_and_hq_metrics(ref: CalibrationWindow, measured: dict[str, Any],
             violations.append("ai_reinforcements=None")
         elif int(val) < ref.min_reinforcements:
             violations.append(f"ai_reinforcements={val} < {ref.min_reinforcements}")
+
+
+def _check_hq_metrics(ref: CalibrationWindow, measured: dict[str, Any], violations: list[str]) -> None:
     if "min_south_hq_dist_u" in measured:
         val = measured["min_south_hq_dist_u"]
         if val is None:
@@ -188,8 +220,12 @@ def _check_wing_and_hq_metrics(ref: CalibrationWindow, measured: dict[str, Any],
                 violations.append(
                     f"min_south_hq_dist_u={min_d:.0f} (<=2000={reached_2000}, expected={ref.expect_hq_pressure_2000})"
                 )
-    if "south_hq_captured" in measured and bool(measured["south_hq_captured"]) != ref.expect_hq_captured:
-        violations.append(f"south_hq_captured={measured['south_hq_captured']} (expected={ref.expect_hq_captured})")
+    if "south_hq_captured" in measured:
+        val = measured["south_hq_captured"]
+        if val is None:
+            violations.append("south_hq_captured=None")
+        elif bool(val) != ref.expect_hq_captured:
+            violations.append(f"south_hq_captured={val} (expected={ref.expect_hq_captured})")
 
 
 def evaluate_recording_metrics(
@@ -226,7 +262,9 @@ def evaluate_recording_metrics(
             violations.append(f"{key}=None")
         else:
             _check_bounds(violations, key, float(val), bounds)
-    _check_wing_and_hq_metrics(ref, measured, violations)
+    _check_physics_metrics(measured, violations)
+    _check_wing_metrics(ref, measured, violations)
+    _check_hq_metrics(ref, measured, violations)
     return violations
 
 
