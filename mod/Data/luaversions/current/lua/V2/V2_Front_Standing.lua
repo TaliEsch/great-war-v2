@@ -332,16 +332,28 @@ end
 ---@return table,string
 function standing.resume(env, link, saved, loading)
     assert(type(loading) == 'boolean' and (loading or saved == nil), 'unexpected load')
-    local book, prior
+    local book, prior, migrated_ver
     if saved ~= nil then
-        assert(
-            type(saved) == 'table' and saved.version == 3 and saved.book and saved.ticket,
-            'unknown ground history'
-        )
-        book, prior = saved.book, saved.ticket
+        if type(saved) == 'table' and (saved.version == 1 or saved.version == 2) then
+            migrated_ver = saved.version
+            saved = nil
+        else
+            assert(
+                type(saved) == 'table' and saved.version == 3 and saved.book and saved.ticket,
+                'unknown ground history'
+            )
+            book, prior = saved.book, saved.ticket
+        end
     end
     local session = env.ground.open(env, book)
-    local ticket, field, pair, phase = env.settlement.collect(env, link, prior, loading)
+    local ticket, field, pair, phase =
+        env.settlement.collect(env, link, prior, loading, prior == nil and loading)
+    if migrated_ver ~= nil then
+        env.log('DF legacy v' .. tostring(migrated_ver) .. ' save migrated to fresh v3 book')
+    end
+    if phase == 'orphan' then
+        env.log('DF legacy return without ticket; starting fresh v3 book')
+    end
     if field then
         local ok, why = pcall(session.record, field, pair)
         if not ok then
