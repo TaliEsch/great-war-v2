@@ -237,7 +237,13 @@ def spawn_map_entrances(world: Any, north_player: Any, south_player: Any, bmap: 
 
 
 def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
-    """Return all live map-edge entrances belonging to `player_id`."""
+    """Return all live map-edge entrances belonging to `player_id` (falling back to owner-half neutral magnets)."""
+    all_mags = [
+        obj
+        for obj in world.objects.values()
+        if getattr(obj, "valid", False)
+        and (MAGNET_STATE in getattr(obj, "states", ()) or str(getattr(obj, "obj_type", "")).upper() == MAGNET_OBJ_TYPE)
+    ]
     live = [
         EntrancePoint(
             obj.id,
@@ -247,13 +253,28 @@ def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
             float(obj.x),
             float(obj.y),
         )
-        for obj in world.objects.values()
-        if getattr(obj, "valid", False)
-        and getattr(obj, "owner_id", None) == player_id
-        and (MAGNET_STATE in getattr(obj, "states", ()) or str(getattr(obj, "obj_type", "")).upper() == MAGNET_OBJ_TYPE)
+        for obj in all_mags
+        if getattr(obj, "owner_id", None) == player_id
     ]
     if live:
         return live
+    if all_mags:
+        hq_sign = _hq_side_sign(world, player_id)
+        if hq_sign is not None:
+            half_mags = [
+                EntrancePoint(
+                    obj.id,
+                    str(getattr(obj, "entrance_label", obj.name)),
+                    str(getattr(obj, "entrance_edge", "edge")),
+                    int(obj.owner_id),
+                    float(obj.x),
+                    float(obj.y),
+                )
+                for obj in all_mags
+                if (float(obj.y) >= 0.0 if hq_sign > 0.0 else float(obj.y) < 0.0)
+            ]
+            if half_mags:
+                return half_mags
     cached = getattr(world, "entrances", None)
     if isinstance(cached, dict) and cached.get(player_id):
         return list(cached[player_id])
@@ -261,6 +282,13 @@ def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
     if fallback is not None:
         return [EntrancePoint(None, "FALLBACK_EDGE", "edge", player_id, float(fallback[0]), float(fallback[1]))]
     return []
+
+
+def _hq_side_sign(world: Any, owner_id: int) -> float | None:
+    for obj in world.objects.values():
+        if getattr(obj, "valid", False) and obj.owner_id == owner_id and "HQ" in getattr(obj, "states", ()):
+            return 1.0 if float(obj.y) >= 0.0 else -1.0
+    return None
 
 
 def pick_nearest_entrance(world: Any, player_id: int, target_x: float, target_y: float) -> EntrancePoint | None:
@@ -340,12 +368,36 @@ def resolve_prebattle_ground_xy(
     return px, py
 
 
+_OFFLINE_TECH_VOTERS: dict[str, tuple[str, ...]] = {
+    "COMPANY_INFANTRY_GERMAN_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
+    "COMPANY_INFANTRY_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
+    "COMPANY_INFANTRY_BRITISH_FLAMETHROWER": ("TECH_INFCOM_FlameWarfare",),
+    "COMPANY_INFANTRY_FRENCH_FLAMETHROWER": ("TECH_INFCOM_FlameWarfare",),
+}
+
+
+def _check_unit_tech_voter(owner: Any, ot_up: str) -> tuple[bool, str]:
+    states = getattr(owner, "states", None)
+    if not states:
+        return True, ""
+    req_techs: tuple[str, ...] = _OFFLINE_TECH_VOTERS.get(ot_up, ())
+    if "TANK" in ot_up and not req_techs:
+        req_techs = ("TECH_MECH_MechWarfare_1",)
+    for rt in req_techs:
+        if rt not in states:
+            return False, f"DIRECT_PLACE_FAILED_MISSING_TECH:{rt}"
+    return True, ""
+
+
 def company_reinforcement_limit(owner: Any, obj_type: str) -> tuple[int, str]:
-    """Match stock `PGServer.Get_Company_Reinforcement_Limit(player, obj_type)` from unit pools."""
+    """Match stock `PGServer.Get_Company_Reinforcement_Limit(player, obj_type)` from pools and tech voters."""
     if owner is None or not getattr(owner, "valid", False):
         return 0, "INVALID_PLAYER_REF"
     attrs = getattr(owner, "attributes", None) or {}
     ot_up = str(obj_type).upper()
+    voter_ok, voter_reason = _check_unit_tech_voter(owner, ot_up)
+    if not voter_ok:
+        return 0, voter_reason
     if "AIRCRAFT" in ot_up:
         faction = str(getattr(owner, "faction", ""))
         if faction == "Faction2" or "GERMAN" in ot_up:

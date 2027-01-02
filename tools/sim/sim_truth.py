@@ -989,7 +989,16 @@ def install_world_truth(world: Any) -> None:
     world._balloon_cooldowns = {}
     world._retreating_ids = set()
     for obj in world.objects.values():
-        if getattr(obj, "valid", False) and getattr(obj, "is_balloon", False):
+        if not getattr(obj, "valid", False):
+            continue
+        states = getattr(obj, "states", None)
+        if isinstance(states, set):
+            # Mirror real build-17044257 ObjectStates.xml HQ/CapturePoint states alongside legacy sim tags.
+            if "HQ" in states:
+                states.update(("HeadQuarters", "ScoreTrackCapturePointHQ", "AR_TYPE_TRENCH_HQ"))
+            if "CapturePoint" in states:
+                states.add("ScoreTrackCapturePoint")
+        if getattr(obj, "is_balloon", False):
             xml_hp = xml_structure_max_health(obj.obj_type)
             if xml_hp is not None and abs(float(obj.max_health) - xml_hp) > _EPS:
                 ratio = float(obj.health) / max(1.0, float(obj.max_health))

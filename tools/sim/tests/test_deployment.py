@@ -268,9 +268,17 @@ class DeploymentContractUnitTest(unittest.TestCase):
             any(ev.kind == "company_retreated" and ev.data.get("company_id") == east_co for ev in world.trace)
         )
 
-        # Verify stock tank variant pool attributes are enforced by Get_Company_Reinforcement_Limit.
+        # Verify stock tank variant pool attributes and tech voters are enforced by Get_Company_Reinforcement_Limit.
         p_n.attributes["TankCompanySturmCount"] = 1.0
         p_n.attributes["TankCompanyCount"] = 3.0
+        p_n.attributes["InfantryCompanyStormtrooperCount"] = 2.0
+        p_n.states.add("TECH_INFCOM_Regular")
+        lim_st, reason_st = pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_INFANTRY_GERMAN_STORMTROOPER")
+        self.assertEqual(lim_st, 0)
+        self.assertIn("TECH_INFCOM_FlameWarfare", reason_st)
+        p_n.states.add("TECH_INFCOM_FlameWarfare")
+        self.assertEqual(pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_INFANTRY_GERMAN_STORMTROOPER"), (2, ""))
+        p_n.states.add("TECH_MECH_MechWarfare_1")
         self.assertEqual(
             pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V"), (1, "")
         )
