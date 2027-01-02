@@ -27,6 +27,10 @@ from . import cpd, defence, hamlet, scene, scenery, sob, street, ted, zones
 from .ted_content import _name, fields
 
 DEFAULT_CONFIG = Path(__file__).with_suffix(".json")
+DEFAULT_PINS_ROOT = Path(__file__).resolve().parents[3] / "maps"
+SOURCE_PIN_SUFFIXES = (".ted", "_SHARED.sob", "_SHARED.cpd")
+SHA256_HEX_LEN = 64
+HEX_CHARS = frozenset("0123456789abcdef")
 HALF = 0.5
 TWO_PI = 2.0 * math.pi
 FULL_CIRCLE_DEG = 360.0
@@ -60,6 +64,117 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
     data = json.loads(target.read_text(encoding="utf-8"))
     require(isinstance(data, dict) and "tiers" in data and "guards" in data, "invalid detail config")
     return data
+
+
+def _load_unique_json_object(path: Path) -> dict[str, Any]:
+    def _no_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for key, value in pairs:
+            require(key not in out, f"duplicate JSON key {key!r} in {path}")
+            out[key] = value
+        return out
+
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_dups)
+    require(isinstance(data, dict), f"expected JSON object in {path}")
+    return data
+
+
+def _is_sha256_hex(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == SHA256_HEX_LEN and set(value) <= HEX_CHARS
+
+
+def _extract_pin_triple(pin_path: Path) -> tuple[str, dict[str, str]]:
+    data = _load_unique_json_object(pin_path)
+    ted_keys = [key for key in data if key.lower().endswith(".ted")]
+    require(len(ted_keys) == 1, f"expected one .ted pin in {pin_path}, got {len(ted_keys)}")
+    leaf = ted_keys[0][:-4]
+    triple: dict[str, str] = {}
+    for suffix in SOURCE_PIN_SUFFIXES:
+        fname = f"{leaf}{suffix}"
+        require(fname in data, f"missing signed pin {fname} in {pin_path}")
+        digest = data[fname]
+        require(_is_sha256_hex(digest), f"invalid sha256 pin for {fname} in {pin_path}")
+        triple[fname] = str(digest)
+    return leaf, triple
+
+
+def load_signed_source_pins(pins_root: Path | None = None) -> dict[str, tuple[Path, dict[str, str]]]:
+    """Load signed TED, _SHARED.sob and _SHARED.cpd SHA-256 triples from maps/*/{revised,land}.json."""
+    root = DEFAULT_PINS_ROOT if pins_root is None else Path(pins_root)
+    require(root.is_dir(), f"missing signed pins directory: {root}")
+    by_leaf: dict[str, tuple[Path, dict[str, str]]] = {}
+    for entry in sorted(root.iterdir()):
+        if not entry.is_dir():
+            continue
+        revised = entry / "revised.json"
+        land = entry / "land.json"
+        pin_path = revised if revised.is_file() else (land if land.is_file() else None)
+        if pin_path is None:
+            continue
+        leaf, triple = _extract_pin_triple(pin_path)
+        key = leaf.upper()
+        if key in by_leaf:
+            raise ValueError(f"duplicate signed pin record for {leaf}: {by_leaf[key][0]} and {pin_path}")
+        by_leaf[key] = (pin_path, triple)
+    require(bool(by_leaf), f"no signed pin records found under {root}")
+    return by_leaf
+
+
+def verify_source_hashes(
+    leaf: str, actual: dict[str, str], pins_root: Path | None = None, *, label: str = "source"
+) -> tuple[Path, dict[str, str]]:
+    """Verify TED, _SHARED.sob and _SHARED.cpd SHA-256 digests against signed master pins."""
+    pin_index = load_signed_source_pins(pins_root)
+    key = leaf.upper()
+    require(key in pin_index, f"missing signed pin record for {label} leaf {leaf}")
+    pin_path, expected = pin_index[key]
+    for suffix in SOURCE_PIN_SUFFIXES:
+        fname = f"{leaf}{suffix}"
+        require(fname in expected, f"missing expected pin {fname} in {pin_path}")
+        require(fname in actual, f"missing {label} digest for {fname}")
+        require(
+            actual[fname] == expected[fname],
+            f"stale {label} {fname}: actual {actual[fname]} != signed {expected[fname]} ({pin_path})",
+        )
+    return pin_path, expected
+
+
+def _relative_pin_path(pin_path: Path, pins_root: Path) -> str:
+    root = pins_root.resolve()
+    resolved = pin_path.resolve()
+    if root.parent in resolved.parents:
+        return resolved.relative_to(root.parent).as_posix()
+    return str(pin_path)
+
+
+def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
+    reports = sorted(prior_dir.glob("*_detail_report.json"))
+    require(len(reports) == 1, f"expected one prior detail report in {prior_dir}, got {len(reports)}")
+    require(len(sorted(prior_dir.glob("*.ted"))) == 1, f"expected one prior .ted in {prior_dir}")
+    require(len(sorted(prior_dir.glob("*_SHARED.sob"))) == 1, f"expected one prior _SHARED.sob in {prior_dir}")
+    rep = _load_unique_json_object(reports[0])
+    prior_leaf = str(rep.get("leaf", ""))
+    require(bool(prior_leaf), f"prior detail report missing leaf: {reports[0]}")
+    prior_src = rep.get("source_sha256")
+    require(isinstance(prior_src, dict), f"prior detail report missing source_sha256: {reports[0]}")
+    pin_path, expected = verify_source_hashes(prior_leaf, prior_src, pins_root, label="prior source")
+    prior_out = rep.get("output_sha256")
+    require(isinstance(prior_out, dict), f"prior detail report missing output_sha256: {reports[0]}")
+    for suffix in (".ted", "_SHARED.sob"):
+        fname = f"{prior_leaf}{suffix}"
+        fpath = prior_dir / fname
+        require(fpath.is_file(), f"missing prior output file: {fpath}")
+        require(fname in prior_out, f"prior detail report missing output_sha256 for {fname}")
+        disk_sha = sha256(fpath.read_bytes()).hexdigest()
+        require(
+            disk_sha == prior_out[fname],
+            f"prior output mismatch for {fname}: disk {disk_sha} != report {prior_out[fname]}",
+        )
+    return {
+        "leaf": prior_leaf,
+        "source_pins_path": _relative_pin_path(pin_path, pins_root),
+        "expected_source_sha256": expected,
+    }
 
 
 def wgs84_to_lambert93(lon_deg: np.ndarray, lat_deg: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -172,6 +287,7 @@ class DetailInputs:
     prior_dir: Path | None = None
     config_path: Path | None = None
     copy_untouched: bool = True
+    pins_root: Path = DEFAULT_PINS_ROOT
 
 
 @dataclass
@@ -217,6 +333,8 @@ class _FieldContext:
     existing_sob_props: int
     existing_wire: list[tuple[float, float, float, tuple[float, float]]]
     existing_sob_occ: np.ndarray
+    source_pins_path: str
+    expected_source_sha256: dict[str, str]
     baseline_river: dict[str, Any]
     baseline_foot_pairs: frozenset[tuple[int, int]]
     baseline_tank_pairs: frozenset[tuple[int, int]]
@@ -2012,12 +2130,23 @@ def _build_context(
     require(inputs.tier in cfg["tiers"], f"unknown scenery tier: {inputs.tier}")
     layout = json.loads(inputs.layout_path.read_text(encoding="utf-8"))
     leaf = str(layout["leaf"])
-    ted_bytes = (inputs.source_dir / f"{leaf}.ted").read_bytes()
-    cpd_bytes = (inputs.source_dir / f"{leaf}_SHARED.cpd").read_bytes()
-    sob_bytes = (inputs.source_dir / f"{leaf}_SHARED.sob").read_bytes()
+    ted_path = inputs.source_dir / f"{leaf}.ted"
+    cpd_path = inputs.source_dir / f"{leaf}_SHARED.cpd"
+    sob_path = inputs.source_dir / f"{leaf}_SHARED.sob"
+    for fpath in (ted_path, sob_path, cpd_path):
+        require(fpath.is_file(), f"missing source file: {fpath}")
+    ted_bytes = ted_path.read_bytes()
+    cpd_bytes = cpd_path.read_bytes()
+    sob_bytes = sob_path.read_bytes()
+    source_actual = {
+        f"{leaf}.ted": sha256(ted_bytes).hexdigest(),
+        f"{leaf}_SHARED.sob": sha256(sob_bytes).hexdigest(),
+        f"{leaf}_SHARED.cpd": sha256(cpd_bytes).hexdigest(),
+    }
+    source_pin_path, expected_source_sha256 = verify_source_hashes(leaf, source_actual, inputs.pins_root)
     terrain = ted.Terrain(ted_bytes)
     pass_obj = cpd.Passability(cpd_bytes)
-    sob_obj = sob.Objects(inputs.source_dir / f"{leaf}_SHARED.sob", sob_bytes)
+    sob_obj = sob.Objects(sob_path, sob_bytes)
     require(pass_obj.movement.T.shape == terrain.shape, "CPD/TED shape mismatch")
 
     h, w = terrain.shape
@@ -2102,6 +2231,8 @@ def _build_context(
         existing_sob_props=existing_sob_n,
         existing_wire=existing_wire,
         existing_sob_occ=sob_occ.copy(),
+        source_pins_path=_relative_pin_path(source_pin_path, inputs.pins_root),
+        expected_source_sha256=expected_source_sha256,
         baseline_river=baseline_river,
         baseline_foot_pairs=frozenset(),
         baseline_tank_pairs=frozenset(),
@@ -2331,6 +2462,9 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
 
     cfg = load_config(inputs.config_path)
     ctx, layout, cpd_bytes, sob_bytes, ted_bytes, leaf = _build_context(inputs, cfg)
+    prior_pin_info = (
+        _verify_prior_dir_pins(inputs.prior_dir, inputs.pins_root) if inputs.prior_dir is not None else None
+    )
     baseline_routes = street.check_routes(
         ctx.play_free, ctx.reserve, ctx.sob_occ, ctx.hqs_rc + ctx.flags_rc, ctx.gates_rc
     )
@@ -2448,6 +2582,9 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
         "timing_seconds": elapsed_s,
         "natural_picture": png_path.name,
         "editor_todo": editor_steps,
+        "source_pins_path": ctx.source_pins_path,
+        "expected_source_sha256": ctx.expected_source_sha256,
+        "prior_source_pins": prior_pin_info,
         "source_sha256": {
             f"{leaf}.ted": sha256(ted_bytes).hexdigest(),
             f"{leaf}_SHARED.sob": sha256(sob_bytes).hexdigest(),
@@ -2477,6 +2614,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--period-sheet", type=Path, default=None)
     parser.add_argument("--period-bbox", type=float, nargs=4, default=None)
     parser.add_argument("--period-kind", default="etatmajor")
+    parser.add_argument("--pins-root", type=Path, default=DEFAULT_PINS_ROOT)
     args = parser.parse_args(argv)
 
     require(
@@ -2497,6 +2635,7 @@ def main(argv: list[str] | None = None) -> int:
             survey_path=args.survey,
             period_sheet=sheet,
             prior_dir=args.prior_dir,
+            pins_root=args.pins_root,
         ),
         args.out_dir,
     )
