@@ -108,6 +108,7 @@ class CampaignLayer:
     pin: str
 
     def read(self):
+        """Reopen a regular layer only if it still matches the surveyed bytes."""
         return import_module("tools.maps.mapformat.reopen").member(self.path, self.pin)
 
 
