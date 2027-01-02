@@ -198,7 +198,7 @@ end
 
 local function is_active(inst)
     local s = inst.state
-    if not s.enabled or s.rolled_back or inst.in_fallback then
+    if not s.enabled or s.rolled_back or not s.is_normal_battle or inst.in_fallback then
         return false
     end
     if not is_normal_battle(inst) then

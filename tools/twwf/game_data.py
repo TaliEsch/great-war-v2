@@ -1480,6 +1480,7 @@ AI_BATTLECMD_READS = {
     "EventManager",
     "TrenchManager",
     "CompanyBehaviors",
+    "CompanyBehaviors.SetBehaviors",
     "PGGame.Get_Object_By_ID",
     "PGGame.Get_Object_Facing",
     "PGGame.Get_First_Player_Of_Faction",

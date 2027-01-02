@@ -692,6 +692,21 @@ local function test_takeover_f02_f03_f10_f11_guards()
         fresh_normal.Currency_CampaignMinimumSupplement == 100,
         'sync_aidata is a no-op after historical exclusion'
     )
+
+    -- Hydrating a historical-excluded save with AIData=nil must NOT re-activate takeover.
+    local nh_env = make_stock_env(true, false, nil)
+    nh_env.AIData = nil
+    local nh_slot = {}
+    local nh_tk = Takeover.new(nh_env, {
+        enabled = false,
+        wrappers = make_entry_wrappers(nh_slot),
+    })
+    nh_slot.inst = nh_tk
+    confirm(Takeover.hydrate_state(nh_tk, { enabled = true, rolled_back = false, is_normal_battle = false }))
+    confirm(
+        not Takeover.is_active(nh_tk) and not nh_tk.installed,
+        'hydrate with is_normal_battle=false and AIData=nil keeps takeover inactive'
+    )
 end
 
 test_takeover_silence_historical_tutorial_and_restore()
