@@ -799,20 +799,64 @@ local function queue_wire_and_mg_fire(cmd, snap, axis, jump, own_cos)
     end
 end
 
-local function queue_barrage_and_pin(cmd, axis, enemy_axis_trs, own_cos, contacts)
+local function pick_vanguard_company(own_cos, target)
+    local best, best_d = nil, 1e18
+    for i = 1, #(own_cos or {}) do
+        local c = own_cos[i]
+        if c and c.valid ~= false and not c.is_tank and c.x ~= nil and c.y ~= nil then
+            local d = dist(c.x, c.y, target.x, target.y)
+            if d < best_d then
+                best, best_d = c, d
+            end
+        end
+    end
+    return best
+end
+
+local function queue_trench_harass_fire(cmd, enemy_axis_trs)
+    for i = 1, #(enemy_axis_trs or {}) do
+        local tr = enemy_axis_trs[i]
+        if tr and tr.visible ~= false and tr.is_concrete ~= true and (tonumber(tr.tier) or 1) <= 1 then
+            cmd.core.fire_request(cmd.fire_desk, {
+                kind = 'trench_harass',
+                x = tr.x,
+                y = tr.y,
+                target_id = tr.id,
+                visible = tr.visible,
+                trench_tier = tonumber(tr.tier) or 1,
+                is_concrete = false,
+                reason = 'harass_soft_front_trench',
+            })
+            return
+        end
+    end
+end
+
+local function queue_barrage_and_pin(cmd, st, axis, enemy_axis_trs, own_cos, contacts)
     local cfg = atk_cfg(cmd.data)
+    local deep_n = math.max(1, #(enemy_axis_trs or {}))
     for i = 1, math.min(2, #enemy_axis_trs) do
         local tr = enemy_axis_trs[i]
         if M.is_barrage_safe_to_fire(cmd.data, tr.x, tr.y, own_cos) then
+            local vg = pick_vanguard_company(own_cos, tr)
+            local facing = (vg and cmd.core.rolling_facing_deg)
+                    and cmd.core.rolling_facing_deg(tr.x - vg.x, tr.y - vg.y)
+                or 0.0
             cmd.core.fire_request(cmd.fire_desk, {
                 kind = 'barrage_lift',
                 x = tr.x,
                 y = tr.y,
                 target_id = tr.id,
+                trenched = true,
+                deep_lines = deep_n,
+                facing = facing,
+                vanguard = (st.phase == 'ASSAULT') and vg or nil,
                 reason = 'prep_and_lift_enemy_trench',
             })
         end
     end
+    queue_trench_harass_fire(cmd, enemy_axis_trs)
+    cmd.core.queue_cluster_fire_requests(cmd.fire_desk, contacts, own_cos, cmd.data)
     local sec_r = cfg.sector_radius_u or 2800.0
     for i = 1, #contacts do
         local e = contacts[i]
@@ -831,7 +875,7 @@ local function queue_barrage_and_pin(cmd, axis, enemy_axis_trs, own_cos, contact
     end
 end
 
-local function should_fire_this_tick(cfg, st, snap, staged_n, now_s)
+local function should_fire_this_tick(cfg, st, snap, staged_n, own_n, now_s)
     local cd = cfg.fire_cooldown_s or 22.0
     if (now_s - (st.last_fire_t or -999.0)) < cd then
         return false
@@ -841,8 +885,8 @@ local function should_fire_this_tick(cfg, st, snap, staged_n, now_s)
         return sup >= (cfg.fire_supply_floor or 160.0)
     end
     if st.phase == 'STAGE_AND_PREP' then
-        local ready = (staged_n >= (cfg.min_assault_size or 4))
-            or ((now_s - (st.phase_since_t or now_s)) >= 16.0)
+        local min_stage = math.min(cfg.min_assault_size or 4, math.max(1, own_n or 1))
+        local ready = (staged_n >= min_stage) or ((now_s - (st.phase_since_t or now_s)) >= 12.0)
         return ready and sup >= (cfg.prep_fire_supply_floor or 320.0)
     end
     return false
@@ -873,7 +917,7 @@ local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, t
     local cfg = atk_cfg(cmd.data)
     local jump = select_jump_off_trenches(snap.own_trenches, axis, cfg.jump_off_band_u or 2600.0)
     local staged_n = count_in_trenches(own_cos, jump)
-    if not should_fire_this_tick(cfg, st, snap, staged_n, now_s) then
+    if not should_fire_this_tick(cfg, st, snap, staged_n, #own_cos, now_s) then
         return
     end
     queue_wire_and_mg_fire(cmd, snap, axis, jump, own_cos)
@@ -892,7 +936,7 @@ local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, t
             reason = sp.reason,
         })
     end
-    queue_barrage_and_pin(cmd, axis, enemy_axis_trs, own_cos, contacts)
+    queue_barrage_and_pin(cmd, st, axis, enemy_axis_trs, own_cos, contacts)
 end
 
 local function is_walking_attack_order(cmd, c, now_s, commit_s, breach_wp)

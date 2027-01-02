@@ -894,6 +894,17 @@ end
 
 local ENEMY = {}
 
+function ENEMY.is_hard_trench(meta)
+    return meta.tier == 3
+        or string.find(meta.upper, 'CONCRETE', 1, true) ~= nil
+        or string.find(meta.upper, 'BUNKER', 1, true) ~= nil
+end
+
+function ENEMY.is_company_trenched(ref)
+    local ok_tr, tr_ref = pcall(PGGame.Get_Trench_Occupied_By_Company, ref)
+    return ok_tr and tr_ref ~= nil and is_alive_obj(tr_ref)
+end
+
 function ENEMY.record_static_weapon(ref, oid, ot, x, y, visible, is_mg, is_mortar, is_wire, is_at, bag)
     local suppressed = visible and has_state(ref, 'UnderSuppression')
     bag.enemy_weapons[#bag.enemy_weapons + 1] = {
@@ -928,13 +939,18 @@ local function classify_enemy_static(ref, oid, meta, bag)
         return
     end
     if meta.is_trench then
+        local visible = can_see_xy(get_ai_player(), x, y)
+        local is_hard = ENEMY.is_hard_trench(meta)
         local row = {
             id = oid,
             x = x,
             y = y,
+            tier = is_hard and 3 or meta.tier,
+            is_concrete = is_hard,
             is_comm = meta.is_comm,
+            visible = visible,
         }
-        if can_see_xy(get_ai_player(), x, y) then
+        if visible then
             bag.all_trs[#bag.all_trs + 1] = row
         end
         bag.enemy_trs[#bag.enemy_trs + 1] = row
@@ -993,6 +1009,7 @@ local function inspect_enemy_object(ref, own_team, bag)
                 kind = role == 'tank' and 'tank' or 'company',
                 is_tank = role == 'tank',
                 is_stormtrooper = is_storm,
+                trenched = ENEMY.is_company_trenched(ref),
             }
         end
     else
