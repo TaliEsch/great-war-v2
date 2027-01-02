@@ -21,7 +21,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | Independent play results, active slots and known debt. | 2026-12-27 |
 | Which mechanics are officially verified? | [features.json](features.json) | Eight mechanics including Deep Front. A finished campaign is a separate test. | 2026-12-27 |
 | What is in flight and which ZIPs are pinned? | [Handoff](HANDOFF.md), [Allied march](docs/tests/march.md) | [Day 9](docs/tests/E121c.md) saw June, not July. P217a completed the Day 10 check. P211 and P216 closed. A handoff is not permission to launch. | 2026-12-24 |
-| Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
+| Was a trial scheduled? | [20 Dec ruling](docs/archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
 
@@ -74,7 +74,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Who chose the trench, and did its facing last? | [Player choice](docs/tests/occupation.md), [hold and restart](docs/tests/holdline.md) | [P202b](docs/tests/about-face.md#23-dec--result) paid for a fixed target. P212a proved selection and manning but not damage at Begin or a return. | 2026-12-23 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
 | When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |
-| How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. [E94](docs/tests/E94.md): no receipts. [P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): 2/2, loading only. | 2026-12-20 |
+| How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. [E94](docs/tests/E94.md): no receipts. [P104c](docs/archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon): 2/2, loading only. | 2026-12-20 |
 | Where were the command sites and reinforcement markers at deployment? | [Sites](docs/tests/sites.md) | [P110](workers/P110-contract.md) measures positions on the opening field, not construction permissions. | 2026-12-20 |
 | Can the battlefield switch after Engage (S1)? | [docs/tests/switch.md](docs/tests/switch.md) | P96/E86 crash; P103b/E93 switched fields but lost the enemy AI, so Deep Front went DLL (20 Dec). | 2026-12-20 |
 | Why did native map selection fail (DLL gate)? | [docs/tests/deep-front.md](docs/tests/deep-front.md) | E10/E11/E27/E57 evidence proving date/fixed selection fails; DLL status. | 2026-12-19 |

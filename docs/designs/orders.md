@@ -1,6 +1,6 @@
 # Keep one open · a defence order on a returning campaign front
 
-> **Parked (Stage 8).** The 29 Dec freeze and 1 Jan 2027 deadline at the bottom of this draft are superseded by [PLAN.md](../../PLAN.md) and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#evening-16-dec-2026--quality-and-time-budget) (no freeze or final deadline).
+> **Parked (Stage 8).** The 29 Dec freeze and 1 Jan 2027 deadline at the bottom of this draft are superseded by [PLAN.md](../../PLAN.md) and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#priority-scope-and-schedule) (no freeze or final deadline).
 
 **Author:** The Great War V2 project · **Date:** 16 December 2026 · **Status:** EGM draft for independent review. Offline experiment only. No registration, observer or daily change.
 

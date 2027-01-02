@@ -1,6 +1,6 @@
 # C6 · the paid trench on a held field
 
-**Private TEST, two clean sessions.** General **V2_TEST recreate**, HOLD / DIG. Gemini operates and grades under the [extension agreement](../../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) on build 17044257, live health and return controls. Require the same reviewed revision, seal and individual hashes twice, approved isolated save fixture, complete logs, close views and clean withdrawal and restoration. No manual files. No substitution, suppression, script placement, rotation, surrender request or second attempt. Stop on a missing gate. Keep evidence for both successes and refusals.
+**Private TEST, two clean sessions.** General **V2_TEST recreate**, HOLD / DIG. Gemini operates and grades under the [extension agreement](../archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon) on build 17044257, live health and return controls. Require the same reviewed revision, seal and individual hashes twice, approved isolated save fixture, complete logs, close views and clean withdrawal and restoration. No manual files. No substitution, suppression, script placement, rotation, surrender request or second attempt. Stop on a missing gate. Keep evidence for both successes and refusals.
 
 ## May · build on the player's side
 

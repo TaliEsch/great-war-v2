@@ -1,12 +1,12 @@
 # The Great War V2 · 22 December play card
 
-> **[Cancelled](../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** Historical play card only, not instructions to install or launch.
+> **[Cancelled](archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon).** Historical play card only, not instructions to install or launch.
 
 **General 0.13 · one campaign order and two skirmishes.** The question is whether you'd spend a reserve to free your HQ garrison, or keep it for the attack. The moving front, research, weather, scouting, economy and AI experiments aren't in this build.
 
 ## Before you play
 
-Use the private **Day 4.2** kit (`V2-integrated-5df3420caf6b.zip`) with the arranged offline setup. [Ordinary runs are cleared](../OWNER-DECISIONS.md#20-dec--ordinary-runs-cleared). This kit does not switch battlefields. The ZIP's installation notes are for the operator. You don't need to run those commands or copy anything from Git. The archived 0.3 prototype guide lives at [docs/archive/previews/INSTALL-0.3.md](archive/previews/INSTALL-0.3.md). Don't change Steam, Workshop or profile files.
+Use the private **Day 4.2** kit (`V2-integrated-5df3420caf6b.zip`) with the arranged offline setup. [Ordinary runs are cleared](archive/owner-decisions-2026.md#20-dec--ordinary-runs-cleared). This kit does not switch battlefields. The ZIP's installation notes are for the operator. You don't need to run those commands or copy anything from Git. The archived 0.3 prototype guide lives at [docs/archive/previews/INSTALL-0.3.md](archive/previews/INSTALL-0.3.md). Don't change Steam, Workshop or profile files.
 
 - Wait for the menu. Open **Mod Manager** (check its tooltip). Look for **The Great War V2**, **General 0.13**, with *Relief in place* and *Belleau + Bellicourt* on the card. **PRIVATE TEST** is the expected label. If activation is needed, allow the arranged setup to restart the game once. Check again: only this mod should say **Loaded**, not Pending. If it doesn't, stop and ask rather than changing other mods.
 - Start a **new** single-player game in English. Don't use Continue or reload. Exit without saving. Stop on an unexpected prompt or error.

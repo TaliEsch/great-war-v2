@@ -6,7 +6,7 @@
 
 A commander could commit Gold to a research lab in an exposed region or spend it elsewhere. Even after earning enough Research Points (RP), deploying a technology could consume national Supply otherwise available for operations. Test those two decisions separately and together. The baseline is unchanged play, not an obligation to ship a new system.
 
-**Binding unit choice:** [the owner selected integer rescaling](../../OWNER-DECISIONS.md#later-16-dec--binding-choice-rescale-research-option-1). The review may challenge feasibility, factor, cap and exposure, not silently substitute another economy. No release if parity fails.
+**Binding unit choice:** [the owner selected integer rescaling](../archive/owner-decisions-2026.md#later-16-dec--binding-choice-rescale-research-option-1). The review may challenge feasibility, factor, cap and exposure, not silently substitute another economy. No release if parity fails.
 
 ## The Problem
 
@@ -83,7 +83,7 @@ Proposed rejection limits for independent review: at 12-turn checkpoints and cam
 
 ## Additional Resources
 
-[Owner correction](../../OWNER-DECISIONS.md#16-dec-2026--research-investment-proposal-and-balance-correction-recorded-by-lead-at-owners-request) · [Campaign priorities](campaign-v2.md) · [Verification rules](../SANITY.md) · [Shared tool contracts](../../tools/twwf/README.md).
+[Owner correction](../archive/owner-decisions-2026.md#16-dec-2026--research-investment-proposal-and-balance-correction-recorded-by-lead-at-owners-request) · [Campaign priorities](campaign-v2.md) · [Verification rules](../SANITY.md) · [Shared tool contracts](../../tools/twwf/README.md).
 
 ## Detailed Implementation Plan
 

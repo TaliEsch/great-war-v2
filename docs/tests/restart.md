@@ -1,6 +1,6 @@
 # C6 prerequisite · one wound after a full restart
 
-**Private TEST only.** Two clean guarded sessions on build 17044257. General **V2_TEST c6**, RELOAD / X. Gemini operates and grades under the [extension agreement](../../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). Use only the approved isolated save fixture. Check the same seal, revision, internal hashes, extension revision and [single Allied depth row](../../maps/meuse/README.md) each time. No manual save access or other game. Stop on any wrong or missing control. Keep both original timelines, client and server logs, views and evidence of exit, withdrawal and restoration.
+**Private TEST only.** Two clean guarded sessions on build 17044257. General **V2_TEST c6**, RELOAD / X. Gemini operates and grades under the [extension agreement](../archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon). Use only the approved isolated save fixture. Check the same seal, revision, internal hashes, extension revision and [single Allied depth row](../../maps/meuse/README.md) each time. No manual save access or other game. Stop on any wrong or missing control. Keep both original timelines, client and server logs, views and evidence of exit, withdrawal and restoration.
 
 ## First session · May
 

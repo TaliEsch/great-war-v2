@@ -2,7 +2,7 @@
 
 **Recommended ledger cut: hold labs and keep stock RP. XML can change the bank and prices, but not the AI’s literal `< 5` stop; no data-only route preserves both buyers’ decisions.**
 
-W37, package 1. [Owner's unit rule](../../OWNER-DECISIONS.md#later-16-dec--binding-choice-rescale-research-option-1) and [design](../designs/research.md#scale-audit-before-a-build). Source assessment only. This rules out an XML-only implementation, not a future reviewed change of units in the actual AI. No such change or second package recommended now.
+W37, package 1. [Owner's unit rule](../archive/owner-decisions-2026.md#later-16-dec--binding-choice-rescale-research-option-1) and [design](../designs/research.md#scale-audit-before-a-build). Source assessment only. This rules out an XML-only implementation, not a future reviewed change of units in the actual AI. No such change or second package recommended now.
 
 References relative to private `work/game/ModTools/src/`: **A** `lua/lua/AI/TGWStrategicAI.lua`, **Order** `lua/lua/AI/data/StrategicTechTreeData.lua`, **Map** `lua/lua/MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua`, **X** `xml/`, **I** `X/Instances.xml`, **S** `X/Objects/Strategic/`, **Tree** `S/Strategic_Tech_Tree_Objects.xml`. Counts below are from non-comment XML, not a runtime census.
 
