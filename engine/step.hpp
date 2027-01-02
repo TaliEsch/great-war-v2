@@ -363,12 +363,21 @@ struct AiUnitStanceOut {
     AiUnitStance stance = AiUnitStance::kFireAtWill;
     bool disable_cpp_micro = false;
 };
+struct AiVisionPosQuery {
+    DWORD observer_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+};
+struct AiVisionObjQuery {
+    DWORD observer_id = 0;
+    DWORD target_id = 0;
+};
 struct AiHooksOps {
     DWORD abi = 0;
     DWORD size = 0;
     void (*get_capabilities)(AiCapabilitiesOut* out) = nullptr;
-    AiErr (*query_vision_pos)(DWORD observer_id, float x, float y, AiVisionOut* out) = nullptr;
-    AiErr (*query_vision_obj)(DWORD observer_id, DWORD target_id, AiVisionOut* out) = nullptr;
+    AiErr (*query_vision_pos)(AiVisionPosQuery query, AiVisionOut* out) = nullptr;
+    AiErr (*query_vision_obj)(AiVisionObjQuery query, AiVisionOut* out) = nullptr;
     AiErr (*set_order_firewall)(DWORD player_id, AiFirewallMode mode, const void* caller_vm) = nullptr;
     AiErr (*begin_commander_orders)(const void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
     AiErr (*end_commander_orders)(const void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;

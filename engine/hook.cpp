@@ -59,8 +59,9 @@ bool emit_trampoline(const TrampolineCtx& ctx, const HookRequest& req) {
             return false;
         }
         // test rcx, rcx (3B); jne +14 (2B); jmp [rip+0] -> branch_target (14B); jmp [rip+0] -> target+9 (14B).
-        constexpr std::array<unsigned char, 5> kGuard = {0x48U, 0x85U, 0xC9U, 0x75U,
-                                                         static_cast<unsigned char>(kAbsJumpBytes)};
+        constexpr std::array<unsigned char, 5> kGuard = {
+            0x48U, 0x85U, 0xC9U, 0x75U, static_cast<unsigned char>(kAbsJumpBytes),
+        };
         std::memcpy(ctx.dest, kGuard.data(), kGuard.size());
         write_abs_jump(ctx.dest + kGuard.size(), uptr_to_ptr(branch_addr));
         write_abs_jump(ctx.dest + kGuard.size() + kAbsJumpBytes, ctx.target + req.patch_len);

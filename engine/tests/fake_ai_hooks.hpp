@@ -354,16 +354,14 @@ __asm__(".text\n"
     return true;
 }
 
-[[gnu::noinline]] inline void* __fastcall fake_create_structure(void* /*p*/, const char* /*t*/, float /*x*/,
-                                                                float /*y*/, float /*f*/, bool /*a*/, bool /*fp*/) {
+template <typename... Args> [[gnu::noinline]] inline void* __fastcall fake_create_structure(Args... /*args*/) {
     std::array<volatile std::uint64_t, 4> guard{};
     guard[0] = 9113U;
     ai_world().create_struct_calls += 1;
     return &ai_world().ai_unit;
 }
 
-[[gnu::noinline]] inline void* __fastcall fake_call_reinforcement(void* /*p*/, const char* /*t*/, float /*x*/,
-                                                                  float /*y*/, void* /*tgt*/, void* /*out*/) {
+template <typename... Args> [[gnu::noinline]] inline void* __fastcall fake_call_reinforcement(Args... /*args*/) {
     std::array<volatile std::uint64_t, 4> guard{};
     guard[0] = 9114U;
     ai_world().call_reinf_calls += 1;
@@ -448,14 +446,11 @@ inline void init_ai_world() {
     w.ai_enabled = true;
 }
 
-inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
-    init_ai_world();
-    const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
-    const DWORD image_size = base != nullptr ? fake_client_hg::hg_image_size(base) : 0UL;
-    if (image_size == 0UL) {
-        return 71;
-    }
-    const AiWorld& w = ai_world();
+inline unsigned long ai_rva_of(const unsigned char* base, const void* ptr) {
+    return static_cast<unsigned long>(reinterpret_cast<const unsigned char*>(ptr) - base);
+}
+
+inline int append_ai_spec_hooks(char* text, std::size_t cap, int& pos, const unsigned char* base) {
     const std::array<const void*, ai_hooks_spec::kHookCount> hook_ptrs = {
         reinterpret_cast<const void*>(&fake_order_object),
         reinterpret_cast<const void*>(&fake_order_garrison),
@@ -469,29 +464,12 @@ inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
         reinterpret_cast<const void*>(&fake_ability_target_pos),
         reinterpret_cast<const void*>(&fake_ability_no_target),
         reinterpret_cast<const void*>(&fake_ability_lead_target),
-        reinterpret_cast<const void*>(&fake_create_structure),
-        reinterpret_cast<const void*>(&fake_call_reinforcement),
+        reinterpret_cast<const void*>(&fake_create_structure<void*, const char*, float, float, float, bool, bool>),
+        reinterpret_cast<const void*>(&fake_call_reinforcement<void*, const char*, float, float, void*, void*>),
         reinterpret_cast<const void*>(&fake_prebattle_arty),
         reinterpret_cast<const void*>(&fake_strategic_event),
         reinterpret_cast<const void*>(&fake_auto_acquire),
     };
-    const std::array<const void*, ai_hooks_spec::kHelperCount> helper_ptrs = {
-        reinterpret_cast<const void*>(&fake_get_current_instance),
-        reinterpret_cast<const void*>(&fake_get_comp_by_type_id),
-        reinterpret_cast<const void*>(&fake_is_object_in_state),
-        reinterpret_cast<const void*>(&fake_add_object_state),
-        reinterpret_cast<const void*>(&fake_remove_object_state),
-        reinterpret_cast<const void*>(&fake_set_ai_player_enabled),
-    };
-    const auto rva_of = [base](const void* p) {
-        return static_cast<unsigned long>(reinterpret_cast<const unsigned char*>(p) - base);
-    };
-    std::array<char, 6144> text{};
-    int pos = _snprintf(text.data(), text.size(), "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n",
-                        static_cast<unsigned long>(image_size), log_only);
-    if (pos <= 0) {
-        return 72;
-    }
     for (std::size_t i = 0; i < ai_hooks_spec::kHookCount; ++i) {
         const auto* fn_bytes = static_cast<const unsigned char*>(hook_ptrs[i]);
         const unsigned long plen = (i == static_cast<std::size_t>(ai_hooks_spec::HookId::kOrderTargetPos))
@@ -503,26 +481,61 @@ inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
         std::array<char, 33> pro_hex{};
         fake_step1::encode_hex(fn_bytes, 16U, false, pro_hex.data());
         const auto& k = ai_hooks_spec::kHookKeys[i];
-        const int n =
-            _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos), "%.*s=0x%lx\n%.*s=%lu\n%.*s=%s\n",
-                      static_cast<int>(k.rva.size()), k.rva.data(), rva_of(fn_bytes), static_cast<int>(k.patch.size()),
-                      k.patch.data(), plen, static_cast<int>(k.prologue.size()), k.prologue.data(), pro_hex.data());
-        if (n <= 0 || static_cast<std::size_t>(pos + n) >= text.size()) {
+        const int n = _snprintf(text + pos, cap - static_cast<std::size_t>(pos), "%.*s=0x%lx\n%.*s=%lu\n%.*s=%s\n",
+                                static_cast<int>(k.rva.size()), k.rva.data(), ai_rva_of(base, fn_bytes),
+                                static_cast<int>(k.patch.size()), k.patch.data(), plen,
+                                static_cast<int>(k.prologue.size()), k.prologue.data(), pro_hex.data());
+        if (n <= 0 || static_cast<std::size_t>(pos + n) >= cap) {
             return 74;
         }
         pos += n;
     }
+    return 0;
+}
+
+inline int append_ai_spec_helpers(char* text, std::size_t cap, int& pos, const unsigned char* base) {
+    const std::array<const void*, ai_hooks_spec::kHelperCount> helper_ptrs = {
+        reinterpret_cast<const void*>(&fake_get_current_instance),
+        reinterpret_cast<const void*>(&fake_get_comp_by_type_id),
+        reinterpret_cast<const void*>(&fake_is_object_in_state),
+        reinterpret_cast<const void*>(&fake_add_object_state),
+        reinterpret_cast<const void*>(&fake_remove_object_state),
+        reinterpret_cast<const void*>(&fake_set_ai_player_enabled),
+    };
     for (std::size_t i = 0; i < ai_hooks_spec::kHelperCount; ++i) {
         const auto* fn_bytes = static_cast<const unsigned char*>(helper_ptrs[i]);
         std::array<char, 25> pro_hex{};
         fake_step1::encode_hex(fn_bytes, 12U, false, pro_hex.data());
         const auto k = ai_hooks_spec::kHelperKeys[i];
-        const int n = _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos), "%.*s=0x%lx:%s\n",
-                                static_cast<int>(k.size()), k.data(), rva_of(fn_bytes), pro_hex.data());
-        if (n <= 0 || static_cast<std::size_t>(pos + n) >= text.size()) {
+        const int n = _snprintf(text + pos, cap - static_cast<std::size_t>(pos), "%.*s=0x%lx:%s\n",
+                                static_cast<int>(k.size()), k.data(), ai_rva_of(base, fn_bytes), pro_hex.data());
+        if (n <= 0 || static_cast<std::size_t>(pos + n) >= cap) {
             return 75;
         }
         pos += n;
+    }
+    return 0;
+}
+
+inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
+    init_ai_world();
+    const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+    const DWORD image_size = base != nullptr ? fake_client_hg::hg_image_size(base) : 0UL;
+    if (image_size == 0UL) {
+        return 71;
+    }
+    const AiWorld& w = ai_world();
+    std::array<char, 6144> text{};
+    int pos = _snprintf(text.data(), text.size(), "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n",
+                        static_cast<unsigned long>(image_size), log_only);
+    if (pos <= 0) {
+        return 72;
+    }
+    if (const int h_rc = append_ai_spec_hooks(text.data(), text.size(), pos, base); h_rc != 0) {
+        return h_rc;
+    }
+    if (const int a_rc = append_ai_spec_helpers(text.data(), text.size(), pos, base); a_rc != 0) {
+        return a_rc;
     }
     const int tail = _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos),
                                "rva_rtti_player=0x%lx\n"
@@ -541,8 +554,8 @@ inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
                                "off_pos_x=0x160\n"
                                "off_pos_y=0x164\n"
                                "off_dmg_cur_hp=0x20\n",
-                               rva_of(&w.rtti_player), rva_of(&w.rtti_ai_player), rva_of(&w.p_comp_id_pos),
-                               rva_of(&w.p_comp_id_dmg));
+                               ai_rva_of(base, &w.rtti_player), ai_rva_of(base, &w.rtti_ai_player),
+                               ai_rva_of(base, &w.p_comp_id_pos), ai_rva_of(base, &w.p_comp_id_dmg));
     if (tail <= 0 || static_cast<std::size_t>(pos + tail) >= text.size()) {
         return 76;
     }
@@ -745,6 +758,40 @@ inline int invoke_set_firewall(fake_step3::FakeVm& vm, double player_id, const c
     return invoke_v2_ai(vm, "Set_Order_Firewall", args.data(), 2, fake_step3::LuaNResults::kTwo);
 }
 
+inline bool check_firewall_live_orders(fake_step3::FakeVm& vm, FakeObjRef& ai_ref, FakeObjRef& hu_ref) {
+    AiWorld& w = ai_world();
+    const int c0 = w.order_target_pos_calls;
+    fake_order_target_pos(&ai_ref, "Move", 10.0F, 20.0F);
+    fake_order_target_pos(&hu_ref, "Move", 10.0F, 20.0F);
+    if (w.order_target_pos_calls != c0 + 1) {
+        return false;
+    }
+    const fake_step3::FakeVal p10{.type = fake_step3::kLuaTNumber, .num_val = 10.0};
+    if (invoke_v2_ai(vm, "Begin_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    fake_order_target_pos(&ai_ref, "Move", 15.0F, 25.0F);
+    if (w.order_target_pos_calls != c0 + 2 ||
+        invoke_v2_ai(vm, "End_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    if (invoke_v2_ai(vm, "Get_Firewall_Stats", &p10, 1, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal st_tbl = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (st_tbl.type != fake_step3::kLuaTTable || st_tbl.table_id < 0) {
+        return false;
+    }
+    const auto num_eq = [&](const char* k, double exp) {
+        const fake_step3::FakeVal v = fake_step3::table_get_str(&vm, st_tbl.table_id, k);
+        return v.type == fake_step3::kLuaTNumber && v.num_val == exp;
+    };
+    return num_eq("lua_commander", 1.0) && num_eq("cpp_ai", 1.0) && num_eq("blocked", 1.0);
+}
+
 inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
     AiWorld& w = ai_world();
     FakeObjRefInner ai_inner{.object = &w.ai_unit};
@@ -772,53 +819,61 @@ inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
     if (ok_v.type != fake_step3::kLuaTBoolean || ok_v.bool_val == 0) {
         return false;
     }
-    // Outside commander bracket & outside Lua call -> classified as cpp_ai and BLOCKED!
-    const int c0 = w.order_target_pos_calls;
-    fake_order_target_pos(&ai_ref, "Move", 10.0F, 20.0F);
-    if (w.order_target_pos_calls != c0) {
+    return check_firewall_live_orders(vm, ai_ref, hu_ref) && check_firewall_nested_calls(vm, ai_ref);
+}
+
+struct SideResolveCase {
+    bool hist = false;
+    bool human = false;
+    const char* role = "ATTACKER";
+    const char* want_act = "stock";
+    const char* want_path = nullptr;
+};
+
+inline bool resolve_side_expect(fake_step3::FakeVm& vm, const SideResolveCase& c) {
+    const int qt = fake_step3::new_table(&vm);
+    fake_step3::table_set_str(&vm, qt, "player_id",
+                              fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 10.0});
+    fake_step3::table_set_str(&vm, qt, "role", fake_step3::make_str(c.role));
+    fake_step3::table_set_str(&vm, qt, "mode", fake_step3::make_str("SKIRMISH"));
+    fake_step3::table_set_str(&vm, qt, "is_historical",
+                              fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = c.hist ? 1 : 0});
+    fake_step3::table_set_str(&vm, qt, "is_human_seat",
+                              fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = c.human ? 1 : 0});
+    const fake_step3::FakeVal q_arg{.type = fake_step3::kLuaTTable, .table_id = qt};
+    if (invoke_v2_ai(vm, "Resolve_Side_Script", &q_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
         return false;
     }
-    // Human unit order is NEVER blocked!
-    fake_order_target_pos(&hu_ref, "Move", 10.0F, 20.0F);
-    if (w.order_target_pos_calls != c0 + 1) {
+    const fake_step3::FakeVal act = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal path_v = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    if (act.type != fake_step3::kLuaTString || std::string_view(act.str.data(), act.str_len) != c.want_act) {
         return false;
     }
-    // Inside Begin_Commander_Orders(10) -> ALLOWED (classified as lua_commander)!
-    const fake_step3::FakeVal p10{.type = fake_step3::kLuaTNumber, .num_val = 10.0};
-    if (invoke_v2_ai(vm, "Begin_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+    if (c.want_path == nullptr) {
+        return path_v.type == fake_step3::kLuaTNil;
+    }
+    return path_v.type == fake_step3::kLuaTString && std::string_view(path_v.str.data(), path_v.str_len) == c.want_path;
+}
+
+inline bool check_side_script_disable(fake_step3::FakeVm& vm, bool live_writes) {
+    AiWorld& w = ai_world();
+    const int r2 = fake_step3::new_table(&vm);
+    fake_step3::table_set_str(&vm, r2, "role", fake_step3::make_str("DEFENDER"));
+    fake_step3::table_set_str(&vm, r2, "action", fake_step3::make_str("disable"));
+    const fake_step3::FakeVal r2_arg{.type = fake_step3::kLuaTTable, .table_id = r2};
+    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &r2_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
         return false;
     }
     vm.top -= 2;
-    fake_order_target_pos(&ai_ref, "Move", 15.0F, 25.0F);
-    if (w.order_target_pos_calls != c0 + 2) {
+    w.ai_enabled = true;
+    if (!resolve_side_expect(vm, {.role = "DEFENDER", .want_act = "disable"})) {
         return false;
     }
-    if (invoke_v2_ai(vm, "End_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
-        return false;
-    }
-    vm.top -= 2;
-    // Check Get_Firewall_Stats(10): lua_commander==1, cpp_ai==1, blocked==1!
-    if (invoke_v2_ai(vm, "Get_Firewall_Stats", &p10, 1, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal st_tbl = fake_step3::read_slot(&vm, -1);
-    vm.top -= 1;
-    if (st_tbl.type != fake_step3::kLuaTTable || st_tbl.table_id < 0) {
-        return false;
-    }
-    const auto num_eq = [&](const char* k, double exp) {
-        const fake_step3::FakeVal v = fake_step3::table_get_str(&vm, st_tbl.table_id, k);
-        return v.type == fake_step3::kLuaTNumber && v.num_val == exp;
-    };
-    if (!num_eq("lua_commander", 1.0) || !num_eq("cpp_ai", 1.0) || !num_eq("blocked", 1.0)) {
-        return false;
-    }
-    return check_firewall_nested_calls(vm, ai_ref);
+    return live_writes ? !w.ai_enabled : w.ai_enabled;
 }
 
 inline bool check_side_script(fake_step3::FakeVm& vm, bool live_writes) {
-    AiWorld& w = ai_world();
-    // Reject path traversal "../evil.lua".
     const int bad_t = fake_step3::new_table(&vm);
     fake_step3::table_set_str(&vm, bad_t, "action", fake_step3::make_str("replace"));
     fake_step3::table_set_str(&vm, bad_t, "script_path", fake_step3::make_str("../evil.lua"));
@@ -831,7 +886,6 @@ inline bool check_side_script(fake_step3::FakeVm& vm, bool live_writes) {
     if (bad_ok.type != fake_step3::kLuaTBoolean || bad_ok.bool_val != 0) {
         return false;
     }
-    // Add a valid Skirmish ATTACKER replace rule + a DEFENDER disable rule.
     const int r1 = fake_step3::new_table(&vm);
     fake_step3::table_set_str(&vm, r1, "role", fake_step3::make_str("ATTACKER"));
     fake_step3::table_set_str(&vm, r1, "mode", fake_step3::make_str("SKIRMISH"));
@@ -842,52 +896,11 @@ inline bool check_side_script(fake_step3::FakeVm& vm, bool live_writes) {
         return false;
     }
     vm.top -= 2;
-    const auto resolve_expect = [&](bool hist, bool human, const char* role, const char* want_act,
-                                    const char* want_path) {
-        const int qt = fake_step3::new_table(&vm);
-        fake_step3::table_set_str(&vm, qt, "player_id",
-                                  fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 10.0});
-        fake_step3::table_set_str(&vm, qt, "role", fake_step3::make_str(role));
-        fake_step3::table_set_str(&vm, qt, "mode", fake_step3::make_str("SKIRMISH"));
-        fake_step3::table_set_str(&vm, qt, "is_historical",
-                                  fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = hist ? 1 : 0});
-        fake_step3::table_set_str(&vm, qt, "is_human_seat",
-                                  fake_step3::FakeVal{.type = fake_step3::kLuaTBoolean, .bool_val = human ? 1 : 0});
-        const fake_step3::FakeVal q_arg{.type = fake_step3::kLuaTTable, .table_id = qt};
-        if (invoke_v2_ai(vm, "Resolve_Side_Script", &q_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
-            return false;
-        }
-        const fake_step3::FakeVal act = fake_step3::read_slot(&vm, -2);
-        const fake_step3::FakeVal path_v = fake_step3::read_slot(&vm, -1);
-        vm.top -= 2;
-        if (act.type != fake_step3::kLuaTString || std::string_view(act.str.data(), act.str_len) != want_act) {
-            return false;
-        }
-        if (want_path == nullptr) {
-            return path_v.type == fake_step3::kLuaTNil;
-        }
-        return path_v.type == fake_step3::kLuaTString &&
-               std::string_view(path_v.str.data(), path_v.str_len) == want_path;
-    };
-    if (!resolve_expect(false, false, "ATTACKER", "replace", "AI/V2_BattleCommander.lua") ||
-        !resolve_expect(true, false, "ATTACKER", "stock", nullptr) ||
-        !resolve_expect(false, true, "ATTACKER", "stock", nullptr)) {
-        return false;
-    }
-    // Disable rule triggers ServerAIPlayer::Set_Enabled(false) when live_writes==true!
-    const int r2 = fake_step3::new_table(&vm);
-    fake_step3::table_set_str(&vm, r2, "role", fake_step3::make_str("DEFENDER"));
-    fake_step3::table_set_str(&vm, r2, "action", fake_step3::make_str("disable"));
-    const fake_step3::FakeVal r2_arg{.type = fake_step3::kLuaTTable, .table_id = r2};
-    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &r2_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
-        return false;
-    }
-    vm.top -= 2;
-    w.ai_enabled = true;
-    if (!resolve_expect(false, false, "DEFENDER", "disable", nullptr)) {
-        return false;
-    }
-    return live_writes ? !w.ai_enabled : w.ai_enabled;
+    const bool replace_ok =
+        resolve_side_expect(vm, {.want_act = "replace", .want_path = "AI/V2_BattleCommander.lua"}) &&
+        resolve_side_expect(vm, {.hist = true, .want_act = "stock"}) &&
+        resolve_side_expect(vm, {.human = true, .want_act = "stock"});
+    return replace_ok && check_side_script_disable(vm, live_writes);
 }
 
 inline bool check_stance_return_fire_guard(fake_step3::FakeVm& vm) {
@@ -904,6 +917,37 @@ inline bool check_stance_return_fire_guard(fake_step3::FakeVm& vm) {
     vm.top -= 2;
     return nh_ok.type == fake_step3::kLuaTBoolean && nh_ok.bool_val == 0 && nh_err.type == fake_step3::kLuaTString &&
            std::string_view(nh_err.str.data(), nh_err.str_len) == "ERR_BAD_TARGET";
+}
+
+inline bool check_stance_return_fire_flow(fake_step3::FakeVm& vm, int a0) {
+    AiWorld& w = ai_world();
+    const std::array<fake_step3::FakeVal, 2> ret_args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 101.0},
+        fake_step3::make_str("return_fire"),
+    };
+    if (invoke_v2_ai(vm, "Set_Unit_Stance", ret_args.data(), 2, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 1;
+    unsigned char acquired = 9U;
+    fake_auto_acquire(&w.ai_weapon, &acquired);
+    if (w.ai_unit.hold_fire_state || w.auto_acquire_calls != a0 || acquired != 0U) {
+        return false;
+    }
+    w.ai_unit.dmg.cur_hp = 85.0F;
+    fake_auto_acquire(&w.ai_weapon, &acquired);
+    if (w.auto_acquire_calls != a0 + 1 || acquired != 1U) {
+        return false;
+    }
+    const fake_step3::FakeVal u101{.type = fake_step3::kLuaTNumber, .num_val = 101.0};
+    if (invoke_v2_ai(vm, "Get_Unit_Stance", &u101, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal st_s = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal st_m = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    return st_s.type == fake_step3::kLuaTString && std::string_view(st_s.str.data(), st_s.str_len) == "return_fire" &&
+           st_m.type == fake_step3::kLuaTBoolean && st_m.bool_val == 0 && check_stance_return_fire_guard(vm);
 }
 
 inline bool check_stance(fake_step3::FakeVm& vm, bool live_writes) {
@@ -923,50 +967,14 @@ inline bool check_stance(fake_step3::FakeVm& vm, bool live_writes) {
         return ok.type == fake_step3::kLuaTBoolean && ok.bool_val == 0 && err.type == fake_step3::kLuaTString &&
                std::string_view(err.str.data(), err.str_len) == "ERR_LOG_ONLY";
     }
-    if (ok.type != fake_step3::kLuaTBoolean || ok.bool_val == 0 || !w.ai_unit.hold_fire_state) {
-        return false;
-    }
     unsigned char acquired = 9U;
     const int a0 = w.auto_acquire_calls;
     fake_auto_acquire(&w.ai_weapon, &acquired);
-    if (w.auto_acquire_calls != a0 || acquired != 0U) {
+    if (ok.type != fake_step3::kLuaTBoolean || ok.bool_val == 0 || !w.ai_unit.hold_fire_state ||
+        w.auto_acquire_calls != a0 || acquired != 0U) {
         return false;
     }
-    // Switch to return_fire: removes TemporaryHoldFireAutonomous, blocks auto-acquire until HP drops!
-    const std::array<fake_step3::FakeVal, 2> ret_args = {
-        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 101.0},
-        fake_step3::make_str("return_fire"),
-    };
-    if (invoke_v2_ai(vm, "Set_Unit_Stance", ret_args.data(), 2, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
-        return false;
-    }
-    vm.top -= 1;
-    if (w.ai_unit.hold_fire_state) {
-        return false;
-    }
-    fake_auto_acquire(&w.ai_weapon, &acquired);
-    if (w.auto_acquire_calls != a0 || acquired != 0U) {
-        return false;
-    }
-    // Damage unit -> return_fire now allows auto-acquire!
-    w.ai_unit.dmg.cur_hp = 85.0F;
-    fake_auto_acquire(&w.ai_weapon, &acquired);
-    if (w.auto_acquire_calls != a0 + 1 || acquired != 1U) {
-        return false;
-    }
-    // Get_Unit_Stance(101) -> ("return_fire", false)
-    const fake_step3::FakeVal u101{.type = fake_step3::kLuaTNumber, .num_val = 101.0};
-    if (invoke_v2_ai(vm, "Get_Unit_Stance", &u101, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal st_s = fake_step3::read_slot(&vm, -2);
-    const fake_step3::FakeVal st_m = fake_step3::read_slot(&vm, -1);
-    vm.top -= 2;
-    if (st_s.type != fake_step3::kLuaTString || std::string_view(st_s.str.data(), st_s.str_len) != "return_fire" ||
-        st_m.type != fake_step3::kLuaTBoolean || st_m.bool_val != 0) {
-        return false;
-    }
-    return check_stance_return_fire_guard(vm);
+    return check_stance_return_fire_flow(vm, a0);
 }
 
 inline bool check_lifecycle_resets(fake_step3::Step3World& w3) {
@@ -1003,6 +1011,10 @@ inline bool check_lifecycle_resets(fake_step3::Step3World& w3) {
     return st_s.type == fake_step3::kLuaTString && std::string_view(st_s.str.data(), st_s.str_len) == "fire_at_will";
 }
 
+inline bool is_disarmed_ai_mode(std::string_view mode) {
+    return mode == "ai-hooks-absent" || mode == "ai-hooks-log-only-mismatch" || mode == "ai-hooks-corrupt-spec";
+}
+
 inline int exercise_ai_hooks(std::string_view mode, unsigned char orig_cg, unsigned char orig_lc) {
     init_ai_world();
     if (!fake_step3::wait_for_bridge_patch(orig_cg, orig_lc)) {
@@ -1011,12 +1023,10 @@ inline int exercise_ai_hooks(std::string_view mode, unsigned char orig_cg, unsig
     Sleep(20);
     fake_step3::Step3World& w3 = fake_step3::world();
     fake_step3::fake_call_global_function(&w3.managed1, "PG_Initialize_Sandbox", nullptr);
-    if (mode == "ai-hooks-absent" || mode == "ai-hooks-log-only-mismatch" || mode == "ai-hooks-corrupt-spec") {
-        if (!expect_ai_caps(w3.vm1, false, true)) {
-            return 82;
-        }
+    if (is_disarmed_ai_mode(mode)) {
+        const bool ok = expect_ai_caps(w3.vm1, false, true);
         fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
-        return 0;
+        return ok ? 0 : 82;
     }
     const bool live_writes = (mode == "ai-hooks-live");
     if (!expect_ai_caps(w3.vm1, true, !live_writes)) {

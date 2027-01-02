@@ -1916,8 +1916,8 @@ enum class OptField : std::uint8_t {
     kFound = 2,
 };
 
-OptField fetch_opt_field(const LuaApi& api, LuaState* state, int tbl_idx, const char* key, int want_type) {
-    api.getfield(state, tbl_idx, key);
+OptField fetch_opt_field(const LuaApi& api, LuaState* state, const char* key, int want_type) {
+    api.getfield(state, 1, key);
     const int ty = api.type(state, -1);
     if (ty == kLuaTNil) {
         lua_pop(api, state, 1);
@@ -1930,11 +1930,10 @@ OptField fetch_opt_field(const LuaApi& api, LuaState* state, int tbl_idx, const 
     return OptField::kFound;
 }
 
-bool read_opt_str_field(const LuaApi& api, LuaState* state, int tbl_idx, const char* key, bool& present,
-                        std::string_view& out) {
+bool read_opt_str_field(const LuaApi& api, LuaState* state, const char* key, bool& present, std::string_view& out) {
     present = false;
     out = {};
-    const OptField f = fetch_opt_field(api, state, tbl_idx, key, kLuaTString);
+    const OptField f = fetch_opt_field(api, state, key, kLuaTString);
     if (f != OptField::kFound) {
         return f == OptField::kMissing;
     }
@@ -1949,9 +1948,9 @@ bool read_opt_str_field(const LuaApi& api, LuaState* state, int tbl_idx, const c
     return true;
 }
 
-bool read_opt_bool_field(const LuaApi& api, LuaState* state, int tbl_idx, const char* key, bool& out) {
+bool read_opt_bool_field(const LuaApi& api, LuaState* state, const char* key, bool& out) {
     out = false;
-    const OptField f = fetch_opt_field(api, state, tbl_idx, key, kLuaTBoolean);
+    const OptField f = fetch_opt_field(api, state, key, kLuaTBoolean);
     if (f != OptField::kFound) {
         return f == OptField::kMissing;
     }
@@ -1960,11 +1959,10 @@ bool read_opt_bool_field(const LuaApi& api, LuaState* state, int tbl_idx, const 
     return true;
 }
 
-bool read_opt_slot_field(const LuaApi& api, LuaState* state, int tbl_idx, const char* key, bool& bound,
-                         std::int32_t& out) {
+bool read_opt_slot_field(const LuaApi& api, LuaState* state, const char* key, bool& bound, std::int32_t& out) {
     bound = false;
     out = -1;
-    const OptField f = fetch_opt_field(api, state, tbl_idx, key, kLuaTNumber);
+    const OptField f = fetch_opt_field(api, state, key, kLuaTNumber);
     if (f != OptField::kFound) {
         return f == OptField::kMissing;
     }
@@ -2017,13 +2015,13 @@ AiErr dispatch_vision_query(const BridgeState& st, LuaState* state, DWORD observ
         }
         const auto x = static_cast<float>(api.tonumber(state, 2));
         const auto y = static_cast<float>(api.tonumber(state, 3));
-        return st.host.ai_ext->query_vision_pos(observer_id, x, y, &out);
+        return st.host.ai_ext->query_vision_pos({.observer_id = observer_id, .x = x, .y = y}, &out);
     }
     DWORD target_id = 0UL;
     if (!read_ai_pos_id(api, state, 2, target_id)) {
         return AiErr::kBadArgs;
     }
-    return st.host.ai_ext->query_vision_obj(observer_id, target_id, &out);
+    return st.host.ai_ext->query_vision_obj({.observer_id = observer_id, .target_id = target_id}, &out);
 }
 
 int handle_ai_query_vision(const BridgeState& st, LuaState* state) {
@@ -2131,28 +2129,28 @@ bool read_common_selector_fields(const LuaApi& api, LuaState* state, maps::Facti
                                  AiBattleMode& mode) {
     bool has_str = false;
     std::string_view sv{};
-    if (!read_opt_str_field(api, state, 1, "faction", has_str, sv) || (has_str && !parse_ai_faction(sv, faction))) {
+    if (!read_opt_str_field(api, state, "faction", has_str, sv) || (has_str && !parse_ai_faction(sv, faction))) {
         return false;
     }
-    if (!read_opt_str_field(api, state, 1, "role", has_str, sv) || (has_str && !parse_ai_role(sv, role))) {
+    if (!read_opt_str_field(api, state, "role", has_str, sv) || (has_str && !parse_ai_role(sv, role))) {
         return false;
     }
-    return read_opt_str_field(api, state, 1, "mode", has_str, sv) && (!has_str || parse_ai_battle_mode(sv, mode));
+    return read_opt_str_field(api, state, "mode", has_str, sv) && (!has_str || parse_ai_battle_mode(sv, mode));
 }
 
 bool parse_ai_side_rule_table(const LuaApi& api, LuaState* state, AiSideScriptRule& rule) {
-    if (!read_opt_slot_field(api, state, 1, "slot", rule.slot_bound, rule.slot) ||
-        !read_opt_bool_field(api, state, 1, "allow_human_seat", rule.allow_human_seat) ||
+    if (!read_opt_slot_field(api, state, "slot", rule.slot_bound, rule.slot) ||
+        !read_opt_bool_field(api, state, "allow_human_seat", rule.allow_human_seat) ||
         !read_common_selector_fields(api, state, rule.faction, rule.role, rule.mode)) {
         return false;
     }
     bool has_str = false;
     std::string_view sv{};
-    if (!read_opt_str_field(api, state, 1, "action", has_str, sv) || !has_str ||
+    if (!read_opt_str_field(api, state, "action", has_str, sv) || !has_str ||
         !parse_ai_script_action(sv, rule.action)) {
         return false;
     }
-    if (!read_opt_str_field(api, state, 1, "script_path", has_str, sv)) {
+    if (!read_opt_str_field(api, state, "script_path", has_str, sv)) {
         return false;
     }
     if (!has_str) {
@@ -2241,10 +2239,10 @@ bool parse_ai_side_query_table(const LuaApi& api, LuaState* state, AiSideScriptQ
         q.has_player_id = true;
     }
     lua_pop(api, state, 1);
-    return read_opt_slot_field(api, state, 1, "slot", q.has_slot, q.slot) &&
-           read_opt_bool_field(api, state, 1, "is_human_seat", q.is_human_seat) &&
-           read_opt_bool_field(api, state, 1, "is_historical", q.is_historical) &&
-           read_opt_bool_field(api, state, 1, "is_tutorial", q.is_tutorial) &&
+    return read_opt_slot_field(api, state, "slot", q.has_slot, q.slot) &&
+           read_opt_bool_field(api, state, "is_human_seat", q.is_human_seat) &&
+           read_opt_bool_field(api, state, "is_historical", q.is_historical) &&
+           read_opt_bool_field(api, state, "is_tutorial", q.is_tutorial) &&
            read_common_selector_fields(api, state, q.faction, q.role, q.mode);
 }
 
@@ -2805,28 +2803,42 @@ bool is_init_ai_name(const char* func_name) {
     return std::strcmp(func_name, "InitializeAI") == 0;
 }
 
+bool ai_firewall_active(const BridgeState& st) {
+    return has_ai_hooks(st) && st.host.ai_ext->has_active_firewall != nullptr && st.host.ai_ext->has_active_firewall();
+}
+
+LuaState* enter_call_global_hooks(const BridgeState& st, void* managed_state, const char* func_name, bool& entered_ai) {
+    entered_ai = false;
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return nullptr;
+    }
+    const bool fw_active = ai_firewall_active(st);
+    const bool init_sandbox = is_init_sandbox_name(func_name);
+    const bool init_ai = has_ai_hooks(st) && is_init_ai_name(func_name);
+    if (!fw_active && !init_sandbox && !init_ai) {
+        return nullptr;
+    }
+    LuaState* lua_state = extract_lua_state(st.spec, managed_state);
+    if (lua_state == nullptr) {
+        return nullptr;
+    }
+    if (init_sandbox) {
+        install_sandbox_hook(st, lua_state);
+    }
+    if (init_ai) {
+        mark_vm_as_ai(lua_state);
+    }
+    if (fw_active && st.host.ai_ext->on_lua_call_enter != nullptr) {
+        st.host.ai_ext->on_lua_call_enter(lua_state, !is_vm_ai(lua_state));
+        entered_ai = true;
+    }
+    return lua_state;
+}
+
 void __fastcall detour_call_global(void* managed_state, const char* func_name, void* args_refptr) {
     const BridgeState& st = bridge_state();
-    LuaState* lua_state = nullptr;
-    const bool armed = st.armed.load(std::memory_order_acquire);
-    const bool ai_ready = armed && has_ai_hooks(st);
-    const bool fw_active =
-        ai_ready && st.host.ai_ext->has_active_firewall != nullptr && st.host.ai_ext->has_active_firewall();
-    const bool init_sandbox = armed && is_init_sandbox_name(func_name);
-    const bool init_ai = ai_ready && is_init_ai_name(func_name);
-    if (fw_active || init_sandbox || init_ai) {
-        lua_state = extract_lua_state(st.spec, managed_state);
-        if (init_sandbox && lua_state != nullptr) {
-            install_sandbox_hook(st, lua_state);
-        }
-        if (init_ai && lua_state != nullptr) {
-            mark_vm_as_ai(lua_state);
-        }
-    }
-    const bool entered_ai = fw_active && lua_state != nullptr && st.host.ai_ext->on_lua_call_enter != nullptr;
-    if (entered_ai) {
-        st.host.ai_ext->on_lua_call_enter(lua_state, !is_vm_ai(lua_state));
-    }
+    bool entered_ai = false;
+    LuaState* lua_state = enter_call_global_hooks(st, managed_state, func_name, entered_ai);
     if (st.orig_call_global != nullptr) {
         auto* orig = reinterpret_cast<CallGlobalFn>(st.orig_call_global);
         orig(managed_state, func_name, args_refptr);
@@ -2836,31 +2848,39 @@ void __fastcall detour_call_global(void* managed_state, const char* func_name, v
     }
 }
 
+void notify_all_vms_closed(const BridgeState& st) {
+    if (has_carryover(st) && st.host.ext->on_all_vms_closed != nullptr) {
+        st.host.ext->on_all_vms_closed();
+    }
+    if (has_ai_hooks(st) && st.host.ai_ext->on_all_vms_closed != nullptr) {
+        st.host.ai_ext->on_all_vms_closed();
+    }
+}
+
+void handle_vm_detach(BridgeState& st, LuaState* state) {
+    LuaState* expected = state;
+    static_cast<void>(st.before_cache_vm.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel));
+    if (has_ai_hooks(st) && st.host.ai_ext->on_vm_closed != nullptr) {
+        st.host.ai_ext->on_vm_closed(state);
+    }
+    const DetachInfo info = unregister_vm(state);
+    if (!info.found) {
+        return;
+    }
+    std::array<char, 128> body{};
+    const int n = _snprintf(body.data(), body.size(), "event=bridge_detach vm=%lu calls=%lu", info.id, info.calls);
+    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
+        emit_utc_event({body.data(), static_cast<std::size_t>(n)});
+    }
+    if (info.remaining == 0UL) {
+        notify_all_vms_closed(st);
+    }
+}
+
 void __cdecl detour_lua_close(LuaState* state) {
     BridgeState& st = bridge_state();
     if (state != nullptr) {
-        LuaState* expected = state;
-        static_cast<void>(st.before_cache_vm.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel));
-        if (has_ai_hooks(st) && st.host.ai_ext->on_vm_closed != nullptr) {
-            st.host.ai_ext->on_vm_closed(state);
-        }
-        const DetachInfo info = unregister_vm(state);
-        if (info.found) {
-            std::array<char, 128> body{};
-            const int n =
-                _snprintf(body.data(), body.size(), "event=bridge_detach vm=%lu calls=%lu", info.id, info.calls);
-            if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
-                emit_utc_event({body.data(), static_cast<std::size_t>(n)});
-            }
-            if (info.remaining == 0UL) {
-                if (has_carryover(st) && st.host.ext->on_all_vms_closed != nullptr) {
-                    st.host.ext->on_all_vms_closed();
-                }
-                if (has_ai_hooks(st) && st.host.ai_ext->on_all_vms_closed != nullptr) {
-                    st.host.ai_ext->on_all_vms_closed();
-                }
-            }
-        }
+        handle_vm_detach(st, state);
     }
     if (st.orig_lua_close != nullptr) {
         auto* orig = reinterpret_cast<LuaCloseFn>(st.orig_lua_close);

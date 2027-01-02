@@ -283,9 +283,15 @@ bool read_object_pos(const AiHooksState& st, void* obj, Point2D& out_pos) {
     return true;
 }
 
-void emit_ai_fmt(const ObserveHost& host, const char* buf, int n, std::size_t cap) {
-    if (n > 0 && std::cmp_less(n, cap)) {
-        emit_utc_log_line(host, {buf, static_cast<std::size_t>(n)});
+struct FmtOut {
+    const char* data = nullptr;
+    int len = 0;
+    std::size_t cap = 0U;
+};
+
+void emit_ai_fmt(const ObserveHost& host, FmtOut out) {
+    if (out.len > 0 && std::cmp_less(out.len, out.cap)) {
+        emit_utc_log_line(host, {out.data, static_cast<std::size_t>(out.len)});
     }
 }
 
@@ -385,20 +391,22 @@ struct FirewallCheckCtx {
     bool is_human_player = false;
 };
 
+OrderSource classify_thread_source(const ThreadCallSlot& th, DWORD player_id) {
+    const bool in_lua = th.lua_depth > 0UL;
+    const std::size_t fpos = in_lua ? (std::min<std::size_t>(th.lua_depth, kMaxCallFrames) - 1U) : 0U;
+    const CallFrame frame = in_lua ? th.frames[fpos] : CallFrame{};
+    if (th.cmd_depth > 0UL && th.cmd_player_id == player_id && (!in_lua || th.cmd_vm == frame.vm)) {
+        return OrderSource::kLuaCommander;
+    }
+    return frame.is_map_script ? OrderSource::kMapScript : OrderSource::kLuaStock;
+}
+
 OrderSource classify_order_source_locked(const AiHooksState& st, const FirewallCheckCtx& ctx) {
     const int tidx = find_thread_locked(st, ctx.tid);
     if (tidx >= 0) {
         const ThreadCallSlot& th = st.threads[static_cast<std::size_t>(tidx)];
-        const bool in_lua = th.lua_depth > 0UL;
-        const std::size_t fpos = in_lua ? (std::min<std::size_t>(th.lua_depth, kMaxCallFrames) - 1U) : 0U;
-        const void* cur_vm = in_lua ? th.frames[fpos].vm : nullptr;
-        const bool cur_is_map = in_lua && th.frames[fpos].is_map_script;
-        const bool in_cmd = th.cmd_depth > 0UL && th.cmd_player_id == ctx.player_id && (!in_lua || th.cmd_vm == cur_vm);
-        if (in_cmd) {
-            return OrderSource::kLuaCommander;
-        }
-        if (in_lua) {
-            return cur_is_map ? OrderSource::kMapScript : OrderSource::kLuaStock;
+        if (th.lua_depth > 0UL || th.cmd_depth > 0UL) {
+            return classify_thread_source(th, ctx.player_id);
         }
     }
     return ctx.is_human_player ? OrderSource::kHuman : OrderSource::kCppAi;
@@ -476,7 +484,7 @@ bool check_firewall_for_player(AiHooksState& st, DWORD player_id, bool is_human_
         const unsigned allow_u = dec.allow ? 1U : 0U;
         const int n = _snprintf(body.data(), body.size(), "event=ai_firewall player=%lu cmd=%s src=%s mode=%u allow=%u",
                                 player_id, tag, source_name(dec.src), static_cast<unsigned>(dec.mode), allow_u);
-        emit_ai_fmt(st.host, body.data(), n, body.size());
+        emit_ai_fmt(st.host, {.data = body.data(), .len = n, .cap = body.size()});
     }
     return dec.allow;
 }
@@ -742,7 +750,7 @@ AiErr check_armed_and_id(const AiHooksState& st, DWORD id) {
     return id == 0UL ? AiErr::kBadArgs : AiErr::kOk;
 }
 
-AiErr op_query_vision_pos(DWORD observer_id, float x, float y, AiVisionOut* out) {
+AiErr op_query_vision_pos(AiVisionPosQuery query, AiVisionOut* out) {
     if (out == nullptr) {
         return AiErr::kBadArgs;
     }
@@ -751,21 +759,21 @@ AiErr op_query_vision_pos(DWORD observer_id, float x, float y, AiVisionOut* out)
     if (!st.armed.load(std::memory_order_acquire)) {
         return AiErr::kUnavailable;
     }
-    if (observer_id == 0UL || !std::isfinite(x) || !std::isfinite(y) || std::fabs(x) > kMaxCoordAbs ||
-        std::fabs(y) > kMaxCoordAbs) {
+    if (query.observer_id == 0UL || !std::isfinite(query.x) || !std::isfinite(query.y) ||
+        std::fabs(query.x) > kMaxCoordAbs || std::fabs(query.y) > kMaxCoordAbs) {
         return AiErr::kBadPos;
     }
     void* inst = st.fn.get_current_instance();
     if (inst == nullptr) {
         return AiErr::kNoInstance;
     }
-    void* obs_raw = find_object_by_id(st, inst, observer_id);
+    void* obs_raw = find_object_by_id(st, inst, query.observer_id);
     void* obs_player = resolve_owner_player(st, obs_raw);
     if (obs_player == nullptr) {
         return AiErr::kBadObserver;
     }
     bool vis = false;
-    if (!call_can_see_position(st, inst, obs_player, {.x = x, .y = y}, vis)) {
+    if (!call_can_see_position(st, inst, obs_player, {.x = query.x, .y = query.y}, vis)) {
         return AiErr::kUnavailable;
     }
     out->visible = vis;
@@ -779,36 +787,36 @@ struct VisionTargets {
     Point2D pos{};
 };
 
-AiErr resolve_vision_targets(const AiHooksState& st, DWORD observer_id, DWORD target_id, VisionTargets& out) {
+AiErr resolve_vision_targets(const AiHooksState& st, AiVisionObjQuery query, VisionTargets& out) {
     out.inst = st.fn.get_current_instance();
     if (out.inst == nullptr) {
         return AiErr::kNoInstance;
     }
-    out.obs_player = resolve_owner_player(st, find_object_by_id(st, out.inst, observer_id));
+    out.obs_player = resolve_owner_player(st, find_object_by_id(st, out.inst, query.observer_id));
     if (out.obs_player == nullptr) {
         return AiErr::kBadObserver;
     }
-    out.target = find_object_by_id(st, out.inst, target_id);
+    out.target = find_object_by_id(st, out.inst, query.target_id);
     if (out.target == nullptr || is_delete_pending(st, out.target) || !read_object_pos(st, out.target, out.pos)) {
         return AiErr::kBadTarget;
     }
     return AiErr::kOk;
 }
 
-AiErr op_query_vision_obj(DWORD observer_id, DWORD target_id, AiVisionOut* out) {
+AiErr op_query_vision_obj(AiVisionObjQuery query, AiVisionOut* out) {
     if (out == nullptr) {
         return AiErr::kBadArgs;
     }
     *out = {};
     const AiHooksState& st = ai_state();
-    if (const AiErr pre = check_armed_and_id(st, observer_id); pre != AiErr::kOk) {
+    if (const AiErr pre = check_armed_and_id(st, query.observer_id); pre != AiErr::kOk) {
         return pre;
     }
-    if (target_id == 0UL) {
+    if (query.target_id == 0UL) {
         return AiErr::kBadArgs;
     }
     VisionTargets vt{};
-    if (const AiErr res = resolve_vision_targets(st, observer_id, target_id, vt); res != AiErr::kOk) {
+    if (const AiErr res = resolve_vision_targets(st, query, vt); res != AiErr::kOk) {
         return res;
     }
     const bool in_brush = call_object_state_fn(st.fn.is_object_in_state, vt.target, kStateInBrush);
@@ -1412,7 +1420,7 @@ void op_on_vm_closed(const void* vm) {
     if (cleared_fw > 0U && st.armed.load(std::memory_order_acquire)) {
         std::array<char, 96> body{};
         const int n = _snprintf(body.data(), body.size(), "event=ai_vm_close_reset cleared_fw=%u", cleared_fw);
-        emit_ai_fmt(st.host, body.data(), n, body.size());
+        emit_ai_fmt(st.host, {.data = body.data(), .len = n, .cap = body.size()});
     }
 }
 
@@ -1453,7 +1461,7 @@ void op_on_battle_reset(const char* reason) {
         std::array<char, 128> body{};
         const int n = _snprintf(body.data(), body.size(), "event=ai_battle_reset reason=%s fw=%u stances=%u",
                                 reason != nullptr ? reason : "unknown", cnt.fw, cnt.stances);
-        emit_ai_fmt(st.host, body.data(), n, body.size());
+        emit_ai_fmt(st.host, {.data = body.data(), .len = n, .cap = body.size()});
     }
 }
 
