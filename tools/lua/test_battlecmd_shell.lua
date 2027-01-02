@@ -424,6 +424,29 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
         slot5.inst.state.rolled_back and counts5.stock_calls == 1,
         'erroring RPC rolls back and runs stock RPC'
     )
+
+    -- Voluntary ctx.fallback forwards to stock and stops tick; cached wrapper survives rollback.
+    local env6, counts6 = make_stock_env(true, false, nil)
+    local slot6 = {}
+    local w6 = make_entry_wrappers(slot6)
+    Takeover.new(env6, {
+        enabled = true,
+        wrappers = w6,
+        on_bind = function(inst)
+            slot6.inst = inst
+        end,
+        commander = {
+            on_deploy = function(ctx)
+                ctx.fallback('voluntary_deploy', 'on_deploy')
+            end,
+        },
+    })
+    local cached_wrapper = w6.dm_SendDefenders
+    env6.DefenseManager:AllocateDefenses({})
+    confirm(slot6.inst.state.rolled_back and counts6.stock_calls == 1)
+    confirm(counts6.timer_restarts >= 2, 'voluntary deploy fallback runs handoff after stock AllocateDefenses')
+    cached_wrapper()
+    confirm(counts6.stock_calls == 2, 'cached wrapper still finds merged original after rollback')
 end
 
 local function test_fog_field_registry_rng_traits_and_desks()

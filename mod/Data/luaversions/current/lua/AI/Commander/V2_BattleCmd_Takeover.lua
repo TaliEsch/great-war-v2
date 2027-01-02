@@ -212,8 +212,46 @@ local function restore_table_methods(tbl, saved)
     end
 end
 
+local function merge_bucket_originals(dst, src)
+    for k, v in pairs(src) do
+        if dst[k] == nil then
+            dst[k] = v
+        end
+    end
+end
+
+local function preserve_saved_into_originals(inst)
+    if type(inst.originals) ~= 'table' then
+        inst.originals = fresh_saved()
+        inst.originals.aidata = {}
+    end
+    local keys = { 'pbm', 'dm', 'om', 'am', 'em', 'em_fns', 'tm', 'rpcs' }
+    for i = 1, #keys do
+        local k = keys[i]
+        inst.originals[k] = inst.originals[k] or {}
+        merge_bucket_originals(inst.originals[k], inst.saved[k])
+    end
+    inst.originals.cb = inst.originals.cb or {}
+    for i = 1, #inst.saved.cb do
+        local entry = inst.saved.cb[i]
+        local found = false
+        for j = 1, #inst.originals.cb do
+            if inst.originals.cb[j].id == entry.id then
+                found = true
+                break
+            end
+        end
+        if not found then
+            inst.originals.cb[#inst.originals.cb + 1] = entry
+        end
+    end
+    inst.originals.aidata = inst.originals.aidata or {}
+    merge_bucket_originals(inst.originals.aidata, inst.saved_aidata)
+end
+
 local function restore_all_hooks(inst)
     local env = inst.env
+    preserve_saved_into_originals(inst)
     restore_table_methods(env.PreBattleManager, inst.saved.pbm)
     restore_table_methods(env.DefenseManager, inst.saved.dm)
     restore_table_methods(env.OffenseManager, inst.saved.om)
@@ -288,7 +326,7 @@ local function rollback(inst, reason, stage, skip_handoff)
     inst.in_fallback = false
 end
 
-local function build_ctx(inst, now_s)
+local function build_ctx(inst, now_s, skip_handoff)
     return {
         env = inst.env,
         state = inst.state,
@@ -298,7 +336,7 @@ local function build_ctx(inst, now_s)
             inst.state.idle_threat_since_t = -1
         end,
         fallback = function(reason, stage)
-            rollback(inst, reason or 'voluntary_fallback', stage or 'commander', false)
+            rollback(inst, reason or 'voluntary_fallback', stage or 'commander', skip_handoff == true)
         end,
         log = function(msg)
             emit_log(inst, msg)
@@ -311,11 +349,15 @@ local function run_commander(inst, stage, method, now_s, a1, a2, a3)
     if type(cmd) ~= 'table' or type(cmd[method]) ~= 'function' then
         return true, nil
     end
-    local ctx = build_ctx(inst, now_s)
+    local skip_handoff = stage == 'on_deploy'
+    local ctx = build_ctx(inst, now_s, skip_handoff)
     local ok, res = pcall(cmd[method], ctx, a1, a2, a3)
     if not ok then
-        rollback(inst, res, stage, stage == 'on_deploy')
+        rollback(inst, res, stage, skip_handoff)
         return false, res
+    end
+    if inst.state.rolled_back then
+        return false, inst.state.fallback_reason
     end
     return true, res
 end
