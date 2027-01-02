@@ -53,10 +53,11 @@ Prep confirmed No for points 1, 2, 3 and 5 in this battle. Both sides had Middle
 
 ## Sedan openings · P322a and P323a
 
-**Planned, not results.** Will the commander put a paid army in its trenches before Begin? When help is needed, will it arrive from the nearest legal entrance? Test the same commander and field twice. Keep the works on their original sides. Do not move the flags or change the map to reverse the human role.
+**Opening checks.** Will the commander put a paid army in its trenches before Begin? When help is needed, will it arrive from the nearest legal entrance? Use the same physical field. Record the commander revision separately for each opening. Keep the works on their original sides. Do not move the flags or change the map to reverse the human role.
 
 - **P322a · Copy 2.** British player attacks from the south. Press the right approach to Y. Watch the German defence and any relief without assuming that fog means an empty trench.
-- **P323a · Copy 1.** German player holds both northern approaches. Watch where the British AI forms up, crosses and sends support. If the lobby does not offer this role, record that instead of substituting a different battle.
+- **P323a · Copy 1.** The lobby did not give the human the northern defence. No Begin, no battle evidence.
+- **P323b · Copy 1.** Reverse the attack assignment and map AI roles, not the field. British player holds the south. Watch where the German AI forms up, crosses and sends support. This kit includes the skirmish role guard added after the P322a freeze; do not pool the two recordings.
 
 Before play, Range and Prep compare the simulator with closed battles. Match technology, Supply, role and field. Compare opening companies, works, arrivals, crossing time and losses. Name each mismatch and any comparison the recordings cannot support. Write down predictions for both seats. Prep checks that the armies appear, occupy trenches and produce no Lua errors in the matched simulations. **Do not wait for a good attack.** This minimum permits a field test, not a Yes on any requirement.
 
@@ -80,6 +81,7 @@ Match the lobby to the actual player, faction, AI data and callbacks. Join each 
 12. Check upgrades at Begin against available technology and Supply.
 13. Repeat 1–12 at each technology level, on both sides and with unequal opponents.
 14. Account for each original duty: matched, improved or deliberately omitted.
+15. Use existing trenches first. Score four starts separately: intact friendly works, damaged friendly works, captured works facing the wrong way, and old works on both sides. Count useful positions manned at Begin, repairs, upgrades and links before comparable new digging, companies moved out of unsuitable positions, and Supply wasted duplicating works (target zero). A fresh field cannot answer this.
 
 **Point 14 · test builds only.** Prep recorded No. Do not put the replacement in a non-test build. The audit found eleven gaps in the duties taken from the original AI. Check actual engine effects, including refusals. Do not count an order name in the planner as an order delivered to a company.
 
