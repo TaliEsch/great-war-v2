@@ -454,11 +454,13 @@ class PresentationTests(unittest.TestCase):
             media_root = Path(tmp) / "media"
             _stage_media(media_root, synth_media)
             plain = player_front.assemble(rev, helper.pair, helper.order, b"front")
-            self.assertNotIn(presentation.CREDITS, plain)
+            for legal_name in player_front.LEGAL_FILES:
+                self.assertIn(legal_name, plain)
             self.assertNotIn(presentation.INTRO_XML, plain)
 
             with_media = player_front.assemble(rev, helper.pair, helper.order, b"front", media_dir=media_root)
-            self.assertIn(presentation.CREDITS, with_media)
+            for legal_name in player_front.LEGAL_FILES:
+                self.assertIn(legal_name, with_media)
             for mod_path in synth_media:
                 self.assertIn(mod_path, with_media)
             march_root = ET.fromstring(with_media[march.CAMPAIGN])
@@ -522,7 +524,10 @@ class PresentationTests(unittest.TestCase):
                 mock.patch.object(player_front, "validate") as val_mock,
             ):
                 player_front.build(b"art", lambda _r: None, media_dir=media_dir)
-                rev_mock.assert_called_once_with(player_front.GUIDE, extra=(presentation.CREDITS,))
+                rev_mock.assert_called_once_with(
+                    player_front.GUIDE,
+                    extra=tuple(sorted(player_front.LEGAL_FILES.values())),
+                )
                 self.assertEqual(asm_mock.call_args.kwargs["media_dir"], media_dir)
                 captured_seal_callbacks[0](Path("/extracted"))
                 self.assertEqual(val_mock.call_args.kwargs["manifest_raw"], manifest_bytes)
