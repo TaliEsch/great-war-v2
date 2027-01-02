@@ -626,10 +626,14 @@ def _inherit_prior_ted(ctx: _FieldContext, prior_dir: Path, shift_delta: float) 
         if ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
             skipped += 1
             continue
-        pos_f = fields(scene._child(comp, scene.TRANSFORM))
-        yaw = float(scene.XYZ.unpack(pos_f[1])[2]) if 1 in pos_f else 0.0
         cat = _classify_prop_type(kind, ctx.cfg)
         ext = tuple(map(float, ctx.cfg["decoration_extents"].get(cat, [70.0, 70.0])))
+        guard_mask = ctx.bldg_blocked if cat in BUILDING_CATEGORIES else ctx.dress_blocked
+        if _box_hits(guard_mask, (nx, ny), ext, 0.0):
+            skipped += 1
+            continue
+        pos_f = fields(scene._child(comp, scene.TRANSFORM))
+        yaw = float(scene.XYZ.unpack(pos_f[1])[2]) if 1 in pos_f else 0.0
         _add_prop(ctx, ("TED", cat, kind), (nx, ny, yaw), ext, (True, "Inherited"))
         added += 1
     return added, skipped
@@ -671,6 +675,7 @@ def _try_place_one_church(
     radii, step_deg, max_slope, ruined = params
     cx, cy_pt = ch_rec["x"], ch_rec["y"]
     min_space = float(ctx.recipe["min_spacing_u"])
+    yaw = round(float(ch_rec["yaw_deg"]), 1)
     for rad in radii:
         angles = [0] if rad == 0.0 else list(range(0, int(FULL_CIRCLE_DEG), step_deg))
         for ang in angles:
@@ -684,12 +689,12 @@ def _try_place_one_church(
                 continue
             if _box_hits(ctx.bldg_blocked, (tx, ty), extent_xy, 0.0):
                 continue
-            if _foundation_dev(ctx.z, (tx, ty, ch_rec["yaw_deg"]), extent_xy) > max_slope:
+            if _foundation_dev(ctx.z, (tx, ty, yaw), extent_xy) > max_slope:
                 continue
             if not _try_admit_sob(ctx, tx, ty, extent_xy):
                 continue
             cat = "church_ruin" if ruined else "church_intact"
-            _add_prop(ctx, ("SOB", cat, ptype), (tx, ty, ch_rec["yaw_deg"]), extent_xy, (False, ch_rec["village"]))
+            _add_prop(ctx, ("SOB", cat, ptype), (tx, ty, yaw), extent_xy, (False, ch_rec["village"]))
             return
 
 
@@ -770,9 +775,10 @@ def _place_buildings(ctx: _FieldContext, osm_bldgs: list[dict[str, Any]]) -> Non
         if not _flag_ring_available(ctx, bx, by):
             continue
         layer, cat, ptype, ext = _choose_building_asset(ctx, rec, _zone_of(ctx, bx, by))
+        yaw = round(float(rec["yaw_deg"]), 1)
         if _box_hits(ctx.bldg_blocked, (bx, by), ext, 0.0):
             continue
-        if _foundation_dev(ctx.z, (bx, by, rec["yaw_deg"]), ext) > max_slope:
+        if _foundation_dev(ctx.z, (bx, by, yaw), ext) > max_slope:
             continue
         if layer == "SOB" and (
             ctx.sob_count + 1 > int(ctx.recipe["max_sob_props"]) or not _try_admit_sob(ctx, bx, by, ext)
@@ -780,7 +786,7 @@ def _place_buildings(ctx: _FieldContext, osm_bldgs: list[dict[str, Any]]) -> Non
             continue
         if layer == "TED" and ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
             continue
-        _add_prop(ctx, (layer, cat, ptype), (bx, by, rec["yaw_deg"]), ext, (False, rec["village"]))
+        _add_prop(ctx, (layer, cat, ptype), (bx, by, yaw), ext, (False, rec["village"]))
         village_counts[rec["village"]] += 1
 
 
@@ -1613,9 +1619,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--period-kind", default="etatmajor")
     args = parser.parse_args(argv)
 
+    require(
+        bool(args.period_sheet) == bool(args.period_bbox),
+        "--period-sheet and --period-bbox must be supplied together",
+    )
     sheet = (
         load_period_sheet(args.period_sheet, tuple(args.period_bbox), args.period_kind)
-        if args.period_sheet and args.period_bbox
+        if args.period_sheet is not None
         else None
     )
     report = detail_map(
