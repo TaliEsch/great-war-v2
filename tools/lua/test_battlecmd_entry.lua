@@ -1332,13 +1332,9 @@ local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require(
         return y < 1000
     end
     -- Non-caching require (build-17044257 Sandbox.lua:423-438)
-    menv.require = function(name)
-        if name == 'AI.TGWAI' then
-            return true
-        end
-        package.loaded[name] = nil
-        return require(name)
-    end
+    menv.require = EngineMocks.make_sandbox_require(load_in_env(nil), 'mod/Data/luaversions/current/lua/', {
+        ['AI.TGWAI'] = true,
+    })
     load_entry(menv)
     menv.InitializeAI(m_ai)
     local mgd = { AIPlayer = m_ai, OffensiveMode = false, IsNotHistorical = true }
