@@ -1,6 +1,6 @@
 # Deep Front · can we choose another battlefield after Engage?
 
-**S1 · one post-load attempt.** [P96 explicit remaps](E86.md) started B on the server but the client crashed while loading A. [Owner](../../OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge) accepts automatic crash reports. No launch-option changes. No P96 or early P98 seal. Report S1 immediately, then no further switch until the owner decides.
+**S1 · one post-load attempt.** [P96 explicit remaps](E86.md) started B on the server but the client crashed while loading A. [Owner](../archive/owner-decisions-2026.md#20-dec--field-switch-and-lua-bridge) accepts automatic crash reports. No launch-option changes. No P96 or early P98 seal. Report S1 immediately, then no further switch until the owner decides.
 
 **Question.** In May the game already picks the 1916 field. Leave that process alone. Hold the first timer. Ask for the 1918 field only after a client cue. If the battle can still settle against the right armies, this could let a push choose a map. This test does **not** implement the push, change the date or prove a save survives.
 

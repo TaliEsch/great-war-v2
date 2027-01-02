@@ -1,6 +1,6 @@
 # C3 · one captured firing trench on the new Thionville field
 
-**Private placement control.** The two sides' firing-trench reports stay on the old depth. Try exactly one empty German Basic behind X on the next field, still facing south. This is not a full restoration. Never play on from this test or mix saves or evidence. Gemini operates under the [owner arrangement](../../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). No installation instructions here.
+**Private placement control.** The two sides' firing-trench reports stay on the old depth. Try exactly one empty German Basic behind X on the next field, still facing south. This is not a full restoration. Never play on from this test or mix saves or evidence. Gemini operates under the [owner arrangement](../archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon). No installation instructions here.
 
 ## Setup and first battle
 

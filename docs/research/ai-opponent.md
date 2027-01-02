@@ -2,7 +2,7 @@
 
 > **Historical 16 Dec intake brief for W39.** Retained in place for standing links from `OWNER-DECISIONS.md` and `ARCHITECTURE.md`; start with the living canonical AI study in [docs/research/ai-study.md](ai-study.md).
 
-**16 December 2026 · research admitted, not implementation or a gameplay result.** [Owner direction](../../OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) · [ledger](../../PROGRESS.md) · [stock code study](../03-code-study.md#6--field-commander-why-waves-waits-and-surprising-reserves-coexist). Deep Front stays first. This records the input to [W39](../../workers/W39.md); it is not permission to launch a test, start parallel designs or replace the stock AI.
+**16 December 2026 · research admitted, not implementation or a gameplay result.** [Owner direction](../archive/owner-decisions-2026.md#evening-16-dec-2026--fair-difficulty-and-better-ai) · [ledger](../../PROGRESS.md) · [stock code study](../03-code-study.md#6--field-commander-why-waves-waits-and-surprising-reserves-coexist). Deep Front stays first. This records the input to [W39](../../workers/W39.md); it is not permission to launch a test, start parallel designs or replace the stock AI.
 
 **One illustrative player question:** after taking a position, can I safely send everybody on, or do I need to consolidate? The owner rarely sees the AI contest a fresh gain. In the other role the owner expects a coordinated push, not a succession of isolated companies. The test of improvement is a different decision for the player at the **same** budget, not more enemy bodies or a higher casualty multiplier.
 
@@ -42,7 +42,7 @@ The worker's first deliverable is a sourced study in `docs/research/` with concr
 
 ## Experiment ideas, not specifications
 
-The [owner's clarification](../../OWNER-DECISIONS.md#evening-16-dec-2026--ai-examples-and-research-sequence) sets the goal: **challenging, fair, varied play**. The examples below are questions for the study. There is no required response menu, trigger, threshold, temperament system or preferred frequency. Keep a simpler policy, including stock behaviour, if it plays better. Never award credit for implementing a named idea.
+The [owner's clarification](../archive/owner-decisions-2026.md#evening-16-dec-2026--ai-examples-and-research-sequence) sets the goal: **challenging, fair, varied play**. The examples below are questions for the study. There is no required response menu, trigger, threshold, temperament system or preferred frequency. Keep a simpler policy, including stock behaviour, if it plays better. Never award credit for implementing a named idea.
 
 ### Matched stock comparisons
 
@@ -71,4 +71,4 @@ For any policy, distinguish eligible actions, reasons for choosing or declining,
 
 ### Fair difficulty last
 
-Map actual menu labels to campaign and battle settings before any changes; [the preliminary table](../03-code-study.md#5--what-difficulty-and-research-actually-change) does not establish which tactical XML is live. Remove combat-stat advantages. Test the [owner's acceptable levers](../../OWNER-DECISIONS.md#evening-16-dec-2026--fair-difficulty-and-better-ai) separately from decision quality. Keep Hard and Very Hard challenging without changing player damage or health to manufacture difficulty.
+Map actual menu labels to campaign and battle settings before any changes; [the preliminary table](../03-code-study.md#5--what-difficulty-and-research-actually-change) does not establish which tactical XML is live. Remove combat-stat advantages. Test the [owner's acceptable levers](../archive/owner-decisions-2026.md#evening-16-dec-2026--fair-difficulty-and-better-ai) separately from decision quality. Keep Hard and Very Hard challenging without changing player damage or health to manufacture difficulty.

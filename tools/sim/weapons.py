@@ -16,32 +16,33 @@ Fixes the missing real-battlefield weapon physics when wrapping `sim.attack.Batt
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 if __package__:
-    from . import earthworks, sim_truth, tech_levels
+    from . import deployment, earthworks, firing_arcs, sim_truth, tech_levels
 else:
+    import deployment
     import earthworks
+    import firing_arcs
     import sim_truth
     import tech_levels
 
 SNIPER_TECH = tech_levels.SNIPER_TECH
 MASK_SUPPRESS_EPS_S = 1e-3
 
-SPUR_MG_RANGE = 4000.0
+SPUR_MG_RANGE = firing_arcs.DEFAULT_MG_RANGE_U
 SPUR_MG_DPS = 13.5
 FORT_MG_DPS = 15.0
-FORT_CANNON_RANGE = 2400.0
+FORT_CANNON_RANGE = firing_arcs.FORT_CANNON_RANGE_U
 FORT_CANNON_DPS = 40.0
-FIELD_CANNON_RANGE = 4000.0
+FIELD_CANNON_RANGE = firing_arcs.DEFAULT_CANNON_RANGE_U
 FIELD_CANNON_DPS = 28.0
 FORT_SELF_REVEAL_RANGE = 4800.0
 
-SPUR_MG_HALF_ARC_DEG = 60.0  # Trench_Spur_MG_*.xml FireArcDegrees=120 / MaxRotationAngle=60
-TURRET_MG_HALF_ARC_DEG = 60.0  # Turret_MG_*.xml MaxRotationAngle=60 (+/-60 deg = 120 deg sweep)
-FIELD_CANNON_HALF_ARC_DEG = 70.0  # Light field / trench gun FireArcDegrees=140
-FULL_CIRCLE_HALF_ARC_DEG = 180.0
+SPUR_MG_HALF_ARC_DEG = firing_arcs.SPUR_MG_HALF_ARC_DEG
+TURRET_MG_HALF_ARC_DEG = firing_arcs.TURRET_MG_HALF_ARC_DEG
+FIELD_CANNON_HALF_ARC_DEG = firing_arcs.FIELD_CANNON_HALF_ARC_DEG
+FULL_CIRCLE_HALF_ARC_DEG = firing_arcs.FULL_CIRCLE_HALF_ARC_DEG
 
 MG_EVENT_INTERVAL_S = 4.0
 AUTO_WEAPONS_1_TECH = "TECH_TWAR_AutoWeapons_1"
@@ -157,7 +158,7 @@ def ensure_trench_guns(world: Any, players: Any, hqs: Any) -> list[int]:
         flags = [
             o
             for o in world.objects.values()
-            if o.valid and "CapturePoint" in o.states and o.capture_owning_team == player.team_id
+            if o.valid and deployment.is_cp_object(o) and o.capture_owning_team == player.team_id
         ]
         anchor = min(flags, key=lambda o: (abs(o.x), o.id)) if flags else hq
         direction = -1.0 if hq.y > 0.0 else 1.0
@@ -176,45 +177,9 @@ def ensure_trench_guns(world: Any, players: Any, hqs: Any) -> list[int]:
     return added
 
 
-def weapon_fire_bearing_deg(obj: Any) -> float:
-    """Return the weapon's true centre-of-fire bearing in standard math degrees (0=+X, 90=+Y, 270=-Y).
-
-    Stock `Trench_Spur_MG_*.xml` defines the connector at 0 deg and occupation/muzzle at -180 deg,
-    so template `Facing` points into the trench and the gun fires along `(facing + 180) % 360`.
-    """
-    facing = float(getattr(obj, "facing", 0.0)) % 360.0
-    if "SPUR_MG" in str(obj.obj_type).upper():
-        return (facing + 180.0) % 360.0
-    return facing
-
-
-def weapon_half_arc_deg(obj: Any) -> float:
-    """Return XML half-arc in degrees for fixed MG spurs, turrets, mortars, and trench cannons."""
-    kind = str(obj.obj_type).upper()
-    if "SPUR_MORTAR" in kind or "TURRET_FORT_" in kind:
-        return FULL_CIRCLE_HALF_ARC_DEG
-    if "SPUR_MG" in kind:
-        return SPUR_MG_HALF_ARC_DEG
-    if "TURRET_MG" in kind:
-        return TURRET_MG_HALF_ARC_DEG
-    if "CANNON" in kind or "FIELD_GUN" in kind:
-        return FIELD_CANNON_HALF_ARC_DEG
-    return FULL_CIRCLE_HALF_ARC_DEG
-
-
-def in_firing_arc(obj: Any, target_x: float, target_y: float) -> bool:
-    """Check whether `(target_x, target_y)` lies inside `obj`'s real firing arc."""
-    half_arc = weapon_half_arc_deg(obj)
-    if half_arc >= FULL_CIRCLE_HALF_ARC_DEG:
-        return True
-    dx = float(target_x) - float(obj.x)
-    dy = float(target_y) - float(obj.y)
-    if dx * dx + dy * dy <= 1.0:
-        return True
-    bearing = math.degrees(math.atan2(dy, dx)) % 360.0
-    centre = weapon_fire_bearing_deg(obj)
-    delta = abs(((bearing - centre + 180.0) % 360.0) - 180.0)
-    return delta <= half_arc + 1e-6
+weapon_fire_bearing_deg = firing_arcs.weapon_fire_bearing_deg
+weapon_half_arc_deg = firing_arcs.weapon_half_arc_deg
+in_firing_arc = firing_arcs.in_weapon_firing_arc
 
 
 def is_turret_object(obj: Any) -> bool:
@@ -253,7 +218,7 @@ def is_spur_crewed(obj: Any, companies: list[Any]) -> bool:
 
 
 def _has_direct_los(world: Any, los_fn: Any, src: Any, tgt: Any) -> bool:
-    smoke_fn = getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
+    smoke_fn = firing_arcs.unwrap_directional_arc_los(getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke))
     if getattr(world, "_smoke_zones", None) and smoke_fn(src.x, src.y, tgt.x, tgt.y):
         return False
     return los_fn is None or bool(los_fn(src, tgt))
@@ -278,7 +243,7 @@ def _in_bunker_or_hq(comp: Any, objects: dict[int, Any]) -> bool:
     tr = objects.get(tid)
     if tr is None:
         return False
-    return "HQ" in tr.states or "BUNKER" in str(tr.obj_type).upper()
+    return deployment.is_hq_object(tr) or "BUNKER" in str(tr.obj_type).upper()
 
 
 def _rps(world: Any, damage_type: str, damage_group: str) -> float:
@@ -413,7 +378,8 @@ def step_turrets(world: Any, dt: float, companies: list[Any], turrets: list[Any]
         tgt, _d2 = _select_turret_target(world, obj, companies, tur_range, los_fn)
         if tgt is None:
             continue
-        tgt.states.add("UnderFire")
+        if not getattr(world, "_real_only_states", False):
+            tgt.states.add("UnderFire")
         dmg, is_at_shot = _turret_step_damage(world, obj, tgt, dt)
         damage_buffer[tgt.id] = damage_buffer.get(tgt.id, 0.0) + dmg
         attackers.setdefault(tgt.id, obj.id)
@@ -421,16 +387,7 @@ def step_turrets(world: Any, dt: float, companies: list[Any], turrets: list[Any]
         if world.now >= last_ev + MG_EVENT_INTERVAL_S:
             obj._last_fire_event_t = world.now
             ev_kind = "trench_gun_fire" if is_at_shot else "mg_fire"
-            world.record(
-                ev_kind,
-                source_id=obj.id,
-                target_id=tgt.id,
-                owner_id=obj.owner_id,
-                x=round(obj.x, 1),
-                y=round(obj.y, 1),
-                tx=round(tgt.x, 1),
-                ty=round(tgt.y, 1),
-            )
+            firing_arcs.record_fire_event(world, ev_kind, obj, tgt, {"source_id": int(obj.id)})
     _apply_damage(world, damage_buffer, attackers)
 
 
@@ -494,7 +451,8 @@ def step_mortars(world: Any, dt: float, companies: list[Any], mortars: list[Any]
         best_tgt = _pick_mortar_target(world, obj, companies)
         if best_tgt is None:
             continue
-        best_tgt.states.add("UnderFire")
+        if not getattr(world, "_real_only_states", False):
+            best_tgt.states.add("UnderFire")
         if not sim_truth.is_in_firing_trench(best_tgt, world.objects):
             cover_fn = getattr(world, "_trench_cover_mult", None)
             cover_mult = float(cover_fn(best_tgt, is_artillery=True)) if callable(cover_fn) else 1.0

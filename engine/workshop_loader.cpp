@@ -514,50 +514,32 @@ bool invoke_workshop_dll_init(HMODULE mod, const WorkshopConfig& cfg, const Work
     return init_fn == nullptr || init_fn(cfg.loader_abi, man.mod_id.data.data()) != 0UL;
 }
 
-bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& man, EnabledDllEntry& entry) {
-    if (cfg.dry_run) {
+class WorkshopLatchGuard {
+  public:
+    explicit WorkshopLatchGuard(std::wstring_view store_dir) : store_dir_(store_dir) {
+    }
+    ~WorkshopLatchGuard() {
+        if (armed_) {
+            static_cast<void>(clear_boot_latch(store_dir_));
+        }
+    }
+    WorkshopLatchGuard(const WorkshopLatchGuard&) = delete;
+    WorkshopLatchGuard& operator=(const WorkshopLatchGuard&) = delete;
+    WorkshopLatchGuard(WorkshopLatchGuard&&) = delete;
+    WorkshopLatchGuard& operator=(WorkshopLatchGuard&&) = delete;
+
+    bool arm(const WorkshopManifest& man) {
+        if (arm_boot_latch(store_dir_, str_view(man.mod_id), str_view(man.workshop_id)) != StoreErr::kOk) {
+            return false;
+        }
+        armed_ = true;
         return true;
     }
-    if (arm_boot_latch(cfg.store_dir, str_view(man.mod_id), str_view(man.workshop_id)) != StoreErr::kOk) {
-        str_assign(entry.status, "latch_error");
-        log_mod_event(cfg, {
-                               .mod_id = str_view(man.mod_id),
-                               .status = str_view(entry.status),
-                               .detail = "failed_to_write_boot_pending",
-                           });
-        return false;
-    }
-    StorePath dll_path{};
-    if (!build_workshop_file_path(cfg.workshop_root, str_view(man.workshop_id), str_view(man.dll_leaf), dll_path)) {
-        str_assign(entry.status, "load_failed");
-        return false;
-    }
-    HMODULE mod = LoadLibraryExW(dll_path.data(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (mod == nullptr) {
-        str_assign(entry.status, "load_failed");
-        log_mod_event(
-            cfg, {.mod_id = str_view(man.mod_id), .status = str_view(entry.status), .detail = "LoadLibraryExW_failed"});
-        return false;
-    }
-    if (!invoke_workshop_dll_init(mod, cfg, man)) {
-        HookRegistry& reg = hook_registry();
-        AcquireSRWLockExclusive(&reg.lock);
-        clear_mod_hooks_locked(reg, str_view(man.mod_id));
-        ReleaseSRWLockExclusive(&reg.lock);
-        static_cast<void>(FreeLibrary(mod));
-        entry.enabled = false;
-        str_assign(entry.status, "init_failed");
-        log_mod_event(cfg, {
-                               .mod_id = str_view(man.mod_id),
-                               .status = str_view(entry.status),
-                               .detail = "tgwv2_workshop_init_returned_0",
-                           });
-        return false;
-    }
-    str_assign(entry.status, "loaded");
-    log_mod_event(cfg, {.mod_id = str_view(man.mod_id), .status = "loaded", .detail = str_view(man.version)});
-    return true;
-}
+
+  private:
+    std::wstring_view store_dir_;
+    bool armed_ = false;
+};
 
 void pause_all_other_mods(const WorkshopConfig& cfg, EnabledDllList& entries, std::string_view crash_mod, bool& dirty) {
     for (std::size_t i = 0; i < entries.count; ++i) {
@@ -896,7 +878,95 @@ bool append_discovered_array(const WorkshopConfig& cfg, const WorkshopManifestLi
     return true;
 }
 
+enum class EnabledParseErr : std::uint8_t {
+    kOk = 0,
+    kInvalid = 1,
+    kTooMany = 2,
+};
+
+EnabledParseErr append_one_enabled_elem(std::string_view elem, EnabledDllList& out, bool strict) {
+    EnabledDllEntry entry{};
+    if (!parse_one_enabled_object(elem, entry)) {
+        return strict ? EnabledParseErr::kInvalid : EnabledParseErr::kOk;
+    }
+    if (find_exact_entry_idx(out, str_view(entry.mod_id), str_view(entry.workshop_id)) >= 0) {
+        return EnabledParseErr::kOk;
+    }
+    if (out.count >= kMaxWorkshopMods) {
+        return EnabledParseErr::kTooMany;
+    }
+    out.items[out.count++] = entry;
+    return EnabledParseErr::kOk;
+}
+
+EnabledParseErr parse_enabled_dlls_impl(std::string_view json_text, EnabledDllList& out, bool strict) {
+    out.count = 0;
+    std::string_view raw_mods{};
+    if (!is_valid_json_object(json_text) || !json_object_find_value(json_text, "mods", raw_mods) || raw_mods.empty() ||
+        raw_mods.front() != '[') {
+        return EnabledParseErr::kInvalid;
+    }
+    std::size_t cursor = 0;
+    std::string_view elem{};
+    while (json_array_next_element(raw_mods, cursor, elem)) {
+        const EnabledParseErr err = append_one_enabled_elem(elem, out, strict);
+        if (err == EnabledParseErr::kTooMany) {
+            return strict ? EnabledParseErr::kTooMany : EnabledParseErr::kOk;
+        }
+        if (err != EnabledParseErr::kOk) {
+            return err;
+        }
+    }
+    return EnabledParseErr::kOk;
+}
+
 } // namespace
+
+bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& man, EnabledDllEntry& entry) {
+    if (cfg.dry_run) {
+        return true;
+    }
+    WorkshopLatchGuard latch(cfg.store_dir);
+    if (!latch.arm(man)) {
+        str_assign(entry.status, "latch_error");
+        log_mod_event(cfg, {
+                               .mod_id = str_view(man.mod_id),
+                               .status = str_view(entry.status),
+                               .detail = "failed_to_write_boot_pending",
+                           });
+        return false;
+    }
+    StorePath dll_path{};
+    if (!build_workshop_file_path(cfg.workshop_root, str_view(man.workshop_id), str_view(man.dll_leaf), dll_path)) {
+        str_assign(entry.status, "load_failed");
+        return false;
+    }
+    HMODULE mod = LoadLibraryExW(dll_path.data(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (mod == nullptr) {
+        str_assign(entry.status, "load_failed");
+        log_mod_event(
+            cfg, {.mod_id = str_view(man.mod_id), .status = str_view(entry.status), .detail = "LoadLibraryExW_failed"});
+        return false;
+    }
+    if (!invoke_workshop_dll_init(mod, cfg, man)) {
+        HookRegistry& reg = hook_registry();
+        AcquireSRWLockExclusive(&reg.lock);
+        clear_mod_hooks_locked(reg, str_view(man.mod_id));
+        ReleaseSRWLockExclusive(&reg.lock);
+        static_cast<void>(FreeLibrary(mod));
+        entry.enabled = false;
+        str_assign(entry.status, "init_failed");
+        log_mod_event(cfg, {
+                               .mod_id = str_view(man.mod_id),
+                               .status = str_view(entry.status),
+                               .detail = "tgwv2_workshop_init_returned_0",
+                           });
+        return false;
+    }
+    str_assign(entry.status, "loaded");
+    log_mod_event(cfg, {.mod_id = str_view(man.mod_id), .status = "loaded", .detail = str_view(man.version)});
+    return true;
+}
 
 bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf,
                           bool core_crash_stopped) {
@@ -904,11 +974,18 @@ bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core
     static WorkshopManifestList discovered{};
     scan_workshop_manifests(cfg.workshop_root, discovered);
     static JsonBuffer persisted{};
+    static EnabledDllList parsed_persisted{};
+    static JsonBuffer compact_persisted{};
     persisted.len = 0;
     std::string_view pers_view = R"({"mods":[]})";
     if (read_store_file(cfg.store_dir, StoreFile::kEnabledDlls, persisted) == StoreErr::kOk &&
         is_valid_json_object(buf_view(persisted))) {
-        pers_view = buf_view(persisted);
+        if (parse_enabled_dlls_json(buf_view(persisted), parsed_persisted) &&
+            serialize_enabled_dlls_json(parsed_persisted, compact_persisted)) {
+            pers_view = buf_view(compact_persisted);
+        } else {
+            pers_view = buf_view(persisted);
+        }
     }
     auto* d = out_buf.data.data();
     const std::size_t cap = out_buf.data.size();
@@ -927,7 +1004,11 @@ StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_v
         return StoreErr::kTooLarge;
     }
     static EnabledDllList parsed{};
-    if (!parse_enabled_dlls_json(json_text, parsed)) {
+    const EnabledParseErr perr = parse_enabled_dlls_impl(json_text, parsed, true);
+    if (perr == EnabledParseErr::kTooMany) {
+        return StoreErr::kTooLarge;
+    }
+    if (perr != EnabledParseErr::kOk) {
         return StoreErr::kInvalidJson;
     }
     // Third-party list writes can never disable Great War V2's own built-in core.
@@ -1010,22 +1091,7 @@ void reset_workshop_lua_hooks() {
 }
 
 bool parse_enabled_dlls_json(std::string_view json_text, EnabledDllList& out) {
-    out.count = 0;
-    std::string_view raw_mods{};
-    if (!is_valid_json_object(json_text) || !json_object_find_value(json_text, "mods", raw_mods) || raw_mods.empty() ||
-        raw_mods.front() != '[') {
-        return false;
-    }
-    std::size_t cursor = 0;
-    std::string_view elem{};
-    while (out.count < kMaxWorkshopMods && json_array_next_element(raw_mods, cursor, elem)) {
-        EnabledDllEntry entry{};
-        if (parse_one_enabled_object(elem, entry) &&
-            find_exact_entry_idx(out, str_view(entry.mod_id), str_view(entry.workshop_id)) < 0) {
-            out.items[out.count++] = entry;
-        }
-    }
-    return true;
+    return parse_enabled_dlls_impl(json_text, out, false) == EnabledParseErr::kOk;
 }
 
 bool serialize_enabled_dlls_json(const EnabledDllList& entries, JsonBuffer& out_buf) {

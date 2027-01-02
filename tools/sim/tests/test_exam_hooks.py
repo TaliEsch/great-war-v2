@@ -88,7 +88,10 @@ class ExamHooksTest(unittest.TestCase):
         self.assertIsNotNone(s_left)
         self.assertIsNotNone(s_right)
         self.assertEqual(s_trench["range_u"], exam_hooks.DEFAULT_RIFLE_RANGE_U + 300.0)
-        self.assertEqual(s_trench["half_arc_deg"], 180.0)
+        self.assertEqual(s_trench["half_arc_deg"], 60.0)
+        self.assertEqual(s_trench["fire_bearing_deg"], 270.0)
+        self.assertTrue(exam_hooks.sector_covers_point(s_trench, 0.0, -3500.0))
+        self.assertFalse(exam_hooks.sector_covers_point(s_trench, 0.0, 500.0))
         light_gun = _make_obj(
             5,
             classification="Company",

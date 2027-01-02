@@ -6,6 +6,13 @@ local M = {}
 
 M.VERSION = 1
 
+-- Feature off-switches (absent/missing = enabled default; explicit false = prior baseline).
+M.FEATURES = {
+    gap7_defence_tanks = true,
+    gap10_surrender_ceasefire = true,
+    gap11_difficulty_rpcs = true,
+}
+
 -- Liveness watchdog, compute overrun guard, and memory decay constants.
 M.LIVENESS_TIMEOUT_S = 20.0
 M.OVERRUN_CEILING_MS = 8.0
@@ -27,13 +34,6 @@ M.HOLD_CLOCK_WINDOW_S = 120
 M.INTEL_HALF_LIFE_MOBILE_S = 20.0
 M.INTEL_HALF_LIFE_STATIC_S = 60.0
 M.INTEL_MIN_TARGET_CONF = 0.20
-
--- Feature off-switches (absent/missing = enabled default; explicit false = prior baseline).
-M.FEATURES = {
-    gap7_defence_tanks = true,
-    gap10_surrender_ceasefire = true,
-    gap11_difficulty_rpcs = true,
-}
 
 -- OWNER-DECISIONS.md (25 Dec): our AI plays at full strength at every difficulty
 -- (no difficulty-based slowing, inaccuracy, or smaller waves; stock XML owns bonuses).
@@ -275,10 +275,12 @@ M.ATTACK = {
     rebuild_max_s = 34.0,
     fresh_hp_min = 0.50,
     shattered_hp_max = 0.25,
+    retreat_hp_max = 0.15,
     walk_commit_s = 24.0,
     min_hq_push_reserve_frac = 0.30,
 }
 
+M.RETREAT_HP_MAX = 0.15
 M.MAX_LOG_HISTORY = 200
 
 return M

@@ -133,6 +133,9 @@ local function build_base_env(ai_player, human_player, objs, log)
             Get_Company_Health = function(ref)
                 return ref.hp or 100
             end,
+            Get_Company_Max_Health = function(ref)
+                return ref.max_hp or 100
+            end,
             Get_Trench_Occupied_By_Company = function(ref)
                 return ref.occ_tr
             end,
@@ -214,6 +217,23 @@ local function build_base_env(ai_player, human_player, objs, log)
             Order_Company_With_Target_Position = function(comp, ord, x, y)
                 confirm(ord == 'MoveToLocation', 'expected MoveToLocation, got ' .. tostring(ord))
                 log.move_orders[#log.move_orders + 1] = { cid = comp.id, ord = ord, x = x, y = y }
+                return true
+            end,
+            Order_Company_With_Target_Object = function(comp, ord, tgt)
+                confirm(ord == 'Attack', 'expected Attack, got ' .. tostring(ord))
+                log.target_orders[#log.target_orders + 1] = {
+                    cid = comp.id,
+                    ord = ord,
+                    tid = tgt and tgt.id or nil,
+                }
+                return true
+            end,
+            Set_Company_Formation = function(comp, form)
+                log.formations[#log.formations + 1] = { cid = comp.id, form = form }
+                return true
+            end,
+            Retreat_Company = function(comp)
+                log.retreats[#log.retreats + 1] = comp.id
                 return true
             end,
             Can_Ability_Target_Position = function()
@@ -544,6 +564,9 @@ local function make_env()
         reinforcements = {},
         garrison_orders = {},
         move_orders = {},
+        target_orders = {},
+        formations = {},
+        retreats = {},
         ungarrison_orders = {},
         fire_orders = {},
         balloon_toggles = {},
@@ -2607,6 +2630,33 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     confirm(log.timers[1].running == false, 'patch04: post-battle phase stops tick timer')
 end
 
+local function make_review_trench(id, owner, y, max_occ, occ)
+    return {
+        id = id,
+        owner = owner,
+        cls = 'Building',
+        ot = 'FIRING_TRENCH_GERMAN_01',
+        x = 0,
+        y = y,
+        states = {},
+        max_occ = max_occ or 2,
+        occ = occ or 0,
+    }
+end
+
+local function make_review_cp(id, owner, ot, y, team)
+    return {
+        id = id,
+        owner = owner,
+        cls = 'Building',
+        ot = ot,
+        x = 0,
+        y = y,
+        states = { ScoreTrackCapturePoint = true },
+        team = team,
+    }
+end
+
 local function boot_review_sedan_env(currency, attrs, extra_objs, setup_fn)
     local env, ai_player, human_player, log, objs = make_env()
     ai_player.currency = currency
@@ -2659,16 +2709,7 @@ local function test_review_state_validation_and_entrance_cache()
             }
         end,
         function(_, hum)
-            return {
-                id = 21,
-                owner = hum,
-                cls = 'Building',
-                ot = 'CAPTURE_POINT_ALLIED_01',
-                x = 0,
-                y = 1500,
-                states = { ScoreTrackCapturePoint = true },
-                team = 1,
-            }
+            return make_review_cp(21, hum, 'CAPTURE_POINT_ALLIED_01', 1500, 1)
         end,
     }, function(env)
         env.PGGame.Is_Object_State_String_Valid = function(st)
@@ -2730,29 +2771,10 @@ local function test_review_transient_refusal_recovery_limit_log_and_floor()
     }
     local _, _, _, log = boot_review_sedan_env(800, { InfantryCompanyGermanCount = 6 }, {
         function(ai)
-            return {
-                id = 11,
-                owner = ai,
-                cls = 'Building',
-                ot = 'FIRING_TRENCH_GERMAN_01',
-                x = 0,
-                y = -2000,
-                states = {},
-                max_occ = 2,
-                occ = 0,
-            }
+            return make_review_trench(11, ai, -2000, 2, 0)
         end,
         function(ai)
-            return {
-                id = 21,
-                owner = ai,
-                cls = 'Building',
-                ot = 'CAPTURE_POINT_GERMAN_01',
-                x = 0,
-                y = -2800,
-                states = { ScoreTrackCapturePoint = true },
-                team = 2,
-            }
+            return make_review_cp(21, ai, 'CAPTURE_POINT_GERMAN_01', -2800, 2)
         end,
     }, function(env)
         env.DefenseManager.Print = function(_, msg)
@@ -2804,31 +2826,299 @@ local function test_review_transient_refusal_recovery_limit_log_and_floor()
     -- Medium #2: tight-Supply prebattle keeps plan.comms & plan.firepower from breaking plan.reserve_floor.
     local env2, ai2, _, log2 = boot_review_sedan_env(340, { InfantryCompanyGermanCount = 6 }, {
         function(ai)
-            return {
-                id = 21,
-                owner = ai,
-                cls = 'Building',
-                ot = 'CAPTURE_POINT_GERMAN_01',
-                x = 0,
-                y = -2800,
-                states = { ScoreTrackCapturePoint = true },
-                team = 2,
-            }
+            return make_review_cp(21, ai, 'CAPTURE_POINT_GERMAN_01', -2800, 2)
         end,
     })
     local layout = {
         { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 0, Y = -2200 }, Facing = 90 },
         { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 600, Y = -2200 }, Facing = 90 },
-        { ObjectType = 'COMM_TRENCH_00', Position = { X = 300, Y = -2600 }, Facing = 90 },
+        { ObjectType = 'COMMUNICATION_TRENCH_00', Position = { X = 300, Y = -2200 }, Facing = 0 },
         { ObjectType = 'TRENCH_SPUR_MG_GERMAN_01', Position = { X = 200, Y = -2200 }, Facing = 90 },
     }
     env2.PreBattleManager:PurchaseTrenches(ai2, 340, layout)
     local floor = tonumber(env2.V2_BattleCmd_State and env2.V2_BattleCmd_State.prebattle_reserve_floor) or 0
     confirm(floor > 0, 'prebattle_reserve_floor persisted on tight Supply')
+    local spawned_comms_or_fp = 0
+    for i = 1, #log2.spawned_assets do
+        local ot = tostring(log2.spawned_assets[i].ObjectType or '')
+        if string.find(ot, 'COMMUNICATION_TRENCH', 1, true) or string.find(ot, 'SPUR_MG', 1, true) then
+            spawned_comms_or_fp = spawned_comms_or_fp + 1
+        end
+    end
     confirm(
-        (ai2.currency or 0) >= floor or #log2.spawned_assets <= 2,
-        'comms/firepower in spawn_planned_list respect plan.reserve_floor on tight Supply'
+        (ai2.currency or 0) >= floor or spawned_comms_or_fp == 0,
+        'COMMUNICATION_TRENCH_00 and firepower in spawn_planned_list respect plan.reserve_floor on tight Supply'
     )
+end
+
+local function test_gap3_dynamic_mod_and_ott_company_roster()
+    local env, ai_player, _, log, objs = boot_review_sedan_env(1500, {
+        InfantryCompanyCount = 0,
+        InfantryCompanyGermanCount = 0,
+        InfantryCompanyBritishCount = 9,
+        ModPioneerCount = 2,
+        OttWeaponsCount = 2,
+        OttNoAttrCount = 2,
+        ModLightTankCount = 2,
+        WrongFactionCount = 5,
+    }, {
+        function(ai)
+            return make_review_trench(11, ai, -2000, 2, 0)
+        end,
+        function(_, hum)
+            return make_review_cp(21, hum, 'CAPTURE_POINT_ALLIED_01', 1500, 1)
+        end,
+    }, function(e)
+        e.PGGame.Get_Is_Campaign = function()
+            return true
+        end
+        e.ModCompanyData = {
+            {
+                Faction = 'Faction2',
+                CompanyName = 'COMPANY_INFANTRY_MOD_PIONEER',
+                Type = 'INFANTRY',
+                CountAttribute = 'ModPioneerCount',
+            },
+            {
+                Faction = 'Faction2',
+                CompanyName = 'COMPANY_INFANTRY_OTT_NOATTR',
+                Type = 'INFANTRY',
+                CountAttribute = nil,
+            },
+            {
+                Faction = 'Faction2',
+                CompanyName = 'COMPANY_TANK_MOD_STURMPANZER',
+                Type = 'TANK',
+                CountAttribute = 'ModLightTankCount',
+            },
+            {
+                Faction = 'Faction1',
+                CompanyName = 'COMPANY_INFANTRY_WRONG_FACTION',
+                Type = 'INFANTRY',
+                CountAttribute = 'WrongFactionCount',
+            },
+        }
+    end)
+    env.AIData.OffensiveMode = true
+    env.AIData.ObjectsToTrack = {
+        COMPANY_WEAPONS_GERMAN = 'INFANTRY',
+        COMPANY_INFANTRY_BRITISH = 'INFANTRY',
+        COMPANY_INFANTRY_WRONG_FACTION = 'INFANTRY',
+    }
+    env.AIData.PlayerAttributes = {
+        COMPANY_Weapons_German = 'OttWeaponsCount',
+        COMPANY_INFANTRY_OTT_NOATTR = 'OttNoAttrCount',
+        COMPANY_INFANTRY_BRITISH = 'InfantryCompanyBritishCount',
+        COMPANY_INFANTRY_WRONG_FACTION = 'WrongFactionCount',
+        InfantryCompanyCount = 'InfantryCompanyCount',
+    }
+    env.PGServer.Get_Company_Reinforcement_Limit = nil
+    env.DefenseManager:AllocateDefenses({})
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for _ = 1, 3 do
+        log.timers[1].fn()
+    end
+    local saw_mod_inf, saw_mod_tank, saw_wrong, saw_enemy_stock = false, false, false, false
+    for i = 1, #log.reinforcements do
+        local ot = log.reinforcements[i].ot
+        if ot == 'COMPANY_INFANTRY_MOD_PIONEER' then
+            saw_mod_inf = true
+        elseif ot == 'COMPANY_TANK_MOD_STURMPANZER' then
+            saw_mod_tank = true
+        elseif ot == 'COMPANY_INFANTRY_WRONG_FACTION' then
+            saw_wrong = true
+        elseif ot == 'COMPANY_INFANTRY_BRITISH' then
+            saw_enemy_stock = true
+        end
+    end
+    confirm(saw_mod_inf, 'gap3: ModCompanyData custom infantry spawned for matching faction')
+    confirm(saw_mod_tank, 'gap3: ModCompanyData custom tank spawned for matching faction')
+    confirm(not saw_wrong, 'gap3: wrong-faction ModCompanyData unit never spawned even via PlayerAttributes')
+    confirm(not saw_enemy_stock, 'gap3: opposing-faction stock unit in PlayerAttributes never spawned')
+    ai_player.attrs.ModPioneerCount = 0
+    local before_noattr = #log.reinforcements
+    for _ = 1, 3 do
+        log.timers[1].fn()
+    end
+    local saw_noattr = false
+    for i = before_noattr + 1, #log.reinforcements do
+        if log.reinforcements[i].ot == 'COMPANY_INFANTRY_OTT_NOATTR' then
+            saw_noattr = true
+        end
+    end
+    confirm(
+        saw_noattr,
+        'gap3: ModCompanyData row with CountAttribute=nil backfills attr from AIData.PlayerAttributes'
+    )
+    ai_player.attrs.OttNoAttrCount = 0
+    strip_ai_companies(objs, ai_player)
+    ai_player.currency = 1500
+    local before_n = #log.reinforcements
+    for _ = 1, 6 do
+        log.timers[1].fn()
+    end
+    local saw_ott = false
+    for i = before_n + 1, #log.reinforcements do
+        if log.reinforcements[i].ot == 'COMPANY_Weapons_German' then
+            saw_ott = true
+        end
+    end
+    confirm(saw_ott, 'gap3: mixed-case COMPANY_Weapons_German matches uppercase ObjectsToTrack and spawns')
+end
+
+local function test_gap1_attack_target_skirmish_and_offmap_retreat()
+    local tr_own, can_see_enemies = nil, true
+    local env, _, _, log, objs = boot_review_sedan_env(100, { InfantryCompanyGermanCount = 0 }, {
+        function(ai)
+            tr_own = {
+                id = 11,
+                owner = ai,
+                cls = 'Building',
+                ot = 'FIRING_TRENCH_GERMAN_01',
+                x = 0,
+                y = -1500,
+                states = {},
+                max_occ = 1,
+                occ = 1,
+            }
+            return tr_own
+        end,
+        function(_, hum)
+            return {
+                id = 12,
+                owner = hum,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_ALLIED_01',
+                x = 0,
+                y = 1500,
+                states = { ScoreTrackCapturePoint = true },
+                team = 1,
+            }
+        end,
+        function(ai)
+            return {
+                id = 20,
+                owner = ai,
+                cls = 'Company',
+                ot = 'COMPANY_INFANTRY_GERMAN',
+                x = 0,
+                y = -1200,
+                states = {},
+                hp = 100,
+                max_hp = 100,
+            }
+        end,
+        function(ai)
+            return {
+                id = 21,
+                owner = ai,
+                cls = 'Company',
+                ot = 'COMPANY_INFANTRY_GERMAN',
+                x = 0,
+                y = -1500,
+                occ_tr = tr_own,
+                states = {},
+                hp = 12,
+                max_hp = 100,
+            }
+        end,
+        function(_, hum)
+            return {
+                id = 30,
+                owner = hum,
+                cls = 'Building',
+                ot = 'TURRET_MG_VICKERS',
+                x = 0,
+                y = 600,
+                states = {},
+                hp = 100,
+            }
+        end,
+        function(_, hum)
+            return {
+                id = 31,
+                owner = hum,
+                cls = 'Company',
+                ot = 'COMPANY_INFANTRY_BRITISH',
+                x = 100,
+                y = 500,
+                states = {},
+                hp = 100,
+                max_hp = 100,
+            }
+        end,
+        function(ai)
+            return {
+                id = 22,
+                owner = ai,
+                cls = 'Company',
+                ot = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V',
+                x = -300,
+                y = -1200,
+                states = { AR_TYPE_TANK = true },
+                hp = 100,
+                max_hp = 100,
+            }
+        end,
+    }, function(e)
+        e.PGGame.Get_Is_Campaign = function()
+            return true
+        end
+        e.PGServer.Can_See_Position = function(_, _, y)
+            if y and y > 0 then
+                return can_see_enemies
+            end
+            return true
+        end
+    end)
+    env.AIData.OffensiveMode = true
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    log.timers[1].fn()
+    confirm(#log.target_orders == 1, 'gap1: explicit Order_Company_With_Target_Object(Attack) issued')
+    confirm(
+        log.target_orders[1].cid == 20 and log.target_orders[1].tid == 30,
+        'gap1: forward infantry #20 explicitly targets visible enemy MG turret #30'
+    )
+    local saw_inf_skirmish, saw_tank_skirmish = false, false
+    for i = 1, #log.formations do
+        if log.formations[i].cid == 20 and log.formations[i].form == 'Skirmish' then
+            saw_inf_skirmish = true
+        elseif log.formations[i].cid == 22 then
+            saw_tank_skirmish = true
+        end
+    end
+    confirm(saw_inf_skirmish, 'gap1: infantry receives Skirmish formation')
+    confirm(not saw_tank_skirmish, 'gap1: tanks never receive infantry Skirmish formation')
+    confirm(
+        #log.retreats == 1 and log.retreats[1] == 21,
+        'gap1: wounded company #21 (12/100 via Get_Company_Max_Health) retreats off-map'
+    )
+    confirm(
+        #log.ungarrison_orders >= 1 and log.ungarrison_orders[1] == 21,
+        'gap1: garrisoned wounded company #21 ungarrisons before Retreat_Company'
+    )
+    -- Subsequent ticks: enemy #30/#31 re-enter fog (and #23 arrives in the open); no fogged
+    -- Order_Company_With_Target_Object leak and no duplicate Retreat_Company for #21!
+    can_see_enemies = false
+    objs[#objs + 1] = {
+        id = 23,
+        owner = env.AIData.AIPlayer,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 50,
+        y = -1100,
+        states = {},
+        hp = 100,
+        max_hp = 100,
+    }
+    for _ = 1, 4 do
+        log.timers[1].fn()
+    end
+    confirm(
+        #log.target_orders == 1,
+        'gap1: fogged enemy #30/#31 never receives Order_Company_With_Target_Object on later ticks'
+    )
+    confirm(#log.retreats == 1, 'gap1: Retreat_Company fires once per shattered company across ticks')
 end
 
 local function test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
@@ -3172,6 +3462,8 @@ test_prebattle_partial_buy_rollback_and_stock_fallback()
 test_patch04_static_meta_cache_and_postbattle_timer_stop()
 test_review_state_validation_and_entrance_cache()
 test_review_transient_refusal_recovery_limit_log_and_floor()
+test_gap3_dynamic_mod_and_ott_company_roster()
+test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 test_gap7_gap10_gap11_live_entry_real_calling_conventions()
 print('test_battlecmd_entry: OK')

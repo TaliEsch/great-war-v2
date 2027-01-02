@@ -14,7 +14,7 @@ Claude reports ten fake-folder cases and argument refusals. **In-game discovery 
 
 ## Checked route to battle
 
-Use the [P9](../../workers/P9-report.md) name sequence and [P10](../../workers/P10-report.md) locked-card observation. Record game evidence stems, expected screen and target. The [checked macro](../../OWNER-DECISIONS.md#17-dec--checked-macro) replays known steps. Checkpoint mismatch → hand back to P. Capture evidence at measured steps. Do not auto-resolve, move troops, purchase or save via a script.
+Use the [P9](../../workers/P9-report.md) name sequence and [P10](../../workers/P10-report.md) locked-card observation. Record game evidence stems, expected screen and target. The [checked macro](../../OWNER-DECISIONS.md#play-testing-runners-and-safety) replays known steps. Checkpoint mismatch → hand back to P. Capture evidence at measured steps. Do not auto-resolve, move troops, purchase or save via a script.
 
 **Host playback, P only after explicit release.** Inside the normal supervised run, use `../game-replay P23 front` (substitute your evidence ID and the authorized segment). Capture stdout and stderr to a private log; keep `auto-<segment>-<step>` and `-end` frame pairs. One invocation per segment. Read the final frame; exit 0 means the segment finished, **not** that the next state arrived. On mismatch (1), inspect the stopped step. Use the [pre-input rule](../../workers/README.md) only for an unsent step. The pending panel check happens **after** an order. Never use a missing result to justify another click. Bad arguments (2) send nothing. On guard/helper failure (3), assume the last action might have landed, stop and report. No blind retry.
 

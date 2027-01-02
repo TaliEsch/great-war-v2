@@ -164,9 +164,9 @@ class StockAICommander:
             self._step_defend(world, ctx, elapsed)
 
     def _classify_building(self, obj: Any, team_id: int, ctx: dict[str, Any]) -> None:
-        if "HQ" in obj.states:
+        if deployment.is_hq_object(obj):
             ctx["own_hq" if obj.team_id == team_id else "enemy_hq"] = obj
-        elif "CapturePoint" in obj.states:
+        elif deployment.is_cp_object(obj):
             ctx["own_cps" if obj.capture_owning_team == team_id else "enemy_cps"].append(obj)
         elif earthworks.classify_object(obj) == "trench" and _trench_capacity(obj) > 0:
             ctx["own_trenches" if obj.team_id == team_id else "enemy_trenches"].append(obj)
@@ -272,7 +272,7 @@ class StockAICommander:
             edge = ent.edge if ent is not None else "north"
             sx = float(spawn_xy[0]) + (0.0 if edge in ("east", "west") else jitter)
             sy = float(spawn_xy[1]) + (jitter if edge in ("east", "west") else 0.0)
-            (xmin, ymin), (xmax, ymax) = deployment._world_bounds(world)
+            (xmin, ymin), (xmax, ymax) = deployment.world_bounds(world)
             sx = max(xmin, min(xmax, sx))
             sy = max(ymin, min(ymax, sy))
             comp = world.add_company(
