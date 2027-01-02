@@ -241,6 +241,16 @@ class FordTest(unittest.TestCase):
             fresh, gap = ford.apply(render)
             np.testing.assert_array_equal(fresh, arms[2] & ~wet)
             self.assertFalse(gap.any())
+            raw["held_pools"] = [False, True]
+            with self.assertRaisesRegex(ValueError, "held pool indices"):
+                ford.apply(render)
+            # A continuing arm must not bypass the arrival-lane checks by
+            # crossing the capture line entirely within the side reserve.
+            render.reserve[arms[2]] = True
+            raw["held_pools"] = [0, 1, 2]
+            with self.assertRaisesRegex(ValueError, "held pool enters fresh ground"):
+                ford.apply(render)
+            render.reserve.fill(False)
             self._nested(render, pools, raw, sign)
             # A rear pool can survive exclusively in the new reserve. Its
             # liquid still has to be present; movement belongs to the reserve.

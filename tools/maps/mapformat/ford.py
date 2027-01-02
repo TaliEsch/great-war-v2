@@ -106,6 +106,7 @@ def _pools(render, count, held):
     require(nested == sorted(set(nested)) and set(nested) <= held.keys(), "unknown nested pool")
     cover = np.zeros_like(captured)
     for index, patch in held.items():
+        require(not (patch & play & ~captured).any(), "held pool enters fresh ground")
         if index not in nested:
             require((patch & captured & wet & (count == 1)).any(), "missing inherited pool")
             cover |= patch & captured & wet
@@ -201,7 +202,8 @@ def apply(render):
     if "nested_pools" in spec.raw_json:
         require(pools and spec.raw_json["nested_pools"], "empty pool list")
     if "held_pools" in spec.raw_json:
-        require(isinstance(pools, list) and pools and len(reaches) == len(spec.raw_json["streams"]), "pool list")
+        require(isinstance(pools, list) and all(type(k) is int for k in pools), "held pool indices")
+        require(pools and len(reaches) == len(spec.raw_json["streams"]), "pool list")
         require("river" in spec.raw_json and render.old.count and not render.old.stock, "expected generated marsh")
     carry = render if "river" in spec.raw_json and render.old.count and (single or pools) else None
     pit, gap = channels(reaches, roads, editable, shoulders, inherited=carry)
