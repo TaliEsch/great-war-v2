@@ -1404,6 +1404,11 @@ local function hook_defence_snap_capture(env, sink)
             sink.snap = snap
             return loaded.step_defence(cmd, ctx, snap)
         end
+        wrap.plan_depth_deployment = function(companies, front_trs, rear_trs, res_id, opts)
+            sink.deploy_front = front_trs
+            sink.deploy_rear = rear_trs
+            return loaded.plan_depth_deployment(companies, front_trs, rear_trs, res_id, opts)
+        end
         return wrap
     end
 end
@@ -1775,18 +1780,40 @@ local function test_f18_hq_fallback_and_ott_wiring()
     assert_ott_snapshot(hyd_sink.snap, 'F18 hydrate')
 end
 
+local function list_has_id(rows, target_id)
+    for i = 1, #(rows or {}) do
+        if rows[i].id == target_id then
+            return true
+        end
+    end
+    return false
+end
+
 local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
-    -- 1) HQ listed AFTER own trenches in objs still computes is_front accurately in single pass.
+    -- 1) HQ listed AFTER own trenches in objs still computes is_front accurately on the very first
+    --    build_live_snapshot() (inside run_live_deploy while RUNTIME.own_hq == nil), and non-combat
+    --    objects short-circuit read_static_meta without Classification/Max_Occupation engine calls.
     local env, ai_player, human_player, log, objs = make_env()
     local hq = table.remove(objs, 1)
     objs[#objs + 1] = hq
-    local calls = { cls = 0, facing = 0, max_occ = 0 }
+    objs[#objs + 1] = {
+        id = 777,
+        owner = human_player,
+        cls = 'Building',
+        ot = 'DECAL_TRENCH_EFFECT_00',
+        x = 0,
+        y = 0,
+        states = {},
+    }
+    local calls = { cls = 0, facing = 0, max_occ = 0, non_combat_cls = 0, non_combat_max = 0 }
     local base_cls = env.PGGame.Get_Object_Classification
     local base_facing = env.PGGame.Get_Object_Facing
     local base_max = env.PGGame.Get_Trench_Max_Occupation
     env.PGGame.Get_Object_Classification = function(ref)
         if type(ref) == 'table' and ref.id == 11 then
             calls.cls = calls.cls + 1
+        elseif type(ref) == 'table' and ref.id == 777 then
+            calls.non_combat_cls = calls.non_combat_cls + 1
         end
         return base_cls(ref)
     end
@@ -1799,6 +1826,8 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     env.PGGame.Get_Trench_Max_Occupation = function(ref)
         if type(ref) == 'table' and ref.id == 11 then
             calls.max_occ = calls.max_occ + 1
+        elseif type(ref) == 'table' and ref.id == 777 then
+            calls.non_combat_max = calls.non_combat_max + 1
         end
         return base_max(ref)
     end
@@ -1810,14 +1839,20 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     env.DefenseManager:Init(ai_player, gd)
     env.OffenseManager:Init(ai_player, gd)
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(
+        list_has_id(sink.deploy_front, 11) and not list_has_id(sink.deploy_front, 12),
+        'patch04: first-pass HQ-after-trench puts id=11 in front and excludes rear id=12'
+    )
+    confirm(
+        list_has_id(sink.deploy_rear, 12) and not list_has_id(sink.deploy_rear, 11),
+        'patch04: first-pass HQ-after-trench sets is_front=false on rear trench id=12'
+    )
+    confirm(
+        calls.non_combat_cls == 0 and calls.non_combat_max == 0,
+        'patch04: non-combat decal skips Entry Classification and trench queries'
+    )
     log.timers[1].fn()
-    local front_seen = false
-    for i = 1, #(sink.snap.own_trenches or {}) do
-        if sink.snap.own_trenches[i].is_front then
-            front_seen = true
-        end
-    end
-    confirm(front_seen, 'patch04: single-pass HQ-after-trench updates tr.is_front')
+    confirm(calls.non_combat_max == 0, 'patch04: non-combat decal never triggers trench max_occ query')
 
     -- 2) Second tick reuses cached static metadata in Entry (0 extra Facing/Max_Occupation calls;
     --    at most 1 Classification call from SupportBridge instead of Entry + SupportBridge).
@@ -1847,13 +1882,10 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
         hp = 100,
     }
     log.timers[1].fn()
-    local saw_new_co = false
-    for i = 1, #(sink.snap.own_companies or {}) do
-        if sink.snap.own_companies[i].id == 11 then
-            saw_new_co = true
-        end
-    end
-    confirm(saw_new_co, 'patch04: recycled oid handle invalidates static_meta cache')
+    confirm(
+        list_has_id(sink.snap.own_companies, 11),
+        'patch04: recycled oid handle invalidates static_meta cache'
+    )
 
     -- 4) Post-battle phase stops tick timer cleanly; pre-battle phase does not.
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
