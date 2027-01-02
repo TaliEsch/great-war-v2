@@ -306,7 +306,13 @@ void mark_vm_as_ai(LuaState* state) {
         hit.existing->is_ai_vm = true;
     } else if (hit.free_slot != nullptr) {
         *hit.free_slot = {
-            .state = state, .id = 0UL, .calls = 0UL, .wrapped = false, .attaching = false, .is_ai_vm = true};
+            .state = state,
+            .id = 0UL,
+            .calls = 0UL,
+            .wrapped = false,
+            .attaching = false,
+            .is_ai_vm = true,
+        };
     }
     ReleaseSRWLockExclusive(&st.vm_lock);
 }
@@ -348,7 +354,13 @@ VmReserve reserve_vm_slot(LuaState* state) {
         }
     } else if (hit.free_slot != nullptr) {
         *hit.free_slot = {
-            .state = state, .id = 0UL, .calls = 0UL, .wrapped = false, .attaching = true, .is_ai_vm = false};
+            .state = state,
+            .id = 0UL,
+            .calls = 0UL,
+            .wrapped = false,
+            .attaching = true,
+            .is_ai_vm = false,
+        };
         res = VmReserve::kReserved;
     }
     ReleaseSRWLockExclusive(&st.vm_lock);
