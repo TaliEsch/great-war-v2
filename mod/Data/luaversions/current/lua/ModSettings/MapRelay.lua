@@ -112,6 +112,19 @@ local function forward_to_ai(get_ai_player, ai_func_name, key, new_val)
     return false
 end
 
+---Ask the strategic AI VM to re-publish its saved campaign cheats into KV after a manual load.
+---@param mode 'strategic'|'tactical'
+---@param get_ai_player fun(): any
+---@param ai_func_name string
+---@param vstate table
+---@return boolean
+function M.request_ai_sync(mode, get_ai_player, ai_func_name, vstate)
+    if mode ~= 'strategic' or type(vstate) ~= 'table' or is_return_pending(vstate) then
+        return false
+    end
+    return forward_to_ai(get_ai_player, ai_func_name, '__sync__', true)
+end
+
 ---@param kv_available boolean
 ---@return ModSettingsSpec
 local function build_effective_spec(kv_available)
@@ -154,7 +167,16 @@ local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
             end
             ensure_spec_registered(vstate)
             if msg == 'MODSETTINGS_REQUEST_SYNC' then
-                M.sync_from_kv(mode, vstate)
+                local synced = M.sync_from_kv(mode, vstate)
+                if
+                    mode == 'strategic'
+                    and not synced
+                    and not is_return_pending(vstate)
+                    and Server.get_meta(META_NONCE) ~= nil
+                    and Bridge.read_kv_packet(vstate) == nil
+                then
+                    M.request_ai_sync(mode, get_ai_player, ai_func_name, vstate)
+                end
             elseif msg == 'MODSETTINGS_SET' then
                 local need_sync
                 if mode == 'tactical' then

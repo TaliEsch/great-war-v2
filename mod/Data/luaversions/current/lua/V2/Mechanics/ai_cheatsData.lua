@@ -10,12 +10,14 @@ return {
     mod_id = 'v2_ai_cheats',
     kv_key = 'v2.ai_cheats',
     -- Exact stock ProgressiveCampaignDifficultyInfo AI multipliers per difficulty index (0..4).
+    -- Stock AIStrategicSupplyConvertMultiplier is 1.0 on all difficulties (0..4), whereas battle
+    -- supply (AIStrategicSupplyCorpsMultiplier/BaseMultiplier) scales 1.0/1.0/1.0/1.10/1.50.
     stock_mults = {
-        [0] = { gold = 1.0, strat_supply = 1.0, health = 1.0, damage = 1.0 },
-        [1] = { gold = 1.0, strat_supply = 1.0, health = 1.0, damage = 1.0 },
-        [2] = { gold = 1.0, strat_supply = 1.0, health = 1.0, damage = 1.0 },
-        [3] = { gold = 1.10, strat_supply = 1.10, health = 1.25, damage = 1.0 },
-        [4] = { gold = 1.50, strat_supply = 1.50, health = 1.50, damage = 1.50 },
+        [0] = { gold = 1.0, strat_supply = 1.0, strat_supply_convert = 1.0, health = 1.0, damage = 1.0 },
+        [1] = { gold = 1.0, strat_supply = 1.0, strat_supply_convert = 1.0, health = 1.0, damage = 1.0 },
+        [2] = { gold = 1.0, strat_supply = 1.0, strat_supply_convert = 1.0, health = 1.0, damage = 1.0 },
+        [3] = { gold = 1.10, strat_supply = 1.10, strat_supply_convert = 1.0, health = 1.25, damage = 1.0 },
+        [4] = { gold = 1.50, strat_supply = 1.50, strat_supply_convert = 1.0, health = 1.50, damage = 1.50 },
     },
     defaults = {
         gold_bonus = 'preset',

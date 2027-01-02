@@ -594,6 +594,8 @@
     },
     "modsettings_strat_relay": {
         "require": "fun(name: string): any",
+        "PG": "{IsLoad?: boolean}?",
+        "Main_Common": "(fun(...: any): any)?",
         "VictoryData": "{AlliedPlayer?: any, GermanPlayer?: any, AlliedPlayerIsAI?: boolean, GermanPlayerIsAI?: boolean}?"
     },
     "modsettings_tac_relay": {
