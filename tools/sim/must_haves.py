@@ -62,7 +62,7 @@ MIN_V2REC_D_PARTS = 11
 MIN_V2REC_FACING_IDX = 14
 MIN_V2REC_U_PARTS = 10
 MIN_V2REC_T_PARTS = 11
-MIN_V2REC_C_PARTS = 8
+MIN_V2REC_C_PARTS = 13
 MIN_V2REC_H_PARTS = 15
 MIN_U_FIELDS = 5
 META_NAME_IDX = 2
@@ -262,19 +262,56 @@ def _frame_for_raw_time(
     return frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
 
 
-def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:
-    sub = parts[7]
+def _reconcile_v2rec_header(parts: list[str], state: dict[str, Any]) -> None:
     pid_to_side: dict[int, int] = state["pid_to_side"]
     team_to_side: dict[int, int] = state["team_to_side"]
+    pid0, pid1 = int(parts[11]), int(parts[12])
+    team0, team1 = int(parts[13]), int(parts[14])
+    if pid0 == pid1 or team0 == team1:
+        msg = f"Contradictory V2REC H header: duplicate pids ({pid0}, {pid1}) or teams ({team0}, {team1})"
+        raise ValueError(msg)
+    s0 = pid_to_side.get(pid0)
+    s1 = pid_to_side.get(pid1)
+    if s0 is None and s1 is None:
+        s0, s1 = 0, 1
+    elif s0 is None:
+        assert s1 is not None
+        s0 = 1 - s1
+    elif s1 is None:
+        s1 = 1 - s0
+    elif s0 == s1:
+        msg = f"Contradictory V2REC H header: pids {pid0} and {pid1} both map to side {s0}"
+        raise ValueError(msg)
+    for tid, expected_side in ((team0, s0), (team1, s1)):
+        existing = team_to_side.get(tid)
+        if existing is not None and existing != expected_side:
+            msg = f"Contradictory V2REC H header: team {tid} mapped to side {existing}, expected {expected_side}"
+            raise ValueError(msg)
+        team_to_side[tid] = expected_side
+    pid_to_side[pid0] = s0
+    pid_to_side[pid1] = s1
+    state["slot_to_side"] = {0: s0, 1: s1}
+
+
+def _handle_v2rec_capture(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:
+    if parts[10] != "Captured":
+        return
+    own_team = int(parts[12])
+    team_to_side: dict[int, int] = state["team_to_side"]
+    if own_team not in team_to_side:
+        return
+    raw_t = float(parts[8])
+    t_base = state["t_base"]
+    rel_t = round(raw_t - (t_base if t_base is not None else raw_t), 2)
+    rec.events.append((rel_t, "cp_captured", {"cp_id": int(parts[9]), "new_side": team_to_side[own_team]}))
+    rec.capabilities.add("events")
+
+
+def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:
+    sub = parts[7]
     frame_by_t: dict[float, dict[str, Any]] = state["frame_by_t"]
     if sub == "H" and len(parts) >= MIN_V2REC_H_PARTS:
-        pid0, pid1 = int(parts[11]), int(parts[12])
-        team0, team1 = int(parts[13]), int(parts[14])
-        s0 = pid_to_side.setdefault(pid0, 0)
-        s1 = pid_to_side.setdefault(pid1, 1 if s0 == 0 else 0)
-        team_to_side.setdefault(team0, s0)
-        team_to_side.setdefault(team1, s1)
-        state["slot_to_side"] = {0: s0, 1: s1}
+        _reconcile_v2rec_header(parts, state)
         return
     if sub == "D" and len(parts) >= MIN_V2REC_D_PARTS:
         oid = int(parts[8])
@@ -321,16 +358,7 @@ def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str
         fr["supply"] = sup
         return
     if sub == "C" and len(parts) >= MIN_V2REC_C_PARTS:
-        raw_t = float(parts[8])
-        rel_t = round(raw_t - (state["t_base"] or raw_t), 2)
-        rec.events.append(
-            (
-                rel_t,
-                "cp_captured",
-                {"cp_id": int(parts[9]), "new_side": team_to_side.get(int(parts[11]), int(parts[11]))},
-            )
-        )
-        rec.capabilities.add("events")
+        _handle_v2rec_capture(rec, parts, state)
 
 
 def _handle_log_line(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:

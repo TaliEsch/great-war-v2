@@ -216,33 +216,61 @@ class MustHavesAuditTest(unittest.TestCase):
     def test_real_log_ai_attacker_slot0_preserves_human_and_ai_ownership(self):
         pfx = "utc=2027-01-02T00:32:36Z event=bridge_log vm=4 level=INFO msg=V2R311|V2_TEST_AI_ATK|"
         log_lines = [
-            f"{pfx}12|5|player|init|human|766|Faction1|0|true|6700",
-            f"{pfx}14|5|player|init|ai|774|Faction2|1|false|12000",
+            f"{pfx}12|5|player|init|human|766|Faction1|10|true|6700",
+            f"{pfx}14|5|player|init|ai|774|Faction2|20|false|12000",
             f"{pfx}20|5|entrance|init|750|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|18080|-3840|0",
             f"{pfx}21|5|entrance|init|751|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|18080|3840|0",
-            # H lists attacker (AI 774, team 1) in slot 0 and defender (Human 766, team 0) in slot 1.
-            f"{pfx}101|1422|sample|V2REC|v1|H|V2_TEST_AI_ATK|0|0|774|766|1|0|Faction2|Faction1|-1|0|0",
+            # Pre-H in-battle reinforcement for AI (774) before H appears.
+            f"{pfx}90|1400|reinforcement|GAME_PHASE_TACTICAL_BATTLE|3480|774|COMPANY_INFANTRY_GERMAN|18082|3841|90",
+            # H lists attacker (AI 774, team 20 != PID) in slot 0 and defender (Human 766, team 10 != PID) in slot 1.
+            f"{pfx}101|1422|sample|V2REC|v1|H|V2_TEST_AI_ATK|0|0|774|766|20|10|Faction2|Faction1|-1|0|0",
             f"{pfx}102|1422|sample|V2REC|v1|D|800|0|B|FIRING_TRENCH_BASIC_00|0|5000|270|100|0",
             f"{pfx}103|1422|sample|V2REC|v1|D|801|1|B|FIRING_TRENCH_BASIC_03|0|-5000|90|100|0",
             f"{pfx}104|1422|sample|V2REC|v1|D|900|0|C|COMPANY_INFANTRY_GERMAN|0|5000|0|100|0",
             f"{pfx}105|1422|sample|V2REC|v1|D|901|1|C|COMPANY_INFANTRY_BRITISH|0|-5000|0|100|0",
-            f"{pfx}106|1422|sample|V2REC|v1|U|290|900,0,5000,100,800,0;901,0,-5000,100,801,0",
+            # T starts at raw_t = 0 with unequal Supply (slot0 AI=11500, slot1 Human=6200).
+            f"{pfx}106|1422|sample|V2REC|v1|T|0|11500|6200",
+            f"{pfx}107|1422|sample|V2REC|v1|U|0|900,0,5000,100,800,0;901,0,-5000,100,801,0",
+            # Non-capture C event MUST be ignored.
+            f"{pfx}120|1430|sample|V2REC|v1|C|25|765|Progress|20|10|80|240",
+            # Unknown own_team (99) MUST be ignored even on Captured.
+            f"{pfx}121|1435|sample|V2REC|v1|C|30|765|Captured|20|99|240|240",
+            # Captured with team_id (20) != own_team (10) at raw_t=45 after t_base=0 keeps elapsed=45 & owner=10.
+            f"{pfx}122|1445|sample|V2REC|v1|C|45|765|Captured|20|10|240|240",
+            # Post-H in-battle reinforcement for AI (774).
             f"{pfx}446|1480|reinforcement|GAME_PHASE_TACTICAL_BATTLE|3484|774|COMPANY_INFANTRY_GERMAN|18085|3842|90",
             f"{pfx}447|1480|sample|V2REC|v1|D|3484|0|C|COMPANY_INFANTRY_GERMAN|18085|3842|0|100|0",
-            f"{pfx}448|1480|sample|V2REC|v1|U|300|900,0,5000,100,800,0;901,0,-5000,100,801,0;3484,18085,3842,100,0,0",
+            f"{pfx}448|1480|sample|V2REC|v1|U|60|900,0,5000,100,800,0;901,0,-5000,100,801,0;3484,18085,3842,100,0,0",
         ]
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "ai_atk.log"
             p.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
             rec = must_haves.load_recording(p, battle_name="V2_TEST_AI_ATK")
+            # Unequal Supply wallets permuted into stable seat order: [Human=6200, AI=11500].
+            self.assertEqual(rec.frames[0]["supply"], [6200, 11500])
+            cap_evs = [(t, d) for t, k, d in rec.events if k == "cp_captured"]
+            self.assertEqual(len(cap_evs), 1)
+            self.assertAlmostEqual(cap_evs[0][0], 45.0)
+            self.assertEqual(cap_evs[0][1]["new_side"], 0)
             rows_hum = {r.num: r for r in must_haves.evaluate_must_haves(rec, side=0)}
             rows_ai = {r.num: r for r in must_haves.evaluate_must_haves(rec, side=1)}
             self.assertEqual(rows_hum[1].raw["total_infantry"], 1)
             self.assertEqual(rows_ai[1].raw["total_infantry"], 1)
             self.assertEqual(rows_hum[2].status, "Unmeasured")
             self.assertEqual(rows_ai[2].status, "Measured")
-            self.assertEqual(rows_ai[2].raw["total"], 1)
-            self.assertEqual(rows_ai[2].raw["at_edge"], 1)
+            self.assertEqual(rows_ai[2].raw["total"], 2)
+            self.assertEqual(rows_ai[2].raw["at_edge"], 2)
+
+            # Contradictory H team mapping must raise ValueError.
+            bad_lines = [
+                f"{pfx}12|5|player|init|human|766|Faction1|10|true|6700",
+                f"{pfx}14|5|player|init|ai|774|Faction2|20|false|12000",
+                f"{pfx}101|1422|sample|V2REC|v1|H|V2_TEST_AI_ATK|0|0|774|766|10|20|Faction2|Faction1|-1|0|0",
+            ]
+            bad_p = Path(td) / "bad_h.log"
+            bad_p.write_text("\n".join(bad_lines) + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                must_haves.load_recording(bad_p, battle_name="V2_TEST_AI_ATK")
 
 
 if __name__ == "__main__":
