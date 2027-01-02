@@ -2862,9 +2862,9 @@ void __fastcall detour_call_global(void* managed_state, const char* func_name, v
         return;
     }
     if (entered_ai) {
-        st.host.ai_ext->on_lua_call_exit(lua_state);
+        st.host.ai_ext->on_lua_call_exit(lua_state, true);
     } else if (ai_firewall_active(st)) {
-        st.host.ai_ext->on_lua_call_exit(extract_lua_state(st.spec, managed_state));
+        st.host.ai_ext->on_lua_call_exit(extract_lua_state(st.spec, managed_state), false);
     }
 }
 

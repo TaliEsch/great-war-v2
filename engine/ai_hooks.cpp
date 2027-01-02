@@ -1380,7 +1380,7 @@ const void* pop_lua_call_frame_locked(ThreadCallSlot& slot, const void* fallback
     return exiting_vm;
 }
 
-void op_on_lua_call_exit(const void* vm) {
+void op_on_lua_call_exit(const void* vm, bool pop_frame) {
     AiHooksState& st = ai_state();
     SrwExclusiveGuard guard(st.lock);
     const int tidx = find_thread_locked(st, GetCurrentThreadId());
@@ -1388,7 +1388,7 @@ void op_on_lua_call_exit(const void* vm) {
         return;
     }
     ThreadCallSlot& slot = st.threads[static_cast<std::size_t>(tidx)];
-    const void* exiting_vm = pop_lua_call_frame_locked(slot, vm);
+    const void* exiting_vm = pop_frame ? pop_lua_call_frame_locked(slot, vm) : vm;
     // Auto-reset any leaked commander-order bracket whenever the last active frame for cmd_vm exits.
     if (slot.cmd_vm != nullptr && slot.cmd_vm == exiting_vm && !thread_has_active_vm_frame(slot, slot.cmd_vm)) {
         slot.cmd_vm = nullptr;
