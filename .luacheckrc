@@ -703,7 +703,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = {
     globals = {
-        'InitializeAI', 'V2_BestAI_PurchaseTrenches', 'V2_BattleCmd_State',
+        'InitializeAI', 'V2_BestAI_PurchaseTrenches', 'V2_SetHeldGroundContext', 'V2_BattleCmd_State',
         'V2_BC_Dispatch', 'V2_BC_Tick', 'V2_BC_PhaseStarted',
         'V2_BC_OnObjectCreated', 'V2_BC_OnEnemyArtyFired',
         'V2_BC_PbmInit', 'V2_BC_PbmPurchase', 'V2_BC_PbmSupplement',

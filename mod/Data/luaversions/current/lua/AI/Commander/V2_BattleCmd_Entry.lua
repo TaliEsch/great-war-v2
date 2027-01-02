@@ -89,6 +89,7 @@ local RUNTIME = {
     prebattle_works_done = false,
     prebattle_infantry_bought = false,
     prebattle_reserve_floor = nil,
+    held_ground = nil,
     stock_deploy_fallback_used = false,
     in_stock_dm_rescue = false,
     refused_company_types = {},
@@ -533,13 +534,20 @@ local function classify_trench_row(ref, oid, meta, player_ref, hq_y)
     local tx = PGGame.Get_Object_X(ref)
     local ty = PGGame.Get_Object_Y(ref)
     local from_hq = hq_y ~= nil and math.abs(ty - hq_y) or 3500
+    local upper = meta.upper or ''
+    local is_angled = string.find(upper, '_01', 1, true) ~= nil
+        or string.find(upper, '_02', 1, true) ~= nil
+        or string.find(upper, '_04', 1, true) ~= nil
+        or string.find(upper, '_05', 1, true) ~= nil
     return {
         id = oid,
         x = tx,
         y = ty,
         facing = meta.facing,
         tier = meta.tier,
+        obj_type = meta.ot,
         is_comm = meta.is_comm,
+        is_angled = is_angled,
         is_front = (not meta.is_comm) and from_hq >= 3200,
         free_slots = math.max(0, meta.max_occ - occ),
     }
@@ -2379,20 +2387,71 @@ end
 
 local function resolve_planned_spawn_row(item, by_id, upgrades_by_id)
     local src = by_id[item.id]
-    if not (src and src.raw) then
-        return nil
+    local base_row = (src and src.raw)
+        or (item.obj_type ~= nil and item.x ~= nil and item.y ~= nil and {
+            ObjectType = item.obj_type,
+            Position = { X = item.x, Y = item.y },
+            Facing = item.facing or 90,
+        })
+        or nil
+    if base_row == nil then
+        return nil, nil
     end
     if upgrades_by_id and upgrades_by_id[item.id] then
-        return upgraded_row(src.raw, upgrades_by_id[item.id])
+        return upgraded_row(base_row, upgrades_by_id[item.id]), base_row
     end
-    if item.obj_type and item.obj_type ~= src.raw.ObjectType then
-        return { ObjectType = item.obj_type, Position = src.raw.Position, Facing = src.raw.Facing }
+    if item.obj_type and item.obj_type ~= base_row.ObjectType then
+        return { ObjectType = item.obj_type, Position = base_row.Position, Facing = base_row.Facing }, base_row
     end
-    return src.raw
+    return base_row, base_row
+end
+
+local PREBATTLE = {}
+
+function PREBATTLE.try_fallback_types(manager, player, item, row)
+    local fbs = item.fallback_types
+    if type(fbs) ~= 'table' or row.Position == nil then
+        return nil
+    end
+    for i = 1, #fbs do
+        local alt = {
+            ObjectType = fbs[i].obj_type,
+            Position = row.Position,
+            Facing = fbs[i].facing or row.Facing,
+        }
+        local ok_a, a_obj = pcall(manager.SpawnAsset, manager, player, alt, false)
+        if ok_a and a_obj ~= nil and is_alive_obj(a_obj) then
+            return a_obj
+        end
+    end
+    return nil
+end
+
+function PREBATTLE.estimate_item_cost(item, upgrades_by_id, observed_cost)
+    local k = tostring(item.kind or 'work')
+    local cost = tonumber(item.cost) or 0
+    if upgrades_by_id and upgrades_by_id[item.id] then
+        local upg = string.upper(tostring(upgrades_by_id[item.id]))
+        cost = math.max(cost, string.find(upg, 'ADVANCED', 1, true) and 30 or 20)
+    end
+    return k, math.max(cost, observed_cost[k] or 0)
+end
+
+function PREBATTLE.record_spawned_work(player, cur, k, observed_cost, work_state)
+    if work_state then
+        work_state.total = work_state.total + 1
+    end
+    if cur ~= nil then
+        local after_cur = PGGame.Get_Player_Currency(player) or cur
+        local actual = cur - after_cur
+        if actual > (observed_cost[k] or 0) then
+            observed_cost[k] = actual
+        end
+    end
 end
 
 local function spawn_one_planned_item(manager, player, item, by_id, upgrades_by_id)
-    local row = resolve_planned_spawn_row(item, by_id, upgrades_by_id)
+    local row, base_row = resolve_planned_spawn_row(item, by_id, upgrades_by_id)
     if row == nil then
         return nil
     end
@@ -2400,30 +2459,36 @@ local function spawn_one_planned_item(manager, player, item, by_id, upgrades_by_
     if ok_s and obj ~= nil and is_alive_obj(obj) then
         return obj
     end
-    local src = by_id[item.id]
-    if src and src.raw and src.raw.ObjectType ~= row.ObjectType then
+    if base_row and base_row.ObjectType ~= row.ObjectType then
         log_commander(
-            'V2_BC work fallback: ' .. tostring(row.ObjectType) .. ' -> ' .. tostring(src.raw.ObjectType)
+            'V2_BC work fallback: ' .. tostring(row.ObjectType) .. ' -> ' .. tostring(base_row.ObjectType)
         )
-        local ok_fb, fb_obj = pcall(manager.SpawnAsset, manager, player, src.raw, false)
+        local ok_fb, fb_obj = pcall(manager.SpawnAsset, manager, player, base_row, false)
         if ok_fb and fb_obj ~= nil and is_alive_obj(fb_obj) then
             return fb_obj
         end
     end
-    return nil
+    return PREBATTLE.try_fallback_types(manager, player, item, row)
 end
 
-local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id, reserve_floor)
+local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id, reserve_floor, work_state)
     if type(manager) ~= 'table' or type(manager.SpawnAsset) ~= 'function' then
         return
     end
     local floor = tonumber(reserve_floor)
+    local observed_cost = {}
     for i = 1, #items do
+        if work_state and work_state.total >= work_state.cap then
+            break
+        end
         local item = items[i]
-        local cost = tonumber(item.cost) or 0
+        local k, est = PREBATTLE.estimate_item_cost(item, upgrades_by_id, observed_cost)
         local cur = floor ~= nil and (PGGame.Get_Player_Currency(player) or 0) or nil
-        if cur == nil or (cur - cost) >= floor then
-            spawn_one_planned_item(manager, player, item, by_id, upgrades_by_id)
+        if cur == nil or (cur - est) >= floor then
+            local created = spawn_one_planned_item(manager, player, item, by_id, upgrades_by_id)
+            if created ~= nil then
+                PREBATTLE.record_spawned_work(player, cur, k, observed_cost, work_state)
+            end
         end
     end
 end
@@ -2711,20 +2776,6 @@ local function make_prebattle_fill_state(snap, reserve_floor, active_cmd)
     }
 end
 
-local function sum_item_costs(items)
-    local sum = 0
-    for i = 1, #(items or {}) do
-        sum = sum + (tonumber(items[i].cost) or 0)
-    end
-    return sum
-end
-
-local function planned_works_reserved_cost(plan, guns)
-    local c = sum_item_costs(plan.comms) + sum_item_costs(plan.firepower)
-    local g_n = math.min(2, #(guns or {}))
-    return c + g_n * 60
-end
-
 local function fill_planned_trenches_direct(player, snap, active_cmd, reserve_floor)
     if player == nil or type(PGServer.Create_Reinforcement) ~= 'function' then
         return 0
@@ -2805,8 +2856,60 @@ local function deploy_opening_tanks(player, snap, active_cmd, reserve_floor)
     return placed
 end
 
-local function run_live_prebattle(cmd, _, manager, player, supply, layout)
-    local active_cmd = cmd or RUNTIME.cmd
+function V2_SetHeldGroundContext(ctx)
+    if type(ctx) ~= 'table' or ctx.active ~= true then
+        RUNTIME.held_ground = nil
+        return false
+    end
+    RUNTIME.held_ground = {
+        active = true,
+        zones = type(ctx.zones) == 'table' and ctx.zones or {},
+        blocked_regions = type(ctx.blocked_regions) == 'table' and ctx.blocked_regions or {},
+    }
+    return true
+end
+
+function PREBATTLE.build_plan_ctx(active_cmd, player, snap, targets, fwd)
+    -- Unified digging planner is switched on for DEFENCE only until the attack half is tuned separately.
+    local use_planner = active_cmd.role ~= 'attack' and Core.feature_enabled(Data, 'digging_planner')
+    if not use_planner then
+        return {
+            seed = active_cmd.seed,
+            enable_lattice = false,
+            front_targets = targets,
+            wire_gaps = targets,
+            own_flags = snap.own_flags,
+            fwd_y = fwd,
+            existing_sectors = collect_existing_trench_sectors(snap.own_trenches),
+        },
+            0
+    end
+    local facts = Siting.collect_world_facts(PGGame, player, RUNTIME.held_ground, fwd, {
+        is_alive = is_alive_obj,
+        read_meta = read_static_meta,
+        has_state = has_state,
+    })
+    return {
+        seed = active_cmd.seed,
+        enable_lattice = true,
+        own_hq = RUNTIME.own_hq,
+        bounds = facts.bounds,
+        faction = facts.faction,
+        front_targets = targets,
+        wire_gaps = targets,
+        forest_exits = facts.forest_exits,
+        own_flags = snap.own_flags,
+        fwd_y = fwd,
+        existing_sectors = collect_existing_trench_sectors(snap.own_trenches),
+        existing_works = facts.existing_works,
+        existing_total_works = facts.existing_total_works,
+        nobuild_zones = facts.nobuild_zones,
+        terrain_ok_fn = facts.terrain_ok_fn,
+    },
+        facts.existing_total_works or 0
+end
+
+function PREBATTLE.validate_prebattle_args(active_cmd, manager, player, supply)
     if not Siting or not Data or not Core or not active_cmd then
         error('battlecmd_prebattle_uninitialized')
     end
@@ -2816,6 +2919,63 @@ local function run_live_prebattle(cmd, _, manager, player, supply, layout)
     if player == nil or type(supply) ~= 'number' then
         error('battlecmd_prebattle_bad_args')
     end
+end
+
+function PREBATTLE.sum_item_costs(items)
+    local sum = 0
+    for i = 1, #(items or {}) do
+        sum = sum + (tonumber(items[i].cost) or 0)
+    end
+    return sum
+end
+
+function PREBATTLE.planned_works_reserved_cost(plan, guns)
+    local c = PREBATTLE.sum_item_costs(plan.comms) + PREBATTLE.sum_item_costs(plan.firepower)
+    local g_n = math.min(2, #(guns or {}))
+    return c + g_n * 60
+end
+
+function PREBATTLE.execute_works_and_fill(
+    manager,
+    player,
+    active_cmd,
+    plan,
+    cands,
+    by_id,
+    upg_by_id,
+    ctx,
+    existing_works_n,
+    budget
+)
+    if ctx.enable_lattice then
+        local work_state = { total = existing_works_n, cap = 192 }
+        -- Keep at least 1-2 infantry companies' Supply above plan.reserve_floor during earthworks construction
+        -- so tight-Supply maps never dig trenches they cannot man while preserving plan.reserve_floor.
+        local base_floor = plan.reserve_floor or 0
+        local spendable_now = math.max(0, (PGGame.Get_Player_Currency(player) or budget) - base_floor)
+        local works_floor = base_floor + math.min(200, math.floor(spendable_now * 0.50))
+        spawn_planned_list(manager, player, plan.trenches, by_id, upg_by_id, works_floor, work_state)
+        spawn_planned_list(manager, player, plan.comms, by_id, nil, works_floor, work_state)
+        spawn_planned_list(manager, player, plan.firepower, by_id, nil, works_floor, work_state)
+        local after_tr = build_live_snapshot()
+        fill_planned_trenches_direct(player, after_tr, active_cmd, base_floor)
+        buy_extra_template_guns(manager, player, cands.guns, base_floor)
+        return
+    end
+    -- Non-lattice path (Attack or digging_planner=false): preserve exact baseline build/fill/support sequence.
+    spawn_planned_list(manager, player, plan.trenches, by_id, upg_by_id)
+    local after_tr = build_live_snapshot()
+    local fill_floor = (plan.reserve_floor or 0) + PREBATTLE.planned_works_reserved_cost(plan, cands.guns)
+    fill_planned_trenches_direct(player, after_tr, active_cmd, fill_floor)
+    spawn_planned_list(manager, player, plan.comms, by_id, nil, plan.reserve_floor)
+    spawn_planned_list(manager, player, plan.firepower, by_id, nil, plan.reserve_floor)
+    buy_extra_template_guns(manager, player, cands.guns, plan.reserve_floor)
+    run_prebattle_support_plan(active_cmd, player)
+end
+
+local function run_live_prebattle(cmd, _, manager, player, supply, layout)
+    local active_cmd = cmd or RUNTIME.cmd
+    PREBATTLE.validate_prebattle_args(active_cmd, manager, player, supply)
     if RUNTIME.prebattle_works_done then
         return 0
     end
@@ -2825,36 +2985,36 @@ local function run_live_prebattle(cmd, _, manager, player, supply, layout)
     active_cmd.own_techs = techs
     active_cmd.profile = Core.build_capability_profile(Data, techs, nil, active_cmd.difficulty)
     local start_cur = PGGame.Get_Player_Currency(player) or supply
-    local budget = math.min(supply, start_cur)
+    local use_lattice_role = active_cmd.role ~= 'attack' and Core.feature_enabled(Data, 'digging_planner')
+    if use_lattice_role then
+        run_prebattle_support_plan(active_cmd, player)
+    end
+    local after_sup_cur = PGGame.Get_Player_Currency(player) or start_cur
+    local budget = math.min(supply, after_sup_cur)
     local snap = build_live_snapshot()
     local cands = convert_layout_to_candidates(manager, layout, RUNTIME.own_hq, snap.own_flags)
     promote_south_mortar_candidates(manager, cands, active_cmd.profile)
     local by_id = index_candidates(cands)
     local targets, fwd = build_approach_targets(snap, cands)
-    local ctx = {
-        seed = active_cmd.seed,
-        front_targets = targets,
-        wire_gaps = targets,
-        own_flags = snap.own_flags,
-        fwd_y = fwd,
-        existing_sectors = collect_existing_trench_sectors(snap.own_trenches),
-    }
+    local ctx, existing_works_n = PREBATTLE.build_plan_ctx(active_cmd, player, snap, targets, fwd)
     local plan = Siting.plan_prebattle(Data, Core, active_cmd.profile, active_cmd.role, budget, cands, ctx)
     RUNTIME.prebattle_reserve_floor = plan.reserve_floor
     local upg_by_id = {}
     for i = 1, #plan.upgrades do
         upg_by_id[plan.upgrades[i].id] = plan.upgrades[i].obj_type
     end
-    -- Build planned trenches first, then fill ALL new + retained trenches together in role order while
-    -- reserving Supply for planned comms/firepower/guns above plan.reserve_floor.
-    spawn_planned_list(manager, player, plan.trenches, by_id, upg_by_id)
-    local after_tr = build_live_snapshot()
-    local fill_floor = (plan.reserve_floor or 0) + planned_works_reserved_cost(plan, cands.guns)
-    fill_planned_trenches_direct(player, after_tr, active_cmd, fill_floor)
-    spawn_planned_list(manager, player, plan.comms, by_id, nil, plan.reserve_floor)
-    spawn_planned_list(manager, player, plan.firepower, by_id, nil, plan.reserve_floor)
-    buy_extra_template_guns(manager, player, cands.guns, plan.reserve_floor)
-    run_prebattle_support_plan(active_cmd, player)
+    PREBATTLE.execute_works_and_fill(
+        manager,
+        player,
+        active_cmd,
+        plan,
+        cands,
+        by_id,
+        upg_by_id,
+        ctx,
+        existing_works_n,
+        budget
+    )
     RUNTIME.prebattle_works_done = true
     local end_cur = PGGame.Get_Player_Currency(player) or start_cur
     return math.max(0, start_cur - end_cur)
