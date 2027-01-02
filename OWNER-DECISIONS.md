@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **2 Jan · Tali via Claude (22330).** [P324a](docs/tests/whole-front.md) is the only dedicated campaign start for the 248 fields. After adding villages, check the saved pairs, routes, entrances, backups and package offline. See the scenery in battles already needed for other work.
 - **2 Jan · Claude for Tali (21932, 21942).** Prep alone records whether each of the [fourteen battle AI requirements](docs/tests/enemy-commander.md#battle-ai-requirements) is met. Use recordings on current master, first in the simulator and then in play. Unmeasured is not done. Show the before and after in each AI change. Finish 1–5 before comparing opponents, then 7 and 8, then the rest. No new tactics ahead of an unmet prerequisite. Claude checks the data before showing a recording to Tali.
 - **2 Jan · Tali via Claude (21918).** Cover the ends of the line. Use one digging planner for both sides, with the template as a starting point. Bend the ends back or cover them. Place angled reserves behind the front so both legs can fire. Watch the edge of the map and the exit from the woods. If the game refuses an angle, try the next legal one. Fill the works before Begin from the same Supply. Verify the approaches with fire, not the names of the pieces.
 - **2 Jan · Tali via Claude (21894).** Before replacing any stock AI step, describe what it does. Account for each original ability and engine call. Test that taking control does not quietly discard a stock duty.
