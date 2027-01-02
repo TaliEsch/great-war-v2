@@ -1,5 +1,7 @@
 # Stage 2 Enemy Commander Skirmish Check (`--TEST ai-stage2`)
 
+**Legacy kit only.** Its automatic stock recovery describes the old commander, not an allowed recovery for the [replacement](enemy-commander.md#battle-ai-requirements).
+
 ## Purpose
 Verify the Stage 2 active-attack loop and passiveness bug fixes in one forced **AI ATTACKING** Skirmish quick check using zero DLLs, zero forked stock files, zero fog cheats, and stock difficulty presets (`Normal` = `1.0x`). (Campaign battles remain the full proof and cover mid-battle save/reload.)
 

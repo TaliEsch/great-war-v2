@@ -25,7 +25,7 @@ A British rifle company reached the far bank at the bend. The pictures and sampl
 
 ## Quiet handback · P312a · 2 January 2027
 
-**Claude accepted quiet takeover and handback at 01:46 UTC, not defence under attack.** In the Villers TEST skirmish the opening bombardment destroyed British rifle company 296 and its trench 213 at +4 server seconds, before the player could move. It was not an order by the new commander. The other paid company, 219, held its position as planned.
+**Past test, not permission to hand back to stock.** Claude accepted quiet takeover and handback at 01:46 UTC, not defence under attack. In the Villers TEST skirmish the opening bombardment destroyed British rifle company 296 and its trench 213 at +4 server seconds, before the player could move. It was not an order by the new commander. The other paid company, 219, held its position as planned.
 
 Prep checked 490 seconds of server samples. Both German companies stayed put. All 24 checks through +240 found full health, unchanged morale and no incoming fire or combat suppression. The increasing counter in the adapter counted intercepted manager calls, not suppressed soldiers. No old AI order was observed during the takeover. Both visibility probes returned zero in all 25 pairs, but the probes were fixed points, not known visible and hidden companies.
 
@@ -63,7 +63,11 @@ Before play, Range and Prep compare the simulator with closed battles. Match tec
 
 Match the lobby to the actual player, faction, AI data and callbacks. Join each purchase to its price, debit, returned ID, work and first position. Separate direct placement from walking, stock rescue and losses before control. For relief, record the need before the choice, then the alternatives, delay, birth and first movement. Arriving at an edge does not establish why the commander chose it. Compare the result with the prediction. Repeat the same simulator controls after each change.
 
+**Controller check.** For P322a and P323b record the first handover, reason and battle second, or show continuous control. Do not attribute later stock actions to the replacement. P323c waits for both the staging fix and our emergency mode.
+
 ## Battle AI requirements
+
+**A handover or a stock order on our side fails the grade in either role.** In simulation, force failure during installation, deployment and combat, including timeouts. Verify our side still responds, then resumes full command. Match the controller, unit and accepted order to an effect. A missing counter is not zero.
 
 2 January, decisions 21918, 21932 and 21942. These are tests of the **replacement**, not a revision of E232. For each point Prep records Yes, No or Unmeasured on current master, separately in the simulator and in real play. A suite, an older recording or a builder’s report cannot supply a Yes. Compare opponents only after the first five are Yes in the simulator.
 

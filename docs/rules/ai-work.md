@@ -1,8 +1,9 @@
 when: before you touch AI, upkeep, supply, research costs or enemy behaviour
 paths: docs/research/ai-*.md, docs/tests/ai-*.md, docs/designs/upkeep.md, docs/designs/research.md, docs/designs/simulator.md, tools/sim/**, mod/Data/luaversions/current/lua/AI/**
 
-- Battle AI is Gemini’s first priority, alongside DLL work. Replace the stock AI wholesale in normal battles (`AI/Commander/` + `engine/ai_hooks.cpp`); Historical Battles, tutorials and campaign AI stay untouched until battle AI finishes and the independent campaign review passes.
-- Keep `V2_BestAI_Tactical.lua` for breakage fixes only until the replacement passes play and is approved, then remove it. Build our own simple, isolated emergency mode (man trenches, hold, shoot, buy infantry, keep attacks moving; fair sight; faulty part switches only itself off) to replace stock hand-back once proven in battle.
+- Battle AI is Gemini’s first priority, alongside DLL work. Replace the stock AI wholesale in normal battles (`AI/Commander/` + `engine/ai_hooks.cpp`); Historical Battles and tutorials keep stock AI. Leave campaign AI alone.
+- Never hand a normal battle back to stock, even on install failure or timeout. Isolate faulty parts, keep our emergency commander fighting and retry. Keep `V2_BestAI_Tactical.lua` for breakage fixes only until the replacement passes play and is approved, then remove it.
+- Every grade requires **zero stock orders on our side and zero handovers** in each role. Force failures including prebattle and verify our side still fights. In simulation, stock AI is an opponent only.
 - Before replacing any stock AI step, describe its duties/engine calls and verify none are dropped. Measure stray orders before blocking; give each new part an off switch; repeat the same battles after each merge.
 - Both sides share one Supply budget for pre-Begin trenches and companies placed straight into legal trenches; reinforcements enter from real entrances with real delay/cost. Use one digging planner for both sides covering line ends and angled reserves.
 - Prep alone grades the [15 battle AI requirements](../tests/enemy-commander.md#battle-ai-requirements) (1–5 first, then 7–8, then rest). Judge by battle result first; single numbers are clues.
