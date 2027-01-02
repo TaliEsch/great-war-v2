@@ -185,8 +185,30 @@ def snapshot(world, players, hosts, elapsed, objects):
     )
 
 
-def battle_summary(world, players, start, events):
-    """Deterministic end-of-battle state for bit-identical on/off visualization checks."""
+def _empty_order_counts():
+    return {
+        0: {"attack": 0, "move": 0, "garrison": 0, "retreat": 0},
+        1: {"attack": 0, "move": 0, "garrison": 0, "retreat": 0},
+    }
+
+
+def _accumulate_order_counts(world, players, counts):
+    for obj in world.objects.values():
+        if not obj.valid or obj.classification == "Player":
+            continue
+        if classify_object(obj) == "entrance":
+            continue
+        order = getattr(obj, "order", None)
+        if order is None:
+            continue
+        side = next((i for i, p in enumerate(players) if p.id == obj.owner_id), NEUTRAL)
+        kind = getattr(order, "kind", None)
+        if side in counts and kind in counts[side]:
+            counts[side][kind] += 1
+
+
+def battle_summary(world, players, start, events, order_counts=None):
+    """Deterministic end-of-battle state and order-kind counts for bit-identical checks."""
     live_units = [
         [
             obj.id,
@@ -203,14 +225,16 @@ def battle_summary(world, players, start, events):
     flags = [
         [obj.id, obj.capture_owning_team]
         for obj in sorted(world.objects.values(), key=lambda o: o.id)
-        if obj.valid and "CapturePoint" in obj.states
+        if obj.valid and deployment.is_cp_object(obj)
     ]
+    counts = order_counts if order_counts is not None else _empty_order_counts()
     return {
         "elapsed": round(world.now - start, 2),
         "supply": [round(p.currency, 2) for p in players],
         "flags": flags,
         "live_units": live_units,
         "event_count": len(events),
+        "order_counts": counts,
     }
 
 
@@ -254,6 +278,7 @@ def _collect_events(world, start):
         "sniper_shot",
         "mg_fire",
         "trench_gun_fire",
+        "trench_fire",
         "spawn_reinforcement",
     }
     return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
@@ -291,6 +316,7 @@ def _step_battle_loop(h, hosts, args, observer, fixture):
     start = world.now
     objects = {}
     frames = []
+    order_counts = _empty_order_counts()
     scheduled = list(fixture.scheduled_events) if fixture is not None else []
     fired: set[int] = set()
     advance = make_clock(hosts)
@@ -300,12 +326,13 @@ def _step_battle_loop(h, hosts, args, observer, fixture):
             exam_hooks.run_scheduled_events(scheduled, fired, elapsed, world, h)
         if observer is not None:
             observer.sample(world, hosts, elapsed)
+        _accumulate_order_counts(world, players, order_counts)
         if record_frames:
             frames.append(snapshot(world, players, hosts, elapsed, objects))
         if world.now >= start + args.duration - 1e-9:
             break
         advance(min(start + args.duration, world.now + 1))
-    return start, objects, frames
+    return start, objects, frames, order_counts
 
 
 def _prepare_world(args, opts, rt, make_suite, configure_paths):
@@ -338,7 +365,8 @@ def _prepare_world(args, opts, rt, make_suite, configure_paths):
     return h, paths, spec, bmap, templates, level_name, duel
 
 
-def simulate(args, opts, rt, make_suite, configure_paths):
+def setup_prebattle_world(args, opts, rt, make_suite, configure_paths):
+    """Build world, install physics/weapons/truth, run pre-battle purchases, and optionally enter battle."""
     fixture = getattr(args, "fixture", None)
     observe_opt = getattr(args, "observe", None)
     record_frames = bool(getattr(args, "record", None))
@@ -371,17 +399,26 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     advance(7 + spec.prebattle_offset_s)
     if fixture is not None and fixture.post_purchase_fn is not None:
         fixture.post_purchase_fn(world, h, players)
-    started_any = False
-    for host in hosts:
-        if not getattr(host, "is_stock_ai", False):
-            host.start_battle_phase()
-            started_any = True
-    if not started_any and hasattr(world, "begin_battle_phase"):
-        world.begin_battle_phase()
-    weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
-    if observer is not None:
-        observer.snapshot_initial_state(world)
-    start, objects, frames = _step_battle_loop(h, hosts, args, observer, fixture)
+    if getattr(args, "start_battle", True):
+        started_any = False
+        for host in hosts:
+            if not getattr(host, "is_stock_ai", False):
+                host.start_battle_phase()
+                started_any = True
+        if not started_any and hasattr(world, "begin_battle_phase"):
+            world.begin_battle_phase()
+        weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
+        if observer is not None:
+            observer.snapshot_initial_state(world)
+    return h, spec, bmap, hosts, observer, level_name
+
+
+def simulate(args, opts, rt, make_suite, configure_paths):
+    fixture = getattr(args, "fixture", None)
+    h, spec, bmap, hosts, observer, level_name = setup_prebattle_world(args, opts, rt, make_suite, configure_paths)
+    world = h.world
+    players = [h.ai_player, h.human_player]
+    start, objects, frames, order_counts = _step_battle_loop(h, hosts, args, observer, fixture)
     if world.lua_errors:
         raise RuntimeError(world.lua_errors[:3])
     events = _collect_events(world, start)
@@ -398,7 +435,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         objects=objects,
         frames=frames,
         events=events,
-        summary=battle_summary(world, players, start, events),
+        summary=battle_summary(world, players, start, events, order_counts=order_counts),
     )
     if observer is not None:
         result["observations"] = observer.to_dict(world, start, args.duration, fixture=fixture)

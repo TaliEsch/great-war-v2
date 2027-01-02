@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from .. import attack_ab, earthworks, real_maps, sim_truth, stock_ai, tech_levels, weapons
+from .. import attack_ab, deployment, earthworks, real_maps, sim_truth, stock_ai, tech_levels, weapons
 from .api import (
     DAILY_FIVE,
     DEFAULT_TRENCH_CAP,
@@ -413,7 +413,7 @@ def _build_clean_world(
     w.forest_hiding_enabled = bool(cfg.enable_forest_hiding)
     for o in list(w.objects.values()):
         if o.classification == "Building" and not (
-            "HQ" in o.states or "CapturePoint" in o.states or "ReinforcementSpawnMagnet" in o.states
+            deployment.is_hq_object(o) or deployment.is_cp_object(o) or deployment.MAGNET_STATE in o.states
         ):
             for c in list(o.occupants):
                 w.exit_trench_physical(c)

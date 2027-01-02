@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import deployment, earthworks, sim_truth
+from . import deployment, earthworks, firing_arcs, sim_truth
 
 
 def _default_maps_dir() -> Path:
@@ -234,7 +234,7 @@ def _eye_height(obj: Any) -> float:
         height = EYE_HEIGHT_TANK
     elif getattr(obj, "is_turret", False):
         height = EYE_HEIGHT_TURRET
-    elif "HQ" in getattr(obj, "states", ()):
+    elif deployment.is_hq_object(obj):
         height = EYE_HEIGHT_HQ
     elif getattr(obj, "occupied_trench_id", None) is not None:
         height = EYE_HEIGHT_TRENCH
@@ -529,8 +529,8 @@ def _is_plain_defender_trench(obj: Any, owner_id: int) -> bool:
         obj.valid
         and obj.owner_id == owner_id
         and obj.classification == "Building"
-        and "HQ" not in obj.states
-        and "CapturePoint" not in obj.states
+        and not deployment.is_hq_object(obj)
+        and not deployment.is_cp_object(obj)
         and deployment.MAGNET_STATE not in obj.states
         and not getattr(obj, "is_comm_trench", False)
         and int(getattr(obj, "max_occupation", 0) or 0) > 0
@@ -756,7 +756,10 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap, *, forest_hiding: 
     prev_positions: dict[int, tuple[float, float]] = {}
     world.add_physics_hook(lambda w, _dt: _step_terrain_movement(w, bmap, prev_positions))
 
-    base_smoke_los = getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
+    raw_smoke = getattr(world, "_smoke_los_raw", None)
+    base_smoke_los = firing_arcs.unwrap_directional_arc_los(
+        raw_smoke if callable(raw_smoke) else world.is_los_blocked_by_smoke
+    )
     world._smoke_los_raw = base_smoke_los
     r_fire2 = FOREST_FIRE_REVEAL_RADIUS * FOREST_FIRE_REVEAL_RADIUS
 
@@ -777,6 +780,8 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap, *, forest_hiding: 
         return not bmap.has_los(sim_truth.GroundPoint(x0, y0), sim_truth.GroundPoint(x1, y1))
 
     world.is_los_blocked_by_smoke = terrain_and_smoke_blocked
+    if getattr(world, "_sim_truth_installed", False):
+        firing_arcs.install_directional_combat_arcs(world)
 
     if not getattr(world, "_sim_truth_installed", False):
 
@@ -788,6 +793,30 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap, *, forest_hiding: 
             return sim_truth.player_can_see_point(world, player_id, x, y, bmap=bmap)
 
         world.can_see_position = terrain_can_see
+
+
+def synthetic_battlefield_map(
+    map_id: str = "synthetic-test",
+    *,
+    woods: tuple[WoodCopse, ...] = (),
+) -> BattlefieldMap:
+    """Create a minimal deterministic `BattlefieldMap` fixture for unit and LOS tests."""
+    return BattlefieldMap(
+        map_id=map_id,
+        label=map_id,
+        stock_map_family="",
+        bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
+        north_hq=(0.0, 8000.0),
+        south_hq=(0.0, -8000.0),
+        north_flags=(),
+        south_flags=(),
+        front_lines=(),
+        roads=(),
+        streams=(),
+        fords=(),
+        woods=woods,
+        elevation_points=(),
+    )
 
 
 def apply_real_map(

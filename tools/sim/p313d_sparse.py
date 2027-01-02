@@ -84,7 +84,7 @@ def _forward_trenches(world: Any, owner_id: int) -> list[Any]:
         if o.valid
         and o.owner_id == owner_id
         and o.classification == "Building"
-        and "HQ" not in o.states
+        and not deployment.is_hq_object(o)
         and o.obj_type.upper().startswith(FIRING_TRENCH_PREFIXES)
         and o.y < FORWARD_TRENCH_MAX_Y
     ]

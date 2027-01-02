@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageDraw
 
-from tools.twwf.validation import require
+from tools.twwf.validation import require, unique
 
 from . import cpd, defence, hamlet, scene, scenery, sob, street, ted, zones
 from .ted_content import _name, fields
@@ -67,14 +67,7 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
 
 
 def _load_unique_json_object(path: Path) -> dict[str, Any]:
-    def _no_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        out: dict[str, Any] = {}
-        for key, value in pairs:
-            require(key not in out, f"duplicate JSON key {key!r} in {path}")
-            out[key] = value
-        return out
-
-    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_dups)
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
     require(isinstance(data, dict), f"expected JSON object in {path}")
     return data
 
@@ -147,7 +140,28 @@ def _relative_pin_path(pin_path: Path, pins_root: Path) -> str:
     return str(pin_path)
 
 
-def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
+def _verify_ancestor_chain(chain: Any, pins_root: Path, seen: set[str] | None = None) -> dict[str, Any]:
+    require(isinstance(chain, dict), "prior detail report missing prior_source_pins for inherited strip")
+    anc_leaf = str(chain.get("leaf", ""))
+    require(bool(anc_leaf), "ancestor prior_source_pins missing leaf")
+    visited = set() if seen is None else set(seen)
+    anc_key = anc_leaf.upper()
+    require(anc_key not in visited, f"cyclic prior_source_pins chain at {anc_leaf}")
+    visited.add(anc_key)
+    anc_expected = chain.get("expected_source_sha256")
+    require(isinstance(anc_expected, dict), f"ancestor prior_source_pins missing expected_source_sha256 for {anc_leaf}")
+    anc_pin_path, verified_expected = verify_source_hashes(anc_leaf, anc_expected, pins_root, label="ancestor source")
+    nested = chain.get("prior_source_pins")
+    verified_nested = _verify_ancestor_chain(nested, pins_root, visited) if nested is not None else None
+    return {
+        "leaf": anc_leaf,
+        "source_pins_path": _relative_pin_path(anc_pin_path, pins_root),
+        "expected_source_sha256": verified_expected,
+        "prior_source_pins": verified_nested,
+    }
+
+
+def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path, previous_map: str | None = None) -> dict[str, Any]:
     reports = sorted(prior_dir.glob("*_detail_report.json"))
     require(len(reports) == 1, f"expected one prior detail report in {prior_dir}, got {len(reports)}")
     require(len(sorted(prior_dir.glob("*.ted"))) == 1, f"expected one prior .ted in {prior_dir}")
@@ -155,9 +169,20 @@ def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
     rep = _load_unique_json_object(reports[0])
     prior_leaf = str(rep.get("leaf", ""))
     require(bool(prior_leaf), f"prior detail report missing leaf: {reports[0]}")
+    if previous_map and not previous_map.startswith("FAR_"):
+        prior_map_id = rep.get("map_id")
+        require(
+            previous_map in {prior_map_id, prior_leaf},
+            f"prior_dir map mismatch: expected {previous_map}, got map_id={prior_map_id!r} leaf={prior_leaf!r}",
+        )
     prior_src = rep.get("source_sha256")
     require(isinstance(prior_src, dict), f"prior detail report missing source_sha256: {reports[0]}")
     pin_path, expected = verify_source_hashes(prior_leaf, prior_src, pins_root, label="prior source")
+    ancestor_pins = (
+        _verify_ancestor_chain(rep.get("prior_source_pins"), pins_root, {prior_leaf.upper()})
+        if rep.get("inherited_from_prior")
+        else None
+    )
     prior_out = rep.get("output_sha256")
     require(isinstance(prior_out, dict), f"prior detail report missing output_sha256: {reports[0]}")
     for suffix in (".ted", "_SHARED.sob"):
@@ -174,6 +199,7 @@ def _verify_prior_dir_pins(prior_dir: Path, pins_root: Path) -> dict[str, Any]:
         "leaf": prior_leaf,
         "source_pins_path": _relative_pin_path(pin_path, pins_root),
         "expected_source_sha256": expected,
+        "prior_source_pins": ancestor_pins,
     }
 
 
@@ -770,8 +796,25 @@ def _cluster_sheet_ink(
     return covered, max_ink
 
 
+def _world_grid(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    h, w = shape
+    xs = (np.arange(w)[None, :] - (w - 1) * HALF) * cpd.CELL_SIZE
+    ys = (np.arange(h)[:, None] - (h - 1) * HALF) * cpd.CELL_SIZE
+    return xs, ys
+
+
+def _front_rows(
+    xs_row: np.ndarray, fl_xs: np.ndarray, fl_south: np.ndarray, fl_north: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    return np.interp(xs_row, fl_xs, fl_south)[None, :], np.interp(xs_row, fl_xs, fl_north)[None, :]
+
+
+def _front_mid_y(ctx: _FieldContext, x: float) -> float:
+    return float(np.interp(x, ctx.fl_xs, ctx.fl_mid))
+
+
 def _zone_of(ctx: _FieldContext, x: float, y: float) -> str:
-    dist_f = abs(y - float(np.interp(x, ctx.fl_xs, ctx.fl_mid)))
+    dist_f = abs(y - _front_mid_y(ctx, x))
     guards = ctx.cfg["guards"]
     if dist_f <= float(guards["zone_front_max_u"]):
         return "front"
@@ -784,6 +827,38 @@ def _in_captured_strip(ctx: _FieldContext, y: float) -> bool:
     if ctx.seam_y is None:
         return False
     return y > ctx.seam_y if ctx.south_advance else y < ctx.seam_y
+
+
+def _strip_locked(ctx: _FieldContext, y: float) -> bool:
+    return ctx.inherited_strip_locked and _in_captured_strip(ctx, y)
+
+
+def _near_placed_bldg(ctx: _FieldContext, x: float, y: float, radius: float, *, exclude_last: bool = False) -> bool:
+    pts = ctx.placed_bldgs[:-1] if exclude_last else ctx.placed_bldgs
+    return any(math.hypot(x - px, y - py) <= radius for px, py, _ in pts)
+
+
+def _try_place_prop(
+    ctx: _FieldContext,
+    kind_info: tuple[str, str, str],
+    pose_ext: tuple[tuple[float, float, float], tuple[float, float]],
+    mask: np.ndarray,
+    opts: tuple[int, str] = (0, ""),
+) -> bool:
+    layer, _, _ = kind_info
+    pose, ext = pose_ext
+    reserve, village = opts
+    if _strip_locked(ctx, pose[1]):
+        return False
+    if layer == "SOB":
+        if ctx.sob_count + 1 > int(ctx.recipe["max_sob_props"]) - reserve:
+            return False
+        if _footprint_blocked(ctx, mask | ctx.sob_occ, pose, ext) or not _try_admit_sob(ctx, pose, ext):
+            return False
+    elif ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]) or _footprint_blocked(ctx, mask, pose, ext):
+        return False
+    _add_prop(ctx, kind_info, pose, ext, (False, village))
+    return True
 
 
 def _routes_preserved(ctx: _FieldContext, routes: dict[str, Any]) -> bool:
@@ -1084,7 +1159,7 @@ def _score_church_site(
         for ang in angles:
             tx = round(cx + rad * math.cos(math.radians(ang)), 1)
             ty = round(cy_pt + rad * math.sin(math.radians(ang)), 1)
-            if (ctx.inherited_strip_locked and _in_captured_strip(ctx, ty)) or not _flag_ring_available(ctx, tx, ty):
+            if _strip_locked(ctx, ty) or not _flag_ring_available(ctx, tx, ty):
                 continue
             if not _spacing_ok(ctx, tx, ty, ext):
                 continue
@@ -1117,7 +1192,7 @@ def _place_church_setting(
         return existing
     nearby: list[tuple[float, dict[str, Any], dict[str, Any]]] = []
     for rec in osm_bldgs:
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, rec["y"]):
+        if _strip_locked(ctx, rec["y"]):
             continue
         d_ch = math.hypot(rec["x"] - cx, rec["y"] - cy_pt)
         if d_ch > setting_rad:
@@ -1176,11 +1251,11 @@ def _place_churches(ctx: _FieldContext, osm_churches: list[dict[str, Any]], osm_
         if vname != OUTLYING_FARM and vname in placed_villages:
             continue
         cx, cy_pt = float(ch_rec["x"]), float(ch_rec["y"])
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, cy_pt):
+        if _strip_locked(ctx, cy_pt):
             continue
         if any(math.hypot(cx - ox, cy_pt - oy) < min_ch_gap for ox, oy in church_xy):
             continue
-        ruined = abs(cy_pt - float(np.interp(cx, ctx.fl_xs, ctx.fl_mid))) <= float(ctx.recipe["church_ruined_within_u"])
+        ruined = abs(cy_pt - _front_mid_y(ctx, cx)) <= float(ctx.recipe["church_ruined_within_u"])
         ptype = ctx.cfg["pools"]["church_ruin"] if ruined else ctx.cfg["pools"]["church_intact"]
         ext = tuple(map(float, ctx.cfg["destructible_extents"][ptype]))
         sites = [
@@ -1310,8 +1385,9 @@ def _place_one_run(
             placed_items.append(items[idx])
     if len(placed_items) == 1:
         only = placed_items[0]["rec"]
-        pair_max = float(guards["village_pair_max_dist_u"])
-        if not any(math.hypot(only["x"] - px, only["y"] - py) <= pair_max for px, py, _ in ctx.placed_bldgs[:-1]):
+        if not _near_placed_bldg(
+            ctx, only["x"], only["y"], float(guards["village_pair_max_dist_u"]), exclude_last=True
+        ):
             _restore_ctx(ctx, snap)
             placed_items[0]["used"] = False
             village_counts[village] -= 1
@@ -1363,31 +1439,20 @@ def _place_named_clusters(
     max_bldgs, per_village_cap, max_slope = caps
     pair_max = float(ctx.cfg["guards"]["village_pair_max_dist_u"])
     rem = sorted((it for it in named if not it["used"]), key=lambda it: it["score"])
-    for it in rem:
-        if len(ctx.placed_bldgs) >= max_bldgs:
-            break
-        vname = it["rec"]["village"]
-        if it["used"] or village_counts[vname] >= per_village_cap:
-            continue
-        rx, ry = it["rec"]["x"], it["rec"]["y"]
-        if any(math.hypot(rx - px, ry - py) <= pair_max for px, py, _ in ctx.placed_bldgs) and _try_place_building(
-            ctx, it["rec"], it["rf"], max_slope
-        ):
-            it["used"] = True
-            village_counts[vname] += 1
-    for it in rem:
-        if len(ctx.placed_bldgs) + 1 >= max_bldgs:
-            break
-        vname = it["rec"]["village"]
-        if it["used"] or village_counts[vname] + 1 >= per_village_cap:
-            continue
-        rx, ry = it["rec"]["x"], it["rec"]["y"]
-        if any(math.hypot(rx - px, ry - py) <= pair_max for px, py, _ in ctx.placed_bldgs):
-            if _try_place_building(ctx, it["rec"], it["rf"], max_slope):
-                it["used"] = True
-                village_counts[vname] += 1
-        else:
-            _attach_village_pair(ctx, it, rem, village_counts, max_slope)
+    for attach_pairs in (False, True):
+        margin = 1 if attach_pairs else 0
+        for it in rem:
+            if len(ctx.placed_bldgs) + margin >= max_bldgs:
+                break
+            vname = it["rec"]["village"]
+            if it["used"] or village_counts[vname] + margin >= per_village_cap:
+                continue
+            if _near_placed_bldg(ctx, it["rec"]["x"], it["rec"]["y"], pair_max):
+                if _try_place_building(ctx, it["rec"], it["rf"], max_slope):
+                    it["used"] = True
+                    village_counts[vname] += 1
+            elif attach_pairs:
+                _attach_village_pair(ctx, it, rem, village_counts, max_slope)
 
 
 def _partition_candidates(
@@ -1400,7 +1465,7 @@ def _partition_candidates(
     named: list[dict[str, Any]] = []
     farms: list[dict[str, Any]] = []
     for rec in osm_bldgs:
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, rec["y"]):
+        if _strip_locked(ctx, rec["y"]):
             continue
         rf = _road_frame(ctx, rec["x"], rec["y"])
         if rf is None or rf["verge"] < min_verge:
@@ -1481,60 +1546,58 @@ def _place_ruin_frags(ctx: _FieldContext, bp: PlacedProp) -> None:
     for k in range(int(ctx.recipe["frags_per_ruin"])):
         along = float(ctx.rng.uniform(-lat_max, lat_max))
         perp = float(ctx.rng.uniform(min_d * HALF, max_d)) if k % 2 == 0 else float(ctx.rng.uniform(-min_d, max_d))
-        fx, fy = round(bp.x + ux * along + vx * perp, 1), round(bp.y + uy * along + vy * perp, 1)
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, fy):
-            continue
-        use_sob = k == 0 and ctx.sob_count + 1 <= int(ctx.recipe["max_sob_props"]) - int(
-            guards["sob_reserve_ruin_frag"]
+        pose = (
+            round(bp.x + ux * along + vx * perp, 1),
+            round(bp.y + uy * along + vy * perp, 1),
+            round((bp.yaw_deg + (QUARTER_CIRCLE_DEG if k % 2 else 0.0)) % HALF_CIRCLE_DEG, 1),
         )
-        wall_yaw = round((bp.yaw_deg + (QUARTER_CIRCLE_DEG if k % 2 else 0.0)) % HALF_CIRCLE_DEG, 1)
-        if (
-            use_sob
-            and not _footprint_blocked(ctx, ctx.dress_blocked | ctx.sob_occ, (fx, fy, wall_yaw), sob_ext)
-            and _try_admit_sob(ctx, (fx, fy, wall_yaw), sob_ext)
+        if k == 0 and _try_place_prop(
+            ctx,
+            ("SOB", "ruin_frag", pools["ruin_frag_sob"]),
+            (pose, sob_ext),
+            ctx.dress_blocked,
+            (int(guards["sob_reserve_ruin_frag"]), bp.village),
         ):
-            _add_prop(
-                ctx, ("SOB", "ruin_frag", pools["ruin_frag_sob"]), (fx, fy, wall_yaw), sob_ext, (False, bp.village)
-            )
-        elif ctx.ted_count + 1 <= int(ctx.recipe["max_ted_props"]) and not _footprint_blocked(
-            ctx, ctx.dress_blocked, (fx, fy, wall_yaw), ted_ext
+            continue
+        _try_place_prop(
+            ctx, ("TED", "ruin_frag", pools["ruin_frag_ted"]), (pose, ted_ext), ctx.dress_blocked, (0, bp.village)
+        )
+
+
+def _place_wall_slots(
+    ctx: _FieldContext, slots: list[tuple[float, float, float, str]], village: str, walls_added: int
+) -> int:
+    guards = ctx.cfg["guards"]
+    max_walls = int(ctx.recipe["max_walls"])
+    reserve = int(guards["sob_reserve_wall"])
+    wall_mask = ctx.dress_blocked | ctx.front_setback
+    for wx, wy, wyaw, wtype in slots:
+        if walls_added >= max_walls or ctx.sob_count + 1 > int(ctx.recipe["max_sob_props"]) - reserve:
+            break
+        wext = tuple(map(float, ctx.cfg["destructible_extents"][wtype]))
+        if _try_place_prop(
+            ctx, ("SOB", "wall", wtype), ((round(wx, 1), round(wy, 1), wyaw), wext), wall_mask, (reserve, village)
         ):
-            _add_prop(
-                ctx, ("TED", "ruin_frag", pools["ruin_frag_ted"]), (fx, fy, wall_yaw), ted_ext, (False, bp.village)
-            )
+            walls_added += 1
+    return walls_added
 
 
 def _place_church_yard_walls(ctx: _FieldContext, bp: PlacedProp, rf: dict[str, Any], walls_added: int) -> int:
-    guards, pools = ctx.cfg["guards"], ctx.cfg["pools"]
-    sob_limit = int(ctx.recipe["max_sob_props"]) - int(guards["sob_reserve_wall"])
-    wtype = pools["walls"][0]
-    wext = tuple(map(float, ctx.cfg["destructible_extents"][wtype]))
+    guards = ctx.cfg["guards"]
+    wtype = ctx.cfg["pools"]["walls"][0]
     nx, ny = rf["nx"], rf["ny"]
     tx, ty = -ny, nx
     back_off = float(guards["church_yard_wall_offset_u"])
     side_off = float(guards["church_yard_wall_side_u"])
     par_yaw = round(rf["street_yaw"], 1)
     perp_yaw = round((par_yaw + QUARTER_CIRCLE_DEG) % HALF_CIRCLE_DEG, 1)
-    wall_mask = ctx.dress_blocked | ctx.front_setback
     slots = [
-        (bp.x + nx * back_off - tx * (side_off * HALF), bp.y + ny * back_off - ty * (side_off * HALF), par_yaw),
-        (bp.x + nx * back_off + tx * (side_off * HALF), bp.y + ny * back_off + ty * (side_off * HALF), par_yaw),
-        (bp.x + nx * (side_off * HALF) - tx * back_off, bp.y + ny * (side_off * HALF) - ty * back_off, perp_yaw),
-        (bp.x + nx * (side_off * HALF) + tx * back_off, bp.y + ny * (side_off * HALF) + ty * back_off, perp_yaw),
+        (bp.x + nx * back_off - tx * (side_off * HALF), bp.y + ny * back_off - ty * (side_off * HALF), par_yaw, wtype),
+        (bp.x + nx * back_off + tx * (side_off * HALF), bp.y + ny * back_off + ty * (side_off * HALF), par_yaw, wtype),
+        (bp.x + nx * (side_off * HALF) - tx * back_off, bp.y + ny * (side_off * HALF) - ty * back_off, perp_yaw, wtype),
+        (bp.x + nx * (side_off * HALF) + tx * back_off, bp.y + ny * (side_off * HALF) + ty * back_off, perp_yaw, wtype),
     ]
-    for wx, wy, wyaw in slots:
-        if walls_added >= int(ctx.recipe["max_walls"]) or ctx.sob_count + 1 > sob_limit:
-            break
-        wx_r, wy_r = round(wx, 1), round(wy, 1)
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, wy_r):
-            continue
-        if _footprint_blocked(ctx, wall_mask | ctx.sob_occ, (wx_r, wy_r, wyaw), wext):
-            continue
-        if not _try_admit_sob(ctx, (wx_r, wy_r, wyaw), wext):
-            continue
-        _add_prop(ctx, ("SOB", "wall", wtype), (wx_r, wy_r, wyaw), wext, (False, bp.village))
-        walls_added += 1
-    return walls_added
+    return _place_wall_slots(ctx, slots, bp.village, walls_added)
 
 
 def _place_yard_walls(ctx: _FieldContext, bp: PlacedProp, walls_added: int) -> int:
@@ -1547,25 +1610,22 @@ def _place_yard_walls(ctx: _FieldContext, bp: PlacedProp, walls_added: int) -> i
         return _place_church_yard_walls(ctx, bp, rf, walls_added)
     ax, ay = rf["nx"], rf["ny"]
     px, py = -ay, ax
-    wall_mask = ctx.dress_blocked | ctx.front_setback
     par_yaw = round(rf["street_yaw"], 1)
-    for w_i in range(int(ctx.recipe["walls_per_bldg"])):
-        if walls_added >= int(ctx.recipe["max_walls"]) or ctx.sob_count + 1 > sob_limit:
-            break
-        off_back = float(guards["wall_back_base_u"]) + (w_i // 2) * float(guards["wall_back_step_u"])
-        off_side = (w_i - 1) * float(guards["wall_side_step_u"])
-        wx, wy = round(bp.x + ax * off_back + px * off_side, 1), round(bp.y + ay * off_back + py * off_side, 1)
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, wy):
-            continue
-        wtype = pools["walls"][w_i % len(pools["walls"])]
-        wext = tuple(map(float, ctx.cfg["destructible_extents"][wtype]))
-        if _footprint_blocked(ctx, wall_mask | ctx.sob_occ, (wx, wy, par_yaw), wext) or not _try_admit_sob(
-            ctx, (wx, wy, par_yaw), wext
-        ):
-            continue
-        _add_prop(ctx, ("SOB", "wall", wtype), (wx, wy, par_yaw), wext, (False, bp.village))
-        walls_added += 1
-    return walls_added
+    base_b, step_b, step_s = (
+        float(guards["wall_back_base_u"]),
+        float(guards["wall_back_step_u"]),
+        float(guards["wall_side_step_u"]),
+    )
+    slots = [
+        (
+            bp.x + ax * (base_b + (w_i // 2) * step_b) + px * ((w_i - 1) * step_s),
+            bp.y + ay * (base_b + (w_i // 2) * step_b) + py * ((w_i - 1) * step_s),
+            par_yaw,
+            pools["walls"][w_i % len(pools["walls"])],
+        )
+        for w_i in range(int(ctx.recipe["walls_per_bldg"]))
+    ]
+    return _place_wall_slots(ctx, slots, bp.village, walls_added)
 
 
 def _in_nearest_bldg_rear(
@@ -1616,12 +1676,9 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
         for extra in (0.0, wall_step, 2.0 * wall_step):
             rear = min(max_rear + 2.0 * wall_step, rear0 + extra)
             gx, gy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
-            if (ctx.inherited_strip_locked and _in_captured_strip(ctx, gy)) or not _in_nearest_bldg_rear(
-                ctx, (gx, gy), bp, (nx, ny)
+            if _in_nearest_bldg_rear(ctx, (gx, gy), bp, (nx, ny)) and _try_place_prop(
+                ctx, ("TED", "garden", pools["garden"]), ((gx, gy, yaw), g_ext), garden_mask, (0, bp.village)
             ):
-                continue
-            if not _footprint_blocked(ctx, garden_mask, (gx, gy, yaw), g_ext):
-                _add_prop(ctx, ("TED", "garden", pools["garden"]), (gx, gy, yaw), g_ext, (False, bp.village))
                 break
 
     orch_min = max(float(guards["orchard_min_dist_u"]), base_rear + step_u * HALF)
@@ -1633,20 +1690,21 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
         rear = float(ctx.rng.uniform(orch_min, orch_max))
         lat = float(ctx.rng.uniform(-lat_max, lat_max))
         ox, oy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
-        if (ctx.inherited_strip_locked and _in_captured_strip(ctx, oy)) or not _in_nearest_bldg_rear(
-            ctx, (ox, oy), bp, (nx, ny)
-        ):
+        if _strip_locked(ctx, oy) or not _in_nearest_bldg_rear(ctx, (ox, oy), bp, (nx, ny)):
             continue
         yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
-        if _footprint_blocked(ctx, garden_mask, (ox, oy, yaw), t_ext):
-            continue
-        _add_prop(ctx, ("TED", "tree_live", pools["tree_live"]), (ox, oy, yaw), t_ext, (False, bp.village))
+        _try_place_prop(
+            ctx, ("TED", "tree_live", pools["tree_live"]), ((ox, oy, yaw), t_ext), garden_mask, (0, bp.village)
+        )
 
 
 def _place_farm_prop(ctx: _FieldContext, bp: PlacedProp, farm_added: int) -> int:
     guards, pools = ctx.cfg["guards"], ctx.cfg["pools"]
-    sob_limit = int(ctx.recipe["max_sob_props"]) - int(guards["sob_reserve_farm"])
-    if farm_added >= int(ctx.recipe["farm_props_target"]) or ctx.sob_count + 1 > sob_limit:
+    reserve = int(guards["sob_reserve_farm"])
+    if (
+        farm_added >= int(ctx.recipe["farm_props_target"])
+        or ctx.sob_count + 1 > int(ctx.recipe["max_sob_props"]) - reserve
+    ):
         return farm_added
     ftype = pools["farm_props"][farm_added % len(pools["farm_props"])]
     fext = tuple(map(float, ctx.cfg["destructible_extents"][ftype]))
@@ -1654,13 +1712,12 @@ def _place_farm_prop(ctx: _FieldContext, bp: PlacedProp, farm_added: int) -> int
         ang = float(ctx.rng.uniform(0.0, TWO_PI))
         rad_f = float(guards["farm_base_dist_u"]) + float(guards["farm_step_dist_u"]) * try_k
         fx, fy = round(bp.x + rad_f * math.cos(ang), 1), round(bp.y + rad_f * math.sin(ang), 1)
-        if ctx.inherited_strip_locked and _in_captured_strip(ctx, fy):
+        if _strip_locked(ctx, fy):
             continue
         yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
-        if not _footprint_blocked(ctx, ctx.dress_blocked | ctx.sob_occ, (fx, fy, yaw), fext) and _try_admit_sob(
-            ctx, (fx, fy, yaw), fext
+        if _try_place_prop(
+            ctx, ("SOB", "farm_prop", ftype), ((fx, fy, yaw), fext), ctx.dress_blocked, (reserve, bp.village)
         ):
-            _add_prop(ctx, ("SOB", "farm_prop", ftype), (fx, fy, yaw), fext, (False, bp.village))
             return farm_added + 1
     return farm_added
 
@@ -1695,20 +1752,16 @@ def _place_roadside_poles_and_trees(ctx: _FieldContext) -> None:
             tx, ty = float(road["tangs"][i, 0]), float(road["tangs"][i, 1])
             off = float(road["widths"][i]) * HALF + float(guards["pole_road_offset_u"])
             px, py = round(float(p1[0] - ty * off), 1), round(float(p1[1] + tx * off), 1)
-            dist_f = abs(py - float(np.interp(px, ctx.fl_xs, ctx.fl_mid)))
-            if (ctx.inherited_strip_locked and _in_captured_strip(ctx, py)) or dist_f < float(
-                ctx.recipe["pole_front_skip_u"]
-            ):
+            dist_f = abs(py - _front_mid_y(ctx, px))
+            if _strip_locked(ctx, py) or dist_f < float(ctx.recipe["pole_front_skip_u"]):
                 continue
             yaw = round(math.degrees(math.atan2(ty, tx)), 1)
-            if _footprint_blocked(ctx, ctx.dress_blocked, (px, py, yaw), pole_ext):
-                continue
             if any(math.hypot(px - qx, py - qy) < float(guards["pole_min_gap_u"]) for qx, qy in pole_pts):
                 continue
             if ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
                 break
-            _add_prop(ctx, ("TED", "pole", pools["pole"]), (px, py, yaw), pole_ext)
-            pole_pts.append((px, py))
+            if _try_place_prop(ctx, ("TED", "pole", pools["pole"]), ((px, py, yaw), pole_ext), ctx.dress_blocked):
+                pole_pts.append((px, py))
     _place_roadside_trees(ctx)
 
 
@@ -1743,9 +1796,7 @@ def _place_roadside_trees(ctx: _FieldContext) -> None:
         )
         px, py = round(rx + side_s * (-ty) * off, 1), round(ry + side_s * tx * off, 1)
         yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
-        if (ctx.inherited_strip_locked and _in_captured_strip(ctx, py)) or _footprint_blocked(
-            ctx, tree_mask, (px, py, yaw), t_ext
-        ):
+        if _strip_locked(ctx, py) or _footprint_blocked(ctx, tree_mask, (px, py, yaw), t_ext):
             continue
         dead = _can_place_dead_tree(ctx, px, py) and float(ctx.rng.random()) < float(
             ctx.recipe["dead_tree_share"][_zone_of(ctx, px, py)]
@@ -1767,21 +1818,13 @@ def _place_wrecks_and_camps(ctx: _FieldContext) -> None:
             if wrecks_added >= w_target or ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
                 break
             wx = round(float(ctx.rng.uniform(pw + w_margin, pe - w_margin)), 1)
-            wy = round(
-                float(np.interp(wx, ctx.fl_xs, ctx.fl_mid))
-                + float(ctx.rng.normal(0.0, float(guards["wreck_front_sigma_u"]))),
-                1,
-            )
-            if not (plo + w_margin <= wy <= phi - w_margin) or (
-                ctx.inherited_strip_locked and _in_captured_strip(ctx, wy)
-            ):
+            wy = round(_front_mid_y(ctx, wx) + float(ctx.rng.normal(0.0, float(guards["wreck_front_sigma_u"]))), 1)
+            if not (plo + w_margin <= wy <= phi - w_margin) or _strip_locked(ctx, wy):
                 continue
             yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
-            if _footprint_blocked(ctx, ctx.dress_blocked, (wx, wy, yaw), w_ext):
-                continue
             wtype = pools["wrecks"][wrecks_added % len(pools["wrecks"])]
-            _add_prop(ctx, ("TED", "wreck", wtype), (wx, wy, yaw), w_ext)
-            wrecks_added += 1
+            if _try_place_prop(ctx, ("TED", "wreck", wtype), ((wx, wy, yaw), w_ext), ctx.dress_blocked):
+                wrecks_added += 1
     _place_camps(ctx)
 
 
@@ -1798,18 +1841,14 @@ def _place_camps(ctx: _FieldContext) -> None:
             ang = float(ctx.rng.uniform(0.0, TWO_PI))
             rad = float(ctx.rng.uniform(float(guards["hq_camp_min_radius_u"]), float(guards["hq_camp_max_radius_u"])))
             cx, cy_p = round(hx + rad * math.cos(ang), 1), round(hy + rad * math.sin(ang), 1)
-            if ctx.inherited_strip_locked and _in_captured_strip(ctx, cy_p):
+            if _strip_locked(ctx, cy_p):
                 continue
             ctype = pools["camp_rear"][camp_added % len(pools["camp_rear"])]
             cext = tuple(map(float, ctx.cfg["destructible_extents"][ctype]))
             yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
-            if _footprint_blocked(ctx, ctx.dress_blocked | ctx.sob_occ, (cx, cy_p, yaw), cext) or not _try_admit_sob(
-                ctx, (cx, cy_p, yaw), cext
-            ):
-                continue
-            _add_prop(ctx, ("SOB", "camp", ctype), (cx, cy_p, yaw), cext)
-            camp_added += 1
-            hq_added += 1
+            if _try_place_prop(ctx, ("SOB", "camp", ctype), ((cx, cy_p, yaw), cext), ctx.dress_blocked):
+                camp_added += 1
+                hq_added += 1
 
 
 def _rot_rect_poly(cx: float, cy: float, half_w: float, half_h: float, yaw_deg: float) -> list[tuple[float, float]]:
@@ -1933,50 +1972,48 @@ def _build_guard_masks(
     layers: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
     cfg: dict[str, Any],
 ) -> dict[str, np.ndarray]:
-    h, w = shape
     outside, reserve, woods_water, road_surface = layers
     guards = cfg["guards"]
-    xs_grid = (np.arange(w)[None, :] - (w - 1) * HALF) * cpd.CELL_SIZE
-    ys_grid = (np.arange(h)[:, None] - (h - 1) * HALF) * cpd.CELL_SIZE
+    xs_grid, ys_grid = _world_grid(shape)
 
     bldg_blocked = outside | reserve | road_surface | street.dilate(woods_water, int(guards["woods_buffer_cells"]))
     fl = np.asarray(layout["front_lines"], dtype=float)
     setback = float(guards["front_trench_setback_u"])
-    south_row = np.interp(xs_grid[0], fl[:, 0], fl[:, 1])[None, :]
-    north_row = np.interp(xs_grid[0], fl[:, 0], fl[:, 2])[None, :]
+    south_row, north_row = _front_rows(xs_grid[0], fl[:, 0], fl[:, 1], fl[:, 2])
     front_setback = (np.abs(ys_grid - south_row) <= setback) | (np.abs(ys_grid - north_row) <= setback)
     bldg_blocked |= front_setback
 
-    fb_mask = np.zeros((h, w), dtype=bool)
+    fb_mask = np.zeros(shape, dtype=bool)
     fb_hx, fb_hy = float(guards["firing_bank_half_x_u"]), float(guards["firing_bank_half_y_u"])
     for fb_xy in layout.get("firing_banks", {}).values():
         fb_mask |= (np.abs(xs_grid - float(fb_xy[0])) <= fb_hx) & (np.abs(ys_grid - float(fb_xy[1])) <= fb_hy)
     bldg_blocked |= fb_mask
 
-    hq_pad2 = float(guards["hq_building_pad_u"]) ** 2
+    hq_pad2, flag_pad2, ent_pad2, dress_flag2 = (
+        float(guards["hq_building_pad_u"]) ** 2,
+        float(guards["flag_inner_pad_u"]) ** 2,
+        float(guards["entrance_pad_u"]) ** 2,
+        float(guards["flag_dress_pad_u"]) ** 2,
+    )
     hq_sock_hw = float(guards["hq_socket_half_width_u"])
-    flag_pad2 = float(guards["flag_inner_pad_u"]) ** 2
-    ent_pad2 = float(guards["entrance_pad_u"]) ** 2
-    dress_flag2 = float(guards["flag_dress_pad_u"]) ** 2
+    hq_camp_max2 = (float(guards["hq_camp_max_radius_u"]) + cpd.CELL_SIZE) ** 2
+    hq_camp_min2 = (float(guards["hq_camp_min_radius_u"]) + cpd.CELL_SIZE) ** 2
     dress_blocked = outside | reserve | road_surface | woods_water | fb_mask
 
     for hq in layout["hqs"].values():
         hx, hy = float(hq["xy"][0]), float(hq["xy"][1])
         d2 = (xs_grid - hx) ** 2 + (ys_grid - hy) ** 2
-        socket_band = (d2 <= (float(guards["hq_camp_max_radius_u"]) + cpd.CELL_SIZE) ** 2) & (
-            np.abs(ys_grid - hy) < hq_sock_hw + cpd.CELL_SIZE
-        )
+        socket_band = (d2 <= hq_camp_max2) & (np.abs(ys_grid - hy) < hq_sock_hw + cpd.CELL_SIZE)
         bldg_blocked |= (d2 <= hq_pad2) | socket_band
-        dress_blocked |= (d2 <= (float(guards["hq_camp_min_radius_u"]) + cpd.CELL_SIZE) ** 2) | socket_band
+        dress_blocked |= (d2 <= hq_camp_min2) | socket_band
     for side in ("attacker", "defender"):
-        for flag in layout["flags"][side].values():
-            d2 = (xs_grid - float(flag["xy"][0])) ** 2 + (ys_grid - float(flag["xy"][1])) ** 2
-            bldg_blocked |= d2 <= flag_pad2
-            dress_blocked |= d2 <= dress_flag2
-        for ent in layout["entrances"][side]:
-            d2 = (xs_grid - float(ent["xy"][0])) ** 2 + (ys_grid - float(ent["xy"][1])) ** 2
-            bldg_blocked |= d2 <= ent_pad2
-            dress_blocked |= d2 <= ent_pad2
+        for site, b_r2, d_r2 in (
+            *((f["xy"], flag_pad2, dress_flag2) for f in layout["flags"][side].values()),
+            *((e["xy"], ent_pad2, ent_pad2) for e in layout["entrances"][side]),
+        ):
+            d2 = (xs_grid - float(site[0])) ** 2 + (ys_grid - float(site[1])) ** 2
+            bldg_blocked |= d2 <= b_r2
+            dress_blocked |= d2 <= d_r2
     return {"bldg_blocked": bldg_blocked, "dress_blocked": dress_blocked, "front_setback": front_setback}
 
 
@@ -2035,11 +2072,8 @@ def _wire_check(ctx: _FieldContext, final_sob_occ: np.ndarray) -> bool:
             _stamp_obb(wire_mask, (wx, wy, wyaw), wext, wire_pad)
         if any(_obb_hits_mask(wire_mask, (p.x, p.y, p.yaw_deg), p.extent_xy, 0.0) for p in ctx.placed):
             return False
-    h, w = ctx.z.shape
-    xs_grid = (np.arange(w)[None, :] - (w - 1) * HALF) * cpd.CELL_SIZE
-    ys_grid = (np.arange(h)[:, None] - (h - 1) * HALF) * cpd.CELL_SIZE
-    south_row = np.interp(xs_grid[0], ctx.fl_xs, ctx.fl_south)[None, :]
-    north_row = np.interp(xs_grid[0], ctx.fl_xs, ctx.fl_north)[None, :]
+    xs_grid, ys_grid = _world_grid(ctx.z.shape)
+    south_row, north_row = _front_rows(xs_grid[0], ctx.fl_xs, ctx.fl_south, ctx.fl_north)
     s_min = float(guards["front_trench_setback_u"])
     s_max = float(guards["wire_apron_max_u"])
     apron = (
@@ -2114,8 +2148,7 @@ def _build_dead_tree_mask(
     woods_mat = np.isin(terrain.material, wood_ids) & play_mask if wood_ids else np.zeros((h, w), dtype=bool)
     crater_mat = np.isin(terrain.material, crater_ids) & play_mask if crater_ids else np.zeros((h, w), dtype=bool)
     woods_edge = street.dilate(woods_only | woods_mat, int(guards["dead_tree_woods_pad_cells"])) & play_mask & ~water
-    xs_grid = (np.arange(w)[None, :] - (w - 1) * HALF) * cpd.CELL_SIZE
-    ys_grid = (np.arange(h)[:, None] - (h - 1) * HALF) * cpd.CELL_SIZE
+    xs_grid, ys_grid = _world_grid(terrain.shape)
     fl_mid = HALF * (front_lines[:, 1] + front_lines[:, 2])
     front_zone = np.abs(ys_grid - np.interp(xs_grid[0], front_lines[:, 0], fl_mid)[None, :]) <= float(
         guards["zone_front_max_u"]
@@ -2353,7 +2386,6 @@ def _evaluate_checks(
         "foot_5cell_connected": final_routes["foot_5cell_connected"],
         "tank_11cell_connected": final_routes["tank_11cell_connected"],
         "paired_approaches_ok": final_routes["paired_approaches_ok"],
-        "zero_road_overlaps": road_hits == 0,
         "roads_clear_ok": gravel_hits == 0,
         "tracks_clear_ok": track_hits == 0,
         "flag_inner_pad_ok": flag_pad_ok,
@@ -2369,13 +2401,15 @@ def _evaluate_checks(
         "no_open_meadow_camp_ok": no_open_meadow_camp_ok,
         "bush_wall_gap_ok": bush_wall_gap_ok,
         **dig_checks,
-        "trenches_ok": dig_checks["front_trench_setback_ok"]
-        and dig_checks["firing_banks_clear_ok"]
-        and dig_checks["hq_socket_axis_clear_ok"],
-        "flags_ok": flag_pad_ok and routes_preserved_ok,
-        "hq_ok": hq_pad_ok and dig_checks["hq_socket_axis_clear_ok"],
-        "tanks_can_pass_ok": final_routes["tank_11cell_connected"] and routes_preserved_ok,
     }
+    for alias, deps in (
+        ("zero_road_overlaps", ("roads_clear_ok", "tracks_clear_ok")),
+        ("trenches_ok", ("front_trench_setback_ok", "firing_banks_clear_ok", "hq_socket_axis_clear_ok")),
+        ("flags_ok", ("flag_inner_pad_ok", "routes_preserved_ok")),
+        ("hq_ok", ("hq_pad_ok", "hq_socket_axis_clear_ok")),
+        ("tanks_can_pass_ok", ("tank_11cell_connected", "routes_preserved_ok")),
+    ):
+        checks[alias] = all(checks[k] for k in deps)
     # all_passed requires every detailing invariant to hold without baseline route regression;
     # pre-existing terrain pinches remain reported via baseline_routes_pass and connectivity keys.
     baseline_keys = (
@@ -2463,7 +2497,9 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
     cfg = load_config(inputs.config_path)
     ctx, layout, cpd_bytes, sob_bytes, ted_bytes, leaf = _build_context(inputs, cfg)
     prior_pin_info = (
-        _verify_prior_dir_pins(inputs.prior_dir, inputs.pins_root) if inputs.prior_dir is not None else None
+        _verify_prior_dir_pins(inputs.prior_dir, inputs.pins_root, layout.get("previous_map"))
+        if inputs.prior_dir is not None
+        else None
     )
     baseline_routes = street.check_routes(
         ctx.play_free, ctx.reserve, ctx.sob_occ, ctx.hqs_rc + ctx.flags_rc, ctx.gates_rc

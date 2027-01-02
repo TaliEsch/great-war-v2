@@ -10,7 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .. import attack_ab, earthworks, real_maps, replay, sim_truth, tech_levels
+from .. import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, tech_levels
 
 Role = Literal["attacker", "defender"]
 
@@ -95,7 +95,7 @@ def is_revealed_work(obj: Any) -> bool:
     """Static enemy works matching StartsPreviouslyRevealed (never hidden troops)."""
     if not obj.valid or obj.classification != "Building":
         return False
-    if "HQ" in obj.states or "CapturePoint" in obj.states:
+    if deployment.is_hq_object(obj) or deployment.is_cp_object(obj):
         return True
     if obj.is_wire or obj.is_comm_trench or obj.is_turret or obj.is_mortar_spur:
         return True
@@ -212,8 +212,8 @@ def _to_unit_view(obj: Any, now: float) -> UnitView:
 
 def _to_work_view(obj: Any, my_id: int, world: Any) -> WorkView:
     u = obj.obj_type.upper()
-    is_hq = "HQ" in obj.states
-    is_cp = "CapturePoint" in obj.states
+    is_hq = deployment.is_hq_object(obj)
+    is_cp = deployment.is_cp_object(obj)
     my_occ = sum(
         1
         for cid in obj.occupants
@@ -322,7 +322,7 @@ class FogIntel:
 
     def my_hq(self) -> WorkView:
         for o in self.__world.objects.values():
-            if o.valid and "HQ" in o.states and o.owner_id == self.__pid:
+            if o.valid and deployment.is_hq_object(o) and o.owner_id == self.__pid:
                 return _to_work_view(o, self.__pid, self.__world)
         msg = "Own HQ not found"
         raise RuntimeError(msg)
@@ -330,7 +330,7 @@ class FogIntel:
     def enemy_hq(self) -> WorkView:
         my_team = self.team_id()
         for o in self.__world.objects.values():
-            if o.valid and "HQ" in o.states and o.team_id != my_team:
+            if o.valid and deployment.is_hq_object(o) and o.team_id != my_team:
                 return _to_work_view(o, self.__pid, self.__world)
         msg = "Enemy HQ not found"
         raise RuntimeError(msg)
@@ -339,7 +339,7 @@ class FogIntel:
         return [
             _to_work_view(o, self.__pid, self.__world)
             for o in self.__world.objects.values()
-            if o.valid and "CapturePoint" in o.states
+            if o.valid and deployment.is_cp_object(o)
         ]
 
     def enemy_side_cps(self) -> list[WorkView]:
@@ -360,7 +360,7 @@ class FogIntel:
             and o.classification == "Building"
             and o.owner_id == self.__pid
             and (is_firing_trench_type(o.obj_type) or is_bunker_type(o.obj_type))
-            and "HQ" not in o.states
+            and not deployment.is_hq_object(o)
         ]
 
     def revealed_works(self) -> list[WorkView]:
@@ -479,14 +479,17 @@ class OpponentAPI:
             self.action_log["dug"] += 1
         return oid
 
-    def dig_trench(self, x: float, y: float, suffix: str = "00", improved: bool = False) -> int | None:
+    def dig_trench(self, x: float, y: float, suffix: str | None = None, improved: bool = False) -> int | None:
         fac = self._side_facing()
+        resolved_suffix = ("03" if fac == NORTH_FACING_DEG else "00") if suffix is None else suffix
         if improved and self.intel.has_tech(tech_levels.TRENCH_TECH_L2):
-            ot = tech_levels.firing_trench_type_for_level(f"FIRING_TRENCH_BASIC_{suffix}", self.intel.trench_level())
+            ot = tech_levels.firing_trench_type_for_level(
+                f"FIRING_TRENCH_BASIC_{resolved_suffix}", self.intel.trench_level()
+            )
             oid = self._dig(ot, x, y, fac)
             if oid is not None:
                 return oid
-        return self._dig(f"FIRING_TRENCH_BASIC_{suffix}", x, y, fac)
+        return self._dig(f"FIRING_TRENCH_BASIC_{resolved_suffix}", x, y, fac)
 
     def dig_bunker(self, x: float, y: float) -> int | None:
         if not self.intel.has_tech(tech_levels.BUNKER_TECH):
@@ -566,7 +569,7 @@ class OpponentAPI:
                 is_firing_trench_type(o.obj_type)
                 or is_bunker_type(o.obj_type)
                 or "COMMUNICATION" in o.obj_type.upper()
-                or "HQ" in o.states
+                or deployment.is_hq_object(o)
             )
         ]
         for i, a in enumerate(objs):
