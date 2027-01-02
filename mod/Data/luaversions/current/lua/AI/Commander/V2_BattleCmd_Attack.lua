@@ -1153,8 +1153,12 @@ local function order_one_stormer(cmd, c, tgt, axis, contacts, reserved, now_s)
                 ct and ct.id or axis.id
             )
         then
-            local ok_o = ct and cmd.issue_order(c.id, 'attack_target', ct.id, ct.x, ct.y)
-                or cmd.issue_order(c.id, 'attack_move', axis.id, axis.x, axis.y)
+            local ok_o
+            if ct then
+                ok_o = cmd.issue_order(c.id, 'attack_target', ct.id, ct.x, ct.y)
+            else
+                ok_o = cmd.issue_order(c.id, 'attack_move', axis.id, axis.x, axis.y)
+            end
             if ok_o == false then
                 cmd.core.reg_release(cmd.registry, c.id)
                 return 0
@@ -2024,7 +2028,11 @@ local function has_unactioned_attack_work(cmd, axis, wave, now_s, commit_s)
     end
     for i = 1, #wave do
         local c = wave[i]
-        if c.occupied_trench_id == nil and not is_walking_attack_order(cmd, c, now_s, commit_s) then
+        if
+            c.occupied_trench_id == nil
+            and not is_already_retreating_offmap(cmd, c, now_s)
+            and not is_walking_attack_order(cmd, c, now_s, commit_s)
+        then
             return true
         end
     end

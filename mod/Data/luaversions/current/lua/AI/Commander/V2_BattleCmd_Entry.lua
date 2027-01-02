@@ -1222,11 +1222,17 @@ function ROSTER.append_row(out, seen_units, unit, attr, want_kind, kind)
         return
     end
     local key = string.upper(unit)
-    if seen_units[key] then
+    local clean_attr = type(attr) == 'string' and attr ~= '' and attr or nil
+    local prev = seen_units[key]
+    if prev ~= nil then
+        if type(prev) == 'table' and prev.attr == nil and clean_attr ~= nil then
+            prev.attr = clean_attr
+        end
         return
     end
-    seen_units[key] = true
-    out[#out + 1] = { unit = unit, attr = type(attr) == 'string' and attr ~= '' and attr or nil }
+    local row = { unit = unit, attr = clean_attr }
+    seen_units[key] = row
+    out[#out + 1] = row
 end
 
 ROSTER.F2_TOKENS = { 'GERMAN', 'BAVARIAN', 'PIONEER', 'JAEGER', 'STURM', 'CENTRAL' }

@@ -1083,12 +1083,17 @@ local function test_gap1_defence_retreat_and_open_retake_attack_target()
         'gap1 defence: open-ground retake group engages visible enemy #88 with attack_target'
     )
     -- Subsequent ticks (including fogged enemy #88 and retake cooldown elapsed):
-    -- #3 must NOT spam Retreat_Company, and retake must NOT attack_target stale fogged #88.
+    -- #3 must NOT spam Retreat_Company, must NOT trip liveness watchdog (has_idle_or_threat == false),
+    -- and retake must NOT attack_target stale fogged #88.
     can_see = false
     local before_fog = #orders
-    cmd.on_tick({ now = 21, log = function() end, note_valid_order = function() end }, 1.0, false)
-    cmd.on_tick({ now = 22, log = function() end, note_valid_order = function() end }, 1.0, false)
-    cmd.on_tick({ now = 60, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local r21 = cmd.on_tick({ now = 21, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local r22 = cmd.on_tick({ now = 22, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local r60 = cmd.on_tick({ now = 60, log = function() end, note_valid_order = function() end }, 1.0, false)
+    confirm(
+        r21.has_idle_or_threat == false and r22.has_idle_or_threat == false and r60.has_idle_or_threat == false,
+        'gap1 defence: retreating defender walking off-map never trips has_idle_or_threat watchdog'
+    )
     for i = before_fog + 1, #orders do
         confirm(orders[i].kind ~= 'retreat', 'gap1 defence: shattered #3 does not spam retreat every tick')
         confirm(orders[i].kind ~= 'attack_target', 'gap1 defence: fogged contact never gets attack_target')

@@ -747,6 +747,31 @@ local function test_gap1_retreat_fallback_mg_id_and_static_threat_filter()
         tk_plan.action == 'HALT_SUPPRESS_MG' and tk_plan.mg_id == 301,
         'gap1 attack: plan_tank_escort populates mg_id for HALT_SUPPRESS_MG'
     )
+
+    -- 4) order_one_stormer does not double-order attack_move when attack_target returns nil or false.
+    local function run_stormer_return(ret_val)
+        local scmd, sorders, ssnap = make_gap1_attack_harness(function()
+            return true
+        end, false)
+        ssnap.own_companies = { { id = 20, x = 0, y = -1200, hp = 1.0 } }
+        Attack.hydrate_state(scmd, { phase = 'ASSAULT', axis_id = 12, phase_since_t = 0 })
+        scmd.issue_order = function(uid, kind, tid)
+            sorders[#sorders + 1] = { uid = uid, kind = kind, tid = tid }
+            return ret_val
+        end
+        scmd.on_tick({ now = 3, log = function() end, note_valid_order = function() end }, 1.0, false)
+        return sorders
+    end
+    local nil_orders = run_stormer_return(nil)
+    local false_orders = run_stormer_return(false)
+    confirm(
+        #nil_orders == 1 and nil_orders[1].kind == 'attack_target',
+        'gap1 attack: nil-returning attack_target does not double-issue attack_move'
+    )
+    confirm(
+        #false_orders == 1 and false_orders[1].kind == 'attack_target',
+        'gap1 attack: false-returning attack_target does not double-issue attack_move'
+    )
 end
 
 test_weak_spot_reachability_and_flank_rollup()

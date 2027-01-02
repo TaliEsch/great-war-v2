@@ -2852,12 +2852,13 @@ local function test_review_transient_refusal_recovery_limit_log_and_floor()
 end
 
 local function test_gap3_dynamic_mod_and_ott_company_roster()
-    local env, ai_player, _, log = boot_review_sedan_env(1500, {
+    local env, ai_player, _, log, objs = boot_review_sedan_env(1500, {
         InfantryCompanyCount = 0,
         InfantryCompanyGermanCount = 0,
         InfantryCompanyBritishCount = 9,
         ModPioneerCount = 2,
         OttWeaponsCount = 2,
+        OttNoAttrCount = 2,
         ModLightTankCount = 2,
         WrongFactionCount = 5,
     }, {
@@ -2877,6 +2878,12 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
                 CompanyName = 'COMPANY_INFANTRY_MOD_PIONEER',
                 Type = 'INFANTRY',
                 CountAttribute = 'ModPioneerCount',
+            },
+            {
+                Faction = 'Faction2',
+                CompanyName = 'COMPANY_INFANTRY_OTT_NOATTR',
+                Type = 'INFANTRY',
+                CountAttribute = nil,
             },
             {
                 Faction = 'Faction2',
@@ -2900,10 +2907,12 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
     }
     env.AIData.PlayerAttributes = {
         COMPANY_Weapons_German = 'OttWeaponsCount',
+        COMPANY_INFANTRY_OTT_NOATTR = 'OttNoAttrCount',
         COMPANY_INFANTRY_BRITISH = 'InfantryCompanyBritishCount',
         COMPANY_INFANTRY_WRONG_FACTION = 'WrongFactionCount',
         InfantryCompanyCount = 'InfantryCompanyCount',
     }
+    env.PGServer.Get_Company_Reinforcement_Limit = nil
     env.DefenseManager:AllocateDefenses({})
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     for _ = 1, 3 do
@@ -2927,8 +2936,25 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
     confirm(not saw_wrong, 'gap3: wrong-faction ModCompanyData unit never spawned even via PlayerAttributes')
     confirm(not saw_enemy_stock, 'gap3: opposing-faction stock unit in PlayerAttributes never spawned')
     ai_player.attrs.ModPioneerCount = 0
-    local before_n = #log.reinforcements
+    local before_noattr = #log.reinforcements
     for _ = 1, 3 do
+        log.timers[1].fn()
+    end
+    local saw_noattr = false
+    for i = before_noattr + 1, #log.reinforcements do
+        if log.reinforcements[i].ot == 'COMPANY_INFANTRY_OTT_NOATTR' then
+            saw_noattr = true
+        end
+    end
+    confirm(
+        saw_noattr,
+        'gap3: ModCompanyData row with CountAttribute=nil backfills attr from AIData.PlayerAttributes'
+    )
+    ai_player.attrs.OttNoAttrCount = 0
+    strip_ai_companies(objs, ai_player)
+    ai_player.currency = 1500
+    local before_n = #log.reinforcements
+    for _ = 1, 6 do
         log.timers[1].fn()
     end
     local saw_ott = false

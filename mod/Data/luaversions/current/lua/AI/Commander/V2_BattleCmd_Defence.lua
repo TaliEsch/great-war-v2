@@ -1542,7 +1542,7 @@ local function needs_lethal_withdrawal(c, need_by_id, snap)
 end
 
 local function company_needs_action(cmd, c, need_by_id, snap, reserved_slots, clock_hold, now_s)
-    if c.is_tank == true then
+    if c.is_tank == true or is_defender_retreating(cmd, c, now_s) then
         return false
     end
     if needs_lethal_withdrawal(c, need_by_id, snap) then
