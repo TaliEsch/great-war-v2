@@ -596,6 +596,30 @@ local function test_rng_traits_and_desks()
     confirm(Shell.should_ceasefire(Data, 400, 2, 1, 30, 1, 2))
 end
 
+local function test_shell_fire_desk_error_isolation()
+    -- F18: Shell.step_fire_support isolates desk errors instead of aborting caller.
+    local bad_cmd = Shell.new(Data, Core, {
+        support = {
+            fire_support = {
+                new_state = function()
+                    return {}
+                end,
+                step_desk = function()
+                    error('fire_desk_boom')
+                end,
+            },
+            cfg = {},
+        },
+    })
+    local isolated = bad_cmd.step_fire_support({})
+    confirm(type(isolated) == 'table' and #isolated == 0, 'F18: Shell isolates fire_support desk error')
+    local last = bad_cmd.decisions[#bad_cmd.decisions] or ''
+    confirm(
+        string.find(last, 'stop reason=fire_desk_error need=table', 1, true) ~= nil,
+        'F18: Shell logs stop reason=fire_desk_error into cmd.decisions'
+    )
+end
+
 local function test_takeover_f02_f03_f10_f11_guards()
     -- F02: stock pre-battle supply top-up & artillery blocked while commander's own pre-battle arty runs.
     local ai_p = { id = 2 }
@@ -731,4 +755,5 @@ test_saveload_hydrate_sync_and_exact_rng_continuation()
 test_takeover_f02_f03_f10_f11_guards()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
+test_shell_fire_desk_error_isolation()
 print('test_battlecmd_shell: OK')

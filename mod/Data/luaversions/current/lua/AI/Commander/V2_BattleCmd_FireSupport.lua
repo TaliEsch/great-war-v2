@@ -414,18 +414,28 @@ local function append_enemy_balloon_reqs(all, visible_enemies)
     end
 end
 
+local function count_accounted_contacts(intel, safety, min_conf)
+    local contacts = type(intel) == 'table' and type(intel.contacts) == 'table' and intel.contacts or nil
+    if contacts == nil then
+        return 0
+    end
+    local seen = 0
+    for _, rec in pairs(contacts) do
+        local fresh = rec.confidence == nil or rec.confidence >= min_conf
+        if not rec.is_static and not safety.FIXED_KINDS[rec.kind] and fresh then
+            seen = seen + 1
+        end
+    end
+    return seen
+end
+
 local function append_quiet_recon_req(all, intel, now, ctx, safety, cfg)
     local exp_cos = tonumber(ctx.expected_enemy_cos) or 0
     if exp_cos <= 0 or ctx.silent_front_target == nil then
         return
     end
-    local seen_cos = 0
-    local contacts = type(intel) == 'table' and type(intel.contacts) == 'table' and intel.contacts or {}
-    for _, rec in pairs(contacts) do
-        if not rec.is_static and not safety.FIXED_KINDS[rec.kind] then
-            seen_cos = seen_cos + 1
-        end
-    end
+    local min_conf = (cfg.intel and cfg.intel.min_confidence) or 0.20
+    local seen_cos = count_accounted_contacts(intel, safety, min_conf)
     local last_seen = (type(intel) == 'table' and tonumber(intel.last_enemy_seen_t)) or 0.0
     local low_ratio = (seen_cos / exp_cos) < cfg.intel.accounted_mass_recon_thresh
     if low_ratio and (now - last_seen) >= cfg.intel.silent_front_recon_s then
@@ -515,12 +525,41 @@ local function resolve_lift_aim(req, wspec, facing, ctx, safety, cfg, core)
     return true, lift.aim_x, lift.aim_y, out_facing, lift.reason
 end
 
+local function area_already_smoked(clouds, now, tx, ty, r_check, margin, core)
+    for i = 1, #(clouds or {}) do
+        local z = clouds[i]
+        if ((z.expires_at or z.expires_t or 0) - margin) > now and core.dist(tx, ty, z.x, z.y) <= r_check then
+            return true
+        end
+    end
+    return false
+end
+
+local function resolve_smoke_without_watcher(tx, ty, facing, wspec, state, pending, now, cfg, core)
+    local margin = cfg.discipline.smoke_reapply_margin_s or 8.0
+    local r_check = (wspec.radius or 1350.0) * 0.75
+    if
+        area_already_smoked(state.smoke_clouds, now, tx, ty, r_check, margin, core)
+        or area_already_smoked(pending.smoke_clouds, now, tx, ty, r_check, margin, core)
+    then
+        return false, tx, ty, facing, 'area_already_smoked'
+    end
+    return true, tx, ty, facing, nil
+end
+
 local function resolve_artillery_aim(req, wspec, reason, state, pending, now, ctx, safety, cfg, core)
     local tx, ty = req.x, req.y
     local facing = tonumber(req.facing) or 0.0
     local was_split = false
-    if req.kind == 'smoke_screen' and req.watcher and req.crossing_from and req.crossing_to then
-        return resolve_smoke_aim(req, state, pending, now, facing, safety, cfg, core)
+    if req.kind == 'smoke_screen' then
+        if req.watcher and req.crossing_from and req.crossing_to then
+            return resolve_smoke_aim(req, state, pending, now, facing, safety, cfg, core)
+        end
+        local ok_sm, sx, sy, sf, sr =
+            resolve_smoke_without_watcher(tx, ty, facing, wspec, state, pending, now, cfg, core)
+        if not ok_sm then
+            return false, sx, sy, sf, sr
+        end
     end
     if req.kind == 'barrage_lift' and req.vanguard then
         local ok_l, lx, ly, lf, lr = resolve_lift_aim(req, wspec, facing, ctx, safety, cfg, core)

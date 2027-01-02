@@ -174,7 +174,7 @@ def _apply_xml_hp(obj, xml_hp):
         obj.max_health = xml_hp
 
 
-def configure_structure(obj, obj_type, facing):
+def configure_structure(obj, obj_type, facing, *, trench_max_occupation=None):
     """Set real structure physics flags, XML capacities, XML HP, and facing after spawn."""
     kind = str(obj_type).upper()
     obj.facing = float(facing) % 360.0
@@ -230,34 +230,44 @@ def configure_structure(obj, obj_type, facing):
         return
     if "FIRING_TRENCH" in kind or "TRENCH_TRIANGLE_TEST" in kind or "RESERVE_BUNKER" in kind:
         obj.damage_group = "Armor_Trench"
-    apply_trench_capacity(obj)
+    apply_trench_capacity(obj, trench_max_occupation=trench_max_occupation)
 
 
-def apply_trench_capacity(obj):
-    """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker)."""
+BUNKER_REDUCED_OCC = 2
+
+
+def apply_trench_capacity(obj, *, trench_max_occupation=None):
+    """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker) or an explicit cap."""
     kind = str(getattr(obj, "obj_type", "")).upper()
     occ = sim_truth.xml_structure_max_occupation(kind)
     if occ is None and "HQ" in getattr(obj, "states", ()):
         occ = sim_truth.FIRING_TRENCH_MAX_OCCUPATION
     if occ is not None and occ > 0:
-        obj.max_occupation = max(occ, int(getattr(obj, "max_occupation", 0) or 0))
+        if trench_max_occupation is not None:
+            cap = max(1, int(trench_max_occupation))
+            if occ == sim_truth.RESERVE_BUNKER_MAX_OCCUPATION:
+                obj.max_occupation = occ if cap >= sim_truth.FIRING_TRENCH_MAX_OCCUPATION else BUNKER_REDUCED_OCC
+            else:
+                obj.max_occupation = cap
+        else:
+            obj.max_occupation = max(occ, int(getattr(obj, "max_occupation", 0) or 0))
         obj.states.add("CanGarrison")
     elif occ == 0:
         obj.max_occupation = 0
         obj.states.discard("CanGarrison")
 
 
-def apply_trench_capacities(world):
+def apply_trench_capacities(world, *, trench_max_occupation=None):
     """Apply real XML garrison capacities across all valid buildings in `world`."""
     for obj in world.objects.values():
         if obj.valid and obj.classification == "Building":
-            apply_trench_capacity(obj)
+            apply_trench_capacity(obj, trench_max_occupation=trench_max_occupation)
 
 
 FACING_ARG_INDEX = 4
 
 
-def wrap_request_create(world, raw_request):
+def wrap_request_create(world, raw_request, *, trench_max_occupation=None):
     """Ensure purchased wire, spurs, balloons and trenches receive true physics flags and facing."""
     objects = world.objects
 
@@ -270,7 +280,7 @@ def wrap_request_create(world, raw_request):
             for oid in set(objects) - before:
                 obj = objects[oid]
                 if obj.valid:
-                    configure_structure(obj, obj_type, facing)
+                    configure_structure(obj, obj_type, facing, trench_max_occupation=trench_max_occupation)
         return ref, err
 
     return create

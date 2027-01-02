@@ -1197,6 +1197,132 @@ local function test_early_war_zero_tech_degradation()
     confirm(cmds[1].weapon == 'heavy_area' and cmds[2].weapon == 'light_suppress')
 end
 
+-- 11. Round 2 fault regressions: F07 (ID reuse velocity), F14 (quarter-path AT),
+--     F15 (watcher-less smoke dedup), F18 (dead-cache pruning & decayed quiet-front recon).
+local function count_keys(t)
+    local n = 0
+    for _ in pairs(t) do
+        n = n + 1
+    end
+    return n
+end
+
+local function test_f07_f14_f15_f18_support_regressions()
+    -- F14: long 12k u tank leg detects spotted Fort AT gun at quarter path (25%).
+    local tk_orders, tk_reqs = TankCoord.step_attack_tanks({
+        axis_target = { x = 0, y = 6000 },
+        tanks = { { id = 1, x = 0, y = -6000, alive = true } },
+        escorts = { { id = 2, x = 0, y = -5900, alive = true, suppressed = false } },
+        spotted_at_guns = {
+            { id = 99, x = 0, y = -3000, alive = true, visible = true, suppressed = false, is_fort = true },
+        },
+    }, Cfg, Core)
+    confirm(tk_orders[1].action == 'hold_outside_at' and #tk_reqs == 1, 'F14: quarter-path AT gun detected')
+
+    -- F15: watcher-less smoke_screen deduplicates across batteries and ticks until reapply margin.
+    local st_smk = FireSupport.new_state()
+    local fired_smk = 0
+    local four_light = {}
+    for g = 1, 4 do
+        four_light[g] = { id = g, battery_class = 'light', x = 0, y = -6000, alive = true }
+    end
+    for tick = 0, 3 do
+        local cmds = step_and_commit(st_smk, {
+            now = tick * 2.0,
+            supply = 500,
+            air_wings = 0,
+            techs = { TECH_MECH_OrdersSmokeRounds = true },
+            guns = four_light,
+            requests = { { id = 'smk_nw', kind = 'smoke_screen', x = 0, y = -1000 } },
+            friendlies = {},
+            visible_enemies = {},
+        })
+        fired_smk = fired_smk + #cmds
+    end
+    confirm(fired_smk == 1, 'F15: watcher-less smoke fires once, no 4-battery spam')
+
+    -- F18: decayed (<0.20 confidence) contacts do not suppress quiet-front recon.
+    local intel_q = Core.new_intel(Data)
+    for i = 1, 4 do
+        intel_q.contacts[i] = {
+            id = i,
+            x = 0,
+            y = 2000,
+            kind = 'company',
+            is_static = false,
+            last_seen_t = 10.0,
+            confidence = 0.08,
+        }
+    end
+    intel_q.last_enemy_seen_t = 10.0
+    local q_cmds = FireSupport.step_desk(FireSupport.new_state(), {
+        now = 150.0,
+        supply = 500,
+        air_wings = 2,
+        techs = { TECH_AIRSUP_FlightTech_1 = true },
+        guns = {},
+        friendlies = {},
+        visible_enemies = {},
+        expected_enemy_cos = 6,
+        silent_front_target = { x = 0, y = 2000 },
+        intel = intel_q,
+    }, Cfg, MODS)
+    confirm(#q_cmds == 1 and q_cmds[1].kind == 'air_mission', 'F18: stale contacts do not block quiet recon')
+
+    -- F07 + F18: SupportBridge ID reuse produces zero phantom velocity and prunes dead objects.
+    local p1 = { id = 1, name = 'P1', faction = 'Faction2', currency = 500, states = {}, attrs = {} }
+    local p2 = { id = 2, name = 'P2', faction = 'Faction1', currency = 500, states = {}, attrs = {} }
+    local u1 = {
+        id = 42,
+        owner = p1,
+        class = 'Company',
+        name = 'COMPANY_INFANTRY_GERMAN',
+        x = 5000,
+        y = 5000,
+        states = {},
+    }
+    local own_list = { u1 }
+    local foe_list = {}
+    local api = build_bridge_api(
+        p1,
+        own_list,
+        foe_list,
+        { arty = {}, toggle = {}, reinforce = {}, prebattle = {} },
+        {}
+    )
+    local rt = Bridge.new_runtime()
+    Bridge.collect_context(api, rt, p1, { p2 }, { now = 10.0, dt = 1.0, unit_traits = UnitTraits }, Cfg)
+    own_list[1] = {
+        id = 42,
+        owner = p1,
+        class = 'Company',
+        name = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -8000,
+        states = {},
+    }
+    local ctx2 = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 11.0, dt = 1.0, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(ctx2.friendlies[1].vx == 0.0 and ctx2.friendlies[1].vy == 0.0, 'F07: recycled ID has 0 phantom vel')
+    local ff_ok =
+        FireSafety.check_friendly_fire(Cfg.weapons.heavy_area, -20000, -60000, ctx2.friendlies, Cfg, Core)
+    confirm(ff_ok, 'F07: strike 60k u away not blocked by recycled ID')
+
+    -- Kill all objects and sweep: dead IDs evicted from prev_pos, refs_by_id, trait_cache.
+    own_list[1].states.Dead = true
+    own_list[1] = nil
+    Bridge.collect_context(api, rt, p1, { p2 }, { now = 12.0, dt = 1.0, unit_traits = UnitTraits }, Cfg)
+    confirm(count_keys(rt.prev_pos) == 0, 'F18: prev_pos pruned after death')
+    confirm(count_keys(rt.refs_by_id) == 0, 'F18: refs_by_id pruned after death')
+    confirm(count_keys(rt.trait_cache) == 0, 'F18: trait_cache pruned after death')
+end
+
 test_unified_shell_intel_and_saveload()
 test_ff_and_aligned_barrage_lift()
 test_heavy_split_fallbacks_and_lease_persistence()
@@ -1208,4 +1334,5 @@ test_tank_coordination_and_field_cannon_standoff()
 test_prebattle_support_and_mines_off()
 test_build_17044257_bridge_fog_and_unit_traits()
 test_early_war_zero_tech_degradation()
+test_f07_f14_f15_f18_support_regressions()
 print('test_battlecmd_support: OK')

@@ -1,5 +1,6 @@
 # Map controls
 ## Interface
+- `test_sob_pack.py` checks XML-to-binary `CH` (`0xFFFFFF01`) SOB conversion, empty `_CTRL` 32-bit grid compaction, 64-bit `_SHARED` preservation, `verify_sob` readback proof, `parse_binary_sob` parity with `editor.parse_sob`, tamper/invalid input refusal, directory safety and private stock sample round-trips (`TWWF_SKIRMISH_SAMPLE`).
 - `test_frames.py` compares the live campaign Lua frame for each surveyed leaf with its playable rectangle, region and depth. Five earlier regions without published layout JSON retain their original frames.
 - `test_defence.py` checks numbered starts in both army orientations, footprint and prop clearance, impossible assignments, invalid layers and paired Lua offers on synthetic fields.
 - `test_copse.py` bounds corridor-wide paper woods, depth alignment and sampling pitch.

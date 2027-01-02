@@ -36,13 +36,23 @@ local function load_modules()
     if mods.UnitTraits and mods.UnitTraitsData then
         mods.UnitTraits.set_config(mods.UnitTraitsData)
     end
+    local ok_ott, ott_mod = pcall(function()
+        return require('AI.V2_Strategies.V2_AI_OTTUnitTraits')
+    end)
+    local ok_ott_d, ott_data = pcall(function()
+        return require('V2.Mechanics.ott_unit_traitsData')
+    end)
+    if ok_ott and type(ott_mod) == 'table' and ok_ott_d and type(ott_data) == 'table' then
+        ott_mod.set_config(ott_data)
+        mods.OTTUnitTraits = ott_mod
+    end
     return mods
 end
 
 local MODS = load_modules()
 local Data, Takeover, Core = MODS.Data, MODS.Takeover, MODS.Core
 local Shell, Siting, Defence, Attack = MODS.Shell, MODS.Siting, MODS.Defence, MODS.Attack
-local UnitTraits = MODS.UnitTraits
+local UnitTraits, OTTUnitTraits = MODS.UnitTraits, MODS.OTTUnitTraits
 local SupportData, FireSafety, AirBalloon = MODS.SupportData, MODS.FireSafety, MODS.AirBalloon
 local FireSupport, TankCoord = MODS.FireSupport, MODS.TankCoord
 local PrebattleSupport, SupportBridge = MODS.PrebattleSupport, MODS.SupportBridge
@@ -58,11 +68,15 @@ local RUNTIME = {
     timer_id = nil,
     elapsed = 0.0,
     own_flags_initial = {},
+    last_own_flags = {},
     own_hq = nil,
     own_team = nil,
     company_peak_hp = {},
     refs_by_id = {},
+    static_meta = {},
+    static_meta_n = 0,
     trait_cache = {},
+    own_flag_ids_cache = nil,
     seen_wires = {},
     wire_breaches = {},
     support_rt = nil,
@@ -133,12 +147,137 @@ end
 V2_BattleCmd_State = V2_BattleCmd_State or nil
 
 local function dist(ax, ay, bx, by)
-    return math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local dx, dy = bx - ax, by - ay
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local NON_COMBAT_SUBSTRINGS = {
+    'PAWN',
+    'DESTROYABLE',
+    'INVISIBLE',
+    'INDICATOR',
+    'EFFECT',
+    'VOTER',
+    'DUMMY',
+    'ABILITY',
+    'SPAWNER',
+    'PROJECTILE',
+    'SPELL',
+    'SUPERWEAPON',
+    'HARDPOINT',
+    'DECAL',
+}
+
+local function is_non_combat_type(upper)
+    for i = 1, #NON_COMBAT_SUBSTRINGS do
+        if string.find(upper, NON_COMBAT_SUBSTRINGS[i], 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function read_trench_static_fields(ref, upper)
+    local is_comm = string.find(upper, 'COMMUNICATION', 1, true) ~= nil
+    local tier = string.find(upper, 'ADVANCED', 1, true) and 3
+        or (string.find(upper, 'TRIANGLE_TEST', 1, true) and 2 or 1)
+    local ok_max, raw_max = pcall(PGGame.Get_Trench_Max_Occupation, ref)
+    local max_occ = (ok_max and tonumber(raw_max)) or 2
+    local facing = type(PGGame.Get_Object_Facing) == 'function' and (PGGame.Get_Object_Facing(ref) or 90) or 90
+    return is_comm, tier, max_occ, facing
+end
+
+local function store_static_meta(oid, meta)
+    if oid == nil then
+        return
+    end
+    if RUNTIME.static_meta[oid] == nil then
+        if RUNTIME.static_meta_n >= 2048 then
+            RUNTIME.static_meta = {}
+            RUNTIME.static_meta_n = 0
+        end
+        RUNTIME.static_meta_n = RUNTIME.static_meta_n + 1
+    end
+    RUNTIME.static_meta[oid] = meta
+end
+
+local function read_static_meta(ref, oid)
+    local cached = oid ~= nil and RUNTIME.static_meta[oid] or nil
+    if cached ~= nil and cached.ref == ref then
+        return cached
+    end
+    local ot = PGGame.Get_Object_Type_Name(ref) or ''
+    local upper = string.upper(ot)
+    local non_combat = is_non_combat_type(upper)
+    local cls = PGGame.Get_Object_Classification(ref)
+    local is_hq = PGGame.Is_Object_In_State(ref, 'HQ') == true
+    local is_cp = PGGame.Is_Object_In_State(ref, 'CapturePoint') == true
+    local is_trench = not is_hq
+        and string.find(upper, 'SPUR', 1, true) == nil
+        and (string.find(upper, 'TRENCH', 1, true) ~= nil or string.find(upper, 'BUNKER', 1, true) ~= nil)
+    local is_comm, tier, max_occ, facing = false, 1, 2, 90
+    if is_trench then
+        is_comm, tier, max_occ, facing = read_trench_static_fields(ref, upper)
+    end
+    local meta = {
+        ref = ref,
+        cls = cls,
+        ot = ot,
+        upper = upper,
+        is_non_combat = non_combat,
+        is_hq = is_hq,
+        is_cp = is_cp,
+        is_trench = is_trench,
+        is_comm = is_comm,
+        tier = tier,
+        max_occ = max_occ,
+        facing = facing,
+    }
+    store_static_meta(oid, meta)
+    return meta
+end
+
+local function evict_object_caches(oid)
+    RUNTIME.company_peak_hp[oid] = nil
+    RUNTIME.trait_cache[oid] = nil
+    if RUNTIME.static_meta[oid] ~= nil then
+        RUNTIME.static_meta[oid] = nil
+        RUNTIME.static_meta_n = math.max(0, RUNTIME.static_meta_n - 1)
+    end
+    local rt = RUNTIME.support_rt
+    if rt ~= nil then
+        rt.prev_pos[oid] = nil
+        rt.watched_enemy_arty[oid] = nil
+    end
 end
 
 local function cache_object_ref(oid, ref)
-    if oid ~= nil and ref ~= nil then
-        RUNTIME.refs_by_id[oid] = ref
+    if oid == nil or ref == nil then
+        return
+    end
+    local prev = RUNTIME.refs_by_id[oid]
+    if prev ~= nil and prev ~= ref then
+        evict_object_caches(oid)
+    end
+    RUNTIME.refs_by_id[oid] = ref
+end
+
+local function prune_dead_caches()
+    for oid, ref in pairs(RUNTIME.refs_by_id) do
+        if ref == nil or not PGGame.Is_Object_Valid(ref) or PGGame.Is_Object_In_State(ref, 'Dead') == true then
+            RUNTIME.refs_by_id[oid] = nil
+            evict_object_caches(oid)
+        end
+    end
+    for oid in pairs(RUNTIME.company_peak_hp) do
+        if RUNTIME.refs_by_id[oid] == nil then
+            RUNTIME.company_peak_hp[oid] = nil
+        end
+    end
+    for oid in pairs(RUNTIME.trait_cache) do
+        if RUNTIME.refs_by_id[oid] == nil then
+            RUNTIME.trait_cache[oid] = nil
+        end
     end
 end
 
@@ -157,7 +296,7 @@ local function resolve_object_ref(oid)
     if type(PGGame.Get_Object_By_ID) == 'function' then
         local ok, ref = pcall(PGGame.Get_Object_By_ID, oid)
         if ok and is_alive_obj(ref) then
-            RUNTIME.refs_by_id[oid] = ref
+            cache_object_ref(oid, ref)
             return ref
         end
     end
@@ -236,28 +375,21 @@ local function collect_techs(player_ref)
     return techs
 end
 
-local function classify_trench_row(ref, oid, obj_type, player_ref, hq_y)
-    local upper = string.upper(obj_type)
-    local is_comm = string.find(upper, 'COMMUNICATION', 1, true) ~= nil
-    local ok_max, raw_max = pcall(PGGame.Get_Trench_Max_Occupation, ref)
-    local max_occ = (ok_max and tonumber(raw_max)) or 2
+local function classify_trench_row(ref, oid, meta, player_ref, hq_y)
     local ok_occ, raw_occ = pcall(PGGame.Get_Trench_Occupation, ref, player_ref)
     local occ = (ok_occ and tonumber(raw_occ)) or 0
-    local tier = string.find(upper, 'ADVANCED', 1, true) and 3
-        or (string.find(upper, 'TRIANGLE_TEST', 1, true) and 2 or 1)
     local tx = PGGame.Get_Object_X(ref)
     local ty = PGGame.Get_Object_Y(ref)
-    local facing = type(PGGame.Get_Object_Facing) == 'function' and (PGGame.Get_Object_Facing(ref) or 90) or 90
     local from_hq = hq_y ~= nil and math.abs(ty - hq_y) or 3500
     return {
         id = oid,
         x = tx,
         y = ty,
-        facing = facing,
-        tier = tier,
-        is_comm = is_comm,
-        is_front = (not is_comm) and from_hq >= 3200,
-        free_slots = math.max(0, max_occ - occ),
+        facing = meta.facing,
+        tier = meta.tier,
+        is_comm = meta.is_comm,
+        is_front = (not meta.is_comm) and from_hq >= 3200,
+        free_slots = math.max(0, meta.max_occ - occ),
     }
 end
 
@@ -326,13 +458,6 @@ local function append_own_company(ref, oid, upper, own_cos, mobile_guns)
     end
 end
 
-local function is_garrison_trench_type(ref, upper)
-    if PGGame.Is_Object_In_State(ref, 'HQ') or string.find(upper, 'SPUR', 1, true) then
-        return false
-    end
-    return string.find(upper, 'TRENCH', 1, true) ~= nil or string.find(upper, 'BUNKER', 1, true) ~= nil
-end
-
 local function resolve_player_team(player_ref)
     if player_ref == nil or type(PGGame.Get_Player_Team_ID) ~= 'function' then
         return nil
@@ -358,6 +483,9 @@ local function record_own_capture_point(ref, oid, own_flags, player_ref)
     if RUNTIME.own_team == nil or team == RUNTIME.own_team then
         own_flags[#own_flags + 1] = row
         if oid ~= nil then
+            if RUNTIME.own_flags_initial[oid] == nil then
+                RUNTIME.own_flag_ids_cache = nil
+            end
             RUNTIME.own_flags_initial[oid] = row
         end
     end
@@ -369,57 +497,38 @@ local function collect_side_entities(player_ref)
         RUNTIME.own_team = resolve_player_team(player_ref)
     end
     local objs = list_player_objects(player_ref)
-    for i = 1, #objs do
-        local ref = objs[i]
-        if is_alive_obj(ref) and PGGame.Is_Object_In_State(ref, 'HQ') then
-            RUNTIME.own_hq = { x = PGGame.Get_Object_X(ref), y = PGGame.Get_Object_Y(ref) }
-        end
-    end
     local hq_y = RUNTIME.own_hq and RUNTIME.own_hq.y or nil
+    local hq_found_now = false
     for i = 1, #objs do
         local ref = objs[i]
         if is_alive_obj(ref) then
             local oid = PGGame.Get_Object_ID(ref)
             cache_object_ref(oid, ref)
-            local cls = PGGame.Get_Object_Classification(ref)
-            local ot = PGGame.Get_Object_Type_Name(ref) or ''
-            local upper = string.upper(ot)
-            if PGGame.Is_Object_In_State(ref, 'CapturePoint') then
+            local meta = read_static_meta(ref, oid)
+            if meta.is_hq then
+                local hx, hy = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
+                RUNTIME.own_hq = { x = hx, y = hy }
+                if hq_y ~= hy then
+                    hq_y = hy
+                    hq_found_now = true
+                end
+            end
+            if meta.is_cp then
                 record_own_capture_point(ref, oid, own_flags, player_ref)
-            elseif cls == 'Company' then
-                append_own_company(ref, oid, upper, own_cos, mobile_guns)
-            elseif is_garrison_trench_type(ref, upper) then
-                own_trs[#own_trs + 1] = classify_trench_row(ref, oid, ot, player_ref, hq_y)
+            elseif meta.cls == 'Company' then
+                append_own_company(ref, oid, meta.upper, own_cos, mobile_guns)
+            elseif meta.is_trench then
+                own_trs[#own_trs + 1] = classify_trench_row(ref, oid, meta, player_ref, hq_y)
             end
         end
     end
-    return own_cos, own_trs, own_flags, mobile_guns
-end
-
-local NON_COMBAT_SUBSTRINGS = {
-    'PAWN',
-    'DESTROYABLE',
-    'INVISIBLE',
-    'INDICATOR',
-    'EFFECT',
-    'VOTER',
-    'DUMMY',
-    'ABILITY',
-    'SPAWNER',
-    'PROJECTILE',
-    'SPELL',
-    'SUPERWEAPON',
-    'HARDPOINT',
-    'DECAL',
-}
-
-local function is_non_combat_type(upper)
-    for i = 1, #NON_COMBAT_SUBSTRINGS do
-        if string.find(upper, NON_COMBAT_SUBSTRINGS[i], 1, true) ~= nil then
-            return true
+    if hq_found_now and hq_y ~= nil then
+        for i = 1, #own_trs do
+            local tr = own_trs[i]
+            tr.is_front = (not tr.is_comm) and math.abs(tr.y - hq_y) >= 3200
         end
     end
-    return false
+    return own_cos, own_trs, own_flags, mobile_guns
 end
 
 local function can_see_xy(player_ref, x, y)
@@ -460,18 +569,18 @@ local function classify_enemy_weapon_flags(ot)
     return is_mg, is_mortar, is_wire, is_at, los_only
 end
 
-local function classify_enemy_static(ref, oid, ot, bag)
+local function classify_enemy_static(ref, oid, meta, bag)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
-    if PGGame.Is_Object_In_State(ref, 'HQ') then
+    if meta.is_hq then
         bag.enemy_hq = { id = oid, x = x, y = y }
         return
     end
-    if is_garrison_trench_type(ref, ot) then
+    if meta.is_trench then
         local row = {
             id = oid,
             x = x,
             y = y,
-            is_comm = string.find(ot, 'COMMUNICATION', 1, true) ~= nil,
+            is_comm = meta.is_comm,
         }
         if can_see_xy(get_ai_player(), x, y) then
             bag.all_trs[#bag.all_trs + 1] = row
@@ -479,6 +588,7 @@ local function classify_enemy_static(ref, oid, ot, bag)
         bag.enemy_trs[#bag.enemy_trs + 1] = row
         return
     end
+    local ot = meta.upper
     local is_mg, is_mortar, is_wire, is_at, los_only = classify_enemy_weapon_flags(ot)
     if not (is_mg or is_mortar or is_wire or is_at) then
         return
@@ -510,11 +620,11 @@ local function inspect_enemy_object(ref, own_team, bag)
     end
     local oid = PGGame.Get_Object_ID(ref)
     cache_object_ref(oid, ref)
-    local ot = string.upper(PGGame.Get_Object_Type_Name(ref) or '')
-    if is_non_combat_type(ot) then
+    local meta = read_static_meta(ref, oid)
+    if meta.is_non_combat then
         return 0
     end
-    if PGGame.Is_Object_In_State(ref, 'CapturePoint') then
+    if meta.is_cp then
         if own_team == nil or PGGame.Get_Capture_Point_Owning_Team(ref) ~= own_team then
             local frow = { id = oid, x = PGGame.Get_Object_X(ref), y = PGGame.Get_Object_Y(ref) }
             bag.enemy_flags[#bag.enemy_flags + 1] = frow
@@ -529,8 +639,8 @@ local function inspect_enemy_object(ref, own_team, bag)
             end
             return 1
         end
-    elseif PGGame.Get_Object_Classification(ref) == 'Company' then
-        local role, _, is_storm = classify_company_role(ref, ot)
+    elseif meta.cls == 'Company' then
+        local role, _, is_storm = classify_company_role(ref, meta.upper)
         if role == 'infantry' or role == 'tank' then
             local hp = PGGame.Get_Company_Health(ref) or 0
             bag.raw_enemies[#bag.raw_enemies + 1] = {
@@ -544,7 +654,7 @@ local function inspect_enemy_object(ref, own_team, bag)
             }
         end
     else
-        classify_enemy_static(ref, oid, ot, bag)
+        classify_enemy_static(ref, oid, meta, bag)
     end
     return 0
 end
@@ -659,6 +769,17 @@ local function pick_rear_trench(own_trs, hq)
     return best or own_trs[1]
 end
 
+local function read_extra_infantry_reserves()
+    if not (UnitTraits and type(UnitTraits.count_extra_reserves) == 'function') then
+        return 0
+    end
+    local ok_e, extra = pcall(UnitTraits.count_extra_reserves, PGGame, live_aidata())
+    if ok_e and type(extra) == 'number' and extra > 0 then
+        return math.floor(extra)
+    end
+    return 0
+end
+
 local function read_infantry_stock(player)
     local attrs = {
         'InfantryCompanyCount',
@@ -674,6 +795,7 @@ local function read_infantry_stock(player)
             best = n
         end
     end
+    best = best + read_extra_infantry_reserves()
     if best == 0 and type(PGGame.Get_Is_Campaign) == 'function' then
         local ok_c, is_camp = pcall(PGGame.Get_Is_Campaign)
         if ok_c and is_camp == false then
@@ -733,6 +855,8 @@ local function build_live_snapshot()
     local own_pid = PGGame.Get_Object_ID(player)
     local own_cos, own_trs, own_flags, mobile_guns = collect_side_entities(player)
     local bag, enemy_flags = collect_enemy_and_flags(own_pid, RUNTIME.own_team, own_trs)
+    prune_dead_caches()
+    RUNTIME.last_own_flags = own_flags
     local rear_tr = pick_rear_trench(own_trs, RUNTIME.own_hq)
     local stock = read_infantry_stock(player)
     local desired = math.min(20, math.max(16, count_seen_enemy_companies(RUNTIME.cmd) + 6))
@@ -1077,8 +1201,9 @@ local function spawn_one_infantry(player, x, y)
 end
 
 local function resolve_reinforce_xy(staging_tr_id)
-    local tx = RUNTIME.own_hq and RUNTIME.own_hq.x or 0
-    local ty = RUNTIME.own_hq and RUNTIME.own_hq.y or 0
+    local fallback_flag = RUNTIME.last_own_flags and RUNTIME.last_own_flags[1] or nil
+    local tx = (RUNTIME.own_hq and RUNTIME.own_hq.x) or (fallback_flag and fallback_flag.x) or 0
+    local ty = (RUNTIME.own_hq and RUNTIME.own_hq.y) or (fallback_flag and fallback_flag.y) or 0
     local tr = resolve_object_ref(staging_tr_id)
     if tr ~= nil and is_alive_obj(tr) then
         return PGGame.Get_Object_X(tr) or tx, PGGame.Get_Object_Y(tr) or ty
@@ -1530,6 +1655,9 @@ local function prebattle_spawn_anchor(snap, role)
     if RUNTIME.own_hq then
         return RUNTIME.own_hq.x, RUNTIME.own_hq.y
     end
+    if snap.own_flags and snap.own_flags[1] then
+        return snap.own_flags[1].x, snap.own_flags[1].y
+    end
     return 0, 0
 end
 
@@ -1870,6 +1998,7 @@ end
 
 function V2_BC_Tick()
     if not Takeover then
+        stop_tick_timer()
         return
     end
     ensure_hydrated()
@@ -1921,6 +2050,13 @@ function V2_BC_PhaseStarted(payload)
         if RUNTIME.inst and Takeover.is_active(RUNTIME.inst) then
             start_tactical_battle_phase()
         end
+    elseif
+        phase ~= nil
+        and phase ~= 'GAME_PHASE_PRE_BATTLE'
+        and phase ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE'
+        and phase ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS'
+    then
+        stop_tick_timer()
     end
 end
 
@@ -2074,10 +2210,22 @@ local function export_numeric_key_set(tbl)
     return ids
 end
 
+local function export_initial_flag_ids()
+    if RUNTIME.own_flag_ids_cache == nil then
+        RUNTIME.own_flag_ids_cache = export_numeric_key_set(RUNTIME.own_flags_initial)
+    end
+    local out = {}
+    for i = 1, #RUNTIME.own_flag_ids_cache do
+        out[i] = RUNTIME.own_flag_ids_cache[i]
+    end
+    return out
+end
+
 local function restore_initial_flag_ids(ids)
     if type(ids) ~= 'table' then
         return
     end
+    RUNTIME.own_flag_ids_cache = nil
     for i = 1, #ids do
         local oid = tonumber(ids[i])
         if oid ~= nil then
@@ -2264,11 +2412,17 @@ persist_state = function()
     exported.ceasefire_offered = RUNTIME.ceasefire_offered == true
     exported.wire_breaches = export_wire_breaches()
     exported.own_team = RUNTIME.own_team
-    exported.own_flag_ids = export_numeric_key_set(RUNTIME.own_flags_initial)
+    exported.own_flag_ids = export_initial_flag_ids()
     exported.company_peak_hp = export_peak_hp()
     local rt = RUNTIME.support_rt
     exported.watched_enemy_arty_ids = export_numeric_key_set(rt and rt.watched_enemy_arty)
     V2_BattleCmd_State = exported
+end
+
+local function sync_ott_traits()
+    if OTTUnitTraits and UnitTraits and type(OTTUnitTraits.register_if_active) == 'function' then
+        pcall(OTTUnitTraits.register_if_active, UnitTraits, PGGame, ModCompanyData)
+    end
 end
 
 ensure_hydrated = function()
@@ -2278,6 +2432,7 @@ ensure_hydrated = function()
     if type(V2_BattleCmd_State) ~= 'table' then
         return
     end
+    sync_ott_traits()
     local saved = V2_BattleCmd_State
     RUNTIME.cmd = build_commander(get_ai_player())
     if type(saved.cmd) == 'table' and type(RUNTIME.cmd.hydrate_state) == 'function' then
@@ -2316,8 +2471,17 @@ function InitializeAI(player_id, a2, a3)
     if not (Data and Takeover and Core and Shell and Defence) then
         return
     end
+    sync_ott_traits()
     RUNTIME.prebattle_infantry_bought = false
     RUNTIME.ceasefire_offered = false
+    RUNTIME.last_own_flags = {}
+    RUNTIME.static_meta = {}
+    RUNTIME.static_meta_n = 0
+    RUNTIME.trait_cache = {}
+    RUNTIME.refs_by_id = {}
+    RUNTIME.company_peak_hp = {}
+    RUNTIME.support_rt = nil
+    RUNTIME.own_flag_ids_cache = nil
     RUNTIME.seen_wires = {}
     RUNTIME.wire_breaches = {}
     RUNTIME.cmd = build_commander(get_ai_player())

@@ -219,16 +219,33 @@ local function battery_class_from_profile(tu, prof)
     return is_light_artillery_name(tu) and 'light' or 'heavy'
 end
 
+-- Ground companies move at ~150-200 u/s; speeds above 1000 u/s discard recycled-ID/teleport spikes from FF projection.
+local MAX_GROUND_SPEED_U_S = 1000.0
+
+local function bind_runtime_ref(runtime, oid, ref)
+    local prev = runtime.refs_by_id[oid]
+    if prev ~= nil and prev ~= ref then
+        runtime.trait_cache[oid] = nil
+        runtime.watched_enemy_arty[oid] = nil
+        runtime.prev_pos[oid] = nil
+    end
+    runtime.refs_by_id[oid] = ref
+end
+
 local function record_own_company(g, ref, oid, role, x, y, now, dt, runtime, out)
     local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
     local trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref)
     local prev = runtime.prev_pos[oid]
     local vx, vy = 0.0, 0.0
-    if prev and dt > 0.1 then
-        vx = (x - prev.x) / dt
-        vy = (y - prev.y) / dt
+    if prev and prev.ref == ref and dt > 0.1 then
+        local dvx = (x - prev.x) / dt
+        local dvy = (y - prev.y) / dt
+        if (dvx * dvx + dvy * dvy) <= (MAX_GROUND_SPEED_U_S * MAX_GROUND_SPEED_U_S) then
+            vx, vy = dvx, dvy
+        end
     end
-    runtime.prev_pos[oid] = { x = x, y = y, t = now }
+    runtime.prev_pos[oid] = { x = x, y = y, t = now, ref = ref }
+    out.live_own_cos[oid] = true
     out.friendlies[#out.friendlies + 1] = {
         id = oid,
         x = x,
@@ -445,19 +462,17 @@ local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtim
     }
 end
 
-local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
-    local g, s = api.PGGame, api.PGServer
-    local oid = safe_id(g, ref)
-    local x, y = safe_xy(g, ref)
-    if oid == nil or x == nil or y == nil then
+local function maybe_watch_enemy_arty(g, runtime, oid, ref, info, opts)
+    if not info.is_arty or type(opts.on_arty_signal) ~= 'function' then
         return
     end
-    runtime.refs_by_id[oid] = ref
-    local tu = safe_type_upper(g, ref)
-    local info = classify_enemy_entity(g, ref, tu, opts, runtime)
-    local concrete = is_concrete_type(tu)
-    if info.is_arty and type(opts.on_arty_signal) == 'function' and not runtime.watched_enemy_arty[oid] then
-        runtime.watched_enemy_arty[oid] = true
+    local watched = runtime.watched_enemy_arty[oid]
+    if watched == true then
+        runtime.watched_enemy_arty[oid] = ref
+        return
+    end
+    if watched ~= ref then
+        runtime.watched_enemy_arty[oid] = ref
         pcall(
             g.Register_Object_Signal,
             ref,
@@ -466,6 +481,20 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
             { gun_id = oid }
         )
     end
+end
+
+local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
+    local g, s = api.PGGame, api.PGServer
+    local oid = safe_id(g, ref)
+    local x, y = safe_xy(g, ref)
+    if oid == nil or x == nil or y == nil then
+        return
+    end
+    bind_runtime_ref(runtime, oid, ref)
+    local tu = safe_type_upper(g, ref)
+    local info = classify_enemy_entity(g, ref, tu, opts, runtime)
+    local concrete = is_concrete_type(tu)
+    maybe_watch_enemy_arty(g, runtime, oid, ref, info, opts)
     -- Strict fog-of-war: never expose unseen works or brush-concealed companies.
     if not can_see(s, player_ref, x, y) then
         return
@@ -528,6 +557,7 @@ local function scan_own_objects(g, runtime, player_ref, now, dt, siege_count, op
         balloon = nil,
         siege_count = siege_count,
         has_siege_gun = false,
+        live_own_cos = {},
     }
     local own_refs = collect_player_refs(g, player_ref, runtime)
     for i = 1, #own_refs do
@@ -535,7 +565,7 @@ local function scan_own_objects(g, runtime, player_ref, now, dt, siege_count, op
         local oid = safe_id(g, ref)
         local x, y = safe_xy(g, ref)
         if oid ~= nil and x ~= nil and y ~= nil then
-            runtime.refs_by_id[oid] = ref
+            bind_runtime_ref(runtime, oid, ref)
             classify_own_asset(g, ref, oid, safe_type_upper(g, ref), x, y, now, dt, runtime, opts, out)
         end
     end
@@ -544,11 +574,38 @@ local function scan_own_objects(g, runtime, player_ref, now, dt, siege_count, op
         local oid = safe_id(g, spawn_ref)
         local x, y = safe_xy(g, spawn_ref)
         if oid ~= nil and x ~= nil and y ~= nil then
-            runtime.refs_by_id[oid] = spawn_ref
+            bind_runtime_ref(runtime, oid, spawn_ref)
             append_siege_caster(g, spawn_ref, oid, x, y, now, runtime, out)
         end
     end
     return out
+end
+
+local function prune_dead_runtime_caches(g, runtime, live_own_cos, scanned_enemies)
+    for oid in pairs(runtime.prev_pos) do
+        if not live_own_cos[oid] then
+            runtime.prev_pos[oid] = nil
+        end
+    end
+    for oid, ref in pairs(runtime.refs_by_id) do
+        if not safe_valid(g, ref) or safe_state(g, ref, 'Dead', runtime) then
+            runtime.refs_by_id[oid] = nil
+            runtime.trait_cache[oid] = nil
+            runtime.watched_enemy_arty[oid] = nil
+        end
+    end
+    for oid in pairs(runtime.trait_cache) do
+        if runtime.refs_by_id[oid] == nil then
+            runtime.trait_cache[oid] = nil
+        end
+    end
+    if scanned_enemies then
+        for oid in pairs(runtime.watched_enemy_arty) do
+            if runtime.refs_by_id[oid] == nil then
+                runtime.watched_enemy_arty[oid] = nil
+            end
+        end
+    end
 end
 
 -- Build fog-strict FireSupportDesk context from live PGGame/PGServer handles (no Get_Object_By_ID).
@@ -566,6 +623,7 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
     local own_out = scan_own_objects(g, runtime, player_ref, now, dt, siege_count, opts)
     local techs, weather = scan_techs_and_weather(g, player_ref, runtime, cfg)
     local foe_out = scan_enemy_objects(api, runtime, player_ref, enemy_players, opts)
+    prune_dead_runtime_caches(g, runtime, own_out.live_own_cos, #(enemy_players or {}) > 0)
     local acoustic_now = runtime.acoustic_queue
     runtime.acoustic_queue = {}
     return {

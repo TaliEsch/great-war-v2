@@ -69,7 +69,7 @@ ADAPTERS = {
     "V2_FirstField": "7a7ff8d870d316047f61944de87fe3cd35256b02f983f26b33b96cd5889cd024",
     "V2_MarchLaunch": "3d5969f33d6ba2be04760f9d71a1ed15a05cf7623db0b3e123c213f38ec5e80a",
     "V2_MarchOrders": "a45baf780bbd124e4601e18bc3f4172900eedccada01bb9a1456a287aa748f70",
-    "V2_Return": "25333c8b8428611502dd8267ec76876973b8c5bf5d769fef6e5f72f4bb1b8112",
+    "V2_Return": "1372754ff0f191f18f49e8b6072e657be6efa7abb48486dcd525d7fc87264e78",
 }
 
 
@@ -370,10 +370,9 @@ def _tactical_ai(rev, files):
     pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
     blobs = pkg.snapshot(rev, ["mod/" + name for name in ai_files])
     files.update({name: blobs["mod/" + name] for name in ai_files})
-    pers = pkg._personalities(silent=False)
-    pkg.require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
-    files[TACTICAL_AI_XML] = pers.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
-        b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+    files[TACTICAL_AI_XML] = pkg.build_personalities_xml(
+        r"lua\AI\V2_BestAI_Tactical.lua",
+        r"lua\AI\V2_BestAI_Strategic.lua",
     )
 
 
@@ -479,6 +478,7 @@ def checked_stock():
     pkg.bombers_stock(stock)
     pkg.intel_stock(stock)
     pkg.railheads_stock(stock)
+    pkg.check_ai_entry_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
     for seat in (ALLIES_1914, GERMAN_1914):
