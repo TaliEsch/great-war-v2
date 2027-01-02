@@ -15,7 +15,7 @@ local function dispatch_flag(flag, extra)
     if flag == '--soak' then
         confirm(not extra and not arg[3], 'no other arguments with --soak')
         local EngineMocks = dofile('tools/lua/engine_mocks.lua')
-        print(dofile('tools/lua/campaign_soak.lua')(confirm, function()
+        print(dofile('tools/lua/campaign_soak.lua')(confirm, EngineMocks, function()
             return EngineMocks.make_sandbox_require(loadfile, repository)
         end, os.clock))
         return true
