@@ -1,12 +1,12 @@
 -- Step 3 Combined-Arms Attack & Step-by-Step Consolidation (`new-battle-commander` OpenSpec).
 -- Pure `stds.v2` Lua 5.1: zero globals, zero engine handles, SaveLoad-safe plain attack state.
 -- Pluggable `step_attack(cmd, ctx, snap)` inside the single-owner `V2_BattleCmd_Shell`:
---   * Fog-strict weak-spot axis scoring, flank roll-up, time reachability (A01, A07, A13, A14)
+--   * Fog-strict weak-spot axis scoring, flank roll-up, time reachability when clock supplied (A01, A07, A13, A14)
 --   * Covered staging through connected trenches & known wire-breach routing (A02, A06, MERGE #6)
 --   * Pin-and-manoeuvre, barrage-lift timing, smoke sightline screening (A01, A03, A04, MERGE #1)
 --   * Two-lane staggered waves, second-point reserve-fixing pressure, tank leash (A11, A12, MERGE #5)
 --   * Halt/bypass call-off, bite-and-hold line consolidation, early support move (A05, A07, A13, A14)
---   * Batched reinforcements & objective ceasefire guard (MERGE #10, #11)
+--   * Batched reinforcements & campaign ceasefire dispatch (MERGE #10, #11)
 
 local M = {}
 
@@ -825,7 +825,24 @@ local function should_fire_this_tick(cfg, st, snap, staged_n, now_s)
     return false
 end
 
-local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, contacts, now_s)
+local function queue_at_cannon_fire(cmd, snap, axis, tanks, own_cos)
+    if #(tanks or {}) == 0 then
+        return
+    end
+    local at =
+        find_unsuppressed_at_cannon(axis, snap.enemy_weapons, atk_cfg(cmd.data).at_cannon_radius_u or 2500.0)
+    if at and M.is_barrage_safe_to_fire(cmd.data, at.x, at.y, own_cos) then
+        cmd.core.fire_request(cmd.fire_desk, {
+            kind = 'barrage_lift',
+            x = at.x,
+            y = at.y,
+            target_id = at.id,
+            reason = 'suppress_at_cannon_for_tanks',
+        })
+    end
+end
+
+local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, tanks, contacts, now_s)
     cmd.core.fire_clear(cmd.fire_desk)
     if not axis then
         return
@@ -837,6 +854,7 @@ local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, c
         return
     end
     queue_wire_and_mg_fire(cmd, snap, axis, jump, own_cos)
+    queue_at_cannon_fire(cmd, snap, axis, tanks, own_cos)
     if cmd.profile and (cmd.profile.smoke or cmd.profile.has_smoke) and #jump > 0 then
         local obs_pt = enemy_axis_trs[1] or axis
         local sp = M.compute_smoke_screen_point(obs_pt, jump[1], obs_pt)
@@ -851,13 +869,19 @@ local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, c
     queue_barrage_and_pin(cmd, axis, enemy_axis_trs, own_cos, contacts)
 end
 
-local function is_walking_attack_order(cmd, c, now_s, commit_s)
+local function is_walking_attack_order(cmd, c, now_s, commit_s, breach_wp)
     if c.occupied_trench_id ~= nil then
         return false
     end
     local rec = cmd.core.reg_owner(cmd.registry, c.id)
     if not rec then
         return false
+    end
+    if rec.group_id == 'breach_walk' then
+        if not breach_wp or dist(c.x, c.y, breach_wp.x, breach_wp.y) <= 450.0 then
+            return false
+        end
+        return (now_s - (rec.since_t or 0)) < commit_s
     end
     local limit = rec.group_id == 'assault' and math.max(commit_s, 70.0) or commit_s
     return (now_s - (rec.since_t or 0)) < limit
@@ -1012,11 +1036,12 @@ local function route_or_storm_unit(cmd, c, tgt, axis, wire_plan, reserved, now_s
                 cmd.registry,
                 c.id,
                 'atk',
-                'assault',
+                'breach_walk',
                 'ASSAULT',
                 now_s,
                 'route_wire_breach',
-                true
+                true,
+                wire_plan.waypoint.id
             )
         then
             cmd.issue_order(
@@ -1087,10 +1112,11 @@ local function order_assault_wave(cmd, st, wave, tanks, enemy_axis_trs, axis, sn
     local d_jump = nearest_own_trench_dist(snap.own_trenches, axis.x, axis.y, snap.own_hq)
     local max_launch_d = d_jump + (cfg.jump_off_band_u or 2600.0) + 1200.0
     local lane_wire = resolve_lane_wire_plan(cmd, st, jump, lanes[1], tanks, snap, now_s)
+    local breach_wp = lane_wire and lane_wire.waypoint or nil
     for i = 1, #wave do
         local c = wave[i]
         local in_foothold = c.occupied_trench_id ~= nil and axis_tr_set[c.occupied_trench_id] == true
-        if not in_foothold and not is_walking_attack_order(cmd, c, now_s, commit_s) then
+        if not in_foothold and not is_walking_attack_order(cmd, c, now_s, commit_s, breach_wp) then
             issued = issued
                 + step_one_wave_company(
                     cmd,
@@ -1260,7 +1286,7 @@ local function order_own_line_defense(cmd, hold_n, pool, snap, reserved, assigne
     return issued
 end
 
-local function resolve_covered_stage_trench(cmd, c, tr, all_own_trs)
+local function resolve_covered_stage_trench(cmd, c, tr, all_own_trs, reserved)
     if not tr or c.occupied_trench_id == nil or cmd.field_map == nil then
         return tr
     end
@@ -1274,7 +1300,10 @@ local function resolve_covered_stage_trench(cmd, c, tr, all_own_trs)
         dist(c.x, c.y, tr.x, tr.y)
     )
     if route.mode == 'covered_trench' and #(route.path or {}) >= 2 then
-        return find_trench_by_id(all_own_trs, route.path[2]) or tr
+        local hop = find_trench_by_id(all_own_trs, route.path[2])
+        if hop and not hop.is_comm and ((hop.free_slots or 2) - (reserved[hop.id] or 0)) > 0 then
+            return hop
+        end
     end
     return tr
 end
@@ -1290,7 +1319,7 @@ local function order_stage_in_jump_off(cmd, group, jump_trs, all_own_trs, reserv
         then
             local goal = nearest_open_trench(c, jump_trs, reserved)
                 or nearest_open_trench(c, all_own_trs, reserved)
-            local step_tr = resolve_covered_stage_trench(cmd, c, goal, all_own_trs)
+            local step_tr = resolve_covered_stage_trench(cmd, c, goal, all_own_trs, reserved)
             issued = issued
                 + issue_trench_step(cmd, c, step_tr, 'stage', 'STAGE', 'stage_jump_off_cover', reserved, now_s)
         end
@@ -1299,14 +1328,8 @@ local function order_stage_in_jump_off(cmd, group, jump_trs, all_own_trs, reserv
 end
 
 local function apply_tank_plan(cmd, tk, plan, axis, now_s)
-    if plan.action == 'AVOID_AT_CANNON' and plan.fire_target then
-        cmd.core.fire_request(cmd.fire_desk, {
-            kind = 'counter_mg',
-            x = plan.fire_target.x,
-            y = plan.fire_target.y,
-            target_id = plan.fire_target.id,
-            reason = 'suppress_at_cannon_for_tanks',
-        })
+    if plan.action == 'AVOID_AT_CANNON' then
+        cmd.core.reg_transfer(cmd.registry, tk.id, 'atk', 'tank_hold', 'HOLD', now_s, plan.reason, true)
         return 0
     end
     if
@@ -1786,7 +1809,7 @@ function M.step_attack(cmd, ctx, snap)
                 snap.own_hq
             )
         or {}
-    queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, contacts, now_s)
+    queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, tanks, contacts, now_s)
 
     local reserved, assigned = {}, {}
     local commit_s = cfg.walk_commit_s or 24.0

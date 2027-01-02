@@ -803,17 +803,79 @@ local function test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
     end
     confirm(saw_smoke, 'attack ticks dispatch smoke screen when smoke tech researched')
 
-    -- Destroy wire 806 and tick again to verify wire breach tracking + Save/Load hydration
+    -- Destroy wire 806 and tick again to verify wire breach tracking + live ceasefire + Save/Load hydration
     extra_objs[9].states.Dead = true
     env.V2_BC_Tick()
-    local saved = env.V2_BattleCmd_State
-    local env2, ai2, hum2 = make_env()
-    env2.V2_BattleCmd_State = saved
-    env2.AIData = { AIPlayer = ai2, HumanPlayer = hum2, OffensiveMode = true, IsNotHistorical = true }
-    load_entry(env2)
-    env2.V2_BC_Tick()
     confirm(
-        type(env2.V2_BattleCmd_State.attack) == 'table' and env2.V2_BattleCmd_State.attack.axis_id == 801,
+        type(env.V2_BattleCmd_State.wire_breaches) == 'table' and #env.V2_BattleCmd_State.wire_breaches.ids == 1,
+        'persists detected wire breach across Save/Load'
+    )
+
+    -- Live campaign ceasefire dispatch via Misc.StartTacticalStrategicGameEvent
+    local cf_events = {}
+    env.Misc = {
+        StartTacticalStrategicGameEvent = function(ev)
+            cf_events[#cf_events + 1] = ev
+        end,
+    }
+    env.PGGame.Get_Is_Campaign = function()
+        return true
+    end
+    ai_p.currency = 10
+    attrs.InfantryCompanyGermanCount = 0
+    attrs.TankCompanyGermanM4FCount = 0
+    -- Fast-forward elapsed >= 300s with <= 3 live companies and behind on flags
+    local saved_cf = env.V2_BattleCmd_State
+    saved_cf.elapsed = 320
+    local env_cf, ai_cf, hum_cf = make_env()
+    ai_cf.currency = 10
+    env_cf.Misc = env.Misc
+    env_cf.PGGame.Get_Is_Campaign = function()
+        return true
+    end
+    env_cf.PGGame.Get_Object_Attribute_Value = function()
+        return 0
+    end
+    local orig_cf_collect = env_cf.PGGame.Collect_Player_Objects
+    env_cf.PGGame.Collect_Player_Objects = function(set, player)
+        orig_cf_collect(set, player)
+        if player == hum_cf then
+            set[#set + 1] = {
+                id = 881,
+                owner = hum_cf,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_ALLIED_01',
+                x = 2000,
+                y = 4000,
+                team = 1,
+                states = { CapturePoint = true },
+            }
+            set[#set + 1] = {
+                id = 882,
+                owner = hum_cf,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_ALLIED_02',
+                x = -2000,
+                y = 4000,
+                team = 1,
+                states = { CapturePoint = true },
+            }
+        end
+    end
+    env_cf.V2_BattleCmd_State = saved_cf
+    env_cf.AIData = { AIPlayer = ai_cf, HumanPlayer = hum_cf, OffensiveMode = true, IsNotHistorical = true }
+    load_entry(env_cf)
+    env_cf.V2_BC_Tick()
+    confirm(
+        #cf_events == 1 and cf_events[1] == 'HARDCHOICE_AI_CEASE_FIRE_AS_GERMANS_00',
+        'live_issue_ceasefire dispatches verified campaign ceasefire event'
+    )
+    confirm(
+        env_cf.V2_BattleCmd_State.ceasefire_offered == true,
+        'persists ceasefire_offered flag across Save/Load'
+    )
+    confirm(
+        type(env_cf.V2_BattleCmd_State.attack) == 'table' and env_cf.V2_BattleCmd_State.attack.axis_id == 801,
         'attack Save/Load hydration restores axis and continues ticking cleanly'
     )
 end

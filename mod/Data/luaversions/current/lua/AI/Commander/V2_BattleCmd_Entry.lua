@@ -338,6 +338,11 @@ local NON_COMBAT_SUBSTRINGS = {
     'DUMMY',
     'ABILITY',
     'SPAWNER',
+    'PROJECTILE',
+    'SPELL',
+    'SUPERWEAPON',
+    'HARDPOINT',
+    'DECAL',
 }
 
 local function is_non_combat_type(upper)
@@ -1513,12 +1518,21 @@ local function live_issue_ceasefire()
             return false
         end
     end
-    RUNTIME.ceasefire_offered = true
-    local gd = live_aidata()
-    if type(gd) == 'table' then
-        gd.CeaseFire = true
+    if type(Misc) ~= 'table' or type(Misc.StartTacticalStrategicGameEvent) ~= 'function' then
+        return false
     end
-    return true
+    local player = get_ai_player()
+    local ok_f, fac = false, nil
+    if player ~= nil then
+        ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
+    end
+    local event_name = (ok_f and fac == 'Faction1') and 'HARDCHOICE_AI_CEASE_FIRE_AS_ALLIED_00'
+        or 'HARDCHOICE_AI_CEASE_FIRE_AS_GERMANS_00'
+    local ok = pcall(Misc.StartTacticalStrategicGameEvent, event_name)
+    if ok then
+        RUNTIME.ceasefire_offered = true
+    end
+    return ok
 end
 
 local function build_commander(player)
@@ -1582,6 +1596,32 @@ local function build_takeover_opts(enabled)
     }
 end
 
+local function export_wire_breaches()
+    local ids, xs, ys = {}, {}, {}
+    for i = 1, #(RUNTIME.wire_breaches or {}) do
+        local b = RUNTIME.wire_breaches[i]
+        ids[#ids + 1] = b.id or i
+        xs[#xs + 1] = b.x or 0
+        ys[#ys + 1] = b.y or 0
+    end
+    return { ids = ids, xs = xs, ys = ys }
+end
+
+local function restore_wire_breaches(saved_wb)
+    RUNTIME.wire_breaches = {}
+    if type(saved_wb) ~= 'table' or type(saved_wb.ids) ~= 'table' then
+        return
+    end
+    for i = 1, #saved_wb.ids do
+        RUNTIME.wire_breaches[#RUNTIME.wire_breaches + 1] = {
+            id = saved_wb.ids[i],
+            x = tonumber(saved_wb.xs and saved_wb.xs[i]) or 0,
+            y = tonumber(saved_wb.ys and saved_wb.ys[i]) or 0,
+            safe = true,
+        }
+    end
+end
+
 persist_state = function()
     if not Takeover or not RUNTIME.inst then
         return
@@ -1595,6 +1635,8 @@ persist_state = function()
     end
     exported.elapsed = RUNTIME.elapsed
     exported.prebattle_infantry_bought = RUNTIME.prebattle_infantry_bought
+    exported.ceasefire_offered = RUNTIME.ceasefire_offered == true
+    exported.wire_breaches = export_wire_breaches()
     exported.own_team = RUNTIME.own_team
     exported.own_flag_ids = export_initial_flag_ids()
     V2_BattleCmd_State = exported
@@ -1617,6 +1659,8 @@ ensure_hydrated = function()
     end
     RUNTIME.elapsed = tonumber(saved.elapsed) or 0.0
     RUNTIME.prebattle_infantry_bought = saved.prebattle_infantry_bought == true
+    RUNTIME.ceasefire_offered = saved.ceasefire_offered == true
+    restore_wire_breaches(saved.wire_breaches)
     RUNTIME.own_team = saved.own_team
     restore_initial_flag_ids(saved.own_flag_ids)
     local env = capture_env_table()
@@ -1642,6 +1686,9 @@ function InitializeAI(player_id, a2, a3)
         return
     end
     RUNTIME.prebattle_infantry_bought = false
+    RUNTIME.ceasefire_offered = false
+    RUNTIME.seen_wires = {}
+    RUNTIME.wire_breaches = {}
     RUNTIME.cmd = build_commander(get_ai_player())
     local env = capture_env_table()
     if RUNTIME.originals == nil then

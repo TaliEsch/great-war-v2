@@ -261,49 +261,26 @@ local function test_shell_lifecycle_consolidate_calloff_and_saveload()
     confirm(cmd.attack.phase_since_t == prev_since, 'keeps consolidate phase_since_t on flag flip')
 end
 
-local function test_walk_commit_full_trench_defense_and_wired_rules()
-    -- High #2 (24..70s walk commit via rec.group_id) & High #3 (no eviction when free_slots == 0)
+local function make_attack_fixture(opts)
     local orders, fires, cf_calls = {}, {}, 0
     local snap = {
         observer_id = 1,
-        supply = 450,
+        supply = opts.supply or 350,
         corps_stock = 0,
         desired_companies = 16,
         own_hq = { x = 0, y = -8000 },
-        own_flags = { { id = 11, x = -2000, y = -4000 }, { id = 51, x = -3000, y = 2000 } },
-        enemy_flags = { { id = 52, x = 3000, y = 2000 } },
-        own_flags_held = 2,
-        enemy_flags_held = 1,
-        own_trenches = {
-            { id = 101, x = -3000, y = 1800, free_slots = 0, is_comm = false },
-            { id = 102, x = 3000, y = -1500, free_slots = 2, is_comm = false },
-            { id = 103, x = -2000, y = -3800, free_slots = 0, is_comm = false },
-            { id = 104, x = 0, y = -7000, free_slots = 2, is_comm = false },
-        },
-        enemy_trenches = { { id = 201, x = 3000, y = 1800, free_slots = 2, is_comm = false } },
-        all_trenches = {
-            { id = 101, x = -3000, y = 1800, free_slots = 0, is_comm = false },
-            { id = 102, x = 3000, y = -1500, free_slots = 2, is_comm = false },
-            { id = 103, x = -2000, y = -3800, free_slots = 0, is_comm = false },
-            { id = 201, x = 3000, y = 1800, free_slots = 2, is_comm = false },
-        },
-        fallback_trench = { id = 104, x = 0, y = -7000, free_slots = 2, is_comm = false },
-        enemy_weapons = {
-            { id = 910, x = 3000, y = 1600, is_at_cannon = true, destroyed = false, suppressed = false },
-        },
-        own_companies = {
-            { id = 1, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
-            { id = 2, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
-            { id = 3, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
-            { id = 4, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
-            -- Already holding full captured trench 101 (free_slots = 0): must NEVER be evicted!
-            { id = 5, x = -3000, y = 1800, hp = 0.9, occupied_trench_id = 101 },
-            -- Already holding full own flag trench 103 (free_slots = 0)
-            { id = 6, x = -2000, y = -3800, hp = 0.9, occupied_trench_id = 103 },
-            -- Tank escort facing unsuppressed AT cannon 910
-            { id = 7, x = 3000, y = -1200, hp = 1.0, is_tank = true, occupied_trench_id = nil },
-        },
-        links = { { 104, 102 } },
+        own_flags = opts.own_flags or { { id = 11, x = 0, y = -4000 } },
+        enemy_flags = opts.enemy_flags or { { id = 52, x = 0, y = 2000 } },
+        own_flags_held = #(opts.own_flags or { 1 }),
+        enemy_flags_held = #(opts.enemy_flags or { 1 }),
+        own_trenches = opts.own_trenches,
+        enemy_trenches = opts.enemy_trenches,
+        all_trenches = opts.all_trenches,
+        fallback_trench = opts.fallback_trench,
+        enemy_weapons = opts.enemy_weapons,
+        wire_breaches = opts.wire_breaches,
+        own_companies = opts.own_companies,
+        links = opts.links,
         raw_enemies = {},
     }
     local cmd = Shell.new(Data, Core, {
@@ -327,27 +304,74 @@ local function test_walk_commit_full_trench_defense_and_wired_rules()
             cf_calls = cf_calls + 1
         end,
     })
-    cmd.attack = {
+    return snap, cmd, orders, fires, function()
+        return cf_calls
+    end
+end
+
+local function make_assault_state(axis_id, ax, ay, init_ids, extra)
+    local st = {
         phase = 'ASSAULT',
         phase_since_t = 10,
         assault_since_t = 10,
-        axis_id = 52,
-        axis_x = 3000,
-        axis_y = 2000,
+        axis_id = axis_id,
+        axis_x = ax,
+        axis_y = ay,
         axis_kind = 'CONTROL_POINT',
-        initial_enemy_flags = 2,
-        initial_enemy_flag_ids = { [51] = true, [52] = true },
-        captured_flags = 1,
+        initial_enemy_flags = extra and extra.init_n or 1,
+        initial_enemy_flag_ids = init_ids,
+        captured_flags = extra and extra.cap or 0,
         axis_losses = 0,
         failed_axes = {},
-        last_reinforce_t = 42.0,
+        last_reinforce_t = extra and extra.reinf_t or -999.0,
         last_fire_t = -999.0,
         barrage_end_t = 0.0,
         suppression_end_t = 0.0,
     }
+    return st
+end
+
+local function test_walk_commit_full_trench_defense_and_wired_rules()
+    -- High #2 (24..70s walk commit via rec.group_id) & High #3 (no eviction when free_slots == 0)
+    local trs = {
+        { id = 101, x = -3000, y = 1800, free_slots = 0, is_comm = false },
+        { id = 102, x = 3000, y = -1500, free_slots = 2, is_comm = false },
+        { id = 103, x = -2000, y = -3800, free_slots = 0, is_comm = false },
+        { id = 104, x = 0, y = -7000, free_slots = 2, is_comm = false },
+    }
+    local etr = { id = 201, x = 3000, y = 1800, free_slots = 2, is_comm = false }
+    local snap, cmd, orders, fires, get_cf = make_attack_fixture({
+        supply = 450,
+        own_flags = { { id = 11, x = -2000, y = -4000 }, { id = 51, x = -3000, y = 2000 } },
+        enemy_flags = { { id = 52, x = 3000, y = 2000 } },
+        own_trenches = trs,
+        enemy_trenches = { etr },
+        all_trenches = { trs[1], trs[2], trs[3], etr },
+        fallback_trench = trs[4],
+        enemy_weapons = {
+            { id = 910, x = 3000, y = 1600, is_at_cannon = true, destroyed = false, suppressed = false },
+        },
+        own_companies = {
+            { id = 1, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            { id = 2, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            { id = 3, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            { id = 4, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            -- Already holding full captured trench 101 (free_slots = 0): must NEVER be evicted!
+            { id = 5, x = -3000, y = 1800, hp = 0.9, occupied_trench_id = 101 },
+            -- Already holding full own flag trench 103 (free_slots = 0)
+            { id = 6, x = -2000, y = -3800, hp = 0.9, occupied_trench_id = 103 },
+            -- Tank escort facing unsuppressed AT cannon 910
+            { id = 7, x = 3000, y = -1200, hp = 1.0, is_tank = true, occupied_trench_id = nil },
+        },
+        links = { { 104, 102 } },
+    })
+    cmd.attack = make_assault_state(52, 3000, 2000, { [51] = true, [52] = true }, {
+        init_n = 2,
+        cap = 1,
+        reinf_t = 42.0,
+    })
     local ctx = { now = 12, log = function() end, note_valid_order = function() end }
     cmd.on_tick(ctx, 1.0, false)
-    -- Verify unit 5 in full captured trench 101 was NOT evicted, and AT cannon fire was queued for tank 7!
     local evicted_5 = false
     for i = 1, #orders do
         if orders[i].uid == 5 then
@@ -391,11 +415,128 @@ local function test_walk_commit_full_trench_defense_and_wired_rules()
     snap.enemy_flags_held = 3
     ctx.now = 360
     local r_cf = cmd.on_tick(ctx, 1.0, false)
-    confirm(r_cf.ceasefire == true and cf_calls == 1, 'ceasefire invokes live issue_ceasefire consumer once')
+    confirm(r_cf.ceasefire == true and get_cf() == 1, 'ceasefire invokes live issue_ceasefire consumer once')
+end
+
+local function make_chain_trenches()
+    local trs = {
+        { id = 101, x = 0, y = -2000, free_slots = 2, is_comm = false },
+        { id = 102, x = 0, y = -4500, free_slots = 1, is_comm = false },
+        { id = 103, x = 0, y = -7000, free_slots = 2, is_comm = false },
+    }
+    local etr = { id = 201, x = 0, y = 1800, free_slots = 2, is_comm = false }
+    return trs, { etr }, { trs[1], trs[2], trs[3], etr }, trs[3], { { 103, 102 }, { 102, 101 } }
+end
+
+local function test_breach_release_at_fire_safety_and_multihop_staging()
+    -- High #1: multi-tick ROUTE_BREACH releases walk commitment once within <=450u of breach waypoint
+    local own_trs, en_trs, all_trs, fb, links = make_chain_trenches()
+    local snap, cmd, orders, fires = make_attack_fixture({
+        own_trenches = own_trs,
+        enemy_trenches = en_trs,
+        all_trenches = all_trs,
+        fallback_trench = fb,
+        links = links,
+        enemy_weapons = {
+            { id = 810, x = 0, y = 0, is_wire = true, destroyed = false },
+            { id = 811, x = 0, y = 1600, is_at_cannon = true, destroyed = false, suppressed = false },
+        },
+        wire_breaches = { { id = 820, x = 600, y = 0, safe = true } },
+        own_companies = {
+            { id = 1, x = 0, y = -2000, hp = 1.0, occupied_trench_id = 101 },
+            { id = 2, x = 0, y = -2000, hp = 1.0, occupied_trench_id = 101 },
+            { id = 3, x = 0, y = -2000, hp = 1.0, occupied_trench_id = 101 },
+            { id = 4, x = 0, y = -2000, hp = 1.0, occupied_trench_id = 101 },
+            { id = 7, x = 0, y = -2200, hp = 1.0, is_tank = true },
+            { id = 8, x = 100, y = -2200, hp = 1.0, is_tank = true },
+        },
+    })
+    cmd.attack = make_assault_state(52, 0, 2000, { [52] = true })
+    local ctx = { now = 12, log = function() end, note_valid_order = function() end }
+    cmd.on_tick(ctx, 1.0, false)
+    local routed_breach, at_fires = false, 0
+    for i = 1, #orders do
+        if orders[i].uid == 1 and orders[i].tid == 820 then
+            routed_breach = true
+        end
+    end
+    for i = 1, #fires do
+        if fires[i].target_id == 811 then
+            at_fires = at_fires + 1
+        end
+    end
+    confirm(routed_breach, 'ROUTE_BREACH sends assault unit to breach waypoint 820')
+    confirm(at_fires == 1, 'AT cannon suppression is deduplicated across multiple tanks')
+
+    -- High #2: cooldown (t=14 < 12+22) blocks repeat AT-cannon fire
+    local prev_fires = #fires
+    ctx.now = 14
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(#fires == prev_fires, 'AT cannon fire respects 22s cooldown')
+
+    -- Tick 2 at +12s (t=24): unit 1 reaches within 450u of breach -> immediately storms enemy trench 201!
+    snap.own_companies[1].occupied_trench_id = nil
+    snap.own_companies[1].x = 550
+    snap.own_companies[1].y = 100
+    local prev_ord = #orders
+    ctx.now = 24
+    cmd.on_tick(ctx, 1.0, false)
+    local stormed_201 = false
+    for i = prev_ord + 1, #orders do
+        if orders[i].uid == 1 and orders[i].tid == 201 then
+            stormed_201 = true
+        end
+    end
+    confirm(stormed_201, 'unit reaching <=450u of breach waypoint immediately storms enemy trench 201')
+
+    -- Friendly safety: infantry within 1050u of AT cannon 811 blocks shelling even after cooldown expires
+    snap.own_companies[1].x = 0
+    snap.own_companies[1].y = 1200
+    local prev_f2 = #fires
+    ctx.now = 60
+    cmd.on_tick(ctx, 1.0, false)
+    local fired_unsafe_at = false
+    for i = prev_f2 + 1, #fires do
+        if fires[i].target_id == 811 then
+            fired_unsafe_at = true
+        end
+    end
+    confirm(not fired_unsafe_at, 'AT cannon fire respects friendly-safety radius')
+end
+
+local function test_multihop_covered_staging()
+    -- Medium #4: multi-hop STAGE_AND_PREP routes through open hop 102, skips full hop (free_slots=0)
+    local own_trs, en_trs, all_trs, fb, links = make_chain_trenches()
+    local _, cmd, orders = make_attack_fixture({
+        own_trenches = own_trs,
+        enemy_trenches = en_trs,
+        all_trenches = all_trs,
+        fallback_trench = fb,
+        links = links,
+        own_companies = {
+            { id = 11, x = 0, y = -7000, hp = 1.0, occupied_trench_id = 103 },
+            { id = 12, x = 0, y = -7000, hp = 1.0, occupied_trench_id = 103 },
+        },
+    })
+    local ctx = { now = 10, log = function() end, note_valid_order = function() end }
+    cmd.on_tick(ctx, 1.0, true)
+    local used_hop, skipped_full = false, false
+    for i = 1, #orders do
+        if orders[i].uid == 11 and orders[i].tid == 102 then
+            used_hop = true
+        end
+        if orders[i].uid == 12 and orders[i].tid == 101 then
+            skipped_full = true
+        end
+    end
+    confirm(used_hop, 'first unit uses open intermediate covered trench hop 102')
+    confirm(skipped_full, 'second unit skips now-full intermediate hop 102 directly to goal 101')
 end
 
 test_weak_spot_reachability_and_flank_rollup()
 test_staging_breach_smoke_barrage_and_tank_leash()
 test_shell_lifecycle_consolidate_calloff_and_saveload()
 test_walk_commit_full_trench_defense_and_wired_rules()
+test_breach_release_at_fire_safety_and_multihop_staging()
+test_multihop_covered_staging()
 print('test_battlecmd_attack: OK')

@@ -720,6 +720,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         'require', 'Companies', 'PreBattleManager', 'DefenseManager',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager', 'CompanyBehaviors',
         AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode'}},
+        Misc = {fields = {'StartTacticalStrategicGameEvent'}},
         PGAI = {fields = {'Get_Local_Player'}},
         PGGame = {fields = {
             'Create_ObjectSet', 'Collect_Player_Objects', 'ObjectSet_Values',
