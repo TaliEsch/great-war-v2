@@ -350,7 +350,7 @@ VmReserve reserve_vm_slot(LuaState* state) {
     return res;
 }
 
-DWORD finalize_vm_slot(LuaState* state) {
+DWORD finalize_vm_slot(const LuaState* state) {
     BridgeState& st = bridge_state();
     const DWORD id = st.next_vm_id.fetch_add(1UL, std::memory_order_relaxed) + 1UL;
     AcquireSRWLockExclusive(&st.vm_lock);

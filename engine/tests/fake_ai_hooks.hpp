@@ -830,7 +830,7 @@ inline void handle_off_leak_tick(NestedFirewallCtx& ctx) {
     }
 }
 
-inline void handle_early_ai_order_tick(NestedFirewallCtx& ctx) {
+inline void handle_early_ai_order_tick(const NestedFirewallCtx& ctx) {
     fake_order_target_pos(ctx.ai_ref, "Move", 41.0F, 51.0F);
 }
 
