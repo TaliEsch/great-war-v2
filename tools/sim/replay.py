@@ -431,10 +431,8 @@ def _boot_one_host(world, host, player, spec, boot_cfg):
         host.boot_decision = {"kind": resolved, "role": role, "requested": kind}
 
 
-def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
-    world = h.world
-    players = [h.ai_player, h.human_player]
-    duel = len(cmd_kinds) > 1
+def make_commander_host_class(rt):
+    """Build the shared SimulationHost subclass with level-0 attr lookup, symmetric human check, and observation."""
 
     class Commander(rt.host_cls):
         decision = None
@@ -457,6 +455,15 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
             lib["Is_Player_Human"] = human
             return lib
 
+    return Commander
+
+
+def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
+    world = h.world
+    players = [h.ai_player, h.human_player]
+    duel = len(cmd_kinds) > 1
+    commander_cls = make_commander_host_class(rt)
+
     strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
     use_lua_stock = bool(strategy_router is not None and getattr(paths, "modtools_lua", None) is not None)
 
@@ -466,13 +473,13 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
             kw["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
         return kw
 
-    hosts = [Commander(world, **_host_kwargs(0, spec.seed))]
+    hosts = [commander_cls(world, **_host_kwargs(0, spec.seed))]
     if duel:
         world._physics_hooks[:] = [f for f in world._physics_hooks if f.__name__ != "defender_counterplay_hook"]
         non_tech_states = {s for s in h.ai_player.states if not str(s).startswith("TECH_")}
         h.human_player.states.update(non_tech_states)
         view = defender_view(world, h.human_player.id)
-        hosts.append(Commander(view, **_host_kwargs(1, spec.seed + 1)))
+        hosts.append(commander_cls(view, **_host_kwargs(1, spec.seed + 1)))
         join_hosts(world, view, h.human_player.id)
 
     def created(oid):

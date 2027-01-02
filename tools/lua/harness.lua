@@ -1,5 +1,6 @@
 -- Shared trusted offline fixtures. Pass nil in CI where stock sources are absent.
 -- Include the failing fixture and call chain even across nested replay callbacks.
+local EngineMocks = dofile('tools/lua/engine_mocks.lua')
 local function confirm(value, ...)
     if not value then
         error(debug.traceback(tostring((...) or 'replay assertion failed'), 2), 0)
@@ -65,16 +66,13 @@ local function host_fixture(source)
         end
         local e = { PG_Import = import, PG_Require = import, print = function() end }
         local base_env = getfenv(0)
-        local function sandbox_require(name)
-            local rel = tostring(name):gsub('%.', '/') .. '.lua'
-            local chunk = assert(loadfile('mod/Data/luaversions/current/lua/' .. rel))
-            setfenv(chunk, e)
-            local res = chunk()
-            if res == nil then
-                return true
+        local sandbox_require = EngineMocks.make_sandbox_require(function(path)
+            local chunk, err = loadfile(path)
+            if chunk then
+                setfenv(chunk, e)
             end
-            return res
-        end
+            return chunk, err
+        end, 'mod/Data/luaversions/current/lua/')
         e._G = e
         return setmetatable(e, {
             __index = function(_, key)

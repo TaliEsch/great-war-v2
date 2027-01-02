@@ -9,9 +9,8 @@
 --   * Mid-battle Save/Load hydration via `V2_BattleCmd_State`
 --   * Pre-battle rollback to stock `PurchaseTrenches` + gating of phase/purchase hooks
 
-package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
-
 local EngineMocks = dofile('tools/lua/engine_mocks.lua')
+local host_fixture = dofile('tools/lua/harness.lua')
 local ENTRY_PATH = 'mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'
 
 local function confirm(cond, msg)
@@ -1424,6 +1423,26 @@ local function test_non_caching_require_matches_game_sandbox()
     first._non_cache_probe = 123
     confirm(second._non_cache_probe == nil, 'module table mutations must not leak across require calls')
     confirm(stats.calls['AI.Commander.V2_BattleCmd_Takeover'] == 2, 'require count tracks every execution')
+
+    -- Verify nil-returning chunks yield `true` (Sandbox.lua:432-436) without caching.
+    local nil_runs = 0
+    local nil_req = EngineMocks.make_sandbox_require(function()
+        return function()
+            nil_runs = nil_runs + 1
+            return nil
+        end
+    end, 'mod/Data/luaversions/current/lua/')
+    confirm(nil_req('V2.DummyNil') == true and nil_req('V2.DummyNil') == true, 'nil chunk returns true')
+    confirm(nil_runs == 2, 'nil-returning chunk re-executes on every call')
+
+    -- Verify harness.lua sandbox().require delegates to non-caching sandbox require.
+    local _, make_sandbox = host_fixture()
+    local sb = make_sandbox()
+    local sb_a = sb.require('AI.Commander.V2_BattleCmd_Takeover')
+    local sb_b = sb.require('AI.Commander.V2_BattleCmd_Takeover')
+    confirm(type(sb_a) == 'table' and sb_a ~= sb_b, 'harness sandbox().require returns fresh table per call')
+    sb_a._harness_probe = 456
+    confirm(sb_b._harness_probe == nil, 'harness sandbox().require does not leak table state')
 end
 
 test_non_caching_require_matches_game_sandbox()
