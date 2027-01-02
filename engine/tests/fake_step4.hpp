@@ -1105,13 +1105,7 @@ inline int append_optional_remains_hook(SpecBuf& buf, bool bad_remains) {
     return 0;
 }
 
-inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
-    init_world4();
-    const DWORD image_size = fake_step1::current_image_size(0);
-    if (image_size == 0UL) {
-        return 21;
-    }
-    std::array<char, carryover_spec::kMaxSpecBytes> raw{};
+inline int append_core_carryover_hooks(SpecBuf& buf, DWORD image_size, CarryoverSpecOpts opts) {
     std::array<char, 33> rec_hex{};
     std::array<char, 33> cache_hex{};
     std::array<char, 33> load_hex{};
@@ -1142,7 +1136,7 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     fake_step1::encode_hex(upg_fn, 16U, false, upg_hex.data());
     fake_step1::encode_hex(val_fn, 16U, false, val_hex.data());
     const int head = _snprintf(
-        raw.data(), raw.size(),
+        buf.data, buf.cap,
         "schema=7\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
         "recreate_rva=0x%lx\nrecreate_patch_len=%lu\nrecreate_prologue=%s\n"
         "cache_data_rva=0x%lx\ncache_data_patch_len=%lu\ncache_data_prologue=%s\n"
@@ -1156,10 +1150,35 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
         static_cast<unsigned long>(fake_step1::rva_of(sell_fn)), sell_patch, sell_hex.data(),
         static_cast<unsigned long>(fake_step1::rva_of(upg_fn)), upg_patch, upg_hex.data(),
         static_cast<unsigned long>(fake_step1::rva_of(val_fn)), val_patch, val_hex.data());
-    if (head <= 0 || !std::cmp_less(head, raw.size())) {
+    if (head <= 0 || !std::cmp_less(head, buf.cap)) {
         return 21;
     }
-    SpecBuf buf{.data = raw.data(), .cap = raw.size(), .pos = static_cast<std::size_t>(head)};
+    buf.pos = static_cast<std::size_t>(head);
+    return 0;
+}
+
+inline int write_spec_buf_file(const Path& path, const SpecBuf& buf) {
+    HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        return 22;
+    }
+    DWORD written = 0;
+    const auto len = static_cast<DWORD>(buf.pos);
+    const bool ok = WriteFile(f, buf.data, len, &written, nullptr) != 0 && written == len;
+    return (CloseHandle(f) != 0 && ok) ? 0 : 23;
+}
+
+inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
+    init_world4();
+    const DWORD image_size = fake_step1::current_image_size(0);
+    if (image_size == 0UL) {
+        return 21;
+    }
+    std::array<char, carryover_spec::kMaxSpecBytes> raw{};
+    SpecBuf buf{.data = raw.data(), .cap = raw.size(), .pos = 0U};
+    if (const int core_rc = append_core_carryover_hooks(buf, image_size, opts); core_rc != 0) {
+        return core_rc;
+    }
     if (!append_helpers(buf, opts.bad_helper) || !append_addrs_and_offsets(buf)) {
         return 21;
     }
@@ -1168,14 +1187,7 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
             return rem_rc;
         }
     }
-    HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) {
-        return 22;
-    }
-    DWORD written = 0;
-    const auto len = static_cast<DWORD>(buf.pos);
-    const bool ok = WriteFile(f, raw.data(), len, &written, nullptr) != 0 && written == len;
-    return (CloseHandle(f) != 0 && ok) ? 0 : 23;
+    return write_spec_buf_file(path, buf);
 }
 
 inline int fake_before_cache_lua_cb(bridge::LuaState* state) {
@@ -2994,6 +3006,22 @@ inline bool write_synth_remains_setting(bool keep) {
                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 
+inline int verify_remains_toggle(float& tank_sec) {
+    // Mid-session toggle off must take effect immediately, then toggling back on restores -1.0s.
+    if (!write_synth_remains_setting(false)) {
+        return 163;
+    }
+    const float got_toggled_off = fake_get_object_remains_lifetime(&tank_sec, false);
+    if (std::fabs(got_toggled_off - 300.0F) > 0.01F) {
+        return 164;
+    }
+    if (!write_synth_remains_setting(true)) {
+        return 165;
+    }
+    const float got_toggled_on = fake_get_object_remains_lifetime(&tank_sec, true);
+    return std::fabs(got_toggled_on - (-1.0F)) <= 0.01F ? 0 : 166;
+}
+
 inline int verify_step4_remains(std::string_view mode) {
     float tank_sec = 300.0F;
     float short_sec = 10.0F;
@@ -3010,19 +3038,7 @@ inline int verify_step4_remains(std::string_view mode) {
         return 161;
     }
     if (mode == "step4-remains-default-toggle") {
-        // Mid-session toggle off must take effect immediately, then toggling back on restores -1.0s.
-        if (!write_synth_remains_setting(false)) {
-            return 163;
-        }
-        const float got_toggled_off = fake_get_object_remains_lifetime(&tank_sec, false);
-        if (std::fabs(got_toggled_off - 300.0F) > 0.01F) {
-            return 164;
-        }
-        if (!write_synth_remains_setting(true)) {
-            return 165;
-        }
-        const float got_toggled_on = fake_get_object_remains_lifetime(&tank_sec, true);
-        return std::fabs(got_toggled_on - (-1.0F)) <= 0.01F ? 0 : 166;
+        return verify_remains_toggle(tank_sec);
     }
     // Second call must stay consistent without duplicating the one-shot telemetry line.
     const float got_tank2 = fake_get_object_remains_lifetime(&tank_sec, true);
