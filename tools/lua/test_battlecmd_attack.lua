@@ -268,7 +268,7 @@ local function make_attack_fixture(opts)
         supply = opts.supply or 350,
         corps_stock = 0,
         desired_companies = 16,
-        own_hq = { x = 0, y = -8000 },
+        own_hq = opts.own_hq or { x = 0, y = -8000 },
         own_flags = opts.own_flags or { { id = 11, x = 0, y = -4000 } },
         enemy_flags = opts.enemy_flags or { { id = 52, x = 0, y = 2000 } },
         own_flags_held = #(opts.own_flags or { 1 }),
@@ -281,7 +281,7 @@ local function make_attack_fixture(opts)
         wire_breaches = opts.wire_breaches,
         own_companies = opts.own_companies,
         links = opts.links,
-        raw_enemies = {},
+        raw_enemies = opts.raw_enemies or {},
     }
     local cmd = Shell.new(Data, Core, {
         side = 'atk',
@@ -795,6 +795,86 @@ local function test_assess_sector_skips_static_weapon_contacts()
     confirm(not res.is_strongpoint, 'static contacts do not falsely trigger is_strongpoint >= 3')
 end
 
+local function test_staging_capacity_2_1_0_trenches_and_planned_wait()
+    local function make_case(own_trenches, own_companies)
+        local _, cmd, orders = make_attack_fixture({
+            supply = 1200,
+            own_hq = { x = 0, y = 9000 },
+            own_flags = { { id = 1, x = -3000, y = 4500 } },
+            enemy_flags = { { id = 20, x = 0, y = -5200 } },
+            own_trenches = own_trenches,
+            enemy_trenches = { { id = 301, x = 0, y = -5200, is_front = true, free_slots = 0 } },
+            own_companies = own_companies,
+            raw_enemies = { { id = 901, x = 0, y = -5200, hp = 1.0, valid = true } },
+        })
+        return cmd, orders
+    end
+
+    local function tick_cmd(cmd, t)
+        return cmd.on_tick({ now = t, log = function() end, note_valid_order = function() end }, 1.0, false)
+    end
+
+    -- 1) 2-trench field (4 slots full + 6 edge reinforcements far away, like P323b Sedan D0 North):
+    --    rallies outside companies behind jump-off, planned_wait=true in STAGE_AND_PREP (never trips
+    --    has_idle_or_threat), and launches ASSAULT at t>=8s without waiting for unreachable 6 trench slots.
+    local c2, o2 = make_case({
+        { id = 101, x = -1200, y = 4200, is_front = true, free_slots = 0 },
+        { id = 102, x = 1200, y = 4200, is_front = true, free_slots = 0 },
+    }, {
+        { id = 1, x = -1200, y = 4200, hp = 1.0, occupied_trench_id = 101 },
+        { id = 2, x = -1200, y = 4200, hp = 1.0, occupied_trench_id = 101 },
+        { id = 3, x = 1200, y = 4200, hp = 1.0, occupied_trench_id = 102 },
+        { id = 4, x = 1200, y = 4200, hp = 1.0, occupied_trench_id = 102 },
+        { id = 5, x = 11800, y = 4120, hp = 1.0 },
+        { id = 6, x = 11800, y = 4120, hp = 1.0 },
+        { id = 7, x = 11800, y = 4120, hp = 1.0 },
+        { id = 8, x = 11800, y = 4120, hp = 1.0 },
+        { id = 9, x = 11800, y = 4120, hp = 1.0 },
+        { id = 10, x = 11800, y = 4120, hp = 1.0 },
+    })
+    local r2_1 = tick_cmd(c2, 1.0)
+    confirm(r2_1.phase == 'STAGE_AND_PREP' and r2_1.planned_wait == true and not r2_1.has_idle_or_threat)
+    confirm(#o2 >= 1, '2-trench full jump-off marches outside wave companies to rally behind jump-off')
+    local r2_9 = tick_cmd(c2, 9.0)
+    confirm(
+        r2_9.phase == 'ASSAULT',
+        '2-trench field launches ASSAULT cleanly without stalling for 6 trench slots'
+    )
+
+    -- 2) 1-trench field (2 slots full + 4 outside assembled behind jump-off): launches ASSAULT cleanly.
+    local c1 = make_case({
+        { id = 201, x = 0, y = 4200, is_front = true, free_slots = 0 },
+    }, {
+        { id = 11, x = 0, y = 4200, hp = 1.0, occupied_trench_id = 201 },
+        { id = 12, x = 0, y = 4200, hp = 1.0, occupied_trench_id = 201 },
+        { id = 13, x = 200, y = 5000, hp = 1.0 },
+        { id = 14, x = -200, y = 5000, hp = 1.0 },
+        { id = 15, x = 400, y = 5000, hp = 1.0 },
+        { id = 16, x = -400, y = 5000, hp = 1.0 },
+    })
+    tick_cmd(c1, 1.0)
+    local r1_2 = tick_cmd(c1, 2.0)
+    confirm(
+        r1_2.phase == 'ASSAULT',
+        '1-trench field counts assembled reserves behind trench and launches ASSAULT'
+    )
+
+    -- 3) 0-trench field (no own trenches, 6 fresh companies near HQ): rallies forward & launches ASSAULT.
+    local c0, o0 = make_case({}, {
+        { id = 21, x = 0, y = 8600, hp = 1.0 },
+        { id = 22, x = 200, y = 8600, hp = 1.0 },
+        { id = 23, x = -200, y = 8600, hp = 1.0 },
+        { id = 24, x = 400, y = 8600, hp = 1.0 },
+        { id = 25, x = -400, y = 8600, hp = 1.0 },
+        { id = 26, x = 0, y = 8400, hp = 1.0 },
+    })
+    local r0_1 = tick_cmd(c0, 1.0)
+    confirm(r0_1.phase == 'STAGE_AND_PREP' and r0_1.planned_wait == true)
+    confirm(#o0 >= 1, '0-trench field marches wave to forward assembly anchor')
+    local r0_2 = tick_cmd(c0, 2.0)
+    confirm(r0_2.phase == 'ASSAULT', '0-trench field launches ASSAULT without stalling on missing trenches')
+end
+
 test_walk_commit_full_trench_defense_and_wired_rules()
 test_breach_release_at_fire_safety_and_multihop_staging()
 test_multihop_covered_staging()
@@ -802,4 +882,5 @@ test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
 test_gap1_attack_target_and_offmap_retreat_fog_safe()
 test_gap1_retreat_fallback_mg_id_and_static_threat_filter()
 test_assess_sector_skips_static_weapon_contacts()
+test_staging_capacity_2_1_0_trenches_and_planned_wait()
 print('test_battlecmd_attack: OK')

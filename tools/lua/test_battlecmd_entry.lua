@@ -984,16 +984,21 @@ local function test_prebattle_rollback_and_gating()
     env.OffenseManager:Init(ai_player, { AIPlayer = ai_player, IsNotHistorical = true })
     env.PreBattleManager.SpawnAsset = nil
     local ret = env.PreBattleManager:PurchaseTrenches(ai_player, 200, {})
-    confirm(ret == 99 and log.stock_pbm_purchase == 1, 'error rolls back to stock PurchaseTrenches')
-    confirm(env.V2_BattleCmd_State.rolled_back == true, 'state records rollback')
-
-    local before_orders = #log.garrison_orders
-    local before_reinf = #log.reinforcements
-    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, ai_player, 200, {})
     confirm(
-        #log.garrison_orders == before_orders and #log.reinforcements == before_reinf,
-        'rolled-back entry stays gated'
+        ret == 0 and (log.stock_pbm_purchase or 0) == 0,
+        'prebattle fault NEVER falls back to stock PurchaseTrenches'
+    )
+    confirm(
+        env.V2_BattleCmd_State.emergency_mode == true and env.V2_BattleCmd_State.rolled_back == false,
+        'prebattle fault enters Emergency Mode without rolling back to stock'
+    )
+
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(env.V2_BattleCmd_State.emergency_mode == true, 'Emergency Mode stays active into battle phase')
+    env.V2_BC_Tick()
+    confirm(
+        env.V2_BattleCmd_State.ticks >= 1 and env.V2_BattleCmd_State.rolled_back == false,
+        'Emergency Mode ticks cleanly'
     )
 end
 
@@ -1472,7 +1477,10 @@ local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require(
     confirm(relief_sent, 'F08 hydrated company_peak_hp keeps 30/100 unit wounded and triggers relief')
 
     menv.V2_BestAI_PurchaseTrenches(nil, nil, 'bad', {})
-    confirm(menv.V2_BattleCmd_State.rolled_back == true, 'F16 bad PurchaseTrenches rolls back')
+    confirm(
+        menv.V2_BattleCmd_State.emergency_mode == true and menv.V2_BattleCmd_State.rolled_back == false,
+        'F16 bad PurchaseTrenches enters Emergency Mode without stock rollback'
+    )
 end
 
 local function hook_defence_snap_capture(env, sink)
@@ -1675,21 +1683,18 @@ local function test_takeover_f01_f02_f03_f10_f11_live()
     )
     env.PreBattleManager.SpawnAsset = nil
     env.PreBattleManager:PurchaseTrenches(ai_player, 200, {})
-    confirm(env.V2_BattleCmd_State.rolled_back == true, 'F03: rollback recorded')
-    confirm(log.timers[1].running == false, 'F03: tick timer stopped on rollback')
+    confirm(
+        env.V2_BattleCmd_State.emergency_mode == true and env.V2_BattleCmd_State.rolled_back == false,
+        'F03: pre-battle fault enters Emergency Mode without stock rollback'
+    )
+    confirm(log.timers[1].running == true, 'F03: tick timer keeps running for Emergency Mode & recovery')
     local def_list = env.DefenseManager.Assets.DefensiveCompanies
-    confirm(def_list ~= nil and def_list:Count() == 2, 'F03: DefensiveCompanies deduped and populated (2)')
-    for _, row in pairs(def_list:GetList()) do
-        confirm(
-            type(row) == 'table'
-                and row.gameReference ~= nil
-                and type(row.behaviors) == 'table'
-                and type(row.GameplayData) == 'table',
-            'F03: handoff entries carry stock behaviors and GameplayData'
-        )
-    end
+    confirm(
+        def_list ~= nil and def_list:Count() == 1,
+        'F03: stock DefensiveCompanies is NOT populated by handoff'
+    )
 
-    -- F10 (pre-battle): human joining before GamePhaseStarted must block run_live_deploy & timer start.
+    -- F10 (pre-battle): human joining before GamePhaseStarted silences both commander and stock AI.
     local penv, p_ai, p_hum, plog = make_env()
     load_entry(penv)
     penv.InitializeAI(p_ai)
@@ -1698,9 +1703,17 @@ local function test_takeover_f01_f02_f03_f10_f11_live()
     penv.OffenseManager:Init(p_ai, pgd)
     p_ai.is_human = true
     plog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    confirm(penv.V2_BattleCmd_State.rolled_back == true, 'F10 pre-battle: human seat rolls back')
+    confirm(
+        penv.V2_BattleCmd_State.human_seat_silenced == true and penv.V2_BattleCmd_State.rolled_back == false,
+        'F10 pre-battle: human seat silences AI without handing to stock'
+    )
     confirm(#plog.reinforcements == 0 and #plog.garrison_orders == 0, 'F10 pre-battle: zero deploy orders')
     confirm(#plog.timers == 0, 'F10 pre-battle: tick timer never started for human seat')
+    penv.DefenseManager:AllocateDefenses()
+    confirm(
+        (plog.stock_dm_alloc or 0) == 0,
+        'F10 pre-battle: stock DefenseManager:AllocateDefenses stays suppressed for human seat'
+    )
 
     -- F02 + V2_BestAI_PurchaseTrenches shim: commander pre-battle artillery passes through scoped call.
     local senv, s_ai, s_hum, slog, sobjs = make_env()
@@ -1735,9 +1748,18 @@ local function test_takeover_f01_f02_f03_f10_f11_live()
     h_ai.is_human = true
     local before_ord = #hlog.garrison_orders + #hlog.move_orders
     hlog.timers[1].fn()
-    confirm(henv.V2_BattleCmd_State.rolled_back == true, 'F10: late-join human rolls back takeover')
+    confirm(
+        henv.V2_BattleCmd_State.human_seat_silenced == true and henv.V2_BattleCmd_State.rolled_back == false,
+        'F10: late-join human silences AI without stock fallback'
+    )
     confirm(hlog.timers[1].running == false, 'F10: tick timer stopped for late-join human')
     confirm(#hlog.garrison_orders + #hlog.move_orders == before_ord, 'F10: zero orders issued to human seat')
+    local stock_before = hlog.stock_dm_alloc or 0
+    henv.DefenseManager:AllocateDefenses()
+    confirm(
+        (hlog.stock_dm_alloc or 0) == stock_before,
+        'F10: late-join human keeps stock AI hooks silenced too'
+    )
 end
 
 local function test_non_caching_require_matches_game_sandbox()
@@ -2397,19 +2419,12 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
     env.OffenseManager:Init(ai_p, gd)
     env.DefenseManager:AllocateDefenses({})
     confirm(
-        (log.stock_dm_alloc or 0) == 1
-            and stock_chain.alloc_trs >= 2
-            and stock_chain.spawned == 1
-            and stock_chain.sent == 1,
-        'Prep 22007: safety net runs unmasked stock AllocateDefenses->Spawn/Send with real trench refs'
-    )
-    confirm(
-        #log.reinforcements == 1 and log.reinforcements[1].id ~= nil,
-        'Prep 22007: post-call created ID verified'
+        (log.stock_dm_alloc or 0) == 0 and stock_chain.spawned == 0 and stock_chain.sent == 0,
+        'zero-company safety net NEVER calls stock DefenseManager AllocateDefenses/Spawn/Send'
     )
     confirm(
         env.V2_BattleCmd_State.rolled_back == false,
-        'Prep 22007: successful safety-net rescue keeps commander active without rollback'
+        'zero-company safety net keeps commander active without rollback'
     )
     confirm(
         log_contains(log.prints, 'ENGINE_REFUSED_INVALID_WRAPPER'),
@@ -2425,37 +2440,15 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
         '21975(b): blacklisted refused company type is NEVER repeated every second in battle'
     )
 
-    -- 2) Prep 22007/22010 partial-error path: SpawnDefenders creates 1 company (spending 50 Supply) then
-    --    SendDefenders throws -> explicit error logged, no double call, newly created ID & Supply delta
-    --    assessed and ordered into a trench by run_live_deploy!
+    -- 2) Direct non-stock safety net: if initial buy was skipped/failed and 0 infantry exist, direct
+    --    Create_Reinforcement rescues up to 2 infantry into open trenches with 0 stock DefenseManager calls.
     local eenv, eai, ehum, elog, eobjs = make_env()
     eai.currency = 12000
     eai.attrs = { InfantryCompanyGermanCount = 10 }
     strip_ai_companies(eobjs, eai)
-    local orig_e_reinf = eenv.PGServer.Create_Reinforcement
-    local allow_e_stock = false
-    eenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
-        if allow_e_stock then
-            return orig_e_reinf(p, ot, x, y, tr_ref, fail)
-        end
-        fail[0] = 'REFUSED_ALL'
-        return {}
-    end
-    local err_calls, recv_matched = 0, false
-    eenv.DefenseManager.SpawnDefenders = function()
-        allow_e_stock = true
-        local c = eenv.PGServer.Create_Reinforcement(eai, 'COMPANY_INFANTRY_GERMAN', 0, -3000, nil, {})
-        allow_e_stock = false
-        return { c }
-    end
-    eenv.DefenseManager.SendDefenders = function()
-        error('stock_send_partial_boom')
-    end
-    eenv.DefenseManager.AllocateDefenses = function(self_dm, _)
-        err_calls = err_calls + 1
-        recv_matched = (self_dm == eenv.DefenseManager)
-        self_dm:SpawnDefenders()
-        self_dm:SendDefenders()
+    local stock_dm_calls = 0
+    eenv.DefenseManager.AllocateDefenses = function(_, _)
+        stock_dm_calls = stock_dm_calls + 1
     end
     load_entry(eenv)
     eenv.InitializeAI(eai)
@@ -2463,18 +2456,12 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
     eenv.DefenseManager:Init(eai, egd)
     eenv.OffenseManager:Init(eai, egd)
     eenv.DefenseManager:AllocateDefenses({})
-    confirm(
-        err_calls == 1 and recv_matched and log_contains(elog.prints, 'stock_send_partial_boom'),
-        'Prep 22010: partial-error stock chain logs error once with exact receiver identity'
-    )
-    confirm(
-        #elog.reinforcements == 1 and eai.currency == 11950 and #elog.garrison_orders >= 1,
-        'Prep 22010: partial-error rescue refreshes snapshot, tracks Supply debit, and garrisons new ID'
-    )
+    confirm(stock_dm_calls == 0, 'direct safety net makes 0 stock DefenseManager calls')
+    confirm(#elog.reinforcements >= 1, 'direct safety net spawns infantry via our own Create_Reinforcement')
 end
 
 local function test_prebattle_partial_buy_rollback_and_stock_fallback()
-    -- Prep 21876: partial commander prebattle buy -> error -> rollback -> stock fallback (no double deploy)
+    -- Mid-prebattle fault enters Emergency Mode without stock PurchaseTrenches fallback and preserves partial buy.
     local fenv, fai, fhum, flog = make_env()
     fai.currency = 600
     fai.attrs = { InfantryCompanyGermanCount = 6 }
@@ -2499,19 +2486,15 @@ local function test_prebattle_partial_buy_rollback_and_stock_fallback()
         { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = -4000, Y = -3400 }, Facing = 90 },
     }
     fenv.PreBattleManager:PurchaseTrenches(fai, 500, flayout)
-    confirm(fenv.V2_BattleCmd_State.rolled_back == true, '21876 mid-prebattle error rolls back cleanly')
     confirm(
-        #flog.reinforcements == 1 and fai.currency == 510,
-        '21876 preserves exact partial buy (2 tr + 1 co)'
+        fenv.V2_BattleCmd_State.emergency_mode == true and fenv.V2_BattleCmd_State.rolled_back == false,
+        'mid-prebattle error enters Emergency Mode without stock rollback'
     )
-    confirm(flog.stock_pbm_purchase == 1, '21876 rolled-back PurchaseTrenches delegates once to stock fallback')
-    local reinf_after_fb = #flog.reinforcements
-    local cur_after_fb = fai.currency
+    confirm(#flog.reinforcements == 1 and fai.currency == 510, 'preserves exact partial buy (2 tr + 1 co)')
+    confirm((flog.stock_pbm_purchase or 0) == 0, 'mid-prebattle fault NEVER calls stock PurchaseTrenches')
     flog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    confirm(
-        #flog.reinforcements == reinf_after_fb and fai.currency == cur_after_fb,
-        '21876 GamePhaseStarted after rollback never re-runs commander deploy or double-charges Supply'
-    )
+    fenv.V2_BC_Tick()
+    confirm(fenv.V2_BattleCmd_State.ticks >= 1 and fenv.V2_BattleCmd_State.rolled_back == false)
 end
 
 local function list_has_id(rows, target_id)
@@ -3387,20 +3370,23 @@ local function test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
     end
     confirm(saw_real_leak, 'unscoped AI order emits V2_BC_STOCK_LEAK via Entry on_log')
 
-    -- Trigger rollback -> emits pre_rollback status + calls restored DefenseManager:AllocateTrenches.
+    -- Fault in V2_BestAI_PurchaseTrenches enters Emergency Mode and NEVER calls stock DefenseManager:AllocateTrenches.
     env.V2_BestAI_PurchaseTrenches(nil, nil, nil, nil)
-    confirm(env.V2_BattleCmd_State.rolled_back == true, 'rollback recorded on bad prebattle args')
     confirm(
-        alloc_trenches_calls == 1 and alloc_trenches_n >= 1,
-        'F2b handoff calls restored DefenseManager:AllocateTrenches with live companies'
+        env.V2_BattleCmd_State.emergency_mode == true and env.V2_BattleCmd_State.rolled_back == false,
+        'bad prebattle args enter Emergency Mode without rolling back to stock'
     )
-    local saw_pre_rb = false
+    confirm(
+        alloc_trenches_calls == 0 and alloc_trenches_n == 0,
+        'no-stock-fallback NEVER calls stock DefenseManager:AllocateTrenches'
+    )
+    local saw_em_log = false
     for i = 1, #prints do
-        if string.find(prints[i], 'V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=1', 1, true) then
-            saw_pre_rb = true
+        if string.find(prints[i], 'V2_BC_EMERGENCY_ENTER stage=on_prebattle', 1, true) then
+            saw_em_log = true
         end
     end
-    confirm(saw_pre_rb, 'rollback emits pre_rollback V2_BC_STOCK_LEAK_STATUS with cumulative total=1')
+    confirm(saw_em_log, 'prebattle fault emits V2_BC_EMERGENCY_ENTER stage=on_prebattle')
 end
 
 local function setup_entry_with_feature_overrides(overrides, is_offense)

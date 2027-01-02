@@ -91,7 +91,6 @@ local RUNTIME = {
     prebattle_infantry_bought = false,
     prebattle_reserve_floor = nil,
     stock_deploy_fallback_used = false,
-    in_stock_dm_rescue = false,
     refused_company_types = {},
     reinforce_backoff_until = 0.0,
     last_reinforce_fail = nil,
@@ -2872,97 +2871,44 @@ local function buy_prebattle_infantry(player, snap, active_cmd)
     return inf_n + tk_n
 end
 
-local function collect_usable_trench_refs(snap)
-    local gd = live_aidata()
-    local existing = gd and type(gd.Assets) == 'table' and gd.Assets.DefensiveTrenches or nil
-    if type(existing) == 'table' and #existing > 0 then
-        return existing
+local function rescue_spawn_slot(player, snap, idx, base_x, base_y)
+    if (PGGame.Get_Player_Currency(player) or 0) < 50 then
+        return false
     end
-    local refs = {}
-    for i = 1, #(snap.own_trenches or {}) do
-        local tr = snap.own_trenches[i]
-        local ref = not tr.is_comm and resolve_object_ref(tr.id) or nil
-        if ref ~= nil and is_alive_obj(ref) then
-            refs[#refs + 1] = ref
-        end
-    end
-    return refs
-end
-
-local function invoke_stock_allocate_chain(dm, trench_refs)
-    local orig_dm = RUNTIME.originals and RUNTIME.originals.dm or nil
-    if dm == nil or type(orig_dm) ~= 'table' or type(orig_dm.AllocateDefenses) ~= 'function' then
-        return false, 'missing_orig_dm_allocate'
-    end
-    RUNTIME.in_stock_dm_rescue = true
-    local ok_a, err_a = pcall(orig_dm.AllocateDefenses, dm, trench_refs)
-    RUNTIME.in_stock_dm_rescue = false
-    return ok_a, err_a
-end
-
-local function collect_new_infantry_ids(before_cos, after_cos)
-    local seen = {}
-    for i = 1, #(before_cos or {}) do
-        if before_cos[i].id ~= nil then
-            seen[before_cos[i].id] = true
-        end
-    end
-    local added = {}
-    for i = 1, #(after_cos or {}) do
-        local c = after_cos[i]
-        if c.is_tank ~= true and c.id ~= nil and not seen[c.id] then
-            added[#added + 1] = c.id
-        end
-    end
-    return added
+    local trs = snap.own_trenches
+    local tr = trs and trs[idx] or nil
+    local tr_ref = (tr and not tr.is_comm) and resolve_object_ref(tr.id) or nil
+    local sx = (tr and tr.x) or base_x
+    local sy = (tr and tr.y) or base_y
+    return spawn_one_infantry(player, sx, sy, tr_ref) ~= nil
 end
 
 local function run_zero_company_safety_net(player, snap)
-    if RUNTIME.stock_deploy_fallback_used or player == nil then
-        return nil
-    end
-    if count_own_infantry(snap.own_companies) > 0 then
+    if RUNTIME.stock_deploy_fallback_used or player == nil or count_own_infantry(snap.own_companies) > 0 then
         return nil
     end
     local before_cur = PGGame.Get_Player_Currency(player) or 0
-    if before_cur < 50 or (snap.corps_stock or 0) <= 0 then
+    local stock = snap.corps_stock or 0
+    if before_cur < 50 or stock <= 0 then
         return nil
     end
     RUNTIME.stock_deploy_fallback_used = true
-    local dm = (RUNTIME.inst and RUNTIME.inst.defense_mgr) or DefenseManager
-    local trench_refs = collect_usable_trench_refs(snap)
+    -- Direct non-stock rescue: spawn up to 2 infantry companies into open own trenches or HQ anchor
+    -- using our own Create_Reinforcement path (never invoking stock DefenseManager.AllocateDefenses).
+    local role = (RUNTIME.cmd and RUNTIME.cmd.role) or 'defend'
+    local base_x, base_y = prebattle_spawn_anchor(snap, role)
+    local spawned = 0
+    for i = 1, math.min(2, stock) do
+        if rescue_spawn_slot(player, snap, i, base_x, base_y) then
+            spawned = spawned + 1
+        end
+    end
     log_commander(
-        'V2_BC safety net: 0 infantry after deploy (Supply='
-            .. tostring(before_cur)
-            .. ', stock='
-            .. tostring(snap.corps_stock)
-            .. ', trenches='
-            .. tostring(#trench_refs)
-            .. '); running stock AllocateDefenses chain'
+        'V2_BC direct safety net: 0 infantry after deploy -> spawned='
+            .. tostring(spawned)
+            .. ' (no stock AI handoff)'
     )
-    local ok_a, err_a = invoke_stock_allocate_chain(dm, trench_refs)
-    if not ok_a then
-        log_commander('V2_BC safety net stock AllocateDefenses error: ' .. tostring(err_a))
-    end
-    local after_snap = build_live_snapshot()
-    local added_ids = collect_new_infantry_ids(snap.own_companies, after_snap.own_companies)
-    local after_cur = PGGame.Get_Player_Currency(player) or before_cur
-    if #added_ids > 0 then
-        log_commander(
-            'V2_BC safety net rescued '
-                .. tostring(#added_ids)
-                .. ' infantry (spent='
-                .. tostring(math.max(0, before_cur - after_cur))
-                .. ', ok='
-                .. tostring(ok_a)
-                .. ')'
-        )
-        return after_snap
-    end
-    if ok_a then
-        log_commander('V2_BC safety net stock AllocateDefenses created 0 infantry companies')
-    end
-    return nil
+    return spawned > 0 and build_live_snapshot() or nil
 end
 
 local function next_deploy_trench(trs, used)
@@ -3047,13 +2993,6 @@ local persist_state
 
 -- Zero-upvalue top-level hook dispatchers (build-17044257 SaveLoad-safe).
 function V2_BC_Dispatch(group, key, ...)
-    if RUNTIME.in_stock_dm_rescue and group == 'dm' then
-        local orig_fn = RUNTIME.originals and RUNTIME.originals.dm and RUNTIME.originals.dm[key]
-        if type(orig_fn) == 'function' then
-            return orig_fn(...)
-        end
-        return nil
-    end
     if Takeover then
         ensure_hydrated()
         if RUNTIME.inst ~= nil and type(AIData) == 'table' and type(Takeover.sync_aidata) == 'function' then
@@ -3350,10 +3289,8 @@ local function start_tactical_battle_phase()
     if not RUNTIME.inst.state.deploy_handled then
         local ok_d, err_d = Takeover.run_scoped(RUNTIME.inst, run_live_deploy, RUNTIME.cmd)
         if not ok_d then
-            Takeover.rollback(RUNTIME.inst, tostring(err_d), 'on_deploy')
-            stop_tick_timer()
-            persist_state()
-            return
+            -- Never hand back to stock AI on deploy fault: enter Emergency Mode and keep ticking.
+            Takeover.rollback(RUNTIME.inst, tostring(err_d), 'on_deploy', 0.0)
         end
     end
     Takeover.battle_start(RUNTIME.inst, 0.0)
@@ -3396,7 +3333,8 @@ function V2_BestAI_PurchaseTrenches(manager, player, supply, layout)
     local ok, res =
         Takeover.run_scoped(RUNTIME.inst, run_live_prebattle, RUNTIME.cmd, nil, manager, player, supply, layout)
     if not ok then
-        Takeover.rollback(RUNTIME.inst, tostring(res), 'on_prebattle')
+        -- Never hand back to stock AI on prebattle fault: enter Emergency Mode and keep stock suppressed.
+        Takeover.rollback(RUNTIME.inst, tostring(res), 'on_prebattle', 0.0)
         persist_state()
         return 0
     end
@@ -3605,96 +3543,6 @@ local function restore_peak_hp(tbl)
     end
 end
 
-local function extract_entry_oid(entry)
-    if type(entry) == 'table' then
-        if entry.gameReference ~= nil then
-            return PGGame.Get_Object_ID(entry.gameReference)
-        end
-        if entry.id ~= nil then
-            return entry.id
-        end
-    end
-    return PGGame.Get_Object_ID(entry)
-end
-
-local function collect_existing_list_ids(list)
-    local seen = {}
-    if type(list.GetList) ~= 'function' then
-        return seen
-    end
-    local ok, items = pcall(list.GetList, list)
-    if ok and type(items) == 'table' then
-        for _, entry in pairs(items) do
-            local oid = extract_entry_oid(entry)
-            if oid ~= nil then
-                seen[oid] = true
-            end
-        end
-    end
-    return seen
-end
-
-local function build_stock_behaviors(ref)
-    if type(CompanyBehaviors) == 'table' and type(CompanyBehaviors.SetBehaviors) == 'function' then
-        local ok_b, handle = pcall(CompanyBehaviors.SetBehaviors, CompanyBehaviors, ref, {})
-        if ok_b then
-            return handle
-        end
-    end
-    return nil
-end
-
-local function is_handoff_company_ref(ref)
-    if ref == nil or not PGGame.Is_Object_Valid(ref) or has_state(ref, 'Dead') then
-        return false
-    end
-    if PGGame.Get_Object_Classification(ref) ~= 'Company' then
-        return false
-    end
-    local ot = string.upper(PGGame.Get_Object_Type_Name(ref) or '')
-    local role = classify_company_role(ref, ot)
-    return role == 'infantry' or role == 'tank'
-end
-
-local function add_handoff_company(list, seen, ref, gd)
-    if not is_handoff_company_ref(ref) then
-        return
-    end
-    local oid = PGGame.Get_Object_ID(ref)
-    if oid ~= nil and seen[oid] then
-        return
-    end
-    if oid ~= nil then
-        seen[oid] = true
-    end
-    pcall(list.Add, list, ref, build_stock_behaviors(ref), gd)
-end
-
-local function handoff_companies_to_stock(env)
-    stop_tick_timer()
-    local dm = type(env) == 'table' and env.DefenseManager or DefenseManager
-    local player = get_ai_player()
-    if type(dm) ~= 'table' or type(dm.Assets) ~= 'table' or player == nil then
-        return
-    end
-    local list = dm.Assets.DefensiveCompanies
-    if type(list) ~= 'table' or type(list.Add) ~= 'function' then
-        return
-    end
-    local gd = dm.GameplayData or live_aidata()
-    local seen = collect_existing_list_ids(list)
-    local objs = list_player_objects(player)
-    for i = 1, #objs do
-        add_handoff_company(list, seen, objs[i], gd)
-    end
-    if type(dm.AllocateTrenches) == 'function' and type(list.GetList) == 'function' then
-        local ok_l, items = pcall(list.GetList, list)
-        if ok_l and type(items) == 'table' then
-            pcall(dm.AllocateTrenches, dm, items)
-        end
-    end
-end
-
 local function build_takeover_opts(enabled)
     local function pick_emergency_ability(obj)
         if has_state(obj, 'AR_TYPE_ARTILLERY_LIGHT') then
@@ -3766,6 +3614,7 @@ local function build_takeover_opts(enabled)
         and (Data == nil or type(Data.FEATURES) ~= 'table' or Data.FEATURES.emergency_mode ~= false)
     return {
         enabled = enabled,
+        liveness_timeout_s = (Data and Data.LIVENESS_TIMEOUT_S) or 45.0,
         wrappers = build_wrapper_map(),
         originals = RUNTIME.originals,
         get_player = get_ai_player,
@@ -3773,13 +3622,12 @@ local function build_takeover_opts(enabled)
             return type(AIData) == 'table' and AIData or nil
         end,
         on_log = log_commander,
-        on_handoff = handoff_companies_to_stock,
         emergency_enabled = em_enabled,
-        on_emergency_enter = function(reason, stage)
+        on_emergency_enter = function(reason, stage, now_s)
             local em = get_emergency_mod()
             if em ~= nil then
                 RUNTIME.emergency_state = RUNTIME.emergency_state or em.new_state()
-                em.activate(RUNTIME.emergency_state, RUNTIME.elapsed, reason, stage)
+                em.activate(RUNTIME.emergency_state, tonumber(now_s) or RUNTIME.elapsed, reason, stage)
             end
         end,
         emergency_tick = step_live_emergency,

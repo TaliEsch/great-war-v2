@@ -251,6 +251,14 @@ local function has_friendly_near(companies, x, y, radius)
     return false
 end
 
+local function is_free_infantry(st, c, now_s, cd, reserved)
+    return type(c) == 'table'
+        and c.valid ~= false
+        and c.is_tank ~= true
+        and c.occupied_trench_id == nil
+        and unit_ready_for_order(st, c.id, now_s, cd, reserved)
+end
+
 local function rally_idle_to_fallback(st, cos, anchor, api, now_s, reserved)
     if type(anchor) ~= 'table' or anchor.x == nil or anchor.y == nil then
         return 0
@@ -259,11 +267,7 @@ local function rally_idle_to_fallback(st, cos, anchor, api, now_s, reserved)
     for i = 1, #cos do
         local c = cos[i]
         if
-            type(c) == 'table'
-            and c.valid ~= false
-            and c.is_tank ~= true
-            and c.occupied_trench_id == nil
-            and unit_ready_for_order(st, c.id, now_s, FLAG_COOLDOWN_S, reserved)
+            is_free_infantry(st, c, now_s, FLAG_COOLDOWN_S, reserved)
             and dist(c.x, c.y, anchor.x, anchor.y) > HQ_HOLD_RADIUS_U
         then
             issued = issued
@@ -495,14 +499,7 @@ local function has_idle_work_remaining(st, snap, reserved, now_s)
         return false
     end
     for i = 1, #cos do
-        local c = cos[i]
-        if
-            type(c) == 'table'
-            and c.valid ~= false
-            and c.is_tank ~= true
-            and c.occupied_trench_id == nil
-            and unit_ready_for_order(st, c.id, now_s, ORDER_COOLDOWN_S, reserved)
-        then
+        if is_free_infantry(st, cos[i], now_s, ORDER_COOLDOWN_S, reserved) then
             return true
         end
     end

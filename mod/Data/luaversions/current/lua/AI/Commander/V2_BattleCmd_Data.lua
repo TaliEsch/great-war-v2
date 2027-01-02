@@ -21,8 +21,8 @@ M.FEATURES = {
     emergency_mode = true,
 }
 
--- Liveness watchdog, compute overrun guard, and memory decay constants.
-M.LIVENESS_TIMEOUT_S = 20.0
+-- Liveness watchdog (> longest planned wait stage_max_s=30s), compute overrun guard, and memory decay constants.
+M.LIVENESS_TIMEOUT_S = 45.0
 M.OVERRUN_CEILING_MS = 8.0
 M.OVERRUN_MAX_CONSECUTIVE = 3
 M.PLAN_BEAT_S = 4.0
