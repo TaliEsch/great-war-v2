@@ -785,5 +785,82 @@ class DetailModuleTest(unittest.TestCase):
             self.assertTrue(ok_fb)
             self.assertEqual(ctx_fb.placed[-1].x, -100.0)
 
+    def test_church_cap_spacing_and_round3_guards(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, out = tmp / "src", tmp / "out"
+            leaf = "V2_R3_D0_1916"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            # Add a pre-existing wire prop to _SHARED.sob to test existing-wire clearance.
+            sh_path = src / f"{leaf}_SHARED.sob"
+            sh_obj = sob.Objects(sh_path, sh_path.read_bytes())
+            sh_with_wire = sh_obj.append_destructibles(
+                [{"prop_type": "P_BARBED_WIRE_00_DESTROYABLE", "x": 100.0, "y": 500.0, "z": 10.0, "yaw_deg": 0.0}]
+            )
+            sh_path.write_bytes(sh_with_wire)
+            lay = _make_synthetic_layout(leaf)
+            lay["grid"]["origin_en_epsg2154"] = [ORIGIN_E + 2000.0, ORIGIN_N + 2000.0]
+            lay_path = tmp / "lay.json"
+            lay_path.write_text(json.dumps(lay), encoding="utf-8")
+            survey_path = tmp / "survey.json"
+            survey_path.write_text(
+                json.dumps(
+                    {
+                        "calibration_and_footprint": {"crs": "EPSG:2154", "origin_en": [ORIGIN_E, ORIGIN_N]},
+                        "terrain_features": {
+                            "villages_and_historic_sites": {
+                                "villages_and_hamlets": [
+                                    {"name": "Bellville", "world_xy_local": [-700.0, 900.0]},
+                                ]
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            elements: list[dict] = []
+            nid, wid = 1, 1
+            for cx, cy_pt, btag in (
+                (-700.0, 580.0, "house"),
+                (-700.0, 960.0, "house"),
+                (-700.0, 1340.0, "house"),
+                (-100.0, 740.0, "church"),
+                (-100.0, 1140.0, "church"),
+                (700.0, -760.0, "house"),
+                (700.0, -1180.0, "house"),
+                (700.0, -340.0, "church"),
+            ):
+                nid, wid = _add_osm_building(elements, (nid, wid), (cx, cy_pt, 0.0), btag)
+            osm_path = tmp / "osm.json"
+            osm_path.write_text(json.dumps({"elements": elements}), encoding="utf-8")
+            cfg_path = _make_synthetic_config(tmp)
+            rep = detail.detail_map(
+                detail.DetailInputs(
+                    src,
+                    lay_path,
+                    osm_path,
+                    "intact",
+                    survey_path=survey_path,
+                    config_path=cfg_path,
+                    copy_untouched=False,
+                ),
+                out,
+            )
+            self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+            self.assertTrue(rep["checks"]["roads_clear_ok"])
+            self.assertTrue(rep["checks"]["tracks_clear_ok"])
+            self.assertTrue(rep["checks"]["river_crossings_ok"])
+            self.assertTrue(rep["checks"]["wire_ok"])
+            self.assertTrue(rep["checks"]["tanks_can_pass_ok"])
+            self.assertEqual(rep["existing_sob_props"], 1)
+            self.assertFalse((out / f"{leaf}_SHARED.cpd").exists())
+            churches = [p for p in rep["props"] if p["category"] in detail.CHURCH_CATEGORIES]
+            # Close second church (400u away) rejected by church_min_spacing_u; max <= 2 per map.
+            self.assertEqual(len(churches), 1)
+            self.assertEqual(churches[0]["village"], "Bellville")
+            # No placed prop overlaps the pre-existing wire at (100, 500).
+            wire_clear = float(detail.load_config()["guards"]["wire_clear_pad_u"])
+            self.assertTrue(all(math.hypot(p["x"] - 100.0, p["y"] - 500.0) >= wire_clear for p in rep["props"]))
+
 
 load_tests = registered(DetailModuleTest)
