@@ -706,6 +706,46 @@ class SimTruthRealRuntimeTest(unittest.TestCase):
         world.advance_physics(2.0, dt=0.5)
         self.assertFalse(ret_inf.valid)
 
+    def test_real_host_user_require_is_non_caching_like_game_sandbox(self):
+        _world_mod, _world, host, _p_a, _p_g, _hq_g, _cp = self._build_real_world_and_host()
+        distinct, leaked = host.lua.eval(
+            """function(env)
+                local a = env.require('AI.Commander.V2_BattleCmd_Takeover')
+                a._non_cache_probe = 777
+                local b = env.require('AI.Commander.V2_BattleCmd_Takeover')
+                return a ~= b, b._non_cache_probe == nil
+            end"""
+        )(host._user_env)
+        self.assertTrue(distinct)
+        self.assertTrue(leaked)
+
+
+class NonCachingUserRequireUnitTest(unittest.TestCase):
+    def test_wrap_host_truth_disables_user_cache_and_rebinds_user_env_require(self):
+        loads = []
+        cache: dict[str, object] = {}
+
+        def fake_user_require(name: str):
+            if name in cache:
+                return cache[name]
+            tbl = {"id": len(loads) + 1}
+            loads.append(name)
+            cache[name] = tbl
+            return tbl
+
+        user_env: dict[str, object] = {"require": fake_user_require}
+        host = SimpleNamespace(
+            world=SimpleNamespace(),
+            _user_require=fake_user_require,
+            _user_cache=cache,
+            _user_env=user_env,
+        )
+        sim_truth.wrap_host_truth(host)
+        first = host._user_env["require"]("V2.Core")
+        second = host._user_env["require"]("V2.Core")
+        self.assertIsNot(first, second)
+        self.assertEqual(loads, ["V2.Core", "V2.Core"])
+
 
 if __name__ == "__main__":
     unittest.main()
