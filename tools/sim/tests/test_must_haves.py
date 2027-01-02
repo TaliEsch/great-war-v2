@@ -123,18 +123,26 @@ class MustHavesAuditTest(unittest.TestCase):
 
             by_num_atk = {r.num: r for r in rows_atk}
             by_num_def = {r.num: r for r in rows_def}
-            self.assertEqual(by_num_atk[1].status, "Yes")  # 3/3 in trenches at t=0
-            self.assertEqual(by_num_def[1].status, "No")  # 0/1 in trench at t=0
-            self.assertEqual(by_num_atk[2].status, "Yes")  # spawned at west edge magnet near target
-            self.assertEqual(by_num_def[2].status, "Unmeasured")  # 0 battle reinforcements
-            self.assertEqual(by_num_atk[3].status, "Yes")  # 2 angled reserve legs covering front
-            self.assertEqual(by_num_def[3].status, "No")  # 0 angled trenches
-            self.assertEqual(by_num_atk[6].status, "Unmeasured")  # no flag lost
-            self.assertEqual(by_num_atk[7].status, "Yes")  # 3 crossed together with timed smoke
-            self.assertEqual(by_num_atk[8].status, "Unmeasured")  # <5 losses
-            self.assertEqual(by_num_atk[11].status, "Yes")  # MG fired
-            self.assertEqual(by_num_atk[12].status, "Yes")  # L2 trenches in middle era
-            self.assertEqual(by_num_def[12].status, "No")  # BASIC L1 trenches in middle era
+            # Evidence extractor emits strictly Measured / Unmeasured (Prep owns Yes/No verdicts).
+            for row in rows_atk + rows_def:
+                self.assertIn(row.status, ("Measured", "Unmeasured"))
+            self.assertEqual(by_num_atk[1].status, "Measured")
+            self.assertEqual(by_num_atk[1].raw["in_trench"], 3)
+            self.assertEqual(by_num_def[1].raw["in_trench"], 0)
+            self.assertEqual(by_num_atk[2].status, "Measured")
+            self.assertEqual(by_num_atk[2].raw["at_edge"], 1)
+            self.assertEqual(by_num_atk[2].raw["nearest_to_need_status"], "Measured")
+            self.assertEqual(by_num_atk[2].raw["nearest_ok"], 1)
+            self.assertEqual(by_num_atk[2].raw["spawns"][0]["requested_target_xy"], [-9000.0, 2500.0])
+            self.assertEqual(by_num_def[2].status, "Unmeasured")
+            self.assertEqual(by_num_atk[3].raw["angled_reserve"], 2)
+            self.assertEqual(by_num_def[3].raw["angled_reserve"], 0)
+            self.assertEqual(by_num_atk[6].status, "Unmeasured")
+            self.assertEqual(by_num_atk[7].raw["grouped_crossings"], 3)
+            self.assertEqual(by_num_atk[8].status, "Unmeasured")
+            self.assertEqual(by_num_atk[11].raw["fired"]["mg"], 1)
+            self.assertEqual(by_num_atk[12].raw["l2_plus"], 3)
+            self.assertEqual(by_num_def[12].raw["l2_plus"], 0)
 
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -142,35 +150,45 @@ class MustHavesAuditTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             parsed = json.loads(buf.getvalue())
             self.assertEqual(parsed["source_kind"], "sim_html")
+            self.assertIn("order_counts", parsed)
             self.assertEqual(len(parsed["sides"]["Attack"]), EXPECTED_POINTS)
 
     def test_real_log_v2rec_parser_marks_missing_telemetry_unmeasured(self):
         pfx = "utc=2027-01-02T00:07:32Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|"
+        # Translated coordinates (y in [2000, 14000], midpoint 8000): no hardcoded ey<0 assumption.
         log_lines = [
             f"{pfx}12|5|player|init|human|760|Faction1|0|true|6700",
             f"{pfx}14|5|player|init|ai|768|Faction2|1|false|12000",
-            f"{pfx}21|5|entrance|init|751|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|-8800|12800|0",
+            f"{pfx}20|5|entrance|init|750|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|-8800|2000|0",
+            f"{pfx}21|5|entrance|init|751|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|-8800|14000|0",
             f"{pfx}107|1728|sample|V2REC|v1|H|V2_TEST_SAMPLE|0|0|760|768|0|1|Faction1|Faction2|-1|0|0",
-            f"{pfx}108|1728|sample|V2REC|v1|D|787|1|B|FIRING_TRENCH_BASIC_00|-4000|5000|270|100|0",
-            f"{pfx}109|1728|sample|V2REC|v1|D|831|1|C|COMPANY_INFANTRY_GERMAN|-4000|5000|0|100|0",
-            f"{pfx}110|1728|sample|V2REC|v1|U|355|831,-4000,5000,100,787,0",
-            f"{pfx}445|1730|reinforcement|GAME_PHASE_TACTICAL_BATTLE|3345|768|COMPANY_INFANTRY_GERMAN|-8805|12798|0",
+            f"{pfx}108|1728|sample|V2REC|v1|D|787|1|B|FIRING_TRENCH_BASIC_00|-4000|11000|270|100|0",
+            f"{pfx}109|1728|sample|V2REC|v1|D|831|1|C|COMPANY_INFANTRY_GERMAN|-4000|11000|0|100|0",
+            f"{pfx}110|1728|sample|V2REC|v1|U|355|831,-4000,11000,100,787,0",
+            f"{pfx}445|1730|reinforcement|GAME_PHASE_TACTICAL_BATTLE|3345|768|COMPANY_INFANTRY_GERMAN|-8805|13998|0",
         ]
         with tempfile.TemporaryDirectory() as td:
             log_path = Path(td) / "step4-sample.log"
             log_path.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
             rec = must_haves.load_recording(log_path, battle_name="V2_TEST_SAMPLE")
             self.assertEqual(rec.source_kind, "real_log")
+            self.assertEqual([e[0] for e in rec.entrances[1]], [751])
+            self.assertEqual(rec.entrances[1][0][3], "north")
             rows_ai = {r.num: r for r in must_haves.evaluate_must_haves(rec, side=1)}
-            self.assertEqual(rows_ai[1].status, "Yes")
-            self.assertEqual(rows_ai[2].status, "Yes")
-            self.assertEqual(rows_ai[3].status, "No")
+            self.assertEqual(rows_ai[1].status, "Measured")
+            self.assertEqual(rows_ai[1].raw["in_trench"], 1)
+            self.assertEqual(rows_ai[2].status, "Measured")
+            self.assertEqual(rows_ai[2].raw["at_edge"], 1)
+            # Missing requested objective in real log MUST report nearest_to_need as Unmeasured, never auto-pass.
+            self.assertEqual(rows_ai[2].raw["nearest_to_need_status"], "Unmeasured")
+            self.assertEqual(rows_ai[3].raw["angled_total"], 0)
             self.assertEqual(rows_ai[8].status, "Unmeasured")
             self.assertEqual(rows_ai[11].status, "Unmeasured")
             self.assertEqual(rows_ai[12].status, "Unmeasured")
 
             md = must_haves.format_markdown_table(rec, {1: list(rows_ai.values())})
             self.assertIn("| 1 | Companies stand in the trenches at second 0 |", md)
+            self.assertIn("Prep owns Yes/No verdicts", md)
 
 
 if __name__ == "__main__":

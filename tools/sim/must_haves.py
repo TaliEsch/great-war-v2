@@ -1,13 +1,16 @@
-"""Unified recording audit command measuring AI-MUST-HAVES points 1 to 12.
+"""Unified recording evidence extractor measuring AI-MUST-HAVES points 1 to 12.
 
-Accepts ANY battle recording and prints the standardized `AI-MUST-HAVES.md` table:
+Accepts ANY battle recording and extracts objective measurements for `AI-MUST-HAVES.md`:
   - Simulator JSON recordings (`tools/sim/replay.py --record out.json`)
   - Simulator HTML clips (`tools/sim/replay.html` with embedded `const data={...};`)
   - Real-game loader logs (`step4-*.log` carrying `V2REC|v1` + `entrance`/`reinforcement` lines)
 
-Separates `Yes`, `No`, and `Unmeasured` strictly (never inferring `Yes` when an opportunity did
-not occur or when a real log omits the required field) and preserves raw IDs, timestamps,
-capacities, and denominators under `--json`.
+Evidence extractor ONLY — never assigns automated `Yes`/`No` verdicts (Prep alone sets final
+values in `AI-MUST-HAVES.md`). Strictly separates `Measured` from `Unmeasured` when an opportunity
+did not occur or required telemetry is absent, reports map-edge arrival separately from
+nearest-to-requested-objective routing, preserves raw requested objective vs chosen entrance
+coordinates separately to prevent circular scoring, and prints order-kind counts (`attack`,
+`move`, `garrison`, `retreat`).
 
 Usage:
     python3 -m tools.sim.must_haves path/to/recording.html
@@ -35,18 +38,12 @@ LOG_MSG_RE = re.compile(r"msg=(V2R\w+\|.*)")
 
 SIDE_NAMES: dict[int, str] = {0: "Attack", 1: "Defence"}
 FLAG_HOLD_RADIUS_U = 2200.0
-MAX_UNCOVERED_FLAG_S = 5.0
 COUNTERATTACK_WINDOW_S = 60.0
 EDGE_SPAWN_TOL_U = 1400.0
-NEAREST_ENTRANCE_MIN_SHARE = 0.80
-MIN_ANGLED_RESERVES = 2
-MIN_BEHIND_COVER_SHARE = 0.50
 FRONT_DEPTH_BAND_U = 2200.0
 CROSS_CLUSTER_DT_S = 5.0
 CROSS_CLUSTER_DX_U = 1200.0
 MIN_GROUP_SIZE = 3
-MIN_GROUPED_SHARE = 0.60
-MIN_SUPPORTED_CROSSING_SHARE = 0.30
 STRIKE_TIMING_PRE_S = 15.0
 STRIKE_TIMING_POST_S = 10.0
 STRIKE_PROX_U = 1800.0
@@ -54,10 +51,7 @@ HQ_SPAWN_RADIUS_U = 900.0
 MAP_EDGE_FALLBACK_BAND_U = 1600.0
 FLANK_AXIS_MAX_OFFSET_DEG = 65.0
 FAILING_LOSS_THRESHOLD = 5
-MAX_LATE_FEEDS = 2
 OPEN_LINE_PROBE_RADIUS_U = 2600.0
-MAX_OPEN_FIRE_SHARE = 0.35
-MIN_WEAPON_USED_SHARE = 0.50
 MIN_TRENCH_UPGRADE_SUPPLY = 150.0
 TRENCH_SLOT_DEFAULT = 2
 BUNKER_SLOT_DEFAULT = 5
@@ -73,9 +67,10 @@ MIN_V2REC_H_PARTS = 15
 MIN_U_FIELDS = 5
 META_NAME_IDX = 2
 UNIT_ROW_MIN_LEN = 6
+ORDER_FIELD_IDX = 7
 TRENCH_PAIR_LEN = 2
-NORTH_SOUTH_EDGE_Y_U = 10000.0
 OWN_HALF_PROBE_Y_U = 1500.0
+ENTRANCE_SPAN_MIN_Y_U = 2000.0
 
 _TYPE_CLASS_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     (("HQ", "COMMAND_TRNCH"), "HQ"),
@@ -135,7 +130,7 @@ class MustHaveRow:
     side: int
     side_label: str
     title: str
-    status: str  # "Yes" | "No" | "Unmeasured"
+    status: str  # "Measured" | "Unmeasured" (Prep owns final Yes/No verdicts)
     detail: str
     raw: dict[str, Any]
 
@@ -333,14 +328,7 @@ def _handle_log_line(rec: BattleRecording, parts: list[str], state: dict[str, An
         state["pid_to_side"][int(parts[7])] = side
         state["team_to_side"][int(parts[9])] = side
     elif tag == "entrance" and parts[5] == "init" and len(parts) >= MIN_LOG_EVENT_PARTS:
-        ex, ey = float(parts[9]), float(parts[10])
-        side = 0 if ey < 0.0 else 1
-        edge = (
-            "north"
-            if ey > NORTH_SOUTH_EDGE_Y_U
-            else ("south" if ey < -NORTH_SOUTH_EDGE_Y_U else ("west" if ex < 0.0 else "east"))
-        )
-        rec.entrances[side].append((int(parts[6]), ex, ey, edge))
+        state["raw_entrances"].append((int(parts[6]), float(parts[9]), float(parts[10])))
         rec.capabilities.add("entrances")
     elif tag == "reinforcement" and len(parts) >= MIN_LOG_EVENT_PARTS:
         is_pre = "PRE_BATTLE" in parts[5]
@@ -364,6 +352,45 @@ def _handle_log_line(rec: BattleRecording, parts: list[str], state: dict[str, An
         _handle_v2rec_sample(rec, parts, state)
 
 
+def _assign_log_entrances(rec: BattleRecording, raw_entrances: list[tuple[int, float, float]]) -> None:
+    """Assign raw real-log magnets to edges and own-side halves using bounding box & midpoint (no origin hardcode)."""
+    if not raw_entrances:
+        return
+    min_x = min(x for _, x, _ in raw_entrances)
+    max_x = max(x for _, x, _ in raw_entrances)
+    min_y = min(y for _, _, y in raw_entrances)
+    max_y = max(y for _, _, y in raw_entrances)
+    mid_y = (min_y + max_y) * 0.5
+    span_y = max_y - min_y
+    anchors: dict[int, float | None] = {}
+    for s in (0, 1):
+        hq = _side_hq_xy(rec, s)
+        if hq is not None:
+            anchors[s] = hq[1]
+        else:
+            ys = [
+                float(o["y"])
+                for o in rec.objects.values()
+                if o.get("owner_side") == s and o["kind"] in ("trench", "company")
+            ]
+            anchors[s] = (sum(ys) / len(ys)) if ys else None
+    for eid, ex, ey in raw_entrances:
+        d_edge = {
+            "north": abs(max_y - ey),
+            "south": abs(ey - min_y),
+            "west": abs(ex - min_x),
+            "east": abs(max_x - ex),
+        }
+        edge = min(d_edge, key=lambda k: d_edge[k])
+        for s in (0, 1):
+            ay = anchors[s]
+            if ay is None or span_y < ENTRANCE_SPAN_MIN_Y_U:
+                if (s == 0 and ey <= mid_y) or (s == 1 and ey >= mid_y):
+                    rec.entrances[s].append((eid, ex, ey, edge))
+            elif (ey - mid_y) * (ay - mid_y) >= 0.0:
+                rec.entrances[s].append((eid, ex, ey, edge))
+
+
 def _parse_real_log_v2rec(lines: list[str], source_path: str, battle_name: str | None) -> BattleRecording:
     chosen_battle = battle_name
     if chosen_battle is None:
@@ -379,7 +406,13 @@ def _parse_real_log_v2rec(lines: list[str], source_path: str, battle_name: str |
         battle_label=chosen_battle,
         side_labels={0: "Human", 1: "AI"},
     )
-    state: dict[str, Any] = {"pid_to_side": {}, "team_to_side": {}, "frame_by_t": {}, "t_base": None}
+    state: dict[str, Any] = {
+        "pid_to_side": {},
+        "team_to_side": {},
+        "frame_by_t": {},
+        "t_base": None,
+        "raw_entrances": [],
+    }
     for line in lines:
         m = LOG_MSG_RE.search(line)
         if not m:
@@ -388,6 +421,7 @@ def _parse_real_log_v2rec(lines: list[str], source_path: str, battle_name: str |
         if len(parts) >= MIN_LOG_PARTS and parts[1] == chosen_battle:
             _handle_log_line(rec, parts, state)
     rec.frames = [state["frame_by_t"][t] for t in sorted(state["frame_by_t"])]
+    _assign_log_entrances(rec, state["raw_entrances"])
     return rec
 
 
@@ -477,14 +511,13 @@ def _eval_p1_t0_trenches(rec: BattleRecording, side: int) -> MustHaveRow:
     if not infantry:
         return MustHaveRow(1, side, rec.side_labels[side], MUST_HAVE_TITLES[1], "Unmeasured", "0 starting infantry", {})
     target = min(len(infantry), cap_slots) if cap_slots > 0 else len(infantry)
-    ok = len(in_trench) >= target
-    detail = f"{len(in_trench)}/{len(infantry)} infantry in trench at 0:00 (capacity {cap_slots})"
+    detail = f"{len(in_trench)}/{len(infantry)} infantry in trench at 0:00 (capacity {cap_slots}, target {target})"
     return MustHaveRow(
         1,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[1],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {"in_trench": len(in_trench), "total_infantry": len(infantry), "capacity_slots": cap_slots, "target": target},
     )
@@ -536,15 +569,24 @@ def _eval_p2_bounds_fallback(
         if min(abs(sp["x"] - xmin), abs(xmax - sp["x"]), abs(sp["y"] - ymin), abs(ymax - sp["y"]))
         <= MAP_EDGE_FALLBACK_BAND_U
     )
-    ok_fb = near_edge == len(spawns) and at_hq == 0
     return MustHaveRow(
         2,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[2],
-        "Yes" if ok_fb else "No",
-        f"{near_edge}/{len(spawns)} near map edge, {at_hq}/{len(spawns)} spawned at HQ (fallback bounds check)",
-        {"total": len(spawns), "near_edge": near_edge, "at_hq": at_hq},
+        "Measured",
+        (
+            f"at_edge={near_edge}/{len(spawns)}, at_hq={at_hq}/{len(spawns)} (bounds fallback); "
+            "nearest_to_need=Unmeasured (no map entrances or requested objectives)"
+        ),
+        {
+            "total": len(spawns),
+            "at_edge": near_edge,
+            "at_hq": at_hq,
+            "nearest_to_need_status": "Unmeasured",
+            "nearest_ok": 0,
+            "nearest_total": 0,
+        },
     )
 
 
@@ -561,32 +603,62 @@ def _eval_p2_edge_reinforcements(rec: BattleRecording, side: int) -> MustHaveRow
     at_edge = 0
     nearest_ok = 0
     nearest_total = 0
+    spawn_records: list[dict[str, Any]] = []
     for sp in spawns:
         sx, sy = sp["x"], sp["y"]
-        d_ent = min(math.hypot(sx - ex, sy - ey) for _, ex, ey, _ in ents)
+        closest_ent = min(ents, key=lambda e: (sx - e[1]) ** 2 + (sy - e[2]) ** 2)
+        d_ent = math.hypot(sx - closest_ent[1], sy - closest_ent[2])
         d_hq = math.hypot(sx - hq[0], sy - hq[1]) if hq is not None else 1e9
-        if d_ent <= EDGE_SPAWN_TOL_U and d_ent < d_hq:
+        is_edge = d_ent <= EDGE_SPAWN_TOL_U and d_ent < d_hq
+        if is_edge:
             at_edge += 1
         d = sp["data"]
-        if d.get("target_x") is not None and d.get("target_y") is not None:
+        req_tx = d.get("requested_target_x", d.get("target_x"))
+        req_ty = d.get("requested_target_y", d.get("target_y"))
+        chosen_xy = (
+            [float(d["entrance_x"]), float(d["entrance_y"])]
+            if d.get("entrance_x") is not None and d.get("entrance_y") is not None
+            else [closest_ent[1], closest_ent[2]]
+        )
+        req_xy = [float(req_tx), float(req_ty)] if req_tx is not None and req_ty is not None else None
+        matched_nearest: bool | None = None
+        if req_xy is not None:
             nearest_total += 1
-            tx, ty = float(d["target_x"]), float(d["target_y"])
-            best_ent = min(ents, key=lambda e: (e[1] - tx) ** 2 + (e[2] - ty) ** 2)
-            if math.hypot(sx - best_ent[1], sy - best_ent[2]) <= EDGE_SPAWN_TOL_U:
+            best_ent = min(ents, key=lambda e: (e[1] - req_xy[0]) ** 2 + (e[2] - req_xy[1]) ** 2)
+            matched_nearest = math.hypot(sx - best_ent[1], sy - best_ent[2]) <= EDGE_SPAWN_TOL_U
+            if matched_nearest:
                 nearest_ok += 1
-    edge_ok = at_edge == len(spawns)
-    need_ok = nearest_total == 0 or (nearest_ok / nearest_total) >= NEAREST_ENTRANCE_MIN_SHARE
-    detail = f"{at_edge}/{len(spawns)} at map edge" + (
-        f"; {nearest_ok}/{nearest_total} nearest to target" if nearest_total else ""
+        spawn_records.append(
+            {
+                "t": sp["t"],
+                "spawn_xy": [round(sx, 1), round(sy, 1)],
+                "chosen_entrance_xy": [round(chosen_xy[0], 1), round(chosen_xy[1], 1)],
+                "requested_target_xy": [round(req_xy[0], 1), round(req_xy[1], 1)] if req_xy else None,
+                "at_edge": is_edge,
+                "nearest_to_requested": matched_nearest,
+            }
+        )
+    need_str = (
+        f"nearest_to_need={nearest_ok}/{nearest_total}"
+        if nearest_total > 0
+        else "nearest_to_need=Unmeasured (0 requested objectives)"
     )
+    detail = f"at_edge={at_edge}/{len(spawns)}; {need_str}"
     return MustHaveRow(
         2,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[2],
-        "Yes" if (edge_ok and need_ok) else "No",
+        "Measured",
         detail,
-        {"total": len(spawns), "at_edge": at_edge, "nearest_ok": nearest_ok, "nearest_total": nearest_total},
+        {
+            "total": len(spawns),
+            "at_edge": at_edge,
+            "nearest_to_need_status": "Measured" if nearest_total > 0 else "Unmeasured",
+            "nearest_ok": nearest_ok,
+            "nearest_total": nearest_total,
+            "spawns": spawn_records,
+        },
     )
 
 
@@ -621,8 +693,6 @@ def _eval_p3_reserve_triangles(rec: BattleRecording, side: int) -> MustHaveRow:
             for bt in angled_res
         ):
             covered_front += 1
-    share = covered_front / max(1, len(front))
-    ok = len(angled_res) >= MIN_ANGLED_RESERVES and share >= MIN_BEHIND_COVER_SHARE
     detail = (
         f"{len(angled_all)}/{len(trenches)} angled ({len(angled_res)} behind front), "
         f"{covered_front}/{len(front)} front covered from behind"
@@ -632,7 +702,7 @@ def _eval_p3_reserve_triangles(rec: BattleRecording, side: int) -> MustHaveRow:
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[3],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {
             "total_firing": len(trenches),
@@ -680,7 +750,6 @@ def _eval_p4_ends_and_flanks(rec: BattleRecording, side: int) -> MustHaveRow:
         end_details[label] = ok_end
         if ok_end:
             covered_ends += 1
-    ok = covered_ends == TRENCH_PAIR_LEN
     detail = (
         f"{covered_ends}/2 outer ends bent back or covered (west={end_details['west']}, east={end_details['east']})"
     )
@@ -689,7 +758,7 @@ def _eval_p4_ends_and_flanks(rec: BattleRecording, side: int) -> MustHaveRow:
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[4],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {"covered_ends": covered_ends, "west_covered": end_details["west"], "east_covered": end_details["east"]},
     )
@@ -721,14 +790,13 @@ def _eval_p5_flags_never_empty(rec: BattleRecording, side: int) -> MustHaveRow:
         return MustHaveRow(5, side, rec.side_labels[side], MUST_HAVE_TITLES[5], "Unmeasured", "no flags held", {})
     worst = max(uncovered_s.get(fid, 0.0) for fid in owned_s)
     total_unc = sum(uncovered_s.values())
-    ok = worst <= MAX_UNCOVERED_FLAG_S
     detail = f"worst own flag empty {worst:.1f}s (total {total_unc:.1f}s across {len(owned_s)} flags)"
     return MustHaveRow(
         5,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[5],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {
             "worst_uncovered_s": round(worst, 2),
@@ -780,14 +848,13 @@ def _eval_p6_lost_flag_response(rec: BattleRecording, side: int) -> MustHaveRow:
         for fid, lost_t, fx, fy in losses
         if fid in retaken or _flag_counterattack_within_window(rec, side, lost_t, (fx, fy))
     )
-    ok = responses == len(losses)
     detail = f"{len(losses)} flag(s) lost, {responses} counter-attacked/retaken ({len(retaken)} recaptured)"
     return MustHaveRow(
         6,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[6],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {"flags_lost": len(losses), "responded": responses, "recaptured": len(retaken)},
     )
@@ -843,20 +910,16 @@ def _eval_p7_grouped_attack_and_support(rec: BattleRecording, side: int) -> Must
             for st, sd in strikes
         ):
             timed_support += 1
-    group_share = grouped / len(crossings)
-    support_share = timed_support / len(crossings)
-    support_ok = ("strike_events" not in rec.capabilities) or support_share >= MIN_SUPPORTED_CROSSING_SHARE
-    ok = group_share >= MIN_GROUPED_SHARE and support_ok
     detail = (
         f"{grouped}/{len(crossings)} crossed in groups >=3; "
-        f"{timed_support} crossings had timed smoke/barrage ({len(strikes)} total strikes)"
+        f"{timed_support}/{len(crossings)} crossings had timed smoke/barrage ({len(strikes)} total strikes)"
     )
     return MustHaveRow(
         7,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[7],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {
             "crossings": len(crossings),
@@ -911,7 +974,6 @@ def _eval_p8_call_off_failing_attack(rec: BattleRecording, side: int) -> MustHav
     )
     crossings = _find_midfield_crossings(rec, side)
     late_feeds = sum(1 for t, _uid, _x, _y in crossings if t > fifth_t + 10.0)
-    ok = flag_gained or late_feeds <= MAX_LATE_FEEDS
     detail = (
         f"{len(deaths)} gross infantry losses (5th at {fifth_t:.1f}s), "
         f"{late_feeds} late feeds after 5th loss, flag_gained={flag_gained}"
@@ -921,7 +983,7 @@ def _eval_p8_call_off_failing_attack(rec: BattleRecording, side: int) -> MustHav
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[8],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {
             "gross_infantry_losses": len(deaths),
@@ -959,14 +1021,13 @@ def _eval_p9_watches_own_line(rec: BattleRecording, side: int) -> MustHaveRow:
         return MustHaveRow(
             9, side, rec.side_labels[side], MUST_HAVE_TITLES[9], "Unmeasured", "own line never probed by enemy", {}
         )
-    ok = unopposed_incursions == 0
     detail = f"enemy probed own half; {unopposed_incursions} unopposed company-frames"
     return MustHaveRow(
         9,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[9],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {"enemy_probed": enemy_probed, "unopposed_frames": unopposed_incursions},
     )
@@ -999,7 +1060,6 @@ def _eval_p10_fight_from_trenches(rec: BattleRecording, side: int) -> MustHaveRo
             10, side, rec.side_labels[side], MUST_HAVE_TITLES[10], "Unmeasured", "0 under-fire company-seconds", {}
         )
     open_share = open_under_fire / total_under_fire
-    ok = open_share <= MAX_OPEN_FIRE_SHARE
     detail = (
         f"{open_share * 100:.1f}% of under-fire time outside a trench "
         f"({open_under_fire:.1f}/{total_under_fire:.1f} co-s)"
@@ -1009,7 +1069,7 @@ def _eval_p10_fight_from_trenches(rec: BattleRecording, side: int) -> MustHaveRo
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[10],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {
             "open_under_fire_s": round(open_under_fire, 2),
@@ -1061,15 +1121,13 @@ def _eval_p11_combined_arms_usage(rec: BattleRecording, side: int) -> MustHaveRo
         return MustHaveRow(
             11, side, rec.side_labels[side], MUST_HAVE_TITLES[11], "Unmeasured", "no support weapons present", {}
         )
-    used_classes = [c for c in active_classes if fired[c] > 0]
-    ok = (len(used_classes) / len(active_classes)) >= MIN_WEAPON_USED_SHARE
     parts = [f"{c}:{len(present[c])}({fired[c]})" for c in active_classes]
     return MustHaveRow(
         11,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[11],
-        "Yes" if ok else "No",
+        "Measured",
         " ".join(parts),
         {"present": {c: len(present[c]) for c in classes}, "fired": fired},
     )
@@ -1107,17 +1165,29 @@ def _eval_p12_trench_upgrades(rec: BattleRecording, side: int) -> MustHaveRow:
             f"low starting supply ({start_sup:.0f})",
             {},
         )
-    ok = upgraded > 0
     detail = f"tech={tl}: {l2_plus}/{len(trenches)} >=L2, {l3}/{len(trenches)} L3 (t0 supply={start_sup:.0f})"
     return MustHaveRow(
         12,
         side,
         rec.side_labels[side],
         MUST_HAVE_TITLES[12],
-        "Yes" if ok else "No",
+        "Measured",
         detail,
         {"tech_level": tl, "total": len(trenches), "l2_plus": l2_plus, "l3": l3, "t0_supply": start_sup},
     )
+
+
+def summarize_order_kinds(rec: BattleRecording, sides: list[int]) -> dict[int, dict[str, int]]:
+    """Count recorded company orders (`attack`, `move`, `garrison`, `retreat`) per side."""
+    counts = {s: {"attack": 0, "move": 0, "garrison": 0, "retreat": 0} for s in sides}
+    for fr in rec.frames:
+        for u in fr.get("units") or ():
+            if len(u) <= ORDER_FIELD_IDX or int(u[3]) not in counts:
+                continue
+            order = u[ORDER_FIELD_IDX]
+            if order and order[0] in counts[int(u[3])]:
+                counts[int(u[3])][order[0]] += 1
+    return counts
 
 
 def evaluate_must_haves(rec: BattleRecording, side: int = 0) -> list[MustHaveRow]:
@@ -1139,12 +1209,19 @@ def evaluate_must_haves(rec: BattleRecording, side: int = 0) -> list[MustHaveRow
 
 
 def format_markdown_table(rec: BattleRecording, rows_by_side: dict[int, list[MustHaveRow]]) -> str:
-    """Format evaluated points 1 to 12 as a Markdown table matching `AI-MUST-HAVES.md`."""
+    """Format extracted evidence for points 1 to 12 (Prep owns Yes/No verdicts)."""
     sides = sorted(rows_by_side)
+    orders = summarize_order_kinds(rec, sides)
+    order_summary = ", ".join(
+        f"{rec.side_labels[s]}: atk={orders[s]['attack']} mov={orders[s]['move']} "
+        f"gar={orders[s]['garrison']} ret={orders[s]['retreat']}"
+        for s in sides
+    )
     header_cols = " | ".join(rec.side_labels[s] for s in sides)
     sep_cols = " | ".join("---" for _ in sides)
     lines = [
-        f"# AI-MUST-HAVES Audit · {rec.battle_label} ({rec.source_kind})",
+        f"# AI-MUST-HAVES Evidence · {rec.battle_label} ({rec.source_kind})",
+        f"_Evidence only — Prep owns Yes/No verdicts. Orders: {order_summary}._",
         "",
         f"| # | Must be true | {header_cols} |",
         f"|---|---|{sep_cols}|",
@@ -1152,7 +1229,7 @@ def format_markdown_table(rec: BattleRecording, rows_by_side: dict[int, list[Mus
     for idx in range(12):
         num = idx + 1
         title = MUST_HAVE_TITLES[num]
-        cells = [f"**{rows_by_side[s][idx].status}** ({rows_by_side[s][idx].detail})" for s in sides]
+        cells = [f"**{rows_by_side[s][idx].status}**: {rows_by_side[s][idx].detail}" for s in sides]
         lines.append(f"| {num} | {title} | {' | '.join(cells)} |")
     return "\n".join(lines)
 
@@ -1172,12 +1249,14 @@ def main(argv: list[str] | None = None) -> int:
     sides = [0, 1] if args.side == "both" else [int(args.side)]
     rows_by_side = {s: evaluate_must_haves(rec, side=s) for s in sides}
     if args.as_json:
+        orders = summarize_order_kinds(rec, sides)
         payload = {
             "source_kind": rec.source_kind,
             "source_path": rec.source_path,
             "battle_label": rec.battle_label,
             "tech_level": rec.tech_level,
             "capabilities": sorted(rec.capabilities),
+            "order_counts": {rec.side_labels[s]: orders[s] for s in sides},
             "sides": {rec.side_labels[s]: [r.to_dict() for r in rows_by_side[s]] for s in sides},
         }
         print(json.dumps(payload, indent=2))
