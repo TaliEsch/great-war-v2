@@ -37,6 +37,7 @@ local function make_stock_env(is_normal, is_tutorial, tutorial_region)
         return 50
     end
     local cb_state = { STATE_IDLE = { ENTER = bump } }
+    local cb_engage = { STATE_IDLE = { ENTER = bump }, STATE_COMBAT = { ENTER = bump } }
     local env = {
         AIData = {
             AIPlayerID = 10,
@@ -45,16 +46,30 @@ local function make_stock_env(is_normal, is_tutorial, tutorial_region)
             TutorialActive = is_tutorial == true,
             Currency_CampaignMinimumSupplement = 100,
             Currency_TrenchPurchaseMinimumSupplement = 50,
+            PreBattleBombardmentOn = true,
+            UnderminingOn = true,
         },
         PGGame = {
             Is_Object_In_State = function(_, st)
                 return tutorial_region ~= nil and st == 'TutorialAIModifier'
+            end,
+            Is_Player_Human = function()
+                return false
+            end,
+            Get_Player_Currency = function()
+                return 40
             end,
         },
         PGServer = {
             Get_Current_Defender_Strategic_Region = function()
                 return tutorial_region
             end,
+            Set_Player_Currency = bump,
+            Queue_Pre_Battle_Artillery_Event = bump,
+        },
+        TGWAI = {
+            Initialize = bump,
+            CheckUnderminingAndPrebattleBombardment = bump,
         },
         PreBattleManager = { Init = bump, PurchaseTrenches = bump, Supplement = sup_fn },
         DefenseManager = {
@@ -103,11 +118,11 @@ local function make_stock_env(is_normal, is_tutorial, tutorial_region)
         EventManager = { Init = bump, EventFunctions = { FireActions = bump, FireAction = bump } },
         TrenchManager = { EnterTrench = bump },
         CompanyBehaviors = {
-            GetCaptureCP = function()
+            GetCaptureControlPoint = function()
                 return cb_state
             end,
             GetEngageCombat = function()
-                return cb_state
+                return cb_engage
             end,
         },
         rpc_table = { AIReturnToDefense = bump, AISendAttack = bump },
@@ -115,11 +130,11 @@ local function make_stock_env(is_normal, is_tutorial, tutorial_region)
     local function set_fw(pid, mode)
         counts.firewall[#counts.firewall + 1] = { pid = pid, mode = mode }
     end
-    return env, counts, bump, cb_state, set_fw
+    return env, counts, bump, cb_state, set_fw, cb_engage
 end
 
 local function test_takeover_silence_historical_tutorial_and_restore()
-    local env, counts, orig_bump, cb_state, set_fw = make_stock_env(true, false, nil)
+    local env, counts, orig_bump, cb_state, set_fw, cb_engage = make_stock_env(true, false, nil)
     local slot = {}
     local tk = Takeover.new(env, {
         enabled = true,
@@ -129,6 +144,7 @@ local function test_takeover_silence_historical_tutorial_and_restore()
     slot.inst = tk
     confirm(Takeover.is_active(tk))
     confirm(env.AIData.Currency_CampaignMinimumSupplement == 0)
+    confirm(env.AIData.PreBattleBombardmentOn == false and env.AIData.UnderminingOn == false)
     confirm(env.PreBattleManager.Supplement() == 0)
     env.PreBattleManager:Init()
     confirm(
@@ -143,16 +159,24 @@ local function test_takeover_silence_historical_tutorial_and_restore()
     env.AbilityManager:FireArtillery()
     env.EventManager.EventFunctions.FireActions()
     env.TrenchManager:EnterTrench()
+    env.TGWAI:CheckUnderminingAndPrebattleBombardment()
+    env.PGServer.Queue_Pre_Battle_Artillery_Event(env.AIData.AIPlayer, 2)
     cb_state.STATE_IDLE.ENTER()
+    cb_engage.STATE_IDLE.ENTER()
+    cb_engage.STATE_COMBAT.ENTER()
     env.rpc_table.AISendAttack({})
     confirm(counts.stock_calls == action_base, 'zero stock action calls when takeover ON')
-    confirm(tk.state.stock_suppressed_calls >= 10)
+    confirm(tk.state.stock_suppressed_calls >= 12)
     confirm(#counts.firewall == 1 and counts.firewall[1].mode == 'block_non_commander')
 
-    -- Rollback must restore exact original function identities on every stock table (incl. shared CB).
+    -- Rollback must restore exact original function identities on every stock table (incl. CB & PGServer).
     Takeover.rollback(tk, 'verify_identity', 'test')
     confirm(env.DefenseManager.AllocateDefenses == orig_bump, 'AllocateDefenses exact restore')
-    confirm(cb_state.STATE_IDLE.ENTER == orig_bump, 'shared CompanyBehaviors exact restore')
+    confirm(cb_state.STATE_IDLE.ENTER == orig_bump, 'CaptureControlPoint exact restore')
+    confirm(cb_engage.STATE_COMBAT.ENTER == orig_bump, 'EngageCombat STATE_COMBAT exact restore')
+    confirm(env.TGWAI.CheckUnderminingAndPrebattleBombardment == orig_bump, 'TGWAI exact restore')
+    confirm(env.PGServer.Queue_Pre_Battle_Artillery_Event == orig_bump, 'PGServer prebattle exact restore')
+    confirm(env.AIData.PreBattleBombardmentOn == true and env.AIData.UnderminingOn == true)
     confirm(env.OffenseManager.Director == orig_bump, 'OffenseManager exact restore')
 
     -- Historical battle and Tutorial region 15 stay 100% untouched (zero hooks installed).
@@ -358,7 +382,7 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
         end
     end
     env3.DefenseManager.SendDefenders = w3.dm_SendDefenders
-    env3.CompanyBehaviors.GetCaptureCP().STATE_IDLE.ENTER = w3.cb_capture
+    env3.CompanyBehaviors.GetCaptureControlPoint().STATE_IDLE.ENTER = w3.cb_capture
     env3.AIData.Currency_CampaignMinimumSupplement = 0
     -- Before hydrate binds slot3.inst, dispatch_slot safely forwards to pre-captured stock original.
     confirm(Takeover.dispatch(nil, 'dm', 'SendDefenders') == nil)
@@ -379,7 +403,7 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
     confirm(env3.DefenseManager.SendDefenders == orig3.dm.SendDefenders, 'rollback restores true stock fn')
     confirm(env3.AIData.Currency_CampaignMinimumSupplement == 100, 'rollback restores true stock supplement')
     env3.DefenseManager.SendDefenders()
-    env3.CompanyBehaviors.GetCaptureCP().STATE_IDLE.ENTER()
+    env3.CompanyBehaviors.GetCaptureControlPoint().STATE_IDLE.ENTER()
     confirm(counts3.stock_calls == 3, 'post-rollback stock fns execute without recursion')
 
     -- Missing wrappers fails closed: inactive, supplements & firewall untouched, on_init skipped.
@@ -556,9 +580,139 @@ local function test_rng_traits_and_desks()
     confirm(Shell.should_ceasefire(Data, 400, 2, 1, 30, 1, 2))
 end
 
+local function test_takeover_f02_f03_f10_f11_guards()
+    -- F02: stock pre-battle supply top-up & artillery blocked while commander's own pre-battle arty runs.
+    local ai_p = { id = 2 }
+    local env, counts = make_stock_env(true, false, nil)
+    env.AIData.AIPlayer = ai_p
+    local slot = {}
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        get_player = function()
+            return ai_p
+        end,
+        commander = {
+            on_prebattle = function()
+                env.PGServer.Queue_Pre_Battle_Artillery_Event(ai_p, 2)
+                return 0
+            end,
+        },
+    })
+    slot.inst = tk
+    env.PGServer.Set_Player_Currency(ai_p, 100)
+    env.PGServer.Queue_Pre_Battle_Artillery_Event(ai_p, 2)
+    confirm(counts.stock_calls == 0, 'stock pre-battle supplement & barrage silenced')
+    env.PreBattleManager:PurchaseTrenches(ai_p, 500, {})
+    confirm(counts.stock_calls == 1, 'commander-scoped pre-battle barrage passes through')
+
+    -- F03: handoff ensures DefensiveCompanies even when AllocateDefenses was skipped.
+    env.Companies = {
+        NewList = function(_, name)
+            return { name = name, items = {} }
+        end,
+    }
+    env.DefenseManager.Assets = {}
+    local handoff_saw_list = false
+    tk.opts.on_handoff = function(e)
+        handoff_saw_list = type(e.DefenseManager.Assets.DefensiveCompanies) == 'table'
+    end
+    Takeover.rollback(tk, 'f03_test', 'test')
+    confirm(handoff_saw_list, 'handoff ensures DefensiveCompanies before on_handoff & timer restart')
+
+    -- F10: late-joining human player rolls back with skip_handoff (zero stock timer restart).
+    local h_env, h_counts = make_stock_env(true, false, nil)
+    local is_human = false
+    h_env.AIData.AIPlayer = ai_p
+    h_env.PGGame.Is_Player_Human = function(p)
+        return p == ai_p and is_human
+    end
+    local h_slot = {}
+    local h_tk = Takeover.new(h_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(h_slot),
+        get_player = function()
+            return ai_p
+        end,
+    })
+    h_slot.inst = h_tk
+    Takeover.battle_start(h_tk, 0.0)
+    confirm(Takeover.tick(h_tk, 1.0, 1.0))
+    is_human = true
+    confirm(not Takeover.tick(h_tk, 2.0, 1.0), 'late-join human yields takeover')
+    confirm(h_tk.state.rolled_back and h_tk.state.fallback_reason == 'human_joined_seat')
+    confirm(h_counts.timer_restarts == 0, 'late-join human must not restart stock AI timers')
+
+    -- Finding 2: rollback inside TGWAI:Initialize() keeps restored AIData intact (never re-zeroes).
+    local rb_env = make_stock_env(true, false, nil)
+    rb_env.TGWAI.GameplayData = rb_env.AIData
+    rb_env.TGWAI.Initialize = function(self)
+        rb_env.PreBattleManager:PurchaseTrenches(self.GameplayData.AIPlayer, 500, {})
+    end
+    local rb_slot = {}
+    local rb_tk = Takeover.new(rb_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(rb_slot),
+        commander = {
+            on_prebattle = function()
+                error('init_purchase_boom')
+            end,
+        },
+    })
+    rb_slot.inst = rb_tk
+    rb_env.TGWAI:Initialize()
+    confirm(rb_tk.state.rolled_back, 'rollback inside TGWAI:Initialize recorded')
+    confirm(
+        rb_env.AIData.Currency_CampaignMinimumSupplement == 100
+            and rb_env.AIData.PreBattleBombardmentOn == true
+            and rb_env.AIData.UnderminingOn == true,
+        'rollback inside TGWAI:Initialize keeps AIData supplements & flags restored'
+    )
+
+    -- Finding 3: sync_aidata respects historical exclusion and does not clobber distinct Init(gd).
+    local sy_env = make_stock_env(true, false, nil)
+    local stale_global = sy_env.AIData
+    local sy_slot = {}
+    local sy_tk = Takeover.new(sy_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(sy_slot),
+    })
+    sy_slot.inst = sy_tk
+    local distinct_gd = { IsNotHistorical = true, Currency_CampaignMinimumSupplement = 120 }
+    sy_env.PreBattleManager:Init(distinct_gd)
+    confirm(sy_tk.env.AIData == distinct_gd and distinct_gd.Currency_CampaignMinimumSupplement == 0)
+    Takeover.sync_aidata(sy_tk, stale_global)
+    confirm(sy_tk.env.AIData == distinct_gd, 'unchanged global AIData must not clobber bound Init(gd)')
+    local hist_gd = { IsNotHistorical = false, Currency_CampaignMinimumSupplement = 250 }
+    sy_env.PreBattleManager:Init(hist_gd)
+    confirm(not sy_tk.state.is_normal_battle)
+    local fresh_normal = { IsNotHistorical = true, Currency_CampaignMinimumSupplement = 100 }
+    Takeover.sync_aidata(sy_tk, fresh_normal)
+    confirm(
+        fresh_normal.Currency_CampaignMinimumSupplement == 100,
+        'sync_aidata is a no-op after historical exclusion'
+    )
+
+    -- Hydrating a historical-excluded save with AIData=nil must NOT re-activate takeover.
+    local nh_env = make_stock_env(true, false, nil)
+    nh_env.AIData = nil
+    local nh_slot = {}
+    local nh_tk = Takeover.new(nh_env, {
+        enabled = false,
+        wrappers = make_entry_wrappers(nh_slot),
+    })
+    nh_slot.inst = nh_tk
+    confirm(Takeover.hydrate_state(nh_tk, { enabled = true, rolled_back = false, is_normal_battle = false }))
+    confirm(
+        not Takeover.is_active(nh_tk) and not nh_tk.installed,
+        'hydrate with is_normal_battle=false and AIData=nil keeps takeover inactive'
+    )
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
+test_takeover_f02_f03_f10_f11_guards()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
 print('test_battlecmd_shell: OK')

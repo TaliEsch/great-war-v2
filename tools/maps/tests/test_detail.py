@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from tools.maps import editor
-from tools.maps.mapformat import cpd, detail, road_strip, scene, scenery, sob, street, ted, ted_container
+from tools.maps.mapformat import cpd, defence, detail, road_strip, scene, scenery, sob, street, ted, ted_container
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
@@ -492,12 +492,23 @@ class DetailModuleTest(unittest.TestCase):
                 )
                 osm1 = tmp / "osm1.json"
                 osm1.write_text(json.dumps(_make_synthetic_osm(cy=cy1)), encoding="utf-8")
+                places1 = tmp / "places1.json"
+                inh_y = -1100.0 if direction == "north" else 1100.0
+                places1.write_text(json.dumps([{"name": "Carryham", "xy": [-700.0, inh_y]}]), encoding="utf-8")
                 rep1 = detail.detail_map(
-                    detail.DetailInputs(src1, lay1, osm1, "damaged", prior_dir=out0, config_path=cfg_path), out1
+                    detail.DetailInputs(
+                        src1, lay1, osm1, "damaged", places_path=places1, prior_dir=out0, config_path=cfg_path
+                    ),
+                    out1,
                 )
                 self.assertTrue(rep1["checks"]["all_passed"], rep1["checks"])
                 self.assertEqual(rep1["attack_direction"], direction)
                 self.assertTrue(rep1["inherited_from_prior"])
+                self.assertGreater(rep1["inherited_named_buildings"], 0)
+                self.assertEqual(
+                    rep1["named_buildings_placed"],
+                    rep1["fresh_named_buildings_placed"] + rep1["inherited_named_buildings"],
+                )
                 self.assertGreater(
                     rep1["inheritance_counts"]["inherited_sob"] + rep1["inheritance_counts"]["inherited_ted"], 0
                 )
@@ -784,6 +795,165 @@ class DetailModuleTest(unittest.TestCase):
             )
             self.assertTrue(ok_fb)
             self.assertEqual(ctx_fb.placed[-1].x, -100.0)
+
+    def test_church_cap_spacing_and_round3_guards(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, out = tmp / "src", tmp / "out"
+            leaf = "V2_R3_D0_1916"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            sh_path = src / f"{leaf}_SHARED.sob"
+            sh_obj = sob.Objects(sh_path, sh_path.read_bytes())
+            # Add a rotated pre-existing wire prop to verify FACING yaw parsing and existing-SOB accounting.
+            sh_with_wire = sh_obj.append_destructibles(
+                [{"prop_type": "P_BARBED_WIRE_00_DESTROYABLE", "x": 100.0, "y": 500.0, "z": 10.0, "yaw_deg": 90.0}]
+            )
+            sh_path.write_bytes(sh_with_wire)
+            lay = _make_synthetic_layout(leaf)
+            lay["grid"]["origin_en_epsg2154"] = [ORIGIN_E + 2000.0, ORIGIN_N + 2000.0]
+            lay_path = tmp / "lay.json"
+            lay_path.write_text(json.dumps(lay), encoding="utf-8")
+            # No survey villages -> all churches are Outlying Farm so spacing + per-map cap are directly exercised.
+            survey_path = tmp / "survey.json"
+            survey_path.write_text(
+                json.dumps({"calibration_and_footprint": {"crs": "EPSG:2154", "origin_en": [ORIGIN_E, ORIGIN_N]}}),
+                encoding="utf-8",
+            )
+            places_path = tmp / "places.json"
+            places_path.write_text(json.dumps([{"name": "Placeham", "xy": [-800.0, 900.0]}]), encoding="utf-8")
+            elements: list[dict] = []
+            nid, wid = 1, 1
+            # OSM place node outside Placeham osm_place_dedup_u (800u) tests _osm_place_centers.
+            lon_p, lat_p = _local_to_lonlat(-800.0, 1750.0)
+            elements.append(
+                {"type": "node", "id": nid, "lon": lon_p, "lat": lat_p, "tags": {"place": "hamlet", "name": "Osmham"}}
+            )
+            nid += 1
+            for cx, cy_pt, btag in (
+                # Two distinct named hamlets (Placeham & Osmham) whose churches are 400u apart in NW:
+                # church_min_spacing_u (1200u) must reject the second even across shifted candidate poses.
+                (-760.0, 680.0, "house"),
+                (-100.0, 1180.0, "house"),
+                (-800.0, 1100.0, "church"),
+                (-800.0, 1500.0, "church"),
+                # Well-spaced Outlying Farm cluster at SE (~2840u from NW -> admitted as church #2).
+                (760.0, -700.0, "house"),
+                (100.0, -1250.0, "house"),
+                (800.0, -1250.0, "church"),
+                # Third well-spaced Outlying Farm cluster at NE (~1650u from NW, ~2750u from SE)
+                # -> rejected by max_churches_per_map=2.
+                (780.0, 640.0, "house"),
+                (120.0, 1500.0, "house"),
+                (800.0, 1500.0, "church"),
+            ):
+                nid, wid = _add_osm_building(elements, (nid, wid), (cx, cy_pt, 0.0), btag)
+            osm_path = tmp / "osm.json"
+            osm_path.write_text(json.dumps({"elements": elements}), encoding="utf-8")
+            cfg_path = _make_synthetic_config(tmp)
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            cfg["guards"]["village_match_radius_u"] = 900.0
+            cfg["guards"]["church_min_spacing_u"] = 1200.0
+            cfg["guards"]["max_churches_per_map"] = 2
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+            rep = detail.detail_map(
+                detail.DetailInputs(
+                    src,
+                    lay_path,
+                    osm_path,
+                    "intact",
+                    survey_path=survey_path,
+                    places_path=places_path,
+                    config_path=cfg_path,
+                    copy_untouched=False,
+                ),
+                out,
+            )
+            self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+            self.assertTrue(rep["checks"]["roads_clear_ok"])
+            self.assertTrue(rep["checks"]["tracks_clear_ok"])
+            self.assertTrue(rep["checks"]["river_crossings_ok"])
+            self.assertTrue(rep["checks"]["wire_ok"])
+            self.assertTrue(rep["checks"]["tanks_can_pass_ok"])
+            self.assertEqual(rep["existing_sob_props"], 1)
+            self.assertEqual(rep["total_sob_props"], rep["added_sob_props"] + 1)
+            self.assertIn("Placeham", rep["named_villages_known"])
+            self.assertIn("Osmham", rep["named_villages_known"])
+            self.assertFalse((out / f"{leaf}_SHARED.cpd").exists())
+            churches = [p for p in rep["props"] if p["category"] in detail.CHURCH_CATEGORIES]
+            self.assertEqual(len(churches), 2)
+            self.assertGreaterEqual(
+                math.hypot(churches[0]["x"] - churches[1]["x"], churches[0]["y"] - churches[1]["y"]),
+                cfg["guards"]["church_min_spacing_u"],
+            )
+            # Pre-existing wire yaw=90 parsed accurately and never overlapped.
+            wire_clear = float(cfg["guards"]["wire_clear_pad_u"])
+            self.assertTrue(all(math.hypot(p["x"] - 100.0, p["y"] - 500.0) >= wire_clear for p in rep["props"]))
+
+    def test_river_crossings_wire_apron_and_pairwise_route_preservation(self):
+        # 1. Pairwise connected-component preservation still catches splits on pre-pinched maps.
+        free = np.ones((80, 80), dtype=bool)
+        res = np.zeros((80, 80), dtype=bool)
+        occ = np.zeros((80, 80), dtype=bool)
+        # Pinch objective 2 inside an isolated pocket; objectives 0 & 1 remain connected.
+        free[68:76, 68:76] = False
+        free[71:73, 71:73] = True
+        objs = [(15, 40), (50, 40), (72, 72)]
+        gates = [(10, 40)]
+        base = street.check_routes(free, res, occ, objs, gates)
+        self.assertFalse(base["tank_11cell_connected"])
+        self.assertIn((0, 1), base["tank_connected_pairs"])
+        # Now sever the link between 0 and 1: pairwise check must reject it even though baseline tank_ok was False.
+        occ[32, :] = True
+        severed = street.check_routes(free, res, occ, objs, gates)
+        self.assertFalse(base["tank_connected_pairs"].issubset(severed["tank_connected_pairs"]))
+
+        # 2. Full-width river with 3 dry crossings detected and narrowing one crossing is caught.
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, leaf = tmp / "src", "V2_RIV_D0_1916"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            cpd_p = src / f"{leaf}_SHARED.cpd"
+            pl = cpd.Passability(cpd_p.read_bytes())
+            ring_sf = (pl.primary[:, :, cpd.RESERVE_LANE].T != 0).copy()
+            mv_sf = np.zeros(pl.movement.T.shape, dtype=np.uint8)
+            in_play = ((pl.movement.T & cpd.OUTSIDE) == 0) & ~ring_sf
+            # Carve a 5-cell full-width PIT river across rows 78..82 with 3 dry bridges.
+            mv_sf[78:83, :] = np.where(in_play[78:83, :], cpd.PIT, 0)
+            for c0, c1 in ((20, 34), (58, 72), (96, 110)):
+                mv_sf[78:83, c0:c1] = 0
+            lay = _make_synthetic_layout(leaf)
+            t_obj = ted.Terrain((src / f"{leaf}.ted").read_bytes())
+            pl2 = cpd.Passability(cpd.Passability(pl.blank()).ground(mv_sf, np.zeros_like(mv_sf), ring_sf))
+            sites_xy = [tuple(v["xy"]) for v in lay["hqs"].values()] + [
+                tuple(v["xy"]) for side in ("attacker", "defender") for v in lay["flags"][side].values()
+            ]
+            riv0 = defence.river_crossings(t_obj, pl2, sites_xy)
+            self.assertTrue(riv0["has_full_width_river"])
+            self.assertEqual(riv0["crossings"], 3)
+            self.assertEqual(riv0["tank_crossings"], 3)
+            # Blocking the middle bridge drops crossing count from 3 to 2.
+            block = np.zeros(mv_sf.shape, dtype=bool)
+            block[76:85, 58:72] = True
+            riv1 = defence.river_crossings(t_obj, pl2, sites_xy, block)
+            self.assertEqual(riv1["crossings"], 2)
+            self.assertEqual(riv1["tank_crossings"], 2)
+
+            # 3. Wire check catches both pre-existing wire overlap and blocked opening wire apron.
+            cfg = detail.load_config()
+            lay_p = tmp / "lay.json"
+            lay_p.write_text(json.dumps(lay), encoding="utf-8")
+            osm_p = tmp / "osm.json"
+            osm_p.write_text(json.dumps({"elements": []}), encoding="utf-8")
+            ctx, *_ = detail._build_context(detail.DetailInputs(src, lay_p, osm_p, "intact"), cfg)
+            ctx.existing_wire = [(100.0, 500.0, 90.0, (160.0, 120.0))]
+            self.assertTrue(detail._wire_check(ctx, np.zeros(ctx.z.shape, dtype=bool)))
+            # Blocking the entire apron fails _wire_check.
+            self.assertFalse(detail._wire_check(ctx, np.ones(ctx.z.shape, dtype=bool)))
+            # Placing a prop on top of existing wire fails _wire_check.
+            detail._add_prop(
+                ctx, ("SOB", "wall", "p_farms_RockFenceA_00_Destroyable"), (100.0, 500.0, 0.0), (130.0, 40.0)
+            )
+            self.assertFalse(detail._wire_check(ctx, np.zeros(ctx.z.shape, dtype=bool)))
 
 
 load_tests = registered(DetailModuleTest)
