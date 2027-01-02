@@ -752,9 +752,10 @@ local function needs_rally_redirect(c, cur, tr_by_id, enemies, force_flag)
     local tid = c.occupied_trench_id or cur.target_id
     local tr = tid ~= nil and tr_by_id[tid] or nil
     if tr == nil then
-        return tid ~= nil, tid
+        return false, nil
     end
-    if tr.under_lethal_fire or is_point_contested(tr.x, tr.y, enemies, CONTESTED_RALLY_DIST_U) then
+    local dist_lim = cur.group_id == 'rpc_rally' and CONTESTED_RALLY_DIST_U or 650.0
+    if tr.under_lethal_fire or is_point_contested(tr.x, tr.y, enemies, dist_lim) then
         return true, tr.id
     end
     return false, nil

@@ -761,6 +761,33 @@ local function test_gap11_difficulty_rpcs_priorities_and_rally_redirect()
     end
     confirm(redirected, 'contested staging trench 100 redirects company 20 to safe trench 101')
 
+    -- Virtual/missing target_id on a 'stage' unit must NEVER falsely redirect backwards.
+    orders = {}
+    snap.own_companies[1].occupied_trench_id = nil
+    Core.reg_transfer(cmd.registry, 20, 'atk', 'stage', 'STAGE', 20.0, 'staging', true, -1001)
+    cmd.on_tick({ now = 25.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local bad_redir = false
+    for i = 1, #orders do
+        if orders[i].uid == 20 and orders[i].tid == 101 then
+            bad_redir = true
+        end
+    end
+    confirm(not bad_redir, 'stage unit with non-trench target_id is never falsely redirected')
+
+    -- Enemy 1000u away (across No Man's Land) must NOT pull a normal 'stage' unit out of its jump-off trench.
+    orders = {}
+    snap.own_companies[1].occupied_trench_id = 100
+    snap.raw_enemies = { { id = 90, x = 0, y = -200, kind = 'company', hp = 1.0 } }
+    Core.reg_transfer(cmd.registry, 20, 'atk', 'stage', 'STAGE', 30.0, 'staging', true, 100)
+    cmd.on_tick({ now = 35.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local nml_redir = false
+    for i = 1, #orders do
+        if orders[i].uid == 20 and orders[i].tid == 101 then
+            nml_redir = true
+        end
+    end
+    confirm(not nml_redir, 'enemy 1000u across NML does not pull stage unit out of jump-off trench')
+
     -- AIReturnToDefense switches live cmd.role to defend; AIContinueAttacking switches back to attack.
     cmd.on_rpc(ctx, 'AIReturnToDefense', {})
     confirm(cmd.role == 'defend' and cmd.posture == 'HOLD_IN_DEPTH', 'AIReturnToDefense switches live cmd.role')
