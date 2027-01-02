@@ -20,6 +20,9 @@ end
 -- Named global with zero upvalues: retires stale Held Ground flags on round advance,
 -- AI turn start, or region capture so auto-resolve + quiet recovery never revives them.
 function V2_ReturnReconcile()
+    if V2_ReturnPending ~= nil then
+        return
+    end
     local saved = V2_ReturnState
     if
         type(saved) ~= 'table'
@@ -32,6 +35,10 @@ function V2_ReturnReconcile()
         return
     end
     pcall(function()
+        local ret, why = V2Engine.Is_Tactical_Return()
+        if why ~= nil or ret ~= false then
+            return
+        end
         local link = {
             Log = V2Engine.Log,
             KV_Get = V2Engine.KV_Get,
@@ -72,23 +79,35 @@ function V2_ReturnOnce(saved, loading)
     local modules = V2_ReturnRoute('modules', link)
     if type(modules) == 'table' and modules.resume then
         local function arm_signals(rec)
-            if type(saved) == 'table' and saved.hg_signals == true then
+            local saved_sig = type(saved) == 'table' and saved.hg_signals or nil
+            if saved_sig == true then
                 rec.hg_signals = true
                 return
             end
-            if type(Register_Global_Signal) ~= 'function' then
-                return
+            local reg = {}
+            if type(saved_sig) == 'table' then
+                for k, v in pairs(saved_sig) do
+                    if v == true then
+                        reg[k] = true
+                    end
+                end
             end
-            local ok = true
-            for _, sig in ipairs({
-                'ServerStrategicGameRoundAdvanced',
-                'ServerStrategicRegionOwnershipChanged',
-                'ServerAITurnStart',
-            }) do
-                ok = ok and pcall(Register_Global_Signal, sig, V2_ReturnReconcile)
+            if type(Register_Global_Signal) == 'function' then
+                for _, sig in ipairs({
+                    'ServerStrategicGameRoundAdvanced',
+                    'ServerStrategicRegionOwnershipChanged',
+                    'ServerAITurnStart',
+                }) do
+                    if not reg[sig] then
+                        local ok, handle = pcall(Register_Global_Signal, sig, V2_ReturnReconcile)
+                        if ok and handle then
+                            reg[sig] = true
+                        end
+                    end
+                end
             end
-            if ok then
-                rec.hg_signals = true
+            if next(reg) ~= nil then
+                rec.hg_signals = reg
             end
         end
         local record, event = modules.resume(modules, link, saved, loading)

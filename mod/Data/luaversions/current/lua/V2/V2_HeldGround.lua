@@ -1331,7 +1331,7 @@ local function save_battle_snapshot(env, host, sm, state)
     if state.active and state.lock and not state.lock.unlocked_all then
         for cp_name, owner in pairs(state.carried) do
             local slot = state.lock.slots and state.lock.slots[cp_name]
-            if slot and not slot.unlocked then
+            if slot and slot.locked then
                 locked_carried[cp_name] = owner
             end
         end
@@ -2320,9 +2320,8 @@ end
 ---@param sm table
 ---@param live_ctx table
 ---@param state table
----@param count integer
 ---@return table
-local function finish_battle_reload(env, host, sm, live_ctx, state, count)
+local function finish_battle_reload(env, host, sm, live_ctx, state)
     local hg, data = env.held_ground, env.held_groundData
     if state.active and state.battle_elapsed > 0 then
         local evs = hg.step_lockout(state.lock, state.battle_elapsed, nil, data)
@@ -2330,10 +2329,18 @@ local function finish_battle_reload(env, host, sm, live_ctx, state, count)
             unlock_magnets(env, host, sm, state.magnets, evs)
         end
     end
+    push_ai_context(env, host, sm, state)
     local driver = make_driver(env, host, sm, state, true)
     save_battle_snapshot(env, host, sm, state)
     start_battle_timer(host, state, driver.on_tick)
-    log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, count, 0))
+    local retained = 0
+    for cp_name in pairs(state.carried) do
+        local slot = state.lock and state.lock.slots and state.lock.slots[cp_name]
+        if slot and slot.locked then
+            retained = retained + 1
+        end
+    end
+    log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, retained, 0))
     return driver
 end
 
@@ -2393,7 +2400,7 @@ function runtime.on_setup_load(env, host)
     -- V2_HeldGround_OnCapture/V2_HeldGround_OnState registrations survive PG_Load
     -- automatically, so reload must not register duplicate object signal handles.
     if saved.phase == 'BATTLE' then
-        return finish_battle_reload(env, host, sm, live_ctx, state, #entries), nil
+        return finish_battle_reload(env, host, sm, live_ctx, state), nil
     end
     return finish_setup_reload(env, host, sm, live_ctx, state, #entries), nil
 end
@@ -2589,35 +2596,6 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     return reconcile_book(env, link, hg_book)
 end
 
--- Live strategic reconciliation hook for round advance / ownership change so auto-resolve
--- star or holder shifts retire stale carried flags before a later quiet recovery returns to the old depth.
----@param env table
----@param link table
----@param state table?
----@return boolean
-function runtime.standing_reconcile(env, link, state)
-    if
-        type(state) ~= 'table'
-        or type(state.held_ground) ~= 'table'
-        or type(state.ticket) ~= 'string'
-        or type(link) ~= 'table'
-        or type(link.region_state) ~= 'function'
-    then
-        return false
-    end
-    local next_book, dropped =
-        env.held_ground.reconcile_regions(state.held_ground, link.region_state, env.rt.util)
-    if #dropped == 0 then
-        return false
-    end
-    for _, item in ipairs(dropped) do
-        env.log(env.held_ground.log_drop(item.region, item.depth, item.reason))
-    end
-    state.held_ground = next_book
-    runtime.standing_publish(env, link, state.ticket, next_book)
-    return true
-end
-
 ---@param packets string[]
 ---@return string[]
 local function pack_hg_buckets(packets)
@@ -2690,18 +2668,12 @@ local function collect_hg_packets(env, link, ticket, hg_book)
     return packets
 end
 
--- Strategic Standing hook: pack ticket-signed HG packets into <= 8 df.hg.b* buckets
--- while reserving spare KV headroom, clearing stale df.hg.end and legacy per-field keys.
 ---@param env table
 ---@param link table
 ---@param ticket string
 ---@param hg_book table?
-function runtime.standing_publish(env, link, ticket, hg_book)
-    local hg, data = env.held_ground, env.held_groundData
-    if not hg or not data then
-        return
-    end
-    pcall(link.KV_Del, data.kv_prefix .. '.end')
+local function publish_hg_buckets(env, link, ticket, hg_book)
+    local data = env.held_groundData
     local buckets = pack_hg_buckets(collect_hg_packets(env, link, ticket, hg_book))
     local written =
         env.rt.util.kv_publish_buckets(link, data.kv_prefix, buckets, MAX_HG_BUCKETS, MIN_HG_SPARE_SLOTS)
@@ -2716,6 +2688,69 @@ function runtime.standing_publish(env, link, ticket, hg_book)
                 .. ' spare KV slots'
         )
     end
+end
+
+-- Strategic Standing hook: pack ticket-signed HG packets into <= 8 df.hg.b* buckets
+-- while reserving spare KV headroom, clearing stale df.hg.end and legacy per-field keys.
+---@param env table
+---@param link table
+---@param ticket string
+---@param hg_book table?
+function runtime.standing_publish(env, link, ticket, hg_book)
+    local hg, data = env.held_ground, env.held_groundData
+    if not hg or not data then
+        return
+    end
+    pcall(link.KV_Del, data.kv_prefix .. '.end')
+    publish_hg_buckets(env, link, ticket, hg_book)
+end
+
+---@param env table
+---@param link table
+---@param state table?
+---@return boolean
+local function valid_reconcile_inputs(env, link, state)
+    return env.held_ground ~= nil
+        and env.held_groundData ~= nil
+        and type(state) == 'table'
+        and type(state.held_ground) == 'table'
+        and type(state.ticket) == 'string'
+        and type(link) == 'table'
+        and type(link.region_state) == 'function'
+        and type(link.KV_Get) == 'function'
+end
+
+-- Live strategic reconciliation hook for round advance / ownership change so auto-resolve
+-- star or holder shifts retire stale carried flags before a later quiet recovery returns to the old depth.
+-- Refuses while df.in does not match state.ticket or while an unconsumed df.hg.end exists, and never deletes df.hg.end.
+---@param env table
+---@param link table
+---@param state table?
+---@return boolean
+function runtime.standing_reconcile(env, link, state)
+    if not valid_reconcile_inputs(env, link, state) then
+        return false
+    end
+    ---@cast state table
+    local ok_in, in_val, in_err = pcall(link.KV_Get, 'df.in')
+    if not ok_in or in_err ~= nil or in_val ~= state.ticket then
+        return false
+    end
+    local ok_end, end_val, end_err = pcall(link.KV_Get, env.held_groundData.kv_prefix .. '.end')
+    if not ok_end or end_err ~= nil or end_val ~= nil then
+        return false
+    end
+    local next_book, dropped =
+        env.held_ground.reconcile_regions(state.held_ground, link.region_state, env.rt.util)
+    if #dropped == 0 then
+        return false
+    end
+    for _, item in ipairs(dropped) do
+        env.log(env.held_ground.log_drop(item.region, item.depth, item.reason))
+    end
+    state.held_ground = next_book
+    publish_hg_buckets(env, link, state.ticket, next_book)
+    return true
 end
 
 ---@param link table

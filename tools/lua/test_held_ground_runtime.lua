@@ -4279,15 +4279,8 @@ local function test_soak03_midbattle_save_load_restores_driver_magnets_and_closi
     )
 end
 
-local function test_soak04_round_advance_reconciles_autoresolve_before_quiet_recovery()
-    local logs = {}
-    local senv = make_standing_env(logs)
-    senv.standing = Standing
-    local seeded = seed_flag_and_trenches(senv)
-    local reg_depth, reg_holder = 2, 'F1'
-    local lk = make_kv_link(115, logs)
-    local signals = {}
-    local frame_fn = nil
+local function make_return_launch_env(senv, lk, get_region_state, register_signal)
+    local state = { frame_fn = nil }
     local env_rt = {
         PG = { IsLoad = false },
         PGGame = {
@@ -4299,23 +4292,19 @@ local function test_soak04_round_advance_reconciles_autoresolve_before_quiet_rec
             check(name == 'Libs.FrameUpdate', 'expected FrameUpdate import')
             return {
                 Get_Registered_Funcs = function()
-                    return frame_fn and { [frame_fn] = true } or {}
+                    return state.frame_fn and { [state.frame_fn] = true } or {}
                 end,
                 Register_Function = function(fn)
-                    frame_fn = fn
+                    state.frame_fn = fn
                 end,
                 Unregister_Function = function(fn)
-                    if frame_fn == fn then
-                        frame_fn = nil
+                    if state.frame_fn == fn then
+                        state.frame_fn = nil
                     end
                 end,
             }
         end,
-        Register_Global_Signal = function(kind, fn)
-            signals[kind] = (signals[kind] or 0) + 1
-            signals['fn_' .. kind] = fn
-            return kind
-        end,
+        Register_Global_Signal = register_signal,
         V2Engine = {
             Log = lk.api.Log,
             Get_Info = lk.api.Get_Info,
@@ -4329,18 +4318,7 @@ local function test_soak04_round_advance_reconciles_autoresolve_before_quiet_rec
             end,
             Clear_Native_Recreate_Rules = lk.api.clear,
             Set_Native_Recreate_Rule = lk.api.rule,
-            Get_Region_State = function(rid)
-                if rid == 19 then
-                    return {
-                        region = 19,
-                        depth = reg_depth,
-                        max_stars = 4,
-                        cur_stars = 5 - reg_depth,
-                        holder = reg_holder,
-                    }
-                end
-                return { region = rid, depth = 1, max_stars = 4, cur_stars = 4, holder = 'F2' }
-            end,
+            Get_Region_State = get_region_state,
         },
         require = function(name)
             if name == 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01' then
@@ -4379,11 +4357,204 @@ local function test_soak04_round_advance_reconciles_autoresolve_before_quiet_rec
     local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
     setfenv(chunk, env_rt)
     chunk()
+    return env_rt, state
+end
+
+local function test_soak02_reload_closing_negative_rejections()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local seeded = seed_flag_and_trenches(senv)
+    local function try_return(raw_end, seq)
+        local lr = make_kv_link(seq, logs)
+        lr.kv['df.hg.end'] = raw_end
+        lr.set_returned(true)
+        local after, phase = Standing.resume(senv, lr.api, Util.copy(seeded), true)
+        check(phase:match('no closing record') ~= nil, 'negative case has no Survey df.field')
+        return after
+    end
+
+    local untagged = HG.encode_packet(seeded.ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 1,
+        holder = 'F1',
+        hq_fell = false,
+        flags = {},
+    }, HGData)
+    check(
+        try_return(untagged, 121).held_ground.fields['19:2'] ~= nil,
+        'untagged closing packet rejected when field == nil'
+    )
+
+    local wrong_ticket = HG.encode_packet('DF_WRONG_TICKET', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 1,
+        holder = 'F1',
+        hq_fell = false,
+        flags = {},
+        reloaded = true,
+    }, HGData)
+    check(
+        try_return(wrong_ticket, 122).held_ground.fields['19:2'] ~= nil,
+        'wrong-ticket reload closing packet rejected when field == nil'
+    )
+
+    local bad_surface = HG.encode_packet(seeded.ticket, {
+        region = 99,
+        depth = 9,
+        instance = 'UNKNOWN_LEAF',
+        previous = 1,
+        holder = 'F1',
+        hq_fell = false,
+        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        reloaded = true,
+    }, HGData)
+    local after_bad = try_return(bad_surface, 123)
+    check(
+        after_bad.held_ground.fields['19:2'] ~= nil and after_bad.held_ground.fields['99:9'] == nil,
+        'unknown-surface reload closing packet rejected when field == nil'
+    )
+end
+
+local function test_soak03_two_flag_recapture_retake_and_zero_carried_reload()
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 3,
+        age = 18,
+        defender = 'Faction1_Strategic',
+    }
+    -- 2-flag battle: recapture G1 early, then retake G1 before saving mid-battle
+    local c1 = make_hud_march_case(field, false, true)
+    c1.link.kv['df.hg.19.2'] = HG.encode_packet(c1.ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 2,
+        holder = 'F1',
+        hq_fell = false,
+        flags = {
+            CAPTURE_POINT_GERMAN_01_000 = 'F1',
+            CAPTURE_POINT_GERMAN_02_000 = 'F1',
+        },
+    }, HGData)
+    local m1_g1 = c1.w.add_magnet(971, 2000, 4000, 16, c1.w.p_env)
+    local m1_g2 = c1.w.add_magnet(972, 0, 4000, 32, c1.w.p_env)
+    veto_spy(c1.w.host)
+    local opened =
+        assert(c1.spec.open(c1.senv, c1.link.api, c1.w.host.game, c1.w.host.locate, c1.ticket), 'open 2-flag')
+    opened.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(
+        m1_g1.states.ReinforcementSpawnMagnet == false and m1_g2.states.ReinforcementSpawnMagnet == false,
+        'both magnets locked at Begin'
+    )
+    for _ = 1, 30 do
+        c1.clock.fire_tick(false)
+    end
+    c1.w.cp_g1.team = c1.w.p_f2.team
+    c1.env.V2_HeldGround_OnCapture({ CaptureEventType = 'Captured', Object = c1.w.cp_g1 })
+    check(
+        m1_g1.states.ReinforcementSpawnMagnet == true and m1_g2.states.ReinforcementSpawnMagnet == false,
+        'recaptured G1 unlocks immediately while G2 stays locked'
+    )
+    -- Retake G1 back to F1 before mid-battle save: snapshot must still exclude unlocked G1!
+    c1.w.cp_g1.team = c1.w.p_f1.team
+    c1.env.V2_HeldGround_OnCapture({ CaptureEventType = 'Captured', Object = c1.w.cp_g1 })
+    local saved2 = assert(c1.env.V2_HeldGround_SetupState, '2-flag battle snapshot')
+    check(
+        #saved2.cps == 1 and saved2.cps[1].cp == 'CAPTURE_POINT_GERMAN_02_000',
+        'battle snapshot persists only still-locked G2 after G1 early recapture and retake'
+    )
+
+    local c2 = make_hud_march_case(field, false, true)
+    c2.senv.held_groundData.ai_context_enabled = true
+    local m2_g1 = c2.w.add_magnet(973, 2000, 4000, 16, c2.w.p_f1)
+    local m2_g2 = c2.w.add_magnet(974, 0, 4000, 32, c2.w.p_env)
+    m2_g1.states.ReinforcementSpawnMagnet = true
+    m2_g2.states.ReinforcementSpawnMagnet = false
+    c2.w.cp_g1.team = c2.w.p_f1.team
+    c2.w.cp_g2.team = c2.w.p_f1.team
+    veto_spy(c2.w.host)
+    c2.env.MapData.MainTimer = {}
+    c2.env.PG.IsLoad = true
+    c2.env.V2_HeldGround_SetupState = Util.copy(saved2)
+    c2.env.Main_Load()
+    check(
+        m2_g1.states.ReinforcementSpawnMagnet == true and m2_g2.states.ReinforcementSpawnMagnet == false,
+        'mid-battle reload keeps G1 unlocked and G2 locked'
+    )
+    local ai_call = c2.w.ai_calls[#c2.w.ai_calls]
+    check(
+        ai_call ~= nil
+            and ai_call.fn == 'V2_SetHeldGroundContext'
+            and ai_call.ctx.active == true
+            and ai_call.ctx.locked_cps.CAPTURE_POINT_GERMAN_02_000 == true
+            and not ai_call.ctx.locked_cps.CAPTURE_POINT_GERMAN_01_000,
+        'mid-battle reload pushes AI context with only G2 locked'
+    )
+    check(has_log(c2.logs, 'HG reload restore 19:2 count=1 states=0'), 'logs retained live-locked count=1')
+    for _ = 1, 150 do
+        c2.clock.fire_tick(false)
+    end
+    check(m2_g2.states.ReinforcementSpawnMagnet == true, 'G2 unlocks at t=180s after reload')
+
+    -- 0-carried-flag battle: mid-battle reload captures a flag after reload and writes :R df.hg.end
+    local c0 = make_hud_march_case(field, false, true)
+    veto_spy(c0.w.host)
+    local d0 = assert(c0.spec.open(c0.senv, c0.link.api, c0.w.host.game, c0.w.host.locate, c0.ticket), 'open 0')
+    d0.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    local snap0 = assert(c0.env.V2_HeldGround_SetupState, '0-flag battle snapshot')
+    check(snap0.phase == 'BATTLE' and #snap0.cps == 0, '0-carried-flag battle saves empty cps BATTLE snapshot')
+    local cr = make_hud_march_case(field, false, true)
+    veto_spy(cr.w.host)
+    cr.env.MapData.MainTimer = {}
+    cr.env.PG.IsLoad = true
+    cr.env.V2_HeldGround_SetupState = Util.copy(snap0)
+    cr.env.Main_Load()
+    check(has_log(cr.logs, 'HG reload restore 19:2 count=0 states=0'), 'logs count=0 on 0-flag reload')
+    cr.w.cp_g1.team = cr.w.p_f1.team
+    cr.env.MainObjectiveTimerComplete()
+    cr.env._cache_cbs[1]()
+    local dec = HG.decode_packet(cr.link.kv['df.hg.end'], c0.ticket, HGData)
+    check(
+        dec ~= nil and dec.reloaded == true and dec.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1',
+        '0-carried-flag mid-battle reload persists post-reload flag capture in df.hg.end'
+    )
+end
+
+local function test_soak04_round_advance_reconciles_autoresolve_before_quiet_recovery()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    senv.standing = Standing
+    local seeded = seed_flag_and_trenches(senv)
+    local reg_depth, reg_holder = 2, 'F1'
+    local lk = make_kv_link(115, logs)
+    local signals = {}
+    local env_rt, state = make_return_launch_env(senv, lk, function(rid)
+        if rid == 19 then
+            return {
+                region = 19,
+                depth = reg_depth,
+                max_stars = 4,
+                cur_stars = 5 - reg_depth,
+                holder = reg_holder,
+            }
+        end
+        return { region = rid, depth = 1, max_stars = 4, cur_stars = 4, holder = 'F2' }
+    end, function(kind, fn)
+        signals[kind] = (signals[kind] or 0) + 1
+        signals['fn_' .. kind] = fn
+        return kind
+    end)
     -- Boot with saved state containing carried 19:2 flag
     env_rt.PG.IsLoad = true
     env_rt.V2_ReturnState = Util.copy(seeded)
     env_rt.Main()
-    assert(frame_fn, 'frame registered')()
+    assert(state.frame_fn, 'frame registered')()
     check(
         signals.ServerStrategicGameRoundAdvanced == 1
             and type(signals.fn_ServerStrategicGameRoundAdvanced) == 'function',
@@ -4404,15 +4575,131 @@ local function test_soak04_round_advance_reconciles_autoresolve_before_quiet_rec
     reg_depth, reg_holder = 2, 'F1'
     local seeded2 = Util.copy(seeded)
     seeded2.hg_signals = true
+    lk.kv['df.in'] = nil
     env_rt.V2_ReturnState = seeded2
     env_rt.Main()
-    assert(frame_fn, 'frame registered on reload')()
+    assert(state.frame_fn, 'frame registered on reload')()
+    check(lk.kv['df.in'] == env_rt.V2_ReturnState.ticket, 'reload armed df.in ticket')
     check(signals.ServerStrategicGameRoundAdvanced == 1, 'no duplicate signal registration on reload')
     reg_holder = 'F2'
     signals.fn_ServerStrategicRegionOwnershipChanged()
     check(
         env_rt.V2_ReturnState.held_ground.fields['19:2'] == nil and lk.kv['df.hg.b1'] == nil,
         'SOAK-04: ownership change signal retires stale carried flag immediately'
+    )
+end
+
+local function test_soak04_reconcile_guards_and_signal_partial_registration()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    senv.standing = Standing
+    local seeded = seed_flag_and_trenches(senv)
+    local reg_depth, reg_holder = 2, 'F1'
+    local lk = make_kv_link(118, logs)
+    local counts, fns, mode = {}, {}, 'partial'
+    local env_rt, state = make_return_launch_env(senv, lk, function(rid)
+        if rid == 19 then
+            return { region = 19, depth = reg_depth, holder = reg_holder }
+        end
+        return { region = rid, depth = 1, holder = 'F2' }
+    end, function(kind, fn)
+        counts[kind] = (counts[kind] or 0) + 1
+        fns[kind] = fn
+        if mode == 'partial' then
+            if kind == 'ServerStrategicRegionOwnershipChanged' then
+                return nil
+            end
+            if kind == 'ServerAITurnStart' then
+                error('signal busy')
+            end
+        end
+        return 'handle_' .. kind
+    end)
+
+    -- Partial registration: 1st succeeds, 2nd returns nil, 3rd throws -> only 1st recorded
+    env_rt.PG.IsLoad = true
+    env_rt.V2_ReturnState = Util.copy(seeded)
+    env_rt.Main()
+    assert(state.frame_fn, 'frame registered')()
+    local sigs = env_rt.V2_ReturnState.hg_signals
+    check(
+        type(sigs) == 'table'
+            and sigs.ServerStrategicGameRoundAdvanced == true
+            and sigs.ServerStrategicRegionOwnershipChanged == nil
+            and sigs.ServerAITurnStart == nil,
+        'partial signal registration records only signals with truthy handle'
+    )
+    -- Next reload retries only failed signals without duplicating the 1st
+    mode = 'ok'
+    lk.kv['df.in'] = nil
+    env_rt.Main()
+    assert(state.frame_fn, 'frame registered on retry')()
+    check(lk.kv['df.in'] == env_rt.V2_ReturnState.ticket, 'retry reload armed df.in ticket')
+    check(
+        counts.ServerStrategicGameRoundAdvanced == 1
+            and counts.ServerStrategicRegionOwnershipChanged == 2
+            and counts.ServerAITurnStart == 2,
+        'retry registers only previously failed signals without duplicating registered ones'
+    )
+
+    -- Reconcile must bail when Is_Tactical_Return() == true or V2_ReturnPending ~= nil and preserve df.hg.end
+    local pending_end = HG.encode_packet(env_rt.V2_ReturnState.ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 1,
+        holder = 'F1',
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        reloaded = true,
+    }, HGData)
+    lk.kv['df.hg.end'] = pending_end
+    lk.set_returned(true)
+    reg_depth = 3
+    fns.ServerStrategicGameRoundAdvanced()
+    check(
+        lk.kv['df.hg.end'] == pending_end and env_rt.V2_ReturnState.held_ground.fields['19:2'] ~= nil,
+        'V2_ReturnReconcile preserves df.hg.end when Is_Tactical_Return is true'
+    )
+    -- Direct standing_reconcile also refuses when df.hg.end is present or df.in mismatches
+    local lk_reg = {
+        KV_Get = lk.api.KV_Get,
+        KV_Set = lk.api.KV_Set,
+        KV_Del = lk.api.KV_Del,
+        region_state = function()
+            return { region = 19, depth = 3, holder = 'F1' }
+        end,
+    }
+    check(
+        HGRuntime.standing_reconcile(senv, lk_reg, env_rt.V2_ReturnState) == false
+            and lk.kv['df.hg.end'] == pending_end,
+        'standing_reconcile refuses while df.hg.end exists and never deletes it'
+    )
+    lk.kv['df.hg.end'] = nil
+    local old_in = lk.kv['df.in']
+    lk.kv['df.in'] = 'OTHER_TICKET'
+    check(
+        HGRuntime.standing_reconcile(senv, lk_reg, env_rt.V2_ReturnState) == false,
+        'standing_reconcile refuses when df.in does not match state.ticket'
+    )
+    lk.kv['df.in'] = old_in
+    lk.kv['df.hg.end'] = pending_end
+    -- Pending frame guard: V2_ReturnPending ~= nil also blocks reconcile even if Is_Tactical_Return=false
+    env_rt.Main()
+    lk.set_returned(false)
+    fns.ServerStrategicGameRoundAdvanced()
+    check(
+        lk.kv['df.hg.end'] == pending_end and env_rt.V2_ReturnState.held_ground.fields['19:2'] ~= nil,
+        'V2_ReturnReconcile bails when V2_ReturnPending ~= nil'
+    )
+    -- Now let tactical return execute on frame: consumes df.hg.end cleanly!
+    reg_depth = 2
+    lk.set_returned(true)
+    assert(state.frame_fn, 'pending frame executes')()
+    local f19 = env_rt.V2_ReturnState.held_ground.fields['19:2']
+    check(
+        lk.kv['df.hg.end'] == nil and f19 ~= nil and f19.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2',
+        'deferred tactical return consumes unharmed df.hg.end on V2_ReturnFrame'
     )
 end
 
@@ -4458,8 +4745,11 @@ test_march_orders_saveable_timer_and_selection_signals()
 test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
 test_packed_hg_buckets_and_headroom()
 test_soak02_prebattle_reload_closing_applied_on_return()
+test_soak02_reload_closing_negative_rejections()
 test_soak03_midbattle_save_load_restores_driver_magnets_and_closing()
+test_soak03_two_flag_recapture_retake_and_zero_carried_reload()
 test_soak04_round_advance_reconciles_autoresolve_before_quiet_recovery()
+test_soak04_reconcile_guards_and_signal_partial_registration()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '
