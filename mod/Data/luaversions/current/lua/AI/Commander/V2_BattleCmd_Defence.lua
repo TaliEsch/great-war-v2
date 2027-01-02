@@ -718,7 +718,8 @@ end
 
 local function dispatch_fire_order(cmd, snap, now_s)
     if type(cmd.run_fire_support) == 'function' then
-        return math.floor(tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0)
+        local fired = cmd.run_fire_support(cmd, snap, now_s)
+        return math.floor(tonumber(fired) or 0)
     end
     if type(cmd.issue_fire) ~= 'function' then
         return 0

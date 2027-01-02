@@ -767,8 +767,20 @@ local function test_live_acoustic_cb_light_no_tank_and_attack_tank()
 end
 
 local function test_live_attack_tank_moves_to_enemy_flag()
-    -- Attack-role step_live_attack_tanks advances own tank toward ENEMY flag (y=4000), not own flag (y=-2800).
+    -- High #1: attack tanks hold during STAGE_AND_PREP/CALL_OFF and advance toward ENEMY flag (y=4000) in ASSAULT.
     local aenv, a_ai, a_hum, alog, aobjs = make_env()
+    local jump_tr2 = {
+        id = 13,
+        owner = a_ai,
+        cls = 'Building',
+        ot = 'FIRING_TRENCH_BASIC_00',
+        x = 200,
+        y = -3000,
+        states = {},
+        max_occ = 2,
+        occ = 0,
+    }
+    aobjs[#aobjs + 1] = jump_tr2
     aobjs[#aobjs + 1] = {
         id = 21,
         owner = a_hum,
@@ -785,34 +797,69 @@ local function test_live_attack_tank_moves_to_enemy_flag()
         cls = 'Company',
         ot = 'COMPANY_TANK_GERMAN_M4',
         x = 0,
-        y = -1500,
+        y = -2900,
         states = { AR_TYPE_TANK_HEAVY = true },
         hp = 100,
     }
-    aobjs[#aobjs + 1] = {
-        id = 61,
-        owner = a_ai,
-        cls = 'Company',
-        ot = 'COMPANY_INFANTRY_GERMAN',
-        x = 0,
-        y = -1600,
-        states = { AR_TYPE_INFANTRY = true },
-        hp = 100,
-    }
+    for i = 1, 4 do
+        aobjs[#aobjs + 1] = {
+            id = 60 + i,
+            owner = a_ai,
+            cls = 'Company',
+            ot = 'COMPANY_INFANTRY_GERMAN',
+            x = (i <= 2) and 0 or 200,
+            y = -3000,
+            occ_tr = (i <= 2) and aobjs[2] or jump_tr2,
+            states = { AR_TYPE_INFANTRY = true },
+            hp = 100,
+        }
+    end
     load_entry(aenv)
     aenv.InitializeAI(a_ai)
     local agd = { AIPlayer = a_ai, HumanPlayer = a_hum, OffensiveMode = true, IsNotHistorical = true }
     aenv.DefenseManager:Init(a_ai, agd)
     aenv.OffenseManager:Init(a_ai, agd)
     alog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    -- Tick 1: STAGE_AND_PREP -> tank 60 MUST hold back while infantry stage (zero forward move orders)
     alog.timers[1].fn()
+    confirm(aenv.V2_BattleCmd_State.attack.phase == 'STAGE_AND_PREP', 'starts in STAGE_AND_PREP')
+    for i = 1, #alog.move_orders do
+        confirm(alog.move_orders[i].cid ~= 60, 'tank 60 holds during STAGE_AND_PREP')
+    end
+    -- Advance to the next sector beat: staged infantry transition to ASSAULT -> tank 60 advances toward y=4000
+    alog.timers[1].fn()
+    alog.timers[1].fn()
+    confirm(aenv.V2_BattleCmd_State.attack.phase == 'ASSAULT', 'transitions to ASSAULT with staged wave')
     local moved_to_enemy = false
     for i = 1, #alog.move_orders do
         if alog.move_orders[i].cid == 60 and alog.move_orders[i].y >= 3900 then
             moved_to_enemy = true
         end
     end
-    confirm(moved_to_enemy, 'attacking tank moves toward enemy flag (y=4000), not own flag')
+    confirm(moved_to_enemy, 'attacking tank advances toward enemy flag (y=4000) in ASSAULT')
+    -- CALL_OFF clears axis_x/axis_y and holds tanks (re-owned to c_ai/c_hum so live tick actually inspects tank 60)
+    local saved_co = aenv.V2_BattleCmd_State
+    saved_co.attack.phase = 'CALL_OFF'
+    saved_co.attack.axis_id = nil
+    saved_co.attack.axis_x = nil
+    saved_co.attack.axis_y = nil
+    local cenv, c_ai, c_hum, clog, cobjs = make_env()
+    for i = #aobjs - 6, #aobjs do
+        local src = aobjs[i]
+        local copy = {}
+        for k, v in pairs(src) do
+            copy[k] = v
+        end
+        copy.owner = (src.owner == a_ai) and c_ai or c_hum
+        cobjs[#cobjs + 1] = copy
+    end
+    cenv.V2_BattleCmd_State = saved_co
+    cenv.AIData = { AIPlayer = c_ai, HumanPlayer = c_hum, OffensiveMode = true, IsNotHistorical = true }
+    load_entry(cenv)
+    cenv.V2_BC_Tick()
+    for i = 1, #clog.move_orders do
+        confirm(clog.move_orders[i].cid ~= 60, 'tank 60 holds during CALL_OFF')
+    end
 end
 
 local function test_prebattle_rollback_and_gating()

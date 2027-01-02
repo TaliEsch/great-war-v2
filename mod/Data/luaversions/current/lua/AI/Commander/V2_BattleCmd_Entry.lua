@@ -743,7 +743,7 @@ end
 
 local function active_attack_axis_xy(cmd)
     local atk = (type(cmd) == 'table' and cmd.role == 'attack') and cmd.attack or nil
-    if type(atk) == 'table' and atk.axis_x ~= nil and atk.axis_y ~= nil then
+    if type(atk) == 'table' and atk.axis_id ~= nil and atk.axis_x ~= nil and atk.axis_y ~= nil then
         return { x = atk.axis_x, y = atk.axis_y }
     end
     return nil
@@ -765,28 +765,43 @@ local function pick_forward_target(snap, intel, sctx, cmd)
     return nil
 end
 
+local function near_any_tank(e, own_tanks, max_d)
+    for t = 1, #own_tanks do
+        if dist(e.x, e.y, own_tanks[t].x, own_tanks[t].y) <= max_d then
+            return true
+        end
+    end
+    return false
+end
+
 local function select_wave_escorts(own_tanks, all_escorts, registry)
-    local wave_escorts = {}
+    local near_wave, wave_all, near_any = {}, {}, {}
     for i = 1, #all_escorts do
         local e = all_escorts[i]
         local rec = registry and Core and Core.reg_owner(registry, e.id) or nil
         local is_wave = rec ~= nil and (rec.group_id == 'assault' or rec.group_id == 'breach_walk')
-        if not is_wave then
-            for t = 1, #own_tanks do
-                if dist(e.x, e.y, own_tanks[t].x, own_tanks[t].y) <= 1200.0 then
-                    is_wave = true
-                    break
-                end
-            end
-        end
         if is_wave then
-            wave_escorts[#wave_escorts + 1] = e
+            wave_all[#wave_all + 1] = e
+            if near_any_tank(e, own_tanks, 1600.0) then
+                near_wave[#near_wave + 1] = e
+            end
+        elseif near_any_tank(e, own_tanks, 1200.0) then
+            near_any[#near_any + 1] = e
         end
     end
-    return #wave_escorts > 0 and wave_escorts or all_escorts
+    if #near_wave > 0 then
+        return near_wave
+    end
+    if #wave_all > 0 then
+        return wave_all
+    end
+    return #near_any > 0 and near_any or all_escorts
 end
 
 local function step_live_attack_tanks(cmd, sctx, snap, now_s)
+    if type(cmd.attack) == 'table' and cmd.attack.phase ~= 'ASSAULT' then
+        return
+    end
     local own_tanks, all_escorts = {}, {}
     for i = 1, #(sctx.friendlies or {}) do
         local f = sctx.friendlies[i]
@@ -834,6 +849,19 @@ local function append_tank_support_requests(cmd, sctx, snap, now_s)
     end
 end
 
+local function summarize_fire_receipt(cmds, results)
+    local arty_fired, lift_fired = false, false
+    for i = 1, #(cmds or {}) do
+        if results[i] and results[i].ok == true and cmds[i].kind == 'artillery_fire' then
+            arty_fired = true
+            if cmds[i].request_kind == 'barrage_lift' then
+                lift_fired = true
+            end
+        end
+    end
+    return { arty_fired = arty_fired, lift_fired = lift_fired }
+end
+
 local function live_step_fire_support(cmd, snap, now_s)
     if
         not (
@@ -844,12 +872,12 @@ local function live_step_fire_support(cmd, snap, now_s)
             and type(cmd.step_fire_support) == 'function'
         )
     then
-        return 0
+        return 0, { arty_fired = false, lift_fired = false }
     end
     local player = get_ai_player()
     local rt = get_support_runtime()
     if player == nil or rt == nil then
-        return 0
+        return 0, { arty_fired = false, lift_fired = false }
     end
     local own_pid = PGGame.Get_Object_ID(player)
     local api = { PGGame = PGGame, PGServer = PGServer }
@@ -871,11 +899,11 @@ local function live_step_fire_support(cmd, snap, now_s)
     append_tank_support_requests(cmd, sctx, snap, now_s)
     local cmds = cmd.step_fire_support(sctx)
     if #cmds == 0 then
-        return 0
+        return 0, { arty_fired = false, lift_fired = false }
     end
     local executed, results = SupportBridge.execute_commands(api, rt, player, cmds, SUPPORT_CFG)
     cmd.commit_fire_results(now_s, cmds, results)
-    return executed
+    return executed, summarize_fire_receipt(cmds, results)
 end
 
 local function attr_count(player, attr)

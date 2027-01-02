@@ -550,10 +550,77 @@ local function test_multihop_covered_staging()
     confirm(skipped_full, 'second unit skips now-full intermediate hop 102 directly to goal 101')
 end
 
+local function test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
+    -- High #2 + Medium #3: non-artillery balloon/air return does NOT set last_fire_t or phantom barrage_end_t,
+    -- and smoke_screen request includes watcher/crossing_from/crossing_to for FireSupport ray deduplication.
+    local own_trs, en_trs, all_trs, fb, links = make_chain_trenches()
+    local staged = {}
+    for id = 1, 4 do
+        staged[id] = { id = id, x = 0, y = -2000, hp = 1.0, occupied_trench_id = 101 }
+    end
+    local snap = {
+        observer_id = 1,
+        supply = 450,
+        corps_stock = 0,
+        desired_companies = 16,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 11, x = 0, y = -4000 } },
+        enemy_flags = { { id = 52, x = 0, y = 2000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 1,
+        own_trenches = own_trs,
+        enemy_trenches = en_trs,
+        all_trenches = all_trs,
+        fallback_trench = fb,
+        own_companies = staged,
+        links = links,
+        raw_enemies = {},
+    }
+    local support_calls, saw_smoke_ray = 0, false
+    local cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        own_techs = { TECH_MECH_OrdersSmokeRounds = true },
+        step_plugin = Attack.step_attack,
+        snapshot_fn = function()
+            return snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        run_fire_support = function(c)
+            support_calls = support_calls + 1
+            for i = 1, #c.fire_desk.requests do
+                local r = c.fire_desk.requests[i]
+                if r.kind == 'smoke_screen' and r.watcher and r.crossing_from and r.crossing_to then
+                    saw_smoke_ray = true
+                end
+            end
+            -- Call 1 simulates a balloon toggle only (executed=1, arty_fired=false, lift_fired=false)
+            if support_calls == 1 then
+                return 1, { arty_fired = false, lift_fired = false }
+            end
+            return 1, { arty_fired = true, lift_fired = true }
+        end,
+    })
+    local ctx = { now = 2, log = function() end, note_valid_order = function() end }
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(saw_smoke_ray, 'smoke_screen passes watcher/crossing_from/crossing_to for FireSupport dedup')
+    confirm(cmd.attack.last_fire_t < 0, 'balloon-only receipt does not set last_fire_t lockout')
+    confirm(cmd.attack.barrage_end_t == 0.0, 'balloon-only receipt does not arm phantom barrage_end_t')
+
+    -- Next tick (t=4, well inside 22s cooldown) STILL queues fire and arms barrage_end_t on confirmed receipt
+    ctx.now = 4
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(cmd.attack.last_fire_t == 4, 'confirmed arty_fired receipt sets last_fire_t')
+    confirm(cmd.attack.barrage_end_t == 14.0, 'confirmed lift_fired receipt arms barrage_end_t')
+end
+
 test_weak_spot_reachability_and_flank_rollup()
 test_staging_breach_smoke_barrage_and_tank_leash()
 test_shell_lifecycle_consolidate_calloff_and_saveload()
 test_walk_commit_full_trench_defense_and_wired_rules()
 test_breach_release_at_fire_safety_and_multihop_staging()
 test_multihop_covered_staging()
+test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
 print('test_battlecmd_attack: OK')

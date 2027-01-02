@@ -862,6 +862,9 @@ local function queue_attack_fire(cmd, st, snap, axis, enemy_axis_trs, own_cos, t
             kind = 'smoke_screen',
             x = sp.x,
             y = sp.y,
+            watcher = obs_pt,
+            crossing_from = jump[1],
+            crossing_to = obs_pt,
             target_id = axis.id,
             reason = sp.reason,
         })
@@ -1372,28 +1375,24 @@ local function order_tanks(cmd, tanks, wave, axis, snap, now_s, commit_s)
     return issued
 end
 
-local function has_queued_barrage_lift(desk)
-    local reqs = (type(desk) == 'table' and type(desk.requests) == 'table') and desk.requests or {}
-    for i = 1, #reqs do
-        if reqs[i].kind == 'barrage_lift' then
-            return true
-        end
+local function apply_support_receipt(st, receipt, now_s)
+    if type(receipt) ~= 'table' then
+        return
     end
-    return false
+    if receipt.arty_fired == true then
+        st.last_fire_t = now_s
+    end
+    if receipt.lift_fired == true then
+        st.barrage_end_t = now_s + 10.0
+        st.suppression_end_t = now_s + 26.0
+    end
 end
 
 local function dispatch_fire_queue(cmd, st, snap, now_s)
     if type(cmd.run_fire_support) == 'function' then
-        local had_lift = has_queued_barrage_lift(cmd.fire_desk)
-        local fired = math.floor(tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0)
-        if fired > 0 then
-            st.last_fire_t = now_s
-            if had_lift then
-                st.barrage_end_t = now_s + 10.0
-                st.suppression_end_t = now_s + 26.0
-            end
-        end
-        return fired
+        local fired_raw, receipt = cmd.run_fire_support(cmd, snap, now_s)
+        apply_support_receipt(st, receipt, now_s)
+        return math.floor(tonumber(fired_raw) or 0)
     end
     if type(cmd.issue_fire) ~= 'function' then
         return 0
@@ -1504,7 +1503,8 @@ local function step_call_off_phase(st, cfg, fresh_n, now_s)
     if not ready then
         return true, nil, 'call_off_rebuilding_in_cover'
     end
-    st.phase, st.phase_since_t, st.axis_id, st.axis_losses = 'RECON', now_s, nil, 0.0
+    st.phase, st.phase_since_t, st.axis_id, st.axis_x, st.axis_y, st.axis_losses =
+        'RECON', now_s, nil, nil, nil, 0.0
     return false, nil, nil
 end
 
@@ -1525,7 +1525,8 @@ local function step_consolidate_phase(st, cfg, active, fresh_n, now_s)
             }
         return true, ref, 'consolidate_bite_and_hold'
     end
-    st.phase, st.phase_since_t, st.axis_id, st.axis_losses = 'RECON', now_s, nil, 0.0
+    st.phase, st.phase_since_t, st.axis_id, st.axis_x, st.axis_y, st.axis_losses =
+        'RECON', now_s, nil, nil, nil, 0.0
     return false, nil, nil
 end
 
@@ -1573,7 +1574,8 @@ local function step_assault_phase(st, cfg, active, snap, combat_inf, now_s)
         and closing_n < 4
     if stalled or bled_out then
         st.failed_axes[active.id] = now_s + (cfg.failed_axis_ttl_s or 110.0)
-        st.phase, st.phase_since_t, st.axis_id, st.axis_losses = 'CALL_OFF', now_s, nil, 0.0
+        st.phase, st.phase_since_t, st.axis_id, st.axis_x, st.axis_y, st.axis_losses =
+            'CALL_OFF', now_s, nil, nil, nil, 0.0
         return nil, stalled and 'call_off_stalled_shift_flank' or 'call_off_losses_shift_flank'
     end
     return active, 'assault_in_progress'
