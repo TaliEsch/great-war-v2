@@ -75,6 +75,9 @@ struct FakeClosure {
     std::array<FakeVal, 4> ups{};
 };
 
+struct FakeVm;
+using PushLStringHook = void (*)(FakeVm*);
+
 struct FakeVm {
     std::array<FakeVal, 64> stack{};
     int top = 0;
@@ -85,6 +88,12 @@ struct FakeVm {
     int sandbox_tid = -1;
     int blacklisted_count = 0;
     int orig_setup_calls = 0;
+    int pcall_depth = 0;
+    int pending_pcall_err = kLuaOk;
+    int pushlstring_pcall_depth = 0;
+    PushLStringHook on_pushlstring = nullptr;
+    std::string_view reenter_expect;
+    bool reenter_read_ok = false;
     std::array<FakeTable, 256> tables{};
     int table_count = 0;
     std::array<FakeClosure, 512> closures{};
@@ -366,7 +375,16 @@ inline int fake_raw_entry_count(const FakeVm* vm, int tid) {
 [[gnu::noinline]] inline void fake_lua_pushlstring(LuaState* state, const char* s, std::size_t len) {
     const volatile int tag = 1015;
     static_cast<void>(tag);
-    push_val(as_vm(state), make_str({s != nullptr ? s : "", len}));
+    FakeVm* vm = as_vm(state);
+    if (vm->on_pushlstring != nullptr) {
+        const PushLStringHook hook = vm->on_pushlstring;
+        vm->on_pushlstring = nullptr;
+        hook(vm);
+        if (vm->pending_pcall_err != kLuaOk) {
+            return;
+        }
+    }
+    push_val(vm, make_str({s != nullptr ? s : "", len}));
 }
 [[gnu::noinline]] inline void fake_lua_pushstring(LuaState* state, const char* s) {
     const volatile int tag = 1016;
@@ -550,8 +568,17 @@ inline int finish_pcall_results(FakeVm* vm, const SavedPrefix& saved, int ret_n,
     }
     vm->top = nargs;
     vm->active_closure = cid;
+    vm->pcall_depth += 1;
     const int ret_n = vm->closures[static_cast<std::size_t>(cid)].fn(state);
+    vm->pcall_depth -= 1;
     vm->active_closure = saved_closure;
+    if (vm->pending_pcall_err != kLuaOk) {
+        const int err_code = vm->pending_pcall_err;
+        vm->pending_pcall_err = kLuaOk;
+        restore_stack_prefix(vm, saved);
+        push_val(vm, make_str("not enough memory"));
+        return err_code;
+    }
     return finish_pcall_results(vm, saved, ret_n, nresults);
 }
 [[gnu::noinline]] inline int fake_lua_next(LuaState* state, int /*idx*/) {
@@ -1130,6 +1157,45 @@ struct Tgwv2WriteExpect {
     bool reset_core_stop = false;
 };
 
+inline void reenter_settings_read_hook(FakeVm* vm) {
+    vm->reenter_read_ok = expect_tgwv2_str(*vm, "Settings_Read", vm->reenter_expect, false);
+}
+
+inline void fail_pushlstring_errmem_hook(FakeVm* vm) {
+    vm->pushlstring_pcall_depth = vm->pcall_depth;
+    vm->pending_pcall_err = 4;
+}
+
+struct StoreReadExpect {
+    std::string_view settings;
+    std::string_view state;
+};
+
+inline bool check_store_read_reentrancy_and_oom(FakeVm& vm, StoreReadExpect expect) {
+    vm.reenter_expect = expect.settings;
+    vm.reenter_read_ok = false;
+    vm.on_pushlstring = &reenter_settings_read_hook;
+    if (!expect_tgwv2_str(vm, "Settings_Read", expect.settings, false) || !vm.reenter_read_ok) {
+        return false;
+    }
+    vm.reenter_read_ok = false;
+    vm.on_pushlstring = &reenter_settings_read_hook;
+    if (!expect_tgwv2_str(vm, "DLL_State_Read", expect.state, true) || !vm.reenter_read_ok) {
+        return false;
+    }
+    vm.pushlstring_pcall_depth = 0;
+    vm.on_pushlstring = &fail_pushlstring_errmem_hook;
+    if (invoke_tgwv2(vm, "Settings_Read", nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal oom_res = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (oom_res.type != kLuaTNil || vm.pushlstring_pcall_depth < 2) {
+        return false;
+    }
+    return expect_tgwv2_str(vm, "Settings_Read", expect.settings, false);
+}
+
 inline bool check_tgwv2_writes(FakeVm& vm, const Tgwv2WriteExpect& expect = {}) {
     const FakeVal bad = make_str("not-json");
     constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
@@ -1142,6 +1208,7 @@ inline bool check_tgwv2_writes(FakeVm& vm, const Tgwv2WriteExpect& expect = {}) 
                          expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
                          expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
                          expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
+                         check_store_read_reentrancy_and_oom(vm, {.settings = kSaved, .state = expected_state}) &&
                          expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&
                          expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kOne, 1);
     if (!base_ok) {
