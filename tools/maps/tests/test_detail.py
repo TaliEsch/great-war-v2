@@ -283,6 +283,26 @@ def _write_synthetic_source(src: Path, leaf: str, tree_xy: tuple[float, float]) 
     return files
 
 
+def _ted_with(roads: list, props: list) -> bytes:
+    groups = _groups(
+        shape=(SYNTH_W, SYNTH_H),
+        heights=[0] * (SYNTH_H * SYNTH_W),
+        colour=bytes([120, 145, 130, 255] * (SYNTH_H * SYNTH_W)),
+        material=bytes(SYNTH_H * SYNTH_W),
+        extras=[(9, roads)],
+    )
+    groups[2] = _tree(140, props)
+    return ted_container.encode(groups)
+
+
+def _setup_guard_fixture(tmp: Path, leaf: str) -> tuple[Path, Path, Path]:
+    src = tmp / "src"
+    _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+    osm = tmp / "osm.json"
+    osm.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
+    return src, osm, _make_synthetic_config(tmp)
+
+
 class DetailModuleTest(unittest.TestCase):
     def test_config_and_rotated_lambert93_projection(self):
         cfg = detail.load_config()
@@ -310,12 +330,29 @@ class DetailModuleTest(unittest.TestCase):
         self.assertFalse(street.connected(diag, [(1, 1), (2, 2)]))
         diag[1, 2] = True
         self.assertTrue(street.connected(diag, [(1, 1), (2, 2)]))
-        # Wheel-rut overlays (road_strip.RUT) must be ignored by ted_roads
+        # Wheel-rut overlays (road_strip.RUT) must be ignored by ted_roads, and short <= step_u chords must not crash
         terrain = ted.Terrain(_make_synthetic_ted(SYNTH_H, SYNTH_W, (-900.0, -1200.0), include_rut=True))
         roads, roadside, _ = street.ted_roads(terrain, 35.0, 40.0)
         self.assertEqual(len(roads), 2)
         self.assertTrue(all(r["kind"] == "gravel" for r in roads))
         self.assertIsNotNone(roadside)
+
+        short_ted = ted.Terrain(_ted_with([_textured_road(road_strip.GRAVEL, 0.0, 20.0, 0.0, 1)], []))
+        short_roads, short_side, _ = street.ted_roads(short_ted, 35.0, 40.0)
+        self.assertEqual(len(short_roads), 1)
+        self.assertEqual(len(short_roads[0]["pts"]), 2)
+        self.assertIsNotNone(short_side)
+
+        # Direct check_routes failure when a wall bisects the corridor
+        free = np.ones((80, 80), dtype=bool)
+        res = np.zeros((80, 80), dtype=bool)
+        occ = np.zeros((80, 80), dtype=bool)
+        self.assertTrue(street.check_routes(free, res, occ, [(15, 40), (65, 40)], [(10, 40)])["all_pass"])
+        occ[40, :] = True
+        blocked = street.check_routes(free, res, occ, [(15, 40), (65, 40)], [(10, 40)])
+        self.assertFalse(blocked["foot_5cell_connected"])
+        self.assertFalse(blocked["tank_11cell_connected"])
+        self.assertFalse(blocked["all_pass"])
 
     def test_period_sheet_rejects_post_1914_village_and_keeps_historic(self):
         cfg = detail.load_config()
@@ -446,12 +483,8 @@ class DetailModuleTest(unittest.TestCase):
     def test_negative_guards_and_validation(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src = tmp / "src"
             leaf = "V2_SYNTH_D1_1916"
-            _write_synthetic_source(src, leaf, (-900.0, -1200.0))
-            osm = tmp / "osm.json"
-            osm.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
-            cfg_path = _make_synthetic_config(tmp)
+            src, osm, cfg_path = _setup_guard_fixture(tmp, leaf)
 
             # Missing shift.captured_seam_y on Depth >= 1 must fail
             bad_lay = _make_synthetic_layout(leaf, depth=1)
@@ -496,6 +529,63 @@ class DetailModuleTest(unittest.TestCase):
             self.assertLessEqual(rep["total_sob_props"], 2)
             self.assertLessEqual(rep["total_ted_props"], 3)
             self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+
+    def test_inherited_ted_guard_and_incomplete_cli(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaf = "V2_SYNTH_D1_1916"
+            src, osm, cfg_path = _setup_guard_fixture(tmp, leaf)
+            cfg = detail.load_config(cfg_path)
+            lay = _make_synthetic_layout(leaf, depth=0)
+            d0_lay = tmp / "d0_lay.json"
+            d0_lay.write_text(json.dumps(lay), encoding="utf-8")
+            good_lay_path = tmp / "good_lay.json"
+            good_lay_path.write_text(json.dumps(_make_synthetic_layout(leaf, depth=1)), encoding="utf-8")
+
+            # Guard masks must exclude firing banks, HQ cores, and HQ horizontal sockets from dressing
+            zeros = np.zeros((SYNTH_H, SYNTH_W), dtype=bool)
+            masks = detail._build_guard_masks(lay, (SYNTH_H, SYNTH_W), (zeros, zeros, zeros, zeros), cfg)
+            for xy in ((-900.0, -240.0), (0.0, -2100.0), (500.0, -2100.0)):
+                r, c = detail._clamped_rc((SYNTH_H, SYNTH_W), *xy)
+                self.assertTrue(masks["dress_blocked"][r, c], f"expected dress_blocked at {xy}")
+                self.assertTrue(masks["bldg_blocked"][r, c], f"expected bldg_blocked at {xy}")
+
+            # Inherited TED ruin landing on a new HQ pad must be skipped rather than breaking hq_pad_ok
+            prior_ted_dir = tmp / "prior_ted_clash"
+            prior_ted_dir.mkdir()
+            clash_ruin = scenery.build(
+                "p_farms_House_01_RuinA", (0.0, -1300.0, 0.0, 0.0), 2002, defaults=cfg["ted_defaults"]
+            )
+            (prior_ted_dir / f"{leaf}.ted").write_bytes(
+                _ted_with([_textured_road(road_strip.GRAVEL, -2800.0, 2800.0, -400.0, 1)], [clash_ruin])
+            )
+            (prior_ted_dir / f"{leaf}_SHARED.sob").write_bytes(_make_synthetic_sob(SYNTH_H, SYNTH_W, leaf))
+            rep_clash = detail.detail_map(
+                detail.DetailInputs(src, good_lay_path, osm, "damaged", prior_dir=prior_ted_dir, config_path=cfg_path),
+                tmp / "o4",
+            )
+            self.assertGreaterEqual(rep_clash["inheritance_counts"]["inherited_ted_skipped"], 1)
+            self.assertTrue(rep_clash["checks"]["hq_pad_ok"])
+            self.assertTrue(rep_clash["checks"]["all_passed"], rep_clash["checks"])
+
+            # Incomplete --period-sheet / --period-bbox CLI flags must fail
+            with self.assertRaisesRegex(ValueError, "--period-sheet"):
+                detail.main(
+                    [
+                        "--source-dir",
+                        str(src),
+                        "--layout",
+                        str(d0_lay),
+                        "--osm",
+                        str(osm),
+                        "--tier",
+                        "intact",
+                        "--out-dir",
+                        str(tmp / "o5"),
+                        "--period-sheet",
+                        str(tmp / "missing.png"),
+                    ]
+                )
 
     def test_cli_entrypoint(self):
         with tempfile.TemporaryDirectory() as tmp_str:

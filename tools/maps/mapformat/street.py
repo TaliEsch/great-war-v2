@@ -136,6 +136,7 @@ def check_routes(play_free, reserve, occupied, objectives, gates):
 
 def _sample_spline(knots, step_u):
     pts, tangs, widths = [], [], []
+    last_t = None
     for i in range(len(knots) - 1):
         x0, y0, _, w0 = knots[i]
         x1, y1, _, w1 = knots[i + 1]
@@ -143,12 +144,17 @@ def _sample_spline(knots, step_u):
         if seg < MIN_SPLINE_SEG:
             continue
         tx, ty = (x1 - x0) / seg, (y1 - y0) / seg
+        last_t = (tx, ty)
         steps = max(1, ceil(seg / step_u))
         for s in range(steps):
             t = s / steps
             pts.append((x0 + t * (x1 - x0), y0 + t * (y1 - y0)))
             tangs.append((tx, ty))
             widths.append(w0 + t * (w1 - w0))
+    if pts and last_t is not None:
+        pts.append((knots[-1][0], knots[-1][1]))
+        tangs.append(last_t)
+        widths.append(knots[-1][3])
     return pts, tangs, widths
 
 
