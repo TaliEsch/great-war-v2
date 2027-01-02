@@ -866,6 +866,64 @@ local function test_v2_core_malformed_oob_and_lifecycle()
     )
 end
 
+local function test_endless_post_1918_campaign_dates()
+    local book = scars.open_book(nil, data)
+    local g = assert(scars.new_grid(32, 1, 'wide', data, { era = 1918, last_month = 48 }))
+    g = scars.record_battle(g, {
+        { x = 0, y = 0, weight = 4, in_wood = true },
+        { x = 0, y = 0, weight = 4, in_wood = true },
+        { x = 0, y = 0, weight = 4, in_wood = true },
+    }, {}, data, { month = 48 })
+    assert(scars.apply_closing_record(book, 32, 1, g, 'T1:32:1', data))
+    local cell_key = assert(next(book.fields['32:1'].cells), 'expected shelled cell')
+
+    check(scars.advance_book(book, { round = 48, year = 1918, month = 11 }, data) == true, 'anchor Nov 1918')
+    check(scars.advance_book(book, { round = 49, year = 1918, month = 12 }, data) == true, 'advance Dec 1918')
+    local q49 = book.fields['32:1'].cells[cell_key].quiet
+    check(q49 == 1, 'one quiet month at Dec 1918')
+
+    -- Crossing into Endless 1919+ must continue advancing, ageing, and persisting across save/load.
+    check(
+        scars.advance_book(book, { round = 50, year = 1919, month = 1 }, data) == true,
+        'advance Jan 1919 (R50)'
+    )
+    check(
+        scars.advance_book(book, { round = 60, year = 1919, month = 11 }, data) == true,
+        'advance Nov 1919 (R60)'
+    )
+    local q60 = book.fields['32:1'].cells[cell_key].quiet
+    check(q60 > q49 and q60 == 12, 'post-1918 months continue ageing scars')
+
+    -- Persisted post-1918 date survives save_book -> open_book round-trip and keeps ageing into 1920+.
+    local saved = scars.save_book(book, data)
+    check(
+        saved.date ~= nil and saved.date.round == 60 and saved.date.year == 1919 and saved.date.month == 11,
+        'save_book preserves post-1918 date'
+    )
+    local reopened = scars.open_book(saved, data)
+    check(
+        reopened.date ~= nil and reopened.date.round == 60 and reopened.date.year == 1919,
+        'open_book restores post-1918 date'
+    )
+    check(
+        scars.advance_book(reopened, { round = 66, year = 1920, month = 5 }, data) == true,
+        'advance May 1920 (R66)'
+    )
+    local c66 = reopened.fields['32:1'].cells[cell_key]
+    check(c66.quiet == data.max_quiet and c66.scrub >= 1, 'post-1918 growing seasons regrow scrub')
+
+    -- Torn post-1918 dates and out-of-range rounds remain strictly rejected without corrupting book.date.
+    check(
+        scars.advance_book(reopened, { round = 67, year = 1920, month = 5 }, data) == false,
+        'torn post-1918 date rejected'
+    )
+    check(
+        scars.advance_book(reopened, { round = 10000, year = 2748, month = 3 }, data) == false,
+        'out-of-range round rejected'
+    )
+    check(reopened.date.round == 66 and reopened.date.year == 1920, 'rejected reads preserve prior date')
+end
+
 test_pack_unpack_and_keys()
 test_record_age_monthly_equivalence_and_years()
 test_signed_shifts_non_doubling_and_guards()
@@ -882,4 +940,5 @@ test_budgets_seasons_forbidden_and_fifo_ring()
 test_panoramic_capacity()
 test_400_cell_dispatch_and_cold_store_with_campaign_slots()
 test_v2_core_malformed_oob_and_lifecycle()
+test_endless_post_1918_campaign_dates()
 print('test_scars: PASS')

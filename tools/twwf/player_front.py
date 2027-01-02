@@ -59,6 +59,11 @@ FRONT = (
     "PRIVATE. 1916: 261 fixed battlefields in 105 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
+SKIRMISH_STEMS = ("V2_BELLICOURT_00", "V2_WAIST_00")
+UNUSED_SKIRMISH_PASSABILITY = frozenset(
+    f"Data/Art/Maps/Passability/{stem}_ALLIED_CTRL.{ext}" for stem in SKIRMISH_STEMS for ext in ("cpd", "gpd")
+)
+_UNUSED_SKIRMISH_PASSABILITY_CF = frozenset(path.casefold() for path in UNUSED_SKIRMISH_PASSABILITY)
 LEGAL_FILES = {
     "LICENSE": "LICENSE",
     "NOTICE.md": "NOTICE.md",
@@ -325,6 +330,71 @@ def _allied(rev, files):
         )
 
 
+def _skirmish_stems(files):
+    fields = ET.fromstring(files[pkg.FIELDS])
+    for entry in fields:
+        stem = entry.get("Name")
+        if entry.tag == "Instance" and stem in SKIRMISH_STEMS:
+            pkg.require(entry.findtext("PassabilityFilePrefix") == stem + "_SHARED")
+            yield stem
+
+
+def _drop_unused_skirmish_passability(files):
+    # Skirmish instances bind PassabilityFilePrefix to *_SHARED; the four *_ALLIED_CTRL.{cpd,gpd}
+    # sidecars saved by the editor are never read by the game.
+    for stem in _skirmish_stems(files):
+        for ext in ("cpd", "gpd"):
+            shared = f"Data/Art/Maps/Passability/{stem}_SHARED.{ext}"
+            unused = f"Data/Art/Maps/Passability/{stem}_ALLIED_CTRL.{ext}"
+            pkg.require(shared in files and unused in files)
+            del files[unused]
+    pkg.require(all(key.casefold() not in _UNUSED_SKIRMISH_PASSABILITY_CF for key in files))
+
+
+def _check_skirmish_passability(files):
+    pkg.require(all(key.casefold() not in _UNUSED_SKIRMISH_PASSABILITY_CF for key in files))
+    for stem in _skirmish_stems(files):
+        for ext in ("cpd", "gpd"):
+            pkg.require(f"Data/Art/Maps/Passability/{stem}_SHARED.{ext}" in files)
+
+
+def _pack_sobs(files):
+    # Convert every signed text SOB (sectors, both pilots, both skirmishes) in memory at the
+    # packaging boundary, verifying readback equivalence against the signed text for every member.
+    sob_pack = import_module("tools.maps.mapformat.sob_pack")
+    for key in sorted(files):
+        if not key.lower().endswith(".sob"):
+            continue
+        raw = pkg._member(files[key])
+        pkg.require(not sob_pack.is_binary(raw))
+        packed = sob_pack.pack_sob(raw, verify=False)
+        sob_pack.verify_sob(raw, packed)
+        pkg.require(sob_pack.is_binary(packed))
+        files[key] = packed
+
+
+def _check_packed_sobs(files):
+    sob_pack = import_module("tools.maps.mapformat.sob_pack")
+    for key in sorted(files):
+        if not key.lower().endswith(".sob"):
+            continue
+        raw = pkg._member(files[key])
+        pkg.require(sob_pack.is_binary(raw))
+        sob_pack.parse_binary_sob(key, raw)
+
+
+def _check_skirmish_sobs(files, pair):
+    sob_pack = import_module("tools.maps.mapformat.sob_pack")
+    for key, text in sorted(pair.items()):
+        if not key.lower().endswith(".sob"):
+            continue
+        pkg.require(key in files and not sob_pack.is_binary(text))
+        packed = pkg._member(files[key])
+        pkg.require(sob_pack.is_binary(packed))
+        sob_pack.verify_sob(text, packed)
+        pkg.require(packed == sob_pack.pack_sob(text, verify=False))
+
+
 def check_player(files):
     """Keep the ordinary no-engine ban on every other file, including the skirmishes."""
     rest = files.copy()
@@ -343,6 +413,8 @@ def check_player(files):
     pkg.require(len({key.casefold() for key in files}) == len(files))
     pkg.require(not any(key.lower().endswith((".dll", ".exe")) for key in files))
     game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
+    _check_skirmish_passability(files)
+    _check_packed_sobs(files)
 
 
 def _tactical_objects(rev, files):
@@ -394,6 +466,7 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
     files = pkg.combine(pair, order, art)
     pkg.verify_trial(files, pair, order, art)
+    _drop_unused_skirmish_passability(files)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
     meta.find("ModInfo/Author").text = "The Great War V2 Team"
@@ -435,6 +508,7 @@ def assemble(rev, pair, order, art, *, media_dir=None):
         pkg.require(dst.casefold() not in existing_lower)
         files[dst] = legal[src]
     presentation.attach(rev, files, media_dir)
+    _pack_sobs(files)
     check_player(files)
     return files
 
@@ -479,6 +553,7 @@ def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
     """Check the actual combined registrations, then replay each unmodified skirmish."""
     files = campaign_files(root, pair)
     check_player(files)
+    _check_skirmish_sobs(files, pair)
     for legal_name in LEGAL_FILES:
         pkg.require(legal_name in files)
     game_data.check_xml(root, stock)
@@ -487,12 +562,21 @@ def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     labels = pkg.rows(pair)
     pkg.require(pkg.rows(files)[: len(labels)] == labels)
+    restored = {pkg.CONFIG, pkg.META, pkg.CSV}
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="player-") as tmp:
         campaign = Path(tmp) / "campaign"
         pkg.stage(campaign, {k: v for k, v in files.items() if k.endswith(".lua") and k not in pair})
         game_data.check_lua(campaign, stock, pkg.WORK / "web/manual.txt")
         fields = Path(tmp) / "V2"
-        pkg.stage(fields, {k: v if k in {pkg.CONFIG, pkg.META, pkg.CSV} else files[k] for k, v in pair.items()})
+        pkg.stage(
+            fields,
+            {
+                k: v
+                if (k in restored or k.casefold() in _UNUSED_SKIRMISH_PASSABILITY_CF or k.lower().endswith(".sob"))
+                else files[k]
+                for k, v in pair.items()
+            },
+        )
         validate_pair(fields)
     replay(root, stock)
 
