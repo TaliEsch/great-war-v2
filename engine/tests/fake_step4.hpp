@@ -2848,7 +2848,7 @@ inline int verify_step4_standing_precedence_and_cap(fake_step3::FakeVm& vm) {
                                 {.region = 20.0, .depth = 2.0, .side = "ALLIED", .count = 0.0})) {
         return 150;
     }
-    // 2) Capacity saturation: 512 distinct rules fill the table; rule #513 fails closed with ERR_RULES_FULL.
+    // 2) Capacity saturation: kMaxRecreateRules distinct rules fill the table; next fails closed with ERR_RULES_FULL.
     if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true)) {
         return 151;
     }
@@ -2861,7 +2861,8 @@ inline int verify_step4_standing_precedence_and_cap(fake_step3::FakeVm& vm) {
             return 152;
         }
     }
-    const auto overflow_rule = make_rule_args({.region = 33.0, .depth = 1.0, .side = "ALLIED"});
+    const auto overflow_reg = static_cast<double>(1U + (kMaxRecreateRules >> 4U));
+    const auto overflow_rule = make_rule_args({.region = overflow_reg, .depth = 1.0, .side = "ALLIED"});
     if (!expect_err_prefix(vm, "Set_Native_Recreate_Rule", overflow_rule.data(), 3, "ERR_RULES_FULL") ||
         !expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true)) {
         return 153;

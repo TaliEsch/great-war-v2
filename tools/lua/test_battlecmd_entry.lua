@@ -11,11 +11,22 @@
 
 package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
 
+local EngineMocks = dofile('tools/lua/engine_mocks.lua')
 local ENTRY_PATH = 'mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'
 
 local function confirm(cond, msg)
     if not cond then
         error('FAIL: ' .. tostring(msg), 2)
+    end
+end
+
+local function load_in_env(env)
+    return function(path)
+        local chunk, err = loadfile(path)
+        if chunk and env ~= nil then
+            setfenv(chunk, env)
+        end
+        return chunk, err
     end
 end
 
@@ -48,12 +59,6 @@ local function build_base_env(ai_player, human_player, objs, log)
         tostring = tostring,
         select = select,
         unpack = unpack,
-        require = function(name)
-            if name == 'AI.TGWAI' then
-                return true
-            end
-            return require(name)
-        end,
         PGAI = {
             Get_Local_Player = function()
                 return ai_player
@@ -338,6 +343,9 @@ local function build_base_env(ai_player, human_player, objs, log)
         CompanyBehaviors = {},
         InitializeAI = function() end,
     }
+    env.require = EngineMocks.make_sandbox_require(load_in_env(env), 'mod/Data/luaversions/current/lua/', {
+        ['AI.TGWAI'] = true,
+    })
     return env
 end
 
@@ -1441,6 +1449,20 @@ local function test_team0_neutral_filter_and_fog_snapshot_assertions()
     end
 end
 
+local function test_non_caching_require_matches_game_sandbox()
+    local req, stats = EngineMocks.make_sandbox_require(load_in_env(nil), 'mod/Data/luaversions/current/lua/', {
+        ['AI.TGWAI'] = true,
+    })
+    local first = req('AI.Commander.V2_BattleCmd_Takeover')
+    local second = req('AI.Commander.V2_BattleCmd_Takeover')
+    confirm(type(first) == 'table' and type(second) == 'table', 'sandbox require returns module tables')
+    confirm(first ~= second, 'build-17044257 Sandbox:restricted_require returns a fresh table on every call')
+    first._non_cache_probe = 123
+    confirm(second._non_cache_probe == nil, 'module table mutations must not leak across require calls')
+    confirm(stats.calls['AI.Commander.V2_BattleCmd_Takeover'] == 2, 'require count tracks every execution')
+end
+
+test_non_caching_require_matches_game_sandbox()
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()

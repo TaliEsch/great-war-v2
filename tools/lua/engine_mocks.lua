@@ -22,6 +22,59 @@ function M.non_caching_require(loader)
     return req, stats
 end
 
+---Build a chunk-loader-backed non-caching `require` matching build-17044257
+---`pglua/Utils/Sandbox.lua:423-438`: re-executes the chunk on every call,
+---never consults `package.loaded`, and returns `true` when the chunk yields `nil`.
+---@param load_chunk fun(path: string): function?, string?
+---@param roots string|string[]|nil
+---@param overrides table<string, any>|nil
+---@return fun(name: string): any
+---@return { calls: table<string, integer>, total: integer }
+function M.make_sandbox_require(load_chunk, roots, overrides)
+    local search_roots
+    if type(roots) == 'table' then
+        search_roots = roots
+    elseif type(roots) == 'string' then
+        search_roots = { roots }
+    else
+        search_roots = { 'mod/Data/luaversions/current/lua/' }
+    end
+    local function loader(name)
+        if type(overrides) == 'table' and overrides[name] ~= nil then
+            local ov = overrides[name]
+            if type(ov) == 'function' then
+                return ov(name)
+            end
+            return ov
+        end
+        local rel = tostring(name):gsub('%.', '/') .. '.lua'
+        local chunk, last_err
+        for i = 1, #search_roots do
+            local root = search_roots[i]
+            if type(root) == 'string' then
+                if root:sub(-1) ~= '/' then
+                    root = root .. '/'
+                end
+                local c, err = load_chunk(root .. rel)
+                if c then
+                    chunk = c
+                    break
+                end
+                last_err = err
+            end
+        end
+        if not chunk then
+            error('sandbox require failed for ' .. tostring(name) .. ': ' .. tostring(last_err), 2)
+        end
+        local res = chunk()
+        if res == nil then
+            return true
+        end
+        return res
+    end
+    return M.non_caching_require(loader)
+end
+
 local function make_asset_box(list)
     return {
         items = list,

@@ -120,7 +120,7 @@ struct HookInstallResult {
 inline constexpr std::size_t kKvMaxEntries = 320U;
 inline constexpr std::size_t kKvMaxKeyBytes = 64U;
 inline constexpr std::size_t kKvMaxValBytes = 16384U;
-inline constexpr std::size_t kMaxRecreateRules = 512U;
+inline constexpr std::size_t kMaxRecreateRules = 640U;
 // Stock tank-hull wreck debris uses a 300.0s lifetime ([299..301s] guard); -1.0s is the
 // engine's permanent immobilized-rubble sentinel (leaving <=10s flying fragments untouched).
 inline constexpr float kTankWreckMinLifetimeSec = 299.0F;

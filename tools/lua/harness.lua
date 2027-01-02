@@ -64,8 +64,26 @@ local function host_fixture(source)
             return libs[name]
         end
         local e = { PG_Import = import, PG_Require = import, print = function() end }
+        local base_env = getfenv(0)
+        local function sandbox_require(name)
+            local rel = tostring(name):gsub('%.', '/') .. '.lua'
+            local chunk = assert(loadfile('mod/Data/luaversions/current/lua/' .. rel))
+            setfenv(chunk, e)
+            local res = chunk()
+            if res == nil then
+                return true
+            end
+            return res
+        end
         e._G = e
-        return setmetatable(e, { __index = getfenv(0) })
+        return setmetatable(e, {
+            __index = function(_, key)
+                if key == 'require' then
+                    return sandbox_require
+                end
+                return base_env[key]
+            end,
+        })
     end
     -- Use the actual restricted user global table for private script chunks. The
     -- harness itself and engine library doubles are outside that table.
