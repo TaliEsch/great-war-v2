@@ -714,11 +714,16 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         'V2_BC_OmUndermine', 'V2_BC_OmRedirect', 'V2_BC_OmRetAtk', 'V2_BC_AmReq',
         'V2_BC_AmFire', 'V2_BC_AmAir', 'V2_BC_AmBalloon', 'V2_BC_EmInit',
         'V2_BC_EmFns', 'V2_BC_EmFn', 'V2_BC_EmDelay', 'V2_BC_EmRep', 'V2_BC_EmWDelay',
-        'V2_BC_TmEnter', 'V2_BC_CbCap', 'V2_BC_CbComb', 'V2_BC_CbCtrl',
-        'V2_BC_CbArty', 'V2_BC_CbHelp'
+        'V2_BC_TmEnter', 'V2_BC_CbCap', 'V2_BC_CbComb', 'V2_BC_CbCombState', 'V2_BC_CbCtrl',
+        'V2_BC_CbArty', 'V2_BC_CbHelp',
+        'V2_BC_RpcRetDef', 'V2_BC_RpcContAtk', 'V2_BC_RpcRally', 'V2_BC_RpcSendAtk',
+        'V2_BC_RpcSetEvent', 'V2_BC_RpcSetPrio', 'V2_BC_RpcDisSurr',
+        'V2_BC_TgwaiInit', 'V2_BC_TgwaiPrebattle', 'V2_BC_PgsSetCurrency', 'V2_BC_PgsQueuePrebattleArty',
+        'AIReturnToDefense', 'AIContinueAttacking', 'AIRallyUnits', 'AISendAttack',
+        'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender'
     },
     read_globals = {
-        'require', 'Companies', 'PreBattleManager', 'DefenseManager',
+        'require', 'TGWAI', 'Companies', 'PreBattleManager', 'DefenseManager',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager', 'CompanyBehaviors',
         AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},
@@ -732,7 +737,8 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
             'Get_Trench_Max_Occupation', 'Get_Trench_Occupation',
             'Get_First_Player_Of_Faction', 'Get_Player_Currency', 'Get_Player_Population',
             'Get_Player_Faction', 'Get_Object_Attribute_Value', 'Get_Is_Campaign',
-            'Get_Nearest_Passable_Point', 'Create_Timer', 'Start_Timer', 'Register_Global_Signal'
+            'Get_Nearest_Passable_Point', 'Create_Timer', 'Start_Timer', 'Stop_Timer',
+            'Register_Global_Signal'
         }},
         PGServer = {fields = {
             'Can_See_Position', 'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',

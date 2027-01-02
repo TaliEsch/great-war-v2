@@ -19,6 +19,12 @@ local SUPPLEMENT_KEYS = {
     'Currency_CommunicationsTrenchPurchaseMinimumSupplement',
 }
 
+local DISABLE_FLAG_KEYS = { 'PreBattleBombardmentOn', 'UnderminingOn' }
+
+local TGWAI_METHODS = { 'Initialize', 'CheckUnderminingAndPrebattleBombardment' }
+
+local PGSERVER_METHODS = { 'Set_Player_Currency', 'Queue_Pre_Battle_Artillery_Event' }
+
 -- AllocateDefenses is handled separately in prebattle/deploy dispatch (never double-wrapped).
 local DEFENSE_METHODS = {
     'Init',
@@ -69,8 +75,15 @@ local RPC_NAMES = {
 }
 
 local CB_SPECS = {
-    { id = 'cb_capture', getter = 'GetCaptureCP', sub = 'STATE_IDLE', key = 'ENTER' },
+    {
+        id = 'cb_capture',
+        getter = 'GetCaptureControlPoint',
+        alt_getter = 'GetCaptureCP',
+        sub = 'STATE_IDLE',
+        key = 'ENTER',
+    },
     { id = 'cb_combat', getter = 'GetEngageCombat', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_combat_state', getter = 'GetEngageCombat', sub = 'STATE_COMBAT', key = 'ENTER' },
     { id = 'cb_control', getter = 'GetControlArea', sub = 'STATE_IDLE', key = 'ENTER' },
     { id = 'cb_arty', getter = 'GetArtilleryTargeting', sub = 'STATE_IDLE', key = 'ENTER' },
     { id = 'cb_help', getter = 'GetCallForHelpListen', sub = nil, key = 'HelpTimer' },
@@ -85,7 +98,19 @@ local function trim_str(val)
 end
 
 local function fresh_saved()
-    return { pbm = {}, dm = {}, om = {}, am = {}, em = {}, em_fns = {}, tm = {}, rpcs = {}, cb = {} }
+    return {
+        pbm = {},
+        dm = {},
+        om = {},
+        am = {},
+        em = {},
+        em_fns = {},
+        tm = {},
+        rpcs = {},
+        cb = {},
+        tgwai = {},
+        pgs = {},
+    }
 end
 
 local function make_state(opts)
@@ -155,8 +180,12 @@ local function is_normal_battle(inst)
         return false
     end
     local pgg = inst.env.PGGame
-    if gd.HumanPlayer ~= nil and type(pgg) == 'table' and type(pgg.Is_Object_In_State) == 'function' then
-        local ok_t, in_tut = pcall(pgg.Is_Object_In_State, gd.HumanPlayer, 'TutorialAIModifier')
+    local hum = gd.HumanPlayer
+    if hum == nil and type(inst.env.TGWAI) == 'table' then
+        hum = inst.env.TGWAI.human_player
+    end
+    if hum ~= nil and type(pgg) == 'table' and type(pgg.Is_Object_In_State) == 'function' then
+        local ok_t, in_tut = pcall(pgg.Is_Object_In_State, hum, 'TutorialAIModifier')
         if ok_t and in_tut == true then
             local region = lookup_tutorial_region(inst, gd)
             if region == 15 or region == 16 then
@@ -183,24 +212,83 @@ local function note_suppressed(inst)
     inst.state.stock_suppressed_calls = (inst.state.stock_suppressed_calls or 0) + 1
 end
 
+local function resolve_ai_player(inst)
+    if type(inst.opts.get_player) == 'function' then
+        local ok, p = pcall(inst.opts.get_player)
+        if ok and p ~= nil then
+            return p
+        end
+    end
+    local gd = inst.env.AIData
+    if type(gd) == 'table' and gd.AIPlayer ~= nil then
+        return gd.AIPlayer
+    end
+    local pgai = inst.env.PGAI
+    if type(pgai) == 'table' and type(pgai.Get_Local_Player) == 'function' then
+        local ok, p = pcall(pgai.Get_Local_Player)
+        if ok and p ~= nil then
+            return p
+        end
+    end
+    return nil
+end
+
+local function is_ai_player_ref(inst, ref)
+    if ref == nil then
+        return false
+    end
+    local ai_p = resolve_ai_player(inst)
+    if ai_p == nil then
+        return false
+    end
+    if ref == ai_p then
+        return true
+    end
+    local pgg = inst.env.PGGame
+    if type(pgg) == 'table' and type(pgg.Get_Object_ID) == 'function' then
+        local ok1, id1 = pcall(pgg.Get_Object_ID, ref)
+        local ok2, id2 = pcall(pgg.Get_Object_ID, ai_p)
+        return ok1 and ok2 and id1 ~= nil and id1 == id2
+    end
+    return false
+end
+
+local function is_seat_human(inst)
+    local pgg = inst.env.PGGame
+    if type(pgg) ~= 'table' or type(pgg.Is_Player_Human) ~= 'function' then
+        return false
+    end
+    local ai_p = resolve_ai_player(inst)
+    if ai_p == nil then
+        return false
+    end
+    local ok, is_h = pcall(pgg.Is_Player_Human, ai_p)
+    return ok and is_h == true
+end
+
+local function override_aidata_keys(inst, gd, orig_ai, keys, target_val)
+    for i = 1, #keys do
+        local k = keys[i]
+        if inst.saved_aidata[k] == nil then
+            local cur = gd[k]
+            if (cur == nil or cur == target_val) and type(orig_ai) == 'table' and orig_ai[k] ~= nil then
+                inst.saved_aidata[k] = orig_ai[k]
+            else
+                inst.saved_aidata[k] = cur
+            end
+        end
+        gd[k] = target_val
+    end
+end
+
 local function save_and_zero_supplements(inst)
     local gd = inst.env.AIData
     if type(gd) ~= 'table' then
         return
     end
     local orig_ai = type(inst.originals) == 'table' and inst.originals.aidata or nil
-    for i = 1, #SUPPLEMENT_KEYS do
-        local k = SUPPLEMENT_KEYS[i]
-        if inst.saved_aidata[k] == nil then
-            local cur = gd[k]
-            if (cur == nil or cur == 0) and type(orig_ai) == 'table' and orig_ai[k] ~= nil then
-                inst.saved_aidata[k] = orig_ai[k]
-            else
-                inst.saved_aidata[k] = cur
-            end
-        end
-        gd[k] = 0
-    end
+    override_aidata_keys(inst, gd, orig_ai, SUPPLEMENT_KEYS, 0)
+    override_aidata_keys(inst, gd, orig_ai, DISABLE_FLAG_KEYS, false)
 end
 
 local function restore_table_methods(tbl, saved)
@@ -225,7 +313,7 @@ local function preserve_saved_into_originals(inst)
         inst.originals = fresh_saved()
         inst.originals.aidata = {}
     end
-    local keys = { 'pbm', 'dm', 'om', 'am', 'em', 'em_fns', 'tm', 'rpcs' }
+    local keys = { 'pbm', 'dm', 'om', 'am', 'em', 'em_fns', 'tm', 'rpcs', 'tgwai', 'pgs' }
     for i = 1, #keys do
         local k = keys[i]
         inst.originals[k] = inst.originals[k] or {}
@@ -249,6 +337,19 @@ local function preserve_saved_into_originals(inst)
     merge_bucket_originals(inst.originals.aidata, inst.saved_aidata)
 end
 
+local function restore_rpc_methods(env, saved)
+    if type(env.rpc_table) == 'table' then
+        restore_table_methods(env.rpc_table, saved)
+        return
+    end
+    local acc = env.rpc_access
+    if type(acc) == 'table' and type(acc.set) == 'function' then
+        for k, fn in pairs(saved) do
+            acc.set(k, fn)
+        end
+    end
+end
+
 local function restore_all_hooks(inst)
     local env = inst.env
     preserve_saved_into_originals(inst)
@@ -259,7 +360,9 @@ local function restore_all_hooks(inst)
     restore_table_methods(env.EventManager, inst.saved.em)
     restore_table_methods(inst.saved_em_fn_tbl, inst.saved.em_fns)
     restore_table_methods(env.TrenchManager, inst.saved.tm)
-    restore_table_methods(env.rpc_table, inst.saved.rpcs)
+    restore_rpc_methods(env, inst.saved.rpcs)
+    restore_table_methods(env.TGWAI, inst.saved.tgwai)
+    restore_table_methods(env.PGServer, inst.saved.pgs)
     for i = #inst.saved.cb, 1, -1 do
         local entry = inst.saved.cb[i]
         entry.tbl[entry.key] = entry.fn
@@ -294,10 +397,32 @@ local function ensure_stock_allocation(dm, gd)
     end
 end
 
+local function ensure_defensive_companies(inst, self_dm)
+    if type(self_dm) ~= 'table' then
+        return
+    end
+    if type(self_dm.Assets) ~= 'table' then
+        local gd = inst.env.AIData
+        self_dm.Assets = (type(gd) == 'table' and type(gd.Assets) == 'table') and gd.Assets or {}
+    end
+    local co_lib = inst.env.Companies
+    if
+        self_dm.Assets.DefensiveCompanies == nil
+        and type(co_lib) == 'table'
+        and type(co_lib.NewList) == 'function'
+    then
+        self_dm.Assets.DefensiveCompanies = co_lib:NewList('Defense')
+    end
+end
+
 local function handoff_live_state(inst)
     local dm = inst.defense_mgr or inst.env.DefenseManager
     local om = inst.offense_mgr or inst.env.OffenseManager
+    ensure_defensive_companies(inst, dm)
     ensure_stock_allocation(dm, inst.env.AIData)
+    if type(inst.opts.on_handoff) == 'function' then
+        pcall(inst.opts.on_handoff, inst.env)
+    end
     if type(dm) == 'table' and type(dm.UpdateTimer) == 'table' and type(dm.UpdateTimer.Start) == 'function' then
         pcall(dm.UpdateTimer.Start, dm.UpdateTimer)
     end
@@ -309,9 +434,6 @@ local function handoff_live_state(inst)
         and type(om.UpdateTimer.Start) == 'function'
     then
         pcall(om.UpdateTimer.Start, om.UpdateTimer)
-    end
-    if type(inst.opts.on_handoff) == 'function' then
-        pcall(inst.opts.on_handoff, inst.env)
     end
 end
 
@@ -372,7 +494,9 @@ local function run_commander(inst, stage, method, now_s, ...)
     end
     local skip_handoff = stage == 'on_deploy'
     local ctx = build_ctx(inst, now_s, skip_handoff)
+    inst.cmd_depth = (inst.cmd_depth or 0) + 1
     local ok, res = pcall(cmd[method], ctx, ...)
+    inst.cmd_depth = math.max(0, (inst.cmd_depth or 1) - 1)
     if not ok then
         rollback(inst, res, stage, skip_handoff)
         return false, res
@@ -397,6 +521,16 @@ local function copy_methods(tbl, keys)
     return out
 end
 
+local function resolve_cb_getter(cb, spec)
+    if type(cb[spec.getter]) == 'function' then
+        return cb[spec.getter]
+    end
+    if spec.alt_getter and type(cb[spec.alt_getter]) == 'function' then
+        return cb[spec.alt_getter]
+    end
+    return nil
+end
+
 local function capture_cb_originals(cb)
     local out = {}
     if type(cb) ~= 'table' then
@@ -404,13 +538,32 @@ local function capture_cb_originals(cb)
     end
     for i = 1, #CB_SPECS do
         local spec = CB_SPECS[i]
-        if type(cb[spec.getter]) == 'function' then
-            local ok, tbl = pcall(cb[spec.getter])
+        local getter = resolve_cb_getter(cb, spec)
+        if type(getter) == 'function' then
+            local ok, tbl = pcall(getter)
             if ok and type(tbl) == 'table' then
                 local target = spec.sub and tbl[spec.sub] or tbl
                 if type(target) == 'table' and type(target[spec.key]) == 'function' then
                     out[#out + 1] = { id = spec.id, tbl = target, key = spec.key, fn = target[spec.key] }
                 end
+            end
+        end
+    end
+    return out
+end
+
+local function copy_rpc_originals(env)
+    if type(env.rpc_table) == 'table' then
+        return copy_methods(env.rpc_table, RPC_NAMES)
+    end
+    local out = {}
+    local acc = env.rpc_access
+    if type(acc) == 'table' and type(acc.get) == 'function' then
+        for i = 1, #RPC_NAMES do
+            local k = RPC_NAMES[i]
+            local fn = acc.get(k)
+            if type(fn) == 'function' then
+                out[k] = fn
             end
         end
     end
@@ -433,12 +586,18 @@ function M.capture_originals(env)
         orig.em_fns = copy_methods(env.EventManager.EventFunctions, EVENT_FN_METHODS)
     end
     orig.tm = copy_methods(env.TrenchManager, { 'EnterTrench' })
-    orig.rpcs = copy_methods(env.rpc_table, RPC_NAMES)
+    orig.rpcs = copy_rpc_originals(env)
+    orig.tgwai = copy_methods(env.TGWAI, TGWAI_METHODS)
+    orig.pgs = copy_methods(env.PGServer, PGSERVER_METHODS)
     orig.cb = capture_cb_originals(env.CompanyBehaviors)
     orig.aidata = {}
     if type(env.AIData) == 'table' then
         for i = 1, #SUPPLEMENT_KEYS do
             local k = SUPPLEMENT_KEYS[i]
+            orig.aidata[k] = env.AIData[k]
+        end
+        for i = 1, #DISABLE_FLAG_KEYS do
+            local k = DISABLE_FLAG_KEYS[i]
             orig.aidata[k] = env.AIData[k]
         end
     end
@@ -505,10 +664,11 @@ local function find_cb_in_list(cb_list, id)
 end
 
 local function bind_one_cb_hook(inst, cb, orig_cb, spec, w)
-    if type(cb[spec.getter]) ~= 'function' or type(w) ~= 'function' then
+    local getter = resolve_cb_getter(cb, spec)
+    if type(getter) ~= 'function' or type(w) ~= 'function' then
         return
     end
-    local ok, tbl = pcall(cb[spec.getter])
+    local ok, tbl = pcall(getter)
     local target = (ok and type(tbl) == 'table') and (spec.sub and tbl[spec.sub] or tbl) or nil
     if type(target) ~= 'table' or cb_already_saved(inst.saved.cb, target, spec.key) then
         return
@@ -518,6 +678,42 @@ local function bind_one_cb_hook(inst, cb, orig_cb, spec, w)
     if type(orig_fn) == 'function' and orig_fn ~= w then
         inst.saved.cb[#inst.saved.cb + 1] = { id = spec.id, tbl = target, key = spec.key, fn = orig_fn }
         target[spec.key] = w
+    end
+end
+
+local function pick_rpc_original(saved_fn, cur_fn, orig_rpcs, key, w)
+    if type(saved_fn) == 'function' and saved_fn ~= w then
+        return saved_fn
+    end
+    if type(cur_fn) == 'function' and cur_fn ~= w then
+        return cur_fn
+    end
+    if type(orig_rpcs) == 'table' and type(orig_rpcs[key]) == 'function' and orig_rpcs[key] ~= w then
+        return orig_rpcs[key]
+    end
+    return nil
+end
+
+local function bind_rpc_hooks(inst, orig_rpcs, wrappers)
+    local env = inst.env
+    if type(env.rpc_table) == 'table' then
+        bind_list(env.rpc_table, inst.saved.rpcs, orig_rpcs, RPC_NAMES, wrappers, 'rpc')
+        return
+    end
+    local acc = env.rpc_access
+    if type(acc) ~= 'table' or type(acc.get) ~= 'function' or type(acc.set) ~= 'function' then
+        return
+    end
+    for i = 1, #RPC_NAMES do
+        local key = RPC_NAMES[i]
+        local w = wrappers['rpc_' .. key]
+        if type(w) == 'function' then
+            local orig_fn = pick_rpc_original(inst.saved.rpcs[key], acc.get(key), orig_rpcs, key, w)
+            if orig_fn ~= nil then
+                inst.saved.rpcs[key] = orig_fn
+                acc.set(key, w)
+            end
+        end
     end
 end
 
@@ -564,7 +760,9 @@ local function install_all_hooks(inst)
         bind_list(inst.saved_em_fn_tbl, inst.saved.em_fns, orig.em_fns, EVENT_FN_METHODS, wrappers, 'em_fn')
     end
     bind_wrapper(env.TrenchManager, inst.saved.tm, orig.tm, 'EnterTrench', wrappers.tm_EnterTrench)
-    bind_list(env.rpc_table, inst.saved.rpcs, orig.rpcs, RPC_NAMES, wrappers, 'rpc')
+    bind_rpc_hooks(inst, orig.rpcs, wrappers)
+    bind_list(env.TGWAI, inst.saved.tgwai, orig.tgwai, TGWAI_METHODS, wrappers, 'tgwai')
+    bind_list(env.PGServer, inst.saved.pgs, orig.pgs, PGSERVER_METHODS, wrappers, 'pgs')
     bind_cb_hooks(inst, wrappers)
     inst.installed = true
     return true
@@ -586,6 +784,8 @@ function M.hook_keys()
         { 'am', ABILITY_METHODS },
         { 'em_fn', EVENT_FN_METHODS },
         { 'rpc', RPC_NAMES },
+        { 'tgwai', TGWAI_METHODS },
+        { 'pgs', PGSERVER_METHODS },
     }
     for i = 1, #lists do
         local grp, arr = lists[i][1], lists[i][2]
@@ -615,6 +815,8 @@ local function lookup_in_bag(bag, group, key)
         em_fn = bag.em_fns,
         tm = bag.tm,
         rpc = bag.rpcs,
+        tgwai = bag.tgwai,
+        pgs = bag.pgs,
     }
     local bucket = map[group]
     return bucket and bucket[key] or nil
@@ -695,13 +897,19 @@ local function extract_init_gd(group, ...)
     return gd
 end
 
+local function call_orig_if_fn(orig, ...)
+    if type(orig) == 'function' then
+        return orig(...)
+    end
+    return nil
+end
+
 local function dispatch_init(inst, group, orig, ...)
     local gd = extract_init_gd(group, ...)
     if not bind_live_gameplay_data(inst, gd) then
-        local res = type(orig) == 'function' and orig(...) or nil
-        return true, res
+        return true, call_orig_if_fn(orig, ...)
     end
-    local res = type(orig) == 'function' and orig(...) or nil
+    local res = call_orig_if_fn(orig, ...)
     if group == 'pbm' then
         save_and_zero_supplements(inst)
     elseif group == 'em' then
@@ -726,17 +934,58 @@ local function dispatch_init(inst, group, orig, ...)
     return true, res
 end
 
-local function ensure_defensive_companies(inst, self_dm)
-    local co_lib = inst.env.Companies
-    if
-        type(self_dm) == 'table'
-        and type(self_dm.Assets) == 'table'
-        and self_dm.Assets.DefensiveCompanies == nil
-        and type(co_lib) == 'table'
-        and type(co_lib.NewList) == 'function'
-    then
-        self_dm.Assets.DefensiveCompanies = co_lib:NewList('Defense')
+function M.sync_aidata(inst, gd)
+    if type(inst) ~= 'table' or type(gd) ~= 'table' then
+        return true
     end
+    if not inst.state.enabled or inst.state.rolled_back or inst.in_fallback then
+        return false
+    end
+    return bind_live_gameplay_data(inst, gd)
+end
+
+local function dispatch_tgwai(inst, key, orig, ...)
+    if key ~= 'Initialize' then
+        return true, nil
+    end
+    local self_tgw = ...
+    local gd = (type(self_tgw) == 'table' and type(self_tgw.GameplayData) == 'table') and self_tgw.GameplayData
+        or inst.env.AIData
+    local active = bind_live_gameplay_data(inst, gd)
+    local res = call_orig_if_fn(orig, ...)
+    if active then
+        save_and_zero_supplements(inst)
+    end
+    return true, res
+end
+
+local function should_suppress_currency_topup(inst, p, val)
+    if (inst.cmd_depth or 0) ~= 0 or inst.state.battle_started or type(val) ~= 'number' then
+        return false
+    end
+    if not is_ai_player_ref(inst, p) then
+        return false
+    end
+    local pgg = inst.env.PGGame
+    if type(pgg) ~= 'table' or type(pgg.Get_Player_Currency) ~= 'function' then
+        return false
+    end
+    local ok_c, cur = pcall(pgg.Get_Player_Currency, p)
+    return ok_c and type(cur) == 'number' and val > cur
+end
+
+local function dispatch_pgs(inst, key, orig, ...)
+    if key == 'Set_Player_Currency' then
+        local p, val = ...
+        if should_suppress_currency_topup(inst, p, val) then
+            return true, nil
+        end
+        return true, call_orig_if_fn(orig, ...)
+    end
+    if key == 'Queue_Pre_Battle_Artillery_Event' and (inst.cmd_depth or 0) > 0 then
+        return true, call_orig_if_fn(orig, ...)
+    end
+    return true, nil
 end
 
 local function dispatch_pbm_special(inst, key, ...)
@@ -753,6 +1002,12 @@ local function dispatch_pbm_special(inst, key, ...)
 end
 
 local function dispatch_special(inst, group, key, orig, ...)
+    if group == 'tgwai' then
+        return dispatch_tgwai(inst, key, orig, ...)
+    end
+    if group == 'pgs' then
+        return dispatch_pgs(inst, key, orig, ...)
+    end
     if key == 'Init' and (group == 'pbm' or group == 'em' or group == 'dm' or group == 'om') then
         return dispatch_init(inst, group, orig, ...)
     end
@@ -841,6 +1096,7 @@ function M.new(env, opts)
         on_handoff = opts.on_handoff,
         on_bind = opts.on_bind,
         on_om_init = opts.on_om_init,
+        get_player = opts.get_player,
         set_order_firewall = opts.set_order_firewall,
         wrappers = opts.wrappers,
         originals = type(opts.originals) == 'table' and opts.originals or nil,
@@ -856,6 +1112,7 @@ function M.new(env, opts)
         saved_em_fn_tbl = nil,
         installed = false,
         in_fallback = false,
+        cmd_depth = 0,
     }
     if type(norm_opts.on_bind) == 'function' then
         norm_opts.on_bind(inst)
@@ -878,6 +1135,10 @@ end
 
 function M.battle_start(inst, now_s)
     if not is_active(inst) then
+        return false
+    end
+    if is_seat_human(inst) then
+        rollback(inst, 'human_joined_seat', 'late_join', true)
         return false
     end
     local dm = inst.defense_mgr or inst.env.DefenseManager
@@ -911,6 +1172,10 @@ end
 -- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
 function M.tick(inst, now_s, dt, activity)
     if not is_active(inst) then
+        return false
+    end
+    if is_seat_human(inst) then
+        rollback(inst, 'human_joined_seat', 'late_join', true)
         return false
     end
     local t = tonumber(now_s) or 0
