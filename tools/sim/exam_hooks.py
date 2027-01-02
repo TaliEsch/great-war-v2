@@ -147,9 +147,9 @@ def firing_sector(obj: Any) -> dict[str, Any] | None:
                 weapons.weapon_half_arc_deg(obj),
                 (0.0, rng),
             )
-        elif getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
+        elif sim_truth.is_artillery_unit(obj):
             min_r, max_r, half_arc = sim_truth.artillery_range_bounds(kind)
-            sector = _sector_row(obj, "gun", facing, half_arc, (min_r, max_r))
+            sector = _sector_row(obj, "gun", sim_truth.artillery_fire_bearing_deg(obj), half_arc, (min_r, max_r))
         elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")):
             rng = DEFAULT_RIFLE_RANGE_U + TRENCH_RANGE_BONUS_U[_trench_tier(kind)]
             sector = _sector_row(obj, "trench", facing, FIRING_TRENCH_HALF_ARC_DEG, (0.0, rng))

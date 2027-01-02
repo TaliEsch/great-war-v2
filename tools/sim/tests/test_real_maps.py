@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from types import SimpleNamespace
 
-from tools.sim import real_maps
+from tools.sim import real_maps, sim_truth
 
 
 def _stub_map(map_id: str, label: str, **overrides) -> real_maps.BattlefieldMap:
@@ -261,3 +261,134 @@ class RealMapsTest(unittest.TestCase):
         far_inf.y = 600.0
         self.assertTrue(world.can_see_position(10, 0.0, 0.0))
         self.assertFalse(world.is_los_blocked_by_smoke(0.0, 600.0, 0.0, 0.0))
+
+    def test_dense_woods_blocks_tanks_and_grants_infantry_brush_and_cover_region(self):
+        bmap = _stub_map("wood-move", "WoodMove", woods=(real_maps.WoodCopse(0.0, 0.0, 600.0, True),))
+        tank = SimpleNamespace(
+            id=1,
+            valid=True,
+            owner_id=10,
+            classification="Company",
+            obj_type="COMPANY_TANK_BRITISH_M4",
+            x=0.0,
+            y=900.0,
+            occupied_trench_id=None,
+            is_aircraft=False,
+            is_artillery=False,
+            is_tank=True,
+            states=set(),
+        )
+        inf = SimpleNamespace(
+            id=2,
+            valid=True,
+            owner_id=10,
+            classification="Company",
+            obj_type="COMPANY_INFANTRY_BRITISH",
+            x=0.0,
+            y=900.0,
+            occupied_trench_id=None,
+            is_aircraft=False,
+            is_artillery=False,
+            is_tank=False,
+            states=set(),
+        )
+        hooks = []
+        world = SimpleNamespace(
+            objects={1: tank, 2: inf},
+            always_visible=False,
+            add_physics_hook=hooks.append,
+            is_los_blocked_by_smoke=lambda *_a, **_kw: False,
+            can_see_position=lambda *_a: True,
+        )
+        real_maps.install_terrain_physics(world, bmap)
+        hooks[0](world, 1.0)
+        tank.y = 200.0
+        inf.y = 200.0
+        hooks[0](world, 1.0)
+        self.assertEqual(tank.y, 900.0)
+        self.assertEqual(inf.y, 200.0)
+        self.assertIn("IsInBrush", inf.states)
+        self.assertIn("InCoverRegion", inf.states)
+        inf.y = -900.0
+        hooks[0](world, 1.0)
+        self.assertNotIn("IsInBrush", inf.states)
+        self.assertNotIn("InCoverRegion", inf.states)
+
+    def test_terrain_and_sim_truth_vision_compose_in_both_orders(self):
+        bmap = _stub_map(
+            "compose",
+            "Compose",
+            relief_hills=((300.0, 0.0, 0.0, 900.0, 900.0, 0.0),),
+            woods=(real_maps.WoodCopse(3000.0, 3000.0, 500.0, True),),
+        )
+        for truth_first in (True, False):
+            balloon = SimpleNamespace(
+                id=1,
+                valid=True,
+                owner_id=10,
+                classification="Building",
+                obj_type="TRENCH_SPUR_OBS_BALLOON_ALLIES",
+                x=0.0,
+                y=2000.0,
+                health=300.0,
+                max_health=300.0,
+                is_aircraft=False,
+                is_balloon=True,
+                is_artillery=False,
+                is_turret=False,
+                states={"IsDeployed"},
+            )
+            fighter = SimpleNamespace(
+                id=2,
+                valid=True,
+                owner_id=20,
+                classification="Company",
+                obj_type="COMPANY_Aircraft_British_Air_Superiority",
+                x=3000.0,
+                y=3000.0,
+                is_aircraft=True,
+                is_balloon=False,
+                is_artillery=False,
+                is_turret=False,
+                states=set(),
+            )
+            recon = SimpleNamespace(
+                id=3,
+                valid=True,
+                owner_id=30,
+                classification="Company",
+                obj_type="COMPANY_Aircraft_British_Recon",
+                x=3000.0,
+                y=3000.0,
+                is_aircraft=True,
+                is_balloon=False,
+                is_artillery=False,
+                is_turret=False,
+                states=set(),
+            )
+            world = SimpleNamespace(
+                objects={1: balloon, 2: fighter, 3: recon},
+                always_visible=False,
+                metrics={},
+                trace=[],
+                _smoke_zones=[{"x": -4000.0, "y": -4000.0, "radius": 300.0}],
+                on_capture_event=None,
+                step_physics=lambda _dt: None,
+                _step_combat_and_capture=lambda _dt: None,
+                add_physics_hook=lambda _h: None,
+                record=lambda *_a, **_kw: None,
+                is_los_blocked_by_smoke=lambda *_a, **_kw: False,
+                can_see_position=lambda *_a: True,
+            )
+            if truth_first:
+                sim_truth.install_world_truth(world)
+                real_maps.install_terrain_physics(world, bmap)
+            else:
+                real_maps.install_terrain_physics(world, bmap)
+                sim_truth.install_world_truth(world)
+            # Balloon sees over the ridge even when an unrelated smoke zone is active.
+            self.assertTrue(world.can_see_position(10, 0.0, -2000.0))
+            # Combat aircraft has 0 reveal radius; recon aircraft reveals woods within 2000 u.
+            self.assertFalse(world.can_see_position(20, 3000.0, 3000.0))
+            self.assertTrue(world.can_see_position(30, 3000.0, 3000.0))
+            self.assertFalse(world.can_see_position(30, 3000.0, 6000.0))

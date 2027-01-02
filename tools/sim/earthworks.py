@@ -6,13 +6,18 @@ import random
 from collections import defaultdict
 from itertools import combinations, pairwise
 
+if __package__:
+    from . import sim_truth
+else:
+    import sim_truth
+
 RETURN_STEP = 3
 # The nearer HQ is 8000 from midfield. Even the furthest wire must
 # stay on its own half: (6 + 2 salient rows) * 800 + 1250 = 7650.
 FRONT = 6
 SUPPORT = 4
 RESERVE = 2
-WIRE_DEFAULT_HP = 5.0
+WIRE_DEFAULT_HP = sim_truth.WIRE_MAX_HEALTH
 WIRE_STATES = frozenset({"Structure", "AR_TYPE_DEF_WIRE", "DefensiveWire", "BombardmentTarget"})
 TURRET_TOKENS = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
 CONCRETE_TOKENS = ("CONCRETE", "FORT")
@@ -162,10 +167,19 @@ def endpoints(obj):
     return [(round(obj.x + sign * dx * scale), round(obj.y + sign * dy * scale)) for sign in (-1, 1)]
 
 
+def _apply_xml_hp(obj, xml_hp):
+    if xml_hp is not None:
+        obj.health = xml_hp
+        obj.max_health = xml_hp
+
+
 def configure_structure(obj, obj_type, facing):
-    """Set real structure physics flags and facing after Request_Create_Structure spawns a piece."""
+    """Set real structure physics flags, XML capacities, XML HP, and facing after spawn."""
     kind = str(obj_type).upper()
     obj.facing = float(facing) % 360.0
+    if hasattr(obj, "facing_explicit"):
+        obj.facing_explicit = True
+    xml_hp = sim_truth.xml_structure_max_health(kind)
     if "BARBWIRE" in kind or "RAZORWIRE" in kind:
         obj.is_wire = True
         obj.is_razorwire = "RAZOR" in kind
@@ -181,37 +195,55 @@ def configure_structure(obj, obj_type, facing):
         obj.is_at_turret = "CANNON" in kind or "SPUR_AT" in kind
         obj.max_occupation = 0
         obj.states.discard("CanGarrison")
+        _apply_xml_hp(obj, xml_hp)
         if any(token in kind for token in CONCRETE_TOKENS):
+            obj.damage_group = "Armor_Fort" if "FORT" in kind else "Armor_Concrete"
             obj.states.add("SuppressionImmune")
         return
-    if "SPUR_MORTAR" in kind:
+    if "SPUR_MORTAR" in kind or "TURRET_MORTAR" in kind:
         obj.is_mortar_spur = True
         obj.max_occupation = 0
         obj.states.discard("CanGarrison")
+        _apply_xml_hp(obj, xml_hp)
         if any(token in kind for token in CONCRETE_TOKENS):
+            obj.damage_group = "Armor_Concrete"
             obj.states.add("SuppressionImmune")
         return
     if "BALLOON" in kind:
         obj.is_balloon = True
         obj.max_occupation = 0
+        obj.damage_group = "Armor_Aircraft"
+        _apply_xml_hp(obj, xml_hp)
         obj.states.discard("CanGarrison")
         obj.states.add("IsDeployed")
         return
     if "ARTILLERY" in kind or "FIELD_GUN" in kind:
         obj.is_artillery = True
         return
+    _apply_xml_hp(obj, xml_hp)
+    if "COMMUNICATION_TRENCH" in kind:
+        obj.is_comm_trench = True
+        obj.damage_group = "Armor_Neutral"
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
+        return
+    if "FIRING_TRENCH" in kind or "TRENCH_TRIANGLE_TEST" in kind or "RESERVE_BUNKER" in kind:
+        obj.damage_group = "Armor_Trench"
     apply_trench_capacity(obj)
 
 
 def apply_trench_capacity(obj):
     """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker)."""
     kind = str(getattr(obj, "obj_type", "")).upper()
-    if "RESERVE_BUNKER" in kind:
-        obj.max_occupation = 5
+    occ = sim_truth.xml_structure_max_occupation(kind)
+    if occ is None and "HQ" in getattr(obj, "states", ()):
+        occ = sim_truth.FIRING_TRENCH_MAX_OCCUPATION
+    if occ is not None and occ > 0:
+        obj.max_occupation = max(occ, int(getattr(obj, "max_occupation", 0) or 0))
         obj.states.add("CanGarrison")
-    elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")) or "HQ" in getattr(obj, "states", ()):
-        obj.max_occupation = max(2, int(getattr(obj, "max_occupation", 0) or 0))
-        obj.states.add("CanGarrison")
+    elif occ == 0:
+        obj.max_occupation = 0
+        obj.states.discard("CanGarrison")
 
 
 def apply_trench_capacities(world):

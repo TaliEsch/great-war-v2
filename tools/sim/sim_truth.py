@@ -1,13 +1,13 @@
 """XML-verified tactical combat, vision, capture, artillery-arc, balloon, and retreat truth rules.
 
 Centralizes stock tactical combat modifiers, structure prices/capacities/health, vision radii,
-artillery firing arcs, and clean runtime wrappers (`install_world_truth`, `wrap_host_truth`) for
-`BattlefieldWorld` and `SimulationHost` without editing the read-only base `sim` package.
+artillery firing arcs, and clean instance-scoped runtime wrappers (`install_world_truth`,
+`wrap_host_truth`) for `BattlefieldWorld` and `SimulationHost` without mutating base `sim` globals.
 """
 
 from __future__ import annotations
 
-import importlib
+import inspect
 import math
 from typing import Any
 
@@ -59,6 +59,7 @@ REVEAL_BALLOON_FOG = 9000.0
 REVEAL_BALLOON_FOG_TECH = 11000.0
 REVEAL_BALLOON_BLIZZARD = 6000.0
 REVEAL_BALLOON_BLIZZARD_TECH = 7500.0
+FOREST_SPOT_RADIUS = 750.0
 GAS_VISION_MULT = 0.75
 FOG_VISION_MULT = 0.75
 BLIZZARD_VISION_MULT = 0.50
@@ -115,6 +116,7 @@ RESERVE_BUNKER_MAX_OCCUPATION = 5
 
 _ASSAULT_TOKENS = ("RAIDER", "GRENADIER", "FLAMETHROWER", "STORMTROOPER")
 _NON_INFANTRY_TOKENS = ("TANK", "ARTY", "ARTILLERY", "AIRCRAFT", "FIELD_GUN")
+_ARTILLERY_TOKENS = ("ARTY", "ARTILLERY", "FIELD_GUN")
 _ZERO_OCC_TOKENS = (
     "BARBWIRE",
     "RAZORWIRE",
@@ -126,7 +128,7 @@ _ZERO_OCC_TOKENS = (
     "ARTILLERY",
     "FIELD_GUN",
 )
-_GARRISON_TRENCH_TOKENS = ("FIRING_TRENCH", "TRENCH_TRIANGLE_TEST", "TRENCH_HQ", "COMMAND_TRENCH")
+_GARRISON_TRENCH_TOKENS = ("FIRING_TRENCH", "TRENCH_TRIANGLE_TEST", "TRENCH_HQ", "COMMAND_TRENCH", "HQ")
 _PRONE_OR_COVER_STATES = ("InfantryProne", "ProneAttack", "InCoverRegion")
 _AFRICAN_EXCLUDED_STATES = (
     "InTrench",
@@ -136,7 +138,7 @@ _AFRICAN_EXCLUDED_STATES = (
     "ProneAttack",
 )
 _WIRE_HP_TOKENS = ("BARBWIRE", "RAZORWIRE", "BARB_WIRE", "RAZOR_WIRE")
-_HEAVY_STRUCTURE_TOKENS = ("TURRET_FORT_", "RESERVE_BUNKER", "TRENCH_HQ", "COMMAND_TRENCH")
+_HEAVY_STRUCTURE_TOKENS = ("TURRET_FORT_", "RESERVE_BUNKER", "TRENCH_HQ", "COMMAND_TRENCH", "HQ")
 _STANDARD_SPUR_TOKENS = (
     "SPUR_MG",
     "TURRET_MG",
@@ -150,11 +152,12 @@ _RECON_SUFFIXES = ("_FIGHTER_02", "_NIEUPORT17C1_02", "_TRIPLANE_DR1_02")
 _NORTH_FACING_DEG = 90.0
 _SOUTH_FACING_DEG = 270.0
 _EPS = 1e-6
+_WHIPPET_POS_EPS = 1e-3
 _CAPTURE_TRACE_KINDS = frozenset({"cp_captured", "hq_captured"})
 
 
-class _GroundPoint:
-    """Lightweight reusable point object for terrain LOS queries without per-call class allocation."""
+class GroundPoint:
+    """Lightweight point object for terrain LOS queries without per-call class allocation."""
 
     __slots__ = ("is_aircraft", "is_balloon", "is_tank", "x", "y")
 
@@ -183,7 +186,7 @@ def xml_structure_max_occupation(obj_type: str) -> int | None:
         occ = RESERVE_BUNKER_MAX_OCCUPATION
     elif "COMMUNICATION_TRENCH" in kind or any(tok in kind for tok in _ZERO_OCC_TOKENS):
         occ = 0
-    elif any(tok in kind for tok in _GARRISON_TRENCH_TOKENS) or kind == "HQ":
+    elif any(tok in kind for tok in _GARRISON_TRENCH_TOKENS):
         occ = FIRING_TRENCH_MAX_OCCUPATION
     return occ
 
@@ -234,6 +237,14 @@ def is_whippet_tank(obj_type: str) -> bool:
     return "WHIPPET" in str(obj_type).upper()
 
 
+def is_artillery_unit(obj: Any) -> bool:
+    """Return True if `obj` is a field or siege artillery battery subject to artillery range/arc checks."""
+    if getattr(obj, "is_artillery", False):
+        return True
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    return any(tok in kind for tok in _ARTILLERY_TOKENS)
+
+
 def is_light_artillery(obj_type: str) -> bool:
     """Return True for light field artillery batteries (1300-17500 u range)."""
     kind = str(obj_type).upper()
@@ -242,8 +253,7 @@ def is_light_artillery(obj_type: str) -> bool:
 
 def is_siege_artillery(obj_type: str) -> bool:
     """Return True for off-map siege artillery (0-30000 u, 360 deg)."""
-    kind = str(obj_type).upper()
-    return "SIEGE" in kind or "SPAWN_OBJECT" in kind
+    return "SIEGE" in str(obj_type).upper()
 
 
 def artillery_range_bounds(obj_type: str) -> tuple[float, float, float]:
@@ -255,8 +265,19 @@ def artillery_range_bounds(obj_type: str) -> tuple[float, float, float]:
     return (HEAVY_ARTY_MIN_RANGE, HEAVY_ARTY_MAX_RANGE, FIELD_ARTY_HALF_ARC_DEG)
 
 
+def artillery_fire_bearing_deg(obj: Any) -> float:
+    """Return effective firing centre bearing for a battery, handling unset default facing=0."""
+    facing = getattr(obj, "facing", None)
+    centre = float(facing) % 360.0 if facing is not None else 0.0
+    if not getattr(obj, "facing_explicit", True) and centre == 0.0:
+        return _SOUTH_FACING_DEG if float(getattr(obj, "y", 0.0)) > 0.0 else _NORTH_FACING_DEG
+    return centre
+
+
 def is_in_artillery_arc(gun: Any, target_x: float, target_y: float, ability_name: str = "") -> bool:
-    """Enforce stock 140 deg (`+/-70 deg`) firing arc for field artillery abilities."""
+    """Enforce stock 140 deg (`+/-70 deg`) firing arc for field artillery abilities only."""
+    if not is_artillery_unit(gun):
+        return True
     ab_u = str(ability_name).upper()
     if "SIEGE" in ab_u or "UNDERMINE" in ab_u or is_siege_artillery(getattr(gun, "obj_type", "")):
         return True
@@ -264,15 +285,75 @@ def is_in_artillery_arc(gun: Any, target_x: float, target_y: float, ability_name
     dy = float(target_y) - float(gun.y)
     if dx * dx + dy * dy <= 1.0:
         return True
-    facing = getattr(gun, "facing", None)
-    if facing is None:
+    if getattr(gun, "facing", None) is None:
         return True
-    centre = float(facing) % 360.0
-    if not getattr(gun, "facing_explicit", True) and centre == 0.0:
-        centre = _SOUTH_FACING_DEG if float(gun.y) > 0.0 else _NORTH_FACING_DEG
+    centre = artillery_fire_bearing_deg(gun)
     bearing = math.degrees(math.atan2(dy, dx)) % 360.0
     delta = abs(((bearing - centre + FULL_CIRCLE_HALF_ARC_DEG) % 360.0) - FULL_CIRCLE_HALF_ARC_DEG)
-    return delta <= FIELD_ARTY_HALF_ARC_DEG + 1e-6
+    return delta <= FIELD_ARTY_HALF_ARC_DEG + _EPS
+
+
+_STATIC_VISION_CACHE: dict[tuple[str, str, bool, bool, bool, bool, bool, bool], tuple[float, bool]] = {}
+_OBS_CACHE_MIN_OBJECTS = 32
+_FOREST_SPOT_RADIUS_SQ = FOREST_SPOT_RADIUS * FOREST_SPOT_RADIUS
+
+
+def _weather_flags(owner_states: Any, obj_states: Any) -> tuple[bool, bool]:
+    if not owner_states and not obj_states:
+        return False, False
+    is_blizzard = (
+        "BlizzardFOWRevealRangeDecrease" in owner_states
+        or "ReducedVision_Blizzard" in owner_states
+        or "BlizzardFOWRevealRangeDecrease" in obj_states
+        or "ReducedVision_Blizzard" in obj_states
+    )
+    is_fog = (
+        "TacticalFOWRevealRangeDecrease" in owner_states
+        or "ReducedVision_Fog" in owner_states
+        or "TacticalFOWRevealRangeDecrease" in obj_states
+        or "ReducedVision_Fog" in obj_states
+    )
+    return is_blizzard, is_fog
+
+
+def _static_vision_info(obj: Any) -> tuple[float, bool]:
+    key = (
+        str(getattr(obj, "obj_type", "")),
+        str(getattr(obj, "classification", "")),
+        bool(getattr(obj, "is_aircraft", False)),
+        bool(getattr(obj, "is_balloon", False)),
+        bool(getattr(obj, "is_tank", False)),
+        bool(getattr(obj, "is_artillery", False)),
+        bool(getattr(obj, "is_turret", False)),
+        bool(getattr(obj, "is_mortar_spur", False)),
+    )
+    cached = _STATIC_VISION_CACHE.get(key)
+    if cached is not None:
+        return cached
+    obj_type, cls_name, is_air, is_bal_flag, is_tank, is_arty, is_tur, is_mort = key
+    kind = obj_type.upper()
+    is_bal = is_bal_flag or ("BALLOON" in kind and not is_air)
+    radius = 0.0
+    if is_air:
+        radius = REVEAL_RECON_AIRCRAFT if is_recon_aircraft(kind) else REVEAL_COMBAT_AIRCRAFT
+    elif is_bal:
+        radius = REVEAL_BALLOON_CLEAR
+    elif cls_name == "Company":
+        if is_arty:
+            radius = REVEAL_ARTILLERY
+        elif is_tank:
+            radius = REVEAL_TANK
+        elif any(tok in kind for tok in _ASSAULT_TOKENS):
+            radius = REVEAL_ASSAULT_INFANTRY
+        elif "GERMAN_ELITE" in kind:
+            radius = REVEAL_GERMAN_ELITE
+        else:
+            radius = REVEAL_RIFLE_INFANTRY
+    elif is_tur or is_mort or "SPUR_" in kind or "TURRET_" in kind:
+        radius = REVEAL_SPUR
+    res = (radius, is_bal)
+    _STATIC_VISION_CACHE[key] = res
+    return res
 
 
 def xml_balloon_vision_radius(
@@ -283,10 +364,8 @@ def xml_balloon_vision_radius(
 ) -> float:
     """Return stock Observation Balloon RevealRadius across weather and ObservationTraining."""
     ost = owner_states or ()
-    wst = set(ost) | set(obj_states or ())
     has_tech = "TECH_AIRSUP_ObservationTraining" in ost
-    is_blizzard = "BlizzardFOWRevealRangeDecrease" in wst or "ReducedVision_Blizzard" in wst
-    is_fog = "TacticalFOWRevealRangeDecrease" in wst or "ReducedVision_Fog" in wst
+    is_blizzard, is_fog = _weather_flags(ost, obj_states)
     if has_tech:
         if is_blizzard:
             xml_r = REVEAL_BALLOON_BLIZZARD_TECH
@@ -305,18 +384,6 @@ def xml_balloon_vision_radius(
     return xml_r
 
 
-def _base_company_vision_radius(obj: Any, kind: str) -> float:
-    if getattr(obj, "is_artillery", False):
-        return REVEAL_ARTILLERY
-    if getattr(obj, "is_tank", False):
-        return REVEAL_TANK
-    if any(tok in kind for tok in _ASSAULT_TOKENS):
-        return REVEAL_ASSAULT_INFANTRY
-    if "GERMAN_ELITE" in kind:
-        return REVEAL_GERMAN_ELITE
-    return REVEAL_RIFLE_INFANTRY
-
-
 def xml_unit_vision_radius(
     obj: Any,
     owner_states: Any = (),
@@ -324,36 +391,141 @@ def xml_unit_vision_radius(
     balloon_base_override: float | None = None,
 ) -> float:
     """Return stock `RevealRadius` per object type, weather, tech, and gas state."""
-    kind = str(getattr(obj, "obj_type", "")).upper()
+    base_r, is_bal = _static_vision_info(obj)
     states = getattr(obj, "states", ())
-    is_bal = bool(getattr(obj, "is_balloon", False) or ("BALLOON" in kind and not getattr(obj, "is_aircraft", False)))
-    radius = 0.0
-    if getattr(obj, "is_aircraft", False):
-        radius = REVEAL_RECON_AIRCRAFT if is_recon_aircraft(kind) else REVEAL_COMBAT_AIRCRAFT
-    elif is_bal:
-        if "IsDeployed" in states:
-            radius = xml_balloon_vision_radius(owner_states, states, base_override=balloon_base_override)
-    elif getattr(obj, "classification", "") == "Company":
-        radius = _base_company_vision_radius(obj, kind)
+    if is_bal:
+        if "IsDeployed" not in states:
+            return 0.0
+        radius = xml_balloon_vision_radius(owner_states, states, base_override=balloon_base_override)
+    elif base_r > 0.0:
+        radius = base_r
     elif "HQ" in states:
         radius = REVEAL_HQ
-    elif (
-        getattr(obj, "is_turret", False)
-        or getattr(obj, "is_mortar_spur", False)
-        or "SPUR_" in kind
-        or "TURRET_" in kind
-    ):
-        radius = REVEAL_SPUR
-    if radius <= 0.0:
+    else:
         return 0.0
-    if "InGasAttack" in states or "SpurGasAttack" in states:
+    if states and ("InGasAttack" in states or "SpurGasAttack" in states):
         radius *= GAS_VISION_MULT
-    if not is_bal and owner_states:
-        if "BlizzardFOWRevealRangeDecrease" in owner_states:
+    if not is_bal and (owner_states or states):
+        is_blizzard, is_fog = _weather_flags(owner_states, states)
+        if is_blizzard:
             radius *= BLIZZARD_VISION_MULT
-        if "TacticalFOWRevealRangeDecrease" in owner_states:
+        elif is_fog:
             radius *= FOG_VISION_MULT
     return radius
+
+
+def _candidate_observers(world: Any, player_id: int) -> list[tuple[Any, float, bool, bool, bool]]:
+    objs = world.objects
+    n_objs = len(objs)
+
+    def _entry(o: Any) -> tuple[Any, float, bool, bool, bool] | None:
+        base_r, is_bal = _static_vision_info(o)
+        if base_r <= 0.0 and not is_bal:
+            if "HQ" not in getattr(o, "states", ()):
+                return None
+            base_r = REVEAL_HQ
+        is_air = bool(getattr(o, "is_aircraft", False))
+        is_ground_co = not is_air and o.classification == "Company" and not getattr(o, "is_artillery", False)
+        return (o, base_r, is_bal, is_air, is_ground_co)
+
+    if n_objs < _OBS_CACHE_MIN_OBJECTS:
+        res: list[tuple[Any, float, bool, bool, bool]] = []
+        for o in objs.values():
+            if o.valid and o.owner_id == player_id and o.classification != "Player":
+                ent = _entry(o)
+                if ent is not None:
+                    res.append(ent)
+        return res
+    cache = getattr(world, "_truth_obs_cache", None)
+    if cache is None or cache[0] != n_objs:
+        by_owner: dict[int, list[tuple[Any, float, bool, bool, bool]]] = {}
+        for o in objs.values():
+            if o.classification == "Player" or o.owner_id is None:
+                continue
+            ent = _entry(o)
+            if ent is not None:
+                by_owner.setdefault(o.owner_id, []).append(ent)
+        cache = (n_objs, by_owner)
+        world._truth_obs_cache = cache
+    return cache[1].get(player_id, [])
+
+
+def _unit_radius_fast(
+    base_r: float,
+    is_bal: bool,
+    obj_states: Any,
+    owner_states: Any,
+    precomp: tuple[float, float, float],
+) -> float:
+    bal_default_r, bal_override, owner_w_mult = precomp
+    if is_bal:
+        if "IsDeployed" not in obj_states:
+            return 0.0
+        radius = (
+            xml_balloon_vision_radius(owner_states, obj_states, base_override=bal_override)
+            if (
+                "BlizzardFOWRevealRangeDecrease" in obj_states
+                or "ReducedVision_Blizzard" in obj_states
+                or "TacticalFOWRevealRangeDecrease" in obj_states
+                or "ReducedVision_Fog" in obj_states
+            )
+            else bal_default_r
+        )
+    else:
+        radius = base_r * owner_w_mult
+        if obj_states:
+            if "BlizzardFOWRevealRangeDecrease" in obj_states or "ReducedVision_Blizzard" in obj_states:
+                radius = base_r * BLIZZARD_VISION_MULT
+            elif owner_w_mult > FOG_VISION_MULT and (
+                "TacticalFOWRevealRangeDecrease" in obj_states or "ReducedVision_Fog" in obj_states
+            ):
+                radius = base_r * FOG_VISION_MULT
+    if obj_states and ("InGasAttack" in obj_states or "SpurGasAttack" in obj_states):
+        radius *= GAS_VISION_MULT
+    return radius
+
+
+def player_can_see_point(world: Any, player_id: int, x: float, y: float, bmap: Any = None) -> bool:
+    """Fast unified visibility check for `player_id` at `(x, y)` using XML radii, smoke, terrain, and woods."""
+    owner = world.objects.get(player_id)
+    owner_states = getattr(owner, "states", ()) if owner is not None else ()
+    bal_override = float(getattr(world, "balloon_vision_radius", REVEAL_BALLOON_CLEAR))
+    bal_default_r = xml_balloon_vision_radius(owner_states, (), base_override=bal_override)
+    owner_blizz, owner_fog = _weather_flags(owner_states, ())
+    owner_w_mult = BLIZZARD_VISION_MULT if owner_blizz else (FOG_VISION_MULT if owner_fog else 1.0)
+    precomp = (bal_default_r, bal_override, owner_w_mult)
+    if bmap is None:
+        bmap = getattr(world, "_terrain_bmap", None)
+    los_fn = getattr(world, "_terrain_los_fn", None) or (bmap.has_los if bmap is not None else None)
+    smoke_fn = (
+        getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
+        if getattr(world, "_smoke_zones", None)
+        else None
+    )
+    tgt_in_woods = bmap.in_woods(x, y) if bmap is not None else False
+    tgt_pt: GroundPoint | None = None
+    for obj, base_r, is_bal, is_air, is_ground_co in _candidate_observers(world, player_id):
+        if not obj.valid:
+            continue
+        if tgt_in_woods and not is_air and not is_ground_co:
+            continue
+        dx = x - obj.x
+        dy = y - obj.y
+        d2 = dx * dx + dy * dy
+        if tgt_in_woods and not is_air and d2 > _FOREST_SPOT_RADIUS_SQ:
+            continue
+        radius = _unit_radius_fast(base_r, is_bal, obj.states, owner_states, precomp)
+        if radius <= 0.0 or d2 > radius * radius:
+            continue
+        if smoke_fn is not None and smoke_fn(obj.x, obj.y, x, y, is_aircraft_observer=is_air):
+            continue
+        if los_fn is not None:
+            if tgt_pt is None:
+                tgt_pt = GroundPoint(x, y)
+            if not los_fn(obj, tgt_pt):
+                continue
+        return True
+    return False
 
 
 def smoke_cover_mult(target: Any) -> float:
@@ -412,18 +584,20 @@ def _emit_attacking_signal(world: Any, obj: Any, args: tuple[float, float, int, 
 def _step_hq_capture(world: Any, hq: Any, infantry: list[Any], dt: float, cap_mult: float) -> None:
     ai_pid = getattr(world, "local_ai_player_id", None)
     is_ai_hq = ai_pid is not None and hq.owner_id == ai_pid
+    hq_team = hq.capture_owning_team
     hq_r2 = HQ_TRACKING_DISTANCE * HQ_TRACKING_DISTANCE
+    # Stock Faraday_HQ_Trench_Capture_Target_Filter requires BaseInfantry MANNING this HQ trench.
     enemies_manning = [
         c
         for c in infantry
-        if c.team_id != hq.team_id
-        and (
-            c.occupied_trench_id == hq.id
-            or ("ManningTrench" in c.states and (c.x - hq.x) ** 2 + (c.y - hq.y) ** 2 <= hq_r2)
-        )
+        if c.team_id != hq_team and c.occupied_trench_id == hq.id and (c.x - hq.x) ** 2 + (c.y - hq.y) ** 2 <= hq_r2
     ]
     n_enemies = len(enemies_manning)
-    hq_occ = world.get_trench_occupation(hq.id, hq.owner_id or -1) if hasattr(world, "get_trench_occupation") else 0
+    hq_occ = sum(
+        1
+        for cid in getattr(hq, "occupants", ())
+        if cid in world.objects and world.objects[cid].valid and world.objects[cid].team_id == hq_team
+    )
     if n_enemies > hq_occ:
         hq.capture_progress = min(
             hq.capture_max, hq.capture_progress + HQ_CAPTURE_RATE * cap_mult * (n_enemies - hq_occ) * dt
@@ -432,16 +606,22 @@ def _step_hq_capture(world: Any, hq: Any, infantry: list[Any], dt: float, cap_mu
             world.metrics["hq_capture_progress"] = max(
                 world.metrics.get("hq_capture_progress", 0.0), hq.capture_progress
             )
-        enemy_team = enemies_manning[0].team_id
-        if hq.capture_progress >= hq.capture_max and hq.capture_owning_team != enemy_team:
+        captor = enemies_manning[0]
+        enemy_team = captor.team_id
+        if hq.capture_progress >= hq.capture_max:
             hq.capture_owning_team = enemy_team
+            hq.team_id = enemy_team
+            hq.owner_id = captor.owner_id
+            hq.faction = captor.faction
+            hq.capture_progress = 0.0
+            hq._last_capture_signal_state = ""
             if is_ai_hq and hasattr(world, "metrics"):
                 world.metrics["hq_captured"] = 1
             world.record("hq_captured", hq_id=hq.id, new_team=enemy_team)
             if getattr(world, "on_capture_event", None) is not None:
                 world.on_capture_event(hq.id, "Captured", hq.capture_max, hq.capture_max, enemy_team, enemy_team)
         else:
-            _emit_attacking_signal(world, hq, (hq.capture_progress, hq.capture_max, enemy_team, hq.team_id))
+            _emit_attacking_signal(world, hq, (hq.capture_progress, hq.capture_max, enemy_team, hq_team))
     elif n_enemies == 0 and hq.capture_progress > 0.0:
         hq.capture_progress = max(0.0, hq.capture_progress - CAPTURE_DECAY_RATE * dt)
         hq._last_capture_signal_state = ""
@@ -501,11 +681,12 @@ def _step_cp_capture(world: Any, cp: Any, infantry: list[Any], dt: float, cap_mu
             cb(cp.id, "Reinforcing", cp.capture_progress, full_flip, top_team, cp.capture_owning_team)
 
 
-def step_xml_capture(world: Any, dt: float) -> None:
+def step_xml_capture(world: Any, dt: float, cap_objs: list[Any] | None = None) -> None:
     """Resolve Control Point (2200 u, BaseInfantry) and symmetric dual-HQ (650 u, manning) capture."""
     infantry = [o for o in world.objects.values() if is_base_infantry_company(o)]
     cap_mult = float(getattr(world, "physics_capture_mult", 1.0))
-    for obj in world.objects.values():
+    targets = cap_objs if cap_objs is not None else world.objects.values()
+    for obj in targets:
         if not obj.valid:
             continue
         if "HQ" in obj.states:
@@ -514,27 +695,52 @@ def step_xml_capture(world: Any, dt: float) -> None:
             _step_cp_capture(world, obj, infantry, dt, cap_mult)
 
 
-def _patch_whippet_trench_filter() -> None:
-    """Enforce stock Whippet MG exclusion against trenched infantry on `sim.attack.world`."""
-    try:
-        attack_world_mod = importlib.import_module("sim.attack.world")
-    except ModuleNotFoundError:
-        return
-    orig = getattr(attack_world_mod, "tank_direct_fire_dps", None)
-    if not callable(orig) or getattr(orig, "_sim_truth_whippet", False):
+def is_in_firing_trench(comp: Any, objects: dict[int, Any]) -> bool:
+    """Return True if `comp` occupies a valid non-HQ, non-communication firing trench."""
+    tid = getattr(comp, "occupied_trench_id", None)
+    if tid is None:
+        return False
+    tr = objects.get(tid)
+    if tr is None or not tr.valid:
+        return False
+    kind = str(getattr(tr, "obj_type", "")).upper()
+    return not getattr(tr, "is_comm_trench", False) and "HQ" not in tr.states and "COMMUNICATION" not in kind
+
+
+def _wrap_whippet_trench_filter(world: Any) -> None:
+    """Instance-scoped Whippet MG exclusion against trenched infantry (no module-global patching)."""
+    raw_cover = getattr(world, "_trench_cover_mult", None)
+    if not callable(raw_cover):
         return
 
-    def patched_tank_direct_fire_dps(src: Any, *args: Any, **kwargs: Any) -> tuple[float, str]:
+    def truth_trench_cover_mult(
+        target: Any,
+        *,
+        is_artillery: bool = False,
+        is_mg: bool = False,
+        attacker_pos: tuple[float, float] | None = None,
+        **kwargs: Any,
+    ) -> float:
         if (
-            kwargs.get("enforce_trench_filters", True)
-            and kwargs.get("target_in_firing_trench", False)
-            and is_whippet_tank(getattr(src, "obj_type", ""))
+            is_mg
+            and not is_artillery
+            and attacker_pos is not None
+            and getattr(world, "enforce_trench_target_filters", True)
+            and is_in_firing_trench(target, world.objects)
         ):
-            return (0.0, "Damage_MachineGun")
-        return orig(src, *args, **kwargs)
+            ax, ay = float(attacker_pos[0]), float(attacker_pos[1])
+            for obj in world.objects.values():
+                if (
+                    obj.valid
+                    and getattr(obj, "is_tank", False)
+                    and is_whippet_tank(getattr(obj, "obj_type", ""))
+                    and abs(float(obj.x) - ax) <= _WHIPPET_POS_EPS
+                    and abs(float(obj.y) - ay) <= _WHIPPET_POS_EPS
+                ):
+                    return 0.0
+        return float(raw_cover(target, is_artillery=is_artillery, is_mg=is_mg, attacker_pos=attacker_pos, **kwargs))
 
-    patched_tank_direct_fire_dps._sim_truth_whippet = True
-    attack_world_mod.tank_direct_fire_dps = patched_tank_direct_fire_dps
+    world._trench_cover_mult = truth_trench_cover_mult
 
 
 def _step_pending_balloons(world: Any) -> None:
@@ -563,26 +769,33 @@ def _step_pending_balloons(world: Any) -> None:
 
 def _step_retreating_companies(world: Any) -> None:
     spawn_points = getattr(world, "spawn_points", {})
+    retreating_ids: set[int] = getattr(world, "_retreating_ids", set())
     for obj in list(world.objects.values()):
         if not obj.valid or getattr(obj, "classification", "") != "Company":
+            retreating_ids.discard(obj.id)
             continue
         if getattr(obj, "is_aircraft", False) or getattr(obj, "is_artillery", False):
             continue
         order = getattr(obj, "order", None)
-        if order is None or getattr(order, "kind", None) != "retreat":
+        if order is not None and getattr(order, "kind", None) == "retreat":
+            retreating_ids.add(obj.id)
+        elif obj.id not in retreating_ids or order is not None:
+            retreating_ids.discard(obj.id)
             continue
         exit_xy = spawn_points.get(obj.owner_id)
         if exit_xy is None:
             continue
-        if (
+        if order is not None and (
             order.target_x is None
             or order.target_y is None
             or (abs(order.target_x - obj.x) < 1.0 and abs(order.target_y - obj.y) < 1.0)
         ):
             order.target_x, order.target_y = float(exit_xy[0]), float(exit_xy[1])
         if math.hypot(obj.x - exit_xy[0], obj.y - exit_xy[1]) <= RETREAT_EXIT_RADIUS:
+            retreating_ids.discard(obj.id)
             world.record("company_retreated", company_id=obj.id, owner_id=obj.owner_id)
             world.kill_object(obj.id, count_as_loss=False)
+    world._retreating_ids = retreating_ids
 
 
 def _step_retreats_and_balloons(world: Any, _dt: float) -> None:
@@ -590,21 +803,36 @@ def _step_retreats_and_balloons(world: Any, _dt: float) -> None:
     _step_retreating_companies(world)
 
 
+def _bind_call_kwargs(fn: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+    if not args:
+        return dict(kwargs)
+    try:
+        bound = inspect.signature(fn).bind(*args, **kwargs)
+        return dict(bound.arguments)
+    except (TypeError, ValueError):
+        return dict(kwargs)
+
+
 def _wrap_strikes_and_smoke(world: Any) -> None:
+    rolling_smoke_sites: list[tuple[float, float, float]] = []
+
     if hasattr(world, "schedule_area_strike"):
         raw_schedule = world.schedule_area_strike
 
         def xml_schedule_area_strike(*args: Any, **kwargs: Any) -> Any:
-            kind_u = str(kwargs.get("kind", "")).upper()
-            if "ROLLING" in kind_u and not kwargs.get("creates_smoke", False):
-                kwargs["suppress_s"] = ROLLING_SUPPRESS_S
-                res = raw_schedule(*args, **kwargs)
+            params = _bind_call_kwargs(raw_schedule, args, kwargs)
+            kind_u = str(params.get("kind", "")).upper()
+            if "ROLLING" in kind_u and not params.get("creates_smoke", False):
+                params["suppress_s"] = ROLLING_SUPPRESS_S
+                res = raw_schedule(**params)
+                sx, sy = float(params["x"]), float(params["y"])
+                rolling_smoke_sites.append((round(sx, 1), round(sy, 1), round(ROLLING_SMOKE_RADIUS, 1)))
                 raw_schedule(
-                    owner_id=kwargs["owner_id"],
-                    kind=f"{kwargs['kind']}_SMOKE",
-                    x=kwargs["x"],
-                    y=kwargs["y"],
-                    delay_s=kwargs.get("delay_s", 3.5),
+                    owner_id=params["owner_id"],
+                    kind=f"{params['kind']}_SMOKE",
+                    x=sx,
+                    y=sy,
+                    delay_s=params.get("delay_s", 3.5),
                     radius=ROLLING_SMOKE_RADIUS,
                     hp_damage=0.0,
                     morale_damage=0.0,
@@ -613,13 +841,13 @@ def _wrap_strikes_and_smoke(world: Any) -> None:
                 )
                 return res
             if "AIR_BURST" in kind_u or "AIRBURST" in kind_u:
-                kwargs["suppress_s"] = AIR_BURST_SUPPRESS_S
+                params["suppress_s"] = AIR_BURST_SUPPRESS_S
             elif "SIEGE" in kind_u:
-                kwargs["suppress_s"] = 0.0
+                params["suppress_s"] = 0.0
             elif "HARASSMENT" in kind_u or "STRAFING" in kind_u:
-                kwargs["suppress_s"] = 0.0
-                kwargs["morale_damage"] = 0.0
-            return raw_schedule(*args, **kwargs)
+                params["suppress_s"] = 0.0
+                params["morale_damage"] = 0.0
+            return raw_schedule(**params)
 
         world.schedule_area_strike = xml_schedule_area_strike
 
@@ -627,9 +855,18 @@ def _wrap_strikes_and_smoke(world: Any) -> None:
         raw_smoke = world.add_smoke_zone
 
         def xml_add_smoke_zone(*args: Any, **kwargs: Any) -> Any:
-            if kwargs.get("radius") == ROLLING_SMOKE_RADIUS and kwargs.get("duration_s") is None:
-                kwargs["duration_s"] = ROLLING_SMOKE_DURATION_S
-            return raw_smoke(*args, **kwargs)
+            params = _bind_call_kwargs(raw_smoke, args, kwargs)
+            sx = float(params.get("x", 0.0))
+            sy = float(params.get("y", 0.0))
+            rad = params.get("radius")
+            rad_f = float(rad) if rad is not None else -1.0
+            site_key = (round(sx, 1), round(sy, 1), round(rad_f, 1))
+            if site_key in rolling_smoke_sites:
+                rolling_smoke_sites.remove(site_key)
+                params["duration_s"] = ROLLING_SMOKE_DURATION_S
+            elif rad_f == ROLLING_SMOKE_RADIUS and params.get("duration_s") is None:
+                params["duration_s"] = ROLLING_SMOKE_DURATION_S
+            return raw_smoke(**params)
 
         world.add_smoke_zone = xml_add_smoke_zone
 
@@ -646,41 +883,36 @@ def _wrap_world_vision(world: Any) -> None:
         if getattr(world, "always_visible", False):
             world.record("can_see_position", player_id=player_id, x=round(x, 2), y=round(y, 2), result=True)
             return True
-        player_obj = world.objects.get(player_id)
-        p_states = player_obj.states if player_obj is not None else ()
-        bal_override = float(getattr(world, "balloon_vision_radius", REVEAL_BALLOON_CLEAR))
-        terrain_los = getattr(world, "_terrain_los_fn", None)
-        tgt_pt = _GroundPoint(x, y)
-        res = False
-        for obj in world.objects.values():
-            if not obj.valid or obj.owner_id != player_id or obj.classification == "Player":
-                continue
-            radius = xml_unit_vision_radius(obj, p_states, balloon_base_override=bal_override)
-            if radius <= 0.0 or (obj.x - x) ** 2 + (obj.y - y) ** 2 > radius * radius:
-                continue
-            if getattr(world, "_smoke_zones", None) and world.is_los_blocked_by_smoke(
-                obj.x, obj.y, x, y, is_aircraft_observer=bool(getattr(obj, "is_aircraft", False))
-            ):
-                continue
-            if callable(terrain_los) and not terrain_los(obj, tgt_pt):
-                continue
-            res = True
-            break
+        res = player_can_see_point(world, player_id, x, y)
         world.record("can_see_position", player_id=player_id, x=round(x, 2), y=round(y, 2), result=res)
         return res
 
     world.can_see_position = xml_can_see_position
 
 
+def _trace_event_kind(ev: Any) -> str:
+    if hasattr(ev, "kind"):
+        return str(ev.kind)
+    if isinstance(ev, tuple) and ev:
+        return str(ev[0])
+    return ""
+
+
 def _wrap_world_capture(world: Any) -> None:
     base_step = world._step_combat_and_capture
+    cap_cache: list[Any] = [-1, []]
 
     def truth_step_combat_and_capture(dt: float) -> None:
-        cap_objs = [o for o in world.objects.values() if o.valid and ("CapturePoint" in o.states or "HQ" in o.states)]
+        n_objs = len(world.objects)
+        if cap_cache[0] != n_objs:
+            cap_cache[0] = n_objs
+            cap_cache[1] = [o for o in world.objects.values() if "CapturePoint" in o.states or "HQ" in o.states]
+        cap_objs = [o for o in cap_cache[1] if o.valid]
         snap = {
             o.id: (
                 o.capture_progress,
                 o.capture_owning_team,
+                o.team_id,
                 o.owner_id,
                 o.faction,
                 getattr(o, "_last_capture_signal_state", ""),
@@ -705,6 +937,7 @@ def _wrap_world_capture(world: Any) -> None:
                 (
                     o.capture_progress,
                     o.capture_owning_team,
+                    o.team_id,
                     o.owner_id,
                     o.faction,
                     o._last_capture_signal_state,
@@ -712,8 +945,10 @@ def _wrap_world_capture(world: Any) -> None:
                 ) = snap[o.id]
         world.metrics["hq_captured"], world.metrics["hq_capture_progress"], world.metrics["ai_cps_captured"] = m_snap
         if len(world.trace) > trace_len:
-            world.trace[trace_len:] = [ev for ev in world.trace[trace_len:] if ev.kind not in _CAPTURE_TRACE_KINDS]
-        step_xml_capture(world, dt)
+            world.trace[trace_len:] = [
+                ev for ev in world.trace[trace_len:] if _trace_event_kind(ev) not in _CAPTURE_TRACE_KINDS
+            ]
+        step_xml_capture(world, dt, cap_objs=cap_objs)
 
     world._step_combat_and_capture = truth_step_combat_and_capture
 
@@ -725,7 +960,7 @@ def install_world_truth(world: Any) -> None:
     world._sim_truth_installed = True
     world._pending_balloon_toggles = []
     world._balloon_cooldowns = {}
-    _patch_whippet_trench_filter()
+    world._retreating_ids = set()
     if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
         return
     for obj in world.objects.values():
@@ -735,6 +970,7 @@ def install_world_truth(world: Any) -> None:
                 ratio = float(obj.health) / max(1.0, float(obj.max_health))
                 obj.max_health = xml_hp
                 obj.health = xml_hp * ratio
+    _wrap_whippet_trench_filter(world)
     _wrap_strikes_and_smoke(world)
     _wrap_world_vision(world)
     _wrap_world_capture(world)
@@ -760,95 +996,141 @@ def _handle_balloon_toggle(host: Any, world: Any, src_obj: Any, item_s: str) -> 
     return True
 
 
-def _make_artillery_wrappers(host: Any, pgsrv: dict[str, Any]) -> dict[str, Any]:
-    raw_can = pgsrv["Can_Ability_Target_Position"]
-    raw_use = pgsrv["Use_Ability_Item_With_Target_Position"]
+def _tbl_get(tbl: Any, key: str) -> Any:
+    if isinstance(tbl, dict):
+        return tbl.get(key)
+    try:
+        return tbl[key]
+    except KeyError:
+        return None
 
-    def xml_can_ability_target(art_ref: Any, ability_name: str, x: float, y: float) -> bool:
-        if not raw_can(art_ref, ability_name, x, y):
-            return False
-        art = host.obj(art_ref)
-        return not (art is not None and not is_in_artillery_arc(art, float(x), float(y), str(ability_name)))
 
-    def xml_use_ability_pos(src: Any, item: Any, x: float, y: float, facing: Any = None) -> bool:
-        art = host.obj(src)
-        if art is not None and not is_in_artillery_arc(art, float(x), float(y), str(item)):
-            return False
-        return bool(raw_use(src, item, x, y, facing))
+def _make_artillery_wrappers(host: Any, pgsrv: Any) -> dict[str, Any]:
+    updates: dict[str, Any] = {}
+    raw_can = _tbl_get(pgsrv, "Can_Ability_Target_Position")
+    if callable(raw_can):
 
-    return {
-        "Can_Ability_Target_Position": xml_can_ability_target,
-        "Use_Ability_Item_With_Target_Position": xml_use_ability_pos,
+        def xml_can_ability_target(art_ref: Any, ability_name: str, x: float, y: float) -> bool:
+            if not raw_can(art_ref, ability_name, x, y):
+                return False
+            art = host.obj(art_ref)
+            return not (art is not None and not is_in_artillery_arc(art, float(x), float(y), str(ability_name)))
+
+        updates["Can_Ability_Target_Position"] = xml_can_ability_target
+
+    raw_use = _tbl_get(pgsrv, "Use_Ability_Item_With_Target_Position")
+    if callable(raw_use):
+
+        def xml_use_ability_pos(src: Any, item: Any, x: float, y: float, facing: Any = None) -> bool:
+            art = host.obj(src)
+            if art is not None and not is_in_artillery_arc(art, float(x), float(y), str(item)):
+                return False
+            return bool(raw_use(src, item, x, y, facing))
+
+        updates["Use_Ability_Item_With_Target_Position"] = xml_use_ability_pos
+
+    return updates
+
+
+def _make_air_balloon_retreat_wrappers(host: Any, world: Any, pgsrv: Any) -> dict[str, Any]:
+    updates: dict[str, Any] = {}
+    raw_no_tgt = _tbl_get(pgsrv, "Use_Ability_Item_With_No_Target")
+    if callable(raw_no_tgt):
+
+        def xml_use_ability_no_target(src: Any, item: Any) -> bool:
+            src_obj = host.obj(src)
+            item_s = str(item)
+            if (
+                src_obj is not None
+                and src_obj.valid
+                and getattr(src_obj, "is_balloon", False)
+                and "BALLOON" in item_s.upper()
+            ):
+                return _handle_balloon_toggle(host, world, src_obj, item_s)
+            return bool(raw_no_tgt(src, item))
+
+        updates["Use_Ability_Item_With_No_Target"] = xml_use_ability_no_target
+
+    raw_create_reinf = _tbl_get(pgsrv, "Create_Reinforcement")
+    if callable(raw_create_reinf):
+
+        def xml_create_reinforcement(*args: Any, **kwargs: Any) -> Any:
+            ref = raw_create_reinf(*args, **kwargs)
+            player_ref = args[0] if args else kwargs.get("player_ref")
+            obj_type = args[1] if len(args) > 1 else kwargs.get("obj_type", "")
+            if ref is not None and "AIR_SUPERIORITY" in str(obj_type).upper():
+                comp = host.obj(ref)
+                owner = host.obj(player_ref)
+                if comp is not None and owner is not None:
+                    bonus = AIR_ENGINE_UPGRADE_BONUS_S if "TECH_AIRSUP_EngineUpgrades" in owner.states else 0.0
+                    comp.despawn_at = world.now + AIR_SUPERIORITY_FUEL_S + bonus
+            return ref
+
+        updates["Create_Reinforcement"] = xml_create_reinforcement
+
+    raw_retreat = _tbl_get(pgsrv, "Retreat_Company")
+    if callable(raw_retreat):
+
+        def xml_retreat_company(comp_ref: Any) -> None:
+            raw_retreat(comp_ref)
+            comp = host.obj(comp_ref)
+            if comp is not None and comp.valid and comp.order is not None:
+                retreating_ids: set[int] = getattr(world, "_retreating_ids", set())
+                retreating_ids.add(comp.id)
+                world._retreating_ids = retreating_ids
+                exit_xy = getattr(world, "spawn_points", {}).get(comp.owner_id)
+                if exit_xy is not None:
+                    comp.order.target_x = float(exit_xy[0])
+                    comp.order.target_y = float(exit_xy[1])
+
+        updates["Retreat_Company"] = xml_retreat_company
+
+    return updates
+
+
+def _apply_pgserver_truth(host: Any, pgsrv: Any) -> None:
+    world = host.world
+    updates = {
+        **_make_artillery_wrappers(host, pgsrv),
+        **_make_air_balloon_retreat_wrappers(host, world, pgsrv),
     }
-
-
-def _make_air_balloon_retreat_wrappers(host: Any, world: Any, pgsrv: dict[str, Any]) -> dict[str, Any]:
-    raw_no_tgt = pgsrv["Use_Ability_Item_With_No_Target"]
-    raw_create_reinf = pgsrv["Create_Reinforcement"]
-    raw_retreat = pgsrv["Retreat_Company"]
-
-    def xml_use_ability_no_target(src: Any, item: Any) -> bool:
-        src_obj = host.obj(src)
-        item_s = str(item)
-        if (
-            src_obj is not None
-            and src_obj.valid
-            and getattr(src_obj, "is_balloon", False)
-            and "BALLOON" in item_s.upper()
-        ):
-            return _handle_balloon_toggle(host, world, src_obj, item_s)
-        return bool(raw_no_tgt(src, item))
-
-    def xml_create_reinforcement(*args: Any, **kwargs: Any) -> Any:
-        ref = raw_create_reinf(*args, **kwargs)
-        player_ref = args[0] if args else kwargs.get("player_ref")
-        obj_type = args[1] if len(args) > 1 else kwargs.get("obj_type", "")
-        if ref is not None and "AIR_SUPERIORITY" in str(obj_type).upper():
-            comp = host.obj(ref)
-            owner = host.obj(player_ref)
-            if comp is not None and owner is not None:
-                bonus = AIR_ENGINE_UPGRADE_BONUS_S if "TECH_AIRSUP_EngineUpgrades" in owner.states else 0.0
-                comp.despawn_at = world.now + AIR_SUPERIORITY_FUEL_S + bonus
-        return ref
-
-    def xml_retreat_company(comp_ref: Any) -> None:
-        raw_retreat(comp_ref)
-        comp = host.obj(comp_ref)
-        if comp is not None and comp.valid and comp.order is not None:
-            exit_xy = getattr(world, "spawn_points", {}).get(comp.owner_id)
-            if exit_xy is not None:
-                comp.order.target_x = float(exit_xy[0])
-                comp.order.target_y = float(exit_xy[1])
-
-    return {
-        "Use_Ability_Item_With_No_Target": xml_use_ability_no_target,
-        "Create_Reinforcement": xml_create_reinforcement,
-        "Retreat_Company": xml_retreat_company,
-    }
+    if not updates:
+        return
+    wrap_py_fn = getattr(host, "_wrap_py_fn", None)
+    wrap_api = getattr(host, "_wrap_api_table", None)
+    ref_to_id = getattr(host, "_ref_to_id", None)
+    if callable(wrap_py_fn):
+        updates = {key: wrap_py_fn(fn) for key, fn in updates.items()}
+    elif callable(wrap_api) and ref_to_id is not None:
+        wrap_api(updates, ref_to_id)
+    seen_ids: set[int] = set()
+    for tbl in (pgsrv, getattr(host, "_public_libs", {}).get("Libs.PGServer")):
+        if tbl is None or id(tbl) in seen_ids:
+            continue
+        seen_ids.add(id(tbl))
+        for key, fn in updates.items():
+            tbl[key] = fn
+    use_pos = _tbl_get(pgsrv, "Use_Ability_Item_With_Target_Position")
+    if hasattr(host, "_use_ability_pos_fn") and use_pos is not None:
+        host._use_ability_pos_fn = use_pos
 
 
 def wrap_host_truth(host: Any) -> None:
     """Wrap `SimulationHost` PGServer APIs for artillery arcs, Air Superiority 90s, balloon delays, and retreat."""
     if getattr(host, "_sim_truth_host_wrapped", False):
         return
-    pglua_cache = getattr(host, "_pglua_cache", None)
-    if not isinstance(pglua_cache, dict) or "Libs.PGServer" not in pglua_cache:
-        return
     host._sim_truth_host_wrapped = True
-    world = host.world
-    pgsrv = pglua_cache["Libs.PGServer"]
-    updates = {
-        **_make_artillery_wrappers(host, pgsrv),
-        **_make_air_balloon_retreat_wrappers(host, world, pgsrv),
-    }
-    wrap_api = getattr(host, "_wrap_api_table", None)
-    ref_to_id = getattr(host, "_ref_to_id", None)
-    for tbl in (pgsrv, getattr(host, "_public_libs", {}).get("Libs.PGServer")):
-        if tbl is None:
-            continue
-        for key, fn in updates.items():
-            tbl[key] = fn
-        if callable(wrap_api) and ref_to_id is not None:
-            wrap_api(tbl, ref_to_id)
-    if hasattr(host, "_use_ability_pos_fn"):
-        host._use_ability_pos_fn = pgsrv["Use_Ability_Item_With_Target_Position"]
+    pglua_cache = getattr(host, "_pglua_cache", None)
+    if isinstance(pglua_cache, dict) and "Libs.PGServer" in pglua_cache:
+        _apply_pgserver_truth(host, pglua_cache["Libs.PGServer"])
+        return
+    raw_builder = getattr(host, "_build_pgserver_lib", None)
+    if callable(raw_builder):
+
+        def wrapped_builder() -> Any:
+            lib = raw_builder()
+            if isinstance(lib, dict):
+                _apply_pgserver_truth(host, lib)
+            return lib
+
+        host._build_pgserver_lib = wrapped_builder
