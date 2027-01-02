@@ -741,7 +741,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
             'Get_Object_ID', 'Get_Object_By_ID',
             'Get_Object_Classification', 'Get_Object_Type_Name', 'Get_Object_X',
             'Get_Object_Y', 'Get_Object_Facing', 'Get_Capture_Point_Owning_Team',
-            'Get_Company_Health', 'Get_Trench_Occupied_By_Company',
+            'Get_Company_Health', 'Get_Company_Max_Health', 'Get_Trench_Occupied_By_Company',
             'Get_Trench_Max_Occupation', 'Get_Trench_Occupation',
             'Get_First_Player_Of_Faction', 'Get_Players', 'Get_Player_Team_ID',
             'Get_Player_Currency', 'Get_Player_Population', 'Get_Player_Max_Population',
@@ -751,7 +751,8 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         }},
         PGServer = {fields = {
             'Can_See_Position', 'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',
-            'Order_Company_With_Target_Position', 'Can_Ability_Target_Position',
+            'Order_Company_With_Target_Position', 'Order_Company_With_Target_Object',
+            'Set_Company_Formation', 'Retreat_Company', 'Can_Ability_Target_Position',
             'Use_Ability_Item_With_Target_Position', 'Create_Reinforcement',
             'Get_Company_Reinforcement_Limit'
         }}

@@ -1032,9 +1032,78 @@ local function test_deployment_slot_and_entrance_planning()
     )
 end
 
+local function test_gap1_defence_retreat_and_open_retake_attack_target()
+    local orders = {}
+    local snap = {
+        observer_id = 1,
+        supply = 600,
+        corps_stock = 0,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 51, x = 0, y = -3000 } },
+        lost_targets = { { id = 52, x = 2000, y = -2000, kind = 'flag' } },
+        own_flags_held = 1,
+        enemy_flags_held = 2,
+        own_trenches = {},
+        all_trenches = {},
+        own_companies = {
+            { id = 1, x = 1800, y = -2800, hp = 1.0 },
+            { id = 2, x = 2100, y = -2800, hp = 1.0 },
+            { id = 3, x = 0, y = -6000, hp = 0.12 },
+        },
+        raw_enemies = { { id = 88, x = 2000, y = -1900, hp = 1.0, kind = 'company' } },
+    }
+    local can_see = true
+    local cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return snap
+        end,
+        vision_fn = function()
+            return can_see, false, false
+        end,
+        issue_order = function(uid, kind, tid)
+            orders[#orders + 1] = { uid = uid, kind = kind, tid = tid }
+            return true
+        end,
+    })
+    cmd.on_tick({ now = 20, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local retreat_n, saw_retake_atk = 0, false
+    for i = 1, #orders do
+        if orders[i].uid == 3 and orders[i].kind == 'retreat' then
+            retreat_n = retreat_n + 1
+        elseif orders[i].kind == 'attack_target' and orders[i].tid == 88 then
+            saw_retake_atk = true
+        end
+    end
+    confirm(retreat_n == 1, 'gap1 defence: shattered defender #3 (hp=0.12) retreats off-map once')
+    confirm(
+        saw_retake_atk,
+        'gap1 defence: open-ground retake group engages visible enemy #88 with attack_target'
+    )
+    -- Subsequent ticks (including fogged enemy #88 and retake cooldown elapsed):
+    -- #3 must NOT spam Retreat_Company, must NOT trip liveness watchdog (has_idle_or_threat == false),
+    -- and retake must NOT attack_target stale fogged #88.
+    can_see = false
+    local before_fog = #orders
+    local r21 = cmd.on_tick({ now = 21, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local r22 = cmd.on_tick({ now = 22, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local r60 = cmd.on_tick({ now = 60, log = function() end, note_valid_order = function() end }, 1.0, false)
+    confirm(
+        r21.has_idle_or_threat == false and r22.has_idle_or_threat == false and r60.has_idle_or_threat == false,
+        'gap1 defence: retreating defender walking off-map never trips has_idle_or_threat watchdog'
+    )
+    for i = before_fog + 1, #orders do
+        confirm(orders[i].kind ~= 'retreat', 'gap1 defence: shattered #3 does not spam retreat every tick')
+        confirm(orders[i].kind ~= 'attack_target', 'gap1 defence: fogged contact never gets attack_target')
+    end
+end
+
 test_p313d_siting_and_defence_rules_and_faults()
 test_p313d_two_strike_lock_and_retake_isolation()
 test_review_fixes_contest_ttl_slots_wire_and_reserves()
 test_liveness_ttl_settled_reserves_and_source_flag_floor()
 test_deployment_slot_and_entrance_planning()
+test_gap1_defence_retreat_and_open_retake_attack_target()
 print('test_battlecmd_defence: OK')
