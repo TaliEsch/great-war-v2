@@ -268,14 +268,17 @@ def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str
     team_to_side: dict[int, int] = state["team_to_side"]
     frame_by_t: dict[float, dict[str, Any]] = state["frame_by_t"]
     if sub == "H" and len(parts) >= MIN_V2REC_H_PARTS:
-        pid_to_side[int(parts[11])] = 0
-        pid_to_side[int(parts[12])] = 1
-        team_to_side[int(parts[13])] = 0
-        team_to_side[int(parts[14])] = 1
+        pid0, pid1 = int(parts[11]), int(parts[12])
+        team0, team1 = int(parts[13]), int(parts[14])
+        s0 = pid_to_side.setdefault(pid0, 0)
+        s1 = pid_to_side.setdefault(pid1, 1 if s0 == 0 else 0)
+        team_to_side.setdefault(team0, s0)
+        team_to_side.setdefault(team1, s1)
+        state["slot_to_side"] = {0: s0, 1: s1}
         return
     if sub == "D" and len(parts) >= MIN_V2REC_D_PARTS:
         oid = int(parts[8])
-        side = team_to_side.get(int(parts[9]), int(parts[9]))
+        side = state["slot_to_side"].get(int(parts[9]), 2)
         otype = parts[11]
         facing = float(parts[MIN_V2REC_FACING_IDX]) if len(parts) > MIN_V2REC_FACING_IDX else 0.0
         kind = _classify_type(otype)
@@ -309,7 +312,13 @@ def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str
         return
     if sub == "T" and len(parts) >= MIN_V2REC_T_PARTS:
         fr = _frame_for_raw_time(frame_by_t, state, float(parts[8]))
-        fr["supply"] = [int(float(parts[9])), int(float(parts[10]))]
+        s2s = state["slot_to_side"]
+        sup = [0, 0]
+        if s2s.get(0) in (0, 1):
+            sup[s2s[0]] = int(float(parts[9]))
+        if s2s.get(1) in (0, 1):
+            sup[s2s[1]] = int(float(parts[10]))
+        fr["supply"] = sup
         return
     if sub == "C" and len(parts) >= MIN_V2REC_C_PARTS:
         raw_t = float(parts[8])
@@ -412,6 +421,7 @@ def _parse_real_log_v2rec(lines: list[str], source_path: str, battle_name: str |
     state: dict[str, Any] = {
         "pid_to_side": {},
         "team_to_side": {},
+        "slot_to_side": {0: 0, 1: 1},
         "frame_by_t": {},
         "t_base": None,
         "raw_entrances": [],
@@ -537,15 +547,19 @@ def _eval_p1_t0_trenches(rec: BattleRecording, side: int) -> MustHaveRow:
 
 def _collect_battle_spawns(rec: BattleRecording, side: int) -> list[dict[str, Any]]:
     spawns: list[dict[str, Any]] = []
+    has_spawn_events = False
     for t, kind, data in rec.events:
-        if kind != "spawn_reinforcement" or data.get("direct_placed") or data.get("is_aircraft"):
+        if kind != "spawn_reinforcement":
+            continue
+        has_spawn_events = True
+        if data.get("direct_placed") or data.get("is_aircraft"):
             continue
         ev_side = data.get("owner_side")
         if ev_side is None and data.get("company_id") in rec.objects:
             ev_side = rec.objects[int(data["company_id"])].get("owner_side")
         if ev_side == side:
             spawns.append({"t": t, "x": float(data.get("x", 0.0)), "y": float(data.get("y", 0.0)), "data": data})
-    if spawns or len(rec.frames) <= 1:
+    if spawns or has_spawn_events or len(rec.frames) <= 1:
         return spawns
     seen = {int(u[0]) for u in (rec.frames[0].get("units") or ())}
     for fr in rec.frames[1:]:
