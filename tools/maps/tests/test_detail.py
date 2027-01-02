@@ -265,9 +265,6 @@ def _make_synthetic_config(tmp: Path) -> Path:
     cfg["guards"]["flag_capture_ring_u"] = 900.0
     cfg["guards"]["entrance_pad_u"] = 360.0
     cfg["guards"]["wreck_edge_margin_u"] = 280.0
-    cfg["guards"]["forward_sandbag_edge_u"] = 280.0
-    cfg["guards"]["forward_sandbag_min_u"] = 400.0
-    cfg["guards"]["forward_sandbag_max_u"] = 900.0
     for tier in cfg["tiers"].values():
         tier["min_spacing_u"] = 320.0
         tier["roadside_trees_target"] = 12
@@ -954,6 +951,51 @@ class DetailModuleTest(unittest.TestCase):
                 ctx, ("SOB", "wall", "p_farms_RockFenceA_00_Destroyable"), (100.0, 500.0, 0.0), (130.0, 40.0)
             )
             self.assertFalse(detail._wire_check(ctx, np.zeros(ctx.z.shape, dtype=bool)))
+
+    def test_round4_dead_trees_meadow_camps_and_bush_wall_gap(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, out = tmp / "src", tmp / "out"
+            leaf = "V2_R4_D0_1916"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            lay = _make_synthetic_layout(leaf)
+            lay_path = tmp / "lay.json"
+            lay_path.write_text(json.dumps(lay), encoding="utf-8")
+            osm_path = tmp / "osm.json"
+            osm_path.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
+            cfg_path = _make_synthetic_config(tmp)
+            rep = detail.detail_map(detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), out)
+            self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+            self.assertTrue(rep["checks"]["dead_trees_in_woods_or_shelled_ok"])
+            self.assertTrue(rep["checks"]["no_open_meadow_camp_ok"])
+            self.assertTrue(rep["checks"]["bush_wall_gap_ok"])
+            # Zero dead trees inside village gardens/orchards; zero camps outside HQ depot radius.
+            cfg = detail.load_config(cfg_path)
+            hqs = [tuple(v["xy"]) for v in lay["hqs"].values()]
+            camp_max = float(cfg["guards"]["hq_camp_max_radius_u"]) + 1.0
+            for prop in rep["props"]:
+                if prop["category"] == "tree_dead":
+                    self.assertEqual(prop["village"], "")
+                if prop["category"] == "camp":
+                    self.assertTrue(any(math.hypot(prop["x"] - hx, prop["y"] - hy) <= camp_max for hx, hy in hqs))
+            # Direct negative checks: bush next to wall, dead tree in open meadow, and open-meadow sandbag must fail.
+            ctx, *_ = detail._build_context(
+                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), cfg
+            )
+            base_routes = street.check_routes(
+                ctx.play_free, ctx.reserve, ctx.sob_occ, ctx.hqs_rc + ctx.flags_rc, ctx.gates_rc
+            )
+            detail._add_prop(
+                ctx, ("SOB", "wall", "p_farms_RockFenceA_00_Destroyable"), (500.0, 600.0, 0.0), (130.0, 40.0)
+            )
+            detail._add_prop(ctx, ("TED", "garden", "p_tree_Bush_Cluster_00"), (500.0, 630.0, 0.0), (60.0, 60.0))
+            detail._add_prop(ctx, ("TED", "tree_dead", "P_TREE_DEAD_03"), (900.0, 1400.0, 0.0), (70.0, 70.0))
+            detail._add_prop(ctx, ("SOB", "camp", "p_sandbags_Short_00_Destroyable"), (900.0, 0.0, 0.0), (170.0, 80.0))
+            bad_checks, _ = detail._evaluate_checks(ctx, base_routes, True)
+            self.assertFalse(bad_checks["bush_wall_gap_ok"])
+            self.assertFalse(bad_checks["dead_trees_in_woods_or_shelled_ok"])
+            self.assertFalse(bad_checks["no_open_meadow_camp_ok"])
+            self.assertFalse(bad_checks["all_passed"])
 
 
 load_tests = registered(DetailModuleTest)
