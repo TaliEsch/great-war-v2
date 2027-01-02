@@ -506,7 +506,7 @@ local function has_active_walk_commitment(existing, c, trenches, reserved_slots,
 end
 
 local function candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need, enemies)
-    if not ev or avail <= 0 or tr.id == c.occupied_trench_id or ev.need < min_need then
+    if not ev or avail <= 0 or tr.under_lethal_fire or tr.id == c.occupied_trench_id or ev.need < min_need then
         return false
     end
     local allow_cover = (c.occupied_trench_id == nil and not tr.is_comm)
@@ -882,7 +882,7 @@ local function any_open_non_comm_trench(trenches, reserved_slots)
     for i = 1, #(trenches or {}) do
         local tr = trenches[i]
         local avail = (tr.free_slots or 0) - (reserved_slots[tr.id] or 0)
-        if not tr.is_comm and avail > 0 then
+        if not tr.is_comm and not tr.under_lethal_fire and avail > 0 then
             return true
         end
     end

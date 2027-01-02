@@ -610,7 +610,7 @@ local function test_historical_tutorial_exclusion_and_delayed_attack_role()
         'tutorial stock'
     )
 
-    -- 3. Delayed OffensiveMode = true reconciles role to 'attack' and skips defender prebattle infantry
+    -- 3. Delayed OffensiveMode = true reconciles role to 'attack' and buys opening attack infantry
     local aenv, a_ai, a_hum, alog = make_env()
     load_entry(aenv)
     aenv.InitializeAI(a_ai)
@@ -626,7 +626,7 @@ local function test_historical_tutorial_exclusion_and_delayed_attack_role()
     aenv.OffenseManager:Init(a_ai, atk_gd)
     aenv.DefenseManager:AllocateDefenses({})
     confirm(aenv.V2_BattleCmd_State.cmd.role == 'attack', 'delayed OffensiveMode flips role to attack')
-    confirm(#alog.reinforcements == 0, 'attack role skips defender prebattle infantry purchase')
+    confirm(#alog.reinforcements >= 1, 'attack role buys opening infantry into jump-off staging')
 end
 
 test_live_prebattle_deploy_tick_and_saveload()
