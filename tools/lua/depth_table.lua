@@ -24,6 +24,23 @@ local function probe(cfg)
     return 'schema=1\nregion,depth,faction,instance_name,marker\n' .. target .. ',2,ALLIED,' .. leaf .. ',-1\n'
 end
 
+-- The engine selects before the campaign VM runs. Export the last raw age
+-- in each band at each prior visit count. The all-late row also covers
+-- every later visit. Keep the score columns for earlier engines.
+local function ranges(band)
+    local limits = {}
+    for prior = 0, 63 do
+        local cost = prior * band.weight
+        local early = math.max(-1, band.early - cost)
+        local middle = math.max(-1, band.middle - cost)
+        limits[#limits + 1] = string.format('#range=%d,%d,%d,%d', band.weight, prior, early, middle)
+        if middle == -1 then
+            return table.concat(limits, '\n')
+        end
+    end
+    error('map age policy exceeds 64 ranges')
+end
+
 -- A custom landscape is unconditional. A stock family with an undated
 -- opening keeps the same three age bands even when another border supplied
 -- the original instance. Tables without such families stay on schema 1.
@@ -69,14 +86,14 @@ local function campaign(cfg, rule)
     local columns = 'region,depth,faction,instance_name,marker'
     local header = 'schema=1\n' .. columns
     if next(dates) then
-        header = 'schema=2\n' .. columns .. ',weight,min_score,max_score'
+        header = 'schema=2\n' .. columns .. ',weight,min_score,max_score\n' .. ranges(rule.dates)
         for i, key in ipairs(rows) do
             rows[i] = key .. (dates[key] or ',0,0,0')
         end
     end
     local text = header .. '\n' .. table.concat(rows, '\n') .. '\n'
     -- engine/maps.hpp bounds both the record array and the parser input.
-    assert(#rows > 0 and #rows <= 512 and #text < 65536, 'invalid map table size')
+    assert(#rows > 0 and #rows <= 640 and #text < 65536, 'invalid map table size')
     return text
 end
 

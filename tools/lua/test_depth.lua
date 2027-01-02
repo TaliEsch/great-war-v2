@@ -414,6 +414,191 @@ local function expectedRows(header)
     rows[#rows + 1] = '153,2,ANY,V2_STRASBOURG_D1_IRMSTETT_1916,-1\n'
     rows[#rows + 1] = '154,1,ANY,V2_FREIBURG_D0_HARDTLE_1916,-1\n'
     rows[#rows + 1] = '154,2,ANY,V2_FREIBURG_D1_TUNIBERG_1916,-1\n'
+    rows[#rows + 1] = '1,1,ANY,V2_PARIS_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '1,2,ANY,V2_PARIS_D1_SACLAY_1916,-1\n'
+    rows[#rows + 1] = '1,3,ANY,V2_PARIS_D2_ORSIGNY_1916,-1\n'
+    rows[#rows + 1] = '1,4,ANY,V2_PARIS_D3_VILLIERS_1916,-1\n'
+    rows[#rows + 1] = '1,5,ANY,V2_PARIS_D4_COURCELLE_1916,-1\n'
+    rows[#rows + 1] = '2,1,ANY,V2_PROVINS_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '2,2,ANY,V2_PROVINS_D1_FLAIX_1916,-1\n'
+    rows[#rows + 1] = '2,3,ANY,V2_PROVINS_D2_TRACONNE_1916,-1\n'
+    rows[#rows + 1] = '2,4,ANY,V2_PROVINS_D3_LE_HOUSSET_1916,-1\n'
+    rows[#rows + 1] = '3,1,ANY,V2_SENS_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '4,1,ANY,V2_CHATILLON_SUR_SEINE_D0_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '4,2,ANY,V2_CHATILLON_SUR_SEINE_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '8,1,ANY,V2_MONTDIDIER_D0_GUERBIGNY_1916,-1\n'
+    rows[#rows + 1] = '8,2,ANY,V2_MONTDIDIER_D1_WARSY_1916,-1\n'
+    rows[#rows + 1] = '8,3,ANY,V2_MONTDIDIER_D2_BECQUIGNY_1916,-1\n'
+    rows[#rows + 1] = '9,1,ANY,V2_EPINAL_D0_DOMFAING_1916,-1\n'
+    rows[#rows + 1] = '9,2,ANY,V2_EPINAL_D1_MONPLAISIR_1916,-1\n'
+    rows[#rows + 1] = '9,3,ANY,V2_EPINAL_D2_HAUTS_BOIS_1916,-1\n'
+    rows[#rows + 1] = '10,1,ANY,V2_CHARMES_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '10,2,ANY,V2_CHARMES_D1_BANK_1916,-1\n'
+    rows[#rows + 1] = '11,1,ANY,V2_NEUFCHATEAU_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '11,2,ANY,V2_NEUFCHATEAU_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '12,1,ANY,V2_TROYES_D0_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '12,2,ANY,V2_TROYES_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '13,1,ANY,V2_NANCY_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '13,2,ANY,V2_NANCY_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '17,1,ANY,V2_LE_PLESSIS_BELLEVILLE_D0_ROAD_1916,-1\n'
+    rows[#rows + 1] = '17,2,ANY,V2_LE_PLESSIS_BELLEVILLE_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '17,3,ANY,V2_LE_PLESSIS_BELLEVILLE_D2_ROAD_1916,-1\n'
+    rows[#rows + 1] = '18,1,ANY,V2_CHANTILLY_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '18,2,ANY,V2_CHANTILLY_D1_ROAD_1916,-1\n'
+    rows[#rows + 1] = '18,3,ANY,V2_CHANTILLY_D2_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '22,1,ANY,V2_LES_MUREAUX_D0_ALLUETS_1916,-1\n'
+    rows[#rows + 1] = '22,2,ANY,V2_LES_MUREAUX_D1_BAZEMONT_1916,-1\n'
+    rows[#rows + 1] = '22,3,ANY,V2_LES_MUREAUX_D2_AULNAY_1916,-1\n'
+    rows[#rows + 1] = '25,1,ANY,V2_BEAUVAIS_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '25,2,ANY,V2_BEAUVAIS_D1_ROAD_1916,-1\n'
+    rows[#rows + 1] = '26,1,ANY,V2_MONTMORENCY_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '26,2,ANY,V2_MONTMORENCY_D1_EPINAY_1916,-1\n'
+    rows[#rows + 1] = '26,3,ANY,V2_MONTMORENCY_D2_VILLIERS_1916,-1\n'
+    rows[#rows + 1] = '26,4,ANY,V2_MONTMORENCY_D3_LA_PLAINE_1916,-1\n'
+    rows[#rows + 1] = '27,1,ANY,V2_SPEYER_D0_GOMMERSHEIM_1916,-1\n'
+    rows[#rows + 1] = '27,2,ANY,V2_SPEYER_D1_EICHIG_1916,-1\n'
+    rows[#rows + 1] = '28,1,ANY,V2_SARREWERDEN_D0_VIBERSVILLER_1916,-1\n'
+    rows[#rows + 1] = '28,2,ANY,V2_SARREWERDEN_D1_NASSAU_1916,-1\n'
+    rows[#rows + 1] = '28,3,ANY,V2_SARREWERDEN_D2_BONNEFONTAINE_1916,-1\n'
+    rows[#rows + 1] = '30,1,ANY,V2_BIRKENFELD_D0_HOMRICH_1916,-1\n'
+    rows[#rows + 1] = '30,2,ANY,V2_BIRKENFELD_D1_DAMBACH_1916,-1\n'
+    rows[#rows + 1] = '31,1,ANY,V2_KREUZNACH_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '31,2,ANY,V2_KREUZNACH_D1_BOTZBACH_1916,-1\n'
+    rows[#rows + 1] = '31,3,ANY,V2_KREUZNACH_D2_BERGWEG_1916,-1\n'
+    rows[#rows + 1] = '31,4,ANY,V2_KREUZNACH_D3_MUEHLGRUND_1916,-1\n'
+    rows[#rows + 1] = '31,5,ANY,V2_KREUZNACH_D4_SPONHEIM_1916,-1\n'
+    rows[#rows + 1] = '34,1,ANY,V2_AMIENS_D0_ROAD_1916,-1\n'
+    rows[#rows + 1] = '34,2,ANY,V2_AMIENS_D1_WOOD_1916,-1\n'
+    rows[#rows + 1] = '34,3,ANY,V2_AMIENS_D2_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '35,1,ANY,V2_ABBEVILLE_D0_DOMQUEUR_1916,-1\n'
+    rows[#rows + 1] = '35,2,ANY,V2_ABBEVILLE_D1_MAISON_ROLAND_1916,-1\n'
+    rows[#rows + 1] = '36,1,ANY,V2_MONTREUIL_D0_BOUBERS_1916,-1\n'
+    rows[#rows + 1] = '36,2,ANY,V2_MONTREUIL_D1_SAINTDENOEUX_1916,-1\n'
+    rows[#rows + 1] = '42,1,ANY,V2_GUISE_D0_BANK_1916,-1\n'
+    rows[#rows + 1] = '42,2,ANY,V2_GUISE_D1_ROAD_1916,-1\n'
+    rows[#rows + 1] = '44,1,ANY,V2_MOUBEUGE_D0_RIDES_1916,-1\n'
+    rows[#rows + 1] = '44,2,ANY,V2_MOUBEUGE_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '44,3,ANY,V2_MOUBEUGE_D2_WOOD_1916,-1\n'
+    rows[#rows + 1] = '45,1,ANY,V2_VERVINS_D0_RICHEMONT_1916,-1\n'
+    rows[#rows + 1] = '45,2,ANY,V2_VERVINS_D1_CILLY_1916,-1\n'
+    rows[#rows + 1] = '46,1,ANY,V2_FLORENNES_D0_VILLERS_1916,-1\n'
+    rows[#rows + 1] = '46,2,ANY,V2_FLORENNES_D1_JAMIOLLE_1916,-1\n'
+    rows[#rows + 1] = '46,3,ANY,V2_FLORENNES_D2_JAMAGNE_1916,-1\n'
+    rows[#rows + 1] = '47,1,ANY,V2_DINANT_D0_GERIN_1916,-1\n'
+    rows[#rows + 1] = '47,2,ANY,V2_DINANT_D1_ONHAYE_1916,-1\n'
+    rows[#rows + 1] = '47,3,ANY,V2_DINANT_D2_MELIN_1916,-1\n'
+    rows[#rows + 1] = '48,1,ANY,V2_SEDAN_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '48,2,ANY,V2_SEDAN_D1_WOOD_1916,-1\n'
+    rows[#rows + 1] = '48,3,ANY,V2_SEDAN_D2_ROAD_1916,-1\n'
+    rows[#rows + 1] = '49,1,ANY,V2_BASTOGNE_D0_LOSANGE_1916,-1\n'
+    rows[#rows + 1] = '49,2,ANY,V2_BASTOGNE_D1_LUTREBOIS_1916,-1\n'
+    rows[#rows + 1] = '50,1,ANY,V2_LUXEMBOURG_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '50,2,ANY,V2_LUXEMBOURG_D1_GOEBLANGE_1916,-1\n'
+    rows[#rows + 1] = '50,3,ANY,V2_LUXEMBOURG_D2_HAEREBESCH_1916,-1\n'
+    rows[#rows + 1] = '50,4,ANY,V2_LUXEMBOURG_D3_ROODT_1916,-1\n'
+    rows[#rows + 1] = '50,5,ANY,V2_LUXEMBOURG_D4_TUNTANGE_1916,-1\n'
+    rows[#rows + 1] = '51,1,ANY,V2_DIEKRICH_D0_OBERFEULEN_1916,-1\n'
+    rows[#rows + 1] = '51,2,ANY,V2_DIEKRICH_D1_NIEDERFEULEN_1916,-1\n'
+    rows[#rows + 1] = '52,1,ANY,V2_HUY_D0_ROAD_1916,-1\n'
+    rows[#rows + 1] = '52,2,ANY,V2_HUY_D1_BANK_1916,-1\n'
+    rows[#rows + 1] = '53,1,ANY,V2_CHARLEROI_D0_LAUBAC_1916,-1\n'
+    rows[#rows + 1] = '53,2,ANY,V2_CHARLEROI_D1_SAMBRE_1916,-1\n'
+    rows[#rows + 1] = '54,1,ANY,V2_BRUSSELS_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '54,2,ANY,V2_BRUSSELS_D1_NEIGEM_1916,-1\n'
+    rows[#rows + 1] = '54,3,ANY,V2_BRUSSELS_D2_WOESTIJN_1916,-1\n'
+    rows[#rows + 1] = '54,4,ANY,V2_BRUSSELS_D3_LOMBEEK_1916,-1\n'
+    rows[#rows + 1] = '54,5,ANY,V2_BRUSSELS_D4_EIZERINGEN_1916,-1\n'
+    rows[#rows + 1] = '55,1,ANY,V2_OUDENAARDE_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '55,2,ANY,V2_OUDENAARDE_D1_LANES_1916,-1\n'
+    rows[#rows + 1] = '56,1,ANY,V2_YPRES_D0_POTTEGEMS_GOED_1916,-1\n'
+    rows[#rows + 1] = '56,2,ANY,V2_YPRES_D1_PASSCHENDAELE_1916,-1\n'
+    rows[#rows + 1] = '56,3,ANY,V2_YPRES_D2_GRAVENSTAFEL_ZONNEBEKE_1916,-1\n'
+    rows[#rows + 1] = '58,1,ANY,V2_CALAIS_D0_APPROACH_1916,-1\n'
+    rows[#rows + 1] = '58,2,ANY,V2_CALAIS_D1_BONNINGUES_1916,-1\n'
+    rows[#rows + 1] = '58,3,ANY,V2_CALAIS_D2_LE_VAL_1916,-1\n'
+    rows[#rows + 1] = '58,4,ANY,V2_CALAIS_D3_LICQUES_1916,-1\n'
+    rows[#rows + 1] = '59,1,ANY,V2_DUNKIRK_D0_PERVIJZE_1916,-1\n'
+    rows[#rows + 1] = '59,2,ANY,V2_DUNKIRK_D1_VENEPEVAART_1916,-1\n'
+    rows[#rows + 1] = '59,3,ANY,V2_DUNKIRK_D2_RAMSKAPELLE_1916,-1\n'
+    rows[#rows + 1] = '60,1,ANY,V2_MERZIG_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '60,2,ANY,V2_MERZIG_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '74,1,ANY,V2_LA_ROCHE_EN_ARDENNE_D0_BUISSON_1916,-1\n'
+    rows[#rows + 1] = '76,1,ANY,V2_FORMERIE_D0_BROMBOS_1916,-1\n'
+    rows[#rows + 1] = '76,2,ANY,V2_FORMERIE_D1_BROQUIERS_1916,-1\n'
+    rows[#rows + 1] = '77,1,ANY,V2_FOUNTAINBLEAU_D0_BOURGOGNE_1916,-1\n'
+    rows[#rows + 1] = '77,2,ANY,V2_FOUNTAINBLEAU_D1_RONDE_1916,-1\n'
+    rows[#rows + 1] = '77,3,ANY,V2_FOUNTAINBLEAU_D2_FONTAINEBLEAU_1916,-1\n'
+    rows[#rows + 1] = '83,1,ANY,V2_MONTEREAU_FAUT_YONNE_D0_FRESNOY_1916,-1\n'
+    rows[#rows + 1] = '83,2,ANY,V2_MONTEREAU_FAUT_YONNE_D1_LAVAL_1916,-1\n'
+    rows[#rows + 1] = '84,1,ANY,V2_NOGENT_SUR_SEINE_D0_BANK_1916,-1\n'
+    rows[#rows + 1] = '84,2,ANY,V2_NOGENT_SUR_SEINE_D1_WOOD_1916,-1\n'
+    rows[#rows + 1] = '87,1,ANY,V2_SEZANNE_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '87,2,ANY,V2_SEZANNE_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '90,1,ANY,V2_BRIENNE_LE_CHATEAU_D0_ROAD_1916,-1\n'
+    rows[#rows + 1] = '90,2,ANY,V2_BRIENNE_LE_CHATEAU_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '93,1,ANY,V2_ST_DIZIER_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '93,2,ANY,V2_ST_DIZIER_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '94,1,ANY,V2_CHAUMONT_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '96,1,ANY,V2_ROCHFORT_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '96,2,ANY,V2_ROCHFORT_D1_BANK_1916,-1\n'
+    rows[#rows + 1] = '97,1,ANY,V2_LANGRES_D0_CHANGEY_1916,-1\n'
+    rows[#rows + 1] = '97,2,ANY,V2_LANGRES_D1_CHARMES_1916,-1\n'
+    rows[#rows + 1] = '99,1,ANY,V2_ECHTERNACH_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '99,2,ANY,V2_ECHTERNACH_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '101,1,ANY,V2_LUNEVILLE_D0_BOIS_D_EMBERMENIL_1916,-1\n'
+    rows[#rows + 1] = '101,2,ANY,V2_LUNEVILLE_D1_EMBERMENIL_PARROY_1916,-1\n'
+    rows[#rows + 1] = '101,3,ANY,V2_LUNEVILLE_D2_LANEUVEVILLE_AUX_BOIS_1916,-1\n'
+    rows[#rows + 1] = '106,1,ANY,V2_TORCY_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '106,2,ANY,V2_TORCY_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '106,3,ANY,V2_TORCY_D2_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '106,4,ANY,V2_TORCY_D3_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '109,1,ANY,V2_MAZERNY_D0_SAINT_LOUP_1916,-1\n'
+    rows[#rows + 1] = '109,2,ANY,V2_MAZERNY_D1_LOCHES_1916,-1\n'
+    rows[#rows + 1] = '110,1,ANY,V2_SARREBOURG_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '110,2,ANY,V2_SARREBOURG_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '114,1,ANY,V2_SARRENBRUCKEN_D0_VOELKLINGEN_1916,-1\n'
+    rows[#rows + 1] = '114,2,ANY,V2_SARRENBRUCKEN_D1_PUETTLINGEN_1916,-1\n'
+    rows[#rows + 1] = '115,1,ANY,V2_KAISERLAUTERN_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '115,2,ANY,V2_KAISERLAUTERN_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '115,3,ANY,V2_KAISERLAUTERN_D2_WOOD_1916,-1\n'
+    rows[#rows + 1] = '117,1,ANY,V2_PONTOISE_D0_EPIAIS_1916,-1\n'
+    rows[#rows + 1] = '117,2,ANY,V2_PONTOISE_D1_VEXIN_1916,-1\n'
+    rows[#rows + 1] = '118,1,ANY,V2_SIMMERN_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '118,2,ANY,V2_SIMMERN_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '119,1,ANY,V2_GEMBLOUX_D0_ROAD_1916,-1\n'
+    rows[#rows + 1] = '121,1,ANY,V2_HOMBURG_D0_EINOEDER_1916,-1\n'
+    rows[#rows + 1] = '121,2,ANY,V2_HOMBURG_D1_MOERSBACH_1916,-1\n'
+    rows[#rows + 1] = '122,1,ANY,V2_HAGUENAU_D0_LIXHAUSEN_1916,-1\n'
+    rows[#rows + 1] = '122,2,ANY,V2_HAGUENAU_D1_RINGENDORF_1916,-1\n'
+    rows[#rows + 1] = '122,3,ANY,V2_HAGUENAU_D2_ETTENDORF_1916,-1\n'
+    rows[#rows + 1] = '127,1,ANY,V2_FUMAY_D0_ROAD_1916,-1\n'
+    rows[#rows + 1] = '127,2,ANY,V2_FUMAY_D1_WOOD_1916,-1\n'
+    rows[#rows + 1] = '141,1,ANY,V2_LEUVEN_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '141,2,ANY,V2_LEUVEN_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '142,1,ANY,V2_HASSELT_D0_KOZEN_1916,-1\n'
+    rows[#rows + 1] = '142,2,ANY,V2_HASSELT_D1_JORIS_1916,-1\n'
+    rows[#rows + 1] = '143,1,ANY,V2_LIEGE_D0_BEAUFAYS_1916,-1\n'
+    rows[#rows + 1] = '143,2,ANY,V2_LIEGE_D1_PERY_1916,-1\n'
+    rows[#rows + 1] = '144,1,ANY,V2_MALMEDY_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '144,2,ANY,V2_MALMEDY_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '145,1,ANY,V2_PRUEM_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '145,2,ANY,V2_PRUEM_D1_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '146,1,ANY,V2_COCHEM_D0_DRIESCH_1916,-1\n'
+    rows[#rows + 1] = '146,2,ANY,V2_COCHEM_D1_GEVENICH_1916,-1\n'
+    rows[#rows + 1] = '147,1,ANY,V2_LIMBURG_D0_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '147,2,ANY,V2_LIMBURG_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '148,1,ANY,V2_AACHEN_D0_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '148,2,ANY,V2_AACHEN_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '149,1,ANY,V2_EUSKIRCHEN_D0_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '149,2,ANY,V2_EUSKIRCHEN_D1_WOOD_1916,-1\n'
+    rows[#rows + 1] = '150,1,ANY,V2_REMAGEN_D0_NEUENAHR_1916,-1\n'
+    rows[#rows + 1] = '150,2,ANY,V2_REMAGEN_D1_KIRCHDAUN_1916,-1\n'
+    rows[#rows + 1] = '151,1,ANY,V2_INGELHEIM_D0_HILBERSHEIM_1916,-1\n'
+    rows[#rows + 1] = '151,2,ANY,V2_INGELHEIM_D1_APPENHEIM_1916,-1\n'
+    rows[#rows + 1] = '152,1,ANY,V2_KARLSRUHE_D0_WOOD_1916,-1\n'
+    rows[#rows + 1] = '152,2,ANY,V2_KARLSRUHE_D1_CROSSROADS_1916,-1\n'
+    rows[#rows + 1] = '155,1,ANY,V2_COLMAR_D0_MOLKENRAIN_1916,-1\n'
+    rows[#rows + 1] = '155,2,ANY,V2_COLMAR_D1_HARTMANNSWILLERKOPF_1916,-1\n'
     return rows
 end
 
@@ -445,7 +630,7 @@ local function datedRows(rows, confirm, rule, integrated, rt, export)
 end
 
 local function aliases(confirm, rule, integrated, rt, export)
-    for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+    for _, region in ipairs({ 1, 2, 16, 20, 23, 26, 31, 33, 40, 50, 54, 58 }) do
         local data = rule.for_region(integrated, region, rt.util)
         local site = data.sites[data.routes[region].sites[1]]
         for _, visit in ipairs({ { 0, 0, '1914' }, { 25, 1, '1916' }, { 15, 2, '1918' } }) do
@@ -470,6 +655,8 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
     end
     local rows = expectedRows(header)
     rows[1] = 'schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n'
+    rows[1] = rows[1]
+        .. '#range=11,0,11,36\n#range=11,1,0,25\n#range=11,2,-1,14\n#range=11,3,-1,3\n#range=11,4,-1,-1\n'
     for i = 2, #rows do
         local middle = rows[i]:sub(1, -2)
         if middle:find('_APPROACH_1916', 1, true) then
@@ -487,7 +674,7 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
     local inherited = { sites = integrated.sites, routes = integrated.routes }
     confirm(export(inherited, rule) == columns .. table.concat(rows))
     -- Independent of the exporter's HQ lookup. The campaign survey puts
-    -- the Allied HQ north in thirteen regions, including Montmirail, south in sixteen.
+    -- the Allied HQ north in 42 regions, including Montmirail, south in 63.
     local north = {
         [14] = true,
         [15] = true,
@@ -502,6 +689,35 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
         [104] = true,
         [105] = true,
         [134] = true,
+        [3] = true,
+        [4] = true,
+        [8] = true,
+        [9] = true,
+        [10] = true,
+        [11] = true,
+        [12] = true,
+        [13] = true,
+        [17] = true,
+        [18] = true,
+        [22] = true,
+        [25] = true,
+        [34] = true,
+        [35] = true,
+        [36] = true,
+        [56] = true,
+        [59] = true,
+        [76] = true,
+        [77] = true,
+        [83] = true,
+        [84] = true,
+        [87] = true,
+        [90] = true,
+        [93] = true,
+        [94] = true,
+        [97] = true,
+        [101] = true,
+        [106] = true,
+        [117] = true,
     }
     local paired = {}
     for _, row in ipairs(rows) do
@@ -513,7 +729,7 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
         end
     end
     table.sort(paired)
-    confirm(#paired == 176 and export(integrated, rule) == columns .. table.concat(paired))
+    confirm(#paired == 574 and export(integrated, rule) == columns .. table.concat(paired))
     for _, y in ipairs({ 0, -5000 }) do
         local wrong = rule.for_region(integrated, 19, rt.util)
         wrong.sites.verduna.awayY = y

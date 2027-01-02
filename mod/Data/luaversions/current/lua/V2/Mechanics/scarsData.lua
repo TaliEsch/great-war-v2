@@ -36,7 +36,7 @@ return {
     -- Exact integer divisor of both Deep Front advances: 22400/1600 = 14 rows, 19200/1600 = 12 rows.
     cell_size = 1600,
     kv_prefix = 'df.sc',
-    max_cells_per_field = 400,
+    max_cells_per_field = 432, -- Paris: 24 columns by 18 rows, including the partial rim.
     max_packet_bytes = 8192,
     -- Keep every saved Lua string strictly under V2/Util.copy's 128 B bound and the 253 B autosave cap.
     save_chunk_bytes = 120,
@@ -49,6 +49,10 @@ return {
         wide = { half_x = 13660, half_y = 15520, clear_x = 12540, clear_y = 14480, shift_rows = 14 },
         standard = { half_x = 12440, half_y = 15520, clear_x = 11080, clear_y = 14480, shift_rows = 14 },
         compact = { half_x = 12620, half_y = 13860, clear_x = 11580, clear_y = 12820, shift_rows = 12 },
+        panoramic = { half_x = 18620, half_y = 13660, clear_x = 17300, clear_y = 12620, shift_rows = 12 },
+        broad = { half_x = 15740, half_y = 13860, clear_x = 14420, clear_y = 12820, shift_rows = 12 },
+        inset = { half_x = 12620, half_y = 13860, clear_x = 11540, clear_y = 12820, shift_rows = 12 },
+        narrow = { half_x = 12420, half_y = 15520, clear_x = 11060, clear_y = 14480, shift_rows = 14 },
     },
     -- South-first 1,600 u cells on the wide grid. X suppresses drawing, never damage.
     -- Clip each surveyed stream chord and pontoon centre to cells expanded by half

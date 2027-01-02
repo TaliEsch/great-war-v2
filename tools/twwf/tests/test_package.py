@@ -151,6 +151,28 @@ class SkirmishDailyTest(DailyPair):
                     daily.validate(root, self.sources)
 
 
+def approach_parents():
+    parents = {
+        "V2_BRUSSELS_D0_APPROACH_1916": "FAR_20x25_MAP_04_000_ALLIED_1916",
+        "V2_CALAIS_D0_APPROACH_1916": "FAR_20x22_MAP_06_000_ALLIED_1916",
+        "V2_KREUZNACH_D0_APPROACH_1916": "FAR_25x22_MAP_01_000_ALLIED_1916",
+        "V2_LUXEMBOURG_D0_APPROACH_1916": "FAR_20x25_MAP_05_000_ALLIED_1916",
+        "V2_MONTMORENCY_D0_APPROACH_1916": "FAR_20x22_MAP_04_000_ALLIED_1915",
+        "V2_PARIS_D0_APPROACH_1916": "FAR_30x22_MAP_01_000_ALLIED_1916",
+        "V2_PROVINS_D0_APPROACH_1916": "FAR_20x22_MAP_05_000_ALLIED_1916",
+        "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
+        "V2_METZ_D0_APPROACH_1916": "FAR_20x25_MAP_06_000_ALLIED_1916",
+        "V2_SOISSONS_D0_APPROACH_1916": "FAR_20x25_MAP_03_V1_000_GERMAN_1916",
+        "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
+        "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
+    }
+    for middle, source in list(parents.items()):
+        family, year = source.rsplit("_", 1)
+        parents[middle.replace("_1916", "_1914")] = family
+        parents[middle.replace("_1916", "_1918")] = family + ("_1917" if year == "1915" else "_1918")
+    return parents
+
+
 class CombinedTrialTest(DailyPair):
     def setUp(self):
         super().setUp()
@@ -380,7 +402,7 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\{script}")
                 scripts.append(script)
             self.assertEqual(scripts.count(held_ground_test.HELPER), 1)
-            self.assertEqual(scripts.count("V2_ModSettingsApproachRelay.lua"), 15)
+            self.assertEqual(scripts.count("V2_ModSettingsApproachRelay.lua"), 36)
             root = package.WORK / "hg-test"
             stage(root, files)
             game_data.check_xml(root, None)
@@ -476,6 +498,27 @@ class CombinedTrialTest(DailyPair):
             104: ["Châlons-sur-Marne: Hurlus", "Châlons-sur-Marne: Roman Rd"],
             105: ["Labuissière: Loos", "Labuissière: Crassier"],
             134: [None, "Montmirail: Rouge Fossé"],
+            1: [None, None, None, "Paris: Villiers-le-Bâcle", None],
+            4: ["Châtillon-sur-Seine: Bois", "Châtillon-sur-Seine: Hill"],
+            9: ["Épinal: Domfaing", "Épinal: Monplaisir", "Épinal: Forêt de Faîte"],
+            11: ["Neufchâteau: Martigny", "Neufchâteau"],
+            25: ["Beauvais: Rémérangles", None],
+            26: [None, "Montmorency: Épinay", None, None],
+            45: [None, "Vervins: Thiérache spurs"],
+            50: [None, None, "Luxembourg: Härebësch", None, None],
+            60: [None, "Merzig: Büdingen"],
+            87: ["Sézanne: Crossroads", "Sézanne: Villevenard"],
+            90: ["Brienne-le-Château: Labraux", "Brienne-le-Château: Rances"],
+            96: ["Rochefort: Éprave", None],
+            101: ["Lunéville: Emberménil", "Lunéville: Parroy", "Lunéville: Pantonviller"],
+            114: ["Saarbrücken: Völklingen", "Saarbrücken: Püttlingen"],
+            117: ["Pontoise: Épiais-Rhus", None],
+            118: ["Simmern: Rödern", "Simmern: Schönborn"],
+            119: ["Gembloux: Corroy-le-Château"],
+            121: ["Homburg: Einöder Höhe", "Homburg: Mörsbach"],
+            143: ["Liège: Beaufays", "Liège: Trooz"],
+            144: [None, "Malmedy: Hédomont"],
+            145: ["Prüm: Schloßheck", "Prüm: Giesdorf"],
         }
         expected = {
             f"TEXT_V2_FIELD_{role}_{region}_{level}": [f"{prefix} {site}"] * len(package.LANGUAGES)
@@ -734,7 +777,7 @@ class CombinedTrialTest(DailyPair):
                 else:
                     self.assertEqual(entry.get("Variant"), base.attrib["Name"])
                     self.assertIsNone(entry.find("RegionEffectGenerators"))
-        self.assertEqual(len(targets), 45)
+        self.assertEqual(len(targets), 66)
         for entry in [base, *targets]:
             (regions,) = entry.findall("RegionEffectGenerators")
             self.assertEqual(regions.attrib, {"network": "server", "overwrite": ""})
@@ -744,6 +787,82 @@ class CombinedTrialTest(DailyPair):
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
+            "aachen": [2, 2],
+            "abbeville": [2, 2],
+            "amiens": [2, 2, 2],
+            "bastogne": [2, 2],
+            "beauvais": [2, 2],
+            "birkenfeld": [2, 2],
+            "briennelechateau": [2, 2],
+            "brussels": [0, 2, 2, 2, 2],
+            "calais": [0, 2, 2, 2],
+            "chantilly": [2, 2, 2],
+            "charleroi": [2, 2],
+            "charmes": [2, 2],
+            "chatillonsurseine": [2, 2],
+            "chaumont": [2],
+            "cochem": [2, 2],
+            "colmar": [2, 2],
+            "diekrich": [2, 2],
+            "dinant": [2, 2, 2],
+            "dunkirk": [2, 2, 2],
+            "echternach": [2, 2],
+            "epinal": [3, 2, 3],
+            "euskirchen": [2, 2],
+            "florennes": [2, 2, 2],
+            "formerie": [2, 2],
+            "fountainbleau": [2, 2, 2],
+            "fumay": [2, 2],
+            "gembloux": [2],
+            "guise": [2, 2],
+            "haguenau": [2, 2, 2],
+            "hasselt": [2, 2],
+            "homburg": [2, 2],
+            "huy": [2, 2],
+            "ingelheim": [2, 2],
+            "kaiserlautern": [2, 2, 2],
+            "karlsruhe": [2, 2],
+            "kreuznach": [0, 2, 2, 2, 2],
+            "langres": [2, 2],
+            "larocheenardenne": [2],
+            "leplessisbelleville": [2, 2, 2],
+            "lesmureaux": [2, 2, 2],
+            "leuven": [2, 2],
+            "liege": [2, 2],
+            "limburg": [2, 2],
+            "luneville": [2, 2, 2],
+            "luxembourg": [0, 2, 2, 2, 2],
+            "malmedy": [2, 2],
+            "mazerny": [2, 2],
+            "merzig": [2, 2],
+            "montdidier": [2, 2, 2],
+            "montereaufautyonne": [2, 2],
+            "montmorency": [0, 2, 2, 2],
+            "montreuil": [2, 2],
+            "moubeuge": [2, 2, 2],
+            "nancy": [2, 2],
+            "neufchateau": [2, 2],
+            "nogentsurseine": [2, 2],
+            "oudenaarde": [2, 2],
+            "paris": [0, 2, 2, 2, 2],
+            "pontoise": [2, 2],
+            "provins": [0, 2, 2, 2],
+            "pruem": [2, 2],
+            "remagen": [2, 2],
+            "rochfort": [2, 2],
+            "sarrebourg": [2, 2],
+            "sarrenbrucken": [2, 2],
+            "sarrewerden": [2, 2, 2],
+            "sedan": [2, 2, 2],
+            "sens": [2],
+            "sezanne": [2, 2],
+            "simmern": [2, 2],
+            "speyer": [2, 2],
+            "stdizier": [2, 2],
+            "torcy": [2, 2, 2, 2],
+            "troyes": [2, 2],
+            "vervins": [2, 2],
+            "ypres": [2, 3, 2],
             "arras": [2, 2],
             "barleduc": [2, 2],
             "chalonsenchampagne": [2, 2],
@@ -774,18 +893,8 @@ class CombinedTrialTest(DailyPair):
             "villersbretonneux": [3, 2, 3],
             "vouziers": [2, 2],
         }
-        cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
-        parents = {
-            "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
-            "V2_METZ_D0_APPROACH_1916": "FAR_20x25_MAP_06_000_ALLIED_1916",
-            "V2_SOISSONS_D0_APPROACH_1916": "FAR_20x25_MAP_03_V1_000_GERMAN_1916",
-            "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
-            "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
-        }
-        for middle, source in list(parents.items()):
-            family = source.removesuffix("_1916")
-            parents[middle.replace("_1916", "_1914")] = family
-            parents[middle.replace("_1916", "_1918")] = family + "_1918"
+        cases = [(city, d, n) for city, line in sorted(counts.items()) for d, n in enumerate(line) if n]
+        parents = approach_parents()
         for entry in [node for node in fields if node.find("MapFileName") is None]:
             self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
             self.assertEqual([node.tag for node in entry], ["LuaMapScriptName", "RegionEffectGenerators"])
@@ -795,11 +904,19 @@ class CombinedTrialTest(DailyPair):
         last = {"thionville": (6740, 12420)}  # Ornes
         for (city, depth, count), entry, call in zip(cases, fields, deploy.call_args_list, strict=True):
             folder, pins, spec, width = call.args
-            name = city + "abcd"[depth]
+            name = city + "abcde"[depth]
             self.assertEqual(folder, package.WORK / "baked" / name)
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
             slug = {
+                "briennelechateau": "BRIENNE_LE_CHATEAU",
+                "chatillonsurseine": "CHATILLON_SUR_SEINE",
+                "larocheenardenne": "LA_ROCHE_EN_ARDENNE",
+                "leplessisbelleville": "LE_PLESSIS_BELLEVILLE",
+                "lesmureaux": "LES_MUREAUX",
+                "montereaufautyonne": "MONTEREAU_FAUT_YONNE",
+                "nogentsurseine": "NOGENT_SUR_SEINE",
+                "stdizier": "ST_DIZIER",
                 "barleduc": "BAR_LE_DUC",
                 "chalonsenchampagne": "CHALONS_EN_CHAMPAGNE",
                 "chateauthierry": "CHATEAU_THIERRY",
@@ -817,6 +934,35 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(len(starts), count)
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
             north = city in {
+                "abbeville",
+                "amiens",
+                "beauvais",
+                "briennelechateau",
+                "chantilly",
+                "charmes",
+                "chatillonsurseine",
+                "chaumont",
+                "dunkirk",
+                "epinal",
+                "formerie",
+                "fountainbleau",
+                "langres",
+                "leplessisbelleville",
+                "lesmureaux",
+                "luneville",
+                "montdidier",
+                "montereaufautyonne",
+                "montreuil",
+                "nancy",
+                "neufchateau",
+                "nogentsurseine",
+                "pontoise",
+                "sens",
+                "sezanne",
+                "stdizier",
+                "torcy",
+                "troyes",
+                "ypres",
                 "arras",
                 "barleduc",
                 "chalonsenchampagne",
@@ -832,8 +978,17 @@ class CombinedTrialTest(DailyPair):
                 "hazebrouck",
             }
             self.assertEqual(spec["home"][1] > 0, north)
-            advance = {"verdun": -22400, "chateauthierry": 19200, "rethel": 19200}.get(city, 22400)
-            rear, far = ("away", "home") if north or advance < 0 else ("home", "away")
+            advance = {
+                "calais": -19200,
+                "kreuznach": 19200,
+                "montmorency": -19200,
+                "paris": -19200,
+                "provins": -19200,
+                "verdun": -22400,
+                "chateauthierry": 19200,
+                "rethel": 19200,
+            }.get(city, 22400)
+            rear, far = ("away", "home") if north != (advance < 0) else ("home", "away")
             if city in last:
                 x, y = last[city]
                 self.assertEqual(spec[rear], [x, y - advance])
@@ -1325,6 +1480,31 @@ class FrontTest(DailyPair):
 
 
 class FinishTest(unittest.TestCase):
+    def test_campaign_layer_seal_rechecks_every_pin_after_validation(self):
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            root = package.WORK
+            source = root / "field.ted"
+            data = b"signed land"
+            source.write_bytes(data)
+            name = "V2/Data/Art/Maps/field.ted"
+            files = {name: package.CampaignLayer(source, package.digest(data))}
+            self.assertEqual(package.checksums(files), package.checksums({name: data}))
+            files["SHA256SUMS"] = package.checksums(files)
+            out = root / "ok"
+            out.mkdir()
+            path, pin = package.archive_check(files, out, "front.zip", lambda _: None)
+            self.assertEqual(pin, package.digest((root / path).read_bytes()))
+            self.assertEqual((out / name).read_bytes(), data)
+            out = root / "changed"
+            out.mkdir()
+            with self.assertRaisesRegex(ValueError, "sample drift"):
+                package.archive_check(files, out, "front.zip", lambda _: source.write_bytes(b"altered map"))
+            self.assertFalse((out / "front.zip").exists())
+            source.unlink()
+            source.symlink_to(root / "ok" / name)
+            with self.assertRaisesRegex(ValueError, "unsafe sample"):
+                stage(root / "stage", files)
+
     def test_rain_blocks_only_new_airfields(self):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
             out = package.WORK / "seal"
@@ -3495,6 +3675,28 @@ class ScratchArchive(unittest.TestCase):
 
 
 class ArchiveTest(ScratchArchive):
+    def test_campaign_layer_reopens_exact_bytes_before_and_after_seal(self):
+        source = self.work / "field.tga"
+        source.write_bytes(b"image")
+        field = package.CampaignLayer(source, package.digest(b"image"))
+        key = "V2/Data/Art/fixture.tga"
+        members = self.members | {key: field}
+        for change in ("none", "before", "during", "link"):
+            out = self.work / change
+            out.mkdir()
+            source.write_bytes(b"image")
+            if change == "none":
+                result = package.archive_check(members, out, "a.zip", self.assertTrue)
+                self.assertEqual(package.original(result, stem="A"), self.files)
+                continue
+            if change == "before":
+                source.write_bytes(b"drift")
+            if change == "link":
+                (self.work / "second-name").hardlink_to(source)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                package.archive_check(members, out, "a.zip", lambda _: source.write_bytes(b"drift"))
+            self.assertFalse((out / "a.zip").exists())
+
     def test_stem_and_round_trip(self):
         out = self.work / "new"
         out.mkdir()

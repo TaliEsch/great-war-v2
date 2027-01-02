@@ -446,6 +446,10 @@ local frames = {
     wide = { width = 13660, height = 15520, clearX = 12540, clearY = -14480, advance = 22400 },
     standard = { width = 12440, height = 15520, clearX = 11080, clearY = -14480, advance = 22400 },
     compact = { width = 12620, height = 13860, clearX = 11580, clearY = -12820, advance = 19200 },
+    panoramic = { width = 18620, height = 13660, clearX = 17300, clearY = -12620, advance = 19200 },
+    broad = { width = 15740, height = 13860, clearX = 14420, clearY = -12820, advance = 19200 },
+    inset = { width = 12620, height = 13860, clearX = 11540, clearY = -12820, advance = 19200 },
+    narrow = { width = 12420, height = 15520, clearX = 11060, clearY = -14480, advance = 22400 },
 }
 local function framed(cfg)
     local bounds = frames[cfg.frame]

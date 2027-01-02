@@ -59,7 +59,7 @@ def _player_subset(files):
 
 def _exercise(root, stock, pair, *, continuation=False):
     """Validate XML and the extracted campaign. Only setup has a wrapper."""
-    files = pkg.readback(root)
+    files = player_front.campaign_files(root)
     game_data.check_xml(root, stock)
     if continuation:
         code = {k: v for k, v in files.items() if k not in {pkg.META, pkg.ART}}

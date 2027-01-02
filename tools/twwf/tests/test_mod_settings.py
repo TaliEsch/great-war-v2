@@ -126,7 +126,23 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("TEXT_V2_STAR_EARLIEST_QUIET", eleven_col_keys)
         self.assertIn("TEXT_V2_STAR_COMPACT", eleven_col_keys)
         self.assertIn("TEXT_V2_STAR_FIELD", eleven_col_keys)
-        specific_fields = ("32_4", "40_2", "41_2", "91_2", "134_2")
+        specific_fields = (
+            "32_4",
+            "40_2",
+            "41_2",
+            "91_2",
+            "134_2",
+            "1_4",
+            "9_3",
+            "26_2",
+            "45_2",
+            "50_3",
+            "60_2",
+            "114_2",
+            "118_2",
+            "121_2",
+            "144_2",
+        )
         for field in specific_fields:
             self.assertIn("TEXT_V2_STAR_FIELD_" + field, eleven_col_keys)
         expected_star_keys = 16 + len(specific_fields)

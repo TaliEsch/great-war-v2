@@ -514,7 +514,12 @@ end
 -- Get_Text can cross a narrow boundary. Translate only the expected atlas
 -- bytes, never the reply. A mixed prefix, lost accent or stale date still fails.
 local function western(text)
-    return (text:gsub('é', '\233'):gsub('É', '\201'):gsub('·', '\183'))
+    return (
+        text:gsub('[\194\195][\128-\191]', function(pair)
+            local high, low = string.byte(pair, 1, 2)
+            return string.char((high - 194) * 64 + low)
+        end)
+    )
 end
 
 local function matches_field(text, name, month, year)
