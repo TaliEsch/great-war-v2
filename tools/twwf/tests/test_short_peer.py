@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from tools.runner import progress, short_peer
+from tools.twwf.tests import registered
 
 
 class ShortPeer(unittest.TestCase):
@@ -118,3 +119,6 @@ class ShortPeer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "monitor"):
             self.screen()
         self.clock.sleep.assert_not_called()
+
+
+load_tests = registered(ShortPeer)
