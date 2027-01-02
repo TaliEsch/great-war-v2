@@ -231,6 +231,96 @@ constexpr bool maps_schema2_reject_check() {
 }
 static_assert(maps_schema2_lookup_check());
 static_assert(maps_schema2_reject_check());
+static_assert(tgwv2::maps::kMaxMapEntries == 640U);
+static_assert(tgwv2::maps::kMaxMapsBytes == 65536U);
+static_assert(tgwv2::kMaxRecreateRules == 640U);
+
+struct MapsBuf {
+    std::array<char, tgwv2::maps::kMaxMapsBytes + 128U> data{};
+    std::size_t len = 0U;
+};
+
+bool maps_buf_push_sv(MapsBuf& buf, std::string_view sv) {
+    if (buf.len + sv.size() > buf.data.size()) {
+        return false;
+    }
+    std::memcpy(buf.data.data() + buf.len, sv.data(), sv.size());
+    buf.len += sv.size();
+    return true;
+}
+
+bool maps_buf_push_uint(MapsBuf& buf, std::size_t v) {
+    if (v == 0U) {
+        return maps_buf_push_sv(buf, "0");
+    }
+    std::array<char, 16> tmp{};
+    std::size_t n = 0U;
+    while (v != 0U && n < tmp.size()) {
+        tmp[n] = static_cast<char>('0' + (v % 10U));
+        n += 1U;
+        v /= 10U;
+    }
+    while (n > 0U) {
+        n -= 1U;
+        if (!maps_buf_push_sv(buf, {&tmp[n], 1U})) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool maps_buf_push_row(MapsBuf& buf, std::size_t idx) {
+    const std::size_t reg = 1U + (idx >> 4U);
+    const std::size_t dep = 1U + (idx & 15U);
+    return maps_buf_push_uint(buf, reg) && maps_buf_push_sv(buf, ",") && maps_buf_push_uint(buf, dep) &&
+           maps_buf_push_sv(buf, ",ALLIED,M_") && maps_buf_push_uint(buf, reg) && maps_buf_push_sv(buf, "_") &&
+           maps_buf_push_uint(buf, dep) && maps_buf_push_sv(buf, ",-1\n");
+}
+
+std::string_view maps_buf_view(const MapsBuf& buf) {
+    return {buf.data.data(), buf.len};
+}
+
+bool build_padded_maps(MapsBuf& buf, std::size_t target_len) {
+    constexpr std::string_view kHdr = "schema=1\nregion,depth,faction,instance_name,marker\n#";
+    constexpr std::string_view kRow = "\n1,1,ALLIED,M_CAP,-1\n";
+    buf.len = 0U;
+    if (!maps_buf_push_sv(buf, kHdr)) {
+        return false;
+    }
+    while (buf.len + kRow.size() < target_len) {
+        if (!maps_buf_push_sv(buf, "x")) {
+            return false;
+        }
+    }
+    return maps_buf_push_sv(buf, kRow) && buf.len == target_len;
+}
+
+bool verify_maps_limits() {
+    static tgwv2::maps::MapTable tbl{};
+    static MapsBuf buf{};
+    constexpr std::string_view kHdr = "schema=1\nregion,depth,faction,instance_name,marker\n";
+    buf.len = 0U;
+    if (!maps_buf_push_sv(buf, kHdr)) {
+        return false;
+    }
+    for (std::size_t i = 0U; i < tgwv2::maps::kMaxMapEntries; ++i) {
+        if (!maps_buf_push_row(buf, i)) {
+            return false;
+        }
+    }
+    using F = tgwv2::maps::FactionKey;
+    const bool full_ok = tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kNone &&
+                         tbl.count == tgwv2::maps::kMaxMapEntries &&
+                         maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied}, "M_1_1") &&
+                         maps_schema2_match(tbl, {.region = 40, .depth = 16, .faction = F::kAllied}, "M_40_16");
+    const bool over_ok = full_ok && maps_buf_push_row(buf, tgwv2::maps::kMaxMapEntries) &&
+                         tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kOverflow;
+    const bool cap_ok = over_ok && build_padded_maps(buf, tgwv2::maps::kMaxMapsBytes - 1U) &&
+                        tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kNone && tbl.count == 1U;
+    return cap_ok && build_padded_maps(buf, tgwv2::maps::kMaxMapsBytes) &&
+           tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kHeader;
+}
 constexpr bool bridge_spec_check() {
     constexpr std::string_view kGoodBridge =
         "schema=3\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
@@ -656,6 +746,10 @@ bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& 
         return true;
     }
     if (is_step2_armed_mode(mode)) {
+        if (mode == "step2-positive" && !verify_maps_limits()) {
+            out_rc = 91;
+            return true;
+        }
         out_rc = tgwv2::fake_step1::verify_step2_swap(bases.step1, mode);
         return true;
     }

@@ -376,6 +376,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         sim_limitations=list(tech_levels.SIM_LIMITATIONS),
         seed=spec.seed,
         defender=args.defender,
+        boot_decisions=[dict(getattr(host, "boot_decision", None) or {}) for host in hosts],
         objects=objects,
         frames=frames,
         events=events,
@@ -417,13 +418,17 @@ def _boot_one_host(world, host, player, spec, boot_cfg):
         host.is_stock_ai = False
         host.boot_commander(strategy_router, ai_player_id=player.id)
         host.decision = {"kind": "stock_lua", "role": role}
+        host.boot_decision = {"kind": "stock_lua", "role": role, "requested": kind}
     elif kind == "stock":
         stock_ai.install_stock_ai(world, player, role=role, seed=spec.seed + idx)
         host.is_stock_ai = True
         host.decision = {"kind": "stock_python", "role": role}
+        host.boot_decision = {"kind": "stock_python", "role": role, "requested": kind}
     else:
         host.is_stock_ai = False
         host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
+        resolved = "v2_new" if kind == "new" else "v2_old"
+        host.boot_decision = {"kind": resolved, "role": role, "requested": kind}
 
 
 def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):

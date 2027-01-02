@@ -585,6 +585,23 @@ class StockAIUnitTest(unittest.TestCase):
         self.assertIs(pg_cache["Request_Create_Structure"], raw_req)
         self.assertIs(pg_public["Request_Create_Structure"], raw_req)
 
+        # 2c. Distinct Python wrapper objects aliasing the same underlying Lua table still restore `raw_req`.
+        backing = {"Request_Create_Structure": raw_req}
+
+        class _LuaTableAlias:
+            def __getitem__(self, key):
+                return backing[key]
+
+            def __setitem__(self, key, value):
+                backing[key] = value
+
+        alias_host = host_cls({"PreBattleManager": pbm_stub})
+        alias_host._pglua_cache = {"Libs.PGServer": _LuaTableAlias()}
+        alias_host._public_libs = {"Libs.PGServer": _LuaTableAlias()}
+        alias_host._globals["PGServer"] = _LuaTableAlias()
+        earthworks.purchase(alias_host, player, hq, seed=7, template=template)
+        self.assertIs(backing["Request_Create_Structure"], raw_req)
+
         # 3. Uninitialized PreBattleManager (GameplayData is None) falls back to direct purchase.
         uninit_host = host_cls({"PreBattleManager": {"GameplayData": None, "PurchaseTrenches": lambda *_a: None}})
         self.assertIsNone(earthworks._stock_lua_purchase_fn(uninit_host))
@@ -681,13 +698,11 @@ class StockLuaRealRuntimeTest(unittest.TestCase):
             self.assertGreater(len(res["trenches"]), 0)
             self.assertGreater(len(res["summary"]["live_units"]), 0)
             self.assertGreater(res["summary"]["event_count"], 0)
-            # Verify stock Lua booted cleanly (not Python fallback) via decision metadata.
+            # Verify stock Lua booted cleanly (not Python fallback) via both boot_decisions and decision metadata.
             stock_idx = 0 if atk_cmd == "stock" else 1
-            h_check, paths, spec, *_ = replay._prepare_world(
-                args, opts, rt, attack_ab.make_era_suite, attack_ab.configure_sim_paths
-            )
-            hosts = replay.boot_hosts(rt, h_check, paths, spec, (atk_cmd, def_cmd))
-            self.assertEqual(hosts[stock_idx].decision["kind"], "stock_lua")
+            v2_idx = 1 - stock_idx
+            self.assertEqual(res["boot_decisions"][stock_idx]["kind"], "stock_lua")
+            self.assertEqual(res["boot_decisions"][v2_idx]["kind"], "v2_new")
 
 
 if __name__ == "__main__":

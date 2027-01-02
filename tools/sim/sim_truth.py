@@ -1132,11 +1132,31 @@ def _apply_pgserver_truth(host: Any, pgsrv: Any) -> None:
         host._use_ability_pos_fn = use_pos
 
 
+def _install_non_caching_user_require(host: Any) -> None:
+    """Match build-17044257 Sandbox:restricted_require: re-run user modules on every require()."""
+    raw_require = getattr(host, "_user_require", None)
+    user_cache = getattr(host, "_user_cache", None)
+    if not callable(raw_require) or not isinstance(user_cache, dict):
+        return
+
+    def non_caching_require(mod_name: str) -> Any:
+        name = str(mod_name)
+        user_cache.pop(name, None)
+        return raw_require(name)
+
+    host._user_require = non_caching_require
+    user_env = getattr(host, "_user_env", None)
+    if user_env is not None:
+        wrap_py_fn = getattr(host, "_wrap_py_fn", None)
+        user_env["require"] = wrap_py_fn(non_caching_require) if callable(wrap_py_fn) else non_caching_require
+
+
 def wrap_host_truth(host: Any) -> None:
-    """Wrap `SimulationHost` PGServer APIs for artillery arcs, Air Superiority 90s, balloon delays, and retreat."""
+    """Wrap `SimulationHost` for non-caching require, artillery arcs, Air Superiority 90s, balloons, and retreat."""
     if getattr(host, "_sim_truth_host_wrapped", False):
         return
     host._sim_truth_host_wrapped = True
+    _install_non_caching_user_require(host)
     pglua_cache = getattr(host, "_pglua_cache", None)
     if isinstance(pglua_cache, dict) and "Libs.PGServer" in pglua_cache:
         _apply_pgserver_truth(host, pglua_cache["Libs.PGServer"])
