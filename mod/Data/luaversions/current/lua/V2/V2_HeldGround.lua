@@ -1384,6 +1384,45 @@ local function maybe_clear_flipped_cp(env, host, sm, state, cp_name, owner)
     end
 end
 
+local MAX_HG_KV_BYTES = 16384
+local MAX_HG_BUCKETS = 8
+-- Leave room for df.in, Battle Scars buckets, and tactical closing packets.
+local MIN_HG_SPARE_SLOTS = 10
+
+---@param index integer
+---@param data table?
+---@return string
+function runtime.bucket_key(index, data)
+    local prefix = type(data) == 'table' and type(data.kv_prefix) == 'string' and data.kv_prefix or 'df.hg'
+    return prefix .. '.b' .. tostring(index)
+end
+
+---@param link table
+---@param region integer
+---@param depth integer
+---@param hg table
+---@param data table
+---@return string?
+local function read_field_packet(link, region, depth, hg, data)
+    for i = 1, MAX_HG_BUCKETS do
+        local ok_b, bucket = pcall(link.KV_Get, runtime.bucket_key(i, data))
+        if not ok_b or type(bucket) ~= 'string' then
+            break
+        end
+        for line in bucket:gmatch('[^\n]+') do
+            local r_s, d_s = line:match('^HG1:[^:]+:(%d+):(%d+):')
+            if tonumber(r_s) == region and tonumber(d_s) == depth then
+                return line
+            end
+        end
+    end
+    local ok_raw, raw = pcall(link.KV_Get, hg.kv_key(region, depth, data))
+    if ok_raw and type(raw) == 'string' then
+        return raw
+    end
+    return nil
+end
+
 ---@param env table
 ---@param host table
 ---@param sm table
@@ -1392,7 +1431,7 @@ local function activate_if_carried(env, host, sm, state)
     local hg, data = env.held_ground, env.held_groundData
     clear_nobuild_states(env, host, state, true)
     clear_setup_snapshot(host)
-    local raw = host.link.KV_Get(hg.kv_key(state.field.region, state.field.depth, data))
+    local raw = read_field_packet(host.link, state.field.region, state.field.depth, hg, data)
     if type(raw) ~= 'string' then
         return
     end
@@ -2272,15 +2311,6 @@ local function kv_del_checked(link, name)
     assert(type(removed) == 'boolean' and not why, 'kv delete failed')
 end
 
----@param link table
----@param name string
----@param text string
-local function kv_put_checked(link, name, text)
-    assert(link.KV_Set(name, text) == true, 'kv write failed')
-    local got, why = link.KV_Get(name)
-    assert(not why and got == text, 'kv verify failed')
-end
-
 ---@param env table
 ---@param saved table?
 ---@return table
@@ -2393,8 +2423,80 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     return reconcile_book(env, link, hg_book)
 end
 
--- Strategic Standing hook: publish ticket-signed df.hg.<region>.<depth> packets dynamically
--- across all routes in env.depthData.routes, clearing absent slots and stale df.hg.end.
+---@param packets string[]
+---@return string[]
+local function pack_hg_buckets(packets)
+    local buckets, cur = {}, ''
+    for i = 1, #packets do
+        local pkt = packets[i]
+        local cand = cur == '' and pkt or (cur .. '\n' .. pkt)
+        if #cand <= MAX_HG_KV_BYTES then
+            cur = cand
+        else
+            if cur ~= '' then
+                buckets[#buckets + 1] = cur
+                if #buckets >= MAX_HG_BUCKETS then
+                    return buckets
+                end
+            end
+            cur = #pkt <= MAX_HG_KV_BYTES and pkt or ''
+        end
+    end
+    if cur ~= '' and #buckets < MAX_HG_BUCKETS then
+        buckets[#buckets + 1] = cur
+    end
+    return buckets
+end
+
+---@param env table
+---@param link table
+---@param ticket string
+---@param hg_book table?
+---@return string[]
+local function collect_hg_packets(env, link, ticket, hg_book)
+    local hg, data = env.held_ground, env.held_groundData
+    local fields = type(hg_book) == 'table' and hg_book.fields or nil
+    local rows = {}
+    for region, route in pairs(env.depthData.routes) do
+        for depth in pairs(route.sites) do
+            local name = hg.kv_key(region, depth, data)
+            local ok_g, existing = pcall(link.KV_Get, name)
+            if ok_g and existing ~= nil then
+                pcall(link.KV_Del, name)
+            end
+            local rec = fields and fields[hg.address(region, depth)] or nil
+            if rec then
+                rows[#rows + 1] = {
+                    region = region,
+                    depth = depth,
+                    packet = hg.encode_packet(ticket, {
+                        region = rec.region,
+                        depth = rec.depth,
+                        instance = rec.instance,
+                        previous = rec.previous,
+                        holder = rec.holder,
+                        hq_fell = false,
+                        flags = rec.flags,
+                    }, data),
+                }
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.region ~= b.region then
+            return a.region < b.region
+        end
+        return a.depth < b.depth
+    end)
+    local packets = {}
+    for i = 1, #rows do
+        packets[i] = rows[i].packet
+    end
+    return packets
+end
+
+-- Strategic Standing hook: pack ticket-signed HG packets into <= 8 df.hg.b* buckets
+-- while reserving spare KV headroom, clearing stale df.hg.end and legacy per-field keys.
 ---@param env table
 ---@param link table
 ---@param ticket string
@@ -2404,28 +2506,41 @@ function runtime.standing_publish(env, link, ticket, hg_book)
     if not hg or not data then
         return
     end
-    kv_del_checked(link, data.kv_prefix .. '.end')
-    local fields = type(hg_book) == 'table' and hg_book.fields or nil
-    for region, route in pairs(env.depthData.routes) do
-        for depth in pairs(route.sites) do
-            local name = hg.kv_key(region, depth, data)
-            local rec = fields and fields[hg.address(region, depth)] or nil
-            if rec then
-                local text = hg.encode_packet(ticket, {
-                    region = rec.region,
-                    depth = rec.depth,
-                    instance = rec.instance,
-                    previous = rec.previous,
-                    holder = rec.holder,
-                    hq_fell = false,
-                    flags = rec.flags,
-                }, data)
-                kv_put_checked(link, name, text)
-            else
-                kv_del_checked(link, name)
+    pcall(link.KV_Del, data.kv_prefix .. '.end')
+    local buckets = pack_hg_buckets(collect_hg_packets(env, link, ticket, hg_book))
+    local written =
+        env.rt.util.kv_publish_buckets(link, data.kv_prefix, buckets, MAX_HG_BUCKETS, MIN_HG_SPARE_SLOTS)
+    if written < #buckets and type(env.log) == 'function' then
+        env.log(
+            'HG publish paused at bucket '
+                .. tostring(written + 1)
+                .. '/'
+                .. tostring(#buckets)
+                .. ' preserving '
+                .. tostring(MIN_HG_SPARE_SLOTS)
+                .. ' spare KV slots'
+        )
+    end
+end
+
+---@param link table
+---@param region integer
+---@param sites table
+---@return boolean
+local function has_bucket_region_packet(link, region, sites)
+    for i = 1, MAX_HG_BUCKETS do
+        local ok_b, bucket = pcall(link.KV_Get, runtime.bucket_key(i, nil))
+        if not ok_b or type(bucket) ~= 'string' then
+            return false
+        end
+        for line in bucket:gmatch('[^\n]+') do
+            local r_s, d_s = line:match('^HG1:[^:]+:(%d+):(%d+):')
+            if tonumber(r_s) == region and sites[tonumber(d_s)] ~= nil then
+                return true
             end
         end
     end
+    return false
 end
 
 ---@param link table
@@ -2442,6 +2557,9 @@ local function has_region_packet(link, depth_data, get_region)
         and depth_data.routes[region]
     if not route then
         return false
+    end
+    if has_bucket_region_packet(link, region, route.sites) then
+        return true
     end
     for depth in pairs(route.sites) do
         local ok_v, val = pcall(link.KV_Get, 'df.hg.' .. tostring(region) .. '.' .. tostring(depth))

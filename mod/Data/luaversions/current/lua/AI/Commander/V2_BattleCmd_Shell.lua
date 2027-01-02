@@ -172,9 +172,11 @@ function M.new(data, core, opts)
         issue_fire = opts.issue_fire,
         run_fire_support = opts.run_fire_support,
         issue_reinforce = opts.issue_reinforce,
+        issue_ceasefire = opts.issue_ceasefire,
         on_prebattle_fn = opts.on_prebattle_fn,
         on_deploy_fn = opts.on_deploy_fn,
         step_plugin = opts.step_plugin,
+        should_ceasefire = M.should_ceasefire,
     }
 
     function cmd.on_init(ctx)
