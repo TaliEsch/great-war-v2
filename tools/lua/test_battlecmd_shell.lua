@@ -8,6 +8,7 @@ local Data = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Data.lua', sandbox())
 local Takeover = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Takeover.lua', sandbox())
 local Core = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Core.lua', sandbox())
 local Shell = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Shell.lua', sandbox())
+local Emergency = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Emergency.lua', sandbox())
 local UnitTraits = load(mod_lua .. 'AI/V2_Strategies/V2_AI_UnitTraits.lua', sandbox())
 local UnitTraitsData = load(mod_lua .. 'V2/Mechanics/unit_traitsData.lua', sandbox())
 UnitTraits.set_config(UnitTraitsData)
@@ -169,15 +170,20 @@ local function test_takeover_silence_historical_tutorial_and_restore()
     confirm(tk.state.stock_suppressed_calls >= 12)
     confirm(#counts.firewall == 1 and counts.firewall[1].mode == 'block_non_commander')
 
-    -- Rollback must restore exact original function identities on every stock table (incl. CB & PGServer).
-    Takeover.rollback(tk, 'verify_identity', 'test')
-    confirm(env.DefenseManager.AllocateDefenses == orig_bump, 'AllocateDefenses exact restore')
-    confirm(cb_state.STATE_IDLE.ENTER == orig_bump, 'CaptureControlPoint exact restore')
-    confirm(cb_engage.STATE_COMBAT.ENTER == orig_bump, 'EngageCombat STATE_COMBAT exact restore')
-    confirm(env.TGWAI.CheckUnderminingAndPrebattleBombardment == orig_bump, 'TGWAI exact restore')
-    confirm(env.PGServer.Queue_Pre_Battle_Artillery_Event == orig_bump, 'PGServer prebattle exact restore')
-    confirm(env.AIData.PreBattleBombardmentOn == true and env.AIData.UnderminingOn == true)
-    confirm(env.OffenseManager.Director == orig_bump, 'OffenseManager exact restore')
+    -- Tali 2 Jan 14:46 rule: normal-battle rollback NEVER restores stock AI; it enters Emergency Mode
+    -- while keeping every stock hook suppressed and the order firewall active.
+    Takeover.rollback(tk, 'verify_no_stock', 'test', 5.0)
+    confirm(not tk.state.rolled_back and Takeover.is_emergency(tk), 'normal rollback enters Emergency Mode')
+    confirm(env.DefenseManager.AllocateDefenses ~= orig_bump, 'AllocateDefenses stays suppressed')
+    confirm(cb_state.STATE_IDLE.ENTER ~= orig_bump, 'CaptureControlPoint stays suppressed')
+    confirm(cb_engage.STATE_COMBAT.ENTER ~= orig_bump, 'EngageCombat STATE_COMBAT stays suppressed')
+    confirm(env.TGWAI.CheckUnderminingAndPrebattleBombardment ~= orig_bump, 'TGWAI stays suppressed')
+    confirm(env.PGServer.Queue_Pre_Battle_Artillery_Event ~= orig_bump, 'PGServer prebattle stays suppressed')
+    confirm(env.AIData.PreBattleBombardmentOn == false and env.AIData.UnderminingOn == false)
+    confirm(env.OffenseManager.Director ~= orig_bump, 'OffenseManager stays suppressed')
+    env.DefenseManager:AllocateDefenses({})
+    env.OffenseManager:Director()
+    confirm(counts.stock_calls == action_base, 'zero stock action calls even in Emergency Mode')
 
     -- Historical battle and Tutorial region 15 stay 100% untouched (zero hooks installed).
     local h_env, h_counts, h_bump = make_stock_env(false, false, nil)
@@ -197,8 +203,17 @@ local function test_takeover_silence_historical_tutorial_and_restore()
     confirm(t_env.OffenseManager.Director == t_bump, 'tutorial region 15 never monkey-patched')
 end
 
+local function has_log_substr(logs, needle)
+    for i = 1, #logs do
+        if string.find(logs[i], needle, 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
 local function test_error_prebattle_deploy_watchdog_and_overrun_fallback()
-    -- 1) Error inside on_prebattle falls back cleanly to stock PurchaseTrenches.
+    -- 1) Error inside on_prebattle enters Emergency Mode and NEVER hands back to stock PurchaseTrenches.
     local p_env, p_counts, _, _, p_fw = make_stock_env(true, false, nil)
     local p_slot = {}
     local p_tk = Takeover.new(p_env, {
@@ -213,15 +228,33 @@ local function test_error_prebattle_deploy_watchdog_and_overrun_fallback()
     })
     p_slot.inst = p_tk
     p_env.PreBattleManager:PurchaseTrenches(10, 500, {})
-    confirm(p_tk.state.rolled_back and p_tk.state.fallback_stage == 'on_prebattle')
-    confirm(p_counts.stock_calls == 1, 'stock PurchaseTrenches ran after prebattle fallback')
+    confirm(
+        not p_tk.state.rolled_back
+            and Takeover.is_emergency(p_tk)
+            and p_tk.state.emergency_stage == 'on_prebattle',
+        'on_prebattle error enters Emergency Mode without stock handback'
+    )
+    confirm(p_counts.stock_calls == 0, 'stock PurchaseTrenches NEVER runs after prebattle error')
 
-    -- 2) Error inside on_deploy falls back cleanly to stock AllocateDefenses + handoff.
+    -- 2) Error inside on_deploy enters Emergency Mode, runs emergency tick, and keeps stock silent
+    --    (including with preseeded AIAllocation so stock SpawnDefenders never runs).
     local d_env, d_counts = make_stock_env(true, false, nil)
+    local d_em_ticks = 0
+    local d_alloc_calls = 0
+    d_env.DefenseManager.AIAllocation = {
+        CurrentAllocations = { pre = { COMPANY_INFANTRY_GERMAN = 10 } },
+        SetAllocation = function()
+            d_alloc_calls = d_alloc_calls + 1
+        end,
+    }
     local d_slot = {}
     local d_tk = Takeover.new(d_env, {
         enabled = true,
         wrappers = make_entry_wrappers(d_slot),
+        emergency_tick = function()
+            d_em_ticks = d_em_ticks + 1
+            return { issued = 1, issued_valid_order = true }
+        end,
         commander = {
             on_deploy = function()
                 error('deploy_boom')
@@ -230,20 +263,39 @@ local function test_error_prebattle_deploy_watchdog_and_overrun_fallback()
     })
     d_slot.inst = d_tk
     d_env.DefenseManager:AllocateDefenses({})
-    confirm(d_tk.state.rolled_back and d_tk.state.fallback_stage == 'on_deploy')
-    confirm(d_counts.stock_calls == 1 and d_counts.timer_restarts >= 2)
+    confirm(
+        not d_tk.state.rolled_back and Takeover.is_emergency(d_tk) and d_tk.state.emergency_stage == 'on_deploy',
+        'on_deploy error enters Emergency Mode without stock handback'
+    )
+    confirm(
+        d_counts.stock_calls == 0 and d_counts.timer_restarts == 0 and d_alloc_calls == 0 and d_em_ticks == 1,
+        'no stock AllocateDefenses, no timer restarts, preseeded allocation untouched, emergency tick ran'
+    )
+end
 
-    -- 3) Silent failure (no errors, 0 valid orders for >= 20 s while under threat) triggers watchdog.
+local function test_watchdog_overrun_throttle_and_missing_wrappers()
+    -- 3) Planned wait resets watchdog; genuine silent failure enters Emergency Mode and later recovers.
     local w_env, w_counts = make_stock_env(true, false, nil)
     local w_logs = {}
     local w_slot = {}
+    local w_mode = 'wait'
+    local w_em_ticks = 0
     local w_tk = Takeover.new(w_env, {
         enabled = true,
         liveness_timeout_s = 20.0,
         wrappers = make_entry_wrappers(w_slot),
+        emergency_tick = function()
+            w_em_ticks = w_em_ticks + 1
+            return { issued = 1, issued_valid_order = true }
+        end,
         commander = {
             on_tick = function()
-                return { issued_valid_order = false, has_idle_or_threat = true }
+                if w_mode == 'wait' then
+                    return { issued_valid_order = false, planned_wait = true, has_idle_or_threat = true }
+                elseif w_mode == 'idle' then
+                    return { issued_valid_order = false, has_idle_or_threat = true }
+                end
+                return { issued_valid_order = true }
             end,
         },
         on_log = function(m)
@@ -252,20 +304,39 @@ local function test_error_prebattle_deploy_watchdog_and_overrun_fallback()
     })
     w_slot.inst = w_tk
     Takeover.battle_start(w_tk, 0)
-    confirm(Takeover.tick(w_tk, 10.0, 10.0))
-    confirm(not Takeover.tick(w_tk, 30.0, 20.0))
-    confirm(w_tk.state.rolled_back and w_tk.state.fallback_stage == 'liveness_watchdog')
-    confirm(w_counts.timer_restarts >= 2)
-    confirm(string.find(w_logs[#w_logs], 'stage=liveness_watchdog', 1, true) ~= nil)
+    confirm(Takeover.tick(w_tk, 10.0, 10.0) and not Takeover.is_emergency(w_tk))
+    confirm(Takeover.tick(w_tk, 40.0, 30.0) and not Takeover.is_emergency(w_tk), 'planned_wait resets watchdog')
+    w_mode = 'idle'
+    confirm(Takeover.tick(w_tk, 50.0, 10.0) and not Takeover.is_emergency(w_tk))
+    confirm(Takeover.tick(w_tk, 70.0, 20.0) and Takeover.is_emergency(w_tk), 'idle enters Emergency Mode')
+    confirm(
+        not w_tk.state.rolled_back
+            and w_tk.state.emergency_stage == 'liveness_watchdog'
+            and w_counts.timer_restarts == 0
+    )
+    confirm(has_log_substr(w_logs, 'V2_BC_EMERGENCY_ENTER stage=liveness_watchdog'))
+    -- While paused in Emergency Mode, emergency_tick runs; after 25s backoff, full commander recovers!
+    confirm(Takeover.tick(w_tk, 80.0, 10.0) and w_em_ticks == 1 and Takeover.is_emergency(w_tk))
+    w_mode = 'ok'
+    confirm(
+        Takeover.tick(w_tk, 96.0, 16.0)
+            and not Takeover.is_emergency(w_tk)
+            and w_tk.state.emergency_recoveries == 1,
+        'Emergency Mode retries and recovers back to full commander after pause'
+    )
+end
 
-    -- 4) Compute overrun guard (3 consecutive ticks > 8 ms) triggers clean fallback.
+local function test_overrun_throttle_and_missing_wrappers()
+    -- 4) Compute overrun guard (3 consecutive ticks > 8 ms) throttles next tick instead of stock rollback.
     local o_env, o_counts = make_stock_env(true, false, nil)
     local o_slot = {}
+    local o_calls = 0
     local o_tk = Takeover.new(o_env, {
         enabled = true,
         wrappers = make_entry_wrappers(o_slot),
         commander = {
             on_tick = function()
+                o_calls = o_calls + 1
                 return { issued_valid_order = true, tick_ms = 11.5 }
             end,
         },
@@ -274,9 +345,39 @@ local function test_error_prebattle_deploy_watchdog_and_overrun_fallback()
     Takeover.battle_start(o_tk, 0)
     confirm(Takeover.tick(o_tk, 1.0, 1.0))
     confirm(Takeover.tick(o_tk, 2.0, 1.0))
-    confirm(not Takeover.tick(o_tk, 3.0, 1.0))
-    confirm(o_tk.state.rolled_back and o_tk.state.fallback_stage == 'overrun_guard')
-    confirm(o_counts.timer_restarts >= 2)
+    confirm(Takeover.tick(o_tk, 3.0, 1.0))
+    confirm(
+        not o_tk.state.rolled_back
+            and not Takeover.is_emergency(o_tk)
+            and o_tk.state.overrun_throttles == 1
+            and o_counts.timer_restarts == 0,
+        'overrun guard throttles without stock rollback'
+    )
+    confirm(Takeover.tick(o_tk, 4.0, 1.0) and o_calls == 3, 'throttled beat skips heavy commander tick')
+    confirm(Takeover.tick(o_tk, 5.0, 1.0) and o_calls == 4, 'commander resumes after throttle skip')
+
+    -- 5) Missing wrappers logs V2_BC_INSTALL_RETRY, never silently stock, and retries install cleanly.
+    local m_env = make_stock_env(true, false, nil)
+    local m_logs = {}
+    local m_slot = {}
+    local m_tk = Takeover.new(m_env, {
+        enabled = true,
+        wrappers = nil,
+        on_log = function(m)
+            m_logs[#m_logs + 1] = m
+        end,
+    })
+    m_slot.inst = m_tk
+    confirm(
+        Takeover.is_active(m_tk)
+            and m_tk.state.install_pending == true
+            and m_tk.state.install_failures == 1
+            and not m_tk.state.rolled_back,
+        'missing_wrappers enters retry-install emergency instead of silent stock'
+    )
+    confirm(has_log_substr(m_logs, 'V2_BC_INSTALL_RETRY stage=on_init'))
+    confirm(Takeover.retry_install(m_tk, make_entry_wrappers(m_slot)) == true)
+    confirm(m_tk.installed and not m_tk.state.install_pending, 'retry_install binds hooks once wrappers arrive')
 end
 
 local function test_saveload_hydrate_sync_and_exact_rng_continuation()
@@ -399,15 +500,16 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
     saved_tk.rolled_back = false
     confirm(Takeover.hydrate_state(tk3, saved_tk))
     confirm(Takeover.is_active(tk3))
-    Takeover.rollback(tk3, 'post_load_test', 'test')
-    confirm(env3.DefenseManager.SendDefenders == orig3.dm.SendDefenders, 'rollback restores true stock fn')
-    confirm(env3.AIData.Currency_CampaignMinimumSupplement == 100, 'rollback restores true stock supplement')
+    Takeover.rollback(tk3, 'post_load_test', 'test', 10.0)
+    confirm(Takeover.is_emergency(tk3) and not tk3.state.rolled_back, 'post-load fault enters Emergency Mode')
+    confirm(env3.DefenseManager.SendDefenders ~= orig3.dm.SendDefenders, 'post-load stock stays suppressed')
+    confirm(env3.AIData.Currency_CampaignMinimumSupplement == 0, 'supplements stay zeroed in Emergency Mode')
     env3.DefenseManager.SendDefenders()
     env3.CompanyBehaviors.GetCaptureControlPoint().STATE_IDLE.ENTER()
-    confirm(counts3.stock_calls == 3, 'post-rollback stock fns execute without recursion')
+    confirm(counts3.stock_calls == 1, 'no stock fns execute after post-load Emergency Mode')
 
-    -- Missing wrappers fails closed: inactive, supplements & firewall untouched, on_init skipped.
-    local env4, counts4, _, _, set_fw4 = make_stock_env(true, false, nil)
+    -- Missing wrappers enters retry-install Emergency Mode: stays active, logs loudly, skips on_init.
+    local env4, _, _, _, set_fw4 = make_stock_env(true, false, nil)
     local init_ran = false
     local tk4 = Takeover.new(env4, {
         enabled = true,
@@ -418,14 +520,16 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
             end,
         },
     })
-    confirm(not Takeover.is_active(tk4) and tk4.state.fallback_reason == 'missing_wrappers')
     confirm(
-        env4.AIData.Currency_CampaignMinimumSupplement == 100
-            and counts4.firewall[#counts4.firewall].mode == 'off'
+        Takeover.is_active(tk4)
+            and tk4.state.install_pending == true
+            and tk4.state.emergency_reason == 'missing_wrappers'
             and not init_ran
     )
+end
 
-    -- Erroring RPC rolls back and forwards to stock RPC; on_bind binds slot before on_init.
+local function test_rpc_and_voluntary_fallback_no_stock()
+    -- Erroring RPC enters Emergency Mode and NEVER forwards to stock RPC; on_bind binds slot before on_init.
     local env5, counts5 = make_stock_env(true, false, nil)
     local orig5 = Takeover.capture_originals(env5)
     local slot5 = {}
@@ -451,11 +555,11 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
     confirm(bound_in_init and counts5.stock_calls == 0, 'on_bind makes dispatch safe during on_init')
     env5.rpc_table.AISendAttack('target')
     confirm(
-        slot5.inst.state.rolled_back and counts5.stock_calls == 1,
-        'erroring RPC rolls back and runs stock RPC'
+        Takeover.is_emergency(slot5.inst) and not slot5.inst.state.rolled_back and counts5.stock_calls == 0,
+        'erroring RPC enters Emergency Mode and NEVER runs stock RPC'
     )
 
-    -- Voluntary ctx.fallback forwards to stock and stops tick; cached wrapper survives rollback.
+    -- Voluntary ctx.fallback enters Emergency Mode with 0 stock calls and 0 stock timer restarts.
     local env6, counts6 = make_stock_env(true, false, nil)
     local slot6 = {}
     local w6 = make_entry_wrappers(slot6)
@@ -473,10 +577,15 @@ local function test_saveload_hydrate_sync_and_exact_rng_continuation()
     })
     local cached_wrapper = w6.dm_SendDefenders
     env6.DefenseManager:AllocateDefenses({})
-    confirm(slot6.inst.state.rolled_back and counts6.stock_calls == 1)
-    confirm(counts6.timer_restarts >= 2, 'voluntary deploy fallback runs handoff after stock AllocateDefenses')
+    confirm(
+        Takeover.is_emergency(slot6.inst)
+            and not slot6.inst.state.rolled_back
+            and counts6.stock_calls == 0
+            and counts6.timer_restarts == 0,
+        'voluntary deploy fallback enters Emergency Mode without stock AllocateDefenses or timer restarts'
+    )
     cached_wrapper()
-    confirm(counts6.stock_calls == 2, 'cached wrapper still finds merged original after rollback')
+    confirm(counts6.stock_calls == 0, 'cached wrapper stays suppressed during Emergency Mode')
 end
 
 local function test_fog_field_registry_rng_traits_and_desks()
@@ -646,19 +755,22 @@ local function test_takeover_f02_f03_f10_f11_guards()
     env.PreBattleManager:PurchaseTrenches(ai_p, 500, {})
     confirm(counts.stock_calls == 1, 'commander-scoped pre-battle barrage passes through')
 
-    -- F03: handoff ensures DefensiveCompanies even when AllocateDefenses was skipped.
+    -- F03: normal-battle rollback enters Emergency Mode and NEVER invokes stock handoff or timers.
     env.Companies = {
         NewList = function(_, name)
             return { name = name, items = {} }
         end,
     }
     env.DefenseManager.Assets = {}
-    local handoff_saw_list = false
-    tk.opts.on_handoff = function(e)
-        handoff_saw_list = type(e.DefenseManager.Assets.DefensiveCompanies) == 'table'
+    local handoff_called = false
+    tk.opts.on_handoff = function()
+        handoff_called = true
     end
-    Takeover.rollback(tk, 'f03_test', 'test')
-    confirm(handoff_saw_list, 'handoff ensures DefensiveCompanies before on_handoff & timer restart')
+    Takeover.rollback(tk, 'f03_test', 'test', 3.0)
+    confirm(
+        Takeover.is_emergency(tk) and not handoff_called and counts.timer_restarts == 0,
+        'normal-battle rollback enters Emergency Mode with zero stock handoff or timer restarts'
+    )
 
     -- F10: late-joining human player rolls back with skip_handoff (zero stock timer restart).
     local h_env, h_counts = make_stock_env(true, false, nil)
@@ -680,10 +792,18 @@ local function test_takeover_f02_f03_f10_f11_guards()
     confirm(Takeover.tick(h_tk, 1.0, 1.0))
     is_human = true
     confirm(not Takeover.tick(h_tk, 2.0, 1.0), 'late-join human yields takeover')
-    confirm(h_tk.state.rolled_back and h_tk.state.fallback_reason == 'human_joined_seat')
+    confirm(
+        h_tk.state.human_seat_silenced
+            and not h_tk.state.rolled_back
+            and h_tk.state.fallback_reason == 'human_joined_seat'
+    )
     confirm(h_counts.timer_restarts == 0, 'late-join human must not restart stock AI timers')
+    local before_stock = h_counts.stock_calls
+    h_env.DefenseManager:AllocateDefenses({})
+    h_env.OffenseManager:Director()
+    confirm(h_counts.stock_calls == before_stock, 'late-join human keeps stock AI completely silent too')
 
-    -- Finding 2: rollback inside TGWAI:Initialize() keeps restored AIData intact (never re-zeroes).
+    -- Fault inside TGWAI:Initialize() enters Emergency Mode and keeps AIData supplements zeroed.
     local rb_env = make_stock_env(true, false, nil)
     rb_env.TGWAI.GameplayData = rb_env.AIData
     rb_env.TGWAI.Initialize = function(self)
@@ -701,12 +821,15 @@ local function test_takeover_f02_f03_f10_f11_guards()
     })
     rb_slot.inst = rb_tk
     rb_env.TGWAI:Initialize()
-    confirm(rb_tk.state.rolled_back, 'rollback inside TGWAI:Initialize recorded')
     confirm(
-        rb_env.AIData.Currency_CampaignMinimumSupplement == 100
-            and rb_env.AIData.PreBattleBombardmentOn == true
-            and rb_env.AIData.UnderminingOn == true,
-        'rollback inside TGWAI:Initialize keeps AIData supplements & flags restored'
+        not rb_tk.state.rolled_back and Takeover.is_emergency(rb_tk),
+        'fault inside TGWAI:Initialize enters Emergency Mode instead of stock rollback'
+    )
+    confirm(
+        rb_env.AIData.Currency_CampaignMinimumSupplement == 0
+            and rb_env.AIData.PreBattleBombardmentOn == false
+            and rb_env.AIData.UnderminingOn == false,
+        'Emergency Mode inside TGWAI:Initialize keeps AIData supplements & stock flags disabled'
     )
 
     -- Finding 3: sync_aidata respects historical exclusion and does not clobber distinct Init(gd).
@@ -863,9 +986,62 @@ local function test_takeover_f3_event_offense_ability_silence()
     confirm(am_calls == 1, 'F3c: Historical battle runs stock AbilityManager:Init')
 end
 
-local function has_log_substr(logs, needle)
-    for i = 1, #logs do
-        if string.find(logs[i], needle, 1, true) ~= nil then
+local function make_emergency_snap(role)
+    return {
+        supply = 400,
+        corps_stock = 4,
+        staging_trench_id = 101,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = {
+            { id = 51, x = -4000, y = 3000, contested = false },
+            { id = 52, x = 4000, y = 3000, contested = true },
+        },
+        enemy_flags = { { id = 61, x = 0, y = -3000 } },
+        own_trenches = {
+            { id = 101, x = -4000, y = 2600, free_slots = 1, is_comm = false },
+            { id = 102, x = -3500, y = 2600, free_slots = 2, is_comm = true },
+        },
+        own_companies = {
+            { id = 1, x = -3800, y = 3200, hp = 1.0, is_tank = false },
+            { id = 2, x = 3500, y = 4200, hp = 1.0, is_tank = false },
+            { id = 3, x = 0, y = 2000, hp = 1.0, is_tank = false },
+        },
+        raw_enemies = {
+            { id = 901, x = 4000, y = 800, hp = 1.0 },
+            { id = 902, x = 0, y = -2800, hp = 1.0 },
+        },
+        lost_targets = role == 'defend' and { { id = 71, x = 6000, y = 2000 } } or {},
+    }
+end
+
+local function make_emergency_api(vis_x, vis_y)
+    local rec = { orders = {}, fires = {}, buys = {}, logs = {} }
+    local api = {
+        vision_fn = function(x, y)
+            return vis_x ~= nil and math.abs(x - vis_x) < 1 and math.abs(y - vis_y) < 1
+        end,
+        issue_order = function(uid, kind, tid, x, y)
+            rec.orders[#rec.orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+            return true
+        end,
+        issue_fire = function(req)
+            rec.fires[#rec.fires + 1] = req
+            return true
+        end,
+        issue_reinforce = function(n, tid)
+            rec.buys[#rec.buys + 1] = { n = n, tid = tid }
+            return true
+        end,
+        log = function(msg)
+            rec.logs[#rec.logs + 1] = msg
+        end,
+    }
+    return api, rec
+end
+
+local function has_em_order(list, kind, tid)
+    for i = 1, #list do
+        if list[i].kind == kind and list[i].tid == tid then
             return true
         end
     end
@@ -954,18 +1130,16 @@ local function test_takeover_pgs_order_leak_counter_and_status()
     confirm(
         saved.stock_order_leaks == 1 and saved.stock_order_unresolved == 1 and saved.order_leak_wrapped == 5
     )
-    Takeover.rollback(tk, 'counter_check', 'test')
+    Takeover.rollback(tk, 'counter_check', 'test', 2.0)
     confirm(
-        has_log_substr(
-            logs,
-            'V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=1 unresolved=1 player=2 stage=pre_rollback'
-        ),
-        'rollback emits pre_rollback status with cumulative totals before restore'
+        Takeover.is_emergency(tk) and not tk.state.rolled_back,
+        'rollback enters Emergency Mode and keeps leak monitoring active'
     )
-    -- Post-rollback stock order runs directly on restored PGServer without logging leaks.
-    local before_logs = #logs
     env.PGServer.Retreat_Company(ai_co)
-    confirm(forwarded == 5 and #logs == before_logs, 'post-rollback stock order does not emit V2_BC_STOCK_LEAK')
+    confirm(
+        forwarded == 5 and tk.state.stock_order_leaks == 2,
+        'unscoped AI order during Emergency Mode is still detected as a stock leak'
+    )
 end
 
 local function test_takeover_rollback_replays_suppressed_managers_and_rehooks()
@@ -1049,20 +1223,18 @@ local function test_takeover_rollback_replays_suppressed_managers_and_rehooks()
     Takeover.battle_start(tk, 0.0)
     confirm(am_inits == 0 and am_phases == 0 and om_phases == 0 and not om_timer_started)
 
-    -- Mid-battle rollback replays AbilityManager:Init, AbilityManager.GamePhase_Start,
-    -- and OffenseManager.GamePhase_Start.
-    Takeover.rollback(tk, 'mid_battle_err', 'on_tick')
-    confirm(am_inits == 1, 'rollback replays suppressed AbilityManager:Init')
-    confirm(am_phases == 1, 'rollback replays AbilityManager.GamePhase_Start when battle_started')
+    -- Mid-battle fault enters Emergency Mode and NEVER replays suppressed stock managers or timers.
+    Takeover.rollback(tk, 'mid_battle_err', 'on_tick', 5.0)
+    confirm(Takeover.is_emergency(tk) and not tk.state.rolled_back)
     confirm(
-        om_phases == 1 and om_timer_started,
-        'rollback replays OffenseManager.GamePhase_Start when UpdateTimer nil'
+        am_inits == 0 and am_phases == 0 and om_phases == 0 and not om_timer_started,
+        'no-stock-fallback keeps AbilityManager and OffenseManager permanently suppressed'
     )
 
-    -- Re-hydrating hooks onto the same instance after restore_all_hooks must re-hook EventManager.EventFunctions.
+    -- Re-hydrating hooks onto the same instance keeps EventManager.EventFunctions hooked.
     confirm(Takeover.hydrate_state(tk, { enabled = true, rolled_back = false, is_normal_battle = true }))
     env.EventManager.EventFunctions.FireActions(env.EventManager)
-    confirm(ef_leaks == 0, 'restore_all_hooks clears saved_em_fn_tbl so re-hydrate re-hooks EventFunctions')
+    confirm(ef_leaks == 0, 're-hydrate keeps EventManager.EventFunctions suppressed')
 
     -- Nil AIPlayer increments stock_order_unresolved; should_persist_dispatch skips
     -- unchanged/scoped calls.
@@ -1709,9 +1881,167 @@ local function test_shared_features_contract_and_isolation()
     confirm(r_all.issued == 0, 'F10: ALL_OFF issues 0 orders without error')
 end
 
+local function test_emergency_five_duties_fog_ff_and_fault_isolation()
+    -- 1. All 5 duties under strict fair-sight, friendly-fire clearance, and fair Supply.
+    local st = Emergency.new_state()
+    Emergency.activate(st, 10.0, 'unit_test', 'on_tick')
+    local api, rec = make_emergency_api(4000, 800)
+    local r = Emergency.step(st, 'defend', make_emergency_snap('defend'), api, 10.0)
+    confirm(r.action == 'EMERGENCY_ACTIVE' and r.active_parts == 5, 'all 5 emergency parts active')
+    confirm(r.visible_enemy_count == 1, 'fog filter exposes only visible enemy 901 (hides 902)')
+    confirm(#rec.fires == 1 and rec.fires[1].target_id == 901, 'shoots visible safe enemy 901')
+    confirm(#rec.buys == 1 and rec.buys[1].n == 1, 'buys 1 infantry when stock>0 and supply>=160')
+    confirm(has_em_order(rec.orders, 'enter_trench', 101), 'man_trenches enters non-comm trench 101')
+    confirm(has_em_order(rec.orders, 'attack_move', 52), 'hold_flags moves infantry to contested flag 52')
+
+    -- Friendly-fire guard blocks shelling within 1450u of friendly company 3.
+    local snap_ff = make_emergency_snap('defend')
+    snap_ff.raw_enemies = { { id = 905, x = 0, y = 2400, hp = 1.0 } }
+    local api_ff, rec_ff = make_emergency_api(0, 2400)
+    Emergency.step(Emergency.new_state(), 'defend', snap_ff, api_ff, 20.0)
+    confirm(#rec_ff.fires == 0, 'friendly-fire guard blocks shelling near own company')
+
+    -- Low supply blocks reinforce; nil vision_fn sees 0 enemies.
+    local snap_fair = make_emergency_snap('defend')
+    snap_fair.supply = 80
+    local api_fair, rec_fair = make_emergency_api(4000, 800)
+    api_fair.vision_fn = nil
+    local rf = Emergency.step(Emergency.new_state(), 'defend', snap_fair, api_fair, 20.0)
+    confirm(rf.visible_enemy_count == 0 and #rec_fair.fires == 0, 'nil vision_fn fails closed')
+    confirm(#rec_fair.buys == 0, 'supply < 160 blocks reinforce')
+
+    -- Attack role keeps advancing toward enemy flag 61.
+    local snap_atk = make_emergency_snap('attack')
+    snap_atk.own_trenches = {}
+    snap_atk.own_flags = {}
+    local api_atk, rec_atk = make_emergency_api(4000, 800)
+    Emergency.step(Emergency.new_state(), 'attack', snap_atk, api_atk, 30.0)
+    confirm(has_em_order(rec_atk.orders, 'attack_move', 61), 'advance_attack pushes toward enemy flag 61')
+
+    -- 2. Break EACH of the 5 parts on purpose: only the broken part disables itself.
+    for i = 1, #Emergency.PARTS do
+        local broken = Emergency.PARTS[i]
+        local pst = Emergency.new_state()
+        local papi, prec = make_emergency_api(4000, 800)
+        local ov = {}
+        ov[broken] = function()
+            error('forced_fault_' .. broken)
+        end
+        local pr = Emergency.step(pst, 'attack', make_emergency_snap('attack'), papi, 50.0, ov)
+        confirm(
+            pst.disabled_parts[broken] == true and pr.active_parts == 4 and pr.issued > 0,
+            'breaking ' .. broken .. ' disables only itself while 4 parts keep acting'
+        )
+        confirm(#prec.logs >= 1, 'part shutdown logged for ' .. broken)
+    end
+end
+
+local function test_takeover_emergency_saveload_offswitch_and_last_resort()
+    local env, counts = make_stock_env(true, false, nil)
+    local orig = Takeover.capture_originals(env)
+    local slot = {}
+    local em_state = Emergency.new_state()
+    local snap = make_emergency_snap('defend')
+    local api, rec = make_emergency_api(4000, 800)
+    local all_broken, handoffs = false, 0
+    local function em_tick(now_s)
+        local ov = nil
+        if all_broken then
+            ov = {}
+            for i = 1, #Emergency.PARTS do
+                ov[Emergency.PARTS[i]] = function()
+                    error('total_em_fail')
+                end
+            end
+        end
+        return Emergency.step(em_state, 'defend', snap, api, now_s, ov)
+    end
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        originals = orig,
+        emergency_enabled = true,
+        on_emergency_enter = function(reason, stage)
+            Emergency.activate(em_state, 10.0, reason, stage)
+        end,
+        emergency_tick = em_tick,
+        on_handoff = function()
+            handoffs = handoffs + 1
+        end,
+        on_bind = function(inst)
+            slot.inst = inst
+        end,
+        commander = {
+            on_tick = function()
+                error('main_commander_crash')
+            end,
+        },
+    })
+    confirm(Takeover.tick(tk, 10.0, 1.0) == true, 'Takeover enters Emergency Mode on main crash')
+    confirm(Takeover.is_emergency(tk) and not tk.state.rolled_back and handoffs == 0)
+    env.DefenseManager.SendDefenders()
+    confirm(counts.stock_calls == 0, 'stock AI stays silenced while Emergency Mode runs')
+    confirm(#rec.orders > 0 and #rec.fires == 1, 'Emergency Mode actively commands on crash tick')
+
+    -- Save/Load roundtrip preserves Emergency Mode and disabled parts.
+    em_state.disabled_parts.buy_infantry = true
+    local restored_em = Emergency.hydrate_state(Emergency.export_state(em_state))
+    confirm(restored_em.active == true and restored_em.disabled_parts.buy_infantry == true)
+    local env2 = make_stock_env(true, false, nil)
+    local slot2 = {}
+    local tk2 = Takeover.new(env2, {
+        enabled = false,
+        wrappers = make_entry_wrappers(slot2),
+        originals = Takeover.capture_originals(env2),
+        emergency_enabled = true,
+        emergency_tick = em_tick,
+        on_bind = function(inst)
+            slot2.inst = inst
+        end,
+    })
+    Takeover.hydrate_state(tk2, Takeover.export_state(tk))
+    confirm(Takeover.is_emergency(tk2) == true, 'Takeover SaveLoad restores emergency_mode=true')
+
+    -- Even if all 5 emergency parts fail, NEVER hand back to stock AI: log loudly and keep stock suppressed!
+    all_broken = true
+    confirm(Takeover.tick(tk, 25.0, 1.0) == true and not tk.state.rolled_back and Takeover.is_emergency(tk))
+    confirm(handoffs == 0, 'zero stock handoffs even when all 5 emergency parts fail')
+    env.DefenseManager.SendDefenders()
+    confirm(counts.stock_calls == 0, 'stock AI stays permanently suppressed even if all emergency parts fail')
+
+    -- Even with emergency_enabled=false, normal battles stay in Emergency Mode (never stock handback).
+    local env3, counts3 = make_stock_env(true, false, nil)
+    local slot3 = {}
+    local h3 = 0
+    local tk3 = Takeover.new(env3, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot3),
+        originals = Takeover.capture_originals(env3),
+        emergency_enabled = false,
+        emergency_tick = em_tick,
+        on_handoff = function()
+            h3 = h3 + 1
+        end,
+        on_bind = function(inst)
+            slot3.inst = inst
+        end,
+        commander = {
+            on_tick = function()
+                error('baseline_crash')
+            end,
+        },
+    })
+    confirm(Takeover.tick(tk3, 10.0, 1.0) == true and not tk3.state.rolled_back and h3 == 0)
+    env3.DefenseManager.SendDefenders()
+    confirm(counts3.stock_calls == 0, 'no normal battle hands back to stock AI')
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
+test_watchdog_overrun_throttle_and_missing_wrappers()
+test_overrun_throttle_and_missing_wrappers()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
+test_rpc_and_voluntary_fallback_no_stock()
 test_takeover_f02_f03_f10_f11_guards()
 test_takeover_f3_event_offense_ability_silence()
 test_takeover_pgs_order_leak_counter_and_status()
@@ -1723,4 +2053,6 @@ test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()
 test_together_f4_f5_f6_f7_f9_integration()
 test_shared_features_contract_and_isolation()
+test_emergency_five_duties_fog_ff_and_fault_isolation()
+test_takeover_emergency_saveload_offswitch_and_last_resort()
 print('test_battlecmd_shell: OK')

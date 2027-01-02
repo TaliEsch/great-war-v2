@@ -1540,6 +1540,76 @@ local function try_open_ground_engage(cmd, c, step_tr, contacts, axis, now_s)
     return 0
 end
 
+local function step_along_vec(ax, ay, bx, by, max_step, frac)
+    local dx, dy = bx - ax, by - ay
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d <= 1.0 then
+        return ax, ay
+    end
+    local step = math.min(max_step, d * frac)
+    return ax + (dx / d) * step, ay + (dy / d) * step
+end
+
+local function pick_stage_rally_xy(jump_trs, all_own_trs, own_hq, axis)
+    local anchor = (jump_trs and jump_trs[1]) or (all_own_trs and all_own_trs[1]) or nil
+    if anchor then
+        if own_hq then
+            return step_along_vec(anchor.x, anchor.y, own_hq.x or 0, own_hq.y or 0, 900.0, 0.35)
+        end
+        return anchor.x, anchor.y
+    end
+    if not own_hq then
+        return nil, nil
+    end
+    local hx, hy = own_hq.x or 0, own_hq.y or 0
+    if axis then
+        return step_along_vec(hx, hy, axis.x, axis.y, 1800.0, 0.25)
+    end
+    return hx, hy
+end
+
+local function count_jump_slot_capacity(jump_trs, own_cos)
+    local occ_by_id = {}
+    for i = 1, #(own_cos or {}) do
+        local tid = own_cos[i].occupied_trench_id
+        if tid ~= nil then
+            occ_by_id[tid] = (occ_by_id[tid] or 0) + 1
+        end
+    end
+    local cap = 0
+    for i = 1, #(jump_trs or {}) do
+        local tr = jump_trs[i]
+        local free = math.max(0, tonumber(tr.free_slots) or 0)
+        local occ = occ_by_id[tr.id] or 0
+        cap = cap + math.max(occ + free, 2)
+    end
+    return cap
+end
+
+local function count_assembled_behind(fresh_inf, jump_trs, all_own_trs, own_hq, axis)
+    local rx, ry = pick_stage_rally_xy(jump_trs, all_own_trs, own_hq, axis)
+    local n = 0
+    for i = 1, #(fresh_inf or {}) do
+        local c = fresh_inf[i]
+        if c.occupied_trench_id == nil then
+            local near = false
+            for j = 1, #(jump_trs or {}) do
+                if dist(c.x, c.y, jump_trs[j].x, jump_trs[j].y) <= 1800.0 then
+                    near = true
+                    break
+                end
+            end
+            if not near and rx ~= nil and dist(c.x, c.y, rx, ry) <= 2200.0 then
+                near = true
+            end
+            if near then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
 local function order_stage_in_jump_off(
     cmd,
     group,
@@ -1549,10 +1619,12 @@ local function order_stage_in_jump_off(
     now_s,
     commit_s,
     contacts,
-    axis
+    axis,
+    own_hq
 )
     local issued = 0
     local jump_set = build_trench_id_set(jump_trs)
+    local rx, ry = pick_stage_rally_xy(jump_trs, all_own_trs, own_hq, axis)
     for i = 1, #group do
         local c = group[i]
         if
@@ -1565,7 +1637,7 @@ local function order_stage_in_jump_off(
             local eng = try_open_ground_engage(cmd, c, step_tr, contacts, axis, now_s)
             if eng > 0 then
                 issued = issued + eng
-            else
+            elseif step_tr ~= nil then
                 issued = issued
                     + issue_trench_step(
                         cmd,
@@ -1577,6 +1649,26 @@ local function order_stage_in_jump_off(
                         reserved,
                         now_s
                     )
+            elseif
+                c.occupied_trench_id == nil
+                and rx ~= nil
+                and dist(c.x, c.y, rx, ry) > 1200.0
+                and type(cmd.issue_order) == 'function'
+            then
+                cmd.core.reg_transfer(
+                    cmd.registry,
+                    c.id,
+                    'atk',
+                    'stage',
+                    'STAGE',
+                    now_s,
+                    'stage_behind_jump_off',
+                    false
+                )
+                if cmd.core.reg_can_issue(cmd.registry, c.id, 'stage') then
+                    cmd.issue_order(c.id, 'move', nil, rx, ry)
+                    issued = issued + 1
+                end
             end
         end
     end
@@ -1850,13 +1942,27 @@ local function check_launch_safety_window(cmd, st, cfg, active, snap, now_s)
     return nil
 end
 
+local function is_stage_ready(jump_cap, staged_in_tr, staged_behind, want_total, elapsed, stage_max)
+    if jump_cap > 0 then
+        local trench_target = math.min(want_total, jump_cap)
+        return (staged_in_tr >= trench_target and (staged_in_tr + staged_behind) >= want_total)
+            or (staged_in_tr >= jump_cap and elapsed >= 8.0)
+            or elapsed >= stage_max
+    end
+    -- 0-trench field: assemble behind the forward rally anchor, never stall on unreachable trench slots.
+    return staged_behind >= want_total or elapsed >= math.min(stage_max, 12.0)
+end
+
 local function step_stage_phase(cmd, st, cfg, active, snap, fresh_inf, now_s)
     local jump = select_jump_off_trenches(snap.own_trenches, active, cfg.jump_off_band_u or 2600.0)
-    local staged_n = count_in_trenches(fresh_inf, jump)
+    local staged_in_tr = count_in_trenches(fresh_inf, jump)
+    local jump_cap = count_jump_slot_capacity(jump, snap.own_companies)
+    local staged_behind = count_assembled_behind(fresh_inf, jump, snap.own_trenches, snap.own_hq, active)
     local elapsed = now_s - (st.phase_since_t or now_s)
     local wave_n = math.min(#fresh_inf, cfg.target_assault_size or 8)
-    local ready = staged_n >= math.ceil(wave_n * (cfg.stage_ready_frac or 0.65))
-        or elapsed >= (cfg.stage_max_s or 30.0)
+    local want_total = math.min(#fresh_inf, math.ceil(wave_n * (cfg.stage_ready_frac or 0.65)))
+    local ready =
+        is_stage_ready(jump_cap, staged_in_tr, staged_behind, want_total, elapsed, cfg.stage_max_s or 30.0)
     if #fresh_inf >= (cfg.min_assault_size or 4) and ready then
         local wait_reason = check_launch_safety_window(cmd, st, cfg, active, snap, now_s)
         if wait_reason ~= nil then
@@ -2079,7 +2185,8 @@ local function execute_phase_orders(
             now_s,
             commit_s,
             contacts,
-            axis
+            axis,
+            snap.own_hq
         )
     end
     if st.phase == 'CALL_OFF' then
@@ -2213,6 +2320,12 @@ local function execute_attack_company_orders(
     return wave, issued
 end
 
+local function is_planned_attack_wait(phase, reason)
+    return phase == 'STAGE_AND_PREP'
+        or reason == 'waiting_barrage_lift_window'
+        or reason == 'waiting_own_hazard_clear'
+end
+
 -- Single-owner sector executor plugging cleanly into `V2_BattleCmd_Shell.step_plugin` for `role == 'attack'`.
 function M.step_attack(cmd, ctx, snap)
     local now_s = ctx.now
@@ -2260,6 +2373,7 @@ function M.step_attack(cmd, ctx, snap)
         ctx.log(line)
         ctx.note_valid_order(now_s)
     end
+    local planned_wait = is_planned_attack_wait(st.phase, final_reason)
     return {
         action = action,
         reason = final_reason,
@@ -2267,7 +2381,10 @@ function M.step_attack(cmd, ctx, snap)
         axis_id = st.axis_id,
         issued = issued,
         issued_valid_order = issued > 0,
-        has_idle_or_threat = issued == 0 and has_unactioned_attack_work(cmd, axis, wave, now_s, commit_s),
+        planned_wait = planned_wait,
+        has_idle_or_threat = not planned_wait
+            and issued == 0
+            and has_unactioned_attack_work(cmd, axis, wave, now_s, commit_s),
         ceasefire = want_cf,
     }
 end

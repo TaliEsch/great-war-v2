@@ -2,15 +2,18 @@
 -- Silences all 13 stock tactical Lua AI parts on normal battles, leaves Historical Battles
 -- and Tutorials untouched stock (zero hooks installed), enforces fair Supply, binds only
 -- caller-supplied zero-upvalue entry wrappers (build-17044257 SaveLoad-safe), supports
--- mid-battle Save/Load state export/hydration, and falls back cleanly to base-game stock AI
--- on any runtime error, consecutive compute overrun, or silent-failure liveness timeout.
+-- mid-battle Save/Load state export/hydration, and NEVER hands a normal battle back to stock AI:
+-- every fault route enters our own Emergency Mode (with timed full-commander recovery),
+-- compute overruns throttle ticks instead of giving up, wrapper-install failures retry loudly,
+-- and late human seat joins silence both our commander and stock AI.
 
 local M = {}
 
 local MAX_SAVE_STR = 240
-local DEFAULT_LIVENESS_S = 20.0
+local DEFAULT_LIVENESS_S = 45.0
 local DEFAULT_OVERRUN_MS = 8.0
 local DEFAULT_OVERRUN_STREAK = 3
+local EMERGENCY_BACKOFF_S = { 25.0, 45.0, 60.0 }
 
 local SUPPLEMENT_KEYS = {
     'Currency_CampaignMinimumSupplement',
@@ -155,8 +158,19 @@ local function make_state(opts)
     return {
         enabled = opts.enabled == true,
         rolled_back = false,
+        human_seat_silenced = false,
+        install_pending = false,
+        install_failures = 0,
         fallback_reason = '',
         fallback_stage = '',
+        emergency_mode = false,
+        emergency_reason = '',
+        emergency_stage = '',
+        emergency_entered_t = -1,
+        emergency_retry_at_t = -1,
+        emergency_entries = 0,
+        emergency_recoveries = 0,
+        emergency_backoff_step = 0,
         side_matched = true,
         is_normal_battle = true,
         battle_started = false,
@@ -173,6 +187,8 @@ local function make_state(opts)
         idle_threat_since_t = -1,
         liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
         overrun_streak = 0,
+        overrun_throttles = 0,
+        throttle_skip_ticks = 0,
         overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
         overrun_max_streak = tonumber(opts.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
     }
@@ -240,7 +256,13 @@ end
 
 local function is_active(inst)
     local s = inst.state
-    if not s.enabled or s.rolled_back or not s.is_normal_battle or inst.in_fallback then
+    if
+        not s.enabled
+        or s.rolled_back
+        or s.human_seat_silenced
+        or not s.is_normal_battle
+        or inst.in_fallback
+    then
         return false
     end
     if not is_normal_battle(inst) then
@@ -432,24 +454,15 @@ local function restore_all_hooks(inst)
     inst.installed = false
 end
 
-local function ensure_stock_allocation(dm, gd)
-    if type(dm) ~= 'table' or type(dm.AIAllocation) ~= 'table' or type(gd) ~= 'table' then
-        return
-    end
-    local allocs = gd.Allocations and gd.Allocations.PreBattle and gd.Allocations.PreBattle.DefensiveUnits
-    if type(allocs) ~= 'table' or type(dm.AIAllocation.SetAllocation) ~= 'function' then
-        return
-    end
-    local avail = gd.AvailableReinforcements
-    local filtered = {}
-    for comp_name, weight in pairs(allocs) do
-        if type(avail) ~= 'table' or (avail[comp_name] and avail[comp_name] >= 1) then
-            filtered[comp_name] = weight
+local function read_live_aidata(inst)
+    local fn = type(inst.opts) == 'table' and inst.opts.get_aidata or nil
+    if type(fn) == 'function' then
+        local ok, gd = pcall(fn)
+        if ok and type(gd) == 'table' then
+            return gd
         end
     end
-    if next(filtered) ~= nil then
-        pcall(dm.AIAllocation.SetAllocation, dm.AIAllocation, filtered)
-    end
+    return inst.env.AIData
 end
 
 local function ensure_defensive_companies(inst, self_dm)
@@ -457,7 +470,7 @@ local function ensure_defensive_companies(inst, self_dm)
         return
     end
     if type(self_dm.Assets) ~= 'table' then
-        local gd = inst.env.AIData
+        local gd = (type(self_dm.GameplayData) == 'table' and self_dm.GameplayData) or read_live_aidata(inst)
         self_dm.Assets = (type(gd) == 'table' and type(gd.Assets) == 'table') and gd.Assets or {}
     end
     local co_lib = inst.env.Companies
@@ -470,55 +483,35 @@ local function ensure_defensive_companies(inst, self_dm)
     end
 end
 
-local function replay_suppressed_managers(inst, om)
-    local am = inst.ability_mgr or inst.env.AbilityManager
-    local gd = inst.env.AIData
-    if inst.state.am_init_suppressed and type(am) == 'table' and type(am.Init) == 'function' then
-        inst.state.am_init_suppressed = false
-        pcall(am.Init, am, gd)
+local function resolve_ai_player_id(inst)
+    local ai_p = resolve_ai_player(inst)
+    local pgg = inst.env.PGGame
+    if ai_p ~= nil and type(pgg) == 'table' and type(pgg.Get_Object_ID) == 'function' then
+        local ok, pid = pcall(pgg.Get_Object_ID, ai_p)
+        if ok and pid ~= nil then
+            return pid
+        end
     end
-    if not inst.state.battle_started then
-        return
-    end
-    local phase_ev = { PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }
-    if type(am) == 'table' and type(am.GamePhase_Start) == 'function' then
-        pcall(am.GamePhase_Start, phase_ev, { self = am })
-    end
-    if type(om) == 'table' and om.UpdateTimer == nil and type(om.GamePhase_Start) == 'function' then
-        pcall(om.GamePhase_Start, phase_ev, { self = om })
-    end
-end
-
-local function handoff_live_state(inst)
-    local dm = inst.defense_mgr or inst.env.DefenseManager
-    local om = inst.offense_mgr or inst.env.OffenseManager
-    ensure_defensive_companies(inst, dm)
-    ensure_stock_allocation(dm, inst.env.AIData)
-    replay_suppressed_managers(inst, om)
-    if type(inst.opts.on_handoff) == 'function' then
-        pcall(inst.opts.on_handoff, inst.env)
-    end
-    if type(dm) == 'table' and type(dm.UpdateTimer) == 'table' and type(dm.UpdateTimer.Start) == 'function' then
-        pcall(dm.UpdateTimer.Start, dm.UpdateTimer)
-    end
-    if type(om) == 'table' and type(om.UpdateTimer) == 'function' then
-        pcall(om.UpdateTimer, om)
-    elseif
-        type(om) == 'table'
-        and type(om.UpdateTimer) == 'table'
-        and type(om.UpdateTimer.Start) == 'function'
-    then
-        pcall(om.UpdateTimer.Start, om.UpdateTimer)
-    end
+    local gd = read_live_aidata(inst)
+    return type(gd) == 'table' and gd.AIPlayerID or nil
 end
 
 local function firewall_set(inst, mode)
     local cb = inst.opts.set_order_firewall
     if type(cb) == 'function' then
-        local gd = inst.env.AIData
-        local pid = type(gd) == 'table' and gd.AIPlayerID or nil
+        local pid = resolve_ai_player_id(inst)
         if pid ~= nil then
             pcall(cb, pid, mode)
+        end
+    end
+end
+
+local function firewall_bracket(inst, enter)
+    local cb = enter and inst.opts.begin_commander_orders or inst.opts.end_commander_orders
+    if type(cb) == 'function' then
+        local pid = resolve_ai_player_id(inst)
+        if pid ~= nil then
+            pcall(cb, pid)
         end
     end
 end
@@ -574,29 +567,80 @@ local function emit_order_leak_status(inst, stage, active_override)
     )
 end
 
-local function rollback(inst, reason, stage, skip_handoff)
+-- Permanent owner rule (Tali, 2 Jan 14:46): NO normal battle ever hands our side back to
+-- stock battle AI. Every fault route enters our own Emergency Mode, keeps all stock hooks
+-- suppressed and the order firewall active, logs reason + second, and schedules a timed
+-- retry back to the full commander after a short pause.
+local function enter_emergency(inst, reason, stage, now_s)
     local s = inst.state
-    if s.rolled_back then
+    if s.human_seat_silenced or not s.is_normal_battle then
         return
     end
-    emit_order_leak_status(inst, 'pre_rollback', inst.installed and 1 or 0)
-    inst.in_fallback = true
-    s.rolled_back = true
-    s.fallback_reason = trim_str(reason or 'error')
-    s.fallback_stage = trim_str(stage or 'unknown')
-    emit_stop(inst, s.fallback_stage, s.fallback_reason)
-    firewall_set(inst, 'off')
-    restore_all_hooks(inst)
-    if not skip_handoff then
-        handoff_live_state(inst)
+    restore_skirmish_debug_guard(inst)
+    local t = tonumber(now_s)
+    if t == nil then
+        t = tonumber(s.last_valid_order_t) or 0
     end
+    local step = math.min(#EMERGENCY_BACKOFF_S, (s.emergency_backoff_step or 0) + 1)
+    local delay_s = EMERGENCY_BACKOFF_S[step]
+    s.emergency_mode = true
+    s.emergency_reason = trim_str(reason or 'commander_error')
+    s.emergency_stage = trim_str(stage or 'unknown')
+    s.emergency_entered_t = t
+    s.emergency_retry_at_t = t + delay_s
+    s.emergency_entries = (s.emergency_entries or 0) + 1
+    s.emergency_backoff_step = step
+    s.fallback_reason = s.emergency_reason
+    s.fallback_stage = s.emergency_stage
+    s.idle_threat_since_t = -1
+    s.overrun_streak = 0
+    emit_log(
+        inst,
+        string.format(
+            'V2_BC_EMERGENCY_ENTER stage=%s reason=%s t=%.1f retry_at=%.1f entries=%d',
+            s.emergency_stage,
+            s.emergency_reason,
+            t,
+            s.emergency_retry_at_t,
+            s.emergency_entries
+        )
+    )
+    if type(inst.opts.on_emergency_enter) == 'function' then
+        pcall(inst.opts.on_emergency_enter, s.emergency_reason, s.emergency_stage, t)
+    end
+end
+
+-- When a human takes over an AI seat (late_join), silence BOTH our commander AND stock AI:
+-- turn off the order firewall so the human's own orders pass freely, but keep all stock AI
+-- hooks installed and suppressed so stock DefenseManager/OffenseManager never wake up.
+local function silence_for_human_seat(inst)
+    local s = inst.state
+    if s.human_seat_silenced then
+        return
+    end
+    restore_skirmish_debug_guard(inst)
+    s.human_seat_silenced = true
+    s.rolled_back = false
+    s.emergency_mode = false
+    s.fallback_reason = 'human_joined_seat'
+    s.fallback_stage = 'late_join'
+    emit_stop(inst, 'late_join', 'human_joined_seat')
+    emit_log(inst, 'V2_BC_HUMAN_SEAT_SILENCED stock_kept_suppressed=1')
+    firewall_set(inst, 'off')
     if type(inst.commander) == 'table' and type(inst.commander.on_fallback) == 'function' then
         pcall(inst.commander.on_fallback, s.fallback_reason, s.fallback_stage)
     end
-    inst.in_fallback = false
 end
 
-local function build_ctx(inst, now_s, skip_handoff)
+local function rollback(inst, reason, stage, now_s)
+    if stage == 'late_join' then
+        silence_for_human_seat(inst)
+        return
+    end
+    enter_emergency(inst, reason, stage, now_s)
+end
+
+local function build_ctx(inst, now_s)
     return {
         env = inst.env,
         state = inst.state,
@@ -606,7 +650,7 @@ local function build_ctx(inst, now_s, skip_handoff)
             inst.state.idle_threat_since_t = -1
         end,
         fallback = function(reason, stage)
-            rollback(inst, reason or 'voluntary_fallback', stage or 'commander', skip_handoff == true)
+            rollback(inst, reason or 'voluntary_fallback', stage or 'commander', now_s)
         end,
         log = function(msg)
             emit_log(inst, msg)
@@ -619,8 +663,14 @@ function M.run_scoped(inst, fn, ...)
         return false, 'bad_args'
     end
     inst.cmd_depth = (inst.cmd_depth or 0) + 1
+    if inst.cmd_depth == 1 then
+        firewall_bracket(inst, true)
+    end
     local ok, res = pcall(fn, ...)
     inst.cmd_depth = math.max(0, (inst.cmd_depth or 1) - 1)
+    if inst.cmd_depth == 0 then
+        firewall_bracket(inst, false)
+    end
     return ok, res
 end
 
@@ -629,14 +679,14 @@ local function run_commander(inst, stage, method, now_s, ...)
     if type(cmd) ~= 'table' or type(cmd[method]) ~= 'function' then
         return true, nil
     end
-    local skip_handoff = stage == 'on_deploy'
-    local ctx = build_ctx(inst, now_s, skip_handoff)
+    local before_entries = inst.state.emergency_entries or 0
+    local ctx = build_ctx(inst, now_s)
     local ok, res = M.run_scoped(inst, cmd[method], ctx, ...)
     if not ok then
-        rollback(inst, res, stage, skip_handoff)
+        enter_emergency(inst, res, stage, now_s)
         return false, res
     end
-    if inst.state.rolled_back then
+    if inst.state.human_seat_silenced or (inst.state.emergency_entries or 0) > before_entries then
         return false, inst.state.fallback_reason
     end
     return true, res
@@ -1112,17 +1162,6 @@ local function should_guard_skirmish_offensive(inst, gd, active)
     return ok and is_camp == false
 end
 
-local function read_live_aidata(inst)
-    local fn = type(inst.opts) == 'table' and inst.opts.get_aidata or nil
-    if type(fn) == 'function' then
-        local ok, gd = pcall(fn)
-        if ok and type(gd) == 'table' then
-            return gd
-        end
-    end
-    return inst.env.AIData
-end
-
 local function dispatch_load_gameplay_data(inst, orig, ...)
     restore_skirmish_debug_guard(inst)
     local ok, res = pcall(call_orig_if_fn, orig, ...)
@@ -1284,7 +1323,8 @@ local function dispatch_pbm_special(inst, key, ...)
         inst.state.prebattle_handled = true
         local self_pbm, player, supply, layout = ...
         local ok, res = run_commander(inst, 'on_prebattle', 'on_prebattle', 0, self_pbm, player, supply, layout)
-        return ok, tonumber(res) or 0
+        -- Never fall back to stock PurchaseTrenches on error; emergency mode holds control.
+        return true, ok and (tonumber(res) or 0) or 0
     end
     return true, nil
 end
@@ -1295,7 +1335,11 @@ local function dispatch_dm_special(inst, key, ...)
         local self_dm, trenches = ...
         ensure_defensive_companies(inst, self_dm)
         local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
-        return ok, nil
+        if not ok and inst.state.emergency_mode and type(inst.opts.emergency_tick) == 'function' then
+            M.run_scoped(inst, inst.opts.emergency_tick, 0.0, 1.0)
+        end
+        -- Never fall back to stock AllocateDefenses on error; emergency mode deploys our companies.
+        return true, nil
     end
     if key == 'SpawnDefenders' then
         return true, {}
@@ -1327,8 +1371,9 @@ local function dispatch_special(inst, group, key, orig, ...)
             return dispatch_load_gameplay_data(inst, orig, ...)
         end
         local data = ...
-        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
-        return ok, nil
+        run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
+        -- Never fall back to stock RPC handlers in a normal battle.
+        return true, nil
     end
     return true, nil
 end
@@ -1340,6 +1385,13 @@ function M.dispatch(inst, group, key, ...)
         return nil
     end
     local orig = lookup_saved(inst, group, key)
+    -- Human took over the seat (late_join): pass human PGServer calls through, keep stock AI silent.
+    if inst.state.human_seat_silenced then
+        if group == 'pgs' and type(orig) == 'function' then
+            return orig(...)
+        end
+        return nil
+    end
     if not is_active(inst) then
         if type(orig) == 'function' then
             return orig(...)
@@ -1349,18 +1401,8 @@ function M.dispatch(inst, group, key, ...)
     if not (group == 'pgs' and ORDER_LEAK_SET[key]) then
         note_suppressed(inst)
     end
-    local handled, ret = dispatch_special(inst, group, key, orig, ...)
-    if handled then
-        return ret
-    end
-    if type(orig) == 'function' then
-        local res = orig(...)
-        if group == 'dm' and key == 'AllocateDefenses' then
-            handoff_live_state(inst)
-        end
-        return res
-    end
-    return nil
+    local _, ret = dispatch_special(inst, group, key, orig, ...)
+    return ret
 end
 
 -- Dispatch via a runtime slot with pre-captured stock originals fallback when `slot.inst` is nil.
@@ -1376,15 +1418,42 @@ function M.dispatch_slot(slot, originals, group, key, ...)
     return nil
 end
 
-local function fail_closed_missing_wrappers(inst, stage)
-    inst.state.rolled_back = true
-    inst.state.fallback_reason = 'missing_wrappers'
-    inst.state.fallback_stage = stage
-    emit_stop(inst, stage, 'missing_wrappers')
-    if inst.installed then
-        restore_all_hooks(inst)
+local function defer_missing_wrappers(inst, stage)
+    local s = inst.state
+    s.install_pending = true
+    s.install_failures = (s.install_failures or 0) + 1
+    emit_log(
+        inst,
+        string.format(
+            'V2_BC_INSTALL_RETRY stage=%s reason=missing_wrappers attempts=%d',
+            trim_str(stage or 'unknown'),
+            s.install_failures
+        )
+    )
+    enter_emergency(inst, 'missing_wrappers', stage, 0)
+end
+
+local function maybe_retry_install(inst, stage)
+    if type(inst) ~= 'table' or not inst.state.install_pending or not is_active(inst) then
+        return false
     end
-    firewall_set(inst, 'off')
+    if install_all_hooks(inst) then
+        inst.state.install_pending = false
+        save_and_zero_supplements(inst)
+        firewall_set(inst, 'block_non_commander')
+        emit_log(inst, 'V2_BC_INSTALL_RECOVERED stage=' .. trim_str(stage or 'retry'))
+        return true
+    end
+    inst.state.install_failures = (inst.state.install_failures or 0) + 1
+    emit_log(
+        inst,
+        string.format(
+            'V2_BC_INSTALL_RETRY stage=%s reason=missing_wrappers attempts=%d',
+            trim_str(stage or 'retry'),
+            inst.state.install_failures
+        )
+    )
+    return false
 end
 
 local function normalize_opts(opts)
@@ -1398,10 +1467,15 @@ local function normalize_opts(opts)
         on_log = opts.on_log,
         on_handoff = opts.on_handoff,
         on_bind = opts.on_bind,
+        emergency_enabled = opts.emergency_enabled ~= false,
+        emergency_tick = opts.emergency_tick,
+        on_emergency_enter = opts.on_emergency_enter,
         on_om_init = opts.on_om_init,
         get_player = opts.get_player,
         get_aidata = opts.get_aidata,
         set_order_firewall = opts.set_order_firewall,
+        begin_commander_orders = opts.begin_commander_orders,
+        end_commander_orders = opts.end_commander_orders,
         wrappers = opts.wrappers,
         originals = type(opts.originals) == 'table' and opts.originals or nil,
         commander = type(opts.commander) == 'table' and opts.commander or nil,
@@ -1430,7 +1504,7 @@ function M.new(env, opts)
     end
     if is_active(inst) then
         if not install_all_hooks(inst) then
-            fail_closed_missing_wrappers(inst, 'on_init')
+            defer_missing_wrappers(inst, 'on_init')
         else
             save_and_zero_supplements(inst)
             firewall_set(inst, 'block_non_commander')
@@ -1440,8 +1514,22 @@ function M.new(env, opts)
     return inst
 end
 
+function M.retry_install(inst, wrappers)
+    if type(inst) ~= 'table' then
+        return false
+    end
+    if type(wrappers) == 'table' then
+        inst.opts.wrappers = wrappers
+    end
+    return maybe_retry_install(inst, 'manual_retry')
+end
+
 function M.is_active(inst)
     return is_active(inst)
+end
+
+function M.is_emergency(inst)
+    return type(inst) == 'table' and is_active(inst) and inst.state.emergency_mode == true
 end
 
 function M.check_human_seat(inst)
@@ -1449,7 +1537,7 @@ function M.check_human_seat(inst)
         return false
     end
     if is_seat_human(inst) then
-        rollback(inst, 'human_joined_seat', 'late_join', true)
+        silence_for_human_seat(inst)
         return true
     end
     return false
@@ -1459,6 +1547,7 @@ function M.battle_start(inst, now_s)
     if not is_active(inst) or M.check_human_seat(inst) then
         return false
     end
+    maybe_retry_install(inst, 'battle_start')
     local dm = inst.defense_mgr or inst.env.DefenseManager
     local om = inst.offense_mgr or inst.env.OffenseManager
     if type(dm) == 'table' then
@@ -1470,17 +1559,30 @@ function M.battle_start(inst, now_s)
     inst.state.battle_started = true
     inst.state.last_valid_order_t = tonumber(now_s) or 0
     inst.state.idle_threat_since_t = -1
+    firewall_set(inst, 'block_non_commander')
     emit_order_leak_status(inst, 'battle_start', inst.installed and 1 or 0)
-    return run_commander(inst, 'on_battle_start', 'on_battle_start', now_s)
+    run_commander(inst, 'on_battle_start', 'on_battle_start', now_s)
+    return is_active(inst)
 end
 
+-- Overrun = do less per tick (throttle/shed work), NEVER hand back to stock AI.
 local function check_overrun_guard(inst, act)
     local ms = tonumber(act.tick_ms)
     if ms ~= nil and ms > (inst.state.overrun_ceiling_ms or DEFAULT_OVERRUN_MS) then
         inst.state.overrun_streak = (inst.state.overrun_streak or 0) + 1
         if inst.state.overrun_streak >= (inst.state.overrun_max_streak or DEFAULT_OVERRUN_STREAK) then
-            rollback(inst, 'overrun_' .. tostring(inst.state.overrun_streak) .. 'x', 'overrun_guard', false)
-            return false
+            local streak = inst.state.overrun_streak
+            inst.state.overrun_streak = 0
+            inst.state.overrun_throttles = (inst.state.overrun_throttles or 0) + 1
+            inst.state.throttle_skip_ticks = 1
+            emit_log(
+                inst,
+                string.format(
+                    'V2_BC_OVERRUN_THROTTLE streak=%d throttles=%d skip=1',
+                    streak,
+                    inst.state.overrun_throttles
+                )
+            )
         end
     else
         inst.state.overrun_streak = 0
@@ -1495,9 +1597,82 @@ local function maybe_emit_tick_leak_status(inst)
     end
 end
 
+local function step_emergency_tick(inst, t, dt)
+    if type(inst.opts.emergency_tick) ~= 'function' then
+        emit_log(inst, string.format('V2_BC_EMERGENCY_FAULT stage=emergency_tick reason=missing_cb t=%.1f', t))
+        return true, { action = 'EMERGENCY_HOLD', issued = 0, planned_wait = true }
+    end
+    local ok, res = M.run_scoped(inst, inst.opts.emergency_tick, t, dt)
+    if not ok then
+        emit_log(
+            inst,
+            string.format('V2_BC_EMERGENCY_FAULT stage=emergency_tick reason=%s t=%.1f', trim_str(res), t)
+        )
+        return true, { action = 'EMERGENCY_HOLD', issued = 0, planned_wait = true }
+    end
+    if type(res) == 'table' and res.all_parts_disabled == true then
+        emit_log(
+            inst,
+            string.format('V2_BC_EMERGENCY_FAULT stage=emergency_tick reason=all_parts_disabled t=%.1f', t)
+        )
+        return true, { action = 'EMERGENCY_HOLD', issued = 0, planned_wait = true }
+    end
+    return true, res
+end
+
+local function try_emergency_recovery(inst, t, dt)
+    local s = inst.state
+    if s.install_pending or not s.battle_started then
+        return false, nil
+    end
+    local retry_at = tonumber(s.emergency_retry_at_t) or -1
+    if retry_at < 0 or t < retry_at then
+        return false, nil
+    end
+    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, true)
+    if ok and not s.human_seat_silenced then
+        s.emergency_mode = false
+        s.emergency_recoveries = (s.emergency_recoveries or 0) + 1
+        s.emergency_backoff_step = 0
+        s.emergency_retry_at_t = -1
+        s.idle_threat_since_t = -1
+        emit_log(
+            inst,
+            string.format('V2_BC_EMERGENCY_RECOVERED t=%.1f recoveries=%d', t, s.emergency_recoveries)
+        )
+        return true, res
+    end
+    return false, nil
+end
+
+local function run_tick_step(inst, t, dt)
+    maybe_retry_install(inst, 'tick')
+    if (inst.state.throttle_skip_ticks or 0) > 0 then
+        inst.state.throttle_skip_ticks = inst.state.throttle_skip_ticks - 1
+        return true, { action = 'OVERRUN_THROTTLE_SKIP', issued = 0, planned_wait = true }
+    end
+    if inst.state.emergency_mode == true then
+        local recovered, rec_res = try_emergency_recovery(inst, t, dt)
+        if recovered then
+            return true, rec_res
+        end
+        return step_emergency_tick(inst, t, dt)
+    end
+    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
+    inst.state.needs_rebuild = false
+    if not ok and inst.state.emergency_mode == true then
+        return step_emergency_tick(inst, t, dt)
+    end
+    return ok, res
+end
+
 local function check_liveness_watchdog(inst, act, t)
     if act.issued_valid_order then
         inst.state.last_valid_order_t = t
+        inst.state.idle_threat_since_t = -1
+        return true
+    end
+    if act.planned_wait == true then
         inst.state.idle_threat_since_t = -1
         return true
     end
@@ -1506,8 +1681,8 @@ local function check_liveness_watchdog(inst, act, t)
             inst.state.idle_threat_since_t = t
         elseif (t - inst.state.idle_threat_since_t) >= inst.state.liveness_timeout_s then
             local idle_s = math.floor(t - inst.state.idle_threat_since_t + 0.5)
-            rollback(inst, 'idle_' .. tostring(idle_s) .. 's', 'liveness_watchdog', false)
-            return false
+            enter_emergency(inst, 'idle_' .. tostring(idle_s) .. 's', 'liveness_watchdog', t)
+            return true
         end
     else
         inst.state.idle_threat_since_t = -1
@@ -1515,34 +1690,47 @@ local function check_liveness_watchdog(inst, act, t)
     return true
 end
 
--- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
+-- Runs one commander tick and enforces the overrun throttle and silent-failure emergency guard.
 function M.tick(inst, now_s, dt, activity)
     if not is_active(inst) or M.check_human_seat(inst) then
         return false
     end
     local t = tonumber(now_s) or 0
     inst.state.ticks = (inst.state.ticks or 0) + 1
-    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
-    inst.state.needs_rebuild = false
+    local ok, res = run_tick_step(inst, t, dt)
     if not ok then
-        return false
+        return is_active(inst)
     end
     maybe_emit_tick_leak_status(inst)
     local act = type(activity) == 'table' and activity or (type(res) == 'table' and res or {})
-    if not check_overrun_guard(inst, act) then
-        return false
-    end
+    check_overrun_guard(inst, act)
     return check_liveness_watchdog(inst, act, t)
 end
 
-function M.rollback(inst, reason, stage)
-    rollback(inst, reason or 'manual_rollback', stage or 'manual', false)
+function M.rollback(inst, reason, stage, now_s)
+    rollback(inst, reason or 'manual_rollback', stage or 'manual', now_s)
+end
+
+local function export_emergency_fields(out, s)
+    out.human_seat_silenced = s.human_seat_silenced == true
+    out.install_pending = s.install_pending == true
+    out.install_failures = tonumber(s.install_failures) or 0
+    out.emergency_mode = s.emergency_mode == true
+    out.emergency_reason = trim_str(s.emergency_reason)
+    out.emergency_stage = trim_str(s.emergency_stage)
+    out.emergency_entered_t = tonumber(s.emergency_entered_t) or -1
+    out.emergency_retry_at_t = tonumber(s.emergency_retry_at_t) or -1
+    out.emergency_entries = tonumber(s.emergency_entries) or 0
+    out.emergency_recoveries = tonumber(s.emergency_recoveries) or 0
+    out.emergency_backoff_step = tonumber(s.emergency_backoff_step) or 0
+    out.overrun_throttles = tonumber(s.overrun_throttles) or 0
+    out.throttle_skip_ticks = tonumber(s.throttle_skip_ticks) or 0
 end
 
 -- SaveLoad-safe plain-table export (no functions, no metatables, short strings <= 240 B).
 function M.export_state(inst)
     local s = inst.state
-    return {
+    local out = {
         enabled = s.enabled == true,
         rolled_back = s.rolled_back == true,
         fallback_reason = trim_str(s.fallback_reason),
@@ -1565,6 +1753,19 @@ function M.export_state(inst)
         overrun_ceiling_ms = tonumber(s.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
         overrun_max_streak = tonumber(s.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
     }
+    export_emergency_fields(out, s)
+    return out
+end
+
+local function hydrate_emergency_counters(s, saved)
+    s.overrun_throttles = tonumber(saved.overrun_throttles) or 0
+    s.throttle_skip_ticks = tonumber(saved.throttle_skip_ticks) or 0
+    s.install_failures = tonumber(saved.install_failures) or 0
+    s.emergency_entered_t = tonumber(saved.emergency_entered_t) or -1
+    s.emergency_retry_at_t = tonumber(saved.emergency_retry_at_t) or -1
+    s.emergency_entries = tonumber(saved.emergency_entries) or 0
+    s.emergency_recoveries = tonumber(saved.emergency_recoveries) or 0
+    s.emergency_backoff_step = tonumber(saved.emergency_backoff_step) or 0
 end
 
 local function hydrate_counters(s, saved, opts)
@@ -1579,6 +1780,7 @@ local function hydrate_counters(s, saved, opts)
     s.overrun_streak = tonumber(saved.overrun_streak) or 0
     s.overrun_ceiling_ms = tonumber(saved.overrun_ceiling_ms) or opts.overrun_ceiling_ms
     s.overrun_max_streak = tonumber(saved.overrun_max_streak) or opts.overrun_max_streak
+    hydrate_emergency_counters(s, saved)
 end
 
 function M.hydrate_state(inst, saved)
@@ -1588,8 +1790,13 @@ function M.hydrate_state(inst, saved)
     local s = make_state(inst.opts)
     s.enabled = saved.enabled == true
     s.rolled_back = saved.rolled_back == true
+    s.human_seat_silenced = saved.human_seat_silenced == true
+    s.install_pending = saved.install_pending == true
     s.fallback_reason = trim_str(saved.fallback_reason)
     s.fallback_stage = trim_str(saved.fallback_stage)
+    s.emergency_mode = saved.emergency_mode == true
+    s.emergency_reason = trim_str(saved.emergency_reason)
+    s.emergency_stage = trim_str(saved.emergency_stage)
     s.side_matched = saved.side_matched ~= false
     s.is_normal_battle = saved.is_normal_battle ~= false
     s.battle_started = saved.battle_started == true
@@ -1599,12 +1806,17 @@ function M.hydrate_state(inst, saved)
     hydrate_counters(s, saved, inst.opts)
     s.needs_rebuild = true
     inst.state = s
-    if is_active(inst) then
+    if is_active(inst) or s.human_seat_silenced then
         if not install_all_hooks(inst) then
-            fail_closed_missing_wrappers(inst, 'hydrate')
-        else
+            if not s.human_seat_silenced then
+                defer_missing_wrappers(inst, 'hydrate')
+            end
+        elseif not s.human_seat_silenced then
+            s.install_pending = false
             save_and_zero_supplements(inst)
             firewall_set(inst, 'block_non_commander')
+        else
+            firewall_set(inst, 'off')
         end
     else
         if inst.installed then
