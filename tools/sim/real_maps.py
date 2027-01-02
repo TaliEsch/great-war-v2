@@ -51,6 +51,8 @@ _O_RE = re.compile(r'\["ObjectType"\]\s*=\s*"([^"]+)"')
 AIRCRAFT_VISION_RADIUS = 6500.0
 DEFAULT_BALLOON_VISION_RADIUS = 12000.0
 DEFAULT_SPUR_VISION_RADIUS = 4800.0
+FOREST_SPOT_RADIUS = 750.0
+FOREST_FIRE_REVEAL_RADIUS = 900.0
 
 
 @dataclass(frozen=True)
@@ -667,16 +669,43 @@ def _observer_sees_point(world: Any, bmap: BattlefieldMap, obj: Any, tgt: Any) -
     radius = _observer_radius(world, obj)
     if radius <= 0.0:
         return False
-    return (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2 <= radius * radius and bmap.has_los(obj, tgt)
+    d2 = (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2
+    if d2 > radius * radius or not bmap.has_los(obj, tgt):
+        return False
+    if bmap.in_woods(tgt.x, tgt.y):
+        # Troops in woods (IsInBrush) are hidden from distant balloons/spurs/ground troops;
+        # revealed only by aircraft within aircraft range or ground companies within close range.
+        if getattr(obj, "is_aircraft", False):
+            return d2 <= AIRCRAFT_VISION_RADIUS * AIRCRAFT_VISION_RADIUS
+        if obj.classification == "Company" and not getattr(obj, "is_artillery", False):
+            return d2 <= FOREST_SPOT_RADIUS * FOREST_SPOT_RADIUS
+        return False
+    return True
+
+
+def _apply_real_trench_capacities(world: Any) -> None:
+    """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker)."""
+    for obj in world.objects.values():
+        if not obj.valid or obj.classification != "Building":
+            continue
+        kind = str(getattr(obj, "obj_type", "")).upper()
+        if "RESERVE_BUNKER" in kind:
+            obj.max_occupation = 5
+            obj.states.add("CanGarrison")
+        elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")) or "HQ" in obj.states:
+            obj.max_occupation = max(2, int(getattr(obj, "max_occupation", 0) or 0))
+            obj.states.add("CanGarrison")
 
 
 def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
     """Wire elevation LOS, blocking woods, IsInBrush concealment, and stream crossing slows onto `world`."""
+    _apply_real_trench_capacities(world)
     prev_positions: dict[int, tuple[float, float]] = {}
     world.add_physics_hook(lambda w, _dt: _step_terrain_movement(w, bmap, prev_positions))
 
     base_smoke_los = world.is_los_blocked_by_smoke
     world._smoke_los_raw = base_smoke_los
+    r_fire2 = FOREST_FIRE_REVEAL_RADIUS * FOREST_FIRE_REVEAL_RADIUS
 
     def terrain_and_smoke_blocked(
         x0: float, y0: float, x1: float, y1: float, is_aircraft_observer: bool = False
@@ -685,6 +714,8 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
             return True
         if is_aircraft_observer:
             return False
+        if (x1 - x0) ** 2 + (y1 - y0) ** 2 > r_fire2 and bmap.in_woods(x1, y1) and not bmap.in_woods(x0, y0):
+            return True
         return not bmap.has_los(_ground_point(x0, y0), _ground_point(x1, y1))
 
     world.is_los_blocked_by_smoke = terrain_and_smoke_blocked
@@ -715,6 +746,7 @@ def apply_real_map(
     variant: int = 0,
 ) -> dict[int, list[dict[str, Any]]]:
     """Apply real map geometry, terrain physics, and real game trench templates to `handles`."""
+    _apply_real_trench_capacities(handles.world)
     _reposition_side_assets(handles.world, handles, bmap, duel=duel)
     install_terrain_physics(handles.world, bmap)
     templates: dict[int, list[dict[str, Any]]] = {}

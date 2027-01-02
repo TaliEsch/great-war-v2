@@ -274,9 +274,30 @@ local function restore_all_hooks(inst)
     inst.installed = false
 end
 
+local function ensure_stock_allocation(dm, gd)
+    if type(dm) ~= 'table' or type(dm.AIAllocation) ~= 'table' or type(gd) ~= 'table' then
+        return
+    end
+    local allocs = gd.Allocations and gd.Allocations.PreBattle and gd.Allocations.PreBattle.DefensiveUnits
+    if type(allocs) ~= 'table' or type(dm.AIAllocation.SetAllocation) ~= 'function' then
+        return
+    end
+    local avail = gd.AvailableReinforcements
+    local filtered = {}
+    for comp_name, weight in pairs(allocs) do
+        if type(avail) ~= 'table' or (avail[comp_name] and avail[comp_name] >= 1) then
+            filtered[comp_name] = weight
+        end
+    end
+    if next(filtered) ~= nil then
+        pcall(dm.AIAllocation.SetAllocation, dm.AIAllocation, filtered)
+    end
+end
+
 local function handoff_live_state(inst)
-    local dm = inst.env.DefenseManager
-    local om = inst.env.OffenseManager
+    local dm = inst.defense_mgr or inst.env.DefenseManager
+    local om = inst.offense_mgr or inst.env.OffenseManager
+    ensure_stock_allocation(dm, inst.env.AIData)
     if type(dm) == 'table' and type(dm.UpdateTimer) == 'table' and type(dm.UpdateTimer.Start) == 'function' then
         pcall(dm.UpdateTimer.Start, dm.UpdateTimer)
     end
@@ -607,10 +628,78 @@ local function lookup_saved(inst, group, key)
     return lookup_in_bag(inst.originals, group, key)
 end
 
-local function dispatch_special(inst, group, key, ...)
-    if group == 'pbm' and key == 'Init' then
+local function stop_stock_timer(inst, timer_obj)
+    if type(timer_obj) == 'table' and type(timer_obj.Stop) == 'function' then
+        pcall(timer_obj.Stop, timer_obj)
+    elseif
+        timer_obj ~= nil
+        and type(inst.env.PGGame) == 'table'
+        and type(inst.env.PGGame.Stop_Timer) == 'function'
+    then
+        pcall(inst.env.PGGame.Stop_Timer, timer_obj)
+    end
+end
+
+local function hook_event_functions(inst, em)
+    if type(em) ~= 'table' or type(inst.opts.wrappers) ~= 'table' then
+        return
+    end
+    local ef = em.EventFunctions
+    if type(ef) ~= 'table' and type(em.GetEventFunctions) == 'function' then
+        local ok, got = pcall(em.GetEventFunctions, em)
+        if ok and type(got) == 'table' then
+            ef = got
+        end
+    end
+    if type(ef) == 'table' and inst.saved_em_fn_tbl ~= ef then
+        inst.saved_em_fn_tbl = ef
+        local orig = type(inst.originals) == 'table' and inst.originals.em_fns or nil
+        bind_list(ef, inst.saved.em_fns, orig, EVENT_FN_METHODS, inst.opts.wrappers, 'em_fn')
+    end
+end
+
+local function dispatch_init(inst, group, orig, ...)
+    local res = type(orig) == 'function' and orig(...) or nil
+    if group == 'pbm' then
         save_and_zero_supplements(inst)
-        return true, nil
+    elseif group == 'em' then
+        local self_em = ...
+        hook_event_functions(inst, self_em or inst.env.EventManager)
+    elseif group == 'dm' then
+        local mgr = ...
+        inst.defense_mgr = mgr
+        if type(mgr) == 'table' then
+            stop_stock_timer(inst, mgr.UpdateTimer)
+        end
+    elseif group == 'om' then
+        local mgr = ...
+        inst.offense_mgr = mgr
+        if type(mgr) == 'table' then
+            stop_stock_timer(inst, mgr.UpdateTimer)
+        end
+        if type(inst.opts.on_om_init) == 'function' then
+            pcall(inst.opts.on_om_init, inst)
+        end
+    end
+    return true, res
+end
+
+local function ensure_defensive_companies(inst, self_dm)
+    local co_lib = inst.env.Companies
+    if
+        type(self_dm) == 'table'
+        and type(self_dm.Assets) == 'table'
+        and self_dm.Assets.DefensiveCompanies == nil
+        and type(co_lib) == 'table'
+        and type(co_lib.NewList) == 'function'
+    then
+        self_dm.Assets.DefensiveCompanies = co_lib:NewList('Defense')
+    end
+end
+
+local function dispatch_special(inst, group, key, orig, ...)
+    if key == 'Init' and (group == 'pbm' or group == 'em' or group == 'dm' or group == 'om') then
+        return dispatch_init(inst, group, orig, ...)
     end
     if group == 'pbm' and key == 'Supplement' then
         return true, 0
@@ -623,9 +712,13 @@ local function dispatch_special(inst, group, key, ...)
     end
     if group == 'dm' and key == 'AllocateDefenses' then
         inst.state.deploy_handled = true
-        local _, trenches = ...
+        local self_dm, trenches = ...
+        ensure_defensive_companies(inst, self_dm)
         local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
         return ok, nil
+    end
+    if group == 'dm' and key == 'SpawnDefenders' then
+        return true, {}
     end
     if group == 'rpc' then
         local data = ...
@@ -649,7 +742,7 @@ function M.dispatch(inst, group, key, ...)
         return nil
     end
     note_suppressed(inst)
-    local handled, ret = dispatch_special(inst, group, key, ...)
+    local handled, ret = dispatch_special(inst, group, key, orig, ...)
     if handled then
         return ret
     end
@@ -698,6 +791,7 @@ function M.new(env, opts)
         on_log = opts.on_log,
         on_handoff = opts.on_handoff,
         on_bind = opts.on_bind,
+        on_om_init = opts.on_om_init,
         set_order_firewall = opts.set_order_firewall,
         wrappers = opts.wrappers,
         originals = type(opts.originals) == 'table' and opts.originals or nil,
@@ -736,6 +830,14 @@ end
 function M.battle_start(inst, now_s)
     if not is_active(inst) then
         return false
+    end
+    local dm = inst.defense_mgr or inst.env.DefenseManager
+    local om = inst.offense_mgr or inst.env.OffenseManager
+    if type(dm) == 'table' then
+        stop_stock_timer(inst, dm.UpdateTimer)
+    end
+    if type(om) == 'table' then
+        stop_stock_timer(inst, om.UpdateTimer)
     end
     inst.state.battle_started = true
     inst.state.last_valid_order_t = tonumber(now_s) or 0

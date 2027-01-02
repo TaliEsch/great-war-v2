@@ -199,6 +199,14 @@ def configure_structure(obj, obj_type, facing):
         return
     if "ARTILLERY" in kind or "FIELD_GUN" in kind:
         obj.is_artillery = True
+        return
+    # Match real XML MaxFriendlyOccupation: 2 companies per firing trench, 5 per reserve bunker.
+    if "RESERVE_BUNKER" in kind:
+        obj.max_occupation = 5
+        obj.states.add("CanGarrison")
+    elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")) or "HQ" in getattr(obj, "states", ()):
+        obj.max_occupation = max(2, int(getattr(obj, "max_occupation", 0) or 0))
+        obj.states.add("CanGarrison")
 
 
 FACING_ARG_INDEX = 4

@@ -118,6 +118,8 @@ def observe_decisions(host, name, module):
             "step",
             ("last_order", "phase", "axis_id", "axis_kind", "last_target_id", "last_support", "call_off_reason"),
         )
+    elif name == "AI.Commander.V2_BattleCmd_Defence":
+        method, fields = ("step_defence", ("action", "reason", "issued", "clock_hold"))
     else:
         return
 
@@ -339,7 +341,10 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     world.local_ai_player_id = h.ai_player.id
 
     observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
-    hosts = boot_hosts(rt, h, paths, spec, duel)
+    atk_cmd = getattr(args, "attacker_cmd", "old") or "old"
+    def_cmd = getattr(args, "defender_cmd", "old") or "old"
+    cmd_kinds = (atk_cmd, def_cmd) if duel else (atk_cmd,)
+    hosts = boot_hosts(rt, h, paths, spec, cmd_kinds)
     advance = make_clock(hosts)
     advance(2.0)
     _run_prebattle_purchases(h, hosts, templates, observer)
@@ -390,9 +395,16 @@ def level_zero_lookup(lookup):
     return value
 
 
-def boot_hosts(rt, h, paths, spec, duel):
+def _commander_entry(paths, kind):
+    if kind == "new":
+        return paths.v2_lua / "AI/Commander/V2_BattleCmd_Entry.lua"
+    return paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
+
+
+def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
     world = h.world
     players = [h.ai_player, h.human_player]
+    duel = len(cmd_kinds) > 1
 
     class Commander(rt.host_cls):
         decision = None
@@ -429,8 +441,8 @@ def boot_hosts(rt, h, paths, spec, duel):
             host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
 
     world.set_external_creation_hook(created)
-    for host, player in zip(hosts, players, strict=False):
-        host.boot_commander(paths.v2_lua / "AI/V2_BestAI_Tactical.lua", ai_player_id=player.id)
+    for host, player, kind in zip(hosts, players, cmd_kinds, strict=False):
+        host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
     return hosts
 
 

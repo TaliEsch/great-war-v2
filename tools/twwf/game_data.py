@@ -1397,6 +1397,67 @@ AI_STRATEGIC_READS = {
     "InitializeAI",
     "V2_BestAI_StratState",
 }
+AI_BATTLECMD_CALLS = {
+    "PGAI.Get_Local_Player",
+    "PGGame.Create_ObjectSet",
+    "PGGame.Collect_Player_Objects",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Is_Object_Valid",
+    "PGGame.Is_Object_In_State",
+    "PGGame.Get_Object_ID",
+    "PGGame.Get_Object_By_ID",
+    "PGGame.Get_Object_Classification",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Get_Object_X",
+    "PGGame.Get_Object_Y",
+    "PGGame.Get_Object_Facing",
+    "PGGame.Get_Capture_Point_Owning_Team",
+    "PGGame.Get_Company_Health",
+    "PGGame.Get_Trench_Occupied_By_Company",
+    "PGGame.Get_Trench_Max_Occupation",
+    "PGGame.Get_Trench_Occupation",
+    "PGGame.Get_First_Player_Of_Faction",
+    "PGGame.Get_Player_Currency",
+    "PGGame.Get_Player_Population",
+    "PGGame.Get_Player_Faction",
+    "PGGame.Get_Object_Attribute_Value",
+    "PGGame.Create_Timer",
+    "PGGame.Start_Timer",
+    "PGGame.Register_Global_Signal",
+    "PGServer.Can_See_Position",
+    "PGServer.Order_Company_Garrison_Trench",
+    "PGServer.Order_Company_With_Target_Position",
+    "PGServer.Can_Ability_Target_Position",
+    "PGServer.Use_Ability_Item_With_Target_Position",
+    "PGServer.Create_Reinforcement",
+}
+AI_BATTLECMD_WRITES = {
+    "InitializeAI",
+    "V2_BattleCmd_State",
+}
+AI_BATTLECMD_READS = {
+    "PGGame",
+    "PGServer",
+    "PGAI",
+    "PGAI.Get_Local_Player",
+    "InitializeAI",
+    "AIData",
+    "AIData.AIPlayer",
+    "AIData.HumanPlayer",
+    "AIData.OffensiveMode",
+    "Companies",
+    "PreBattleManager",
+    "DefenseManager",
+    "OffenseManager",
+    "AbilityManager",
+    "EventManager",
+    "TrenchManager",
+    "CompanyBehaviors",
+    "PGGame.Get_Object_Facing",
+    "PGGame.Get_First_Player_Of_Faction",
+    "PGServer.Can_Ability_Target_Position",
+    "PGServer.Create_Reinforcement",
+}
 LIBRARIES = {
     "Libs.AI.PGAI": "PGAI",
     "Libs.PGGame": "PGGame",
@@ -1920,6 +1981,7 @@ def _extra_local_calls(mod, calls):
         },
         str(lua / "AI/V2_BestAI_Tactical.lua"): calls | AI_TACTICAL_CALLS,
         str(lua / "AI/V2_BestAI_Strategic.lua"): calls | AI_STRATEGIC_CALLS,
+        str(lua / "AI/Commander/V2_BattleCmd_Entry.lua"): calls | AI_BATTLECMD_CALLS,
         str(lua / "ModSettings/AICheatsBridge.lua"): calls
         | {
             "Misc.GetDifficulty",
@@ -1945,6 +2007,7 @@ def check_lua(mod, stock, manual):
     ai_entries = {
         str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"): (AI_TACTICAL_READS, AI_TACTICAL_WRITES),
         str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"): (AI_STRATEGIC_READS, AI_STRATEGIC_WRITES),
+        str(mod / package.LUA / "AI/Commander/V2_BattleCmd_Entry.lua"): (AI_BATTLECMD_READS, AI_BATTLECMD_WRITES),
     }
     craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
     if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
