@@ -20,7 +20,6 @@ class PlayerModSettingsTest(unittest.TestCase):
         with (
             test_package.daily_workspace() as (rev, _),
             patch.object(package, "ORDER_REVISION", "HEAD"),
-            patch.object(package, "_personalities", return_value=helper._FRONT_PERS),
             patch("tools.maps.mapformat.advance.baked", return_value={}),
             patch("tools.maps.mapformat.defence.baked", return_value={}),
         ):

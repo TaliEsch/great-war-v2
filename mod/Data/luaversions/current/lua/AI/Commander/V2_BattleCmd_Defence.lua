@@ -4,19 +4,31 @@
 
 local M = {}
 
+local math_sqrt = math.sqrt
+
 local function dist(ax, ay, bx, by)
-    return math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local dx, dy = bx - ax, by - ay
+    return math_sqrt(dx * dx + dy * dy)
+end
+
+local function dist_sq(ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    return dx * dx + dy * dy
 end
 
 -- Lone enemy tanks (no accompanying enemy infantry within 1200u) cannot capture flags or HQ.
+local LONE_TANK_INF_RADIUS_SQ = 1200 * 1200
+
 local function is_lone_tank(enemy, all_enemies)
     if not enemy.is_tank then
         return false
     end
+    local ex, ey = enemy.x, enemy.y
     for i = 1, #all_enemies do
         local other = all_enemies[i]
         if other.id ~= enemy.id and not other.is_tank and not other.is_artillery and not other.is_aircraft then
-            if dist(enemy.x, enemy.y, other.x, other.y) <= 1200 then
+            local dx, dy = other.x - ex, other.y - ey
+            if dx * dx + dy * dy <= LONE_TANK_INF_RADIUS_SQ then
                 return false
             end
         end
@@ -24,12 +36,29 @@ local function is_lone_tank(enemy, all_enemies)
     return true
 end
 
+local function build_lone_tank_map(all_enemies)
+    local lone = {}
+    for i = 1, #all_enemies do
+        local e = all_enemies[i]
+        if e.is_tank and e.id ~= nil then
+            lone[e.id] = is_lone_tank(e, all_enemies)
+        end
+    end
+    return lone
+end
+
 -- Enemy threat weight in GarrisonNeed (lone tanks 0.25x, distant uncommitted 0.35x).
-local function enemy_threat_weight(data, enemy, all_enemies, trench_dist)
-    if is_lone_tank(enemy, all_enemies) then
+local function enemy_threat_weight(data, enemy, all_enemies, trench_dist_sq, lone_map, far_dist_sq)
+    local is_lone
+    if lone_map ~= nil and enemy.id ~= nil then
+        is_lone = lone_map[enemy.id] == true
+    else
+        is_lone = is_lone_tank(enemy, all_enemies)
+    end
+    if is_lone then
         return data.LONE_TANK_NEED_WEIGHT or 0.25
     end
-    if trench_dist > (data.UNCOMMITTED_FAR_DIST_U or 3500) and not enemy.firing and not enemy.under_barrage then
+    if trench_dist_sq > far_dist_sq and not enemy.firing and not enemy.under_barrage then
         return data.UNCOMMITTED_FAR_NEED_WEIGHT or 0.35
     end
     if enemy.is_tank then
@@ -262,16 +291,23 @@ function M.plan_depth_deployment(companies, front_trenches, rear_trenches, reser
     }
 end
 
-local function compute_trench_threat(data, tr, enemies)
+local THREAT_MAX_DIST_SQ = 5200 * 5200
+local THREAT_CLOSE_DIST_SQ = 2800 * 2800
+local CLOSE_INF_DIST_SQ = 1500 * 1500
+local FLAG_PROTECT_DIST_SQ = 2600 * 2600
+
+local function compute_trench_threat(data, tr, enemies, lone_map, far_dist_sq)
     local threat = 0.0
     local close_inf = 0
+    local tx, ty = tr.x, tr.y
     for j = 1, #enemies do
         local e = enemies[j]
-        local d = dist(tr.x, tr.y, e.x, e.y)
-        if d <= 5200 then
-            local w = enemy_threat_weight(data, e, enemies, d)
-            threat = threat + w * (d <= 2800 and 1.15 or 0.55)
-            if not e.is_tank and d <= 1500 and (e.hp or 1.0) >= 0.50 then
+        local dx, dy = e.x - tx, e.y - ty
+        local d2 = dx * dx + dy * dy
+        if d2 <= THREAT_MAX_DIST_SQ then
+            local w = enemy_threat_weight(data, e, enemies, d2, lone_map, far_dist_sq)
+            threat = threat + w * (d2 <= THREAT_CLOSE_DIST_SQ and 1.15 or 0.55)
+            if not e.is_tank and d2 <= CLOSE_INF_DIST_SQ and (e.hp or 1.0) >= 0.50 then
                 close_inf = close_inf + 1
             end
         end
@@ -282,8 +318,11 @@ end
 local function flag_protect_bonus(tr, flags)
     local bonus = tr.covers_lost_flank and 1.50 or 0.0
     local near_flag = false
+    local tx, ty = tr.x, tr.y
     for k = 1, #flags do
-        if dist(tr.x, tr.y, flags[k].x, flags[k].y) <= 2600 then
+        local f = flags[k]
+        local dx, dy = f.x - tx, f.y - ty
+        if dx * dx + dy * dy <= FLAG_PROTECT_DIST_SQ then
             bonus = bonus + 1.65
             near_flag = true
         end
@@ -291,11 +330,11 @@ local function flag_protect_bonus(tr, flags)
     return bonus, near_flag
 end
 
-local function score_one_trench(data, tr, enemies, flags, opts)
+local function score_one_trench(data, tr, enemies, flags, opts, lone_map, far_dist_sq)
     if tr.under_lethal_fire then
         return { trench_id = tr.id, need = 0.0, want = 0, close_inf = 0, reason = 'withdraw_under_lethal_fire' }
     end
-    local threat, close_inf = compute_trench_threat(data, tr, enemies)
+    local threat, close_inf = compute_trench_threat(data, tr, enemies, lone_map, far_dist_sq)
     local protect, near_flag = flag_protect_bonus(tr, flags)
     local need = threat + protect
     local want = 0
@@ -313,9 +352,12 @@ end
 -- Dynamic GarrisonNeed per own trench (zero fixed minimum; records explicit empty reason).
 function M.evaluate_garrison_need(data, trenches, enemies, flags, opts)
     opts = type(opts) == 'table' and opts or {}
+    local far_d = data.UNCOMMITTED_FAR_DIST_U or 3500
+    local far_dist_sq = far_d * far_d
+    local lone_map = build_lone_tank_map(enemies)
     local results = {}
     for i = 1, #trenches do
-        results[#results + 1] = score_one_trench(data, trenches[i], enemies, flags, opts)
+        results[#results + 1] = score_one_trench(data, trenches[i], enemies, flags, opts, lone_map, far_dist_sq)
     end
     return results
 end
@@ -580,26 +622,62 @@ end
 
 local function count_close_enemies(tr, enemies, radius)
     local n = 0
+    local r2 = radius * radius
+    local tx, ty = tr.x, tr.y
     for i = 1, #(enemies or {}) do
-        if dist(tr.x, tr.y, enemies[i].x, enemies[i].y) <= radius then
+        local e = enemies[i]
+        local dx, dy = e.x - tx, e.y - ty
+        if dx * dx + dy * dy <= r2 then
             n = n + 1
         end
     end
     return n
 end
 
-local function score_garrison_choice(c, tr, ev, cur_occ, enemies)
+local CLOSE_1600_SQ = 1600 * 1600
+local CLOSE_1900_SQ = 1900 * 1900
+local MAX_SHIFT_DIST_SQ = 7000 * 7000
+
+local function build_trench_close_counts(trenches, enemies)
+    local c1600, c1900 = {}, {}
+    local en = enemies or {}
+    local trs = trenches or {}
+    for i = 1, #trs do
+        local tr = trs[i]
+        local tx, ty = tr.x, tr.y
+        local n16, n19 = 0, 0
+        for j = 1, #en do
+            local e = en[j]
+            local dx, dy = e.x - tx, e.y - ty
+            local d2 = dx * dx + dy * dy
+            if d2 <= CLOSE_1900_SQ then
+                n19 = n19 + 1
+                if d2 <= CLOSE_1600_SQ then
+                    n16 = n16 + 1
+                end
+            end
+        end
+        if tr.id ~= nil then
+            c1600[tr.id] = n16
+            c1900[tr.id] = n19
+        end
+    end
+    return c1600, c1900
+end
+
+local function score_garrison_choice(c, tr, ev, cur_occ, enemies, c1600, c1900)
     local d = dist(c.x, c.y, tr.x, tr.y)
     -- Exposed company under fire dives straight into nearest safe trench.
     if c.occupied_trench_id == nil and c.under_fire then
-        return 5000.0 - d - count_close_enemies(tr, enemies, 1600) * 1800.0
+        local hot16 = c1600 and c1600[tr.id] or count_close_enemies(tr, enemies, 1600)
+        return 5000.0 - d - hot16 * 1800.0
     end
     -- Strongly prioritize unfilled flag/threat trenches over idle rear overflow trenches.
     local need_bonus = ev.want > cur_occ and 3500.0 or 0.0
     local sc = need_bonus + (ev.want - cur_occ) * 600.0 + ev.need * 900.0 - d * 0.15
     -- Never march a company >1600u over open ground into a hot beaten front trench.
     if d > 1600 then
-        local hot = count_close_enemies(tr, enemies, 1900)
+        local hot = c1900 and c1900[tr.id] or count_close_enemies(tr, enemies, 1900)
         if hot >= 2 then
             sc = sc - 7500.0 - hot * 1200.0
         end
@@ -703,7 +781,7 @@ local function has_active_walk_commitment(cmd, existing, c, trenches, reserved_s
     return false
 end
 
-local function candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need, enemies)
+local function candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need, enemies, c1900)
     if not ev or avail <= 0 or tr.under_lethal_fire or tr.id == c.occupied_trench_id or ev.need < min_need then
         return false
     end
@@ -712,7 +790,8 @@ local function candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need, en
         return false
     end
     if c.occupied_trench_id ~= nil then
-        return dist(c.x, c.y, tr.x, tr.y) <= 7000 and count_close_enemies(tr, enemies, 1900) < 2
+        local hot19 = c1900 and c1900[tr.id] or count_close_enemies(tr, enemies, 1900)
+        return dist_sq(c.x, c.y, tr.x, tr.y) <= MAX_SHIFT_DIST_SQ and hot19 < 2
     end
     return true
 end
@@ -726,8 +805,11 @@ local function pick_best_trench_candidate(
     reserved_slots,
     min_need,
     enemies,
-    now_s
+    now_s,
+    close_cache
 )
+    local c1600 = close_cache and close_cache.c1600 or nil
+    local c1900 = close_cache and close_cache.c1900 or nil
     local best_tr, best_score, best_reason = nil, -1e9, 'screen_or_flag_cover'
     for j = 1, #trenches do
         local tr = trenches[j]
@@ -736,9 +818,9 @@ local function pick_best_trench_candidate(
         local avail = (tr.free_slots or 1) - (reserved_slots[tr.id] or 0)
         if
             not is_target_blocked(cmd, c.id, tr.id, now_s)
-            and candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need or 0.0, enemies)
+            and candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need or 0.0, enemies, c1900)
         then
-            local sc = score_garrison_choice(c, tr, ev, cur_occ, enemies)
+            local sc = score_garrison_choice(c, tr, ev, cur_occ, enemies, c1600, c1900)
             if sc > best_score then
                 best_score, best_tr, best_reason = sc, tr, ev.reason
             end
@@ -903,7 +985,8 @@ local function assign_free_trench(
     reserve_slot,
     now_s,
     min_need,
-    enemies
+    enemies,
+    close_cache
 )
     local trenches = snap.own_trenches or {}
     local existing = cmd.core.reg_owner(cmd.registry, c.id)
@@ -919,7 +1002,8 @@ local function assign_free_trench(
         reserved_slots,
         min_need,
         enemies,
-        now_s
+        now_s,
+        close_cache
     )
     if
         best_tr
@@ -998,7 +1082,8 @@ local function step_one_defender(
     reserve_slot,
     clock_hold,
     now_s,
-    enemies
+    enemies,
+    close_cache
 )
     if c.is_tank == true then
         return 0
@@ -1010,37 +1095,32 @@ local function step_one_defender(
     if clock_hold then
         return 0
     end
+    local min_need
     if c.occupied_trench_id == nil then
-        return assign_free_trench(
-            cmd,
-            c,
-            snap,
-            need_by_id,
-            occ_by_id,
-            reserved_slots,
-            flag_counts,
-            reserve_slot,
-            now_s,
-            0.0,
-            enemies
-        )
+        min_need = 0.0
+    elseif can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s) then
+        min_need = 1.40
+    else
+        return 0
     end
-    if can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s) then
-        return assign_free_trench(
-            cmd,
-            c,
-            snap,
-            need_by_id,
-            occ_by_id,
-            reserved_slots,
-            flag_counts,
-            reserve_slot,
-            now_s,
-            1.40,
-            enemies
-        )
+    if close_cache and not close_cache.ready then
+        close_cache.c1600, close_cache.c1900 = build_trench_close_counts(snap.own_trenches, enemies)
+        close_cache.ready = true
     end
-    return 0
+    return assign_free_trench(
+        cmd,
+        c,
+        snap,
+        need_by_id,
+        occ_by_id,
+        reserved_slots,
+        flag_counts,
+        reserve_slot,
+        now_s,
+        min_need,
+        enemies,
+        close_cache
+    )
 end
 
 local function nearest_trench_to_point(trenches, x, y, max_r)
@@ -1710,6 +1790,7 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
     local flag_counts, tr_by_id = count_flag_defenders(cmd, snap.own_flags, companies, snap.own_trenches, now_s)
     prereserve_contest_trench_walkers(cmd, companies, tr_by_id, reserved_slots, now_s)
     local reserve_slot = { n = 0 }
+    local close_cache = { ready = false, c1600 = nil, c1900 = nil }
     if not clock_hold then
         issued = issued
             + reinforce_contested_flags(
@@ -1740,7 +1821,8 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
                         reserve_slot,
                         clock_hold,
                         now_s,
-                        enemies
+                        enemies,
+                        close_cache
                     )
             end
         end
