@@ -1086,6 +1086,211 @@ local function test_takeover_rollback_replays_suppressed_managers_and_rehooks()
     tk.cmd_depth = 0
 end
 
+local function run_tgwai_init_guard_probe(spec)
+    local env = make_stock_env(spec.is_normal ~= false, spec.is_tutorial == true)
+    local gd = env.AIData
+    gd.OffensiveMode = spec.offensive_mode
+    gd.DisableAttack = spec.disable_attack
+    gd.DebugOffensiveOn = spec.prev_debug
+    env.PGGame.Get_Is_Campaign = function()
+        return spec.is_campaign == true
+    end
+    local calls = 0
+    local seen_debug = 'unset'
+    env.TGWAI.GameplayData = gd
+    env.TGWAI.Initialize = function(self_tgw)
+        calls = calls + 1
+        local cur_gd = self_tgw.GameplayData
+        seen_debug = cur_gd.DebugOffensiveOn
+        if spec.throw_err then
+            error('tgwai_init_boom')
+        end
+        if not cur_gd.DebugOffensiveOn and not env.PGGame.Get_Is_Campaign() and cur_gd.OffensiveMode then
+            cur_gd.OffensiveMode = false
+        end
+        return 'init_ok'
+    end
+    local slot = {}
+    slot.inst = Takeover.new(env, {
+        enabled = spec.enabled ~= false,
+        wrappers = make_entry_wrappers(slot),
+    })
+    local ok, res = pcall(env.TGWAI.Initialize, env.TGWAI)
+    return {
+        ok = ok,
+        res = res,
+        calls = calls,
+        seen_debug = seen_debug,
+        after_debug = gd.DebugOffensiveOn,
+        after_offensive = gd.OffensiveMode,
+    }
+end
+
+local DEBUG_OFF_PRIOR_VALS = {
+    { label = 'nil', val = nil },
+    { label = 'false', val = false },
+    { label = 'true', val = true },
+}
+
+local function test_takeover_skirmish_offensive_init_guard()
+    -- Active Skirmish ATTACK: protects OffensiveMode across TGWAI:Initialize, calls orig once,
+    -- and restores exact nil / false / true DebugOffensiveOn on both normal return and error.
+    for i = 1, #DEBUG_OFF_PRIOR_VALS do
+        local pv = DEBUG_OFF_PRIOR_VALS[i]
+        local r = run_tgwai_init_guard_probe({
+            is_campaign = false,
+            offensive_mode = true,
+            prev_debug = pv.val,
+        })
+        confirm(r.ok and r.res == 'init_ok' and r.calls == 1, 'skirmish attack calls orig once: ' .. pv.label)
+        confirm(r.seen_debug == true, 'orig sees DebugOffensiveOn=true in skirmish attack: ' .. pv.label)
+        confirm(r.after_offensive == true, 'OffensiveMode stays true in skirmish attack: ' .. pv.label)
+        confirm(r.after_debug == pv.val, 'DebugOffensiveOn restored to exact ' .. pv.label)
+
+        local re = run_tgwai_init_guard_probe({
+            is_campaign = false,
+            offensive_mode = true,
+            prev_debug = pv.val,
+            throw_err = true,
+        })
+        confirm(not re.ok and re.calls == 1, 'skirmish attack error propagates after single orig call')
+        confirm(re.seen_debug == true, 'error path set DebugOffensiveOn=true during orig: ' .. pv.label)
+        confirm(re.after_debug == pv.val, 'error path restores exact DebugOffensiveOn: ' .. pv.label)
+    end
+
+    -- Campaign, DEFEND, DefaultData, Historical, Tutorial, and Inactive Takeover are untouched.
+    local unchanged_cases = {
+        { label = 'campaign', is_campaign = true, offensive_mode = true, prev_debug = false },
+        { label = 'defend_false', is_campaign = false, offensive_mode = false, prev_debug = false },
+        { label = 'defend_nil', is_campaign = false, offensive_mode = nil, prev_debug = nil },
+        {
+            label = 'default_data',
+            is_campaign = false,
+            offensive_mode = true,
+            disable_attack = true,
+            prev_debug = false,
+        },
+        {
+            label = 'historical',
+            is_campaign = false,
+            is_normal = false,
+            offensive_mode = true,
+            prev_debug = false,
+        },
+        {
+            label = 'tutorial',
+            is_campaign = false,
+            is_tutorial = true,
+            offensive_mode = true,
+            prev_debug = false,
+        },
+        { label = 'inactive', is_campaign = false, enabled = false, offensive_mode = true, prev_debug = false },
+    }
+    for i = 1, #unchanged_cases do
+        local uc = unchanged_cases[i]
+        local r = run_tgwai_init_guard_probe(uc)
+        confirm(r.ok and r.calls == 1, 'unchanged case calls orig once: ' .. uc.label)
+        confirm(r.seen_debug == uc.prev_debug, 'DebugOffensiveOn untouched inside orig: ' .. uc.label)
+        confirm(r.after_debug == uc.prev_debug, 'DebugOffensiveOn untouched after orig: ' .. uc.label)
+    end
+end
+
+local function make_lgd_probe_env(is_campaign)
+    local env = make_stock_env(true, false)
+    env.PGGame.Get_Is_Campaign = function()
+        return is_campaign == true
+    end
+    local live_gd = env.AIData
+    local lgd_calls = 0
+    local next_gd = nil
+    local throw_lgd = false
+    env.rpc_table.LoadGameplayData = function(_)
+        lgd_calls = lgd_calls + 1
+        if throw_lgd then
+            error('lgd_boom')
+        end
+        if next_gd ~= nil then
+            live_gd = next_gd
+        end
+        return 'lgd_ok'
+    end
+    local slot = {}
+    slot.inst = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        get_aidata = function()
+            return live_gd
+        end,
+    })
+    return {
+        env = env,
+        slot = slot,
+        get_calls = function()
+            return lgd_calls
+        end,
+        set_next = function(gd, err_flag)
+            next_gd = gd
+            throw_lgd = err_flag == true
+        end,
+    }
+end
+
+local function test_takeover_load_gameplay_data_skirmish_guard()
+    -- Real live path: TGWAI is local so LoadGameplayData sets DebugOffensiveOn=true for
+    -- Skirmish ATTACK and PreBattleManager:Init (or rollback / next LoadGameplayData) restores
+    -- exact prior nil / false / true.
+    for i = 1, #DEBUG_OFF_PRIOR_VALS do
+        local pv = DEBUG_OFF_PRIOR_VALS[i]
+        local p = make_lgd_probe_env(false)
+        local fresh = { IsNotHistorical = true, OffensiveMode = true, DebugOffensiveOn = pv.val }
+        p.set_next(fresh, false)
+        confirm(p.env.rpc_table.LoadGameplayData('AI.data.ATTACK_ALLIES') == 'lgd_ok')
+        confirm(p.get_calls() == 1, 'LoadGameplayData orig called once: ' .. pv.label)
+        confirm(fresh.DebugOffensiveOn == true, 'DebugOffensiveOn armed after LoadGameplayData: ' .. pv.label)
+        -- PreBattleManager:Init fires right after InitializeReinforcementsData and restores exact prior.
+        p.env.PreBattleManager:Init(fresh)
+        confirm(fresh.DebugOffensiveOn == pv.val, 'PreBattleManager:Init restores exact ' .. pv.label)
+
+        -- Rollback before PreBattleManager:Init also restores exact prior value.
+        local fresh2 = { IsNotHistorical = true, OffensiveMode = true, DebugOffensiveOn = pv.val }
+        p.set_next(fresh2, false)
+        p.env.rpc_table.LoadGameplayData('AI.data.ATTACK_ALLIES')
+        confirm(fresh2.DebugOffensiveOn == true)
+        Takeover.rollback(p.slot.inst, 'test_rb', 'prebattle')
+        confirm(fresh2.DebugOffensiveOn == pv.val, 'rollback restores exact ' .. pv.label)
+    end
+
+    -- Second LoadGameplayData throwing an error still restores prior table's DebugOffensiveOn.
+    local pe = make_lgd_probe_env(false)
+    local gd1 = { IsNotHistorical = true, OffensiveMode = true, DebugOffensiveOn = false }
+    pe.set_next(gd1, false)
+    pe.env.rpc_table.LoadGameplayData('AI.data.ATTACK_ALLIES')
+    confirm(gd1.DebugOffensiveOn == true)
+    pe.set_next(nil, true)
+    local ok_e = pcall(pe.env.rpc_table.LoadGameplayData, 'AI.data.BROKEN')
+    confirm(not ok_e and pe.get_calls() == 2 and gd1.DebugOffensiveOn == false, 'error restores prior guard')
+
+    -- Campaign, DEFEND, and DefaultData leave DebugOffensiveOn completely untouched.
+    local pc = make_lgd_probe_env(true)
+    local camp_gd = { IsNotHistorical = true, OffensiveMode = true, DebugOffensiveOn = false }
+    pc.set_next(camp_gd, false)
+    pc.env.rpc_table.LoadGameplayData('AI.data.ATTACK_ALLIES')
+    confirm(pc.get_calls() == 1 and camp_gd.DebugOffensiveOn == false, 'campaign untouched')
+
+    local pd = make_lgd_probe_env(false)
+    local def_gd = { IsNotHistorical = true, OffensiveMode = false, DebugOffensiveOn = false }
+    pd.set_next(def_gd, false)
+    pd.env.rpc_table.LoadGameplayData('AI.data.DEFEND')
+    confirm(pd.get_calls() == 1 and def_gd.DebugOffensiveOn == false, 'defend untouched')
+
+    local pdef = make_lgd_probe_env(false)
+    local dflt_gd =
+        { IsNotHistorical = true, OffensiveMode = true, DisableAttack = true, DebugOffensiveOn = false }
+    pdef.set_next(dflt_gd, false)
+    pdef.env.rpc_table.LoadGameplayData('AI.data.DefaultData')
+    confirm(pdef.get_calls() == 1 and dflt_gd.DebugOffensiveOn == false, 'DefaultData untouched')
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
@@ -1093,6 +1298,8 @@ test_takeover_f02_f03_f10_f11_guards()
 test_takeover_f3_event_offense_ability_silence()
 test_takeover_pgs_order_leak_counter_and_status()
 test_takeover_rollback_replays_suppressed_managers_and_rehooks()
+test_takeover_skirmish_offensive_init_guard()
+test_takeover_load_gameplay_data_skirmish_guard()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()

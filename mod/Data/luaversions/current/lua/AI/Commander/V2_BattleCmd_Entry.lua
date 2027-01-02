@@ -112,6 +112,8 @@ local function get_global_rpc(name)
         return AISetTargetingPriorities
     elseif name == 'AIDisableSurrender' then
         return AIDisableSurrender
+    elseif name == 'LoadGameplayData' then
+        return LoadGameplayData
     end
     return nil
 end
@@ -131,6 +133,8 @@ local function set_global_rpc(name, fn)
         AISetTargetingPriorities = fn
     elseif name == 'AIDisableSurrender' then
         AIDisableSurrender = fn
+    elseif name == 'LoadGameplayData' then
+        LoadGameplayData = fn
     end
 end
 
@@ -3191,6 +3195,9 @@ end
 function V2_BC_RpcDisSurr(...)
     return V2_BC_Dispatch('rpc', 'AIDisableSurrender', ...)
 end
+function V2_BC_LoadGameplayData(...)
+    return V2_BC_Dispatch('rpc', 'LoadGameplayData', ...)
+end
 function V2_BC_TgwaiInit(...)
     return V2_BC_Dispatch('tgwai', 'Initialize', ...)
 end
@@ -3413,6 +3420,7 @@ local function build_wrapper_map()
         rpc_AISetEventEnabled = V2_BC_RpcSetEvent,
         rpc_AISetTargetingPriorities = V2_BC_RpcSetPrio,
         rpc_AIDisableSurrender = V2_BC_RpcDisSurr,
+        rpc_LoadGameplayData = V2_BC_LoadGameplayData,
         tgwai_Initialize = V2_BC_TgwaiInit,
         tgwai_CheckUnderminingAndPrebattleBombardment = V2_BC_TgwaiPrebattle,
         pgs_Set_Player_Currency = V2_BC_PgsSetCurrency,
@@ -3651,6 +3659,9 @@ local function build_takeover_opts(enabled)
         wrappers = build_wrapper_map(),
         originals = RUNTIME.originals,
         get_player = get_ai_player,
+        get_aidata = function()
+            return type(AIData) == 'table' and AIData or nil
+        end,
         on_log = log_commander,
         on_handoff = handoff_companies_to_stock,
         on_bind = function(inst)
