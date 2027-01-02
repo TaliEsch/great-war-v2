@@ -8,8 +8,9 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What rules bind every session and PR? | [AGENTS.md](AGENTS.md) | Daily loop, worker dispatch, PR gate, strict lint, stock KB pointer. | 2026-12-20 |
-| What has the owner decided (current & history)? | [OWNER-DECISIONS.md](OWNER-DECISIONS.md#active-rules) | Active rules, 20 Dec division of labour, daily builds and cancelled trial; dated rulings below. | 2026-12-21 |
-| What counts as DONE and what checks bind? | [docs/SANITY.md](docs/SANITY.md) | Real-game E-verification, early tests, 2-slot cap, safety. | 2026-12-22 |
+| What has the owner decided (current & history)? | [OWNER-DECISIONS.md](OWNER-DECISIONS.md#active-rules) | Current active rulings grouped by topic (2026 history verbatim in [owner-decisions-2026.md](docs/archive/owner-decisions-2026.md)). | 2027-01-02 |
+| What counts as DONE and what checks bind? | [docs/SANITY.md](docs/SANITY.md) | Real-game E-verification, early tests, 2-slot cap, parallel play/editors, `pr-fast` merge gate. | 2027-01-02 |
+| Which hard-won engine/game traps must not be repeated? | [docs/rules/engine-traps.md](docs/rules/engine-traps.md) | Active Lua/save/Deep Front/Held Ground/scars/AI/UI/runner invariants (build 17044257). | 2027-01-02 |
 | What does Gemini check during PR review? | [REVIEW.md](REVIEW.md) | Severity rubric (safety, honesty, architecture, contracts, comments). | 2026-12-17 |
 | What licence covers our code vs game files? | [NOTICE.md](NOTICE.md) | MPL-2.0 scope for V2 code/data; excludes game files and publishing. | 2026-12-19 |
 
@@ -17,9 +18,9 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: hold, advance, pay to turn a captured trench and see it again. Maps and commander follow together. | 2026-12-24 |
-| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | Independent play results, active slots and known debt. | 2026-12-27 |
-| Which mechanics are officially verified? | [features.json](features.json) | Eight mechanics including Deep Front. A finished campaign is a separate test. | 2026-12-27 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Upcoming work: wholesale battle AI replacement, village scenery pass, battle scars, DX12 graphics, final full campaign. | 2027-01-02 |
+| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | Live ledger (9/14 mechanics), open work slots, roadmap and open Known debt. | 2027-01-02 |
+| Which mechanics are officially verified? | [features.json](features.json) | Nine mechanics including Deep Front and Enemy Commander. A finished campaign is a separate test. | 2027-01-02 |
 | What is in flight and which ZIPs are pinned? | [Handoff](HANDOFF.md), [Allied march](docs/tests/march.md) | [Day 9](docs/tests/E121c.md) saw June, not July. P217a completed the Day 10 check. P211 and P216 closed. A handoff is not permission to launch. | 2026-12-24 |
 | Was a trial scheduled? | [20 Dec ruling](docs/archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
@@ -27,7 +28,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| How are VMs, Lua Core, tools & guards structured? | [ARCHITECTURE.md](ARCHITECTURE.md) | System overview, feature boundaries, tool ownership, check env, DLL guards. | 2026-12-21 |
+| How are VMs, Lua Core, tools & guards structured? | [ARCHITECTURE.md](ARCHITECTURE.md) | Live codebase architecture (`mod/`, `engine/`, `tools/`, `maps/`), feature boundaries, runners, check env. | 2027-01-02 |
 | What is the `V2/` Lua Core & Hooks contract? | [mod/Data/luaversions/current/lua/V2/README.md](mod/Data/luaversions/current/lua/V2/README.md) | Interface, invariants and side effects for Core, Store, Hooks, Reserve. | 2026-12-18 |
 | How do pure mechanic reducers plug into Core? | [mod/Data/luaversions/current/lua/V2/Mechanics/README.md](mod/Data/luaversions/current/lua/V2/Mechanics/README.md) | `{id,version,events,valid,step}` contract for all mechanic modules. | 2026-12-20 |
 | How do `MapScripts/` entries wrap stock scripts? | [mod/Data/luaversions/current/lua/MapScripts/README.md](mod/Data/luaversions/current/lua/MapScripts/README.md) | Engine entry adapters: Handover, FrontA/B, Campaign observer, Skirmishes. | 2026-12-18 |
