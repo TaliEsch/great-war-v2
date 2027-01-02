@@ -651,6 +651,33 @@ local function apply_moving_target_lead(req, wspec, tx, ty, facing, ctx, safety,
     return lx, ly, true
 end
 
+local function resolve_safe_lead_fallback(
+    was_led,
+    wspec,
+    state,
+    pending,
+    now,
+    base_x,
+    base_y,
+    facing,
+    was_split,
+    ctx,
+    safety,
+    cfg,
+    core
+)
+    if not was_led then
+        return nil, nil
+    end
+    if not safety.check_friendly_fire(wspec, base_x, base_y, ctx.friendlies, cfg, core, facing) then
+        return nil, nil
+    end
+    if check_he_double_tap(wspec, state, pending, now, base_x, base_y, cfg, core, was_split) then
+        return nil, nil
+    end
+    return base_x, base_y
+end
+
 local function resolve_artillery_aim(req, wspec, reason, state, pending, now, ctx, safety, cfg, core)
     local tx, ty = req.x, req.y
     local facing = tonumber(req.facing) or 0.0
@@ -686,7 +713,22 @@ local function resolve_artillery_aim(req, wspec, reason, state, pending, now, ct
     if not was_led and not safety.check_friendly_fire(wspec, tx, ty, ctx.friendlies, cfg, core, facing) then
         return false, tx, ty, facing, 'blocked_friendly_fire'
     end
-    return true, tx, ty, facing, reason, was_led, base_x, base_y
+    local fb_x, fb_y = resolve_safe_lead_fallback(
+        was_led,
+        wspec,
+        state,
+        pending,
+        now,
+        base_x,
+        base_y,
+        facing,
+        was_split,
+        ctx,
+        safety,
+        cfg,
+        core
+    )
+    return true, tx, ty, facing, reason, was_led, fb_x, fb_y
 end
 
 local function reserve_pending_artillery(pending, now, gun, wspec, req, aim)
@@ -858,7 +900,7 @@ end
 
 local function refine_anti_clump_live(req, ctx, core)
     local vis = ctx.visible_enemies
-    if type(vis) ~= 'table' or #vis == 0 then
+    if type(vis) ~= 'table' then
         return req
     end
     local open_n, total_n = 0, 0
@@ -873,7 +915,10 @@ local function refine_anti_clump_live(req, ctx, core)
             end
         end
     end
-    if total_n > 0 and open_n < 2 then
+    if open_n < 2 then
+        if total_n == 0 and req.visible ~= true then
+            return nil
+        end
         local copy = {}
         for k, v in pairs(req) do
             copy[k] = v
@@ -899,6 +944,10 @@ local function process_one_request(req, state, pending, now, ctx, ctx_air, suppl
         end
     elseif req.kind == 'anti_clump' then
         req = refine_anti_clump_live(req, ctx, core)
+        if not req then
+            push_log(state, now, 'skip_anti_clump', 'fog_or_decayed_clump', cfg, core)
+            return nil, supply, air_wings
+        end
     end
     if mods.air and AIR_PRIMARY_KINDS[req.kind] then
         ctx_air.air_wings = air_wings

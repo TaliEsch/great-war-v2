@@ -434,10 +434,14 @@ local function is_concrete_type(tu)
     return string.find(tu, 'CONCRETE', 1, true) ~= nil
         or string.find(tu, 'ADVANCED', 1, true) ~= nil
         or string.find(tu, 'FORT', 1, true) ~= nil
+        or string.find(tu, 'BUNKER', 1, true) ~= nil
+        or string.find(tu, 'COMMAND_TRENCH', 1, true) ~= nil
+        or string.find(tu, 'COMMAND_TRNCH', 1, true) ~= nil
+        or string.find(tu, '_HQ_', 1, true) ~= nil
 end
 
 local function resolve_trench_tier(tu)
-    if string.find(tu, 'ADVANCED', 1, true) ~= nil or string.find(tu, 'CONCRETE', 1, true) ~= nil then
+    if is_concrete_type(tu) then
         return 3
     end
     if string.find(tu, 'TRIANGLE_TEST', 1, true) ~= nil or string.find(tu, 'IMPROVED', 1, true) ~= nil then
@@ -476,7 +480,12 @@ local function compute_visible_enemy_lead(s, ref, x, y, vx, vy, is_mobile_open)
     if type(s.Find_Target_Company_Lead_Point) == 'function' then
         local ok_l, lx, ly = pcall(s.Find_Target_Company_Lead_Point, ref, ENGINE_LEAD_SAMPLE_S)
         if ok_l and type(lx) == 'number' and type(ly) == 'number' then
-            return (lx - x) / ENGINE_LEAD_SAMPLE_S, (ly - y) / ENGINE_LEAD_SAMPLE_S, true
+            local lvx = (lx - x) / ENGINE_LEAD_SAMPLE_S
+            local lvy = (ly - y) / ENGINE_LEAD_SAMPLE_S
+            if (lvx * lvx + lvy * lvy) > 25.0 then
+                return lvx, lvy, true
+            end
+            return 0.0, 0.0, false
         end
     end
     if (vx * vx + vy * vy) > 25.0 then
