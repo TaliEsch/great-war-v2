@@ -86,6 +86,7 @@ local RUNTIME = {
     prebattle_infantry_bought = false,
     prebattle_reserve_floor = nil,
     stock_deploy_fallback_used = false,
+    in_stock_dm_rescue = false,
     refused_company_types = {},
     reinforce_backoff_until = 0.0,
     last_reinforce_fail = nil,
@@ -1538,10 +1539,10 @@ local function infantry_row_eligible(player, row, use_limit_api)
     return attr_count(player, row.attr) > 0
 end
 
-local function collect_available_infantry_types(player)
+local function collect_available_types(player, f2_list, f1_list)
     local ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
     local is_f2 = ok_f and fac == 'Faction2'
-    local list = is_f2 and FACTION2_INFANTRY_TYPES or FACTION1_INFANTRY_TYPES
+    local list = is_f2 and f2_list or f1_list
     local use_limit_api = type(PGServer.Get_Company_Reinforcement_Limit) == 'function'
     local out = {}
     for i = 1, #list do
@@ -1549,6 +1550,12 @@ local function collect_available_infantry_types(player)
             out[#out + 1] = list[i].unit
         end
     end
+    return out, is_f2, use_limit_api
+end
+
+local function collect_available_infantry_types(player)
+    local out, is_f2, use_limit_api =
+        collect_available_types(player, FACTION2_INFANTRY_TYPES, FACTION1_INFANTRY_TYPES)
     if #out == 0 and not use_limit_api then
         local def = is_f2 and 'COMPANY_INFANTRY_GERMAN' or 'COMPANY_INFANTRY_BRITISH'
         if RUNTIME.refused_company_types[def] == nil then
@@ -1559,7 +1566,11 @@ local function collect_available_infantry_types(player)
 end
 
 local FACTION2_TANK_ATTRS = {
-    { attr = 'TankCompanySturmCount', unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V' },
+    {
+        attr = 'TankCompanySturmCount',
+        unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V',
+        tech = 'TECH_MECH_MechWarfare_1',
+    },
     { attr = 'TankCompanyGermanM4Count', unit = 'COMPANY_TANK_GERMAN_M4' },
     { attr = 'TankCompanyGermanM4FCount', unit = 'COMPANY_TANK_GERMAN_M4_F' },
     { attr = 'TankCompanyGermanM1Count', unit = 'COMPANY_TANK_GERMAN_M1' },
@@ -1580,20 +1591,9 @@ local FACTION1_TANK_ATTRS = {
     { attr = 'TankCompanyWhippetCount', unit = 'COMPANY_TANK_BRITISH_WHIPPET' },
 }
 
-local function pick_tank_type(player)
-    local ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
-    local list = (ok_f and fac == 'Faction2') and FACTION2_TANK_ATTRS or FACTION1_TANK_ATTRS
-    local use_limit_api = type(PGServer.Get_Company_Reinforcement_Limit) == 'function'
-    for i = 1, #list do
-        local row = list[i]
-        if RUNTIME.refused_company_types[row.unit] == nil then
-            local lim = use_limit_api and query_reinforcement_limit(player, row.unit) or nil
-            if (lim ~= nil and lim > 0) or (lim == nil and attr_count(player, row.attr) > 0) then
-                return row.unit
-            end
-        end
-    end
-    return nil
+local function collect_available_tank_types(player)
+    local out = collect_available_types(player, FACTION2_TANK_ATTRS, FACTION1_TANK_ATTRS)
+    return out
 end
 
 local function has_population_headroom(player)
@@ -1673,9 +1673,8 @@ local function spawn_company_type(player, obj_type, x, y, trench_ref)
     return nil, reason
 end
 
-local function spawn_one_infantry(player, x, y, trench_ref)
-    local cands = collect_available_infantry_types(player)
-    local last_err = 'NO_AVAILABLE_INFANTRY'
+local function spawn_first_eligible_type(player, cands, x, y, trench_ref, empty_err)
+    local last_err = empty_err
     for i = 1, #cands do
         local obj, err = spawn_company_type(player, cands[i], x, y, trench_ref)
         if obj ~= nil then
@@ -1687,6 +1686,28 @@ local function spawn_one_infantry(player, x, y, trench_ref)
         end
     end
     return nil, last_err
+end
+
+local function spawn_one_infantry(player, x, y, trench_ref)
+    return spawn_first_eligible_type(
+        player,
+        collect_available_infantry_types(player),
+        x,
+        y,
+        trench_ref,
+        'NO_AVAILABLE_INFANTRY'
+    )
+end
+
+local function spawn_one_tank(player, x, y)
+    return spawn_first_eligible_type(
+        player,
+        collect_available_tank_types(player),
+        x,
+        y,
+        nil,
+        'NO_AVAILABLE_TANK'
+    )
 end
 
 local function find_nearest_own_trench_to(ax, ay)
@@ -1769,8 +1790,7 @@ local function maybe_spawn_attack_tank(player, tx, ty)
     if not is_atk or (PGGame.Get_Player_Currency(player) or 0) < 180 then
         return 0
     end
-    local tk = pick_tank_type(player)
-    local obj = tk and spawn_company_type(player, tk, tx, ty, nil) or nil
+    local obj = spawn_one_tank(player, tx, ty)
     return obj ~= nil and 1 or 0
 end
 
@@ -2002,17 +2022,36 @@ local function resolve_planned_spawn_row(item, by_id, upgrades_by_id)
     return src.raw
 end
 
+local function spawn_one_planned_item(manager, player, item, by_id, upgrades_by_id)
+    local row = resolve_planned_spawn_row(item, by_id, upgrades_by_id)
+    if row == nil then
+        return nil
+    end
+    local ok_s, obj = pcall(manager.SpawnAsset, manager, player, row, false)
+    if ok_s and obj ~= nil and is_alive_obj(obj) then
+        return obj
+    end
+    local src = by_id[item.id]
+    if src and src.raw and src.raw.ObjectType ~= row.ObjectType then
+        log_commander(
+            'V2_BC work fallback: ' .. tostring(row.ObjectType) .. ' -> ' .. tostring(src.raw.ObjectType)
+        )
+        local ok_fb, fb_obj = pcall(manager.SpawnAsset, manager, player, src.raw, false)
+        if ok_fb and fb_obj ~= nil and is_alive_obj(fb_obj) then
+            return fb_obj
+        end
+    end
+    return nil
+end
+
 local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id, on_spawned)
     if type(manager) ~= 'table' or type(manager.SpawnAsset) ~= 'function' then
         return
     end
     for i = 1, #items do
-        local row = resolve_planned_spawn_row(items[i], by_id, upgrades_by_id)
-        if row ~= nil then
-            local ok_s, obj = pcall(manager.SpawnAsset, manager, player, row, false)
-            if ok_s and obj ~= nil and type(on_spawned) == 'function' then
-                on_spawned(obj)
-            end
+        local obj = spawn_one_planned_item(manager, player, items[i], by_id, upgrades_by_id)
+        if obj ~= nil and type(on_spawned) == 'function' then
+            on_spawned(obj)
         end
     end
 end
@@ -2372,9 +2411,8 @@ local function deploy_opening_tanks(player, snap, active_cmd, reserve_floor)
     if active_cmd.role ~= 'attack' or player == nil then
         return 0
     end
-    local tk_type = pick_tank_type(player)
     local want = 2 - count_own_tanks(snap.own_companies)
-    if not tk_type or want <= 0 then
+    if want <= 0 then
         return 0
     end
     local floor = math.max(tonumber(reserve_floor) or 150, 320)
@@ -2384,7 +2422,7 @@ local function deploy_opening_tanks(player, snap, active_cmd, reserve_floor)
         if (PGGame.Get_Player_Currency(player) or 0) < (floor + 120) then
             break
         end
-        if spawn_company_type(player, tk_type, tx, ty, nil) == nil then
+        if spawn_one_tank(player, tx, ty) == nil then
             break
         end
         placed = placed + 1
@@ -2458,6 +2496,34 @@ local function buy_prebattle_infantry(player, snap, active_cmd)
     return inf_n + tk_n
 end
 
+local function collect_usable_trench_refs(snap)
+    local gd = live_aidata()
+    local existing = gd and type(gd.Assets) == 'table' and gd.Assets.DefensiveTrenches or nil
+    if type(existing) == 'table' and #existing > 0 then
+        return existing
+    end
+    local refs = {}
+    for i = 1, #(snap.own_trenches or {}) do
+        local tr = snap.own_trenches[i]
+        local ref = not tr.is_comm and resolve_object_ref(tr.id) or nil
+        if ref ~= nil and is_alive_obj(ref) then
+            refs[#refs + 1] = ref
+        end
+    end
+    return refs
+end
+
+local function invoke_stock_allocate_chain(trench_refs)
+    local orig_dm = RUNTIME.originals and RUNTIME.originals.dm or nil
+    if type(orig_dm) ~= 'table' or type(orig_dm.AllocateDefenses) ~= 'function' then
+        return false, 'missing_orig_dm_allocate'
+    end
+    RUNTIME.in_stock_dm_rescue = true
+    local ok_a, err_a = pcall(orig_dm.AllocateDefenses, DefenseManager, trench_refs)
+    RUNTIME.in_stock_dm_rescue = false
+    return ok_a, err_a
+end
+
 local function run_zero_company_safety_net(player, snap)
     if RUNTIME.stock_deploy_fallback_used or player == nil then
         return false
@@ -2470,18 +2536,28 @@ local function run_zero_company_safety_net(player, snap)
         return false
     end
     RUNTIME.stock_deploy_fallback_used = true
+    local trench_refs = collect_usable_trench_refs(snap)
     log_commander(
         'V2_BC safety net: 0 infantry after deploy (Supply='
             .. tostring(cur)
             .. ', stock='
             .. tostring(snap.corps_stock)
-            .. '); delegating once to stock DefenseManager:AllocateDefenses'
+            .. ', trenches='
+            .. tostring(#trench_refs)
+            .. '); running stock DefenseManager:AllocateDefenses chain'
     )
-    local orig_alloc = RUNTIME.originals and RUNTIME.originals.dm and RUNTIME.originals.dm.AllocateDefenses
-    if type(orig_alloc) == 'function' then
-        pcall(orig_alloc, DefenseManager, {})
+    local ok_a, err_a = invoke_stock_allocate_chain(trench_refs)
+    if not ok_a then
+        log_commander('V2_BC safety net stock AllocateDefenses error: ' .. tostring(err_a))
+        return false
+    end
+    local after_snap = build_live_snapshot()
+    local created_n = count_own_infantry(after_snap.own_companies)
+    if created_n > 0 then
+        log_commander('V2_BC safety net rescued ' .. tostring(created_n) .. ' infantry companies')
         return true
     end
+    log_commander('V2_BC safety net stock AllocateDefenses created 0 infantry companies')
     return false
 end
 
@@ -2566,6 +2642,13 @@ local persist_state
 
 -- Zero-upvalue top-level hook dispatchers (build-17044257 SaveLoad-safe).
 function V2_BC_Dispatch(group, key, ...)
+    if RUNTIME.in_stock_dm_rescue and group == 'dm' then
+        local orig_fn = RUNTIME.originals and RUNTIME.originals.dm and RUNTIME.originals.dm[key]
+        if type(orig_fn) == 'function' then
+            return orig_fn(...)
+        end
+        return nil
+    end
     if Takeover then
         ensure_hydrated()
         if RUNTIME.inst ~= nil and type(AIData) == 'table' and type(Takeover.sync_aidata) == 'function' then

@@ -2182,10 +2182,12 @@ local function test_multi_built_plus_retained_works_reserve_and_tanks()
         'review-M1: AllocateDefenses respects persisted prebattle_reserve_floor'
     )
 
-    -- Review Medium #3: Get_Company_Reinforcement_Limit == 0 blocks spawn + deploy_opening_tanks cap/floor
+    -- Review Medium #3 + Claude 21989: Get_Company_Reinforcement_Limit == 0 blocks infantry,
+    -- tank refusal falls through to next eligible tank type, and cap/floor enforced.
     local lenv, lai, lhum, llog, lobjs = make_env()
     lai.currency = 900
-    lai.attrs = { InfantryCompanyGermanCount = 8, TankCompanySturmCount = 4 }
+    lai.states.TECH_MECH_MechWarfare_1 = true
+    lai.attrs = { InfantryCompanyGermanCount = 8, TankCompanySturmCount = 4, TankCompanyGermanM4Count = 4 }
     strip_ai_companies(lobjs, lai)
     lenv.PGServer.Get_Company_Reinforcement_Limit = function(_, ot)
         if string.find(ot, 'TANK', 1, true) then
@@ -2193,24 +2195,35 @@ local function test_multi_built_plus_retained_works_reserve_and_tanks()
         end
         return 0, 'LIMIT_REACHED'
     end
+    local orig_l_reinf = lenv.PGServer.Create_Reinforcement
+    lenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if ot == 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V' then
+            fail[0] = 'TANK_TYPE_REFUSED'
+            return {}
+        end
+        return orig_l_reinf(p, ot, x, y, tr_ref, fail)
+    end
     load_entry(lenv)
     lenv.InitializeAI(lai)
     local lgd = { AIPlayer = lai, HumanPlayer = lhum, OffensiveMode = true, IsNotHistorical = true }
     lenv.DefenseManager:Init(lai, lgd)
     lenv.OffenseManager:Init(lai, lgd)
     lenv.DefenseManager:AllocateDefenses({})
-    local inf_n, tk_n = 0, 0
+    local inf_n, tk_n, m4_n = 0, 0, 0
     for i = 1, #llog.reinforcements do
         if string.find(llog.reinforcements[i].ot, 'TANK', 1, true) then
             tk_n = tk_n + 1
+            if llog.reinforcements[i].ot == 'COMPANY_TANK_GERMAN_M4' then
+                m4_n = m4_n + 1
+            end
         else
             inf_n = inf_n + 1
         end
     end
     confirm(inf_n == 0, 'review-M3: Get_Company_Reinforcement_Limit == 0 blocks infantry spawns')
     confirm(
-        tk_n == 2,
-        'review-M3: attack deploy_opening_tanks places up to 2 tanks using TankCompanySturmCount'
+        tk_n == 2 and m4_n == 2,
+        'review-M3/21989: A7V invalid-wrapper refusal falls through cleanly to 2x COMPANY_TANK_GERMAN_M4'
     )
 end
 
@@ -2274,11 +2287,20 @@ local function test_p317a_real_engine_sedan_states_and_stormtrooper_voter()
         states = { ScoreTrackCapturePoint = true, ScoreTrackCapturePointB = true },
         team = 2,
     }
+    -- Also verify Claude 21989 trench-tier fallback: if upgraded TRENCH_TRIANGLE_TEST is refused,
+    -- SpawnAsset falls back to base FIRING_TRENCH_BASIC_00 with zero hole!
+    local orig_spawn = env.PreBattleManager.SpawnAsset
+    env.PreBattleManager.SpawnAsset = function(self_m, p, row, pers)
+        if string.find(row.ObjectType, 'TRIANGLE_TEST', 1, true) then
+            return nil, 'TIER_UNAVAILABLE', 0
+        end
+        return orig_spawn(self_m, p, row, pers)
+    end
     local orig_reinf = env.PGServer.Create_Reinforcement
     env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
         if ot == 'COMPANY_INFANTRY_GERMAN_STORMTROOPER' then
             fail[0] = 'VOTER_MISSING_TECH_INFCOM_FLAMEWARFARE'
-            return nil
+            return {}
         end
         return orig_reinf(p, ot, x, y, tr_ref, fail)
     end
@@ -2288,28 +2310,62 @@ local function test_p317a_real_engine_sedan_states_and_stormtrooper_voter()
         { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 7220, Y = 3620 }, Facing = 269.97802734375 },
     }
     local spent = env.PreBattleManager:PurchaseTrenches(ai_p, 6000, sedan_layout)
-    confirm(spent > 0 and #log.spawned_assets == 2, 'P317a: buys 2/2 Sedan D0 south-facing trenches')
+    confirm(
+        spent > 0 and #log.spawned_assets == 2,
+        'P317a/21989: buys 2/2 Sedan D0 trenches (falling back to base tier when upgrade refused)'
+    )
     confirm(#log.reinforcements >= 4, 'P317a: places German infantry directly into both Sedan D0 trenches')
     for i = 1, #log.reinforcements do
         confirm(
             log.reinforcements[i].ot == 'COMPANY_INFANTRY_GERMAN',
-            'P317a: skips Stormtroopers without FlameWarfare and spawns COMPANY_INFANTRY_GERMAN'
+            'P317a/21987: skips Stormtroopers without FlameWarfare and spawns COMPANY_INFANTRY_GERMAN'
         )
     end
 end
 
+local function log_contains(prints, needle)
+    for i = 1, #(prints or {}) do
+        if string.find(prints[i], needle, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
 local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
-    -- Claude 21975(b)-(d): if engine refuses every commander spawn, log fail_reason, run zero-company
-    -- stock AllocateDefenses safety net once, and stop spamming identical refused mid-battle calls.
+    -- Claude 21975(b)-(d) + Lead 21987 + Prep 22007:
+    -- 1) Invalid non-nil wrapper + fail[0] logs reason, never spams on battle ticks, and unmasked stock
+    --    AllocateDefenses -> SpawnDefenders -> SendDefenders chain receives real trench refs and creates IDs!
     local env, ai_p, hum_p, log, objs = make_env()
     ai_p.currency = 12000
     ai_p.attrs = { InfantryCompanyGermanCount = 10 }
     strip_ai_companies(objs, ai_p)
-    local attempts = 0
-    env.PGServer.Create_Reinforcement = function(_, _, _, _, _, fail)
+    local attempts, stock_chain = 0, { alloc_trs = 0, spawned = 0, sent = 0 }
+    local orig_reinf = env.PGServer.Create_Reinforcement
+    local allow_stock_spawn = false
+    env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if allow_stock_spawn then
+            return orig_reinf(p, ot, x, y, tr_ref, fail)
+        end
         attempts = attempts + 1
-        fail[0] = 'ENGINE_REFUSED_TEST_REASON'
-        return nil
+        fail[0] = 'ENGINE_REFUSED_INVALID_WRAPPER'
+        return {}
+    end
+    env.DefenseManager.SpawnDefenders = function()
+        stock_chain.spawned = stock_chain.spawned + 1
+        allow_stock_spawn = true
+        local created = env.PGServer.Create_Reinforcement(ai_p, 'COMPANY_INFANTRY_GERMAN', 0, -3000, nil, {})
+        allow_stock_spawn = false
+        return { created }
+    end
+    env.DefenseManager.SendDefenders = function()
+        stock_chain.sent = stock_chain.sent + 1
+    end
+    env.DefenseManager.AllocateDefenses = function(self_dm, trench_list)
+        log.stock_dm_alloc = (log.stock_dm_alloc or 0) + 1
+        stock_chain.alloc_trs = #(trench_list or {})
+        self_dm:SpawnDefenders()
+        self_dm:SendDefenders()
     end
     load_entry(env)
     env.InitializeAI(ai_p)
@@ -2318,16 +2374,24 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
     env.OffenseManager:Init(ai_p, gd)
     env.DefenseManager:AllocateDefenses({})
     confirm(
-        (log.stock_dm_alloc or 0) == 1,
-        '21975(c): 0 infantry with Supply>=50 triggers stock AllocateDefenses safety net once'
+        (log.stock_dm_alloc or 0) == 1
+            and stock_chain.alloc_trs >= 2
+            and stock_chain.spawned == 1
+            and stock_chain.sent == 1,
+        'Prep 22007: safety net runs unmasked stock AllocateDefenses->Spawn/Send with real trench refs'
     )
-    local saw_reason = false
-    for i = 1, #(log.prints or {}) do
-        if string.find(log.prints[i], 'ENGINE_REFUSED_TEST_REASON', 1, true) then
-            saw_reason = true
-        end
-    end
-    confirm(saw_reason, '21975(b): exact Create_Reinforcement fail_reason[0] logged via DefenseManager:Print')
+    confirm(
+        #log.reinforcements == 1 and log.reinforcements[1].id ~= nil,
+        'Prep 22007: post-call created ID verified'
+    )
+    confirm(
+        env.V2_BattleCmd_State.rolled_back == false,
+        'Prep 22007: successful safety-net rescue keeps commander active without rollback'
+    )
+    confirm(
+        log_contains(log.prints, 'ENGINE_REFUSED_INVALID_WRAPPER'),
+        '21975(b)/21987: invalid-wrapper fail_reason[0] logged'
+    )
     local attempts_after_deploy = attempts
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     for _ = 1, 5 do
@@ -2336,6 +2400,34 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
     confirm(
         attempts == attempts_after_deploy,
         '21975(b): blacklisted refused company type is NEVER repeated every second in battle'
+    )
+
+    -- 2) Prep 22007 error path: if stock AllocateDefenses throws, log explicit error, invoke once (no double call),
+    --    and never claim rescue when 0 companies were created.
+    local eenv, eai, ehum, elog, eobjs = make_env()
+    eai.currency = 12000
+    eai.attrs = { InfantryCompanyGermanCount = 10 }
+    strip_ai_companies(eobjs, eai)
+    eenv.PGServer.Create_Reinforcement = function(_, _, _, _, _, fail)
+        fail[0] = 'REFUSED_ALL'
+        return {}
+    end
+    local err_calls = 0
+    eenv.DefenseManager.AllocateDefenses = function()
+        err_calls = err_calls + 1
+        error('stock_alloc_boom')
+    end
+    load_entry(eenv)
+    eenv.InitializeAI(eai)
+    local egd = { AIPlayer = eai, HumanPlayer = ehum, OffensiveMode = false, IsNotHistorical = true }
+    eenv.DefenseManager:Init(eai, egd)
+    eenv.OffenseManager:Init(eai, egd)
+    eenv.DefenseManager:AllocateDefenses({})
+    confirm(
+        err_calls == 1
+            and log_contains(elog.prints, 'stock_alloc_boom')
+            and not log_contains(elog.prints, 'rescued'),
+        'Prep 22007: stock AllocateDefenses pcall error logs explicit error once and never claims rescue'
     )
 end
 
