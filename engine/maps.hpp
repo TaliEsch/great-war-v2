@@ -29,6 +29,7 @@ constexpr std::uint32_t ieee_crc32_upper(std::string_view text) {
 namespace maps {
 
 inline constexpr std::size_t kMaxMapEntries = 640U;
+inline constexpr std::size_t kMaxRangeRules = 64U;
 inline constexpr std::size_t kMaxMapsBytes = 65536U;
 inline constexpr std::size_t kMaxMapNameLen = 128U;
 inline constexpr std::int32_t kMinRegionId = 1;
@@ -137,9 +138,18 @@ struct MapEntry {
     std::array<char, kMaxMapNameLen + 1U> name{};
 };
 
+struct RangeRule {
+    std::int32_t weight = 0;
+    std::int32_t prior_count = 0;
+    std::int32_t last_early_age = -1;
+    std::int32_t last_middle_age = -1;
+};
+
 struct MapTable {
     std::uint16_t count = 0;
+    std::uint8_t range_count = 0;
     std::array<MapEntry, kMaxMapEntries> entries{};
+    std::array<RangeRule, kMaxRangeRules> ranges{};
 };
 
 struct LookupKey {
@@ -170,7 +180,7 @@ constexpr bool printable_comment(std::string_view line) {
 constexpr bool skip_comments(std::string_view& text, std::string_view& line) {
     while (next_line(text, line)) {
         if (!line.empty() && line.front() == '#') {
-            if (!printable_comment(line)) {
+            if (!printable_comment(line) || line.starts_with("#range=")) {
                 return false;
             }
             continue;
@@ -370,9 +380,54 @@ constexpr bool consume_header(std::string_view& text, std::uint8_t& schema) {
                         : (line == "region,depth,faction,instance_name,marker,weight,min_score,max_score");
 }
 
+constexpr bool parse_range_cutoff(std::string_view tok, std::int32_t& out) {
+    if (tok == "-1") {
+        out = -1;
+        return true;
+    }
+    return parse_nonneg_i32(tok, out);
+}
+
+constexpr TableErr parse_range_rule(std::string_view line, std::uint8_t schema, MapTable& out) {
+    constexpr std::string_view kPrefix = "#range=";
+    if (schema != 2U || out.count != 0U) {
+        return TableErr::kRow;
+    }
+    std::string_view body = line;
+    body.remove_prefix(kPrefix.size());
+    std::string_view c_wt;
+    std::string_view c_prior;
+    std::string_view c_early;
+    std::string_view c_mid;
+    RangeRule rule{};
+    if (!next_col(body, c_wt, false) || !next_col(body, c_prior, false) || !next_col(body, c_early, false) ||
+        !next_col(body, c_mid, true) || !parse_nonneg_i32(c_wt, rule.weight) || rule.weight < 1 ||
+        !parse_nonneg_i32(c_prior, rule.prior_count) || !parse_range_cutoff(c_early, rule.last_early_age) ||
+        !parse_range_cutoff(c_mid, rule.last_middle_age)) {
+        return TableErr::kRow;
+    }
+    if (rule.last_middle_age >= 0 && rule.last_early_age > rule.last_middle_age) {
+        return TableErr::kRow;
+    }
+    for (std::size_t i = 0; i < out.range_count; ++i) {
+        if (out.ranges[i].weight == rule.weight && out.ranges[i].prior_count == rule.prior_count) {
+            return TableErr::kDuplicate;
+        }
+    }
+    if (out.range_count >= kMaxRangeRules) {
+        return TableErr::kOverflow;
+    }
+    out.ranges[out.range_count] = rule;
+    ++out.range_count;
+    return TableErr::kNone;
+}
+
 constexpr TableErr append_line(std::string_view line, std::uint8_t schema, MapTable& out) {
     if (!line.empty() && line.front() == '#') {
-        return printable_comment(line) ? TableErr::kNone : TableErr::kRow;
+        if (!printable_comment(line)) {
+            return TableErr::kRow;
+        }
+        return line.starts_with("#range=") ? parse_range_rule(line, schema, out) : TableErr::kNone;
     }
     MapEntry entry{};
     const TableErr row_err = parse_row(line, schema, entry);
@@ -390,37 +445,129 @@ constexpr TableErr append_line(std::string_view line, std::uint8_t schema, MapTa
     return TableErr::kNone;
 }
 
-constexpr const MapEntry* lookup_faction_bucket(const MapTable& table, LookupKey key, FactionKey target_faction,
-                                                bool& found_key) {
-    found_key = false;
+constexpr const RangeRule* find_range_rule(const MapTable& table, std::int32_t weight, LookupKey key) {
+    const RangeRule* max_rule = nullptr;
+    for (std::size_t i = 0; i < table.range_count; ++i) {
+        const RangeRule& cur = table.ranges[i];
+        if (cur.weight != weight) {
+            continue;
+        }
+        if (cur.prior_count == key.battle_count) {
+            return &cur;
+        }
+        if (max_rule == nullptr || cur.prior_count > max_rule->prior_count) {
+            max_rule = &cur;
+        }
+    }
+    if (max_rule != nullptr && key.battle_count > max_rule->prior_count && max_rule->last_early_age == -1 &&
+        max_rule->last_middle_age == -1) {
+        return max_rule;
+    }
+    return nullptr;
+}
+
+constexpr const MapEntry* lookup_by_range(const MapTable& table, LookupKey key, std::array<const MapEntry*, 3U> bands) {
+    if (bands[0]->min_score > bands[1]->min_score) {
+        std::swap(bands[0], bands[1]);
+    }
+    if (bands[1]->min_score > bands[2]->min_score) {
+        std::swap(bands[1], bands[2]);
+    }
+    if (bands[0]->min_score > bands[1]->min_score) {
+        std::swap(bands[0], bands[1]);
+    }
+    if (bands[0]->min_score != 0 || bands[0]->max_score >= kMaxScore || bands[1]->max_score >= kMaxScore ||
+        bands[1]->min_score != bands[0]->max_score + 1 || bands[2]->min_score != bands[1]->max_score + 1 ||
+        bands[2]->max_score != kMaxScore) {
+        return nullptr;
+    }
+    const std::int64_t score = static_cast<std::int64_t>(key.front_age) + (static_cast<std::int64_t>(bands[0]->weight) *
+                                                                           static_cast<std::int64_t>(key.battle_count));
+    if (score > kMaxScore) {
+        return nullptr;
+    }
+    const RangeRule* rule = find_range_rule(table, bands[0]->weight, key);
+    if (rule == nullptr) {
+        return nullptr;
+    }
+    if (rule->last_early_age >= 0 && key.front_age <= rule->last_early_age) {
+        return bands[0];
+    }
+    if (rule->last_middle_age >= 0 && key.front_age <= rule->last_middle_age) {
+        return bands[1];
+    }
+    return bands[2];
+}
+
+struct BucketScan {
+    bool found = false;
+    const MapEntry* unbounded = nullptr;
+    const MapEntry* score_hit = nullptr;
+    std::array<const MapEntry*, 3U> bands{};
+    std::size_t bounded_n = 0U;
+};
+
+constexpr bool entry_matches_bucket(const MapEntry& cur, LookupKey key, FactionKey target_faction) {
+    return std::cmp_equal(cur.region, key.region) && std::cmp_equal(cur.depth, key.depth) &&
+           cur.faction == target_faction;
+}
+
+constexpr bool entry_matches_score(const MapEntry& cur, LookupKey key) {
+    const std::int64_t score = static_cast<std::int64_t>(key.front_age) +
+                               (static_cast<std::int64_t>(cur.weight) * static_cast<std::int64_t>(key.battle_count));
+    return score >= cur.min_score && score <= cur.max_score;
+}
+
+constexpr void record_bounded(const MapEntry& cur, LookupKey key, BucketScan& scan) {
+    if (scan.bounded_n < scan.bands.size()) {
+        scan.bands[scan.bounded_n] = &cur;
+    }
+    ++scan.bounded_n;
+    if (scan.score_hit == nullptr && entry_matches_score(cur, key)) {
+        scan.score_hit = &cur;
+    }
+}
+
+constexpr void scan_faction_bucket(const MapTable& table, LookupKey key, FactionKey target_faction, BucketScan& scan) {
     const bool score_ok = key.front_age >= 0 && key.battle_count >= 0;
     for (std::size_t i = 0; i < table.count; ++i) {
         const MapEntry& cur = table.entries[i];
-        if (std::cmp_not_equal(cur.region, key.region) || std::cmp_not_equal(cur.depth, key.depth) ||
-            cur.faction != target_faction) {
+        if (!entry_matches_bucket(cur, key, target_faction)) {
             continue;
         }
-        found_key = true;
+        scan.found = true;
         if (!cur.bounded) {
-            return &cur;
+            scan.unbounded = &cur;
+            return;
         }
         if (!score_ok) {
-            return nullptr;
+            return;
         }
-        const std::int64_t score =
-            static_cast<std::int64_t>(key.front_age) +
-            (static_cast<std::int64_t>(cur.weight) * static_cast<std::int64_t>(key.battle_count));
-        if (score >= cur.min_score && score <= cur.max_score) {
-            return &cur;
+        record_bounded(cur, key, scan);
+    }
+}
+
+constexpr const MapEntry* lookup_faction_bucket(const MapTable& table, LookupKey key, FactionKey target_faction,
+                                                bool& found_key) {
+    BucketScan scan{};
+    scan_faction_bucket(table, key, target_faction, scan);
+    found_key = scan.found;
+    if (scan.unbounded != nullptr) {
+        return scan.unbounded;
+    }
+    if (table.range_count != 0U && scan.bounded_n == 3U) {
+        if (const MapEntry* hit = lookup_by_range(table, key, scan.bands); hit != nullptr) {
+            return hit;
         }
     }
-    return nullptr;
+    return scan.score_hit;
 }
 
 } // namespace detail
 
 constexpr TableErr parse(std::string_view text, MapTable& out) {
     out.count = 0U;
+    out.range_count = 0U;
     if (text.empty() || text.size() >= kMaxMapsBytes || text.back() != '\n' ||
         text.find('\r') != std::string_view::npos) {
         return TableErr::kHeader;
@@ -433,15 +580,21 @@ constexpr TableErr parse(std::string_view text, MapTable& out) {
     while (!text.empty()) {
         if (!detail::next_line(text, line)) {
             out.count = 0U;
+            out.range_count = 0U;
             return TableErr::kRow;
         }
         const TableErr err = detail::append_line(line, schema, out);
         if (err != TableErr::kNone) {
             out.count = 0U;
+            out.range_count = 0U;
             return err;
         }
     }
-    return out.count == 0U ? TableErr::kEmpty : TableErr::kNone;
+    if (out.count == 0U) {
+        out.range_count = 0U;
+        return TableErr::kEmpty;
+    }
+    return TableErr::kNone;
 }
 
 constexpr const MapEntry* lookup(const MapTable& table, LookupKey key) {
