@@ -179,8 +179,8 @@ def review(field, rim, seam, direction, side=None):
     return report
 
 
-# Keep the independent probes pinned. On 31 Dec the Coordinator applied Tali's
-# 23 Dec rule (believable, not exact) to whole-field slope variation only:
+# Keep the independent probes pinned. Applying the project's visual-realism rule
+# (believable, not exact) to whole-field slope variation only:
 # [0.51, 0.54) needs a named visual review. Stock and fresh rows stay at 0.54.
 # Stock, accepted and rejected controls: maps/ground-review.md.
 PROBES = {

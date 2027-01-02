@@ -3014,7 +3014,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
 end
 
 local function test_map_relay_wrapper_composition()
-    -- Prove Claude point #1: V2_ModSettingsTacRelay composes cleanly when stock FAR_20x22_MAP_03
+    -- Prove relay composition: V2_ModSettingsTacRelay composes cleanly when stock FAR_20x22_MAP_03
     -- is ALREADY wrapped by V2_FirstField, V2_MarchOrders, V2_ApproachOrders, and V2_Ground_Frost,
     -- AND even when required twice under non-caching require (single RPC per click, 0 clobbered hooks).
     local stock_loads, stock_common_runs, rpc_calls = 0, 0, 0

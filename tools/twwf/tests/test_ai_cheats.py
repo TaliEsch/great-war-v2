@@ -160,7 +160,7 @@ class AICheatsTests(unittest.TestCase):
         self.assertNotIn("HumanVsAIDamageMultiplier", body)
 
     def test_zero_difficulty_reads_in_ai_lane(self):
-        """Gemini AI-lane invariant: ZERO GetDifficulty references in AI/ or enemy_commander*.lua."""
+        """AI-lane invariant: ZERO GetDifficulty references in AI/ or enemy_commander*.lua."""
         targets = sorted((LUA / "AI").rglob("*.lua")) + sorted((LUA / "V2/Mechanics").glob("enemy_commander*.lua"))
         self.assertTrue(targets)
         for path in targets:

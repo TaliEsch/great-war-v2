@@ -1,4 +1,4 @@
--- Stage 6a + 6b Strategic Enemy Commander pure rules (gq-ai-desk-3 Arm C + gq-ai-desk-4 Arm N).
+-- Strategic Enemy Commander pure rules (cashflow, dynamic limits, and building planner).
 -- Pure deterministic Lua 5.1: zero engine calls, zero RNG, zero difficulty reads.
 ---@class V2StrategicState: V2RuleState
 ---@field schema? integer
