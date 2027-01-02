@@ -2428,7 +2428,7 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
     eenv.DefenseManager.SendDefenders = function()
         error('stock_send_partial_boom')
     end
-    eenv.DefenseManager.AllocateDefenses = function(self_dm)
+    eenv.DefenseManager.AllocateDefenses = function(self_dm, _)
         err_calls = err_calls + 1
         recv_matched = (self_dm == eenv.DefenseManager)
         self_dm:SpawnDefenders()

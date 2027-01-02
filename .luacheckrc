@@ -724,9 +724,12 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender'
     },
     read_globals = {
-        'require', 'TGWAI', 'Companies', 'PreBattleManager', 'DefenseManager',
+        'require', 'Companies',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager',
         'ModCompanyData',
+        TGWAI = {fields = {'Print'}},
+        PreBattleManager = {fields = {'Print'}},
+        DefenseManager = {fields = {'Print'}},
         CompanyBehaviors = {fields = {'SetBehaviors'}},
         AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase', 'MyHQTrench', 'MyControlPoints', 'EnemyControlPoints'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},
