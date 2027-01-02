@@ -1,0 +1,894 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montdidier-d0",
+  "leaf": "V2_MONTDIDIER_D0_GUERBIGNY_1916",
+  "region": {
+    "slug": "montdidier",
+    "name": "Montdidier",
+    "region_id": 8,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 260.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Guerbigny ford",
+  "previous_map": null,
+  "battle_summary": "The Avre winds along the advance. Cross early at the ford or hold the wooded slope until the road reaches the bridge at Guerbigny.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [
+      675454.586,
+      6955157.722
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -4300,
+        -12380
+      ],
+      "reason": "Above the Avre bottom on the approach to the ford.",
+      "elevation_m": 85.12
+    },
+    "N": {
+      "xy": [
+        -2380,
+        11620
+      ],
+      "reason": "A foothold on the Warsy side above the river.",
+      "elevation_m": 81.4
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4920,
+          -4730
+        ],
+        "reason": "The approach to the ford from the hillside.",
+        "elevation_m": 73.75
+      },
+      "B": {
+        "xy": [
+          7640,
+          -5710
+        ],
+        "reason": "The opposite bank on the way to Guerbigny.",
+        "elevation_m": 91.47
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7870,
+          5860
+        ],
+        "reason": "The shoulder facing the bridge above the water meadows.",
+        "elevation_m": 63.16
+      },
+      "Y": {
+        "xy": [
+          6740,
+          4930
+        ],
+        "reason": "The bridgehead at the eastern edge of the village.",
+        "elevation_m": 74.72
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2560,
+      3200
+    ],
+    [
+      -9600,
+      -2770,
+      2990
+    ],
+    [
+      -6400,
+      -3020,
+      2740
+    ],
+    [
+      -3200,
+      -3160,
+      2600
+    ],
+    [
+      0,
+      -2940,
+      2820
+    ],
+    [
+      3200,
+      -2670,
+      3090
+    ],
+    [
+      6400,
+      -2580,
+      3180
+    ],
+    [
+      9600,
+      -2870,
+      2890
+    ],
+    [
+      12440,
+      -3110,
+      2650
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7900,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          7400,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3980
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3940
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8120,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7510,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4260
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3750
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Guerbigny church road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          10014.8310546875,
+          -16760
+        ],
+        [
+          8640,
+          -13540
+        ],
+        [
+          6920,
+          -9100
+        ],
+        [
+          5520,
+          -5340
+        ],
+        [
+          6120,
+          -1700
+        ],
+        [
+          6680,
+          420
+        ],
+        [
+          6240,
+          2420
+        ],
+        [
+          5760,
+          4420
+        ],
+        [
+          5369.5,
+          6880
+        ],
+        [
+          5360,
+          6940
+        ],
+        [
+          5360,
+          10100
+        ],
+        [
+          5720,
+          12900
+        ],
+        [
+          6840,
+          15380
+        ],
+        [
+          6916.400390625,
+          15520
+        ],
+        [
+          7592.7353515625,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Road out of Guerbigny",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          13904.9052734375
+        ],
+        [
+          -9600,
+          11580
+        ],
+        [
+          -6080,
+          9220
+        ],
+        [
+          -2720,
+          8220
+        ],
+        [
+          0,
+          7660
+        ],
+        [
+          862.099609375,
+          6880
+        ],
+        [
+          1680,
+          6140
+        ],
+        [
+          2720,
+          4900
+        ],
+        [
+          4720,
+          4420
+        ],
+        [
+          5760,
+          4420
+        ],
+        [
+          7720,
+          4100
+        ],
+        [
+          10480,
+          2900
+        ],
+        [
+          13640,
+          2092.4443359375
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Meadow ford",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -7110.7216796875
+        ],
+        [
+          -10000,
+          -6060
+        ],
+        [
+          -5880,
+          -4140
+        ],
+        [
+          -3800,
+          -4300
+        ],
+        [
+          -2360,
+          -5200
+        ],
+        [
+          -1460,
+          -6390
+        ],
+        [
+          -560,
+          -7150
+        ],
+        [
+          680,
+          -7660
+        ],
+        [
+          2080,
+          -8340
+        ],
+        [
+          5520,
+          -5340
+        ],
+        [
+          8640,
+          -6140
+        ],
+        [
+          13640,
+          -7643.759765625
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Woodside track",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -3377.296875
+        ],
+        [
+          -10960,
+          -1820
+        ],
+        [
+          -8040,
+          500
+        ],
+        [
+          -5520,
+          1780
+        ],
+        [
+          -3360,
+          2700
+        ],
+        [
+          -40,
+          4780
+        ],
+        [
+          2720,
+          4900
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Through the upper fields",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -5880,
+          -4140
+        ],
+        [
+          -6280,
+          -2580
+        ],
+        [
+          -5560,
+          -780
+        ],
+        [
+          -5520,
+          1780
+        ],
+        [
+          -7160,
+          3780
+        ],
+        [
+          -9200,
+          5220
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Track to the bluffs",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          2203.158203125
+        ],
+        [
+          -11480,
+          3340
+        ],
+        [
+          -9200,
+          5220
+        ],
+        [
+          -7760,
+          6060
+        ],
+        [
+          -4680,
+          6300
+        ],
+        [
+          -2630.7001953125,
+          6880
+        ],
+        [
+          -2560,
+          6900
+        ],
+        [
+          0,
+          7660
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Passage at Warsy",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -4160,
+          14980
+        ],
+        [
+          -1480,
+          13980
+        ],
+        [
+          2320,
+          14020
+        ],
+        [
+          3280,
+          13220
+        ],
+        [
+          5720,
+          12900
+        ],
+        [
+          8360,
+          12620
+        ],
+        [
+          11760,
+          13100
+        ],
+        [
+          13640,
+          13817.818359375
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R09."
+    },
+    {
+      "id": "R08",
+      "name": "Along the Avre",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          1680,
+          6140
+        ],
+        [
+          1763.5,
+          6880
+        ],
+        [
+          1960,
+          8620
+        ],
+        [
+          2440,
+          11180
+        ],
+        [
+          2320,
+          14020
+        ],
+        [
+          2102.2998046875,
+          15520
+        ],
+        [
+          1960,
+          16500
+        ],
+        [
+          1982.1279296875,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Through Ligni\u00e8res wood",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -5353.9052734375,
+          16760
+        ],
+        [
+          -4522.2001953125,
+          15520
+        ],
+        [
+          -4160,
+          14980
+        ],
+        [
+          -3760,
+          12140
+        ],
+        [
+          -3040,
+          9540
+        ],
+        [
+          -2720,
+          8220
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The marsh crossing",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          5911.1650390625,
+          16760
+        ],
+        [
+          6745.7998046875,
+          15520
+        ],
+        [
+          6840,
+          15380
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Avre",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 260,
+      "pts_xy": [
+        [
+          1408.63671875,
+          -16760
+        ],
+        [
+          1480,
+          -13620
+        ],
+        [
+          2640,
+          -13020
+        ],
+        [
+          3320,
+          -10820
+        ],
+        [
+          3200,
+          -9340
+        ],
+        [
+          2200,
+          -7180
+        ],
+        [
+          40,
+          -6180
+        ],
+        [
+          -1000,
+          -4940
+        ],
+        [
+          -1120,
+          -4140
+        ],
+        [
+          -840,
+          -2820
+        ],
+        [
+          440,
+          -1140
+        ],
+        [
+          2000,
+          -420
+        ],
+        [
+          3440,
+          580
+        ],
+        [
+          4080,
+          1780
+        ],
+        [
+          4120,
+          3380
+        ],
+        [
+          4720,
+          4420
+        ],
+        [
+          4320,
+          5780
+        ],
+        [
+          3838.7998046875,
+          6880
+        ],
+        [
+          3760,
+          7060
+        ],
+        [
+          4200,
+          7900
+        ],
+        [
+          3920,
+          9060
+        ],
+        [
+          3840,
+          10620
+        ],
+        [
+          3480,
+          11260
+        ],
+        [
+          3640,
+          12020
+        ],
+        [
+          3160,
+          12540
+        ],
+        [
+          3280,
+          13220
+        ],
+        [
+          3960,
+          14060
+        ],
+        [
+          3923.5,
+          15520
+        ],
+        [
+          3920,
+          15660
+        ],
+        [
+          4108.5712890625,
+          16760
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R07",
+          "xy": [
+            3283.5808488424173,
+            13302.215147179832
+          ],
+          "width_u": 720
+        },
+        {
+          "road": "R03",
+          "xy": [
+            2484.758365685651,
+            -7979.179412442903
+          ],
+          "width_u": 640
+        },
+        {
+          "road": "R02",
+          "xy": [
+            4632.525497094415,
+            4460.086099373184
+          ],
+          "width_u": 720
+        }
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 19.922,
+    "kept_blocking_wood_pct": 5.06,
+    "open_trees_pct": 1.025
+  },
+  "places": [
+    {
+      "name": "Guerbigny",
+      "xy": [
+        5406,
+        4492
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    },
+    {
+      "name": "Warsy",
+      "xy": [
+        5839,
+        14045
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -3340,
+      -5980
+    ],
+    "B": [
+      7700,
+      -3580
+    ],
+    "X": [
+      -8140,
+      3620
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  },
+  "next_north": true,
+  "yard_fringe": true,
+  "river": {
+    "level_u": 8,
+    "blend_cells": 20,
+    "freeze_next": false
+  }
+}
