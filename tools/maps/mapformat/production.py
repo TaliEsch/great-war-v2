@@ -402,7 +402,7 @@ class Render:
         # Static survey hollows are relief and corresponding paint. There is no
         # scripted damage, shell event or second battlefield at runtime.
         g = self.engine
-        dem, historic, self.stats["dem_cleaning"] = g.load_survey_dem_and_etatmajor(self.spec, self.cfg)
+        dem, historic, self.stats["dem_cleaning"] = field_recipe.survey(g, self.spec, self.cfg)
         old = self.old
         self.woods, self.brush, self.open, self.stats["wood_stats"] = g.extract_period_woods_and_open_trees(
             self.spec,

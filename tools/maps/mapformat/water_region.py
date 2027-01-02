@@ -58,8 +58,19 @@ def _shallows(layout, paper, mouth):
     return paper is None or mouth.any()
 
 
+def _initial(layout, shape):
+    require("fresh_shallows" not in layout, "no generated parent")
+    require(layout["initial_shallows"] is True and not layout["depth"], "expected first field")
+    shallow = ford.shallow(layout["streams"], shape)
+    require(shallow.any(), "missing initial shallows")
+    return shallow
+
+
 def surface(layout, old, wet):
     """Never infer the captured area from the new map's water plane."""
+    if "initial_shallows" in layout:
+        require(not old.prior, "expected first field")
+        return wet | _initial(layout, wet.shape)
     if not old.prior:
         require("fresh_shallows" not in layout, "no generated parent")
         return wet
@@ -77,6 +88,15 @@ def surface(layout, old, wet):
 def review(folder, layout, meta):
     """Read the actual finished cells back; check paper bends and both sides of the join."""
     stop = meta["seam_row"]
+    if "initial_shallows" in layout:
+        require(not stop, "expected first field")
+        shape = tuple(meta["shape"])
+        final = _xml(folder / (meta["leaf"] + "_SHARED.sob"), shape)
+        missing = _initial(layout, shape) & ~final
+        report = streams.trace(layout, meta, None)
+        report["missing_shallows"] = int(missing.sum())
+        report["failed"] |= bool(missing.any())
+        return report
     if not stop:
         require("fresh_shallows" not in layout, "no generated parent")
         return streams.trace(layout, meta, None)
