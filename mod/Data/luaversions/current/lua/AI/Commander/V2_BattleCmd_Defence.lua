@@ -714,7 +714,10 @@ local function execute_lost_target_retakes(cmd, snap, reserved_units, now_s)
     return issued
 end
 
-local function dispatch_fire_order(cmd, snap)
+local function dispatch_fire_order(cmd, snap, now_s)
+    if type(cmd.run_fire_support) == 'function' then
+        return tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0
+    end
     if type(cmd.issue_fire) ~= 'function' then
         return 0
     end
@@ -729,7 +732,7 @@ local function dispatch_fire_order(cmd, snap)
 end
 
 local function dispatch_fire_and_reinforce(cmd, snap, now_s)
-    local issued = dispatch_fire_order(cmd, snap)
+    local issued = dispatch_fire_order(cmd, snap, now_s)
     local last_reinf = cmd.last_reinforce_t or -999
     local reinf_cd = now_s < 45.0 and 4.0 or 12.0
     if

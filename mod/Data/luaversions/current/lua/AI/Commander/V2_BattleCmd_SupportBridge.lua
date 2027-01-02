@@ -250,6 +250,7 @@ local function is_deployable_balloon_type(tu)
     return string.find(tu, 'SPUR', 1, true) == nil
         and string.find(tu, 'TRUCK', 1, true) == nil
         and string.find(tu, 'BUST', 1, true) == nil
+        and string.find(tu, 'PROXY', 1, true) == nil
 end
 
 local function append_siege_caster(g, ref, oid, x, y, now, runtime, out)
@@ -600,15 +601,13 @@ local function is_enemy_aircraft(g, obj, tu, unit_traits, aidata, runtime)
     if string.find(tu, 'BALLOON', 1, true) ~= nil and string.find(tu, 'BALLOON_BUST', 1, true) == nil then
         return false
     end
+    local ok_cls, cls = pcall(g.Get_Object_Classification, obj)
+    if ok_cls and type(cls) == 'string' and cls ~= '' and cls ~= 'Company' then
+        return false
+    end
     local prof = resolve_company_profile(g, obj, tu, unit_traits, aidata, runtime)
     local tags = type(prof.tags) == 'table' and prof.tags or {}
-    if tags.aircraft == true then
-        return true
-    end
-    if prof.role == 'support' and string.find(tu, 'SUPPLY', 1, true) == nil then
-        return true
-    end
-    return M.detect_air_role(tu) ~= 'UNKNOWN'
+    return tags.aircraft == true or M.detect_air_role(tu) ~= 'UNKNOWN'
 end
 
 -- Zero-upvalue handler body for ServerObjectCreationEvent (reads ev.Object directly; no Get_Object_By_ID).
