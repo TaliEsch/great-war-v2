@@ -1,0 +1,559 @@
+-- Offline unit tests for Task Group 1 (New Battle Commander shell, takeover, and shared core).
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local dir, source = arg[1], arg[2]
+local load, sandbox = host_fixture(source)
+local mod_lua = dir or 'mod/Data/luaversions/current/lua/'
+
+local Data = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Data.lua', sandbox())
+local Takeover = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Takeover.lua', sandbox())
+local Core = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Core.lua', sandbox())
+local Shell = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Shell.lua', sandbox())
+local UnitTraits = load(mod_lua .. 'AI/V2_Strategies/V2_AI_UnitTraits.lua', sandbox())
+local UnitTraitsData = load(mod_lua .. 'V2/Mechanics/unit_traitsData.lua', sandbox())
+UnitTraits.set_config(UnitTraitsData)
+
+-- Builds a wrapper table mirroring top-level entry dispatchers pointing to a single active slot.
+local function make_entry_wrappers(slot)
+    local w = {}
+    local specs = Takeover.hook_keys()
+    for i = 1, #specs do
+        local sp = specs[i]
+        w[sp.name] = function(...)
+            return Takeover.dispatch(slot.inst, sp.group, sp.key, ...)
+        end
+    end
+    return w
+end
+
+local function make_stock_env(is_normal, is_tutorial, tutorial_region)
+    local counts = { stock_calls = 0, timer_restarts = 0, firewall = {} }
+    local function bump(...)
+        local _ = ...
+        counts.stock_calls = counts.stock_calls + 1
+        return 'stock'
+    end
+    local function sup_fn()
+        counts.stock_calls = counts.stock_calls + 1
+        return 50
+    end
+    local cb_state = { STATE_IDLE = { ENTER = bump } }
+    local env = {
+        AIData = {
+            AIPlayerID = 10,
+            HumanPlayer = 11,
+            IsNotHistorical = is_normal ~= false,
+            TutorialActive = is_tutorial == true,
+            Currency_CampaignMinimumSupplement = 100,
+            Currency_TrenchPurchaseMinimumSupplement = 50,
+        },
+        PGGame = {
+            Is_Object_In_State = function(_, st)
+                return tutorial_region ~= nil and st == 'TutorialAIModifier'
+            end,
+        },
+        PGServer = {
+            Get_Current_Defender_Strategic_Region = function()
+                return tutorial_region
+            end,
+        },
+        PreBattleManager = { Init = bump, PurchaseTrenches = bump, Supplement = sup_fn },
+        DefenseManager = {
+            Init = bump,
+            AllocateDefenses = bump,
+            SpawnDefenders = bump,
+            SendDefenders = bump,
+            AllocateTrenches = bump,
+            AdjustDefenses = bump,
+            UpdateTimer = {
+                Start = function()
+                    counts.timer_restarts = counts.timer_restarts + 1
+                end,
+            },
+        },
+        OffenseManager = {
+            Init = bump,
+            CoordinateAttackers = bump,
+            Director = bump,
+            Director_CheckCeaseFireOrSurrender = bump,
+            ScoutCheck = bump,
+            Rally = bump,
+            IsRallyComplete = bump,
+            AttackWithRalliedForces = bump,
+            Attack = bump,
+            SendAttackForce = bump,
+            ManualAttack = bump,
+            RallyUnits = bump,
+            ReturnToDefense = bump,
+            ContinueAttacking = bump,
+            ConductUndermining = bump,
+            RedirectRally = bump,
+            ReturnAttackers = bump,
+            UpdateTimer = {
+                Start = function()
+                    counts.timer_restarts = counts.timer_restarts + 1
+                end,
+            },
+        },
+        AbilityManager = {
+            RequestArtillery = bump,
+            FireArtillery = bump,
+            LaunchAirMission = bump,
+            AdjustBalloons = bump,
+        },
+        EventManager = { Init = bump, EventFunctions = { FireActions = bump, FireAction = bump } },
+        TrenchManager = { EnterTrench = bump },
+        CompanyBehaviors = {
+            GetCaptureCP = function()
+                return cb_state
+            end,
+            GetEngageCombat = function()
+                return cb_state
+            end,
+        },
+        rpc_table = { AIReturnToDefense = bump, AISendAttack = bump },
+    }
+    local function set_fw(pid, mode)
+        counts.firewall[#counts.firewall + 1] = { pid = pid, mode = mode }
+    end
+    return env, counts, bump, cb_state, set_fw
+end
+
+local function test_takeover_silence_historical_tutorial_and_restore()
+    local env, counts, orig_bump, cb_state, set_fw = make_stock_env(true, false, nil)
+    local slot = {}
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        set_order_firewall = set_fw,
+    })
+    slot.inst = tk
+    confirm(Takeover.is_active(tk))
+    confirm(env.AIData.Currency_CampaignMinimumSupplement == 0)
+    confirm(env.PreBattleManager.Supplement() == 0)
+    env.PreBattleManager:Init()
+    env.DefenseManager:AllocateDefenses({})
+    env.DefenseManager:SpawnDefenders()
+    env.OffenseManager:Director()
+    env.OffenseManager:ConductUndermining()
+    env.AbilityManager:FireArtillery()
+    env.EventManager.EventFunctions.FireActions()
+    env.TrenchManager:EnterTrench()
+    cb_state.STATE_IDLE.ENTER()
+    env.rpc_table.AISendAttack({})
+    confirm(counts.stock_calls == 0, 'zero stock calls when takeover ON')
+    confirm(tk.state.stock_suppressed_calls >= 10)
+    confirm(#counts.firewall == 1 and counts.firewall[1].mode == 'block_non_commander')
+
+    -- Rollback must restore exact original function identities on every stock table (incl. shared CB).
+    Takeover.rollback(tk, 'verify_identity', 'test')
+    confirm(env.DefenseManager.AllocateDefenses == orig_bump, 'AllocateDefenses exact restore')
+    confirm(cb_state.STATE_IDLE.ENTER == orig_bump, 'shared CompanyBehaviors exact restore')
+    confirm(env.OffenseManager.Director == orig_bump, 'OffenseManager exact restore')
+
+    -- Historical battle and Tutorial region 15 stay 100% untouched (zero hooks installed).
+    local h_env, h_counts, h_bump = make_stock_env(false, false, nil)
+    local h_slot = {}
+    local h_tk = Takeover.new(h_env, { enabled = true, wrappers = make_entry_wrappers(h_slot) })
+    h_slot.inst = h_tk
+    confirm(not Takeover.is_active(h_tk) and not h_tk.installed)
+    confirm(h_env.DefenseManager.SpawnDefenders == h_bump, 'historical never monkey-patched')
+    h_env.DefenseManager:SpawnDefenders()
+    confirm(h_counts.stock_calls == 1)
+
+    local t_env, _, t_bump = make_stock_env(true, false, 15)
+    local t_slot = {}
+    local t_tk = Takeover.new(t_env, { enabled = true, wrappers = make_entry_wrappers(t_slot) })
+    t_slot.inst = t_tk
+    confirm(not Takeover.is_active(t_tk) and not t_tk.installed)
+    confirm(t_env.OffenseManager.Director == t_bump, 'tutorial region 15 never monkey-patched')
+end
+
+local function test_error_prebattle_deploy_watchdog_and_overrun_fallback()
+    -- 1) Error inside on_prebattle falls back cleanly to stock PurchaseTrenches.
+    local p_env, p_counts, _, _, p_fw = make_stock_env(true, false, nil)
+    local p_slot = {}
+    local p_tk = Takeover.new(p_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(p_slot),
+        set_order_firewall = p_fw,
+        commander = {
+            on_prebattle = function()
+                error('prebattle_boom')
+            end,
+        },
+    })
+    p_slot.inst = p_tk
+    p_env.PreBattleManager:PurchaseTrenches(10, 500, {})
+    confirm(p_tk.state.rolled_back and p_tk.state.fallback_stage == 'on_prebattle')
+    confirm(p_counts.stock_calls == 1, 'stock PurchaseTrenches ran after prebattle fallback')
+
+    -- 2) Error inside on_deploy falls back cleanly to stock AllocateDefenses + handoff.
+    local d_env, d_counts = make_stock_env(true, false, nil)
+    local d_slot = {}
+    local d_tk = Takeover.new(d_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(d_slot),
+        commander = {
+            on_deploy = function()
+                error('deploy_boom')
+            end,
+        },
+    })
+    d_slot.inst = d_tk
+    d_env.DefenseManager:AllocateDefenses({})
+    confirm(d_tk.state.rolled_back and d_tk.state.fallback_stage == 'on_deploy')
+    confirm(d_counts.stock_calls == 1 and d_counts.timer_restarts >= 2)
+
+    -- 3) Silent failure (no errors, 0 valid orders for >= 20 s while under threat) triggers watchdog.
+    local w_env, w_counts = make_stock_env(true, false, nil)
+    local w_logs = {}
+    local w_slot = {}
+    local w_tk = Takeover.new(w_env, {
+        enabled = true,
+        liveness_timeout_s = 20.0,
+        wrappers = make_entry_wrappers(w_slot),
+        commander = {
+            on_tick = function()
+                return { issued_valid_order = false, has_idle_or_threat = true }
+            end,
+        },
+        on_log = function(m)
+            w_logs[#w_logs + 1] = m
+        end,
+    })
+    w_slot.inst = w_tk
+    Takeover.battle_start(w_tk, 0)
+    confirm(Takeover.tick(w_tk, 10.0, 10.0))
+    confirm(not Takeover.tick(w_tk, 30.0, 20.0))
+    confirm(w_tk.state.rolled_back and w_tk.state.fallback_stage == 'liveness_watchdog')
+    confirm(w_counts.timer_restarts >= 2)
+    confirm(string.find(w_logs[#w_logs], 'stage=liveness_watchdog', 1, true) ~= nil)
+
+    -- 4) Compute overrun guard (3 consecutive ticks > 8 ms) triggers clean fallback.
+    local o_env, o_counts = make_stock_env(true, false, nil)
+    local o_slot = {}
+    local o_tk = Takeover.new(o_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(o_slot),
+        commander = {
+            on_tick = function()
+                return { issued_valid_order = true, tick_ms = 11.5 }
+            end,
+        },
+    })
+    o_slot.inst = o_tk
+    Takeover.battle_start(o_tk, 0)
+    confirm(Takeover.tick(o_tk, 1.0, 1.0))
+    confirm(Takeover.tick(o_tk, 2.0, 1.0))
+    confirm(not Takeover.tick(o_tk, 3.0, 1.0))
+    confirm(o_tk.state.rolled_back and o_tk.state.fallback_stage == 'overrun_guard')
+    confirm(o_counts.timer_restarts >= 2)
+end
+
+local function test_saveload_hydrate_sync_and_exact_rng_continuation()
+    local env, _, _, _, set_fw = make_stock_env(true, false, nil)
+    local issued = {}
+    local snap = {
+        observer_id = 10,
+        trenches = { { id = 101, x = 0, y = -1000, facing = 90, tier = 2, is_comm = false } },
+        own_trenches = {
+            { id = 101, x = 0, y = -1000, facing = 90, tier = 2, is_comm = false, free_slots = 2 },
+        },
+        own_companies = { { id = 1, x = 0, y = -1400, occupied_trench_id = nil, under_fire = false } },
+        links = {},
+        weapons = {},
+        raw_enemies = {},
+    }
+    local cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        seed = 777,
+        difficulty = 'Hard',
+        unit_traits = UnitTraits,
+        snapshot_fn = function()
+            return snap
+        end,
+        issue_order = function(uid, kind, tid)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid }
+        end,
+    })
+    local slot = {}
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        set_order_firewall = set_fw,
+        commander = cmd,
+    })
+    slot.inst = tk
+    Takeover.battle_start(tk, 0)
+    Takeover.tick(tk, 1.0, 1.0)
+    confirm(#issued == 1 and issued[1].tid == 101)
+    confirm(snap.own_trenches[1].free_slots == 2, 'snapshot table never mutated')
+    Core.fire_request(cmd.fire_desk, { kind = 'counter_mg', x = 0, y = 0 })
+
+    local saved_tk = Takeover.export_state(tk)
+    local saved_cmd = cmd.export_state()
+    local next_expected_rng = Core.rng_next(cmd.rng)
+    for _, v in pairs(saved_tk) do
+        confirm(type(v) ~= 'function' and type(v) ~= 'table', 'plain SaveLoad state')
+        if type(v) == 'string' then
+            confirm(#v <= 253)
+        end
+    end
+
+    -- Hydrate into a fresh instance: supplements zeroed, firewall armed, exact RNG continuation, cadence refreshed.
+    local env2, counts2, _, _, set_fw2 = make_stock_env(true, false, nil)
+    local cmd2 = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        seed = 1,
+        difficulty = 'Easy',
+        unit_traits = UnitTraits,
+        snapshot_fn = function()
+            return snap
+        end,
+        issue_order = function() end,
+    })
+    local slot2 = {}
+    local tk2 = Takeover.new(env2, {
+        enabled = false,
+        wrappers = make_entry_wrappers(slot2),
+        set_order_firewall = set_fw2,
+        commander = cmd2,
+    })
+    slot2.inst = tk2
+    confirm(Takeover.hydrate_state(tk2, saved_tk))
+    confirm(cmd2.hydrate_state(saved_cmd))
+    confirm(env2.AIData.Currency_CampaignMinimumSupplement == 0, 'hydrate zeroes supplements')
+    confirm(counts2.firewall[#counts2.firewall].mode == 'block_non_commander', 'hydrate arms firewall')
+    confirm(
+        math.abs(Core.rng_next(cmd2.rng) - next_expected_rng) < 1e-9,
+        'exact RNG continuation across SaveLoad'
+    )
+    confirm(cmd2.profile.cadence_mult == Data.DIFFICULTY_CADENCE.Hard, 'cadence refreshed on hydrate')
+    confirm(#cmd2.fire_desk.requests == 0, 'stale fire_desk cleared on hydrate')
+    confirm(Takeover.tick(tk2, 2.0, 1.0))
+    confirm(cmd2.rebuilt_count == 1 and cmd2.field_map.trenches[101] ~= nil)
+
+    -- Hydrating a rolled-back save over an installed takeover restores hooks and disarms firewall.
+    saved_tk.rolled_back = true
+    confirm(Takeover.hydrate_state(tk2, saved_tk))
+    confirm(not tk2.installed and counts2.firewall[#counts2.firewall].mode == 'off')
+
+    -- Build-17044257 SaveLoad: globals already hold wrappers & zeroed supplements on load.
+    local env3, counts3 = make_stock_env(true, false, nil)
+    local orig3 = Takeover.capture_originals(env3)
+    local slot3 = {}
+    local w3 = {}
+    local specs = Takeover.hook_keys()
+    for i = 1, #specs do
+        local sp = specs[i]
+        w3[sp.name] = function(...)
+            return Takeover.dispatch_slot(slot3, orig3, sp.group, sp.key, ...)
+        end
+    end
+    env3.DefenseManager.SendDefenders = w3.dm_SendDefenders
+    env3.CompanyBehaviors.GetCaptureCP().STATE_IDLE.ENTER = w3.cb_capture
+    env3.AIData.Currency_CampaignMinimumSupplement = 0
+    -- Before hydrate binds slot3.inst, dispatch_slot safely forwards to pre-captured stock original.
+    confirm(Takeover.dispatch(nil, 'dm', 'SendDefenders') == nil)
+    env3.DefenseManager.SendDefenders()
+    confirm(counts3.stock_calls == 1, 'pre-hydrate restored callback forwards to stock original')
+    local tk3 = Takeover.new(env3, {
+        enabled = false,
+        wrappers = w3,
+        originals = orig3,
+        on_bind = function(inst)
+            slot3.inst = inst
+        end,
+    })
+    saved_tk.rolled_back = false
+    confirm(Takeover.hydrate_state(tk3, saved_tk))
+    confirm(Takeover.is_active(tk3))
+    Takeover.rollback(tk3, 'post_load_test', 'test')
+    confirm(env3.DefenseManager.SendDefenders == orig3.dm.SendDefenders, 'rollback restores true stock fn')
+    confirm(env3.AIData.Currency_CampaignMinimumSupplement == 100, 'rollback restores true stock supplement')
+    env3.DefenseManager.SendDefenders()
+    env3.CompanyBehaviors.GetCaptureCP().STATE_IDLE.ENTER()
+    confirm(counts3.stock_calls == 3, 'post-rollback stock fns execute without recursion')
+
+    -- Missing wrappers fails closed: inactive, supplements & firewall untouched, on_init skipped.
+    local env4, counts4, _, _, set_fw4 = make_stock_env(true, false, nil)
+    local init_ran = false
+    local tk4 = Takeover.new(env4, {
+        enabled = true,
+        set_order_firewall = set_fw4,
+        commander = {
+            on_init = function()
+                init_ran = true
+            end,
+        },
+    })
+    confirm(not Takeover.is_active(tk4) and tk4.state.fallback_reason == 'missing_wrappers')
+    confirm(
+        env4.AIData.Currency_CampaignMinimumSupplement == 100
+            and counts4.firewall[#counts4.firewall].mode == 'off'
+            and not init_ran
+    )
+
+    -- Erroring RPC rolls back and forwards to stock RPC; on_bind binds slot before on_init.
+    local env5, counts5 = make_stock_env(true, false, nil)
+    local orig5 = Takeover.capture_originals(env5)
+    local slot5 = {}
+    local w5 = make_entry_wrappers(slot5)
+    local bound_in_init = false
+    Takeover.new(env5, {
+        enabled = true,
+        wrappers = w5,
+        originals = orig5,
+        on_bind = function(inst)
+            slot5.inst = inst
+        end,
+        commander = {
+            on_init = function()
+                bound_in_init = (slot5.inst ~= nil)
+                env5.DefenseManager.SendDefenders()
+            end,
+            on_rpc = function()
+                error('rpc_boom')
+            end,
+        },
+    })
+    confirm(bound_in_init and counts5.stock_calls == 0, 'on_bind makes dispatch safe during on_init')
+    env5.rpc_table.AISendAttack('target')
+    confirm(
+        slot5.inst.state.rolled_back and counts5.stock_calls == 1,
+        'erroring RPC rolls back and runs stock RPC'
+    )
+
+    -- Voluntary ctx.fallback forwards to stock and stops tick; cached wrapper survives rollback.
+    local env6, counts6 = make_stock_env(true, false, nil)
+    local slot6 = {}
+    local w6 = make_entry_wrappers(slot6)
+    Takeover.new(env6, {
+        enabled = true,
+        wrappers = w6,
+        on_bind = function(inst)
+            slot6.inst = inst
+        end,
+        commander = {
+            on_deploy = function(ctx)
+                ctx.fallback('voluntary_deploy', 'on_deploy')
+            end,
+        },
+    })
+    local cached_wrapper = w6.dm_SendDefenders
+    env6.DefenseManager:AllocateDefenses({})
+    confirm(slot6.inst.state.rolled_back and counts6.stock_calls == 1)
+    confirm(counts6.timer_restarts >= 2, 'voluntary deploy fallback runs handoff after stock AllocateDefenses')
+    cached_wrapper()
+    confirm(counts6.stock_calls == 2, 'cached wrapper still finds merged original after rollback')
+end
+
+local function test_fog_field_registry_rng_traits_and_desks()
+    local intel = Core.new_intel(Data)
+    local visible_ids = { [5] = true }
+    local function vis_fn(_, tid)
+        return visible_ids[tid] == true, false, false
+    end
+    Core.intel_update(intel, 10.0, 10, {
+        { id = 5, x = 0, y = 500, kind = 'company' },
+        { id = 6, x = 1000, y = 500, kind = 'company' },
+    }, vis_fn)
+    confirm(Core.intel_targetable(intel, 5) and not Core.intel_targetable(intel, 6))
+    visible_ids[5] = false
+    Core.intel_update(intel, 80.0, 10, { { id = 5, x = 0, y = 500, kind = 'company' } }, vis_fn)
+    confirm(not Core.intel_targetable(intel, 5), 'decayed contact no longer targetable')
+
+    local fmap = Core.new_field_map(Data)
+    Core.field_add_trench(fmap, 1, 0, 0, 90, 1, false)
+    Core.field_add_trench(fmap, 2, 0, -800, 90, 3, true)
+    Core.field_add_trench(fmap, 3, 960, -800, 90, 3, false)
+    Core.field_connect(fmap, 1, 2)
+    Core.field_connect(fmap, 2, 3)
+    local path, dist = Core.field_bfs_path(fmap, 1, 3)
+    confirm(path and #path == 3 and dist > 1700)
+    Core.field_mark_destroyed(fmap, 2)
+    confirm(Core.field_bfs_path(fmap, 1, 3) == nil, 'blown comm breaks BFS path')
+    confirm(Core.intel_accounted_ratio(intel, 4) == 0.0)
+
+    local mg_l = Core.build_sector(Data, 10, 'spur_mg', -900, 0, 215)
+    local mg_r = Core.build_sector(Data, 11, 'turret_mg', 900, 0, 145)
+    confirm(Core.sector_covers_point(mg_l, 0, 600) and Core.sector_covers_point(mg_r, 0, 600))
+    confirm(Core.distinct_angles_cover({ mg_l, mg_r }, 0, 600, 20))
+    local smoke = { { x = 0, y = 500, radius = 300, start_t = 10, expires_t = 30 } }
+    confirm(Core.smoke_blocks_ray(smoke, 20, 0, 0, 0, 1000))
+    confirm(not Core.smoke_blocks_ray(smoke, 35, 0, 0, 0, 1000))
+
+    -- Single-owner registry + bounded transfer log.
+    local reg = Core.new_registry(Data)
+    confirm(Core.reg_transfer(reg, 1, 'sec_a', 'grp_1', 'PIN', 10.0, 'pin_mg', false))
+    confirm(Core.reg_can_issue(reg, 1, 'grp_1') and not Core.reg_can_issue(reg, 1, 'grp_2'))
+    confirm(not Core.reg_transfer(reg, 1, 'sec_b', 'grp_2', 'ASSAULT', 12.0, 'steal', false))
+    confirm(Core.reg_transfer(reg, 1, 'sec_b', 'grp_2', 'COUNTERATTACK', 12.0, 'flag_lost', true))
+    for i = 1, 250 do
+        Core.reg_transfer(reg, 2, 'sec_a', 'grp_' .. tostring(i), 'PIN', 100 + i, 'cap', true)
+    end
+    confirm(#reg.transfers <= Data.MAX_LOG_HISTORY, 'transfer history stays bounded')
+end
+
+local function test_rng_traits_and_desks()
+    -- SeedRng: repeatable on same seed, varies across seeds for near-equal plans.
+    local cands = { { id = 'left', score = 100 }, { id = 'right', score = 96 } }
+    local pick_a1 = Core.pick_near_best(Core.new_rng(101), cands, 0.10)
+    local pick_a2 = Core.pick_near_best(Core.new_rng(101), cands, 0.10)
+    confirm(pick_a1.id == pick_a2.id)
+    local seen = {}
+    for s = 1, 30 do
+        seen[Core.pick_near_best(Core.new_rng(s * 97), cands, 0.10).id] = true
+    end
+    confirm(seen.left and seen.right, 'varied across seeds')
+
+    -- CapabilityProfile + shared V2_AI_UnitTraits reuse (zero duplicate unit catalogue).
+    local foe_techs = { [Data.TECHS.trench_l3] = true, [Data.TECHS.mortar] = true }
+    local p_early = Core.build_capability_profile(Data, {}, foe_techs, 'Hard')
+    confirm(p_early.level == 'early' and p_early.trench_tier == 1 and p_early.uneven_bias == 'behind')
+    local mock_game = {
+        Get_Object_ID = function(r)
+            return r
+        end,
+        Get_Object_Type_Name = function()
+            return 'COMPANY_INFANTRY_BRITISH_RAIDER'
+        end,
+        Is_Object_In_State = function()
+            return false
+        end,
+    }
+    local raider = UnitTraits.get_profile(mock_game, {}, 1, {}, UnitTraitsData)
+    confirm(raider and raider.tags and raider.tags.morale_hold == true)
+
+    -- FireSupportDesk priority + 1000u gas safety + weather lockout + ReinforcementDesk + Ceasefire.
+    local desk = Core.new_fire_desk(Data)
+    Core.fire_request(desk, { kind = 'gas_cluster', x = 0, y = 0 })
+    Core.fire_request(desk, { kind = 'counter_balloon', x = 1000, y = 0, is_air = true })
+    Core.fire_request(desk, { kind = 'counter_mg', x = 2000, y = 0 })
+    local rain_pick = Core.fire_pop_best(desk, { { x = 100, y = 0 } }, { weather = 'Rain', supply = 300 })
+    confirm(rain_pick and rain_pick.kind == 'counter_mg')
+    local clear_air = Core.fire_pop_best(desk, { { x = 100, y = 0 } }, { weather = 'Clear', supply = 300 })
+    confirm(clear_air and clear_air.kind == 'counter_balloon')
+    confirm(Core.fire_pop_best(desk, { { x = 800, y = 0 } }, { supply = 300 }) == nil)
+    confirm(Core.fire_pop_best(desk, { { x = 2000, y = 0 } }, { supply = 180 }) == nil)
+    local safe_gas = Core.fire_pop_best(desk, { { x = 2000, y = 0 } }, { supply = 300 })
+    confirm(safe_gas and safe_gas.kind == 'gas_cluster')
+
+    confirm(Core.plan_reinforcement_batch(Data, 100, 10, 3, 101) == 0)
+    local n_go, tr_go = Core.plan_reinforcement_batch(Data, 300, 10, 3, 101)
+    confirm(n_go == 3 and tr_go == 101)
+
+    confirm(not Shell.should_ceasefire(Data, 120, 1, 0, 0, 0, 2))
+    confirm(not Shell.should_ceasefire(Data, 400, 1, 0, 0, 0, nil), 'fails closed on missing enemy_flags')
+    confirm(not Shell.should_ceasefire(Data, 400, 2, 1, 30, 2, 1))
+    confirm(Shell.should_ceasefire(Data, 400, 2, 1, 30, 1, 2))
+end
+
+test_takeover_silence_historical_tutorial_and_restore()
+test_error_prebattle_deploy_watchdog_and_overrun_fallback()
+test_saveload_hydrate_sync_and_exact_rng_continuation()
+test_fog_field_registry_rng_traits_and_desks()
+test_rng_traits_and_desks()
+print('test_battlecmd_shell: OK')

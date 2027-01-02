@@ -1,0 +1,695 @@
+{
+  "schema_version": "1.1",
+  "map_id": "sarrewerden-d2",
+  "leaf": "V2_SARREWERDEN_D2_BONNEFONTAINE_1916",
+  "region": {
+    "slug": "sarrewerden",
+    "name": "Sarrewerden",
+    "region_id": 28,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 35.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "The Bonnefontaine clearing",
+  "previous_map": "sarrewerden-d1",
+  "battle_summary": "The forest opens around the baths and the ch\u00e2teau. The road across the clearing leads to two bridges before the climb to Neuweyerhof.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [
+      990307.804,
+      6871723.333
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -6220,
+        -10780
+      ],
+      "reason": "In the position captured on the reverse slope of the wooded ridge.",
+      "elevation_m": 258.89
+    },
+    "N": {
+      "xy": [
+        1460,
+        11620
+      ],
+      "reason": "Inland of Neuweyerhof, short of the track over the canal.",
+      "elevation_m": 235.09
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4950,
+          -4650
+        ],
+        "reason": "The descent through Nassau wood.",
+        "elevation_m": 240.56
+      },
+      "B": {
+        "xy": [
+          6770,
+          -5840
+        ],
+        "reason": "The forest approach on the canal side.",
+        "elevation_m": 231.05
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -6120,
+          5610
+        ],
+        "reason": "The wooded flank beyond the clearing.",
+        "elevation_m": 238.66
+      },
+      "Y": {
+        "xy": [
+          5970,
+          4890
+        ],
+        "reason": "Between the ch\u00e2teau approach and Neuweyerhof.",
+        "elevation_m": 223.62
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3190,
+      2570
+    ],
+    [
+      -9600,
+      -3010,
+      2750
+    ],
+    [
+      -6400,
+      -2700,
+      3060
+    ],
+    [
+      -3200,
+      -2590,
+      3170
+    ],
+    [
+      0,
+      -2860,
+      2900
+    ],
+    [
+      3200,
+      -3110,
+      2650
+    ],
+    [
+      6400,
+      -2990,
+      2770
+    ],
+    [
+      9600,
+      -2680,
+      3080
+    ],
+    [
+      12440,
+      -2630,
+      3130
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9790,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          4160,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4090
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3740
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7140,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          6550,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3820
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4110
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R03",
+      "name": "Nassau forest road to the clearing",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -12097.447265625
+        ],
+        [
+          -10200,
+          -12500
+        ],
+        [
+          -7800,
+          -13460
+        ],
+        [
+          -6000,
+          -13620
+        ],
+        [
+          -4920,
+          -12740
+        ],
+        [
+          -3360,
+          -8780
+        ],
+        [
+          -2155.7998046875,
+          -6880
+        ],
+        [
+          -1560,
+          -5940
+        ],
+        [
+          600,
+          -5060
+        ],
+        [
+          2560,
+          -4140
+        ],
+        [
+          5000,
+          -2380
+        ],
+        [
+          6200,
+          -1340
+        ],
+        [
+          6760,
+          -220
+        ],
+        [
+          7240,
+          740
+        ],
+        [
+          7800,
+          1380
+        ],
+        [
+          8400,
+          1580
+        ],
+        [
+          9440,
+          1420
+        ],
+        [
+          10880,
+          980
+        ],
+        [
+          13640,
+          17.208984375
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Bridge approach across the towpath",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -6000,
+          -13620
+        ],
+        [
+          -3760,
+          -13940
+        ],
+        [
+          120,
+          -14900
+        ],
+        [
+          3600,
+          -15100
+        ],
+        [
+          6080,
+          -15460
+        ],
+        [
+          6466.7001953125,
+          -15520
+        ],
+        [
+          8400,
+          -15820
+        ],
+        [
+          10360,
+          -15620
+        ],
+        [
+          10670.2998046875,
+          -15520
+        ],
+        [
+          13640,
+          -14563.109375
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Ch\u00e2teau road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1560,
+          -5940
+        ],
+        [
+          -1720,
+          -4340
+        ],
+        [
+          -760,
+          -2380
+        ],
+        [
+          1040,
+          -380
+        ],
+        [
+          2600,
+          1660
+        ],
+        [
+          3800,
+          3980
+        ],
+        [
+          5240,
+          7900
+        ],
+        [
+          6360,
+          11020
+        ],
+        [
+          8160,
+          12500
+        ],
+        [
+          10720,
+          13500
+        ],
+        [
+          13640,
+          15011.529296875
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Bonnefontaine baths lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          2600,
+          1660
+        ],
+        [
+          -160,
+          2580
+        ],
+        [
+          -2920,
+          2620
+        ],
+        [
+          -6360,
+          1420
+        ],
+        [
+          -9520,
+          -60
+        ],
+        [
+          -13640,
+          -1163.5712890625
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Neuweyerhof track",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          6360,
+          11020
+        ],
+        [
+          3760,
+          11100
+        ],
+        [
+          800,
+          12380
+        ],
+        [
+          -2680,
+          14940
+        ],
+        [
+          -4599.2724609375,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Vibersviller forest road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -3498.349609375,
+          -16760
+        ],
+        [
+          -3613.400390625,
+          -15520
+        ],
+        [
+          -3760,
+          -13940
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Canal des Houill\u00e8res de la Sarre",
+      "kind": "canal",
+      "movement": "Pit",
+      "width_u": 260,
+      "pts_xy": [
+        [
+          5988.3583984375,
+          -16760
+        ],
+        [
+          6075.7998046875,
+          -15520
+        ],
+        [
+          6080,
+          -15460
+        ],
+        [
+          6360,
+          -11660
+        ],
+        [
+          6880,
+          -10020
+        ],
+        [
+          8080,
+          -8300
+        ],
+        [
+          8480,
+          -7140
+        ],
+        [
+          8454,
+          -6880
+        ],
+        [
+          8360,
+          -5940
+        ],
+        [
+          7600,
+          -4340
+        ],
+        [
+          7440,
+          -3060
+        ],
+        [
+          8000,
+          -420
+        ],
+        [
+          9440,
+          1420
+        ],
+        [
+          10560,
+          2860
+        ],
+        [
+          10760,
+          3940
+        ],
+        [
+          10440,
+          4940
+        ],
+        [
+          8960,
+          7220
+        ],
+        [
+          8440,
+          8460
+        ],
+        [
+          8160,
+          12500
+        ],
+        [
+          8040,
+          14300
+        ],
+        [
+          8400,
+          15900
+        ],
+        [
+          9343.2255859375,
+          16760
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R03",
+          "xy": [
+            9360.84013125178,
+            1420.1062286143135
+          ],
+          "width_u": 720
+        },
+        {
+          "road": "R05",
+          "xy": [
+            8040.621714010293,
+            12378.498088248689
+          ],
+          "width_u": 680
+        },
+        {
+          "road": "R05",
+          "xy": [
+            8317.847854314674,
+            12549.409565546572
+          ],
+          "width_u": 680
+        }
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 63.388,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "places": [
+    {
+      "name": "Bonnefontaine",
+      "xy": [
+        2603,
+        1656
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    },
+    {
+      "name": "Neuweyerhof",
+      "xy": [
+        6811,
+        11085
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -7660,
+      -3580
+    ],
+    "B": [
+      4820,
+      -3580
+    ],
+    "X": [
+      -8620,
+      4420
+    ],
+    "Y": [
+      4340,
+      3620
+    ]
+  },
+  "next_north": false,
+  "grade_at_parent_water": true,
+  "yard_fringe": true,
+  "river": {
+    "level_u": -19,
+    "blend_cells": 20,
+    "freeze_next": false
+  }
+}

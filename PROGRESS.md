@@ -1,4 +1,4 @@
-# V2 feature ledger · 1 January 2027 · day 10
+# V2 feature ledger · 2 January 2027 · day 10
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
@@ -8,7 +8,9 @@
 
 ## Active slots
 
-**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. **P311a first:** record two ordinary battles on opposite sides of the attack, at different research levels. Include the separate silent takeover check only if ready. Do not delay calibration. No campaign completion, ledger promotion or release.
+**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. **P311a** reached both River battles in one launch. Check the actual roles, research and server events before comparing with the simulator. **P312a** separates the silent takeover test from calibration. Check the gun and graves at Villers before Begin. No campaign completion, ledger promotion or release.
+
+**Maps · 2 January.** Sarrebourg, Sézanne and Vervins bring the checked backups to 239/248. Montdidier, Sarrewerden and Dunkirk have independent design approval. The remaining saves and a single round of repairs precede the final backup. Approval of a layout does not establish a working campaign transition.
 
 **[Saclay · P310a](docs/tests/ground-return.md#p310a--saclay).** Claude confirmed the join, dry causeway, fallen and readable crosses. The gun still looked parked. No route or spawn verdict. The server recorded first Jäger damage at +119.6 seconds, not the 63 implied by the display. Both attackers existed before battle. Copy 2 returned to stock.
 

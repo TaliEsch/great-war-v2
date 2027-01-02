@@ -40,7 +40,8 @@ local objective = {fields = {'Obj'}}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     globals = {
         'InstanceInfo', 'MapData', 'Misc', 'SetObjectiveText', 'GamePhaseStarted_Handler',
-        'VictoryCPCheck', 'MainObjectiveTimerComplete', 'ServerTacticalStrategicScriptEvent_Handler'
+        'VictoryCPCheck', 'MainObjectiveTimerComplete', 'ServerTacticalStrategicScriptEvent_Handler',
+        'V2_FieldTick'
     },
     read_globals = {
         'Faction1Control', 'Faction2Control', 'Get_Capture_Point_Owning_Team',
@@ -120,11 +121,12 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete',
-               'Main_Load','GamePhaseStarted_Handler','V2_HeldGround_SetupState',
+               'Main_Load','GamePhaseStarted_Handler','CTrenchPauseTimer','V2_HeldGround_SetupState',
                'V2_HeldGround_OnCapture','V2_HeldGround_OnState',
-               'V2_HeldGround_OnCompany','V2_HeldGround_OnWork'},
-    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
-        'Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
+               'V2_HeldGround_OnCompany','V2_HeldGround_OnWork','V2_HeldGround_OnBattleTick',
+               'V2_March_OnSelect','V2_March_OnUnselect'},
+    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Unregister_Global_Signal',
+        'Register_Object_Signal','Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
         'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Get_Timer_Remaining_Time',
         'Faction1Control','Faction2Control',
         MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo','MainTimer'}},
@@ -614,7 +616,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_shell', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

@@ -1599,6 +1599,7 @@ def imports(mod, scripts, rows, stock):
                 "MainObjectiveTimerComplete",
                 "Main_Load",
                 "GamePhaseStarted_Handler",
+                "CTrenchPauseTimer",
             )
             if (observer, signal) in callbacks
         )

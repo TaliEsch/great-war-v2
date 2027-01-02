@@ -365,7 +365,10 @@
     "vervinsb": "V2_VERVINS_D1_CILLY_1916",
     "montdidiera": "V2_MONTDIDIER_D0_GUERBIGNY_1916",
     "montdidierb": "V2_MONTDIDIER_D1_WARSY_1916",
-    "montdidierc": "V2_MONTDIDIER_D2_BECQUIGNY_1916"
+    "montdidierc": "V2_MONTDIDIER_D2_BECQUIGNY_1916",
+    "sarrewerdena": "V2_SARREWERDEN_D0_VIBERSVILLER_1916",
+    "sarrewerdenb": "V2_SARREWERDEN_D1_NASSAU_1916",
+    "sarrewerdenc": "V2_SARREWERDEN_D2_BONNEFONTAINE_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1697,6 +1700,18 @@
     "montdidierc/save": {
       "mode": "crossing",
       "sha256": "6e158a58893e992560e4420ec8558392a00ba78d0166afc4e6c5e3b87d626c65"
+    },
+    "sarrewerdena/save": {
+      "mode": "crossing",
+      "sha256": "3d2ce6546a271e8802294d7aae4989e138095e8806382a07d89ec75380a4e2cb"
+    },
+    "sarrewerdenb/save": {
+      "mode": "crossing",
+      "sha256": "6b66e1a1d7eafe9d3d5705b521a313c751d5591a2611274d2ffc1b0b591d7ea9"
+    },
+    "sarrewerdenc/save": {
+      "mode": "crossing",
+      "sha256": "8f26920be54448e596b645aa05f02fce81b211848698e73a033435883a143179"
     }
   }
 }
