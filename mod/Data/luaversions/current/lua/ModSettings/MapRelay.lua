@@ -155,6 +155,7 @@ local function handle_sync_request(mode, get_ai_player, ai_func_name, vstate)
         mode == 'strategic'
         and not synced
         and not is_return_pending(vstate)
+        and Bridge.is_kv_available(vstate)
         and Server.get_meta(META_NONCE) ~= nil
         and Bridge.read_kv_packet(vstate) == nil
     then

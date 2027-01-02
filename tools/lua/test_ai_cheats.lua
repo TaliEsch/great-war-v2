@@ -2942,7 +2942,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     expect(#strat_rpc_calls == 1, 'Click 1 + duplicate retry + sync fired EXACTLY 1 AI RPC')
     expect(
         approx(strat_attrs.ResourceToSupplyConversionRate, 1.50, 1e-4),
-        'Click 1 scaled supply rate 1.1 -> 1.5'
+        'Click 1 scaled supply rate 1.0 -> 1.5'
     )
 
     -- 3. P234a 06:40:11,203: Click 2 (fast_reinforce = true) -> EXACTLY 1 more RPC!
@@ -3750,10 +3750,34 @@ local function test_manual_load_republishes_kv_before_immediate_battle()
         'Strategic return adopted mid-battle health_bonus=50 after manual load'
     )
 
-    -- 5. Legacy save fallback (old save whose Main_Common was saved as stock bytecode):
-    --    MODSETTINGS_REQUEST_SYNC with empty KV and saved relay_nonce forwards __sync__ to refill KV.
+    -- 5. Active tactical return suppresses Main_Common() __sync__ so stale strategic state cannot overwrite KV.
+    tac_ret_box.val = true
+    local sync_calls_on_ret = 0
+    local relay_ret = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, key)
+        if fn == 'V2_ModSetting_Strat' and key == '__sync__' then
+            sync_calls_on_ret = sync_calls_on_ret + 1
+        end
+    end)
+    simulate_pg_load_set_new_env(relay_ret, saved_relay, build_function_index_table(relay_ret))
+    relay_ret.PG = { IsLoad = true }
+    expect(relay_ret.Main_Common() == 'stock_strat_ok', 'tactical return Main_Common preserved stock return')
+    expect(sync_calls_on_ret == 0, 'Main_Common suppressed __sync__ during active tactical return')
+
+    -- 6. Legacy save fallback (old save whose Main_Common was saved as stock bytecode):
+    --    MODSETTINGS_REQUEST_SYNC with empty KV and saved relay_nonce forwards __sync__ to refill KV,
+    --    and stays silent when no DLL KV bridge is loaded.
     kv_store['v2.ai_cheats'] = nil
     tac_ret_box.val = false
+    local sync_calls_nodll = 0
+    local relay_nodll, h_nodll = make_map_relay_sandbox('strategic', nil, ai_player, function(_, fn, key)
+        if fn == 'V2_ModSetting_Strat' and key == '__sync__' then
+            sync_calls_nodll = sync_calls_nodll + 1
+        end
+    end)
+    simulate_pg_load_set_new_env(relay_nodll, saved_relay, build_function_index_table(relay_nodll))
+    dispatch_server_msg(h_nodll, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(sync_calls_nodll == 0, 'no-DLL fallback sends zero redundant __sync__ RPCs')
+
     local relay3, h3 = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
         return ai2[fn](...)
     end)
