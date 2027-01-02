@@ -269,22 +269,231 @@ def apply_trench_capacities(world, *, trench_max_occupation=None):
 
 
 FACING_ARG_INDEX = 4
+PERSISTED_ARG_INDEX = 6
+REPAIR_MATCH_RADIUS_SQ = 100.0
+TX_MIN_ARGS = 4
 
 
-def wrap_request_create(world, raw_request, *, trench_max_occupation=None):
-    """Ensure purchased wire, spurs, balloons and trenches receive true physics flags and facing."""
+def _resolve_owner(world, ref, host):
+    oid = None
+    if host is not None and hasattr(host, "obj_id"):
+        oid = host.obj_id(ref)
+    if oid is None:
+        if isinstance(ref, int):
+            oid = ref
+        elif hasattr(ref, "id"):
+            oid = getattr(ref, "id", None)
+    return world.objects.get(oid) if oid is not None else None
+
+
+def _owner_side(world, owner_id):
+    pid_map = getattr(world, "_prebattle_pid_sides", None)
+    if isinstance(pid_map, dict) and owner_id in pid_map:
+        return int(pid_map[owner_id])
+    return 0
+
+
+def _find_colocated_building(world, owner_id, fx, fy):
+    for obj in world.objects.values():
+        if (
+            not getattr(obj, "valid", False)
+            or getattr(obj, "classification", None) != "Building"
+            or getattr(obj, "owner_id", None) != owner_id
+            or deployment.is_cp_object(obj)
+            or deployment.is_hq_object(obj)
+        ):
+            continue
+        if (float(getattr(obj, "x", 0.0)) - fx) ** 2 + (
+            float(getattr(obj, "y", 0.0)) - fy
+        ) ** 2 <= REPAIR_MATCH_RADIUS_SQ:
+            return obj
+    return None
+
+
+def _tx_kind_for_create(obj_type, replaced_existing):
+    if replaced_existing:
+        return "upgrade"
+    up = str(obj_type).upper()
+    if "COMMUNICATION_TRENCH" in up:
+        return "link"
+    if up.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST", "TRENCH_RESERVE_BUNKER")):
+        return "dig"
+    return "accessory"
+
+
+def _log_prebattle_tx(world, entry):
+    tx_log = getattr(world, "_prebattle_tx", None)
+    if not isinstance(tx_log, list):
+        return
+    tx = dict(entry)
+    tx["seq"] = len(tx_log) + 1
+    tx["t"] = round(float(getattr(world, "now", 0.0)), 3)
+    tx_log.append(tx)
+
+
+def _find_duplicate_useful_id(world, side, fx, fy):
+    ledger = getattr(world, "_pre_plan_ledger", None)
+    if not isinstance(ledger, dict):
+        return None
+    best_id = None
+    best_d2 = 1100.0 * 1100.0
+    for row in ledger.get("works") or ():
+        if row.get("side") != side or row.get("classification") not in ("useful", "repairable"):
+            continue
+        d2 = (float(row["x"]) - fx) ** 2 + (float(row["y"]) - fy) ** 2
+        if d2 <= best_d2:
+            best_d2 = d2
+            best_id = int(row["id"])
+    return best_id
+
+
+def _try_inplace_repair(world, host, owner, existing, req):
+    obj_type, facing, persisted = req
+    old_hp = float(getattr(existing, "health", 0.0) or 0.0)
+    max_hp = float(getattr(existing, "max_health", 0.0) or 0.0)
+    if max_hp <= 0.0 or old_hp >= max_hp - 1e-6 or str(existing.obj_type).upper() != str(obj_type).upper():
+        return None
+    base_price = float(sim_truth.xml_structure_price(str(obj_type)) or 0.0)
+    missing_frac = max(0.0, min(1.0, (max_hp - old_hp) / max_hp))
+    cost = 0.0 if persisted else (max(1.0, round(base_price * missing_frac, 1)) if base_price > 0.0 else 0.0)
+    sup_before = round(float(owner.currency), 2)
+    side = _owner_side(world, owner.id)
+    tier = firing_arcs.trench_tier(str(existing.obj_type))
+    base_tx = {
+        "kind": "repair",
+        "owner_id": owner.id,
+        "side": side,
+        "old_id": existing.id,
+        "obj_type": str(obj_type),
+        "x": round(float(existing.x), 1),
+        "y": round(float(existing.y), 1),
+        "facing": round(float(facing), 2),
+        "supply_before": sup_before,
+        "health_before": round(old_hp, 2),
+        "level_before": tier,
+        "level_after": tier,
+        "near_old_useful_id": None,
+    }
+    if not persisted and owner.currency < cost:
+        _log_prebattle_tx(
+            world,
+            {
+                **base_tx,
+                "accepted": False,
+                "new_id": None,
+                "cost": 0.0,
+                "supply_after": sup_before,
+                "health_after": round(old_hp, 2),
+                "reject_reason": "insufficient currency",
+            },
+        )
+        return (None, "insufficient currency")
+    if not persisted and cost > 0.0:
+        owner.currency = max(0.0, float(owner.currency) - cost)
+    existing.health = max_hp
+    sup_after = round(float(owner.currency), 2)
+    if hasattr(world, "record"):
+        world.record(
+            "structure_repaired",
+            object_id=existing.id,
+            obj_type=str(obj_type),
+            owner_id=owner.id,
+            x=round(float(existing.x), 2),
+            y=round(float(existing.y), 2),
+            cost=cost,
+            health_before=round(old_hp, 2),
+            health_after=round(max_hp, 2),
+        )
+    _log_prebattle_tx(
+        world,
+        {
+            **base_tx,
+            "accepted": True,
+            "new_id": existing.id,
+            "cost": round(max(0.0, sup_before - sup_after), 2),
+            "supply_after": sup_after,
+            "health_after": round(max_hp, 2),
+            "reject_reason": None,
+        },
+    )
+    ref = host.ref(existing.id) if (host is not None and hasattr(host, "ref")) else existing
+    return (ref, None)
+
+
+def wrap_request_create(world, raw_request, *, trench_max_occupation=None, host=None):
+    """Ensure purchased works receive true physics/facing, support in-place repair, and log pre-battle transactions."""
     objects = world.objects
 
     def create(*args):
+        owner = _resolve_owner(world, args[0], host) if args else None
+        obj_type = str(args[1]) if len(args) > 1 else ""
+        fx = float(args[2]) if len(args) >= TX_MIN_ARGS else 0.0
+        fy = float(args[3]) if len(args) >= TX_MIN_ARGS else 0.0
+        facing = float(args[FACING_ARG_INDEX]) if len(args) > FACING_ARG_INDEX else 0.0
+        persisted = bool(args[PERSISTED_ARG_INDEX]) if len(args) > PERSISTED_ARG_INDEX else False
+        existing = (
+            _find_colocated_building(world, owner.id, fx, fy)
+            if (owner is not None and len(args) >= TX_MIN_ARGS)
+            else None
+        )
+        if owner is not None and existing is not None and hasattr(owner, "currency"):
+            repaired = _try_inplace_repair(world, host, owner, existing, (obj_type, facing, persisted))
+            if repaired is not None:
+                return repaired
+
+        cur_before = getattr(owner, "currency", None)
+        sup_before = round(float(cur_before), 2) if cur_before is not None else None
+        old_hp = round(float(getattr(existing, "health", 0.0) or 0.0), 2) if existing is not None else None
+        old_lvl = firing_arcs.trench_tier(str(existing.obj_type)) if existing is not None else 0
         before = set(objects)
         ref, err = raw_request(*args)
+        new_obj = None
         if ref is not None:
-            obj_type = args[1]
-            facing = args[FACING_ARG_INDEX] if len(args) > FACING_ARG_INDEX else 0.0
             for oid in set(objects) - before:
                 obj = objects[oid]
                 if obj.valid:
                     configure_structure(obj, obj_type, facing, trench_max_occupation=trench_max_occupation)
+                    new_obj = obj
+        if isinstance(getattr(world, "_prebattle_tx", None), list):
+            cur_after = getattr(owner, "currency", None)
+            sup_after = round(float(cur_after), 2) if cur_after is not None else None
+            replaced = bool(ref is not None and existing is not None and not existing.valid)
+            side = _owner_side(world, owner.id) if owner is not None else 0
+            tx_kind = _tx_kind_for_create(obj_type, replaced)
+            near_dup = (
+                _find_duplicate_useful_id(world, side, fx, fy) if (ref is not None and tx_kind == "dig") else None
+            )
+            cost = (
+                round(max(0.0, sup_before - sup_after), 2)
+                if (ref is not None and sup_before is not None and sup_after is not None)
+                else 0.0
+            )
+            _log_prebattle_tx(
+                world,
+                {
+                    "accepted": ref is not None,
+                    "kind": tx_kind,
+                    "owner_id": owner.id if owner is not None else None,
+                    "side": side,
+                    "old_id": existing.id if replaced else None,
+                    "new_id": new_obj.id if new_obj is not None else None,
+                    "obj_type": obj_type,
+                    "x": round(fx, 1),
+                    "y": round(fy, 1),
+                    "facing": round(facing, 2),
+                    "cost": cost,
+                    "supply_before": sup_before,
+                    "supply_after": sup_after,
+                    "health_before": old_hp if replaced else None,
+                    "health_after": round(float(getattr(new_obj, "health", 0.0) or 0.0), 2)
+                    if new_obj is not None
+                    else None,
+                    "level_before": old_lvl if replaced else 0,
+                    "level_after": firing_arcs.trench_tier(obj_type) if ref is not None else 0,
+                    "near_old_useful_id": near_dup,
+                    "reject_reason": None if ref is not None else str(err or "rejected"),
+                },
+            )
         return ref, err
 
     return create
@@ -418,7 +627,7 @@ def purchase(host, player, hq, seed, template=None):
     world = host.world
     rows = layout((hq.x, hq.y), hq.faction, seed, template=template)
     before = set(world.objects)
-    request = wrap_request_create(world, host._build_pgserver_lib()["Request_Create_Structure"])
+    request = wrap_request_create(world, host._build_pgserver_lib()["Request_Create_Structure"], host=host)
     purchase_hook = _stock_lua_purchase_fn(host)
     if purchase_hook is not None and purchase_hook[0] == "v2":
         # _call_fn forwards only three arguments. Use an in-memory table in this

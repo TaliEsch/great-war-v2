@@ -90,6 +90,7 @@ MUST_HAVE_TITLES: dict[int, str] = {
     10: "Troops fight from trenches, not in the open",
     11: "Machine guns, mortars, guns, tanks, aircraft are used sensibly",
     12: "Trench upgrades before the battle when they are available",
+    15: "Trenches kept from earlier battles are used first",
 }
 
 
@@ -113,6 +114,8 @@ class BattleRecording:
     player_sides: dict[int, int] = field(default_factory=dict)
     team_sides: dict[int, int] = field(default_factory=dict)
     prebattle_supply: list[float] | None = None
+    pre_plan_ledger: dict[str, Any] | None = None
+    prebattle_transactions: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -237,6 +240,10 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
     prebattle_supply = (
         [float(v) for v in raw_pre] if isinstance(raw_pre, list) and len(raw_pre) >= TRENCH_PAIR_LEN else None
     )
+    raw_ledger = data.get("pre_plan_ledger")
+    pre_plan_ledger = dict(raw_ledger) if isinstance(raw_ledger, dict) else None
+    raw_txs = data.get("prebattle_transactions")
+    prebattle_txs = [dict(row) for row in raw_txs if isinstance(row, dict)] if isinstance(raw_txs, list) else []
     caps = {"frames", "events", "fire_events", "strike_events", "kill_events"}
     if entrances[0] or entrances[1]:
         caps.add("entrances")
@@ -244,6 +251,8 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
         caps.add("trench_geom")
     if data.get("tech_level"):
         caps.add("tech_level")
+    if pre_plan_ledger is not None:
+        caps.add("pre_plan_ledger")
     label = f"{map_info.get('id') or data.get('scenario') or Path(source_path).stem}"
     return BattleRecording(
         source_kind=source_kind,
@@ -261,6 +270,8 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
         player_sides=player_sides,
         team_sides=team_sides,
         prebattle_supply=prebattle_supply,
+        pre_plan_ledger=pre_plan_ledger,
+        prebattle_transactions=prebattle_txs,
     )
 
 
@@ -1490,9 +1501,228 @@ def summarize_order_kinds(rec: BattleRecording, sides: list[int]) -> dict[int, d
     return counts
 
 
-def evaluate_must_haves(rec: BattleRecording, side: int = 0) -> list[MustHaveRow]:
-    """Evaluate AI-MUST-HAVES points 1 to 12 for one side (`0` or `1`) of `rec`."""
-    return [
+RELOCATE_ARRIVAL_DIST_U = 800.0
+
+
+SINGLE_SIDE_INHERITED_STATES = frozenset({"own_intact", "own_damaged", "captured_reversed"})
+
+
+def _apply_accepted_tx(tx: dict[str, Any], acc: dict[str, Any]) -> None:
+    seq = int(tx.get("seq", 0))
+    kind = str(tx.get("kind", ""))
+    old_id = tx.get("old_id")
+    origin = acc["current_to_origin"].get(int(old_id)) if old_id is not None else None
+    if kind == "repair" and origin is not None:
+        acc["repairs"] += 1
+        acc["repaired_ids"].add(origin)
+        acc["first_old_imp_seq"] = seq if acc["first_old_imp_seq"] is None else acc["first_old_imp_seq"]
+    elif kind == "upgrade" and origin is not None:
+        acc["upgrades_on_old"] += 1
+        if tx.get("new_id") is not None:
+            new_id = int(tx["new_id"])
+            acc["old_to_new"][origin] = new_id
+            acc["current_to_origin"][new_id] = origin
+        acc["first_old_imp_seq"] = seq if acc["first_old_imp_seq"] is None else acc["first_old_imp_seq"]
+    elif kind == "dig":
+        acc["new_digs"] += 1
+        acc["first_new_dig_seq"] = seq if acc["first_new_dig_seq"] is None else acc["first_new_dig_seq"]
+        if tx.get("near_old_useful_id") is not None:
+            acc["dup_digs"] += 1
+            acc["dup_spend"] += float(tx.get("cost", 0.0) or 0.0)
+    elif kind == "link":
+        acc["links"] += 1
+
+
+def _p15_tx_summary(rec: BattleRecording, side: int, old_useful_ids: set[int]) -> tuple[dict[int, int], dict[str, Any]]:
+    """Summarize ordered pre-clock transactions for `side` (never counting rejected requests as spend)."""
+    acc: dict[str, Any] = {
+        "old_to_new": {},
+        "current_to_origin": {oid: oid for oid in old_useful_ids},
+        "repaired_ids": set(),
+        "repairs": 0,
+        "upgrades_on_old": 0,
+        "new_digs": 0,
+        "links": 0,
+        "rejected": 0,
+        "dup_digs": 0,
+        "dup_spend": 0.0,
+        "first_old_imp_seq": None,
+        "first_new_dig_seq": None,
+    }
+    for tx in sorted(rec.prebattle_transactions, key=lambda r: int(r.get("seq", 0))):
+        if tx.get("side") != side:
+            continue
+        if not tx.get("accepted"):
+            acc["rejected"] += 1
+            continue
+        _apply_accepted_tx(tx, acc)
+    imp_s, dig_s = acc["first_old_imp_seq"], acc["first_new_dig_seq"]
+    imp_before_dig = (imp_s < dig_s) if (imp_s is not None and dig_s is not None) else None
+    return acc["old_to_new"], {
+        "repairs": acc["repairs"],
+        "repaired_old_ids": sorted(acc["repaired_ids"]),
+        "upgrades_on_old": acc["upgrades_on_old"],
+        "new_digs": acc["new_digs"],
+        "links": acc["links"],
+        "rejected_tx_count": acc["rejected"],
+        "duplicate_dig_count": acc["dup_digs"],
+        "gross_duplicate_dig_spend": round(acc["dup_spend"], 2),
+        "old_improved_before_new_dig": imp_before_dig,
+    }
+
+
+def _p15_relocation_summary(
+    rec: BattleRecording,
+    side: int,
+    work_by_id: dict[int, dict[str, Any]],
+    bad_ids: set[int],
+) -> tuple[int, int, int]:
+    """Count units from wrong-facing/obsolete works arriving in valid non-bad trenches vs open ground."""
+    ledger = rec.pre_plan_ledger or {}
+    candidates = [
+        u
+        for u in (ledger.get("units") or ())
+        if u.get("side") == side and u.get("occupied_trench_id") is not None and int(u["occupied_trench_id"]) in bad_ids
+    ]
+    if not candidates or not rec.frames:
+        return len(candidates), 0, 0
+    arrived_trench = 0
+    moved_open = 0
+    for cand in candidates:
+        uid = int(cand["id"])
+        old_tid = int(cand["occupied_trench_id"])
+        old_w = work_by_id.get(old_tid)
+        ox = float(old_w["x"]) if old_w else float(cand.get("x", 0.0))
+        oy = float(old_w["y"]) if old_w else float(cand.get("y", 0.0))
+        saw_trench = False
+        saw_open = False
+        for fr in rec.frames:
+            row = next((u for u in (fr.get("units") or ()) if int(u[0]) == uid and int(u[3]) == side), None)
+            if row is None or int(row[5]) <= 0:
+                continue
+            cur_tr = None if row[4] is None else int(row[4])
+            if cur_tr is not None and cur_tr not in bad_ids:
+                saw_trench = True
+                break
+            if cur_tr is None and math.hypot(float(row[1]) - ox, float(row[2]) - oy) >= RELOCATE_ARRIVAL_DIST_U:
+                saw_open = True
+        if saw_trench:
+            arrived_trench += 1
+        elif saw_open:
+            moved_open += 1
+    return len(candidates), arrived_trench, moved_open
+
+
+def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
+    """Measure Point 15 (inherited trenches first) from pre-plan ledger, transactions, and frames."""
+    ledger = rec.pre_plan_ledger
+    if not isinstance(ledger, dict):
+        return MustHaveRow(
+            15, side, rec.side_labels[side], MUST_HAVE_TITLES[15], "Unmeasured", "no pre-plan inherited ledger", {}
+        )
+    state_name = str(ledger.get("state_name") or "")
+    if state_name in SINGLE_SIDE_INHERITED_STATES and ledger.get("subject_side") != side:
+        return MustHaveRow(
+            15,
+            side,
+            rec.side_labels[side],
+            MUST_HAVE_TITLES[15],
+            "Unmeasured",
+            f"non-subject side on single-side state {state_name}",
+            {},
+        )
+    own_works = [w for w in (ledger.get("works") or ()) if w.get("side") == side]
+    work_by_id = {int(w["id"]): w for w in own_works}
+    useful_works = [w for w in own_works if w.get("classification") in ("useful", "repairable")]
+    repairable_works = [w for w in own_works if w.get("classification") == "repairable"]
+    wrong_works = [w for w in own_works if w.get("classification") == "wrong_facing"]
+    obsolete_works = [w for w in own_works if w.get("classification") == "obsolete"]
+    if not useful_works and not wrong_works and not obsolete_works:
+        return MustHaveRow(
+            15,
+            side,
+            rec.side_labels[side],
+            MUST_HAVE_TITLES[15],
+            "Unmeasured",
+            "no inherited firing works for side",
+            {},
+        )
+
+    useful_ids = {int(w["id"]) for w in useful_works}
+    bad_ids = {int(w["id"]) for w in wrong_works + obsolete_works}
+    old_to_new, tx_info = _p15_tx_summary(rec, side, useful_ids)
+    effective_map = {oid: old_to_new.get(oid, oid) for oid in useful_ids}
+    effective_to_old = {eff: oid for oid, eff in effective_map.items()}
+
+    f0_units = (rec.frames[0].get("units") or ()) if rec.frames else ()
+    avail_cos = 0
+    manned_old_ids: set[int] = set()
+    occupied_slots = 0
+    bad_occupied_t0: set[int] = set()
+    for u in f0_units:
+        uid = int(u[0])
+        if int(u[3]) != side or rec.objects.get(uid, {}).get("kind") != "company":
+            continue
+        avail_cos += 1
+        tr_id = None if u[4] is None else int(u[4])
+        if tr_id is None:
+            continue
+        if tr_id in effective_to_old:
+            manned_old_ids.add(effective_to_old[tr_id])
+            occupied_slots += 1
+        if tr_id in bad_ids:
+            bad_occupied_t0.add(tr_id)
+
+    initially_occ_useful = sum(1 for w in useful_works if w.get("occupants"))
+    newly_filled = sum(1 for oid in manned_old_ids if not work_by_id[oid].get("occupants"))
+    empty_wrong = [int(w["id"]) for w in wrong_works if not w.get("occupants")]
+    empty_wrong_avoided = sum(1 for wid in empty_wrong if wid not in bad_occupied_t0)
+    recovered_damaged = sum(
+        1 for w in repairable_works if int(w["id"]) in set(tx_info["repaired_old_ids"]) or int(w["id"]) in old_to_new
+    )
+    reloc_cands, reloc_arrived, reloc_open = _p15_relocation_summary(rec, side, work_by_id, bad_ids)
+
+    detail = (
+        f"useful old manned {len(manned_old_ids)}/{len(useful_works)} "
+        f"(slots={occupied_slots}, cos={avail_cos}, dmg_rec={recovered_damaged}/{len(repairable_works)}), "
+        f"tx rep={tx_info['repairs']} upg={tx_info['upgrades_on_old']} dig={tx_info['new_digs']} "
+        f"dup_spend={tx_info['gross_duplicate_dig_spend']}, "
+        f"empty_wrong_avoided={empty_wrong_avoided}/{len(empty_wrong)}, "
+        f"reloc={reloc_arrived}/{reloc_cands} (open={reloc_open})"
+    )
+    return MustHaveRow(
+        15,
+        side,
+        rec.side_labels[side],
+        MUST_HAVE_TITLES[15],
+        "Measured",
+        detail,
+        {
+            "state_name": state_name,
+            "useful_old_total": len(useful_works),
+            "useful_old_manned": len(manned_old_ids),
+            "no_usable_works": len(useful_works) == 0,
+            "occupied_slots": occupied_slots,
+            "available_companies": avail_cos,
+            "initially_occupied_useful": initially_occ_useful,
+            "newly_filled_useful": newly_filled,
+            "repairable_old_total": len(repairable_works),
+            "recovered_damaged_works": recovered_damaged,
+            "wrong_facing_total": len(wrong_works),
+            "empty_wrong_facing_total": len(empty_wrong),
+            "empty_wrong_facing_avoided": empty_wrong_avoided,
+            "obsolete_total": len(obsolete_works),
+            "relocation_candidates": reloc_cands,
+            "relocated_and_arrived": reloc_arrived,
+            "relocated_open_ground": reloc_open,
+            **tx_info,
+        },
+    )
+
+
+def evaluate_must_haves(rec: BattleRecording, side: int, *, include_p15: bool = False) -> list[MustHaveRow]:
+    """Extract objective evidence for points 1 to 12 (and optionally Point 15) for `side`."""
+    rows = [
         _eval_p1_t0_trenches(rec, side),
         _eval_p2_edge_reinforcements(rec, side),
         _eval_p3_reserve_triangles(rec, side),
@@ -1506,10 +1736,13 @@ def evaluate_must_haves(rec: BattleRecording, side: int = 0) -> list[MustHaveRow
         _eval_p11_combined_arms_usage(rec, side),
         _eval_p12_trench_upgrades(rec, side),
     ]
+    if include_p15:
+        rows.append(evaluate_point_15(rec, side))
+    return rows
 
 
 def format_markdown_table(rec: BattleRecording, rows_by_side: dict[int, list[MustHaveRow]]) -> str:
-    """Format extracted evidence for points 1 to 12 (Prep owns Yes/No verdicts)."""
+    """Format extracted evidence for points 1 to 12 (plus Point 15 when present; Prep owns Yes/No)."""
     sides = sorted(rows_by_side)
     orders = summarize_order_kinds(rec, sides)
     order_summary = ", ".join(
@@ -1526,8 +1759,9 @@ def format_markdown_table(rec: BattleRecording, rows_by_side: dict[int, list[Mus
         f"| # | Must be true | {header_cols} |",
         f"|---|---|{sep_cols}|",
     ]
-    for idx in range(12):
-        num = idx + 1
+    row_count = len(rows_by_side[sides[0]]) if sides else 0
+    for idx in range(row_count):
+        num = rows_by_side[sides[0]][idx].num
         title = MUST_HAVE_TITLES[num]
         cells = [f"**{rows_by_side[s][idx].status}**: {rows_by_side[s][idx].detail}" for s in sides]
         lines.append(f"| {num} | {title} | {' | '.join(cells)} |")
@@ -1535,7 +1769,7 @@ def format_markdown_table(rec: BattleRecording, rows_by_side: dict[int, list[Mus
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Measure AI-MUST-HAVES points 1 to 12 from any recording.")
+    parser = argparse.ArgumentParser(description="Measure AI-MUST-HAVES points 1 to 12 (and 15) from any recording.")
     parser.add_argument("recording", help="Path to simulator .json/.html recording or real-game step4-*.log")
     parser.add_argument(
         "--side", default="both", choices=("0", "1", "both"), help="Side index to audit (default: both)"
@@ -1548,9 +1782,10 @@ def main(argv: list[str] | None = None) -> int:
     rec = load_recording(args.recording, battle_name=args.battle)
     sides = [0, 1] if args.side == "both" else [int(args.side)]
     rows_by_side = {s: evaluate_must_haves(rec, side=s) for s in sides}
+    p15_by_side = {s: evaluate_point_15(rec, side=s) for s in sides} if rec.pre_plan_ledger is not None else None
     if args.as_json:
         orders = summarize_order_kinds(rec, sides)
-        payload = {
+        payload: dict[str, Any] = {
             "source_kind": rec.source_kind,
             "source_path": rec.source_path,
             "battle_label": rec.battle_label,
@@ -1559,9 +1794,14 @@ def main(argv: list[str] | None = None) -> int:
             "order_counts": {rec.side_labels[s]: orders[s] for s in sides},
             "sides": {rec.side_labels[s]: [r.to_dict() for r in rows_by_side[s]] for s in sides},
         }
+        if p15_by_side is not None:
+            payload["point_15"] = {rec.side_labels[s]: p15_by_side[s].to_dict() for s in sides}
         print(json.dumps(payload, indent=2))
     else:
-        print(format_markdown_table(rec, rows_by_side))
+        display_rows = (
+            {s: [*rows_by_side[s], p15_by_side[s]] for s in sides} if p15_by_side is not None else rows_by_side
+        )
+        print(format_markdown_table(rec, display_rows))
     return 0
 
 
