@@ -745,6 +745,119 @@ void test_workshop_loader(std::wstring_view store_dir, std::wstring_view worksho
     verify_bridge_store_helpers(store_dir, workshop_root);
 }
 
+struct WorkshopTestDirs {
+    std::wstring_view store_dir;
+    std::wstring_view workshop_root;
+};
+
+void test_per_mod_latch_clear_regression(WorkshopTestDirs dirs) {
+    const tgwv2::WorkshopConfig cfg{
+        .store_dir = dirs.store_dir,
+        .workshop_root = dirs.workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = false,
+    };
+    static tgwv2::WorkshopManifestList discovered{};
+    tgwv2::scan_workshop_manifests(dirs.workshop_root, discovered);
+    const tgwv2::WorkshopManifest* core_man = nullptr;
+    const tgwv2::WorkshopManifest* fail_man = nullptr;
+    for (std::size_t i = 0; i < discovered.count; ++i) {
+        const std::string_view id = tgwv2::str_view(discovered.items[i].mod_id);
+        if (id == "core_lib") {
+            core_man = &discovered.items[i];
+        } else if (id == "fail_init_mod") {
+            fail_man = &discovered.items[i];
+        }
+    }
+    require_true(core_man != nullptr && fail_man != nullptr, "found core_lib and fail_init_mod manifests");
+    tgwv2::EnabledDllEntry ok_entry{};
+    tgwv2::str_assign(ok_entry.mod_id, "core_lib");
+    tgwv2::str_assign(ok_entry.workshop_id, tgwv2::str_view(core_man->workshop_id));
+    ok_entry.enabled = true;
+    require_true(tgwv2::load_one_workshop_dll(cfg, *core_man, ok_entry), "load_one_workshop_dll succeeds on core_lib");
+    require_true(!tgwv2::store_file_exists(dirs.store_dir, tgwv2::StoreFile::kBootPending),
+                 "F5a: boot_pending cleared immediately on healthy load return");
+
+    tgwv2::EnabledDllEntry bad_entry{};
+    tgwv2::str_assign(bad_entry.mod_id, "fail_init_mod");
+    tgwv2::str_assign(bad_entry.workshop_id, tgwv2::str_view(fail_man->workshop_id));
+    bad_entry.enabled = true;
+    require_true(!tgwv2::load_one_workshop_dll(cfg, *fail_man, bad_entry),
+                 "load_one_workshop_dll returns false on fail_init_mod");
+    require_true(!tgwv2::store_file_exists(dirs.store_dir, tgwv2::StoreFile::kBootPending),
+                 "F5a: boot_pending cleared immediately on init_failed return");
+}
+
+void test_enabled_dlls_too_many_regression(std::wstring_view store_dir) {
+    static tgwv2::JsonBuffer huge{};
+    huge.len = 0U;
+    constexpr std::string_view kHead = R"({"mods":[)";
+    std::memcpy(huge.data.data(), kHead.data(), kHead.size());
+    std::size_t pos = kHead.size();
+    for (std::size_t i = 0; i <= tgwv2::kMaxWorkshopMods; ++i) {
+        std::array<char, 192> item{};
+        const int n = std::snprintf(item.data(), item.size(),
+                                    R"(%s{"mod_id":"mod_%03zu","workshop_id":"%zu","enabled":true,"sha256":")"
+                                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                                    R"(","status":"loaded"})",
+                                    i > 0U ? "," : "", i, 2000U + i);
+        require_true(n > 0 && pos + static_cast<std::size_t>(n) + 2U < huge.data.size(), "build >64 mods json");
+        std::memcpy(huge.data.data() + pos, item.data(), static_cast<std::size_t>(n));
+        pos += static_cast<std::size_t>(n);
+    }
+    huge.data[pos++] = ']';
+    huge.data[pos++] = '}';
+    huge.len = pos;
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, tgwv2::buf_view(huge)) == tgwv2::StoreErr::kTooLarge,
+                 "F5b: >64 unique enabled mods rejected as kTooLarge");
+}
+
+void test_enabled_dlls_strict_and_compact_regression(WorkshopTestDirs dirs) {
+    static tgwv2::JsonBuffer orig{};
+    require_true(tgwv2::read_store_file(dirs.store_dir, tgwv2::StoreFile::kEnabledDlls, orig) == tgwv2::StoreErr::kOk,
+                 "snapshot enabled_dlls");
+    constexpr std::string_view kGood = R"({"mods":[{"mod_id":"good_mod","workshop_id":"1001","enabled":true,"sha256":")"
+                                       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                                       R"(","status":"loaded"}]})";
+    require_true(tgwv2::write_validated_enabled_dlls(dirs.store_dir, kGood) == tgwv2::StoreErr::kOk, "seed good list");
+    require_true(tgwv2::write_validated_enabled_dlls(dirs.store_dir, R"({"mods":[123,{"mod_id":"BAD!"}]})") ==
+                     tgwv2::StoreErr::kInvalidJson,
+                 "F5b: malformed array element rejected");
+    test_enabled_dlls_too_many_regression(dirs.store_dir);
+    static tgwv2::JsonBuffer after{};
+    require_true(tgwv2::read_store_file(dirs.store_dir, tgwv2::StoreFile::kEnabledDlls, after) ==
+                         tgwv2::StoreErr::kOk &&
+                     tgwv2::buf_view(after).find("good_mod") != std::string_view::npos,
+                 "F5b: valid enabled_dlls preserved after rejected writes");
+
+    static tgwv2::JsonBuffer padded{};
+    padded.len = 0U;
+    std::memcpy(padded.data.data(), kGood.data(), kGood.size() - 1U);
+    std::size_t pos = kGood.size() - 1U;
+    while (pos < 55000U) {
+        padded.data[pos++] = ' ';
+    }
+    padded.data[pos++] = '}';
+    padded.len = pos;
+    require_true(tgwv2::write_store_json(dirs.store_dir, tgwv2::StoreFile::kEnabledDlls, tgwv2::buf_view(padded)) ==
+                     tgwv2::StoreErr::kOk,
+                 "write whitespace-padded enabled_dlls");
+    const tgwv2::WorkshopConfig cfg{
+        .store_dir = dirs.store_dir,
+        .workshop_root = dirs.workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = true,
+    };
+    static tgwv2::JsonBuffer state_buf{};
+    require_true(tgwv2::build_dll_state_json(cfg, false, true, state_buf, false),
+                 "F5c: build_dll_state_json compacts persisted enabled_dlls under 64 KiB");
+    require_true(tgwv2::write_store_json(dirs.store_dir, tgwv2::StoreFile::kEnabledDlls, tgwv2::buf_view(orig)) ==
+                     tgwv2::StoreErr::kOk,
+                 "restore enabled_dlls");
+}
+
 void test_workshop_spec() {
     tgwv2::WorkshopSpec spec{};
     require_true(tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\Users\\Test\\AppData\\Local\\TGWV2\n"
@@ -792,6 +905,9 @@ int main(int argc, const char* const* argv) {
     test_remains_setting_store(store_dir.data());
     test_crash_latch(store_dir.data());
     test_workshop_loader(store_dir.data(), workshop_root.data(), dummy_dll.data());
+    test_per_mod_latch_clear_regression({.store_dir = store_dir.data(), .workshop_root = workshop_root.data()});
+    test_enabled_dlls_strict_and_compact_regression(
+        {.store_dir = store_dir.data(), .workshop_root = workshop_root.data()});
     static_cast<void>(std::puts("workshop_test: PASS"));
     return 0;
 }
