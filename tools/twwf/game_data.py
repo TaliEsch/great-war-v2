@@ -1468,6 +1468,7 @@ AI_BATTLECMD_READS = {
     "AISetTargetingPriorities",
     "AIDisableSurrender",
     "AIData",
+    "ModCompanyData",
     "AIData.AIPlayer",
     "AIData.HumanPlayer",
     "AIData.OffensiveMode",

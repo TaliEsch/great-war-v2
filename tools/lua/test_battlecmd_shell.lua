@@ -578,6 +578,23 @@ local function test_rng_traits_and_desks()
     confirm(not Shell.should_ceasefire(Data, 400, 1, 0, 0, 0, nil), 'fails closed on missing enemy_flags')
     confirm(not Shell.should_ceasefire(Data, 400, 2, 1, 30, 2, 1))
     confirm(Shell.should_ceasefire(Data, 400, 2, 1, 30, 1, 2))
+
+    -- F18: Shell.step_fire_support isolates desk errors instead of aborting caller.
+    local bad_cmd = Shell.new(Data, Core, {
+        support = {
+            fire_support = {
+                new_state = function()
+                    return {}
+                end,
+                step_desk = function()
+                    error('fire_desk_boom')
+                end,
+            },
+            cfg = {},
+        },
+    })
+    local isolated = bad_cmd.step_fire_support({})
+    confirm(type(isolated) == 'table' and #isolated == 0, 'F18: Shell isolates fire_support desk error')
 end
 
 local function test_takeover_f02_f03_f10_f11_guards()

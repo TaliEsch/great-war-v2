@@ -1427,6 +1427,36 @@ local function test_non_caching_require_matches_game_sandbox()
 end
 
 test_non_caching_require_matches_game_sandbox()
+
+local function test_f18_hq_fallback_and_ott_wiring()
+    -- HQ absent + zero own trenches must spawn prebattle/live reinforcements at own flag, not (0,0).
+    local env, ai_player, human_player, log, objs = make_env()
+    for i = #objs, 1, -1 do
+        if objs[i].owner == ai_player and objs[i].cls == 'Building' then
+            table.remove(objs, i)
+        end
+    end
+    env.PGGame.Get_Default_Attribute_Value = function(ot, attr)
+        if ot == 'COMPANY_Weapons_German' and attr == 'TACTICALPRICE' then
+            return 30
+        end
+        return 0
+    end
+    load_entry(env)
+    env.InitializeAI(ai_player)
+    local gd = { AIPlayer = ai_player, HumanPlayer = human_player, IsNotHistorical = true }
+    env.DefenseManager:Init(ai_player, gd)
+    env.OffenseManager:Init(ai_player, gd)
+    env.DefenseManager:AllocateDefenses({})
+    confirm(#log.reinforcements > 0, 'F18: bought prebattle reinforcements without HQ or trenches')
+    for i = 1, #log.reinforcements do
+        local r = log.reinforcements[i]
+        confirm(
+            not (r.x == 5 and r.y == 5) and not (r.x == 0 and r.y == 0),
+            'F18: spawn used own flag, not (0,0)'
+        )
+    end
+end
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -1435,4 +1465,5 @@ test_prebattle_rollback_and_gating()
 test_historical_tutorial_exclusion_and_delayed_attack_role()
 test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
 test_takeover_f01_f02_f03_f10_f11_live()
+test_f18_hq_fallback_and_ott_wiring()
 print('test_battlecmd_entry: OK')

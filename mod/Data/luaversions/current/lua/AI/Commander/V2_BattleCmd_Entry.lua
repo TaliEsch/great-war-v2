@@ -36,13 +36,23 @@ local function load_modules()
     if mods.UnitTraits and mods.UnitTraitsData then
         mods.UnitTraits.set_config(mods.UnitTraitsData)
     end
+    local ok_ott, ott_mod = pcall(function()
+        return require('AI.V2_Strategies.V2_AI_OTTUnitTraits')
+    end)
+    local ok_ott_d, ott_data = pcall(function()
+        return require('V2.Mechanics.ott_unit_traitsData')
+    end)
+    if ok_ott and type(ott_mod) == 'table' and ok_ott_d and type(ott_data) == 'table' then
+        ott_mod.set_config(ott_data)
+        mods.OTTUnitTraits = ott_mod
+    end
     return mods
 end
 
 local MODS = load_modules()
 local Data, Takeover, Core = MODS.Data, MODS.Takeover, MODS.Core
 local Shell, Siting, Defence, Attack = MODS.Shell, MODS.Siting, MODS.Defence, MODS.Attack
-local UnitTraits = MODS.UnitTraits
+local UnitTraits, OTTUnitTraits = MODS.UnitTraits, MODS.OTTUnitTraits
 local SupportData, FireSafety, AirBalloon = MODS.SupportData, MODS.FireSafety, MODS.AirBalloon
 local FireSupport, TankCoord = MODS.FireSupport, MODS.TankCoord
 local PrebattleSupport, SupportBridge = MODS.PrebattleSupport, MODS.SupportBridge
@@ -58,6 +68,7 @@ local RUNTIME = {
     timer_id = nil,
     elapsed = 0.0,
     own_flags_initial = {},
+    last_own_flags = {},
     own_hq = nil,
     own_team = nil,
     company_peak_hp = {},
@@ -136,9 +147,43 @@ local function dist(ax, ay, bx, by)
     return math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
 end
 
+local function evict_object_caches(oid)
+    RUNTIME.company_peak_hp[oid] = nil
+    RUNTIME.trait_cache[oid] = nil
+    local rt = RUNTIME.support_rt
+    if rt ~= nil then
+        rt.prev_pos[oid] = nil
+        rt.watched_enemy_arty[oid] = nil
+    end
+end
+
 local function cache_object_ref(oid, ref)
-    if oid ~= nil and ref ~= nil then
-        RUNTIME.refs_by_id[oid] = ref
+    if oid == nil or ref == nil then
+        return
+    end
+    local prev = RUNTIME.refs_by_id[oid]
+    if prev ~= nil and prev ~= ref then
+        evict_object_caches(oid)
+    end
+    RUNTIME.refs_by_id[oid] = ref
+end
+
+local function prune_dead_caches()
+    for oid, ref in pairs(RUNTIME.refs_by_id) do
+        if ref == nil or not PGGame.Is_Object_Valid(ref) or PGGame.Is_Object_In_State(ref, 'Dead') == true then
+            RUNTIME.refs_by_id[oid] = nil
+            evict_object_caches(oid)
+        end
+    end
+    for oid in pairs(RUNTIME.company_peak_hp) do
+        if RUNTIME.refs_by_id[oid] == nil then
+            RUNTIME.company_peak_hp[oid] = nil
+        end
+    end
+    for oid in pairs(RUNTIME.trait_cache) do
+        if RUNTIME.refs_by_id[oid] == nil then
+            RUNTIME.trait_cache[oid] = nil
+        end
     end
 end
 
@@ -153,7 +198,7 @@ local function resolve_object_ref(oid)
     if type(PGGame.Get_Object_By_ID) == 'function' then
         local ok, ref = pcall(PGGame.Get_Object_By_ID, oid)
         if ok and ref ~= nil and PGGame.Is_Object_Valid(ref) then
-            RUNTIME.refs_by_id[oid] = ref
+            cache_object_ref(oid, ref)
             return ref
         end
     end
@@ -664,6 +709,8 @@ local function build_live_snapshot()
     local own_pid = PGGame.Get_Object_ID(player)
     local own_cos, own_trs, own_flags, mobile_guns = collect_side_entities(player)
     local bag, enemy_flags = collect_enemy_and_flags(own_pid, RUNTIME.own_team, own_trs)
+    prune_dead_caches()
+    RUNTIME.last_own_flags = own_flags
     local rear_tr = pick_rear_trench(own_trs, RUNTIME.own_hq)
     local stock = read_infantry_stock(player)
     local desired = math.min(20, math.max(16, #bag.raw_enemies + 6))
@@ -1005,8 +1052,9 @@ local function spawn_one_infantry(player, x, y)
 end
 
 local function resolve_reinforce_xy(staging_tr_id)
-    local tx = RUNTIME.own_hq and RUNTIME.own_hq.x or 0
-    local ty = RUNTIME.own_hq and RUNTIME.own_hq.y or 0
+    local fallback_flag = RUNTIME.last_own_flags and RUNTIME.last_own_flags[1] or nil
+    local tx = (RUNTIME.own_hq and RUNTIME.own_hq.x) or (fallback_flag and fallback_flag.x) or 0
+    local ty = (RUNTIME.own_hq and RUNTIME.own_hq.y) or (fallback_flag and fallback_flag.y) or 0
     local tr = resolve_object_ref(staging_tr_id)
     if tr ~= nil and PGGame.Is_Object_Valid(tr) then
         return PGGame.Get_Object_X(tr) or tx, PGGame.Get_Object_Y(tr) or ty
@@ -1378,6 +1426,9 @@ local function prebattle_spawn_anchor(snap, role)
     end
     if RUNTIME.own_hq then
         return RUNTIME.own_hq.x, RUNTIME.own_hq.y
+    end
+    if snap.own_flags and snap.own_flags[1] then
+        return snap.own_flags[1].x, snap.own_flags[1].y
     end
     return 0, 0
 end
@@ -2084,6 +2135,12 @@ persist_state = function()
     V2_BattleCmd_State = exported
 end
 
+local function sync_ott_traits()
+    if OTTUnitTraits and UnitTraits and type(OTTUnitTraits.register_if_active) == 'function' then
+        pcall(OTTUnitTraits.register_if_active, UnitTraits, PGGame, ModCompanyData)
+    end
+end
+
 ensure_hydrated = function()
     if RUNTIME.inst ~= nil or not (Data and Takeover and Core and Shell and Defence) then
         return
@@ -2091,6 +2148,7 @@ ensure_hydrated = function()
     if type(V2_BattleCmd_State) ~= 'table' then
         return
     end
+    sync_ott_traits()
     local saved = V2_BattleCmd_State
     RUNTIME.cmd = build_commander(get_ai_player())
     if type(saved.cmd) == 'table' and type(RUNTIME.cmd.hydrate_state) == 'function' then
@@ -2128,8 +2186,10 @@ function InitializeAI(player_id, a2, a3)
     if not (Data and Takeover and Core and Shell and Defence) then
         return
     end
+    sync_ott_traits()
     RUNTIME.prebattle_infantry_bought = false
     RUNTIME.ceasefire_offered = false
+    RUNTIME.last_own_flags = {}
     RUNTIME.seen_wires = {}
     RUNTIME.wire_breaches = {}
     RUNTIME.cmd = build_commander(get_ai_player())

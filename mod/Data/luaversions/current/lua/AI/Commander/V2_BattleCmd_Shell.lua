@@ -272,7 +272,11 @@ function M.new(data, core, opts)
         call_ctx.requests = merged_reqs
         call_ctx.intel = cmd.intel
         local mods = { core = core, safety = sup.safety, air = sup.air }
-        return sup.fire_support.step_desk(cmd.support_state, call_ctx, sup.cfg, mods)
+        local ok_fs, cmds = pcall(sup.fire_support.step_desk, cmd.support_state, call_ctx, sup.cfg, mods)
+        if not ok_fs or type(cmds) ~= 'table' then
+            return {}
+        end
+        return cmds
     end
 
     function cmd.commit_fire_results(now_s, cmds, results)
