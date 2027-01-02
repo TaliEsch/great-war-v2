@@ -41,6 +41,14 @@ The picker showed Early. Both players actually had Middle research. At +3 the op
 
 The 2,171 server records include 71 order receipts, not their author. The AI observer saw initialization and data loads only. Loading a module again in the game can give the observer a different table from the one issuing orders. For P317a observe the tables the entry actually loads. Record purchase decisions and debits, cover at both flags, the response to pressure on the right and any handback. Compare outcomes, not a claimed improvement over a known controller. Test the River attack separately after defence holds.
 
+## Empty defence · P317a · 2 January 2027
+
+**The German commander ran but fielded no army.** This test used the defence from `f8cdf568`, before the new deployment. British companies did not need to draw out the guards. There were none. Fog over the flags is not evidence either way.
+
+The observer followed the module tables used by the entry itself. The German AI (38) took the defensive role, handled preparation and deployment and was still suppressing stock calls at the last state sample (+780). The north offered two Basic firing trenches, one in front of each flag. The planner selected neither. The server found two HQ connectors, no firing trench and no German company at Begin. All 22 starting companies belonged to the British (30). Their 12 infantry companies occupied six firing trenches in pairs.
+
+Through +781 the commander called for reinforcements 781 times. German Supply stayed at 12,000. No company appeared. The trace captured neither a returned object nor an engine refusal code. Do not infer a failed technology check, empty inventory or exhausted budget. The closed recording has 1,221 AI and 1,896 server records, consecutive within each stream. Keep these clocks separate: battle starts at server frame 22,648, timer 4,536.
+
 ## Battle AI requirements
 
 2 January, decisions 21918, 21932 and 21942. These are tests of the **replacement**, not a revision of E232. For each point Prep records Yes, No or Unmeasured on current master, separately in the simulator and in real play. A suite, an older recording or a builder’s report cannot supply a Yes. Compare opponents only after the first five are Yes in the simulator.
@@ -59,6 +67,20 @@ The 2,171 server records include 71 order receipts, not their author. The AI obs
 12. Check upgrades at Begin against available technology and Supply.
 13. Repeat 1–12 at each technology level, on both sides and with unequal opponents.
 14. Account for each original duty: matched, improved or deliberately omitted.
+
+**Point 14 · test builds only.** Prep recorded No. Do not put the replacement in a non-test build. The audit found eleven gaps in the duties taken from the original AI. Check actual engine effects, including refusals. Do not count an order name in the planner as an order delivered to a company.
+
+1. Give an Attack order rather than just moving. Use skirmish formation and retreat off the field.
+2. Buy and use observation balloons, anti-aircraft spurs, ammunition dumps, bunkers, concrete weapons positions and fighters.
+3. Match tank types to the right army and select eligible infantry, including national and supported add-on units.
+4. Use gas, counter concentrations, harass trenches and move a barrage ahead of the assault.
+5. Plan the opening bombardment and buy guns for the role and budget without peeking through fog.
+6. Evacuate gas and evade shelling and tanks.
+7. Use defending tanks, refuse a flank and respond to the clock, contested ground and bombardment.
+8. Lead moving targets with artillery.
+9. Use undermining during battle.
+10. Consider surrender and ceasefire on either side. Respect the wait between offers.
+11. Honour the configured bonuses and allied calls about surrender, rally points, attacks and targets. Do not use difficulty to weaken decisions or grant hidden help.
 
 **Why test the wings?** At Provins depth 2 in the middle era, Claude counted 79 level firing works. All 28 sloping pieces were connections. A player can approach under cover and roll up the line from the end. Test both wings and both roles here and on a forest field. Use the same budget and sight rules. Record a rejected angle and the next legal choice separately from a case where none fits. Check the game accepts the angle, not just the simulator.
 
