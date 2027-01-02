@@ -123,22 +123,9 @@ def firing_line(row, width, rng):
     return points
 
 
-def classify_object(obj):
-    """Classify a tactical simulator object into its canonical viewer/observation category."""
-    kind = str(getattr(obj, "obj_type", "")).upper()
-    states = getattr(obj, "states", ())
+def _classify_mobile_or_work(obj, kind):
     label = "structure"
-    if "HQ" in states:
-        label = "HQ"
-    elif "CapturePoint" in states:
-        label = "flag"
-    elif getattr(obj, "is_wire", False) or "BARBWIRE" in kind or "RAZORWIRE" in kind:
-        label = "wire"
-    elif getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
-        label = "mortar"
-    elif getattr(obj, "is_turret", False) or any(tok in kind for tok in TURRET_TOKENS):
-        label = "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
-    elif getattr(obj, "is_balloon", False) or "BALLOON" in kind:
+    if getattr(obj, "is_balloon", False) or "BALLOON" in kind:
         label = "balloon"
     elif getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
         label = "gun"
@@ -151,6 +138,26 @@ def classify_object(obj):
     elif "TRENCH" in kind or "BUNKER" in kind:
         label = "trench"
     return label
+
+
+def classify_object(obj):
+    """Classify a tactical simulator object into its canonical viewer/observation category."""
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    states = getattr(obj, "states", ())
+    label = None
+    if "HQ" in states:
+        label = "HQ"
+    elif "CapturePoint" in states:
+        label = "flag"
+    elif "ReinforcementSpawnMagnet" in states or "REINFORCEMENT_SPAWN_POINT" in kind:
+        label = "entrance"
+    elif getattr(obj, "is_wire", False) or "BARBWIRE" in kind or "RAZORWIRE" in kind:
+        label = "wire"
+    elif getattr(obj, "is_mortar_spur", False) or "SPUR_MORTAR" in kind:
+        label = "mortar"
+    elif getattr(obj, "is_turret", False) or any(tok in kind for tok in TURRET_TOKENS):
+        label = "trench_gun" if (getattr(obj, "is_at_turret", False) or "CANNON" in kind) else "mg"
+    return label if label is not None else _classify_mobile_or_work(obj, kind)
 
 
 def endpoints(obj):

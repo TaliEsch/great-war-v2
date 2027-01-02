@@ -185,7 +185,7 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
         if not obj.valid or obj.owner_id != player.id or obj.classification != "Building":
             continue
         kind = str(obj.obj_type).upper()
-        if "HQ" in obj.states or "CapturePoint" in obj.states:
+        if "HQ" in obj.states or "CapturePoint" in obj.states or "ReinforcementSpawnMagnet" in obj.states:
             continue
         if kind.startswith(("FIRING_TRENCH_BASIC", "FIRING_TRENCH_IMPROVED", "TRENCH_TRIANGLE_TEST")):
             target = firing_trench_type_for_level(kind, level)

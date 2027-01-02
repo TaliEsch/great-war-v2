@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import attack_ab, earthworks, real_maps, replay, sim_truth, stock_ai, tech_levels, weapons
+from . import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, stock_ai, tech_levels, weapons
 
 SEDAN_MAP_ID = "sedan-d0"
 P313D_DEFENDER_SUPPLY = 12000.0
@@ -189,10 +189,7 @@ def build_p313d_world(world_mod: Any, cfg: P313dConfig | None = None) -> dict[st
         name="GERMAN_DEF", team_id=1, faction="Faction2", is_human=False, currency=P313D_DEFENDER_SUPPLY
     )
     world.local_ai_player_id = def_pl.id
-    world.spawn_points = {
-        def_pl.id: (bmap.north_hq[0], min(bmap.bounds_xy[1][1] - 300.0, bmap.north_hq[1] + 500.0)),
-        atk_pl.id: (bmap.south_hq[0], max(bmap.bounds_xy[0][1] + 300.0, bmap.south_hq[1] - 500.0)),
-    }
+    deployment.spawn_map_entrances(world, def_pl, atk_pl, bmap)
     atk_prof, def_prof = tech_levels.resolve_pair(cfg.tech_level)
     tech_levels.apply_side_techs(atk_pl, atk_prof)
     tech_levels.apply_side_techs(def_pl, def_prof)

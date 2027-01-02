@@ -226,6 +226,11 @@ local function connected(env, field, report, captured)
             captured[work.id] = nil
         end
     end
+    for id in pairs(captured) do
+        if not ids[id] then
+            captured[id] = nil
+        end
+    end
     return packet(env, field, list, ids)
 end
 
@@ -283,7 +288,7 @@ local function plan(env, session, field)
     for _, level in ipairs({ depth - 1, depth + 1 }) do
         local nextVisit = session.visit(region, level)
         if nextVisit and (not here or nextVisit.serial > here.serial) then
-            local changed, labels = env.recover.strip(env, target, report, nextVisit)
+            local changed, labels = env.recover.strip(env, target, report, nextVisit, captured)
             report = changed
             for id, side in pairs(labels) do
                 captured[id] = side
