@@ -1437,6 +1437,7 @@ void op_on_all_vms_closed() {
     }
     if (wipe_session) {
         st.battle_cached.store(false, std::memory_order_release);
+        reset_ai_battle_state("session_wipe");
         if (st.host.kv_clear != nullptr) {
             st.host.kv_clear();
         }

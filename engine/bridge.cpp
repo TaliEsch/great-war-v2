@@ -179,6 +179,7 @@ struct VmSlot {
     DWORD id = 0;
     DWORD calls = 0;
     bool wrapped = false;
+    bool attaching = false;
     bool is_ai_vm = false;
 };
 
@@ -275,17 +276,25 @@ DWORD lookup_vm_id(const LuaState* state, bool bump_calls) {
     return found;
 }
 
-void mark_vm_as_ai(const LuaState* state) {
+void mark_vm_as_ai(LuaState* state) {
     if (state == nullptr) {
         return;
     }
     BridgeState& st = bridge_state();
     AcquireSRWLockExclusive(&st.vm_lock);
+    VmSlot* free_slot = nullptr;
     for (auto& slot : st.vms) {
         if (slot.state == state) {
             slot.is_ai_vm = true;
+            free_slot = nullptr;
             break;
         }
+        if (slot.state == nullptr && free_slot == nullptr) {
+            free_slot = &slot;
+        }
+    }
+    if (free_slot != nullptr) {
+        *free_slot = {.state = state, .id = 0UL, .calls = 0UL, .wrapped = false, .attaching = false, .is_ai_vm = true};
     }
     ReleaseSRWLockExclusive(&st.vm_lock);
 }
@@ -320,7 +329,12 @@ VmReserve reserve_vm_slot(LuaState* state) {
     VmSlot* free_slot = nullptr;
     for (auto& slot : st.vms) {
         if (slot.state == state) {
-            res = VmReserve::kAlreadyWrapped;
+            if (!slot.wrapped && !slot.attaching) {
+                slot.attaching = true;
+                res = VmReserve::kReserved;
+            } else {
+                res = VmReserve::kAlreadyWrapped;
+            }
             free_slot = nullptr;
             break;
         }
@@ -329,7 +343,7 @@ VmReserve reserve_vm_slot(LuaState* state) {
         }
     }
     if (free_slot != nullptr) {
-        *free_slot = {.state = state, .id = 0UL, .calls = 0UL, .wrapped = false};
+        *free_slot = {.state = state, .id = 0UL, .calls = 0UL, .wrapped = false, .attaching = true, .is_ai_vm = false};
         res = VmReserve::kReserved;
     }
     ReleaseSRWLockExclusive(&st.vm_lock);
@@ -342,7 +356,10 @@ DWORD finalize_vm_slot(LuaState* state) {
     AcquireSRWLockExclusive(&st.vm_lock);
     for (auto& slot : st.vms) {
         if (slot.state == state) {
-            slot = {.state = state, .id = id, .calls = 0UL, .wrapped = true};
+            slot.id = id;
+            slot.calls = 0UL;
+            slot.wrapped = true;
+            slot.attaching = false;
             break;
         }
     }
@@ -355,7 +372,11 @@ void release_vm_slot(const LuaState* state) {
     AcquireSRWLockExclusive(&st.vm_lock);
     for (auto& slot : st.vms) {
         if (slot.state == state && !slot.wrapped) {
-            slot = {};
+            if (slot.is_ai_vm) {
+                slot.attaching = false;
+            } else {
+                slot = {};
+            }
             break;
         }
     }
@@ -375,11 +396,11 @@ DetachInfo unregister_vm(const LuaState* state) {
     AcquireSRWLockExclusive(&st.vm_lock);
     for (auto& slot : st.vms) {
         if (slot.state == state) {
-            info.found = true;
+            info.found = slot.wrapped;
             info.id = slot.id;
             info.calls = slot.calls;
             slot = {};
-        } else if (slot.state != nullptr) {
+        } else if (slot.state != nullptr && slot.wrapped) {
             info.remaining += 1UL;
         }
     }
