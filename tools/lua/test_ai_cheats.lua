@@ -1311,12 +1311,17 @@ local function verify_subtitle_header_render(net_handlers, mg)
     end
     local hdr1 = mg.children.V2ModHdr_1
     local hdr2 = mg.children.V2ModHdr_2
+    local hdr3 = mg.children.V2ModHdr_3
     expect(
-        hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'TEXT_V2_MODS_RAW:AI Cheats',
+        hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'TEXT_V2_ADDON_MISSING_NOTICE',
+        'missing add-on notice rendered at top when bridge absent'
+    )
+    expect(
+        hdr2 ~= nil and hdr2.hidden == false and hdr2.text == 'TEXT_V2_MODS_RAW:AI Cheats',
         'AI Cheats title header rendered'
     )
     expect(
-        hdr2 ~= nil and hdr2.hidden == false and hdr2.text == ('TEXT_V2_MODS_RAW:' .. sub),
+        hdr3 ~= nil and hdr3.hidden == false and hdr3.text == ('TEXT_V2_MODS_RAW:' .. sub),
         'no-add-on subtitle header rendered below title'
     )
 end
