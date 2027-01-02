@@ -147,6 +147,7 @@ struct AiHooksState {
     std::array<void*, ai_hooks_spec::kHookCount> orig{};
     std::atomic<bool> armed{false};
     std::atomic<std::uint32_t> active_firewall_count{0U};
+    std::atomic<std::uint32_t> active_cmd_bracket_count{0U};
     std::atomic<std::uint32_t> active_stance_count{0U};
     std::array<FirewallSlot, kMaxFirewallPlayers> firewalls{};
     std::array<ThreadCallSlot, kMaxThreadCtx> threads{};
@@ -193,6 +194,16 @@ void recount_active_firewalls_locked(AiHooksState& st) {
         }
     }
     st.active_firewall_count.store(active, std::memory_order_release);
+}
+
+void recount_active_cmd_brackets_locked(AiHooksState& st) {
+    std::uint32_t active = 0U;
+    for (const auto& th : st.threads) {
+        if (th.used && th.cmd_depth > 0UL) {
+            active += 1U;
+        }
+    }
+    st.active_cmd_bracket_count.store(active, std::memory_order_release);
 }
 
 void recount_active_stances_locked(AiHooksState& st) {
@@ -973,6 +984,7 @@ AiErr mutate_commander_bracket(const void* caller_vm, DWORD player_id, bool begi
         } else {
             end_commander_locked(st, caller_vm, player_id, depth);
         }
+        recount_active_cmd_brackets_locked(st);
     }
     if (out_depth != nullptr) {
         *out_depth = depth;
@@ -1411,7 +1423,9 @@ AiErr op_get_unit_stance(DWORD company_id, AiUnitStanceOut* out) {
 }
 
 bool op_has_active_firewall() {
-    return ai_state().active_firewall_count.load(std::memory_order_acquire) != 0U;
+    const AiHooksState& st = ai_state();
+    return st.active_firewall_count.load(std::memory_order_acquire) != 0U ||
+           st.active_cmd_bracket_count.load(std::memory_order_acquire) != 0U;
 }
 
 void op_on_lua_call_enter(const void* vm, bool is_map_script) {
@@ -1465,6 +1479,7 @@ void op_on_lua_call_exit(const void* vm, bool pop_frame) {
         slot.cmd_vm = nullptr;
         slot.cmd_player_id = 0UL;
         slot.cmd_depth = 0UL;
+        recount_active_cmd_brackets_locked(st);
     }
     if (slot.lua_depth == 0UL && slot.cmd_depth == 0UL) {
         slot = {};
@@ -1514,6 +1529,7 @@ void op_on_vm_closed(const void* vm) {
                 scrub_thread_vm_locked(th, vm);
             }
         }
+        recount_active_cmd_brackets_locked(st);
     }
     if (cleared_fw > 0U && st.armed.load(std::memory_order_acquire)) {
         std::array<char, 96> body{};
@@ -1525,9 +1541,18 @@ void op_on_vm_closed(const void* vm) {
 struct BattleResetCounts {
     std::uint32_t fw = 0U;
     std::uint32_t stances = 0U;
+    std::uint32_t side_rules = 0U;
 };
 
-BattleResetCounts clear_battle_tables_locked(AiHooksState& st) {
+bool should_clear_side_rules(const char* reason) {
+    if (reason == nullptr) {
+        return false;
+    }
+    const std::string_view sv(reason);
+    return sv == "load_save" || sv == "session_wipe";
+}
+
+BattleResetCounts clear_battle_tables_locked(AiHooksState& st, bool clear_side_rules) {
     BattleResetCounts cnt{};
     for (auto& fw : st.firewalls) {
         cnt.fw += (fw.used && fw.mode != AiFirewallMode::kOff) ? 1U : 0U;
@@ -1540,7 +1565,13 @@ BattleResetCounts clear_battle_tables_locked(AiHooksState& st) {
         cnt.stances += u.used ? 1U : 0U;
         u = {};
     }
+    if (clear_side_rules) {
+        cnt.side_rules = static_cast<std::uint32_t>(st.side_rule_count);
+        st.side_rule_count = 0UL;
+        st.side_rules = {};
+    }
     st.active_firewall_count.store(0U, std::memory_order_release);
+    st.active_cmd_bracket_count.store(0U, std::memory_order_release);
     st.active_stance_count.store(0U, std::memory_order_release);
     return cnt;
 }
@@ -1553,12 +1584,13 @@ void op_on_battle_reset(const char* reason) {
     BattleResetCounts cnt{};
     {
         SrwExclusiveGuard guard(st.lock);
-        cnt = clear_battle_tables_locked(st);
+        cnt = clear_battle_tables_locked(st, should_clear_side_rules(reason));
     }
-    if (cnt.fw > 0U || cnt.stances > 0U) {
-        std::array<char, 128> body{};
-        const int n = _snprintf(body.data(), body.size(), "event=ai_battle_reset reason=%s fw=%u stances=%u",
-                                reason != nullptr ? reason : "unknown", cnt.fw, cnt.stances);
+    if (cnt.fw > 0U || cnt.stances > 0U || cnt.side_rules > 0U) {
+        std::array<char, 160> body{};
+        const int n =
+            _snprintf(body.data(), body.size(), "event=ai_battle_reset reason=%s fw=%u stances=%u side_rules=%u",
+                      reason != nullptr ? reason : "unknown", cnt.fw, cnt.stances, cnt.side_rules);
         emit_ai_fmt(st.host, {.data = body.data(), .len = n, .cap = body.size()});
     }
 }
@@ -1566,7 +1598,7 @@ void op_on_battle_reset(const char* reason) {
 void op_on_all_vms_closed() {
     AiHooksState& st = ai_state();
     SrwExclusiveGuard guard(st.lock);
-    static_cast<void>(clear_battle_tables_locked(st));
+    static_cast<void>(clear_battle_tables_locked(st, false));
     // Note: side_rules intentionally persist across Strategic -> Tactical VM transitions.
 }
 

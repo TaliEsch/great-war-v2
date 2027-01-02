@@ -1174,7 +1174,9 @@ done
             grep -q 'event=ai_hooks_armed hooks=17 log_only=0$' "${files[0]}" || fail "$name: missing ai_hooks_armed live"
             grep -q 'event=ai_firewall player=10 cmd=order_target_pos src=cpp_ai mode=2 allow=0$' "${files[0]}" || fail "$name: missing firewall block log"
             grep -q 'event=ai_vm_close_reset cleared_fw=1$' "${files[0]}" || fail "$name: missing vm close reset log"
-            grep -q 'event=ai_battle_reset reason=cache_data fw=1 stances=1$' "${files[0]}" || fail "$name: missing battle reset log"
+            grep -q 'event=ai_battle_reset reason=cache_data fw=1 stances=1 side_rules=0$' "${files[0]}" || fail "$name: missing battle reset log"
+            grep -q 'event=ai_battle_reset reason=load_save fw=0 stances=0 side_rules=1$' "${files[0]}" || fail "$name: missing load_save side_rules reset log"
+            grep -q 'event=ai_battle_reset reason=session_wipe fw=0 stances=0 side_rules=1$' "${files[0]}" || fail "$name: missing session_wipe side_rules reset log"
         elif [[ $name == ai-hooks-dry-run ]]; then
             grep -q 'event=ai_hooks_armed hooks=17 log_only=1$' "${files[0]}" || fail "$name: missing ai_hooks_armed dry"
         elif [[ $name == ai-hooks-log-only-mismatch || $name == ai-hooks-corrupt-spec ]]; then
