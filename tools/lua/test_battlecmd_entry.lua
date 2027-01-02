@@ -2402,20 +2402,37 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
         '21975(b): blacklisted refused company type is NEVER repeated every second in battle'
     )
 
-    -- 2) Prep 22007 error path: if stock AllocateDefenses throws, log explicit error, invoke once (no double call),
-    --    and never claim rescue when 0 companies were created.
+    -- 2) Prep 22007/22010 partial-error path: SpawnDefenders creates 1 company (spending 50 Supply) then
+    --    SendDefenders throws -> explicit error logged, no double call, newly created ID & Supply delta
+    --    assessed and ordered into a trench by run_live_deploy!
     local eenv, eai, ehum, elog, eobjs = make_env()
     eai.currency = 12000
     eai.attrs = { InfantryCompanyGermanCount = 10 }
     strip_ai_companies(eobjs, eai)
-    eenv.PGServer.Create_Reinforcement = function(_, _, _, _, _, fail)
+    local orig_e_reinf = eenv.PGServer.Create_Reinforcement
+    local allow_e_stock = false
+    eenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if allow_e_stock then
+            return orig_e_reinf(p, ot, x, y, tr_ref, fail)
+        end
         fail[0] = 'REFUSED_ALL'
         return {}
     end
-    local err_calls = 0
-    eenv.DefenseManager.AllocateDefenses = function()
+    local err_calls, recv_matched = 0, false
+    eenv.DefenseManager.SpawnDefenders = function()
+        allow_e_stock = true
+        local c = eenv.PGServer.Create_Reinforcement(eai, 'COMPANY_INFANTRY_GERMAN', 0, -3000, nil, {})
+        allow_e_stock = false
+        return { c }
+    end
+    eenv.DefenseManager.SendDefenders = function()
+        error('stock_send_partial_boom')
+    end
+    eenv.DefenseManager.AllocateDefenses = function(self_dm)
         err_calls = err_calls + 1
-        error('stock_alloc_boom')
+        recv_matched = (self_dm == eenv.DefenseManager)
+        self_dm:SpawnDefenders()
+        self_dm:SendDefenders()
     end
     load_entry(eenv)
     eenv.InitializeAI(eai)
@@ -2424,10 +2441,12 @@ local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
     eenv.OffenseManager:Init(eai, egd)
     eenv.DefenseManager:AllocateDefenses({})
     confirm(
-        err_calls == 1
-            and log_contains(elog.prints, 'stock_alloc_boom')
-            and not log_contains(elog.prints, 'rescued'),
-        'Prep 22007: stock AllocateDefenses pcall error logs explicit error once and never claims rescue'
+        err_calls == 1 and recv_matched and log_contains(elog.prints, 'stock_send_partial_boom'),
+        'Prep 22010: partial-error stock chain logs error once with exact receiver identity'
+    )
+    confirm(
+        #elog.reinforcements == 1 and eai.currency == 11950 and #elog.garrison_orders >= 1,
+        'Prep 22010: partial-error rescue refreshes snapshot, tracks Supply debit, and garrisons new ID'
     )
 end
 

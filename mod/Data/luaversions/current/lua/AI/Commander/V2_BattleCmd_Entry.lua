@@ -2513,52 +2513,80 @@ local function collect_usable_trench_refs(snap)
     return refs
 end
 
-local function invoke_stock_allocate_chain(trench_refs)
+local function invoke_stock_allocate_chain(dm, trench_refs)
     local orig_dm = RUNTIME.originals and RUNTIME.originals.dm or nil
-    if type(orig_dm) ~= 'table' or type(orig_dm.AllocateDefenses) ~= 'function' then
+    if dm == nil or type(orig_dm) ~= 'table' or type(orig_dm.AllocateDefenses) ~= 'function' then
         return false, 'missing_orig_dm_allocate'
     end
     RUNTIME.in_stock_dm_rescue = true
-    local ok_a, err_a = pcall(orig_dm.AllocateDefenses, DefenseManager, trench_refs)
+    local ok_a, err_a = pcall(orig_dm.AllocateDefenses, dm, trench_refs)
     RUNTIME.in_stock_dm_rescue = false
     return ok_a, err_a
 end
 
+local function collect_new_infantry_ids(before_cos, after_cos)
+    local seen = {}
+    for i = 1, #(before_cos or {}) do
+        if before_cos[i].id ~= nil then
+            seen[before_cos[i].id] = true
+        end
+    end
+    local added = {}
+    for i = 1, #(after_cos or {}) do
+        local c = after_cos[i]
+        if c.is_tank ~= true and c.id ~= nil and not seen[c.id] then
+            added[#added + 1] = c.id
+        end
+    end
+    return added
+end
+
 local function run_zero_company_safety_net(player, snap)
     if RUNTIME.stock_deploy_fallback_used or player == nil then
-        return false
+        return nil
     end
     if count_own_infantry(snap.own_companies) > 0 then
-        return false
+        return nil
     end
-    local cur = PGGame.Get_Player_Currency(player) or 0
-    if cur < 50 or (snap.corps_stock or 0) <= 0 then
-        return false
+    local before_cur = PGGame.Get_Player_Currency(player) or 0
+    if before_cur < 50 or (snap.corps_stock or 0) <= 0 then
+        return nil
     end
     RUNTIME.stock_deploy_fallback_used = true
+    local dm = (RUNTIME.inst and RUNTIME.inst.defense_mgr) or DefenseManager
     local trench_refs = collect_usable_trench_refs(snap)
     log_commander(
         'V2_BC safety net: 0 infantry after deploy (Supply='
-            .. tostring(cur)
+            .. tostring(before_cur)
             .. ', stock='
             .. tostring(snap.corps_stock)
             .. ', trenches='
             .. tostring(#trench_refs)
-            .. '); running stock DefenseManager:AllocateDefenses chain'
+            .. '); running stock AllocateDefenses chain'
     )
-    local ok_a, err_a = invoke_stock_allocate_chain(trench_refs)
+    local ok_a, err_a = invoke_stock_allocate_chain(dm, trench_refs)
     if not ok_a then
         log_commander('V2_BC safety net stock AllocateDefenses error: ' .. tostring(err_a))
-        return false
     end
     local after_snap = build_live_snapshot()
-    local created_n = count_own_infantry(after_snap.own_companies)
-    if created_n > 0 then
-        log_commander('V2_BC safety net rescued ' .. tostring(created_n) .. ' infantry companies')
-        return true
+    local added_ids = collect_new_infantry_ids(snap.own_companies, after_snap.own_companies)
+    local after_cur = PGGame.Get_Player_Currency(player) or before_cur
+    if #added_ids > 0 then
+        log_commander(
+            'V2_BC safety net rescued '
+                .. tostring(#added_ids)
+                .. ' infantry (spent='
+                .. tostring(math.max(0, before_cur - after_cur))
+                .. ', ok='
+                .. tostring(ok_a)
+                .. ')'
+        )
+        return after_snap
     end
-    log_commander('V2_BC safety net stock AllocateDefenses created 0 infantry companies')
-    return false
+    if ok_a then
+        log_commander('V2_BC safety net stock AllocateDefenses created 0 infantry companies')
+    end
+    return nil
 end
 
 local function next_deploy_trench(trs, used)
@@ -2618,8 +2646,9 @@ local function run_live_deploy(cmd)
     if buy_prebattle_infantry(player, snap, active_cmd) > 0 then
         snap = build_live_snapshot()
     end
-    if run_zero_company_safety_net(player, snap) then
-        snap = build_live_snapshot()
+    local rescued_snap = run_zero_company_safety_net(player, snap)
+    if rescued_snap ~= nil then
+        snap = rescued_snap
     end
     local loose = collect_ungarrisoned_companies(snap.own_companies)
     local front, rear = split_front_rear_trenches(snap.own_trenches)
