@@ -19,6 +19,10 @@ P313D_NORTH_TEMPLATE = (
 )
 FLAG_X_XY = (-7180.0, 5900.0)
 FLAG_Y_XY = (7660.0, 5660.0)
+FLAG_GARRISON_RADIUS_U = 2800.0
+FLAG_APPROACH_RADIUS_U = 3200.0
+FLAG_ORDER_RADIUS_U = 1500.0
+HQ_HEAP_RADIUS_U = 1800.0
 STOCK_ATTRS = (
     "InfantryCompanyGermanCount",
     "InfantryCompanyBritishCount",
@@ -103,15 +107,19 @@ def _run_sedan_north_defence(template_rows: tuple[dict, ...], duration_s: float 
         "bought_trenches": len(bought),
         "ncos": len(ncos),
         "in_trench": sum(1 for c in ncos if c.occupied_trench_id is not None),
-        "near_x": sum(1 for c in ncos if _dist(c.x, c.y, *FLAG_X_XY) <= 2800.0),
-        "near_y": sum(1 for c in ncos if _dist(c.x, c.y, *FLAG_Y_XY) <= 2800.0),
+        "near_x": sum(1 for c in ncos if _dist(c.x, c.y, *FLAG_X_XY) <= FLAG_GARRISON_RADIUS_U),
+        "near_y": sum(1 for c in ncos if _dist(c.x, c.y, *FLAG_Y_XY) <= FLAG_GARRISON_RADIUS_U),
         "moving_or_at_y": sum(
             1
             for c in ncos
-            if _dist(c.x, c.y, *FLAG_Y_XY) <= 3200.0
-            or (c.order is not None and c.order.target_x is not None and _dist(c.order.target_x, c.order.target_y, *FLAG_Y_XY) <= 1500.0)
+            if _dist(c.x, c.y, *FLAG_Y_XY) <= FLAG_APPROACH_RADIUS_U
+            or (
+                c.order is not None
+                and c.order.target_x is not None
+                and _dist(c.order.target_x, c.order.target_y, *FLAG_Y_XY) <= FLAG_ORDER_RADIUS_U
+            )
         ),
-        "near_hq": sum(1 for c in ncos if _dist(c.x, c.y, north_hq.x, north_hq.y) <= 1800.0),
+        "near_hq": sum(1 for c in ncos if _dist(c.x, c.y, north_hq.x, north_hq.y) <= HQ_HEAP_RADIUS_U),
         "x_held": flag_x.capture_owning_team == north_p.team_id,
         "y_held": flag_y.capture_owning_team == north_p.team_id,
         "lua_errors": len(world.lua_errors),

@@ -632,6 +632,14 @@ local function test_p313d_siting_and_defence_rules_and_faults()
         },
         raw_enemies = { { id = 801, x = 7660, y = 4200, hp = 1.0, kind = 'company' } },
     }
+    local function rec_order(uid, kind, tid, x, y)
+        orders[#orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        return true
+    end
+    local function rec_fire(req)
+        fires[#fires + 1] = req
+        return true
+    end
     local zcmd = Shell.new(Data, Core, {
         side = 'def',
         role = 'defend',
@@ -642,14 +650,8 @@ local function test_p313d_siting_and_defence_rules_and_faults()
         vision_fn = function()
             return true, false, false
         end,
-        issue_order = function(uid, kind, tid, x, y)
-            orders[#orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
-            return true
-        end,
-        issue_fire = function(req)
-            fires[#fires + 1] = req
-            return true
-        end,
+        issue_order = rec_order,
+        issue_fire = rec_fire,
     })
     local ctx = { now = 1.0, log = function() end, note_valid_order = function() end }
     zcmd.on_tick(ctx, 1.0, false)

@@ -788,7 +788,19 @@ local function assign_non_trench_cover_post(cmd, c, snap, flag_counts, reserve_s
     if not post then
         return 0
     end
-    if not cmd.core.reg_transfer(cmd.registry, c.id, 'def', post.grp, post.role, now_s, post.reason, false, post.tid) then
+    if
+        not cmd.core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'def',
+            post.grp,
+            post.role,
+            now_s,
+            post.reason,
+            false,
+            post.tid
+        )
+    then
         return 0
     end
     if cmd.issue_order(c.id, 'attack_move', post.tid, post.x, post.y) == false then

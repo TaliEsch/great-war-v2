@@ -1542,6 +1542,17 @@ local function deploy_attack_jump_off(cos, front, rear)
     end
 end
 
+local function dispatch_deploy_assignments(assignments)
+    for i = 1, #assignments do
+        local a = assignments[i]
+        if a.trench_id ~= nil then
+            live_issue_order(a.unit_id, 'enter_trench', a.trench_id, nil, nil)
+        elseif a.x ~= nil and a.y ~= nil then
+            live_issue_order(a.unit_id, 'attack_move', nil, a.x, a.y)
+        end
+    end
+end
+
 local function run_live_deploy(cmd)
     local active_cmd = cmd or RUNTIME.cmd
     if not Defence or not active_cmd then
@@ -1563,14 +1574,7 @@ local function run_live_deploy(cmd)
         own_flags = snap.own_flags,
         own_hq = snap.own_hq,
     })
-    for i = 1, #dep.assignments do
-        local a = dep.assignments[i]
-        if a.trench_id ~= nil then
-            live_issue_order(a.unit_id, 'enter_trench', a.trench_id, nil, nil)
-        elseif a.x ~= nil and a.y ~= nil then
-            live_issue_order(a.unit_id, 'attack_move', nil, a.x, a.y)
-        end
-    end
+    dispatch_deploy_assignments(dep.assignments)
 end
 
 local ensure_hydrated
