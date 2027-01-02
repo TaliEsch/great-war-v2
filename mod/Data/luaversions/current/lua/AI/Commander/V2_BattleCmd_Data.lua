@@ -145,21 +145,46 @@ M.POSTURE_WEIGHTS = {
 -- FireSupportDesk priority order (higher number = higher priority).
 M.FIRE_PRIORITY = {
     counter_balloon = 95,
+    air_intercept = 92,
     counter_mg = 90,
     smoke_screen = 85,
     barrage_lift = 80,
+    anti_tank = 75,
     pin_target = 70,
+    seal_lost_flag = 65,
     gas_cluster = 60,
     anti_clump = 55,
-    seal_lost_flag = 50,
+    counter_battery = 48,
+    wire_breach = 45,
+    trench_harass = 35,
+    recon = 30,
 }
 
-M.GAS_FRIENDLY_SAFE_RADIUS_U = 1000
-M.GAS_MIN_SUPPLY = 220
-M.HE_FRIENDLY_SAFE_RADIUS_U = 350
+M.GAS_FRIENDLY_SAFE_RADIUS_U = 1650
+M.GAS_MIN_SUPPLY = 260
+M.HE_FRIENDLY_SAFE_RADIUS_U = 1450
+M.HE_TRENCH_SAFE_RADIUS_U = 1350
 M.BALLOON_RETRACT_RANGE_U = 5000
 M.AIR_REACTIVE_PURSE_SHARE = 0.25
-M.AIR_LOCKOUT_WEATHERS = { Rain = true, HeavyFog = true }
+M.AIR_LOCKOUT_WEATHERS = {
+    Rain = true,
+    HeavyFog = true,
+    TacticalRainAircraftLockout = true,
+    TacticalHeavyFogLockout = true,
+}
+M.BALLOON_LOCKOUT_WEATHERS = {
+    HeavyFog = true,
+    TacticalHeavyFogLockout = true,
+}
+M.ARTILLERY_LOCKOUT_WEATHERS = {
+    HeavyStorms = true,
+    HeavyStormsArtilleryBlock = true,
+}
+M.MUD_ARTY_HALF_DMG_WEATHERS = {
+    Mud = true,
+    TacticalMuddyGround = true,
+    TacticalArtilleryDamageReduced = true,
+}
 
 -- Reinforcement batching rules (never trickle single companies into beaten ground).
 M.REINFORCE = {

@@ -1,50 +1,16 @@
 -- Observation balloon lifecycle and weather-gated aircraft mission arbitration.
--- Pure `stds.v2` Lua: zero globals, zero `require`, zero RNG, deterministic.
+-- Non-mutating planning: state commits (`air_cooldowns`, `reactive_air_spend`, `balloon.raised`,
+-- `last_recon_fallback_t`) happen ONLY on confirmed execution receipts in `FireSupport.commit_results`.
+-- Reuses `V2_BattleCmd_Core` for geometry, tech, and weather helpers. Pure `stds.v2` Lua.
 
 local M = {
     id = 'air_balloon',
-    version = 1,
+    version = 2,
 }
 
-local function dist_ab(ax, ay, bx, by)
-    return math.sqrt(((bx or 0.0) - (ax or 0.0)) ^ 2 + ((by or 0.0) - (ay or 0.0)) ^ 2)
-end
-
-local function has_air_tech(techs, key)
-    return key == nil or (type(techs) == 'table' and techs[key] == true)
-end
-
-local function weather_locked(weather, lockouts)
-    if type(weather) ~= 'table' or type(lockouts) ~= 'table' then
-        return false
-    end
-    for k in pairs(lockouts) do
-        if weather[k] == true then
-            return true
-        end
-    end
-    return false
-end
-
-local function push_log(state, now, action, weapon, reason, max_hist)
-    local logs = state.logs
-    local cap = max_hist or 64
-    if #logs >= cap then
-        table.remove(logs, 1)
-    end
-    local line = string.format(
-        't=%.1f layer=fire_support action=%s weapon=%s reason=%s',
-        tonumber(now) or 0.0,
-        tostring(action or 'none'),
-        tostring(weapon or 'none'),
-        tostring(reason or 'ok')
-    )
-    logs[#logs + 1] = (#line > 250) and string.sub(line, 1, 250) or line
-end
-
-function M.can_spend_reactive_air(state, now, cost, purse_supply, cfg)
+function M.can_spend_reactive_air(state, pending, now, cost, purse_supply, cfg)
     local win = cfg.balloon.reactive_air_window_s or 180.0
-    local total = 0.0
+    local total = (type(pending) == 'table' and tonumber(pending.reactive_air_cost)) or 0.0
     local list = state.reactive_air_spend
     for i = #list, 1, -1 do
         if (now - list[i].t) > win then
@@ -57,7 +23,24 @@ function M.can_spend_reactive_air(state, now, cost, purse_supply, cfg)
     return (total + cost) <= cap
 end
 
-local function count_balloon_threats(balloon_info, enemy_aircraft, bcfg)
+local function air_cd_ready(state, pending, key, now, cd_s)
+    local last_c = state.air_cooldowns[key] or -999.0
+    local last_p = (type(pending) == 'table' and pending.air_cooldowns and pending.air_cooldowns[key]) or -999.0
+    return (now - math.max(last_c, last_p)) >= (cd_s or 30.0)
+end
+
+local function reserve_pending_air(pending, key, now, cost)
+    if type(pending) ~= 'table' then
+        return
+    end
+    pending.air_cooldowns = pending.air_cooldowns or {}
+    pending.air_cooldowns[key] = now
+    if key == 'air_superiority' then
+        pending.reactive_air_cost = (pending.reactive_air_cost or 0.0) + (tonumber(cost) or 0.0)
+    end
+end
+
+local function count_balloon_threats(balloon_info, enemy_aircraft, bcfg, core)
     local threats, tx, ty = 0, balloon_info.x, balloon_info.y
     if type(enemy_aircraft) ~= 'table' then
         return 0, tx, ty
@@ -65,7 +48,7 @@ local function count_balloon_threats(balloon_info, enemy_aircraft, bcfg)
     for i = 1, #enemy_aircraft do
         local ea = enemy_aircraft[i]
         if ea and ea.alive ~= false and bcfg.retract_triggers[ea.role] == true then
-            if dist_ab(ea.x, ea.y, balloon_info.x, balloon_info.y) <= bcfg.retract_threat_radius then
+            if core.dist(ea.x, ea.y, balloon_info.x, balloon_info.y) <= bcfg.retract_threat_radius then
                 threats = threats + 1
                 tx, ty = ea.x, ea.y
             end
@@ -74,7 +57,7 @@ local function count_balloon_threats(balloon_info, enemy_aircraft, bcfg)
     return threats, tx, ty
 end
 
-local function count_covering_aa(balloon_info, friendly_aa, radius)
+local function count_covering_aa(balloon_info, friendly_aa, radius, core)
     local cnt = 0
     if type(friendly_aa) ~= 'table' then
         return 0
@@ -82,7 +65,7 @@ local function count_covering_aa(balloon_info, friendly_aa, radius)
     for i = 1, #friendly_aa do
         local aa = friendly_aa[i]
         if aa and aa.alive ~= false and aa.suppressed ~= true then
-            if dist_ab(aa.x, aa.y, balloon_info.x, balloon_info.y) <= radius then
+            if core.dist(aa.x, aa.y, balloon_info.x, balloon_info.y) <= radius then
                 cnt = cnt + 1
             end
         end
@@ -90,74 +73,105 @@ local function count_covering_aa(balloon_info, friendly_aa, radius)
     return cnt
 end
 
-local function step_lost_balloon_fallback(state, now, balloon_info, air_wings, supply, techs, air_locked, cfg)
-    local bcfg, bstate = cfg.balloon, state.balloon
-    if balloon_info and balloon_info.exists == true and balloon_info.alive == false then
-        bstate.lost = true
+local function resolve_recon_fallback_xy(balloon_info, silent_front_target, intel)
+    if type(balloon_info) == 'table' and balloon_info.front_x ~= nil and balloon_info.front_y ~= nil then
+        return balloon_info.front_x, balloon_info.front_y
     end
-    bstate.raised = false
+    if
+        type(silent_front_target) == 'table'
+        and silent_front_target.x ~= nil
+        and silent_front_target.y ~= nil
+    then
+        return silent_front_target.x, silent_front_target.y
+    end
+    local contacts = type(intel) == 'table' and type(intel.contacts) == 'table' and intel.contacts or {}
+    local sx, sy, n = 0.0, 0.0, 0
+    for _, c in pairs(contacts) do
+        if c and c.x ~= nil and c.y ~= nil then
+            sx = sx + c.x
+            sy = sy + c.y
+            n = n + 1
+        end
+    end
+    if n > 0 then
+        return sx / n, sy / n
+    end
+    return nil, nil
+end
+
+local function lost_recon_ready(state, pending, now, opts, air_locked, cfg, core)
+    local bcfg, bstate = cfg.balloon, state.balloon
     if
         not bstate.lost
         or air_locked
         or (now - bstate.last_recon_fallback_t) < bcfg.recon_fallback_interval_s
     then
+        return false
+    end
+    local rspec = cfg.aircraft.recon
+    if (tonumber(opts.air_wings) or 0) <= 0 or not core.has_tech(opts.techs, rspec.tech) then
+        return false
+    end
+    if (tonumber(opts.supply) or 0.0) < (rspec.cost + cfg.discipline.min_supply_floor) then
+        return false
+    end
+    return air_cd_ready(state, pending, 'recon', now, rspec.cooldown_s)
+end
+
+local function step_lost_balloon_fallback(state, pending, now, opts, air_locked, cfg, core)
+    local bstate = state.balloon
+    local balloon_info = opts.balloon
+    if
+        bstate.seen_alive == true
+        or (balloon_info and balloon_info.exists == true and balloon_info.alive == false)
+    then
+        bstate.lost = true
+    end
+    bstate.raised = false
+    if not lost_recon_ready(state, pending, now, opts, air_locked, cfg, core) then
+        return {}
+    end
+    local rx, ry = resolve_recon_fallback_xy(balloon_info, opts.silent_front_target, opts.intel)
+    if rx == nil or ry == nil then
         return {}
     end
     local rspec = cfg.aircraft.recon
-    if (tonumber(air_wings) or 0) <= 0 or not has_air_tech(techs, rspec.tech) then
-        return {}
-    end
-    if supply < (rspec.cost + cfg.discipline.min_supply_floor) then
-        return {}
-    end
-    bstate.last_recon_fallback_t = now
-    push_log(state, now, 'air_recon', 'recon', 'balloon_lost_recon_fallback', cfg.max_log_history)
+    reserve_pending_air(pending, 'recon', now, rspec.cost)
     return {
         {
             kind = 'air_mission',
             mission = 'recon',
             role = rspec.role,
-            x = (balloon_info and balloon_info.front_x) or 0.0,
-            y = (balloon_info and balloon_info.front_y) or 0.0,
+            x = rx,
+            y = ry,
             cost = rspec.cost,
+            is_balloon_fallback = true,
             reason = 'balloon_lost_recon_fallback',
         },
     }
 end
 
-local function try_balloon_fighter_cover(
-    state,
-    now,
-    balloon_info,
-    threat_x,
-    threat_y,
-    air_wings,
-    supply,
-    purse_supply,
-    techs,
-    air_locked,
-    cfg
-)
+local function try_balloon_fighter_cover(state, pending, now, opts, threat_x, threat_y, air_locked, cfg, core)
     local fspec = cfg.aircraft.air_superiority
-    local f_cd = state.air_cooldowns.air_superiority or -999.0
-    if air_locked or (tonumber(air_wings) or 0) <= 0 or not has_air_tech(techs, fspec.tech) then
+    if air_locked or (tonumber(opts.air_wings) or 0) <= 0 or not core.has_tech(opts.techs, fspec.tech) then
         return nil
     end
-    if (now - f_cd) < fspec.cooldown_s or supply < (fspec.cost + cfg.discipline.min_supply_floor) then
+    if
+        not air_cd_ready(state, pending, 'air_superiority', now, fspec.cooldown_s)
+        or (tonumber(opts.supply) or 0.0) < (fspec.cost + cfg.discipline.min_supply_floor)
+    then
         return nil
     end
-    if not M.can_spend_reactive_air(state, now, fspec.cost, purse_supply, cfg) then
+    if not M.can_spend_reactive_air(state, pending, now, fspec.cost, opts.purse_supply, cfg) then
         return nil
     end
-    state.air_cooldowns.air_superiority = now
-    state.reactive_air_spend[#state.reactive_air_spend + 1] = { t = now, cost = fspec.cost }
-    push_log(state, now, 'air_intercept', 'air_superiority', 'protect_balloon_and_front', cfg.max_log_history)
+    reserve_pending_air(pending, 'air_superiority', now, fspec.cost)
     return {
         kind = 'air_mission',
         mission = 'air_superiority',
         role = fspec.role,
-        x = (balloon_info.x + threat_x) * 0.5,
-        y = (balloon_info.y + threat_y) * 0.5,
+        x = (opts.balloon.x + threat_x) * 0.5,
+        y = (opts.balloon.y + threat_y) * 0.5,
         cost = fspec.cost,
         reason = 'protect_balloon_and_front',
     }
@@ -165,27 +179,18 @@ end
 
 -- Balloon lifecycle: retract on buster/fighter within 5000 u (never Recon), AA screens single
 -- sorties first, cap reactive fighters <= 25% purse/3 min, re-raise 20 s after clear.
-function M.step_balloon(
-    state,
-    now,
-    balloon_info,
-    enemy_aircraft,
-    friendly_aa,
-    air_wings,
-    supply,
-    purse_supply,
-    techs,
-    weather,
-    cfg
-)
-    local air_locked = weather_locked(weather, cfg.weather_lockouts.air)
+function M.step_balloon(state, pending, now, opts, cfg, core)
+    local air_locked = core.weather_locked(opts.weather, cfg.weather_lockouts.air)
+    local balloon_info = opts.balloon
     if not balloon_info or balloon_info.exists ~= true or balloon_info.alive == false then
-        return step_lost_balloon_fallback(state, now, balloon_info, air_wings, supply, techs, air_locked, cfg)
+        return step_lost_balloon_fallback(state, pending, now, opts, air_locked, cfg, core)
     end
     local bcfg, bstate = cfg.balloon, state.balloon
-    local fog_locked = weather_locked(weather, cfg.weather_lockouts.balloon)
+    bstate.seen_alive = true
+    bstate.lost = false
     bstate.raised = balloon_info.raised == true
-    local threats, tx, ty = count_balloon_threats(balloon_info, enemy_aircraft, bcfg)
+    local fog_locked = core.weather_locked(opts.weather, cfg.weather_lockouts.balloon)
+    local threats, tx, ty = count_balloon_threats(balloon_info, opts.enemy_aircraft, bcfg, core)
     local cmds = {}
     if threats > 0 then
         bstate.last_threat_t = now
@@ -196,24 +201,10 @@ function M.step_balloon(
                 target_raised = false,
                 reason = 'hostile_buster_or_fighter_within_5000u',
             }
-            bstate.raised = false
-            push_log(state, now, 'balloon_retract', 'balloon', 'hostile_buster_or_fighter', cfg.max_log_history)
         end
-        local aa_cnt = count_covering_aa(balloon_info, friendly_aa, bcfg.aa_screen_radius)
+        local aa_cnt = count_covering_aa(balloon_info, opts.friendly_aa, bcfg.aa_screen_radius, core)
         if aa_cnt == 0 or threats > bcfg.aa_max_single_sorties then
-            local fcmd = try_balloon_fighter_cover(
-                state,
-                now,
-                balloon_info,
-                tx,
-                ty,
-                air_wings,
-                supply,
-                purse_supply,
-                techs,
-                air_locked,
-                cfg
-            )
+            local fcmd = try_balloon_fighter_cover(state, pending, now, opts, tx, ty, air_locked, cfg, core)
             if fcmd then
                 cmds[#cmds + 1] = fcmd
             end
@@ -227,8 +218,6 @@ function M.step_balloon(
             target_raised = true,
             reason = 'airspace_clear_raise_balloon',
         }
-        bstate.raised = true
-        push_log(state, now, 'balloon_raise', 'balloon', 'airspace_clear', cfg.max_log_history)
     end
     return cmds
 end
@@ -261,14 +250,14 @@ local function pick_air_mission_key(req, is_offense, is_assaulting)
     return nil
 end
 
-local function air_mission_eligible(key, spec, state, now, ctx_air, supply, cfg)
-    if not spec or not has_air_tech(ctx_air.techs, spec.tech) then
+local function air_mission_eligible(key, spec, state, pending, now, ctx_air, supply, cfg, core)
+    if not spec or not core.has_tech(ctx_air.techs, spec.tech) then
         return false
     end
     if spec.offense_only == true and ctx_air.is_offense ~= true then
         return false
     end
-    if (now - (state.air_cooldowns[key] or -999.0)) < (spec.cooldown_s or 30.0) then
+    if not air_cd_ready(state, pending, key, now, spec.cooldown_s) then
         return false
     end
     local min_s = math.max(spec.min_supply or 0, spec.cost + cfg.discipline.min_supply_floor)
@@ -276,26 +265,32 @@ local function air_mission_eligible(key, spec, state, now, ctx_air, supply, cfg)
         return false
     end
     local purse = ctx_air.purse_supply or supply
-    if key == 'air_superiority' and not M.can_spend_reactive_air(state, now, spec.cost, purse, cfg) then
+    if
+        key == 'air_superiority' and not M.can_spend_reactive_air(state, pending, now, spec.cost, purse, cfg)
+    then
         return false
     end
     return true
 end
 
--- Arbitrate one aircraft mission request under weather, tech, cooldown, and purse-cap gates.
-function M.try_air_mission(req, state, now, ctx_air, supply, cfg)
-    if (tonumber(ctx_air.air_wings) or 0) <= 0 or weather_locked(ctx_air.weather, cfg.weather_lockouts.air) then
+-- Arbitrate one aircraft mission request without mutating persistent state before confirmation.
+function M.try_air_mission(req, state, pending, now, ctx_air, supply, cfg, core)
+    if
+        (tonumber(ctx_air.air_wings) or 0) <= 0
+        or core.weather_locked(ctx_air.weather, cfg.weather_lockouts.air)
+    then
         return nil
     end
     local key = pick_air_mission_key(req, ctx_air.is_offense == true, ctx_air.is_assaulting == true)
     local spec = key and cfg.aircraft[key] or nil
-    if not key or not spec or not air_mission_eligible(key, spec, state, now, ctx_air, supply, cfg) then
+    if
+        not key
+        or not spec
+        or not air_mission_eligible(key, spec, state, pending, now, ctx_air, supply, cfg, core)
+    then
         return nil
     end
-    state.air_cooldowns[key] = now
-    if key == 'air_superiority' then
-        state.reactive_air_spend[#state.reactive_air_spend + 1] = { t = now, cost = spec.cost }
-    end
+    reserve_pending_air(pending, key, now, spec.cost)
     return {
         kind = 'air_mission',
         mission = key,

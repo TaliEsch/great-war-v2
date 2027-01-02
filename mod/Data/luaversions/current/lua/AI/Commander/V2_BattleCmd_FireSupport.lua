@@ -1,56 +1,29 @@
 -- Single-owner FireSupportDesk for the unified Battle Commander (`new-battle-commander`).
--- Owns all artillery gun leases, request arbitration, weapon matching, double-tap/split/re-aim
--- discipline, and plain SaveLoad-safe state; delegates ballistics/intel to `V2_BattleCmd_FireSafety`
--- and balloon/aircraft rules to `V2_BattleCmd_AirBalloon`. Pure `stds.v2` Lua (zero globals/require).
+-- Uses `V2_BattleCmd_Core`'s single `IntelStore`, geometry/weather helpers, and higher=higher
+-- `V2_BattleCmd_Data.FIRE_PRIORITY`. Plans without mutating persistent cooldown/cloud state;
+-- commits leases, strikes, clouds, cooldowns, and balloon flags ONLY via `commit_results`.
+-- Pure `stds.v2` Lua (zero globals, zero `require`).
 
 local M = {
     id = 'fire_support',
-    version = 1,
+    version = 2,
 }
 
 local MAX_STR_LEN = 250
-
-local function dist_fs(ax, ay, bx, by)
-    return math.sqrt(((bx or 0.0) - (ax or 0.0)) ^ 2 + ((by or 0.0) - (ay or 0.0)) ^ 2)
-end
-
-local function tech_ready(techs, key)
-    return key == nil or (type(techs) == 'table' and techs[key] == true)
-end
-
-local function arty_weather_blocked(weather, cfg)
-    local lockouts = cfg.weather_lockouts.artillery
-    if type(weather) ~= 'table' or type(lockouts) ~= 'table' then
-        return false
-    end
-    for k in pairs(lockouts) do
-        if weather[k] == true then
-            return true
-        end
-    end
-    return false
-end
 
 local function clamp_str(s)
     local out = tostring(s or '')
     return (#out > MAX_STR_LEN) and string.sub(out, 1, MAX_STR_LEN) or out
 end
 
-local function log_line(state, now, action, weapon, reason, max_hist)
+local function push_log(state, now, action, reason, cfg, core)
     local logs = state.logs
-    local cap = max_hist or 64
+    local cap = (cfg and cfg.max_log_history) or 64
     if #logs >= cap then
         table.remove(logs, 1)
     end
-    logs[#logs + 1] = clamp_str(
-        string.format(
-            't=%.1f layer=fire_support action=%s weapon=%s reason=%s',
-            tonumber(now) or 0.0,
-            tostring(action or 'none'),
-            tostring(weapon or 'none'),
-            tostring(reason or 'ok')
-        )
-    )
+    local line = core.format_decision(now, 'support', 'fire_support', action, 1, reason)
+    logs[#logs + 1] = clamp_str(line)
 end
 
 function M.new_state()
@@ -58,18 +31,17 @@ function M.new_state()
         leases = {},
         recent_strikes = {},
         acoustic_contacts = {},
-        intel = {},
         smoke_clouds = {},
         gas_clouds = {},
         reactive_air_spend = {},
         air_cooldowns = {},
         balloon = {
             raised = false,
+            seen_alive = false,
             last_threat_t = -999.0,
             last_recon_fallback_t = -999.0,
             lost = false,
         },
-        last_enemy_seen_t = 0.0,
         logs = {},
     }
 end
@@ -106,13 +78,11 @@ function M.export_state(state)
         leases = copy_plain(state.leases) or {},
         recent_strikes = copy_plain(state.recent_strikes) or {},
         acoustic_contacts = copy_plain(state.acoustic_contacts) or {},
-        intel = copy_plain(state.intel) or {},
         smoke_clouds = copy_plain(state.smoke_clouds) or {},
         gas_clouds = copy_plain(state.gas_clouds) or {},
         reactive_air_spend = copy_plain(state.reactive_air_spend) or {},
         air_cooldowns = copy_plain(state.air_cooldowns) or {},
         balloon = copy_plain(state.balloon) or M.new_state().balloon,
-        last_enemy_seen_t = tonumber(state.last_enemy_seen_t) or 0.0,
         logs = copy_plain(state.logs) or {},
     }
 end
@@ -127,15 +97,14 @@ function M.hydrate_state(saved)
     st.leases = exported.leases
     st.recent_strikes = exported.recent_strikes
     st.acoustic_contacts = exported.acoustic_contacts
-    st.intel = exported.intel
     st.smoke_clouds = exported.smoke_clouds
     st.gas_clouds = exported.gas_clouds
     st.reactive_air_spend = exported.reactive_air_spend
     st.air_cooldowns = exported.air_cooldowns
-    st.last_enemy_seen_t = exported.last_enemy_seen_t
     st.logs = exported.logs
     if type(exported.balloon) == 'table' then
         st.balloon.raised = exported.balloon.raised == true
+        st.balloon.seen_alive = exported.balloon.seen_alive == true
         st.balloon.lost = exported.balloon.lost == true
         st.balloon.last_threat_t = tonumber(exported.balloon.last_threat_t) or -999.0
         st.balloon.last_recon_fallback_t = tonumber(exported.balloon.last_recon_fallback_t) or -999.0
@@ -143,105 +112,136 @@ function M.hydrate_state(saved)
     return st
 end
 
-local function is_double_tap(state, now, tx, ty, cfg)
-    local disc = cfg.discipline
-    for i = 1, #state.recent_strikes do
-        local s = state.recent_strikes[i]
-        if (now - s.t) < disc.double_tap_window_s and dist_fs(s.x, s.y, tx, ty) < disc.double_tap_radius then
+local function list_has_double_tap(strikes, now, tx, ty, win_s, min_r, core)
+    for i = 1, #(strikes or {}) do
+        local s = strikes[i]
+        if (now - s.t) < win_s and core.dist(s.x, s.y, tx, ty) < min_r then
             return true
         end
     end
     return false
 end
 
-local function compute_heavy_split_offset(state, now, tx, ty, trench_facing_deg, safety, cfg)
-    local near_hits = 0
-    for i = 1, #state.recent_strikes do
-        local s = state.recent_strikes[i]
-        if s.weapon == 'heavy_area' and (now - s.t) < 22.0 and dist_fs(s.x, s.y, tx, ty) < 1100.0 then
-            near_hits = near_hits + 1
+local function is_double_tap(state, pending, now, tx, ty, cfg, core, was_split)
+    local disc = cfg.discipline
+    local min_r = was_split and (disc.heavy_split_min_sep_u or 350.0) or disc.double_tap_radius
+    return list_has_double_tap(state.recent_strikes, now, tx, ty, disc.double_tap_window_s, min_r, core)
+        or list_has_double_tap(pending.strikes, now, tx, ty, disc.double_tap_window_s, min_r, core)
+end
+
+local function count_near_heavy(strikes, now, tx, ty, core)
+    local cnt = 0
+    for i = 1, #(strikes or {}) do
+        local s = strikes[i]
+        if s.weapon == 'heavy_area' and (now - s.t) < 22.0 and core.dist(s.x, s.y, tx, ty) < 1100.0 then
+            cnt = cnt + 1
         end
     end
+    return cnt
+end
+
+local function compute_heavy_split_offset(state, pending, now, tx, ty, trench_facing_deg, core, cfg)
+    local near_hits = count_near_heavy(state.recent_strikes, now, tx, ty, core)
+        + count_near_heavy(pending.strikes, now, tx, ty, core)
     if near_hits == 0 then
-        return tx, ty
+        return tx, ty, false
     end
     local sign = (math.fmod(near_hits, 2) == 1) and 1.0 or -1.0
     local angle = math.fmod((tonumber(trench_facing_deg) or 90.0) + 90.0, 360.0)
     local off = cfg.discipline.heavy_split_offset_u or 420.0
-    return tx + safety.cos_deg(angle) * off * sign, ty + safety.sin_deg(angle) * off * sign
+    return tx + core.cos_deg(angle) * off * sign, ty + core.sin_deg(angle) * off * sign, true
 end
 
-local function gun_eligible(state, now, g, wspec, tx, ty, request_id)
-    if not g or g.alive == false or g.battery_class ~= wspec.battery_class then
-        return false, math.huge
+local function gun_is_free(state, pending, now, g, request_id)
+    if not g or g.alive == false or (tonumber(g.ready_at) or 0.0) > now or g.busy == true then
+        return false
     end
     local lease = state.leases[g.id]
     if lease ~= nil and lease.locked_until_t > now and lease.request_id ~= request_id then
-        return false, math.huge
+        return false
     end
-    if (tonumber(g.ready_at) or 0.0) > now or g.busy == true then
-        return false, math.huge
+    if pending.leases[g.id] ~= nil then
+        return false
     end
-    local d = dist_fs(g.x, g.y, tx, ty)
-    if (wspec.min_range and d < wspec.min_range) or (wspec.max_range and d > wspec.max_range) then
-        return false, d
-    end
-    return true, d
+    return true
 end
 
-local function find_available_gun(state, now, guns, wspec, tx, ty, request_id)
+local function count_available_classes(state, pending, now, guns, request_id)
+    local counts = { light = 0, heavy = 0, siege = 0 }
+    if type(guns) ~= 'table' then
+        return counts
+    end
+    for i = 1, #guns do
+        local g = guns[i]
+        if gun_is_free(state, pending, now, g, request_id) and g.battery_class then
+            counts[g.battery_class] = (counts[g.battery_class] or 0) + 1
+        end
+    end
+    return counts
+end
+
+local function find_available_gun(state, pending, now, guns, wspec, tx, ty, request_id, core)
     if type(guns) ~= 'table' then
         return nil
     end
     local best, best_d = nil, math.huge
     for i = 1, #guns do
         local g = guns[i]
-        local ok, d = gun_eligible(state, now, g, wspec, tx, ty, request_id)
-        if ok and (d < best_d or (d == best_d and best and tostring(g.id) < tostring(best.id))) then
-            best, best_d = g, d
+        if g and g.battery_class == wspec.battery_class and gun_is_free(state, pending, now, g, request_id) then
+            local d = core.dist(g.x, g.y, tx, ty)
+            local in_rng = (not wspec.min_range or d >= wspec.min_range)
+                and (not wspec.max_range or d <= wspec.max_range)
+            if in_rng and (d < best_d or (d == best_d and best and tostring(g.id) < tostring(best.id))) then
+                best, best_d = g, d
+            end
         end
     end
     return best
 end
 
-local function weapon_allowed(wspec, techs, supply, floor_supply, siege_count, weather, cfg)
-    if arty_weather_blocked(weather, cfg) or not tech_ready(techs, wspec.tech) then
+local function weapon_allowed(wspec, gate, floor_override, cfg, core)
+    if
+        core.weather_locked(gate.weather, cfg.weather_lockouts.artillery)
+        or not core.has_tech(gate.techs, wspec.tech)
+    then
         return false
     end
-    if wspec.requires_siege_count == true and (tonumber(siege_count) or 0) <= 0 then
+    if gate.avail_cls ~= nil and (gate.avail_cls[wspec.battery_class] or 0) <= 0 then
         return false
     end
-    local min_sup = math.max(floor_supply or cfg.discipline.min_supply_floor, wspec.min_supply or 0)
-    return supply >= wspec.cost and supply >= min_sup
+    if wspec.requires_siege_count == true and (tonumber(gate.siege_cnt) or 0) <= 0 then
+        return false
+    end
+    local min_sup = math.max(floor_override or cfg.discipline.min_supply_floor, wspec.min_supply or 0)
+    return gate.supply >= wspec.cost and gate.supply >= min_sup
 end
 
-local function choose_pin_weapon(req, techs, supply, siege_cnt, weather, cfg)
+local function choose_pin_weapon(req, gate, cfg, core)
     local w, disc = cfg.weapons, cfg.discipline
     if
         req.kind == 'barrage_lift'
         and req.trenched == true
         and (req.deep_lines or 1) >= 2
-        and supply >= disc.plentiful_supply
-        and weapon_allowed(w.rolling, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg)
+        and gate.supply >= disc.plentiful_supply
+        and weapon_allowed(w.rolling, gate, nil, cfg, core)
     then
         return w.rolling, 'rolling_barrage_deep_lines'
     end
-    if weapon_allowed(w.light_suppress, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+    if weapon_allowed(w.light_suppress, gate, nil, cfg, core) then
         return w.light_suppress, 'light_suppression_efficient'
     end
-    if weapon_allowed(w.heavy_area, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+    if weapon_allowed(w.heavy_area, gate, nil, cfg, core) then
         return w.heavy_area, 'heavy_fallback_pin'
     end
     return nil, 'no_pin_weapon'
 end
 
-local function choose_hard_target_weapon(req, techs, supply, siege_cnt, weather, cfg)
-    local w, disc = cfg.weapons, cfg.discipline
+local function choose_hard_target_weapon(req, gate, cfg, core)
+    local w = cfg.weapons
     if
         req.is_concrete == true
         and (req.cluster_size or 1) >= 2
-        and supply >= w.siege.min_supply
-        and weapon_allowed(w.siege, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg)
+        and weapon_allowed(w.siege, gate, nil, cfg, core)
     then
         return w.siege, 'siege_hard_cluster'
     end
@@ -249,58 +249,51 @@ local function choose_hard_target_weapon(req, techs, supply, siege_cnt, weather,
         req.kind == 'counter_mg'
         and req.is_concrete ~= true
         and (req.nearby_enemies or 0) >= 2
-        and weapon_allowed(w.light_suppress, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg)
+        and weapon_allowed(w.light_suppress, gate, nil, cfg, core)
     then
         return w.light_suppress, 'light_suppress_mg_and_cluster'
     end
-    if weapon_allowed(w.heavy_area, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+    if weapon_allowed(w.heavy_area, gate, nil, cfg, core) then
         return w.heavy_area, 'heavy_destruction'
     end
-    if
-        req.kind ~= 'anti_tank'
-        and weapon_allowed(w.light_suppress, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg)
-    then
+    if req.kind ~= 'anti_tank' and weapon_allowed(w.light_suppress, gate, nil, cfg, core) then
         return w.light_suppress, 'light_fallback_suppress'
     end
     return nil, 'no_heavy_weapon'
 end
 
-local function choose_clump_weapon(req, techs, supply, siege_cnt, weather, cfg)
+local function choose_clump_weapon(req, gate, cfg, core)
     local w, disc = cfg.weapons, cfg.discipline
     local hard = (tonumber(req.trench_tier) or 1) >= 2 or req.is_concrete == true
     if
         not hard
         and (req.cluster_size or 1) >= 2
-        and supply >= disc.plentiful_supply
-        and weapon_allowed(w.airburst, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg)
+        and gate.supply >= disc.plentiful_supply
+        and weapon_allowed(w.airburst, gate, nil, cfg, core)
     then
         return w.airburst, 'airburst_open_or_basic_clump'
     end
-    if weapon_allowed(w.heavy_area, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+    if weapon_allowed(w.heavy_area, gate, nil, cfg, core) then
         return w.heavy_area, 'heavy_anti_clump'
     end
-    if weapon_allowed(w.light_suppress, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+    if weapon_allowed(w.light_suppress, gate, nil, cfg, core) then
         return w.light_suppress, 'light_anti_clump'
     end
     return nil, 'no_clump_weapon'
 end
 
-local function choose_cb_weapon(req, techs, supply, siege_cnt, weather, cfg)
-    local w, disc = cfg.weapons, cfg.discipline
+local function choose_cb_weapon(req, gate, cfg, core)
+    local w = cfg.weapons
     if req.confirmed ~= true then
         return nil, 'unconfirmed_cb_forbidden'
     end
-    if supply < 200.0 then
+    if gate.supply < 200.0 then
         return nil, 'preserve_supply_for_front'
     end
-    if
-        (req.cluster_size or 1) >= 2
-        and supply >= w.siege.min_supply
-        and weapon_allowed(w.siege, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg)
-    then
+    if (req.cluster_size or 1) >= 2 and weapon_allowed(w.siege, gate, nil, cfg, core) then
         return w.siege, 'siege_confirmed_battery_cluster'
     end
-    if weapon_allowed(w.heavy_area, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+    if weapon_allowed(w.heavy_area, gate, nil, cfg, core) then
         return w.heavy_area, 'heavy_confirmed_counter_battery'
     end
     return nil, 'no_cb_heavy_ready'
@@ -313,55 +306,59 @@ local HARD_TARGET_KINDS = {
     seal_lost_flag = true,
 }
 
-local function choose_gas_weapon(req, state, now, ctx, supply, safety, cfg)
+local function choose_gas_weapon(req, state, pending, now, ctx, gate, safety, cfg, core)
     local ok_g, r_g = safety.evaluate_gas(
         state,
+        pending,
         now,
         req,
         ctx.visible_enemies,
         ctx.friendlies,
         ctx.techs,
-        supply,
+        gate.supply,
         ctx.enemy_filter_level or 0,
         ctx.is_assaulting == true,
-        cfg
+        cfg,
+        core
     )
-    local w, disc = cfg.weapons, cfg.discipline
-    local siege_cnt = ctx.siege_count or 0
-    if
-        ok_g and weapon_allowed(w.gas, ctx.techs, supply, disc.min_supply_floor, siege_cnt, ctx.weather, cfg)
-    then
-        return w.gas, r_g
+    if ok_g and weapon_allowed(cfg.weapons.gas, gate, nil, cfg, core) then
+        return cfg.weapons.gas, r_g
     end
     return nil, r_g
 end
 
-local function choose_artillery_weapon(req, state, now, ctx, supply, safety, cfg)
-    local techs, weather, siege_cnt = ctx.techs, ctx.weather, ctx.siege_count or 0
+local function choose_artillery_weapon(req, state, pending, now, ctx, supply, avail_cls, safety, cfg, core)
+    local gate = {
+        techs = ctx.techs,
+        weather = ctx.weather,
+        supply = supply,
+        siege_cnt = ctx.siege_count or 0,
+        avail_cls = avail_cls,
+    }
     local w, disc, kind = cfg.weapons, cfg.discipline, req.kind
     if kind == 'smoke_screen' then
-        if weapon_allowed(w.smoke, techs, supply, disc.emergency_smoke_floor, siege_cnt, weather, cfg) then
+        if weapon_allowed(w.smoke, gate, disc.emergency_smoke_floor, cfg, core) then
             return w.smoke, 'smoke_screen_crossing'
         end
         return nil, 'smoke_unavailable'
     end
     if kind == 'counter_battery' then
-        return choose_cb_weapon(req, techs, supply, siege_cnt, weather, cfg)
+        return choose_cb_weapon(req, gate, cfg, core)
     end
-    if kind == 'gas_anchor' then
-        return choose_gas_weapon(req, state, now, ctx, supply, safety, cfg)
+    if kind == 'gas_cluster' then
+        return choose_gas_weapon(req, state, pending, now, ctx, gate, safety, cfg, core)
     end
     if kind == 'barrage_lift' or kind == 'pin_target' then
-        return choose_pin_weapon(req, techs, supply, siege_cnt, weather, cfg)
+        return choose_pin_weapon(req, gate, cfg, core)
     end
     if HARD_TARGET_KINDS[kind] then
-        return choose_hard_target_weapon(req, techs, supply, siege_cnt, weather, cfg)
+        return choose_hard_target_weapon(req, gate, cfg, core)
     end
     if kind == 'anti_clump' then
-        return choose_clump_weapon(req, techs, supply, siege_cnt, weather, cfg)
+        return choose_clump_weapon(req, gate, cfg, core)
     end
     if kind == 'counter_balloon' then
-        if weapon_allowed(w.heavy_area, techs, supply, disc.min_supply_floor, siege_cnt, weather, cfg) then
+        if weapon_allowed(w.heavy_area, gate, nil, cfg, core) then
             return w.heavy_area, 'heavy_balloon_fallback'
         end
         return nil, 'no_balloon_arty'
@@ -395,41 +392,6 @@ local function prune_expired_state(state, now)
     end
 end
 
-local function check_vacated_reaim(state, now, visible_enemies, cfg)
-    local reaims = {}
-    local vac_d = cfg.discipline.vacate_reaim_dist_u or 650.0
-    for gid, lease in pairs(state.leases) do
-        if lease.locked_until_t > now and lease.target_x ~= nil and lease.kind ~= 'smoke_screen' then
-            local any_near = false
-            if type(visible_enemies) == 'table' then
-                for i = 1, #visible_enemies do
-                    local e = visible_enemies[i]
-                    if e and e.visible == true and e.alive ~= false then
-                        if dist_fs(e.x, e.y, lease.target_x, lease.target_y) <= vac_d then
-                            any_near = true
-                            break
-                        end
-                    end
-                end
-            end
-            if not any_near then
-                reaims[#reaims + 1] = gid
-            end
-        end
-    end
-    for i = 1, #reaims do
-        state.leases[reaims[i]] = nil
-        log_line(
-            state,
-            now,
-            'reaim_release',
-            tostring(reaims[i]),
-            'defenders_vacated_target',
-            cfg.max_log_history
-        )
-    end
-end
-
 local function append_enemy_balloon_reqs(all, visible_enemies)
     if type(visible_enemies) ~= 'table' then
         return
@@ -452,19 +414,21 @@ local function append_enemy_balloon_reqs(all, visible_enemies)
     end
 end
 
-local function append_quiet_recon_req(all, state, now, ctx, safety, cfg)
+local function append_quiet_recon_req(all, intel, now, ctx, safety, cfg)
     local exp_cos = tonumber(ctx.expected_enemy_cos) or 0
     if exp_cos <= 0 or ctx.silent_front_target == nil then
         return
     end
     local seen_cos = 0
-    for _, rec in pairs(state.intel) do
-        if not safety.FIXED_KINDS[rec.kind] then
+    local contacts = type(intel) == 'table' and type(intel.contacts) == 'table' and intel.contacts or {}
+    for _, rec in pairs(contacts) do
+        if not rec.is_static and not safety.FIXED_KINDS[rec.kind] then
             seen_cos = seen_cos + 1
         end
     end
+    local last_seen = (type(intel) == 'table' and tonumber(intel.last_enemy_seen_t)) or 0.0
     local low_ratio = (seen_cos / exp_cos) < cfg.intel.accounted_mass_recon_thresh
-    if low_ratio and (now - state.last_enemy_seen_t) >= cfg.intel.silent_front_recon_s then
+    if low_ratio and (now - last_seen) >= cfg.intel.silent_front_recon_s then
         all[#all + 1] = {
             id = 'auto_recon_quiet',
             kind = 'recon',
@@ -474,7 +438,7 @@ local function append_quiet_recon_req(all, state, now, ctx, safety, cfg)
     end
 end
 
-local function gather_sorted_requests(state, now, ctx, safety, cfg)
+local function gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
     local all = {}
     if type(ctx.requests) == 'table' then
         for i = 1, #ctx.requests do
@@ -485,115 +449,119 @@ local function gather_sorted_requests(state, now, ctx, safety, cfg)
         end
     end
     append_enemy_balloon_reqs(all, ctx.visible_enemies)
-    local cb = safety.build_counter_battery_requests(state, now, cfg)
+    local cb = safety.build_counter_battery_requests(intel, state, now, cfg, core)
     for i = 1, #cb do
         all[#all + 1] = cb[i]
     end
-    append_quiet_recon_req(all, state, now, ctx, safety, cfg)
+    append_quiet_recon_req(all, intel, now, ctx, safety, cfg)
     local prios = cfg.priorities
     table.sort(all, function(a, b)
-        local pa = a.priority or prios[a.kind] or 99
-        local pb = b.priority or prios[b.kind] or 99
+        local pa = a.priority or prios[a.kind] or 10
+        local pb = b.priority or prios[b.kind] or 10
         if pa ~= pb then
-            return pa < pb
+            return pa > pb
         end
         return tostring(a.id or '') < tostring(b.id or '')
     end)
     return all
 end
 
-local function has_visible_enemy_near(visible_enemies, x, y, radius)
+local function has_visible_enemy_near(visible_enemies, x, y, radius, core)
     if type(visible_enemies) ~= 'table' then
         return false
     end
     for i = 1, #visible_enemies do
         local ee = visible_enemies[i]
-        if ee and ee.visible == true and ee.alive ~= false and dist_fs(ee.x, ee.y, x, y) <= radius then
+        if ee and ee.visible == true and ee.alive ~= false and core.dist(ee.x, ee.y, x, y) <= radius then
             return true
         end
     end
     return false
 end
 
-local function resolve_smoke_aim(req, state, now, facing, safety, cfg)
+local function resolve_smoke_aim(req, state, pending, now, facing, safety, cfg, core)
     local mx = (req.crossing_from.x + req.crossing_to.x) * 0.5
     local my = (req.crossing_from.y + req.crossing_to.y) * 0.5
     local margin = cfg.discipline.smoke_reapply_margin_s
-    if safety.ray_already_smoked(state, now, req.watcher.x, req.watcher.y, mx, my, margin) then
+    if safety.ray_already_smoked(state, pending, now, req.watcher.x, req.watcher.y, mx, my, margin, core) then
         return false, req.x, req.y, facing, 'ray_already_smoked'
     end
-    local sx, sy, ok_s = safety.compute_smoke_point(req.watcher, req.crossing_from, req.crossing_to, cfg)
+    local sx, sy, ok_s = safety.compute_smoke_point(req.watcher, req.crossing_from, req.crossing_to, cfg, core)
     return ok_s, sx, sy, facing, ok_s and 'smoke_blocks_watcher_ray' or 'invalid_smoke_geometry'
 end
 
-local function resolve_lift_aim(req, wspec, facing, ctx, safety, cfg)
-    local lift = safety.compute_barrage_lift(req.vanguard, req, wspec, req.eff_speed, cfg)
+local function resolve_lift_aim(req, wspec, facing, ctx, safety, cfg, core)
+    local lift = safety.compute_barrage_lift(req.vanguard, req, wspec, req.eff_speed, cfg, core)
     if lift.action == 'hold' then
         return false, req.x, req.y, facing, lift.reason
     end
     if lift.action == 'lift' then
-        if not has_visible_enemy_near(ctx.visible_enemies, lift.aim_x, lift.aim_y, wspec.radius or 1200.0) then
+        if
+            not has_visible_enemy_near(
+                ctx.visible_enemies,
+                lift.aim_x,
+                lift.aim_y,
+                wspec.radius or 1200.0,
+                core
+            )
+        then
             return false, req.x, req.y, facing, 'lifted_cease_fire_infantry_arriving'
         end
     end
     local out_facing = facing
     if wspec.id == 'rolling' then
-        out_facing = safety.rolling_facing_deg(lift.aim_x - req.vanguard.x, lift.aim_y - req.vanguard.y)
+        out_facing = core.rolling_facing_deg(lift.aim_x - req.vanguard.x, lift.aim_y - req.vanguard.y)
     end
     return true, lift.aim_x, lift.aim_y, out_facing, lift.reason
 end
 
-local function resolve_artillery_aim(req, wspec, reason, state, now, ctx, safety, cfg)
+local function resolve_artillery_aim(req, wspec, reason, state, pending, now, ctx, safety, cfg, core)
     local tx, ty = req.x, req.y
     local facing = tonumber(req.facing) or 0.0
+    local was_split = false
     if req.kind == 'smoke_screen' and req.watcher and req.crossing_from and req.crossing_to then
-        return resolve_smoke_aim(req, state, now, facing, safety, cfg)
+        return resolve_smoke_aim(req, state, pending, now, facing, safety, cfg, core)
     end
     if req.kind == 'barrage_lift' and req.vanguard then
-        local ok_l, lx, ly, lf, lr = resolve_lift_aim(req, wspec, facing, ctx, safety, cfg)
+        local ok_l, lx, ly, lf, lr = resolve_lift_aim(req, wspec, facing, ctx, safety, cfg, core)
         if not ok_l then
             return false, lx, ly, lf, lr
         end
         tx, ty, facing, reason = lx, ly, lf, lr
     elseif wspec.id == 'heavy_area' and req.trench_facing ~= nil then
-        tx, ty = compute_heavy_split_offset(state, now, tx, ty, req.trench_facing, safety, cfg)
+        tx, ty, was_split =
+            compute_heavy_split_offset(state, pending, now, tx, ty, req.trench_facing, core, cfg)
     end
-    if not wspec.is_smoke and is_double_tap(state, now, tx, ty, cfg) then
+    if not wspec.is_smoke and is_double_tap(state, pending, now, tx, ty, cfg, core, was_split) then
         return false, tx, ty, facing, 'prevented_double_tap'
     end
-    if not safety.check_friendly_fire(wspec, tx, ty, ctx.friendlies, cfg, facing) then
+    if not safety.check_friendly_fire(wspec, tx, ty, ctx.friendlies, cfg, core, facing) then
         return false, tx, ty, facing, 'blocked_friendly_fire'
     end
     return true, tx, ty, facing, reason
 end
 
-local function record_artillery_fire(state, now, gun, wspec, req, tx, ty, facing, reason, cfg)
-    state.leases[gun.id] = {
-        gun_id = gun.id,
-        request_id = req.id,
-        kind = req.kind,
-        weapon = wspec.id,
-        locked_until_t = now + wspec.lockout_s,
-        target_x = tx,
-        target_y = ty,
-    }
-    state.recent_strikes[#state.recent_strikes + 1] = { t = now, x = tx, y = ty, weapon = wspec.id }
+local function reserve_pending_artillery(pending, now, gun, wspec, req, tx, ty, facing, reason)
+    pending.leases[gun.id] = true
+    pending.strikes[#pending.strikes + 1] = { t = now, x = tx, y = ty, weapon = wspec.id }
     if wspec.is_smoke then
-        state.smoke_clouds[#state.smoke_clouds + 1] = {
+        local exp = now + wspec.delay_s + wspec.duration_s
+        pending.smoke_clouds[#pending.smoke_clouds + 1] = {
             x = tx,
             y = ty,
             radius = wspec.radius,
-            expires_at = now + wspec.delay_s + wspec.duration_s,
+            start_t = now,
+            expires_t = exp,
+            expires_at = exp,
         }
     elseif wspec.is_gas then
-        state.gas_clouds[#state.gas_clouds + 1] = {
+        pending.gas_clouds[#pending.gas_clouds + 1] = {
             x = tx,
             y = ty,
             radius = wspec.radius,
             expires_at = now + wspec.delay_s + wspec.duration_s,
         }
     end
-    log_line(state, now, 'fire_' .. req.kind, wspec.id, reason, cfg.max_log_history)
     return {
         kind = 'artillery_fire',
         gun_id = gun.id,
@@ -604,32 +572,45 @@ local function record_artillery_fire(state, now, gun, wspec, req, tx, ty, facing
         facing = facing,
         cost = wspec.cost,
         request_id = req.id,
+        request_kind = req.kind,
         reason = reason,
     }
 end
 
-local function dispatch_artillery_or_fallback(req, state, now, ctx, ctx_air, supply, air_wings, mods, cfg)
-    local safety, air = mods.safety, mods.air
-    local wspec, reason = choose_artillery_weapon(req, state, now, ctx, supply, safety, cfg)
+local function dispatch_artillery_or_fallback(
+    req,
+    state,
+    pending,
+    now,
+    ctx,
+    ctx_air,
+    supply,
+    air_wings,
+    mods,
+    cfg
+)
+    local core, safety, air = mods.core, mods.safety, mods.air
+    local avail_cls = count_available_classes(state, pending, now, ctx.guns, req.id)
+    local wspec, reason =
+        choose_artillery_weapon(req, state, pending, now, ctx, supply, avail_cls, safety, cfg, core)
     if not wspec then
         return nil, supply, air_wings
     end
     local ok_aim, tx, ty, facing, aim_reason =
-        resolve_artillery_aim(req, wspec, reason, state, now, ctx, safety, cfg)
+        resolve_artillery_aim(req, wspec, reason, state, pending, now, ctx, safety, cfg, core)
     if not ok_aim then
-        log_line(state, now, 'hold_' .. req.kind, wspec.id, aim_reason, cfg.max_log_history)
+        push_log(state, now, 'hold_' .. req.kind, aim_reason, cfg, core)
         return nil, supply, air_wings
     end
-    local gun = find_available_gun(state, now, ctx.guns, wspec, tx, ty, req.id)
+    local gun = find_available_gun(state, pending, now, ctx.guns, wspec, tx, ty, req.id, core)
     if gun then
-        local cmd = record_artillery_fire(state, now, gun, wspec, req, tx, ty, facing, aim_reason, cfg)
+        local cmd = reserve_pending_artillery(pending, now, gun, wspec, req, tx, ty, facing, aim_reason)
         return cmd, math.max(0.0, supply - wspec.cost), air_wings
     end
     if air and ctx.is_offense == true and (req.kind == 'counter_mg' or req.kind == 'anti_tank') then
         ctx_air.air_wings = air_wings
-        local bcmd = air.try_air_mission(req, state, now, ctx_air, supply, cfg)
+        local bcmd = air.try_air_mission(req, state, pending, now, ctx_air, supply, cfg, core)
         if bcmd then
-            log_line(state, now, 'air_fallback', bcmd.mission, bcmd.reason, cfg.max_log_history)
             return bcmd, math.max(0.0, supply - bcmd.cost), math.max(0, air_wings - 1)
         end
     end
@@ -640,61 +621,85 @@ local AIR_PRIMARY_KINDS = { counter_balloon = true, air_intercept = true, recon 
 local AIR_ONLY_KINDS = { air_intercept = true, recon = true, trench_harass = true }
 local FOG_EXEMPT_KINDS = { smoke_screen = true, recon = true, air_intercept = true }
 
-local function process_one_request(req, state, now, ctx, ctx_air, supply, air_wings, mods, cfg)
+local function process_one_request(req, state, pending, now, ctx, ctx_air, supply, air_wings, mods, cfg)
+    local core = mods.core
     local fog_exempt = FOG_EXEMPT_KINDS[req.kind] == true or req.revealed_work == true or req.confirmed == true
     if not fog_exempt and req.visible == false then
-        log_line(state, now, 'skip', 'none', 'fog_unseen_target', cfg.max_log_history)
+        push_log(state, now, 'skip_' .. tostring(req.kind), 'fog_unseen_target', cfg, core)
         return nil, supply, air_wings
     end
     if mods.air and AIR_PRIMARY_KINDS[req.kind] then
         ctx_air.air_wings = air_wings
-        local acmd = mods.air.try_air_mission(req, state, now, ctx_air, supply, cfg)
+        local acmd = mods.air.try_air_mission(req, state, pending, now, ctx_air, supply, cfg, core)
         if acmd then
-            log_line(state, now, 'air_dispatch', acmd.mission, acmd.reason, cfg.max_log_history)
             return acmd, math.max(0.0, supply - acmd.cost), math.max(0, air_wings - 1)
         end
         if AIR_ONLY_KINDS[req.kind] then
             return nil, supply, air_wings
         end
     end
-    return dispatch_artillery_or_fallback(req, state, now, ctx, ctx_air, supply, air_wings, mods, cfg)
+    return dispatch_artillery_or_fallback(req, state, pending, now, ctx, ctx_air, supply, air_wings, mods, cfg)
 end
 
--- Single FireSupportDesk arbitration beat. `mods` supplies `{ safety = FireSafety, air = AirBalloon }`.
+local function new_pending_beat()
+    return {
+        leases = {},
+        strikes = {},
+        smoke_clouds = {},
+        gas_clouds = {},
+        air_cooldowns = {},
+        reactive_air_cost = 0.0,
+    }
+end
+
+local function run_balloon_phase(state, pending, now, ctx, intel, supply, air_wings, air, cfg, core)
+    if not air then
+        return {}, supply, air_wings
+    end
+    local bcmds = air.step_balloon(state, pending, now, {
+        balloon = ctx.balloon,
+        enemy_aircraft = ctx.enemy_aircraft,
+        friendly_aa = ctx.friendly_aa,
+        air_wings = air_wings,
+        supply = supply,
+        purse_supply = ctx.purse_supply or supply,
+        techs = ctx.techs,
+        weather = ctx.weather,
+        silent_front_target = ctx.silent_front_target,
+        intel = intel,
+    }, cfg, core)
+    local out = {}
+    for i = 1, #bcmds do
+        local c = bcmds[i]
+        out[#out + 1] = c
+        if c.cost then
+            supply = math.max(0.0, supply - c.cost)
+        end
+        if c.kind == 'air_mission' then
+            air_wings = math.max(0, air_wings - 1)
+        end
+    end
+    return out, supply, air_wings
+end
+
+-- Single FireSupportDesk arbitration beat. Does NOT commit cooldowns/leases/clouds before execution;
+-- callers MUST invoke `M.commit_results(state, now, cmds, results, cfg, core)` after execution.
 function M.step_desk(state, ctx, cfg, mods)
-    local safety, air = mods.safety, mods.air
+    local core, safety, air = mods.core, mods.safety, mods.air
     local now = tonumber(ctx.now) or 0.0
     local supply = tonumber(ctx.supply) or 0.0
     local air_wings = tonumber(ctx.air_wings) or 0
-    local cmds = {}
+    local intel = ctx.intel or { contacts = {}, last_enemy_seen_t = 0.0 }
+    local pending = new_pending_beat()
 
     prune_expired_state(state, now)
-    safety.update_intel(state, now, ctx.visible_enemies, ctx.observers, ctx.acoustic_events, cfg)
-    check_vacated_reaim(state, now, ctx.visible_enemies, cfg)
+    safety.update_acoustic_contacts(state, now, ctx.acoustic_events, cfg, core)
 
-    local bcmds = air
-            and air.step_balloon(
-                state,
-                now,
-                ctx.balloon,
-                ctx.enemy_aircraft,
-                ctx.friendly_aa,
-                air_wings,
-                supply,
-                ctx.purse_supply or supply,
-                ctx.techs,
-                ctx.weather,
-                cfg
-            )
-        or {}
-    for i = 1, #bcmds do
-        local c = bcmds[i]
-        cmds[#cmds + 1] = c
-        supply = c.cost and math.max(0.0, supply - c.cost) or supply
-        air_wings = (c.kind == 'air_mission') and math.max(0, air_wings - 1) or air_wings
-    end
+    local cmds, rem_sup, rem_wings =
+        run_balloon_phase(state, pending, now, ctx, intel, supply, air_wings, air, cfg, core)
+    supply, air_wings = rem_sup, rem_wings
 
-    local all_reqs = gather_sorted_requests(state, now, ctx, safety, cfg)
+    local all_reqs = gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
     local ctx_air = {
         techs = ctx.techs,
         weather = ctx.weather,
@@ -705,13 +710,88 @@ function M.step_desk(state, ctx, cfg, mods)
     }
     for i = 1, #all_reqs do
         local cmd, new_sup, new_wings =
-            process_one_request(all_reqs[i], state, now, ctx, ctx_air, supply, air_wings, mods, cfg)
+            process_one_request(all_reqs[i], state, pending, now, ctx, ctx_air, supply, air_wings, mods, cfg)
         supply, air_wings = new_sup, new_wings
         if cmd then
             cmds[#cmds + 1] = cmd
         end
     end
     return cmds
+end
+
+local function commit_artillery_receipt(state, now, c, cfg, core)
+    local wspec = cfg.weapons[c.weapon]
+    if not wspec then
+        return
+    end
+    state.leases[c.gun_id] = {
+        gun_id = c.gun_id,
+        request_id = c.request_id,
+        kind = c.request_kind or 'artillery_fire',
+        weapon = wspec.id,
+        locked_until_t = now + wspec.lockout_s,
+        target_x = c.x,
+        target_y = c.y,
+    }
+    state.recent_strikes[#state.recent_strikes + 1] = { t = now, x = c.x, y = c.y, weapon = wspec.id }
+    if wspec.is_smoke then
+        local exp = now + wspec.delay_s + wspec.duration_s
+        state.smoke_clouds[#state.smoke_clouds + 1] = {
+            x = c.x,
+            y = c.y,
+            radius = wspec.radius,
+            start_t = now,
+            expires_t = exp,
+            expires_at = exp,
+        }
+    elseif wspec.is_gas then
+        state.gas_clouds[#state.gas_clouds + 1] = {
+            x = c.x,
+            y = c.y,
+            radius = wspec.radius,
+            expires_at = now + wspec.delay_s + wspec.duration_s,
+        }
+    end
+    push_log(state, now, 'fire_' .. tostring(c.weapon), c.reason, cfg, core)
+end
+
+local function commit_air_receipt(state, now, c, cfg, core)
+    state.air_cooldowns[c.mission] = now
+    if c.mission == 'air_superiority' then
+        state.reactive_air_spend[#state.reactive_air_spend + 1] = { t = now, cost = tonumber(c.cost) or 0.0 }
+    end
+    if c.is_balloon_fallback == true then
+        state.balloon.last_recon_fallback_t = now
+    end
+    push_log(state, now, 'air_' .. tostring(c.mission), c.reason, cfg, core)
+end
+
+-- Commit persistent leases, strikes, smoke/gas clouds, cooldowns, reactive air spend, and balloon
+-- state ONLY for commands whose engine execution receipt confirmed `ok == true`.
+function M.commit_results(state, now, cmds, results, cfg, core)
+    if type(cmds) ~= 'table' or type(results) ~= 'table' then
+        return 0
+    end
+    local committed = 0
+    for i = 1, #cmds do
+        local c = cmds[i]
+        local r = results[i]
+        if type(c) == 'table' and type(r) == 'table' and r.ok == true then
+            if c.kind == 'artillery_fire' then
+                commit_artillery_receipt(state, now, c, cfg, core)
+                committed = committed + 1
+            elseif c.kind == 'balloon_toggle' then
+                state.balloon.raised = c.target_raised == true
+                local act = c.target_raised and 'balloon_raise' or 'balloon_retract'
+                push_log(state, now, act, c.reason, cfg, core)
+                committed = committed + 1
+            elseif c.kind == 'air_mission' then
+                commit_air_receipt(state, now, c, cfg, core)
+                committed = committed + 1
+            end
+        end
+    end
+    return committed
 end
 
 return M

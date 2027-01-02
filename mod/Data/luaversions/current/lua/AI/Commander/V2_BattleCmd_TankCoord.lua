@@ -1,72 +1,41 @@
 -- Combined-arms tank coordination and anti-tank defence for the unified Battle Commander.
+-- Reuses `V2_BattleCmd_Core` for geometry and bearing math; returns tank orders for UnitRegistry
+-- ownership and fire requests for FireSupportDesk (zero second unit order path).
 -- Pure `stds.v2` Lua: zero globals, zero `require`, fog-strict, deterministic.
--- Tank movement orders return to the commander for UnitRegistry-owned execution; fire requests
--- feed into FireSupportDesk (zero second unit order path).
 
 local M = {
     id = 'tank_coord',
-    version = 1,
+    version = 2,
 }
 
-local function dist_2d(ax, ay, bx, by)
-    local dx = (bx or 0.0) - (ax or 0.0)
-    local dy = (by or 0.0) - (ay or 0.0)
-    return math.sqrt(dx * dx + dy * dy)
-end
-
--- Pure-Lua atan2 in degrees (<0.25 deg max error) using only stds.v2 math ops.
-local function bearing_deg(dy, dx)
-    local ax = math.abs(dx)
-    local ay = math.abs(dy)
-    if ax < 1e-9 and ay < 1e-9 then
-        return 0.0
-    end
-    local deg
-    if ax >= ay then
-        local z = ay / ax
-        deg = 45.0 * z + z * (1.0 - z) * (14.0 + 3.83 * z)
-    else
-        local z = ax / ay
-        deg = 90.0 - (45.0 * z + z * (1.0 - z) * (14.0 + 3.83 * z))
-    end
-    if dx < 0.0 then
-        deg = 180.0 - deg
-    end
-    if dy < 0.0 then
-        deg = 360.0 - deg
-    end
-    return math.fmod(deg + 360.0, 360.0)
-end
-
-local function angle_delta_deg(a, b)
-    local d = math.fmod(a - b + 540.0, 360.0) - 180.0
-    return math.abs(d)
+local function at_gun_base_range(at_gun, tcfg)
+    local is_fort = at_gun.is_fort == true
+    return tonumber(at_gun.range_u) or (is_fort and tcfg.fort_cannon_range_u or tcfg.field_cannon_range_u)
 end
 
 -- True when (x, y) lies inside a spotted, unsuppressed enemy AT gun's firing arc + safety margin.
-function M.in_at_gun_danger(x, y, at_gun, cfg)
+function M.in_at_gun_danger(x, y, at_gun, cfg, core)
     if not at_gun or at_gun.alive == false or at_gun.visible ~= true or at_gun.suppressed == true then
         return false, math.huge
     end
     local tcfg = cfg.tanks
     local is_fort = at_gun.is_fort == true
-    local base_r = tonumber(at_gun.range_u)
-        or (is_fort and tcfg.fort_cannon_range_u or tcfg.field_cannon_range_u)
+    local base_r = at_gun_base_range(at_gun, tcfg)
     local half_arc = tonumber(at_gun.half_arc_deg)
         or (is_fort and tcfg.fort_cannon_half_arc_deg or tcfg.field_cannon_half_arc_deg)
-    local d = dist_2d(at_gun.x, at_gun.y, x, y)
+    local d = core.dist(at_gun.x, at_gun.y, x, y)
     if d > (base_r + tcfg.at_avoid_margin_u) then
         return false, d
     end
     if half_arc >= 180.0 or d <= 1.0 then
         return true, d
     end
-    local brg = bearing_deg(y - at_gun.y, x - at_gun.x)
+    local brg = core.atan2_deg(y - at_gun.y, x - at_gun.x)
     local facing = math.fmod((tonumber(at_gun.facing) or 0.0) + 360.0, 360.0)
-    return angle_delta_deg(brg, facing) <= (half_arc + 5.0), d
+    return core.angle_diff_deg(brg, facing) <= (half_arc + 5.0), d
 end
 
-local function find_blocking_at_gun(x, y, target_x, target_y, at_guns, cfg)
+local function find_blocking_at_gun(x, y, target_x, target_y, at_guns, cfg, core)
     if type(at_guns) ~= 'table' then
         return nil
     end
@@ -78,7 +47,7 @@ local function find_blocking_at_gun(x, y, target_x, target_y, at_guns, cfg)
     for i = 1, #at_guns do
         local g = at_guns[i]
         for p = 1, #pts do
-            if M.in_at_gun_danger(pts[p].x, pts[p].y, g, cfg) then
+            if M.in_at_gun_danger(pts[p].x, pts[p].y, g, cfg, core) then
                 return g
             end
         end
@@ -86,7 +55,7 @@ local function find_blocking_at_gun(x, y, target_x, target_y, at_guns, cfg)
     return nil
 end
 
-local function escort_status(tank, escorts, axis_target)
+local function escort_status(tank, escorts, axis_target, core)
     if type(escorts) ~= 'table' or #escorts == 0 then
         return { count = 0, fit = 0, pinned = 0, lead_u = math.huge, cx = tank.x, cy = tank.y }
     end
@@ -108,8 +77,8 @@ local function escort_status(tank, escorts, axis_target)
         return { count = 0, fit = 0, pinned = 0, lead_u = math.huge, cx = tank.x, cy = tank.y }
     end
     local cx, cy = sx / cnt, sy / cnt
-    local d_esc = dist_2d(cx, cy, axis_target.x, axis_target.y)
-    local d_tk = dist_2d(tank.x, tank.y, axis_target.x, axis_target.y)
+    local d_esc = core.dist(cx, cy, axis_target.x, axis_target.y)
+    local d_tk = core.dist(tank.x, tank.y, axis_target.x, axis_target.y)
     return { count = cnt, fit = fit, pinned = pinned, lead_u = d_esc - d_tk, cx = cx, cy = cy }
 end
 
@@ -121,7 +90,7 @@ local function standoff_point(origin_x, origin_y, target_x, target_y, standoff_u
 end
 
 local function build_at_avoid_decision(tk, esc, blocking_at, tcfg, at_req_emitted, fire_reqs)
-    local safe_r = (blocking_at.range_u or tcfg.fort_cannon_range_u) + tcfg.at_avoid_margin_u + 150.0
+    local safe_r = at_gun_base_range(blocking_at, tcfg) + tcfg.at_avoid_margin_u + 150.0
     local sx, sy = standoff_point(esc.cx, esc.cy, blocking_at.x, blocking_at.y, safe_r)
     if not at_req_emitted[blocking_at.id] then
         at_req_emitted[blocking_at.id] = true
@@ -169,11 +138,12 @@ local function build_pinned_standoff_decision(tk, esc, target, mgs, tcfg, state_
     }
 end
 
-local function step_one_attack_tank(tk, ctx, cfg, at_req_emitted, state_flags, fire_reqs)
+local function step_one_attack_tank(tk, ctx, cfg, core, at_req_emitted, state_flags, fire_reqs)
     local tcfg = cfg.tanks
     local target = ctx.axis_target
-    local esc = escort_status(tk, ctx.escorts or {}, target)
-    local blocking_at = find_blocking_at_gun(tk.x, tk.y, target.x, target.y, ctx.spotted_at_guns or {}, cfg)
+    local esc = escort_status(tk, ctx.escorts or {}, target, core)
+    local blocking_at =
+        find_blocking_at_gun(tk.x, tk.y, target.x, target.y, ctx.spotted_at_guns or {}, cfg, core)
     if blocking_at ~= nil then
         return build_at_avoid_decision(tk, esc, blocking_at, tcfg, at_req_emitted, fire_reqs)
     end
@@ -216,7 +186,7 @@ local function step_one_attack_tank(tk, ctx, cfg, at_req_emitted, state_flags, f
 end
 
 -- Coordinate attacking tanks with Wave 1 escorts and spotted AT guns; returns (orders, fire_reqs).
-function M.step_attack_tanks(ctx, cfg)
+function M.step_attack_tanks(ctx, cfg, core)
     local orders, fire_reqs = {}, {}
     local tanks = ctx.tanks or {}
     if not ctx.axis_target or #tanks == 0 then
@@ -235,7 +205,7 @@ function M.step_attack_tanks(ctx, cfg)
     local state_flags = { smoke_emitted = false }
     for i = 1, #live_tanks do
         orders[#orders + 1] =
-            step_one_attack_tank(live_tanks[i], ctx, cfg, at_req_emitted, state_flags, fire_reqs)
+            step_one_attack_tank(live_tanks[i], ctx, cfg, core, at_req_emitted, state_flags, fire_reqs)
     end
     return orders, fire_reqs
 end
@@ -260,7 +230,7 @@ end
 
 -- Evaluate anti-tank defence (fog-strict): lone tanks cannot capture flags/HQ, so weight 0.25x,
 -- refuse flag-strip / HQ panic, assign Heavy/AT to tanks and Light pin to accompanying escorts.
-function M.step_defense_anti_tank(ctx, cfg)
+function M.step_defense_anti_tank(ctx, cfg, core)
     local tcfg = cfg.tanks
     local enemy_tanks, enemy_inf = partition_visible_armor(ctx.visible_enemies or {})
     local assessments, fire_reqs, escort_req_added = {}, {}, {}
@@ -268,7 +238,7 @@ function M.step_defense_anti_tank(ctx, cfg)
         local tk = enemy_tanks[i]
         local nearby = {}
         for j = 1, #enemy_inf do
-            if dist_2d(tk.x, tk.y, enemy_inf[j].x, enemy_inf[j].y) <= tcfg.lone_tank_escort_radius_u then
+            if core.dist(tk.x, tk.y, enemy_inf[j].x, enemy_inf[j].y) <= tcfg.lone_tank_escort_radius_u then
                 nearby[#nearby + 1] = enemy_inf[j]
             end
         end

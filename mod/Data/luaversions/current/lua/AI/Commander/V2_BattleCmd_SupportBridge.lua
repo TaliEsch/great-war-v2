@@ -1,11 +1,12 @@
 -- Dependency-injected build-17044257 live API bridge for the Battle Commander fire-support desk.
--- Pure `stds.v2` Lua (zero globals, zero `require`): receives `{ PGGame, PGServer }` and volatile
--- `runtime` handle cache from `V2_BattleCmd_Entry.lua` (or build-17044257 contract tests).
--- Exact same source runs in the real game, offline simulator, and calling-convention tests.
+-- Pure `stds.v2` Lua (zero globals, zero `require`): receives `{ PGGame, PGServer }`, shared
+-- `V2_AI_UnitTraits`, and volatile `runtime` handle cache from `V2_BattleCmd_Entry.lua` or tests.
+-- Strictly fog-safe (tiles + `IsInBrush` concealment), validates `Is_Object_State_String_Valid`
+-- before `Is_Object_In_State`, and emits 1-to-1 execution receipts for `FireSupport.commit_results`.
 
 local M = {
     id = 'support_bridge',
-    version = 1,
+    version = 2,
 }
 
 local function safe_valid(g, ref)
@@ -16,8 +17,27 @@ local function safe_valid(g, ref)
     return ok and v == true
 end
 
-local function safe_state(g, ref, state_name)
-    if not safe_valid(g, ref) then
+local function is_state_name_valid(g, state_name, runtime)
+    if type(state_name) ~= 'string' or state_name == '' then
+        return false
+    end
+    local cache = type(runtime) == 'table' and runtime.valid_state_cache or nil
+    if cache ~= nil and cache[state_name] ~= nil then
+        return cache[state_name]
+    end
+    local valid = true
+    if type(g.Is_Object_State_String_Valid) == 'function' then
+        local ok, res = pcall(g.Is_Object_State_String_Valid, state_name)
+        valid = ok and res == true
+    end
+    if cache ~= nil then
+        cache[state_name] = valid
+    end
+    return valid
+end
+
+local function safe_state(g, ref, state_name, runtime)
+    if not safe_valid(g, ref) or not is_state_name_valid(g, state_name, runtime) then
         return false
     end
     local ok, v = pcall(g.Is_Object_In_State, ref, state_name)
@@ -65,41 +85,41 @@ local function can_see(s, player_ref, x, y)
     return ok and vis == true
 end
 
-local function append_live_refs(g, tbl, out)
+local function append_live_refs(g, tbl, runtime, out)
     for _, ref in pairs(tbl) do
-        if safe_valid(g, ref) and not safe_state(g, ref, 'Dead') then
+        if safe_valid(g, ref) and not safe_state(g, ref, 'Dead', runtime) then
             out[#out + 1] = ref
         end
     end
 end
 
-local function drain_object_set(g, oset)
+local function drain_object_set(g, oset, runtime)
     local out = {}
     if type(g.ObjectSet_Values) == 'function' then
         local ok_it, it = pcall(g.ObjectSet_Values, oset)
         if ok_it and type(it) == 'function' then
             for ref in it do
-                if safe_valid(g, ref) and not safe_state(g, ref, 'Dead') then
+                if safe_valid(g, ref) and not safe_state(g, ref, 'Dead', runtime) then
                     out[#out + 1] = ref
                 end
             end
             return out
         end
         if ok_it and type(it) == 'table' then
-            append_live_refs(g, it, out)
+            append_live_refs(g, it, runtime, out)
             return out
         end
     end
     if type(g.ObjectSet_As_Table) == 'function' then
         local ok_t, tbl = pcall(g.ObjectSet_As_Table, oset)
         if ok_t and type(tbl) == 'table' then
-            append_live_refs(g, tbl, out)
+            append_live_refs(g, tbl, runtime, out)
         end
     end
     return out
 end
 
-local function collect_player_refs(g, player_ref)
+local function collect_player_refs(g, player_ref, runtime)
     if not safe_valid(g, player_ref) then
         return {}
     end
@@ -108,12 +128,14 @@ local function collect_player_refs(g, player_ref)
         return {}
     end
     pcall(g.Collect_Player_Objects, oset, player_ref)
-    return drain_object_set(g, oset)
+    return drain_object_set(g, oset, runtime)
 end
 
 function M.new_runtime()
     return {
         refs_by_id = {},
+        trait_cache = {},
+        valid_state_cache = {},
         enemy_air = {},
         acoustic_queue = {},
         watched_enemy_arty = {},
@@ -126,13 +148,13 @@ function M.detect_air_role(type_u)
     if string.find(type_u, 'BALLOON_BUST', 1, true) then
         return 'BALLOON_BUSTING'
     end
-    if string.find(type_u, 'AIR_SUPERIORITY', 1, true) then
+    if string.find(type_u, 'AIR_SUPERIORITY', 1, true) or string.find(type_u, 'FIGHTER', 1, true) then
         return 'AIR_SUPERIORITY'
     end
     if string.find(type_u, 'RECON', 1, true) then
         return 'RECON'
     end
-    if string.find(type_u, 'BOMBING', 1, true) then
+    if string.find(type_u, 'BOMBING', 1, true) or string.find(type_u, 'BOMBER', 1, true) then
         return 'BOMBING_RUN'
     end
     if string.find(type_u, 'HARASS', 1, true) then
@@ -141,24 +163,63 @@ function M.detect_air_role(type_u)
     return 'UNKNOWN'
 end
 
-local function is_artillery_type(tu)
-    return string.find(tu, 'ARTY', 1, true) ~= nil
-        or string.find(tu, 'ARTILLERY', 1, true) ~= nil
-        or string.find(tu, 'HOWITZER', 1, true) ~= nil
-        or string.find(tu, 'FIELD_GUN', 1, true) ~= nil
-        or string.find(tu, 'BL60', 1, true) ~= nil
-        or string.find(tu, 'FRENCH_75', 1, true) ~= nil
-end
-
-local function is_light_artillery(tu)
+local function is_light_artillery_name(tu)
     return string.find(tu, 'LIGHT', 1, true) ~= nil
-        or string.find(tu, 'FRENCH_75', 1, true) ~= nil
+        or string.find(tu, '_75', 1, true) ~= nil
         or string.find(tu, '75MM', 1, true) ~= nil
         or string.find(tu, '77MM', 1, true) ~= nil
         or string.find(tu, '18PDR', 1, true) ~= nil
+        or string.find(tu, 'FK96', 1, true) ~= nil
+        or string.find(tu, 'FIELD_GUN', 1, true) ~= nil
 end
 
-local function record_own_company(g, ref, oid, tu, x, y, now, dt, runtime, out)
+local function resolve_company_profile(g, ref, tu, unit_traits, aidata, runtime)
+    if type(unit_traits) == 'table' and type(unit_traits.get_profile) == 'function' then
+        local ok, prof = pcall(unit_traits.get_profile, g, aidata, ref, runtime.trait_cache)
+        if ok and type(prof) == 'table' then
+            return prof
+        end
+    end
+    if safe_state(g, ref, 'AR_TYPE_ARTILLERY_LIGHT', runtime) then
+        return { role = 'artillery', tags = { light_arty = true } }
+    end
+    if safe_state(g, ref, 'AR_TYPE_ARTILLERY_HEAVY', runtime) then
+        return { role = 'artillery', tags = { heavy_arty = true } }
+    end
+    if
+        safe_state(g, ref, 'AR_TYPE_AIRCRAFT', runtime)
+        or safe_state(g, ref, 'AirPatrolCompany', runtime)
+        or safe_state(g, ref, 'ScoreTrackAircraft', runtime)
+    then
+        return { role = 'support', tags = { aircraft = true } }
+    end
+    if string.find(tu, 'ARTY', 1, true) or string.find(tu, 'ARTILLERY', 1, true) then
+        return { role = 'artillery', tags = {} }
+    end
+    if string.find(tu, 'TANK', 1, true) then
+        return { role = 'tank', tags = {} }
+    end
+    if M.detect_air_role(tu) ~= 'UNKNOWN' or string.find(tu, 'AIRCRAFT', 1, true) then
+        return { role = 'support', tags = { aircraft = true } }
+    end
+    return { role = 'infantry', tags = {} }
+end
+
+local function battery_class_from_profile(tu, prof)
+    if string.find(tu, 'SIEGE', 1, true) ~= nil then
+        return 'siege'
+    end
+    local tags = type(prof.tags) == 'table' and prof.tags or {}
+    if tags.light_arty == true then
+        return 'light'
+    end
+    if tags.heavy_arty == true then
+        return 'heavy'
+    end
+    return is_light_artillery_name(tu) and 'light' or 'heavy'
+end
+
+local function record_own_company(g, ref, oid, role, x, y, now, dt, runtime, out)
     local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
     local trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref)
     local prev = runtime.prev_pos[oid]
@@ -176,19 +237,19 @@ local function record_own_company(g, ref, oid, tu, x, y, now, dt, runtime, out)
         vy = vy,
         alive = true,
         trenched = trenched,
-        is_tank = string.find(tu, 'TANK', 1, true) ~= nil,
-        suppressed = safe_state(g, ref, 'UnderSuppression'),
+        is_tank = role == 'tank',
+        suppressed = safe_state(g, ref, 'UnderSuppression', runtime),
     }
     out.observers[#out.observers + 1] = { id = oid, x = x, y = y, alive = true, vision_radius = 3200.0 }
 end
 
-local function classify_own_asset(g, ref, oid, tu, x, y, now, dt, runtime, out)
+local function classify_own_asset(g, ref, oid, tu, x, y, now, dt, runtime, opts, out)
     if string.find(tu, 'BALLOON', 1, true) ~= nil then
         out.balloon = {
             id = oid,
             exists = true,
             alive = true,
-            raised = safe_state(g, ref, 'IsDeployed'),
+            raised = safe_state(g, ref, 'IsDeployed', runtime),
             x = x,
             y = y,
         }
@@ -200,43 +261,43 @@ local function classify_own_asset(g, ref, oid, tu, x, y, now, dt, runtime, out)
             x = x,
             y = y,
             alive = true,
-            suppressed = safe_state(g, ref, 'UnderSuppression'),
+            suppressed = safe_state(g, ref, 'UnderSuppression', runtime),
         }
         return
     end
-    if is_artillery_type(tu) then
-        local busy = safe_state(g, ref, 'BarrageInProgress') or safe_state(g, ref, 'CombatAbilityInUse')
-        local cls = string.find(tu, 'SIEGE', 1, true) and 'siege'
-            or (is_light_artillery(tu) and 'light' or 'heavy')
+    local ok_cls, obj_cls = pcall(g.Get_Object_Classification, ref)
+    if not (ok_cls and obj_cls == 'Company') then
+        return
+    end
+    local prof = resolve_company_profile(g, ref, tu, opts.unit_traits, opts.aidata, runtime)
+    if prof.role == 'artillery' then
+        local busy = safe_state(g, ref, 'BarrageInProgress', runtime)
+            or safe_state(g, ref, 'CombatAbilityInUse', runtime)
         out.guns[#out.guns + 1] = {
             id = oid,
-            battery_class = cls,
+            battery_class = battery_class_from_profile(tu, prof),
             x = x,
             y = y,
             alive = true,
             busy = busy,
             ready_at = busy and (now + 5.0) or 0.0,
         }
-        return
-    end
-    local is_air = string.find(tu, 'AIRCRAFT', 1, true) ~= nil
-    local ok_cls, obj_cls = pcall(g.Get_Object_Classification, ref)
-    if not is_air and ok_cls and obj_cls == 'Company' then
-        record_own_company(g, ref, oid, tu, x, y, now, dt, runtime, out)
+    elseif prof.role == 'infantry' or prof.role == 'tank' then
+        record_own_company(g, ref, oid, prof.role, x, y, now, dt, runtime, out)
     end
 end
 
-local function scan_techs_and_weather(g, player_ref, cfg)
+local function scan_techs_and_weather(g, player_ref, runtime, cfg)
     local techs, weather = {}, {}
     local tlist = cfg.scan_techs or {}
     for i = 1, #tlist do
-        if safe_state(g, player_ref, tlist[i]) then
+        if safe_state(g, player_ref, tlist[i], runtime) then
             techs[tlist[i]] = true
         end
     end
     local wlist = cfg.scan_weather or {}
     for i = 1, #wlist do
-        if safe_state(g, player_ref, wlist[i]) then
+        if safe_state(g, player_ref, wlist[i], runtime) then
             weather[wlist[i]] = true
         end
     end
@@ -252,33 +313,61 @@ local function count_air_wings(g, player_ref)
     return total
 end
 
-local function classify_enemy_kind(g, ref, tu)
-    local is_balloon = string.find(tu, 'BALLOON', 1, true) ~= nil
-    local is_arty = is_artillery_type(tu)
-    local is_tank = string.find(tu, 'TANK', 1, true) ~= nil
-    local is_mg = string.find(tu, 'TURRET', 1, true) ~= nil
-        or string.find(tu, 'SPUR_MG', 1, true) ~= nil
-        or string.find(tu, 'CANNON', 1, true) ~= nil
-    local is_trench = string.find(tu, 'TRENCH', 1, true) ~= nil
-    local is_wire = string.find(tu, 'WIRE', 1, true) ~= nil
-    local ok_cls, cls = pcall(g.Get_Object_Classification, ref)
-    local kind = 'infantry'
-    if is_balloon then
-        kind = 'balloon'
-    elseif is_arty then
-        kind = 'artillery'
-    elseif is_mg then
-        kind = 'mg'
-    elseif is_trench then
-        kind = 'trench'
-    elseif is_wire then
-        kind = 'wire'
-    elseif is_tank then
-        kind = 'tank'
-    elseif not (ok_cls and cls == 'Company') then
-        kind = 'structure'
+local function classify_enemy_structure(tu)
+    if string.find(tu, 'BALLOON', 1, true) ~= nil then
+        return 'balloon', true, false
     end
-    return kind, is_balloon, is_arty, is_tank, is_mg
+    if string.find(tu, 'MORTAR', 1, true) ~= nil then
+        return 'mortar', false, false
+    end
+    if string.find(tu, 'CANNON', 1, true) ~= nil or string.find(tu, 'AT_GUN', 1, true) ~= nil then
+        return 'at_gun', false, string.find(tu, 'FORT', 1, true) ~= nil
+    end
+    if
+        string.find(tu, 'SPUR_MG', 1, true) ~= nil
+        or string.find(tu, 'TURRET', 1, true) ~= nil
+        or string.find(tu, '_MG_', 1, true) ~= nil
+    then
+        return 'mg', false, false
+    end
+    if string.find(tu, 'WIRE', 1, true) ~= nil then
+        return 'wire', false, false
+    end
+    if string.find(tu, 'TRENCH', 1, true) ~= nil or string.find(tu, 'BUNKER', 1, true) ~= nil then
+        return 'trench', false, false
+    end
+    return 'structure', false, false
+end
+
+local function classify_enemy_entity(g, ref, tu, opts, runtime)
+    local ok_cls, cls = pcall(g.Get_Object_Classification, ref)
+    if ok_cls and cls == 'Company' then
+        local prof = resolve_company_profile(g, ref, tu, opts.unit_traits, opts.aidata, runtime)
+        local tags = type(prof.tags) == 'table' and prof.tags or {}
+        if prof.role == 'artillery' then
+            return { kind = 'artillery', is_arty = true, is_structure = false }
+        end
+        if prof.role == 'tank' then
+            return { kind = 'tank', is_tank = true, is_structure = false }
+        end
+        if prof.role == 'support' then
+            local is_bal = string.find(tu, 'BALLOON', 1, true) ~= nil
+            return {
+                kind = is_bal and 'balloon' or 'aircraft',
+                is_balloon = is_bal,
+                is_aircraft = not is_bal and (tags.aircraft == true or M.detect_air_role(tu) ~= 'UNKNOWN'),
+                is_structure = is_bal,
+            }
+        end
+        return { kind = 'infantry', is_stormtrooper = tags.storm == true, is_structure = false }
+    end
+    local skind, is_bal, is_fort = classify_enemy_structure(tu)
+    return {
+        kind = skind,
+        is_balloon = is_bal,
+        is_fort = is_fort,
+        is_structure = true,
+    }
 end
 
 local function is_concrete_type(tu)
@@ -287,17 +376,35 @@ local function is_concrete_type(tu)
         or string.find(tu, 'FORT', 1, true) ~= nil
 end
 
-local REVEALED_WORK_KINDS = { trench = true, mg = true, wire = true }
+local WORK_KINDS = { trench = true, mg = true, mortar = true, at_gun = true, wire = true }
 
-local function inspect_one_enemy_ref(
-    api,
-    runtime,
-    player_ref,
-    ref,
-    on_arty_signal,
-    visible_enemies,
-    revealed_works
-)
+local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime)
+    local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
+    local ok_f, facing = pcall(g.Get_Object_Facing, ref)
+    return {
+        id = oid,
+        x = x,
+        y = y,
+        facing = ok_f and tonumber(facing) or nil,
+        visible = true,
+        alive = true,
+        kind = info.kind,
+        is_static = info.is_structure == true,
+        is_balloon = info.is_balloon == true,
+        raised = info.is_balloon and safe_state(g, ref, 'IsDeployed', runtime) or nil,
+        is_artillery = info.is_arty == true,
+        is_tank = info.is_tank == true,
+        is_aircraft = info.is_aircraft == true,
+        is_stormtrooper = info.is_stormtrooper == true,
+        is_structure = info.is_structure == true,
+        is_fort = info.is_fort == true,
+        is_concrete = concrete,
+        trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref),
+        suppressed = safe_state(g, ref, 'UnderSuppression', runtime),
+    }
+end
+
+local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     local g, s = api.PGGame, api.PGServer
     local oid = safe_id(g, ref)
     local x, y = safe_xy(g, ref)
@@ -306,66 +413,60 @@ local function inspect_one_enemy_ref(
     end
     runtime.refs_by_id[oid] = ref
     local tu = safe_type_upper(g, ref)
-    local kind, is_bal, is_arty, is_tank, is_mg = classify_enemy_kind(g, ref, tu)
+    local info = classify_enemy_entity(g, ref, tu, opts, runtime)
     local concrete = is_concrete_type(tu)
-    if is_arty and type(on_arty_signal) == 'function' and not runtime.watched_enemy_arty[oid] then
+    if info.is_arty and type(opts.on_arty_signal) == 'function' and not runtime.watched_enemy_arty[oid] then
         runtime.watched_enemy_arty[oid] = true
-        pcall(g.Register_Object_Signal, ref, 'ObjectItemAbilityActivated', on_arty_signal, { gun_id = oid })
+        pcall(
+            g.Register_Object_Signal,
+            ref,
+            'ObjectItemAbilityActivated',
+            opts.on_arty_signal,
+            { gun_id = oid }
+        )
     end
-    if REVEALED_WORK_KINDS[kind] then
-        revealed_works[#revealed_works + 1] = {
+    -- Strict fog-of-war: never expose unseen works or brush-concealed companies.
+    if not can_see(s, player_ref, x, y) then
+        return
+    end
+    if WORK_KINDS[info.kind] then
+        out.revealed_works[#out.revealed_works + 1] = {
             id = oid,
-            kind = kind,
+            kind = info.kind,
             x = x,
             y = y,
             is_concrete = concrete,
+            is_fort = info.is_fort == true,
         }
     end
-    if can_see(s, player_ref, x, y) then
-        local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
-        visible_enemies[#visible_enemies + 1] = {
-            id = oid,
-            x = x,
-            y = y,
-            visible = true,
-            alive = true,
-            kind = kind,
-            is_balloon = is_bal,
-            raised = is_bal and safe_state(g, ref, 'IsDeployed') or nil,
-            is_artillery = is_arty,
-            is_tank = is_tank,
-            is_structure = is_mg or REVEALED_WORK_KINDS[kind] == true or is_bal,
-            is_concrete = concrete,
-            trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref),
-            suppressed = safe_state(g, ref, 'UnderSuppression'),
-        }
+    if not info.is_structure and safe_state(g, ref, 'IsInBrush', runtime) then
+        return
+    end
+    local row = build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime)
+    out.visible_enemies[#out.visible_enemies + 1] = row
+    if info.kind == 'at_gun' then
+        out.spotted_at_guns[#out.spotted_at_guns + 1] = row
+    elseif info.kind == 'mg' then
+        out.spotted_mgs[#out.spotted_mgs + 1] = row
     end
 end
 
-local function scan_enemy_objects(api, runtime, player_ref, enemy_players, on_arty_signal)
-    local visible_enemies, revealed_works = {}, {}
+local function scan_enemy_objects(api, runtime, player_ref, enemy_players, opts)
+    local out = { visible_enemies = {}, revealed_works = {}, spotted_at_guns = {}, spotted_mgs = {} }
     for p_idx = 1, #(enemy_players or {}) do
-        local refs = collect_player_refs(api.PGGame, enemy_players[p_idx])
+        local refs = collect_player_refs(api.PGGame, enemy_players[p_idx], runtime)
         for i = 1, #refs do
-            inspect_one_enemy_ref(
-                api,
-                runtime,
-                player_ref,
-                refs[i],
-                on_arty_signal,
-                visible_enemies,
-                revealed_works
-            )
+            inspect_one_enemy_ref(api, runtime, player_ref, refs[i], opts, out)
         end
     end
-    return visible_enemies, revealed_works
+    return out
 end
 
 local function drain_live_enemy_air(g, runtime)
     local active, live = {}, {}
     for i = 1, #runtime.enemy_air do
         local rec = runtime.enemy_air[i]
-        if rec and safe_valid(g, rec.ref) and not safe_state(g, rec.ref, 'Dead') then
+        if rec and safe_valid(g, rec.ref) and not safe_state(g, rec.ref, 'Dead', runtime) then
             local x, y = safe_xy(g, rec.ref)
             if x ~= nil and y ~= nil then
                 live[#live + 1] = rec
@@ -377,16 +478,16 @@ local function drain_live_enemy_air(g, runtime)
     return active
 end
 
-local function scan_own_objects(g, runtime, player_ref, now, dt)
+local function scan_own_objects(g, runtime, player_ref, now, dt, opts)
     local out = { guns = {}, friendlies = {}, observers = {}, friendly_aa = {}, balloon = nil }
-    local own_refs = collect_player_refs(g, player_ref)
+    local own_refs = collect_player_refs(g, player_ref, runtime)
     for i = 1, #own_refs do
         local ref = own_refs[i]
         local oid = safe_id(g, ref)
         local x, y = safe_xy(g, ref)
         if oid ~= nil and x ~= nil and y ~= nil then
             runtime.refs_by_id[oid] = ref
-            classify_own_asset(g, ref, oid, safe_type_upper(g, ref), x, y, now, dt, runtime, out)
+            classify_own_asset(g, ref, oid, safe_type_upper(g, ref), x, y, now, dt, runtime, opts, out)
         end
     end
     return out
@@ -403,10 +504,9 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
     if runtime.opening_supply == nil then
         runtime.opening_supply = supply
     end
-    local own_out = scan_own_objects(g, runtime, player_ref, now, dt)
-    local techs, weather = scan_techs_and_weather(g, player_ref, cfg)
-    local vis_enemies, rev_works =
-        scan_enemy_objects(api, runtime, player_ref, enemy_players, opts.on_arty_signal)
+    local own_out = scan_own_objects(g, runtime, player_ref, now, dt, opts)
+    local techs, weather = scan_techs_and_weather(g, player_ref, runtime, cfg)
+    local foe_out = scan_enemy_objects(api, runtime, player_ref, enemy_players, opts)
     local acoustic_now = runtime.acoustic_queue
     runtime.acoustic_queue = {}
     return {
@@ -424,19 +524,37 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
         enemy_aircraft = drain_live_enemy_air(g, runtime),
         friendly_aa = own_out.friendly_aa,
         friendlies = own_out.friendlies,
-        visible_enemies = vis_enemies,
-        revealed_enemy_works = rev_works,
+        visible_enemies = foe_out.visible_enemies,
+        revealed_enemy_works = foe_out.revealed_works,
+        spotted_at_guns = foe_out.spotted_at_guns,
+        spotted_mgs = foe_out.spotted_mgs,
         observers = own_out.observers,
         acoustic_events = acoustic_now,
         enemy_filter_level = tonumber(opts.enemy_filter_level) or 0,
         requests = opts.requests or {},
         expected_enemy_cos = tonumber(opts.expected_enemy_cos) or 6,
         silent_front_target = opts.silent_front_target,
+        intel = opts.intel,
     }
 end
 
+local function is_enemy_aircraft(g, obj, tu, unit_traits, aidata, runtime)
+    if string.find(tu, 'BALLOON', 1, true) ~= nil and string.find(tu, 'BALLOON_BUST', 1, true) == nil then
+        return false
+    end
+    local prof = resolve_company_profile(g, obj, tu, unit_traits, aidata, runtime)
+    local tags = type(prof.tags) == 'table' and prof.tags or {}
+    if tags.aircraft == true then
+        return true
+    end
+    if prof.role == 'support' and string.find(tu, 'SUPPLY', 1, true) == nil then
+        return true
+    end
+    return M.detect_air_role(tu) ~= 'UNKNOWN'
+end
+
 -- Zero-upvalue handler body for ServerObjectCreationEvent (reads ev.Object directly; no Get_Object_By_ID).
-function M.on_object_created(api, runtime, player_ref, ev)
+function M.on_object_created(api, runtime, player_ref, ev, unit_traits, aidata)
     if type(ev) ~= 'table' then
         return false
     end
@@ -450,7 +568,7 @@ function M.on_object_created(api, runtime, player_ref, ev)
         return false
     end
     local tu = safe_type_upper(g, obj)
-    if string.find(tu, 'AIRCRAFT', 1, true) ~= nil then
+    if is_enemy_aircraft(g, obj, tu, unit_traits, aidata, runtime) then
         local oid = ev.ObjectID or safe_id(g, obj)
         runtime.enemy_air[#runtime.enemy_air + 1] = {
             id = oid,
@@ -500,43 +618,43 @@ end
 local function exec_artillery_cmd(g, s, runtime, c)
     local ref = runtime.refs_by_id[c.gun_id]
     if not safe_valid(g, ref) then
-        return false, nil
+        return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'invalid_gun_ref' }
     end
     if type(s.Can_Ability_Target_Position) == 'function' then
         local can_ok, can = pcall(s.Can_Ability_Target_Position, ref, c.ability, c.x, c.y)
         if not (can_ok and can == true) then
-            return false, nil
+            return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'cannot_target' }
         end
     end
     -- Pass optional 5th facing arg only when needed (rolling barrage).
     local facing = (c.weapon == 'rolling') and (tonumber(c.facing) or 0.0) or nil
     local ok, fired = pcall(s.Use_Ability_Item_With_Target_Position, ref, c.ability, c.x, c.y, facing)
-    if ok and fired ~= false then
+    if ok and fired == true then
         return true, { kind = 'artillery_fire', ok = true, gun_id = c.gun_id }
     end
-    return false, nil
+    return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'engine_rejected' }
 end
 
 local function exec_balloon_cmd(g, s, runtime, c, cfg)
     local ref = runtime.refs_by_id[c.balloon_id]
     if not safe_valid(g, ref) then
-        return false, nil
+        return false, { kind = 'balloon_toggle', ok = false, reason = 'invalid_balloon_ref' }
     end
-    -- Balloon ability is a blind toggle: verify IsDeployed state before invoking!
-    local currently_up = safe_state(g, ref, 'IsDeployed')
+    -- Balloon ability is a blind toggle: verify IsDeployed state before invoking and check boolean return!
+    local currently_up = safe_state(g, ref, 'IsDeployed', runtime)
     if currently_up == (c.target_raised == true) then
-        return false, nil
+        return false, { kind = 'balloon_toggle', ok = false, reason = 'already_in_target_state' }
     end
-    local ok = pcall(s.Use_Ability_Item_With_No_Target, ref, cfg.balloon.deploy_ability)
-    if ok then
+    local ok, toggled = pcall(s.Use_Ability_Item_With_No_Target, ref, cfg.balloon.deploy_ability)
+    if ok and toggled == true then
         return true, { kind = 'balloon_toggle', ok = true, raised = c.target_raised }
     end
-    return false, nil
+    return false, { kind = 'balloon_toggle', ok = false, reason = 'engine_rejected' }
 end
 
 local function exec_air_cmd(g, s, player_ref, c)
     if not safe_valid(g, player_ref) or type(s.Create_Reinforcement) ~= 'function' then
-        return false, nil
+        return false, { kind = 'air_mission', ok = false, reason = 'missing_api_or_player' }
     end
     local mname = M.air_mission_type_name(g, player_ref, c.role)
     local fail_reason = {}
@@ -547,13 +665,14 @@ local function exec_air_cmd(g, s, player_ref, c)
     return false, { kind = 'air_mission', ok = false, mission = mname, fail_reason = fail_reason[0] }
 end
 
--- Execute FireSupportDesk commands against verified build-17044257 PGServer APIs.
+-- Execute FireSupportDesk commands against verified build-17044257 PGServer APIs, returning
+-- 1-to-1 receipts (`results[i]`) for `FireSupport.commit_results`.
 function M.execute_commands(api, runtime, player_ref, cmds, cfg)
     local g, s = api.PGGame, api.PGServer
     local executed, results = 0, {}
     for i = 1, #(cmds or {}) do
         local c = cmds[i]
-        local ok, rec = false, nil
+        local ok, rec = false, { kind = c.kind, ok = false, reason = 'unhandled_kind' }
         if c.kind == 'artillery_fire' then
             ok, rec = exec_artillery_cmd(g, s, runtime, c)
         elseif c.kind == 'balloon_toggle' then
@@ -564,9 +683,8 @@ function M.execute_commands(api, runtime, player_ref, cmds, cfg)
         if ok then
             executed = executed + 1
         end
-        if rec ~= nil then
-            results[#results + 1] = rec
-        end
+        rec.cmd_index = i
+        results[i] = rec
     end
     return executed, results, executed > 0
 end

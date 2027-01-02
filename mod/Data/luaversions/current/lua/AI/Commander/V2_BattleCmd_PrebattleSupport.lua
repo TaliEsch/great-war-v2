@@ -1,7 +1,7 @@
 -- Pre-battle support planning for the unified Battle Commander: surplus-only pre-battle
 -- bombardment, explicit mine/undermining disposition (kept off today), weather-gated balloon
--- and AA spur purchases, and left/right split battery siting so all flags stay in range.
--- Pure `stds.v2` Lua: zero globals, zero `require`, deterministic, safe in Early war.
+-- and AA spur purchases (with dedicated support reserve floor), and split battery siting.
+-- Reuses `V2_BattleCmd_Core` for geometry, tech, and weather helpers. Pure `stds.v2` Lua.
 --
 -- What enabling pre-battle mines (`UNDERMINE_MOAB_00`) would require (kept OFF today):
 --   1. Re-enable `TECH_TWAR_DeathFromBelow` in mod XML and simulator tech presets.
@@ -13,34 +13,11 @@
 
 local M = {
     id = 'prebattle_support',
-    version = 1,
+    version = 2,
 }
 
-local function dist_xy(ax, ay, bx, by)
-    return math.sqrt(((bx or 0.0) - (ax or 0.0)) ^ 2 + ((by or 0.0) - (ay or 0.0)) ^ 2)
-end
-
-local function tech_unlocked(techs, key)
-    if key == nil then
-        return true
-    end
-    return type(techs) == 'table' and techs[key] == true
-end
-
-local function weather_blocked(weather, lockouts)
-    if type(weather) ~= 'table' or type(lockouts) ~= 'table' then
-        return false
-    end
-    for k in pairs(lockouts) do
-        if weather[k] == true then
-            return true
-        end
-    end
-    return false
-end
-
--- Plan pre-battle siege bombardment strictly from surplus Supply above the reserve floor.
-function M.plan_bombardment(ctx, cfg)
+-- Plan pre-battle siege bombardment strictly from surplus Supply above the bombardment floor.
+function M.plan_bombardment(ctx, cfg, core)
     local pcfg = cfg.prebattle
     local supply = tonumber(ctx.supply) or 0.0
     local siege_cnt = math.max(0, math.floor(tonumber(ctx.siege_count) or 0))
@@ -48,19 +25,21 @@ function M.plan_bombardment(ctx, cfg)
     if ctx.is_offense ~= true then
         return { days = 0, cost = 0, reason = 'defense_no_prebattle_bombardment' }
     end
-    if not tech_unlocked(ctx.techs, pcfg.bombardment_tech) then
+    if not core.has_tech(ctx.techs, pcfg.bombardment_tech) then
         return { days = 0, cost = 0, reason = 'missing_adv_artillery_tech' }
     end
     if siege_cnt <= 0 then
         return { days = 0, cost = 0, reason = 'no_siege_artillery_corps' }
     end
-    if weather_blocked(ctx.weather, cfg.weather_lockouts.artillery) then
+    if core.weather_locked(ctx.weather, cfg.weather_lockouts.artillery) then
         return { days = 0, cost = 0, reason = 'weather_storms_artillery_block' }
     end
     if #enemy_works < pcfg.bombardment_min_enemy_works then
         return { days = 0, cost = 0, reason = 'too_few_revealed_enemy_works' }
     end
-    local reserve_floor = tonumber(ctx.reserve_floor) or pcfg.bombardment_reserve_floor
+    local reserve_floor = tonumber(ctx.bombardment_reserve_floor)
+        or tonumber(ctx.reserve_floor)
+        or pcfg.bombardment_reserve_floor
     local headroom = supply - reserve_floor
     if supply < pcfg.bombardment_min_supply or headroom < pcfg.bombardment_cost_per_day then
         return { days = 0, cost = 0, reason = 'preserve_reserve_floor' }
@@ -77,18 +56,18 @@ function M.plan_bombardment(ctx, cfg)
     }
 end
 
-local function point_clears_list(mx, my, items, min_dist, check_alive)
+local function point_clears_list(mx, my, items, min_dist, check_alive, core)
     for j = 1, #items do
         local item = items[j]
         local active = (not check_alive) or item.alive ~= false
-        if active and dist_xy(mx, my, item.x, item.y) < min_dist then
+        if active and core.dist(mx, my, item.x, item.y) < min_dist then
             return false
         end
     end
     return true
 end
 
-local function collect_safe_undermine_sites(ctx, pcfg)
+local function collect_safe_undermine_sites(ctx, pcfg, core)
     local works = ctx.revealed_enemy_works or {}
     local cps = ctx.control_points or {}
     local friendlies = ctx.friendlies or {}
@@ -99,14 +78,15 @@ local function collect_safe_undermine_sites(ctx, pcfg)
         if w and w.alive ~= false and w.kind == 'trench' then
             local mx = (w.x or 0.0) + pcfg.undermine_offset_x
             local my = w.y or 0.0
-            local cp_ok = point_clears_list(mx, my, cps, pcfg.undermine_cp_clearance, false)
-            local ff_ok = cp_ok and point_clears_list(mx, my, friendlies, pcfg.undermine_ff_clearance, true)
+            local cp_ok = point_clears_list(mx, my, cps, pcfg.undermine_cp_clearance, false, core)
+            local ff_ok = cp_ok
+                and point_clears_list(mx, my, friendlies, pcfg.undermine_ff_clearance, true, core)
             if ff_ok then
                 out[#out + 1] = {
                     trench_id = w.id,
                     x = mx,
                     y = my,
-                    d = dist_xy(hq.x, hq.y, w.x, w.y),
+                    d = core.dist(hq.x, hq.y, w.x, w.y),
                 }
             end
         end
@@ -121,7 +101,7 @@ local function collect_safe_undermine_sites(ctx, pcfg)
 end
 
 -- Plan pre-battle undermining (mines). Disabled by default (`undermine_enabled == false`).
-function M.plan_undermine(ctx, cfg)
+function M.plan_undermine(ctx, cfg, core)
     local pcfg = cfg.prebattle
     local supply = tonumber(ctx.supply) or 0.0
     if pcfg.undermine_enabled ~= true then
@@ -130,14 +110,16 @@ function M.plan_undermine(ctx, cfg)
     if ctx.is_offense ~= true then
         return { place = false, cost = 0, reason = 'defense_no_undermine' }
     end
-    if not tech_unlocked(ctx.techs, pcfg.undermine_tech) then
+    if not core.has_tech(ctx.techs, pcfg.undermine_tech) then
         return { place = false, cost = 0, reason = 'missing_death_from_below_tech' }
     end
-    local reserve_floor = tonumber(ctx.reserve_floor) or pcfg.undermine_reserve_floor
+    local reserve_floor = tonumber(ctx.undermine_reserve_floor)
+        or tonumber(ctx.reserve_floor)
+        or pcfg.undermine_reserve_floor
     if supply < (pcfg.undermine_cost + reserve_floor) then
         return { place = false, cost = 0, reason = 'preserve_reserve_floor' }
     end
-    local candidates = collect_safe_undermine_sites(ctx, pcfg)
+    local candidates = collect_safe_undermine_sites(ctx, pcfg, core)
     if #candidates == 0 then
         return { place = false, cost = 0, reason = 'no_safe_undermine_trench' }
     end
@@ -153,9 +135,9 @@ function M.plan_undermine(ctx, cfg)
     }
 end
 
-local function site_clears_picked(cand, picked, min_sep)
+local function site_clears_picked(cand, picked, min_sep, core)
     for j = 1, #picked do
-        if dist_xy(picked[j].x, picked[j].y, cand.x, cand.y) < min_sep then
+        if core.dist(picked[j].x, picked[j].y, cand.x, cand.y) < min_sep then
             return false
         end
     end
@@ -176,12 +158,12 @@ local function sort_sites_by_x(candidate_sites)
     return sorted
 end
 
-local function pick_separated_wings(sorted, n, min_sep)
+local function pick_separated_wings(sorted, n, min_sep, core)
     local picked, used = {}, {}
     local lo, hi, take_left = 1, #sorted, true
     while #picked < n and lo <= hi do
         local idx = take_left and lo or hi
-        if not used[idx] and (#picked == 0 or site_clears_picked(sorted[idx], picked, min_sep)) then
+        if not used[idx] and (#picked == 0 or site_clears_picked(sorted[idx], picked, min_sep, core)) then
             picked[#picked + 1] = sorted[idx]
             used[idx] = true
         end
@@ -196,14 +178,14 @@ local function pick_separated_wings(sorted, n, min_sep)
 end
 
 -- Split artillery battery positions left/right across the front so far-flank flags stay in range.
-function M.select_split_battery_sites(candidate_sites, count, cfg)
+function M.select_split_battery_sites(candidate_sites, count, cfg, core)
     local n = tonumber(count) or 0
     if type(candidate_sites) ~= 'table' or #candidate_sites == 0 or n <= 0 then
         return {}
     end
     local sorted = sort_sites_by_x(candidate_sites)
     local min_sep = cfg.prebattle.battery_split_min_sep_u or 2400.0
-    local picked, used = pick_separated_wings(sorted, n, min_sep)
+    local picked, used = pick_separated_wings(sorted, n, min_sep, core)
     for i = 1, #sorted do
         if #picked >= n then
             break
@@ -216,48 +198,52 @@ function M.select_split_battery_sites(candidate_sites, count, cfg)
     return picked
 end
 
-local function plan_balloon_purchase(ctx, supply, reserve_floor, cfg)
+local function plan_balloon_purchase(ctx, supply, support_floor, cfg, core)
     local pcfg = cfg.prebattle
     if ctx.has_balloon == true or ctx.balloon_allowed ~= true then
         return false, supply, 'already_owned_or_unavailable'
     end
-    if weather_blocked(ctx.weather, cfg.weather_lockouts.balloon) then
+    if core.weather_locked(ctx.weather, cfg.weather_lockouts.balloon) then
         return false, supply, 'weather_fog_blocks_balloon'
     end
-    if supply >= math.max(pcfg.balloon_min_supply, pcfg.balloon_cost + reserve_floor) then
+    if supply >= math.max(pcfg.balloon_min_supply, pcfg.balloon_cost + support_floor) then
         return true, supply - pcfg.balloon_cost, 'buy_observation_balloon'
     end
     return false, supply, 'preserve_reserve_floor'
 end
 
--- Unified pre-battle support plan (bombardment, undermine, balloon, AA spur, split battery sites).
-function M.plan_prebattle(ctx, cfg)
+-- Unified pre-battle support plan with separate surplus bombardment vs balloon/AA reserve floors.
+function M.plan_prebattle(ctx, cfg, core)
     local pcfg = cfg.prebattle
     local bcfg = cfg.balloon
     local supply = tonumber(ctx.supply) or 0.0
-    local reserve_floor = tonumber(ctx.reserve_floor) or pcfg.bombardment_reserve_floor
-    local bomb = M.plan_bombardment(ctx, cfg)
+    local support_floor = tonumber(ctx.support_reserve_floor)
+        or tonumber(ctx.reserve_floor)
+        or pcfg.support_reserve_floor
+    local bomb = M.plan_bombardment(ctx, cfg, core)
     supply = math.max(0.0, supply - bomb.cost)
 
     local mine = M.plan_undermine({
         supply = supply,
         is_offense = ctx.is_offense,
         techs = ctx.techs,
-        reserve_floor = reserve_floor,
+        reserve_floor = ctx.reserve_floor,
+        undermine_reserve_floor = ctx.undermine_reserve_floor,
         revealed_enemy_works = ctx.revealed_enemy_works,
         control_points = ctx.control_points,
         friendlies = ctx.friendlies,
         hq = ctx.hq,
-    }, cfg)
+    }, cfg, core)
     supply = math.max(0.0, supply - mine.cost)
 
-    local buy_balloon, sup_after_bal, balloon_reason = plan_balloon_purchase(ctx, supply, reserve_floor, cfg)
+    local buy_balloon, sup_after_bal, balloon_reason =
+        plan_balloon_purchase(ctx, supply, support_floor, cfg, core)
     supply = sup_after_bal
 
     local buy_aa, aa_reason = false, 'not_needed'
     local want_aa = ctx.expect_enemy_air == true or ctx.has_balloon == true or buy_balloon
-    if tech_unlocked(ctx.techs, bcfg.aa_spur_tech) and want_aa then
-        if supply >= (bcfg.aa_spur_cost + reserve_floor) then
+    if core.has_tech(ctx.techs, bcfg.aa_spur_tech) and want_aa then
+        if supply >= (bcfg.aa_spur_cost + support_floor) then
             buy_aa = true
             supply = supply - bcfg.aa_spur_cost
             aa_reason = 'screen_balloon_and_front_with_aa'
@@ -266,7 +252,8 @@ function M.plan_prebattle(ctx, cfg)
         end
     end
 
-    local battery_sites = M.select_split_battery_sites(ctx.battery_sites, ctx.batteries_to_place or 0, cfg)
+    local battery_sites =
+        M.select_split_battery_sites(ctx.battery_sites, ctx.batteries_to_place or 0, cfg, core)
     return {
         bombardment = bomb,
         undermine = mine,

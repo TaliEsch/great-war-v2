@@ -155,6 +155,12 @@ function M.new(data, core, opts)
         -- Injected shared `V2_AI_UnitTraits` module (single unit-trait source across the mod).
         unit_traits = opts.unit_traits,
         fire_desk = core.new_fire_desk(data),
+        support = opts.support,
+        support_state = (
+            type(opts.support) == 'table'
+            and type(opts.support.fire_support) == 'table'
+            and opts.support.fire_support.new_state()
+        ) or nil,
         profile = core.build_capability_profile(data, opts.own_techs, opts.enemy_techs, opts.difficulty),
         decisions = {},
         posture = opts.role == 'attack' and 'STEP_ASSAULT' or 'HOLD_IN_DEPTH',
@@ -238,8 +244,44 @@ function M.new(data, core, opts)
         ctx.log(line)
     end
 
+    function cmd.step_fire_support(support_ctx)
+        local sup = cmd.support
+        if type(sup) ~= 'table' or type(sup.fire_support) ~= 'table' then
+            return {}
+        end
+        if cmd.support_state == nil then
+            cmd.support_state = sup.fire_support.new_state()
+        end
+        local merged_reqs = {}
+        for i = 1, #cmd.fire_desk.requests do
+            merged_reqs[#merged_reqs + 1] = cmd.fire_desk.requests[i]
+        end
+        if type(support_ctx.requests) == 'table' then
+            for i = 1, #support_ctx.requests do
+                merged_reqs[#merged_reqs + 1] = support_ctx.requests[i]
+            end
+        end
+        core.fire_clear(cmd.fire_desk)
+        local call_ctx = {}
+        for k, v in pairs(support_ctx) do
+            call_ctx[k] = v
+        end
+        call_ctx.requests = merged_reqs
+        call_ctx.intel = cmd.intel
+        local mods = { core = core, safety = sup.safety, air = sup.air }
+        return sup.fire_support.step_desk(cmd.support_state, call_ctx, sup.cfg, mods)
+    end
+
+    function cmd.commit_fire_results(now_s, cmds, results)
+        local sup = cmd.support
+        if type(sup) ~= 'table' or type(sup.fire_support) ~= 'table' or cmd.support_state == nil then
+            return 0
+        end
+        return sup.fire_support.commit_results(cmd.support_state, now_s, cmds, results, sup.cfg, core)
+    end
+
     function cmd.export_state()
-        return {
+        local out = {
             side = cmd.side,
             role = cmd.role,
             seed = cmd.seed,
@@ -248,6 +290,10 @@ function M.new(data, core, opts)
             posture = cmd.posture,
             last_plan_t = cmd.last_plan_t,
         }
+        if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' and cmd.support_state then
+            out.support = cmd.support.fire_support.export_state(cmd.support_state)
+        end
+        return out
     end
 
     function cmd.hydrate_state(saved)
@@ -266,6 +312,9 @@ function M.new(data, core, opts)
         cmd.intel = core.new_intel(cmd.data)
         cmd.registry = core.new_registry(cmd.data)
         cmd.fire_desk = core.new_fire_desk(cmd.data)
+        if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' then
+            cmd.support_state = cmd.support.fire_support.hydrate_state(saved.support)
+        end
         return true
     end
 
