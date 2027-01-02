@@ -412,7 +412,9 @@ def _build_clean_world(
     )
     w.forest_hiding_enabled = bool(cfg.enable_forest_hiding)
     for o in list(w.objects.values()):
-        if o.classification == "Building" and not ("HQ" in o.states or "CapturePoint" in o.states):
+        if o.classification == "Building" and not (
+            "HQ" in o.states or "CapturePoint" in o.states or "ReinforcementSpawnMagnet" in o.states
+        ):
             for c in list(o.occupants):
                 w.exit_trench_physical(c)
             w.kill_object(o.id, count_as_loss=False)

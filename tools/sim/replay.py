@@ -7,8 +7,9 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, exam_hooks, real_maps, sim_truth, stock_ai, tech_levels, weapons
+    from . import deployment, earthworks, exam_hooks, real_maps, sim_truth, stock_ai, tech_levels, weapons
 else:
+    import deployment
     import earthworks
     import exam_hooks
     import real_maps
@@ -147,8 +148,11 @@ def snapshot(world, players, hosts, elapsed, objects):
     for obj in world.objects.values():
         if not obj.valid or obj.classification == "Player":
             continue
+        kind = classify_object(obj)
+        if kind == "entrance":
+            continue
         if obj.id not in objects:
-            objects[obj.id] = [classify_object(obj), obj.obj_type, obj.name]
+            objects[obj.id] = [kind, obj.obj_type, obj.name]
         order = obj.order
         side = next((i for i, p in enumerate(players) if p.id == obj.owner_id), 2)
         if objects[obj.id][0] == "flag":
@@ -250,8 +254,19 @@ def _collect_events(world, start):
         "sniper_shot",
         "mg_fire",
         "trench_gun_fire",
+        "spawn_reinforcement",
     }
     return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
+
+
+def _collect_entrances(world, players):
+    out = []
+    for obj in world.objects.values():
+        if not obj.valid or classify_object(obj) != "entrance":
+            continue
+        side = next((i for i, p in enumerate(players) if p.id == obj.owner_id), NEUTRAL)
+        out.append([obj.id, round(obj.x), round(obj.y), side, str(getattr(obj, "entrance_edge", "edge"))])
+    return out
 
 
 def _run_prebattle_purchases(h, hosts, templates, observer):
@@ -318,6 +333,8 @@ def _prepare_world(args, opts, rt, make_suite, configure_paths):
                 variant=args.battle_index % 3,
             )
         )
+    else:
+        deployment.spawn_map_entrances(h.world, h.ai_player, h.human_player, None)
     return h, paths, spec, bmap, templates, level_name, duel
 
 
@@ -371,6 +388,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
     result = dict(
         trenches=trenches,
+        entrances=_collect_entrances(world, players),
         scenario=spec.scenario_id,
         tech_level=level_name,
         sim_limitations=list(tech_levels.SIM_LIMITATIONS),

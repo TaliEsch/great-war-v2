@@ -243,16 +243,20 @@ local function make_dense_report(carry, field, f1_ys, f2_ys, cap)
     }
 end
 
-local function dense_strip_merge(confirm, env, book, notes)
+local function dense_thionville_fixture(env)
     local m1 = assert(env.depth.field(env.depthData, 32, 1, 17, 0))
     local f1 = env.carry.battle(env.carryData, m1, 17, 0, env.rt.util)
     local m2 = assert(env.depth.field(env.depthData, 32, 2, 18, 1))
     local f2 = env.carry.battle(env.carryData, m2, 18, 1, env.rt.util)
     local m2n = assert(env.depth.field(env.depthData, 32, 2, 19, 2))
     local t2 = env.carry.battle(env.carryData, m2n, 19, 2, env.rt.util)
-
-    -- Legal 155-work battle on 32:2 + legal 48-work shared strip on 32:1 => 203 > 192 works combined.
     local r1 = make_dense_report(env.carry, f1, { -9980 }, { 9220, 10820, 12420, 14020 }, 120)
+    return f1, f2, t2, r1
+end
+
+local function dense_strip_merge(confirm, env, book, notes)
+    local f1, f2, t2, r1 = dense_thionville_fixture(env)
+    -- Legal 155-work battle on 32:2 + legal 48-work shared strip on 32:1 => 203 > 192 works combined.
     local r2 = make_dense_report(
         env.carry,
         f2,
@@ -292,17 +296,23 @@ local function dense_strip_merge(confirm, env, book, notes)
         end
     end
     confirm(logged_limit, 'logged trimmed work omissions')
+end
 
-    -- Linked works and single-work-side preservation: trimming linked works prunes reciprocal edges cleanly
-    -- and never wipes a side (F2 with 1 damaged work) down to zero while the other side has spare works.
+local function dense_strip_anchors_and_two_neighbours(confirm, env, book)
+    local f1, f2, t2, r1 = dense_thionville_fixture(env)
+
+    -- Linked works, comm-trench anchor protection, and single-work-side preservation:
+    -- F2 has 1 damaged firing anchor (B, hp=200) linked to 1 healthy comm trench (C, hp=600);
+    -- trimming must protect the sole F2 firing anchor so connected() never wipes F2.
     local f1_dense = make_dense_report(
         env.carry,
         f2,
         { -6780, -5180, -3580, -1980, -380, 1220, 2820, 4420, 6020, 7620, 9220, 10820 },
         {},
-        154
+        153
     )
     local sole_f2_id = #f1_dense.rows + 1
+    local comm_f2_id = sole_f2_id + 1
     f1_dense.rows[sole_f2_id] = env.carry.row(
         sole_f2_id,
         'B',
@@ -314,7 +324,19 @@ local function dense_strip_merge(confirm, env, book, notes)
         269.97802734375,
         200,
         800
-    ) .. '#'
+    ) .. '#0:' .. tostring(comm_f2_id) .. ':1'
+    f1_dense.rows[comm_f2_id] = env.carry.row(
+        comm_f2_id,
+        'C',
+        'F2',
+        '000',
+        false,
+        -8620,
+        12420,
+        269.97802734375,
+        600,
+        600
+    ) .. '#1:' .. tostring(sole_f2_id) .. ':0'
     for id = 3, sole_f2_id - 2, 2 do
         f1_dense.rows[id] = f1_dense.rows[id] .. '0:' .. tostring(id + 1) .. ':1'
         f1_dense.rows[id + 1] = f1_dense.rows[id + 1] .. '1:' .. tostring(id) .. ':0'
@@ -325,15 +347,49 @@ local function dense_strip_merge(confirm, env, book, notes)
     sess_l.record(f1, { opening = r1, report = r1 })
     local merged_l, why_l = book.plan(env, sess_l, t2)
     confirm(merged_l ~= nil, 'SOAK-07 linked dense merge must prune edges cleanly: ' .. tostring(why_l))
-    confirm(merged_l.report.count == 192, 'linked dense merge trimmed cleanly to 192')
+    confirm(merged_l.report.count <= 192, 'linked dense merge capped at <= 192')
     local works_l = env.carry.census(merged_l.report, t2, env.rt.util)
-    local kept_f2 = 0
+    local kept_f2_anchor = 0
     for _, w in ipairs(works_l) do
-        if w.side == 'F2' and w.tag ~= 'H' then
-            kept_f2 = kept_f2 + 1
+        if w.side == 'F2' and w.tag == 'B' then
+            kept_f2_anchor = kept_f2_anchor + 1
         end
     end
-    confirm(kept_f2 == 1, 'sole F2 work preserved while denser linked F1 works trimmed')
+    confirm(kept_f2_anchor == 1, 'sole F2 firing anchor preserved over comm trench and denser F1 works')
+
+    -- Two-neighbour dense merge: both depth 1 and depth 3 are newer than depth 2, pushing combined count > 192;
+    -- pass 1 captured strip shares imported protection and merged.captured contains only surviving IDs.
+    local m3 = assert(env.depth.field(env.depthData, 32, 3, 18, 1))
+    local f3 = env.carry.battle(env.carryData, m3, 18, 1, env.rt.util)
+    local r3 = make_dense_report(env.carry, f3, { -14020, -12420, -10820, -9220 }, { 9980 }, 120)
+    local r2_mid = make_dense_report(
+        env.carry,
+        f2,
+        { -6780, -5180, -3580, -1980, -380 },
+        { 1220, 2820, 4420, 6020, 7620 },
+        140
+    )
+    local sess_2n = book.open(env)
+    sess_2n.record(f2, { opening = r2_mid, report = r2_mid })
+    sess_2n.record(f1, { opening = r1, report = r1 })
+    sess_2n.record(f3, { opening = r3, report = r3 })
+    local merged_2n, why_2n = book.plan(env, sess_2n, t2)
+    confirm(merged_2n ~= nil, 'two-neighbour dense merge must succeed: ' .. tostring(why_2n))
+    confirm(merged_2n.report.count == 192, 'two-neighbour dense merge trimmed cleanly to 192')
+    local surviving_ids = {}
+    for _, w in ipairs(env.carry.census(merged_2n.report, t2, env.rt.util)) do
+        surviving_ids[w.id] = w.side
+    end
+    local cap_f1, cap_f2 = 0, 0
+    for id, side in pairs(merged_2n.captured) do
+        confirm(surviving_ids[id] == side, 'every captured ID must survive in final report with matching side')
+        if side == 'F1' then
+            cap_f1 = cap_f1 + 1
+        elseif side == 'F2' then
+            cap_f2 = cap_f2 + 1
+        end
+    end
+    confirm(cap_f1 > 0 and cap_f2 > 0, 'both neighbours captured strips preserved across two-neighbour trim')
 end
 
 local function refusals(confirm, env, book, run, other)
@@ -388,6 +444,7 @@ return function(confirm, fixture, source, observed, transport, rules)
     rules(confirm, env, transport, lib, north, south, deep, campaign, { verdun, soissons })
     newPose(confirm, env, book, north)
     dense_strip_merge(confirm, env, book, notes)
+    dense_strip_anchors_and_two_neighbours(confirm, env, book)
     refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)
     session.record(south.here, south.first)

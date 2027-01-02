@@ -14,6 +14,7 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field net_window_count integer
 ---@field net_window_dropped boolean
 ---@field net_clock_warned boolean
+---@field save_error boolean
 ---@field trace_fn (fun(tag: string))?
 
 ---@class ModSettingsUIState
@@ -113,6 +114,7 @@ local function get_store()
             net_window_count = 0,
             net_window_dropped = false,
             net_clock_warned = false,
+            save_error = false,
             trace_fn = nil,
         }
     end
@@ -223,11 +225,12 @@ end
 ---@param key string
 ---@param raw_val any
 ---@param send_net boolean
----@return boolean|number|string|nil, boolean
+---@return boolean|number|string|nil, boolean, boolean
 apply_setting = function(store, mod_id, key, raw_val, send_net)
+    local prev_val = Registry.get(store.reg, mod_id, key)
     local val, changed, clamped = Registry.set(store.reg, mod_id, key, raw_val)
     if val == nil then
-        return nil, false
+        return nil, false, false
     end
     if clamped then
         print(
@@ -244,14 +247,28 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
     if changed or clamped then
         print('[ModSettings] set mod=' .. mod_id .. ' key=' .. key .. ' val=' .. tostring(val))
     end
+    local rebuilt = false
     if send_net and changed then
         local payload = Registry.encode_set(mod_id, key, val)
         local sent = payload ~= nil and send_server_message(store, 'MODSETTINGS_SET', payload)
         if (not sent or not store.server_mods[mod_id]) and ModStore.has_bridge() then
-            ModStore.save_settings(store.reg)
+            local saved, err = ModStore.save_settings(store.reg)
+            if not saved then
+                if prev_val ~= nil then
+                    Registry.set(store.reg, mod_id, key, prev_val)
+                end
+                store.save_error = true
+                print('[ModSettings] save failed mod=' .. mod_id .. ' key=' .. key .. ' err=' .. tostring(err))
+                rebuild_if_active(store)
+                return prev_val, false, true
+            elseif store.save_error then
+                store.save_error = false
+                rebuild_if_active(store)
+                rebuilt = true
+            end
         end
     end
-    return val, changed
+    return val, changed, rebuilt
 end
 
 ---@param store ModSettingsSharedStore
@@ -639,6 +656,9 @@ local function hide_slot_list(list)
             s.bg:Set_Hidden(true)
         end
         if s.lbl then
+            if type(s.lbl.Enable_Mouse_Collision) == 'function' then
+                s.lbl:Enable_Mouse_Collision(false)
+            end
             s.lbl:Set_Hidden(true)
         end
         if s.ctrl then
@@ -835,7 +855,8 @@ end
 ---@param slot table
 ---@param row_idx integer
 ---@param text string
-local function place_header(state, slot, row_idx, text)
+---@param tooltip string?
+local function place_header(state, slot, row_idx, text, tooltip)
     local lo = state.layout
     local y = lo.start_y + ((row_idx - 1) * lo.stride)
     if not slot.lbl then
@@ -844,6 +865,10 @@ local function place_header(state, slot, row_idx, text)
     slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.row_w * 0.9, lo.lbl_h)
     slot.lbl:Set_Tint(ACTIVE_R, ACTIVE_G, ACTIVE_B, 1.0)
     set_text_label(slot.lbl, text)
+    set_tooltip(slot.lbl, tooltip)
+    if type(slot.lbl.Enable_Mouse_Collision) == 'function' then
+        slot.lbl:Enable_Mouse_Collision(type(tooltip) == 'string' and #tooltip > 0)
+    end
     slot.lbl:Set_Hidden(false)
 end
 
@@ -930,9 +955,11 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
         if next_val == cur then
             return
         end
-        local updated = apply_setting(store, mod_id, item.key, next_val, true)
-        if updated ~= nil then
+        local updated, applied, rebuilt = apply_setting(store, mod_id, item.key, next_val, true)
+        if not rebuilt and updated ~= nil then
             set_checkbox_silent(slot.ctrl, updated == true)
+        end
+        if applied then
             play_sfx(store, SFX_CHECK)
         end
     end
@@ -958,11 +985,24 @@ local function place_slider_row(state, slot, row_idx, mod_id, item)
     slot.ctrl:Set_Value(item.min or 0, item.max or 100, item.step or 1, cur, false)
     slot.on_change = function()
         local raw = slot.ctrl:Get_Value(item.min or 0, item.max or 100)
-        local updated = apply_setting(store, mod_id, item.key, raw, true)
-        if slot.val and updated ~= nil then
-            set_text_label(slot.val, format_value(item, updated))
+        local updated, applied, rebuilt = apply_setting(store, mod_id, item.key, raw, true)
+        if not rebuilt and updated ~= nil then
+            if slot.val then
+                set_text_label(slot.val, format_value(item, updated))
+            end
+            if not applied then
+                slot.ctrl:Set_Value(
+                    item.min or 0,
+                    item.max or 100,
+                    item.step or 1,
+                    tonumber(updated) or cur,
+                    false
+                )
+            end
         end
-        play_sfx(store, SFX_SLIDER)
+        if applied then
+            play_sfx(store, SFX_SLIDER)
+        end
     end
 end
 
@@ -1026,8 +1066,10 @@ local function place_enum_row(state, slot, row_idx, mod_id, item, look)
             -- Show the actual renderer state, including rejected choices or a lost client.
             rebuild_rows(state)
         elseif id ~= nil then
-            apply_setting(store, mod_id, item.key, id, true)
-            play_sfx(store, SFX_COMBO)
+            local _, applied = apply_setting(store, mod_id, item.key, id, true)
+            if applied then
+                play_sfx(store, SFX_COMBO)
+            end
         end
     end
 end
@@ -1057,10 +1099,31 @@ local CREDITS_ROW_IDS = {
     'TEXT_V2_CREDITS_MUSIC',
 }
 
+local ADDON_MISSING_TOOLTIP = 'Deep Front, Colour look, battlefield remains, and saved settings '
+    .. 'require the matching native add-on.'
+
+---@return boolean
+local function is_core_crash_stopped()
+    if not ModStore.has_bridge() then
+        return false
+    end
+    local _, meta = ModStore.load_dll_entries()
+    return type(meta) == 'table' and meta.core_crash_stopped == true
+end
+
 ---@param mods table[]
 ---@return table[]
 local function build_row_entries(mods)
     local entries = {}
+    if not ModStore.has_bridge() then
+        entries[#entries + 1] = {
+            kind = 'header',
+            text = 'TEXT_V2_ADDON_MISSING_NOTICE',
+            tooltip = ADDON_MISSING_TOOLTIP,
+        }
+    elseif is_core_crash_stopped() then
+        entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_DLL_NOTICE_CORE_CRASH' }
+    end
     local look = ModStore.current_look()
     -- Keep the Graphics heading and its local control together on the first page.
     if look then
@@ -1072,7 +1135,8 @@ local function build_row_entries(mods)
         entries[#entries + 1] = { kind = 'header', text = 'Battlefield' }
         entries[#entries + 1] = { kind = 'remains', keep = keep }
     end
-    if #mods == 0 and #entries == 0 then
+    local has_controls = (look ~= nil) or (keep ~= nil)
+    if #mods == 0 and not has_controls then
         entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_MODS_EMPTY' }
     else
         for m = 1, #mods do
@@ -1228,19 +1292,27 @@ local function rebuild_rows_inner(state)
     local entries = build_row_entries(mods)
     local counts = { headers = 0, bools = 0, sliders = 0, enums = 0 }
     local max_rows = state.layout.max_rows or 12
-    local paged = #entries > max_rows
-    local per_page = paged and math.max(1, max_rows - 1) or max_rows
+    local row_idx = 1
+    local avail_rows = max_rows
+    if store.save_error and max_rows > 1 then
+        -- Pin save failure above paginated slices so failures on Page 2+ stay visible on-screen.
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_DLL_SAVE_FAILED', nil)
+        row_idx = row_idx + 1
+        avail_rows = max_rows - 1
+    end
+    local paged = #entries > avail_rows
+    local per_page = paged and math.max(1, avail_rows - 1) or avail_rows
     local total_pages = math.max(1, math.floor((#entries - 1) / per_page) + 1)
     local page = math.max(1, math.min(state.page or 1, total_pages))
     state.page = page
     local start_i = ((page - 1) * per_page) + 1
     local end_i = math.min(#entries, start_i + per_page - 1)
-    local row_idx = 1
     for i = start_i, end_i do
         local entry = entries[i]
         if entry.kind == 'header' then
             counts.headers = counts.headers + 1
-            place_header(state, get_header_slot(state, counts.headers), row_idx, entry.text)
+            place_header(state, get_header_slot(state, counts.headers), row_idx, entry.text, entry.tooltip)
         elseif entry.kind == 'remains' then
             counts.bools = counts.bools + 1
             place_remains_row(state, get_bool_slot(state, counts.bools, row_idx), row_idx, entry.keep)
@@ -1282,6 +1354,7 @@ local function activate_mods_tab(state)
     end
     state.active = true
     state.page = 1
+    store.save_error = false
     set_mods_tab_visual(state, true)
     rebuild_rows(state)
     play_sfx(store, SFX_TAB_CLICK)
