@@ -291,11 +291,27 @@ def check_surface(planes, height, wet, old=None):
     require(not invalid.any(), "submerged upper envelope")
 
 
+def _has_pit_stream(doc):
+    return bool(doc) and ("river" in doc or any(s.get("movement") == "Pit" for s in doc.get("streams", ())))
+
+
+def _pit_bed(shape, paper):
+    if "river" in paper:
+        return masks(shape, banks.reaches(paper))[0]
+    axes = ford._axes(shape)
+    bed = np.zeros(shape, bool)
+    for stream in paper.get("streams", ()):
+        if stream.get("movement") == "Pit":
+            bed |= ford._water(axes, stream)
+    require(bed.any(), "missing river")
+    return bed
+
+
 def retired_bank(render):
-    """Restore only a generated river's submerged bed when its deployment strip expires."""
+    """Restore only a generated river or Pit channel's submerged bed when its deployment strip expires."""
     old, layout = render.old, render.spec.raw_json
     empty = np.zeros_like(render.wet)
-    if old.stock or not old.prior or "river" not in layout:
+    if old.stock or not old.prior or not _has_pit_stream(layout):
         return empty
     primary = old.primary.swapaxes(0, 1)
     play, _, _ = render.engine.compute_territory_masks(render.spec)
@@ -304,8 +320,8 @@ def retired_bank(render):
     if not restore.any():
         return empty
     region, paper = water_region._parent(layout, old.prior, render.wet.shape)
-    require(paper and "river" in paper and level(old.field) == render.water, "unverified former river")
-    bed, _ = masks(render.wet.shape, banks.reaches(paper))
+    require(_has_pit_stream(paper) and level(old.field) == render.water, "unverified former river")
+    bed = _pit_bed(render.wet.shape, paper)
     verified = old.copy(empty.copy(), bed & region)
     require((verified & render.wet)[restore].all(), "unmapped former river")
     require(not primary[restore, 1].any() and not primary[restore, 3].any(), "occupied former river")

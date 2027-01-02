@@ -179,6 +179,28 @@ class ProductionTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid copied layer"):
                     old.copy(fresh, fresh.T)
 
+    def test_overlap_copy_rejects_parent_rim_row(self):
+        for north in (True, False):
+            for stride in (5, 9):
+                spec = SimpleNamespace(attack_direction="north" if north else "south", shift_rows=7, rim_cells=1)
+                old = production.Overlap(spec, None)
+                old.prior = True
+                old.count = 4
+                lane = np.zeros((12, 4, stride), dtype=np.uint8)
+                # Mark outer rim rows 0 and 11 as OUTSIDE in the parent CPD.
+                lane[[0, 11], :, 1] = finish.cpd.OUTSIDE
+                # shift=7, count=4 reads oriented rows 7..10 (original 7..10 north, or 4..1 south): safe.
+                copied = old.copy(np.zeros_like(lane), lane)
+                self.assertFalse((finish.seen(copied[:, :, 1], north)[1:4] & finish.cpd.OUTSIDE).any())
+                # Extending count to 5 reaches oriented row 11 (original 11 north, or 0 south = OUTSIDE rim).
+                old.count = 5
+                with self.assertRaisesRegex(ValueError, "parent rim"):
+                    old.copy(np.zeros_like(lane), lane)
+                # An explicit parent rim limit blocks non-CPD layers too.
+                old.limit = 11
+                with self.assertRaisesRegex(ValueError, "parent rim"):
+                    old.copy(np.zeros((12, 4)), np.zeros((12, 4)))
+
     def test_play_rectangle(self):
         grid = (1, [(259, _rectangle(220))])
         bounds = ((-60, -200), (60, 200))

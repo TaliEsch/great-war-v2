@@ -1,6 +1,7 @@
 """Synthetic south-first claims and column-major obstruction tests, without stock files."""
 
 import json
+import struct
 import unittest
 import xml.etree.ElementTree as ET
 from hashlib import sha256
@@ -13,10 +14,11 @@ import numpy as np
 
 from tools.maps import grid, mapio, skirmish
 from tools.maps.fields import deploy
-from tools.maps.mapformat import cpd, defence, finish, production, scene, scenery, sob, ted, zones
+from tools.maps.mapformat import ch, cpd, defence, finish, production, scene, scenery, sob, ted, zones
 from tools.twwf import package
 from tools.twwf.tests import registered
 
+from .test_gpd import fixture as _gpd_mesh
 from .test_hamlet import _house
 from .test_scene import _prop
 from .test_ted import _groups, _micro
@@ -25,6 +27,35 @@ SIZE = 960
 FLAG_Y = 5900
 LEAF = "V2_TEST_FIELD_1916"
 SHAPE = (600, 425)
+IN_PLAY_MESHES = (0, 3, 13, 14, 16, 18, 19, 21)
+COVER_ALL = (-40000, 0, -40000, -40000, 0, 80000, 80000, 0, -40000)
+
+
+def _split_mesh(mesh):
+    meta = struct.pack("<HIH3fH3fHfHfHB", 1045, mesh, 3095, 0, 0, 0, 3096, 8, 0, 4, 1049, 4, 1050, 4, 283, 1)
+    tiles = []
+    for tx, points in (
+        (0, (-20000, 0, -20000, -20000, 0, -1000, 40000, 0, -20000)),
+        (1, (-20000, 0, 1000, -20000, 0, 20000, 40000, 0, 1000)),
+    ):
+        header = struct.pack(
+            "<15I10f", 0x444E4156, 7, tx, 0, 0, 0, 1, 3, 1, 1, 0, 1, 2, 0, 1, 2, 3, 2, 4, 0, 0, 8, 0, 4, 0.025
+        )
+        vertices = struct.pack("<9f", *points)
+        polygon = struct.pack("<I7HBBII", 0, 0, 1, 2, 0, 0, 0, 1, 3, 63, 5, 12)
+        tile = header + vertices + polygon + bytes(12) + bytes(range(48))
+        tiles.append(struct.pack("<HI", 0x41D, len(tile)) + tile)
+    body = b"".join(tiles)
+    return struct.pack("<II", 22, len(meta)) + meta + struct.pack("<II", 28, len(body)) + body
+
+
+def _nav_bytes(*, split=None, omit=None, points=COVER_ALL):
+    parts = []
+    for mesh in IN_PLAY_MESHES:
+        if mesh == omit:
+            continue
+        parts.append(_split_mesh(mesh) if mesh == split else _gpd_mesh(mesh=mesh, points=points))
+    return ch.encode(b"".join(parts), ch.STORED)
 
 
 def _spawn(objects, kind, xy):
@@ -160,16 +191,18 @@ class Defence(unittest.TestCase):
         self.spec = dict(leaf=LEAF, home=home, away=away, starts=starts)
         self.stage(LEAF)
 
-    def stage(self, leaf):
+    def stage(self, leaf, *, nav=None):
         self.spec["leaf"] = leaf
         self.saved = self.folder / leaf
         self.saved.mkdir(mode=0o700, exist_ok=True)
         self.pins = {}
+        nav_data = _nav_bytes() if nav is None else nav
         for suffix in (".ted", ".tga", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd", "_SHARED.gpd"):
             path = self.saved / (leaf + suffix)
-            path.write_bytes(suffix.encode())
+            raw = nav_data if suffix == "_SHARED.gpd" else suffix.encode()
+            path.write_bytes(raw)
             path.chmod(0o600)
-            self.pins[path.name] = sha256(suffix.encode()).hexdigest()
+            self.pins[path.name] = sha256(raw).hexdigest()
 
     def pack(self, **changes):
         return defence.baked(self.saved, json.dumps(self.pins).encode(), self.spec | changes, SIZE)
@@ -516,6 +549,78 @@ class Defence(unittest.TestCase):
             self.write_meta()
             with self.assertRaises(ValueError):
                 defence.starts(self.folder, SIZE)
+
+    def test_reject_interior_outside_row(self):
+        self.export()
+        _, _, plane, _ = self.layers
+        # Outer rim OUTSIDE rows are legal.
+        plane.movement.T[:20, :] = cpd.OUTSIDE
+        plane.movement.T[-20:, :] = cpd.OUTSIDE
+        self.assertEqual(len(self.pack()), 10)
+        # An interior OUTSIDE row across play (even leaving side margins clear) must fail both pre-bake and baked.
+        plane.movement.T[300, 30:-30] = cpd.OUTSIDE
+        with self.assertRaisesRegex(ValueError, "OUTSIDE"):
+            defence.starts(self.folder, SIZE)
+        with self.assertRaisesRegex(ValueError, "OUTSIDE"):
+            self.pack()
+
+    def test_in_play_mesh_joins_hqs_and_flags(self):
+        self.export()
+        self.assertEqual(len(self.pack()), 10)
+        # Splitting any in-play mesh across the middle disconnects south and north HQs/flags.
+        self.stage(LEAF, nav=_nav_bytes(split=16))
+        with self.assertRaisesRegex(ValueError, "mesh 16"):
+            self.pack()
+        # Missing an in-play mesh fails closed.
+        self.stage(LEAF, nav=_nav_bytes(omit=13))
+        with self.assertRaisesRegex(ValueError, "missing in-play mesh 13"):
+            self.pack()
+        # A mesh that omits a flag or HQ fails.
+        self.stage(LEAF, nav=_nav_bytes(points=(0, 0, 0, 0, 0, 400, 400, 0, 0)))
+        with self.assertRaisesRegex(ValueError, "disconnects"):
+            self.pack()
+
+    def test_full_width_river_requires_three_separate_crossings(self):
+        self.export()
+        _, _, plane, terrain = self.layers
+        mv = plane.movement.T
+        surf = terrain.layers[37, ted.SURFACE]
+
+        def carve_river(width, col_slice, crossings, *, liquid_crossings=()):
+            mv[:, :] = 0
+            surf[:, :] = production.SURFACE
+            rows = slice(298, 298 + width)
+            mv[rows, col_slice] = cpd.PIT
+            surf[rows, col_slice] = production.WATER
+            for centre in crossings:
+                mv[rows, centre - 5 : centre + 5] = 0
+                surf[rows, centre - 5 : centre + 5] = production.SURFACE
+            for centre in liquid_crossings:
+                mv[rows, centre - 5 : centre + 5] = 0
+
+        # Full-width 4-cell river with 0, 1, or 2 crossings fails.
+        for crossings in ((), (200,), (120, 300)):
+            carve_river(4, slice(None), crossings)
+            with self.assertRaisesRegex(ValueError, "crossings"):
+                self.pack()
+            with self.assertRaisesRegex(ValueError, "crossings"):
+                defence.starts(self.folder, SIZE)
+        # Twin crossings too close together (<32 cells) count as one crossing.
+        carve_river(4, slice(None), (120, 260, 280))
+        with self.assertRaisesRegex(ValueError, "crossings"):
+            self.pack()
+        # Missing-PIT liquid gaps do not count as dry crossings.
+        carve_river(4, slice(None), (210,), liquid_crossings=(90, 330))
+        with self.assertRaisesRegex(ValueError, "crossings"):
+            self.pack()
+        # Three well-separated dry crossings pass.
+        carve_river(4, slice(None), (90, 210, 330))
+        self.assertEqual(len(self.pack()), 10)
+        # A 3-cell narrow channel or partial-width bend (<80% width) is not a full-width >=4-cell river.
+        carve_river(3, slice(None), (210,))
+        self.assertEqual(len(self.pack()), 10)
+        carve_river(4, slice(0, 280), (140,))
+        self.assertEqual(len(self.pack()), 10)
 
 
 load_tests = registered(Defence)

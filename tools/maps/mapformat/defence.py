@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections import Counter
+from collections import Counter, deque
 from math import ceil, hypot
 
 import numpy as np
@@ -19,7 +19,9 @@ from . import (
     finish,
     front,
     frontage,
+    gpd,
     hamlet,
+    occupancy,
     production,
     route,
     scene,
@@ -47,6 +49,24 @@ SPAWNER_OFFSET = 75
 # Protect the whole snapped span plus the deployment edge allowance on all sides.
 # This also covers the Basic's 250-unit passability half-width and small facing error.
 BANK = deploy.EDGE_MARGIN
+IN_PLAY_MESHES = (0, 3, 13, 14, 16, 18, 19, 21)
+OUTSIDE_ROW_LIMIT = 0.5
+RIVER_MIN_WIDTH = 4
+MIN_RIVER_CROSSINGS = 3
+MIN_REACH_AREA = 30
+MAX_BRIDGE_GAP = 48.0
+BRIDGE_HALF_WIDTH = 2
+BRIDGE_TOUCH_RADIUS = 4
+BRIDGE_DRY_RADIUS = 3
+FULL_WIDTH_FRAC = 0.8
+MIN_CROSSING_GAP = 32.0
+MAX_BOUNDARY_SAMPLES = 300
+MIN_WIDE_FLOOR = 4
+WIDE_WIDTH_DIVISOR = 8
+MIN_BANK_FLOOR = 20
+MIN_BANK_CAP = 200
+BANK_WIDTH_DIVISOR = 3
+SPLIT_SIDES = 2
 
 
 def _side(point):
@@ -174,7 +194,7 @@ def _anchors(control, shared, plane, count, expected_hqs=None):
     expected = {name for names in order.values() for name in names}
     active = {name for bit, name in bits.items() if not name.endswith("_Home") and (ownership == bit).any()}
     require(active == flags.keys() == expected, "missing or extra numbered claim")
-    return order, flags, obstacles + _entrances(shared, plane, bits, armies)
+    return order, hqs, flags, obstacles + _entrances(shared, plane, bits, armies)
 
 
 def _entrances(shared, plane, bits, armies):
@@ -259,7 +279,9 @@ def _plan(folder, size, wanted):
     south, north = meta["flags_per_side"]
     require(integer(south, 2, 3) == integer(north, 2, 3), "unequal flag counts")
     control, shared, plane, terrain = _layers(folder, meta)
-    order, flags, obstacles = _anchors(control, shared, plane, south)
+    _check_outside_rows(plane)
+    order, hqs, flags, obstacles = _anchors(control, shared, plane, south)
+    _check_river_crossings(terrain, plane, [*hqs.values(), *flags.values()])
     order = {side: keys if side in wanted else [] for side, keys in order.items()}
     needed = [key for keys in order.values() for key in keys]
     candidates = {1 << shared.slots[key]: [] for key in needed}
@@ -427,6 +449,234 @@ def _offers(lines, order, slots, sites, size):
     return runs
 
 
+def _runs(mask):
+    rows, cols = mask.shape
+    padded = np.zeros((rows, cols + 2), dtype=bool)
+    padded[:, 1:-1] = mask
+    diff = np.diff(padded.astype(np.int8), axis=1)
+    rs, c0 = np.nonzero(diff == 1)
+    _, c1 = np.nonzero(diff == -1)
+    offsets = np.zeros(rows + 1, dtype=np.int32)
+    np.cumsum(np.bincount(rs, minlength=rows), out=offsets[1:])
+    return rs, c0, c1, offsets
+
+
+def _find(parent, node):
+    while parent[node] != node:
+        parent[node] = parent[parent[node]]
+        node = parent[node]
+    return node
+
+
+def _collect_labels(lbl, rs, c0, c1, parent):
+    rows, cols = lbl.shape
+    roots, info = {}, []
+    for i in range(len(rs)):
+        root = _find(parent, i)
+        cid = roots.get(root)
+        if cid is None:
+            cid = len(roots) + 1
+            roots[root] = cid
+            info.append([0, rows, -1, cols, -1])
+        r, left, right = int(rs[i]), int(c0[i]), int(c1[i])
+        lbl[r, left:right] = cid
+        st = info[cid - 1]
+        st[0] += right - left
+        st[1], st[2] = min(st[1], r), max(st[2], r)
+        st[3], st[4] = min(st[3], left), max(st[4], right - 1)
+    return lbl, info
+
+
+def _label_runs(mask, *, eight=True):
+    rows, cols = mask.shape
+    lbl = np.zeros((rows, cols), dtype=np.int32)
+    rs, c0, c1, offsets = _runs(mask)
+    n = len(rs)
+    if not n:
+        return lbl, []
+    parent = list(range(n))
+    for row in range(rows - 1):
+        i, a1 = int(offsets[row]), int(offsets[row + 1])
+        j, b1 = int(offsets[row + 1]), int(offsets[row + 2])
+        while i < a1 and j < b1:
+            touch = (c0[i] <= c1[j] and c0[j] <= c1[i]) if eight else (c0[i] < c1[j] and c0[j] < c1[i])
+            if touch:
+                ra, rb = _find(parent, i), _find(parent, j)
+                if ra != rb:
+                    parent[rb] = ra
+            if c1[i] < c1[j]:
+                i += 1
+            else:
+                j += 1
+    return _collect_labels(lbl, rs, c0, c1, parent)
+
+
+def _cells_connected(mask, cells):
+    if not all(mask[r, c] for r, c in cells):
+        return False
+    rs, c0, c1, offsets = _runs(mask)
+    targets = set()
+    for r, c in cells:
+        lo, hi = int(offsets[r]), int(offsets[r + 1])
+        idx = lo + int(np.searchsorted(c1[lo:hi], c, side="right"))
+        if idx >= hi or c0[idx] > c:
+            return False
+        targets.add(idx)
+    start = next(iter(targets))
+    seen, queue = {start}, deque([start])
+    while queue and not targets <= seen:
+        u = queue.popleft()
+        row, a0, a1 = int(rs[u]), int(c0[u]), int(c1[u])
+        for nr in (row - 1, row + 1):
+            if 0 <= nr < mask.shape[0]:
+                lo, hi = int(offsets[nr]), int(offsets[nr + 1])
+                i = lo + int(np.searchsorted(c1[lo:hi], a0, side="right"))
+                while i < hi and c0[i] < a1:
+                    if i not in seen:
+                        seen.add(i)
+                        queue.append(i)
+                    i += 1
+    return targets <= seen
+
+
+def _check_outside_rows(plane):
+    out = (plane.movement.T & cpd.OUTSIDE) != 0
+    ys, xs = np.nonzero(~out)
+    require(ys.size > 0, "no playable cells")
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+    bad = np.flatnonzero(out[y0 : y1 + 1, x0 : x1 + 1].mean(axis=1) > OUTSIDE_ROW_LIMIT)
+    if bad.size:
+        raise ValueError(f"interior OUTSIDE row across play area: {int(bad[0]) + y0}")
+
+
+def _check_navigation_meshes(nav_bytes, shape, sites):
+    nav = gpd.Navigation(nav_bytes)
+    cells = [zones.cell(shape, xy) for xy in sites]
+    for mesh_id in IN_PLAY_MESHES:
+        require(mesh_id in nav.meshes, f"missing in-play mesh {mesh_id}")
+        mask = occupancy.coverage(nav.meshes[mesh_id], shape)
+        require(_cells_connected(mask, cells), f"in-play mesh {mesh_id} disconnects HQs or flags")
+
+
+def _draw_bridge(mask, p0, p1):
+    rows, cols = mask.shape
+    steps = max(1, int(hypot(p1[0] - p0[0], p1[1] - p0[1]) * 2))
+    rs = np.rint(np.linspace(p0[0], p1[0], steps + 1)).astype(int)
+    cs = np.rint(np.linspace(p0[1], p1[1], steps + 1)).astype(int)
+    span = range(-BRIDGE_HALF_WIDTH, BRIDGE_HALF_WIDTH + 1)
+    for dr in span:
+        for dc in span:
+            mask[np.clip(rs + dr, 0, rows - 1), np.clip(cs + dc, 0, cols - 1)] = True
+
+
+def _bridge_banks(walk_lbl, p0, p1, valid_banks):
+    rows, cols = walk_lbl.shape
+    steps = max(1, int(hypot(p1[0] - p0[0], p1[1] - p0[1]) * 2))
+    rs = np.rint(np.linspace(p0[0], p1[0], steps + 1)).astype(int)
+    cs = np.rint(np.linspace(p0[1], p1[1], steps + 1)).astype(int)
+    touched = set()
+    span = range(-BRIDGE_TOUCH_RADIUS, BRIDGE_TOUCH_RADIUS + 1)
+    for dr in span:
+        for dc in span:
+            vals = walk_lbl[np.clip(rs + dr, 0, rows - 1), np.clip(cs + dc, 0, cols - 1)]
+            touched.update(int(v) for v in np.unique(vals) if int(v) in valid_banks)
+    return touched
+
+
+def _segment_bridges(water, pit):
+    wlbl, winfo = _label_runs(water, eight=True)
+    segs = []
+    for cid, (area, r0, r1, c0, c1) in enumerate(winfo, 1):
+        if area >= MIN_REACH_AREA and (pit[r0 : r1 + 1, c0 : c1 + 1] & (wlbl[r0 : r1 + 1, c0 : c1 + 1] == cid)).any():
+            segs.append((cid, r0, r1, c0, c1))
+    boundary = water & ~(
+        np.pad(water[1:, :], ((0, 1), (0, 0)))
+        & np.pad(water[:-1, :], ((1, 0), (0, 0)))
+        & np.pad(water[:, 1:], ((0, 0), (0, 1)))
+        & np.pad(water[:, :-1], ((0, 0), (1, 0)))
+    )
+    points = {}
+    for cid, r0, r1, c0, c1 in segs:
+        cy, cx = np.nonzero((wlbl[r0 : r1 + 1, c0 : c1 + 1] == cid) & boundary[r0 : r1 + 1, c0 : c1 + 1])
+        cy, cx = cy + r0, cx + c0
+        if len(cy) > MAX_BOUNDARY_SAMPLES:
+            step = len(cy) // MAX_BOUNDARY_SAMPLES
+            cy, cx = cy[::step], cx[::step]
+        points[cid] = (cy, cx)
+    bridges = []
+    for i, seg_i in enumerate(segs):
+        yi, xi = points[seg_i[0]]
+        for seg_j in segs[i + 1 :]:
+            yj, xj = points[seg_j[0]]
+            d2 = (yi[:, None] - yj[None, :]) ** 2 + (xi[:, None] - xj[None, :]) ** 2
+            idx = int(np.argmin(d2))
+            if float(d2.flat[idx]) <= MAX_BRIDGE_GAP * MAX_BRIDGE_GAP:
+                ia, ib = divmod(idx, len(yj))
+                bridges.append(((int(yi[ia]), int(xi[ia])), (int(yj[ib]), int(xj[ib]))))
+    closed = np.zeros_like(water)
+    for cid, *_ in segs:
+        closed |= wlbl == cid
+    for p0, p1 in bridges:
+        _draw_bridge(closed, p0, p1)
+    return closed, bridges
+
+
+def _separate_crossings(points):
+    clusters = []
+    for mr, mc in sorted(points, key=lambda pt: pt[1]):
+        group = next((cl for cl in clusters if any(hypot(mr - r, mc - c) < MIN_CROSSING_GAP for r, c in cl)), None)
+        if group is None:
+            clusters.append([(mr, mc)])
+        else:
+            group.append((mr, mc))
+    return len(clusters)
+
+
+def _check_river_crossings(terrain, plane, sites):
+    mv = plane.movement.T
+    res = plane.primary[:, :, cpd.RESERVE_LANE].T != 0
+    in_play = ((mv & cpd.OUTSIDE) == 0) & ~res
+    pit = (mv & cpd.PIT) != 0
+    if not (pit & in_play).any() or min(mv.shape) < RIVER_MIN_WIDTH:
+        return
+    water = (pit | (terrain.layers[37, ted.SURFACE] == production.WATER)) & in_play
+    w4_core = np.lib.stride_tricks.sliding_window_view(water, (RIVER_MIN_WIDTH, RIVER_MIN_WIDTH)).all(axis=(2, 3))
+    if not w4_core.any():
+        return
+    w4_mask = np.zeros_like(water)
+    w4_mask[: -(RIVER_MIN_WIDTH - 1), : -(RIVER_MIN_WIDTH - 1)] = w4_core
+    row_widths = in_play.sum(axis=1)
+    interior_w = int(np.median(row_widths[row_widths > 0]))
+    closed, bridges = _segment_bridges(water, pit)
+    cl_lbl, cl_info = _label_runs(closed, eight=True)
+    site_rcs = [zones.cell(plane.movement.shape, xy)[::-1] for xy in sites]
+    dry_passable = in_play & ~water & ((mv & cpd.MOVEMENT) == 0)
+    min_wide = max(MIN_WIDE_FLOOR, interior_w // WIDE_WIDTH_DIVISOR)
+    min_bank = min(MIN_BANK_CAP, max(MIN_BANK_FLOOR, interior_w // BANK_WIDTH_DIVISOR))
+    for rcid, (_, _, _, c0, c1) in enumerate(cl_info, 1):
+        comp_mask = cl_lbl == rcid
+        if (c1 - c0 + 1) < FULL_WIDTH_FRAC * interior_w or int((comp_mask & w4_mask).sum()) < min_wide:
+            continue
+        walk_lbl, walk_info = _label_runs(in_play & ~comp_mask, eight=False)
+        if len({int(walk_lbl[r, c]) for r, c in site_rcs} - {0}) < SPLIT_SIDES:
+            continue
+        valid_banks = {cid for cid, st in enumerate(walk_info, 1) if st[0] >= min_bank}
+        crossings = []
+        for p0, p1 in bridges:
+            if cl_lbl[p0] != rcid or cl_lbl[p1] != rcid:
+                continue
+            if len(_bridge_banks(walk_lbl, p0, p1, valid_banks)) >= SPLIT_SIDES:
+                mr, mc = (p0[0] + p1[0]) // 2, (p0[1] + p1[1]) // 2
+                patch = dry_passable[
+                    max(0, mr - BRIDGE_DRY_RADIUS) : mr + BRIDGE_DRY_RADIUS + 1,
+                    max(0, mc - BRIDGE_DRY_RADIUS) : mc + BRIDGE_DRY_RADIUS + 1,
+                ]
+                if patch.any():
+                    crossings.append((mr, mc))
+        count = _separate_crossings(crossings)
+        require(count >= MIN_RIVER_CROSSINGS, f"full-width river has only {count} separate crossings")
+
+
 def baked(folder, raw, spec, size):
     """Check a pinned campaign export and return its six assets and four paid template files."""
     hqs, lines, count = _request(spec, size)
@@ -434,7 +684,11 @@ def baked(folder, raw, spec, size):
     assets = _art(folder, raw, leaf)
     data = {leaf + suffix: assets[mapio.asset(leaf + suffix)] for suffix in LAYERS}
     control, shared, plane, terrain = _decode(folder, leaf, data)
-    order, flags, obstacles = _anchors(control, shared, plane, count, hqs)
+    _check_outside_rows(plane)
+    order, hqs, flags, obstacles = _anchors(control, shared, plane, count, hqs)
+    sites_xy = [*hqs.values(), *flags.values()]
+    _check_navigation_meshes(assets[mapio.asset(leaf + "_SHARED.gpd")], plane.movement.shape, sites_xy)
+    _check_river_crossings(terrain, plane, sites_xy)
     _headings(control)
     _headings(shared)
     water = _water(terrain)
