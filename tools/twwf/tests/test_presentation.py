@@ -446,7 +446,6 @@ class PresentationTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmp,
             test_package.daily_workspace() as (rev, _),
             mock.patch.object(pkg, "ORDER_REVISION", "HEAD"),
-            mock.patch.object(pkg, "_personalities", return_value=helper._FRONT_PERS),
             mock.patch("tools.maps.mapformat.advance.baked", return_value={}),
             mock.patch("tools.maps.mapformat.defence.baked", return_value={}),
             mock.patch.object(pkg, "snapshot", side_effect=_snap_with_synth_manifest),

@@ -1114,11 +1114,33 @@ def _entry_bindings(source, *, silent=False):
     return source
 
 
+def check_ai_entry_stock(src=None):
+    """Verify both stock AI entry scripts and stock personalities digest against build 17044257."""
+    root = WORK / "game/ModTools/src" if src is None else src
+    inputs = {key: (root / key).read_bytes() for key in ENTRY_SOURCES}
+    require({name: digest(data) for name, data in inputs.items()} == ENTRY_SOURCES)
+    return inputs
+
+
+def build_personalities_xml(tactical: str, strategic: str) -> bytes:
+    """Generate clean V2-authored AIDefaultPersonalities.xml without copying stock file bytes."""
+    require(bool(tactical) and bool(strategic))
+    root = ET.Element("AI_Personalities")
+    for name, lua_path, skirmish in (
+        ("Balanced", tactical, "True"),
+        ("BalancedStrategic", strategic, "False"),
+    ):
+        node = ET.SubElement(root, "AIPersonalityTypeClass", name=name)
+        ET.SubElement(node, "LuaFilename").text = lua_path
+        ET.SubElement(node, "AvailableInSkirmish").text = skirmish
+        ET.SubElement(node, "IsDeveloper").text = "False"
+        ET.SubElement(node, "Personality").text = "Balanced"
+    return xml_bytes(root)
+
+
 def _personalities(*, silent):
     """Pin both commanders and the original bindings before producing either M1 variation."""
-    src = WORK / "game/ModTools/src"
-    inputs = {key: (src / key).read_bytes() for key in ENTRY_SOURCES}
-    require({name: digest(data) for name, data in inputs.items()} == ENTRY_SOURCES)
+    inputs = check_ai_entry_stock()
     return _entry_bindings(inputs["xml/AI/AIDefaultPersonalities.xml"], silent=silent)
 
 
