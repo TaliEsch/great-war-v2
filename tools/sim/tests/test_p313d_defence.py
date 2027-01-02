@@ -130,7 +130,7 @@ class TestP313dSedanNorthDefence(unittest.TestCase):
     def _require_sim_runtime(self) -> None:
         try:
             attack_ab.load_sim_runtime()
-        except Exception as exc:  # pragma: no cover - offline CI without private sim runtime
+        except (RuntimeError, ImportError) as exc:
             self.skipTest(f"private tactical sim runtime unavailable: {exc}")
 
     def test_p313d_two_flag_trenches_bought_garrisoned_and_reserves_forward(self) -> None:

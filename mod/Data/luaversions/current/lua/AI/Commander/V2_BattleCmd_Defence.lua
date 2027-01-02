@@ -624,11 +624,12 @@ local function note_order_failed(cmd, uid, tid, now_s, is_api_fail)
         st = { counts = {}, blocked = {}, api_fail = {} }
         cmd.order_failures[uid] = st
     end
+    if is_api_fail then
+        st.api_fail[tid] = now_s + 8.0
+        return
+    end
     local n = (st.counts[tid] or 0) + 1
     st.counts[tid] = n
-    if is_api_fail then
-        st.api_fail[tid] = now_s + 25.0
-    end
     if n >= 2 then
         st.blocked[tid] = now_s + 60.0
         st.counts[tid] = 0
@@ -793,6 +794,17 @@ local function resolve_non_trench_post(cmd, c, snap, flags, flag_counts, reserve
     if best_fl and best_key ~= nil then
         local px, py = pick_flag_cover_point(best_fl, snap)
         if dist(c.x, c.y, px, py) <= 650.0 then
+            cmd.core.reg_transfer(
+                cmd.registry,
+                c.id,
+                'def',
+                'flag_garrison',
+                'GARRISON',
+                now_s,
+                'holding_flag_cover',
+                false,
+                best_key
+            )
             flag_counts[best_key] = (flag_counts[best_key] or 0) + 1
             return nil
         end
@@ -812,13 +824,25 @@ local function resolve_non_trench_post(cmd, c, snap, flags, flag_counts, reserve
     local fl = flags[(reserve_slot.n % #flags) + 1]
     local px, py = intermediate_cover_xy(snap.own_hq, fl, reserve_slot.n)
     reserve_slot.n = reserve_slot.n + 1
+    local res_tid = -(1000 + reserve_slot.n)
     if dist(c.x, c.y, px, py) <= 520.0 then
+        cmd.core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'def',
+            'reserve_cover',
+            'RESERVE',
+            now_s,
+            'holding_reserve_cover',
+            false,
+            res_tid
+        )
         return nil
     end
     return {
         grp = 'reserve_cover',
         role = 'RESERVE',
-        tid = -(1000 + reserve_slot.n),
+        tid = res_tid,
         x = px,
         y = py,
         reason = 'intermediate_reserve_cover',
@@ -1310,20 +1334,34 @@ local function company_is_walking_on_order(cmd, c, now_s)
     return existing.group_id == 'garrison' and age < 28.0
 end
 
-local function any_open_non_comm_trench(trenches, reserved_slots)
+local function company_has_unblocked_open_trench(cmd, uid, trenches, reserved_slots, now_s)
     for i = 1, #(trenches or {}) do
         local tr = trenches[i]
         local avail = (tr.free_slots or 0) - (reserved_slots[tr.id] or 0)
-        if not tr.is_comm and not tr.under_lethal_fire and avail > 0 then
+        if
+            not tr.is_comm
+            and not tr.under_lethal_fire
+            and avail > 0
+            and not is_target_blocked(cmd, uid, tr.id, now_s)
+        then
             return true
         end
     end
     return false
 end
 
-local function is_company_at_flag_post(c, flags)
-    for i = 1, #(flags or {}) do
+local function is_company_at_flag_post(cmd, c, snap)
+    local cur = cmd.core.reg_owner(cmd.registry, c.id)
+    if cur and cur.group_id == 'flag_garrison' and cur.target_id ~= nil then
+        return true
+    end
+    local flags = snap.own_flags or {}
+    for i = 1, #flags do
         if dist(c.x, c.y, flags[i].x, flags[i].y) <= 1200.0 then
+            return true
+        end
+        local cx, cy = pick_flag_cover_point(flags[i], snap)
+        if dist(c.x, c.y, cx, cy) <= 650.0 then
             return true
         end
     end
@@ -1341,7 +1379,7 @@ local function needs_lethal_withdrawal(c, need_by_id, snap)
         and not fb.under_lethal_fire
 end
 
-local function company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s)
+local function company_needs_action(cmd, c, need_by_id, snap, reserved_slots, clock_hold, now_s)
     if c.is_tank == true then
         return false
     end
@@ -1351,20 +1389,32 @@ local function company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_op
     if clock_hold or c.occupied_trench_id ~= nil or company_is_walking_on_order(cmd, c, now_s) then
         return false
     end
-    if has_open_trench then
+    if company_has_unblocked_open_trench(cmd, c.id, snap.own_trenches, reserved_slots, now_s) then
         return true
     end
     if #(snap.own_trenches or {}) > 0 and now_s < 15.0 then
         return false
     end
     return #(snap.own_flags or {}) > 0
-        and not is_company_at_flag_post(c, snap.own_flags)
+        and not is_company_at_flag_post(cmd, c, snap)
         and not is_company_holding_reserve_cover(cmd, c, snap)
+end
+
+local function is_active_contest_for_flag(cur, fk, occ_tr_id, now_s)
+    return cur ~= nil
+        and cur.target_id ~= nil
+        and cur.group_id == ('contest_' .. tostring(fk))
+        and occ_tr_id ~= cur.target_id
+        and (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
 end
 
 local function is_company_defending_flag(cmd, c, fl, fk, tr_by_id, now_s)
     if c.valid == false or c.is_tank == true then
         return false
+    end
+    local cur = cmd.core.reg_owner(cmd.registry, c.id)
+    if is_active_contest_for_flag(cur, fk, c.occupied_trench_id, now_s) then
+        return true
     end
     local tr = c.occupied_trench_id and tr_by_id[c.occupied_trench_id] or nil
     if tr then
@@ -1373,14 +1423,8 @@ local function is_company_defending_flag(cmd, c, fl, fk, tr_by_id, now_s)
     if dist(c.x, c.y, fl.x, fl.y) <= 2400.0 then
         return true
     end
-    local cur = cmd.core.reg_owner(cmd.registry, c.id)
-    if not (cur and cur.target_id ~= nil) then
-        return false
-    end
-    if cur.group_id == ('contest_' .. tostring(fk)) then
-        return (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
-    end
-    return cur.group_id == 'flag_garrison'
+    return cur ~= nil
+        and cur.group_id == 'flag_garrison'
         and cur.target_id == fk
         and (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
 end
@@ -1420,11 +1464,12 @@ end
 local function prereserve_contest_trench_walkers(cmd, companies, tr_by_id, reserved_slots, now_s)
     for i = 1, #companies do
         local c = companies[i]
-        if c.valid ~= false and c.occupied_trench_id == nil then
+        if c.valid ~= false then
             local cur = cmd.core.reg_owner(cmd.registry, c.id)
             if
                 cur
                 and cur.target_id ~= nil
+                and c.occupied_trench_id ~= cur.target_id
                 and tr_by_id[cur.target_id] ~= nil
                 and type(cur.group_id) == 'string'
                 and string.sub(cur.group_id, 1, 8) == 'contest_'
@@ -1504,7 +1549,31 @@ local function collect_contest_candidates(
     return cands
 end
 
-local function dispatch_contest_unit(cmd, u, fl, fk, snap, reserved_units, reserved_slots, flag_counts, now_s)
+local function collect_source_flags(cmd, u, dst_fk, flags, tr_by_id, now_s)
+    local out = {}
+    for i = 1, #(flags or {}) do
+        local ofl = flags[i]
+        local ofk = ofl.id or i
+        if ofk ~= dst_fk and is_company_defending_flag(cmd, u, ofl, ofk, tr_by_id, now_s) then
+            out[#out + 1] = ofk
+        end
+    end
+    return out
+end
+
+local function dispatch_contest_unit(
+    cmd,
+    u,
+    fl,
+    fk,
+    snap,
+    reserved_units,
+    reserved_slots,
+    flag_counts,
+    tr_by_id,
+    now_s
+)
+    local src_flags = collect_source_flags(cmd, u, fk, snap.own_flags, tr_by_id, now_s)
     local grp = 'contest_' .. tostring(fk)
     local tr = open_trench_near_flag(snap.own_trenches, fl, reserved_slots)
     local tid = tr and tr.id or fk
@@ -1527,8 +1596,11 @@ local function dispatch_contest_unit(cmd, u, fl, fk, snap, reserved_units, reser
         or cmd.issue_order(u.id, 'attack_move', fk, fl.x, fl.y)
     if ok_o == false then
         cmd.core.reg_set_target(cmd.registry, u.id, nil)
-        note_order_failed(cmd, u.id, tid, now_s, true)
+        note_order_failed(cmd, u.id, tid, now_s, tr ~= nil)
         return 0
+    end
+    for i = 1, #src_flags do
+        flag_counts[src_flags[i]] = math.max(0, (flag_counts[src_flags[i]] or 0) - 1)
     end
     reserved_units[u.id] = true
     if tr then
@@ -1570,19 +1642,28 @@ local function reinforce_contested_flags(
                 reserved_units,
                 now_s
             )
-            for k = 1, math.min(need, #cands) do
-                issued = issued
-                    + dispatch_contest_unit(
+            local sent = 0
+            for k = 1, #cands do
+                if sent >= need then
+                    break
+                end
+                local u = cands[k].c
+                if not is_company_guarding_other_flag(cmd, u, fk, flags, flag_counts, tr_by_id, now_s) then
+                    local ok_s = dispatch_contest_unit(
                         cmd,
-                        cands[k].c,
+                        u,
                         fl,
                         fk,
                         snap,
                         reserved_units,
                         reserved_slots,
                         flag_counts,
+                        tr_by_id,
                         now_s
                     )
+                    sent = sent + ok_s
+                    issued = issued + ok_s
+                end
             end
         end
     end
@@ -1632,11 +1713,10 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
             end
         end
     end
-    local has_open_trench = any_open_non_comm_trench(snap.own_trenches, reserved_slots)
     for i = 1, #companies do
         local c = companies[i]
         if c.valid ~= false and not reserved_units[c.id] then
-            if company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s) then
+            if company_needs_action(cmd, c, need_by_id, snap, reserved_slots, clock_hold, now_s) then
                 has_idle_or_threat = true
                 break
             end
