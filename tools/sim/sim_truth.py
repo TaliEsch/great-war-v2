@@ -11,7 +11,7 @@ import inspect
 import math
 from typing import Any
 
-from . import deployment
+from . import deployment, firing_arcs
 
 # Stock structure TacticalPrice values
 XML_STRUCTURE_PRICE_PATTERNS: tuple[tuple[str, float], ...] = (
@@ -953,10 +953,24 @@ def _wrap_world_capture(world: Any) -> None:
         trace_len = len(world.trace)
         saved_cap_cb = world.on_capture_event
         world.on_capture_event = None
+        orig_smoke_zones = getattr(world, "_smoke_zones", None)
+        if getattr(world, "game_phase", "") == "GAME_PHASE_TACTICAL_BATTLE":
+            trench_idx, open_pos = firing_arcs.build_occupied_trench_index(world)
+            world._arc_trench_index = trench_idx
+            world._arc_open_positions = open_pos
+            if (
+                isinstance(orig_smoke_zones, list)
+                and not orig_smoke_zones
+                and (trench_idx or getattr(world, "_terrain_bmap", None) is not None)
+            ):
+                world._smoke_zones = firing_arcs.TruthCombatGateList()
         try:
             base_step(dt)
         finally:
             world.on_capture_event = saved_cap_cb
+            if orig_smoke_zones is not None:
+                world._smoke_zones = orig_smoke_zones
+        firing_arcs.record_trench_fire_events(world)
         for o in cap_objs:
             if o.id in snap:
                 (
@@ -1007,6 +1021,7 @@ def install_world_truth(world: Any) -> None:
     _wrap_whippet_trench_filter(world)
     _wrap_strikes_and_smoke(world)
     _wrap_world_vision(world)
+    firing_arcs.install_directional_combat_arcs(world)
     _wrap_world_capture(world)
     if hasattr(world, "add_physics_hook"):
         world.add_physics_hook(_step_retreats_and_balloons)

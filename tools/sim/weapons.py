@@ -20,9 +20,10 @@ import math
 from typing import Any
 
 if __package__:
-    from . import earthworks, sim_truth, tech_levels
+    from . import earthworks, firing_arcs, sim_truth, tech_levels
 else:
     import earthworks
+    import firing_arcs
     import sim_truth
     import tech_levels
 
@@ -421,11 +422,20 @@ def step_turrets(world: Any, dt: float, companies: list[Any], turrets: list[Any]
         if world.now >= last_ev + MG_EVENT_INTERVAL_S:
             obj._last_fire_event_t = world.now
             ev_kind = "trench_gun_fire" if is_at_shot else "mg_fire"
+            arc = firing_arcs.evaluate_work_arc(obj, tgt.x, tgt.y)
             world.record(
                 ev_kind,
                 source_id=obj.id,
+                work_id=obj.id,
+                work_type=str(obj.obj_type),
                 target_id=tgt.id,
                 owner_id=obj.owner_id,
+                facing_deg=round(float(getattr(obj, "facing", 0.0)) % 360.0, 2),
+                centre_deg=round(arc.centre_deg, 2),
+                bearing_deg=round(arc.bearing_deg, 2),
+                delta_deg=round(arc.delta_deg, 2),
+                half_arc_deg=round(arc.half_arc_deg, 2),
+                range_u=round(math.hypot(tgt.x - obj.x, tgt.y - obj.y), 1),
                 x=round(obj.x, 1),
                 y=round(obj.y, 1),
                 tx=round(tgt.x, 1),

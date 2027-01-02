@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import deployment, earthworks, sim_truth
+from . import deployment, earthworks, firing_arcs, sim_truth
 
 
 def _default_maps_dir() -> Path:
@@ -777,6 +777,8 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap, *, forest_hiding: 
         return not bmap.has_los(sim_truth.GroundPoint(x0, y0), sim_truth.GroundPoint(x1, y1))
 
     world.is_los_blocked_by_smoke = terrain_and_smoke_blocked
+    if getattr(world, "_sim_truth_installed", False):
+        firing_arcs.install_directional_combat_arcs(world)
 
     if not getattr(world, "_sim_truth_installed", False):
 

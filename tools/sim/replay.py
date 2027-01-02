@@ -254,6 +254,7 @@ def _collect_events(world, start):
         "sniper_shot",
         "mg_fire",
         "trench_gun_fire",
+        "trench_fire",
         "spawn_reinforcement",
     }
     return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
