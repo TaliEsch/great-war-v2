@@ -170,9 +170,7 @@ def evaluate_recording_metrics(ref: CalibrationWindow, measured: dict[str, Any])
                 f"min_south_hq_dist_u={min_d:.0f} (<=2000={reached_2000}, expected={ref.expect_hq_pressure_2000})"
             )
     if "south_hq_captured" in measured and bool(measured["south_hq_captured"]) != ref.expect_hq_captured:
-        violations.append(
-            f"south_hq_captured={measured['south_hq_captured']} (expected={ref.expect_hq_captured})"
-        )
+        violations.append(f"south_hq_captured={measured['south_hq_captured']} (expected={ref.expect_hq_captured})")
     return violations
 
 
@@ -359,9 +357,7 @@ def _measure_capture_and_trench_combat(world_mod: Any) -> tuple[float, float, fl
     tr = world.add_trench(
         name="TR_DEF", obj_type="FIRING_TRENCH_BASIC_00", owner_id=p1.id, x=8000.0, y=0.0, max_occupation=2
     )
-    def_inf = world.add_company(
-        obj_type="COMPANY_INFANTRY_BRITISH", owner_id=p1.id, x=tr.x, y=tr.y, trench_id=tr.id
-    )
+    def_inf = world.add_company(obj_type="COMPANY_INFANTRY_BRITISH", owner_id=p1.id, x=tr.x, y=tr.y, trench_id=tr.id)
     def_inf.states.add("ManningTrench")
     atk_rifle = world.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p0.id, x=6000.0, y=0.0)
     sim_truth.install_world_truth(world)
