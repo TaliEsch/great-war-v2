@@ -44,30 +44,21 @@
       "original_location": "DefenseManager.lua:155-275",
       "our_location": "V2_BattleCmd_Entry.lua:run_live_deploy",
       "reason": "Replaced by run_live_deploy.",
-      "partial_gaps": [
-        "G3_ROSTER_AND_TANK_ATTR_BUGS",
-        "G12_OPENING_PLACEMENT"
-      ]
+      "partial_gaps": []
     },
     "dm_SpawnDefenders": {
       "status": "replaced",
       "original_location": "DefenseManager.lua:277-395",
       "our_location": "V2_BattleCmd_Entry.lua:buy_prebattle_infantry",
       "reason": "Replaced by buy_prebattle_infantry and live_issue_reinforce.",
-      "partial_gaps": [
-        "G3_ROSTER_AND_TANK_ATTR_BUGS",
-        "G12_OPENING_PLACEMENT",
-        "G13_REINFORCEMENT_ROUTING"
-      ]
+      "partial_gaps": []
     },
     "dm_SendDefenders": {
       "status": "replaced",
       "original_location": "DefenseManager.lua:397-460",
       "our_location": "V2_BattleCmd_Defence.lua:step_defence",
       "reason": "Replaced by Defence.step_defence garrison assignment orders.",
-      "partial_gaps": [
-        "G12_OPENING_PLACEMENT"
-      ]
+      "partial_gaps": []
     },
     "dm_AllocateTrenches": {
       "status": "replaced",
@@ -97,9 +88,7 @@
       "original_location": "OffenseManager.lua:130-260",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.step_attack wave coordination and TankCoord.step_attack_tanks.",
-      "partial_gaps": [
-        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
-      ]
+      "partial_gaps": []
     },
     "om_Director": {
       "status": "replaced",
@@ -129,9 +118,7 @@
       "original_location": "OffenseManager.lua:490-610",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.lua wave staging and assembly.",
-      "partial_gaps": [
-        "G13_REINFORCEMENT_ROUTING"
-      ]
+      "partial_gaps": []
     },
     "om_IsRallyComplete": {
       "status": "replaced",
@@ -145,27 +132,21 @@
       "original_location": "OffenseManager.lua:667-760",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.lua assault launch.",
-      "partial_gaps": [
-        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
-      ]
+      "partial_gaps": []
     },
     "om_Attack": {
       "status": "replaced",
       "original_location": "OffenseManager.lua:762-845",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.lua sector assault state machine.",
-      "partial_gaps": [
-        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
-      ]
+      "partial_gaps": []
     },
     "om_SendAttackForce": {
       "status": "replaced",
       "original_location": "OffenseManager.lua:890-980",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.lua force movement orders.",
-      "partial_gaps": [
-        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
-      ]
+      "partial_gaps": []
     },
     "om_ManualAttack": {
       "status": "unreplaced_gap",
@@ -208,9 +189,7 @@
       "original_location": "OffenseManager.lua:200-260",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.lua culmination pullback to fallback_trench.",
-      "partial_gaps": [
-        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
-      ]
+      "partial_gaps": []
     },
     "am_RequestArtillery": {
       "status": "replaced",
@@ -381,21 +360,21 @@
       "original_location": "CompanyBehaviors.lua:120-350",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.step_attack and Defence.step_defence objective movement orders.",
-      "partial_gaps": [
-        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
-      ]
+      "partial_gaps": []
     },
     "cb_combat": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "CompanyBehaviors.lua:700-980",
-      "our_location": null,
-      "reason": "Switched off by Takeover without explicit Attack orders, Skirmish formation, or combat-state target engagement replacement."
+      "our_location": "V2_BattleCmd_Entry.lua:live_issue_order",
+      "reason": "Replaced by live_issue_order (Attack target, Skirmish formation, off-map Retreat_Company) and Attack/Defence visible combat target selection.",
+      "partial_gaps": []
     },
     "cb_combat_state": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "CompanyBehaviors.lua:740-960",
-      "our_location": null,
-      "reason": "Switched off by Takeover without STATE_COMBAT re-targeting replacement."
+      "our_location": "V2_BattleCmd_Entry.lua:live_issue_order",
+      "reason": "Replaced by live_issue_order explicit Attack target dispatch and Attack/Defence visible contact re-targeting.",
+      "partial_gaps": []
     },
     "cb_control": {
       "status": "replaced",

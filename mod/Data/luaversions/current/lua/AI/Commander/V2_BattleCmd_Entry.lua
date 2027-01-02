@@ -541,8 +541,23 @@ local function classify_trench_row(ref, oid, meta, player_ref, hq_y)
     }
 end
 
-local function company_hp_frac(oid, hp)
+local function company_hp_frac(ref, oid, hp)
     local cur = tonumber(hp) or 0
+    local max_hp = nil
+    if ref ~= nil and type(PGGame.Get_Company_Max_Health) == 'function' then
+        local ok_m, raw_m = pcall(PGGame.Get_Company_Max_Health, ref)
+        local n_m = ok_m and tonumber(raw_m) or nil
+        if n_m ~= nil and n_m > 0 then
+            max_hp = n_m
+        end
+    end
+    if max_hp ~= nil then
+        local peak = math.max(max_hp, cur, 1.0)
+        if oid ~= nil then
+            RUNTIME.company_peak_hp[oid] = peak
+        end
+        return cur / peak
+    end
     if oid == nil then
         return cur > 0 and 1.0 or 0.0
     end
@@ -597,7 +612,7 @@ local function append_own_company(ref, oid, upper, own_cos, mobile_guns)
             id = oid,
             x = PGGame.Get_Object_X(ref),
             y = PGGame.Get_Object_Y(ref),
-            hp = company_hp_frac(oid, hp),
+            hp = company_hp_frac(ref, oid, hp),
             occupied_trench_id = occ_ref and PGGame.Get_Object_ID(occ_ref) or nil,
             under_fire = has_any_state(ref, STATES.COMBAT),
             suppressed = has_state(ref, 'UnderSuppression'),
@@ -656,7 +671,9 @@ local function update_side_hq(ref, hq_y, hq_found_now)
     return hq_y, hq_found_now
 end
 
-local function append_unique_entrance(list, seen, ref)
+local ENTRANCES = {}
+
+function ENTRANCES.append_unique(list, seen, ref)
     if ref == nil or not is_alive_obj(ref) then
         return
     end
@@ -678,7 +695,7 @@ local function append_unique_entrance(list, seen, ref)
     }
 end
 
-local function scan_entrances_via_set(list, seen, fn, arg)
+function ENTRANCES.scan_via_set(list, seen, fn, arg)
     if type(fn) ~= 'function' or type(PGGame.Create_ObjectSet) ~= 'function' then
         return
     end
@@ -686,12 +703,12 @@ local function scan_entrances_via_set(list, seen, fn, arg)
     if pcall(fn, set, arg) then
         local objs = drain_object_set(set)
         for i = 1, #objs do
-            append_unique_entrance(list, seen, objs[i])
+            ENTRANCES.append_unique(list, seen, objs[i])
         end
     end
 end
 
-local function scan_entrances_all_players(list, seen)
+function ENTRANCES.scan_all_players(list, seen)
     if type(PGGame.Get_Players) ~= 'function' or type(PGGame.Create_ObjectSet) ~= 'function' then
         return
     end
@@ -704,13 +721,13 @@ local function scan_entrances_all_players(list, seen)
         if plist[p] ~= nil and PGGame.Is_Object_Valid(plist[p]) then
             local objs = list_player_objects(plist[p])
             for i = 1, #objs do
-                append_unique_entrance(list, seen, objs[i])
+                ENTRANCES.append_unique(list, seen, objs[i])
             end
         end
     end
 end
 
-local function filter_own_side_entrances(raw, anchor_y)
+function ENTRANCES.filter_own_side(raw, anchor_y)
     if #raw == 0 or anchor_y == nil then
         return raw
     end
@@ -741,7 +758,7 @@ local function filter_own_side_entrances(raw, anchor_y)
     return #kept > 0 and kept or raw
 end
 
-function STATES.merge_seed_entrances(raw, seen, seed_entrances)
+function ENTRANCES.merge_seed(raw, seen, seed_entrances)
     for i = 1, #(seed_entrances or {}) do
         local e = seed_entrances[i]
         if e.id == nil or not seen[e.id] then
@@ -753,25 +770,25 @@ function STATES.merge_seed_entrances(raw, seen, seed_entrances)
     end
 end
 
-local function collect_world_entrances(seed_entrances, own_hq, own_flags)
+function ENTRANCES.collect_world(seed_entrances, own_hq, own_flags)
     local has_anchor = own_hq ~= nil or #(own_flags or {}) > 0
     if RUNTIME.entrances_scanned and (not RUNTIME.entrances_anchor_missing or not has_anchor) then
         return RUNTIME.own_entrances
     end
     local raw, seen = {}, {}
-    scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Type, 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT')
+    ENTRANCES.scan_via_set(raw, seen, PGGame.Collect_Objects_By_Type, 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT')
     if #raw == 0 then
-        scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Building')
-        scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Marker')
+        ENTRANCES.scan_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Building')
+        ENTRANCES.scan_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Marker')
     end
     if #raw == 0 then
-        scan_entrances_all_players(raw, seen)
+        ENTRANCES.scan_all_players(raw, seen)
     end
-    STATES.merge_seed_entrances(raw, seen, seed_entrances)
+    ENTRANCES.merge_seed(raw, seen, seed_entrances)
     local anchor_y = own_hq and own_hq.y or (own_flags and own_flags[1] and own_flags[1].y or nil)
     RUNTIME.entrances_scanned = true
     RUNTIME.entrances_anchor_missing = not has_anchor
-    return filter_own_side_entrances(raw, anchor_y)
+    return ENTRANCES.filter_own_side(raw, anchor_y)
 end
 
 local function hydrate_hq_and_flags_from_aidata(player_ref, own_flags, hq_y, hq_found_now)
@@ -833,7 +850,7 @@ local function collect_side_entities(player_ref)
             tr.is_front = (not tr.is_comm) and math.abs(tr.y - hq_y) >= 3200
         end
     end
-    RUNTIME.own_entrances = collect_world_entrances(own_entrances, RUNTIME.own_hq, own_flags)
+    RUNTIME.own_entrances = ENTRANCES.collect_world(own_entrances, RUNTIME.own_hq, own_flags)
     return own_cos, own_trs, own_flags, mobile_guns
 end
 
@@ -953,7 +970,7 @@ local function inspect_enemy_object(ref, own_team, bag)
                 id = oid,
                 x = PGGame.Get_Object_X(ref),
                 y = PGGame.Get_Object_Y(ref),
-                hp = company_hp_frac(oid, hp),
+                hp = company_hp_frac(ref, oid, hp),
                 kind = role == 'tank' and 'tank' or 'company',
                 is_tank = role == 'tank',
                 is_stormtrooper = is_storm,
@@ -1086,76 +1103,189 @@ local function read_extra_infantry_reserves()
     return 0
 end
 
-local FACTION2_INFANTRY_TYPES = {
-    { unit = 'COMPANY_INFANTRY_GERMAN', attr = 'InfantryCompanyGermanCount' },
-    { unit = 'COMPANY_INFANTRY_GERMAN_ELITE', attr = 'EliteCompanyGermanCount' },
-    { unit = 'COMPANY_INFANTRY_GERMAN_CONSCRIPT', attr = 'ConscriptCompanyGermanCount' },
-    { unit = 'COMPANY_INFANTRY_BAVARIAN', attr = 'InfantryCompanyBavarianCount' },
-    { unit = 'COMPANY_INFANTRY_PIONEER', attr = 'InfantryCompanyPioneerCount' },
-    { unit = 'COMPANY_INFANTRY_JAEGER_ELITE', attr = 'InfantryCompanyJaegerCount' },
-    {
-        unit = 'COMPANY_INFANTRY_GERMAN_GRENADIER',
-        attr = 'InfantryCompanyGrenadierCount',
-        tech = 'TECH_INFCOM_EliteTraining',
+local CATALOG = {
+    F2_INF = {
+        { unit = 'COMPANY_INFANTRY_GERMAN', attr = 'InfantryCompanyGermanCount' },
+        { unit = 'COMPANY_INFANTRY_GERMAN_ELITE', attr = 'EliteCompanyGermanCount' },
+        { unit = 'COMPANY_INFANTRY_GERMAN_CONSCRIPT', attr = 'ConscriptCompanyGermanCount' },
+        { unit = 'COMPANY_INFANTRY_BAVARIAN', attr = 'InfantryCompanyBavarianCount' },
+        { unit = 'COMPANY_INFANTRY_PIONEER', attr = 'InfantryCompanyPioneerCount' },
+        { unit = 'COMPANY_INFANTRY_JAEGER_ELITE', attr = 'InfantryCompanyJaegerCount' },
+        {
+            unit = 'COMPANY_INFANTRY_GERMAN_GRENADIER',
+            attr = 'InfantryCompanyGrenadierCount',
+            tech = 'TECH_INFCOM_EliteTraining',
+        },
+        {
+            unit = 'COMPANY_INFANTRY_GERMAN_STORMTROOPER',
+            attr = 'InfantryCompanyStormtrooperCount',
+            tech = 'TECH_INFCOM_FlameWarfare',
+        },
     },
-    {
-        unit = 'COMPANY_INFANTRY_GERMAN_STORMTROOPER',
-        attr = 'InfantryCompanyStormtrooperCount',
-        tech = 'TECH_INFCOM_FlameWarfare',
+    F1_INF = {
+        { unit = 'COMPANY_INFANTRY_BRITISH', attr = 'InfantryCompanyBritishCount' },
+        { unit = 'COMPANY_INFANTRY_FRENCH', attr = 'InfantryCompanyFrenchCount' },
+        { unit = 'COMPANY_INFANTRY_AMERICAN', attr = 'InfantryCompanyAmericanCount' },
+        { unit = 'COMPANY_INFANTRY_CANADIAN', attr = 'InfantryCompanyCanadianCount' },
+        { unit = 'COMPANY_INFANTRY_BELGIAN', attr = 'InfantryCompanyBelgianCount' },
+        { unit = 'COMPANY_INFANTRY_INDIAN', attr = 'InfantryCompanyIndianCount' },
+        { unit = 'COMPANY_INFANTRY_AUSTRALIAN', attr = 'InfantryCompanyAustralianCount' },
+        { unit = 'COMPANY_INFANTRY_AFRICAN', attr = 'InfantryCompanyAfricanCount' },
+        { unit = 'COMPANY_INFANTRY_SENEGAL', attr = 'InfantryCompanySenegalCount' },
+        { unit = 'COMPANY_INFANTRY_BRITISH_ELITE', attr = 'EliteCompanyBritishCount' },
+        { unit = 'COMPANY_INFANTRY_FRENCH_ELITE', attr = 'EliteCompanyFrenchCount' },
+        { unit = 'COMPANY_INFANTRY_AMERICAN_ELITE', attr = 'EliteCompanyAmericanCount' },
+        { unit = 'COMPANY_INFANTRY_LEGION_ELITE', attr = 'InfantryCompanyLegionCount' },
+        { unit = 'COMPANY_INFANTRY_COLONIAL_ELITE', attr = 'InfantryCompanyColonialCount' },
+        { unit = 'COMPANY_INFANTRY_BRITISH_RAIDER', attr = 'InfantryCompanyRaiderCount' },
+        { unit = 'COMPANY_INFANTRY_FRENCH_RAIDER', attr = 'InfantryCompanyFRERaiderCount' },
+        { unit = 'COMPANY_INFANTRY_AMERICAN_RAIDER', attr = 'CompanyAmericanRaiderCount' },
+        { unit = 'COMPANY_INFANTRY_CANADIAN_RAIDER', attr = 'CompanyCanadianRaiderCount' },
+        { unit = 'COMPANY_INFANTRY_INDIAN_RAIDER', attr = 'InfantryCompanyIndianRaiderCount' },
+        {
+            unit = 'COMPANY_INFANTRY_BRITISH_FLAMETHROWER',
+            attr = 'InfantryCompanyFlamethrowerCount',
+            tech = 'TECH_INFCOM_FlameWarfare',
+        },
+        {
+            unit = 'COMPANY_INFANTRY_FRENCH_FLAMETHROWER',
+            attr = 'InfantryCompanyFREFlamethrowerCount',
+            tech = 'TECH_INFCOM_FlameWarfare',
+        },
+    },
+    F2_TANK = {
+        {
+            attr = 'TankCompanySturmCount',
+            unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V',
+            tech = 'TECH_MECH_MechWarfare_1',
+        },
+        { attr = 'TankCompanyGermanM4Count', unit = 'COMPANY_TANK_GERMAN_M4' },
+        { attr = 'TankCompanyGermanM4FCount', unit = 'COMPANY_TANK_GERMAN_M4_F' },
+        { attr = 'TankCompanyGermanM1Count', unit = 'COMPANY_TANK_GERMAN_M1' },
+        { attr = 'GermanLightTankCannonCount', unit = 'COMPANY_TANK_GERMAN_LIGHT_C' },
+        { attr = 'GermanLightTankMGCount', unit = 'COMPANY_TANK_GERMAN_LIGHT_MG' },
+    },
+    F1_TANK = {
+        { attr = 'FrenchHeavyTankCount', unit = 'COMPANY_TANK_FRENCH_HEAVY' },
+        { attr = 'TankCompanyM4Count', unit = 'COMPANY_TANK_BRITISH_M4' },
+        { attr = 'TankCompanyM4FCount', unit = 'COMPANY_TANK_BRITISH_M4_F' },
+        { attr = 'TankCompanyM1Count', unit = 'COMPANY_TANK_BRITISH_M1' },
+        { attr = 'TankCompanyM1FCount', unit = 'COMPANY_TANK_BRITISH_M1_F' },
+        { attr = 'TankCompanyFrenchCount', unit = 'COMPANY_TANK_FRENCH_FT' },
+        { attr = 'TankCompanyFrenchMCount', unit = 'COMPANY_TANK_FRENCH_FT_M' },
+        { attr = 'TankCompanyAmericanCount', unit = 'COMPANY_TANK_AMERICAN_FT' },
+        { attr = 'TankCompanyAmericanMCount', unit = 'COMPANY_TANK_AMERICAN_FT_M' },
+        { attr = 'TankCompanyWhippetCount', unit = 'COMPANY_TANK_BRITISH_WHIPPET' },
     },
 }
 
-local FACTION1_INFANTRY_TYPES = {
-    { unit = 'COMPANY_INFANTRY_BRITISH', attr = 'InfantryCompanyBritishCount' },
-    { unit = 'COMPANY_INFANTRY_FRENCH', attr = 'InfantryCompanyFrenchCount' },
-    { unit = 'COMPANY_INFANTRY_AMERICAN', attr = 'InfantryCompanyAmericanCount' },
-    { unit = 'COMPANY_INFANTRY_CANADIAN', attr = 'InfantryCompanyCanadianCount' },
-    { unit = 'COMPANY_INFANTRY_BELGIAN', attr = 'InfantryCompanyBelgianCount' },
-    { unit = 'COMPANY_INFANTRY_INDIAN', attr = 'InfantryCompanyIndianCount' },
-    { unit = 'COMPANY_INFANTRY_AUSTRALIAN', attr = 'InfantryCompanyAustralianCount' },
-    { unit = 'COMPANY_INFANTRY_AFRICAN', attr = 'InfantryCompanyAfricanCount' },
-    { unit = 'COMPANY_INFANTRY_SENEGAL', attr = 'InfantryCompanySenegalCount' },
-    { unit = 'COMPANY_INFANTRY_BRITISH_ELITE', attr = 'EliteCompanyBritishCount' },
-    { unit = 'COMPANY_INFANTRY_FRENCH_ELITE', attr = 'EliteCompanyFrenchCount' },
-    { unit = 'COMPANY_INFANTRY_AMERICAN_ELITE', attr = 'EliteCompanyAmericanCount' },
-    { unit = 'COMPANY_INFANTRY_LEGION_ELITE', attr = 'InfantryCompanyLegionCount' },
-    { unit = 'COMPANY_INFANTRY_COLONIAL_ELITE', attr = 'InfantryCompanyColonialCount' },
-    { unit = 'COMPANY_INFANTRY_BRITISH_RAIDER', attr = 'InfantryCompanyRaiderCount' },
-    { unit = 'COMPANY_INFANTRY_FRENCH_RAIDER', attr = 'InfantryCompanyFRERaiderCount' },
-    { unit = 'COMPANY_INFANTRY_AMERICAN_RAIDER', attr = 'CompanyAmericanRaiderCount' },
-    { unit = 'COMPANY_INFANTRY_CANADIAN_RAIDER', attr = 'CompanyCanadianRaiderCount' },
-    { unit = 'COMPANY_INFANTRY_INDIAN_RAIDER', attr = 'InfantryCompanyIndianRaiderCount' },
-    {
-        unit = 'COMPANY_INFANTRY_BRITISH_FLAMETHROWER',
-        attr = 'InfantryCompanyFlamethrowerCount',
-        tech = 'TECH_INFCOM_FlameWarfare',
-    },
-    {
-        unit = 'COMPANY_INFANTRY_FRENCH_FLAMETHROWER',
-        attr = 'InfantryCompanyFREFlamethrowerCount',
-        tech = 'TECH_INFCOM_FlameWarfare',
-    },
-}
+local ROSTER = {}
 
-local function sum_infantry_attr_list(player, list)
-    local total = 0
-    for i = 1, #list do
-        local ok, val = pcall(PGGame.Get_Object_Attribute_Value, player, list[i].attr)
-        local n = ok and math.floor(tonumber(val) or 0) or 0
-        if n > 0 then
-            total = total + n
+function ROSTER.classify_dynamic(obj_type, tracked_type)
+    if tracked_type == 'TANK' or tracked_type == 'TANK_LIGHT' then
+        return 'tank'
+    end
+    if tracked_type == 'INFANTRY' or tracked_type == 'INFANTRY_STORMTROOPER' then
+        return 'infantry'
+    end
+    if type(obj_type) ~= 'string' or obj_type == '' then
+        return nil
+    end
+    local upper = string.upper(obj_type)
+    if string.find(upper, 'COMPANY_TANK', 1, true) ~= nil then
+        return 'tank'
+    end
+    if string.find(upper, 'COMPANY_INFANTRY', 1, true) ~= nil then
+        return 'infantry'
+    end
+    return nil
+end
+
+function ROSTER.append_row(out, seen_units, unit, attr, want_kind, kind)
+    if type(unit) ~= 'string' or unit == '' or kind ~= want_kind then
+        return
+    end
+    local key = string.upper(unit)
+    if seen_units[key] then
+        return
+    end
+    seen_units[key] = true
+    out[#out + 1] = { unit = unit, attr = type(attr) == 'string' and attr ~= '' and attr or nil }
+end
+
+function ROSTER.add_mod_companies(fac, want_kind, out, seen_units)
+    if type(ModCompanyData) ~= 'table' then
+        return
+    end
+    for _, item in pairs(ModCompanyData) do
+        if type(item) == 'table' and (item.Faction == nil or fac == nil or item.Faction == fac) then
+            local kind = ROSTER.classify_dynamic(item.CompanyName, item.Type)
+            ROSTER.append_row(out, seen_units, item.CompanyName, item.CountAttribute, want_kind, kind)
         end
     end
+end
+
+function ROSTER.add_aidata_attrs(want_kind, out, seen_units)
+    local ad = live_aidata()
+    local pa = type(ad) == 'table' and type(ad.PlayerAttributes) == 'table' and ad.PlayerAttributes or nil
+    if pa == nil then
+        return
+    end
+    local tracked = type(ad.ObjectsToTrack) == 'table' and ad.ObjectsToTrack or nil
+    for obj_type, attr in pairs(pa) do
+        if type(attr) == 'string' and string.upper(attr) ~= 'INFANTRYCOMPANYCOUNT' then
+            local kind = ROSTER.classify_dynamic(obj_type, tracked and tracked[obj_type] or nil)
+            ROSTER.append_row(out, seen_units, obj_type, attr, want_kind, kind)
+        end
+    end
+end
+
+function ROSTER.collect_dynamic(fac, want_tank, existing_list)
+    local want_kind = want_tank and 'tank' or 'infantry'
+    local seen_units, out = {}, {}
+    for i = 1, #(existing_list or {}) do
+        seen_units[string.upper(existing_list[i].unit)] = true
+    end
+    ROSTER.add_mod_companies(fac, want_kind, out, seen_units)
+    ROSTER.add_aidata_attrs(want_kind, out, seen_units)
+    table.sort(out, function(a, b)
+        return a.unit < b.unit
+    end)
+    return out
+end
+
+function ROSTER.sum_attrs(player, list, dyn_rows)
+    local total, seen_attrs = 0, {}
+    local function add_rows(rows)
+        for i = 1, #(rows or {}) do
+            local attr = rows[i].attr
+            if type(attr) == 'string' and attr ~= '' then
+                local key = string.upper(attr)
+                if key ~= 'INFANTRYCOMPANYCOUNT' and not seen_attrs[key] then
+                    seen_attrs[key] = true
+                    local ok, val = pcall(PGGame.Get_Object_Attribute_Value, player, attr)
+                    local n = ok and math.floor(tonumber(val) or 0) or 0
+                    if n > 0 then
+                        total = total + n
+                    end
+                end
+            end
+        end
+    end
+    add_rows(list)
+    add_rows(dyn_rows)
     return total
 end
 
 local function read_infantry_stock(player)
     local ok_tot, raw_tot = pcall(PGGame.Get_Object_Attribute_Value, player, 'InfantryCompanyCount')
-    local best = ok_tot and math.floor(tonumber(raw_tot) or 0) or 0
+    local base_tot = ok_tot and math.floor(tonumber(raw_tot) or 0) or 0
     local ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
-    local list = (ok_f and fac == 'Faction2') and FACTION2_INFANTRY_TYPES or FACTION1_INFANTRY_TYPES
-    best = math.max(best, sum_infantry_attr_list(player, list))
-    best = best + read_extra_infantry_reserves()
+    local fac_name = ok_f and fac or nil
+    local list = fac_name == 'Faction2' and CATALOG.F2_INF or CATALOG.F1_INF
+    local dyn_rows = ROSTER.collect_dynamic(fac_name, false, list)
+    local attr_sum = ROSTER.sum_attrs(player, list, dyn_rows)
+    local best = math.max(base_tot + read_extra_infantry_reserves(), attr_sum)
     if best == 0 and type(PGGame.Get_Is_Campaign) == 'function' then
         local ok_c, is_camp = pcall(PGGame.Get_Is_Campaign)
         if ok_c and is_camp == false then
@@ -1290,26 +1420,81 @@ local function nearest_passable_xy(player, x, y)
     return x, y
 end
 
+local ORDERS = {}
+
+function ORDERS.is_tank(comp)
+    local ok_t, tname = pcall(PGGame.Get_Object_Type_Name, comp)
+    local upper = ok_t and type(tname) == 'string' and string.upper(tname) or ''
+    local role = classify_company_role(comp, upper)
+    return role == 'tank'
+end
+
+function ORDERS.set_skirmish(comp)
+    if type(PGServer.Set_Company_Formation) == 'function' and not ORDERS.is_tank(comp) then
+        pcall(PGServer.Set_Company_Formation, comp, 'Skirmish')
+    end
+end
+
+function ORDERS.ungarrison(comp)
+    if
+        PGGame.Get_Trench_Occupied_By_Company(comp) ~= nil
+        and type(PGServer.Order_Company_Ungarrison) == 'function'
+    then
+        pcall(PGServer.Order_Company_Ungarrison, comp)
+    end
+end
+
+function ORDERS.attack_target(comp, target_id)
+    if target_id == nil or type(PGServer.Order_Company_With_Target_Object) ~= 'function' then
+        return false
+    end
+    local tgt = resolve_object_ref(target_id)
+    if tgt == nil or not is_alive_obj(tgt) then
+        return false
+    end
+    if PGGame.Get_Trench_Occupied_By_Company(comp) == nil then
+        ORDERS.set_skirmish(comp)
+    end
+    local ok, res = pcall(PGServer.Order_Company_With_Target_Object, comp, 'Attack', tgt)
+    return ok and res ~= false
+end
+
+function ORDERS.retreat(comp)
+    ORDERS.ungarrison(comp)
+    if type(PGServer.Retreat_Company) == 'function' then
+        local ok, res = pcall(PGServer.Retreat_Company, comp)
+        return ok and res ~= false
+    end
+    return false
+end
+
+function ORDERS.enter_trench(comp, target_id)
+    local tr = target_id ~= nil and resolve_object_ref(target_id) or nil
+    if tr ~= nil and is_alive_obj(tr) then
+        ORDERS.set_skirmish(comp)
+        local ok, res = pcall(PGServer.Order_Company_Garrison_Trench, comp, tr)
+        return ok and res ~= false
+    end
+    return false
+end
+
 local function live_issue_order(unit_id, kind, target_id, x, y)
     local comp = resolve_object_ref(unit_id)
     if comp == nil or not is_alive_obj(comp) then
         return false
     end
-    if kind == 'enter_trench' and target_id ~= nil then
-        local tr = resolve_object_ref(target_id)
-        if tr ~= nil and is_alive_obj(tr) then
-            local ok, res = pcall(PGServer.Order_Company_Garrison_Trench, comp, tr)
-            return ok and res ~= false
-        end
-        return false
+    if kind == 'retreat' then
+        return ORDERS.retreat(comp)
+    end
+    if kind == 'enter_trench' then
+        return ORDERS.enter_trench(comp, target_id)
+    end
+    if kind == 'attack_target' and ORDERS.attack_target(comp, target_id) then
+        return true
     end
     if x ~= nil and y ~= nil then
-        if
-            PGGame.Get_Trench_Occupied_By_Company(comp) ~= nil
-            and type(PGServer.Order_Company_Ungarrison) == 'function'
-        then
-            pcall(PGServer.Order_Company_Ungarrison, comp)
-        end
+        ORDERS.ungarrison(comp)
+        ORDERS.set_skirmish(comp)
         local tx, ty = nearest_passable_xy(get_ai_player(), x, y)
         local ok, res = pcall(PGServer.Order_Company_With_Target_Position, comp, 'MoveToLocation', tx, ty)
         return ok and res ~= false
@@ -1426,7 +1611,11 @@ local function step_live_attack_tanks(cmd, sctx, snap, now_s)
         local o = orders[i]
         Core.reg_transfer(cmd.registry, o.tank_id, 'armor', 'tank_coord', 'ARMOR', now_s, o.reason, false)
         if Core.reg_can_issue(cmd.registry, o.tank_id, 'tank_coord') and o.action ~= 'leash_wait' then
-            live_issue_order(o.tank_id, 'move', nil, o.x, o.y)
+            if o.target_id ~= nil then
+                live_issue_order(o.tank_id, 'attack_target', o.target_id, o.x, o.y)
+            else
+                live_issue_order(o.tank_id, 'move', nil, o.x, o.y)
+            end
         end
     end
 end
@@ -1596,13 +1785,18 @@ local function infantry_row_eligible(player, row, use_limit_api)
             return lim > 0
         end
     end
+    if type(row.attr) ~= 'string' or row.attr == '' then
+        return false
+    end
     return attr_count(player, row.attr) > 0
 end
 
-local function collect_available_types(player, f2_list, f1_list)
+local function collect_available_types(player, f2_list, f1_list, want_tank)
     local ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
-    local is_f2 = ok_f and fac == 'Faction2'
+    local fac_name = ok_f and fac or nil
+    local is_f2 = fac_name == 'Faction2'
     local list = is_f2 and f2_list or f1_list
+    local dyn_rows = ROSTER.collect_dynamic(fac_name, want_tank, list)
     local use_limit_api = type(PGServer.Get_Company_Reinforcement_Limit) == 'function'
     local out = {}
     for i = 1, #list do
@@ -1610,12 +1804,16 @@ local function collect_available_types(player, f2_list, f1_list)
             out[#out + 1] = list[i].unit
         end
     end
+    for i = 1, #dyn_rows do
+        if infantry_row_eligible(player, dyn_rows[i], use_limit_api) then
+            out[#out + 1] = dyn_rows[i].unit
+        end
+    end
     return out, is_f2, use_limit_api
 end
 
 local function collect_available_infantry_types(player)
-    local out, is_f2, use_limit_api =
-        collect_available_types(player, FACTION2_INFANTRY_TYPES, FACTION1_INFANTRY_TYPES)
+    local out, is_f2, use_limit_api = collect_available_types(player, CATALOG.F2_INF, CATALOG.F1_INF, false)
     if #out == 0 and not use_limit_api then
         local def = is_f2 and 'COMPANY_INFANTRY_GERMAN' or 'COMPANY_INFANTRY_BRITISH'
         if RUNTIME.refused_company_types[def] == nil then
@@ -1625,34 +1823,8 @@ local function collect_available_infantry_types(player)
     return out
 end
 
-local FACTION2_TANK_ATTRS = {
-    {
-        attr = 'TankCompanySturmCount',
-        unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V',
-        tech = 'TECH_MECH_MechWarfare_1',
-    },
-    { attr = 'TankCompanyGermanM4Count', unit = 'COMPANY_TANK_GERMAN_M4' },
-    { attr = 'TankCompanyGermanM4FCount', unit = 'COMPANY_TANK_GERMAN_M4_F' },
-    { attr = 'TankCompanyGermanM1Count', unit = 'COMPANY_TANK_GERMAN_M1' },
-    { attr = 'GermanLightTankCannonCount', unit = 'COMPANY_TANK_GERMAN_LIGHT_C' },
-    { attr = 'GermanLightTankMGCount', unit = 'COMPANY_TANK_GERMAN_LIGHT_MG' },
-}
-
-local FACTION1_TANK_ATTRS = {
-    { attr = 'FrenchHeavyTankCount', unit = 'COMPANY_TANK_FRENCH_HEAVY' },
-    { attr = 'TankCompanyM4Count', unit = 'COMPANY_TANK_BRITISH_M4' },
-    { attr = 'TankCompanyM4FCount', unit = 'COMPANY_TANK_BRITISH_M4_F' },
-    { attr = 'TankCompanyM1Count', unit = 'COMPANY_TANK_BRITISH_M1' },
-    { attr = 'TankCompanyM1FCount', unit = 'COMPANY_TANK_BRITISH_M1_F' },
-    { attr = 'TankCompanyFrenchCount', unit = 'COMPANY_TANK_FRENCH_FT' },
-    { attr = 'TankCompanyFrenchMCount', unit = 'COMPANY_TANK_FRENCH_FT_M' },
-    { attr = 'TankCompanyAmericanCount', unit = 'COMPANY_TANK_AMERICAN_FT' },
-    { attr = 'TankCompanyAmericanMCount', unit = 'COMPANY_TANK_AMERICAN_FT_M' },
-    { attr = 'TankCompanyWhippetCount', unit = 'COMPANY_TANK_BRITISH_WHIPPET' },
-}
-
 local function collect_available_tank_types(player)
-    local out = collect_available_types(player, FACTION2_TANK_ATTRS, FACTION1_TANK_ATTRS)
+    local out = collect_available_types(player, CATALOG.F2_TANK, CATALOG.F1_TANK, true)
     return out
 end
 

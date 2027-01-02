@@ -1071,6 +1071,47 @@ local function can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s)
     return (not cur_ev) or (cur_ev.need < 0.85 and cur_occ > cur_ev.want)
 end
 
+local function pick_defence_combat_target(x, y, enemies, max_d)
+    local best, best_d = nil, max_d or 2000.0
+    for i = 1, #(enemies or {}) do
+        local e = enemies[i]
+        if e and e.id ~= nil and e.x ~= nil and e.y ~= nil and e.in_brush ~= true then
+            local d = dist(x, y, e.x, e.y)
+            if d < best_d then
+                best_d, best = d, e
+            end
+        end
+    end
+    return best
+end
+
+local function try_shattered_retreat(cmd, c, now_s)
+    if (c.hp or 1.0) > 0.15 or type(cmd.issue_order) ~= 'function' then
+        return 0
+    end
+    if c.occupied_trench_id ~= nil and c.under_fire == true then
+        return 0
+    end
+    if
+        cmd.core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'def',
+            'retreat',
+            'RELIEF',
+            now_s,
+            'shattered_offmap_retreat',
+            true
+        )
+    then
+        if cmd.issue_order(c.id, 'retreat', nil, nil, nil) == false then
+            return 0
+        end
+        return 1
+    end
+    return 0
+end
+
 local function step_one_defender(
     cmd,
     c,
@@ -1087,6 +1128,9 @@ local function step_one_defender(
 )
     if c.is_tank == true then
         return 0
+    end
+    if try_shattered_retreat(cmd, c, now_s) > 0 then
+        return 1
     end
     local cur_ev = c.occupied_trench_id and need_by_id[c.occupied_trench_id] or nil
     if cur_ev and cur_ev.want == 0 and cur_ev.reason == 'withdraw_under_lethal_fire' then
@@ -1146,13 +1190,31 @@ local function is_active_other_retake(cur, grp, now_s)
         and (now_s - (cur.since_t or 0)) < 25.0
 end
 
-local function issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
+local function dispatch_retake_order(cmd, uid, cap_tr, ct, tgt)
+    if cap_tr then
+        return cmd.issue_order(uid, 'enter_trench', cap_tr.id, cap_tr.x, cap_tr.y)
+    end
+    if ct then
+        return cmd.issue_order(uid, 'attack_target', ct.id, ct.x, ct.y)
+    end
+    return cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
+end
+
+local function resolve_retake_target(snap, tgt, recent_enemies)
+    local cap_tr = nearest_trench_to_point(snap.all_trenches or snap.own_trenches or {}, tgt.x, tgt.y, 2100)
+    if cap_tr then
+        return cap_tr, nil, cap_tr.id
+    end
+    local ct = pick_defence_combat_target(tgt.x, tgt.y, recent_enemies, 1800.0)
+    return nil, ct, (ct and ct.id) or tgt.id
+end
+
+local function issue_retake_group(cmd, tgt, dec, snap, recent_enemies, reserved_units, now_s)
     if not (dec.units and #dec.units >= 2 and type(cmd.issue_order) == 'function') then
         return 0
     end
-    local cap_tr = nearest_trench_to_point(snap.all_trenches or snap.own_trenches or {}, tgt.x, tgt.y, 2100)
+    local cap_tr, ct, tid = resolve_retake_target(snap, tgt, recent_enemies)
     local grp = 'retake_' .. tostring(tgt.id)
-    local tid = cap_tr and cap_tr.id or tgt.id
     local issued = 0
     for j = 1, #dec.units do
         local uid = dec.units[j]
@@ -1163,13 +1225,7 @@ local function issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
             and cmd.core.reg_transfer(cmd.registry, uid, 'retake', grp, 'ASSAULT', now_s, dec.reason, true, tid)
         then
             reserved_units[uid] = true
-            local ok_o
-            if cap_tr then
-                ok_o = cmd.issue_order(uid, 'enter_trench', cap_tr.id, cap_tr.x, cap_tr.y)
-            else
-                ok_o = cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
-            end
-            if ok_o ~= false then
+            if dispatch_retake_order(cmd, uid, cap_tr, ct, tgt) ~= false then
                 issued = issued + 1
             else
                 cmd.core.reg_set_target(cmd.registry, uid, nil)
@@ -1217,7 +1273,7 @@ local function execute_lost_target_retakes(cmd, snap, reserved_units, now_s)
         end
         local last_try = cmd.retake_cooldowns[tgt.id] or -999
         if (now_s - last_try) >= 35.0 then
-            local sent = issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
+            local sent = issue_retake_group(cmd, tgt, dec, snap, recent_enemies, reserved_units, now_s)
             if sent > 0 then
                 cmd.retake_cooldowns[tgt.id] = now_s
                 issued = issued + sent

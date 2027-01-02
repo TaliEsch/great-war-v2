@@ -616,6 +616,72 @@ local function test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
     confirm(cmd.attack.barrage_end_t == 14.0, 'confirmed lift_fired receipt arms barrage_end_t')
 end
 
+local function test_gap1_attack_target_and_offmap_retreat_fog_safe()
+    local orders = {}
+    local snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        desired_companies = 4,
+        own_hq = { x = 0, y = -3000 },
+        enemy_hq = { id = 999, x = 0, y = 3000 },
+        own_companies = {
+            { id = 20, x = 0, y = -1200, hp = 1.0 },
+            { id = 21, x = 100, y = -1200, hp = 0.12 },
+        },
+        own_trenches = { { id = 11, x = 0, y = -1500, free_slots = 2 } },
+        fallback_trench = { id = 11, x = 0, y = -1500 },
+        own_flags = {},
+        enemy_flags = { { id = 12, x = 0, y = 1500 } },
+        enemy_trenches = {},
+        enemy_weapons = { { id = 30, x = 0, y = 600, is_mg = true } },
+        raw_enemies = { { id = 30, x = 0, y = 600, hp = 1.0, is_mg = true, is_static = true } },
+        own_flags_held = 0,
+        enemy_flags_held = 1,
+    }
+    local function run_case(can_see)
+        orders = {}
+        local cmd = Shell.new(Data, Core, {
+            side = 'atk',
+            role = 'attack',
+            step_plugin = Attack.step_attack,
+            snapshot_fn = function()
+                return snap
+            end,
+            vision_fn = function()
+                return can_see, false, false
+            end,
+            issue_order = function(uid, kind, tid)
+                orders[#orders + 1] = { uid = uid, kind = kind, tid = tid }
+            end,
+        })
+        cmd.on_tick({ now = 3, log = function() end, note_valid_order = function() end }, 1.0, false)
+        return orders
+    end
+    -- 1) Fog hides enemy #30 -> NO attack_target order issued; #21 still retreats off-map.
+    local fog_orders = run_case(false)
+    local saw_fog_atk, saw_retreat = false, false
+    for i = 1, #fog_orders do
+        if fog_orders[i].kind == 'attack_target' then
+            saw_fog_atk = true
+        elseif fog_orders[i].uid == 21 and fog_orders[i].kind == 'retreat' then
+            saw_retreat = true
+        end
+    end
+    confirm(not saw_fog_atk, 'gap1 attack: fog-hidden enemy never receives attack_target')
+    confirm(saw_retreat, 'gap1 attack: critically broken company (hp=0.12) retreats off-map')
+
+    -- 2) Visible enemy #30 -> forward open-ground company #20 receives attack_target on #30.
+    local vis_orders = run_case(true)
+    local saw_vis_atk = false
+    for i = 1, #vis_orders do
+        if vis_orders[i].uid == 20 and vis_orders[i].kind == 'attack_target' and vis_orders[i].tid == 30 then
+            saw_vis_atk = true
+        end
+    end
+    confirm(saw_vis_atk, 'gap1 attack: visible forward enemy receives attack_target')
+end
+
 test_weak_spot_reachability_and_flank_rollup()
 test_staging_breach_smoke_barrage_and_tank_leash()
 test_shell_lifecycle_consolidate_calloff_and_saveload()
@@ -623,4 +689,5 @@ test_walk_commit_full_trench_defense_and_wired_rules()
 test_breach_release_at_fire_safety_and_multihop_staging()
 test_multihop_covered_staging()
 test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
+test_gap1_attack_target_and_offmap_retreat_fog_safe()
 print('test_battlecmd_attack: OK')

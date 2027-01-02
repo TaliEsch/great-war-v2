@@ -962,15 +962,57 @@ local function partition_attack_forces(own_cos, cfg)
     return fresh, tired, shattered, tanks
 end
 
-local function order_shattered_to_rear(cmd, shattered, snap, reserved, now_s, commit_s)
-    local fallback = snap.fallback_trench
-    if not fallback then
-        return 0
+local function pick_visible_combat_target(c, contacts, max_d)
+    local best, best_score = nil, 1e18
+    for i = 1, #(contacts or {}) do
+        local ct = contacts[i]
+        if ct and ct.id ~= nil and ct.x ~= nil and ct.y ~= nil then
+            local d = dist(c.x, c.y, ct.x, ct.y)
+            if d <= max_d and (ct.in_brush ~= true or d <= 350.0) then
+                local bonus = (ct.is_mg or ct.is_tank or ct.is_static) and -250.0 or 0.0
+                local score = d + bonus
+                if score < best_score then
+                    best_score, best = score, ct
+                end
+            end
+        end
     end
+    return best
+end
+
+local function order_shattered_to_rear(cmd, shattered, snap, reserved, now_s, commit_s)
+    local cfg = atk_cfg(cmd.data)
+    local retreat_hp = cfg.retreat_hp_max or 0.15
+    local fallback = snap.fallback_trench
     local issued = 0
     for i = 1, #shattered do
         local c = shattered[i]
-        if c.occupied_trench_id ~= fallback.id and not is_walking_attack_order(cmd, c, now_s, commit_s) then
+        if
+            c.is_tank ~= true
+            and ((c.hp or 1.0) <= retreat_hp or not fallback)
+            and type(cmd.issue_order) == 'function'
+            and not is_walking_attack_order(cmd, c, now_s, commit_s)
+        then
+            if
+                cmd.core.reg_transfer(
+                    cmd.registry,
+                    c.id,
+                    'atk',
+                    'retreat',
+                    'RELIEF',
+                    now_s,
+                    'shattered_offmap_retreat',
+                    true
+                )
+            then
+                cmd.issue_order(c.id, 'retreat', nil, nil, nil)
+                issued = issued + 1
+            end
+        elseif
+            fallback
+            and c.occupied_trench_id ~= fallback.id
+            and not is_walking_attack_order(cmd, c, now_s, commit_s)
+        then
             issued = issued
                 + issue_trench_step(
                     cmd,
@@ -998,11 +1040,12 @@ local function pick_lane_targets(enemy_axis_trs, axis, cap_r)
     return { { id = nil, x = axis.x, y = axis.y } }
 end
 
-local function order_one_stormer(cmd, c, tgt, axis, reserved, now_s)
+local function order_one_stormer(cmd, c, tgt, axis, contacts, reserved, now_s)
     if tgt.id ~= nil then
         return issue_trench_step(cmd, c, tgt, 'assault', 'ASSAULT', 'storm_axis_trench', reserved, now_s)
     end
     if type(cmd.issue_order) == 'function' then
+        local ct = pick_visible_combat_target(c, contacts, 2400.0)
         if
             cmd.core.reg_transfer(
                 cmd.registry,
@@ -1011,18 +1054,23 @@ local function order_one_stormer(cmd, c, tgt, axis, reserved, now_s)
                 'assault',
                 'ASSAULT',
                 now_s,
-                'storm_axis_flag',
-                true
+                ct and 'engage_axis_target' or 'storm_axis_flag',
+                true,
+                ct and ct.id or axis.id
             )
         then
-            cmd.issue_order(c.id, 'attack_move', axis.id, axis.x, axis.y)
+            if ct then
+                cmd.issue_order(c.id, 'attack_target', ct.id, ct.x, ct.y)
+            else
+                cmd.issue_order(c.id, 'attack_move', axis.id, axis.x, axis.y)
+            end
             return 1
         end
     end
     return 0
 end
 
-local function route_or_storm_unit(cmd, c, tgt, axis, wire_plan, reserved, now_s)
+local function route_or_storm_unit(cmd, c, tgt, axis, wire_plan, contacts, reserved, now_s)
     if wire_plan and wire_plan.action == 'LOCKOUT_SUPPRESS_AND_BREACH' then
         return 0
     end
@@ -1058,7 +1106,7 @@ local function route_or_storm_unit(cmd, c, tgt, axis, wire_plan, reserved, now_s
         end
         return 0
     end
-    return order_one_stormer(cmd, c, tgt, axis, reserved, now_s)
+    return order_one_stormer(cmd, c, tgt, axis, contacts, reserved, now_s)
 end
 
 local function step_one_wave_company(
@@ -1071,12 +1119,13 @@ local function step_one_wave_company(
     lane_wire,
     jump,
     snap,
+    contacts,
     reserved,
     now_s
 )
     if dist(c.x, c.y, axis.x, axis.y) <= max_launch_d then
         local tgt = (i <= 4 or #lanes == 1) and lanes[1] or lanes[2]
-        return route_or_storm_unit(cmd, c, tgt, axis, lane_wire, reserved, now_s)
+        return route_or_storm_unit(cmd, c, tgt, axis, lane_wire, contacts, reserved, now_s)
     end
     local jtr = nearest_open_trench(c, jump, reserved) or nearest_open_trench(c, snap.own_trenches, reserved)
     return issue_trench_step(cmd, c, jtr, 'stage', 'STAGE', 'stage_followup_jump_off', reserved, now_s)
@@ -1105,7 +1154,19 @@ local function resolve_lane_wire_plan(cmd, st, jump, target_lane, tanks, snap, n
     return wp
 end
 
-local function order_assault_wave(cmd, st, wave, tanks, enemy_axis_trs, axis, snap, reserved, now_s, commit_s)
+local function order_assault_wave(
+    cmd,
+    st,
+    wave,
+    tanks,
+    enemy_axis_trs,
+    axis,
+    snap,
+    contacts,
+    reserved,
+    now_s,
+    commit_s
+)
     local issued = 0
     local cfg = atk_cfg(cmd.data)
     local cap_r = cfg.flag_capture_radius_u or 1450.0
@@ -1131,6 +1192,7 @@ local function order_assault_wave(cmd, st, wave, tanks, enemy_axis_trs, axis, sn
                     lane_wire,
                     jump,
                     snap,
+                    contacts,
                     reserved,
                     now_s
                 )
@@ -1311,7 +1373,47 @@ local function resolve_covered_stage_trench(cmd, c, tr, all_own_trs, reserved)
     return tr
 end
 
-local function order_stage_in_jump_off(cmd, group, jump_trs, all_own_trs, reserved, now_s, commit_s)
+local function try_open_ground_engage(cmd, c, step_tr, contacts, axis, now_s)
+    if c.occupied_trench_id ~= nil or type(cmd.issue_order) ~= 'function' then
+        return 0
+    end
+    local ct = pick_visible_combat_target(c, contacts, 2200.0)
+    if not ct then
+        return 0
+    end
+    if step_tr and axis and dist(c.x, c.y, axis.x, axis.y) >= dist(step_tr.x, step_tr.y, axis.x, axis.y) then
+        return 0
+    end
+    if
+        cmd.core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'atk',
+            'engage',
+            'ASSAULT',
+            now_s,
+            'engage_forward_contact',
+            true,
+            ct.id
+        )
+    then
+        cmd.issue_order(c.id, 'attack_target', ct.id, ct.x, ct.y)
+        return 1
+    end
+    return 0
+end
+
+local function order_stage_in_jump_off(
+    cmd,
+    group,
+    jump_trs,
+    all_own_trs,
+    reserved,
+    now_s,
+    commit_s,
+    contacts,
+    axis
+)
     local issued = 0
     local jump_set = build_trench_id_set(jump_trs)
     for i = 1, #group do
@@ -1323,8 +1425,22 @@ local function order_stage_in_jump_off(cmd, group, jump_trs, all_own_trs, reserv
             local goal = nearest_open_trench(c, jump_trs, reserved)
                 or nearest_open_trench(c, all_own_trs, reserved)
             local step_tr = resolve_covered_stage_trench(cmd, c, goal, all_own_trs, reserved)
-            issued = issued
-                + issue_trench_step(cmd, c, step_tr, 'stage', 'STAGE', 'stage_jump_off_cover', reserved, now_s)
+            local eng = try_open_ground_engage(cmd, c, step_tr, contacts, axis, now_s)
+            if eng > 0 then
+                issued = issued + eng
+            else
+                issued = issued
+                    + issue_trench_step(
+                        cmd,
+                        c,
+                        step_tr,
+                        'stage',
+                        'STAGE',
+                        'stage_jump_off_cover',
+                        reserved,
+                        now_s
+                    )
+            end
         end
     end
     return issued
@@ -1352,8 +1468,10 @@ local function apply_tank_plan(cmd, tk, plan, axis, now_s)
                 true
             )
         then
-            local order_kind = plan.action == 'HALT_SUPPRESS_MG' and 'move' or 'attack_move'
-            cmd.issue_order(tk.id, order_kind, axis.id, plan.x, plan.y)
+            local order_kind = plan.action == 'HALT_SUPPRESS_MG' and plan.mg_id ~= nil and 'attack_target'
+                or (plan.action == 'HALT_SUPPRESS_MG' and 'move' or 'attack_move')
+            local tid = order_kind == 'attack_target' and plan.mg_id or axis.id
+            cmd.issue_order(tk.id, order_kind, tid, plan.x, plan.y)
             return 1
         end
     end
@@ -1717,14 +1835,36 @@ local function maybe_reposition_early_gun(cmd, st, snap, axis)
     return 0
 end
 
-local function execute_phase_orders(cmd, st, axis, wave, tanks, enemy_axis_trs, snap, reserved, now_s, commit_s)
+local function execute_phase_orders(
+    cmd,
+    st,
+    axis,
+    wave,
+    tanks,
+    enemy_axis_trs,
+    snap,
+    contacts,
+    reserved,
+    now_s,
+    commit_s
+)
     local cfg = atk_cfg(cmd.data)
     if axis and st.phase == 'ASSAULT' then
         local tank_orders = type(cmd.run_fire_support) == 'function' and 0
             or order_tanks(cmd, tanks, wave, axis, snap, now_s, commit_s)
-        return order_assault_wave(cmd, st, wave, tanks, enemy_axis_trs, axis, snap, reserved, now_s, commit_s)
-            + tank_orders
-            + maybe_reposition_early_gun(cmd, st, snap, axis)
+        return order_assault_wave(
+            cmd,
+            st,
+            wave,
+            tanks,
+            enemy_axis_trs,
+            axis,
+            snap,
+            contacts,
+            reserved,
+            now_s,
+            commit_s
+        ) + tank_orders + maybe_reposition_early_gun(cmd, st, snap, axis)
     end
     if axis and st.phase == 'CONSOLIDATE' then
         return order_consolidate_garrison(cmd, wave, axis, snap, reserved, now_s, commit_s)
@@ -1732,7 +1872,17 @@ local function execute_phase_orders(cmd, st, axis, wave, tanks, enemy_axis_trs, 
     end
     if axis and st.phase == 'STAGE_AND_PREP' then
         local jump = select_jump_off_trenches(snap.own_trenches, axis, cfg.jump_off_band_u or 2600.0)
-        return order_stage_in_jump_off(cmd, wave, jump, snap.own_trenches, reserved, now_s, commit_s)
+        return order_stage_in_jump_off(
+            cmd,
+            wave,
+            jump,
+            snap.own_trenches,
+            reserved,
+            now_s,
+            commit_s,
+            contacts,
+            axis
+        )
     end
     if st.phase == 'CALL_OFF' then
         return order_stage_in_jump_off(
@@ -1850,7 +2000,19 @@ function M.step_attack(cmd, ctx, snap)
     end
     issued = issued + order_feint_group(cmd, st, fresh, assigned, snap, reserved, now_s, commit_s)
     issued = issued
-        + execute_phase_orders(cmd, st, axis, wave, tanks, enemy_axis_trs, snap, reserved, now_s, commit_s)
+        + execute_phase_orders(
+            cmd,
+            st,
+            axis,
+            wave,
+            tanks,
+            enemy_axis_trs,
+            snap,
+            contacts,
+            reserved,
+            now_s,
+            commit_s
+        )
     issued = issued + order_remaining_into_cover(cmd, fresh, assigned, snap, reserved, now_s, commit_s)
     issued = issued + order_remaining_into_cover(cmd, tired, assigned, snap, reserved, now_s, commit_s)
     issued = issued + dispatch_attack_support_and_reinf(cmd, snap, now_s)
