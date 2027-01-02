@@ -54,6 +54,9 @@ local function make_kv_getter(opts)
         if opts.kv_err_ret then
             return nil, 'ERR_KV_LOCKED'
         end
+        if opts.kv_table then
+            return opts.kv_table[key]
+        end
         if key == 'df.hg.19.2' then
             return opts.saved_hg
         end
@@ -977,6 +980,18 @@ local function test_real_march_freeze_and_storage()
             decoded.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
                 and decoded.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1',
             'stored df.hg.b1 packet holds A1=F2 and G1=F1'
+        )
+        -- Feed standing_publish's packed df.hg.b1 directly into Battle 2 harness.
+        local b2_kv = { ['df.in'] = 'DF_REAL_2', ['df.hg.b1'] = w.kv['df.hg.b1'] }
+        local b2 = run_case({ german_side_a = true, kv_table = b2_kv })
+        check(
+            b2.timer == 1800
+                and #b2.created == 3
+                and has_log(
+                    b2.logs,
+                    'HG TEST battle2 fixture count=3 cap=6 type=FIRING_TRENCH_BASIC region=Capturable_Region_Allied_01'
+                ),
+            'Battle 2 harness detects packed df.hg.b1 and places fixture without shortening clock'
         )
     end
 end

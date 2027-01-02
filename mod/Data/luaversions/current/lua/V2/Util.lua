@@ -157,7 +157,7 @@ function util.kv_publish_buckets(link, prefix, wires, max_buckets, spare_slots)
         end
         return math.min(want, keep_existing + (usable - spare_slots)), keep_existing
     end
-    local want = #wires
+    local want = max_buckets and math.min(#wires, max_buckets) or #wires
     if want == 0 then
         clear_from(1, max_buckets)
         return 0

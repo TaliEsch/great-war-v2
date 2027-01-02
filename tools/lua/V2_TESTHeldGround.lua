@@ -15,6 +15,8 @@ local armed = require('MapScripts.V2_MarchOrders')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 local VERDUN_D1_KEY = 'df.hg.19.2'
+local HG_BUCKET_PREFIX = 'df.hg.b'
+local MAX_HG_BUCKETS = 8
 local TICKET_KEY = 'df.in'
 local BATTLE1_TIMER_S = 45
 local SETTLE_DELAY_S = 1
@@ -60,8 +62,38 @@ local function read_kv(key, api_reason, read_reason)
     return true, val
 end
 
+local function find_verdun_d1_in_bucket(bucket)
+    for line in bucket:gmatch('[^\n]+') do
+        if line:match('^HG1:[^:]+:19:2:') then
+            return line
+        end
+    end
+    return nil
+end
+
+local function read_saved_hg()
+    for i = 1, MAX_HG_BUCKETS do
+        local ok, bucket = read_kv(HG_BUCKET_PREFIX .. tostring(i), 'kv_api', 'kv_read')
+        if not ok then
+            return false, nil
+        end
+        if bucket == nil then
+            break
+        end
+        if type(bucket) ~= 'string' then
+            stop('kv_value', 'nil_or_nonempty_string', type(bucket))
+            return false, nil
+        end
+        local found = find_verdun_d1_in_bucket(bucket)
+        if found then
+            return true, found
+        end
+    end
+    return read_kv(VERDUN_D1_KEY, 'kv_api', 'kv_read')
+end
+
 local function missing_saved_hg()
-    local ok, val = read_kv(VERDUN_D1_KEY, 'kv_api', 'kv_read')
+    local ok, val = read_saved_hg()
     if not ok then
         return false
     end
@@ -414,7 +446,7 @@ local function handle_prebattle(state)
     if not is_verdun_d1_campaign() then
         return false
     end
-    local ok_kv, raw_hg = read_kv(VERDUN_D1_KEY, 'kv_api', 'kv_read')
+    local ok_kv, raw_hg = read_saved_hg()
     if not ok_kv then
         return false
     end

@@ -6,6 +6,8 @@ local MAX_KV_BYTES = 16384
 local GROUND_BUCKET_PREFIX = 'df.g'
 -- Reserve headroom after df.g.b* for df.g, df.in, df.hg.b*, df.sc.b*, and tactical closing keys.
 local GROUND_SPARE_SLOTS = 16
+-- Explicit upper bound (320-slot KV bridge minus GROUND_SPARE_SLOTS) so non-contiguous gaps still clear.
+local MAX_GROUND_BUCKETS = 304
 
 local function accepted(ok, reason)
     assert(ok == true and reason == nil, reason or 'bridge refused')
@@ -140,7 +142,13 @@ end
 local function stage_packets(env, link, session, ticket)
     local items = collect_ground_items(env, link, session, ticket)
     local chunks, entries = pack_ground_stream(items, ticket)
-    local written = env.rt.util.kv_publish_buckets(link, GROUND_BUCKET_PREFIX, chunks, nil, GROUND_SPARE_SLOTS)
+    local written = env.rt.util.kv_publish_buckets(
+        link,
+        GROUND_BUCKET_PREFIX,
+        chunks,
+        MAX_GROUND_BUCKETS,
+        GROUND_SPARE_SLOTS
+    )
     local lines = { ticket }
     local published, kept = {}, 0
     for i = 1, #entries do
@@ -231,6 +239,24 @@ local function request(env, link, region, depth, route)
     end
 end
 
+-- Never arm a visited depth that was omitted from KV (which would fall back
+-- to a neighbour strip and overwrite the saved battlefield), nor any depth
+-- whose newer adjacent depth was omitted from KV.
+local function can_arm_depth(session, published, region, depth)
+    local pub = published[region]
+    local own = session.visit(region, depth)
+    if own ~= nil and not (pub and pub[depth]) then
+        return false
+    end
+    for _, adj in ipairs({ depth - 1, depth + 1 }) do
+        local av = session.visit(region, adj)
+        if av ~= nil and (own == nil or av.serial > own.serial) and not (pub and pub[adj]) then
+            return false
+        end
+    end
+    return true
+end
+
 local function arm(env, link, state)
     accepted(link.clear())
     local session = env.ground.open(env, state.book)
@@ -246,7 +272,11 @@ local function arm(env, link, state)
         if last and published[region] and published[region][last] then
             env.log('DF native hold ' .. region .. ':' .. last)
             for depth in pairs(route.sites) do
-                if depth ~= last and possible(env, pub_session, region, depth) then
+                if
+                    depth ~= last
+                    and can_arm_depth(session, published, region, depth)
+                    and possible(env, pub_session, region, depth)
+                then
                     request(env, link, region, depth, route)
                 end
             end
@@ -335,7 +365,7 @@ function standing.arm(env, link, state)
         link.KV_Del('df.in')
         link.KV_Del('df.g')
         if env.rt and env.rt.util and type(env.rt.util.kv_clear_buckets) == 'function' then
-            env.rt.util.kv_clear_buckets(link, GROUND_BUCKET_PREFIX, 1, nil)
+            env.rt.util.kv_clear_buckets(link, GROUND_BUCKET_PREFIX, 1, MAX_GROUND_BUCKETS)
         end
         assert(not get(link, 'df.in') and not get(link, 'df.g'), 'stale ticket')
         error(why)

@@ -606,6 +606,65 @@ local function synthetic_261_campaign(env)
         sample_field
 end
 
+local function partial_headroom_and_legacy(confirm, env, transport, standing, north, south)
+    -- Partial df.g.b* truncation: 32:1 (older, oversized ~17 KiB) + 32:2 (newer, small) + 19:2 (newest, small).
+    -- With 302 foreign keys in a 320-slot bridge, only 2 slots remain above the 16-slot headroom:
+    -- 19:2 and 32:2 fit in df.g.b1 while 32:1 overflows into df.g.b2..b3 and is omitted.
+    local big_report = build_oversized_report(env, north.here)
+    local sess = env.ground.open(env)
+    sess.record(north.here, { opening = big_report, report = big_report })
+    sess.record(north.there, north.second)
+    sess.record(south.here, south.first)
+    local state = { version = 3, ticket = 'DF_PART_1', book = sess.save() }
+
+    -- 1) Partial truncation: 32:2 and 19:2 publish in df.g.b1; 32:1 (visited, omitted) MUST NOT
+    -- be armed with a neighbour-substitution rule from 32:2.
+    local part = capped_bridge(transport, 320)
+    for i = 1, 303 do
+        assert(part.api.KV_Set('other.p' .. i, 'v'))
+    end
+    -- Also seed a stale non-contiguous trailing bucket and legacy key to verify cleanup.
+    assert(part.api.KV_Set('df.g.32.1', 'stale-legacy'))
+    assert(part.api.KV_Set('df.g.b5', 'stale-gap-bucket'))
+    standing.arm(env, part.api, state)
+    confirm(part.values['df.in'] == state.ticket and part.values['df.g.b1'] ~= nil, 'partial b1 kept')
+    confirm(part.values['df.g.b2'] == nil and part.values['df.g.b5'] == nil, 'stale gap bucket cleared')
+    confirm(part.values['df.g.32.1'] == nil, 'legacy key cleared')
+    confirm(part.values['df.g']:find('df.g.19.2:', 1, true) ~= nil, 'newest 19:2 kept')
+    confirm(part.values['df.g']:find('df.g.32.2:', 1, true) ~= nil, 'newer 32:2 kept')
+    confirm(part.values['df.g']:find('df.g.32.1:', 1, true) == nil, 'oldest oversized 32:1 omitted')
+    for rule_key in pairs(part.rules) do
+        confirm(not rule_key:match('^32:1:'), 'omitted visited 32:1 must not arm neighbour rule: ' .. rule_key)
+    end
+    confirm(part.rules['19:3:GERMAN:override'] == true, 'other region rule still armed')
+
+    -- 2) Multi-bucket cross-boundary slice read: 19:2 starts at offset 1 in b1, pushing 32:1 across b1->b2.
+    local span_sess = env.ground.open(env)
+    span_sess.record(north.here, { opening = big_report, report = big_report })
+    span_sess.record(south.here, south.first)
+    local span_state = { version = 3, ticket = 'DF_PART_2', book = span_sess.save() }
+    local full_b = capped_bridge(transport, 320)
+    standing.arm(env, full_b.api, span_state)
+    confirm(full_b.values['df.g.b1'] ~= nil and full_b.values['df.g.b2'] ~= nil, 'multi-bucket layout')
+    local off32, len32 = full_b.values['df.g']:match('df%.g%.32%.1:%d+:%d+:(%d+):(%d+)')
+    confirm(tonumber(off32) > 1 and tonumber(off32) + tonumber(len32) - 1 > 16384, '32:1 spans b1->b2')
+    local plan32 = standing.plan(env, full_b.api, span_state.ticket, north.there)
+    confirm(plan32 and plan32.count > 0, 'cross-bucket 32:1 decoded cleanly')
+
+    -- 3) Legacy per-key index fallback: standing.plan still reads legacy df.g.<r>.<d> when indexed.
+    local leg = bridge(transport)
+    local leg_s = env.ground.open(env)
+    leg_s.record(north.here, north.first)
+    local leg_v = assert(leg_s.visit(32, 1))
+    local raw_text = env.carry.encode(leg_v.report, state.ticket, leg_v.field, env.rt.util)
+    local header = raw_text:match('^[^\n]+')
+    local idx = state.ticket .. '\ndf.g.32.1:1:' .. tostring(env.carry.checksum(header))
+    leg.values['df.g'] = tostring(env.carry.checksum(idx)) .. '\n' .. idx
+    leg.values['df.g.32.1'] = raw_text
+    local leg_plan = standing.plan(env, leg.api, state.ticket, north.there)
+    confirm(leg_plan and not leg_plan.returning and leg_plan.count > 0, 'legacy df.g.<r>.<d> fallback works')
+end
+
 local function full_261_and_headroom(confirm, env, transport, standing)
     local orig, state, sample_field = synthetic_261_campaign(env)
     local capped = capped_bridge(transport, 320)
@@ -732,4 +791,5 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     confirm(not box.values['df.in'] and not box.values['df.g'])
     confirm(cold.book.fields['19:2'] and cold.book.fields['32:1'])
     oversized_standing(confirm, env, transport, standing, north, south)
+    partial_headroom_and_legacy(confirm, env, transport, standing, north, south)
 end
