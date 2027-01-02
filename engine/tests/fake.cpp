@@ -229,9 +229,99 @@ constexpr bool maps_schema2_reject_check() {
            tgwv2::maps::parse(kInverted, tbl) == tgwv2::maps::TableErr::kRow &&
            tgwv2::maps::parse(kOverflow, tbl) == tgwv2::maps::TableErr::kRow;
 }
+constexpr bool maps_range_lookup_check() {
+    constexpr std::string_view kTbl =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "#range=11,0,11,36\n#range=11,1,0,25\n#range=11,2,-1,14\n#range=11,3,-1,3\n#range=11,4,-1,-1\n"
+        "#range=13,0,5,10\n"
+        "1,1,ALLIED,M_LATE,0,11,37,2147483647\n"
+        "1,1,ALLIED,M_EARLY,0,11,0,11\n"
+        "1,1,ALLIED,M_MID,0,11,12,36\n"
+        "2,1,ALLIED,C_EARLY,0,13,0,11\n"
+        "2,1,ALLIED,C_MID,0,13,12,36\n"
+        "2,1,ALLIED,C_LATE,0,13,37,2147483647\n"
+        "3,1,ALLIED,N_EARLY,0,11,0,10\n"
+        "3,1,ALLIED,N_MID,0,11,15,36\n"
+        "3,1,ALLIED,N_LATE,0,11,37,2147483647\n"
+        "4,1,ALLIED,U_EARLY,0,7,0,11\n"
+        "4,1,ALLIED,U_MID,0,7,12,36\n"
+        "4,1,ALLIED,U_LATE,0,7,37,2147483647\n";
+    tgwv2::maps::MapTable tbl{};
+    if (tgwv2::maps::parse(kTbl, tbl) != tgwv2::maps::TableErr::kNone || tbl.range_count != 6U) {
+        return false;
+    }
+    using F = tgwv2::maps::FactionKey;
+    const bool std_ok =
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 11, .battle_count = 0},
+                           "M_EARLY") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 12, .battle_count = 0},
+                           "M_MID") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 0, .battle_count = 1},
+                           "M_EARLY") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 1, .battle_count = 1},
+                           "M_MID") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 14, .battle_count = 2},
+                           "M_MID") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 15, .battle_count = 2},
+                           "M_LATE") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 3, .battle_count = 3},
+                           "M_MID") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 4, .battle_count = 3},
+                           "M_LATE") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 0, .battle_count = 4},
+                           "M_LATE") &&
+        maps_schema2_match(tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 0, .battle_count = 9},
+                           "M_LATE");
+    const bool arbitrary_ok =
+        maps_schema2_match(tbl, {.region = 2, .depth = 1, .faction = F::kAllied, .front_age = 6, .battle_count = 0},
+                           "C_MID") &&
+        maps_schema2_match(tbl, {.region = 2, .depth = 1, .faction = F::kAllied, .front_age = 11, .battle_count = 0},
+                           "C_LATE") &&
+        maps_schema2_match(tbl, {.region = 2, .depth = 1, .faction = F::kAllied, .front_age = 1, .battle_count = 1},
+                           "C_MID");
+    const bool fallback_ok =
+        tgwv2::maps::lookup(
+            tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = -1, .battle_count = 0}) == nullptr &&
+        tgwv2::maps::lookup(
+            tbl, {.region = 1, .depth = 1, .faction = F::kAllied, .front_age = 0, .battle_count = 200000000}) ==
+            nullptr &&
+        tgwv2::maps::lookup(
+            tbl, {.region = 3, .depth = 1, .faction = F::kAllied, .front_age = 12, .battle_count = 0}) == nullptr &&
+        maps_schema2_match(tbl, {.region = 4, .depth = 1, .faction = F::kAllied, .front_age = 5, .battle_count = 1},
+                           "U_MID");
+    return std_ok && arbitrary_ok && fallback_ok;
+}
+constexpr bool maps_range_reject_check() {
+    tgwv2::maps::MapTable tbl{};
+    constexpr std::string_view kSchema1 =
+        "schema=1\nregion,depth,faction,instance_name,marker\n#range=11,0,11,36\n1,1,ALLIED,M_A,-1\n";
+    constexpr std::string_view kBeforeCols =
+        "schema=2\n#range=11,0,11,36\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "1,1,ALLIED,M_A,-1,0,0,0\n";
+    constexpr std::string_view kAfterRow =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "1,1,ALLIED,M_A,-1,0,0,0\n#range=11,0,11,36\n";
+    constexpr std::string_view kDup = "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+                                      "#range=11,0,11,36\n#range=11,0,10,30\n1,1,ALLIED,M_A,-1,0,0,0\n";
+    constexpr std::string_view kInverted =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "#range=11,0,20,10\n1,1,ALLIED,M_A,-1,0,0,0\n";
+    constexpr std::string_view kZeroWeight =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "#range=0,0,11,36\n1,1,ALLIED,M_A,-1,0,0,0\n";
+    return tgwv2::maps::parse(kSchema1, tbl) == tgwv2::maps::TableErr::kRow &&
+           tgwv2::maps::parse(kBeforeCols, tbl) == tgwv2::maps::TableErr::kHeader &&
+           tgwv2::maps::parse(kAfterRow, tbl) == tgwv2::maps::TableErr::kRow &&
+           tgwv2::maps::parse(kDup, tbl) == tgwv2::maps::TableErr::kDuplicate &&
+           tgwv2::maps::parse(kInverted, tbl) == tgwv2::maps::TableErr::kRow &&
+           tgwv2::maps::parse(kZeroWeight, tbl) == tgwv2::maps::TableErr::kRow;
+}
 static_assert(maps_schema2_lookup_check());
 static_assert(maps_schema2_reject_check());
+static_assert(maps_range_lookup_check());
+static_assert(maps_range_reject_check());
 static_assert(tgwv2::maps::kMaxMapEntries == 640U);
+static_assert(tgwv2::maps::kMaxRangeRules == 64U);
 static_assert(tgwv2::maps::kMaxMapsBytes == 65536U);
 static_assert(tgwv2::kMaxRecreateRules == 640U);
 
@@ -296,6 +386,21 @@ bool build_padded_maps(MapsBuf& buf, std::size_t target_len) {
     return maps_buf_push_sv(buf, kRow) && buf.len == target_len;
 }
 
+bool build_range_limit_maps(MapsBuf& buf, std::size_t rule_count) {
+    constexpr std::string_view kHdr =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n";
+    buf.len = 0U;
+    if (!maps_buf_push_sv(buf, kHdr)) {
+        return false;
+    }
+    for (std::size_t i = 0U; i < rule_count; ++i) {
+        if (!maps_buf_push_sv(buf, "#range=11,") || !maps_buf_push_uint(buf, i) || !maps_buf_push_sv(buf, ",-1,-1\n")) {
+            return false;
+        }
+    }
+    return maps_buf_push_sv(buf, "1,1,ALLIED,M_R,-1,0,0,0\n");
+}
+
 bool verify_maps_limits() {
     static tgwv2::maps::MapTable tbl{};
     static MapsBuf buf{};
@@ -318,8 +423,13 @@ bool verify_maps_limits() {
                          tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kOverflow;
     const bool cap_ok = over_ok && build_padded_maps(buf, tgwv2::maps::kMaxMapsBytes - 1U) &&
                         tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kNone && tbl.count == 1U;
-    return cap_ok && build_padded_maps(buf, tgwv2::maps::kMaxMapsBytes) &&
-           tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kHeader;
+    const bool range_cap_ok = cap_ok && build_padded_maps(buf, tgwv2::maps::kMaxMapsBytes) &&
+                              tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kHeader &&
+                              build_range_limit_maps(buf, tgwv2::maps::kMaxRangeRules) &&
+                              tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kNone &&
+                              tbl.range_count == tgwv2::maps::kMaxRangeRules;
+    return range_cap_ok && build_range_limit_maps(buf, tgwv2::maps::kMaxRangeRules + 1U) &&
+           tgwv2::maps::parse(maps_buf_view(buf), tbl) == tgwv2::maps::TableErr::kOverflow;
 }
 constexpr bool bridge_spec_check() {
     constexpr std::string_view kGoodBridge =
