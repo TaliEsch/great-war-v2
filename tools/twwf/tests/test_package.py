@@ -1484,6 +1484,31 @@ class FrontTest(DailyPair):
 
 
 class FinishTest(unittest.TestCase):
+    def test_campaign_layer_seal_rechecks_every_pin_after_validation(self):
+        with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
+            root = package.WORK
+            source = root / "field.ted"
+            data = b"signed land"
+            source.write_bytes(data)
+            name = "V2/Data/Art/Maps/field.ted"
+            files = {name: package.CampaignLayer(source, package.digest(data))}
+            self.assertEqual(package.checksums(files), package.checksums({name: data}))
+            files["SHA256SUMS"] = package.checksums(files)
+            out = root / "ok"
+            out.mkdir()
+            path, pin = package.archive_check(files, out, "front.zip", lambda _: None)
+            self.assertEqual(pin, package.digest((root / path).read_bytes()))
+            self.assertEqual((out / name).read_bytes(), data)
+            out = root / "changed"
+            out.mkdir()
+            with self.assertRaisesRegex(ValueError, "sample drift"):
+                package.archive_check(files, out, "front.zip", lambda _: source.write_bytes(b"altered map"))
+            self.assertFalse((out / "front.zip").exists())
+            source.unlink()
+            source.symlink_to(root / "ok" / name)
+            with self.assertRaisesRegex(ValueError, "unsafe sample"):
+                stage(root / "stage", files)
+
     def test_rain_blocks_only_new_airfields(self):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
             out = package.WORK / "seal"
