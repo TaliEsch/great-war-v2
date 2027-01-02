@@ -722,8 +722,8 @@ local function build_bridge_api(p1, own_objs, foe_objs, calls, flags)
             Get_Object_Attribute_Value = function(p, a)
                 return (p.attrs and p.attrs[a]) or 0
             end,
-            Get_Trench_Occupied_By_Company = function()
-                return nil
+            Get_Trench_Occupied_By_Company = function(o)
+                return type(o) == 'table' and o.trench or nil
             end,
             Create_ObjectSet = function()
                 return {}
@@ -1116,7 +1116,7 @@ local function test_build_17044257_bridge_fog_and_unit_traits()
     local no_bal_cmds = FireSupport.step_desk(st_b, ctx, Cfg, MODS)
     local has_cb, has_int = false, false
     for i = 1, #no_bal_cmds do
-        if no_bal_cmds[i].mission == 'balloon_busting' then
+        if no_bal_cmds[i].mission == 'balloon_busting' or no_bal_cmds[i].request_kind == 'counter_balloon' then
             has_cb = true
         elseif no_bal_cmds[i].mission == 'air_superiority' then
             has_int = true
@@ -1334,7 +1334,7 @@ local function test_f07_f14_f15_f18_support_regressions()
     confirm(count_keys(rt.trait_cache) == 0, 'F18: trait_cache pruned after death')
 end
 
--- 12. Gap 8: moving-target artillery lead (`Find_Target_Company_Lead_Point` + kinematic fallback + FF guard).
+-- 12. Gap 8: moving-target lead (fog/brush/trenched-safe + canonical FireSafety FF + single Can_Target).
 local function test_gap08_moving_target_lead_and_ff_guard()
     local p1 = { id = 1, name = 'P1', faction = 'Faction2', currency = 800, states = {}, attrs = {} }
     local p2 = { id = 2, name = 'P2', faction = 'Faction1', currency = 800, states = {}, attrs = {} }
@@ -1356,6 +1356,15 @@ local function test_gap08_moving_target_lead_and_ff_guard()
         y = -2000,
         states = {},
     }
+    local tr_foe = {
+        id = 99,
+        owner = p2,
+        class = 'Building',
+        name = 'FIRING_TRENCH_BASIC_00',
+        x = 500,
+        y = 1200,
+        states = {},
+    }
     local foe = {
         id = 30,
         owner = p2,
@@ -1365,45 +1374,107 @@ local function test_gap08_moving_target_lead_and_ff_guard()
         y = 1000,
         states = {},
     }
+    local foe_fog = {
+        id = 31,
+        owner = p2,
+        class = 'Company',
+        name = 'COMPANY_INFANTRY_BRITISH',
+        x = 0,
+        y = 5000,
+        states = {},
+    }
+    local foe_brush = {
+        id = 32,
+        owner = p2,
+        class = 'Company',
+        name = 'COMPANY_INFANTRY_BRITISH',
+        x = 200,
+        y = 1000,
+        states = { IsInBrush = true },
+    }
+    local foe_tr = {
+        id = 33,
+        owner = p2,
+        class = 'Company',
+        name = 'COMPANY_INFANTRY_BRITISH',
+        x = 500,
+        y = 1200,
+        trench = tr_foe,
+        states = {},
+    }
     local log = { arty = {}, toggle = {}, reinforce = {}, prebattle = {} }
-    local api = build_bridge_api(p1, { gun, friend }, { foe }, log, {})
-    local lead_calls = 0
+    local api = build_bridge_api(p1, { gun, friend }, { tr_foe, foe, foe_fog, foe_brush, foe_tr }, log, {})
+    local lead_queried_ids = {}
     local lead_x, lead_y = 320, 1200
     api.PGServer.Find_Target_Company_Lead_Point = function(ref, lead_s)
-        lead_calls = lead_calls + 1
-        confirm(ref == foe and lead_s > 0, 'Find_Target_Company_Lead_Point called with target ref & delay')
+        lead_queried_ids[ref.id] = (lead_queried_ids[ref.id] or 0) + 1
+        confirm(lead_s > 0, 'Find_Target_Company_Lead_Point called with positive delay')
         return lead_x, lead_y
     end
+    local can_target_calls = 0
+    local orig_can = api.PGServer.Can_Ability_Target_Position
+    api.PGServer.Can_Ability_Target_Position = function(ref, ab, x, y)
+        can_target_calls = can_target_calls + 1
+        return orig_can(ref, ab, x, y)
+    end
     local rt = Bridge.new_runtime()
-    Bridge.collect_context(api, rt, p1, { p2 }, { now = 10.0, dt = 1.0, unit_traits = UnitTraits }, Cfg)
-    local cmd = {
-        kind = 'artillery_fire',
-        gun_id = 15,
-        weapon = 'light_suppress',
-        ability = Cfg.weapons.light_suppress.ability,
-        x = 0,
-        y = 1000,
-        lead_s = 3.0,
-        target_id = 30,
-        request_kind = 'pin_target',
-    }
-    local n_ok, res = Bridge.execute_commands(api, rt, p1, { cmd }, Cfg)
-    confirm(n_ok == 1 and lead_calls == 1, 'Gap 8: engine Find_Target_Company_Lead_Point queried')
-    confirm(log.arty[1].x == 320 and log.arty[1].y == 1200 and res[1].led == true, 'Gap 8: fires at led point')
+    local ctx = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 10.0, dt = 1.0, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(lead_queried_ids[30] == 1, 'Gap 8: visible open company queried for lead')
+    confirm(lead_queried_ids[31] == nil, 'Gap 8 fog: fogged company NEVER queried for lead')
+    confirm(lead_queried_ids[32] == nil, 'Gap 8 brush: IsInBrush company NEVER queried for lead')
+    confirm(lead_queried_ids[33] == nil, 'Gap 8 trench: trenched company NEVER queried for lead')
 
-    -- FF guard on led point: if lead shifts onto friendly company, refuse shift and keep safe original aim.
+    ctx.requests = { { id = 'p1', kind = 'pin_target', x = 0, y = 1000, target_id = 30, visible = true } }
+    local cmds = FireSupport.step_desk(FireSupport.new_state(), ctx, Cfg, MODS)
+    confirm(
+        #cmds == 1 and cmds[1].led == true and cmds[1].x == 320 and cmds[1].y == 1200,
+        'Gap 8: aimed at led xy'
+    )
+    local n_ok, res = Bridge.execute_commands(api, rt, p1, cmds, Cfg)
+    confirm(
+        n_ok == 1 and res[1].led == true and can_target_calls == 1,
+        'Gap 8: single Can_Target & fires led xy'
+    )
+    confirm(log.arty[1].x == 320 and log.arty[1].y == 1200, 'Gap 8: engine fired at led point')
+
+    -- Canonical FireSafety guard: if lead shifts onto friendly company, keep safe original aim.
     lead_x, lead_y = 0, -1800
-    local n_ff, res_ff = Bridge.execute_commands(api, rt, p1, { cmd }, Cfg)
-    confirm(n_ff == 1 and res_ff[1].led == false, 'Gap 8 FF: led shift into friendly refused')
-    confirm(log.arty[2].x == 0 and log.arty[2].y == 1000, 'Gap 8 FF: fell back to safe original coords')
+    local ctx_ff = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 11.0, dt = 1.0, unit_traits = UnitTraits },
+        Cfg
+    )
+    ctx_ff.requests = { { id = 'p2', kind = 'pin_target', x = 0, y = 1000, target_id = 30, visible = true } }
+    local cmds_ff = FireSupport.step_desk(FireSupport.new_state(), ctx_ff, Cfg, MODS)
+    confirm(
+        #cmds_ff == 1 and cmds_ff[1].led == false and cmds_ff[1].x == 0 and cmds_ff[1].y == 1000,
+        'Gap 8 FF safe'
+    )
 
     -- Kinematic fallback when Find_Target_Company_Lead_Point is absent.
     api.PGServer.Find_Target_Company_Lead_Point = nil
     foe.x, foe.y = 150, 1000
-    Bridge.collect_context(api, rt, p1, { p2 }, { now = 11.0, dt = 1.0, unit_traits = UnitTraits }, Cfg)
-    cmd.x, cmd.y = 150, 1000
-    local n_kin, res_kin = Bridge.execute_commands(api, rt, p1, { cmd }, Cfg)
-    confirm(n_kin == 1 and res_kin[1].led == true and log.arty[3].x > 400, 'Gap 8: kinematic fallback leads')
+    local ctx_k = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 12.0, dt = 1.0, unit_traits = UnitTraits },
+        Cfg
+    )
+    ctx_k.requests = { { id = 'p3', kind = 'pin_target', x = 150, y = 1000, target_id = 30, visible = true } }
+    local cmds_k = FireSupport.step_desk(FireSupport.new_state(), ctx_k, Cfg, MODS)
+    confirm(#cmds_k == 1 and cmds_k[1].led == true and cmds_k[1].x > 400, 'Gap 8: kinematic fallback leads')
 end
 
 -- 13. Gap 4: Attack & Defence fire-support producers (`gas_cluster`, `anti_clump`, `trench_harass`, rolling).
@@ -1552,9 +1623,42 @@ local function test_gap04_fire_support_producers_and_rolling_barrage()
         },
     }, Cfg, MODS)
     confirm(#ff_cmds == 0, 'Gap 4 FF: FireSupport blocks close anti_clump & gas_cluster within FF radius')
+
+    -- Fail-closed live validation: trench_harass rejected on fogged, L2, and L3/concrete trenches;
+    -- anti_clump refuses 70-Supply airburst when live visible_enemies are actually entrenched.
+    local hard_cmds = FireSupport.step_desk(FireSupport.new_state(), {
+        now = 25.0,
+        supply = 1200,
+        is_offense = true,
+        air_wings = 2,
+        techs = {
+            TECH_AIRSUP_MissionHarrass = true,
+            TECH_MECH_TimedExplShells = true,
+        },
+        guns = { { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true } },
+        friendlies = {},
+        revealed_enemy_works = {
+            { id = 201, kind = 'trench', x = 0, y = 1000, trench_tier = 2, is_concrete = false },
+            { id = 202, kind = 'trench', x = 400, y = 1000, trench_tier = 3, is_concrete = true },
+        },
+        visible_enemies = {
+            { id = 301, x = 0, y = 1000, visible = true, alive = true, kind = 'infantry', trenched = true },
+            { id = 302, x = 60, y = 1010, visible = true, alive = true, kind = 'infantry', trenched = true },
+        },
+        requests = {
+            { id = 'h_fog', kind = 'trench_harass', x = 900, y = 1000, target_id = 200, trench_tier = 1 },
+            { id = 'h_l2', kind = 'trench_harass', x = 0, y = 1000, target_id = 201, trench_tier = 1 },
+            { id = 'h_l3', kind = 'trench_harass', x = 400, y = 1000, target_id = 202, trench_tier = 1 },
+            { id = 'ac_tr', kind = 'anti_clump', x = 0, y = 1000, cluster_size = 2, trench_tier = 1 },
+        },
+    }, Cfg, MODS)
+    for i = 1, #hard_cmds do
+        confirm(hard_cmds[i].mission ~= 'harassment', 'Gap 4: no harassment on fogged/L2/L3 trench')
+        confirm(hard_cmds[i].weapon ~= 'airburst', 'Gap 4: no 70-Supply airburst on entrenched defenders')
+    end
 end
 
--- 14. Gap 2 Fighters: Air Superiority launches on hostile aircraft even with no observation balloon.
+-- 14. Gap 2 Fighters: Air Superiority launches on hostile aircraft without balloon, respects AA screen & rain.
 local function test_gap02_air_intercept_without_balloon()
     local st = FireSupport.new_state()
     local cmds = FireSupport.step_desk(st, {
@@ -1576,6 +1680,27 @@ local function test_gap02_air_intercept_without_balloon()
     confirm(
         #cmds == 1 and cmds[1].kind == 'air_mission' and cmds[1].role == 'AIR_SUPERIORITY',
         'Gap 2: fighters intercept hostile bomber even without balloon'
+    )
+    -- AA-screened balloon owns single balloon-buster threat (no duplicate air_intercept fighter).
+    local aa_cmds = FireSupport.step_desk(FireSupport.new_state(), {
+        now = 45.0,
+        supply = 800,
+        purse_supply = 1000,
+        air_wings = 2,
+        balloon = { id = 'B1', exists = true, alive = true, raised = true, x = 0, y = -4000 },
+        friendly_aa = { { id = 'AA1', x = 200, y = -3900, alive = true } },
+        techs = { TECH_AIRSUP_FlightTech_1 = true },
+        enemy_aircraft = {
+            { id = 902, role = 'BALLOON_BUSTING', x = 0, y = -2000, alive = true },
+        },
+        guns = {},
+        friendlies = {},
+        visible_enemies = {},
+        requests = {},
+    }, Cfg, MODS)
+    confirm(
+        #aa_cmds == 1 and aa_cmds[1].kind == 'balloon_toggle' and aa_cmds[1].target_raised == false,
+        'Gap 2: AA-screened balloon does not spawn duplicate air_intercept fighter'
     )
     -- Rain lockout blocks fighter intercept.
     local rain_cmds = FireSupport.step_desk(FireSupport.new_state(), {

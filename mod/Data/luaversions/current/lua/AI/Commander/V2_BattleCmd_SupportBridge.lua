@@ -141,7 +141,6 @@ function M.new_runtime()
         watched_enemy_arty = {},
         prev_pos = {},
         enemy_prev_pos = {},
-        last_friendlies = {},
         opening_supply = nil,
     }
 end
@@ -437,7 +436,20 @@ local function is_concrete_type(tu)
         or string.find(tu, 'FORT', 1, true) ~= nil
 end
 
+local function resolve_trench_tier(tu)
+    if string.find(tu, 'ADVANCED', 1, true) ~= nil or string.find(tu, 'CONCRETE', 1, true) ~= nil then
+        return 3
+    end
+    if string.find(tu, 'TRIANGLE_TEST', 1, true) ~= nil or string.find(tu, 'IMPROVED', 1, true) ~= nil then
+        return 2
+    end
+    return 1
+end
+
 local WORK_KINDS = { trench = true, mg = true, mortar = true, at_gun = true, wire = true }
+
+local MAX_ENEMY_LEAD_AGE_S = 6.0
+local ENGINE_LEAD_SAMPLE_S = 3.0
 
 local function track_enemy_velocity(runtime, oid, ref, x, y, now, dt)
     if type(runtime.enemy_prev_pos) ~= 'table' then
@@ -446,7 +458,7 @@ local function track_enemy_velocity(runtime, oid, ref, x, y, now, dt)
     local prev = runtime.enemy_prev_pos[oid]
     local vx, vy = 0.0, 0.0
     local step_dt = (prev and prev.t ~= nil and now ~= nil) and (now - prev.t) or dt
-    if prev and prev.ref == ref and step_dt > 0.1 then
+    if prev and prev.ref == ref and step_dt > 0.1 and step_dt <= MAX_ENEMY_LEAD_AGE_S then
         local dvx = (x - prev.x) / step_dt
         local dvy = (y - prev.y) / step_dt
         if (dvx * dvx + dvy * dvy) <= (MAX_GROUND_SPEED_U_S * MAX_GROUND_SPEED_U_S) then
@@ -457,19 +469,42 @@ local function track_enemy_velocity(runtime, oid, ref, x, y, now, dt)
     return vx, vy
 end
 
-local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime, vx, vy)
+local function compute_visible_enemy_lead(s, ref, x, y, vx, vy, is_mobile_open)
+    if not is_mobile_open then
+        return 0.0, 0.0, false
+    end
+    if type(s.Find_Target_Company_Lead_Point) == 'function' then
+        local ok_l, lx, ly = pcall(s.Find_Target_Company_Lead_Point, ref, ENGINE_LEAD_SAMPLE_S)
+        if ok_l and type(lx) == 'number' and type(ly) == 'number' then
+            return (lx - x) / ENGINE_LEAD_SAMPLE_S, (ly - y) / ENGINE_LEAD_SAMPLE_S, true
+        end
+    end
+    if (vx * vx + vy * vy) > 25.0 then
+        return vx, vy, true
+    end
+    return 0.0, 0.0, false
+end
+
+local function build_visible_enemy_row(api, ref, oid, x, y, info, concrete, runtime, vx, vy)
+    local g, s = api.PGGame, api.PGServer
     local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
+    local trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref)
     local ok_f, facing = pcall(g.Get_Object_Facing, ref)
     local raised = nil
     if info.is_balloon == true then
         raised = safe_state(g, ref, 'IsDeployed', runtime)
     end
+    local mobile_open = not info.is_structure and not info.is_aircraft and not info.is_arty and not trenched
+    local lvx, lvy, has_lead = compute_visible_enemy_lead(s, ref, x, y, vx, vy, mobile_open)
     return {
         id = oid,
         x = x,
         y = y,
         vx = vx or 0.0,
         vy = vy or 0.0,
+        lead_vx = lvx,
+        lead_vy = lvy,
+        has_lead = has_lead,
         facing = ok_f and tonumber(facing) or nil,
         visible = true,
         alive = true,
@@ -485,7 +520,7 @@ local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtim
         is_structure = info.is_structure == true,
         is_fort = info.is_fort == true,
         is_concrete = concrete,
-        trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref),
+        trenched = trenched,
         suppressed = safe_state(g, ref, 'UnderSuppression', runtime),
     }
 end
@@ -533,6 +568,7 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
             kind = info.kind,
             x = x,
             y = y,
+            trench_tier = (info.kind == 'trench') and resolve_trench_tier(tu) or nil,
             is_concrete = concrete,
             is_fort = info.is_fort == true,
         }
@@ -544,7 +580,7 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     if not info.is_structure then
         vx, vy = track_enemy_velocity(runtime, oid, ref, x, y, opts.now, opts.dt or 1.0)
     end
-    local row = build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime, vx, vy)
+    local row = build_visible_enemy_row(api, ref, oid, x, y, info, concrete, runtime, vx, vy)
     out.visible_enemies[#out.visible_enemies + 1] = row
     if info.kind == 'at_gun' then
         out.spotted_at_guns[#out.spotted_at_guns + 1] = row
@@ -660,7 +696,6 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
     end
     local siege_count = math.max(0, math.floor(safe_attr(g, player_ref, 'ArtilleryCompanySiegeCount')))
     local own_out = scan_own_objects(g, runtime, player_ref, now, dt, siege_count, opts)
-    runtime.last_friendlies = own_out.friendlies
     local techs, weather = scan_techs_and_weather(g, player_ref, runtime, cfg)
     local foe_out = scan_enemy_objects(api, runtime, player_ref, enemy_players, opts)
     prune_dead_runtime_caches(g, runtime, own_out.live_own_cos, #(enemy_players or {}) > 0)
@@ -770,110 +805,29 @@ function M.air_mission_type_name(g, player_ref, role)
     return 'COMPANY_AIRCRAFT_' .. nation .. '_' .. tostring(role)
 end
 
-local LEADABLE_REQUEST_KINDS = {
-    pin_target = true,
-    anti_tank = true,
-    anti_clump = true,
-    barrage_lift = true,
-}
-
-local function friendly_clears_led_xy(f, lx, ly, r_open, r_tr, active_s)
-    if type(f) ~= 'table' or f.alive == false or f.is_aircraft or f.is_artillery then
+local function can_target_xy(s, ref, ability, x, y)
+    if type(s.Can_Ability_Target_Position) ~= 'function' then
         return true
     end
-    local lim = (f.trenched == true) and r_tr or r_open
-    local lim2 = lim * lim
-    local fx, fy = f.x or 0.0, f.y or 0.0
-    if ((fx - lx) ^ 2 + (fy - ly) ^ 2) < lim2 then
-        return false
-    end
-    local vx, vy = tonumber(f.vx) or 0.0, tonumber(f.vy) or 0.0
-    if f.trenched == true or (vx * vx + vy * vy) <= 100.0 or active_s <= 0.0 then
-        return true
-    end
-    local sdx, sdy = vx * active_s, vy * active_s
-    local t = math.max(0.0, math.min(1.0, ((lx - fx) * sdx + (ly - fy) * sdy) / (sdx * sdx + sdy * sdy)))
-    return (((fx + t * sdx) - lx) ^ 2 + ((fy + t * sdy) - ly) ^ 2) >= lim2
+    local ok, can = pcall(s.Can_Ability_Target_Position, ref, ability, x, y)
+    return ok and can == true
 end
 
-local function led_point_clears_friendlies(lx, ly, wspec, friendlies, cfg)
-    if type(friendlies) ~= 'table' or not wspec or wspec.is_smoke == true then
-        return true
-    end
-    local disc = type(cfg) == 'table' and cfg.discipline or {}
-    local r_open = wspec.ff_open_radius or disc.ff_he_open_radius or 1450.0
-    local r_tr = wspec.ff_trench_radius or disc.ff_he_trench_radius or 1350.0
-    local active_s = (tonumber(wspec.delay_s) or 3.0) + (tonumber(wspec.expiration_s) or 0.0)
-    for i = 1, #friendlies do
-        if not friendly_clears_led_xy(friendlies[i], lx, ly, r_open, r_tr, active_s) then
-            return false
-        end
-    end
-    return true
-end
-
-local function query_lead_xy(s, runtime, tgt_ref, c, lead_s)
-    if type(s.Find_Target_Company_Lead_Point) == 'function' then
-        local ok_l, lx, ly = pcall(s.Find_Target_Company_Lead_Point, tgt_ref, lead_s)
-        if ok_l and type(lx) == 'number' and type(ly) == 'number' then
-            return lx, ly, true
-        end
-    end
-    local prev = type(runtime.enemy_prev_pos) == 'table' and runtime.enemy_prev_pos[c.target_id] or nil
-    if prev and prev.ref == tgt_ref and ((prev.vx or 0.0) ^ 2 + (prev.vy or 0.0) ^ 2) > 25.0 then
-        return (c.x or prev.x) + prev.vx * lead_s, (c.y or prev.y) + prev.vy * lead_s, true
-    end
-    return c.x, c.y, false
-end
-
-local function resolve_mobile_enemy_ref(g, runtime, target_id)
-    local tgt_ref = runtime.refs_by_id[target_id]
-    if not safe_valid(g, tgt_ref) or safe_state(g, tgt_ref, 'Dead', runtime) then
-        return nil
-    end
-    local ok_cls, cls = pcall(g.Get_Object_Classification, tgt_ref)
-    if not (ok_cls and cls == 'Company') then
-        return nil
-    end
-    local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, tgt_ref)
-    if ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref) then
-        return nil
-    end
-    return tgt_ref
-end
-
-local function resolve_led_aim(g, s, runtime, gun_ref, c, cfg)
-    if not LEADABLE_REQUEST_KINDS[c.request_kind] or c.target_id == nil then
-        return c.x, c.y, false
-    end
-    local tgt_ref = resolve_mobile_enemy_ref(g, runtime, c.target_id)
-    if tgt_ref == nil then
-        return c.x, c.y, false
-    end
-    local wspec = type(cfg) == 'table' and type(cfg.weapons) == 'table' and cfg.weapons[c.weapon] or nil
-    local lead_s = tonumber(c.lead_s) or (wspec and tonumber(wspec.delay_s)) or 3.0
-    local lx, ly, led = query_lead_xy(s, runtime, tgt_ref, c, lead_s)
-    if not led or not led_point_clears_friendlies(lx, ly, wspec, runtime.last_friendlies, cfg) then
-        return c.x, c.y, false
-    end
-    if type(s.Can_Ability_Target_Position) == 'function' then
-        local ok_c, can = pcall(s.Can_Ability_Target_Position, gun_ref, c.ability, lx, ly)
-        if not (ok_c and can == true) then
-            return c.x, c.y, false
-        end
-    end
-    return lx, ly, true
-end
-
-local function exec_artillery_cmd(g, s, runtime, c, cfg)
+local function exec_artillery_cmd(g, s, runtime, c)
     local ref = runtime.refs_by_id[c.gun_id]
     if not safe_valid(g, ref) then
         return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'invalid_gun_ref' }
     end
-    local aim_x, aim_y, was_led = resolve_led_aim(g, s, runtime, ref, c, cfg)
-    if type(s.Can_Ability_Target_Position) == 'function' then
-        local can_ok, can = pcall(s.Can_Ability_Target_Position, ref, c.ability, aim_x, aim_y)
-        if not (can_ok and can == true) then
+    local aim_x, aim_y, was_led = c.x, c.y, c.led == true
+    if not can_target_xy(s, ref, c.ability, aim_x, aim_y) then
+        if
+            was_led
+            and c.base_x ~= nil
+            and c.base_y ~= nil
+            and can_target_xy(s, ref, c.ability, c.base_x, c.base_y)
+        then
+            aim_x, aim_y, was_led = c.base_x, c.base_y, false
+        else
             return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'cannot_target' }
         end
     end
@@ -926,7 +880,7 @@ function M.execute_commands(api, runtime, player_ref, cmds, cfg)
         local c = cmds[i]
         local ok, rec = false, { kind = c.kind, ok = false, reason = 'unhandled_kind' }
         if c.kind == 'artillery_fire' then
-            ok, rec = exec_artillery_cmd(g, s, runtime, c, cfg)
+            ok, rec = exec_artillery_cmd(g, s, runtime, c)
         elseif c.kind == 'balloon_toggle' then
             ok, rec = exec_balloon_cmd(g, s, runtime, c, cfg)
         elseif c.kind == 'air_mission' then

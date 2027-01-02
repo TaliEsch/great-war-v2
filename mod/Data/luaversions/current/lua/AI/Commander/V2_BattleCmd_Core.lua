@@ -727,23 +727,16 @@ end
 local function pick_best_cluster(contacts, radius_u, min_n, open_only, friendlies, safe_r)
     local r2 = radius_u * radius_u
     local safe_best, safe_n = nil, min_n - 1
-    local any_best, any_n = nil, min_n - 1
     for i = 1, #(contacts or {}) do
         local c = contacts[i]
         if c and not c.is_tank and not c.is_static and (not open_only or not c.trenched) then
             local n = count_cluster_neighbors(contacts, i, r2, open_only)
-            local is_safe = not has_friendly_in_radius(friendlies or {}, c.x, c.y, safe_r)
-            if is_safe and n > safe_n then
+            if n > safe_n and not has_friendly_in_radius(friendlies or {}, c.x, c.y, safe_r) then
                 safe_best, safe_n = c, n
-            elseif n > any_n then
-                any_best, any_n = c, n
             end
         end
     end
-    if safe_best ~= nil then
-        return safe_best, safe_n
-    end
-    return any_best, any_n
+    return safe_best, safe_n
 end
 
 -- Shared FF-safe fire-support cluster producer for Attack and Defence (`gas_cluster` + `anti_clump`).

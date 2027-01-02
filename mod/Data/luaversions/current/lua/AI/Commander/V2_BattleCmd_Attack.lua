@@ -793,12 +793,13 @@ end
 local function queue_trench_harass_fire(cmd, enemy_axis_trs)
     for i = 1, #(enemy_axis_trs or {}) do
         local tr = enemy_axis_trs[i]
-        if tr and tr.is_concrete ~= true and (tonumber(tr.tier) or 1) <= 1 then
+        if tr and tr.visible ~= false and tr.is_concrete ~= true and (tonumber(tr.tier) or 1) <= 1 then
             cmd.core.fire_request(cmd.fire_desk, {
                 kind = 'trench_harass',
                 x = tr.x,
                 y = tr.y,
                 target_id = tr.id,
+                visible = tr.visible,
                 trench_tier = tonumber(tr.tier) or 1,
                 is_concrete = false,
                 reason = 'harass_soft_front_trench',
