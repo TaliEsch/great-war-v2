@@ -1322,6 +1322,16 @@ local function dispatch_dm_special(inst, key, ...)
     return true, nil
 end
 
+local function dispatch_rpc_special(inst, key, orig, ...)
+    if key == 'LoadGameplayData' then
+        return dispatch_load_gameplay_data(inst, orig, ...)
+    end
+    local data = ...
+    local now_s = tonumber(inst.state.last_tick_t) or 0
+    local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', now_s, key, data)
+    return ok, nil
+end
+
 local function dispatch_special(inst, group, key, orig, ...)
     if group == 'tgwai' then
         return dispatch_tgwai(inst, key, orig, ...)
@@ -1345,13 +1355,7 @@ local function dispatch_special(inst, group, key, orig, ...)
         return dispatch_dm_special(inst, key, ...)
     end
     if group == 'rpc' then
-        if key == 'LoadGameplayData' then
-            return dispatch_load_gameplay_data(inst, orig, ...)
-        end
-        local data = ...
-        local now_s = tonumber(inst.state.last_tick_t) or 0
-        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', now_s, key, data)
-        return ok, nil
+        return dispatch_rpc_special(inst, key, orig, ...)
     end
     return true, nil
 end
