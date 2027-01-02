@@ -192,10 +192,11 @@
       "reason": "Switched off by Takeover; Takeover drops om_ContinueAttacking without forwarding and Shell.on_rpc updates posture rather than live cmd.role."
     },
     "om_ConductUndermining": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "OffenseManager.lua:1774-1828",
-      "our_location": null,
-      "reason": "Switched off by Takeover without live undermining replacement (stock calls PGServer.Request_Create_Structure for UNDERMINE_MOAB_00)."
+      "our_location": "V2_BattleCmd_SupportBridge.lua:exec_undermine_cmd",
+      "reason": "Replaced by FireSafety.plan_undermine + FireSupport.step_desk + SupportBridge.exec_undermine_cmd (fair fog, fair Supply, 1800u FF clearance, once per battle).",
+      "partial_gaps": []
     },
     "om_RedirectRally": {
       "status": "unreplaced_gap",
@@ -354,10 +355,9 @@
       "status": "replaced",
       "original_location": "TGWAI.lua:816-849",
       "our_location": "V2_BattleCmd_PrebattleSupport.lua:plan_bombardment",
-      "reason": "Pre-battle bombardment is replaced by PrebattleSupport.plan_bombardment; undermining is tracked under om_ConductUndermining and flag_UnderminingOn.",
+      "reason": "Pre-battle bombardment is replaced by PrebattleSupport.plan_bombardment; in-battle undermining is replaced by FireSafety.plan_undermine + SupportBridge.exec_undermine_cmd.",
       "partial_gaps": [
-        "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE",
-        "G9_UNDERMINING_DISABLED"
+        "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE"
       ]
     },
     "pgs_Set_Player_Currency": {
@@ -461,10 +461,11 @@
       ]
     },
     "flag_UnderminingOn": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:846-848",
-      "our_location": null,
-      "reason": "Disabled in AIData by Takeover without live undermining replacement."
+      "our_location": "V2_BattleCmd_FireSafety.lua:plan_undermine",
+      "reason": "Stock undermining flag disabled in AIData because FireSafety.plan_undermine + FireSupport + SupportBridge own fair-fog, FF-safe undermining.",
+      "partial_gaps": []
     },
     "timer_DefenseManager.UpdateTimer": {
       "status": "replaced",

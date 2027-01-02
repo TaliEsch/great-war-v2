@@ -42,6 +42,9 @@ function M.new_state()
             last_recon_fallback_t = -999.0,
             lost = false,
         },
+        undermine_used = false,
+        undermine_last_try_t = -999.0,
+        undermine_failed_ids = {},
         logs = {},
     }
 end
@@ -83,6 +86,9 @@ function M.export_state(state)
         reactive_air_spend = copy_plain(state.reactive_air_spend) or {},
         air_cooldowns = copy_plain(state.air_cooldowns) or {},
         balloon = copy_plain(state.balloon) or M.new_state().balloon,
+        undermine_used = state.undermine_used == true,
+        undermine_last_try_t = tonumber(state.undermine_last_try_t) or -999.0,
+        undermine_failed_ids = copy_plain(state.undermine_failed_ids) or {},
         logs = copy_plain(state.logs) or {},
     }
 end
@@ -101,6 +107,10 @@ function M.hydrate_state(saved)
     st.gas_clouds = exported.gas_clouds
     st.reactive_air_spend = exported.reactive_air_spend
     st.air_cooldowns = exported.air_cooldowns
+    st.undermine_used = exported.undermine_used == true
+    st.undermine_last_try_t = tonumber(exported.undermine_last_try_t) or -999.0
+    st.undermine_failed_ids = type(exported.undermine_failed_ids) == 'table' and exported.undermine_failed_ids
+        or {}
     st.logs = exported.logs
     if type(exported.balloon) == 'table' then
         st.balloon.raised = exported.balloon.raised == true
@@ -768,6 +778,46 @@ local function run_balloon_phase(state, pending, now, ctx, intel, supply, air_wi
     return out, supply, air_wings
 end
 
+local function run_undermine_phase(state, now, ctx, supply, safety, cfg, core)
+    if
+        not (safety and type(safety.plan_undermine) == 'function')
+        or ctx.in_battle == false
+        or ctx.is_offense ~= true
+        or state.undermine_used == true
+    then
+        return nil, supply
+    end
+    local cd = (cfg.prebattle and cfg.prebattle.undermine_cooldown_s) or 30.0
+    if (now - (tonumber(state.undermine_last_try_t) or -999.0)) < cd then
+        return nil, supply
+    end
+    local plan = safety.plan_undermine({
+        supply = supply,
+        is_offense = true,
+        undermine_used = state.undermine_used == true,
+        undermine_failed_ids = state.undermine_failed_ids,
+        techs = ctx.techs,
+        revealed_enemy_works = ctx.revealed_enemy_works,
+        control_points = ctx.control_points,
+        friendlies = ctx.friendlies,
+        hq = ctx.hq,
+        enemy_hq = ctx.enemy_hq,
+    }, cfg, core)
+    if not (plan and plan.place == true) then
+        return nil, supply
+    end
+    local cmd = {
+        kind = 'undermine_moab',
+        object_type = plan.object_type or 'UNDERMINE_MOAB_00',
+        trench_id = plan.trench_id,
+        x = plan.x,
+        y = plan.y,
+        cost = plan.cost,
+        reason = plan.reason,
+    }
+    return cmd, math.max(0.0, supply - (tonumber(plan.cost) or 0.0))
+end
+
 -- Single FireSupportDesk arbitration beat. Does NOT commit cooldowns/leases/clouds before execution;
 -- callers MUST invoke `M.commit_results(state, now, cmds, results, cfg, core)` after execution.
 function M.step_desk(state, ctx, cfg, mods)
@@ -784,6 +834,12 @@ function M.step_desk(state, ctx, cfg, mods)
     local cmds, rem_sup, rem_wings =
         run_balloon_phase(state, pending, now, ctx, intel, supply, air_wings, air, cfg, core)
     supply, air_wings = rem_sup, rem_wings
+
+    local mine_cmd, sup_after_mine = run_undermine_phase(state, now, ctx, supply, safety, cfg, core)
+    if mine_cmd then
+        cmds[#cmds + 1] = mine_cmd
+        supply = sup_after_mine
+    end
 
     local all_reqs = gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
     local ctx_air = {
@@ -852,6 +908,21 @@ local function commit_air_receipt(state, now, c, cfg, core)
     push_log(state, now, 'air_' .. tostring(c.mission), c.reason, cfg, core)
 end
 
+local function commit_undermine_receipt(state, now, c, r, cfg, core)
+    state.undermine_last_try_t = now
+    if r.ok == true then
+        state.undermine_used = true
+        push_log(state, now, 'undermine_moab', c.reason, cfg, core)
+        return 1
+    end
+    if c.trench_id ~= nil then
+        state.undermine_failed_ids = state.undermine_failed_ids or {}
+        state.undermine_failed_ids[c.trench_id] = true
+    end
+    push_log(state, now, 'undermine_rejected', r.reason or 'engine_rejected', cfg, core)
+    return 0
+end
+
 -- Commit persistent leases, strikes, smoke/gas clouds, cooldowns, reactive air spend, and balloon
 -- state ONLY for commands whose engine execution receipt confirmed `ok == true`.
 function M.commit_results(state, now, cmds, results, cfg, core)
@@ -862,18 +933,22 @@ function M.commit_results(state, now, cmds, results, cfg, core)
     for i = 1, #cmds do
         local c = cmds[i]
         local r = results[i]
-        if type(c) == 'table' and type(r) == 'table' and r.ok == true then
-            if c.kind == 'artillery_fire' then
-                commit_artillery_receipt(state, now, c, cfg, core)
-                committed = committed + 1
-            elseif c.kind == 'balloon_toggle' then
-                state.balloon.raised = c.target_raised == true
-                local act = c.target_raised and 'balloon_raise' or 'balloon_retract'
-                push_log(state, now, act, c.reason, cfg, core)
-                committed = committed + 1
-            elseif c.kind == 'air_mission' then
-                commit_air_receipt(state, now, c, cfg, core)
-                committed = committed + 1
+        if type(c) == 'table' and type(r) == 'table' then
+            if c.kind == 'undermine_moab' then
+                committed = committed + commit_undermine_receipt(state, now, c, r, cfg, core)
+            elseif r.ok == true then
+                if c.kind == 'artillery_fire' then
+                    commit_artillery_receipt(state, now, c, cfg, core)
+                    committed = committed + 1
+                elseif c.kind == 'balloon_toggle' then
+                    state.balloon.raised = c.target_raised == true
+                    local act = c.target_raised and 'balloon_raise' or 'balloon_retract'
+                    push_log(state, now, act, c.reason, cfg, core)
+                    committed = committed + 1
+                elseif c.kind == 'air_mission' then
+                    commit_air_receipt(state, now, c, cfg, core)
+                    committed = committed + 1
+                end
             end
         end
     end

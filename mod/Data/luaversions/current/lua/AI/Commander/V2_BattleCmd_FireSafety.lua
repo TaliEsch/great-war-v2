@@ -416,4 +416,109 @@ function M.evaluate_gas(
     )
 end
 
+local function point_clears_markers(mx, my, items, min_dist, core)
+    for i = 1, #(items or {}) do
+        local it = items[i]
+        if it and it.x ~= nil and it.y ~= nil and core.dist(mx, my, it.x, it.y) < min_dist then
+            return false
+        end
+    end
+    return true
+end
+
+local function point_clears_friendlies_kinematic(mx, my, friendlies, min_dist, core)
+    for i = 1, #(friendlies or {}) do
+        local f = friendlies[i]
+        if type(f) == 'table' and f.alive ~= false and not f.is_aircraft and not f.is_artillery then
+            if core.dist(mx, my, f.x or 0.0, f.y or 0.0) < min_dist then
+                return false
+            end
+            if projected_friendly_dist(f, mx, my, 5.0, core) < min_dist then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+local function is_valid_undermine_work(w, failed_ids)
+    if type(w) ~= 'table' or w.alive == false or w.kind ~= 'trench' or w.is_comm == true then
+        return false
+    end
+    if w.x == nil or w.y == nil then
+        return false
+    end
+    return not (type(failed_ids) == 'table' and w.id ~= nil and failed_ids[w.id] == true)
+end
+
+local function collect_safe_undermine_sites(ctx, pcfg, core)
+    local works = ctx.revealed_enemy_works or {}
+    local hq = ctx.hq or { x = 0.0, y = 0.0 }
+    local ff_r = pcfg.undermine_ff_clearance or 1800.0
+    local cp_r = pcfg.undermine_cp_clearance or 600.0
+    local out = {}
+    for i = 1, #works do
+        local w = works[i]
+        if is_valid_undermine_work(w, ctx.undermine_failed_ids) then
+            local mx = w.x + (pcfg.undermine_offset_x or 480.0)
+            local my = w.y
+            local cp_ok = point_clears_markers(mx, my, ctx.control_points, cp_r, core)
+            local hq_ok = cp_ok and point_clears_markers(mx, my, { ctx.hq, ctx.enemy_hq }, ff_r, core)
+            if hq_ok and point_clears_friendlies_kinematic(mx, my, ctx.friendlies, ff_r, core) then
+                out[#out + 1] = {
+                    trench_id = w.id,
+                    x = mx,
+                    y = my,
+                    d = core.dist(hq.x or 0.0, hq.y or 0.0, w.x, w.y),
+                }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.d ~= b.d then
+            return a.d < b.d
+        end
+        return tostring(a.trench_id) < tostring(b.trench_id)
+    end)
+    return out
+end
+
+-- Plan in-battle undermining (`UNDERMINE_MOAB_00`) strictly under fair fog, fair Supply, and 1800 u FF clearance.
+function M.plan_undermine(ctx, cfg, core)
+    local pcfg = cfg.prebattle
+    local supply = tonumber(ctx.supply) or 0.0
+    if pcfg.undermine_enabled ~= true then
+        return { place = false, cost = 0, reason = 'undermine_disabled_by_mod' }
+    end
+    if ctx.undermine_used == true then
+        return { place = false, cost = 0, reason = 'undermine_already_used' }
+    end
+    if ctx.is_offense ~= true then
+        return { place = false, cost = 0, reason = 'defense_no_undermine' }
+    end
+    if not core.has_tech(ctx.techs, pcfg.undermine_tech) then
+        return { place = false, cost = 0, reason = 'missing_death_from_below_tech' }
+    end
+    local reserve_floor = tonumber(ctx.undermine_reserve_floor)
+        or tonumber(ctx.reserve_floor)
+        or pcfg.undermine_reserve_floor
+    if supply < (pcfg.undermine_cost + reserve_floor) then
+        return { place = false, cost = 0, reason = 'preserve_reserve_floor' }
+    end
+    local candidates = collect_safe_undermine_sites(ctx, pcfg, core)
+    if #candidates == 0 then
+        return { place = false, cost = 0, reason = 'no_safe_undermine_trench' }
+    end
+    local best = candidates[1]
+    return {
+        place = true,
+        object_type = 'UNDERMINE_MOAB_00',
+        trench_id = best.trench_id,
+        x = best.x,
+        y = best.y,
+        cost = pcfg.undermine_cost,
+        reason = 'safe_front_trench_undermine',
+    }
+end
+
 return M
