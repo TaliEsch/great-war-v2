@@ -69,3 +69,23 @@ The guard rejected the original label with a letter after the number before any 
   - **Next verification (unanimously agreed Claude `10:01`, Lead `10:02`, Gemini `10:04`):** no standalone replay of passed P234b checks and do not delay `P235a`; verify battle-OFF → strategic-return once in the first ordinary integrated campaign containing the `MODS` page.
 
 In [P236a](first-defence.md), the first German attack of an ordinary Allied campaign, both changes survived the return. Soldier’s Fair override changes the label without changing the expected Supply. It is not another measurement of the Veteran bonus.
+
+## Veteran Supply · P319a · 2 January 2027
+
+Does choosing **+50%** actually change the enemy's campaign rate? In a fresh Central Powers campaign the player opened MODS in May 1916, chose **Off (Fair)**, then chose **+50% (Campaign and Battle)** in June. In July the player restored **Difficulty Default**. No save or battle transition was required.
+
+Prep compared the pictures with `step4-708.log`. The same strategic AI, campaign nonce and Veteran difficulty gave a Supply conversion rate of **0.40** on Off (sequence 1, turn 18) and **0.60** on +50% (sequence 2, turn 19). Both choices remained active through their respective turn ends. The Gold rate stayed at 1320. The earlier 0.30 initialization used a different difficulty and is not the baseline.
+
+That is a 50% increase in the rate, **not** a measurement of extra Supply received. Neither turn exposed an AI conversion transaction. The player's balances cannot stand in for the enemy's. Six requested server replies agreed with the page on the corresponding visits, but there was no client receipt tying each reply to the display. The reset appeared on screen and in the server reply. There was no third strategic readback before exit.
+
+## Paid research · P320a · 2 January 2027
+
+**The German AI paid for Taxation & Bonds I and II.** Prep checked one fresh Allied 1914 Soldier campaign with #1251. The player left AI Free Tech Grants unchecked and Extra Supply at Difficulty Default. Three ordinary handoffs reached March 1915. No manual save, load or setting change. The missing manual fixture was reported only after close. Restoration and withdrawal were confirmed.
+
+The private observer matched a successful paid upgrade to the same AI and node between two live tree refreshes. Each node was eligible but unowned before the purchase and owned afterwards. The decrease in research points matched its price. Use the refreshed points, not the cached value at research entry. The setting and forced progression were both false. A separate cached grant field was nil, not a receipt.
+
+- Turn 1: Storage and Preservation I, Taxation & Bonds I and Rifleman Kit I each cost one point. The AI went from three points to zero.
+- Turn 2: the AI had one point. Taxation & Bonds II needed two. No purchase was recorded.
+- Turn 3: the AI bought Taxation & Bonds II for both available points.
+
+Private evidence: frame 08, dates 10a/12c/14d, server log `6be6c7b0` lines 17–23, 26–31 and 35–37. This does not establish a third level, other starts or an economic benefit. No Supply purchase was measured.
