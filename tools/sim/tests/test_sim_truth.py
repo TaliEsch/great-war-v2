@@ -390,6 +390,9 @@ class SimTruthWeaponsTest(unittest.TestCase):
         world.objects[7] = flag_inf
         sim_truth.step_xml_capture(world, 60.0)
         self.assertGreater(cp.capture_progress, 0.0)
+        self.assertEqual(cp.capture_owning_team, 1)
+        sim_truth.step_xml_capture(world, 65.0)
+        self.assertEqual(cp.capture_owning_team, 0)
         self.assertEqual(hq_b.capture_owning_team, 0)
         self.assertEqual(hq_b.team_id, 0)
         self.assertEqual(hq_b.owner_id, 10)
@@ -397,7 +400,7 @@ class SimTruthWeaponsTest(unittest.TestCase):
 
         # Post-capture ticks do not keep firing "Attacking" for the new owner, and recapture works.
         cap_events.clear()
-        world.now = 80.0
+        world.now = 150.0
         sim_truth.step_xml_capture(world, 10.0)
         self.assertFalse(any(ev[0] == hq_b.id and ev[1] == "Attacking" for ev in cap_events))
         manning.valid = False
@@ -405,7 +408,7 @@ class SimTruthWeaponsTest(unittest.TestCase):
             10, owner_id=11, team_id=1, y=-8000.0, occupied_trench_id=2, states={"InTrench", "ManningTrench"}
         )
         world.objects[10] = recaptor
-        sim_truth.step_xml_capture(world, 60.0)
+        sim_truth.step_xml_capture(world, 125.0)
         self.assertEqual(hq_b.capture_owning_team, 1)
 
     def _stub_truth_world_and_objects(self):
@@ -456,14 +459,74 @@ class SimTruthWeaponsTest(unittest.TestCase):
     def test_install_world_truth_on_stubs(self):
         world, objects, _hooks, scheduled, smokes = self._stub_truth_world_and_objects()
         self.assertEqual(objects[20].max_health, sim_truth.BALLOON_HP_ALLIES)
-        world.schedule_area_strike(10, "ROLLING_BARRAGE", 100.0, 200.0, suppress_s=10.0)
+        world.schedule_area_strike(10, "ROLLING_BARRAGE", 100.0, 200.0, suppress_s=10.0, delay_s=4.5)
         self.assertEqual(scheduled[0]["suppress_s"], sim_truth.ROLLING_SUPPRESS_S)
+        self.assertEqual(scheduled[0]["delay_s"], 4.5)
+        self.assertNotIn("kw", scheduled[0])
         self.assertTrue(scheduled[1]["creates_smoke"])
+        self.assertEqual(scheduled[1]["delay_s"], 4.5)
         world.add_smoke_zone(10, 100.0, 200.0, sim_truth.ROLLING_SMOKE_RADIUS, 30.0)
         self.assertEqual(smokes[0]["duration_s"], sim_truth.ROLLING_SMOKE_DURATION_S)
         self.assertFalse(world.can_see_position(10, 0.0, 0.0))
+        # Cached observer list (>=32 objects) invalidates cleanly after HQ ownership flips.
+        for idx in range(100, 136):
+            world.objects[idx] = _make_obj(idx, owner_id=10, classification="Building", obj_type="FIRING_TRENCH_BASIC")
+        hq = _make_obj(
+            200,
+            owner_id=11,
+            team_id=1,
+            classification="Building",
+            obj_type="HQ_B",
+            x=5000.0,
+            y=5000.0,
+            capture_owning_team=1,
+            capture_progress=0.0,
+            capture_max=240.0,
+            occupants=[],
+            states={"HQ"},
+        )
+        world.objects[200] = hq
+        self.assertTrue(world.can_see_position(11, 5000.0, 5000.0))
+        self.assertFalse(world.can_see_position(10, 5000.0, 5000.0))
+        captor = _make_obj(
+            201,
+            owner_id=10,
+            team_id=0,
+            x=5000.0,
+            y=5000.0,
+            occupied_trench_id=200,
+            states={"InTrench", "ManningTrench"},
+        )
+        world.objects[201] = captor
+        sim_truth.step_xml_capture(world, 125.0)
+        self.assertEqual(hq.owner_id, 10)
+        self.assertFalse(world.can_see_position(11, 5000.0, 5000.0))
+        self.assertTrue(world.can_see_position(10, 5000.0, 5000.0))
         world._step_combat_and_capture(1.0)
         self.assertFalse(any(ev[0] == "cp_captured" for ev in world.trace))
+
+    def test_observer_cache_invalidates_after_sniper_elite_promotion(self):
+        p_g = _make_obj(
+            10, owner_id=10, team_id=1, classification="Player", faction="Faction2", states={weapons.SNIPER_TECH}
+        )
+        ger = _make_obj(1, owner_id=10, team_id=1, faction="Faction2", obj_type="COMPANY_INFANTRY_GERMAN", x=0.0, y=0.0)
+        objs = {10: p_g, 1: ger}
+        for idx in range(100, 136):
+            objs[idx] = _make_obj(
+                idx, owner_id=10, team_id=1, classification="Building", obj_type="FIRING_TRENCH_BASIC"
+            )
+        world = _truth_world(objs, now=10.0)
+        world.always_visible = False
+        world.metrics = {}
+        world.step_physics = lambda _dt: None
+        world._step_combat_and_capture = lambda _dt: None
+        sim_truth.install_world_truth(world)
+        # Regular German rifleman reveals 4500 u; once promoted to German Elite, XML reveal drops to 4000 u.
+        self.assertTrue(world.can_see_position(10, 4200.0, 0.0))
+        weapons.ensure_sniper_elites(world, [p_g])
+        self.assertIn("GERMAN_ELITE", ger.obj_type.upper())
+        self.assertFalse(world.can_see_position(10, 4200.0, 0.0))
+        self.assertTrue(world.can_see_position(10, 3900.0, 0.0))
 
     def test_wrap_host_truth_on_stubs(self):
         world, objects, hooks, _scheduled, _smokes = self._stub_truth_world_and_objects()
@@ -607,7 +670,7 @@ class SimTruthRealRuntimeTest(unittest.TestCase):
             obj_type="COMPANY_INFANTRY_BRITISH", owner_id=p_a.id, x=hq_g.x, y=hq_g.y, trench_id=hq_g.id
         )
         atk_inf.states.add("ManningTrench")
-        world.advance_physics(60.0, dt=1.0)
+        world.advance_physics(125.0, dt=1.0)
         self.assertEqual(hq_g.capture_owning_team, p_a.team_id)
 
     def test_real_host_pgserver_truth_wrappers(self):
