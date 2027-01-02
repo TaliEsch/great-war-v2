@@ -293,17 +293,27 @@ local function is_garrison_trench_type(ref, upper)
     return string.find(upper, 'TRENCH', 1, true) ~= nil or string.find(upper, 'BUNKER', 1, true) ~= nil
 end
 
+local function resolve_player_team(player_ref)
+    if player_ref == nil or type(PGGame.Get_Player_Team_ID) ~= 'function' then
+        return nil
+    end
+    local ok_t, pt = pcall(PGGame.Get_Player_Team_ID, player_ref)
+    if ok_t and type(pt) == 'number' and pt >= 0 then
+        return pt
+    end
+    return nil
+end
+
 local function record_own_capture_point(ref, oid, own_flags, player_ref)
     local row = { id = oid, x = PGGame.Get_Object_X(ref), y = PGGame.Get_Object_Y(ref) }
     local team = PGGame.Get_Capture_Point_Owning_Team(ref)
-    if RUNTIME.own_team == nil and player_ref ~= nil and type(PGGame.Get_Player_Team_ID) == 'function' then
-        local ok_t, pt = pcall(PGGame.Get_Player_Team_ID, player_ref)
-        if ok_t and pt ~= nil and pt ~= 0 then
+    if RUNTIME.own_team == nil then
+        local pt = resolve_player_team(player_ref)
+        if pt ~= nil then
             RUNTIME.own_team = pt
+        elseif team ~= nil and team ~= 0 then
+            RUNTIME.own_team = team
         end
-    end
-    if RUNTIME.own_team == nil and team ~= nil and team ~= 0 then
-        RUNTIME.own_team = team
     end
     if RUNTIME.own_team == nil or team == RUNTIME.own_team then
         own_flags[#own_flags + 1] = row
@@ -315,6 +325,9 @@ end
 
 local function collect_side_entities(player_ref)
     local own_cos, own_trs, own_flags, mobile_guns = {}, {}, {}, {}
+    if RUNTIME.own_team == nil then
+        RUNTIME.own_team = resolve_player_team(player_ref)
+    end
     local objs = list_player_objects(player_ref)
     for i = 1, #objs do
         local ref = objs[i]
@@ -496,10 +509,24 @@ local function inspect_enemy_object(ref, own_team, bag)
     return 0
 end
 
+local function is_hostile_combat_player(p)
+    if type(PGGame.Get_Player_Faction) == 'function' then
+        local ok_f, fac = pcall(PGGame.Get_Player_Faction, p)
+        if ok_f and type(fac) == 'string' and fac ~= 'Faction1' and fac ~= 'Faction2' then
+            return false
+        end
+    end
+    local pt = resolve_player_team(p)
+    if RUNTIME.own_team ~= nil and pt ~= nil and pt == RUNTIME.own_team then
+        return false
+    end
+    return true
+end
+
 local function collect_enemy_players(own_pid)
     local out, seen = {}, {}
     local function add_if_enemy(p)
-        if p ~= nil and PGGame.Is_Object_Valid(p) then
+        if p ~= nil and PGGame.Is_Object_Valid(p) and is_hostile_combat_player(p) then
             local pid = PGGame.Get_Object_ID(p)
             if pid ~= nil and pid ~= own_pid and not seen[pid] then
                 seen[pid] = true
@@ -514,13 +541,10 @@ local function collect_enemy_players(own_pid)
     end
     if #out == 0 and type(PGGame.Get_Players) == 'function' then
         local pset = PGGame.Create_ObjectSet()
-        local ok_p = pcall(PGGame.Get_Players, pset)
-        if ok_p then
-            local it = PGGame.ObjectSet_Values(pset)
-            if type(it) == 'function' then
-                for p in it do
-                    add_if_enemy(p)
-                end
+        if pcall(PGGame.Get_Players, pset) then
+            local plist = drain_object_set(pset)
+            for i = 1, #plist do
+                add_if_enemy(plist[i])
             end
         end
     end

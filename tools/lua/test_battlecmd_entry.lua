@@ -1314,10 +1314,131 @@ local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require(
     end
     confirm(#mlog.garrison_orders >= 1, 'non-caching Sandbox require still activates Entry cleanly')
 
-    -- 3. F08 Save/Load preserves company_peak_hp & F16 bad V2_BestAI_PurchaseTrenches triggers rollback
+    -- 3. F08 Save/Load round-trip hydrates company_peak_hp + F16 bad PurchaseTrenches rolls back
     confirm(type(menv.V2_BattleCmd_State.company_peak_hp) == 'table', 'F08 exports company_peak_hp in state')
+    local peak_blob = menv.V2_BattleCmd_State
+    peak_blob.company_peak_hp = { [703] = 100 }
+    local henv, h_ai, h_hum, hlog, hobjs = make_env()
+    hobjs[#hobjs + 1] = {
+        id = 703,
+        owner = h_ai,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -3000,
+        occ_tr = hobjs[2],
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 30,
+    }
+    hobjs[#hobjs + 1] = {
+        id = 704,
+        owner = h_ai,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -6500,
+        occ_tr = hobjs[3],
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 100,
+    }
+    henv.V2_BattleCmd_State = peak_blob
+    henv.AIData = { AIPlayer = h_ai, HumanPlayer = h_hum, OffensiveMode = false, IsNotHistorical = true }
+    load_entry(henv)
+    henv.V2_BC_Tick()
+    local relief_sent = false
+    for i = 1, #hlog.garrison_orders do
+        if hlog.garrison_orders[i].cid == 704 and hlog.garrison_orders[i].tid == 11 then
+            relief_sent = true
+        end
+    end
+    confirm(relief_sent, 'F08 hydrated company_peak_hp keeps 30/100 unit wounded and triggers relief')
+
     menv.V2_BestAI_PurchaseTrenches(nil, nil, 'bad', {})
     confirm(menv.V2_BattleCmd_State.rolled_back == true, 'F16 bad PurchaseTrenches rolls back')
+end
+
+local function test_team0_neutral_filter_and_fog_snapshot_assertions()
+    -- High #1 (Team 0 on build 17044257) + Medium #4 (Neutral/ally filtered) + F04 (all_trenches & desired_companies)
+    local env, ai_p, hum_p, log, objs = make_env()
+    local neutral_p = { id = 99, kind = 'Player', faction = 'Neutral', currency = 0, states = {} }
+    local ally_p = { id = 98, kind = 'Player', faction = 'Faction2', currency = 0, states = {} }
+    objs[4].team = 0
+    objs[#objs + 1] = {
+        id = 801,
+        owner = neutral_p,
+        cls = 'CapturePoint',
+        ot = 'CP_NEUT',
+        x = 4000,
+        y = 0,
+        states = { CapturePoint = true },
+        team = -1,
+    }
+    objs[#objs + 1] = {
+        id = 802,
+        owner = hum_p,
+        cls = 'Building',
+        ot = 'FIRING_TRENCH_BASIC_00',
+        x = 0,
+        y = 7000,
+        states = {},
+        max_occ = 2,
+    }
+    for k = 1, 14 do
+        objs[#objs + 1] = {
+            id = 810 + k,
+            owner = hum_p,
+            cls = 'Company',
+            ot = 'COMPANY_INFANTRY_BRITISH',
+            x = 200 * k,
+            y = 7200,
+            states = { AR_TYPE_INFANTRY = true },
+            hp = 100,
+        }
+    end
+    env.PGGame.Get_Player_Team_ID = function(p)
+        if p == ai_p or p == ally_p then
+            return 0
+        end
+        return p == hum_p and 1 or -1
+    end
+    env.PGGame.Get_Players = function(set)
+        set[1], set[2], set[3], set[4] = ai_p, ally_p, neutral_p, hum_p
+    end
+    env.PGServer.Can_See_Position = function(_, _, y)
+        return y < 2000
+    end
+    ---@type table<string, any>?
+    local captured_snap = nil
+    local base_req = env.require
+    env.require = function(name)
+        local mod = base_req(name)
+        if name == 'AI.Commander.V2_BattleCmd_Defence' then
+            local proxy = {}
+            for k, v in pairs(mod) do
+                proxy[k] = v
+            end
+            proxy.step_defence = function(cmd, ctx, snap)
+                captured_snap = snap
+                return mod.step_defence(cmd, ctx, snap)
+            end
+            return proxy
+        end
+        return mod
+    end
+    load_entry(env)
+    env.InitializeAI(ai_p)
+    local gd = { AIPlayer = ai_p, OffensiveMode = false, IsNotHistorical = true }
+    env.DefenseManager:Init(ai_p, gd)
+    env.OffenseManager:Init(ai_p, gd)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    log.timers[1].fn()
+    confirm(env.V2_BattleCmd_State.own_team == 0, 'High #1 accepts valid build-17044257 Team 0')
+    local snap = assert(captured_snap, 'captured live Defence snapshot')
+    confirm(snap.enemy_flags_held == 0, 'Medium #4 excludes Neutral player from enemy_flags_held')
+    confirm(snap.desired_companies == 16, 'F04 unseen distant enemies do not inflate desired_companies')
+    for i = 1, #(snap.all_trenches or {}) do
+        confirm(snap.all_trenches[i].id ~= 802, 'F04 unseen enemy trench 802 excluded from all_trenches')
+    end
 end
 
 test_live_prebattle_deploy_tick_and_saveload()
@@ -1327,5 +1448,6 @@ test_live_attack_tank_moves_to_enemy_flag()
 test_prebattle_rollback_and_gating()
 test_historical_tutorial_exclusion_and_delayed_attack_role()
 test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require()
+test_team0_neutral_filter_and_fog_snapshot_assertions()
 test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
 print('test_battlecmd_entry: OK')

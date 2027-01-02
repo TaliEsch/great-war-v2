@@ -313,10 +313,12 @@ local function pick_wires(core, profile, wires, mg_sectors, all_sectors, budget,
         local price = tonumber(w.price) or (profile.razorwire and 15 or 7)
         if spent + price <= budget and wire_is_covered(core, mg_sectors, all_sectors, w.x, w.y) then
             spent = spent + price
+            local suffix = string.match(tostring(w.obj_type or ''), '(_%d%d)$') or '_00'
+            local prefix = profile.razorwire and 'GRID_PLACE_RAZORWIRE' or 'GRID_PLACE_BARBWIRE'
             chosen[#chosen + 1] = {
                 kind = 'wire',
                 id = w.id,
-                obj_type = profile.razorwire and 'GRID_PLACE_RAZORWIRE_00' or 'GRID_PLACE_BARBWIRE_00',
+                obj_type = prefix .. suffix,
                 x = w.x,
                 y = w.y,
                 facing = w.facing or 0,

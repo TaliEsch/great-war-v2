@@ -756,6 +756,134 @@ test_depth_garrison_and_merge2_4_5_7()
 test_retake_bait_flank_relief_raid_and_clock()
 test_walk_commitment_intel_attrs_and_two_tick_relief()
 test_tank_walking_liveness_and_fire_queue_bound()
+local function test_review_fixes_contest_ttl_slots_wire_and_reserves()
+    -- 1. Medium #5: rotated wire suffix _03 preserved under Razorwire upgrade
+    local prof = Core.build_capability_profile(
+        Data,
+        { [Data.TECHS.wire] = true, [Data.TECHS.razorwire] = true },
+        nil,
+        'Normal'
+    )
+    local wplan = Siting.plan_prebattle(Data, Core, prof, 'defend', 1000, {
+        trenches = { { id = 1, x = 0, y = -3000, facing = 90, is_front_flag = true } },
+        comms = {},
+        mgs = { { id = 2, x = -200, y = -3000, facing = 270, weapon_kind = 'spur_mg', price = 30 } },
+        mortars = {},
+        wires = { { id = 3, x = 0, y = -2200, facing = 90, obj_type = 'GRID_PLACE_BARBWIRE_03', price = 15 } },
+        guns = {},
+    }, { seed = 7, front_targets = { { x = 0, y = -2000 } }, wire_gaps = { { x = 0, y = -2000 } } })
+    local saw_rw03 = false
+    for i = 1, #wplan.firepower do
+        if wplan.firepower[i].obj_type == 'GRID_PLACE_RAZORWIRE_03' then
+            saw_rw03 = true
+        end
+    end
+    confirm(saw_rw03, 'Medium #5 preserves rotated _03 wire suffix on Razorwire upgrade')
+
+    -- 2. Medium #6: free_slots == 0 is not turned into 1, and front reserve_junction_id obeys front_slots
+    local dep0 = Defence.plan_depth_deployment(
+        { { id = 1, x = 0, y = 0 }, { id = 2, x = 0, y = 0 }, { id = 3, x = 0, y = 0 } },
+        { { id = 10, x = 0, y = -1000, free_slots = 1 }, { id = 11, x = 200, y = -1000, free_slots = 0 } },
+        {},
+        10
+    )
+    local cnt10, cnt11 = 0, 0
+    for i = 1, #dep0.assignments do
+        if dep0.assignments[i].trench_id == 10 then
+            cnt10 = cnt10 + 1
+        elseif dep0.assignments[i].trench_id == 11 then
+            cnt11 = cnt11 + 1
+        end
+    end
+    confirm(cnt10 <= 1 and cnt11 == 0, 'Medium #6 clamps free_slots==0 and caps front reserve_junction_id')
+
+    -- 3. High #2: contest_<fk> trench walkers counted & do not drain army or strip other flag garrison
+    local c_orders = {}
+    local c_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = { { id = 51, x = -6000, y = 4000 }, { id = 52, x = 6000, y = 4000 } },
+        own_trenches = {
+            { id = 201, x = 6000, y = 3200, free_slots = 2 },
+            { id = 202, x = -6000, y = 3200, free_slots = 0 },
+        },
+        own_companies = {
+            { id = 1, x = -6000, y = 3200, hp = 1.0, occupied_trench_id = 202 },
+            { id = 2, x = -6000, y = 3200, hp = 1.0, occupied_trench_id = 202 },
+            { id = 3, x = 0, y = 7000, hp = 1.0 },
+            { id = 4, x = 100, y = 7000, hp = 1.0 },
+            { id = 5, x = 200, y = 7000, hp = 1.0 },
+            { id = 6, x = 300, y = 7000, hp = 1.0 },
+        },
+        raw_enemies = { { id = 900, x = 6000, y = 2600, hp = 1.0, kind = 'company' } },
+    }
+    local ccmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return c_snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        issue_order = function(uid, kind, tid)
+            c_orders[#c_orders + 1] = { uid = uid, kind = kind, tid = tid }
+            return true
+        end,
+    })
+    local ctx = { now = 1.0, log = function() end, note_valid_order = function() end }
+    ccmd.on_tick(ctx, 1.0, false)
+    local after_t1 = #c_orders
+    ctx.now = 3.0
+    ccmd.on_tick(ctx, 1.0, false)
+    confirm(
+        after_t1 == 2 and #c_orders == 2,
+        'High #2 counts contest_<fk> trench walkers and stops draining army'
+    )
+    for i = 1, #c_orders do
+        confirm(c_orders[i].uid ~= 1 and c_orders[i].uid ~= 2, 'High #2 never strips flag 51 garrison')
+    end
+
+    -- 4. High #3 + Low #8: api_fail expires after 25s, failed order does not freeze unit, settled reserves hold
+    local fail_mode = true
+    local f_orders = {}
+    local f_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = { { id = 51, x = 0, y = 3000 } },
+        own_trenches = {},
+        own_companies = { { id = 9, x = 0, y = 7800, hp = 1.0 } },
+        raw_enemies = {},
+    }
+    local fcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return f_snap
+        end,
+        issue_order = function(uid, kind, tid)
+            if fail_mode then
+                return false
+            end
+            f_orders[#f_orders + 1] = { uid = uid, kind = kind, tid = tid }
+            return true
+        end,
+    })
+    ctx.now = 1.0
+    fcmd.on_tick(ctx, 1.0, false)
+    fail_mode = false
+    ctx.now = 3.0
+    fcmd.on_tick(ctx, 1.0, false)
+    confirm(#f_orders == 1, 'High #3 failed attack_move does not freeze unit for 90s')
+end
+
 test_p313d_siting_and_defence_rules_and_faults()
 test_p313d_two_strike_lock_and_retake_isolation()
+test_review_fixes_contest_ttl_slots_wire_and_reserves()
 print('test_battlecmd_defence: OK')

@@ -62,7 +62,7 @@ local function init_trench_slots(trenches)
     local slots = {}
     for i = 1, #trenches do
         local s = tonumber(trenches[i].free_slots or trenches[i].max_occ) or 2
-        slots[i] = math.max(1, math.floor(s))
+        slots[i] = math.max(0, math.floor(s))
     end
     return slots
 end
@@ -130,12 +130,35 @@ local function non_trench_deploy_assignment(c, opts, flag_counts, res_idx)
     }
 end
 
+local function consume_reserve_junction_slot(reserve_id, rear_idx, rear_slots, front_idx, front_slots)
+    if reserve_id == nil then
+        return false
+    end
+    if rear_idx then
+        if (rear_slots[rear_idx] or 0) <= 0 then
+            return false
+        end
+        rear_slots[rear_idx] = rear_slots[rear_idx] - 1
+        return true
+    end
+    if front_idx then
+        if (front_slots[front_idx] or 0) <= 0 then
+            return false
+        end
+        front_slots[front_idx] = front_slots[front_idx] - 1
+        return true
+    end
+    return true
+end
+
 local function assign_rear_or_reserve_unit(
     c,
     rear_trenches,
     rear_slots,
+    front_slots,
     reserve_junction_id,
-    res_idx_tr,
+    res_rear_idx,
+    res_front_idx,
     opts,
     flag_counts,
     counts
@@ -143,12 +166,14 @@ local function assign_rear_or_reserve_unit(
     local ri = pick_nearest_open_trench_idx(c, rear_trenches, rear_slots)
     if
         counts.reserve == 0
-        and reserve_junction_id ~= nil
-        and (not res_idx_tr or rear_slots[res_idx_tr] > 0)
+        and consume_reserve_junction_slot(
+            reserve_junction_id,
+            res_rear_idx,
+            rear_slots,
+            res_front_idx,
+            front_slots
+        )
     then
-        if res_idx_tr then
-            rear_slots[res_idx_tr] = rear_slots[res_idx_tr] - 1
-        end
         counts.reserve = counts.reserve + 1
         return {
             unit_id = c.id,
@@ -185,7 +210,8 @@ function M.plan_depth_deployment(companies, front_trenches, rear_trenches, reser
     local assignments, assigned, flag_counts = {}, {}, {}
     local front_slots = init_trench_slots(front_trenches)
     local rear_slots = init_trench_slots(rear_trenches)
-    local res_idx_tr = find_trench_idx_by_id(rear_trenches, reserve_junction_id)
+    local res_rear_idx = find_trench_idx_by_id(rear_trenches, reserve_junction_id)
+    local res_front_idx = find_trench_idx_by_id(front_trenches, reserve_junction_id)
     local front_n = 0
     local counts = { rear = 0, reserve = 0 }
     local max_front = math.min(#front_trenches, math.floor((#infantry - 1) / 2))
@@ -217,8 +243,10 @@ function M.plan_depth_deployment(companies, front_trenches, rear_trenches, reser
                 c,
                 rear_trenches,
                 rear_slots,
+                front_slots,
                 reserve_junction_id,
-                res_idx_tr,
+                res_rear_idx,
+                res_front_idx,
                 opts,
                 flag_counts,
                 counts
@@ -599,7 +627,7 @@ local function note_order_failed(cmd, uid, tid, now_s, is_api_fail)
     local n = (st.counts[tid] or 0) + 1
     st.counts[tid] = n
     if is_api_fail then
-        st.api_fail[tid] = true
+        st.api_fail[tid] = now_s + 25.0
     end
     if n >= 2 then
         st.blocked[tid] = now_s + 60.0
@@ -607,9 +635,20 @@ local function note_order_failed(cmd, uid, tid, now_s, is_api_fail)
     end
 end
 
-local function has_recent_api_trench_failure(cmd, uid)
+local function has_recent_api_trench_failure(cmd, uid, now_s)
     local st = cmd.order_failures and cmd.order_failures[uid]
-    return st ~= nil and next(st.api_fail) ~= nil
+    if not st then
+        return false
+    end
+    local active = false
+    for tid, exp in pairs(st.api_fail) do
+        if type(exp) == 'number' and now_s < exp then
+            active = true
+        else
+            st.api_fail[tid] = nil
+        end
+    end
+    return active
 end
 
 local function target_trench_still_open(trenches, tid, reserved_slots)
@@ -642,14 +681,14 @@ local function non_trench_walk_ttl(grp)
 end
 
 local function has_active_walk_commitment(cmd, existing, c, trenches, reserved_slots, now_s)
-    if not existing or c.occupied_trench_id ~= nil then
+    if not existing or existing.target_id == nil or c.occupied_trench_id ~= nil then
         return false
     end
     local age = now_s - (existing.since_t or 0)
     if existing.sector_id == 'retake' or is_non_trench_walk_group(existing.group_id) then
         return age < non_trench_walk_ttl(existing.group_id)
     end
-    if existing.group_id == 'garrison' and existing.target_id ~= nil then
+    if existing.group_id == 'garrison' then
         if age < 28.0 then
             if target_trench_still_open(trenches, existing.target_id, reserved_slots) then
                 reserved_slots[existing.target_id] = (reserved_slots[existing.target_id] or 0) + 1
@@ -740,6 +779,15 @@ local function pick_understaffed_flag(cmd, c, flags, flag_counts, now_s)
     return best_fl, best_key
 end
 
+local function is_company_holding_reserve_cover(cmd, c, snap)
+    local cur = cmd.core.reg_owner(cmd.registry, c.id)
+    if not (cur and cur.group_id == 'reserve_cover' and cur.target_id ~= nil) then
+        return false
+    end
+    local hq = snap.own_hq
+    return hq == nil or dist(c.x, c.y, hq.x, hq.y) > 1200.0
+end
+
 local function resolve_non_trench_post(cmd, c, snap, flags, flag_counts, reserve_slot, now_s)
     local best_fl, best_key = pick_understaffed_flag(cmd, c, flags, flag_counts, now_s)
     if best_fl and best_key ~= nil then
@@ -757,6 +805,9 @@ local function resolve_non_trench_post(cmd, c, snap, flags, flag_counts, reserve
             reason = 'flag_garrison_no_trench',
             flag_key = best_key,
         }
+    end
+    if is_company_holding_reserve_cover(cmd, c, snap) then
+        return nil
     end
     local fl = flags[(reserve_slot.n % #flags) + 1]
     local px, py = intermediate_cover_xy(snap.own_hq, fl, reserve_slot.n)
@@ -805,7 +856,7 @@ local function assign_non_trench_cover_post(cmd, c, snap, flag_counts, reserve_s
     end
     if cmd.issue_order(c.id, 'attack_move', post.tid, post.x, post.y) == false then
         cmd.core.reg_set_target(cmd.registry, c.id, nil)
-        note_order_failed(cmd, c.id, post.tid, now_s, true)
+        note_order_failed(cmd, c.id, post.tid, now_s, false)
         return 0
     end
     if post.flag_key ~= nil then
@@ -873,8 +924,7 @@ local function assign_free_trench(
     if
         c.occupied_trench_id == nil
         and not best_tr
-        and (#trenches == 0 or now_s >= 15.0)
-        and not has_recent_api_trench_failure(cmd, c.id)
+        and (#trenches == 0 or (now_s >= 15.0 and not has_recent_api_trench_failure(cmd, c.id, now_s)))
     then
         return assign_non_trench_cover_post(cmd, c, snap, flag_counts, reserve_slot, now_s)
     end
@@ -995,6 +1045,7 @@ local function issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
     end
     local cap_tr = nearest_trench_to_point(snap.all_trenches or snap.own_trenches or {}, tgt.x, tgt.y, 2100)
     local grp = 'retake_' .. tostring(tgt.id)
+    local tid = cap_tr and cap_tr.id or tgt.id
     local issued = 0
     for j = 1, #dec.units do
         local uid = dec.units[j]
@@ -1002,13 +1053,15 @@ local function issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
         if
             not reserved_units[uid]
             and not is_active_other_retake(cur, grp, now_s)
-            and cmd.core.reg_transfer(cmd.registry, uid, 'retake', grp, 'ASSAULT', now_s, dec.reason, true)
+            and cmd.core.reg_transfer(cmd.registry, uid, 'retake', grp, 'ASSAULT', now_s, dec.reason, true, tid)
         then
             reserved_units[uid] = true
             local ok_o = cap_tr and cmd.issue_order(uid, 'enter_trench', cap_tr.id, cap_tr.x, cap_tr.y)
                 or cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
             if ok_o ~= false then
                 issued = issued + 1
+            else
+                cmd.core.reg_set_target(cmd.registry, uid, nil)
             end
         end
     end
@@ -1223,7 +1276,11 @@ local function step_relief_rotations(cmd, snap, reserved_units, now_s)
     then
         reserved_units[step.unit_id] = true
         local tx, ty = find_trench_pos(snap.own_trenches, step.trench_id, fallback)
-        return cmd.issue_order(step.unit_id, 'enter_trench', step.trench_id, tx, ty) == false and 0 or 1
+        if cmd.issue_order(step.unit_id, 'enter_trench', step.trench_id, tx, ty) == false then
+            cmd.core.reg_set_target(cmd.registry, step.unit_id, nil)
+            return 0
+        end
+        return 1
     end
     return 0
 end
@@ -1243,14 +1300,14 @@ local function company_is_walking_on_order(cmd, c, now_s)
         return false
     end
     local existing = cmd.core.reg_owner(cmd.registry, c.id)
-    if not existing then
+    if not existing or existing.target_id == nil then
         return false
     end
     local age = now_s - (existing.since_t or 0)
     if existing.sector_id == 'retake' or is_non_trench_walk_group(existing.group_id) then
         return age < non_trench_walk_ttl(existing.group_id)
     end
-    return existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0
+    return existing.group_id == 'garrison' and age < 28.0
 end
 
 local function any_open_non_comm_trench(trenches, reserved_slots)
@@ -1271,15 +1328,6 @@ local function is_company_at_flag_post(c, flags)
         end
     end
     return false
-end
-
-local function is_company_holding_reserve_cover(cmd, c, snap)
-    local cur = cmd.core.reg_owner(cmd.registry, c.id)
-    if not (cur and cur.group_id == 'reserve_cover') then
-        return false
-    end
-    local hq = snap.own_hq
-    return hq == nil or dist(c.x, c.y, hq.x, hq.y) > 1200.0
 end
 
 local function needs_lethal_withdrawal(c, need_by_id, snap)
@@ -1326,11 +1374,28 @@ local function is_company_defending_flag(cmd, c, fl, fk, tr_by_id, now_s)
         return true
     end
     local cur = cmd.core.reg_owner(cmd.registry, c.id)
-    if not (cur and cur.target_id == fk) then
+    if not (cur and cur.target_id ~= nil) then
         return false
     end
-    local is_flag_grp = cur.group_id == 'flag_garrison' or cur.group_id == ('contest_' .. tostring(fk))
-    return is_flag_grp and (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
+    if cur.group_id == ('contest_' .. tostring(fk)) then
+        return (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
+    end
+    return cur.group_id == 'flag_garrison'
+        and cur.target_id == fk
+        and (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
+end
+
+local function is_company_guarding_other_flag(cmd, c, fl_id, flags, flag_counts, tr_by_id, now_s)
+    for i = 1, #(flags or {}) do
+        local ofl = flags[i]
+        local ofk = ofl.id or i
+        if ofk ~= fl_id and (flag_counts[ofk] or 0) <= 2 then
+            if is_company_defending_flag(cmd, c, ofl, ofk, tr_by_id, now_s) then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 local function count_flag_defenders(cmd, flags, companies, trenches, now_s)
@@ -1349,7 +1414,26 @@ local function count_flag_defenders(cmd, flags, companies, trenches, now_s)
         end
         counts[fk] = n
     end
-    return counts
+    return counts, tr_by_id
+end
+
+local function prereserve_contest_trench_walkers(cmd, companies, tr_by_id, reserved_slots, now_s)
+    for i = 1, #companies do
+        local c = companies[i]
+        if c.valid ~= false and c.occupied_trench_id == nil then
+            local cur = cmd.core.reg_owner(cmd.registry, c.id)
+            if
+                cur
+                and cur.target_id ~= nil
+                and tr_by_id[cur.target_id] ~= nil
+                and type(cur.group_id) == 'string'
+                and string.sub(cur.group_id, 1, 8) == 'contest_'
+                and (now_s - (cur.since_t or 0)) < 25.0
+            then
+                reserved_slots[cur.target_id] = (reserved_slots[cur.target_id] or 0) + 1
+            end
+        end
+    end
 end
 
 local function flag_has_threat(fl, enemies)
@@ -1380,14 +1464,24 @@ local function open_trench_near_flag(trenches, fl, reserved_slots)
 end
 
 local function is_unit_busy_urgent(cur, now_s)
-    if not cur or (now_s - (cur.since_t or 0)) >= 25.0 then
+    if not cur or cur.target_id == nil or (now_s - (cur.since_t or 0)) >= 25.0 then
         return false
     end
     return cur.sector_id == 'retake'
         or (type(cur.group_id) == 'string' and string.sub(cur.group_id, 1, 8) == 'contest_')
 end
 
-local function collect_contest_candidates(cmd, companies, fl, reserved_units, now_s)
+local function collect_contest_candidates(
+    cmd,
+    companies,
+    fl,
+    fk,
+    flags,
+    flag_counts,
+    tr_by_id,
+    reserved_units,
+    now_s
+)
     local cands = {}
     for i = 1, #companies do
         local c = companies[i]
@@ -1397,6 +1491,7 @@ local function collect_contest_candidates(cmd, companies, fl, reserved_units, no
             and c.is_tank ~= true
             and not reserved_units[c.id]
             and not is_unit_busy_urgent(cur, now_s)
+            and not is_company_guarding_other_flag(cmd, c, fk, flags, flag_counts, tr_by_id, now_s)
             and (c.hp or 1.0) >= 0.45
             and dist(c.x, c.y, fl.x, fl.y) > 1200.0
         then
@@ -1443,7 +1538,16 @@ local function dispatch_contest_unit(cmd, u, fl, fk, snap, reserved_units, reser
     return 1
 end
 
-local function reinforce_contested_flags(cmd, snap, enemies, reserved_units, reserved_slots, flag_counts, now_s)
+local function reinforce_contested_flags(
+    cmd,
+    snap,
+    enemies,
+    reserved_units,
+    reserved_slots,
+    flag_counts,
+    tr_by_id,
+    now_s
+)
     if type(cmd.issue_order) ~= 'function' then
         return 0
     end
@@ -1455,7 +1559,17 @@ local function reinforce_contested_flags(cmd, snap, enemies, reserved_units, res
         local fk = fl.id or f
         local need = 2 - (flag_counts[fk] or 0)
         if need > 0 and flag_has_threat(fl, enemies) then
-            local cands = collect_contest_candidates(cmd, companies, fl, reserved_units, now_s)
+            local cands = collect_contest_candidates(
+                cmd,
+                companies,
+                fl,
+                fk,
+                flags,
+                flag_counts,
+                tr_by_id,
+                reserved_units,
+                now_s
+            )
             for k = 1, math.min(need, #cands) do
                 issued = issued
                     + dispatch_contest_unit(
@@ -1480,11 +1594,21 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
     local issued, has_idle_or_threat = 0, false
     local companies = snap.own_companies or {}
     local occ_by_id = count_trench_occupants(companies)
-    local flag_counts = count_flag_defenders(cmd, snap.own_flags, companies, snap.own_trenches, now_s)
+    local flag_counts, tr_by_id = count_flag_defenders(cmd, snap.own_flags, companies, snap.own_trenches, now_s)
+    prereserve_contest_trench_walkers(cmd, companies, tr_by_id, reserved_slots, now_s)
     local reserve_slot = { n = 0 }
     if not clock_hold then
         issued = issued
-            + reinforce_contested_flags(cmd, snap, enemies, reserved_units, reserved_slots, flag_counts, now_s)
+            + reinforce_contested_flags(
+                cmd,
+                snap,
+                enemies,
+                reserved_units,
+                reserved_slots,
+                flag_counts,
+                tr_by_id,
+                now_s
+            )
     end
     for i = 1, #companies do
         local c = companies[i]
