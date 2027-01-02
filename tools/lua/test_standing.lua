@@ -31,7 +31,7 @@ local function returnTrip(confirm, env, transport, standing)
     local cold = bridge(transport)
     local loaded, why = standing.resume(env, cold.api, state, true)
     standing.arm(env, cold.api, loaded)
-    confirm(why == 'load' and state.ticket ~= loaded.ticket and cold.values['df.g.32.1'])
+    confirm(why == 'load' and state.ticket ~= loaded.ticket and cold.values['df.g.b1'])
     confirm(not cold.rules['32:1:ALLIED:override'])
 end
 
@@ -126,7 +126,7 @@ local function recoveredStar(confirm, env, transport, standing, run)
     end
     confirm(wounded and wounded.hp == 317.5 and wounded.tag == 'B03' and wounded.angle == 90)
     confirm(wounded.rawY == (run.here.region == 19 and -9100 or 9100))
-    box.values['df.g.' .. run.here.region .. '.2'] = nil
+    box.values['df.g.b1'] = nil
     confirm(not pcall(standing.plan, env, box.api, cold.ticket, run.target))
 end
 
@@ -205,13 +205,32 @@ local function disputed(env, saved)
     return book
 end
 
+local function unpack_hg_packets(box)
+    local by_addr = {}
+    for i = 1, 8 do
+        local bucket = box.values['df.hg.b' .. i]
+        if type(bucket) ~= 'string' then
+            break
+        end
+        for line in bucket:gmatch('[^\n]+') do
+            local r_s, d_s = line:match('^HG1:[^:]+:(%d+):(%d+):')
+            if r_s and d_s then
+                by_addr[r_s .. ':' .. d_s] = line
+            end
+        end
+    end
+    return by_addr
+end
+
 local function checkFlags(confirm, env, box, state, loaded)
     local hg, data = env.held_ground, env.held_groundData
     local session = env.ground.open(env, loaded.book)
+    local packed = unpack_hg_packets(box)
     local packets = 0
     for region, route in pairs(env.depthData.routes) do
         for depth in pairs(route.sites) do
-            local raw = box.values[hg.kv_key(region, depth, data)]
+            confirm(box.values[hg.kv_key(region, depth, data)] == nil)
+            local raw = packed[region .. ':' .. depth]
             if depth == session.latest(region) then
                 local pkt = assert(hg.decode_packet(raw, loaded.ticket, data))
                 local field = assert(session.visit(region, depth)).field
@@ -247,10 +266,8 @@ local function checkReturns(confirm, env, standing, session, box, ticket)
         local hold = session.latest(region)
         for depth, name in pairs(route.sites) do
             local site = env.depthData.sites[name]
-            local slot = 'df.g.' .. region .. '.' .. depth
             local visit = assert(session.visit(region, depth), 'missing saved visit')
-            local report = env.carry.decode(box.values[slot], ticket, visit.field, env.rt.util)
-            confirm(report.count == 192 and report.instance == visit.field.instance)
+            confirm(box.values['df.g.' .. region .. '.' .. depth] == nil)
             takeRules(region, depth, hold, site)
             if depth ~= hold then
                 local plan = standing.plan(env, box.api, ticket, visit.field)
@@ -292,8 +309,8 @@ local function fullFront(confirm, env, transport, standing, saved)
         confirm(#key <= 64)
         keys = keys + 1
     end
-    -- 76 reports, 29 captures, index, commit key and the unrelated value.
-    confirm(keys == 108)
+    -- Packed buckets use far fewer KV keys than 76+29 per-field entries.
+    confirm(keys <= 70 and box.values['df.g.b1'] ~= nil and box.values['df.hg.b1'] ~= nil)
     local session = env.ground.open(env, loaded.book)
     checkReturns(confirm, env, standing, session, box, loaded.ticket)
 
@@ -301,7 +318,7 @@ local function fullFront(confirm, env, transport, standing, saved)
     -- its works and the other twenty-eight front sectors remain available.
     local cold = bridge(transport)
     local lost = env.held_ground.kv_key(19, session.latest(19), env.held_groundData)
-    cold.values[lost] = assert(box.values[lost], 'missing Verdun flags')
+    cold.values[lost] = 'stale per-field Verdun flag'
     cold.api.region_state = function(region)
         local current = box.api.region_state(region)
         if region == 19 then
@@ -312,11 +329,11 @@ local function fullFront(confirm, env, transport, standing, saved)
     local changed = standing.resume(env, cold.api, loaded, true)
     standing.arm(env, cold.api, changed)
     confirm(reads == 58 and cold.values[lost] == nil)
+    local packed_after = unpack_hg_packets(cold)
     for region in pairs(env.depthData.routes) do
         local depth = session.latest(region)
-        confirm(cold.values['df.g.' .. region .. '.' .. depth] ~= nil)
-        local slot = env.held_ground.kv_key(region, depth, env.held_groundData)
-        confirm((cold.values[slot] ~= nil) == (region ~= 19))
+        confirm(cold.values['df.g']:find('df.g.' .. region .. '.' .. depth .. ':', 1, true) ~= nil)
+        confirm((packed_after[region .. ':' .. depth] ~= nil) == (region ~= 19))
     end
 end
 
@@ -382,8 +399,8 @@ local function latest_encode_failure(confirm, env, transport, standing, north, s
     confirm(
         ok_latest
             and latest_fail_box.values['df.in'] == two_state.ticket
-            and latest_fail_box.values['df.g.32.1'] ~= nil
-            and latest_fail_box.values['df.g.32.2'] == nil
+            and latest_fail_box.values['df.g']:find('df.g.32.1:', 1, true) ~= nil
+            and latest_fail_box.values['df.g']:find('df.g.32.2:', 1, true) == nil
             and latest_fail_box.rules['32:1:ALLIED:override'] == nil
             and latest_fail_box.rules['32:1:GERMAN:override'] == nil
             and latest_fail_box.rules['32:3:ALLIED:override'] == nil
@@ -401,20 +418,20 @@ local function oversized_standing(confirm, env, transport, standing, north, sout
     local big_box = bridge(transport)
     standing.arm(env, big_box.api, big_state)
     confirm(
-        type(big_box.values['df.g.32.1']) == 'string'
-            and #big_box.values['df.g.32.1'] == 16384
-            and type(big_box.values['df.g.32.1.2']) == 'string'
-            and #big_box.values['df.g.32.1.2'] > 0
-            and #big_box.values['df.g.32.1.2'] <= 16384
+        type(big_box.values['df.g.b1']) == 'string'
+            and #big_box.values['df.g.b1'] == 16384
+            and type(big_box.values['df.g.b2']) == 'string'
+            and #big_box.values['df.g.b2'] > 0
+            and #big_box.values['df.g.b2'] <= 16384
     )
     local big_plan = standing.plan(env, big_box.api, big_state.ticket, north.there)
     confirm(big_plan and big_plan.count > 0)
-    -- Shrinking back to <= 16 KiB removes stale .2 chunk cleanly.
+    -- Shrinking back to <= 16 KiB removes stale trailing df.g.b2 bucket cleanly.
     big_session.record(north.here, north.first)
     big_state.book = big_session.save()
     big_box.values['df.in'] = nil
     standing.arm(env, big_box.api, big_state)
-    confirm(big_box.values['df.g.32.1'] ~= nil and big_box.values['df.g.32.1.2'] == nil)
+    confirm(big_box.values['df.g.b1'] ~= nil and big_box.values['df.g.b2'] == nil)
     -- Per-field encode error skips only that field without wiping other regions' rules or df.in.
     local bad_encode_box = bridge(transport)
     local real_encode = env.carry.encode
@@ -429,12 +446,211 @@ local function oversized_standing(confirm, env, transport, standing, north, sout
     confirm(
         ok_iso
             and bad_encode_box.values['df.in'] == big_state.ticket
-            and bad_encode_box.values['df.g.32.1'] == nil
+            and bad_encode_box.values['df.g']:find('df.g.32.1:', 1, true) == nil
             and bad_encode_box.rules['32:2:ALLIED:override'] == nil
-            and bad_encode_box.values['df.g.19.2'] ~= nil
+            and bad_encode_box.values['df.g']:find('df.g.19.2:', 1, true) ~= nil
             and bad_encode_box.rules['19:3:GERMAN:override'] == true
     )
     latest_encode_failure(confirm, env, transport, standing, north, south)
+end
+
+local function capped_bridge(transport, max_entries)
+    local box = bridge(transport)
+    local max_bytes = 16384
+    local raw_set, raw_del = box.api.KV_Set, box.api.KV_Del
+    local used = 0
+    box.api.KV_Set = function(name, value)
+        if
+            type(name) ~= 'string'
+            or #name == 0
+            or #name > 64
+            or type(value) ~= 'string'
+            or #value > max_bytes
+        then
+            return nil, 'ERR_KV_REJECTED'
+        end
+        if box.values[name] == nil and used >= max_entries then
+            return nil, 'ERR_KV_REJECTED'
+        end
+        local fresh = box.values[name] == nil
+        local ok, why = raw_set(name, value)
+        if ok and fresh then
+            used = used + 1
+        end
+        return ok, why
+    end
+    box.api.KV_Del = function(name)
+        local had = box.values[name] ~= nil
+        local ok, why = raw_del(name)
+        if ok and had then
+            used = used - 1
+        end
+        return ok, why
+    end
+    box.used = function()
+        return used
+    end
+    return box
+end
+
+local function clone_depth_with_261(depth_data)
+    local routes, sites = {}, {}
+    local total = 0
+    for k, v in pairs(depth_data.sites) do
+        sites[k] = v
+    end
+    for r, route in pairs(depth_data.routes) do
+        routes[r] = route
+        for _ in pairs(route.sites) do
+            total = total + 1
+        end
+    end
+    local rid = 200
+    while total < 261 do
+        rid = rid + 1
+        if not routes[rid] then
+            local r_sites = {}
+            local span = math.min(4, 261 - total)
+            for dep = 1, span do
+                local sname = 'synr' .. rid .. 'd' .. dep
+                sites[sname] = {
+                    title = 'R' .. rid .. ': D' .. dep,
+                    instance = 'V2_SYN_R' .. rid .. '_D' .. dep .. '_1916',
+                    homeX = 20,
+                    homeY = -10780,
+                    awayX = 20,
+                    awayY = 11620,
+                }
+                r_sites[dep] = sname
+                total = total + 1
+            end
+            routes[rid] = {
+                source = 19,
+                frame = 'wide',
+                attacker = 'Faction1_Strategic',
+                defender = 'Faction2_Strategic',
+                originMaximum = 2,
+                maximum = span,
+                year = 1916,
+                sites = r_sites,
+            }
+        end
+    end
+    local data = {}
+    for k, v in pairs(depth_data) do
+        data[k] = v
+    end
+    data.routes, data.sites = routes, sites
+    return data
+end
+
+local function simple_pair(env, f)
+    local lo, hi = -8380, 9220
+    if f.frame == 'compact' then
+        lo, hi = -6780, 7620
+    end
+    local y1, y2, t1, t2, a1, a2 = lo, hi, 'B03', 'B', 90.022003173828125, 269.97802734375
+    if f.homeY >= 0 then
+        y1, y2, t1, t2, a1, a2 = hi, lo, 'B', 'B03', 269.97802734375, 90.022003173828125
+    end
+    local rows = {
+        env.carry.row(1, 'H', 'F1', '001', false, f.homeX, f.homeY, 90.022003173828125, 2000, 2000) .. '#',
+        env.carry.row(2, 'H', 'F2', '001', false, f.awayX, f.awayY, 90.022003173828125, 2000, 2000) .. '#',
+        env.carry.row(3, t1, 'F1', '001', false, 20, y1, a1, 800, 800) .. '#',
+        env.carry.row(4, t2, 'F2', '001', false, 20, y2, a2, 800, 800) .. '#',
+    }
+    local rep = {
+        region = f.region,
+        depth = f.depth,
+        instance = f.instance,
+        age = 17,
+        previous = 0,
+        count = #rows,
+        rows = rows,
+    }
+    return { opening = rep, report = rep }
+end
+
+local function synthetic_261_campaign(env)
+    local orig = env.depthData
+    local data = clone_depth_with_261(orig)
+    env.depthData = data
+    local session = env.ground.open(env)
+    local hg_book = { version = 1, serial = 0, fields = {} }
+    local hg_n, sample_field = 0, nil
+    for region, route in pairs(data.routes) do
+        for dep in pairs(route.sites) do
+            local map = assert(env.depth.field(data, region, dep, 17, 0))
+            local f = env.carry.battle(env.carryData, map, 17, 0, env.rt.util)
+            session.record(f, simple_pair(env, f))
+            if region == 201 and dep == 1 then
+                sample_field = f
+            end
+        end
+        if hg_n < 60 then
+            local m1 = assert(env.depth.field(data, region, 1, 17, 0))
+            hg_book = env.held_ground.apply_snapshot(hg_book, {
+                region = region,
+                depth = 1,
+                instance = m1.instance,
+                previous = 0,
+                holder = defender(route),
+                hq_owners = env.held_groundData.hq_objects,
+                cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+            }, env.held_groundData, env.rt.util)
+            hg_n = hg_n + 1
+        end
+    end
+    return orig,
+        { version = 3, ticket = 'DF_261_1', book = session.save(), held_ground = hg_book },
+        sample_field
+end
+
+local function full_261_and_headroom(confirm, env, transport, standing)
+    local orig, state, sample_field = synthetic_261_campaign(env)
+    local capped = capped_bridge(transport, 320)
+    local ok_arm, arm_err = pcall(standing.arm, env, capped.api, state)
+    confirm(ok_arm, '261-field standing.arm failed: ' .. tostring(arm_err))
+    confirm(capped.values['df.in'] == state.ticket and capped.values['df.g'] ~= nil, 'missing df.in or df.g')
+    confirm(next(capped.rules) ~= nil, 'standing recreate rules were wiped')
+    confirm(capped.used() <= 213, 'expected at least 1/3 KV headroom, used=' .. tostring(capped.used()))
+    local plan = standing.plan(env, capped.api, state.ticket, sample_field)
+    confirm(plan and plan.returning and plan.count > 0, 'failed to decode packed 261-field plan')
+
+    -- Tight store (308/320 foreign keys): keeps headroom, commits df.in, never loses saved data.
+    local tight = capped_bridge(transport, 320)
+    for i = 1, 308 do
+        assert(tight.api.KV_Set('other.k' .. i, 'v'))
+    end
+    local ok_tight, tight_err = pcall(standing.arm, env, tight.api, state)
+    confirm(ok_tight, 'tight-store standing.arm failed: ' .. tostring(tight_err))
+    confirm(tight.values['df.in'] == state.ticket and tight.values['df.g'] ~= nil, 'tight store missing df.in')
+    confirm(
+        tight.values['other.k1'] == 'v' and tight.values['other.k308'] == 'v',
+        'tight store touched foreign keys'
+    )
+    confirm(
+        state.book.fields['201:1'] ~= nil and state.held_ground.fields['201:1'] ~= nil,
+        'saved book modified'
+    )
+
+    -- Completely full store (320/320 foreign keys): fails cleanly without wiping saved data or foreign keys.
+    local full = capped_bridge(transport, 320)
+    for i = 1, 320 do
+        assert(full.api.KV_Set('other.k' .. i, 'v'))
+    end
+    local ok_full = pcall(standing.arm, env, full.api, state)
+    confirm(not ok_full and not next(full.rules), 'completely full store should not arm partial rules')
+    confirm(
+        full.values['other.k1'] == 'v' and full.values['other.k320'] == 'v',
+        'full store wiped foreign keys'
+    )
+    confirm(
+        state.book.fields['201:1'] ~= nil and state.held_ground.fields['201:1'] ~= nil,
+        'full store wiped saved state'
+    )
+
+    env.depthData = orig
 end
 
 return function(confirm, env, transport, lib, north, south, deep, campaign, openings)
@@ -453,6 +669,7 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     env.held_groundData = lib('Mechanics/held_groundData')
     env.held_ground_rt = lib('V2_HeldGround')
     fullFront(confirm, env, transport, standing, campaign)
+    full_261_and_headroom(confirm, env, transport, standing)
     env.held_ground, env.held_groundData, env.held_ground_rt = nil, nil, nil
     env.depthData = original
     returnTrip(confirm, env, transport, standing)
@@ -501,7 +718,12 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     confirm(standing.plan(env, box.api, cold.ticket, south.target).returning)
     confirm(not pcall(standing.plan, env, box.api, cold.ticket, north.there))
     confirm(not pcall(standing.plan, env, box.api, state.ticket, north.target))
-    box.values['df.g.32.1'] = box.values['df.g.19.2']
+    -- Corrupting the packed bucket byte for 32:1 rejects 32:1 while leaving 19:2 valid.
+    local raw_idx = box.values['df.g']
+    local off32 = tonumber(raw_idx:match('df%.g%.32%.1:%d+:%d+:(%d+):%d+'))
+    assert(off32, 'missing 32:1 offset')
+    local b1 = box.values['df.g.b1']
+    box.values['df.g.b1'] = b1:sub(1, off32) .. 'X' .. b1:sub(off32 + 2)
     confirm(not pcall(standing.plan, env, box.api, cold.ticket, north.target))
     confirm(standing.plan(env, box.api, cold.ticket, south.target).returning)
     box = bridge(transport)

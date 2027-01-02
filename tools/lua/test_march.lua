@@ -74,7 +74,7 @@ local function reload(confirm, ctx, transport, saved)
     local loaded, phase, issue = ctx.campaign(ctx, cold, saved)
     confirm(not issue and phase:match('^DF campaign load '), issue or phase)
     confirm(loaded.version == 3 and loaded.ticket ~= saved.ticket and #cold.rules == 1)
-    confirm(cold.values['df.in'] == loaded.ticket and cold.values['df.g.32.2']:find(loaded.ticket, 1, true))
+    confirm(cold.values['df.in'] == loaded.ticket and cold.values['df.g.b1']:find(loaded.ticket, 1, true))
     for _, fault in ipairs({ 'stale', 'drop', 'lost', 'wrong', 'failed' }) do
         local broken = enableStanding(transport.mailbox())
         local kept, _, problem = ctx.campaign(ctx, broken, loaded, fault)
@@ -94,7 +94,7 @@ local function standing(confirm, ctx, transport, visit, field)
     confirm(not why and log:find('DF campaign return ', 1, true) and not box.returned, why or log)
     confirm(saved.version == 3 and saved.book.fields['32:2'].count == 6, log)
     confirm(log:find('Ground omit 9 B wreck', 1, true) and log:find('Ground omit 7 M emplacement', 1, true))
-    confirm(#calls == 4 and #box.rules == 1 and box.values['df.g.32.2'])
+    confirm(#calls == 4 and #box.rules == 1 and box.values['df.g.b1'])
     reload(confirm, ctx, transport, saved)
 end
 

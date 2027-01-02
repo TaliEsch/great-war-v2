@@ -5,6 +5,7 @@ local HGData =
     assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/held_groundData.lua'), 'load HGData')
 local HG = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/held_ground.lua'), 'load HG')
 local V2HG = assert(dofile('mod/Data/luaversions/current/lua/V2/V2_HeldGround.lua'), 'load V2HG')
+local Util = assert(dofile('mod/Data/luaversions/current/lua/V2/Util.lua'), 'load Util')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 
@@ -908,22 +909,12 @@ local function run_real_march_freeze_and_store(delayed_owner)
     chunk()
     assert(hg_spec ~= nil, 'real V2_MarchOrders bound V2_HeldGround')
 
-    local function copy_tbl(v)
-        if type(v) ~= 'table' then
-            return v
-        end
-        local out = {}
-        for k, val in pairs(v) do
-            out[k] = copy_tbl(val)
-        end
-        return out
-    end
     local senv = {
         held_ground_rt = V2HG,
         held_ground = HG,
         held_groundData = HGData,
         depthData = { routes = { [19] = { sites = { [2] = 'VERDUN_D1' } } } },
-        rt = { util = { copy = copy_tbl, deep_copy = copy_tbl } },
+        rt = { util = Util },
         log = function(text)
             w.logs[#w.logs + 1] = text
             return true
@@ -981,11 +972,11 @@ local function test_real_march_freeze_and_storage()
             'real V2_HeldGround standing_resume persists count=2'
         )
         local decoded =
-            assert(HG.decode_packet(w.kv['df.hg.19.2'], 'DF_REAL_2', HGData), 'decode stored df.hg.19.2')
+            assert(HG.decode_packet(w.kv['df.hg.b1'], 'DF_REAL_2', HGData), 'decode stored df.hg.b1')
         check(
             decoded.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
                 and decoded.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1',
-            'stored df.hg.19.2 packet holds A1=F2 and G1=F1'
+            'stored df.hg.b1 packet holds A1=F2 and G1=F1'
         )
     end
 end

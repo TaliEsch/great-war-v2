@@ -2,6 +2,11 @@
 -- disposable: publish a complete new selection after every load and return.
 local standing = {}
 
+local MAX_KV_BYTES = 16384
+local GROUND_BUCKET_PREFIX = 'df.g'
+-- Reserve headroom after df.g.b* for df.g, df.in, df.hg.b*, df.sc.b*, and tactical closing keys.
+local GROUND_SPARE_SLOTS = 16
+
 local function accepted(ok, reason)
     assert(ok == true and reason == nil, reason or 'bridge refused')
 end
@@ -33,13 +38,6 @@ local function chunk_key(env, name)
     return name .. '.2'
 end
 
-local function split_packet(env, text)
-    if env.carry and type(env.carry.split) == 'function' then
-        return env.carry.split(text)
-    end
-    return text, nil
-end
-
 local function join_packet(env, first, second)
     if env.carry and type(env.carry.join) == 'function' then
         return env.carry.join(first, second)
@@ -47,43 +45,122 @@ local function join_packet(env, first, second)
     return first
 end
 
--- Keep the small ordering index separate. Oversized 192-work packets split
--- across two <= 16 KiB KV slots while normal <= 16 KiB packets use one slot.
--- Isolate per-field encode errors so one bad field never drops all regions.
-local function stage_packets(env, link, session, ticket)
-    local lines = { ticket }
-    local published = {}
+local function clear_legacy_slot(env, link, name)
+    if get(link, name) ~= nil then
+        del(link, name)
+    end
+    local tail = chunk_key(env, name)
+    if get(link, tail) ~= nil then
+        del(link, tail)
+    end
+end
+
+local function collect_ground_items(env, link, session, ticket)
+    local items = {}
     for region, route in pairs(env.depthData.routes) do
         for depth in pairs(route.sites) do
             local visit = session.visit(region, depth)
             local name = key(region, depth)
-            local tail = chunk_key(env, name)
+            clear_legacy_slot(env, link, name)
             if visit then
                 local ok_enc, text = pcall(env.carry.encode, visit.report, ticket, visit.field, env.rt.util)
                 if ok_enc then
-                    local first, second = split_packet(env, text)
-                    put(link, name, first)
-                    if second then
-                        put(link, tail, second)
-                    else
-                        del(link, tail)
-                    end
                     local header = text:match('^[^\n]+')
-                    lines[#lines + 1] = table.concat({ name, visit.serial, env.carry.checksum(header) }, ':')
-                    published[region] = published[region] or {}
-                    published[region][depth] = visit
+                    items[#items + 1] = {
+                        region = region,
+                        depth = depth,
+                        name = name,
+                        visit = visit,
+                        text = text,
+                        hash = env.carry.checksum(header),
+                    }
                 else
-                    del(link, name)
-                    del(link, tail)
                     env.log(
                         'DF publish skipped ' .. region .. ':' .. depth .. ' ' .. tostring(text):sub(1, 120)
                     )
                 end
-            else
-                del(link, name)
-                del(link, tail)
             end
         end
+    end
+    table.sort(items, function(a, b)
+        if a.visit.serial ~= b.visit.serial then
+            return a.visit.serial > b.visit.serial
+        end
+        if a.region ~= b.region then
+            return a.region < b.region
+        end
+        return a.depth < b.depth
+    end)
+    return items
+end
+
+-- Pack encoded packets continuously across <= 16 KiB buckets (df.g.b1..bN)
+-- without fragmentation waste while bounding the df.g index to 16 KiB.
+local function pack_ground_stream(items, ticket)
+    local chunks, parts, cur_len = {}, {}, 0
+    local entries, total_bytes = {}, 0
+    -- Reserve space for max 10-digit checksum + newline + ticket line.
+    local index_bytes = #ticket + 16
+    for i = 1, #items do
+        local item = items[i]
+        local len = #item.text
+        local offset = total_bytes + 1
+        local line = table.concat({ item.name, item.visit.serial, item.hash, offset, len }, ':')
+        if index_bytes + #line + 1 > MAX_KV_BYTES then
+            break
+        end
+        index_bytes = index_bytes + #line + 1
+        local pos = 1
+        while pos <= len do
+            local take = math.min(MAX_KV_BYTES - cur_len, len - pos + 1)
+            parts[#parts + 1] = item.text:sub(pos, pos + take - 1)
+            cur_len = cur_len + take
+            pos = pos + take
+            if cur_len == MAX_KV_BYTES then
+                chunks[#chunks + 1] = table.concat(parts)
+                parts, cur_len = {}, 0
+            end
+        end
+        total_bytes = total_bytes + len
+        entries[#entries + 1] = {
+            item = item,
+            line = line,
+            end_bucket = math.ceil(total_bytes / MAX_KV_BYTES),
+        }
+    end
+    if cur_len > 0 then
+        chunks[#chunks + 1] = table.concat(parts)
+    end
+    return chunks, entries
+end
+
+-- Keep the small ordering index separate. Pack all visited field packets into
+-- contiguous <= 16 KiB df.g.b* buckets while preserving KV headroom so a full
+-- store never breaks df.in or wipes recreate rules.
+local function stage_packets(env, link, session, ticket)
+    local items = collect_ground_items(env, link, session, ticket)
+    local chunks, entries = pack_ground_stream(items, ticket)
+    local written = env.rt.util.kv_publish_buckets(link, GROUND_BUCKET_PREFIX, chunks, nil, GROUND_SPARE_SLOTS)
+    local lines = { ticket }
+    local published, kept = {}, 0
+    for i = 1, #entries do
+        local entry = entries[i]
+        if entry.end_bucket <= written then
+            lines[#lines + 1] = entry.line
+            local item = entry.item
+            published[item.region] = published[item.region] or {}
+            published[item.region][item.depth] = item.visit
+            kept = kept + 1
+        end
+    end
+    if kept < #items then
+        env.log(
+            'DF publish omitted '
+                .. tostring(#items - kept)
+                .. ' field(s) preserving '
+                .. tostring(GROUND_SPARE_SLOTS)
+                .. ' spare KV slots'
+        )
     end
     local index = table.concat(lines, '\n')
     put(link, 'df.g', env.carry.checksum(index) .. '\n' .. index)
@@ -257,9 +334,29 @@ function standing.arm(env, link, state)
         accepted(link.clear())
         link.KV_Del('df.in')
         link.KV_Del('df.g')
+        if env.rt and env.rt.util and type(env.rt.util.kv_clear_buckets) == 'function' then
+            env.rt.util.kv_clear_buckets(link, GROUND_BUCKET_PREFIX, 1, nil)
+        end
         assert(not get(link, 'df.in') and not get(link, 'df.g'), 'stale ticket')
         error(why)
     end
+end
+
+local function parse_index_line(env, line)
+    local name, serial, hash, off, len = line:match('^(df%.g%.%d+%.%d+):(%d+):(%d+):(%d+):(%d+)$')
+    if name then
+        local off_n, len_n = tonumber(off), tonumber(len)
+        assert(
+            env.rt.util.integer(tonumber(serial), 1, 2147483647)
+                and env.rt.util.integer(off_n, 1, 2147483647)
+                and env.rt.util.integer(len_n, 1, MAX_KV_BYTES * 2),
+            'bad slot'
+        )
+        return name, { serial = tonumber(serial), hash = tonumber(hash), offset = off_n, length = len_n }
+    end
+    local lname, lserial, lhash = line:match('^(df%.g%.%d+%.%d+):(%d+):(%d+)$')
+    assert(lname and env.rt.util.integer(tonumber(lserial), 1, 2147483647), 'bad slot')
+    return lname, { serial = tonumber(lserial), hash = tonumber(lhash) }
 end
 
 local function order(env, link, ticket)
@@ -269,17 +366,43 @@ local function order(env, link, ticket)
     assert(index:match('^[^\n]+') == ticket, 'other campaign')
     local items = {}
     for line in index:gmatch('\n([^\n]+)') do
-        local name, serial, hash = line:match('^(df%.g%.%d+%.%d+):(%d+):(%d+)$')
-        assert(name and not items[name] and env.rt.util.integer(tonumber(serial), 1, 2147483647), 'bad slot')
-        items[name] = { serial = tonumber(serial), hash = tonumber(hash) }
+        local name, slot = parse_index_line(env, line)
+        assert(not items[name], 'bad slot')
+        items[name] = slot
     end
     return items
 end
 
-local function visit(env, link, ticket, region, depth, slot)
-    local name = key(region, depth)
-    local first = assert(get(link, name), 'missing campaign line')
-    local text = join_packet(env, first, get(link, chunk_key(env, name)))
+local function read_bucket_slice(link, cache, offset, length)
+    local first_b = math.floor((offset - 1) / MAX_KV_BYTES) + 1
+    local last_b = math.floor((offset + length - 2) / MAX_KV_BYTES) + 1
+    local parts = {}
+    for b = first_b, last_b do
+        local raw = cache[b]
+        if raw == nil then
+            raw = assert(get(link, GROUND_BUCKET_PREFIX .. '.b' .. tostring(b)), 'missing campaign line')
+            cache[b] = raw
+        end
+        local b_start = (b - 1) * MAX_KV_BYTES + 1
+        local s = math.max(1, offset - b_start + 1)
+        local e = math.min(#raw, offset + length - 1 - b_start + 1)
+        assert(e >= s and (b == last_b or #raw == MAX_KV_BYTES), 'missing campaign line')
+        parts[#parts + 1] = raw:sub(s, e)
+    end
+    local text = table.concat(parts)
+    assert(#text == length, 'missing campaign line')
+    return text
+end
+
+local function visit(env, link, cache, ticket, region, depth, slot)
+    local text
+    if slot.offset then
+        text = read_bucket_slice(link, cache, slot.offset, slot.length)
+    else
+        local name = key(region, depth)
+        local first = assert(get(link, name), 'missing campaign line')
+        text = join_packet(env, first, get(link, chunk_key(env, name)))
+    end
     local header = assert(text and text:match('^[^\n]+'), 'no field header')
     assert(slot.hash == env.carry.checksum(header), 'wrong field packet')
     local a, b = header:match('^C2:[^:]+:[^:]+:%d+:%d+:(%d+):(%d+):')
@@ -300,7 +423,7 @@ end
 function standing.plan(env, link, ticket, field)
     local index = order(env, link, ticket)
     local region, latest, last = field.region, 0, nil
-    local session = {}
+    local session, cache = {}, {}
     local route = assert(env.depthData.routes[region], 'unknown region')
     for depth in pairs(route.sites) do
         local slot = index[key(region, depth)]
@@ -315,7 +438,7 @@ function standing.plan(env, link, ticket, field)
     function session.visit(id, depth)
         assert(id == region, 'different region')
         local slot = index[key(id, depth)]
-        return slot and visit(env, link, ticket, id, depth, slot)
+        return slot and visit(env, link, cache, ticket, id, depth, slot)
     end
     return assert(env.ground.plan(env, session, field))
 end

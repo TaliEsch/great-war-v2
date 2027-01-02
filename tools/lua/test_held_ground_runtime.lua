@@ -633,7 +633,7 @@ local function test_full_roundtrip_and_six_proving_logs()
     local reloaded, lphase = Standing.resume(senv, link2.api, Util.copy(returned), true)
     check(lphase == 'load', 'cold reload phase')
     Standing.arm(senv, link2.api, reloaded)
-    check(type(link2.kv['df.hg.19.2']) == 'string', 'reloaded campaign published df.hg.19.2')
+    check(type(link2.kv['df.hg.b1']) == 'string', 'reloaded campaign published df.hg.b1')
 
     verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
 end
@@ -1571,7 +1571,7 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
     local reloaded, load_phase = Standing.resume(senv, link_load.api, Util.copy(seeded), true)
     check(load_phase ~= 'return' and reloaded.held_ground.fields['19:2'] ~= nil, 'cold reload preserves 19:2')
     Standing.arm(senv, link_load.api, reloaded)
-    check(type(link_load.kv['df.hg.19.2']) == 'string', 'cold reload republishes df.hg.19.2')
+    check(type(link_load.kv['df.hg.b1']) == 'string', 'cold reload republishes df.hg.b1')
     local w_after_load =
         make_tactical_world(link_load.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, true)
     local d_after_load = assert(HGRuntime.open(senv, w_after_load.host), 'post-reload Metz battle opens')
@@ -1623,7 +1623,10 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
         'stars change to 19:3 permanently clears stale 19:2'
     )
     Standing.arm(senv, link_shift.api, after_shift)
-    check(link_shift.kv['df.hg.19.2'] == nil, 'df.hg.19.2 deleted after stars shift')
+    check(
+        link_shift.kv['df.hg.b1'] == nil and link_shift.kv['df.hg.19.2'] == nil,
+        'df.hg deleted after stars shift'
+    )
 
     -- Returning later to 19:2 sees zero stale carry-over
     local w_return = make_tactical_world(
@@ -1749,7 +1752,7 @@ local function test_march_launch_region_state()
         Standing.arm(rules, lk.api, next_state)
         check(next_state.book.fields['19:2'] ~= nil, 'regional check must not erase works')
         check((next_state.held_ground.fields['19:2'] ~= nil) == keep, 'campaign book at ' .. serial)
-        check((lk.kv['df.hg.19.2'] ~= nil) == keep, 'campaign publication at ' .. serial)
+        check((lk.kv['df.hg.b1'] ~= nil) == keep, 'campaign publication at ' .. serial)
     end
     local reads = 0
     resume(71, function(region)
@@ -1792,11 +1795,11 @@ local function test_autoresolve_holder_and_quiet_star_retirement()
         return next_saved, lk, ph
     end
 
-    -- 1. Auto tie (depth=2, holder=F1 unchanged): keeps 19:2 in saved book + publishes df.hg.19.2
+    -- 1. Auto tie (depth=2, holder=F1 unchanged): keeps 19:2 in saved book + publishes df.hg.b1
     local after_tie, lk_tie = resume_with_state(seeded, 51, 2, 'F1')
     check(
         after_tie.held_ground.fields['19:2'] ~= nil
-            and type(lk_tie.kv['df.hg.19.2']) == 'string'
+            and type(lk_tie.kv['df.hg.b1']) == 'string'
             and after_tie.book.fields['19:2'] ~= nil,
         'auto tie keeps 19:2 in saved book and trench history'
     )
@@ -1805,14 +1808,14 @@ local function test_autoresolve_holder_and_quiet_star_retirement()
     local after_win, lk_win = resume_with_state(after_tie, 52, 3, 'F1')
     check(
         after_win.held_ground.fields['19:2'] == nil
-            and lk_win.kv['df.hg.19.2'] == nil
+            and lk_win.kv['df.hg.b1'] == nil
             and after_win.book.fields['19:2'] ~= nil
             and has_log(logs, 'HG drop 19:2 reason=depth_changed'),
         'auto win drops 19:2 from saved book while keeping trench history'
     )
     local after_back, lk_back = resume_with_state(after_win, 53, 2, 'F1')
     check(
-        after_back.held_ground.fields['19:2'] == nil and lk_back.kv['df.hg.19.2'] == nil,
+        after_back.held_ground.fields['19:2'] == nil and lk_back.kv['df.hg.b1'] == nil,
         'return to 19:2 after save/load cannot resurrect retired flag'
     )
 
@@ -1826,7 +1829,7 @@ local function test_autoresolve_holder_and_quiet_star_retirement()
     local after_flip, lk_flip = resume_with_state(seeded, 56, 2, 'F2')
     check(
         after_flip.held_ground.fields['19:2'] == nil
-            and lk_flip.kv['df.hg.19.2'] == nil
+            and lk_flip.kv['df.hg.b1'] == nil
             and after_flip.book.fields['19:2'] ~= nil
             and has_log(logs, 'HG drop 19:2 reason=holder_changed'),
         'holder change retires 19:2 from saved book while keeping trench history'
@@ -4071,6 +4074,72 @@ local function test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
     )
 end
 
+local function test_packed_hg_buckets_and_headroom()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local book = HG.apply_snapshot(nil, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = 'F1',
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData, Util)
+    book = HG.apply_snapshot(book, {
+        region = 32,
+        depth = 1,
+        instance = 'FAR_20X25_MAP_02_000_ALLIED_1916',
+        previous = 0,
+        holder = 'F2',
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData, Util)
+    local link = make_kv_link(99, logs)
+    link.kv['df.hg.19.2'] = 'stale-legacy'
+    HGRuntime.standing_publish(senv, link.api, 'DF_PK_1', book)
+    check(link.kv['df.hg.19.2'] == nil, 'packed publish clears stale legacy key')
+    check(type(link.kv['df.hg.b1']) == 'string' and link.kv['df.hg.b2'] == nil, 'two regions fit in df.hg.b1')
+
+    -- Tactical open() reads carried flags directly from packed df.hg.b1.
+    link.kv['df.in'] = 'DF_PK_1'
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local drv = assert(HGRuntime.open(senv, w.host))
+    check(drv.active() and w.cp_a1.team == w.p_f2.team, 'open reads carried flags from df.hg.b1')
+
+    -- Headroom cap: when <= 9 free slots remain, standing_publish pauses cleanly without filling KV.
+    local store, count = {}, 0
+    for i = 1, 311 do
+        store['bg.' .. i] = 'v'
+        count = count + 1
+    end
+    local cap_link = {
+        KV_Get = function(k)
+            return store[k], nil
+        end,
+        KV_Set = function(k, v)
+            if store[k] == nil and count >= 320 then
+                return nil, 'ERR_KV_REJECTED'
+            end
+            if store[k] == nil then
+                count = count + 1
+            end
+            store[k] = v
+            return true, nil
+        end,
+        KV_Del = function(k)
+            if store[k] ~= nil then
+                store[k] = nil
+                count = count - 1
+            end
+            return true, nil
+        end,
+    }
+    HGRuntime.standing_publish(senv, cap_link, 'DF_PK_2', book)
+    check(store['df.hg.b1'] == nil and count == 311, 'HG publish preserves >= 10 spare KV slots')
+end
+
 test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
@@ -4111,6 +4180,7 @@ test_nobuild_state_skipped_when_unregistered()
 test_march_orders_setup_load_idempotence_abort_and_negatives()
 test_march_orders_saveable_timer_and_selection_signals()
 test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
+test_packed_hg_buckets_and_headroom()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '
