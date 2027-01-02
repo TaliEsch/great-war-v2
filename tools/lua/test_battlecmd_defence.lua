@@ -1266,6 +1266,93 @@ local function test_gap7_sensing_clock_bombardment_and_tank_spawn()
         own_companies = { { id = 1, is_tank = false }, { id = 2, is_tank = false } },
     }, true)
     confirm(tank_starve == 0, 'plan_defence_tank_spawn refuses to starve infantry garrisons (<4 cos)')
+
+    -- PR #1310 review regressions:
+    -- (a) Acoustic bombardment fires with UNCHANGED company HP via last_enemy_arty_t / acoustic_queue.
+    local ac_rt = DefenceOps.new_runtime()
+    local ac_s1 = {
+        own_flags = { { id = 52, x = 6000, y = 3000 } },
+        own_companies = { { id = 2, x = 6000, y = 2600, hp = 1.0 } },
+    }
+    DefenceOps.enrich_snapshot(fake_api, ac_rt, ac_s1, {
+        now_s = 200.0,
+        own_team = 1,
+        refs_by_id = { [52] = flag_ref },
+        state_cache = {},
+        support_rt = { last_enemy_arty_t = 195.0, acoustic_queue = {} },
+    })
+    confirm(ac_s1.under_bombardment == true, 'acoustic last_enemy_arty_t sets under_bombardment w/ constant HP')
+
+    local aq_rt = DefenceOps.new_runtime()
+    local aq_s = { own_flags = {}, own_companies = { { id = 2, x = 6000, y = 2600, hp = 1.0 } } }
+    DefenceOps.enrich_snapshot(fake_api, aq_rt, aq_s, {
+        now_s = 210.0,
+        support_rt = { acoustic_queue = { { id = 1, x = 0, y = 0 } } },
+    })
+    confirm(aq_s.under_bombardment == true, 'acoustic_queue sets under_bombardment w/ constant HP')
+
+    -- (b) Re-calling enrich_snapshot at same now_s preserves contested progress drop.
+    prog_val = 50.0
+    local dup_s = { own_flags = { { id = 52, x = 6000, y = 3000 } }, own_companies = {} }
+    DefenceOps.enrich_snapshot(fake_api, rt, dup_s, {
+        now_s = 105.0,
+        own_team = 1,
+        refs_by_id = { [52] = flag_ref },
+        state_cache = {},
+    })
+    confirm(
+        dup_s.own_flags[1].contested == true,
+        'duplicate enrich_snapshot at same now_s keeps contested=true'
+    )
+
+    -- (c) Static enemy MG/AT gun never triggers HQ scramble or tank counter-attack; unseen AT gun never draws fire.
+    local st_orders, st_fires = {}, {}
+    local st_snap = {
+        observer_id = 1,
+        supply = 800,
+        corps_stock = 0,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = { { id = 51, x = 0, y = 6200 } },
+        own_trenches = {},
+        own_companies = {
+            { id = 1, x = 0, y = 6200, hp = 1.0 },
+            { id = 2, x = 100, y = 6200, hp = 1.0 },
+            { id = 90, x = 0, y = 7000, hp = 1.0, is_tank = true },
+        },
+        raw_enemies = { { id = 888, x = 200, y = 7400, hp = 1.0, is_static = true, kind = 'mg' } },
+        enemy_weapons = { { id = 889, x = 200, y = 6000, is_at_cannon = true, visible = false, facing = 0 } },
+    }
+    local st_cmd = make_gap7_cmd(st_snap, st_orders, st_fires)
+    st_cmd.on_tick({ now = 60.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    confirm(not has_order_match(st_orders, function(o)
+        return o.uid == 90 or o.y == 7400
+    end), 'static enemy never triggers tank counter-attack or HQ scramble')
+    confirm(#st_fires == 0, 'unseen AT gun (visible=false) never draws counter_mg fire')
+
+    -- (d) 2-unit HQ scramble on a 2-company flag decrements flag_counts and keeps 1 sole defender.
+    local fc_orders = {}
+    local fc_snap = {
+        observer_id = 1,
+        supply = 800,
+        corps_stock = 0,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = { { id = 51, x = 0, y = 5800 } },
+        own_trenches = {},
+        own_companies = {
+            { id = 1, x = 0, y = 5800, hp = 1.0 },
+            { id = 2, x = 100, y = 5800, hp = 1.0 },
+        },
+        raw_enemies = { { id = 890, x = 100, y = 7600, hp = 1.0, kind = 'company' } },
+    }
+    local fc_cmd = make_gap7_cmd(fc_snap, fc_orders, nil)
+    fc_cmd.on_tick({ now = 70.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local sent_hq = 0
+    for i = 1, #fc_orders do
+        if fc_orders[i].y and fc_orders[i].y > 7000 then
+            sent_hq = sent_hq + 1
+        end
+    end
+    confirm(sent_hq <= 1, 'HQ scramble decrements flag_counts and never strips 2-co flag to 0')
 end
 
 local function test_gap1_defence_retreat_and_open_retake_attack_target()

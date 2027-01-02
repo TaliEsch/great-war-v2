@@ -170,6 +170,7 @@ local function make_state(opts)
         prebattle_handled = false,
         deploy_handled = false,
         last_valid_order_t = 0,
+        last_tick_t = 0,
         idle_threat_since_t = -1,
         liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
         overrun_streak = 0,
@@ -1587,6 +1588,7 @@ function M.export_state(inst)
         prebattle_handled = s.prebattle_handled == true,
         deploy_handled = s.deploy_handled == true,
         last_valid_order_t = tonumber(s.last_valid_order_t) or 0,
+        last_tick_t = tonumber(s.last_tick_t) or 0,
         idle_threat_since_t = tonumber(s.idle_threat_since_t) or -1,
         liveness_timeout_s = tonumber(s.liveness_timeout_s) or DEFAULT_LIVENESS_S,
         overrun_streak = tonumber(s.overrun_streak) or 0,
@@ -1602,6 +1604,7 @@ local function hydrate_counters(s, saved, opts)
     s.stock_order_unresolved = tonumber(saved.stock_order_unresolved) or 0
     s.order_leak_wrapped = tonumber(saved.order_leak_wrapped) or 0
     s.last_valid_order_t = tonumber(saved.last_valid_order_t) or 0
+    s.last_tick_t = tonumber(saved.last_tick_t) or 0
     s.idle_threat_since_t = tonumber(saved.idle_threat_since_t) or -1
     s.liveness_timeout_s = tonumber(saved.liveness_timeout_s) or opts.liveness_timeout_s
     s.overrun_streak = tonumber(saved.overrun_streak) or 0

@@ -90,6 +90,7 @@ local RUNTIME = {
     support_rt = nil,
     defence_ops_rt = nil,
     battle_start_game_time = nil,
+    last_snap = nil,
     prebattle_works_done = false,
     prebattle_infantry_bought = false,
     prebattle_reserve_floor = nil,
@@ -915,12 +916,17 @@ end
 
 function ENEMY.record_static_weapon(ref, oid, ot, x, y, visible, is_mg, is_mortar, is_wire, is_at, bag)
     local suppressed = visible and has_state(ref, 'UnderSuppression')
+    local is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil
+    local facing = type(PGGame.Get_Object_Facing) == 'function' and (PGGame.Get_Object_Facing(ref) or 0) or 0
     bag.enemy_weapons[#bag.enemy_weapons + 1] = {
         id = oid,
         x = x,
         y = y,
+        facing = facing,
+        visible = visible == true,
         is_mg = is_mg,
-        is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil,
+        is_concrete = is_concrete,
+        is_fort = is_concrete,
         is_mortar = is_mortar,
         is_wire = is_wire,
         is_at_cannon = is_at,
@@ -1506,6 +1512,7 @@ local function build_live_snapshot()
             }
         )
     end
+    RUNTIME.last_snap = snap
     return snap
 end
 
@@ -2194,7 +2201,7 @@ local function maybe_spawn_attack_tank(player, tx, ty)
         and Core
         and Core.feature_enabled(Data, 'gap7_defence_tanks', RUNTIME.cmd and RUNTIME.cmd.features)
     then
-        local snap = build_live_snapshot()
+        local snap = RUNTIME.last_snap or build_live_snapshot()
         if
             MODS.DefenceOps.plan_defence_tank_spawn(
                 'defend',
@@ -3364,7 +3371,8 @@ function V2_BC_OnEnemyArtyFired(_, user_data)
             { PGGame = PGGame, PGServer = PGServer },
             rt,
             get_ai_player(),
-            user_data
+            user_data,
+            RUNTIME.elapsed
         )
     end
 end
@@ -3870,6 +3878,7 @@ persist_state = function()
         exported.attack = Attack.export_state(RUNTIME.cmd)
     end
     exported.elapsed = RUNTIME.elapsed
+    exported.battle_start_game_time = RUNTIME.battle_start_game_time
     exported.prebattle_works_done = RUNTIME.prebattle_works_done == true
     exported.prebattle_infantry_bought = RUNTIME.prebattle_infantry_bought == true
     exported.prebattle_reserve_floor = RUNTIME.prebattle_reserve_floor
@@ -3921,6 +3930,16 @@ ensure_hydrated = function()
     hydrate_cmd_modules()
     local function restore_runtime_fields(s)
         RUNTIME.elapsed = tonumber(s.elapsed) or 0.0
+        if MODS.DefenceOps and type(MODS.DefenceOps.restore_start_clock) == 'function' then
+            RUNTIME.battle_start_game_time = MODS.DefenceOps.restore_start_clock(
+                { PGGame = PGGame },
+                s.battle_start_game_time,
+                RUNTIME.elapsed
+            )
+        else
+            RUNTIME.battle_start_game_time = tonumber(s.battle_start_game_time)
+        end
+        RUNTIME.last_snap = nil
         RUNTIME.prebattle_works_done = s.prebattle_works_done == true
         RUNTIME.prebattle_infantry_bought = s.prebattle_infantry_bought == true
         RUNTIME.prebattle_reserve_floor = tonumber(s.prebattle_reserve_floor)
@@ -3987,6 +4006,7 @@ function InitializeAI(player_id, a2, a3)
     RUNTIME.support_rt = nil
     RUNTIME.defence_ops_rt = nil
     RUNTIME.battle_start_game_time = nil
+    RUNTIME.last_snap = nil
     RUNTIME.own_flag_ids_cache = nil
     RUNTIME.seen_wires = {}
     RUNTIME.wire_breaches = {}

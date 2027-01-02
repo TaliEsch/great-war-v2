@@ -780,7 +780,7 @@ function M.on_object_created(api, runtime, player_ref, ev, unit_traits, aidata)
 end
 
 -- Zero-upvalue handler body for ObjectItemAbilityActivated on watched enemy batteries.
-function M.on_enemy_arty_fired(api, runtime, player_ref, user_data)
+function M.on_enemy_arty_fired(api, runtime, player_ref, user_data, now_s)
     if type(user_data) ~= 'table' or user_data.gun_id == nil then
         return false
     end
@@ -792,10 +792,15 @@ function M.on_enemy_arty_fired(api, runtime, player_ref, user_data)
     if x == nil or y == nil then
         return false
     end
+    local ts = tonumber(now_s)
+    if ts ~= nil then
+        runtime.last_enemy_arty_t = ts
+    end
     runtime.acoustic_queue[#runtime.acoustic_queue + 1] = {
         id = user_data.gun_id,
         x = x,
         y = y,
+        t = ts,
         visual_confirmed = can_see(api.PGServer, player_ref, x, y),
     }
     return true

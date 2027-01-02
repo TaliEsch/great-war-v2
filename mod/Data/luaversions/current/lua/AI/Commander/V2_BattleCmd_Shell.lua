@@ -283,6 +283,43 @@ function M.new(data, core, opts)
         ctx.log(line)
     end
 
+    local function build_merged_fire_requests(support_ctx)
+        local merged_reqs = {}
+        local dipl = cmd.diplomacy_rpc
+        local boost_fn = (
+            type(dipl) == 'table'
+            and type(core.feature_enabled) == 'function'
+            and core.feature_enabled(cmd.data, 'gap11_difficulty_rpcs', cmd.features)
+            and type(dipl.boost_fire_priority) == 'function'
+        )
+                and dipl.boost_fire_priority
+            or nil
+        local function append_req(req)
+            if boost_fn ~= nil and type(req) == 'table' then
+                local copy = {}
+                for k, v in pairs(req) do
+                    copy[k] = v
+                end
+                local base_p = copy.priority
+                    or (cmd.data.FIRE_PRIORITY and cmd.data.FIRE_PRIORITY[copy.kind])
+                    or 10
+                copy.priority = boost_fn(cmd, base_p, copy.target_name or copy.obj_type, copy.target_id)
+                merged_reqs[#merged_reqs + 1] = copy
+            else
+                merged_reqs[#merged_reqs + 1] = req
+            end
+        end
+        for i = 1, #cmd.fire_desk.requests do
+            append_req(cmd.fire_desk.requests[i])
+        end
+        if type(support_ctx.requests) == 'table' then
+            for i = 1, #support_ctx.requests do
+                append_req(support_ctx.requests[i])
+            end
+        end
+        return merged_reqs
+    end
+
     function cmd.step_fire_support(support_ctx)
         local sup = cmd.support
         if type(sup) ~= 'table' or type(sup.fire_support) ~= 'table' then
@@ -291,15 +328,7 @@ function M.new(data, core, opts)
         if cmd.support_state == nil then
             cmd.support_state = sup.fire_support.new_state()
         end
-        local merged_reqs = {}
-        for i = 1, #cmd.fire_desk.requests do
-            merged_reqs[#merged_reqs + 1] = cmd.fire_desk.requests[i]
-        end
-        if type(support_ctx.requests) == 'table' then
-            for i = 1, #support_ctx.requests do
-                merged_reqs[#merged_reqs + 1] = support_ctx.requests[i]
-            end
-        end
+        local merged_reqs = build_merged_fire_requests(support_ctx)
         core.fire_clear(cmd.fire_desk)
         local call_ctx = {}
         for k, v in pairs(support_ctx) do
@@ -427,9 +456,6 @@ function M.new(data, core, opts)
             cmd.order_failures = export_order_failures(saved.order_failures)
         end
         cmd.fire_desk = core.new_fire_desk(cmd.data)
-        if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' then
-            cmd.support_state = cmd.support.fire_support.hydrate_state(saved.support)
-        end
     end
 
     function cmd.hydrate_state(saved)

@@ -704,7 +704,12 @@ local function execute_rally_directive(cmd, st, snap, enemies, reserved_units, r
         return 0
     end
     if st.force_redirect_rally or is_point_contested(gx, gy, enemies, CONTESTED_RALLY_DIST_U) then
-        local safe_tr = M.find_safe_redirect_trench(snap.own_trenches, gx, gy, enemies, reserved_slots, tid)
+        local excl_id = tid
+        if excl_id == nil then
+            local cur_tr = nearest_trench_within(snap.own_trenches, gx, gy, 300.0, {})
+            excl_id = cur_tr and cur_tr.id or nil
+        end
+        local safe_tr = M.find_safe_redirect_trench(snap.own_trenches, gx, gy, enemies, reserved_slots, excl_id)
         if safe_tr ~= nil then
             st.rally.x, st.rally.y, st.rally.target_id = safe_tr.x, safe_tr.y, safe_tr.id
             gx, gy, tid = safe_tr.x, safe_tr.y, safe_tr.id
@@ -803,7 +808,6 @@ function M.step_redirect_contested_rally(cmd, snap, enemies, reserved_units, res
             end
         end
     end
-    st.force_redirect_rally = false
     return issued
 end
 
@@ -816,10 +820,14 @@ function M.step_endgame_offer(cmd, role, snap, now_s, contacts)
     end
     local kind, reason = M.evaluate_endgame_offer(cmd.data, cmd.diplomacy_state, role, snap, now_s, contacts)
     if kind ~= nil then
+        local ok = true
         if type(cmd.issue_endgame) == 'function' then
-            cmd.issue_endgame(kind, reason, now_s)
+            ok = cmd.issue_endgame(kind, reason, now_s)
         elseif type(cmd.issue_ceasefire) == 'function' then
-            cmd.issue_ceasefire(reason, kind, now_s)
+            ok = cmd.issue_ceasefire(reason, kind, now_s)
+        end
+        if ok == false then
+            return false, nil, 'endgame_dispatch_declined'
         end
         return true, kind, reason
     end
@@ -839,6 +847,7 @@ function M.step_rpc_directives(cmd, snap, enemies, reserved_units, reserved_slot
     if st.rally ~= nil then
         issued = issued + execute_rally_directive(cmd, st, snap, enemies, reserved_units, reserved_slots, now_s)
     end
+    st.force_redirect_rally = false
     return issued
 end
 

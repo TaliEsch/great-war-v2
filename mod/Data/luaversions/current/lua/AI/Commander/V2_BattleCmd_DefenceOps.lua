@@ -104,10 +104,23 @@ function M.advance_elapsed(api, cur_elapsed, start_clock)
     return next_t
 end
 
+function M.restore_start_clock(api, saved_start, elapsed_s)
+    local num = tonumber(saved_start)
+    if num ~= nil then
+        return num
+    end
+    local gt = M.capture_start_clock(api)
+    if gt ~= nil then
+        return gt - (tonumber(elapsed_s) or 0.0)
+    end
+    return nil
+end
+
 function M.new_runtime()
     return {
         battle_time_limit_s = nil,
         last_bombardment_t = nil,
+        last_enrich_t = nil,
         prev_flag_progress = {},
         prev_comp_hp = {},
     }
@@ -174,16 +187,18 @@ local function resolve_battle_time_limit_s(api, difficulty_idx)
     return BASE_BATTLE_TIME_S
 end
 
-local function flag_progress_dropping(fl_id, prog, max_v, rt)
+local function flag_progress_dropping(fl_id, prog, max_v, rt, advance_trackers)
     if prog == nil or max_v == nil or max_v <= 0 or fl_id == nil then
         return false
     end
     local prev = rt.prev_flag_progress[fl_id]
-    rt.prev_flag_progress[fl_id] = prog
+    if advance_trackers then
+        rt.prev_flag_progress[fl_id] = prog
+    end
     return prev ~= nil and prog < prev and prog < max_v
 end
 
-local function inspect_one_flag(pg_game, ref, fl, own_team, is_own_flag, rt, state_cache)
+local function inspect_one_flag(pg_game, ref, fl, own_team, is_own_flag, rt, state_cache, advance_trackers)
     if fl.name == nil then
         fl.name = pcall_str(pg_game.Get_Object_Name, ref)
     end
@@ -202,11 +217,11 @@ local function inspect_one_flag(pg_game, ref, fl, own_team, is_own_flag, rt, sta
     end
     local enemy_cap = cap_team ~= nil and cap_team > 0 and own_team ~= nil and cap_team ~= own_team
     local state_contest = check_obj_state(pg_game, ref, 'EnemyCaptureInProgress', state_cache)
-    local dropping = flag_progress_dropping(fl.id, prog, max_v, rt)
+    local dropping = flag_progress_dropping(fl.id, prog, max_v, rt, advance_trackers)
     fl.contested = fl.contested == true or enemy_cap or state_contest or dropping
 end
 
-local function annotate_flag_list(pg_game, flags, own_team, is_own_flag, rt, refs_by_id, state_cache)
+local function annotate_flag_list(pg_game, flags, own_team, is_own_flag, rt, refs_by_id, state_cache, advance)
     if type(flags) ~= 'table' or type(pg_game) ~= 'table' then
         return
     end
@@ -214,7 +229,7 @@ local function annotate_flag_list(pg_game, flags, own_team, is_own_flag, rt, ref
         local fl = flags[i]
         local ref = (type(refs_by_id) == 'table' and fl.id ~= nil) and refs_by_id[fl.id] or nil
         if ref ~= nil then
-            inspect_one_flag(pg_game, ref, fl, own_team, is_own_flag, rt, state_cache)
+            inspect_one_flag(pg_game, ref, fl, own_team, is_own_flag, rt, state_cache, advance)
         end
     end
 end
@@ -223,38 +238,34 @@ local function has_recent_acoustic_shelling(support_rt, now_s)
     if type(support_rt) ~= 'table' then
         return false
     end
-    local shots = support_rt.arty_shots or support_rt.enemy_arty_shots
-    if type(shots) == 'table' then
-        for i = 1, #shots do
-            local s = shots[i]
-            local t = type(s) == 'table' and tonumber(s.t or s.time) or tonumber(s)
-            if t ~= nil and (now_s - t) <= ARTY_ACOUSTIC_WINDOW_S then
-                return true
-            end
-        end
+    local q = support_rt.acoustic_queue
+    if type(q) == 'table' and #q > 0 then
+        return true
     end
     local last_t = tonumber(support_rt.last_enemy_arty_t)
     return last_t ~= nil and (now_s - last_t) <= ARTY_ACOUSTIC_WINDOW_S
 end
 
-local function company_bombard_flags(c, rt)
+local function company_bombard_flags(c, rt, advance_trackers)
     local cur_hp = tonumber(c.hp) or 1.0
     local prev_hp = rt.prev_comp_hp[c.id]
-    rt.prev_comp_hp[c.id] = cur_hp
+    if advance_trackers then
+        rt.prev_comp_hp[c.id] = cur_hp
+    end
     local drop = prev_hp ~= nil and (prev_hp - cur_hp) or 0.0
     local supp = c.suppressed == true or c.in_gas == true
     local heavy = (supp and drop >= 0.06) or (c.occupied_trench_id ~= nil and drop >= 0.12)
     return supp, heavy
 end
 
-local function sense_company_bombardment(own_cos, rt)
+local function sense_company_bombardment(own_cos, rt, advance_trackers)
     local suppressed_n, heavy_hits = 0, 0
     local live_ids = {}
     for i = 1, #(own_cos or {}) do
         local c = own_cos[i]
         if c and c.id ~= nil and c.valid ~= false then
             live_ids[c.id] = true
-            local supp, heavy = company_bombard_flags(c, rt)
+            local supp, heavy = company_bombard_flags(c, rt, advance_trackers)
             if supp then
                 suppressed_n = suppressed_n + 1
             end
@@ -263,9 +274,11 @@ local function sense_company_bombardment(own_cos, rt)
             end
         end
     end
-    for cid in pairs(rt.prev_comp_hp) do
-        if not live_ids[cid] then
-            rt.prev_comp_hp[cid] = nil
+    if advance_trackers then
+        for cid in pairs(rt.prev_comp_hp) do
+            if not live_ids[cid] then
+                rt.prev_comp_hp[cid] = nil
+            end
         end
     end
     return heavy_hits >= 1 or suppressed_n >= 2
@@ -278,14 +291,36 @@ function M.enrich_snapshot(api, rt, snap, opts)
     end
     opts = type(opts) == 'table' and opts or {}
     local now_s = tonumber(opts.now_s) or 0.0
+    local advance = (rt.last_enrich_t == nil or rt.last_enrich_t ~= now_s)
     local pg_game = type(api) == 'table' and api.PGGame or nil
-    annotate_flag_list(pg_game, snap.own_flags, opts.own_team, true, rt, opts.refs_by_id, opts.state_cache)
-    annotate_flag_list(pg_game, snap.enemy_flags, opts.own_team, false, rt, opts.refs_by_id, opts.state_cache)
+    annotate_flag_list(
+        pg_game,
+        snap.own_flags,
+        opts.own_team,
+        true,
+        rt,
+        opts.refs_by_id,
+        opts.state_cache,
+        advance
+    )
+    annotate_flag_list(
+        pg_game,
+        snap.enemy_flags,
+        opts.own_team,
+        false,
+        rt,
+        opts.refs_by_id,
+        opts.state_cache,
+        advance
+    )
     if
         has_recent_acoustic_shelling(opts.support_rt, now_s)
-        or sense_company_bombardment(snap.own_companies, rt)
+        or sense_company_bombardment(snap.own_companies, rt, advance)
     then
         rt.last_bombardment_t = now_s
+    end
+    if advance then
+        rt.last_enrich_t = now_s
     end
     snap.under_bombardment = rt.last_bombardment_t ~= nil
         and (now_s - rt.last_bombardment_t) <= BOMBARDMENT_WINDOW_S
@@ -391,6 +426,9 @@ local function min_dist_to_contested_flags(x, y, flags)
 end
 
 local function score_enemy_breakthrough(e, snap)
+    if e.is_static then
+        return 0.0, false
+    end
     local d_contest = min_dist_to_contested_flags(e.x, e.y, snap.own_flags)
     local d_lost = min_dist_to_points(e.x, e.y, snap.lost_targets)
     local d_hq = snap.own_hq and dist(e.x, e.y, snap.own_hq.x, snap.own_hq.y) or 1e18
@@ -441,6 +479,28 @@ local function pick_tank_breakthrough_target(tk, snap, enemies, clock_hold)
     return best_tgt, best_reason
 end
 
+local function path_hits_at_gun(tk, tx, ty, steps, w, core, tank_coord, support_cfg)
+    local probe = {
+        id = w.id,
+        x = w.x,
+        y = w.y,
+        visible = true,
+        alive = true,
+        suppressed = false,
+        is_fort = (w.is_fort == true or w.is_concrete == true),
+        facing = w.facing,
+    }
+    for s = 1, steps do
+        local frac = s / steps
+        local px = tk.x + (tx - tk.x) * frac
+        local py = tk.y + (ty - tk.y) * frac
+        if tank_coord.in_at_gun_danger(px, py, probe, support_cfg, core) then
+            return true
+        end
+    end
+    return false
+end
+
 local function find_blocking_enemy_at_gun(tk, tx, ty, snap, core, tank_coord, support_cfg)
     local tcfg = type(support_cfg) == 'table' and support_cfg.tanks or nil
     if not (tank_coord and tcfg and tcfg.field_cannon_range_u and core) then
@@ -450,24 +510,9 @@ local function find_blocking_enemy_at_gun(tk, tx, ty, snap, core, tank_coord, su
     local steps = math.max(2, math.ceil(dist(tk.x, tk.y, tx, ty) / 1000.0))
     for i = 1, #weapons do
         local w = weapons[i]
-        if w.is_at_cannon and not w.destroyed and not w.suppressed then
-            local probe = {
-                id = w.id,
-                x = w.x,
-                y = w.y,
-                visible = true,
-                alive = true,
-                suppressed = false,
-                is_fort = w.is_concrete == true,
-                facing = w.facing,
-            }
-            for s = 1, steps do
-                local frac = s / steps
-                local px = tk.x + (tx - tk.x) * frac
-                local py = tk.y + (ty - tk.y) * frac
-                if tank_coord.in_at_gun_danger(px, py, probe, support_cfg, core) then
-                    return w
-                end
+        if w.is_at_cannon and w.visible ~= false and not w.destroyed and not w.suppressed then
+            if path_hits_at_gun(tk, tx, ty, steps, w, core, tank_coord, support_cfg) then
+                return w
             end
         end
     end
@@ -668,7 +713,7 @@ local function find_threatened_wing_pos(snap, enemies)
         local fl = flags[i]
         local near_e = 0
         for j = 1, #(enemies or {}) do
-            if dist(fl.x, fl.y, enemies[j].x, enemies[j].y) <= 2800.0 then
+            if not enemies[j].is_static and dist(fl.x, fl.y, enemies[j].x, enemies[j].y) <= 2800.0 then
                 near_e = near_e + 1
             end
         end
@@ -786,7 +831,41 @@ local function pick_nearest_open_flank_holder(cands, bx, by)
     return best_c, best_d
 end
 
-local function bend_flank_in_open(cmd, wing_pos, cands, snap, reserved_units, now_s)
+local function unit_anchor_xy(unit, tr_by_id)
+    local tid = unit.occupied_trench_id
+    local tr = (tid ~= nil and type(tr_by_id) == 'table') and tr_by_id[tid] or nil
+    if tr ~= nil then
+        return tr.x, tr.y
+    end
+    return unit.x, unit.y
+end
+
+local function decrement_source_flag_count(unit, flags, flag_counts, tr_by_id)
+    if type(unit) ~= 'table' or type(flag_counts) ~= 'table' then
+        return
+    end
+    local px, py = unit_anchor_xy(unit, tr_by_id)
+    local fl_list = flags or {}
+    for i = 1, #fl_list do
+        local fl = fl_list[i]
+        local fk = fl.id or i
+        if dist(px, py, fl.x, fl.y) <= 2600.0 and (flag_counts[fk] or 0) > 0 then
+            flag_counts[fk] = flag_counts[fk] - 1
+            return
+        end
+    end
+end
+
+local function find_company_by_id(cos, uid)
+    for i = 1, #(cos or {}) do
+        if cos[i].id == uid then
+            return cos[i]
+        end
+    end
+    return nil
+end
+
+local function bend_flank_in_open(cmd, wing_pos, cands, snap, reserved_units, flag_counts, tr_by_id, now_s)
     local hq = snap.own_hq
     if not hq then
         return 0
@@ -825,6 +904,7 @@ local function bend_flank_in_open(cmd, wing_pos, cands, snap, reserved_units, no
         return 0
     end
     reserved_units[best_c.id] = true
+    decrement_source_flag_count(best_c, snap.own_flags, flag_counts, tr_by_id)
     return 1
 end
 
@@ -886,18 +966,24 @@ local function step_flank_refusal(
             end
             reserved_units[plan.unit_id] = true
             reserved_slots[plan.trench_id] = (reserved_slots[plan.trench_id] or 0) + 1
+            decrement_source_flag_count(
+                find_company_by_id(snap.own_companies, plan.unit_id),
+                snap.own_flags,
+                flag_counts,
+                tr_by_id
+            )
             return 1
         end
         return 0
     end
-    return bend_flank_in_open(cmd, wing_pos, cands, snap, reserved_units, now_s)
+    return bend_flank_in_open(cmd, wing_pos, cands, snap, reserved_units, flag_counts, tr_by_id, now_s)
 end
 
 local function find_unblocked_hq_threat(hq, own_cos, enemies)
     local best_e, best_d = nil, 4000.0
     for i = 1, #(enemies or {}) do
         local e = enemies[i]
-        if not e.is_tank then
+        if not e.is_tank and not e.is_static then
             local d = dist(e.x, e.y, hq.x, hq.y)
             if d < best_d then
                 local screened = false
@@ -990,7 +1076,14 @@ local function step_hq_security(cmd, defence_mod, snap, enemies, reserved_units,
     local gy = dec.action == 'FORWARD_BLOCK' and mid_y or hq.y
     local issued = 0
     for i = 1, math.min(dec.units_n or 0, #spares) do
-        issued = issued + dispatch_one_hq_scrambler(cmd, spares[i].c, gx, gy, dec.reason, reserved_units, now_s)
+        local u = spares[i].c
+        if not is_sole_flag_screen(u, snap.own_flags, flag_counts, tr_by_id) then
+            local n = dispatch_one_hq_scrambler(cmd, u, gx, gy, dec.reason, reserved_units, now_s)
+            if n > 0 then
+                decrement_source_flag_count(u, snap.own_flags, flag_counts, tr_by_id)
+                issued = issued + n
+            end
+        end
     end
     return issued
 end

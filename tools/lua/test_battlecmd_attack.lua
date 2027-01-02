@@ -798,6 +798,101 @@ local function test_gap11_difficulty_rpcs_priorities_and_rally_redirect()
     )
 end
 
+local function test_pr1310_diplomacy_and_fire_priority_regressions()
+    local rctx = { now = 10.0, log = function() end, note_valid_order = function() end }
+    -- Skirmish endgame offer returning false reports endgame_dispatch_declined (no per-tick spam).
+    local sk_cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        diplomacy_rpc = DiplomacyRpc,
+        issue_endgame = function()
+            return false
+        end,
+    })
+    local handled, kind, reason = DiplomacyRpc.step_endgame_offer(sk_cmd, 'defend', {
+        own_companies = {},
+        corps_stock = 0,
+        supply = 0,
+        own_flags = {},
+        own_flags_held = 0,
+    }, 350.0, {})
+    confirm(
+        handled == false and kind == nil and reason == 'endgame_dispatch_declined',
+        'declined issue_endgame returns false instead of spamming OFFER action'
+    )
+
+    -- AIRedirectRally updates active st.rally even with no enemy near the old rally point.
+    local rd_orders = {}
+    local rd_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = {},
+        enemy_flags = { { id = 10, x = 0, y = 4000, obj_type = 'CAPTURE_POINT_ALLIED_01' } },
+        own_trenches = {
+            { id = 200, x = 0, y = -2000, free_slots = 2 },
+            { id = 201, x = -2800, y = -2500, free_slots = 2 },
+        },
+        own_companies = { { id = 30, x = 0, y = -2000, hp = 1.0 } },
+        raw_enemies = {},
+    }
+    local rd_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        diplomacy_rpc = DiplomacyRpc,
+        snapshot_fn = function()
+            return rd_snap
+        end,
+        issue_order = function(u, k, t, x, y)
+            rd_orders[#rd_orders + 1] = { uid = u, kind = k, tid = t, x = x, y = y }
+            return true
+        end,
+    })
+    rd_cmd.on_rpc(rctx, 'AIRallyUnits', { ForceName = 'R1', RallyTarget = { x = 0, y = -2000 }, count = 1 })
+    rd_cmd.on_rpc(rctx, 'AIRedirectRally', {})
+    DiplomacyRpc.step_rpc_directives(rd_cmd, rd_snap, {}, {}, {}, 12.0)
+    confirm(
+        rd_cmd.diplomacy_state.rally and rd_cmd.diplomacy_state.rally.x == -2800,
+        'AIRedirectRally updates active st.rally target even without nearby enemy'
+    )
+    confirm(
+        rd_cmd.diplomacy_state.force_redirect_rally == false,
+        'force_redirect_rally cleared at end of step_rpc_directives'
+    )
+
+    -- boost_fire_priority boosts priority inside Shell.step_fire_support.
+    local boosted_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        diplomacy_rpc = DiplomacyRpc,
+        support = {
+            cfg = {},
+            fire_support = {
+                new_state = function()
+                    return {}
+                end,
+                step_desk = function(_, call_ctx)
+                    confirm(
+                        call_ctx.requests[1].priority > 50,
+                        'Shell.step_fire_support boosts priority from AISetTargetingPriorities'
+                    )
+                    return {}
+                end,
+            },
+        },
+    })
+    boosted_cmd.on_rpc(rctx, 'AISetTargetingPriorities', { CAPTURE_POINT_ALLIED_01 = 5.0 })
+    Core.fire_request(boosted_cmd.fire_desk, {
+        kind = 'pin_target',
+        priority = 50,
+        target_name = 'CAPTURE_POINT_ALLIED_01',
+        x = 0,
+        y = 0,
+    })
+    boosted_cmd.step_fire_support({})
+end
+
 local function make_gap1_attack_harness(see_fn, reject_retreat)
     local snap = {
         observer_id = 1,
@@ -983,6 +1078,7 @@ test_multihop_covered_staging()
 test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
 test_gap10_endgame_surrender_ceasefire_and_cooldown()
 test_gap11_difficulty_rpcs_priorities_and_rally_redirect()
+test_pr1310_diplomacy_and_fire_priority_regressions()
 test_gap1_attack_target_and_offmap_retreat_fog_safe()
 test_gap1_retreat_fallback_mg_id_and_static_threat_filter()
 test_assess_sector_skips_static_weapon_contacts()

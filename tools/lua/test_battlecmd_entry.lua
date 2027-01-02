@@ -3440,6 +3440,39 @@ local function test_gap7_gap10_gap11_live_entry_real_calling_conventions()
     confirm(#events == 2, 're-offers cleanly after 300s cooldown at t=630')
 end
 
+local function test_pr1310_saveload_clock_and_last_tick_t()
+    -- Save/Load preserves battle_start_game_time (non-zero deployment clock) and last_tick_t.
+    local sl_env, sl_ai, sl_hum, sl_log = make_env()
+    local sl_t = 45.0
+    sl_env.PGGame.Get_Game_Time = function()
+        return sl_t
+    end
+    load_entry(sl_env)
+    sl_env.InitializeAI(sl_ai)
+    local sl_gd = { AIPlayer = sl_ai, HumanPlayer = sl_hum, OffensiveMode = false, IsNotHistorical = true }
+    sl_env.DefenseManager:Init(sl_ai, sl_gd)
+    sl_env.OffenseManager:Init(sl_ai, sl_gd)
+    sl_log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    sl_t = 48.0
+    sl_log.timers[1].fn()
+    local sl_saved = sl_env.V2_BattleCmd_State
+    confirm(
+        sl_saved.battle_start_game_time == 45.0 and sl_saved.last_tick_t == 3.0,
+        'SaveLoad persists battle_start_game_time=45 and last_tick_t=3'
+    )
+    local sl_env3 = make_env()
+    sl_env3.V2_BattleCmd_State = sl_saved
+    sl_env3.PGGame.Get_Game_Time = function()
+        return 49.0
+    end
+    load_entry(sl_env3)
+    sl_env3.V2_BC_Tick()
+    confirm(
+        sl_env3.V2_BattleCmd_State.elapsed == 4.0 and sl_env3.V2_BattleCmd_State.last_tick_t == 4.0,
+        'post-reload tick advances elapsed to 4.0s (no 45s deployment jump)'
+    )
+end
+
 local function test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
     local env, ai_p, hum_p, log, objs = make_env()
     local prints = {}
@@ -3694,6 +3727,7 @@ test_gap3_dynamic_mod_and_ott_company_roster()
 test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 test_gap7_gap10_gap11_live_entry_real_calling_conventions()
+test_pr1310_saveload_clock_and_last_tick_t()
 test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
 test_together_live_switches_tank_hold_and_metadata()
 print('test_battlecmd_entry: OK')
