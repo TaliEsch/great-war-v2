@@ -508,7 +508,7 @@ local function has_active_walk_commitment(existing, c, trenches, reserved_slots,
 end
 
 local function candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need, enemies)
-    if not ev or avail <= 0 or tr.id == c.occupied_trench_id or ev.need < min_need then
+    if not ev or avail <= 0 or tr.under_lethal_fire or tr.id == c.occupied_trench_id or ev.need < min_need then
         return false
     end
     local allow_cover = (c.occupied_trench_id == nil and not tr.is_comm)
@@ -718,7 +718,8 @@ end
 
 local function dispatch_fire_order(cmd, snap, now_s)
     if type(cmd.run_fire_support) == 'function' then
-        return math.floor(tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0)
+        local fired = cmd.run_fire_support(cmd, snap, now_s)
+        return math.floor(tonumber(fired) or 0)
     end
     if type(cmd.issue_fire) ~= 'function' then
         return 0
@@ -887,7 +888,7 @@ local function any_open_non_comm_trench(trenches, reserved_slots)
     for i = 1, #(trenches or {}) do
         local tr = trenches[i]
         local avail = (tr.free_slots or 0) - (reserved_slots[tr.id] or 0)
-        if not tr.is_comm and avail > 0 then
+        if not tr.is_comm and not tr.under_lethal_fire and avail > 0 then
             return true
         end
     end

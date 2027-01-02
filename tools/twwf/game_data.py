@@ -1438,6 +1438,7 @@ AI_BATTLECMD_CALLS = {
     "PGServer.Use_Ability_Item_With_No_Target",
     "PGServer.Queue_Pre_Battle_Artillery_Event",
     "PGServer.Create_Reinforcement",
+    "Misc.StartTacticalStrategicGameEvent",
 }
 AI_BATTLECMD_WRITES = {
     "InitializeAI",
@@ -1471,6 +1472,8 @@ AI_BATTLECMD_READS = {
     "PGServer.Order_Company_Ungarrison",
     "PGServer.Can_Ability_Target_Position",
     "PGServer.Create_Reinforcement",
+    "Misc",
+    "Misc.StartTacticalStrategicGameEvent",
 }
 LIBRARIES = {
     "Libs.AI.PGAI": "PGAI",

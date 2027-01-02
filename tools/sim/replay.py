@@ -122,6 +122,8 @@ def observe_decisions(host, name, module):
         )
     elif name == "AI.Commander.V2_BattleCmd_Defence":
         method, fields = ("step_defence", ("action", "reason", "issued", "clock_hold"))
+    elif name == "AI.Commander.V2_BattleCmd_Attack":
+        method, fields = ("step_attack", ("action", "reason", "phase", "axis_id", "issued"))
     else:
         return
 

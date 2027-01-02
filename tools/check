@@ -175,6 +175,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/test_enemy_commander.lua
 "$v/usr/bin/lua5.1" tools/lua/test_battlecmd_shell.lua
 "$v/usr/bin/lua5.1" tools/lua/test_battlecmd_defence.lua
+"$v/usr/bin/lua5.1" tools/lua/test_battlecmd_attack.lua
 "$v/usr/bin/lua5.1" tools/lua/test_battlecmd_entry.lua
 "$v/usr/bin/lua5.1" tools/lua/test_battlecmd_support.lua
 "$v/usr/bin/lua5.1" tools/lua/test_enemy_commander_prebattle.lua

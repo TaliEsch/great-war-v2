@@ -551,6 +551,21 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(
             host.decision, {"action": "DEFENCE_STEP", "reason": "need_based", "issued": 3, "clock_hold": False}
         )
+        new_atk = {"step_attack": decide}
+        output.clear()
+        output.update(action="ASSAULT", reason="assault_synchronized_wave", phase="ASSAULT", axis_id=54, issued=6)
+        replay.observe_decisions(host, "AI.Commander.V2_BattleCmd_Attack", new_atk)
+        self.assertIs(new_atk["step_attack"](), output)
+        self.assertEqual(
+            host.decision,
+            {
+                "action": "ASSAULT",
+                "reason": "assault_synchronized_wave",
+                "phase": "ASSAULT",
+                "axis_id": 54,
+                "issued": 6,
+            },
+        )
         paths = SimpleNamespace(v2_lua=Path("/v2"))
         self.assertEqual(replay._commander_entry(paths, "old"), Path("/v2/AI/V2_BestAI_Tactical.lua"))
         self.assertEqual(replay._commander_entry(paths, "new"), Path("/v2/AI/Commander/V2_BattleCmd_Entry.lua"))

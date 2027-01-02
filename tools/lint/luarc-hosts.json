@@ -568,6 +568,7 @@
         "InitializeAI": "fun(player_id: any, a2?: any, a3?: any)",
         "V2_BattleCmd_State": "table?",
         "AIData": "table?",
+        "Misc": "{StartTacticalStrategicGameEvent?: (fun(name: string): any)}?",
         "PGAI": "{Get_Local_Player?: (fun(): any)}?",
         "Companies": "{NewList?: (fun(self: table, name: string): table)}?",
         "PreBattleManager": "table?",
