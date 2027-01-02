@@ -449,7 +449,7 @@ local function gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
         end
     end
     append_enemy_balloon_reqs(all, ctx.visible_enemies)
-    local cb = safety.build_counter_battery_requests(intel, state, now, cfg, core)
+    local cb = safety.build_counter_battery_requests(intel, state, now, cfg, core, ctx.visible_enemies)
     for i = 1, #cb do
         all[#all + 1] = cb[i]
     end

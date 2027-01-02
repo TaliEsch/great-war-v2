@@ -91,13 +91,39 @@ local function append_acoustic_cb_reqs(reqs, acoustic_contacts, now, disc, core)
     end
 end
 
--- Generate counter-battery requests from the single `Core.IntelStore` + confirmed acoustic fixes.
-function M.build_counter_battery_requests(intel, state, now, cfg, core)
-    local reqs = {}
+local function append_visible_arty_cb_reqs(reqs, seen_ids, visible_enemies)
+    if type(visible_enemies) ~= 'table' then
+        return
+    end
+    for i = 1, #visible_enemies do
+        local e = visible_enemies[i]
+        local is_gun = e
+            and e.visible == true
+            and e.alive ~= false
+            and (e.is_artillery == true or e.kind == 'artillery' or e.kind == 'gun')
+        if is_gun and e.id ~= nil and not seen_ids[e.id] then
+            seen_ids[e.id] = true
+            reqs[#reqs + 1] = {
+                id = 'cb_vis_' .. tostring(e.id),
+                kind = 'counter_battery',
+                x = e.x,
+                y = e.y,
+                confirmed = true,
+                visual = true,
+                cluster_size = 1,
+            }
+        end
+    end
+end
+
+-- Generate counter-battery requests from `Core.IntelStore`, live visible artillery, and acoustic fixes.
+function M.build_counter_battery_requests(intel, state, now, cfg, core, visible_enemies)
+    local reqs, seen_ids = {}, {}
     local contacts = type(intel) == 'table' and type(intel.contacts) == 'table' and intel.contacts or {}
     for id, rec in pairs(contacts) do
         local is_gun = rec.is_artillery == true or rec.kind == 'artillery' or rec.kind == 'gun'
         if is_gun and (rec.confidence or 0.0) >= 0.5 then
+            seen_ids[id] = true
             reqs[#reqs + 1] = {
                 id = 'cb_vis_' .. tostring(id),
                 kind = 'counter_battery',
@@ -109,6 +135,7 @@ function M.build_counter_battery_requests(intel, state, now, cfg, core)
             }
         end
     end
+    append_visible_arty_cb_reqs(reqs, seen_ids, visible_enemies)
     append_acoustic_cb_reqs(reqs, state.acoustic_contacts, now, cfg.discipline, core)
     for i = 1, #reqs do
         local cnt = 1

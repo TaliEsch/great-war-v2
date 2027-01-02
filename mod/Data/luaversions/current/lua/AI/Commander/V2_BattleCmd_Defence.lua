@@ -409,13 +409,15 @@ local function queue_defense_fire(cmd, enemies, flags)
     for i = 1, #enemies do
         local e = enemies[i]
         if e.is_tank then
-            core.fire_request(cmd.fire_desk, {
-                kind = 'counter_mg',
-                x = e.x,
-                y = e.y,
-                target_id = e.id,
-                reason = 'heavy_or_at_on_tank',
-            })
+            if type(cmd.run_fire_support) ~= 'function' then
+                core.fire_request(cmd.fire_desk, {
+                    kind = 'counter_mg',
+                    x = e.x,
+                    y = e.y,
+                    target_id = e.id,
+                    reason = 'heavy_or_at_on_tank',
+                })
+            end
         else
             local near_flag = false
             for f = 1, #(flags or {}) do
@@ -716,7 +718,7 @@ end
 
 local function dispatch_fire_order(cmd, snap, now_s)
     if type(cmd.run_fire_support) == 'function' then
-        return tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0
+        return math.floor(tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0)
     end
     if type(cmd.issue_fire) ~= 'function' then
         return 0
