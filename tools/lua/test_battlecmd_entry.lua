@@ -86,6 +86,12 @@ local function build_base_env(ai_player, human_player, objs, log)
             Get_Object_ID = function(ref)
                 return type(ref) == 'table' and ref.id or nil
             end,
+            Get_Object_Owner_Player = function(ref)
+                return type(ref) == 'table' and ref.owner or nil
+            end,
+            Is_Object_State_String_Valid = function(st)
+                return type(st) == 'string' and st ~= ''
+            end,
             -- Intentionally omit `Get_Object_By_ID` to mirror build-17044257 ServerAI VM.
             Get_Object_Classification = function(ref)
                 return ref.cls
@@ -130,7 +136,10 @@ local function build_base_env(ai_player, human_player, objs, log)
             Get_Player_Faction = function(p)
                 return p.faction
             end,
-            Get_Object_Attribute_Value = function(_, attr)
+            Get_Object_Attribute_Value = function(p, attr)
+                if type(p) == 'table' and type(p.attrs) == 'table' and p.attrs[attr] ~= nil then
+                    return p.attrs[attr]
+                end
                 if attr == 'InfantryCompanyGermanCount' then
                     return 8
                 end
@@ -155,6 +164,10 @@ local function build_base_env(ai_player, human_player, objs, log)
             end,
             Register_Global_Signal = function(sig, fn)
                 log.signals[sig] = fn
+            end,
+            Register_Object_Signal = function(ref, sig, fn, ud)
+                log.obj_signals[#log.obj_signals + 1] = { ref = ref, sig = sig, fn = fn, ud = ud }
+                return true
             end,
         },
         PGServer = {
@@ -181,6 +194,16 @@ local function build_base_env(ai_player, human_player, objs, log)
             end,
             Use_Ability_Item_With_Target_Position = function(ref, ability, x, y)
                 log.fire_orders[#log.fire_orders + 1] = { id = ref.id, ability = ability, x = x, y = y }
+                return true
+            end,
+            Use_Ability_Item_With_No_Target = function(ref, ability)
+                log.balloon_toggles[#log.balloon_toggles + 1] = { id = ref.id, ability = ability }
+                ref.states = ref.states or {}
+                ref.states.IsDeployed = ref.states.IsDeployed ~= true
+                return true
+            end,
+            Queue_Pre_Battle_Artillery_Event = function(_, days)
+                log.prebattle_bombardments[#log.prebattle_bombardments + 1] = days
                 return true
             end,
             Create_Reinforcement = function(player, obj_type, x, y, _, fail_reason)
@@ -407,7 +430,7 @@ local function make_env()
             cls = 'Company',
             ot = 'COMPANY_INFANTRY_BRITISH',
             x = 200,
-            y = -2400,
+            y = -1200,
             states = { AR_TYPE_INFANTRY = true },
             hp = 100,
         },
@@ -417,7 +440,7 @@ local function make_env()
             cls = 'Company',
             ot = 'COMPANY_INFANTRY_BRITISH',
             x = 240,
-            y = -2420,
+            y = -1220,
             states = { AR_TYPE_INFANTRY = true },
             hp = 100,
         },
@@ -449,12 +472,37 @@ local function make_env()
         move_orders = {},
         ungarrison_orders = {},
         fire_orders = {},
+        balloon_toggles = {},
+        prebattle_bombardments = {},
         stock_pbm_purchase = 0,
         signals = {},
+        obj_signals = {},
         timers = {},
     }
     local env = build_base_env(ai_player, human_player, objs, log)
-    return env, ai_player, human_player, log
+    return env, ai_player, human_player, log, objs
+end
+
+local function verify_saveload_hydration(saved_state)
+    local reload_env, reload_ai, reload_hum, reload_log = make_env()
+    reload_env.V2_BattleCmd_State = saved_state
+    reload_env.AIData = { AIPlayer = reload_ai, HumanPlayer = reload_hum, IsNotHistorical = true }
+    load_entry(reload_env)
+    reload_env.V2_BC_Tick()
+    confirm(reload_env.V2_BattleCmd_State.elapsed == 2.0, 'reloaded entry hydrates state and resumes ticking')
+    confirm(
+        reload_env.V2_BattleCmd_State.own_flag_ids[1] == 20 and reload_env.V2_BattleCmd_State.own_team == 2,
+        'reloaded entry preserves initial flag IDs and own_team'
+    )
+    confirm(
+        type(reload_env.V2_BattleCmd_State.cmd.support) == 'table'
+            and reload_env.V2_BattleCmd_State.cmd.support.leases[31] ~= nil,
+        'committed FireSupport gun lease persists across mid-battle Save/Load'
+    )
+    confirm(
+        #reload_log.obj_signals == 0 and reload_env.V2_BattleCmd_State.watched_enemy_arty_ids[1] == 92,
+        'Save/Load restores watched_enemy_arty_ids without duplicate Register_Object_Signal'
+    )
 end
 
 local function test_live_prebattle_deploy_tick_and_saveload()
@@ -529,17 +577,239 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     )
 
     -- Mid-battle Save/Load hydration: reload fresh chunk carrying only persisted V2_BattleCmd_State
-    local saved_state = env.V2_BattleCmd_State
-    local reload_env, reload_ai, reload_hum, _ = make_env()
-    reload_env.V2_BattleCmd_State = saved_state
-    reload_env.AIData = { AIPlayer = reload_ai, HumanPlayer = reload_hum, IsNotHistorical = true }
-    load_entry(reload_env)
-    reload_env.V2_BC_Tick()
-    confirm(reload_env.V2_BattleCmd_State.elapsed == 2.0, 'reloaded entry hydrates state and resumes ticking')
+    confirm(#log.obj_signals == 1 and log.obj_signals[1].ref.id == 92, 'watches enemy arty once before save')
+    verify_saveload_hydration(env.V2_BattleCmd_State)
+end
+
+local function test_live_fire_support_balloon_tank_and_prebattle()
+    local env, ai_player, human_player, log, objs = make_env()
+    ai_player.currency = 1300
+    ai_player.states.TECH_MECH_AdvArtillery_1 = true
+    ai_player.attrs = { ArtilleryCompanySiegeCount = 1, InfantryCompanyGermanCount = 8 }
+    -- Add own balloon (+ proxy), brush-concealed enemy, 4 visible enemy works, and enemy tank
+    objs[#objs + 1] = {
+        id = 40,
+        owner = ai_player,
+        cls = 'Building',
+        ot = 'OBSERVATION_BALLOON_GERMAN',
+        x = 0,
+        y = -5000,
+        states = { IsDeployed = true },
+    }
+    objs[#objs + 1] = {
+        id = 41,
+        owner = ai_player,
+        cls = 'Building',
+        ot = 'OBSERVATION_BALLOON_GERMAN_PROXY',
+        x = 20,
+        y = -5000,
+        states = {},
+    }
+    objs[#objs + 1] = {
+        id = 94,
+        owner = human_player,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH',
+        x = -3500,
+        y = -1200,
+        states = { AR_TYPE_INFANTRY = true, IsInBrush = true },
+        hp = 100,
+    }
+    objs[#objs + 1] = {
+        id = 95,
+        owner = human_player,
+        cls = 'Company',
+        ot = 'COMPANY_TANK_BRITISH_M4',
+        x = -1800,
+        y = -1000,
+        states = { AR_TYPE_TANK_HEAVY = true },
+        hp = 100,
+    }
+    for k = 1, 4 do
+        objs[#objs + 1] = {
+            id = 200 + k,
+            owner = human_player,
+            cls = 'Building',
+            ot = 'FIRING_TRENCH_BASIC_00',
+            x = -1500 + k * 600,
+            y = 1200,
+            states = {},
+        }
+    end
+    load_entry(env)
+    env.InitializeAI(ai_player)
+    local atk_gd = {
+        AIPlayer = ai_player,
+        HumanPlayer = human_player,
+        OffensiveMode = true,
+        IsNotHistorical = true,
+        GamePhase = 'GAME_PHASE_PRE_BATTLE',
+        Currency_CampaignMinimumSupplement = 250,
+    }
+    env.PreBattleManager:Init(atk_gd)
+    env.PreBattleManager:PurchaseTrenches(ai_player, 1300, {})
     confirm(
-        reload_env.V2_BattleCmd_State.own_flag_ids[1] == 20 and reload_env.V2_BattleCmd_State.own_team == 2,
-        'reloaded entry preserves initial flag IDs and own_team'
+        #log.prebattle_bombardments == 1 and log.prebattle_bombardments[1] == 2,
+        'queues surplus prebattle bombardment'
     )
+
+    -- Flip to tactical battle on defense and trigger enemy balloon buster spawn via ServerObjectCreationEvent!
+    atk_gd.OffensiveMode = false
+    atk_gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
+    env.DefenseManager:Init(ai_player, atk_gd)
+    env.OffenseManager:Init(ai_player, atk_gd)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(type(log.signals.ServerObjectCreationEvent) == 'function', 'registers ServerObjectCreationEvent')
+    log.signals.ServerObjectCreationEvent({
+        ObjectID = 900,
+        Object = {
+            id = 900,
+            owner = human_player,
+            cls = 'Company',
+            ot = 'COMPANY_AIRCRAFT_BRITISH_BALLOON_BUSTING',
+            x = 0,
+            y = -2000,
+            states = { AR_TYPE_AIRCRAFT = true },
+        },
+    })
+    log.timers[1].fn()
+    confirm(
+        #log.balloon_toggles == 1 and log.balloon_toggles[1].id == 40,
+        'retracts real balloon (not proxy) on buster'
+    )
+    local lease30 = env.V2_BattleCmd_State.cmd.support.leases[30]
+    confirm(lease30 ~= nil and lease30.kind == 'anti_tank', 'heavy gun 30 engages tank via TankCoord anti_tank')
+    for i = 1, #log.fire_orders do
+        confirm(log.fire_orders[i].x > -3000, 'brush-concealed enemy 94 at x=-3500 never targeted')
+    end
+end
+
+local function test_live_acoustic_cb_light_no_tank_and_attack_tank()
+    -- 1. Light-only battery must NOT waste suppression shells on a tank; acoustic CB needs 2 shots in fog.
+    local env, ai_player, human_player, log, objs = make_env()
+    for i = #objs, 1, -1 do
+        local oid = objs[i].id
+        if oid == 30 or oid == 90 or oid == 91 or oid == 92 then
+            table.remove(objs, i)
+        end
+    end
+    objs[#objs + 1] = {
+        id = 95,
+        owner = human_player,
+        cls = 'Company',
+        ot = 'COMPANY_TANK_BRITISH_M4',
+        x = -1800,
+        y = -1000,
+        states = { AR_TYPE_TANK_HEAVY = true },
+        hp = 100,
+    }
+    objs[#objs + 1] = {
+        id = 96,
+        owner = human_player,
+        cls = 'Company',
+        ot = 'COMPANY_ARTY_BRITISH_BL60',
+        x = 500,
+        y = 4500,
+        states = { AR_TYPE_ARTILLERY_HEAVY = true },
+        hp = 100,
+    }
+    env.PGServer.Can_See_Position = function(_, _, y)
+        return y < 3000
+    end
+    load_entry(env)
+    env.InitializeAI(ai_player)
+    local gd =
+        { AIPlayer = ai_player, HumanPlayer = human_player, OffensiveMode = false, IsNotHistorical = true }
+    env.DefenseManager:Init(ai_player, gd)
+    env.OffenseManager:Init(ai_player, gd)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    log.timers[1].fn()
+    confirm(#log.fire_orders == 0, 'light gun 31 does not waste suppression on enemy tank 95')
+    confirm(#log.obj_signals == 1 and log.obj_signals[1].ref.id == 96, 'watches hidden enemy arty 96')
+
+    -- Add heavy gun 30 and fire 1 acoustic shot (ignored), then 2nd shot (confirmed CB fires!).
+    objs[#objs + 1] = {
+        id = 30,
+        owner = ai_player,
+        cls = 'Company',
+        ot = 'COMPANY_ARTY_GERMAN_HOWITZER_00',
+        x = 0,
+        y = -7800,
+        states = { AR_TYPE_ARTILLERY_HEAVY = true },
+        hp = 100,
+    }
+    env.V2_BC_OnEnemyArtyFired(nil, { gun_id = 96 })
+    log.timers[1].fn()
+    confirm(
+        env.V2_BattleCmd_State.cmd.support.leases[30].kind == 'anti_tank',
+        '1 acoustic ping stays unconfirmed'
+    )
+    -- Remove tank and advance past heavy cooldown, then emit 2nd acoustic ping -> fires confirmed CB!
+    for i = #objs, 1, -1 do
+        if objs[i].id == 95 then
+            table.remove(objs, i)
+        end
+    end
+    for _ = 1, 82 do
+        log.timers[1].fn()
+    end
+    ai_player.currency = 600
+    local before_cb = #log.fire_orders
+    env.V2_BC_OnEnemyArtyFired(nil, { gun_id = 96 })
+    log.timers[1].fn()
+    confirm(
+        #log.fire_orders == before_cb + 1 and log.fire_orders[#log.fire_orders].y == 4500,
+        '2nd ping fires CB'
+    )
+end
+
+local function test_live_attack_tank_moves_to_enemy_flag()
+    -- Attack-role step_live_attack_tanks advances own tank toward ENEMY flag (y=4000), not own flag (y=-2800).
+    local aenv, a_ai, a_hum, alog, aobjs = make_env()
+    aobjs[#aobjs + 1] = {
+        id = 21,
+        owner = a_hum,
+        cls = 'CapturePoint',
+        ot = 'CP_B',
+        x = 0,
+        y = 4000,
+        states = { CapturePoint = true },
+        team = 1,
+    }
+    aobjs[#aobjs + 1] = {
+        id = 60,
+        owner = a_ai,
+        cls = 'Company',
+        ot = 'COMPANY_TANK_GERMAN_M4',
+        x = 0,
+        y = -1500,
+        states = { AR_TYPE_TANK_HEAVY = true },
+        hp = 100,
+    }
+    aobjs[#aobjs + 1] = {
+        id = 61,
+        owner = a_ai,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -1600,
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 100,
+    }
+    load_entry(aenv)
+    aenv.InitializeAI(a_ai)
+    local agd = { AIPlayer = a_ai, HumanPlayer = a_hum, OffensiveMode = true, IsNotHistorical = true }
+    aenv.DefenseManager:Init(a_ai, agd)
+    aenv.OffenseManager:Init(a_ai, agd)
+    alog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    alog.timers[1].fn()
+    local moved_to_enemy = false
+    for i = 1, #alog.move_orders do
+        if alog.move_orders[i].cid == 60 and alog.move_orders[i].y >= 3900 then
+            moved_to_enemy = true
+        end
+    end
+    confirm(moved_to_enemy, 'attacking tank moves toward enemy flag (y=4000), not own flag')
 end
 
 local function test_prebattle_rollback_and_gating()
@@ -630,6 +900,9 @@ local function test_historical_tutorial_exclusion_and_delayed_attack_role()
 end
 
 test_live_prebattle_deploy_tick_and_saveload()
+test_live_fire_support_balloon_tank_and_prebattle()
+test_live_acoustic_cb_light_no_tank_and_attack_tank()
+test_live_attack_tank_moves_to_enemy_flag()
 test_prebattle_rollback_and_gating()
 test_historical_tutorial_exclusion_and_delayed_attack_role()
 print('test_battlecmd_entry: OK')

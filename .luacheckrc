@@ -704,6 +704,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
     globals = {
         'InitializeAI', 'V2_BestAI_PurchaseTrenches', 'V2_BattleCmd_State',
         'V2_BC_Dispatch', 'V2_BC_Tick', 'V2_BC_PhaseStarted',
+        'V2_BC_OnObjectCreated', 'V2_BC_OnEnemyArtyFired',
         'V2_BC_PbmInit', 'V2_BC_PbmPurchase', 'V2_BC_PbmSupplement',
         'V2_BC_DmAlloc', 'V2_BC_DmInit', 'V2_BC_DmSpawn', 'V2_BC_DmSend',
         'V2_BC_DmTrenches', 'V2_BC_DmAdjust', 'V2_BC_OmInit', 'V2_BC_OmCoord',
@@ -719,7 +720,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
     read_globals = {
         'require', 'Companies', 'PreBattleManager', 'DefenseManager',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager', 'CompanyBehaviors',
-        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode'}},
+        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase'}},
         PGAI = {fields = {'Get_Local_Player'}},
         PGGame = {fields = {
             'Create_ObjectSet', 'Collect_Player_Objects', 'ObjectSet_Values',

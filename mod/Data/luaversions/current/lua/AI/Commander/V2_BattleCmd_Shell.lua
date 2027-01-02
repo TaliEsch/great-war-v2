@@ -170,6 +170,7 @@ function M.new(data, core, opts)
         vision_fn = opts.vision_fn,
         issue_order = opts.issue_order,
         issue_fire = opts.issue_fire,
+        run_fire_support = opts.run_fire_support,
         issue_reinforce = opts.issue_reinforce,
         on_prebattle_fn = opts.on_prebattle_fn,
         on_deploy_fn = opts.on_deploy_fn,
