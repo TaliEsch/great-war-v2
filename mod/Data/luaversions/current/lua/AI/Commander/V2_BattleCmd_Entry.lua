@@ -1725,32 +1725,41 @@ function V2_BC_Tick()
     persist_state()
 end
 
+local function start_tactical_battle_phase()
+    if Takeover.check_human_seat(RUNTIME.inst) then
+        stop_tick_timer()
+        persist_state()
+        return
+    end
+    RUNTIME.elapsed = 0.0
+    sync_commander_role(RUNTIME.cmd)
+    local player = get_ai_player()
+    if player ~= nil and RUNTIME.cmd and Core and Data then
+        local techs = collect_techs(player)
+        RUNTIME.cmd.own_techs = techs
+        RUNTIME.cmd.profile = Core.build_capability_profile(Data, techs, nil, RUNTIME.cmd.difficulty)
+    end
+    if not RUNTIME.inst.state.deploy_handled then
+        run_live_deploy(RUNTIME.cmd)
+    end
+    Takeover.battle_start(RUNTIME.inst, 0.0)
+    if Takeover.is_active(RUNTIME.inst) then
+        if RUNTIME.timer_id == nil then
+            RUNTIME.timer_id = PGGame.Create_Timer()
+        end
+        PGGame.Start_Timer(RUNTIME.timer_id, true, 1.0, V2_BC_Tick)
+    else
+        stop_tick_timer()
+    end
+    persist_state()
+end
+
 function V2_BC_PhaseStarted(payload)
     local phase = type(payload) == 'table' and (payload.PhaseName or payload.GamePhase) or nil
     if phase == 'GAME_PHASE_TACTICAL_BATTLE' and Takeover then
         ensure_hydrated()
         if RUNTIME.inst and Takeover.is_active(RUNTIME.inst) then
-            RUNTIME.elapsed = 0.0
-            sync_commander_role(RUNTIME.cmd)
-            local player = get_ai_player()
-            if player ~= nil and RUNTIME.cmd and Core and Data then
-                local techs = collect_techs(player)
-                RUNTIME.cmd.own_techs = techs
-                RUNTIME.cmd.profile = Core.build_capability_profile(Data, techs, nil, RUNTIME.cmd.difficulty)
-            end
-            if not RUNTIME.inst.state.deploy_handled then
-                run_live_deploy(RUNTIME.cmd)
-            end
-            Takeover.battle_start(RUNTIME.inst, 0.0)
-            if Takeover.is_active(RUNTIME.inst) then
-                if RUNTIME.timer_id == nil then
-                    RUNTIME.timer_id = PGGame.Create_Timer()
-                end
-                PGGame.Start_Timer(RUNTIME.timer_id, true, 1.0, V2_BC_Tick)
-            else
-                stop_tick_timer()
-            end
-            persist_state()
+            start_tactical_battle_phase()
         end
     end
 end
@@ -1763,7 +1772,8 @@ function V2_BestAI_PurchaseTrenches(manager, player, supply, layout)
     if not RUNTIME.inst or not Takeover.is_active(RUNTIME.inst) then
         return 0
     end
-    local ok, res = pcall(run_live_prebattle, RUNTIME.cmd, nil, manager, player, supply, layout)
+    local ok, res =
+        Takeover.run_scoped(RUNTIME.inst, run_live_prebattle, RUNTIME.cmd, nil, manager, player, supply, layout)
     persist_state()
     return ok and (tonumber(res) or 0) or 0
 end
@@ -1924,6 +1934,18 @@ local function restore_watched_enemy_arty_ids(ids)
     end
 end
 
+local function extract_entry_oid(entry)
+    if type(entry) == 'table' then
+        if entry.gameReference ~= nil then
+            return PGGame.Get_Object_ID(entry.gameReference)
+        end
+        if entry.id ~= nil then
+            return entry.id
+        end
+    end
+    return PGGame.Get_Object_ID(entry)
+end
+
 local function collect_existing_list_ids(list)
     local seen = {}
     if type(list.GetList) ~= 'function' then
@@ -1931,14 +1953,24 @@ local function collect_existing_list_ids(list)
     end
     local ok, items = pcall(list.GetList, list)
     if ok and type(items) == 'table' then
-        for i = 1, #items do
-            local oid = PGGame.Get_Object_ID(items[i])
+        for _, entry in pairs(items) do
+            local oid = extract_entry_oid(entry)
             if oid ~= nil then
                 seen[oid] = true
             end
         end
     end
     return seen
+end
+
+local function build_stock_behaviors(ref)
+    if type(CompanyBehaviors) == 'table' and type(CompanyBehaviors.SetBehaviors) == 'function' then
+        local ok_b, handle = pcall(CompanyBehaviors.SetBehaviors, CompanyBehaviors, ref, {})
+        if ok_b then
+            return handle
+        end
+    end
+    return nil
 end
 
 local function is_handoff_company_ref(ref)
@@ -1953,6 +1985,20 @@ local function is_handoff_company_ref(ref)
     return role == 'infantry' or role == 'tank'
 end
 
+local function add_handoff_company(list, seen, ref, gd)
+    if not is_handoff_company_ref(ref) then
+        return
+    end
+    local oid = PGGame.Get_Object_ID(ref)
+    if oid ~= nil and seen[oid] then
+        return
+    end
+    if oid ~= nil then
+        seen[oid] = true
+    end
+    pcall(list.Add, list, ref, build_stock_behaviors(ref), gd)
+end
+
 local function handoff_companies_to_stock(env)
     stop_tick_timer()
     local dm = type(env) == 'table' and env.DefenseManager or DefenseManager
@@ -1961,19 +2007,11 @@ local function handoff_companies_to_stock(env)
     if type(list) ~= 'table' or type(list.Add) ~= 'function' or player == nil then
         return
     end
+    local gd = (type(dm) == 'table' and dm.GameplayData) or live_aidata()
     local seen = collect_existing_list_ids(list)
     local objs = list_player_objects(player)
     for i = 1, #objs do
-        local ref = objs[i]
-        if is_handoff_company_ref(ref) then
-            local oid = PGGame.Get_Object_ID(ref)
-            if oid == nil or not seen[oid] then
-                if oid ~= nil then
-                    seen[oid] = true
-                end
-                pcall(list.Add, list, ref)
-            end
-        end
+        add_handoff_company(list, seen, objs[i], gd)
     end
 end
 

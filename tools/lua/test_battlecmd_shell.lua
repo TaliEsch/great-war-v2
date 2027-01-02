@@ -642,6 +642,56 @@ local function test_takeover_f02_f03_f10_f11_guards()
     confirm(not Takeover.tick(h_tk, 2.0, 1.0), 'late-join human yields takeover')
     confirm(h_tk.state.rolled_back and h_tk.state.fallback_reason == 'human_joined_seat')
     confirm(h_counts.timer_restarts == 0, 'late-join human must not restart stock AI timers')
+
+    -- Finding 2: rollback inside TGWAI:Initialize() keeps restored AIData intact (never re-zeroes).
+    local rb_env = make_stock_env(true, false, nil)
+    rb_env.TGWAI.GameplayData = rb_env.AIData
+    rb_env.TGWAI.Initialize = function(self)
+        rb_env.PreBattleManager:PurchaseTrenches(self.GameplayData.AIPlayer, 500, {})
+    end
+    local rb_slot = {}
+    local rb_tk = Takeover.new(rb_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(rb_slot),
+        commander = {
+            on_prebattle = function()
+                error('init_purchase_boom')
+            end,
+        },
+    })
+    rb_slot.inst = rb_tk
+    rb_env.TGWAI:Initialize()
+    confirm(rb_tk.state.rolled_back, 'rollback inside TGWAI:Initialize recorded')
+    confirm(
+        rb_env.AIData.Currency_CampaignMinimumSupplement == 100
+            and rb_env.AIData.PreBattleBombardmentOn == true
+            and rb_env.AIData.UnderminingOn == true,
+        'rollback inside TGWAI:Initialize keeps AIData supplements & flags restored'
+    )
+
+    -- Finding 3: sync_aidata respects historical exclusion and does not clobber distinct Init(gd).
+    local sy_env = make_stock_env(true, false, nil)
+    local stale_global = sy_env.AIData
+    local sy_slot = {}
+    local sy_tk = Takeover.new(sy_env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(sy_slot),
+    })
+    sy_slot.inst = sy_tk
+    local distinct_gd = { IsNotHistorical = true, Currency_CampaignMinimumSupplement = 120 }
+    sy_env.PreBattleManager:Init(distinct_gd)
+    confirm(sy_tk.env.AIData == distinct_gd and distinct_gd.Currency_CampaignMinimumSupplement == 0)
+    Takeover.sync_aidata(sy_tk, stale_global)
+    confirm(sy_tk.env.AIData == distinct_gd, 'unchanged global AIData must not clobber bound Init(gd)')
+    local hist_gd = { IsNotHistorical = false, Currency_CampaignMinimumSupplement = 250 }
+    sy_env.PreBattleManager:Init(hist_gd)
+    confirm(not sy_tk.state.is_normal_battle)
+    local fresh_normal = { IsNotHistorical = true, Currency_CampaignMinimumSupplement = 100 }
+    Takeover.sync_aidata(sy_tk, fresh_normal)
+    confirm(
+        fresh_normal.Currency_CampaignMinimumSupplement == 100,
+        'sync_aidata is a no-op after historical exclusion'
+    )
 end
 
 test_takeover_silence_historical_tutorial_and_restore()

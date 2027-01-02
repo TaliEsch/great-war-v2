@@ -487,6 +487,16 @@ local function build_ctx(inst, now_s, skip_handoff)
     }
 end
 
+function M.run_scoped(inst, fn, ...)
+    if type(inst) ~= 'table' or type(fn) ~= 'function' then
+        return false, 'bad_args'
+    end
+    inst.cmd_depth = (inst.cmd_depth or 0) + 1
+    local ok, res = pcall(fn, ...)
+    inst.cmd_depth = math.max(0, (inst.cmd_depth or 1) - 1)
+    return ok, res
+end
+
 local function run_commander(inst, stage, method, now_s, ...)
     local cmd = inst.commander
     if type(cmd) ~= 'table' or type(cmd[method]) ~= 'function' then
@@ -494,9 +504,7 @@ local function run_commander(inst, stage, method, now_s, ...)
     end
     local skip_handoff = stage == 'on_deploy'
     local ctx = build_ctx(inst, now_s, skip_handoff)
-    inst.cmd_depth = (inst.cmd_depth or 0) + 1
-    local ok, res = pcall(cmd[method], ctx, ...)
-    inst.cmd_depth = math.max(0, (inst.cmd_depth or 1) - 1)
+    local ok, res = M.run_scoped(inst, cmd[method], ctx, ...)
     if not ok then
         rollback(inst, res, stage, skip_handoff)
         return false, res
@@ -938,9 +946,13 @@ function M.sync_aidata(inst, gd)
     if type(inst) ~= 'table' or type(gd) ~= 'table' then
         return true
     end
-    if not inst.state.enabled or inst.state.rolled_back or inst.in_fallback then
+    if not is_active(inst) then
         return false
     end
+    if inst.env.AIData ~= nil and gd == inst.last_synced_global_aidata then
+        return true
+    end
+    inst.last_synced_global_aidata = gd
     return bind_live_gameplay_data(inst, gd)
 end
 
@@ -953,7 +965,7 @@ local function dispatch_tgwai(inst, key, orig, ...)
         or inst.env.AIData
     local active = bind_live_gameplay_data(inst, gd)
     local res = call_orig_if_fn(orig, ...)
-    if active then
+    if active and is_active(inst) then
         save_and_zero_supplements(inst)
     end
     return true, res
@@ -1084,9 +1096,9 @@ local function fail_closed_missing_wrappers(inst, stage)
     firewall_set(inst, 'off')
 end
 
-function M.new(env, opts)
+local function normalize_opts(opts)
     opts = type(opts) == 'table' and opts or {}
-    local norm_opts = {
+    return {
         enabled = opts.enabled == true,
         preserve_historical_and_tutorial = opts.preserve_historical_and_tutorial ~= false,
         liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
@@ -1100,15 +1112,22 @@ function M.new(env, opts)
         set_order_firewall = opts.set_order_firewall,
         wrappers = opts.wrappers,
         originals = type(opts.originals) == 'table' and opts.originals or nil,
-    }
-    local inst = {
-        env = type(env) == 'table' and env or {},
-        opts = norm_opts,
         commander = type(opts.commander) == 'table' and opts.commander or nil,
+    }
+end
+
+function M.new(env, opts)
+    local norm_opts = normalize_opts(opts)
+    local env_tbl = type(env) == 'table' and env or {}
+    local inst = {
+        env = env_tbl,
+        opts = norm_opts,
+        commander = norm_opts.commander,
         state = make_state(norm_opts),
         saved = fresh_saved(),
         originals = norm_opts.originals,
         saved_aidata = {},
+        last_synced_global_aidata = env_tbl.AIData,
         saved_em_fn_tbl = nil,
         installed = false,
         in_fallback = false,
@@ -1133,12 +1152,19 @@ function M.is_active(inst)
     return is_active(inst)
 end
 
-function M.battle_start(inst, now_s)
+function M.check_human_seat(inst)
     if not is_active(inst) then
         return false
     end
     if is_seat_human(inst) then
         rollback(inst, 'human_joined_seat', 'late_join', true)
+        return true
+    end
+    return false
+end
+
+function M.battle_start(inst, now_s)
+    if not is_active(inst) or M.check_human_seat(inst) then
         return false
     end
     local dm = inst.defense_mgr or inst.env.DefenseManager
@@ -1171,11 +1197,7 @@ end
 
 -- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
 function M.tick(inst, now_s, dt, activity)
-    if not is_active(inst) then
-        return false
-    end
-    if is_seat_human(inst) then
-        rollback(inst, 'human_joined_seat', 'late_join', true)
+    if not is_active(inst) or M.check_human_seat(inst) then
         return false
     end
     local t = tonumber(now_s) or 0

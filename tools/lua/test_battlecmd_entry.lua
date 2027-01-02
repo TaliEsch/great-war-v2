@@ -246,8 +246,12 @@ local function build_base_env(ai_player, human_player, objs, log)
         Companies = {
             NewList = function(_, name)
                 local list = { name = name, items = {} }
-                function list:Add(item)
-                    self.items[#self.items + 1] = item
+                function list:Add(item, behaviors, gameplay_data)
+                    self.items[#self.items + 1] = {
+                        gameReference = item,
+                        behaviors = behaviors,
+                        GameplayData = gameplay_data,
+                    }
                 end
                 function list:Count()
                     return #self.items
@@ -605,6 +609,20 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     verify_saveload_hydration(env.V2_BattleCmd_State)
 end
 
+local function add_enemy_trenches(objs, owner, base_id, count)
+    for k = 1, count do
+        objs[#objs + 1] = {
+            id = base_id + k,
+            owner = owner,
+            cls = 'Building',
+            ot = 'FIRING_TRENCH_BASIC_00',
+            x = -1500 + k * 600,
+            y = 1200,
+            states = {},
+        }
+    end
+end
+
 local function test_live_fire_support_balloon_tank_and_prebattle()
     local env, ai_player, human_player, log, objs = make_env()
     ai_player.currency = 1300
@@ -649,17 +667,7 @@ local function test_live_fire_support_balloon_tank_and_prebattle()
         states = { AR_TYPE_TANK_HEAVY = true },
         hp = 100,
     }
-    for k = 1, 4 do
-        objs[#objs + 1] = {
-            id = 200 + k,
-            owner = human_player,
-            cls = 'Building',
-            ot = 'FIRING_TRENCH_BASIC_00',
-            x = -1500 + k * 600,
-            y = 1200,
-            states = {},
-        }
-    end
+    add_enemy_trenches(objs, human_player, 200, 4)
     load_entry(env)
     env.InitializeAI(ai_player)
     local atk_gd = {
@@ -1268,6 +1276,9 @@ local function test_takeover_f01_f02_f03_f10_f11_live()
         },
     }
     env.CompanyBehaviors = {
+        SetBehaviors = function(_, comp_ref, opts)
+            return { company = comp_ref, opts = opts, Cleanup = function() end }
+        end,
         GetCaptureControlPoint = function()
             return cap_fsm
         end,
@@ -1317,20 +1328,68 @@ local function test_takeover_f01_f02_f03_f10_f11_live()
     confirm(cb_leaks == 0, 'F01: GetCaptureControlPoint and EngageCombat.STATE_COMBAT silenced')
     confirm(rpc_leaks == 0, 'F11: global RPCs silenced while takeover active')
 
-    -- F03: mid-battle rollback (with AllocateDefenses skipped) creates/populates DefensiveCompanies & stops timer
+    -- F03: mid-battle rollback (with AllocateDefenses skipped) populates stock-shaped DefensiveCompanies
+    -- with behaviors + GameplayData, deduplicates existing wrapped entries, and stops tick timer.
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(log.timers[1] and log.timers[1].running == true, 'tick timer running')
+    env.DefenseManager.Assets.DefensiveCompanies = env.Companies:NewList('Defense')
+    env.DefenseManager.Assets.DefensiveCompanies:Add(
+        objs[#objs - 1],
+        env.CompanyBehaviors:SetBehaviors(objs[#objs - 1], {}),
+        env.AIData
+    )
     env.PreBattleManager.SpawnAsset = nil
     env.PreBattleManager:PurchaseTrenches(ai_player, 200, {})
     confirm(env.V2_BattleCmd_State.rolled_back == true, 'F03: rollback recorded')
     confirm(log.timers[1].running == false, 'F03: tick timer stopped on rollback')
+    local def_list = env.DefenseManager.Assets.DefensiveCompanies
+    confirm(def_list ~= nil and def_list:Count() == 2, 'F03: DefensiveCompanies deduped and populated (2)')
+    for _, row in pairs(def_list:GetList()) do
+        confirm(
+            type(row) == 'table'
+                and row.gameReference ~= nil
+                and type(row.behaviors) == 'table'
+                and type(row.GameplayData) == 'table',
+            'F03: handoff entries carry stock behaviors and GameplayData'
+        )
+    end
+
+    -- F10 (pre-battle): human joining before GamePhaseStarted must block run_live_deploy & timer start.
+    local penv, p_ai, p_hum, plog = make_env()
+    load_entry(penv)
+    penv.InitializeAI(p_ai)
+    local pgd = { AIPlayer = p_ai, HumanPlayer = p_hum, IsNotHistorical = true }
+    penv.DefenseManager:Init(p_ai, pgd)
+    penv.OffenseManager:Init(p_ai, pgd)
+    p_ai.is_human = true
+    plog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(penv.V2_BattleCmd_State.rolled_back == true, 'F10 pre-battle: human seat rolls back')
+    confirm(#plog.reinforcements == 0 and #plog.garrison_orders == 0, 'F10 pre-battle: zero deploy orders')
+    confirm(#plog.timers == 0, 'F10 pre-battle: tick timer never started for human seat')
+
+    -- F02 + V2_BestAI_PurchaseTrenches shim: commander pre-battle artillery passes through scoped call.
+    local senv, s_ai, s_hum, slog, sobjs = make_env()
+    s_ai.currency = 1800
+    s_ai.states.TECH_MECH_AdvArtillery_1 = true
+    s_ai.attrs = { ArtilleryCompanySiegeCount = 2, InfantryCompanyGermanCount = 8 }
+    add_enemy_trenches(sobjs, s_hum, 250, 4)
+    load_entry(senv)
+    senv.InitializeAI(s_ai)
+    local sgd = {
+        AIPlayer = s_ai,
+        HumanPlayer = s_hum,
+        OffensiveMode = true,
+        IsNotHistorical = true,
+        GamePhase = 'GAME_PHASE_PRE_BATTLE',
+    }
+    senv.PreBattleManager:Init(sgd)
+    senv.V2_BestAI_PurchaseTrenches(senv.PreBattleManager, s_ai, 1800, {})
     confirm(
-        env.DefenseManager.Assets.DefensiveCompanies ~= nil
-            and env.DefenseManager.Assets.DefensiveCompanies:Count() >= 1,
-        'F03: DefensiveCompanies populated on fallback handoff'
+        #slog.prebattle_bombardments == 1,
+        'F02: V2_BestAI_PurchaseTrenches allows commander prebattle arty'
     )
 
-    -- F10: late-joining human player yields control and stops tick timer
+    -- F10 (mid-battle): late-joining human player yields control and stops tick timer
     local henv, h_ai, h_hum, hlog = make_env()
     load_entry(henv)
     henv.InitializeAI(h_ai)
