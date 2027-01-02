@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, stock_ai, tech_levels, weapons
+from . import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, tech_levels, weapons
 
 SEDAN_MAP_ID = "sedan-d0"
 P313D_DEFENDER_SUPPLY = 12000.0
@@ -288,36 +288,15 @@ class _DirectPurchaseHost:
 
 
 def _boot_ai_defender(rt: Any, ctx: dict[str, Any], cfg: P313dConfig, paths: Any) -> tuple[Any | None, str]:
-    world = ctx["world"]
-    def_pl = ctx["def_player"]
     if cfg.defender in ("passive_hq", "active_y"):
         return None, cfg.defender
-    strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
-    use_lua_stock = bool(
-        cfg.defender == "stock" and strategy_router is not None and getattr(paths, "modtools_lua", None) is not None
+    return replay.boot_single_commander(
+        rt,
+        ctx["world"],
+        ctx["def_player"],
+        paths,
+        {"kind": cfg.defender, "role": "defend", "seed": cfg.seed, "skip_host_on_stock_python": True},
     )
-    if cfg.defender == "stock" and not use_lua_stock:
-        stock_ai.install_stock_ai(world, def_pl, role="defend", seed=cfg.seed)
-        return None, "stock_python"
-    commander_cls = replay.make_commander_host_class(rt)
-    kwargs: dict[str, Any] = {"paths": paths, "seed": cfg.seed, "extra_user_paths": [paths.v2_lua]}
-    if use_lua_stock:
-        kwargs["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
-    host = commander_cls(world, **kwargs)
-    world.set_external_creation_hook(
-        lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
-    )
-    sim_truth.wrap_host_truth(host)
-    if use_lua_stock:
-        host.boot_commander(strategy_router, ai_player_id=def_pl.id)
-        return host, "stock_lua"
-    entry = (
-        paths.v2_lua / "AI/Commander/V2_BattleCmd_Entry.lua"
-        if cfg.defender == "v2_new"
-        else paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
-    )
-    host.boot_commander(entry, ai_player_id=def_pl.id)
-    return host, cfg.defender
 
 
 def _is_ground_company(obj: Any, owner_id: int) -> bool:
