@@ -468,6 +468,153 @@ class DllCheckTests(unittest.TestCase):
             self.assertEqual(rep_srv.verdict, "INCONCLUSIVE")
             self.assertEqual(rep_srv.code, "MISSING_ENGINE_LOGS")
 
+    def test_step4_p324a_client_host_logs_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ev_dir = Path(tmp) / "P324a"
+            _write_common_engine_logs(ev_dir)
+            (ev_dir / "log" / "ClientLauncher_0.txt").write_text(
+                "\n".join(
+                    [
+                        "[0x0170] 12-22-2026 12:00:00,500|DebugProcess: "
+                        "ClientG64.exe[174] Create Process: 1, processID: 372",
+                        "[0x01a0] 12-22-2026 12:00:01,000|DebugProcess: "
+                        "InstanceServerG64.exe[1a4] Create Process: 1, processID: 420",
+                        "[0x01a0] 12-22-2026 12:00:02,000|DebugProcess: InstanceServerG64.exe[1a4] "
+                        "DebugProcessLauncherClass::Update_Version_From_Process -- Version: 1.0",
+                        "[0x01a0] 12-22-2026 12:00:10,000|DebugProcess: "
+                        "InstanceServerG64.exe[1a4] has exited with code 0 (0x0)",
+                        "[0x0170] 12-22-2026 12:00:10,100|DebugProcess: "
+                        "ClientG64.exe[174] has exited with code 0 (0x0)",
+                        "[0x02b8] 12-22-2026 12:00:10,300|DebugProcess: "
+                        "InstanceServerG64.exe[2c4] Create Process: 1, processID: 708",
+                        "[0x02b4] 12-22-2026 12:00:10,400|DebugProcess: "
+                        "ClientG64.exe[2bc] Create Process: 1, processID: 700",
+                        "[0x02b4] 12-22-2026 12:02:52,000|DebugProcess: "
+                        "ClientG64.exe[2bc] has exited with code 0 (0x0)",
+                        "[0x02b8] 12-22-2026 12:02:52,500|DebugProcess: "
+                        "InstanceServerG64.exe[2c4] Terminating Process.",
+                        "[0x02b8] 12-22-2026 12:02:53,000|DebugProcess: "
+                        "InstanceServerG64.exe[2c4] has exited with code 0 (0x0)",
+                        "[0x0154] 12-22-2026 12:02:54,000|ClientLauncher -- Exiting",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            loader = ev_dir / "loader"
+            loader.mkdir(parents=True)
+            (loader / "step4-420.log").write_text(_step4_log(hooks=10), encoding="utf-8")
+            (loader / "step4-708.log").write_text(
+                _step4_log(hooks=10).replace("pid=420", "pid=708"),
+                encoding="utf-8",
+            )
+            (loader / "client-step4-372.log").write_text(
+                "\n".join(
+                    [
+                        f"utc={UTC0} process=ClientG64.exe pid=372 revision={REV40} build=17044257 "
+                        "step=4 trigger=attach marker=1 path=1 match=1 pin_err=0",
+                        "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none "
+                        "mode=client_host log_only=0 hooks=4 hook_err=none armed=1 shutdown=0",
+                        f"utc={UTC0} event=client_module name=bridge enabled=1 armed=1 hooks=2 reason=ok",
+                        f"utc={UTC0} event=client_module name=held_ground enabled=1 armed=1 hooks=2 reason=ok",
+                        f"utc={UTC0} event=client_module name=scars enabled=0 armed=0 hooks=0 reason=disabled",
+                        f"utc={UTC0} event=bridge_attach vm=1 mode=client_tgwv2 tgwv2=0 blacklist=1",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (loader / "client-step4-700.log").write_text(
+                "\n".join(
+                    [
+                        f"utc={UTC1} process=ClientG64.exe pid=700 revision={REV40} build=17044257 "
+                        "step=4 trigger=attach marker=1 path=1 match=1 pin_err=0",
+                        "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none "
+                        "mode=client_host log_only=0 hooks=4 hook_err=none armed=1 shutdown=0",
+                        f"utc={UTC1} event=client_module name=bridge enabled=1 armed=1 hooks=2 reason=ok",
+                        f"utc={UTC1} event=client_module name=held_ground enabled=1 armed=1 hooks=2 reason=ok",
+                        f"utc={UTC1} event=client_module name=scars enabled=0 armed=0 hooks=0 reason=disabled",
+                        f"utc={UTC1} event=bridge_attach vm=1 mode=client_tgwv2 tgwv2=0 blacklist=1",
+                        f"utc={UTC1} event=hg_client_mask caller=grid orig=0x3 blocked=0x2 out=0x1 dry_run=0",
+                        f"utc={UTC2} event=bridge_detach vm=1 calls=0",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            rep = self._grade(ev_dir, step=4, expected_log_only=0)
+            self.assertEqual(rep.verdict, "PASS")
+            self.assertEqual(next(c.status for c in rep.criteria if c.code == "C1"), "PASS")
+
+    def test_step4_client_host_strict_malformed_and_process_checks(self) -> None:
+        def _client_log(
+            *,
+            pid: int = 372,
+            process: str = "ClientG64.exe",
+            mode: str = "client_host",
+            extra: str = "",
+        ) -> str:
+            lines = [
+                f"utc={UTC0} process={process} pid={pid} revision={REV40} build=17044257 "
+                "step=4 trigger=attach marker=1 path=1 match=1 pin_err=0",
+                f"host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none "
+                f"mode={mode} log_only=0 hooks=4 hook_err=none armed=1 shutdown=0",
+                f"utc={UTC0} event=client_module name=bridge enabled=1 armed=1 hooks=2 reason=ok",
+            ]
+            if extra:
+                lines.append(extra)
+            return "\n".join(lines) + "\n"
+
+        def _make_dir(root: Path, name: str, cli_name: str, cli_text: str, *, include_srv: bool = True) -> Path:
+            d = root / name
+            _write_common_engine_logs(d)
+            launcher = (d / "log" / "ClientLauncher_0.txt").read_text(encoding="utf-8")
+            (d / "log" / "ClientLauncher_0.txt").write_text(
+                "[0x0170] 12-22-2026 12:00:00,500|DebugProcess: ClientG64.exe[174] Create Process: 1, processID: 372\n"
+                + launcher,
+                encoding="utf-8",
+            )
+            (d / "loader").mkdir(parents=True)
+            if include_srv:
+                (d / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            (d / "loader" / cli_name).write_text(cli_text, encoding="utf-8")
+            return d
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for tag, cli_text in (
+                ("unknown_event", _client_log(extra=f"utc={UTC1} event=unknown_bogus_event foo=1")),
+                ("missing_key", _client_log(extra=f"utc={UTC1} event=client_module name=bridge enabled=1")),
+                ("garbage_line", _client_log(extra="unformatted garbage line")),
+                ("bad_mode", _client_log(mode="carryover")),
+            ):
+                rep = self._grade(_make_dir(root, tag, "client-step4-372.log", cli_text), step=4, expected_log_only=0)
+                self.assertEqual(rep.verdict, "FAIL", tag)
+                self.assertEqual(rep.code, "MALFORMED_LOADER_LOG", tag)
+
+            wrong_proc = _make_dir(
+                root, "wrong_proc", "client-step4-372.log", _client_log(process="InstanceServerG64.exe")
+            )
+            rep_wp = self._grade(wrong_proc, step=4, expected_log_only=0)
+            self.assertEqual((rep_wp.verdict, rep_wp.code), ("FAIL", "WRONG_PROCESS"))
+
+            wrong_pid = _make_dir(root, "wrong_pid", "client-step4-420.log", _client_log(pid=420))
+            rep_pid = self._grade(wrong_pid, step=4, expected_log_only=0)
+            self.assertEqual((rep_pid.verdict, rep_pid.code), ("FAIL", "WRONG_PROCESS"))
+
+            gfx_fault = _make_dir(
+                root,
+                "gfx_fault",
+                "client-step4-372.log",
+                _client_log(extra=f"utc={UTC1} event=gfx_fault reason=device_removed hr=0x887a0005 fail_closed=1"),
+            )
+            rep_fault = self._grade(gfx_fault, step=4, expected_log_only=0)
+            self.assertEqual((rep_fault.verdict, rep_fault.code), ("FAIL", "HYGIENE_ERROR"))
+
+            cli_only = _make_dir(root, "cli_only", "client-step4-372.log", _client_log(), include_srv=False)
+            rep_co = self._grade(cli_only, step=4, expected_log_only=0)
+            self.assertEqual((rep_co.verdict, rep_co.code), ("FAIL", "LOADER_NOT_LOADED"))
+
 
 if __name__ == "__main__":
     unittest.main()
