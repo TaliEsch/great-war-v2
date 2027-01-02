@@ -493,12 +493,12 @@ local function test_non_ascii_months(h, kids, forecast, select_region, reply, la
     kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
     local saved_jun = h.localized.TEXT_V2_STAR_MONTH_06
     local field_key = 'TEXT_V2_STAR_FIELD_40_2'
-    local cjk, stale_compact, field_width = false, false, 120
+    local cjk, stale_compact, ref_width, field_width = false, false, 50, 120
     local function compact_text(m, y)
         return cjk and (y .. '年' .. m .. '？') or (m .. ' ' .. y .. '?')
     end
     function label:Get_Text_Width()
-        return (self.fmt_id == field_key or self.fmt_id == StarRecovery.TEXT_FIELD) and field_width or 50
+        return (self.fmt_id == field_key or self.fmt_id == StarRecovery.TEXT_FIELD) and field_width or ref_width
     end
     function label:Set_Word_Wrap(enabled)
         self.wrap = enabled
@@ -520,20 +520,21 @@ local function test_non_ascii_months(h, kids, forecast, select_region, reply, la
     end
 
     local cases = {
-        { locale = 'de', month = 'Mär', is_cjk = false },
-        { locale = 'fr-feb', month = 'fév', is_cjk = false },
-        { locale = 'fr-aug', month = 'aoû', is_cjk = false },
-        { locale = 'fr-dec', month = 'déc', is_cjk = false },
-        { locale = 'pl', month = 'paź', is_cjk = false },
-        { locale = 'tr-feb', month = 'Şub', is_cjk = false },
-        { locale = 'tr-aug', month = 'Ağu', is_cjk = false },
-        { locale = 'ru', month = 'июн', is_cjk = false },
-        { locale = 'zh', month = '6月', is_cjk = true },
+        { locale = 'de', month = 'Mär', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'fr-feb', month = 'fév', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'fr-aug', month = 'aoû', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'fr-dec', month = 'déc', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'pl', month = 'paź', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'tr-feb', month = 'Şub', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'tr-aug', month = 'Ağu', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'ru', month = 'июн', is_cjk = false, ref = 50, fit = 120 },
+        { locale = 'zh-jun', month = '6月', is_cjk = true, ref = 64, fit = 128 },
+        { locale = 'zh-dec', month = '12月', is_cjk = true, ref = 67, fit = 132 },
     }
     for i = 1, #cases do
         local tc = cases[i]
         h.localized.TEXT_V2_STAR_MONTH_06 = tc.month
-        cjk, stale_compact = tc.is_cjk, false
+        cjk, stale_compact, ref_width, field_width = tc.is_cjk, false, tc.ref, tc.fit
         forecast(3, 40)
         reply(select_region(40), 2)
         expect(
@@ -551,9 +552,30 @@ local function test_non_ascii_months(h, kids, forecast, select_region, reply, la
         )
     end
 
-    -- Overflow on a localized month still falls back cleanly to compact date-only.
+    -- Wider CJK reference cap (78px) catches overflow that a 58px Western cap would underestimate:
+    -- 155 / 67 * 78 + 2 = 182.4 > room (~174), whereas 155 / 67 * 58 + 2 = 136.2 would wrongly fit.
+    h.localized.TEXT_V2_STAR_MONTH_06 = '12月'
+    cjk, stale_compact, ref_width, field_width = true, false, 67, 155
+    forecast(3, 40)
+    reply(select_region(40), 2)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT and label.fmt_args[1] == '12月',
+        'wider CJK 12月 combined overflow keeps compact date alone'
+    )
+
+    -- Overlong month strings are rejected by reference_width and fall back to compact date-only.
+    h.localized.TEXT_V2_STAR_MONTH_06 = 'September'
+    cjk, stale_compact, ref_width, field_width = false, false, 90, 120
+    forecast(3, 40)
+    reply(select_region(40), 2)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT and label.fmt_args[1] == 'September',
+        'overlong localized month is unmeasured and falls back to compact date alone'
+    )
+
+    -- Overflow on a Western localized month still falls back cleanly to compact date-only.
     h.localized.TEXT_V2_STAR_MONTH_06 = 'Mär'
-    cjk, stale_compact, field_width = false, false, 180
+    cjk, stale_compact, ref_width, field_width = false, false, 50, 180
     forecast(3, 40)
     reply(select_region(40), 2)
     expect(
@@ -562,7 +584,7 @@ local function test_non_ascii_months(h, kids, forecast, select_region, reply, la
     )
 
     -- Stale compact readback is rejected by both reference_width and date_only, hiding the label.
-    stale_compact, field_width = true, 120
+    stale_compact, ref_width, field_width = true, 50, 120
     forecast(3, 40)
     reply(select_region(40), 2)
     expect(label.hidden, 'stale compact readback cannot show mismatched date or field')
