@@ -42,7 +42,7 @@ The follow-up required a real campaign return. Pick otherwise legal ground wholl
 
 **P241b · ordinary Load on 28 December, `79e4806a`.** The [continuation](../../tools/twwf/held_ground_test.py) keeps the Held Ground TEST name and version. It ships the current campaign, not the old setup. Before sealing, [match the manager](../../tools/runner/save_identity.py) to the exact archive named by the checkpoint receipt. The runner alone checks and admits the save. Do not tick the mismatch override.
 
-For a compatible return, use ordinary deployment with no gifted works or change of ownership by the test. Match the attack from Metz to Verdun at three stars. Read the [heading and limit](../../ARCHITECTURE.md#selector-history) separately. At Begin the timer must take over. Keep the active campaign and the earlier Bellicourt skirmish distinct.
+For a compatible return, use ordinary deployment with no gifted works or change of ownership by the test. Match the attack from Metz to Verdun at three stars. Read the [heading and limit](../archive/architecture-2026.md#selector-history) separately. At Begin the timer must take over. Keep the active campaign and the earlier Bellicourt skirmish distinct.
 
 The old survey fixes open ground at (−4780, −8380). Match the terrain and scale, not the relocated flag. A1 now stands at (−8520, −5740) and G1 at (−7200, 3800). A horizontal Basic spans 960 units each way. The nearer end is about 3,834 units from A1. Check the full footprint against the southern sector boundary at −9380, allowing for registration and snapping. Position error of 600 units or more leaves the comparison open.
 

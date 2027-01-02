@@ -8,7 +8,7 @@ Every change that goes into `master`: worker branches (`w/<id>`) and the lead's 
 ## Read first
 1. `OWNER-DECISIONS.md`: what the owner wants (priority = campaign experience incl. its battles; persistence between battles is the headline).
 2. `docs/SANITY.md`: binding rules (DONE = verified in the real game with proof; never self-certified).
-3. `ARCHITECTURE.md`: module boundaries (one shared Python tools package, one shared Lua V2 core that mechanics plug into, maps as data).
+3. `ARCHITECTURE.md`: module boundaries (one shared Python tools package, one shared Lua V2 core that mechanics plug into, maps as data), plus [docs/rules/engine-traps.md](docs/rules/engine-traps.md) for hard-won engine invariants.
 
 ## Checklist (in priority order)
 1. **Safety**: anything that could touch the owner's real Steam install, saves, compatdata or userdata; Steam going online; publishing; accidental deployment of private TEST behaviour.
