@@ -207,6 +207,7 @@ class ModSettingsTests(unittest.TestCase):
         labels = pkg.fallback_labels(raw)
         self.assertEqual(labels["TEXT_V2_MODS_TAB"], "MODS")
         self.assertEqual(labels["TEXT_V2_MODS_RAW"], "##0")
+        self.assertIn("TEXT_V2_ADDON_MISSING_NOTICE", labels)
         self.assertEqual(labels["TEXT_V2_DLL_TAB_MODS"], "MODS")
         self.assertEqual(labels["TEXT_V2_DLL_TAB_DLLS"], "DLL MODS")
         self.assertEqual(labels["TEXT_V2_DLL_APPLY_RESTART"], "APPLY AND RESTART")
