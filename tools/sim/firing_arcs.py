@@ -378,10 +378,32 @@ def record_fire_event(
     world.record(ev_kind, **payload)
 
 
+class _DirectionalArcLosGate:
+    """Callable LOS wrapper adding 120-deg directional firing-trench arc gating."""
+
+    def __init__(self, world: Any, raw_los: Any) -> None:
+        self._world = world
+        self._raw_los = raw_los
+
+    def __call__(self, x0: float, y0: float, x1: float, y1: float, is_aircraft_observer: bool = False) -> bool:
+        if self._raw_los(x0, y0, x1, y1, is_aircraft_observer=is_aircraft_observer):
+            return True
+        if is_aircraft_observer:
+            return False
+        trench_idx: dict[tuple[int, int], Any] = getattr(self._world, "_arc_trench_index", {})
+        if not trench_idx:
+            return False
+        key = _pos_key(x0, y0)
+        tr = trench_idx.get(key)
+        if tr is None or key in getattr(self._world, "_arc_open_positions", ()):
+            return False
+        return not is_in_trench_arc(tr, x1, y1)
+
+
 def install_directional_combat_arcs(world: Any) -> None:
     """Wrap `world.is_los_blocked_by_smoke` so directional firing-trench 120-deg arcs always apply."""
     raw_los = getattr(world, "is_los_blocked_by_smoke", None)
-    if not callable(raw_los) or getattr(raw_los, "_is_directional_arc_wrapper", False):
+    if not callable(raw_los) or isinstance(raw_los, _DirectionalArcLosGate):
         return
     if not hasattr(world, "_arc_trench_index"):
         world._arc_trench_index = {}
@@ -389,23 +411,7 @@ def install_directional_combat_arcs(world: Any) -> None:
         world._arc_open_positions = set()
     if not hasattr(world, "_trench_fire_last_t"):
         world._trench_fire_last_t = {}
-
-    def arc_and_los_blocked(x0: float, y0: float, x1: float, y1: float, is_aircraft_observer: bool = False) -> bool:
-        if raw_los(x0, y0, x1, y1, is_aircraft_observer=is_aircraft_observer):
-            return True
-        if is_aircraft_observer:
-            return False
-        trench_idx: dict[tuple[int, int], Any] = getattr(world, "_arc_trench_index", {})
-        if not trench_idx:
-            return False
-        key = _pos_key(x0, y0)
-        tr = trench_idx.get(key)
-        if tr is None or key in getattr(world, "_arc_open_positions", ()):
-            return False
-        return not is_in_trench_arc(tr, x1, y1)
-
-    arc_and_los_blocked._is_directional_arc_wrapper = True  # type: ignore[attr-defined]
-    world.is_los_blocked_by_smoke = arc_and_los_blocked
+    world.is_los_blocked_by_smoke = _DirectionalArcLosGate(world, raw_los)
 
 
 def record_trench_fire_events(world: Any) -> None:
