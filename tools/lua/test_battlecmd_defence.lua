@@ -413,8 +413,75 @@ local function test_walk_commitment_intel_attrs_and_two_tick_relief()
     confirm(found_withdraw, 'relief phase 2 withdraws wounded company to fallback trench with fallback XY')
 end
 
+local function test_tank_walking_liveness_and_fire_queue_bound()
+    -- 1. Tank companies never get trench orders and neither tanks nor walking infantry trip liveness
+    local issued = {}
+    local snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_companies = {
+            { id = 41, x = 0, y = -900, hp = 1.0, occupied_trench_id = nil, is_tank = true },
+            { id = 42, x = 0, y = -800, hp = 1.0, occupied_trench_id = nil, is_tank = false },
+        },
+        own_trenches = { { id = 401, x = 0, y = 1000, free_slots = 2 } },
+        own_flags = { { id = 70, x = 0, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 401, x = 0, y = 1000 },
+        raw_enemies = {
+            { id = 901, x = 100, y = 1200, kind = 'tank', is_tank = true, hp = 1.0 },
+            { id = 902, x = 150, y = 1250, kind = 'company', hp = 1.0 },
+            { id = 903, x = 180, y = 1300, kind = 'company', hp = 1.0 },
+        },
+        time_remaining_s = nil,
+    }
+    local dep = Defence.plan_depth_deployment(snap.own_companies, snap.own_trenches, {}, 401)
+    for i = 1, #dep.assignments do
+        confirm(dep.assignments[i].unit_id ~= 41, 'plan_depth_deployment skips tanks')
+    end
+    local cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function(uid, kind, tid)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid }
+        end,
+        issue_fire = function()
+            return false
+        end,
+    })
+    local ctx = { now = 1, log = function() end, note_valid_order = function() end }
+    local r1 = cmd.on_tick(ctx, 1.0, false)
+    confirm(
+        r1.issued == 1 and issued[1].uid == 42,
+        'only infantry ordered to trench; failed fire does not count'
+    )
+    for t = 2, 25 do
+        ctx.now = t
+        local r = cmd.on_tick(ctx, 1.0, false)
+        confirm(
+            r.has_idle_or_threat == false,
+            'tank + walking infantry must not flag has_idle_or_threat at t=' .. tostring(t)
+        )
+        confirm(#cmd.fire_desk.requests <= 3, 'fire_desk queue stays bounded across ticks')
+    end
+    -- Clear visible enemies: fire_desk queue must drain to 0 (no stale priority-90 leak)
+    snap.raw_enemies = {}
+    ctx.now = 26
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(#cmd.fire_desk.requests == 0, 'fire_desk clears stale requests when enemies disappear')
+end
+
 test_siting_d01_d03_d11_a10_and_merge8()
 test_depth_garrison_and_merge2_4_5_7()
 test_retake_bait_flank_relief_raid_and_clock()
 test_walk_commitment_intel_attrs_and_two_tick_relief()
+test_tank_walking_liveness_and_fire_queue_bound()
 print('test_battlecmd_defence: OK')

@@ -659,32 +659,49 @@ local function hook_event_functions(inst, em)
 end
 
 local function bind_live_gameplay_data(inst, gd)
-    if type(gd) == 'table' then
-        inst.env.AIData = gd
-        save_and_zero_supplements(inst)
+    if type(gd) ~= 'table' then
+        return is_active(inst)
     end
+    inst.env.AIData = gd
+    if not is_normal_battle(inst) then
+        inst.state.is_normal_battle = false
+        firewall_set(inst, 'off')
+        restore_all_hooks(inst)
+        return false
+    end
+    save_and_zero_supplements(inst)
+    return true
+end
+
+local function extract_init_gd(group, ...)
+    if group == 'pbm' or group == 'em' then
+        local _, gd = ...
+        return gd
+    end
+    local _, _, gd = ...
+    return gd
 end
 
 local function dispatch_init(inst, group, orig, ...)
+    local gd = extract_init_gd(group, ...)
+    if not bind_live_gameplay_data(inst, gd) then
+        local res = type(orig) == 'function' and orig(...) or nil
+        return true, res
+    end
     local res = type(orig) == 'function' and orig(...) or nil
     if group == 'pbm' then
-        local _, gd = ...
-        bind_live_gameplay_data(inst, gd)
         save_and_zero_supplements(inst)
     elseif group == 'em' then
-        local self_em, gd = ...
-        bind_live_gameplay_data(inst, gd)
+        local self_em = ...
         hook_event_functions(inst, self_em or inst.env.EventManager)
     elseif group == 'dm' then
-        local mgr, _, gd = ...
-        bind_live_gameplay_data(inst, gd)
+        local mgr = ...
         inst.defense_mgr = mgr
         if type(mgr) == 'table' then
             stop_stock_timer(inst, mgr.UpdateTimer)
         end
     elseif group == 'om' then
-        local mgr, _, gd = ...
-        bind_live_gameplay_data(inst, gd)
+        local mgr = ...
         inst.offense_mgr = mgr
         if type(mgr) == 'table' then
             stop_stock_timer(inst, mgr.UpdateTimer)

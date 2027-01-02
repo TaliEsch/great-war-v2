@@ -62,14 +62,20 @@ end
 -- >=1 uncommitted central reserve, 0 static HQ companies while lanes are screened.
 -- Matches companies to nearest trenches (never cross-map swapping already-garrisoned troops).
 function M.plan_depth_deployment(companies, front_trenches, rear_trenches, reserve_junction_id)
+    local infantry = {}
+    for i = 1, #companies do
+        if companies[i].is_tank ~= true then
+            infantry[#infantry + 1] = companies[i]
+        end
+    end
     local assignments, assigned, used_front, used_rear = {}, {}, {}, {}
     local front_n, rear_n, reserve_n = 0, 0, 0
-    local max_front = math.min(#front_trenches, math.floor((#companies - 1) / 2))
-    if max_front < #front_trenches and #companies >= (#front_trenches * 2 + 1) then
+    local max_front = math.min(#front_trenches, math.floor((#infantry - 1) / 2))
+    if max_front < #front_trenches and #infantry >= (#front_trenches * 2 + 1) then
         max_front = #front_trenches
     end
-    for i = 1, #companies do
-        local c = companies[i]
+    for i = 1, #infantry do
+        local c = infantry[i]
         if front_n < max_front then
             local fi = pick_nearest_trench_idx(c, front_trenches, used_front)
             if fi then
@@ -85,8 +91,8 @@ function M.plan_depth_deployment(companies, front_trenches, rear_trenches, reser
             end
         end
     end
-    for i = 1, #companies do
-        local c = companies[i]
+    for i = 1, #infantry do
+        local c = infantry[i]
         if not assigned[c.id] then
             local ri = pick_nearest_trench_idx(c, rear_trenches, used_rear)
             if reserve_n == 0 and reserve_junction_id ~= nil then
@@ -393,6 +399,7 @@ end
 
 local function queue_defense_fire(cmd, enemies, flags)
     local core = cmd.core
+    core.fire_clear(cmd.fire_desk)
     for i = 1, #enemies do
         local e = enemies[i]
         if e.is_tank then
@@ -593,6 +600,9 @@ local function step_one_defender(
     now_s,
     enemies
 )
+    if c.is_tank == true then
+        return 0
+    end
     local cur_ev = c.occupied_trench_id and need_by_id[c.occupied_trench_id] or nil
     if cur_ev and cur_ev.want == 0 and cur_ev.reason == 'withdraw_under_lethal_fire' then
         return try_lethal_withdrawal(cmd, c, snap, now_s)
@@ -707,8 +717,9 @@ local function dispatch_fire_and_reinforce(cmd, snap, now_s)
             supply = snap.supply,
         })
         if req then
-            cmd.issue_fire(req)
-            issued = issued + 1
+            if cmd.issue_fire(req) ~= false then
+                issued = issued + 1
+            end
         end
     end
     local last_reinf = cmd.last_reinforce_t or -999
@@ -763,7 +774,7 @@ local function find_partner_in_trench(companies, trench_id, wounded_id, reserved
             is_relief_eligible(c, reserved_units)
             and c.id ~= wounded_id
             and c.occupied_trench_id == trench_id
-            and (c.hp or 0.0) >= 0.70
+            and (c.hp or 0.0) >= 0.72
         then
             return c
         end
@@ -845,6 +856,21 @@ local function collect_targetable_enemies(cmd)
     return enemies
 end
 
+local function company_is_walking_on_order(cmd, c, now_s)
+    if c.occupied_trench_id ~= nil then
+        return false
+    end
+    local existing = cmd.core.reg_owner(cmd.registry, c.id)
+    if not existing then
+        return false
+    end
+    local age = now_s - (existing.since_t or 0)
+    if existing.group_id == 'relief' or existing.sector_id == 'retake' then
+        return age < 25.0
+    end
+    return existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0
+end
+
 local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clock_hold, now_s, enemies)
     local reserved_slots, live_set = {}, {}
     local issued, has_idle_or_threat = 0, false
@@ -854,7 +880,10 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
         local c = companies[i]
         if c.valid ~= false then
             live_set[c.id] = true
-            has_idle_or_threat = has_idle_or_threat or c.occupied_trench_id == nil
+            if c.is_tank ~= true then
+                local idle_inf = c.occupied_trench_id == nil and not company_is_walking_on_order(cmd, c, now_s)
+                has_idle_or_threat = has_idle_or_threat or c.under_fire == true or idle_inf
+            end
             if not reserved_units[c.id] then
                 issued = issued
                     + step_one_defender(

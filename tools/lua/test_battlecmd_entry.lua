@@ -222,6 +222,12 @@ local function build_base_env(ai_player, human_player, objs, log)
             Supplement = function()
                 return 100
             end,
+            GetBaseObjectType = function(_, row)
+                if row.ObjectType == 'CROSS_FACTION_TRENCH_00' then
+                    row.ObjectType = 'FIRING_TRENCH_BASIC_00'
+                end
+                return row
+            end,
             SpawnAsset = function(_, player, row)
                 confirm(player == ai_player, 'SpawnAsset must receive live player handle')
                 local price = string.find(row.ObjectType, 'SPUR', 1, true) and 30 or 20
@@ -431,7 +437,7 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     confirm(live_gd.Currency_CampaignMinimumSupplement == 0, 'pbm:Init zeroes live _gd supplements')
 
     local layout = {
-        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = -400, Y = -6200 }, Facing = 90 },
+        { ObjectType = 'CROSS_FACTION_TRENCH_00', Position = { X = -400, Y = -6200 }, Facing = 90 },
         { ObjectType = 'FIRING_TRENCH_BASIC_01', Position = { X = 400, Y = -3200 }, Facing = 90 },
         { ObjectType = 'TRENCH_SPUR_MG_00', Position = { X = 200, Y = -3000 }, Facing = 270 },
     }
@@ -466,6 +472,10 @@ local function test_live_prebattle_deploy_tick_and_saveload()
         env.V2_BattleCmd_State.cmd ~= nil and env.V2_BattleCmd_State.elapsed == 1.0,
         'cmd + elapsed persisted'
     )
+    confirm(
+        type(env.V2_BattleCmd_State.own_flag_ids) == 'table' and env.V2_BattleCmd_State.own_flag_ids[1] == 20,
+        'initial own flag IDs persisted for SaveLoad'
+    )
 
     -- Mid-battle Save/Load hydration: reload fresh chunk carrying only persisted V2_BattleCmd_State
     local saved_state = env.V2_BattleCmd_State
@@ -475,6 +485,10 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     load_entry(reload_env)
     reload_env.V2_BC_Tick()
     confirm(reload_env.V2_BattleCmd_State.elapsed == 2.0, 'reloaded entry hydrates state and resumes ticking')
+    confirm(
+        reload_env.V2_BattleCmd_State.own_flag_ids[1] == 20 and reload_env.V2_BattleCmd_State.own_team == 2,
+        'reloaded entry preserves initial flag IDs and own_team'
+    )
 end
 
 local function test_prebattle_rollback_and_gating()
@@ -498,6 +512,69 @@ local function test_prebattle_rollback_and_gating()
     )
 end
 
+local function test_historical_tutorial_exclusion_and_delayed_attack_role()
+    -- 1. Delayed Historical Battle Init(gd) restores hooks, leaves supplements and stock timers untouched
+    local env, ai_player, human_player, log = make_env()
+    load_entry(env)
+    env.InitializeAI(ai_player)
+    local hist_gd = {
+        AIPlayer = ai_player,
+        HumanPlayer = human_player,
+        OffensiveMode = false,
+        IsNotHistorical = false,
+        Currency_CampaignMinimumSupplement = 250,
+    }
+    env.PreBattleManager:Init(hist_gd)
+    confirm(hist_gd.Currency_CampaignMinimumSupplement == 250, 'historical battle supplements stay intact')
+    confirm(env.V2_BattleCmd_State.is_normal_battle == false, 'state marks historical battle excluded')
+    local ret = env.PreBattleManager:PurchaseTrenches(ai_player, 200, {})
+    confirm(ret == 99 and log.stock_pbm_purchase == 1, 'historical battle runs stock PurchaseTrenches')
+    env.DefenseManager:Init(ai_player, hist_gd)
+    env.OffenseManager:Init(ai_player, hist_gd)
+    confirm(
+        not env.DefenseManager.UpdateTimer.stopped and not env.OffenseManager.UpdateTimer.stopped,
+        'historical battle leaves stock timers running'
+    )
+
+    -- 2. Delayed Tutorial Init(gd) also excludes takeover cleanly
+    local tenv, t_ai, t_hum, tlog = make_env()
+    load_entry(tenv)
+    tenv.InitializeAI(t_ai)
+    local tut_gd = {
+        AIPlayer = t_ai,
+        HumanPlayer = t_hum,
+        IsNotHistorical = true,
+        TutorialActive = true,
+        Currency_CampaignMinimumSupplement = 175,
+    }
+    tenv.PreBattleManager:Init(tut_gd)
+    confirm(tut_gd.Currency_CampaignMinimumSupplement == 175, 'tutorial supplements stay intact')
+    confirm(tenv.V2_BattleCmd_State.is_normal_battle == false, 'state marks tutorial excluded')
+    confirm(
+        tenv.PreBattleManager:PurchaseTrenches(t_ai, 200, {}) == 99 and tlog.stock_pbm_purchase == 1,
+        'tutorial stock'
+    )
+
+    -- 3. Delayed OffensiveMode = true reconciles role to 'attack' and skips defender prebattle infantry
+    local aenv, a_ai, a_hum, alog = make_env()
+    load_entry(aenv)
+    aenv.InitializeAI(a_ai)
+    local atk_gd = {
+        AIPlayer = a_ai,
+        HumanPlayer = a_hum,
+        OffensiveMode = true,
+        IsNotHistorical = true,
+        Currency_CampaignMinimumSupplement = 250,
+    }
+    aenv.PreBattleManager:Init(atk_gd)
+    aenv.DefenseManager:Init(a_ai, atk_gd)
+    aenv.OffenseManager:Init(a_ai, atk_gd)
+    aenv.DefenseManager:AllocateDefenses({})
+    confirm(aenv.V2_BattleCmd_State.cmd.role == 'attack', 'delayed OffensiveMode flips role to attack')
+    confirm(#alog.reinforcements == 0, 'attack role skips defender prebattle infantry purchase')
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_prebattle_rollback_and_gating()
+test_historical_tutorial_exclusion_and_delayed_attack_role()
 print('test_battlecmd_entry: OK')

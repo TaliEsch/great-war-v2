@@ -528,16 +528,17 @@ local function live_issue_fire(req)
     local want_light = req.kind == 'smoke_screen' or req.kind == 'pin_target'
     for i = 1, #guns do
         if (guns[i].is_light == want_light or not want_light) and try_fire_battery(guns[i], req) then
-            return
+            return true
         end
     end
     if req.kind == 'pin_target' then
         for i = 1, #guns do
             if not guns[i].is_light and try_fire_battery(guns[i], req) then
-                return
+                return true
             end
         end
     end
+    return false
 end
 
 local function pick_infantry_type(player)
@@ -660,14 +661,50 @@ local function classify_layout_row(cands, raw_comms, row, idx, hq, flags)
     end
 end
 
-local function convert_layout_to_candidates(layout, hq, flags)
+local function normalize_layout_row(manager, row)
+    if type(row) ~= 'table' then
+        return row
+    end
+    if type(manager) == 'table' and type(manager.GetBaseObjectType) == 'function' then
+        local copy = { ObjectType = row.ObjectType, Position = row.Position, Facing = row.Facing }
+        local ok, base = pcall(manager.GetBaseObjectType, manager, copy)
+        if ok and type(base) == 'table' then
+            return base
+        end
+    end
+    return row
+end
+
+local function ordered_layout_rows(layout)
+    local rows = {}
+    if #layout > 0 then
+        for i = 1, #layout do
+            rows[#rows + 1] = layout[i]
+        end
+        return rows
+    end
+    local keys = {}
+    for k in pairs(layout) do
+        keys[#keys + 1] = k
+    end
+    table.sort(keys, function(a, b)
+        return tostring(a) < tostring(b)
+    end)
+    for i = 1, #keys do
+        rows[#rows + 1] = layout[keys[i]]
+    end
+    return rows
+end
+
+local function convert_layout_to_candidates(manager, layout, hq, flags)
     local cands = { trenches = {}, comms = {}, mgs = {}, mortars = {}, wires = {}, guns = {} }
     if type(layout) ~= 'table' then
         return cands
     end
     local raw_comms = {}
-    for i = 1, #layout do
-        classify_layout_row(cands, raw_comms, layout[i], i, hq, flags)
+    local rows = ordered_layout_rows(layout)
+    for i = 1, #rows do
+        classify_layout_row(cands, raw_comms, normalize_layout_row(manager, rows[i]), i, hq, flags)
     end
     for i = 1, #raw_comms do
         local cm = raw_comms[i]
@@ -758,6 +795,22 @@ local function buy_extra_template_guns(manager, player, guns, reserve_floor)
     end
 end
 
+local function sync_commander_role(active_cmd)
+    if type(active_cmd) ~= 'table' then
+        return
+    end
+    local gd = live_aidata()
+    if gd == nil or gd.OffensiveMode == nil then
+        return
+    end
+    local role = gd.OffensiveMode == true and 'attack' or 'defend'
+    if active_cmd.role ~= role then
+        active_cmd.role = role
+        active_cmd.side = role == 'attack' and 'atk' or 'def'
+        active_cmd.posture = role == 'attack' and 'STEP_ASSAULT' or 'HOLD_IN_DEPTH'
+    end
+end
+
 local function run_live_prebattle(cmd, _, manager, player, supply, layout)
     local active_cmd = cmd or RUNTIME.cmd
     if not Siting or not Data or not Core or not active_cmd then
@@ -770,13 +823,14 @@ local function run_live_prebattle(cmd, _, manager, player, supply, layout)
         error('battlecmd_prebattle_bad_args')
     end
     RUNTIME.player_ref = player
+    sync_commander_role(active_cmd)
     local techs = collect_techs(player)
     active_cmd.own_techs = techs
     active_cmd.profile = Core.build_capability_profile(Data, techs, nil, active_cmd.difficulty)
     local start_cur = PGGame.Get_Player_Currency(player) or supply
     local budget = math.min(supply, start_cur)
     local snap = build_live_snapshot()
-    local cands = convert_layout_to_candidates(layout, RUNTIME.own_hq, snap.own_flags)
+    local cands = convert_layout_to_candidates(manager, layout, RUNTIME.own_hq, snap.own_flags)
     local by_id = index_candidates(cands)
     local targets = build_approach_targets(snap, cands.wires)
     local ctx = {
@@ -836,8 +890,8 @@ local function buy_prebattle_infantry(player, snap, active_cmd)
     end
     local cur_cos = #(snap.own_companies or {})
     local cap = math.min(10, math.max(4, count_open_trench_slots(snap.own_trenches or {})))
-    local stock = snap.corps_stock or 0
-    local want = stock > 0 and math.min(cap, cur_cos + stock) or cap
+    local stock = math.max(0, snap.corps_stock or 0)
+    local want = math.min(cap, cur_cos + stock)
     local base_x, base_y = prebattle_spawn_anchor(snap)
     local bought = 0
     for _ = 1, math.max(0, want - cur_cos) do
@@ -857,6 +911,7 @@ local function run_live_deploy(cmd)
     if not Defence or not active_cmd then
         return
     end
+    sync_commander_role(active_cmd)
     local player = get_ai_player()
     local snap = build_live_snapshot()
     if buy_prebattle_infantry(player, snap, active_cmd) > 0 then
@@ -1043,6 +1098,7 @@ function V2_BC_PhaseStarted(payload)
         ensure_hydrated()
         if RUNTIME.inst and Takeover.is_active(RUNTIME.inst) then
             RUNTIME.elapsed = 0.0
+            sync_commander_role(RUNTIME.cmd)
             if not RUNTIME.inst.state.deploy_handled then
                 run_live_deploy(RUNTIME.cmd)
             end
@@ -1117,7 +1173,8 @@ local function build_wrapper_map()
 end
 
 local function build_commander(player)
-    local role = (type(AIData) == 'table' and AIData.OffensiveMode == true) and 'attack' or 'defend'
+    local gd = live_aidata()
+    local role = (gd ~= nil and gd.OffensiveMode == true) and 'attack' or 'defend'
     return Shell.new(Data, Core, {
         side = role == 'attack' and 'atk' or 'def',
         role = role,
@@ -1132,6 +1189,29 @@ local function build_commander(player)
         issue_fire = live_issue_fire,
         issue_reinforce = live_issue_reinforce,
     })
+end
+
+local function export_initial_flag_ids()
+    local ids = {}
+    for oid in pairs(RUNTIME.own_flags_initial) do
+        if type(oid) == 'number' then
+            ids[#ids + 1] = oid
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
+local function restore_initial_flag_ids(ids)
+    if type(ids) ~= 'table' then
+        return
+    end
+    for i = 1, #ids do
+        local oid = tonumber(ids[i])
+        if oid ~= nil then
+            RUNTIME.own_flags_initial[oid] = RUNTIME.own_flags_initial[oid] or { id = oid }
+        end
+    end
 end
 
 local function build_takeover_opts(enabled)
@@ -1162,6 +1242,8 @@ persist_state = function()
     end
     exported.elapsed = RUNTIME.elapsed
     exported.prebattle_infantry_bought = RUNTIME.prebattle_infantry_bought
+    exported.own_team = RUNTIME.own_team
+    exported.own_flag_ids = export_initial_flag_ids()
     V2_BattleCmd_State = exported
 end
 
@@ -1179,6 +1261,8 @@ ensure_hydrated = function()
     end
     RUNTIME.elapsed = tonumber(saved.elapsed) or 0.0
     RUNTIME.prebattle_infantry_bought = saved.prebattle_infantry_bought == true
+    RUNTIME.own_team = saved.own_team
+    restore_initial_flag_ids(saved.own_flag_ids)
     local env = capture_env_table()
     if RUNTIME.originals == nil then
         RUNTIME.originals = Takeover.capture_originals(env)

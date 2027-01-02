@@ -559,6 +559,10 @@ function M.new_fire_desk(data)
     }
 end
 
+function M.fire_clear(desk)
+    desk.requests = {}
+end
+
 function M.fire_request(desk, req)
     local prio = desk.data.FIRE_PRIORITY[req.kind] or 10
     desk.requests[#desk.requests + 1] = {
