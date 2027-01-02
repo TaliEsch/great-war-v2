@@ -53,7 +53,7 @@ end
 
 local function checkStrip(confirm, rows, run, plan)
     confirm(rows[5].tag == 'A' and rows[6].side == run.side)
-    if run.there.frame == 'compact' then
+    if run.there.shift == 19200 then
         confirm(rows[5].side ~= run.side and plan.captured[5] == rows[5].side)
     else
         confirm(not plan.captured[5])
@@ -92,7 +92,7 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     local session = book.open(env)
     session.record(run.here, run.first)
     local capture = assert(book.plan(env, session, run.there))
-    confirm(not capture.returning and capture.count == (run.there.frame == 'compact' and 3 or 2))
+    confirm(not capture.returning and capture.count == (run.there.shift == 19200 and 3 or 2))
     confirm(not book.plan(env, session, run.here))
     session.record(run.there, run.second)
     local saved = session.save()
@@ -185,6 +185,18 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
             153,
             154,
         }) do
+            projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
+        end
+        -- The south army on a dated approach need not be the invader.
+        -- Cross every new native seam, including both lengths of advance.
+        for _, region in ipairs({ 1, 2, 26, 58 }) do
+            projection(confirm, fixture, source, observed, env, book, region, 1, mode, {
+                campaign = true,
+                direction = -1,
+                returnAge = 0,
+            })
+        end
+        for _, region in ipairs({ 31, 50, 54 }) do
             projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
         end
         -- A new direction of attack can expose Kemmelberg, not just Wulvergem.
@@ -363,8 +375,8 @@ return function(confirm, fixture, source, observed, transport, rules)
     capacity(confirm, book, env, transport, 5)
     local pilot = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    -- 75 replacement fields and the original Thionville opening.
-    local campaign = capacity(confirm, book, env, transport, 76)
+    -- 248 surveyed fields, 12 dated approaches and the original Thionville opening.
+    local campaign = capacity(confirm, book, env, transport, 261)
     env.depthData = pilot
     checkDirections(confirm, fixture, source, observed, env, book)
     local session = book.open(env)

@@ -120,6 +120,16 @@ local function anchored(site)
         and finite(site.awayY)
 end
 
+local frames = {
+    wide = true,
+    standard = true,
+    compact = true,
+    panoramic = true,
+    broad = true,
+    inset = true,
+    narrow = true,
+}
+
 ---@param route V2DepthRoute
 ---@param region integer
 ---@return boolean
@@ -132,7 +142,7 @@ local function approach(route, region)
         and level(route.originMaximum, 5)
         and level(route.maximum, 5)
         and level(route.year, 9999)
-        and (route.frame == nil or route.frame == 'wide' or route.frame == 'standard' or route.frame == 'compact')
+        and (route.frame == nil or frames[route.frame] == true)
         and distinct(route.attacker, route.defender)
         and type(route.sites) == 'table'
         and next(route.sites) ~= nil
@@ -160,11 +170,15 @@ local function stockOpening(site, route, depth)
 end
 
 local function approachAlias(site, route, depth)
-    local side = rule.army(route.attacker)
-    if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
+    -- The parent names the south bank, not the army crossing into the region.
+    if not rule.army(route.attacker) or depth ~= 1 or route.maximum < 4 or site.stock then
         return false
     end
-    local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
+    if type(site.parent) ~= 'string' or site.homeY * site.awayY >= 0 then
+        return false
+    end
+    local side = site.homeY < 0 and 'ALLIED' or 'GERMAN'
+    local family = site.parent:match('^(.-)_000_' .. side .. '_191[56]$')
     local alias = site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$')
     return alias ~= nil
         and site.early == alias .. '_1914'
