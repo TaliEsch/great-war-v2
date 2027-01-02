@@ -432,23 +432,68 @@ local function restore_all_hooks(inst)
     inst.installed = false
 end
 
-local function ensure_stock_allocation(dm, gd)
-    if type(dm) ~= 'table' or type(dm.AIAllocation) ~= 'table' or type(gd) ~= 'table' then
-        return
-    end
-    local allocs = gd.Allocations and gd.Allocations.PreBattle and gd.Allocations.PreBattle.DefensiveUnits
-    if type(allocs) ~= 'table' or type(dm.AIAllocation.SetAllocation) ~= 'function' then
-        return
-    end
-    local avail = gd.AvailableReinforcements
-    local filtered = {}
-    for comp_name, weight in pairs(allocs) do
-        if type(avail) ~= 'table' or (avail[comp_name] and avail[comp_name] >= 1) then
-            filtered[comp_name] = weight
+local function read_live_aidata(inst)
+    local fn = type(inst.opts) == 'table' and inst.opts.get_aidata or nil
+    if type(fn) == 'function' then
+        local ok, gd = pcall(fn)
+        if ok and type(gd) == 'table' then
+            return gd
         end
     end
-    if next(filtered) ~= nil then
-        pcall(dm.AIAllocation.SetAllocation, dm.AIAllocation, filtered)
+    return inst.env.AIData
+end
+
+local function prune_unavailable_allocs(allocs, avail)
+    if type(avail) ~= 'table' then
+        return
+    end
+    local drop = {}
+    for comp_name in pairs(allocs) do
+        if not avail[comp_name] or avail[comp_name] < 1 then
+            drop[#drop + 1] = comp_name
+        end
+    end
+    for i = 1, #drop do
+        allocs[drop[i]] = nil
+    end
+end
+
+local function find_defensive_allocs(dm, gd)
+    local live_gd = (type(dm) == 'table' and type(dm.GameplayData) == 'table') and dm.GameplayData or gd
+    if type(live_gd) ~= 'table' or type(live_gd.Allocations) ~= 'table' then
+        return nil, nil
+    end
+    local pre = live_gd.Allocations.PreBattle
+    if type(pre) ~= 'table' or type(pre.DefensiveUnits) ~= 'table' then
+        return nil, nil
+    end
+    return pre.DefensiveUnits, live_gd.AvailableReinforcements
+end
+
+-- Stock DefenseManager:AllocateDefenses (DefenseManager.lua:77-85) prunes
+-- Allocations.PreBattle.DefensiveUnits in place and registers that exact table
+-- reference in AIAllocation.CurrentAllocations[allocs]. Because takeover
+-- suppresses AllocateDefenses, handoff on rollback must seed the live
+-- GameplayData table by exact table identity or DefenseUpdate -> SpawnDefenders
+-- crashes on AIAllocation.lua:67 (nil pairs) every 5s.
+local function ensure_stock_allocation(dm, gd)
+    if type(dm) ~= 'table' or type(dm.AIAllocation) ~= 'table' then
+        return
+    end
+    if type(dm.AIAllocation.SetAllocation) ~= 'function' then
+        return
+    end
+    local allocs, avail = find_defensive_allocs(dm, gd)
+    if allocs == nil then
+        return
+    end
+    local cur_map = dm.AIAllocation.CurrentAllocations
+    if type(cur_map) == 'table' and cur_map[allocs] ~= nil then
+        return
+    end
+    prune_unavailable_allocs(allocs, avail)
+    if next(allocs) ~= nil then
+        pcall(dm.AIAllocation.SetAllocation, dm.AIAllocation, allocs)
     end
 end
 
@@ -457,7 +502,7 @@ local function ensure_defensive_companies(inst, self_dm)
         return
     end
     if type(self_dm.Assets) ~= 'table' then
-        local gd = inst.env.AIData
+        local gd = (type(self_dm.GameplayData) == 'table' and self_dm.GameplayData) or read_live_aidata(inst)
         self_dm.Assets = (type(gd) == 'table' and type(gd.Assets) == 'table') and gd.Assets or {}
     end
     local co_lib = inst.env.Companies
@@ -472,7 +517,8 @@ end
 
 local function replay_suppressed_managers(inst, om)
     local am = inst.ability_mgr or inst.env.AbilityManager
-    local gd = inst.env.AIData
+    local gd = (type(am) == 'table' and type(am.GameplayData) == 'table' and am.GameplayData)
+        or read_live_aidata(inst)
     if inst.state.am_init_suppressed and type(am) == 'table' and type(am.Init) == 'function' then
         inst.state.am_init_suppressed = false
         pcall(am.Init, am, gd)
@@ -493,7 +539,7 @@ local function handoff_live_state(inst)
     local dm = inst.defense_mgr or inst.env.DefenseManager
     local om = inst.offense_mgr or inst.env.OffenseManager
     ensure_defensive_companies(inst, dm)
-    ensure_stock_allocation(dm, inst.env.AIData)
+    ensure_stock_allocation(dm, read_live_aidata(inst))
     replay_suppressed_managers(inst, om)
     if type(inst.opts.on_handoff) == 'function' then
         pcall(inst.opts.on_handoff, inst.env)
@@ -1110,17 +1156,6 @@ local function should_guard_skirmish_offensive(inst, gd, active)
     end
     local ok, is_camp = pcall(pgg.Get_Is_Campaign)
     return ok and is_camp == false
-end
-
-local function read_live_aidata(inst)
-    local fn = type(inst.opts) == 'table' and inst.opts.get_aidata or nil
-    if type(fn) == 'function' then
-        local ok, gd = pcall(fn)
-        if ok and type(gd) == 'table' then
-            return gd
-        end
-    end
-    return inst.env.AIData
 end
 
 local function dispatch_load_gameplay_data(inst, orig, ...)
