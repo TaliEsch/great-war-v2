@@ -470,30 +470,64 @@ def level_zero_lookup(lookup):
 
 
 def _commander_entry(paths, kind):
-    if kind == "new":
+    if kind in ("new", "v2_new"):
         return paths.v2_lua / "AI/Commander/V2_BattleCmd_Entry.lua"
     return paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
 
 
-def _boot_one_host(world, host, player, spec, boot_cfg):
-    idx, kind, paths, strategy_router, use_lua_stock = boot_cfg
-    sim_truth.wrap_host_truth(host)
-    role = "attack" if idx == 0 else "defend"
+def attach_creation_hook(world, hosts):
+    """Forward `ServerObjectCreationEvent` to every active Lua commander host on `world`."""
+
+    def created(oid):
+        for host in hosts:
+            if not getattr(host, "is_stock_ai", False):
+                host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+
+    world.set_external_creation_hook(created)
+
+
+def _boot_existing_host(world, host, player, boot_cfg):
+    kind, role, seed, paths, strategy_router, use_lua_stock, wrap_truth = boot_cfg
+    if wrap_truth:
+        sim_truth.wrap_host_truth(host)
     if kind == "stock" and use_lua_stock:
         host.is_stock_ai = False
         host.boot_commander(strategy_router, ai_player_id=player.id)
-        host.decision = {"kind": "stock_lua", "role": role}
-        host.boot_decision = {"kind": "stock_lua", "role": role, "requested": kind}
+        resolved = "stock_lua"
     elif kind == "stock":
-        stock_ai.install_stock_ai(world, player, role=role, seed=spec.seed + idx)
+        stock_ai.install_stock_ai(world, player, role=role, seed=seed)
         host.is_stock_ai = True
-        host.decision = {"kind": "stock_python", "role": role}
-        host.boot_decision = {"kind": "stock_python", "role": role, "requested": kind}
+        resolved = "stock_python"
     else:
         host.is_stock_ai = False
         host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
-        resolved = "v2_new" if kind == "new" else "v2_old"
-        host.boot_decision = {"kind": resolved, "role": role, "requested": kind}
+        resolved = "v2_new" if kind in ("new", "v2_new") else "v2_old"
+    if kind == "stock":
+        host.decision = {"kind": resolved, "role": role}
+    host.boot_decision = {"kind": resolved, "role": role, "requested": kind}
+    return resolved
+
+
+def boot_single_commander(rt, world, player, paths, spec_cfg):
+    """Boot one commander host (`stock`, `old`/`v2_old`, or `new`/`v2_new`) with shared router and hook wiring."""
+    kind, role, seed = spec_cfg["kind"], spec_cfg["role"], spec_cfg["seed"]
+    strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
+    use_lua_stock = bool(
+        kind == "stock" and strategy_router is not None and getattr(paths, "modtools_lua", None) is not None
+    )
+    if kind == "stock" and not use_lua_stock and spec_cfg.get("skip_host_on_stock_python"):
+        stock_ai.install_stock_ai(world, player, role=role, seed=seed)
+        return None, "stock_python"
+    kw = {"paths": paths, "seed": seed, "extra_user_paths": [paths.v2_lua], **(spec_cfg.get("extra_kwargs") or {})}
+    if use_lua_stock:
+        kw["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
+    factory = spec_cfg.get("host_factory")
+    host = factory(world, **kw) if factory is not None else make_commander_host_class(rt)(world, **kw)
+    attach_creation_hook(world, [host])
+    resolved = _boot_existing_host(
+        world, host, player, (kind, role, seed, paths, strategy_router, use_lua_stock, spec_cfg.get("wrap_truth", True))
+    )
+    return host, resolved
 
 
 def make_commander_host_class(rt):
@@ -547,14 +581,12 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
         hosts.append(commander_cls(view, **_host_kwargs(1, spec.seed + 1)))
         join_hosts(world, view, h.human_player.id)
 
-    def created(oid):
-        for host in hosts:
-            if not getattr(host, "is_stock_ai", False):
-                host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
-
-    world.set_external_creation_hook(created)
+    attach_creation_hook(world, hosts)
     for idx, (host, player, kind) in enumerate(zip(hosts, players, cmd_kinds, strict=False)):
-        _boot_one_host(world, host, player, spec, (idx, kind, paths, strategy_router, use_lua_stock))
+        role = "attack" if idx == 0 else "defend"
+        _boot_existing_host(
+            world, host, player, (kind, role, spec.seed + idx, paths, strategy_router, use_lua_stock, True)
+        )
     return hosts
 
 

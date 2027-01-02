@@ -264,13 +264,6 @@ function M.new(data, core, opts)
         return default_shell_orders(cmd, ctx, snap, ctx.now)
     end
 
-    function cmd.get_feature_metadata()
-        if type(core.effective_features) == 'function' then
-            return core.effective_features(cmd.data, cmd.features)
-        end
-        return { defaults = {}, effective = {} }
-    end
-
     function cmd.on_rpc(ctx, name, rpc_data)
         local rpc_on = type(core.feature_enabled) == 'function'
             and core.feature_enabled(cmd.data, 'gap11_difficulty_rpcs', cmd.features)
@@ -332,6 +325,56 @@ function M.new(data, core, opts)
         return sup.fire_support.commit_results(cmd.support_state, now_s, cmds, results, sup.cfg, core)
     end
 
+    local function export_reg_owners(reg)
+        local out = {}
+        local owners = type(reg) == 'table' and reg.owners or nil
+        if type(owners) ~= 'table' then
+            return out
+        end
+        for uid, rec in pairs(owners) do
+            if type(rec) == 'table' then
+                out[uid] = {
+                    sector_id = rec.sector_id,
+                    group_id = rec.group_id,
+                    role = rec.role,
+                    since_t = tonumber(rec.since_t) or 0,
+                    target_id = rec.target_id,
+                    lock_until_t = tonumber(rec.lock_until_t) or 0,
+                    reason = tostring(rec.reason or 'assigned'),
+                }
+            end
+        end
+        return out
+    end
+
+    local function export_order_failures(all)
+        if type(all) ~= 'table' then
+            return nil
+        end
+        local out = {}
+        for uid, st in pairs(all) do
+            if type(st) == 'table' and type(st.blocked) == 'table' then
+                local blk = {}
+                for tid, exp in pairs(st.blocked) do
+                    if type(exp) == 'number' then
+                        blk[tid] = exp
+                    end
+                end
+                if next(blk) ~= nil then
+                    out[uid] = { counts = {}, blocked = blk, api_fail = {} }
+                end
+            end
+        end
+        return next(out) ~= nil and out or nil
+    end
+
+    function cmd.feature_metadata()
+        if type(core.describe_features) == 'function' then
+            return core.describe_features(cmd.data)
+        end
+        return { names = {}, defaults = {}, effective = {} }
+    end
+
     function cmd.export_state()
         local out = {
             side = cmd.side,
@@ -344,6 +387,9 @@ function M.new(data, core, opts)
             last_plan_t = cmd.last_plan_t,
             last_reinforce_t = cmd.last_reinforce_t,
             retake_cooldowns = cmd.retake_cooldowns,
+            reg_owners = export_reg_owners(cmd.registry),
+            order_failures = export_order_failures(cmd.order_failures),
+            features = cmd.feature_metadata(),
         }
         if
             type(cmd.diplomacy_rpc) == 'table'
@@ -369,6 +415,23 @@ function M.new(data, core, opts)
         return out
     end
 
+    local function hydrate_runtime_tables(saved)
+        cmd.field_map = core.new_field_map(cmd.data)
+        cmd.intel = core.new_intel(cmd.data)
+        cmd.registry = core.new_registry(cmd.data)
+        if type(saved.reg_owners) == 'table' then
+            cmd.registry.owners = export_reg_owners({ owners = saved.reg_owners })
+        end
+        cmd.order_failures = nil
+        if type(saved.order_failures) == 'table' then
+            cmd.order_failures = export_order_failures(saved.order_failures)
+        end
+        cmd.fire_desk = core.new_fire_desk(cmd.data)
+        if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' then
+            cmd.support_state = cmd.support.fire_support.hydrate_state(saved.support)
+        end
+    end
+
     function cmd.hydrate_state(saved)
         if type(saved) ~= 'table' then
             return false
@@ -387,10 +450,7 @@ function M.new(data, core, opts)
             cmd.retake_cooldowns = restored_cd
         end
         cmd.profile.cadence_mult = cmd.data.DIFFICULTY_CADENCE[cmd.difficulty] or 1.0
-        cmd.field_map = core.new_field_map(cmd.data)
-        cmd.intel = core.new_intel(cmd.data)
-        cmd.registry = core.new_registry(cmd.data)
-        cmd.fire_desk = core.new_fire_desk(cmd.data)
+        hydrate_runtime_tables(saved)
         hydrate_subsystems(cmd, saved)
         return true
     end

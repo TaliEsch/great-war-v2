@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from .. import attack_ab, deployment, earthworks, real_maps, sim_truth, stock_ai, tech_levels, weapons
+from .. import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, tech_levels, weapons
 from .api import (
     DAILY_FIVE,
     DEFAULT_TRENCH_CAP,
@@ -328,33 +328,20 @@ def _spawn_baseline_assets(
 
 def _boot_v2_commander(rt: Any, w: Any, paths: Any, cfg: BattleConfig, side: tuple[Any, Role]) -> tuple[Any, str]:
     v2_pl, v2_role = side
-    strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
-    use_lua_stock = bool(cfg.v2_cmd == "stock" and strategy_router is not None and getattr(paths, "modtools_lua", None))
-    host_kw: dict[str, Any] = {
-        "paths": paths,
-        "seed": cfg.seed,
-        "extra_user_paths": [paths.v2_lua],
-        "trench_max_occupation": cfg.trench_max_occupation,
-    }
-    if use_lua_stock:
-        host_kw["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
-    host = make_fair_host(rt, w, **host_kw)
-    w.set_external_creation_hook(
-        lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+    return replay.boot_single_commander(
+        rt,
+        w,
+        v2_pl,
+        paths,
+        {
+            "kind": cfg.v2_cmd,
+            "role": "attack" if v2_role == "attacker" else "defend",
+            "seed": cfg.seed,
+            "host_factory": lambda world, **kw: make_fair_host(rt, world, **kw),
+            "extra_kwargs": {"trench_max_occupation": cfg.trench_max_occupation},
+            "wrap_truth": False,
+        },
     )
-    if cfg.v2_cmd == "stock" and use_lua_stock:
-        host.boot_commander(strategy_router, ai_player_id=v2_pl.id)
-        return host, "stock_lua"
-    if cfg.v2_cmd == "stock":
-        stock_ai.install_stock_ai(w, v2_pl, role=("attack" if v2_role == "attacker" else "defend"), seed=cfg.seed)
-        return host, "stock_python"
-    entry = (
-        paths.v2_lua / "AI/Commander/V2_BattleCmd_Entry.lua"
-        if cfg.v2_cmd == "new"
-        else paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
-    )
-    host.boot_commander(entry, ai_player_id=v2_pl.id)
-    return host, ("v2_new" if cfg.v2_cmd == "new" else "v2_old")
 
 
 def _build_clean_world(
@@ -487,6 +474,12 @@ def _build_v2_handles(h: Any, v2_role: Role, state: dict[str, Any]) -> Any:
     )
 
 
+def _apply_owner_trench_caps(w: Any, owner_id: int, trench_max_occupation: int) -> None:
+    for o in w.objects.values():
+        if o.valid and o.owner_id == owner_id:
+            earthworks.apply_trench_capacity(o, trench_max_occupation=trench_max_occupation)
+
+
 def _setup_battle(rt: Any, cfg: BattleConfig, opp: BaseOpponent) -> dict[str, Any]:
     bmap = real_maps.load_battlefield_map(cfg.map_id, maps_dir=cfg.maps_dir)
     paths = attack_ab.configure_sim_paths(rt.paths_cls, attack_ab.REPO_LUA, None)
@@ -509,16 +502,12 @@ def _setup_battle(rt: Any, cfg: BattleConfig, opp: BaseOpponent) -> dict[str, An
     v2_tpl = _filter_template_for_side(st["templates"].get(v2_pl.id), is_north=(v2_role == "attacker"))
     earthworks.purchase(host, v2_pl, v2_hq, cfg.seed, v2_tpl)
     tech_levels.upgrade_starting_works(w, v2_pl)
-    for o in w.objects.values():
-        if o.valid and o.owner_id == v2_pl.id:
-            earthworks.apply_trench_capacity(o, trench_max_occupation=cfg.trench_max_occupation)
+    _apply_owner_trench_caps(w, v2_pl.id, cfg.trench_max_occupation)
     if v2_role == "defender":
         _deploy_v2_defender_garrison(w, host, v2_pl, v2_hq, paths)
     opp.prebattle(opp_api, random.Random(cfg.seed + 1337))
     tech_levels.upgrade_starting_works(w, opp_pl)
-    for o in w.objects.values():
-        if o.valid and o.owner_id == opp_pl.id:
-            earthworks.apply_trench_capacity(o, trench_max_occupation=cfg.trench_max_occupation)
+    _apply_owner_trench_caps(w, opp_pl.id, cfg.trench_max_occupation)
     host.advance_to(PREBATTLE_REG_T, physics_dt=STEP_DT_S)
     if boot_kind != "stock_python":
         rt.runner_mod.register_preplaced_attack_assets(host, _build_v2_handles(h, v2_role, st))

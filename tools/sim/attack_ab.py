@@ -378,9 +378,7 @@ def boot_v2_commander(
     world = handles.world
     v2_lua_dir = paths.v2_lua
     host = runtime.host_cls(world, paths=paths, seed=seed, extra_user_paths=[v2_lua_dir])
-    world.set_external_creation_hook(
-        lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
-    )
+    replay.attach_creation_hook(world, [host])
     host.boot_commander(v2_lua_dir / "AI/V2_BestAI_Tactical.lua", ai_player_id=handles.ai_player.id)
     # Wait past stock TGWAI's 5.0 s SetupDefense timer before registering preplaced artillery/wire.
     host.advance_to(SETUP_DEFENSE_SETTLE_S, physics_dt=0.5)
@@ -446,9 +444,7 @@ def run_one_arm(
             seed=spec.seed,
             virtual_user_modules={"V2_ActiveStrategy": {"id": "stock", "params": {}}},
         )
-        world.set_external_creation_hook(
-            lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
-        )
+        replay.attach_creation_hook(world, [host])
         host.boot_commander(rt.runner_mod.STRATEGY_ROUTER, ai_player_id=handles.ai_player.id)
         host.advance_to(SETUP_DEFENSE_SETTLE_S, physics_dt=0.5)
         rt.runner_mod.register_preplaced_attack_assets(host, handles)

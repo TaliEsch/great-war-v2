@@ -517,7 +517,9 @@ local function gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
             end
         end
     end
-    append_enemy_air_intercept_reqs(all, ctx, cfg, core)
+    if type(core.feature_enabled) ~= 'function' or core.feature_enabled(cfg.base, 'support_producers') then
+        append_enemy_air_intercept_reqs(all, ctx, cfg, core)
+    end
     append_enemy_balloon_reqs(all, ctx.visible_enemies)
     local cb = safety.build_counter_battery_requests(intel, state, now, cfg, core, ctx.visible_enemies)
     for i = 1, #cb do
