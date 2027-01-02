@@ -1086,6 +1086,25 @@ struct CarryoverSpecOpts {
     bool bad_remains = false;
 };
 
+inline int append_optional_remains_hook(SpecBuf& buf, bool bad_remains) {
+    std::array<char, 33> rem_hex{};
+    const auto* rem_fn = reinterpret_cast<const unsigned char*>(&fake_get_object_remains_lifetime);
+    const unsigned long rem_patch = fake_step1::detect_patch_len(rem_fn);
+    if (rem_patch < 5UL) {
+        return 25;
+    }
+    fake_step1::encode_hex(rem_fn, 16U, bad_remains, rem_hex.data());
+    const int add =
+        _snprintf(buf.data + buf.pos, buf.cap - buf.pos,
+                  "remains_lifetime_rva=0x%lx\nremains_lifetime_patch_len=%lu\nremains_lifetime_prologue=%s\n",
+                  static_cast<unsigned long>(fake_step1::rva_of(rem_fn)), rem_patch, rem_hex.data());
+    if (add <= 0 || !std::cmp_less(add, buf.cap - buf.pos)) {
+        return 21;
+    }
+    buf.pos += static_cast<std::size_t>(add);
+    return 0;
+}
+
 inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     init_world4();
     const DWORD image_size = fake_step1::current_image_size(0);
@@ -1145,21 +1164,9 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
         return 21;
     }
     if (opts.with_remains) {
-        std::array<char, 33> rem_hex{};
-        const auto* rem_fn = reinterpret_cast<const unsigned char*>(&fake_get_object_remains_lifetime);
-        const unsigned long rem_patch = fake_step1::detect_patch_len(rem_fn);
-        if (rem_patch < 5UL) {
-            return 25;
+        if (const int rem_rc = append_optional_remains_hook(buf, opts.bad_remains); rem_rc != 0) {
+            return rem_rc;
         }
-        fake_step1::encode_hex(rem_fn, 16U, opts.bad_remains, rem_hex.data());
-        const int add =
-            _snprintf(buf.data + buf.pos, buf.cap - buf.pos,
-                      "remains_lifetime_rva=0x%lx\nremains_lifetime_patch_len=%lu\nremains_lifetime_prologue=%s\n",
-                      static_cast<unsigned long>(fake_step1::rva_of(rem_fn)), rem_patch, rem_hex.data());
-        if (add <= 0 || !std::cmp_less(add, buf.cap - buf.pos)) {
-            return 21;
-        }
-        buf.pos += static_cast<std::size_t>(add);
     }
     HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) {
