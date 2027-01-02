@@ -3698,10 +3698,8 @@ end
 
 local function make_reload_g1_case(verdun, human_is_f1, magnet_id)
     local c = make_hud_march_case(verdun, false, human_is_f1)
-    local m = magnet_id and c.w.add_magnet(magnet_id, 2000, 4000, 16, c.w.p_env) or nil
-    if m then
-        m.states = { ReinforcementSpawnMagnet = false }
-    end
+    local m = c.w.add_magnet(magnet_id, 2000, 4000, 16, c.w.p_env)
+    m.states = { ReinforcementSpawnMagnet = false }
     c.w.cp_g1.team = c.w.p_f1.team
     c.w.cp_g1.score = 0
     veto_spy(c.w.host)
