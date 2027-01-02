@@ -40,3 +40,27 @@ The north layout offered two firing trenches for purchase. Neither appeared in t
 The picker showed Early. Both players actually had Middle research. At +3 the opening bombardment hit trench 447 and both Elite companies in it. These were not the two companies that reached Y. Keep deployment, first control and officer orders distinct.
 
 The 2,171 server records include 71 order receipts, not their author. The AI observer saw initialization and data loads only. Loading a module again in the game can give the observer a different table from the one issuing orders. For P317a observe the tables the entry actually loads. Record purchase decisions and debits, cover at both flags, the response to pressure on the right and any handback. Compare outcomes, not a claimed improvement over a known controller. Test the River attack separately after defence holds.
+
+## Battle AI requirements
+
+2 January, decisions 21918, 21932 and 21942. These are tests of the **replacement**, not a revision of E232. For each point Prep records Yes, No or Unmeasured on current master, separately in the simulator and in real play. A suite, an older recording or a builder’s report cannot supply a Yes. Compare opponents only after the first five are Yes in the simulator.
+
+1. Count starting infantry actually in trenches at 0:00 against capacity, not orders to walk there.
+2. Locate each reinforcement at first sight. Check the entrance near the need, cost and delay.
+3. Show the angled reserves can fire over the front from both legs.
+4. Cover the trench ends, forest exits and map edges.
+5. Count seconds each held flag lacks a garrison.
+6. Time the attempt to take a lost flag back or seal it off.
+7. Count companies crossing together under smoke and barrage. Check suppression of known machine guns at the crossing.
+8. Count losses after an attack can no longer succeed. Does the commander break off?
+9. Probe the attacker’s own line for an unopposed walk-in. Do not require a fixed garrison.
+10. Measure time under fire outside trenches.
+11. Track purchase, placement and useful action for machine guns, mortars, guns, tanks and aircraft separately.
+12. Check upgrades at Begin against available technology and Supply.
+13. Repeat 1–12 at each technology level, on both sides and with unequal opponents.
+14. Account for each original duty: matched, improved or deliberately omitted.
+
+**Why test the wings?** At Provins depth 2 in the middle era, Claude counted 79 level firing works. All 28 sloping pieces were connections. A player can approach under cover and roll up the line from the end. Test both wings and both roles here and on a forest field. Use the same budget and sight rules. Record a rejected angle and the next legal choice separately from a case where none fits. Check the game accepts the angle, not just the simulator.
+
+- **Edge and forest.** Probe each approach. Match occupants, arc, range, visibility and first shot to the crossing before entry. Include a target outside the arc at the same range. A shot through trees is not proof of cover.
+- **Head-on then flank.** Pin the centre, take the wing and turn along it. One reserve leg must fire across the advance before the next work falls, the other must keep covering the front. Show the overlap on a target both can hit. Record a miss separately from no opportunity.
