@@ -361,6 +361,141 @@ local function archive(confirm, env, frame)
     confirm(assert(frame(env, mailbox().api, restored, true)).older['19:3'])
 end
 
+local function deliver_split(env, box, region, depth, age, previous)
+    local ticket = assert(box.values['df.in'], 'missing campaign ticket')
+    local map = assert(env.depth.field(env.depthData, region, depth, age, previous))
+    local carry, util = env.carry, env.rt.util
+    local data = carry.battle(env.carryData, map, age, previous, util)
+    local rows = {
+        carry.row(1, 'H', 'F1', '001', false, map.homeX, map.homeY, 90, 2000, 2000) .. '#',
+        carry.row(2, 'H', 'F2', '001', false, map.awayX, map.awayY, 90, 2000, 2000) .. '#',
+    }
+    for i = 3, 175 do
+        local edges = {}
+        if i > 3 then
+            edges[#edges + 1] = '0:' .. (i - 1) .. ':1'
+        end
+        if i < 175 then
+            edges[#edges + 1] = '1:' .. (i + 1) .. ':0'
+        end
+        rows[i] = carry.row(
+            i,
+            'A01',
+            'F1',
+            '011',
+            false,
+            -9500.123456789 + i * 95.3333333333333,
+            -4200.8765432109 + (i % 9) * 750.111111111111,
+            329.022003173828125,
+            512.3333333333334,
+            800
+        ) .. '#' .. table.concat(edges, ',')
+    end
+    local report = {
+        instance = map.instance,
+        region = region,
+        depth = depth,
+        age = age,
+        previous = previous,
+        count = #rows,
+        rows = rows,
+    }
+    local raw_begin = carry.encode(report, ticket, data, util)
+    local b1, b2 = carry.split(raw_begin)
+    assert(b2 ~= nil and #b1 == 16384 and #b2 > 0, 'expected split chunk')
+    box.returned = true
+    box.values = {
+        ['df.field'] = table.concat({ region, depth, age, previous }, ':'),
+        ['df.begin'] = b1,
+        ['df.begin.2'] = b2,
+        ['df.end'] = b1,
+        ['df.end.2'] = b2,
+    }
+    return report
+end
+
+local function split_chunk_faults(confirm, env, frame, survey, s2, first)
+    -- Orphaned df.oldBegin.2 in Survey.open must still drain every input key so watching degrades to 'gap'.
+    local orphan = mailbox()
+    local s3 = assert(frame(env, orphan.api, s2, true))
+    orphan.values['df.oldBegin'] = nil
+    orphan.api.Log = function()
+        return true
+    end
+    local begin_bad = survey.open(env, {
+        link = orphan.api,
+        field = function()
+            error('should fail during consume')
+        end,
+        census = function()
+            error('unused')
+        end,
+    })
+    confirm(begin_bad == nil and not next(orphan.values))
+    orphan.returned = true
+    local gapped, _, gphase = frame(env, orphan.api, s3, true, true)
+    confirm(gapped and gphase == 'gap')
+    -- Stray packet_inputs (.2) on prior-less return must be rejected by returnedPair.
+    local dirty = mailbox()
+    dirty.returned = true
+    dirty.values['df.in'] = first.ticket
+    dirty.values['df.oldBegin.2'] = 'stray'
+    confirm(not frame(env, dirty.api, first, true, true) and not next(dirty.values))
+end
+
+local function verify_split_survey(confirm, env, survey, box)
+    box.api.Log = function()
+        return true
+    end
+    local begin_ok, cand = survey.open(env, {
+        link = box.api,
+        field = function()
+            return {
+                region = 32,
+                depth = 3,
+                age = 22,
+                previous = 0,
+                fresh = true,
+                campaign = true,
+                confirmed = true,
+                year = 1916,
+                instance = env.depth.field(env.depthData, 32, 3, 22, 0).instance,
+                attacker = env.depthData.routes[32].attacker,
+                defender = env.depthData.routes[32].defender,
+            }
+        end,
+        census = function()
+            error('unused on different field')
+        end,
+    })
+    confirm(begin_ok and cand and cand.earlier)
+    confirm(cand.earlier.field.depth == 1 and not next(box.values))
+end
+
+local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
+    local box = mailbox()
+    local s0 = assert(frame(env, box.api, first, true))
+    local rep1 = deliver_split(env, box, 32, 1, 20, 0)
+    local s1, _, p1 = frame(env, box.api, s0, true)
+    confirm(s1 and p1 == 'return' and box.values['df.oldBegin.2'] and box.values['df.oldEnd.2'])
+    -- Stray df.before.2 when earlier == nil must be rejected by offer/exact.
+    box.values['df.before.2'] = 'orphan'
+    confirm(not pcall(offer, env, box.api, s1))
+    box.values['df.before.2'] = nil
+    confirm(offer(env, box.api, s1))
+    -- Second consecutive depth carries both prior (.2) and earlier (df.before.2/df.after.2).
+    local rep2 = deliver_split(env, box, 32, 2, 21, 1)
+    local s2, _, p2 = frame(env, box.api, s1, true)
+    confirm(s2 and p2 == 'return' and box.values['df.oldBegin.2'] and box.values['df.before.2'])
+    confirm(box.values['df.oldEnd.2'] and box.values['df.after.2'])
+    local f2, _, earlier = offer(env, box.api, s2)
+    confirm(f2 and earlier and earlier.field.depth == 1)
+    confirm(rep1.count == 175 and rep2.count == 175)
+    -- Survey.open consumes valid split .2 inputs cleanly on a different field and returns a detached nomination.
+    verify_split_survey(confirm, env, survey, box)
+    split_chunk_faults(confirm, env, frame, survey, s2, first)
+end
+
 local function test(confirm, fixture, source)
     local carry, defaults, rt, lib = fixture.mechanic('carry', source)
     local frame = lib('Settlement').frame
@@ -402,6 +537,7 @@ local function test(confirm, fixture, source)
     faults(confirm, env, frame, first, held)
     unanswered(confirm, env, frame, lib('Survey'))
     partial(confirm, env, frame, held)
+    split_chunk_handoffs(confirm, env, frame, lib('Survey'), lib('Settlement').offer, first)
     return { mailbox = mailbox, deliver = deliver, env = env }
 end
 

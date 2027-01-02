@@ -163,6 +163,8 @@ function M.new(data, core, opts)
         snapshot_fn = opts.snapshot_fn,
         vision_fn = opts.vision_fn,
         issue_order = opts.issue_order,
+        issue_fire = opts.issue_fire,
+        issue_reinforce = opts.issue_reinforce,
         on_prebattle_fn = opts.on_prebattle_fn,
         on_deploy_fn = opts.on_deploy_fn,
         step_plugin = opts.step_plugin,
@@ -175,14 +177,16 @@ function M.new(data, core, opts)
         ctx.log(line)
     end
 
-    function cmd.on_prebattle(ctx, player, supply, layout)
+    function cmd.on_prebattle(ctx, manager, player, supply, layout)
         if type(cmd.on_prebattle_fn) == 'function' then
-            return cmd.on_prebattle_fn(cmd, ctx, player, supply, layout)
+            return cmd.on_prebattle_fn(cmd, ctx, manager, player, supply, layout)
         end
+        local budget = type(supply) == 'number' and supply or (type(player) == 'number' and player or 0)
         local line =
-            core.format_decision(0, cmd.side, 'plan', 'PREBATTLE_READY', 0, 'supply_' .. tostring(supply or 0))
+            core.format_decision(0, cmd.side, 'plan', 'PREBATTLE_READY', 0, 'supply_' .. tostring(budget))
         record_decision(cmd, line)
         ctx.log(line)
+        return 0
     end
 
     function cmd.on_deploy(ctx, trenches)

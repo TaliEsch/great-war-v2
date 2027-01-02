@@ -1,4 +1,4 @@
-schema=1
+schema=2
 build=17044257
 image_size=0x4c29000
 log_only=1
@@ -11,7 +11,11 @@ register_dead_body_prologue=405357415641574881ec880000000f29
 start_dead_body_fade_rva=0x2c701c0
 start_dead_body_fade_patch_len=6
 start_dead_body_fade_prologue=40574883ec60488bf90f29742440488b
+rigid_body_init_timers_rva=0x2db49f0
+rigid_body_init_timers_patch_len=6
+rigid_body_init_timers_prologue=40534883ec3048899158050000488bd9
 off_blob_str_len=0x10
 off_blob_str_cap=0x18
 off_blob_fade_out=0x2c
 blob_struct_size=0x38
+off_rb_lifetime=0x548

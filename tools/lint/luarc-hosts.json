@@ -563,6 +563,23 @@
     "aistage1test": {
         "PGServer": "{Console_Log: (fun(text: string))}?"
     },
+    "battlecmd_entry": {
+        "require": "fun(name: string): any",
+        "InitializeAI": "fun(player_id: any, a2?: any, a3?: any)",
+        "V2_BattleCmd_State": "table?",
+        "AIData": "table?",
+        "PGAI": "{Get_Local_Player?: (fun(): any)}?",
+        "Companies": "{NewList?: (fun(self: table, name: string): table)}?",
+        "PreBattleManager": "table?",
+        "DefenseManager": "table?",
+        "OffenseManager": "table?",
+        "AbilityManager": "table?",
+        "EventManager": "table?",
+        "TrenchManager": "table?",
+        "CompanyBehaviors": "table?",
+        "PGGame": "{Create_ObjectSet: (fun(): any), Collect_Player_Objects: (fun(set: any, player: any)), ObjectSet_Values: (fun(set: any): (fun(): any)), Is_Object_Valid: (fun(ref: any): boolean), Is_Object_In_State: (fun(ref: any, state: string): boolean?), Get_Object_ID: (fun(ref: any): integer?), Get_Object_By_ID?: (fun(id: any): any), Get_Object_Classification: (fun(ref: any): string?), Get_Object_Type_Name: (fun(ref: any): string?), Get_Object_X: (fun(ref: any): number?), Get_Object_Y: (fun(ref: any): number?), Get_Object_Facing?: (fun(ref: any): number?), Get_Capture_Point_Owning_Team: (fun(ref: any): integer?), Get_Company_Health: (fun(ref: any): number?), Get_Trench_Occupied_By_Company: (fun(ref: any): any), Get_Trench_Max_Occupation: (fun(ref: any): integer?), Get_Trench_Occupation: (fun(tr: any, player: userdata): integer?), Get_First_Player_Of_Faction?: (fun(fac: integer): any), Get_Player_Currency: (fun(player: any): number?), Get_Player_Population?: (fun(player: any): number?), Get_Player_Faction: (fun(player: any): string?), Get_Object_Attribute_Value: (fun(player: any, attr: string): number?), Get_Is_Campaign?: (fun(): boolean), Get_Nearest_Passable_Point?: (fun(player: any, mode: string, x: number, y: number): boolean, number?, number?), Create_Timer: (fun(): any), Start_Timer: (fun(handle: any, repeat_flag: boolean, seconds: number, fn: fun())), Register_Global_Signal: (fun(sig: string, fn: fun(payload?: table)))}",
+        "PGServer": "{Can_See_Position: (fun(player: any, x: number, y: number): boolean?), Order_Company_Garrison_Trench: (fun(comp: any, tr: any): any), Order_Company_Ungarrison?: (fun(comp: any): any), Order_Company_With_Target_Position: (fun(comp: any, order: string, x: number, y: number): any), Can_Ability_Target_Position?: (fun(obj: any, ability: string, x: number, y: number): boolean?), Use_Ability_Item_With_Target_Position: (fun(obj: any, ability: string, x: number, y: number): boolean?), Create_Reinforcement?: (fun(player: any, obj_type: string, x: number, y: number, target?: any, fail_reason?: table): any)}"
+    },
     "setupui": {
         "PG_Import": "fun(name: string): any",
         "ScriptRootPath": "string",

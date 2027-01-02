@@ -80,3 +80,6 @@ off_pos_y=0x164
 off_place_x=0x18
 off_place_y=0x1c
 off_place_reason=0x18
+remains_lifetime_rva=0x1179da0
+remains_lifetime_patch_len=6
+remains_lifetime_prologue=40534883ec40488b41080f297424300f

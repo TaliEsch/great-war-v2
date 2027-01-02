@@ -110,7 +110,7 @@ local function partition(carry, field, target, last, survivors, first)
             wrecks[#wrecks + 1] = work
         else
             local side = origin(first, work)
-            if work.tag:match('^[MTOKLDR]') then
+            if work.tag:match('^[MTOKLDRU]') then
                 assert(side, 'unknown emplacement origin')
                 withdrawn[#withdrawn + 1] = work
                 omitted[work.id] = true

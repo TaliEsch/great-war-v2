@@ -2835,7 +2835,16 @@ local function test_pending_calendar()
     blocked(false, true)
     blocked(false, nil)
     blocked(nil, false)
-    for _, key in ipairs({ 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', 'df.sc.end' }) do
+    for _, key in ipairs({
+        'df.begin',
+        'df.begin.2',
+        'df.end',
+        'df.end.2',
+        'df.field',
+        'df.skipped',
+        'df.hg.end',
+        'df.sc.end',
+    }) do
         box.api.KV_Set(key, 'unconsumed')
         blocked(false, false)
         check(box.store[key] == 'unconsumed', 'never delete a pending return')

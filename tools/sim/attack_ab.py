@@ -553,6 +553,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--record", type=Path, help="Record first-era battle to .html or .json instead of A/B")
     ap.add_argument("--defender", choices=("ai", "scripted"), default="ai")
+    ap.add_argument("--attacker-cmd", choices=("old", "new"), default="old")
+    ap.add_argument("--defender-cmd", choices=("old", "new"), default="old")
     ap.add_argument("--battle-index", type=int, default=0)
     ap.add_argument(
         "--map",
