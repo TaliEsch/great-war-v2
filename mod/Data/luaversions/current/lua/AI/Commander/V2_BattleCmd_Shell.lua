@@ -223,7 +223,7 @@ function M.new(data, core, opts)
         return default_shell_orders(cmd, ctx, snap, ctx.now)
     end
 
-    function cmd.on_rpc(ctx, name, _data)
+    function cmd.on_rpc(ctx, name)
         if name == 'AIReturnToDefense' then
             cmd.posture = 'HOLD_IN_DEPTH'
         elseif name == 'AIContinueAttacking' then

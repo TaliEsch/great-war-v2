@@ -27,7 +27,8 @@ end
 
 local function make_stock_env(is_normal, is_tutorial, tutorial_region)
     local counts = { stock_calls = 0, timer_restarts = 0, firewall = {} }
-    local function bump()
+    local function bump(...)
+        local _ = ...
         counts.stock_calls = counts.stock_calls + 1
         return 'stock'
     end
@@ -46,7 +47,7 @@ local function make_stock_env(is_normal, is_tutorial, tutorial_region)
             Currency_TrenchPurchaseMinimumSupplement = 50,
         },
         PGGame = {
-            Is_Object_In_State = function(_p, st)
+            Is_Object_In_State = function(_, st)
                 return tutorial_region ~= nil and st == 'TutorialAIModifier'
             end,
         },
@@ -452,7 +453,7 @@ end
 local function test_fog_field_registry_rng_traits_and_desks()
     local intel = Core.new_intel(Data)
     local visible_ids = { [5] = true }
-    local function vis_fn(_obs, tid, _x, _y)
+    local function vis_fn(_, tid)
         return visible_ids[tid] == true, false, false
     end
     Core.intel_update(intel, 10.0, 10, {

@@ -71,8 +71,8 @@ end
 -- ==========================================================================
 
 function M.new_rng(seed)
-    local s = math.floor(math.abs(tonumber(seed) or 1917))
-    s = math.fmod(s * 48271 + 1013904223, 2147483647)
+    local raw = math.floor(math.abs(tonumber(seed) or 1917))
+    local s = math.fmod(raw * 48271 + 1013904223, 2147483647)
     if s <= 0 then
         s = 1917
     end
@@ -82,8 +82,8 @@ function M.new_rng(seed)
 end
 
 function M.restore_rng(saved_state)
-    local s = math.floor(math.abs(tonumber(saved_state) or 1917))
-    s = math.fmod(s, 2147483647)
+    local raw = math.floor(math.abs(tonumber(saved_state) or 1917))
+    local s = math.fmod(raw, 2147483647)
     if s <= 0 then
         s = 1917
     end
