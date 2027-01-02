@@ -52,6 +52,7 @@ def _make_sample_sim_recording() -> dict[str, object]:
             "14": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "ATK_FLAG"],
             "15": ["mg", "TRENCH_SPUR_MG_GERMAN_04", "ATK_MG"],
             "16": ["trench_gun", "TURRET_FORT_CANNON_GERMAN", "ATK_GUN"],
+            "17": ["gun", "ARTILLERY_LIGHT_GERMAN", "ATK_ARTY"],
             "20": ["trench", "FIRING_TRENCH_BASIC_03", "DEF_FRONT"],
             "21": ["HQ", "TRENCH_HQ_TRIANGLE", "DEF_HQ"],
             "22": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "DEF_FLAG"],
@@ -73,6 +74,7 @@ def _make_sample_sim_recording() -> dict[str, object]:
                     [13, 0, 8500, 0, None, 100, 3, None],
                     [15, -1200, 2200, 0, None, 100, 3, None],
                     [16, -800, 2200, 0, None, 100, 3, None],
+                    [17, -600, 6000, 0, None, 100, 3, None],
                     [20, -2000, -2200, 1, None, 100, 3, None],
                     [21, 0, -8500, 1, None, 100, 3, None],
                     [101, -2000, 2200, 0, 10, 100, 3, None],
@@ -178,10 +180,12 @@ class MustHavesAuditTest(unittest.TestCase):
             self.assertAlmostEqual(by_num_atk[10].raw["open_share"], 1.0)
             self.assertEqual(by_num_def[10].status, "Measured")
             self.assertAlmostEqual(by_num_def[10].raw["open_share"], 0.0)
-            # P11 (trench_gun in present["gun"], unattributed strike NOT given to side 0)
-            self.assertEqual(by_num_atk[11].raw["present"]["gun"], 1)
+            # P11 (artillery and trench_gun tracked separately; unattributed strike NOT given to side 0)
+            self.assertEqual(by_num_atk[11].raw["present"]["artillery"], 1)
+            self.assertEqual(by_num_atk[11].raw["present"]["trench_gun"], 1)
             self.assertEqual(by_num_atk[11].raw["fired"]["mg"], 1)
-            self.assertEqual(by_num_atk[11].raw["fired"]["gun"], 2)  # 1 friendly smoke + 1 trench_gun
+            self.assertEqual(by_num_atk[11].raw["fired"]["artillery"], 1)
+            self.assertEqual(by_num_atk[11].raw["fired"]["trench_gun"], 1)
             # P12 (prebattle_supply=600 still measures Defence even though t0 supply spent down to 0)
             self.assertEqual(by_num_atk[12].raw["l2_plus"], 3)
             self.assertEqual(by_num_def[12].status, "Measured")
@@ -404,6 +408,96 @@ class MustHavesAuditTest(unittest.TestCase):
             bad_p.write_text("\n".join(bad_lines) + "\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 must_haves.load_recording(bad_p, battle_name="V2_TEST_AI_ATK")
+
+    def test_low_followups_truncated_d_facing_none_and_neutral_flag_p8_gain(self):
+        # 14-field truncated V2REC D line lacking parts[14] must record facing=None (never 0.0).
+        pfx = "utc=2027-01-02T00:07:32Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TRUNC|"
+        lines = [
+            f"{pfx}12|5|player|init|human|760|Faction1|0|true|6700",
+            f"{pfx}14|5|player|init|ai|768|Faction2|1|false|12000",
+            f"{pfx}107|1728|sample|V2REC|v1|H|V2_TRUNC|0|0|760|768|0|1|Faction1|Faction2|-1|0|0",
+            f"{pfx}108|1728|sample|V2REC|v1|D|787|1|B|TRENCH_SPUR_MG_GERMAN_04|-4000|11000",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            lp = Path(td) / "trunc.log"
+            lp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            rec = must_haves.load_recording(lp, battle_name="V2_TRUNC")
+            self.assertIsNone(rec.objects[787]["facing"])
+
+            # Neutral flag (owner_side=2) captured by side 0 must emit a P8 flag_gained transition.
+            doc = _make_sample_sim_recording()
+            doc["objects"] = {
+                "13": ["HQ", "TRENCH_HQ_TRIANGLE", "ATK_HQ"],
+                "14": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "NEUTRAL_F"],
+                **{str(100 + i): ["company", "COMPANY_INFANTRY_GERMAN", f"A{i}"] for i in range(1, 6)},
+            }
+            doc["frames"] = [
+                {
+                    "t": 0.0,
+                    "supply": [500, 500],
+                    "units": [
+                        [13, 0, 8500, 0, None, 100, 3, None],
+                        [14, 0, 0, 2, None, 100, 3, None],
+                        *[[100 + i, 0, 5000, 0, None, 100, 3, None] for i in range(1, 6)],
+                    ],
+                },
+                {"t": 15.0, "supply": [500, 500], "units": [[14, 0, 0, 0, None, 100, 3, None]]},
+            ]
+            doc["events"] = [[float(2 * i), "object_killed", {"object_id": 100 + i}] for i in range(1, 6)]
+            np = Path(td) / "neutral.json"
+            np.write_text(json.dumps(doc), encoding="utf-8")
+            p8 = {r.num: r for r in must_haves.evaluate_must_haves(must_haves.load_recording(np), side=0)}[8]
+            self.assertEqual(p8.status, "Measured")
+            self.assertTrue(p8.raw["flag_gained"])
+
+    def test_p6_neutralize_multi_frame_and_recapture_no_duplicate_loss(self):
+        # Held flag neutralized across multiple frames (0 -> 2 -> 2 -> 0) must emit one loss and one recapture.
+        doc = _make_sample_sim_recording()
+        doc["objects"] = {
+            "13": ["HQ", "TRENCH_HQ_TRIANGLE", "ATK_HQ"],
+            "14": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "F1"],
+            "101": ["company", "COMPANY_INFANTRY_GERMAN", "A1"],
+        }
+        doc["frames"] = [
+            {
+                "t": 0.0,
+                "supply": [500, 500],
+                "units": [
+                    [13, 0, 8500, 0, None, 100, 3, None],
+                    [14, 0, 0, 0, None, 100, 3, None],
+                    [101, 0, 0, 0, None, 100, 3, None],
+                ],
+            },
+            *[
+                {
+                    "t": t,
+                    "supply": [500, 500],
+                    "units": [
+                        [14, 0, 0, 2, None, 100, 3, None],
+                        [101, 0, 5000, 0, None, 100, 3, None],
+                    ],
+                }
+                for t in (10.0, 20.0)
+            ],
+            {
+                "t": 30.0,
+                "supply": [500, 500],
+                "units": [
+                    [14, 0, 0, 0, None, 100, 3, None],
+                    [101, 0, 0, 0, None, 100, 3, None],
+                ],
+            },
+        ]
+        doc["events"] = []
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "neut_recap.json"
+            p.write_text(json.dumps(doc), encoding="utf-8")
+            rows = {r.num: r for r in must_haves.evaluate_must_haves(must_haves.load_recording(p), side=0)}
+            self.assertEqual(rows[6].status, "Measured")
+            self.assertEqual(rows[6].raw["flags_lost"], 1)
+            self.assertEqual(rows[6].raw["recaptured"], 1)
+            self.assertEqual(rows[6].raw["responded"], 1)
+            self.assertAlmostEqual(rows[5].raw["worst_uncovered_s"], 0.0)
 
 
 if __name__ == "__main__":

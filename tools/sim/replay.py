@@ -384,13 +384,13 @@ def setup_prebattle_world(args, opts, rt, make_suite, configure_paths):
     world.local_ai_player_id = h.ai_player.id
 
     observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
+    world._prebattle_supply = [round(float(p.currency), 1) for p in players]
     atk_cmd = getattr(args, "attacker_cmd", "old") or "old"
     def_cmd = getattr(args, "defender_cmd", "old") or "old"
     cmd_kinds = (atk_cmd, def_cmd) if duel else (atk_cmd,)
     hosts = boot_hosts(rt, h, paths, spec, cmd_kinds)
     advance = make_clock(hosts)
     advance(2.0)
-    world._prebattle_supply = [round(float(p.currency), 1) for p in players]
     _run_prebattle_purchases(h, hosts, templates, observer)
     advance(5.5)
     if not getattr(hosts[0], "is_stock_ai", False):
@@ -601,7 +601,12 @@ def make_clock(hosts):
             hosts[0].advance_to(min(target, world.now + 0.25), physics_dt=0.25)
             if duel:
                 while (event := view.timers.pop_due(world.now)) is not None:
-                    hosts[1]._fire_timer(event)
+                    before_errs = len(world.lua_errors)
+                    try:
+                        hosts[1]._fire_timer(event)
+                    except Exception as exc:
+                        if len(world.lua_errors) == before_errs:
+                            world.lua_errors.append(f"t={world.now:.2f} side1_timer: {exc}")
                 view.timers.now = world.now
 
     return advance

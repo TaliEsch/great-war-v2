@@ -574,3 +574,103 @@ class ReplayTest(unittest.TestCase):
         paths = SimpleNamespace(v2_lua=Path("/v2"))
         self.assertEqual(replay._commander_entry(paths, "old"), Path("/v2/AI/V2_BestAI_Tactical.lua"))
         self.assertEqual(replay._commander_entry(paths, "new"), Path("/v2/AI/Commander/V2_BattleCmd_Entry.lua"))
+
+    def test_make_clock_records_side1_timer_errors_without_crashing(self):
+        world = SimpleNamespace(now=0.0, lua_errors=[])
+        popped = [SimpleNamespace(label="side1_tick")]
+
+        class _Timers:
+            now = 0.0
+
+            def pop_due(self, _t):
+                return popped.pop(0) if popped else None
+
+        view = SimpleNamespace(timers=_Timers(), lua_errors=world.lua_errors)
+
+        def _adv0(target, physics_dt=0.25):
+            world.now = float(target) + (0.0 * physics_dt)
+
+        def _boom(_ev):
+            msg = "simulated side-1 lua fault"
+            raise RuntimeError(msg)
+
+        h0 = SimpleNamespace(world=world, advance_to=_adv0)
+        h1 = SimpleNamespace(world=view, _fire_timer=_boom)
+        advance = replay.make_clock([h0, h1])
+        advance(0.25)
+        self.assertEqual(world.now, 0.25)
+        self.assertEqual(view.timers.now, 0.25)
+        self.assertEqual(len(world.lua_errors), 1)
+        self.assertIn("simulated side-1 lua fault", world.lua_errors[0])
+
+        # When _fire_timer already appended to world.lua_errors (like SimulationHost._fire_timer),
+        # make_clock must not duplicate the entry and must still record subsequent errors.
+        popped.append(SimpleNamespace(label="side1_tick_2"))
+
+        def _boom_already_logged(_ev):
+            world.lua_errors.append("t=0.50 side1_tick_2: inner fault")
+            msg = "inner fault"
+            raise RuntimeError(msg)
+
+        h1._fire_timer = _boom_already_logged
+        advance(0.50)
+        self.assertEqual(len(world.lua_errors), 2)
+        self.assertEqual(world.lua_errors[1], "t=0.50 side1_tick_2: inner fault")
+
+    def test_attach_creation_hook_and_boot_single_commander(self):
+        emitted = []
+
+        class _StubHost:
+            def __init__(self, *, is_stock_ai=False, tag="h"):
+                self.is_stock_ai = is_stock_ai
+                self.tag = tag
+                self.booted = []
+
+            def ref(self, oid):
+                return f"ref:{oid}"
+
+            def emit_global_signal(self, sig, payload):
+                emitted.append((self.tag, sig, payload["ObjectID"], payload["Object"]))
+
+            def boot_commander(self, entry, *, ai_player_id):
+                self.booted.append((entry, ai_player_id))
+
+        hooks = []
+        world = SimpleNamespace(set_external_creation_hook=hooks.append)
+        h_lua = _StubHost(is_stock_ai=False, tag="lua")
+        h_py = _StubHost(is_stock_ai=True, tag="py")
+        replay.attach_creation_hook(world, [h_lua, h_py])
+        hooks[-1](42)
+        self.assertEqual(emitted, [("lua", "ServerObjectCreationEvent", 42, "ref:42")])
+
+        created_kw = []
+
+        def _factory(_world, **kw):
+            created_kw.append(kw)
+            return _StubHost(tag="fac")
+
+        rt = SimpleNamespace(runner_mod=SimpleNamespace(STRATEGY_ROUTER=Path("/router.lua")))
+        paths = SimpleNamespace(v2_lua=Path("/v2"), modtools_lua=Path("/mt"))
+        player = SimpleNamespace(id=7)
+
+        host_new, kind_new = replay.boot_single_commander(
+            rt,
+            world,
+            player,
+            paths,
+            {"kind": "v2_new", "role": "defend", "seed": 5, "host_factory": _factory, "wrap_truth": False},
+        )
+        self.assertEqual(kind_new, "v2_new")
+        self.assertEqual(host_new.booted, [(Path("/v2/AI/Commander/V2_BattleCmd_Entry.lua"), 7)])
+        self.assertNotIn("virtual_user_modules", created_kw[-1])
+
+        host_stk, kind_stk = replay.boot_single_commander(
+            rt,
+            world,
+            player,
+            paths,
+            {"kind": "stock", "role": "attack", "seed": 9, "host_factory": _factory, "wrap_truth": False},
+        )
+        self.assertEqual(kind_stk, "stock_lua")
+        self.assertEqual(host_stk.booted, [(Path("/router.lua"), 7)])
+        self.assertEqual(created_kw[-1]["virtual_user_modules"], {"V2_ActiveStrategy": {"id": "stock", "params": {}}})

@@ -331,7 +331,7 @@ def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str
         oid = int(parts[8])
         side = state["slot_to_side"].get(int(parts[9]), 2)
         otype = parts[11]
-        facing = float(parts[MIN_V2REC_FACING_IDX]) if len(parts) > MIN_V2REC_FACING_IDX else 0.0
+        facing = float(parts[MIN_V2REC_FACING_IDX]) if len(parts) > MIN_V2REC_FACING_IDX else None
         kind = _classify_type(otype)
         rec.objects[oid] = {
             "id": oid,
@@ -971,7 +971,7 @@ def _init_flags_and_captures(
     for oid, obj in rec.objects.items():
         if obj["kind"] == "flag":
             flag_xy[oid] = (float(obj["x"]), float(obj["y"]))
-            if obj.get("owner_side") in (0, 1):
+            if obj.get("owner_side") in (0, 1, 2):
                 owner[oid] = int(obj["owner_side"])
     caps = sorted(
         (
@@ -1016,7 +1016,7 @@ def _flag_timeline(
             prev_s = owner.get(oid)
             if prev_s is not None and prev_s != cur_s:
                 transitions.append((ft, oid, prev_s, cur_s, fx, fy))
-            if cur_s in (0, 1):
+            if cur_s in (0, 1, 2):
                 owner[oid] = cur_s
         snap = {fid: (s, *flag_xy.get(fid, (0.0, 0.0))) for fid, s in owner.items()}
         per_frame.append((dt, snap))
@@ -1373,8 +1373,10 @@ def _count_weapon_usage(rec: BattleRecording, side: int, present: dict[str, set[
             fired["mg"] += 1
         elif kind == "mortar_volley":
             fired["mortar"] += 1
-        elif kind in ("area_strike_resolved", "trench_gun_fire"):
-            fired["gun"] += 1
+        elif kind == "area_strike_resolved":
+            fired["artillery"] += 1
+        elif kind == "trench_gun_fire":
+            fired["trench_gun"] += 1
     if present["plane"]:
         fired["plane"] = len(present["plane"])
     if present["tank"]:
@@ -1394,12 +1396,12 @@ def _eval_p11_combined_arms_usage(rec: BattleRecording, side: int) -> MustHaveRo
         return MustHaveRow(
             11, side, rec.side_labels[side], MUST_HAVE_TITLES[11], "Unmeasured", "no weapon fire telemetry in log", {}
         )
-    classes = ("mg", "mortar", "gun", "tank", "plane")
+    classes = ("mg", "mortar", "artillery", "trench_gun", "tank", "plane")
     present: dict[str, set[int]] = {c: set() for c in classes}
     for oid, obj in rec.objects.items():
         if obj.get("owner_side") != side:
             continue
-        cls = "gun" if obj["kind"] == "trench_gun" else obj["kind"]
+        cls = "artillery" if obj["kind"] == "gun" else obj["kind"]
         if cls in present:
             present[cls].add(oid)
     fired = _count_weapon_usage(rec, side, present)
