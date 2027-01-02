@@ -720,12 +720,12 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         'V2_BC_TmEnter', 'V2_BC_CbCap', 'V2_BC_CbComb', 'V2_BC_CbCombState', 'V2_BC_CbCtrl',
         'V2_BC_CbArty', 'V2_BC_CbHelp',
         'V2_BC_RpcRetDef', 'V2_BC_RpcContAtk', 'V2_BC_RpcRally', 'V2_BC_RpcSendAtk',
-        'V2_BC_RpcSetEvent', 'V2_BC_RpcSetPrio', 'V2_BC_RpcDisSurr',
+        'V2_BC_RpcSetEvent', 'V2_BC_RpcSetPrio', 'V2_BC_RpcDisSurr', 'V2_BC_LoadGameplayData',
         'V2_BC_TgwaiInit', 'V2_BC_TgwaiPrebattle', 'V2_BC_PgsSetCurrency', 'V2_BC_PgsQueuePrebattleArty',
         'V2_BC_PgsOrderPos', 'V2_BC_PgsOrderObj', 'V2_BC_PgsGarrison',
         'V2_BC_PgsUngarrison', 'V2_BC_PgsRetreat',
         'AIReturnToDefense', 'AIContinueAttacking', 'AIRallyUnits', 'AISendAttack',
-        'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender'
+        'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender', 'LoadGameplayData'
     },
     read_globals = {
         'require', 'Companies',
