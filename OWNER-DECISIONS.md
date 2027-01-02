@@ -2,6 +2,15 @@
 
 ## Active rules
 
+- **2 Jan · Tali via Claude (21894).** Before replacing any stock AI step, describe what it does. Account for each original ability and engine call. Test that taking control does not quietly discard a stock duty.
+- **2 Jan · Tali via Claude (21867).** Before the clock starts, spend the same Supply on works and companies. Put companies straight into the trenches as they are built, not at HQ with orders to walk. Use new, template and retained trenches on both sides in the simulator and in play. Give the first wave, supports and flag guards places from the start.
+- **2 Jan · Tali via Claude (21853).** In the simulator, both armies deploy before the clock starts, in trenches and on legal ground. Match real costs, limits and trench capacity. Reinforcements enter from off the map through their side’s actual entrances, with the same choice, delay and cost as in play. Show these arrivals. Apply the rules to every opponent and field. Stage the commander’s first wave in forward trenches with supports behind, call reserves near the objective and assemble them before moving out. Verify in real deployment too. Earlier step 2 and 3 comparisons are provisional until repeated.
+
+- **2 Jan · Tali via Claude (21815).** Use brown wood for grave crosses. Weathered oak stays the default.
+- **2 Jan · Tali via Claude (21815).** Consider all 248 fields for villages. Add one only where it fits. Leave the field without one rather than squeeze it in. Review the layouts and pictures before adoption, pack the object files last, then back up the result.
+- **2 Jan · Tali via Claude (21815).** Adopt the new campaign commander only after the battle AI is finished and the independent campaign review passes. Claude assigns that work. The restriction on changing campaign AI below stands until then.
+- **2 Jan · Tali via Claude (21822).** Translations: not yet.
+
 - **1 Jan · Tali via Claude, 23:09 UTC.** The battle AI is Gemini’s first priority. Battle identifies which generic hooks it needs for side scripts, order control, true vision and unit stance. Gemini prioritises those over tank wrecks. Use the separate practice opponents. P311a calibration comes before other tests.
 - **1 Jan · Tali via Claude, 23:03 UTC.** Keep the cross facing as it is. Turn the mound 90 degrees so it starts at the post and runs away from the crossbar, just over 1.8 m long and about 0.7 m wide. Keep adjacent mounds parallel. Compare a single grave and five together in grey and brown from the game camera angle, offline only.
 
