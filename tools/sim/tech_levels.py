@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from typing import Any
 
 if __package__:
-    from . import sim_truth
+    from . import deployment, sim_truth
 else:
+    import deployment
     import sim_truth
 
 # Firing trench levels:
@@ -185,7 +186,7 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
         if not obj.valid or obj.owner_id != player.id or obj.classification != "Building":
             continue
         kind = str(obj.obj_type).upper()
-        if "HQ" in obj.states or "CapturePoint" in obj.states or "ReinforcementSpawnMagnet" in obj.states:
+        if deployment.is_hq_object(obj) or deployment.is_cp_object(obj) or deployment.MAGNET_STATE in obj.states:
             continue
         if kind.startswith(("FIRING_TRENCH_BASIC", "FIRING_TRENCH_IMPROVED", "TRENCH_TRIANGLE_TEST")):
             target = firing_trench_type_for_level(kind, level)

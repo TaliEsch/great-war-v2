@@ -381,7 +381,7 @@ def build_river_world(
     for idx, (tx, ty, count) in enumerate(south_rows):
         tr = world.add_trench(
             name=f"SOUTH_TR_{idx}",
-            obj_type="FIRING_TRENCH_BASIC_00",
+            obj_type="FIRING_TRENCH_BASIC_03",
             owner_id=human_player.id,
             x=tx,
             y=ty,

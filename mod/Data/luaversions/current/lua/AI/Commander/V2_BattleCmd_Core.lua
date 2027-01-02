@@ -226,7 +226,7 @@ local function build_intel_contact(e, now_s, by_balloon, in_brush)
         is_artillery = e.is_artillery == true or kind == 'artillery' or kind == 'gun',
         is_balloon = e.is_balloon == true or kind == 'balloon',
         is_concrete = e.is_concrete == true,
-        trenched = e.trenched == true,
+        trenched = e.trenched == true or e.in_trench == true,
         trench_tier = tonumber(e.trench_tier),
         suppressed = e.suppressed == true,
         raised = e.raised,
@@ -613,7 +613,12 @@ local function extract_tech_flags(own, tk)
         smoke = own[tk.smoke] == true,
         rolling_barrage = own[tk.rolling_barrage] == true,
         gas = own[tk.gas] == true,
+        airburst = own[tk.airburst] == true,
         siege_arty = own[tk.siege_arty] == true,
+        ammo_dump = own[tk.ammo_dump] == true,
+        bunker = own[tk.bunker] == true,
+        aa_spur = own[tk.air_aa_spur] == true,
+        air_harass = own[tk.air_harass] == true,
         air = own[tk.air_1] == true or own[tk.air_2] == true,
         tanks = own[tk.tank_1] == true,
     }
@@ -702,6 +707,66 @@ function M.fire_pop_best(desk, friendlies, ctx_opts)
         end
     end
     return nil
+end
+
+local function count_cluster_neighbors(contacts, idx, r2, open_only)
+    local c = contacts[idx]
+    local n = 0
+    for j = 1, #contacts do
+        local o = contacts[j]
+        if o and not o.is_tank and not o.is_static and (not open_only or not o.trenched) then
+            local dx, dy = o.x - c.x, o.y - c.y
+            if (dx * dx + dy * dy) <= r2 then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+local function pick_best_cluster(contacts, radius_u, min_n, open_only, friendlies, safe_r)
+    local r2 = radius_u * radius_u
+    local safe_best, safe_n = nil, min_n - 1
+    for i = 1, #(contacts or {}) do
+        local c = contacts[i]
+        if c and not c.is_tank and not c.is_static and (not open_only or not c.trenched) then
+            local n = count_cluster_neighbors(contacts, i, r2, open_only)
+            if n > safe_n and not has_friendly_in_radius(friendlies or {}, c.x, c.y, safe_r) then
+                safe_best, safe_n = c, n
+            end
+        end
+    end
+    return safe_best, safe_n
+end
+
+-- Shared FF-safe fire-support cluster producer for Attack and Defence (`gas_cluster` + `anti_clump`).
+function M.queue_cluster_fire_requests(desk, contacts, friendlies, data)
+    local gas_r = data.GAS_FRIENDLY_SAFE_RADIUS_U or 1650
+    local he_r = data.HE_FRIENDLY_SAFE_RADIUS_U or 1450
+    local g_tgt, g_n = pick_best_cluster(contacts, 1200.0, 3, false, friendlies, gas_r)
+    if g_tgt then
+        M.fire_request(desk, {
+            kind = 'gas_cluster',
+            x = g_tgt.x,
+            y = g_tgt.y,
+            target_id = g_tgt.id,
+            cluster_size = g_n,
+            trenched = g_tgt.trenched == true,
+            reason = 'dense_enemy_cluster_gas',
+        })
+    end
+    local c_tgt, c_n = pick_best_cluster(contacts, 1200.0, 2, true, friendlies, he_r)
+    if c_tgt then
+        M.fire_request(desk, {
+            kind = 'anti_clump',
+            x = c_tgt.x,
+            y = c_tgt.y,
+            target_id = c_tgt.id,
+            cluster_size = c_n,
+            trench_tier = 1,
+            reason = 'open_enemy_clump_airburst',
+        })
+    end
 end
 
 function M.plan_reinforcement_batch(data, supply, stock_avail, deficit_companies, support_trench_id)

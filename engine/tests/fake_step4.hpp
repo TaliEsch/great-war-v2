@@ -2870,6 +2870,25 @@ inline int verify_step4_standing_precedence_and_cap(fake_step3::FakeVm& vm) {
     return 0;
 }
 
+inline int verify_step4_unconsumed_return_launch(fake_step3::FakeVm& vm, int expected_calls) {
+    Step4World& w = world4();
+    // F3: launching Battle 2 without consuming tactical_return from Battle 1 must clear tactical_return
+    // so the Strategic->Tactical VM closure preserves standing rules and KV.
+    w.tactical_region_id = 32U;
+    fake_cache_data(&w.instance);
+    cycle_vm1_sandbox();
+    if (!call_load_tactical_return(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, true)) {
+        return 156;
+    }
+    if (!launch_rule_suppressed(vm, {.obj_id = 101U, .front = 1U, .close_vm_before_recreate = true}, expected_calls,
+                                {.region = 20.0, .depth = 2.0, .side = "ALLIED", .count = 0.0}) ||
+        !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, false) ||
+        !expect_kv_value(vm, {.key = "df.ret_keep", .expected = "alive", .want_nil = false})) {
+        return 157;
+    }
+    return 0;
+}
+
 inline int verify_step4_standing_wipes(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
     int expected_calls = w.recreate_calls;
@@ -2888,6 +2907,9 @@ inline int verify_step4_standing_wipes(fake_step3::FakeVm& vm) {
         !launch_rule_suppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls,
                                 {.region = 20.0, .depth = 2.0, .side = "ALLIED", .count = 0.0})) {
         return 155;
+    }
+    if (const int f3_rc = verify_step4_unconsumed_return_launch(vm, expected_calls); f3_rc != 0) {
+        return f3_rc;
     }
     // 2) Quit-to-main-menu (all VMs closed outside battle launch/return) wipes standing rules and KV.
     if (!fake_step3::expect_kv_set_ok(vm, "df.standing", fake_step3::make_str("keep"))) {
