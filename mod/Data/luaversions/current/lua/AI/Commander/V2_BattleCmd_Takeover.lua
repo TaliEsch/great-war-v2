@@ -365,14 +365,14 @@ local function build_ctx(inst, now_s, skip_handoff)
     }
 end
 
-local function run_commander(inst, stage, method, now_s, a1, a2, a3)
+local function run_commander(inst, stage, method, now_s, ...)
     local cmd = inst.commander
     if type(cmd) ~= 'table' or type(cmd[method]) ~= 'function' then
         return true, nil
     end
     local skip_handoff = stage == 'on_deploy'
     local ctx = build_ctx(inst, now_s, skip_handoff)
-    local ok, res = pcall(cmd[method], ctx, a1, a2, a3)
+    local ok, res = pcall(cmd[method], ctx, ...)
     if not ok then
         rollback(inst, res, stage, skip_handoff)
         return false, res
@@ -658,21 +658,33 @@ local function hook_event_functions(inst, em)
     end
 end
 
+local function bind_live_gameplay_data(inst, gd)
+    if type(gd) == 'table' then
+        inst.env.AIData = gd
+        save_and_zero_supplements(inst)
+    end
+end
+
 local function dispatch_init(inst, group, orig, ...)
     local res = type(orig) == 'function' and orig(...) or nil
     if group == 'pbm' then
+        local _, gd = ...
+        bind_live_gameplay_data(inst, gd)
         save_and_zero_supplements(inst)
     elseif group == 'em' then
-        local self_em = ...
+        local self_em, gd = ...
+        bind_live_gameplay_data(inst, gd)
         hook_event_functions(inst, self_em or inst.env.EventManager)
     elseif group == 'dm' then
-        local mgr = ...
+        local mgr, _, gd = ...
+        bind_live_gameplay_data(inst, gd)
         inst.defense_mgr = mgr
         if type(mgr) == 'table' then
             stop_stock_timer(inst, mgr.UpdateTimer)
         end
     elseif group == 'om' then
-        local mgr = ...
+        local mgr, _, gd = ...
+        bind_live_gameplay_data(inst, gd)
         inst.offense_mgr = mgr
         if type(mgr) == 'table' then
             stop_stock_timer(inst, mgr.UpdateTimer)
@@ -697,18 +709,25 @@ local function ensure_defensive_companies(inst, self_dm)
     end
 end
 
+local function dispatch_pbm_special(inst, key, ...)
+    if key == 'Supplement' then
+        return true, 0
+    end
+    if key == 'PurchaseTrenches' then
+        inst.state.prebattle_handled = true
+        local self_pbm, player, supply, layout = ...
+        local ok, res = run_commander(inst, 'on_prebattle', 'on_prebattle', 0, self_pbm, player, supply, layout)
+        return ok, tonumber(res) or 0
+    end
+    return true, nil
+end
+
 local function dispatch_special(inst, group, key, orig, ...)
     if key == 'Init' and (group == 'pbm' or group == 'em' or group == 'dm' or group == 'om') then
         return dispatch_init(inst, group, orig, ...)
     end
-    if group == 'pbm' and key == 'Supplement' then
-        return true, 0
-    end
-    if group == 'pbm' and key == 'PurchaseTrenches' then
-        inst.state.prebattle_handled = true
-        local _, player, supply, layout = ...
-        local ok = run_commander(inst, 'on_prebattle', 'on_prebattle', 0, player, supply, layout)
-        return ok, nil
+    if group == 'pbm' then
+        return dispatch_pbm_special(inst, key, ...)
     end
     if group == 'dm' and key == 'AllocateDefenses' then
         inst.state.deploy_handled = true

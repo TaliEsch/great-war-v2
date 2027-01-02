@@ -616,7 +616,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_defence', 'lua/test_battlecmd_shell', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_defence', 'lua/test_battlecmd_entry', 'lua/test_battlecmd_shell', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -729,11 +729,11 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
             'Get_Company_Health', 'Get_Trench_Occupied_By_Company',
             'Get_Trench_Max_Occupation', 'Get_Trench_Occupation',
             'Get_First_Player_Of_Faction', 'Get_Player_Currency', 'Get_Player_Population',
-            'Get_Player_Faction', 'Get_Object_Attribute_Value',
-            'Create_Timer', 'Start_Timer', 'Register_Global_Signal'
+            'Get_Player_Faction', 'Get_Object_Attribute_Value', 'Get_Is_Campaign',
+            'Get_Nearest_Passable_Point', 'Create_Timer', 'Start_Timer', 'Register_Global_Signal'
         }},
         PGServer = {fields = {
-            'Can_See_Position', 'Order_Company_Garrison_Trench',
+            'Can_See_Position', 'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',
             'Order_Company_With_Target_Position', 'Can_Ability_Target_Position',
             'Use_Ability_Item_With_Target_Position', 'Create_Reinforcement'
         }}

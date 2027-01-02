@@ -200,13 +200,25 @@ def configure_structure(obj, obj_type, facing):
     if "ARTILLERY" in kind or "FIELD_GUN" in kind:
         obj.is_artillery = True
         return
-    # Match real XML MaxFriendlyOccupation: 2 companies per firing trench, 5 per reserve bunker.
+    apply_trench_capacity(obj)
+
+
+def apply_trench_capacity(obj):
+    """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker)."""
+    kind = str(getattr(obj, "obj_type", "")).upper()
     if "RESERVE_BUNKER" in kind:
         obj.max_occupation = 5
         obj.states.add("CanGarrison")
     elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")) or "HQ" in getattr(obj, "states", ()):
         obj.max_occupation = max(2, int(getattr(obj, "max_occupation", 0) or 0))
         obj.states.add("CanGarrison")
+
+
+def apply_trench_capacities(world):
+    """Apply real XML garrison capacities across all valid buildings in `world`."""
+    for obj in world.objects.values():
+        if obj.valid and obj.classification == "Building":
+            apply_trench_capacity(obj)
 
 
 FACING_ARG_INDEX = 4

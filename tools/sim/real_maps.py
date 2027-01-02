@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import earthworks
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MAPS_DIR = REPO_ROOT / "maps"
 DEFAULT_MAP_ID = "provins-d2"
@@ -683,23 +685,8 @@ def _observer_sees_point(world: Any, bmap: BattlefieldMap, obj: Any, tgt: Any) -
     return True
 
 
-def _apply_real_trench_capacities(world: Any) -> None:
-    """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker)."""
-    for obj in world.objects.values():
-        if not obj.valid or obj.classification != "Building":
-            continue
-        kind = str(getattr(obj, "obj_type", "")).upper()
-        if "RESERVE_BUNKER" in kind:
-            obj.max_occupation = 5
-            obj.states.add("CanGarrison")
-        elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")) or "HQ" in obj.states:
-            obj.max_occupation = max(2, int(getattr(obj, "max_occupation", 0) or 0))
-            obj.states.add("CanGarrison")
-
-
 def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
     """Wire elevation LOS, blocking woods, IsInBrush concealment, and stream crossing slows onto `world`."""
-    _apply_real_trench_capacities(world)
     prev_positions: dict[int, tuple[float, float]] = {}
     world.add_physics_hook(lambda w, _dt: _step_terrain_movement(w, bmap, prev_positions))
 
@@ -746,7 +733,7 @@ def apply_real_map(
     variant: int = 0,
 ) -> dict[int, list[dict[str, Any]]]:
     """Apply real map geometry, terrain physics, and real game trench templates to `handles`."""
-    _apply_real_trench_capacities(handles.world)
+    earthworks.apply_trench_capacities(handles.world)
     _reposition_side_assets(handles.world, handles, bmap, duel=duel)
     install_terrain_physics(handles.world, bmap)
     templates: dict[int, list[dict[str, Any]]] = {}

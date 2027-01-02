@@ -480,10 +480,10 @@ local function has_active_walk_commitment(existing, c, trenches, reserved_slots,
         return false
     end
     local age = now_s - (existing.since_t or 0)
-    if existing.owner_group == 'relief' or existing.owner_group == 'retake' then
+    if existing.group_id == 'relief' or existing.sector_id == 'retake' then
         return age < 25.0
     end
-    if existing.owner_group == 'garrison' and existing.target_id ~= nil and age < 28.0 then
+    if existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0 then
         if target_trench_still_open(trenches, existing.target_id, reserved_slots, enemies) then
             reserved_slots[existing.target_id] = (reserved_slots[existing.target_id] or 0) + 1
             return true
@@ -525,17 +525,28 @@ end
 
 local function assign_free_trench(cmd, c, snap, need_by_id, occ_by_id, reserved_slots, now_s, min_need, enemies)
     local trenches = snap.own_trenches or {}
-    if has_active_walk_commitment(cmd.registry.owners[c.id], c, trenches, reserved_slots, now_s, enemies) then
+    local existing = cmd.core.reg_owner(cmd.registry, c.id)
+    if has_active_walk_commitment(existing, c, trenches, reserved_slots, now_s, enemies) then
         return 0
     end
     local best_tr, best_reason =
         pick_best_trench_candidate(c, trenches, need_by_id, occ_by_id, reserved_slots, min_need, enemies)
     if
         best_tr
-        and cmd.core.reg_transfer(cmd.registry, c.id, 'def', 'garrison', 'GARRISON', now_s, best_reason, false)
+        and cmd.core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'def',
+            'garrison',
+            'GARRISON',
+            now_s,
+            best_reason,
+            false,
+            best_tr.id
+        )
         and type(cmd.issue_order) == 'function'
     then
-        cmd.registry.owners[c.id].target_id = best_tr.id
+        cmd.core.reg_set_target(cmd.registry, c.id, best_tr.id)
         cmd.issue_order(c.id, 'enter_trench', best_tr.id, best_tr.x, best_tr.y)
         reserved_slots[best_tr.id] = (reserved_slots[best_tr.id] or 0) + 1
         if c.occupied_trench_id ~= nil then
@@ -560,7 +571,7 @@ local function try_lethal_withdrawal(cmd, c, snap, now_s)
 end
 
 local function can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s)
-    local existing = cmd.registry.owners[c.id]
+    local existing = cmd.core.reg_owner(cmd.registry, c.id)
     if existing and (now_s - (existing.since_t or 0)) < 25.0 then
         return false
     end
@@ -745,19 +756,51 @@ local function is_fresh_reserve(c, fallback_id)
     return c.occupied_trench_id == nil or c.occupied_trench_id == fallback_id
 end
 
+local function find_partner_in_trench(companies, trench_id, wounded_id, reserved_units)
+    for i = 1, #companies do
+        local c = companies[i]
+        if
+            is_relief_eligible(c, reserved_units)
+            and c.id ~= wounded_id
+            and c.occupied_trench_id == trench_id
+            and (c.hp or 0.0) >= 0.70
+        then
+            return c
+        end
+    end
+    return nil
+end
+
 local function find_relief_pair(companies, fallback_id, reserved_units)
     local wounded, fresh = nil, nil
     for i = 1, #companies do
         local c = companies[i]
         if is_relief_eligible(c, reserved_units) then
-            if not wounded and c.occupied_trench_id ~= nil and (c.hp or 1.0) < 0.55 then
+            local in_front = c.occupied_trench_id ~= nil and c.occupied_trench_id ~= fallback_id
+            if not wounded and in_front and (c.hp or 1.0) < 0.55 then
                 wounded = c
             elseif not fresh and is_fresh_reserve(c, fallback_id) then
                 fresh = c
             end
         end
     end
+    if wounded then
+        local on_site =
+            find_partner_in_trench(companies, wounded.occupied_trench_id, wounded.id, reserved_units)
+        if on_site then
+            return wounded, on_site
+        end
+    end
     return wounded, fresh
+end
+
+local function find_trench_pos(trenches, trench_id, fallback)
+    for i = 1, #(trenches or {}) do
+        if trenches[i].id == trench_id then
+            return trenches[i].x, trenches[i].y
+        end
+    end
+    return fallback.x, fallback.y
 end
 
 local function step_relief_rotations(cmd, snap, reserved_units, now_s)
@@ -780,11 +823,13 @@ local function step_relief_rotations(cmd, snap, reserved_units, now_s)
             'RELIEF',
             now_s,
             step.reason,
-            true
+            true,
+            step.trench_id
         )
     then
         reserved_units[step.unit_id] = true
-        cmd.issue_order(step.unit_id, 'enter_trench', step.trench_id, fallback.x, fallback.y)
+        local tx, ty = find_trench_pos(snap.own_trenches, step.trench_id, fallback)
+        cmd.issue_order(step.unit_id, 'enter_trench', step.trench_id, tx, ty)
         return 1
     end
     return 0

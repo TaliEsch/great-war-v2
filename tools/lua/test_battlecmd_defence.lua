@@ -294,7 +294,127 @@ local function test_retake_bait_flank_relief_raid_and_clock()
     confirm(#fired == 0, 'no fire without targetable enemy')
 end
 
+local function test_walk_commitment_intel_attrs_and_two_tick_relief()
+    -- 1. Walk commitment (Core.reg_transfer since_t/target_id) and 25 s shift hysteresis
+    local issued = {}
+    local cur_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_companies = {
+            { id = 11, x = 0, y = -800, hp = 1.0, occupied_trench_id = nil },
+            { id = 12, x = 0, y = 0, hp = 1.0, occupied_trench_id = 102 },
+        },
+        own_trenches = {
+            { id = 101, x = 0, y = 1000, free_slots = 2 },
+            { id = 102, x = 0, y = 0, free_slots = 1 },
+        },
+        own_flags = { { id = 50, x = 0, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 102, x = 0, y = 0 },
+        raw_enemies = {
+            { id = 801, x = 0, y = 1400, kind = 'tank', is_tank = true, hp = 0.85, firing = true },
+        },
+        time_remaining_s = 600,
+    }
+    local cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return cur_snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function(uid, kind, tid, x, y)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        end,
+    })
+    local ctx = {
+        now = 10,
+        log = function() end,
+        note_valid_order = function() end,
+    }
+    cmd.on_tick(ctx, 1.0, false)
+    local tank_c = cmd.intel.contacts[801]
+    confirm(
+        tank_c and tank_c.is_tank == true and tank_c.hp == 0.85 and tank_c.firing == true,
+        'Core.intel_update preserves is_tank, hp, and firing'
+    )
+    local orders_t1 = #issued
+    confirm(orders_t1 >= 1 and issued[1].uid == 11 and issued[1].tid == 101, 'walking company ordered to 101')
+    confirm(Core.reg_owner(cmd.registry, 11).since_t == 10, 'reg_transfer records since_t')
+    confirm(Core.reg_owner(cmd.registry, 11).target_id == 101, 'reg_transfer records target_id')
+    -- Tick 2 at t=15: walking company 11 is still in open -> walk commitment must hold (no duplicate order)
+    ctx.now = 15
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(#issued == orders_t1, 'walk commitment prevents re-ordering walking company at t=15')
+
+    -- 2. Two-tick relief rotation through Shell/step_defence with true target XY
+    local relief_orders = {}
+    local rsnap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_companies = {
+            { id = 21, x = 100, y = 1000, hp = 0.40, occupied_trench_id = 301 },
+            { id = 22, x = 100, y = -1000, hp = 0.95, occupied_trench_id = 302 },
+        },
+        own_trenches = {
+            { id = 301, x = 100, y = 1000, free_slots = 1 },
+            { id = 302, x = 100, y = -1000, free_slots = 1 },
+        },
+        own_flags = { { id = 60, x = 100, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 302, x = 100, y = -1000 },
+        raw_enemies = {},
+        time_remaining_s = 600,
+    }
+    local rcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return rsnap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function(uid, kind, tid, x, y)
+            relief_orders[#relief_orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        end,
+    })
+    ctx.now = 40
+    rcmd.on_tick(ctx, 1.0, false)
+    confirm(
+        #relief_orders >= 1
+            and relief_orders[1].uid == 22
+            and relief_orders[1].tid == 301
+            and relief_orders[1].y == 1000,
+        'relief phase 1 sends reserve to front trench with front trench XY'
+    )
+    -- Simulate reserve arrival in front trench 301; next tick must withdraw wounded 21 to fallback 302 XY
+    rsnap.own_companies[2].occupied_trench_id = 301
+    rsnap.own_companies[2].y = 1000
+    rsnap.own_trenches[1].free_slots = 0
+    rsnap.own_trenches[2].free_slots = 2
+    ctx.now = 45
+    rcmd.on_tick(ctx, 1.0, false)
+    local found_withdraw = false
+    for i = 1, #relief_orders do
+        local o = relief_orders[i]
+        if o.uid == 21 and o.tid == 302 and o.y == -1000 then
+            found_withdraw = true
+        end
+    end
+    confirm(found_withdraw, 'relief phase 2 withdraws wounded company to fallback trench with fallback XY')
+end
+
 test_siting_d01_d03_d11_a10_and_merge8()
 test_depth_garrison_and_merge2_4_5_7()
 test_retake_bait_flank_relief_raid_and_clock()
+test_walk_commitment_intel_attrs_and_two_tick_relief()
 print('test_battlecmd_defence: OK')
