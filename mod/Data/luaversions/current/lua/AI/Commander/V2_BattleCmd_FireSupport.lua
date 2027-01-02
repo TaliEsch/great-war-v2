@@ -115,7 +115,12 @@ end
 local function list_has_double_tap(strikes, now, tx, ty, win_s, min_r, core)
     for i = 1, #(strikes or {}) do
         local s = strikes[i]
-        if (now - s.t) < win_s and core.dist(s.x, s.y, tx, ty) < min_r then
+        if
+            s.weapon ~= 'gas'
+            and s.weapon ~= 'smoke'
+            and (now - s.t) < win_s
+            and core.dist(s.x, s.y, tx, ty) < min_r
+        then
             return true
         end
     end
@@ -448,6 +453,60 @@ local function append_quiet_recon_req(all, intel, now, ctx, safety, cfg)
     end
 end
 
+local INTERCEPT_AIR_ROLES = {
+    BOMBING_RUN = true,
+    HARASSMENT = true,
+    BALLOON_BUSTING = true,
+    AIR_SUPERIORITY = true,
+}
+
+local function balloon_phase_owns_threat(ea, ctx, cfg, core)
+    local bal = ctx and ctx.balloon
+    if not (bal and bal.exists == true and bal.alive ~= false) then
+        return false
+    end
+    local bcfg = cfg and cfg.balloon
+    if not (bcfg and bcfg.retract_triggers and bcfg.retract_triggers[ea.role] == true) then
+        return false
+    end
+    return core.dist(ea.x, ea.y, bal.x, bal.y) <= (bcfg.retract_threat_radius or 5000.0)
+end
+
+local function is_interceptable_air(e, require_flag)
+    if type(e) ~= 'table' or e.alive == false or e.x == nil or e.y == nil then
+        return false
+    end
+    if require_flag and not (e.visible == true and e.is_aircraft == true) then
+        return false
+    end
+    return e.role == nil or INTERCEPT_AIR_ROLES[e.role] == true
+end
+
+local function append_air_threat_list(all, seen, list, ctx, cfg, core, require_flag)
+    for i = 1, #(list or {}) do
+        local e = list[i]
+        local key = (type(e) == 'table' and e.id) or i
+        if is_interceptable_air(e, require_flag) and not seen[key] then
+            if not balloon_phase_owns_threat(e, ctx, cfg, core) then
+                seen[key] = true
+                all[#all + 1] = {
+                    id = 'air_int_' .. tostring(key),
+                    kind = 'air_intercept',
+                    x = e.x,
+                    y = e.y,
+                    target_id = e.id,
+                }
+            end
+        end
+    end
+end
+
+local function append_enemy_air_intercept_reqs(all, ctx, cfg, core)
+    local seen = {}
+    append_air_threat_list(all, seen, ctx.enemy_aircraft, ctx, cfg, core, false)
+    append_air_threat_list(all, seen, ctx.visible_enemies, ctx, cfg, core, true)
+end
+
 local function gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
     local all = {}
     if type(ctx.requests) == 'table' then
@@ -458,6 +517,7 @@ local function gather_sorted_requests(intel, state, now, ctx, safety, cfg, core)
             end
         end
     end
+    append_enemy_air_intercept_reqs(all, ctx, cfg, core)
     append_enemy_balloon_reqs(all, ctx.visible_enemies)
     local cb = safety.build_counter_battery_requests(intel, state, now, cfg, core, ctx.visible_enemies)
     for i = 1, #cb do
@@ -547,6 +607,13 @@ local function resolve_smoke_without_watcher(tx, ty, facing, wspec, state, pendi
     return true, tx, ty, facing, nil
 end
 
+local function check_he_double_tap(wspec, state, pending, now, tx, ty, cfg, core, was_split)
+    if wspec.is_smoke or wspec.is_gas then
+        return false
+    end
+    return is_double_tap(state, pending, now, tx, ty, cfg, core, was_split)
+end
+
 local function resolve_artillery_aim(req, wspec, reason, state, pending, now, ctx, safety, cfg, core)
     local tx, ty = req.x, req.y
     local facing = tonumber(req.facing) or 0.0
@@ -571,7 +638,7 @@ local function resolve_artillery_aim(req, wspec, reason, state, pending, now, ct
         tx, ty, was_split =
             compute_heavy_split_offset(state, pending, now, tx, ty, req.trench_facing, core, cfg)
     end
-    if not wspec.is_smoke and is_double_tap(state, pending, now, tx, ty, cfg, core, was_split) then
+    if check_he_double_tap(wspec, state, pending, now, tx, ty, cfg, core, was_split) then
         return false, tx, ty, facing, 'prevented_double_tap'
     end
     if not safety.check_friendly_fire(wspec, tx, ty, ctx.friendlies, cfg, core, facing) then
@@ -610,6 +677,8 @@ local function reserve_pending_artillery(pending, now, gun, wspec, req, tx, ty, 
         y = ty,
         facing = facing,
         cost = wspec.cost,
+        lead_s = wspec.delay_s,
+        target_id = req.target_id,
         request_id = req.id,
         request_kind = req.kind,
         reason = reason,
@@ -805,26 +874,28 @@ function M.step_desk(state, ctx, cfg, mods)
     return cmds
 end
 
-local function commit_artillery_receipt(state, now, c, cfg, core)
+local function commit_artillery_receipt(state, now, c, r, cfg, core)
     local wspec = cfg.weapons[c.weapon]
     if not wspec then
         return
     end
+    local ax = (type(r) == 'table' and tonumber(r.x)) or c.x
+    local ay = (type(r) == 'table' and tonumber(r.y)) or c.y
     state.leases[c.gun_id] = {
         gun_id = c.gun_id,
         request_id = c.request_id,
         kind = c.request_kind or 'artillery_fire',
         weapon = wspec.id,
         locked_until_t = now + wspec.lockout_s,
-        target_x = c.x,
-        target_y = c.y,
+        target_x = ax,
+        target_y = ay,
     }
-    state.recent_strikes[#state.recent_strikes + 1] = { t = now, x = c.x, y = c.y, weapon = wspec.id }
+    state.recent_strikes[#state.recent_strikes + 1] = { t = now, x = ax, y = ay, weapon = wspec.id }
     if wspec.is_smoke then
         local exp = now + wspec.delay_s + wspec.duration_s
         state.smoke_clouds[#state.smoke_clouds + 1] = {
-            x = c.x,
-            y = c.y,
+            x = ax,
+            y = ay,
             radius = wspec.radius,
             start_t = now,
             expires_t = exp,
@@ -832,8 +903,8 @@ local function commit_artillery_receipt(state, now, c, cfg, core)
         }
     elseif wspec.is_gas then
         state.gas_clouds[#state.gas_clouds + 1] = {
-            x = c.x,
-            y = c.y,
+            x = ax,
+            y = ay,
             radius = wspec.radius,
             expires_at = now + wspec.delay_s + wspec.duration_s,
         }
@@ -864,7 +935,7 @@ function M.commit_results(state, now, cmds, results, cfg, core)
         local r = results[i]
         if type(c) == 'table' and type(r) == 'table' and r.ok == true then
             if c.kind == 'artillery_fire' then
-                commit_artillery_receipt(state, now, c, cfg, core)
+                commit_artillery_receipt(state, now, c, r, cfg, core)
                 committed = committed + 1
             elseif c.kind == 'balloon_toggle' then
                 state.balloon.raised = c.target_raised == true
