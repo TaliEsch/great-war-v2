@@ -1,0 +1,481 @@
+{
+  "description": "Complete manifest of every original battle AI step switched off or altered by V2_BattleCmd_Takeover.lua. Status must be 'replaced' (with verified live commander symbol), 'on_purpose' (with documented owner/Claude ruling), or 'unreplaced_gap' (fails the strict takeover honesty gate).",
+  "entries": {
+    "pbm_Init": {
+      "status": "replaced",
+      "original_location": "PreBattleManager.lua:45-64",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_init",
+      "reason": "Passthrough to stock PreBattleManager:Init followed by fair-supply supplement zeroing.",
+      "partial_gaps": []
+    },
+    "pbm_PurchaseTrenches": {
+      "status": "replaced",
+      "original_location": "PreBattleManager.lua:66-590",
+      "our_location": "V2_BattleCmd_Entry.lua:run_live_prebattle",
+      "reason": "Replaced by V2_BattleCmd_Siting.plan_prebattle and SupportBridge.execute_prebattle.",
+      "partial_gaps": [
+        "G2_NO_PREBATTLE_BALLOON_AA_AMMO_BUNKER_CONCRETE",
+        "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE"
+      ]
+    },
+    "pbm_Supplement": {
+      "status": "on_purpose",
+      "original_location": "PreBattleManager.lua:592-606",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pbm_special",
+      "documented_source": "OWNER-DECISIONS.md (21 Dec: optional extra AI Supply defaults off; Fair Supply rule)",
+      "reason": "Stock pre-battle currency floor top-ups are intentionally disabled so the AI fights on fair Supply."
+    },
+    "dm_Init": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:34-103",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_init",
+      "reason": "Passthrough to stock Init for asset tables, then stops DefenseManager.UpdateTimer in favor of V2_BC_Tick.",
+      "partial_gaps": []
+    },
+    "dm_AllocateDefenses": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:155-275",
+      "our_location": "V2_BattleCmd_Entry.lua:run_live_deploy",
+      "reason": "Replaced by run_live_deploy.",
+      "partial_gaps": [
+        "G3_ROSTER_AND_TANK_ATTR_BUGS",
+        "G12_OPENING_PLACEMENT"
+      ]
+    },
+    "dm_SpawnDefenders": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:277-395",
+      "our_location": "V2_BattleCmd_Entry.lua:buy_prebattle_infantry",
+      "reason": "Replaced by buy_prebattle_infantry and live_issue_reinforce.",
+      "partial_gaps": [
+        "G3_ROSTER_AND_TANK_ATTR_BUGS",
+        "G12_OPENING_PLACEMENT",
+        "G13_REINFORCEMENT_ROUTING"
+      ]
+    },
+    "dm_SendDefenders": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:397-460",
+      "our_location": "V2_BattleCmd_Defence.lua:step_defence",
+      "reason": "Replaced by Defence.step_defence garrison assignment orders.",
+      "partial_gaps": [
+        "G12_OPENING_PLACEMENT"
+      ]
+    },
+    "dm_AllocateTrenches": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:462-560",
+      "our_location": "V2_BattleCmd_Defence.lua:step_defence",
+      "reason": "Replaced by Defence.step_defence sector allocation and reserve rotation.",
+      "partial_gaps": []
+    },
+    "dm_AdjustDefenses": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:562-660",
+      "our_location": "V2_BattleCmd_Defence.lua:step_defence",
+      "reason": "Replaced by Defence.step_defence threat-weighted redeployment and local counter-attack.",
+      "partial_gaps": [
+        "G7_DEFENCE_DEAD_HOOKS_AND_NO_TANK_CONTROL"
+      ]
+    },
+    "om_Init": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:35-105",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_init",
+      "reason": "Passthrough to stock Init, stops OffenseManager.UpdateTimer, registers GamePhaseStarted and ServerObjectCreationEvent.",
+      "partial_gaps": []
+    },
+    "om_CoordinateAttackers": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:130-260",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.step_attack wave coordination and TankCoord.step_attack_tanks.",
+      "partial_gaps": [
+        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
+      ]
+    },
+    "om_Director": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:262-390",
+      "our_location": "V2_BattleCmd_Shell.lua:on_tick",
+      "reason": "Replaced by Shell.on_tick dispatching Attack.step_attack or Defence.step_defence.",
+      "partial_gaps": []
+    },
+    "om_Director_CheckCeaseFireOrSurrender": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:392-462",
+      "our_location": "V2_BattleCmd_Entry.lua:live_issue_ceasefire",
+      "reason": "Partially replaced by Attack.lua ceasefire check and live_issue_ceasefire.",
+      "partial_gaps": [
+        "G10_SURRENDER_DEFENCE_CEASEFIRE_AND_COOLDOWN"
+      ]
+    },
+    "om_ScoutCheck": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:464-488",
+      "our_location": "V2_BattleCmd_FireSupport.lua:step_desk",
+      "reason": "Replaced by Attack.lua probe phase and FireSupport silent-front aerial recon.",
+      "partial_gaps": []
+    },
+    "om_Rally": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:490-610",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.lua wave staging and assembly.",
+      "partial_gaps": [
+        "G13_REINFORCEMENT_ROUTING"
+      ]
+    },
+    "om_IsRallyComplete": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:612-665",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.lua wave readiness gating.",
+      "partial_gaps": []
+    },
+    "om_AttackWithRalliedForces": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:667-760",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.lua assault launch.",
+      "partial_gaps": [
+        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
+      ]
+    },
+    "om_Attack": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:762-845",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.lua sector assault state machine.",
+      "partial_gaps": [
+        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
+      ]
+    },
+    "om_SendAttackForce": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:890-980",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.lua force movement orders.",
+      "partial_gaps": [
+        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
+      ]
+    },
+    "om_ManualAttack": {
+      "status": "unreplaced_gap",
+      "original_location": "OffenseManager.lua:1010-1080",
+      "our_location": null,
+      "reason": "Switched off by Takeover; AISendAttack RPC is swallowed by Shell.on_rpc with no replacement."
+    },
+    "om_RallyUnits": {
+      "status": "unreplaced_gap",
+      "original_location": "OffenseManager.lua:1082-1155",
+      "our_location": null,
+      "reason": "Switched off by Takeover; AIRallyUnits RPC is swallowed by Shell.on_rpc with no replacement."
+    },
+    "om_ReturnToDefense": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:1157-1200",
+      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
+      "reason": "Replaced by Shell.on_rpc('AIReturnToDefense') flipping commander role to defence.",
+      "partial_gaps": []
+    },
+    "om_ContinueAttacking": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:1202-1230",
+      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
+      "reason": "Replaced by Shell.on_rpc('AIContinueAttacking') flipping commander role to attack.",
+      "partial_gaps": []
+    },
+    "om_ConductUndermining": {
+      "status": "unreplaced_gap",
+      "original_location": "OffenseManager.lua:1774-1828",
+      "our_location": null,
+      "reason": "Switched off by Takeover without live undermining replacement (stock calls PGServer.Request_Create_Structure for UNDERMINE_MOAB_00)."
+    },
+    "om_RedirectRally": {
+      "status": "unreplaced_gap",
+      "original_location": "OffenseManager.lua:1232-1290",
+      "our_location": null,
+      "reason": "Switched off by Takeover; commander does not yet redirect staging when enemies contest the staging trench."
+    },
+    "om_ReturnAttackers": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:200-260",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.lua culmination pullback to fallback_trench.",
+      "partial_gaps": [
+        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
+      ]
+    },
+    "am_RequestArtillery": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:140-470",
+      "our_location": "V2_BattleCmd_FireSupport.lua:step_desk",
+      "reason": "Replaced by FireSupport arbitration + FireSafety.",
+      "partial_gaps": [
+        "G4_DEAD_FIRE_PRODUCERS",
+        "G8_NO_LEAD_POINT"
+      ]
+    },
+    "am_FireArtillery": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:590-690",
+      "our_location": "V2_BattleCmd_SupportBridge.lua:execute_commands",
+      "reason": "Replaced by SupportBridge.execute_commands.",
+      "partial_gaps": [
+        "G4_DEAD_FIRE_PRODUCERS",
+        "G8_NO_LEAD_POINT"
+      ]
+    },
+    "am_LaunchAirMission": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:692-830",
+      "our_location": "V2_BattleCmd_AirBalloon.lua:try_air_mission",
+      "reason": "Replaced by AirBalloon.try_air_mission + SupportBridge.",
+      "partial_gaps": [
+        "G2_NO_PREBATTLE_BALLOON_AA_AMMO_BUNKER_CONCRETE",
+        "G4_DEAD_FIRE_PRODUCERS"
+      ]
+    },
+    "am_AdjustBalloons": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:832-915",
+      "our_location": "V2_BattleCmd_AirBalloon.lua:step_balloon",
+      "reason": "Replaced by AirBalloon.step_balloon raise/lower state machine.",
+      "partial_gaps": [
+        "G2_NO_PREBATTLE_BALLOON_AA_AMMO_BUNKER_CONCRETE"
+      ]
+    },
+    "em_Init": {
+      "status": "replaced",
+      "original_location": "EventManager.lua:30-90",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_init",
+      "reason": "Passthrough to EventManager:Init, then binds EventFunctions suppression hooks in normal battles.",
+      "partial_gaps": []
+    },
+    "em_fn_FireActions": {
+      "status": "on_purpose",
+      "original_location": "EventManager.lua:120-210",
+      "our_location": "V2_BattleCmd_Takeover.lua:hook_event_functions",
+      "documented_source": "OWNER-DECISIONS.md (1 Jan: replace stock AI in normal battles, keep Historical/Tutorials stock) + V2_BattleCmd_Shell.lua single-owner contract",
+      "reason": "Stock scripted normal-battle event templates conflict with the single-owner commander and are intentionally suppressed."
+    },
+    "em_fn_FireAction": {
+      "status": "on_purpose",
+      "original_location": "EventManager.lua:212-265",
+      "our_location": "V2_BattleCmd_Takeover.lua:hook_event_functions",
+      "documented_source": "OWNER-DECISIONS.md (1 Jan) + V2_BattleCmd_Shell.lua single-owner contract",
+      "reason": "Suppresses stock scripted normal-battle event actions that conflict with single-owner control."
+    },
+    "em_fn_FireActionDelayed": {
+      "status": "on_purpose",
+      "original_location": "EventManager.lua:267-310",
+      "our_location": "V2_BattleCmd_Takeover.lua:hook_event_functions",
+      "documented_source": "OWNER-DECISIONS.md (1 Jan) + V2_BattleCmd_Shell.lua single-owner contract",
+      "reason": "Suppresses delayed stock scripted normal-battle event actions."
+    },
+    "em_fn_FireActionRepeat": {
+      "status": "on_purpose",
+      "original_location": "EventManager.lua:312-355",
+      "our_location": "V2_BattleCmd_Takeover.lua:hook_event_functions",
+      "documented_source": "OWNER-DECISIONS.md (1 Jan) + V2_BattleCmd_Shell.lua single-owner contract",
+      "reason": "Suppresses repeating stock scripted normal-battle event actions."
+    },
+    "em_fn_FireActionsWithDelay": {
+      "status": "on_purpose",
+      "original_location": "EventManager.lua:357-405",
+      "our_location": "V2_BattleCmd_Takeover.lua:hook_event_functions",
+      "documented_source": "OWNER-DECISIONS.md (1 Jan) + V2_BattleCmd_Shell.lua single-owner contract",
+      "reason": "Suppresses batched delayed stock scripted normal-battle event actions."
+    },
+    "tm_EnterTrench": {
+      "status": "replaced",
+      "original_location": "TrenchManager.lua:80-210",
+      "our_location": "V2_BattleCmd_Entry.lua:live_issue_order",
+      "reason": "Replaced by live_issue_order enter_trench calling PGServer.Order_Company_Garrison_Trench.",
+      "partial_gaps": []
+    },
+    "rpc_AIReturnToDefense": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:980-995",
+      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
+      "reason": "Handled by Shell.on_rpc flipping posture to defence.",
+      "partial_gaps": []
+    },
+    "rpc_AIContinueAttacking": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:997-1012",
+      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
+      "reason": "Handled by Shell.on_rpc flipping posture to attack.",
+      "partial_gaps": []
+    },
+    "rpc_AIRallyUnits": {
+      "status": "unreplaced_gap",
+      "original_location": "TGWAI.lua:1014-1025",
+      "our_location": null,
+      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which ignores it completely."
+    },
+    "rpc_AISendAttack": {
+      "status": "unreplaced_gap",
+      "original_location": "TGWAI.lua:1027-1038",
+      "our_location": null,
+      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which ignores it completely."
+    },
+    "rpc_AISetEventEnabled": {
+      "status": "on_purpose",
+      "original_location": "TGWAI.lua:1040-1052",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_special",
+      "documented_source": "OWNER-DECISIONS.md (1 Jan) + V2_BattleCmd_Shell.lua single-owner contract",
+      "reason": "Normal-battle stock EventManager actions are intentionally disabled; Historical/Tutorials remain unhooked."
+    },
+    "rpc_AISetTargetingPriorities": {
+      "status": "unreplaced_gap",
+      "original_location": "TGWAI.lua:1054-1070",
+      "our_location": null,
+      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which ignores map-supplied targeting priority overrides."
+    },
+    "rpc_AIDisableSurrender": {
+      "status": "unreplaced_gap",
+      "original_location": "TGWAI.lua:1072-1084",
+      "our_location": null,
+      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which drops it instead of setting a ceasefire/surrender lock."
+    },
+    "tgwai_Initialize": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:480-814",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_tgwai",
+      "reason": "Passthrough to stock TGWAI:Initialize followed by fair-supply zeroing.",
+      "partial_gaps": []
+    },
+    "tgwai_CheckUnderminingAndPrebattleBombardment": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:816-849",
+      "our_location": "V2_BattleCmd_PrebattleSupport.lua:plan_bombardment",
+      "reason": "Pre-battle bombardment is replaced by PrebattleSupport.plan_bombardment; undermining is tracked under om_ConductUndermining and flag_UnderminingOn.",
+      "partial_gaps": [
+        "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE",
+        "G9_UNDERMINING_DISABLED"
+      ]
+    },
+    "pgs_Set_Player_Currency": {
+      "status": "on_purpose",
+      "original_location": "ServerPlayers.lua:Set_Player_Currency",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pgs",
+      "documented_source": "OWNER-DECISIONS.md (21 Dec: Fair Supply rule; optional AI supply bonus defaults off)",
+      "reason": "Suppresses stock pre-battle AI currency top-ups (val > cur) while permitting legitimate spends."
+    },
+    "pgs_Queue_Pre_Battle_Artillery_Event": {
+      "status": "replaced",
+      "original_location": "ServerTGWUtils.lua:Queue_Pre_Battle_Artillery_Event",
+      "our_location": "V2_BattleCmd_SupportBridge.lua:execute_prebattle",
+      "reason": "Suppresses stock pre-battle bombardment queue calls while forwarding commander-initiated calls (cmd_depth > 0).",
+      "partial_gaps": [
+        "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE"
+      ]
+    },
+    "cb_capture": {
+      "status": "replaced",
+      "original_location": "CompanyBehaviors.lua:120-350",
+      "our_location": "V2_BattleCmd_Attack.lua:step_attack",
+      "reason": "Replaced by Attack.step_attack and Defence.step_defence objective movement orders.",
+      "partial_gaps": [
+        "G1_NO_ATTACK_ORDERS_FORMATION_RETREAT"
+      ]
+    },
+    "cb_combat": {
+      "status": "unreplaced_gap",
+      "original_location": "CompanyBehaviors.lua:700-980",
+      "our_location": null,
+      "reason": "Switched off by Takeover without explicit Attack orders, Skirmish formation, or combat-state target engagement replacement."
+    },
+    "cb_combat_state": {
+      "status": "unreplaced_gap",
+      "original_location": "CompanyBehaviors.lua:740-960",
+      "our_location": null,
+      "reason": "Switched off by Takeover without STATE_COMBAT re-targeting replacement."
+    },
+    "cb_control": {
+      "status": "replaced",
+      "original_location": "CompanyBehaviors.lua:352-590",
+      "our_location": "V2_BattleCmd_Defence.lua:step_defence",
+      "reason": "Replaced by Defence.step_defence sector holding and trench allocation.",
+      "partial_gaps": [
+        "G6_NO_GAS_OR_DANGER_EVASION"
+      ]
+    },
+    "cb_arty": {
+      "status": "replaced",
+      "original_location": "CompanyBehaviors.lua:982-1160",
+      "our_location": "V2_BattleCmd_FireSupport.lua:step_desk",
+      "reason": "Replaced by FireSupport + SupportBridge artillery dispatch.",
+      "partial_gaps": [
+        "G4_DEAD_FIRE_PRODUCERS",
+        "G8_NO_LEAD_POINT"
+      ]
+    },
+    "cb_help": {
+      "status": "replaced",
+      "original_location": "CompanyBehaviors.lua:1162-1290",
+      "our_location": "V2_BattleCmd_Defence.lua:step_defence",
+      "reason": "Replaced by Defence.step_defence threat-scored reserve shifting across sectors.",
+      "partial_gaps": []
+    },
+    "supplement_Currency_CampaignMinimumSupplement": {
+      "status": "on_purpose",
+      "original_location": "TGWAI.lua:240-260",
+      "our_location": "V2_BattleCmd_Takeover.lua:SUPPLEMENT_KEYS",
+      "documented_source": "OWNER-DECISIONS.md (21 Dec: Fair Supply; optional AI Supply bonus defaults off)",
+      "reason": "Zeroed to prevent stock free campaign currency floor top-ups."
+    },
+    "supplement_Currency_TrenchPurchaseMinimumSupplement": {
+      "status": "on_purpose",
+      "original_location": "PreBattleManager.lua:140-155",
+      "our_location": "V2_BattleCmd_Takeover.lua:SUPPLEMENT_KEYS",
+      "documented_source": "OWNER-DECISIONS.md (21 Dec: Fair Supply; optional AI Supply bonus defaults off)",
+      "reason": "Zeroed to prevent stock free trench-purchase currency top-ups."
+    },
+    "supplement_Currency_SpurPurchaseMinimumSupplement": {
+      "status": "on_purpose",
+      "original_location": "PreBattleManager.lua:275-282",
+      "our_location": "V2_BattleCmd_Takeover.lua:SUPPLEMENT_KEYS",
+      "documented_source": "OWNER-DECISIONS.md (21 Dec: Fair Supply; optional AI Supply bonus defaults off)",
+      "reason": "Zeroed to prevent stock free spur-purchase currency top-ups."
+    },
+    "supplement_Currency_CommunicationsTrenchPurchaseMinimumSupplement": {
+      "status": "on_purpose",
+      "original_location": "PreBattleManager.lua:180-195",
+      "our_location": "V2_BattleCmd_Takeover.lua:SUPPLEMENT_KEYS",
+      "documented_source": "OWNER-DECISIONS.md (21 Dec: Fair Supply; optional AI Supply bonus defaults off)",
+      "reason": "Zeroed to prevent stock free comms-trench currency top-ups."
+    },
+    "flag_PreBattleBombardmentOn": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:825-844",
+      "our_location": "V2_BattleCmd_PrebattleSupport.lua:plan_bombardment",
+      "reason": "Stock pre-battle bombardment flag disabled because PrebattleSupport + SupportBridge.execute_prebattle replace it.",
+      "partial_gaps": [
+        "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE"
+      ]
+    },
+    "flag_UnderminingOn": {
+      "status": "unreplaced_gap",
+      "original_location": "TGWAI.lua:846-848",
+      "our_location": null,
+      "reason": "Disabled in AIData by Takeover without live undermining replacement."
+    },
+    "timer_DefenseManager.UpdateTimer": {
+      "status": "replaced",
+      "original_location": "DefenseManager.lua:88-96",
+      "our_location": "V2_BattleCmd_Entry.lua:V2_BC_Tick",
+      "reason": "Stopped on dm_Init because V2_BC_Tick drives Defence.step_defence on a single unified cadence.",
+      "partial_gaps": []
+    },
+    "timer_OffenseManager.UpdateTimer": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:90-98",
+      "our_location": "V2_BattleCmd_Entry.lua:V2_BC_Tick",
+      "reason": "Stopped on om_Init because V2_BC_Tick drives Attack.step_attack on a single unified cadence.",
+      "partial_gaps": []
+    }
+  }
+}
