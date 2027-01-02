@@ -1353,8 +1353,12 @@ local function assert_gap08_ff_fallback_and_stationary(api, rt, p1, p2, foe_objs
         return ref.x, ref.y
     end
     local can_target_calls = 0
+    local reject_all_target = false
     api.PGServer.Can_Ability_Target_Position = function(_, _, x, y)
         can_target_calls = can_target_calls + 1
+        if reject_all_target then
+            return false
+        end
         return y <= 1200 and x == x
     end
     local ctx_fb = Bridge.collect_context(
@@ -1394,10 +1398,7 @@ local function assert_gap08_ff_fallback_and_stationary(api, rt, p1, p2, foe_objs
         #cmds_st == 1 and cmds_st[1].led == false and cmds_st[1].base_x == nil,
         'Gap 8 stationary: zero-motion engine lead keeps led=false'
     )
-    api.PGServer.Can_Ability_Target_Position = function()
-        can_target_calls = can_target_calls + 1
-        return false
-    end
+    reject_all_target = true
     Bridge.execute_commands(api, rt, p1, cmds_st, Cfg)
     confirm(
         (can_target_calls - stat_before) == 1,
