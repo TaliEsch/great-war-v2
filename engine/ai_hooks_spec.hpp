@@ -93,22 +93,32 @@ inline constexpr std::array<bridge_spec::detail::HookKeys, kHookCount> kHookKeys
         {.rva = "order_no_target_rva", .patch = "order_no_target_patch_len", .prologue = "order_no_target_prologue"},
         {.rva = "set_formation_rva", .patch = "set_formation_patch_len", .prologue = "set_formation_prologue"},
         {.rva = "retreat_company_rva", .patch = "retreat_company_patch_len", .prologue = "retreat_company_prologue"},
-        {.rva = "ability_target_obj_rva",
-         .patch = "ability_target_obj_patch_len",
-         .prologue = "ability_target_obj_prologue"},
-        {.rva = "ability_target_pos_rva",
-         .patch = "ability_target_pos_patch_len",
-         .prologue = "ability_target_pos_prologue"},
-        {.rva = "ability_no_target_rva",
-         .patch = "ability_no_target_patch_len",
-         .prologue = "ability_no_target_prologue"},
-        {.rva = "ability_lead_target_rva",
-         .patch = "ability_lead_target_patch_len",
-         .prologue = "ability_lead_target_prologue"},
+        {
+            .rva = "ability_target_obj_rva",
+            .patch = "ability_target_obj_patch_len",
+            .prologue = "ability_target_obj_prologue",
+        },
+        {
+            .rva = "ability_target_pos_rva",
+            .patch = "ability_target_pos_patch_len",
+            .prologue = "ability_target_pos_prologue",
+        },
+        {
+            .rva = "ability_no_target_rva",
+            .patch = "ability_no_target_patch_len",
+            .prologue = "ability_no_target_prologue",
+        },
+        {
+            .rva = "ability_lead_target_rva",
+            .patch = "ability_lead_target_patch_len",
+            .prologue = "ability_lead_target_prologue",
+        },
         {.rva = "create_structure_rva", .patch = "create_structure_patch_len", .prologue = "create_structure_prologue"},
-        {.rva = "call_reinforcement_rva",
-         .patch = "call_reinforcement_patch_len",
-         .prologue = "call_reinforcement_prologue"},
+        {
+            .rva = "call_reinforcement_rva",
+            .patch = "call_reinforcement_patch_len",
+            .prologue = "call_reinforcement_prologue",
+        },
         {.rva = "prebattle_arty_rva", .patch = "prebattle_arty_patch_len", .prologue = "prebattle_arty_prologue"},
         {.rva = "strategic_event_rva", .patch = "strategic_event_patch_len", .prologue = "strategic_event_prologue"},
         {.rva = "auto_acquire_rva", .patch = "auto_acquire_patch_len", .prologue = "auto_acquire_prologue"},
@@ -216,8 +226,14 @@ constexpr bool parse(std::string_view text, AiHooksSpec& out) {
             return false;
         }
     }
-    if (!bridge_spec::detail::parse_spec_tables(text, kHelperKeys, out.helpers, kAddrKeys, out.addrs, kOffsetKeys,
-                                                out.offsets)) {
+    if (!bridge_spec::detail::parse_spec_tables(
+            text,
+            bridge_spec::detail::SpecTableKeys<kHelperCount, kAddrCount, kOffsetCount>{
+                .helpers = kHelperKeys,
+                .addrs = kAddrKeys,
+                .offsets = kOffsetKeys,
+            },
+            out)) {
         return false;
     }
     if (!text.empty() || !detail::distinct_hooks(out) || !detail::aligned_offsets(out) ||

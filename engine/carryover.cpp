@@ -268,8 +268,12 @@ void* find_game_object(const CarryoverState& st, DWORD obj_id) {
     if (obj_id == 0UL || st.fns.get_current_instance == nullptr) {
         return nullptr;
     }
-    return engine_mem::find_game_object(st.host, st.fns.get_current_instance(), spec_off(st.spec, OffId::kInstObjMgr),
-                                        spec_off(st.spec, OffId::kObjMgrFindVslot), obj_id);
+    return engine_mem::find_game_object(st.host, st.fns.get_current_instance(),
+                                        {
+                                            .off_inst_obj_mgr = spec_off(st.spec, OffId::kInstObjMgr),
+                                            .off_obj_mgr_find_vslot = spec_off(st.spec, OffId::kObjMgrFindVslot),
+                                            .obj_id = obj_id,
+                                        });
 }
 
 void* lookup_component(const CarryoverState& st, void* obj, AddrId comp_global) {
@@ -1008,8 +1012,11 @@ bool read_direct_comp_id(const CarryoverState& st, AddrId global_rva, std::uint1
 }
 
 bool is_verified_player(const CarryoverState& st, void* obj) {
-    return engine_mem::matches_rtti(st.host, obj, spec_off(st.spec, OffId::kGoGetTypeVslot),
-                                    spec_addr(st.spec, AddrId::kRttiPlayer));
+    return engine_mem::matches_rtti(st.host, obj,
+                                    {
+                                        .get_type_vslot_off = spec_off(st.spec, OffId::kGoGetTypeVslot),
+                                        .expected_rtti_rva = spec_addr(st.spec, AddrId::kRttiPlayer),
+                                    });
 }
 
 void emit_place_err(DWORD owner_id, const char* stage, CarryErr err) {

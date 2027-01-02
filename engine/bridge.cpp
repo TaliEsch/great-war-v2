@@ -2009,33 +2009,35 @@ int handle_ai_get_capabilities(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+AiErr dispatch_vision_query(const BridgeState& st, LuaState* state, DWORD observer_id, AiVisionOut& out) {
+    const LuaApi& api = st.api;
+    if (api.gettop(state) >= 3 && api.type(state, 3) != kLuaTNil) {
+        if (api.type(state, 2) != kLuaTNumber || api.type(state, 3) != kLuaTNumber) {
+            return AiErr::kBadArgs;
+        }
+        const auto x = static_cast<float>(api.tonumber(state, 2));
+        const auto y = static_cast<float>(api.tonumber(state, 3));
+        return st.host.ai_ext->query_vision_pos(observer_id, x, y, &out);
+    }
+    DWORD target_id = 0UL;
+    if (!read_ai_pos_id(api, state, 2, target_id)) {
+        return AiErr::kBadArgs;
+    }
+    return st.host.ai_ext->query_vision_obj(observer_id, target_id, &out);
+}
+
 int handle_ai_query_vision(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_ai_hooks(st) || st.host.ai_ext->query_vision_pos == nullptr ||
         st.host.ai_ext->query_vision_obj == nullptr) {
         return push_ai_nil_err(api, state, AiErr::kUnavailable);
     }
-    const int nargs = api.gettop(state);
     DWORD observer_id = 0UL;
-    if (nargs < 2 || !read_ai_pos_id(api, state, 1, observer_id)) {
+    if (api.gettop(state) < 2 || !read_ai_pos_id(api, state, 1, observer_id)) {
         return push_ai_nil_err(api, state, AiErr::kBadArgs);
     }
     AiVisionOut out{};
-    AiErr err = AiErr::kBadArgs;
-    if (nargs >= 3 && api.type(state, 3) != kLuaTNil) {
-        if (api.type(state, 2) != kLuaTNumber || api.type(state, 3) != kLuaTNumber) {
-            return push_ai_nil_err(api, state, AiErr::kBadArgs);
-        }
-        const auto x = static_cast<float>(api.tonumber(state, 2));
-        const auto y = static_cast<float>(api.tonumber(state, 3));
-        err = st.host.ai_ext->query_vision_pos(observer_id, x, y, &out);
-    } else {
-        DWORD target_id = 0UL;
-        if (!read_ai_pos_id(api, state, 2, target_id)) {
-            return push_ai_nil_err(api, state, AiErr::kBadArgs);
-        }
-        err = st.host.ai_ext->query_vision_obj(observer_id, target_id, &out);
-    }
+    const AiErr err = dispatch_vision_query(st, state, observer_id, out);
     if (err != AiErr::kOk) {
         return push_ai_nil_err(api, state, err);
     }
@@ -2125,45 +2127,54 @@ int handle_ai_get_firewall_stats(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+bool read_common_selector_fields(const LuaApi& api, LuaState* state, maps::FactionKey& faction, AiSideRole& role,
+                                 AiBattleMode& mode) {
+    bool has_str = false;
+    std::string_view sv{};
+    if (!read_opt_str_field(api, state, 1, "faction", has_str, sv) || (has_str && !parse_ai_faction(sv, faction))) {
+        return false;
+    }
+    if (!read_opt_str_field(api, state, 1, "role", has_str, sv) || (has_str && !parse_ai_role(sv, role))) {
+        return false;
+    }
+    return read_opt_str_field(api, state, 1, "mode", has_str, sv) && (!has_str || parse_ai_battle_mode(sv, mode));
+}
+
+bool parse_ai_side_rule_table(const LuaApi& api, LuaState* state, AiSideScriptRule& rule) {
+    if (!read_opt_slot_field(api, state, 1, "slot", rule.slot_bound, rule.slot) ||
+        !read_opt_bool_field(api, state, 1, "allow_human_seat", rule.allow_human_seat) ||
+        !read_common_selector_fields(api, state, rule.faction, rule.role, rule.mode)) {
+        return false;
+    }
+    bool has_str = false;
+    std::string_view sv{};
+    if (!read_opt_str_field(api, state, 1, "action", has_str, sv) || !has_str ||
+        !parse_ai_script_action(sv, rule.action)) {
+        return false;
+    }
+    if (!read_opt_str_field(api, state, 1, "script_path", has_str, sv)) {
+        return false;
+    }
+    if (!has_str) {
+        return true;
+    }
+    if (sv.size() >= rule.script_path.size()) {
+        return false;
+    }
+    std::memcpy(rule.script_path.data(), sv.data(), sv.size());
+    rule.script_path[sv.size()] = '\0';
+    rule.script_len = static_cast<DWORD>(sv.size());
+    return true;
+}
+
 int handle_ai_set_side_script_rule(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_ai_hooks(st) || st.host.ai_ext->set_side_script_rule == nullptr) {
         return push_ai_bool_err(api, state, AiErr::kUnavailable);
     }
-    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTTable) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
     AiSideScriptRule rule{};
-    bool has_str = false;
-    std::string_view sv{};
-    if (!read_opt_slot_field(api, state, 1, "slot", rule.slot_bound, rule.slot) ||
-        !read_opt_bool_field(api, state, 1, "allow_human_seat", rule.allow_human_seat)) {
+    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTTable || !parse_ai_side_rule_table(api, state, rule)) {
         return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "faction", has_str, sv) ||
-        (has_str && !parse_ai_faction(sv, rule.faction))) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "role", has_str, sv) || (has_str && !parse_ai_role(sv, rule.role))) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "mode", has_str, sv) || (has_str && !parse_ai_battle_mode(sv, rule.mode))) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "action", has_str, sv) || !has_str ||
-        !parse_ai_script_action(sv, rule.action)) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "script_path", has_str, sv)) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
-    if (has_str) {
-        if (sv.size() >= rule.script_path.size()) {
-            return push_ai_bool_err(api, state, AiErr::kBadArgs);
-        }
-        std::memcpy(rule.script_path.data(), sv.data(), sv.size());
-        rule.script_path[sv.size()] = '\0';
-        rule.script_len = static_cast<DWORD>(sv.size());
     }
     DWORD count = 0UL;
     const AiErr err = st.host.ai_ext->set_side_script_rule(&rule, &count);
@@ -2220,39 +2231,30 @@ int handle_ai_get_side_script_rules(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+bool parse_ai_side_query_table(const LuaApi& api, LuaState* state, AiSideScriptQuery& q) {
+    api.getfield(state, 1, "player_id");
+    if (api.type(state, -1) != kLuaTNil) {
+        if (!read_ai_pos_id(api, state, -1, q.player_id)) {
+            lua_pop(api, state, 1);
+            return false;
+        }
+        q.has_player_id = true;
+    }
+    lua_pop(api, state, 1);
+    return read_opt_slot_field(api, state, 1, "slot", q.has_slot, q.slot) &&
+           read_opt_bool_field(api, state, 1, "is_human_seat", q.is_human_seat) &&
+           read_opt_bool_field(api, state, 1, "is_historical", q.is_historical) &&
+           read_opt_bool_field(api, state, 1, "is_tutorial", q.is_tutorial) &&
+           read_common_selector_fields(api, state, q.faction, q.role, q.mode);
+}
+
 int handle_ai_resolve_side_script(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_ai_hooks(st) || st.host.ai_ext->resolve_side_script == nullptr) {
         return push_ai_nil_err(api, state, AiErr::kUnavailable);
     }
-    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTTable) {
-        return push_ai_nil_err(api, state, AiErr::kBadArgs);
-    }
     AiSideScriptQuery q{};
-    api.getfield(state, 1, "player_id");
-    if (api.type(state, -1) != kLuaTNil) {
-        if (!read_ai_pos_id(api, state, -1, q.player_id)) {
-            lua_pop(api, state, 1);
-            return push_ai_nil_err(api, state, AiErr::kBadArgs);
-        }
-        q.has_player_id = true;
-    }
-    lua_pop(api, state, 1);
-    bool has_str = false;
-    std::string_view sv{};
-    if (!read_opt_slot_field(api, state, 1, "slot", q.has_slot, q.slot) ||
-        !read_opt_bool_field(api, state, 1, "is_human_seat", q.is_human_seat) ||
-        !read_opt_bool_field(api, state, 1, "is_historical", q.is_historical) ||
-        !read_opt_bool_field(api, state, 1, "is_tutorial", q.is_tutorial)) {
-        return push_ai_nil_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "faction", has_str, sv) || (has_str && !parse_ai_faction(sv, q.faction))) {
-        return push_ai_nil_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "role", has_str, sv) || (has_str && !parse_ai_role(sv, q.role))) {
-        return push_ai_nil_err(api, state, AiErr::kBadArgs);
-    }
-    if (!read_opt_str_field(api, state, 1, "mode", has_str, sv) || (has_str && !parse_ai_battle_mode(sv, q.mode))) {
+    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTTable || !parse_ai_side_query_table(api, state, q)) {
         return push_ai_nil_err(api, state, AiErr::kBadArgs);
     }
     AiSideScriptResult res{};
@@ -2269,6 +2271,18 @@ int handle_ai_resolve_side_script(const BridgeState& st, LuaState* state) {
     return 2;
 }
 
+bool read_opt_bool_arg(const LuaApi& api, LuaState* state, int arg_idx, bool& out) {
+    out = false;
+    if (api.gettop(state) < arg_idx || api.type(state, arg_idx) == kLuaTNil) {
+        return true;
+    }
+    if (api.type(state, arg_idx) != kLuaTBoolean) {
+        return false;
+    }
+    out = api.toboolean(state, arg_idx) != 0;
+    return true;
+}
+
 int handle_ai_set_unit_stance(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_ai_hooks(st) || st.host.ai_ext->set_unit_stance == nullptr) {
@@ -2281,15 +2295,9 @@ int handle_ai_set_unit_stance(const BridgeState& st, LuaState* state) {
     std::size_t slen = 0U;
     const char* sstr = api.tolstring(state, 2, &slen);
     AiUnitStance stance = AiUnitStance::kFireAtWill;
-    if (sstr == nullptr || !parse_ai_stance({sstr, slen}, stance)) {
-        return push_ai_bool_err(api, state, AiErr::kBadArgs);
-    }
     bool disable_micro = false;
-    if (api.gettop(state) >= 3 && api.type(state, 3) != kLuaTNil) {
-        if (api.type(state, 3) != kLuaTBoolean) {
-            return push_ai_bool_err(api, state, AiErr::kBadArgs);
-        }
-        disable_micro = api.toboolean(state, 3) != 0;
+    if (sstr == nullptr || !parse_ai_stance({sstr, slen}, stance) || !read_opt_bool_arg(api, state, 3, disable_micro)) {
+        return push_ai_bool_err(api, state, AiErr::kBadArgs);
     }
     const AiErr err = st.host.ai_ext->set_unit_stance(company_id, stance, disable_micro);
     if (err != AiErr::kOk) {

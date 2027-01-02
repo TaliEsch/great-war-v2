@@ -150,13 +150,16 @@ constexpr bool parse_hex_table(std::string_view& text, const std::array<std::str
     return true;
 }
 
-template <std::size_t NH, std::size_t NA, std::size_t NO>
-constexpr bool parse_spec_tables(std::string_view& text, const std::array<std::string_view, NH>& helper_keys,
-                                 std::array<ApiSpec, NH>& helpers, const std::array<std::string_view, NA>& addr_keys,
-                                 std::array<unsigned long, NA>& addrs, const std::array<std::string_view, NO>& off_keys,
-                                 std::array<unsigned long, NO>& offsets) {
-    return parse_api_table(text, helper_keys, helpers) && parse_hex_table(text, addr_keys, addrs) &&
-           parse_hex_table(text, off_keys, offsets);
+template <std::size_t NH, std::size_t NA, std::size_t NO> struct SpecTableKeys {
+    const std::array<std::string_view, NH>& helpers;
+    const std::array<std::string_view, NA>& addrs;
+    const std::array<std::string_view, NO>& offsets;
+};
+
+template <std::size_t NH, std::size_t NA, std::size_t NO, typename Spec>
+constexpr bool parse_spec_tables(std::string_view& text, const SpecTableKeys<NH, NA, NO>& keys, Spec& out) {
+    return parse_api_table(text, keys.helpers, out.helpers) && parse_hex_table(text, keys.addrs, out.addrs) &&
+           parse_hex_table(text, keys.offsets, out.offsets);
 }
 
 template <std::size_t N> constexpr bool valid_api_table(unsigned long image_size, const std::array<ApiSpec, N>& apis) {

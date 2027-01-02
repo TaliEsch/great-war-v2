@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "ai_hooks_spec.hpp"
@@ -85,7 +86,7 @@ struct FirewallSlot {
     bool used = false;
     DWORD player_id = 0;
     AiFirewallMode mode = AiFirewallMode::kOff;
-    void* owner_vm = nullptr;
+    const void* owner_vm = nullptr;
     std::uint64_t lua_commander = 0;
     std::uint64_t lua_stock = 0;
     std::uint64_t cpp_ai = 0;
@@ -96,7 +97,7 @@ struct FirewallSlot {
 };
 
 struct CallFrame {
-    void* vm = nullptr;
+    const void* vm = nullptr;
     bool is_map_script = false;
 };
 
@@ -105,7 +106,7 @@ struct ThreadCallSlot {
     DWORD tid = 0;
     std::array<CallFrame, kMaxCallFrames> frames{};
     DWORD lua_depth = 0;
-    void* cmd_vm = nullptr;
+    const void* cmd_vm = nullptr;
     DWORD cmd_player_id = 0;
     DWORD cmd_depth = 0;
 };
@@ -131,7 +132,7 @@ struct ResolvedHelpers {
 };
 
 struct AiHooksState {
-    SRWLOCK lock = SRWLOCK_INIT;
+    mutable SRWLOCK lock = SRWLOCK_INIT;
     ObserveHost host{};
     AiHooksSpec spec{};
     ResolvedHelpers fn{};
@@ -172,7 +173,7 @@ template <typename Fn> Fn resolve_fn(const unsigned char* base, const ApiSpec& a
 
 template <typename Fn> Fn trampoline_as(void* ptr) {
     Fn fn = nullptr;
-    std::memcpy(static_cast<void*>(&fn), &ptr, sizeof(fn));
+    std::memcpy(static_cast<void*>(&fn), static_cast<const void*>(&ptr), sizeof(fn));
     return fn;
 }
 
@@ -197,15 +198,18 @@ void recount_active_stances_locked(AiHooksState& st) {
 }
 
 bool matches_rtti(const AiHooksState& st, void* obj, AddrId rtti_id) {
-    return engine_mem::matches_rtti(st.host, obj, spec_off(st.spec, OffId::kGoGetTypeVslot),
-                                    spec_addr(st.spec, rtti_id));
+    return engine_mem::matches_rtti(st.host, obj,
+                                    {
+                                        .get_type_vslot_off = spec_off(st.spec, OffId::kGoGetTypeVslot),
+                                        .expected_rtti_rva = spec_addr(st.spec, rtti_id),
+                                    });
 }
 
-bool is_delete_pending(const AiHooksState& st, void* obj) {
+bool is_delete_pending(const AiHooksState& st, const void* obj) {
     return engine_mem::is_delete_pending(obj, spec_off(st.spec, OffId::kGoFlags));
 }
 
-void* unwrap_object_ref(void* ref_ptr) {
+void* unwrap_object_ref(const void* ref_ptr) {
     void* inner = nullptr;
     void* obj = nullptr;
     if (!engine_mem::read_ptr(ref_ptr, 0U, inner) || inner == nullptr || !engine_mem::read_ptr(inner, 8U, obj)) {
@@ -214,9 +218,13 @@ void* unwrap_object_ref(void* ref_ptr) {
     return obj;
 }
 
-void* find_object_by_id(const AiHooksState& st, void* inst, DWORD obj_id) {
-    return engine_mem::find_game_object(st.host, inst, spec_off(st.spec, OffId::kInstObjMgr),
-                                        spec_off(st.spec, OffId::kObjMgrFindVslot), obj_id);
+void* find_object_by_id(const AiHooksState& st, const void* inst, DWORD obj_id) {
+    return engine_mem::find_game_object(st.host, inst,
+                                        {
+                                            .off_inst_obj_mgr = spec_off(st.spec, OffId::kInstObjMgr),
+                                            .off_obj_mgr_find_vslot = spec_off(st.spec, OffId::kObjMgrFindVslot),
+                                            .obj_id = obj_id,
+                                        });
 }
 
 void* resolve_owner_player(const AiHooksState& st, void* obj) {
@@ -255,13 +263,13 @@ void* lookup_ai_comp(const AiHooksState& st, void* obj, AddrId comp_addr) {
 
 bool read_object_hp(const AiHooksState& st, void* obj, float& out_hp) {
     out_hp = 0.0F;
-    void* dmg_comp = lookup_ai_comp(st, obj, AddrId::kCompIdDamageable);
+    const void* dmg_comp = lookup_ai_comp(st, obj, AddrId::kCompIdDamageable);
     return dmg_comp != nullptr && engine_mem::read_finite_float(dmg_comp, spec_off(st.spec, OffId::kDmgCurHp), out_hp);
 }
 
 bool read_object_pos(const AiHooksState& st, void* obj, Point2D& out_pos) {
     out_pos = {};
-    void* pos_comp = lookup_ai_comp(st, obj, AddrId::kCompIdPosition);
+    const void* pos_comp = lookup_ai_comp(st, obj, AddrId::kCompIdPosition);
     if (pos_comp == nullptr) {
         return false;
     }
@@ -303,7 +311,7 @@ int find_firewall_locked(const AiHooksState& st, DWORD player_id) {
     return -1;
 }
 
-int find_firewall_by_vm_locked(const AiHooksState& st, void* vm) {
+int find_firewall_by_vm_locked(const AiHooksState& st, const void* vm) {
     if (vm == nullptr) {
         return -1;
     }
@@ -371,86 +379,115 @@ const char* source_name(OrderSource src) {
     return "unknown";
 }
 
+struct FirewallCheckCtx {
+    DWORD tid = 0UL;
+    DWORD player_id = 0UL;
+    bool is_human_player = false;
+};
+
+OrderSource classify_order_source_locked(const AiHooksState& st, const FirewallCheckCtx& ctx) {
+    const int tidx = find_thread_locked(st, ctx.tid);
+    if (tidx >= 0) {
+        const ThreadCallSlot& th = st.threads[static_cast<std::size_t>(tidx)];
+        const bool in_lua = th.lua_depth > 0UL;
+        const std::size_t fpos = in_lua ? (std::min<std::size_t>(th.lua_depth, kMaxCallFrames) - 1U) : 0U;
+        const void* cur_vm = in_lua ? th.frames[fpos].vm : nullptr;
+        const bool cur_is_map = in_lua && th.frames[fpos].is_map_script;
+        const bool in_cmd = th.cmd_depth > 0UL && th.cmd_player_id == ctx.player_id && (!in_lua || th.cmd_vm == cur_vm);
+        if (in_cmd) {
+            return OrderSource::kLuaCommander;
+        }
+        if (in_lua) {
+            return cur_is_map ? OrderSource::kMapScript : OrderSource::kLuaStock;
+        }
+    }
+    return ctx.is_human_player ? OrderSource::kHuman : OrderSource::kCppAi;
+}
+
+void bump_source_counter(FirewallSlot& slot, OrderSource src) {
+    switch (src) {
+    case OrderSource::kLuaCommander:
+        slot.lua_commander += 1ULL;
+        break;
+    case OrderSource::kMapScript:
+        slot.map_script += 1ULL;
+        break;
+    case OrderSource::kLuaStock:
+        slot.lua_stock += 1ULL;
+        break;
+    case OrderSource::kHuman:
+        slot.human += 1ULL;
+        break;
+    case OrderSource::kCppAi:
+        slot.cpp_ai += 1ULL;
+        break;
+    }
+}
+
+struct FirewallDecision {
+    bool allow = true;
+    bool log_now = false;
+    OrderSource src = OrderSource::kCppAi;
+    AiFirewallMode mode = AiFirewallMode::kOff;
+};
+
+FirewallDecision evaluate_firewall_locked(AiHooksState& st, const FirewallCheckCtx& ctx) {
+    FirewallDecision dec{};
+    const int fidx = find_firewall_locked(st, ctx.player_id);
+    if (fidx < 0) {
+        return dec;
+    }
+    FirewallSlot& slot = st.firewalls[static_cast<std::size_t>(fidx)];
+    if (slot.mode == AiFirewallMode::kOff) {
+        return dec;
+    }
+    dec.mode = slot.mode;
+    dec.src = classify_order_source_locked(st, ctx);
+    bump_source_counter(slot, dec.src);
+    const bool non_commander = dec.src != OrderSource::kLuaCommander && dec.src != OrderSource::kHuman;
+    if (!non_commander) {
+        return dec;
+    }
+    if (dec.mode == AiFirewallMode::kBlockNonCommander && st.spec.log_only == 0UL) {
+        dec.allow = false;
+        slot.blocked += 1ULL;
+        dec.log_now = !slot.logged_block;
+        slot.logged_block = true;
+    } else if (dec.mode == AiFirewallMode::kLogOnly && !slot.logged_block) {
+        slot.logged_block = true;
+        dec.log_now = true;
+    }
+    return dec;
+}
+
 // Returns true if the order is ALLOWED to proceed, false if BLOCKED by the firewall.
 bool check_firewall_for_player(AiHooksState& st, DWORD player_id, bool is_human_player, const char* tag) {
     if (!st.armed.load(std::memory_order_acquire) || player_id == 0UL) {
         return true;
     }
-    const DWORD tid = GetCurrentThreadId();
-    bool allow = true;
-    bool log_now = false;
-    OrderSource src = OrderSource::kCppAi;
-    AiFirewallMode mode = AiFirewallMode::kOff;
+    const FirewallCheckCtx ctx{.tid = GetCurrentThreadId(), .player_id = player_id, .is_human_player = is_human_player};
+    FirewallDecision dec{};
     {
         SrwExclusiveGuard guard(st.lock);
-        const int fidx = find_firewall_locked(st, player_id);
-        if (fidx < 0 || st.firewalls[static_cast<std::size_t>(fidx)].mode == AiFirewallMode::kOff) {
-            return true;
-        }
-        FirewallSlot& slot = st.firewalls[static_cast<std::size_t>(fidx)];
-        mode = slot.mode;
-        const int tidx = find_thread_locked(st, tid);
-        bool in_lua = false;
-        void* cur_vm = nullptr;
-        bool cur_is_map = false;
-        bool in_cmd = false;
-        if (tidx >= 0) {
-            const ThreadCallSlot& th = st.threads[static_cast<std::size_t>(tidx)];
-            in_lua = th.lua_depth > 0UL;
-            if (in_lua) {
-                const std::size_t fpos = std::min<std::size_t>(th.lua_depth, kMaxCallFrames) - 1U;
-                cur_vm = th.frames[fpos].vm;
-                cur_is_map = th.frames[fpos].is_map_script;
-            }
-            in_cmd = th.cmd_depth > 0UL && th.cmd_player_id == player_id && (!in_lua || th.cmd_vm == cur_vm);
-        }
-        if (in_cmd) {
-            src = OrderSource::kLuaCommander;
-            slot.lua_commander += 1ULL;
-        } else if (in_lua) {
-            if (cur_is_map) {
-                src = OrderSource::kMapScript;
-                slot.map_script += 1ULL;
-            } else {
-                src = OrderSource::kLuaStock;
-                slot.lua_stock += 1ULL;
-            }
-        } else if (is_human_player) {
-            src = OrderSource::kHuman;
-            slot.human += 1ULL;
-        } else {
-            src = OrderSource::kCppAi;
-            slot.cpp_ai += 1ULL;
-        }
-        const bool non_commander = src != OrderSource::kLuaCommander && src != OrderSource::kHuman;
-        if (non_commander && mode == AiFirewallMode::kBlockNonCommander && st.spec.log_only == 0UL) {
-            allow = false;
-            slot.blocked += 1ULL;
-            if (!slot.logged_block) {
-                slot.logged_block = true;
-                log_now = true;
-            }
-        } else if (non_commander && mode == AiFirewallMode::kLogOnly && !slot.logged_block) {
-            slot.logged_block = true;
-            log_now = true;
-        }
+        dec = evaluate_firewall_locked(st, ctx);
     }
-    if (log_now) {
+    if (dec.log_now) {
         std::array<char, 192> body{};
+        const unsigned allow_u = dec.allow ? 1U : 0U;
         const int n = _snprintf(body.data(), body.size(), "event=ai_firewall player=%lu cmd=%s src=%s mode=%u allow=%u",
-                                player_id, tag, source_name(src), static_cast<unsigned>(mode), allow ? 1U : 0U);
+                                player_id, tag, source_name(dec.src), static_cast<unsigned>(dec.mode), allow_u);
         emit_ai_fmt(st.host, body.data(), n, body.size());
     }
-    return allow;
+    return dec.allow;
 }
 
-bool check_firewall_for_ref(AiHooksState& st, void* obj_or_player_ref, const char* tag) {
+bool check_firewall_for_ref(AiHooksState& st, const void* obj_or_player_ref, const char* tag) {
     if (!st.armed.load(std::memory_order_acquire) || st.active_firewall_count.load(std::memory_order_acquire) == 0U ||
         obj_or_player_ref == nullptr) {
         return true;
     }
     void* obj = unwrap_object_ref(obj_or_player_ref);
-    void* player = resolve_owner_player(st, obj);
+    const void* player = resolve_owner_player(st, obj);
     if (player == nullptr) {
         return true;
     }
@@ -463,6 +500,18 @@ bool check_firewall_for_ref(AiHooksState& st, void* obj_or_player_ref, const cha
     return check_firewall_for_player(st, player_id, is_human != 0U, tag);
 }
 
+DWORD lookup_vm_player_id_locked(const AiHooksState& st, DWORD tid) {
+    const int tidx = find_thread_locked(st, tid);
+    if (tidx < 0) {
+        return 0UL;
+    }
+    const ThreadCallSlot& th = st.threads[static_cast<std::size_t>(tidx)];
+    const void* vm =
+        th.lua_depth > 0UL ? th.frames[std::min<std::size_t>(th.lua_depth, kMaxCallFrames) - 1U].vm : th.cmd_vm;
+    const int fidx = find_firewall_by_vm_locked(st, vm);
+    return fidx >= 0 ? st.firewalls[static_cast<std::size_t>(fidx)].player_id : 0UL;
+}
+
 bool check_firewall_for_current_vm(AiHooksState& st, const char* tag) {
     if (!st.armed.load(std::memory_order_acquire) || st.active_firewall_count.load(std::memory_order_acquire) == 0U) {
         return true;
@@ -470,18 +519,7 @@ bool check_firewall_for_current_vm(AiHooksState& st, const char* tag) {
     DWORD player_id = 0UL;
     {
         SrwSharedGuard guard(st.lock);
-        const int tidx = find_thread_locked(st, GetCurrentThreadId());
-        if (tidx >= 0) {
-            const ThreadCallSlot& th = st.threads[static_cast<std::size_t>(tidx)];
-            void* vm =
-                th.lua_depth > 0UL ? th.frames[std::min<std::size_t>(th.lua_depth, kMaxCallFrames) - 1U].vm : th.cmd_vm;
-            if (vm != nullptr) {
-                const int fidx = find_firewall_by_vm_locked(st, vm);
-                if (fidx >= 0) {
-                    player_id = st.firewalls[static_cast<std::size_t>(fidx)].player_id;
-                }
-            }
-        }
+        player_id = lookup_vm_player_id_locked(st, GetCurrentThreadId());
     }
     return player_id == 0UL || check_firewall_for_player(st, player_id, false, tag);
 }
@@ -586,24 +624,22 @@ bool __fastcall detour_ability_lead_target(void* obj_ref, const char* item_name,
                                                                                         lead_sec, facing_off);
 }
 
-void* __fastcall detour_create_structure(void* player_ref, const char* type_name, float x, float y, float facing,
-                                         bool add_pop, bool from_persist) {
+template <typename... Args> void* __fastcall detour_create_structure(Args... args) {
     AiHooksState& st = ai_state();
-    if (!check_firewall_for_ref(st, player_ref, "create_structure")) {
+    const auto tup = std::make_tuple(args...);
+    if (!check_firewall_for_ref(st, std::get<0>(tup), "create_structure")) {
         return nullptr;
     }
-    return trampoline_as<CreateStructureFn>(orig_ptr(st, HookId::kCreateStructure))(player_ref, type_name, x, y, facing,
-                                                                                    add_pop, from_persist);
+    return trampoline_as<CreateStructureFn>(orig_ptr(st, HookId::kCreateStructure))(args...);
 }
 
-void* __fastcall detour_call_reinforcement(void* player_ref, const char* type_name, float x, float y, void* target_obj,
-                                           void* out_reason) {
+template <typename... Args> void* __fastcall detour_call_reinforcement(Args... args) {
     AiHooksState& st = ai_state();
-    if (!check_firewall_for_ref(st, player_ref, "call_reinforcement")) {
+    const auto tup = std::make_tuple(args...);
+    if (!check_firewall_for_ref(st, std::get<0>(tup), "call_reinforcement")) {
         return nullptr;
     }
-    return trampoline_as<CallReinforcementFn>(orig_ptr(st, HookId::kCallReinforcement))(player_ref, type_name, x, y,
-                                                                                        target_obj, out_reason);
+    return trampoline_as<CallReinforcementFn>(orig_ptr(st, HookId::kCallReinforcement))(args...);
 }
 
 void __fastcall detour_prebattle_arty(void* player_ref, float days) {
@@ -622,56 +658,51 @@ bool __fastcall detour_strategic_event(const char* event_name) {
     return trampoline_as<StrategicEventFn>(orig_ptr(st, HookId::kStrategicEvent))(event_name);
 }
 
-bool should_suppress_auto_acquire(AiHooksState& st, void* comp) {
+bool read_stance_snapshot(const AiHooksState& st, DWORD obj_id, StanceSlot& out_snap) {
+    SrwSharedGuard guard(st.lock);
+    const int idx = find_stance_locked(st, obj_id);
+    if (idx < 0) {
+        return false;
+    }
+    out_snap = st.stances[static_cast<std::size_t>(idx)];
+    return true;
+}
+
+bool should_block_return_fire(AiHooksState& st, void* obj, DWORD obj_id, const StanceSlot& snap) {
+    if (snap.return_fire_triggered) {
+        return false;
+    }
+    float cur_hp = 0.0F;
+    if (snap.has_hp_baseline && read_object_hp(st, obj, cur_hp) && cur_hp + kReturnFireHpEpsilon < snap.baseline_hp) {
+        SrwExclusiveGuard guard(st.lock);
+        const int idx = find_stance_locked(st, obj_id);
+        if (idx >= 0) {
+            st.stances[static_cast<std::size_t>(idx)].return_fire_triggered = true;
+        }
+        return false;
+    }
+    return true;
+}
+
+bool should_suppress_auto_acquire(AiHooksState& st, const void* comp) {
     if (!st.armed.load(std::memory_order_acquire) || st.spec.log_only != 0UL ||
         st.active_stance_count.load(std::memory_order_acquire) == 0U || comp == nullptr) {
         return false;
     }
     void* obj = nullptr;
-    if (!engine_mem::read_ptr(comp, spec_off(st.spec, OffId::kCompOwner), obj) || obj == nullptr) {
-        return false;
-    }
     std::uint32_t obj_id = 0U;
-    if (!engine_mem::read_pod(obj, spec_off(st.spec, OffId::kGoId), obj_id) || obj_id == 0U) {
+    if (!engine_mem::read_ptr(comp, spec_off(st.spec, OffId::kCompOwner), obj) || obj == nullptr ||
+        !engine_mem::read_pod(obj, spec_off(st.spec, OffId::kGoId), obj_id) || obj_id == 0U) {
         return false;
     }
-    AiUnitStance stance = AiUnitStance::kFireAtWill;
-    bool disable_micro = false;
-    bool has_hp_base = false;
-    float base_hp = 0.0F;
-    bool triggered = false;
-    {
-        SrwSharedGuard guard(st.lock);
-        const int idx = find_stance_locked(st, obj_id);
-        if (idx < 0) {
-            return false;
-        }
-        const StanceSlot& slot = st.stances[static_cast<std::size_t>(idx)];
-        stance = slot.stance;
-        disable_micro = slot.disable_cpp_micro;
-        has_hp_base = slot.has_hp_baseline;
-        base_hp = slot.baseline_hp;
-        triggered = slot.return_fire_triggered;
+    StanceSlot snap{};
+    if (!read_stance_snapshot(st, obj_id, snap)) {
+        return false;
     }
-    if (stance == AiUnitStance::kHoldFire || disable_micro) {
+    if (snap.stance == AiUnitStance::kHoldFire || snap.disable_cpp_micro) {
         return true;
     }
-    if (stance == AiUnitStance::kReturnFire) {
-        if (triggered) {
-            return false;
-        }
-        float cur_hp = 0.0F;
-        if (has_hp_base && read_object_hp(st, obj, cur_hp) && cur_hp + kReturnFireHpEpsilon < base_hp) {
-            SrwExclusiveGuard guard(st.lock);
-            const int idx = find_stance_locked(st, obj_id);
-            if (idx >= 0) {
-                st.stances[static_cast<std::size_t>(idx)].return_fire_triggered = true;
-            }
-            return false;
-        }
-        return true;
-    }
-    return false;
+    return snap.stance == AiUnitStance::kReturnFire && should_block_return_fire(st, obj, obj_id, snap);
 }
 
 void __fastcall detour_auto_acquire(void* comp, unsigned char* out_acquired) {
@@ -741,6 +772,29 @@ AiErr op_query_vision_pos(DWORD observer_id, float x, float y, AiVisionOut* out)
     return AiErr::kOk;
 }
 
+struct VisionTargets {
+    void* inst = nullptr;
+    void* obs_player = nullptr;
+    void* target = nullptr;
+    Point2D pos{};
+};
+
+AiErr resolve_vision_targets(const AiHooksState& st, DWORD observer_id, DWORD target_id, VisionTargets& out) {
+    out.inst = st.fn.get_current_instance();
+    if (out.inst == nullptr) {
+        return AiErr::kNoInstance;
+    }
+    out.obs_player = resolve_owner_player(st, find_object_by_id(st, out.inst, observer_id));
+    if (out.obs_player == nullptr) {
+        return AiErr::kBadObserver;
+    }
+    out.target = find_object_by_id(st, out.inst, target_id);
+    if (out.target == nullptr || is_delete_pending(st, out.target) || !read_object_pos(st, out.target, out.pos)) {
+        return AiErr::kBadTarget;
+    }
+    return AiErr::kOk;
+}
+
 AiErr op_query_vision_obj(DWORD observer_id, DWORD target_id, AiVisionOut* out) {
     if (out == nullptr) {
         return AiErr::kBadArgs;
@@ -753,43 +807,31 @@ AiErr op_query_vision_obj(DWORD observer_id, DWORD target_id, AiVisionOut* out) 
     if (target_id == 0UL) {
         return AiErr::kBadArgs;
     }
-    void* inst = st.fn.get_current_instance();
-    if (inst == nullptr) {
-        return AiErr::kNoInstance;
+    VisionTargets vt{};
+    if (const AiErr res = resolve_vision_targets(st, observer_id, target_id, vt); res != AiErr::kOk) {
+        return res;
     }
-    void* obs_player = resolve_owner_player(st, find_object_by_id(st, inst, observer_id));
-    if (obs_player == nullptr) {
-        return AiErr::kBadObserver;
-    }
-    void* target = find_object_by_id(st, inst, target_id);
-    if (target == nullptr || is_delete_pending(st, target)) {
-        return AiErr::kBadTarget;
-    }
-    Point2D pos{};
-    if (!read_object_pos(st, target, pos)) {
-        return AiErr::kBadTarget;
-    }
-    const bool in_brush = call_object_state_fn(st.fn.is_object_in_state, target, kStateInBrush);
-    const bool is_stealth = call_object_state_fn(st.fn.is_object_in_state, target, kStateStealth);
-    const bool is_revealed = call_object_state_fn(st.fn.is_object_in_state, target, kStateRevealed);
-    void* target_owner = resolve_owner_player(st, target);
-    if (target_owner != nullptr && target_owner == obs_player) {
+    const bool in_brush = call_object_state_fn(st.fn.is_object_in_state, vt.target, kStateInBrush);
+    const bool hidden_type = in_brush || call_object_state_fn(st.fn.is_object_in_state, vt.target, kStateStealth);
+    const bool is_revealed = call_object_state_fn(st.fn.is_object_in_state, vt.target, kStateRevealed);
+    const void* target_owner = resolve_owner_player(st, vt.target);
+    if (target_owner != nullptr && target_owner == vt.obs_player) {
         out->visible = true;
         out->in_brush = in_brush;
         return AiErr::kOk;
     }
     bool can_see_pos = false;
-    if (!call_can_see_position(st, inst, obs_player, pos, can_see_pos)) {
+    if (!call_can_see_position(st, vt.inst, vt.obs_player, vt.pos, can_see_pos)) {
         return AiErr::kUnavailable;
     }
-    const bool concealed = (in_brush || is_stealth) && !is_revealed;
+    const bool concealed = hidden_type && !is_revealed;
     out->visible = can_see_pos && !concealed;
-    out->by_balloon = out->visible && is_revealed && (in_brush || is_stealth);
+    out->by_balloon = out->visible && hidden_type && is_revealed;
     out->in_brush = in_brush;
     return AiErr::kOk;
 }
 
-AiErr op_set_order_firewall(DWORD player_id, AiFirewallMode mode, void* caller_vm) {
+AiErr op_set_order_firewall(DWORD player_id, AiFirewallMode mode, const void* caller_vm) {
     AiHooksState& st = ai_state();
     if (const AiErr pre = check_armed_and_id(st, player_id); pre != AiErr::kOk) {
         return pre;
@@ -823,7 +865,45 @@ AiErr op_set_order_firewall(DWORD player_id, AiFirewallMode mode, void* caller_v
     return AiErr::kOk;
 }
 
-AiErr mutate_commander_bracket(void* caller_vm, DWORD player_id, bool begin, DWORD* out_depth) {
+AiErr begin_commander_locked(AiHooksState& st, const void* caller_vm, DWORD player_id, DWORD& depth_out) {
+    const int tidx = get_or_alloc_thread_locked(st, GetCurrentThreadId());
+    if (tidx < 0) {
+        return AiErr::kFull;
+    }
+    ThreadCallSlot& slot = st.threads[static_cast<std::size_t>(tidx)];
+    if (slot.cmd_depth > 0UL && (slot.cmd_player_id != player_id || slot.cmd_vm != caller_vm)) {
+        return AiErr::kBadArgs;
+    }
+    slot.cmd_vm = caller_vm;
+    slot.cmd_player_id = player_id;
+    slot.cmd_depth += 1UL;
+    depth_out = slot.cmd_depth;
+    return AiErr::kOk;
+}
+
+void end_commander_locked(AiHooksState& st, const void* caller_vm, DWORD player_id, DWORD& depth_out) {
+    const int tidx = find_thread_locked(st, GetCurrentThreadId());
+    if (tidx < 0) {
+        return;
+    }
+    ThreadCallSlot& slot = st.threads[static_cast<std::size_t>(tidx)];
+    if (slot.cmd_depth == 0UL || slot.cmd_player_id != player_id || slot.cmd_vm != caller_vm) {
+        depth_out = slot.cmd_depth;
+        return;
+    }
+    slot.cmd_depth -= 1UL;
+    if (slot.cmd_depth == 0UL) {
+        slot.cmd_player_id = 0UL;
+        slot.cmd_vm = nullptr;
+        if (slot.lua_depth == 0UL) {
+            slot = {};
+            return;
+        }
+    }
+    depth_out = slot.cmd_depth;
+}
+
+AiErr mutate_commander_bracket(const void* caller_vm, DWORD player_id, bool begin, DWORD* out_depth) {
     if (out_depth != nullptr) {
         *out_depth = 0UL;
     }
@@ -834,42 +914,27 @@ AiErr mutate_commander_bracket(void* caller_vm, DWORD player_id, bool begin, DWO
     if (caller_vm == nullptr) {
         return AiErr::kBadArgs;
     }
-    SrwExclusiveGuard guard(st.lock);
-    const DWORD tid = GetCurrentThreadId();
-    const int tidx = begin ? get_or_alloc_thread_locked(st, tid) : find_thread_locked(st, tid);
-    if (tidx < 0) {
-        return begin ? AiErr::kFull : AiErr::kOk;
-    }
-    ThreadCallSlot& slot = st.threads[static_cast<std::size_t>(tidx)];
-    if (begin) {
-        if (slot.cmd_depth > 0UL && (slot.cmd_player_id != player_id || slot.cmd_vm != caller_vm)) {
-            return AiErr::kBadArgs;
-        }
-        slot.cmd_vm = caller_vm;
-        slot.cmd_player_id = player_id;
-        slot.cmd_depth += 1UL;
-    } else if (slot.cmd_depth > 0UL && slot.cmd_player_id == player_id && slot.cmd_vm == caller_vm) {
-        slot.cmd_depth -= 1UL;
-        if (slot.cmd_depth == 0UL) {
-            slot.cmd_player_id = 0UL;
-            slot.cmd_vm = nullptr;
-            if (slot.lua_depth == 0UL) {
-                slot = {};
-                return AiErr::kOk;
-            }
+    DWORD depth = 0UL;
+    AiErr err = AiErr::kOk;
+    {
+        SrwExclusiveGuard guard(st.lock);
+        if (begin) {
+            err = begin_commander_locked(st, caller_vm, player_id, depth);
+        } else {
+            end_commander_locked(st, caller_vm, player_id, depth);
         }
     }
     if (out_depth != nullptr) {
-        *out_depth = slot.cmd_depth;
+        *out_depth = depth;
     }
-    return AiErr::kOk;
+    return err;
 }
 
-AiErr op_begin_commander_orders(void* caller_vm, DWORD player_id, DWORD* out_depth) {
+AiErr op_begin_commander_orders(const void* caller_vm, DWORD player_id, DWORD* out_depth) {
     return mutate_commander_bracket(caller_vm, player_id, true, out_depth);
 }
 
-AiErr op_end_commander_orders(void* caller_vm, DWORD player_id, DWORD* out_depth) {
+AiErr op_end_commander_orders(const void* caller_vm, DWORD player_id, DWORD* out_depth) {
     return mutate_commander_bracket(caller_vm, player_id, false, out_depth);
 }
 
@@ -882,7 +947,7 @@ AiErr op_get_firewall_stats(DWORD player_id, AiFirewallStatsOut* out) {
     if (const AiErr pre = check_armed_and_id(st, player_id); pre != AiErr::kOk) {
         return pre;
     }
-    SrwSharedGuard guard(const_cast<SRWLOCK&>(st.lock));
+    SrwSharedGuard guard(st.lock);
     const int idx = find_firewall_locked(st, player_id);
     if (idx >= 0) {
         const FirewallSlot& s = st.firewalls[static_cast<std::size_t>(idx)];
@@ -899,6 +964,14 @@ AiErr op_get_firewall_stats(DWORD player_id, AiFirewallStatsOut* out) {
     return AiErr::kOk;
 }
 
+bool is_script_path_char(char c) {
+    const bool lower = c >= 'a' && c <= 'z';
+    const bool upper = c >= 'A' && c <= 'Z';
+    const bool digit = c >= '0' && c <= '9';
+    const bool punct = c == '_' || c == '-' || c == '/' || c == '.';
+    return lower || upper || digit || punct;
+}
+
 bool valid_relative_script_path(std::string_view path) {
     if (path.empty() || path.size() >= kMaxAiScriptPathBytes) {
         return false;
@@ -907,13 +980,10 @@ bool valid_relative_script_path(std::string_view path) {
         return false;
     }
     for (std::size_t i = 0; i < path.size(); ++i) {
-        const char c = path[i];
-        const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-        const bool punct = c == '_' || c == '-' || c == '/' || c == '.';
-        if (!alnum && !punct) {
+        if (!is_script_path_char(path[i])) {
             return false;
         }
-        if (c == '.' && i + 1U < path.size() && path[i + 1U] == '.') {
+        if (path[i] == '.' && i + 1U < path.size() && path[i + 1U] == '.') {
             return false;
         }
     }
@@ -925,6 +995,35 @@ bool same_rule_selector(const AiSideScriptRule& a, const AiSideScriptRule& b) {
            a.role == b.role && a.mode == b.mode;
 }
 
+bool valid_side_script_rule(const AiSideScriptRule& rule) {
+    if (rule.slot_bound && (rule.slot < 0 || rule.slot > 15)) {
+        return false;
+    }
+    if (rule.action == AiScriptAction::kReplace &&
+        (rule.script_len == 0UL || rule.script_len >= kMaxAiScriptPathBytes ||
+         !valid_relative_script_path({rule.script_path.data(), rule.script_len}))) {
+        return false;
+    }
+    return true;
+}
+
+AiErr upsert_side_rule_locked(AiHooksState& st, const AiSideScriptRule& rule, DWORD& count_out) {
+    for (DWORD i = 0; i < st.side_rule_count; ++i) {
+        if (same_rule_selector(st.side_rules[i], rule)) {
+            st.side_rules[i] = rule;
+            count_out = st.side_rule_count;
+            return AiErr::kOk;
+        }
+    }
+    if (st.side_rule_count >= kMaxAiSideScriptRules) {
+        return AiErr::kFull;
+    }
+    st.side_rules[st.side_rule_count] = rule;
+    st.side_rule_count += 1UL;
+    count_out = st.side_rule_count;
+    return AiErr::kOk;
+}
+
 AiErr op_set_side_script_rule(const AiSideScriptRule* rule, DWORD* out_count) {
     if (out_count != nullptr) {
         *out_count = 0UL;
@@ -933,37 +1032,19 @@ AiErr op_set_side_script_rule(const AiSideScriptRule* rule, DWORD* out_count) {
     if (!st.armed.load(std::memory_order_acquire)) {
         return AiErr::kUnavailable;
     }
-    if (rule == nullptr) {
+    if (rule == nullptr || !valid_side_script_rule(*rule)) {
         return AiErr::kBadArgs;
     }
-    if (rule->slot_bound && (rule->slot < 0 || rule->slot > 15)) {
-        return AiErr::kBadArgs;
+    DWORD count = 0UL;
+    AiErr err = AiErr::kOk;
+    {
+        SrwExclusiveGuard guard(st.lock);
+        err = upsert_side_rule_locked(st, *rule, count);
     }
-    if (rule->action == AiScriptAction::kReplace) {
-        if (rule->script_len == 0UL || rule->script_len >= kMaxAiScriptPathBytes ||
-            !valid_relative_script_path({rule->script_path.data(), rule->script_len})) {
-            return AiErr::kBadArgs;
-        }
+    if (err == AiErr::kOk && out_count != nullptr) {
+        *out_count = count;
     }
-    SrwExclusiveGuard guard(st.lock);
-    for (DWORD i = 0; i < st.side_rule_count; ++i) {
-        if (same_rule_selector(st.side_rules[i], *rule)) {
-            st.side_rules[i] = *rule;
-            if (out_count != nullptr) {
-                *out_count = st.side_rule_count;
-            }
-            return AiErr::kOk;
-        }
-    }
-    if (st.side_rule_count >= kMaxAiSideScriptRules) {
-        return AiErr::kFull;
-    }
-    st.side_rules[st.side_rule_count] = *rule;
-    st.side_rule_count += 1UL;
-    if (out_count != nullptr) {
-        *out_count = st.side_rule_count;
-    }
-    return AiErr::kOk;
+    return err;
 }
 
 void op_clear_side_script_rules() {
@@ -1022,12 +1103,42 @@ unsigned rule_specificity(const AiSideScriptRule& rule) {
     return score;
 }
 
+bool find_best_side_rule_locked(const AiHooksState& st, const AiSideScriptQuery& query, AiSideScriptRule& best_out) {
+    bool found = false;
+    unsigned best_score = 0U;
+    for (DWORD i = 0; i < st.side_rule_count; ++i) {
+        const AiSideScriptRule& r = st.side_rules[i];
+        if (!rule_matches_query(r, query)) {
+            continue;
+        }
+        const unsigned sc = rule_specificity(r);
+        if (!found || sc >= best_score) {
+            found = true;
+            best_score = sc;
+            best_out = r;
+        }
+    }
+    return found;
+}
+
+void apply_disable_ai_if_live(const AiHooksState& st, const AiSideScriptQuery& query) {
+    if (!query.has_player_id || query.player_id == 0UL || st.spec.log_only != 0UL ||
+        st.fn.set_ai_player_enabled == nullptr) {
+        return;
+    }
+    const void* inst = st.fn.get_current_instance();
+    void* player = find_object_by_id(st, inst, query.player_id);
+    if (player != nullptr && matches_rtti(st, player, AddrId::kRttiAiPlayer)) {
+        st.fn.set_ai_player_enabled(player, false);
+    }
+}
+
 AiErr op_resolve_side_script(const AiSideScriptQuery* query, AiSideScriptResult* out) {
     if (query == nullptr || out == nullptr) {
         return AiErr::kBadArgs;
     }
     *out = {.action = AiScriptAction::kStock};
-    AiHooksState& st = ai_state();
+    const AiHooksState& st = ai_state();
     if (!st.armed.load(std::memory_order_acquire)) {
         return AiErr::kUnavailable;
     }
@@ -1035,47 +1146,43 @@ AiErr op_resolve_side_script(const AiSideScriptQuery* query, AiSideScriptResult*
     if (query->is_historical || query->is_tutorial) {
         return AiErr::kOk;
     }
-    bool found = false;
     AiSideScriptRule best{};
-    unsigned best_score = 0U;
+    bool found = false;
     {
         SrwSharedGuard guard(st.lock);
-        for (DWORD i = 0; i < st.side_rule_count; ++i) {
-            const AiSideScriptRule& r = st.side_rules[i];
-            if (!rule_matches_query(r, *query)) {
-                continue;
-            }
-            const unsigned sc = rule_specificity(r);
-            if (!found || sc >= best_score) {
-                found = true;
-                best_score = sc;
-                best = r;
-            }
-        }
-    }
-    if (!found) {
-        return AiErr::kOk;
+        found = find_best_side_rule_locked(st, *query, best);
     }
     // Human seats stay stock unless the matched rule explicitly opted in.
-    if (query->is_human_seat && !best.allow_human_seat) {
+    if (!found || (query->is_human_seat && !best.allow_human_seat)) {
         return AiErr::kOk;
     }
     out->action = best.action;
     if (best.action == AiScriptAction::kReplace) {
         out->script_len = best.script_len;
         out->script_path = best.script_path;
-    } else if (best.action == AiScriptAction::kDisable && query->has_player_id && query->player_id != 0UL &&
-               st.spec.log_only == 0UL && st.fn.set_ai_player_enabled != nullptr) {
-        void* inst = st.fn.get_current_instance();
-        void* player = find_object_by_id(st, inst, query->player_id);
-        if (player != nullptr && matches_rtti(st, player, AddrId::kRttiAiPlayer)) {
-            st.fn.set_ai_player_enabled(player, false);
-        }
+    } else if (best.action == AiScriptAction::kDisable) {
+        apply_disable_ai_if_live(st, *query);
     }
     return AiErr::kOk;
 }
 
-void evict_dead_stances(AiHooksState& st, void* inst) {
+bool mark_dead_stances(const AiHooksState& st, const void* inst, const std::array<DWORD, kMaxStanceUnits>& ids,
+                       std::array<bool, kMaxStanceUnits>& dead) {
+    bool any_dead = false;
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (ids[i] == 0UL) {
+            continue;
+        }
+        const void* probe = find_object_by_id(st, inst, ids[i]);
+        if (probe == nullptr || is_delete_pending(st, probe)) {
+            dead[i] = true;
+            any_dead = true;
+        }
+    }
+    return any_dead;
+}
+
+void evict_dead_stances(AiHooksState& st, const void* inst) {
     std::array<DWORD, kMaxStanceUnits> ids{};
     {
         SrwSharedGuard guard(st.lock);
@@ -1084,18 +1191,7 @@ void evict_dead_stances(AiHooksState& st, void* inst) {
         }
     }
     std::array<bool, kMaxStanceUnits> dead{};
-    bool any_dead = false;
-    for (std::size_t i = 0; i < ids.size(); ++i) {
-        if (ids[i] == 0UL) {
-            continue;
-        }
-        void* probe = find_object_by_id(st, inst, ids[i]);
-        if (probe == nullptr || is_delete_pending(st, probe)) {
-            dead[i] = true;
-            any_dead = true;
-        }
-    }
-    if (!any_dead) {
+    if (!mark_dead_stances(st, inst, ids, dead)) {
         return;
     }
     SrwExclusiveGuard guard(st.lock);
@@ -1107,6 +1203,76 @@ void evict_dead_stances(AiHooksState& st, void* inst) {
     recount_active_stances_locked(st);
 }
 
+int find_free_stance_locked(const AiHooksState& st) {
+    for (std::size_t i = 0; i < st.stances.size(); ++i) {
+        if (!st.stances[i].used) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+struct StanceUpdate {
+    DWORD company_id = 0UL;
+    AiUnitStance stance = AiUnitStance::kFireAtWill;
+    bool disable_cpp_micro = false;
+    bool has_hp = false;
+    float cur_hp = 0.0F;
+};
+
+bool store_stance_locked(AiHooksState& st, const StanceUpdate& req, bool& prev_added_hold) {
+    SrwExclusiveGuard guard(st.lock);
+    int idx = find_stance_locked(st, req.company_id);
+    if (req.stance == AiUnitStance::kFireAtWill && !req.disable_cpp_micro) {
+        if (idx >= 0) {
+            prev_added_hold = st.stances[static_cast<std::size_t>(idx)].added_hold_state;
+            st.stances[static_cast<std::size_t>(idx)] = {};
+            recount_active_stances_locked(st);
+        }
+        return true;
+    }
+    if (idx < 0) {
+        idx = find_free_stance_locked(st);
+    }
+    if (idx < 0) {
+        return false;
+    }
+    StanceSlot& slot = st.stances[static_cast<std::size_t>(idx)];
+    prev_added_hold = slot.used && slot.added_hold_state;
+    slot = {
+        .used = true,
+        .obj_id = req.company_id,
+        .stance = req.stance,
+        .disable_cpp_micro = req.disable_cpp_micro,
+        .added_hold_state = prev_added_hold,
+        .has_hp_baseline = req.has_hp,
+        .baseline_hp = req.cur_hp,
+        .return_fire_triggered = false,
+    };
+    recount_active_stances_locked(st);
+    return true;
+}
+
+void set_added_hold_flag(AiHooksState& st, DWORD company_id, bool added) {
+    SrwExclusiveGuard guard(st.lock);
+    const int idx = find_stance_locked(st, company_id);
+    if (idx >= 0) {
+        st.stances[static_cast<std::size_t>(idx)].added_hold_state = added;
+    }
+}
+
+void sync_hold_fire_object_state(AiHooksState& st, void* obj, DWORD company_id, bool want_hold, bool prev_added) {
+    if (want_hold && !prev_added) {
+        if (!call_object_state_fn(st.fn.is_object_in_state, obj, kStateHoldFire) &&
+            call_object_state_fn(st.fn.add_object_state, obj, kStateHoldFire)) {
+            set_added_hold_flag(st, company_id, true);
+        }
+    } else if (!want_hold && prev_added) {
+        static_cast<void>(call_object_state_fn(st.fn.remove_object_state, obj, kStateHoldFire));
+        set_added_hold_flag(st, company_id, false);
+    }
+}
+
 AiErr op_set_unit_stance(DWORD company_id, AiUnitStance stance, bool disable_cpp_micro) {
     AiHooksState& st = ai_state();
     if (const AiErr pre = check_armed_and_id(st, company_id); pre != AiErr::kOk) {
@@ -1115,7 +1281,7 @@ AiErr op_set_unit_stance(DWORD company_id, AiUnitStance stance, bool disable_cpp
     if (st.spec.log_only != 0UL) {
         return AiErr::kLogOnly;
     }
-    void* inst = st.fn.get_current_instance();
+    const void* inst = st.fn.get_current_instance();
     if (inst == nullptr) {
         return AiErr::kNoInstance;
     }
@@ -1128,70 +1294,21 @@ AiErr op_set_unit_stance(DWORD company_id, AiUnitStance stance, bool disable_cpp
     if (stance == AiUnitStance::kReturnFire && !has_hp) {
         return AiErr::kBadTarget;
     }
-    bool prev_added_hold = false;
-    const bool clear_slot = (stance == AiUnitStance::kFireAtWill && !disable_cpp_micro);
-    auto try_store = [&]() -> bool {
-        SrwExclusiveGuard guard(st.lock);
-        int idx = find_stance_locked(st, company_id);
-        if (clear_slot) {
-            if (idx >= 0) {
-                prev_added_hold = st.stances[static_cast<std::size_t>(idx)].added_hold_state;
-                st.stances[static_cast<std::size_t>(idx)] = {};
-                recount_active_stances_locked(st);
-            }
-            return true;
-        }
-        if (idx < 0) {
-            for (std::size_t i = 0; i < st.stances.size(); ++i) {
-                if (!st.stances[i].used) {
-                    idx = static_cast<int>(i);
-                    break;
-                }
-            }
-        }
-        if (idx < 0) {
-            return false;
-        }
-        StanceSlot& slot = st.stances[static_cast<std::size_t>(idx)];
-        prev_added_hold = slot.used && slot.added_hold_state;
-        slot = {
-            .used = true,
-            .obj_id = company_id,
-            .stance = stance,
-            .disable_cpp_micro = disable_cpp_micro,
-            .added_hold_state = prev_added_hold,
-            .has_hp_baseline = has_hp,
-            .baseline_hp = cur_hp,
-            .return_fire_triggered = false,
-        };
-        recount_active_stances_locked(st);
-        return true;
+    const StanceUpdate req{
+        .company_id = company_id,
+        .stance = stance,
+        .disable_cpp_micro = disable_cpp_micro,
+        .has_hp = has_hp,
+        .cur_hp = cur_hp,
     };
-    if (!try_store()) {
+    bool prev_added_hold = false;
+    if (!store_stance_locked(st, req, prev_added_hold)) {
         evict_dead_stances(st, inst);
-        if (!try_store()) {
+        if (!store_stance_locked(st, req, prev_added_hold)) {
             return AiErr::kFull;
         }
     }
-    const bool want_hold_state = (stance == AiUnitStance::kHoldFire);
-    if (want_hold_state && !prev_added_hold) {
-        if (!call_object_state_fn(st.fn.is_object_in_state, obj, kStateHoldFire)) {
-            if (call_object_state_fn(st.fn.add_object_state, obj, kStateHoldFire)) {
-                SrwExclusiveGuard guard(st.lock);
-                const int idx = find_stance_locked(st, company_id);
-                if (idx >= 0) {
-                    st.stances[static_cast<std::size_t>(idx)].added_hold_state = true;
-                }
-            }
-        }
-    } else if (!want_hold_state && prev_added_hold) {
-        static_cast<void>(call_object_state_fn(st.fn.remove_object_state, obj, kStateHoldFire));
-        SrwExclusiveGuard guard(st.lock);
-        const int idx = find_stance_locked(st, company_id);
-        if (idx >= 0) {
-            st.stances[static_cast<std::size_t>(idx)].added_hold_state = false;
-        }
-    }
+    sync_hold_fire_object_state(st, obj, company_id, stance == AiUnitStance::kHoldFire, prev_added_hold);
     return AiErr::kOk;
 }
 
@@ -1204,7 +1321,7 @@ AiErr op_get_unit_stance(DWORD company_id, AiUnitStanceOut* out) {
     if (const AiErr pre = check_armed_and_id(st, company_id); pre != AiErr::kOk) {
         return pre;
     }
-    SrwSharedGuard guard(const_cast<SRWLOCK&>(st.lock));
+    SrwSharedGuard guard(st.lock);
     const int idx = find_stance_locked(st, company_id);
     if (idx >= 0) {
         const StanceSlot& slot = st.stances[static_cast<std::size_t>(idx)];
@@ -1218,7 +1335,7 @@ bool op_has_active_firewall() {
     return ai_state().active_firewall_count.load(std::memory_order_acquire) != 0U;
 }
 
-void op_on_lua_call_enter(void* vm, bool is_map_script) {
+void op_on_lua_call_enter(const void* vm, bool is_map_script) {
     AiHooksState& st = ai_state();
     SrwExclusiveGuard guard(st.lock);
     const int tidx = get_or_alloc_thread_locked(st, GetCurrentThreadId());
@@ -1231,7 +1348,7 @@ void op_on_lua_call_enter(void* vm, bool is_map_script) {
     }
 }
 
-void op_on_lua_call_exit(void* /*vm*/) {
+void op_on_lua_call_exit(const void* /*vm*/) {
     AiHooksState& st = ai_state();
     SrwExclusiveGuard guard(st.lock);
     const int tidx = find_thread_locked(st, GetCurrentThreadId());
@@ -1248,7 +1365,36 @@ void op_on_lua_call_exit(void* /*vm*/) {
     }
 }
 
-void op_on_vm_closed(void* vm) {
+std::uint32_t clear_vm_firewalls_locked(AiHooksState& st, const void* vm) {
+    std::uint32_t cleared_fw = 0U;
+    for (auto& fw : st.firewalls) {
+        if (fw.used && fw.owner_vm == vm) {
+            cleared_fw += fw.mode != AiFirewallMode::kOff ? 1U : 0U;
+            fw = {};
+        }
+    }
+    recount_active_firewalls_locked(st);
+    return cleared_fw;
+}
+
+void scrub_thread_vm_locked(ThreadCallSlot& th, const void* vm) {
+    if (th.cmd_vm == vm) {
+        th.cmd_vm = nullptr;
+        th.cmd_player_id = 0UL;
+        th.cmd_depth = 0UL;
+    }
+    const std::size_t n = std::min<std::size_t>(th.lua_depth, kMaxCallFrames);
+    for (std::size_t i = 0; i < n; ++i) {
+        if (th.frames[i].vm == vm) {
+            th.frames[i].vm = nullptr;
+        }
+    }
+    if (th.lua_depth == 0UL && th.cmd_depth == 0UL) {
+        th = {};
+    }
+}
+
+void op_on_vm_closed(const void* vm) {
     if (vm == nullptr) {
         return;
     }
@@ -1256,32 +1402,10 @@ void op_on_vm_closed(void* vm) {
     std::uint32_t cleared_fw = 0U;
     {
         SrwExclusiveGuard guard(st.lock);
-        for (auto& fw : st.firewalls) {
-            if (fw.used && fw.owner_vm == vm) {
-                if (fw.mode != AiFirewallMode::kOff) {
-                    cleared_fw += 1U;
-                }
-                fw = {};
-            }
-        }
-        recount_active_firewalls_locked(st);
+        cleared_fw = clear_vm_firewalls_locked(st, vm);
         for (auto& th : st.threads) {
-            if (!th.used) {
-                continue;
-            }
-            if (th.cmd_vm == vm) {
-                th.cmd_vm = nullptr;
-                th.cmd_player_id = 0UL;
-                th.cmd_depth = 0UL;
-            }
-            const std::size_t n = std::min<std::size_t>(th.lua_depth, kMaxCallFrames);
-            for (std::size_t i = 0; i < n; ++i) {
-                if (th.frames[i].vm == vm) {
-                    th.frames[i].vm = nullptr;
-                }
-            }
-            if (th.lua_depth == 0UL && th.cmd_depth == 0UL) {
-                th = {};
+            if (th.used) {
+                scrub_thread_vm_locked(th, vm);
             }
         }
     }
@@ -1292,32 +1416,27 @@ void op_on_vm_closed(void* vm) {
     }
 }
 
-void clear_battle_tables_locked(AiHooksState& st, std::uint32_t* out_fw, std::uint32_t* out_st) {
-    std::uint32_t cleared_fw = 0U;
-    std::uint32_t cleared_st = 0U;
+struct BattleResetCounts {
+    std::uint32_t fw = 0U;
+    std::uint32_t stances = 0U;
+};
+
+BattleResetCounts clear_battle_tables_locked(AiHooksState& st) {
+    BattleResetCounts cnt{};
     for (auto& fw : st.firewalls) {
-        if (fw.used && fw.mode != AiFirewallMode::kOff) {
-            cleared_fw += 1U;
-        }
+        cnt.fw += (fw.used && fw.mode != AiFirewallMode::kOff) ? 1U : 0U;
         fw = {};
     }
     for (auto& th : st.threads) {
         th = {};
     }
     for (auto& u : st.stances) {
-        if (u.used) {
-            cleared_st += 1U;
-        }
+        cnt.stances += u.used ? 1U : 0U;
         u = {};
     }
     st.active_firewall_count.store(0U, std::memory_order_release);
     st.active_stance_count.store(0U, std::memory_order_release);
-    if (out_fw != nullptr) {
-        *out_fw = cleared_fw;
-    }
-    if (out_st != nullptr) {
-        *out_st = cleared_st;
-    }
+    return cnt;
 }
 
 void op_on_battle_reset(const char* reason) {
@@ -1325,16 +1444,15 @@ void op_on_battle_reset(const char* reason) {
     if (!st.armed.load(std::memory_order_acquire)) {
         return;
     }
-    std::uint32_t cleared_fw = 0U;
-    std::uint32_t cleared_st = 0U;
+    BattleResetCounts cnt{};
     {
         SrwExclusiveGuard guard(st.lock);
-        clear_battle_tables_locked(st, &cleared_fw, &cleared_st);
+        cnt = clear_battle_tables_locked(st);
     }
-    if (cleared_fw > 0U || cleared_st > 0U) {
+    if (cnt.fw > 0U || cnt.stances > 0U) {
         std::array<char, 128> body{};
         const int n = _snprintf(body.data(), body.size(), "event=ai_battle_reset reason=%s fw=%u stances=%u",
-                                reason != nullptr ? reason : "unknown", cleared_fw, cleared_st);
+                                reason != nullptr ? reason : "unknown", cnt.fw, cnt.stances);
         emit_ai_fmt(st.host, body.data(), n, body.size());
     }
 }
@@ -1342,20 +1460,28 @@ void op_on_battle_reset(const char* reason) {
 void op_on_all_vms_closed() {
     AiHooksState& st = ai_state();
     SrwExclusiveGuard guard(st.lock);
-    clear_battle_tables_locked(st, nullptr, nullptr);
+    static_cast<void>(clear_battle_tables_locked(st));
     // Note: side_rules intentionally persist across Strategic -> Tactical VM transitions.
 }
 
 std::array<void*, ai_hooks_spec::kHookCount> detour_table() {
     return {
-        reinterpret_cast<void*>(&detour_order_object),       reinterpret_cast<void*>(&detour_order_garrison),
-        reinterpret_cast<void*>(&detour_order_ungarrison),   reinterpret_cast<void*>(&detour_order_target_obj),
-        reinterpret_cast<void*>(&detour_order_target_pos),   reinterpret_cast<void*>(&detour_order_no_target),
-        reinterpret_cast<void*>(&detour_set_formation),      reinterpret_cast<void*>(&detour_retreat_company),
-        reinterpret_cast<void*>(&detour_ability_target_obj), reinterpret_cast<void*>(&detour_ability_target_pos),
-        reinterpret_cast<void*>(&detour_ability_no_target),  reinterpret_cast<void*>(&detour_ability_lead_target),
-        reinterpret_cast<void*>(&detour_create_structure),   reinterpret_cast<void*>(&detour_call_reinforcement),
-        reinterpret_cast<void*>(&detour_prebattle_arty),     reinterpret_cast<void*>(&detour_strategic_event),
+        reinterpret_cast<void*>(&detour_order_object),
+        reinterpret_cast<void*>(&detour_order_garrison),
+        reinterpret_cast<void*>(&detour_order_ungarrison),
+        reinterpret_cast<void*>(&detour_order_target_obj),
+        reinterpret_cast<void*>(&detour_order_target_pos),
+        reinterpret_cast<void*>(&detour_order_no_target),
+        reinterpret_cast<void*>(&detour_set_formation),
+        reinterpret_cast<void*>(&detour_retreat_company),
+        reinterpret_cast<void*>(&detour_ability_target_obj),
+        reinterpret_cast<void*>(&detour_ability_target_pos),
+        reinterpret_cast<void*>(&detour_ability_no_target),
+        reinterpret_cast<void*>(&detour_ability_lead_target),
+        reinterpret_cast<void*>(&detour_create_structure<void*, const char*, float, float, float, bool, bool>),
+        reinterpret_cast<void*>(&detour_call_reinforcement<void*, const char*, float, float, void*, void*>),
+        reinterpret_cast<void*>(&detour_prebattle_arty),
+        reinterpret_cast<void*>(&detour_strategic_event),
         reinterpret_cast<void*>(&detour_auto_acquire),
     };
 }
@@ -1380,6 +1506,36 @@ bool preflight_ai_hooks(const ObserveHost& host, const AiHooksSpec& layout, Hook
         }
     }
     return true;
+}
+
+void store_hook_err(HookErr* out, HookErr err) {
+    if (out != nullptr) {
+        *out = err;
+    }
+}
+
+DWORD install_all_ai_hooks(const ObserveHost& host, const AiHooksSpec& layout, AiHooksState& st, HookErr& err) {
+    const auto detours = detour_table();
+    DWORD installed = 0UL;
+    for (std::size_t i = 0; i < ai_hooks_spec::kHookCount; ++i) {
+        const HookSpec& h = layout.hooks[i];
+        const HookRequest req{
+            .rva = h.rva,
+            .patch_len = h.patch_len,
+            .prologue_len = h.prologue_len,
+            .prologue = h.prologue.data(),
+            .detour = detours[i],
+            .trampoline_out = &st.orig[i],
+        };
+        const HookInstallResult res = host.install_hook(&req);
+        if (res.ok == 0UL) {
+            err = res.error;
+            return 0UL;
+        }
+        installed += 1UL;
+    }
+    err = HookErr::kNone;
+    return installed;
 }
 
 void populate_ai_ops(AiHooksOps& out) {
@@ -1416,24 +1572,17 @@ void reset_ai_battle_state(const char* reason) {
 
 DWORD arm_ai_hooks(const ObserveHost* host, const AiHooksSpec* layout, AiHooksOps* ops_out, HookErr* hook_err) {
     HookErr err = HookErr::kBounds;
-    if (hook_err != nullptr) {
-        *hook_err = err;
-    }
+    store_hook_err(hook_err, err);
     if (layout == nullptr || ops_out == nullptr || !valid_observe_host(host, layout->image_size) || host->client_only) {
         return 0UL;
     }
     AiHooksState& st = ai_state();
     if (st.armed.load(std::memory_order_acquire)) {
-        err = HookErr::kCasRace;
-        if (hook_err != nullptr) {
-            *hook_err = err;
-        }
+        store_hook_err(hook_err, HookErr::kCasRace);
         return 0UL;
     }
     if (!preflight_ai_hooks(*host, *layout, err)) {
-        if (hook_err != nullptr) {
-            *hook_err = err;
-        }
+        store_hook_err(hook_err, err);
         return 0UL;
     }
     st.host = *host;
@@ -1452,33 +1601,13 @@ DWORD arm_ai_hooks(const ObserveHost* host, const AiHooksSpec* layout, AiHooksOp
         .set_ai_player_enabled = resolve_fn<SetAiEnabledFn>(
             host->image_base, layout->helpers[static_cast<std::size_t>(HelperId::kSetAiPlayerEnabled)]),
     };
-    const auto& detours = detour_table();
-    DWORD installed = 0UL;
-    for (std::size_t i = 0; i < ai_hooks_spec::kHookCount; ++i) {
-        const HookSpec& h = layout->hooks[i];
-        const HookRequest req{
-            .rva = h.rva,
-            .patch_len = h.patch_len,
-            .prologue_len = h.prologue_len,
-            .prologue = h.prologue.data(),
-            .detour = detours[i],
-            .trampoline_out = &st.orig[i],
-        };
-        const HookInstallResult res = host->install_hook(&req);
-        if (res.ok == 0UL) {
-            err = res.error;
-            if (hook_err != nullptr) {
-                *hook_err = err;
-            }
-            return 0UL;
-        }
-        installed += 1UL;
+    const DWORD installed = install_all_ai_hooks(*host, *layout, st, err);
+    store_hook_err(hook_err, err);
+    if (installed == 0UL) {
+        return 0UL;
     }
     st.armed.store(true, std::memory_order_release);
     populate_ai_ops(*ops_out);
-    if (hook_err != nullptr) {
-        *hook_err = HookErr::kNone;
-    }
     return installed;
 }
 

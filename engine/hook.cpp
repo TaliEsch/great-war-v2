@@ -38,30 +38,36 @@ bool is_test_rcx_je_rel32(const unsigned char* prologue, DWORD patch_len) {
     return patch_len == kMaxRelocPatchBytes && std::memcmp(prologue, kPrefix.data(), kPrefix.size()) == 0;
 }
 
-bool emit_trampoline(unsigned char* dest, const unsigned char* base, DWORD image_size, unsigned char* target,
-                     const HookRequest& req) {
+struct TrampolineCtx {
+    unsigned char* dest = nullptr;
+    const unsigned char* base = nullptr;
+    DWORD image_size = 0;
+    const unsigned char* target = nullptr;
+};
+
+bool emit_trampoline(const TrampolineCtx& ctx, const HookRequest& req) {
     if (is_test_rcx_je_rel32(req.prologue, req.patch_len)) {
         std::int32_t rel32 = 0;
         std::memcpy(&rel32, req.prologue + 5U, sizeof(rel32));
         const std::intptr_t branch_raw =
-            reinterpret_cast<std::intptr_t>(target + kMaxRelocPatchBytes) + static_cast<std::intptr_t>(rel32);
+            reinterpret_cast<std::intptr_t>(ctx.target + kMaxRelocPatchBytes) + static_cast<std::intptr_t>(rel32);
         if (branch_raw <= 0) {
             return false;
         }
         const auto branch_addr = static_cast<std::uintptr_t>(branch_raw);
-        if (!in_image_range(base, image_size, branch_addr, 1U)) {
+        if (!in_image_range(ctx.base, ctx.image_size, branch_addr, 1U)) {
             return false;
         }
         // test rcx, rcx (3B); jne +14 (2B); jmp [rip+0] -> branch_target (14B); jmp [rip+0] -> target+9 (14B).
         constexpr std::array<unsigned char, 5> kGuard = {0x48U, 0x85U, 0xC9U, 0x75U,
                                                          static_cast<unsigned char>(kAbsJumpBytes)};
-        std::memcpy(dest, kGuard.data(), kGuard.size());
-        write_abs_jump(dest + kGuard.size(), uptr_to_ptr(branch_addr));
-        write_abs_jump(dest + kGuard.size() + kAbsJumpBytes, target + req.patch_len);
+        std::memcpy(ctx.dest, kGuard.data(), kGuard.size());
+        write_abs_jump(ctx.dest + kGuard.size(), uptr_to_ptr(branch_addr));
+        write_abs_jump(ctx.dest + kGuard.size() + kAbsJumpBytes, ctx.target + req.patch_len);
         return true;
     }
-    std::memcpy(dest, req.prologue, req.patch_len);
-    write_abs_jump(dest + req.patch_len, target + req.patch_len);
+    std::memcpy(ctx.dest, req.prologue, req.patch_len);
+    write_abs_jump(ctx.dest + req.patch_len, ctx.target + req.patch_len);
     return true;
 }
 
@@ -165,19 +171,32 @@ bool seal_stub_page(unsigned char* page) {
     return true;
 }
 
+HookErr prepare_stub_page(const TrampolineCtx& base_ctx, const HookRequest& req, unsigned char*& out_page) {
+    out_page = alloc_near_page(base_ctx.target);
+    if (out_page == nullptr) {
+        return HookErr::kAllocFailed;
+    }
+    write_abs_jump(out_page, req.detour);
+    TrampolineCtx ctx = base_ctx;
+    ctx.dest = out_page + kRelayOffset;
+    if (!emit_trampoline(ctx, req)) {
+        static_cast<void>(VirtualFree(out_page, 0, MEM_RELEASE));
+        out_page = nullptr;
+        return HookErr::kBounds;
+    }
+    if (!seal_stub_page(out_page)) {
+        out_page = nullptr;
+        return HookErr::kProtectFailed;
+    }
+    return HookErr::kNone;
+}
+
 HookInstallResult patch_near_atomic(const unsigned char* base, DWORD image_size, unsigned char* target,
                                     const HookRequest& req) {
-    unsigned char* page = alloc_near_page(target);
-    if (page == nullptr) {
-        return {.ok = 0, .trampoline = nullptr, .error = HookErr::kAllocFailed};
-    }
-    write_abs_jump(page, req.detour);
-    if (!emit_trampoline(page + kRelayOffset, base, image_size, target, req)) {
-        static_cast<void>(VirtualFree(page, 0, MEM_RELEASE));
-        return {.ok = 0, .trampoline = nullptr, .error = HookErr::kBounds};
-    }
-    if (!seal_stub_page(page)) {
-        return {.ok = 0, .trampoline = nullptr, .error = HookErr::kProtectFailed};
+    unsigned char* page = nullptr;
+    const HookErr prep_err = prepare_stub_page({.base = base, .image_size = image_size, .target = target}, req, page);
+    if (prep_err != HookErr::kNone) {
+        return {.ok = 0, .trampoline = nullptr, .error = prep_err};
     }
     const std::intptr_t delta =
         reinterpret_cast<std::intptr_t>(page) - reinterpret_cast<std::intptr_t>(target + kNearJumpBytes);

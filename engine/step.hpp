@@ -369,9 +369,9 @@ struct AiHooksOps {
     void (*get_capabilities)(AiCapabilitiesOut* out) = nullptr;
     AiErr (*query_vision_pos)(DWORD observer_id, float x, float y, AiVisionOut* out) = nullptr;
     AiErr (*query_vision_obj)(DWORD observer_id, DWORD target_id, AiVisionOut* out) = nullptr;
-    AiErr (*set_order_firewall)(DWORD player_id, AiFirewallMode mode, void* caller_vm) = nullptr;
-    AiErr (*begin_commander_orders)(void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
-    AiErr (*end_commander_orders)(void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
+    AiErr (*set_order_firewall)(DWORD player_id, AiFirewallMode mode, const void* caller_vm) = nullptr;
+    AiErr (*begin_commander_orders)(const void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
+    AiErr (*end_commander_orders)(const void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
     AiErr (*get_firewall_stats)(DWORD player_id, AiFirewallStatsOut* out) = nullptr;
     AiErr (*set_side_script_rule)(const AiSideScriptRule* rule, DWORD* out_count) = nullptr;
     void (*clear_side_script_rules)() = nullptr;
@@ -380,9 +380,9 @@ struct AiHooksOps {
     AiErr (*set_unit_stance)(DWORD company_id, AiUnitStance stance, bool disable_cpp_micro) = nullptr;
     AiErr (*get_unit_stance)(DWORD company_id, AiUnitStanceOut* out) = nullptr;
     bool (*has_active_firewall)() = nullptr;
-    void (*on_lua_call_enter)(void* vm, bool is_map_script) = nullptr;
-    void (*on_lua_call_exit)(void* vm) = nullptr;
-    void (*on_vm_closed)(void* vm) = nullptr;
+    void (*on_lua_call_enter)(const void* vm, bool is_map_script) = nullptr;
+    void (*on_lua_call_exit)(const void* vm) = nullptr;
+    void (*on_vm_closed)(const void* vm) = nullptr;
     void (*on_all_vms_closed)() = nullptr;
     void (*on_battle_reset)(const char* reason) = nullptr;
 };

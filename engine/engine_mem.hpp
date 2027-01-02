@@ -129,10 +129,20 @@ inline bool read_double_deref_comp_id(const ObserveHost& host, unsigned long glo
     return out != kInvalidCompId;
 }
 
-inline bool matches_rtti(const ObserveHost& host, void* obj, std::size_t get_type_vslot_off,
-                         unsigned long expected_rtti_rva) {
-    auto cur = reinterpret_cast<std::uintptr_t>(call_noarg_vslot(host, obj, get_type_vslot_off));
-    const auto expected = reinterpret_cast<std::uintptr_t>(host.image_base) + expected_rtti_rva;
+struct RttiQuery {
+    std::size_t get_type_vslot_off = 0U;
+    unsigned long expected_rtti_rva = 0UL;
+};
+
+struct ObjectLookup {
+    std::size_t off_inst_obj_mgr = 0U;
+    std::size_t off_obj_mgr_find_vslot = 0U;
+    DWORD obj_id = 0UL;
+};
+
+inline bool matches_rtti(const ObserveHost& host, void* obj, RttiQuery query) {
+    auto cur = reinterpret_cast<std::uintptr_t>(call_noarg_vslot(host, obj, query.get_type_vslot_off));
+    const auto expected = reinterpret_cast<std::uintptr_t>(host.image_base) + query.expected_rtti_rva;
     for (std::size_t hop = 0; hop < kMaxRttiHops && cur != 0U; ++hop) {
         if (cur == expected) {
             return true;
@@ -154,22 +164,21 @@ inline bool is_delete_pending(const void* obj, std::size_t off_go_flags) {
     return ((flags >> kDeletePendingBit) & 1ULL) != 0ULL;
 }
 
-inline void* find_game_object(const ObserveHost& host, const void* inst, std::size_t off_inst_obj_mgr,
-                              std::size_t off_obj_mgr_find_vslot, DWORD obj_id) {
-    if (obj_id == 0UL || inst == nullptr) {
+inline void* find_game_object(const ObserveHost& host, const void* inst, ObjectLookup query) {
+    if (query.obj_id == 0UL || inst == nullptr) {
         return nullptr;
     }
     void* mgr = nullptr;
-    if (!read_ptr(inst, off_inst_obj_mgr, mgr) || mgr == nullptr) {
+    if (!read_ptr(inst, query.off_inst_obj_mgr, mgr) || mgr == nullptr) {
         return nullptr;
     }
     std::uintptr_t fn_addr = 0U;
-    if (!read_vslot_fn(host, mgr, off_obj_mgr_find_vslot, fn_addr)) {
+    if (!read_vslot_fn(host, mgr, query.off_obj_mgr_find_vslot, fn_addr)) {
         return nullptr;
     }
     FindObjectByIdFn find_fn = nullptr;
     std::memcpy(static_cast<void*>(&find_fn), &fn_addr, sizeof(find_fn));
-    return find_fn(mgr, static_cast<std::uint32_t>(obj_id));
+    return find_fn(mgr, static_cast<std::uint32_t>(query.obj_id));
 }
 
 } // namespace tgwv2::engine_mem

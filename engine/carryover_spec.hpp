@@ -286,8 +286,12 @@ constexpr bool parse(std::string_view text, CarryoverSpec& out) {
         !detail::parse_hooks(text, out)) {
         return false;
     }
-    if (!bridge_spec::detail::parse_spec_tables(text, kHelperKeys, out.helpers, kAddrKeys, out.addrs, kOffsetKeys,
-                                                out.offsets)) {
+    constexpr bridge_spec::detail::SpecTableKeys<kHelperCount, kAddrCount, kOffsetCount> kTables{
+        .helpers = kHelperKeys,
+        .addrs = kAddrKeys,
+        .offsets = kOffsetKeys,
+    };
+    if (!bridge_spec::detail::parse_spec_tables(text, kTables, out)) {
         return false;
     }
     return text.empty() && detail::valid_spec_bounds(out);
