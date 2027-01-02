@@ -889,32 +889,58 @@ end
 
 local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
     local ctx = { now = 1.0, log = function() end, note_valid_order = function() end }
-    -- 1. Transient trench api_fail expires at 8s (<20s watchdog) so unit takes cover when trenches fill
-    local api_orders, transient_fail = {}, true
-    local tr_list = { { id = 301, x = 0, y = 3000, free_slots = 1 } }
-    local t_snap = make_single_flag_snap(tr_list, { { id = 11, x = 0, y = 7800, hp = 1.0 } })
-    local tcmd = make_def_test_cmd(t_snap, function(uid, kind, tid)
-        if transient_fail and kind == 'enter_trench' then
+    -- 1a. Persistent enter_trench API failure on trench 301 blacklists after 2 strikes & switches to 302
+    local sw_orders = {}
+    local sw_snap = make_single_flag_snap({
+        { id = 301, x = 0, y = 3200, free_slots = 1 },
+        { id = 302, x = 0, y = 2600, free_slots = 1 },
+    }, { { id = 10, x = 0, y = 7800, hp = 1.0 } })
+    local sw_cmd = make_def_test_cmd(sw_snap, function(uid, kind, tid)
+        if kind == 'enter_trench' and tid == 301 then
             return false
         end
-        api_orders[#api_orders + 1] = { uid = uid, kind = kind, tid = tid }
+        sw_orders[#sw_orders + 1] = { uid = uid, kind = kind, tid = tid }
         return true
     end, false)
-    ctx.now = 16.0
-    tcmd.on_tick(ctx, 1.0, false)
-    transient_fail = false
-    tr_list[1].free_slots = 0
-    ctx.now = 25.0
-    local r25 = tcmd.on_tick(ctx, 1.0, false)
-    confirm(r25.issued == 1 and #api_orders == 1, 'High #1 transient api_fail expires <=8s before 20s watchdog')
+    for _, ts in ipairs({ 1.0, 2.0, 3.0 }) do
+        ctx.now = ts
+        sw_cmd.on_tick(ctx, 1.0, false)
+    end
+    confirm(
+        #sw_orders == 1 and sw_orders[1].kind == 'enter_trench' and sw_orders[1].tid == 302,
+        'High #1 persistent enter_trench fail blacklists 301 after 2 strikes and switches to 302'
+    )
 
-    -- 2. Post-hydration settled reserve_cover company registers on spot and stays stable (0 false watchdog, 0 clumping)
+    -- 1b. Persistent enter_trench API failure on sole trench falls back to cover before 20s watchdog
+    local fb_orders = {}
+    local fb_snap = make_single_flag_snap(
+        { { id = 301, x = 0, y = 3000, free_slots = 1 } },
+        { { id = 11, x = 0, y = 7800, hp = 1.0 } }
+    )
+    local fb_cmd = make_def_test_cmd(fb_snap, function(uid, kind, tid)
+        if kind == 'enter_trench' then
+            return false
+        end
+        fb_orders[#fb_orders + 1] = { uid = uid, kind = kind, tid = tid }
+        return true
+    end, false)
+    for _, ts in ipairs({ 16.0, 17.0, 30.0 }) do
+        ctx.now = ts
+        fb_cmd.on_tick(ctx, 1.0, false)
+    end
+    confirm(
+        #fb_orders == 1 and fb_orders[1].kind == 'attack_move',
+        'High #1 persistent sole-trench fail blacklists and falls back to cover before 20s watchdog'
+    )
+
+    -- 2. Post-hydration settled reserve_cover & cover_points flag post stay stable (0 false watchdog, 0 eviction)
     local res_orders = {}
     local r_snap = make_single_flag_snap({}, {
         { id = 1, x = 0, y = 3000, hp = 1.0 },
-        { id = 2, x = 50, y = 3000, hp = 1.0 },
+        { id = 2, x = 0, y = 4500, hp = 1.0 },
         { id = 3, x = -680, y = 5600, hp = 1.0 },
     })
+    r_snap.cover_points = { { x = 0, y = 4000, kind = 'forest' } }
     local rcmd = make_def_test_cmd(r_snap, function(uid, kind, tid)
         res_orders[#res_orders + 1] = { uid = uid, kind = kind, tid = tid }
         return true
@@ -924,12 +950,15 @@ local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
         local res = rcmd.on_tick(ctx, 1.0, false)
         confirm(
             res.has_idle_or_threat == false,
-            'High #2 settled reserve never trips liveness at t=' .. tostring(ts)
+            'High #2 settled reserve and cover_points defender never trip liveness at t=' .. tostring(ts)
         )
     end
-    confirm(#res_orders == 0, 'Low #8 settled reserve holds without clumping back to slot 0')
+    confirm(
+        #res_orders == 0,
+        'Medium #2 & Low #8 settled cover_points flag post and reserve hold without eviction'
+    )
 
-    -- 3. Medium #3: rear-trench contest unit counted immediately and 3-co flag never stripped below 2 defenders
+    -- 3. Medium #3 & High #1: 3-co flag keeps 2 defenders and contest skips blocked trench 201
     local m_orders = {}
     local m_snap = make_two_flag_contest_snap({
         { id = 1, x = -6000, y = 3200, hp = 1.0, occupied_trench_id = 202 },
@@ -937,12 +966,20 @@ local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
         { id = 3, x = -5900, y = 3200, hp = 1.0 },
     })
     local mcmd = make_def_test_cmd(m_snap, function(uid, kind, tid)
+        if kind == 'enter_trench' and tid == 201 then
+            return false
+        end
         m_orders[#m_orders + 1] = { uid = uid, kind = kind, tid = tid }
         return true
     end, true)
-    ctx.now = 1.0
-    mcmd.on_tick(ctx, 1.0, false)
-    confirm(#m_orders == 1, 'Medium #3 pulls only 1 spare from 3-co flag 51 so 2 remain guarding flag 51')
+    for _, ts in ipairs({ 1.0, 2.0, 3.0 }) do
+        ctx.now = ts
+        mcmd.on_tick(ctx, 1.0, false)
+    end
+    confirm(
+        #m_orders == 1 and m_orders[1].uid == 3 and m_orders[1].kind == 'attack_move',
+        'Medium #3 & High #1 pulls 1 spare from 3-co flag and skips blocked contest trench 201'
+    )
 end
 
 test_p313d_siting_and_defence_rules_and_faults()

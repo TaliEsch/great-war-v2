@@ -625,8 +625,7 @@ local function note_order_failed(cmd, uid, tid, now_s, is_api_fail)
         cmd.order_failures[uid] = st
     end
     if is_api_fail then
-        st.api_fail[tid] = now_s + 8.0
-        return
+        st.api_fail[tid] = now_s + 12.0
     end
     local n = (st.counts[tid] or 0) + 1
     st.counts[tid] = n
@@ -856,6 +855,10 @@ local function assign_non_trench_cover_post(cmd, c, snap, flag_counts, reserve_s
     end
     for i = 1, #flags do
         if dist(c.x, c.y, flags[i].x, flags[i].y) <= 1200.0 then
+            return 0
+        end
+        local cx, cy = pick_flag_cover_point(flags[i], snap)
+        if dist(c.x, c.y, cx, cy) <= 650.0 then
             return 0
         end
     end
@@ -1392,6 +1395,9 @@ local function company_needs_action(cmd, c, need_by_id, snap, reserved_slots, cl
     if company_has_unblocked_open_trench(cmd, c.id, snap.own_trenches, reserved_slots, now_s) then
         return true
     end
+    if has_recent_api_trench_failure(cmd, c.id, now_s) then
+        return true
+    end
     if #(snap.own_trenches or {}) > 0 and now_s < 15.0 then
         return false
     end
@@ -1408,6 +1414,16 @@ local function is_active_contest_for_flag(cur, fk, occ_tr_id, now_s)
         and (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
 end
 
+local function is_active_contest_for_other_flag(cur, fk, occ_tr_id, now_s)
+    return cur ~= nil
+        and cur.target_id ~= nil
+        and type(cur.group_id) == 'string'
+        and string.sub(cur.group_id, 1, 8) == 'contest_'
+        and cur.group_id ~= ('contest_' .. tostring(fk))
+        and occ_tr_id ~= cur.target_id
+        and (now_s - (cur.since_t or 0)) < non_trench_walk_ttl(cur.group_id)
+end
+
 local function is_company_defending_flag(cmd, c, fl, fk, tr_by_id, now_s)
     if c.valid == false or c.is_tank == true then
         return false
@@ -1415,6 +1431,9 @@ local function is_company_defending_flag(cmd, c, fl, fk, tr_by_id, now_s)
     local cur = cmd.core.reg_owner(cmd.registry, c.id)
     if is_active_contest_for_flag(cur, fk, c.occupied_trench_id, now_s) then
         return true
+    end
+    if is_active_contest_for_other_flag(cur, fk, c.occupied_trench_id, now_s) then
+        return false
     end
     local tr = c.occupied_trench_id and tr_by_id[c.occupied_trench_id] or nil
     if tr then
@@ -1493,12 +1512,17 @@ local function flag_has_threat(fl, enemies)
     return false
 end
 
-local function open_trench_near_flag(trenches, fl, reserved_slots)
+local function open_trench_near_flag(cmd, uid, trenches, fl, reserved_slots, now_s)
     local best, best_d = nil, 2600.0
     for i = 1, #(trenches or {}) do
         local tr = trenches[i]
         local avail = (tr.free_slots or 1) - (reserved_slots[tr.id] or 0)
-        if not tr.is_comm and avail > 0 and not tr.under_lethal_fire then
+        if
+            not tr.is_comm
+            and avail > 0
+            and not tr.under_lethal_fire
+            and not is_target_blocked(cmd, uid, tr.id, now_s)
+        then
             local d = dist(tr.x, tr.y, fl.x, fl.y)
             if d < best_d then
                 best_d, best = d, tr
@@ -1575,7 +1599,7 @@ local function dispatch_contest_unit(
 )
     local src_flags = collect_source_flags(cmd, u, fk, snap.own_flags, tr_by_id, now_s)
     local grp = 'contest_' .. tostring(fk)
-    local tr = open_trench_near_flag(snap.own_trenches, fl, reserved_slots)
+    local tr = open_trench_near_flag(cmd, u.id, snap.own_trenches, fl, reserved_slots, now_s)
     local tid = tr and tr.id or fk
     if
         not cmd.core.reg_transfer(
@@ -1592,8 +1616,12 @@ local function dispatch_contest_unit(
     then
         return 0
     end
-    local ok_o = tr and cmd.issue_order(u.id, 'enter_trench', tr.id, tr.x, tr.y)
-        or cmd.issue_order(u.id, 'attack_move', fk, fl.x, fl.y)
+    local ok_o
+    if tr then
+        ok_o = cmd.issue_order(u.id, 'enter_trench', tr.id, tr.x, tr.y)
+    else
+        ok_o = cmd.issue_order(u.id, 'attack_move', fk, fl.x, fl.y)
+    end
     if ok_o == false then
         cmd.core.reg_set_target(cmd.registry, u.id, nil)
         note_order_failed(cmd, u.id, tid, now_s, tr ~= nil)
