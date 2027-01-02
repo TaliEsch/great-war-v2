@@ -511,6 +511,53 @@ local function test_tank_walking_liveness_and_fire_queue_bound()
     for i = 1, #dec.units do
         confirm(dec.units[i] ~= 501 and dec.units[i] ~= 502, 'retake excludes tanks and invalid companies')
     end
+
+    -- 4. One open trench slot shared by 1 walking and 1 waiting company must NOT trip liveness;
+    --    failed reinforcement (returning false) must NOT increment issued.
+    local wait_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 4,
+        desired_companies = 8,
+        own_companies = {
+            { id = 601, x = 0, y = -800, hp = 1.0, occupied_trench_id = nil },
+            { id = 602, x = 50, y = -820, hp = 1.0, occupied_trench_id = nil },
+        },
+        own_trenches = { { id = 610, x = 0, y = 1000, free_slots = 1 } },
+        own_flags = { { id = 75, x = 0, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 610, x = 0, y = 1000 },
+        staging_trench_id = 610,
+        raw_enemies = {},
+        time_remaining_s = nil,
+    }
+    local wcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return wait_snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function() end,
+        issue_reinforce = function()
+            return false
+        end,
+    })
+    ctx.now = 1
+    local wr1 = wcmd.on_tick(ctx, 1.0, false)
+    confirm(wr1.issued == 1, 'only the one trench order counts; failed reinforce does not increment issued')
+    for t = 2, 25 do
+        ctx.now = t
+        local wr = wcmd.on_tick(ctx, 1.0, false)
+        confirm(
+            wr.has_idle_or_threat == false,
+            'waiting company with all slots reserved by active walk must not trip liveness at t=' .. tostring(t)
+        )
+    end
 end
 
 test_siting_d01_d03_d11_a10_and_merge8()

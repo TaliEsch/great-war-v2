@@ -714,20 +714,22 @@ local function execute_lost_target_retakes(cmd, snap, reserved_units, now_s)
     return issued
 end
 
-local function dispatch_fire_and_reinforce(cmd, snap, now_s)
-    local core = cmd.core
-    local issued = 0
-    if type(cmd.issue_fire) == 'function' then
-        local req = core.fire_pop_best(cmd.fire_desk, snap.own_companies or {}, {
-            weather = snap.weather,
-            supply = snap.supply,
-        })
-        if req then
-            if cmd.issue_fire(req) ~= false then
-                issued = issued + 1
-            end
-        end
+local function dispatch_fire_order(cmd, snap)
+    if type(cmd.issue_fire) ~= 'function' then
+        return 0
     end
+    local req = cmd.core.fire_pop_best(cmd.fire_desk, snap.own_companies or {}, {
+        weather = snap.weather,
+        supply = snap.supply,
+    })
+    if req and cmd.issue_fire(req) ~= false then
+        return 1
+    end
+    return 0
+end
+
+local function dispatch_fire_and_reinforce(cmd, snap, now_s)
+    local issued = dispatch_fire_order(cmd, snap)
     local last_reinf = cmd.last_reinforce_t or -999
     local reinf_cd = now_s < 45.0 and 4.0 or 12.0
     if
@@ -737,16 +739,15 @@ local function dispatch_fire_and_reinforce(cmd, snap, now_s)
         and snap.corps_stock > 0
     then
         local deficit = math.max(0, (snap.desired_companies or 16) - #(snap.own_companies or {}))
-        local n_call, tr_id = core.plan_reinforcement_batch(
+        local n_call, tr_id = cmd.core.plan_reinforcement_batch(
             cmd.data,
             snap.supply,
             snap.corps_stock,
             deficit,
             snap.staging_trench_id
         )
-        if n_call > 0 then
+        if n_call > 0 and cmd.issue_reinforce(n_call, tr_id, now_s) ~= false then
             cmd.last_reinforce_t = now_s
-            cmd.issue_reinforce(n_call, tr_id, now_s)
             issued = issued + 1
         end
     end
@@ -877,10 +878,11 @@ local function company_is_walking_on_order(cmd, c, now_s)
     return existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0
 end
 
-local function any_open_non_comm_trench(trenches)
+local function any_open_non_comm_trench(trenches, reserved_slots)
     for i = 1, #(trenches or {}) do
         local tr = trenches[i]
-        if not tr.is_comm and (tr.free_slots or 0) > 0 then
+        local avail = (tr.free_slots or 0) - (reserved_slots[tr.id] or 0)
+        if not tr.is_comm and avail > 0 then
             return true
         end
     end
@@ -911,14 +913,10 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
     local issued, has_idle_or_threat = 0, false
     local companies = snap.own_companies or {}
     local occ_by_id = count_trench_occupants(companies)
-    local has_open_trench = any_open_non_comm_trench(snap.own_trenches)
     for i = 1, #companies do
         local c = companies[i]
         if c.valid ~= false then
             live_set[c.id] = true
-            if company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s) then
-                has_idle_or_threat = true
-            end
             if not reserved_units[c.id] then
                 issued = issued
                     + step_one_defender(
@@ -932,6 +930,16 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
                         now_s,
                         enemies
                     )
+            end
+        end
+    end
+    local has_open_trench = any_open_non_comm_trench(snap.own_trenches, reserved_slots)
+    for i = 1, #companies do
+        local c = companies[i]
+        if c.valid ~= false and not reserved_units[c.id] then
+            if company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s) then
+                has_idle_or_threat = true
+                break
             end
         end
     end

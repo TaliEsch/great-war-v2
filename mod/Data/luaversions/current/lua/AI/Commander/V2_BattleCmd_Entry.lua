@@ -50,6 +50,7 @@ local RUNTIME = {
     own_team = nil,
     company_peak_hp = {},
     refs_by_id = {},
+    trait_cache = {},
     prebattle_infantry_bought = false,
 }
 
@@ -211,19 +212,52 @@ local function company_hp_frac(oid, hp)
     return cur / peak
 end
 
+local function is_light_artillery_name(upper)
+    return string.find(upper, 'LIGHT', 1, true) ~= nil
+        or string.find(upper, '_75', 1, true) ~= nil
+        or string.find(upper, '18PDR', 1, true) ~= nil
+        or string.find(upper, 'FK96', 1, true) ~= nil
+end
+
+local function fallback_company_role(upper)
+    if string.find(upper, 'ARTY', 1, true) or string.find(upper, 'ARTILLERY', 1, true) then
+        return 'artillery', is_light_artillery_name(upper), false
+    end
+    if string.find(upper, 'TANK', 1, true) then
+        return 'tank', false, false
+    end
+    if string.find(upper, 'AIRCRAFT', 1, true) or string.find(upper, 'BOMBER', 1, true) then
+        return 'support', false, false
+    end
+    return 'infantry', false, string.find(upper, 'STORMTROOPER', 1, true) ~= nil
+end
+
+local function classify_company_role(ref, upper)
+    if UnitTraits and type(UnitTraits.get_profile) == 'function' then
+        local ok, prof = pcall(UnitTraits.get_profile, PGGame, live_aidata(), ref, RUNTIME.trait_cache)
+        if ok and type(prof) == 'table' then
+            local tags = type(prof.tags) == 'table' and prof.tags or {}
+            local role = prof.role or 'infantry'
+            local is_light = tags.light_arty == true
+                or (role == 'artillery' and tags.heavy_arty ~= true and is_light_artillery_name(upper))
+            return role, is_light, tags.storm == true
+        end
+    end
+    return fallback_company_role(upper)
+end
+
 local function append_company_or_arty(ref, oid, upper, own_cos, own_arty)
     local hp = PGGame.Get_Company_Health(ref) or 0
-    local is_arty = string.find(upper, 'ARTILLERY', 1, true) ~= nil
-        or string.find(upper, 'FIELD_GUN', 1, true) ~= nil
-    if is_arty then
+    local role, is_light = classify_company_role(ref, upper)
+    if role == 'artillery' then
         own_arty[#own_arty + 1] = {
             id = oid,
             ref = ref,
             x = PGGame.Get_Object_X(ref),
             y = PGGame.Get_Object_Y(ref),
-            is_light = string.find(upper, 'LIGHT', 1, true) ~= nil or string.find(upper, '75', 1, true) ~= nil,
+            is_light = is_light,
         }
-    elseif string.find(upper, 'AIRCRAFT', 1, true) == nil then
+    elseif role == 'infantry' or role == 'tank' then
         local occ_ref = PGGame.Get_Trench_Occupied_By_Company(ref)
         own_cos[#own_cos + 1] = {
             id = oid,
@@ -233,7 +267,7 @@ local function append_company_or_arty(ref, oid, upper, own_cos, own_arty)
             occupied_trench_id = occ_ref and PGGame.Get_Object_ID(occ_ref) or nil,
             under_fire = PGGame.Is_Object_In_State(ref, 'UnderFire'),
             suppressed = PGGame.Is_Object_In_State(ref, 'UnderSuppression'),
-            is_tank = string.find(upper, 'TANK', 1, true) ~= nil,
+            is_tank = role == 'tank',
         }
     end
 end
@@ -307,19 +341,17 @@ local function inspect_enemy_object(ref, own_team, raw_enemies, lost_targets, al
             return 1
         end
     elseif PGGame.Get_Object_Classification(ref) == 'Company' then
-        local is_non_ground = string.find(ot, 'AIRCRAFT', 1, true) ~= nil
-            or string.find(ot, 'ARTILLERY', 1, true) ~= nil
-            or string.find(ot, 'FIELD_GUN', 1, true) ~= nil
-        if not is_non_ground then
+        local role, _, is_storm = classify_company_role(ref, ot)
+        if role == 'infantry' or role == 'tank' then
             local hp = PGGame.Get_Company_Health(ref) or 0
             raw_enemies[#raw_enemies + 1] = {
                 id = oid,
                 x = PGGame.Get_Object_X(ref),
                 y = PGGame.Get_Object_Y(ref),
                 hp = company_hp_frac(oid, hp),
-                kind = string.find(ot, 'TANK', 1, true) and 'tank' or 'company',
-                is_tank = string.find(ot, 'TANK', 1, true) ~= nil,
-                is_stormtrooper = string.find(ot, 'STORMTROOPER', 1, true) ~= nil,
+                kind = role == 'tank' and 'tank' or 'company',
+                is_tank = role == 'tank',
+                is_stormtrooper = is_storm,
             }
         end
     elseif is_garrison_trench_type(ref, ot) then
@@ -574,7 +606,7 @@ end
 local function live_issue_reinforce(n_call, staging_tr_id)
     local player = get_ai_player()
     if player == nil or type(PGServer.Create_Reinforcement) ~= 'function' then
-        return
+        return false
     end
     local tx = RUNTIME.own_hq and RUNTIME.own_hq.x or 0
     local ty = RUNTIME.own_hq and RUNTIME.own_hq.y or 0
@@ -583,11 +615,14 @@ local function live_issue_reinforce(n_call, staging_tr_id)
         tx = PGGame.Get_Object_X(tr) or tx
         ty = PGGame.Get_Object_Y(tr) or ty
     end
+    local bought = 0
     for _ = 1, math.min(4, n_call or 0) do
         if spawn_one_infantry(player, tx, ty) == nil then
             break
         end
+        bought = bought + 1
     end
+    return bought > 0
 end
 local function nearest_two_trenches(cx, cy, trenches)
     local a_id, b_id, da, db = nil, nil, 1600, 1600

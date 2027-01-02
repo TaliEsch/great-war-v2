@@ -375,10 +375,30 @@ local function make_env()
             id = 30,
             owner = ai_player,
             cls = 'Company',
-            ot = 'COMPANY_ARTILLERY_HEAVY',
+            ot = 'COMPANY_ARTY_GERMAN_HOWITZER_00',
             x = 0,
             y = -7800,
-            states = {},
+            states = { AR_TYPE_ARTILLERY_HEAVY = true },
+            hp = 100,
+        },
+        {
+            id = 31,
+            owner = ai_player,
+            cls = 'Company',
+            ot = 'COMPANY_ARTY_FRENCH_75',
+            x = 120,
+            y = -7800,
+            states = { AR_TYPE_ARTILLERY_LIGHT = true },
+            hp = 100,
+        },
+        {
+            id = 32,
+            owner = ai_player,
+            cls = 'Company',
+            ot = 'BOMBER_GERMAN_GOTHA',
+            x = 200,
+            y = -4000,
+            states = { ScoreTrackAircraft = true },
             hp = 100,
         },
         {
@@ -388,7 +408,7 @@ local function make_env()
             ot = 'COMPANY_INFANTRY_BRITISH',
             x = 200,
             y = -2400,
-            states = {},
+            states = { AR_TYPE_INFANTRY = true },
             hp = 100,
         },
         {
@@ -398,6 +418,26 @@ local function make_env()
             ot = 'COMPANY_INFANTRY_BRITISH',
             x = 240,
             y = -2420,
+            states = { AR_TYPE_INFANTRY = true },
+            hp = 100,
+        },
+        {
+            id = 92,
+            owner = human_player,
+            cls = 'Company',
+            ot = 'COMPANY_ARTY_BRITISH_BL60',
+            x = 0,
+            y = -2600,
+            states = {},
+            hp = 100,
+        },
+        {
+            id = 93,
+            owner = human_player,
+            cls = 'Company',
+            ot = 'RECON_BIPLANE_BRITISH',
+            x = 0,
+            y = -2800,
             states = {},
             hp = 100,
         },
@@ -463,11 +503,22 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     env.DefenseManager:AllocateDefenses({})
     confirm(#log.reinforcements >= 4, 'AllocateDefenses purchases paid pre-battle infantry')
     confirm(#log.garrison_orders >= 4, 'purchased infantry receive garrison orders without Get_Object_By_ID')
+    for i = 1, #log.garrison_orders do
+        local cid = log.garrison_orders[i].cid
+        confirm(
+            cid ~= 30 and cid ~= 31 and cid ~= 32,
+            'own COMPANY_ARTY_* and mission aircraft never receive trench garrison orders'
+        )
+    end
 
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(#log.timers == 1 and type(log.timers[1].fn) == 'function', 'battle tick timer started')
     log.timers[1].fn()
-    confirm(#log.fire_orders >= 1, 'artillery fires on visible enemy during tick')
+    confirm(#log.fire_orders >= 1, 'real stock COMPANY_ARTY_* battery fires on visible enemy')
+    confirm(
+        log.fire_orders[1].id == 31 and log.fire_orders[1].x >= 200,
+        'light COMPANY_ARTY_FRENCH_75 targets infantry, skipping enemy COMPANY_ARTY_* and recon biplane'
+    )
     confirm(
         env.V2_BattleCmd_State.cmd ~= nil and env.V2_BattleCmd_State.elapsed == 1.0,
         'cmd + elapsed persisted'
