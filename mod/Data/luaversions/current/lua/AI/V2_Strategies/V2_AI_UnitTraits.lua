@@ -494,8 +494,12 @@ end
 function M.get_profile(game, data, ref, cache, cfg)
     local active_cache = type(cache) == 'table' and cache or shared_cache
     local id = safe_object_id(game, ref)
+    local cur_name = safe_type_name(game, ref)
     if type(active_cache) == 'table' and id ~= nil and active_cache[id] ~= nil then
-        return active_cache[id]
+        local cached = active_cache[id]
+        if cur_name ~= nil and cached.name == cur_name then
+            return cached
+        end
     end
     local profile = resolve_static_profile(cfg or active_cfg, game, data, ref)
     if type(active_cache) == 'table' and id ~= nil then

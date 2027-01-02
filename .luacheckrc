@@ -725,6 +725,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
     read_globals = {
         'require', 'TGWAI', 'Companies', 'PreBattleManager', 'DefenseManager',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager',
+        'ModCompanyData',
         CompanyBehaviors = {fields = {'SetBehaviors'}},
         AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},
