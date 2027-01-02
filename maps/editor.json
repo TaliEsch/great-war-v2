@@ -360,7 +360,9 @@
     "euskirchenb": "V2_EUSKIRCHEN_D1_WOOD_1916",
     "aachenb": "V2_AACHEN_D1_CROSSROADS_1916",
     "rochfortb": "V2_ROCHFORT_D1_BANK_1916",
-    "sarrebourga": "V2_SARREBOURG_D0_CROSSROADS_1916"
+    "sarrebourga": "V2_SARREBOURG_D0_CROSSROADS_1916",
+    "vervinsa": "V2_VERVINS_D0_RICHEMONT_1916",
+    "vervinsb": "V2_VERVINS_D1_CILLY_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1672,6 +1674,14 @@
     "sarrebourga/save": {
       "mode": "crossing",
       "sha256": "856a0c1a69576afccd74e1d8638ca6168cd7f3e86902134e92451e5b8ca4e371"
+    },
+    "vervinsa/save": {
+      "mode": "crossing",
+      "sha256": "75cdddb746d1b01d25194607624c10159c6556dda6af7bcc0d27681948545657"
+    },
+    "vervinsb/save": {
+      "mode": "crossing",
+      "sha256": "b29de87791d736eb03c787a5168accb9f12eac89861d34b8aaf427399dcc4052"
     }
   }
 }
