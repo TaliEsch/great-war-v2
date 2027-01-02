@@ -218,7 +218,13 @@ local function collect_retake_units(target, own_companies, max_dist)
     local ready = {}
     for i = 1, #own_companies do
         local c = own_companies[i]
-        if (c.hp or 1.0) >= 0.55 and not c.suppressed and not c.holding_contested_other_flag then
+        if
+            c.valid ~= false
+            and c.is_tank ~= true
+            and (c.hp or 1.0) >= 0.55
+            and not c.suppressed
+            and not c.holding_contested_other_flag
+        then
             local d = dist(c.x, c.y, target.x, target.y)
             if d <= limit then
                 ready[#ready + 1] = { c = c, d = d }
@@ -871,18 +877,47 @@ local function company_is_walking_on_order(cmd, c, now_s)
     return existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0
 end
 
+local function any_open_non_comm_trench(trenches)
+    for i = 1, #(trenches or {}) do
+        local tr = trenches[i]
+        if not tr.is_comm and (tr.free_slots or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+local function company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s)
+    if c.is_tank == true then
+        return false
+    end
+    local cur_ev = c.occupied_trench_id and need_by_id[c.occupied_trench_id] or nil
+    if
+        cur_ev
+        and cur_ev.want == 0
+        and cur_ev.reason == 'withdraw_under_lethal_fire'
+        and snap.fallback_trench ~= nil
+    then
+        return true
+    end
+    if clock_hold then
+        return false
+    end
+    return c.occupied_trench_id == nil and has_open_trench and not company_is_walking_on_order(cmd, c, now_s)
+end
+
 local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clock_hold, now_s, enemies)
     local reserved_slots, live_set = {}, {}
     local issued, has_idle_or_threat = 0, false
     local companies = snap.own_companies or {}
     local occ_by_id = count_trench_occupants(companies)
+    local has_open_trench = any_open_non_comm_trench(snap.own_trenches)
     for i = 1, #companies do
         local c = companies[i]
         if c.valid ~= false then
             live_set[c.id] = true
-            if c.is_tank ~= true then
-                local idle_inf = c.occupied_trench_id == nil and not company_is_walking_on_order(cmd, c, now_s)
-                has_idle_or_threat = has_idle_or_threat or c.under_fire == true or idle_inf
+            if company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s) then
+                has_idle_or_threat = true
             end
             if not reserved_units[c.id] then
                 issued = issued

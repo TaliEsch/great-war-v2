@@ -513,10 +513,13 @@ local function test_prebattle_rollback_and_gating()
 end
 
 local function test_historical_tutorial_exclusion_and_delayed_attack_role()
-    -- 1. Delayed Historical Battle Init(gd) restores hooks, leaves supplements and stock timers untouched
+    -- 1. Delayed Historical Battle Init(gd) restores prior AIData + hooks, leaves hist_gd untouched
     local env, ai_player, human_player, log = make_env()
+    local prior_gd = { IsNotHistorical = true, Currency_CampaignMinimumSupplement = 100 }
+    env.AIData = prior_gd
     load_entry(env)
     env.InitializeAI(ai_player)
+    confirm(prior_gd.Currency_CampaignMinimumSupplement == 0, 'initial AIData zeroed on bind')
     local hist_gd = {
         AIPlayer = ai_player,
         HumanPlayer = human_player,
@@ -525,6 +528,7 @@ local function test_historical_tutorial_exclusion_and_delayed_attack_role()
         Currency_CampaignMinimumSupplement = 250,
     }
     env.PreBattleManager:Init(hist_gd)
+    confirm(prior_gd.Currency_CampaignMinimumSupplement == 100, 'prior AIData restored before rebind')
     confirm(hist_gd.Currency_CampaignMinimumSupplement == 250, 'historical battle supplements stay intact')
     confirm(env.V2_BattleCmd_State.is_normal_battle == false, 'state marks historical battle excluded')
     local ret = env.PreBattleManager:PurchaseTrenches(ai_player, 200, {})

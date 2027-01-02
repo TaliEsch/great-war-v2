@@ -658,11 +658,24 @@ local function hook_event_functions(inst, em)
     end
 end
 
+local function restore_saved_aidata(inst)
+    local prev = inst.env.AIData
+    if type(prev) == 'table' then
+        for k, v in pairs(inst.saved_aidata) do
+            prev[k] = v
+        end
+    end
+    inst.saved_aidata = {}
+end
+
 local function bind_live_gameplay_data(inst, gd)
     if type(gd) ~= 'table' then
         return is_active(inst)
     end
-    inst.env.AIData = gd
+    if inst.env.AIData ~= gd then
+        restore_saved_aidata(inst)
+        inst.env.AIData = gd
+    end
     if not is_normal_battle(inst) then
         inst.state.is_normal_battle = false
         firewall_set(inst, 'off')

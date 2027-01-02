@@ -477,6 +477,40 @@ local function test_tank_walking_liveness_and_fire_queue_bound()
     ctx.now = 26
     cmd.on_tick(ctx, 1.0, false)
     confirm(#cmd.fire_desk.requests == 0, 'fire_desk clears stale requests when enemies disappear')
+
+    -- 2. Garrisoned defenders under fire for 25 ticks must NOT trigger has_idle_or_threat rollback
+    snap.own_companies = {
+        { id = 42, x = 0, y = 1000, hp = 0.80, occupied_trench_id = 401, under_fire = true },
+    }
+    snap.own_trenches = { { id = 401, x = 0, y = 1000, free_slots = 1 } }
+    for t = 30, 55 do
+        ctx.now = t
+        local r = cmd.on_tick(ctx, 1.0, false)
+        confirm(
+            r.has_idle_or_threat == false,
+            'garrisoned defender holding trench under fire must not trip liveness at t=' .. tostring(t)
+        )
+    end
+
+    -- 3. Counterattack unit selection excludes tanks and invalid companies
+    local dec = Defence.decide_counterattack(
+        { id = 70, kind = 'flag', x = 0, y = 1000, enemy_disordered = true },
+        {
+            { id = 501, x = 0, y = 400, hp = 1.0, is_tank = true },
+            { id = 502, x = 0, y = 450, hp = 1.0, valid = false },
+            { id = 503, x = 0, y = 500, hp = 1.0 },
+            { id = 504, x = 0, y = 550, hp = 1.0 },
+        },
+        { { id = 999, x = 50, y = 1000 } },
+        {}
+    )
+    confirm(
+        dec.action == 'COUNTERATTACK_IMMEDIATE' and #dec.units == 2,
+        'retake commits two valid infantry companies'
+    )
+    for i = 1, #dec.units do
+        confirm(dec.units[i] ~= 501 and dec.units[i] ~= 502, 'retake excludes tanks and invalid companies')
+    end
 end
 
 test_siting_d01_d03_d11_a10_and_merge8()

@@ -307,16 +307,21 @@ local function inspect_enemy_object(ref, own_team, raw_enemies, lost_targets, al
             return 1
         end
     elseif PGGame.Get_Object_Classification(ref) == 'Company' then
-        local hp = PGGame.Get_Company_Health(ref) or 0
-        raw_enemies[#raw_enemies + 1] = {
-            id = oid,
-            x = PGGame.Get_Object_X(ref),
-            y = PGGame.Get_Object_Y(ref),
-            hp = company_hp_frac(oid, hp),
-            kind = string.find(ot, 'TANK', 1, true) and 'tank' or 'company',
-            is_tank = string.find(ot, 'TANK', 1, true) ~= nil,
-            is_stormtrooper = string.find(ot, 'STORMTROOPER', 1, true) ~= nil,
-        }
+        local is_non_ground = string.find(ot, 'AIRCRAFT', 1, true) ~= nil
+            or string.find(ot, 'ARTILLERY', 1, true) ~= nil
+            or string.find(ot, 'FIELD_GUN', 1, true) ~= nil
+        if not is_non_ground then
+            local hp = PGGame.Get_Company_Health(ref) or 0
+            raw_enemies[#raw_enemies + 1] = {
+                id = oid,
+                x = PGGame.Get_Object_X(ref),
+                y = PGGame.Get_Object_Y(ref),
+                hp = company_hp_frac(oid, hp),
+                kind = string.find(ot, 'TANK', 1, true) and 'tank' or 'company',
+                is_tank = string.find(ot, 'TANK', 1, true) ~= nil,
+                is_stormtrooper = string.find(ot, 'STORMTROOPER', 1, true) ~= nil,
+            }
+        end
     elseif is_garrison_trench_type(ref, ot) then
         all_trs[#all_trs + 1] = {
             id = oid,
