@@ -4,7 +4,8 @@
 
 - **2 Jan · Tali via Claude (21815).** Use brown wood for grave crosses. Weathered oak stays the default.
 - **2 Jan · Tali via Claude (21815).** Consider all 248 fields for villages. Add one only where it fits. Leave the field without one rather than squeeze it in. Review the layouts and pictures before adoption, pack the object files last, then back up the result.
-- **2 Jan · Tali via Claude (21815).** Adopt the new campaign commander only after the battle AI is finished and the independent campaign review passes. Claude assigns that work. The restriction on changing campaign AI below stands until then. Translations are still undecided.
+- **2 Jan · Tali via Claude (21815).** Adopt the new campaign commander only after the battle AI is finished and the independent campaign review passes. Claude assigns that work. The restriction on changing campaign AI below stands until then.
+- **2 Jan · Tali via Claude (21822).** Translations: not yet.
 
 - **1 Jan · Tali via Claude, 23:09 UTC.** The battle AI is Gemini’s first priority. Battle identifies which generic hooks it needs for side scripts, order control, true vision and unit stance. Gemini prioritises those over tank wrecks. Use the separate practice opponents. P311a calibration comes before other tests.
 - **1 Jan · Tali via Claude, 23:03 UTC.** Keep the cross facing as it is. Turn the mound 90 degrees so it starts at the post and runs away from the crossbar, just over 1.8 m long and about 0.7 m wide. Keep adjacent mounds parallel. Compare a single grave and five together in grey and brown from the game camera angle, offline only.
