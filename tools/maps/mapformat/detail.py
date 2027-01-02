@@ -1494,7 +1494,7 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
         # Leave an open entrance on the opposite side while grouping hedges along rear/shared side.
         lat = side_bias * (i - HALF * max(0, n_bushes - 2)) * step_u + float(ctx.rng.uniform(-jit_u, jit_u))
         rear0 = min(max_rear, base_rear + float(ctx.rng.uniform(0.0, jit_u * 2.0)))
-        yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
+        yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
         for extra in (0.0, wall_step, 2.0 * wall_step):
             rear = min(max_rear + 2.0 * wall_step, rear0 + extra)
             gx, gy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
@@ -1519,7 +1519,7 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
             ctx, (ox, oy), bp, (nx, ny)
         ):
             continue
-        yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
+        yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
         if _footprint_blocked(ctx, garden_mask, (ox, oy, yaw), t_ext):
             continue
         _add_prop(ctx, ("TED", "tree_live", pools["tree_live"]), (ox, oy, yaw), t_ext, (False, bp.village))
@@ -1538,7 +1538,7 @@ def _place_farm_prop(ctx: _FieldContext, bp: PlacedProp, farm_added: int) -> int
         fx, fy = round(bp.x + rad_f * math.cos(ang), 1), round(bp.y + rad_f * math.sin(ang), 1)
         if ctx.inherited_strip_locked and _in_captured_strip(ctx, fy):
             continue
-        yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
+        yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
         if not _footprint_blocked(ctx, ctx.dress_blocked | ctx.sob_occ, (fx, fy, yaw), fext) and _try_admit_sob(
             ctx, (fx, fy, yaw), fext
         ):
@@ -1582,7 +1582,7 @@ def _place_roadside_poles_and_trees(ctx: _FieldContext) -> None:
                 ctx.recipe["pole_front_skip_u"]
             ):
                 continue
-            yaw = math.degrees(math.atan2(ty, tx))
+            yaw = round(math.degrees(math.atan2(ty, tx)), 1)
             if _footprint_blocked(ctx, ctx.dress_blocked, (px, py, yaw), pole_ext):
                 continue
             if any(math.hypot(px - qx, py - qy) < float(guards["pole_min_gap_u"]) for qx, qy in pole_pts):
@@ -1624,7 +1624,7 @@ def _place_roadside_trees(ctx: _FieldContext) -> None:
             ctx.rng.uniform(float(guards["roadside_tree_min_off_u"]), float(guards["roadside_tree_max_off_u"]))
         )
         px, py = round(rx + side_s * (-ty) * off, 1), round(ry + side_s * tx * off, 1)
-        yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
+        yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
         if (ctx.inherited_strip_locked and _in_captured_strip(ctx, py)) or _footprint_blocked(
             ctx, tree_mask, (px, py, yaw), t_ext
         ):
@@ -1658,7 +1658,7 @@ def _place_wrecks_and_camps(ctx: _FieldContext) -> None:
                 ctx.inherited_strip_locked and _in_captured_strip(ctx, wy)
             ):
                 continue
-            yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
+            yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
             if _footprint_blocked(ctx, ctx.dress_blocked, (wx, wy, yaw), w_ext):
                 continue
             wtype = pools["wrecks"][wrecks_added % len(pools["wrecks"])]
@@ -1684,7 +1684,7 @@ def _place_camps(ctx: _FieldContext) -> None:
                 continue
             ctype = pools["camp_rear"][camp_added % len(pools["camp_rear"])]
             cext = tuple(map(float, ctx.cfg["destructible_extents"][ctype]))
-            yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
+            yaw = round(float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG)), 1)
             if _footprint_blocked(ctx, ctx.dress_blocked | ctx.sob_occ, (cx, cy_p, yaw), cext) or not _try_admit_sob(
                 ctx, (cx, cy_p, yaw), cext
             ):
