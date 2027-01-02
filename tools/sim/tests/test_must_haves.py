@@ -145,15 +145,16 @@ class MustHavesAuditTest(unittest.TestCase):
             self.assertEqual(len(parsed["sides"]["Attack"]), EXPECTED_POINTS)
 
     def test_real_log_v2rec_parser_marks_missing_telemetry_unmeasured(self):
+        pfx = "utc=2027-01-02T00:07:32Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|"
         log_lines = [
-            "utc=2027-01-02T00:07:32Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|12|5|player|init|human|760|Faction1|0|true|6700",
-            "utc=2027-01-02T00:07:32Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|14|5|player|init|ai|768|Faction2|1|false|12000",
-            "utc=2027-01-02T00:07:32Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|21|5|entrance|init|751|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|-8800|12800|0",
-            "utc=2027-01-02T00:13:51Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|107|1728|sample|V2REC|v1|H|V2_TEST_SAMPLE|0|0|760|768|0|1|Faction1|Faction2|-1|0|0",
-            "utc=2027-01-02T00:13:51Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|108|1728|sample|V2REC|v1|D|787|1|B|FIRING_TRENCH_BASIC_00|-4000|5000|270|100|0",
-            "utc=2027-01-02T00:13:51Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|109|1728|sample|V2REC|v1|D|831|1|C|COMPANY_INFANTRY_GERMAN|-4000|5000|0|100|0",
-            "utc=2027-01-02T00:13:51Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|110|1728|sample|V2REC|v1|U|355|831,-4000,5000,100,787,0",
-            "utc=2027-01-02T00:14:08Z event=bridge_log vm=2 level=INFO msg=V2R311|V2_TEST_SAMPLE|445|1730|reinforcement|GAME_PHASE_TACTICAL_BATTLE|3345|768|COMPANY_INFANTRY_GERMAN|-8805|12798|0",
+            f"{pfx}12|5|player|init|human|760|Faction1|0|true|6700",
+            f"{pfx}14|5|player|init|ai|768|Faction2|1|false|12000",
+            f"{pfx}21|5|entrance|init|751|1|REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT|-8800|12800|0",
+            f"{pfx}107|1728|sample|V2REC|v1|H|V2_TEST_SAMPLE|0|0|760|768|0|1|Faction1|Faction2|-1|0|0",
+            f"{pfx}108|1728|sample|V2REC|v1|D|787|1|B|FIRING_TRENCH_BASIC_00|-4000|5000|270|100|0",
+            f"{pfx}109|1728|sample|V2REC|v1|D|831|1|C|COMPANY_INFANTRY_GERMAN|-4000|5000|0|100|0",
+            f"{pfx}110|1728|sample|V2REC|v1|U|355|831,-4000,5000,100,787,0",
+            f"{pfx}445|1730|reinforcement|GAME_PHASE_TACTICAL_BATTLE|3345|768|COMPANY_INFANTRY_GERMAN|-8805|12798|0",
         ]
         with tempfile.TemporaryDirectory() as td:
             log_path = Path(td) / "step4-sample.log"

@@ -62,12 +62,35 @@ MIN_TRENCH_UPGRADE_SUPPLY = 150.0
 TRENCH_SLOT_DEFAULT = 2
 BUNKER_SLOT_DEFAULT = 5
 MIN_LOG_PARTS = 6
+MIN_LOG_EVENT_PARTS = 12
+MIN_SAMPLE_PARTS = 8
 MIN_V2REC_D_PARTS = 11
+MIN_V2REC_FACING_IDX = 14
+MIN_V2REC_U_PARTS = 10
+MIN_V2REC_T_PARTS = 11
 MIN_V2REC_C_PARTS = 8
 MIN_V2REC_H_PARTS = 15
 MIN_U_FIELDS = 5
+META_NAME_IDX = 2
 UNIT_ROW_MIN_LEN = 6
 TRENCH_PAIR_LEN = 2
+NORTH_SOUTH_EDGE_Y_U = 10000.0
+OWN_HALF_PROBE_Y_U = 1500.0
+
+_TYPE_CLASS_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("HQ", "COMMAND_TRNCH"), "HQ"),
+    (("CAPTURABLE", "STRATEGIC_LOCATION", "FLAG"), "flag"),
+    (("REINFORCEMENT_SPAWN_POINT",), "entrance"),
+    (("BARBWIRE", "BARB_WIRE", "RAZORWIRE"), "wire"),
+    (("MORTAR",), "mortar"),
+    (("SPUR_MG", "TURRET_MG", "MACHINE_GUN"), "mg"),
+    (("CANNON", "ARTILLERY", "ARTY", "FIELD_GUN"), "gun"),
+    (("BALLOON",), "balloon"),
+    (("AIRCRAFT",), "plane"),
+    (("TANK",), "tank"),
+    (("COMPANY",), "company"),
+    (("TRENCH", "BUNKER"), "trench"),
+)
 
 MUST_HAVE_TITLES: dict[int, str] = {
     1: "Companies stand in the trenches at second 0",
@@ -130,30 +153,9 @@ class MustHaveRow:
 
 def _classify_type(obj_type: str) -> str:
     up = str(obj_type or "").upper()
-    if "HQ" in up or "COMMAND_TRNCH" in up:
-        return "HQ"
-    if "CAPTURABLE" in up or "STRATEGIC_LOCATION" in up or "FLAG" in up:
-        return "flag"
-    if "REINFORCEMENT_SPAWN_POINT" in up:
-        return "entrance"
-    if "BARBWIRE" in up or "BARB_WIRE" in up or "RAZORWIRE" in up:
-        return "wire"
-    if "MORTAR" in up:
-        return "mortar"
-    if "SPUR_MG" in up or "TURRET_MG" in up or "MACHINE_GUN" in up:
-        return "mg"
-    if "CANNON" in up or "ARTILLERY" in up or "ARTY" in up or "FIELD_GUN" in up:
-        return "gun"
-    if "BALLOON" in up:
-        return "balloon"
-    if "AIRCRAFT" in up:
-        return "plane"
-    if "TANK" in up:
-        return "tank"
-    if "COMPANY" in up:
-        return "company"
-    if "TRENCH" in up or "BUNKER" in up:
-        return "trench"
+    for tokens, label in _TYPE_CLASS_RULES:
+        if any(tok in up for tok in tokens):
+            return label
     return "structure"
 
 
@@ -170,15 +172,9 @@ def _max_occ_for_type(obj_type: str, kind: str) -> int:
     return 0
 
 
-def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> BattleRecording:
-    map_info = data.get("map") or {}
-    raw_bounds = map_info.get("bounds")
-    bounds = (
-        ((float(raw_bounds[0][0]), float(raw_bounds[0][1])), (float(raw_bounds[1][0]), float(raw_bounds[1][1])))
-        if raw_bounds and len(raw_bounds) == TRENCH_PAIR_LEN
-        else None
-    )
-    woods = tuple((float(w[0]), float(w[1]), float(w[2]), bool(w[3])) for w in (map_info.get("woods") or ()))
+def _extract_sim_entrances(
+    data: dict[str, Any], map_info: dict[str, Any]
+) -> dict[int, list[tuple[int, float, float, str]]]:
     entrances: dict[int, list[tuple[int, float, float, str]]] = {0: [], 1: []}
     for row in data.get("entrances") or ():
         if len(row) >= MIN_U_FIELDS and int(row[3]) in (0, 1):
@@ -187,13 +183,16 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
         for side_idx, key in ((0, "north"), (1, "south")):
             for idx, er in enumerate(map_info["entrances"].get(key) or ()):
                 entrances[side_idx].append((-(idx + 1), float(er[0]), float(er[1]), str(er[2])))
+    return entrances
 
+
+def _extract_sim_objects(data: dict[str, Any], frames: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
     objects: dict[int, dict[str, Any]] = {}
     for oid_s, meta in (data.get("objects") or {}).items():
         oid = int(oid_s)
         kind = str(meta[0]) if len(meta) > 0 else "structure"
         obj_type = str(meta[1]) if len(meta) > 1 else ""
-        name = str(meta[2]) if len(meta) > 2 else ""
+        name = str(meta[META_NAME_IDX]) if len(meta) > META_NAME_IDX else ""
         objects[oid] = {
             "id": oid,
             "kind": kind,
@@ -205,8 +204,6 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
             "facing": None,
             "max_occ": _max_occ_for_type(obj_type, kind),
         }
-
-    frames = list(data.get("frames") or ())
     for fr in frames:
         for u in fr.get("units") or ():
             if len(u) < UNIT_ROW_MIN_LEN:
@@ -216,7 +213,21 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
                 objects[oid]["owner_side"] = int(u[3])
                 objects[oid]["x"] = float(u[1])
                 objects[oid]["y"] = float(u[2])
+    return objects
 
+
+def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> BattleRecording:
+    map_info = data.get("map") or {}
+    raw_bounds = map_info.get("bounds")
+    bounds = (
+        ((float(raw_bounds[0][0]), float(raw_bounds[0][1])), (float(raw_bounds[1][0]), float(raw_bounds[1][1])))
+        if raw_bounds and len(raw_bounds) == TRENCH_PAIR_LEN
+        else None
+    )
+    woods = tuple((float(w[0]), float(w[1]), float(w[2]), bool(w[3])) for w in (map_info.get("woods") or ()))
+    entrances = _extract_sim_entrances(data, map_info)
+    frames = list(data.get("frames") or ())
+    objects = _extract_sim_objects(data, frames)
     trenches = {int(k): v for k, v in (data.get("trenches") or {}).items()}
     events = [
         (float(e[0]), str(e[1]), dict(e[2]) if isinstance(e[2], dict) else {}) for e in (data.get("events") or ())
@@ -245,6 +256,114 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
     )
 
 
+def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:
+    sub = parts[7]
+    pid_to_side: dict[int, int] = state["pid_to_side"]
+    team_to_side: dict[int, int] = state["team_to_side"]
+    frame_by_t: dict[float, dict[str, Any]] = state["frame_by_t"]
+    if sub == "H" and len(parts) >= MIN_V2REC_H_PARTS:
+        pid_to_side[int(parts[11])] = 0
+        pid_to_side[int(parts[12])] = 1
+        team_to_side[int(parts[13])] = 0
+        team_to_side[int(parts[14])] = 1
+        return
+    if sub == "D" and len(parts) >= MIN_V2REC_D_PARTS:
+        oid = int(parts[8])
+        side = team_to_side.get(int(parts[9]), int(parts[9]))
+        otype = parts[11]
+        facing = float(parts[MIN_V2REC_FACING_IDX]) if len(parts) > MIN_V2REC_FACING_IDX else 0.0
+        kind = _classify_type(otype)
+        rec.objects[oid] = {
+            "id": oid,
+            "kind": kind,
+            "obj_type": otype,
+            "name": otype,
+            "owner_side": side if side in (0, 1) else 2,
+            "x": float(parts[12]),
+            "y": float(parts[13]),
+            "facing": facing,
+            "max_occ": _max_occ_for_type(otype, kind),
+        }
+        if kind == "trench":
+            rec.capabilities.add("trench_geom")
+        return
+    if sub == "U" and len(parts) >= MIN_V2REC_U_PARTS:
+        raw_t = float(parts[8])
+        if state["t_base"] is None:
+            state["t_base"] = raw_t
+        rel_t = round(raw_t - state["t_base"], 2)
+        fr = frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
+        for item in parts[9].split(";"):
+            vals = item.split(",")
+            if len(vals) < MIN_U_FIELDS:
+                continue
+            uid = int(vals[0])
+            ux, uy = float(vals[1]), float(vals[2])
+            tr_id = int(vals[4]) if int(vals[4]) > 0 else None
+            meta = rec.objects.get(uid)
+            side = meta["owner_side"] if meta is not None else (1 if uy >= 0.0 else 0)
+            fr["units"].append([uid, ux, uy, side, tr_id, int(float(vals[3])), 3, None])
+        rec.capabilities.add("frames")
+        return
+    if sub == "T" and len(parts) >= MIN_V2REC_T_PARTS:
+        raw_t = float(parts[8])
+        if state["t_base"] is None:
+            state["t_base"] = raw_t
+        rel_t = round(raw_t - state["t_base"], 2)
+        fr = frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
+        fr["supply"] = [int(float(parts[9])), int(float(parts[10]))]
+        return
+    if sub == "C" and len(parts) >= MIN_V2REC_C_PARTS:
+        raw_t = float(parts[8])
+        rel_t = round(raw_t - (state["t_base"] or raw_t), 2)
+        rec.events.append(
+            (
+                rel_t,
+                "cp_captured",
+                {"cp_id": int(parts[9]), "new_side": team_to_side.get(int(parts[11]), int(parts[11]))},
+            )
+        )
+        rec.capabilities.add("events")
+
+
+def _handle_log_line(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:
+    tag = parts[4]
+    if tag == "player" and len(parts) >= MIN_LOG_EVENT_PARTS:
+        side = 0 if parts[6] == "human" else 1
+        state["pid_to_side"][int(parts[7])] = side
+        state["team_to_side"][int(parts[9])] = side
+    elif tag == "entrance" and parts[5] == "init" and len(parts) >= MIN_LOG_EVENT_PARTS:
+        ex, ey = float(parts[9]), float(parts[10])
+        side = 0 if ey < 0.0 else 1
+        edge = (
+            "north"
+            if ey > NORTH_SOUTH_EDGE_Y_U
+            else ("south" if ey < -NORTH_SOUTH_EDGE_Y_U else ("west" if ex < 0.0 else "east"))
+        )
+        rec.entrances[side].append((int(parts[6]), ex, ey, edge))
+        rec.capabilities.add("entrances")
+    elif tag == "reinforcement" and len(parts) >= MIN_LOG_EVENT_PARTS:
+        is_pre = "PRE_BATTLE" in parts[5]
+        rec.events.append(
+            (
+                -1.0 if is_pre else float(int(parts[3])),
+                "spawn_reinforcement",
+                {
+                    "company_id": int(parts[6]),
+                    "obj_type": parts[8],
+                    "owner_side": state["pid_to_side"].get(int(parts[7]), 1),
+                    "x": float(parts[9]),
+                    "y": float(parts[10]),
+                    "direct_placed": is_pre,
+                    "phase": parts[5],
+                },
+            )
+        )
+        rec.capabilities.add("events")
+    elif tag == "sample" and len(parts) >= MIN_SAMPLE_PARTS and parts[5] == "V2REC":
+        _handle_v2rec_sample(rec, parts, state)
+
+
 def _parse_real_log_v2rec(lines: list[str], source_path: str, battle_name: str | None) -> BattleRecording:
     chosen_battle = battle_name
     if chosen_battle is None:
@@ -260,120 +379,15 @@ def _parse_real_log_v2rec(lines: list[str], source_path: str, battle_name: str |
         battle_label=chosen_battle,
         side_labels={0: "Human", 1: "AI"},
     )
-    pid_to_side: dict[int, int] = {}
-    team_to_side: dict[int, int] = {}
-    frame_by_t: dict[float, dict[str, Any]] = {}
-    t_base: float | None = None
-
+    state: dict[str, Any] = {"pid_to_side": {}, "team_to_side": {}, "frame_by_t": {}, "t_base": None}
     for line in lines:
         m = LOG_MSG_RE.search(line)
         if not m:
             continue
         parts = m.group(1).split("|")
-        if len(parts) < MIN_LOG_PARTS or parts[1] != chosen_battle:
-            continue
-        tag = parts[4]
-        if tag == "player" and len(parts) >= 12:
-            role = parts[6]
-            pid = int(parts[7])
-            team = int(parts[9])
-            side = 0 if role == "human" else 1
-            pid_to_side[pid] = side
-            team_to_side[team] = side
-        elif tag == "entrance" and parts[5] == "init" and len(parts) >= 12:
-            eid = int(parts[6])
-            ex, ey = float(parts[9]), float(parts[10])
-            side = 0 if ey < 0.0 else 1
-            edge = "north" if ey > 10000.0 else ("south" if ey < -10000.0 else ("west" if ex < 0.0 else "east"))
-            rec.entrances[side].append((eid, ex, ey, edge))
-            rec.capabilities.add("entrances")
-        elif tag == "reinforcement" and len(parts) >= 12:
-            phase = parts[5]
-            cid = int(parts[6])
-            owner_pid = int(parts[7])
-            otype = parts[8]
-            rx, ry = float(parts[9]), float(parts[10])
-            is_pre = "PRE_BATTLE" in phase
-            rec.events.append(
-                (
-                    -1.0 if is_pre else float(int(parts[3])),
-                    "spawn_reinforcement",
-                    {
-                        "company_id": cid,
-                        "obj_type": otype,
-                        "owner_side": pid_to_side.get(owner_pid, 1),
-                        "x": rx,
-                        "y": ry,
-                        "direct_placed": is_pre,
-                        "phase": phase,
-                    },
-                )
-            )
-            rec.capabilities.add("events")
-        elif tag == "sample" and len(parts) >= 8 and parts[5] == "V2REC":
-            sub = parts[7]
-            if sub == "H" and len(parts) >= MIN_V2REC_H_PARTS:
-                pid_to_side[int(parts[11])] = 0
-                pid_to_side[int(parts[12])] = 1
-                team_to_side[int(parts[13])] = 0
-                team_to_side[int(parts[14])] = 1
-            elif sub == "D" and len(parts) >= MIN_V2REC_D_PARTS:
-                oid = int(parts[8])
-                side = team_to_side.get(int(parts[9]), int(parts[9]))
-                otype = parts[11]
-                ox, oy = float(parts[12]), float(parts[13])
-                facing = float(parts[14]) if len(parts) > 14 else 0.0
-                kind = _classify_type(otype)
-                rec.objects[oid] = {
-                    "id": oid,
-                    "kind": kind,
-                    "obj_type": otype,
-                    "name": otype,
-                    "owner_side": side if side in (0, 1) else 2,
-                    "x": ox,
-                    "y": oy,
-                    "facing": facing,
-                    "max_occ": _max_occ_for_type(otype, kind),
-                }
-                if kind == "trench":
-                    rec.capabilities.add("trench_geom")
-            elif sub == "U" and len(parts) >= 10:
-                raw_t = float(parts[8])
-                if t_base is None:
-                    t_base = raw_t
-                rel_t = round(raw_t - t_base, 2)
-                fr = frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
-                for item in parts[9].split(";"):
-                    vals = item.split(",")
-                    if len(vals) < MIN_U_FIELDS:
-                        continue
-                    uid = int(vals[0])
-                    ux, uy = float(vals[1]), float(vals[2])
-                    hp = int(float(vals[3]))
-                    tr_id = int(vals[4]) if int(vals[4]) > 0 else None
-                    meta = rec.objects.get(uid)
-                    side = meta["owner_side"] if meta is not None else (1 if uy >= 0.0 else 0)
-                    fr["units"].append([uid, ux, uy, side, tr_id, hp, 3, None])
-                rec.capabilities.add("frames")
-            elif sub == "T" and len(parts) >= 11:
-                raw_t = float(parts[8])
-                if t_base is None:
-                    t_base = raw_t
-                rel_t = round(raw_t - t_base, 2)
-                fr = frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
-                fr["supply"] = [int(float(parts[9])), int(float(parts[10]))]
-            elif sub == "C" and len(parts) >= MIN_V2REC_C_PARTS:
-                raw_t = float(parts[8])
-                rel_t = round(raw_t - (t_base or raw_t), 2)
-                rec.events.append(
-                    (
-                        rel_t,
-                        "cp_captured",
-                        {"cp_id": int(parts[9]), "new_side": team_to_side.get(int(parts[11]), int(parts[11]))},
-                    )
-                )
-                rec.capabilities.add("events")
-    rec.frames = [frame_by_t[t] for t in sorted(frame_by_t)]
+        if len(parts) >= MIN_LOG_PARTS and parts[1] == chosen_battle:
+            _handle_log_line(rec, parts, state)
+    rec.frames = [state["frame_by_t"][t] for t in sorted(state["frame_by_t"])]
     return rec
 
 
@@ -476,66 +490,74 @@ def _eval_p1_t0_trenches(rec: BattleRecording, side: int) -> MustHaveRow:
     )
 
 
-def _eval_p2_edge_reinforcements(rec: BattleRecording, side: int) -> MustHaveRow:
-    ents = rec.entrances.get(side) or []
-    hq = _side_hq_xy(rec, side)
+def _collect_battle_spawns(rec: BattleRecording, side: int) -> list[dict[str, Any]]:
     spawns: list[dict[str, Any]] = []
     for t, kind, data in rec.events:
-        if kind != "spawn_reinforcement":
-            continue
-        if data.get("direct_placed") or data.get("is_aircraft"):
+        if kind != "spawn_reinforcement" or data.get("direct_placed") or data.get("is_aircraft"):
             continue
         ev_side = data.get("owner_side")
         if ev_side is None and data.get("company_id") in rec.objects:
             ev_side = rec.objects[int(data["company_id"])].get("owner_side")
-        if ev_side != side:
-            continue
-        spawns.append({"t": t, "x": float(data.get("x", 0.0)), "y": float(data.get("y", 0.0)), "data": data})
-    if not spawns and len(rec.frames) > 1:
-        f0_ids = {int(u[0]) for u in (rec.frames[0].get("units") or ())}
-        seen = set(f0_ids)
-        for fr in rec.frames[1:]:
-            for u in fr.get("units") or ():
-                uid = int(u[0])
-                if uid in seen or int(u[3]) != side:
-                    continue
-                seen.add(uid)
-                meta = rec.objects.get(uid)
-                if meta and meta["kind"] in ("company", "tank"):
-                    spawns.append({"t": float(fr["t"]), "x": float(u[1]), "y": float(u[2]), "data": {}})
-    if not spawns:
-        return MustHaveRow(
-            2, side, rec.side_labels[side], MUST_HAVE_TITLES[2], "Unmeasured", "0 in-battle reinforcements", {}
-        )
-    if not ents:
-        if hq is None or rec.map_bounds is None:
-            return MustHaveRow(
-                2,
-                side,
-                rec.side_labels[side],
-                MUST_HAVE_TITLES[2],
-                "Unmeasured",
-                f"{len(spawns)} spawns, no map entrances recorded",
-                {"spawns": len(spawns)},
-            )
-        (xmin, ymin), (xmax, ymax) = rec.map_bounds
-        at_hq = sum(1 for sp in spawns if math.hypot(sp["x"] - hq[0], sp["y"] - hq[1]) <= HQ_SPAWN_RADIUS_U)
-        near_edge = sum(
-            1
-            for sp in spawns
-            if min(abs(sp["x"] - xmin), abs(xmax - sp["x"]), abs(sp["y"] - ymin), abs(ymax - sp["y"]))
-            <= MAP_EDGE_FALLBACK_BAND_U
-        )
-        ok_fb = near_edge == len(spawns) and at_hq == 0
+        if ev_side == side:
+            spawns.append({"t": t, "x": float(data.get("x", 0.0)), "y": float(data.get("y", 0.0)), "data": data})
+    if spawns or len(rec.frames) <= 1:
+        return spawns
+    seen = {int(u[0]) for u in (rec.frames[0].get("units") or ())}
+    for fr in rec.frames[1:]:
+        for u in fr.get("units") or ():
+            uid = int(u[0])
+            if uid in seen or int(u[3]) != side:
+                continue
+            seen.add(uid)
+            meta = rec.objects.get(uid)
+            if meta and meta["kind"] in ("company", "tank"):
+                spawns.append({"t": float(fr["t"]), "x": float(u[1]), "y": float(u[2]), "data": {}})
+    return spawns
+
+
+def _eval_p2_bounds_fallback(
+    rec: BattleRecording, side: int, spawns: list[dict[str, Any]], hq: tuple[float, float] | None
+) -> MustHaveRow:
+    if hq is None or rec.map_bounds is None:
         return MustHaveRow(
             2,
             side,
             rec.side_labels[side],
             MUST_HAVE_TITLES[2],
-            "Yes" if ok_fb else "No",
-            f"{near_edge}/{len(spawns)} near map edge, {at_hq}/{len(spawns)} spawned at HQ (fallback bounds check)",
-            {"total": len(spawns), "near_edge": near_edge, "at_hq": at_hq},
+            "Unmeasured",
+            f"{len(spawns)} spawns, no map entrances recorded",
+            {"spawns": len(spawns)},
         )
+    (xmin, ymin), (xmax, ymax) = rec.map_bounds
+    at_hq = sum(1 for sp in spawns if math.hypot(sp["x"] - hq[0], sp["y"] - hq[1]) <= HQ_SPAWN_RADIUS_U)
+    near_edge = sum(
+        1
+        for sp in spawns
+        if min(abs(sp["x"] - xmin), abs(xmax - sp["x"]), abs(sp["y"] - ymin), abs(ymax - sp["y"]))
+        <= MAP_EDGE_FALLBACK_BAND_U
+    )
+    ok_fb = near_edge == len(spawns) and at_hq == 0
+    return MustHaveRow(
+        2,
+        side,
+        rec.side_labels[side],
+        MUST_HAVE_TITLES[2],
+        "Yes" if ok_fb else "No",
+        f"{near_edge}/{len(spawns)} near map edge, {at_hq}/{len(spawns)} spawned at HQ (fallback bounds check)",
+        {"total": len(spawns), "near_edge": near_edge, "at_hq": at_hq},
+    )
+
+
+def _eval_p2_edge_reinforcements(rec: BattleRecording, side: int) -> MustHaveRow:
+    ents = rec.entrances.get(side) or []
+    hq = _side_hq_xy(rec, side)
+    spawns = _collect_battle_spawns(rec, side)
+    if not spawns:
+        return MustHaveRow(
+            2, side, rec.side_labels[side], MUST_HAVE_TITLES[2], "Unmeasured", "0 in-battle reinforcements", {}
+        )
+    if not ents:
+        return _eval_p2_bounds_fallback(rec, side, spawns, hq)
     at_edge = 0
     nearest_ok = 0
     nearest_total = 0
@@ -601,7 +623,10 @@ def _eval_p3_reserve_triangles(rec: BattleRecording, side: int) -> MustHaveRow:
             covered_front += 1
     share = covered_front / max(1, len(front))
     ok = len(angled_res) >= MIN_ANGLED_RESERVES and share >= MIN_BEHIND_COVER_SHARE
-    detail = f"{len(angled_all)}/{len(trenches)} angled ({len(angled_res)} behind front), {covered_front}/{len(front)} front covered from behind"
+    detail = (
+        f"{len(angled_all)}/{len(trenches)} angled ({len(angled_res)} behind front), "
+        f"{covered_front}/{len(front)} front covered from behind"
+    )
     return MustHaveRow(
         3,
         side,
@@ -712,6 +737,24 @@ def _eval_p5_flags_never_empty(rec: BattleRecording, side: int) -> MustHaveRow:
     )
 
 
+def _flag_counterattack_within_window(
+    rec: BattleRecording, side: int, lost_t: float, flag_xy: tuple[float, float]
+) -> bool:
+    fx, fy = flag_xy
+    for fr in rec.frames:
+        ft = float(fr["t"])
+        if ft <= lost_t or ft > lost_t + COUNTERATTACK_WINDOW_S:
+            continue
+        if any(
+            int(u[3]) == side
+            and rec.objects.get(int(u[0]), {}).get("kind") == "company"
+            and math.hypot(float(u[1]) - fx, float(u[2]) - fy) <= FLAG_HOLD_RADIUS_U
+            for u in (fr.get("units") or ())
+        ):
+            return True
+    return False
+
+
 def _eval_p6_lost_flag_response(rec: BattleRecording, side: int) -> MustHaveRow:
     if not rec.frames:
         return MustHaveRow(6, side, rec.side_labels[side], MUST_HAVE_TITLES[6], "Unmeasured", "no frames", {})
@@ -732,24 +775,11 @@ def _eval_p6_lost_flag_response(rec: BattleRecording, side: int) -> MustHaveRow:
             prev_owner[oid] = cur_s
     if not losses:
         return MustHaveRow(6, side, rec.side_labels[side], MUST_HAVE_TITLES[6], "Unmeasured", "no flag lost", {})
-    responses = 0
-    for fid, lost_t, fx, fy in losses:
-        responded = fid in retaken
-        if not responded:
-            for fr in rec.frames:
-                ft = float(fr["t"])
-                if ft <= lost_t or ft > lost_t + COUNTERATTACK_WINDOW_S:
-                    continue
-                if any(
-                    int(u[3]) == side
-                    and rec.objects.get(int(u[0]), {}).get("kind") == "company"
-                    and math.hypot(float(u[1]) - fx, float(u[2]) - fy) <= FLAG_HOLD_RADIUS_U
-                    for u in (fr.get("units") or ())
-                ):
-                    responded = True
-                    break
-        if responded:
-            responses += 1
+    responses = sum(
+        1
+        for fid, lost_t, fx, fy in losses
+        if fid in retaken or _flag_counterattack_within_window(rec, side, lost_t, (fx, fy))
+    )
     ok = responses == len(losses)
     detail = f"{len(losses)} flag(s) lost, {responses} counter-attacked/retaken ({len(retaken)} recaptured)"
     return MustHaveRow(
@@ -817,7 +847,10 @@ def _eval_p7_grouped_attack_and_support(rec: BattleRecording, side: int) -> Must
     support_share = timed_support / len(crossings)
     support_ok = ("strike_events" not in rec.capabilities) or support_share >= MIN_SUPPORTED_CROSSING_SHARE
     ok = group_share >= MIN_GROUPED_SHARE and support_ok
-    detail = f"{grouped}/{len(crossings)} crossed in groups >=3; {timed_support} crossings had timed smoke/barrage ({len(strikes)} total strikes)"
+    detail = (
+        f"{grouped}/{len(crossings)} crossed in groups >=3; "
+        f"{timed_support} crossings had timed smoke/barrage ({len(strikes)} total strikes)"
+    )
     return MustHaveRow(
         7,
         side,
@@ -854,7 +887,7 @@ def _eval_p8_call_off_failing_attack(rec: BattleRecording, side: int) -> MustHav
     for fr in rec.frames:
         t = float(fr["t"])
         present = {int(u[0]) for u in (fr.get("units") or ())}
-        for uid, (prev_t, prev_side) in list(last_seen.items()):
+        for uid, (_prev_t, prev_side) in list(last_seen.items()):
             if uid not in present and uid not in seen_dead and prev_side == side:
                 seen_dead.add(uid)
                 deaths.append((t, uid))
@@ -879,7 +912,10 @@ def _eval_p8_call_off_failing_attack(rec: BattleRecording, side: int) -> MustHav
     crossings = _find_midfield_crossings(rec, side)
     late_feeds = sum(1 for t, _uid, _x, _y in crossings if t > fifth_t + 10.0)
     ok = flag_gained or late_feeds <= MAX_LATE_FEEDS
-    detail = f"{len(deaths)} gross infantry losses (5th at {fifth_t:.1f}s), {late_feeds} late feeds after 5th loss, flag_gained={flag_gained}"
+    detail = (
+        f"{len(deaths)} gross infantry losses (5th at {fifth_t:.1f}s), "
+        f"{late_feeds} late feeds after 5th loss, flag_gained={flag_gained}"
+    )
     return MustHaveRow(
         8,
         side,
@@ -913,7 +949,7 @@ def _eval_p9_watches_own_line(rec: BattleRecording, side: int) -> MustHaveRow:
             if int(u[3]) == side or rec.objects.get(int(u[0]), {}).get("kind") != "company":
                 continue
             ex, ey = float(u[1]), float(u[2])
-            in_own_half = (ey > 1500.0) if is_north else (ey < -1500.0)
+            in_own_half = (ey > OWN_HALF_PROBE_Y_U) if is_north else (ey < -OWN_HALF_PROBE_Y_U)
             if not in_own_half:
                 continue
             enemy_probed = True
@@ -964,7 +1000,10 @@ def _eval_p10_fight_from_trenches(rec: BattleRecording, side: int) -> MustHaveRo
         )
     open_share = open_under_fire / total_under_fire
     ok = open_share <= MAX_OPEN_FIRE_SHARE
-    detail = f"{open_share * 100:.1f}% of under-fire time outside a trench ({open_under_fire:.1f}/{total_under_fire:.1f} co-s)"
+    detail = (
+        f"{open_share * 100:.1f}% of under-fire time outside a trench "
+        f"({open_under_fire:.1f}/{total_under_fire:.1f} co-s)"
+    )
     return MustHaveRow(
         10,
         side,
@@ -980,17 +1019,8 @@ def _eval_p10_fight_from_trenches(rec: BattleRecording, side: int) -> MustHaveRo
     )
 
 
-def _eval_p11_combined_arms_usage(rec: BattleRecording, side: int) -> MustHaveRow:
-    if "fire_events" not in rec.capabilities:
-        return MustHaveRow(
-            11, side, rec.side_labels[side], MUST_HAVE_TITLES[11], "Unmeasured", "no weapon fire telemetry in log", {}
-        )
-    classes = ("mg", "mortar", "gun", "tank", "plane")
-    present: dict[str, set[int]] = {c: set() for c in classes}
-    for oid, obj in rec.objects.items():
-        if obj.get("owner_side") == side and obj["kind"] in present:
-            present[obj["kind"]].add(oid)
-    fired: dict[str, int] = {c: 0 for c in classes}
+def _count_weapon_usage(rec: BattleRecording, side: int, present: dict[str, set[int]]) -> dict[str, int]:
+    fired: dict[str, int] = {c: 0 for c in present}
     for _t, kind, data in rec.events:
         src_id = data.get("source_id", data.get("work_id", data.get("company_id")))
         src_side = data.get("owner_side")
@@ -1007,13 +1037,25 @@ def _eval_p11_combined_arms_usage(rec: BattleRecording, side: int) -> MustHaveRo
     if present["plane"]:
         fired["plane"] = len(present["plane"])
     if present["tank"]:
-        # Count tank presence if it moved or engaged during frames
-        for fr in rec.frames[1:]:
-            for u in fr.get("units") or ():
-                uid = int(u[0])
-                if uid in present["tank"] and u[7] is not None:
-                    fired["tank"] += 1
-                    break
+        fired["tank"] = sum(
+            1
+            for fr in rec.frames[1:]
+            if any(int(u[0]) in present["tank"] and u[7] is not None for u in (fr.get("units") or ()))
+        )
+    return fired
+
+
+def _eval_p11_combined_arms_usage(rec: BattleRecording, side: int) -> MustHaveRow:
+    if "fire_events" not in rec.capabilities:
+        return MustHaveRow(
+            11, side, rec.side_labels[side], MUST_HAVE_TITLES[11], "Unmeasured", "no weapon fire telemetry in log", {}
+        )
+    classes = ("mg", "mortar", "gun", "tank", "plane")
+    present: dict[str, set[int]] = {c: set() for c in classes}
+    for oid, obj in rec.objects.items():
+        if obj.get("owner_side") == side and obj["kind"] in present:
+            present[obj["kind"]].add(oid)
+    fired = _count_weapon_usage(rec, side, present)
     active_classes = [c for c in classes if present[c]]
     if not active_classes:
         return MustHaveRow(
