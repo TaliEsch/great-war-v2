@@ -1613,6 +1613,9 @@ local SETUP_STATE_KEYS = {
     side_a = 'string',
     side_b = 'string',
     cps = 'table',
+    ticket = 'string',
+    previous = 'number',
+    holder = 'string',
 }
 
 local SETUP_CP_KEYS = {
@@ -1686,8 +1689,9 @@ end
 ---@param cp_positions table<string, {x:number,y:number}>
 ---@param sides {side_a:string, side_b:string}
 ---@param data HeldGroundData
+---@param ticket string?
 ---@return table?
-function rule.pack_setup_state(field, carried, cp_positions, sides, data)
+function rule.pack_setup_state(field, carried, cp_positions, sides, data, ticket)
     local max_len = data.setup_state_max_str or 128
     local inst = valid_setup_pack_instance(field, carried, sides, max_len)
     if not inst then
@@ -1707,7 +1711,7 @@ function rule.pack_setup_state(field, carried, cp_positions, sides, data)
     if #cps == 0 then
         return nil
     end
-    return {
+    local out = {
         version = 1,
         active = true,
         phase = 'PRE_BATTLE',
@@ -1718,6 +1722,33 @@ function rule.pack_setup_state(field, carried, cp_positions, sides, data)
         side_b = sides.side_b,
         cps = cps,
     }
+    if type(ticket) == 'string' and #ticket > 0 and #ticket <= 32 and not ticket:find('[:%c]') then
+        out.ticket = ticket
+    end
+    if is_int(field.previous, 0, MAX_INT) then
+        out.previous = field.previous
+    end
+    local holder = norm_holder(field.holder or field.defender)
+    if holder then
+        out.holder = holder
+    end
+    return out
+end
+
+local function validate_setup_meta(saved)
+    if
+        saved.ticket ~= nil
+        and (type(saved.ticket) ~= 'string' or #saved.ticket > 32 or saved.ticket:find('[:%c]') ~= nil)
+    then
+        return 'bad_state'
+    end
+    if saved.previous ~= nil and not is_int(saved.previous, 0, MAX_INT) then
+        return 'bad_state'
+    end
+    if saved.holder ~= nil and saved.holder ~= 'F1' and saved.holder ~= 'F2' then
+        return 'bad_state'
+    end
+    return nil
 end
 
 local function validate_live_setup_match(saved, live_ctx, max_len)
@@ -1726,6 +1757,10 @@ local function validate_live_setup_match(saved, live_ctx, max_len)
     end
     if not is_bounded_str(saved.side_a, max_len) or not is_bounded_str(saved.side_b, max_len) then
         return 'bad_state'
+    end
+    local meta_err = validate_setup_meta(saved)
+    if meta_err then
+        return meta_err
     end
     if saved.region ~= live_ctx.region or saved.depth ~= live_ctx.depth then
         return 'field_mismatch'

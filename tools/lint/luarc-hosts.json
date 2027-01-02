@@ -79,6 +79,7 @@
     "marchorders": {
         "require": "fun(name: 'MapScripts.V2_FirstField'|'MapScripts.V2_MarchRules'|'V2.V2_HeldGround'): any",
         "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected'|'CompanyObjectCreated'|'TrenchObjectCreated', fn: function): userdata?",
+        "Unregister_Global_Signal": "fun(handle: any)",
         "Register_Object_Signal": "fun(obj: userdata, kind: 'ObjectCaptureEvent'|'ObjectStateChanged', fn: function): userdata?",
         "Unregister_Object_Signal": "fun(handle: any)",
         "Is_Player_Human": "fun(ref: userdata): boolean",
@@ -93,11 +94,15 @@
         "MainObjectiveTimerComplete": "fun(...: any): ...",
         "Main_Load": "fun(...: any): ...",
         "GamePhaseStarted_Handler": "fun(data: table, ...: any): ...",
+        "CTrenchPauseTimer": "fun(...: any): ...?",
         "V2_HeldGround_SetupState": "table?",
         "V2_HeldGround_OnCapture": "fun(ev: table)",
         "V2_HeldGround_OnState": "fun(ev: table)",
         "V2_HeldGround_OnCompany": "fun()",
         "V2_HeldGround_OnWork": "fun(data: table?)",
+        "V2_HeldGround_OnBattleTick": "fun(_: any, handle: any)",
+        "V2_March_OnSelect": "fun(data: any)",
+        "V2_March_OnUnselect": "fun(data: any)",
         "MapData": "{SideAInfo: table, SideBInfo: table, EnvironInfo?: {PlayerRef?: userdata}, MainTimer?: userdata}?",
         "Faction1Control": "table?",
         "Faction2Control": "table?",
@@ -259,8 +264,9 @@
     },
     "field": {
         "Create_Timer": "fun(): userdata",
-        "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun())",
-        "Stop_Timer": "fun(timer: userdata)"
+        "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun(_: any, timer: userdata?))",
+        "Stop_Timer": "fun(timer: userdata)",
+        "V2_FieldTick": "fun(_: any, timer: userdata?)"
     },
     "timer": {
         "Get_Timer_Remaining_Time": "fun(timer: userdata): number?"
