@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, earthworks, replay, sim_truth, stock_ai
+from tools.sim import attack_ab, earthworks, replay, sim_truth, stock_ai, tech_levels
 from tools.sim.tests.test_weapons import _make_obj, _make_world
 
 HAS_SIM_RUNTIME = (
@@ -135,8 +135,10 @@ class _StubWorld:
 
 
 class _StubHost:
-    def __init__(self, world, **_kw):
+    def __init__(self, world, **kw):
         self.world = world
+        self.init_kwargs = kw
+        self.booted: list[tuple[str, int | None]] = []
         self._pglua_cache = {}
         self.lua = SimpleNamespace(eval=lambda _s: (lambda *_a: None), table_from=lambda rows, **_kw: rows)
 
@@ -169,8 +171,8 @@ class _StubHost:
     def emit_global_signal(self, *_a):
         pass
 
-    def boot_commander(self, _entry, ai_player_id=None):
-        _ = ai_player_id
+    def boot_commander(self, entry, ai_player_id=None):
+        self.booted.append((str(entry), ai_player_id))
 
     def start_battle_phase(self):
         self.world.game_phase = "GAME_PHASE_TACTICAL_BATTLE"
@@ -461,11 +463,63 @@ class StockAIUnitTest(unittest.TestCase):
                 map_id="synthetic",
             )
             res = replay.simulate(args, opts, rt, make_suite, cfg_paths)
+            w_end = built_worlds[-1]
             self.assertEqual(res["summary"]["elapsed"], 25.0)
-            self.assertEqual(built_worlds[-1].started_via_begin, atk_cmd == "stock" and def_cmd == "stock")
-            # Symmetric template earthworks purchase ran for stock sides too.
+            self.assertEqual(w_end.started_via_begin, atk_cmd == "stock" and def_cmd == "stock")
+            # Symmetric template earthworks purchase ran for stock sides without tech-locked wire/mortars.
             self.assertGreater(len(res["trenches"]), 0)
-            self.assertIsNotNone(earthworks.STOCK_PREBATTLE_BUDGET_CAP)
+            purchased_types = [o.obj_type.upper() for o in w_end.objects.values() if o.classification == "Building"]
+            self.assertFalse(any("BARBWIRE" in t or "MORTAR" in t for t in purchased_types))
+            # Stock fallback side spawned fresh reinforcements and issued orders during the 25 s battle.
+            stock_owner = 10 if atk_cmd == "stock" else 11
+            stock_cos = [
+                o for o in w_end.objects.values() if o.classification == "Company" and o.owner_id == stock_owner
+            ]
+            self.assertTrue(stock_cos)
+            if atk_cmd == "stock":
+                self.assertTrue(any(getattr(o, "order", None) is not None for o in stock_cos))
+
+        # Verify use_lua_stock=True path passes virtual_user_modules and boots STRATEGY_ROUTER.
+        h_lua = _make_handles()
+        rt_lua = SimpleNamespace(
+            host_cls=_StubHost,
+            runner_mod=SimpleNamespace(STRATEGY_ROUTER=Path("AI/V2_StrategyRouter.lua")),
+        )
+        paths_lua = SimpleNamespace(v2_lua=Path("v2"), modtools_lua=Path("modtools"))
+        hosts_lua = replay.boot_hosts(rt_lua, h_lua, paths_lua, _StubSpec(), cmd_kinds=("stock", "new"))
+        self.assertEqual(
+            hosts_lua[0].init_kwargs.get("virtual_user_modules"), {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
+        )
+        self.assertEqual(hosts_lua[0].booted, [("AI/V2_StrategyRouter.lua", h_lua.ai_player.id)])
+        self.assertEqual(hosts_lua[0].decision, {"kind": "stock_lua", "role": "attack"})
+
+    def test_earthworks_direct_template_purchase_enforces_tech_gates_and_nonzero_price(self):
+        spawned: list[str] = []
+
+        def req(_p, obj_type, *_rest):
+            spawned.append(obj_type)
+            return len(spawned), None
+
+        rows = [
+            earthworks.site("FIRING_TRENCH_BASIC_00", 0.0, 0.0, 90.0),
+            earthworks.site("GRID_PLACE_BARBWIRE_00", 100.0, 0.0, 90.0),
+            earthworks.site("TRENCH_SPUR_MORTAR_STOKES", 200.0, 0.0, 90.0),
+            earthworks.site("TURRET_FORT_CANNON_ALLIES", 300.0, 0.0, 90.0),
+        ]
+        early_p = _make_obj(10, owner_id=10, classification="Player", currency=500.0, states=set())
+        earthworks._purchase_template_directly(req, 10, early_p, rows)
+        self.assertEqual(spawned, ["FIRING_TRENCH_BASIC_00"])
+
+        spawned.clear()
+        mid_p = _make_obj(
+            10,
+            owner_id=10,
+            classification="Player",
+            currency=500.0,
+            states={tech_levels.WIRE_TECH, tech_levels.MORTAR_TECH},
+        )
+        earthworks._purchase_template_directly(req, 10, mid_p, rows)
+        self.assertEqual(spawned, ["FIRING_TRENCH_BASIC_00", "GRID_PLACE_BARBWIRE_00", "TRENCH_SPUR_MORTAR_STOKES"])
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")
@@ -492,9 +546,15 @@ class StockLuaRealRuntimeTest(unittest.TestCase):
             self.assertEqual(res["summary"]["elapsed"], 60.0)
             self.assertIn("observations", res)
             self.assertGreater(len(res["trenches"]), 0)
-            # Confirm real stock Lua and new commander both produced live battle activity.
             self.assertGreater(len(res["summary"]["live_units"]), 0)
             self.assertGreater(res["summary"]["event_count"], 0)
+            # Verify stock Lua booted cleanly (not Python fallback) via decision metadata.
+            stock_idx = 0 if atk_cmd == "stock" else 1
+            h_check, paths, spec, *_ = replay._prepare_world(
+                args, opts, rt, attack_ab.make_era_suite, attack_ab.configure_sim_paths
+            )
+            hosts = replay.boot_hosts(rt, h_check, paths, spec, (atk_cmd, def_cmd))
+            self.assertEqual(hosts[stock_idx].decision["kind"], "stock_lua")
 
 
 if __name__ == "__main__":

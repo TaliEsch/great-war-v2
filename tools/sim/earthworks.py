@@ -7,9 +7,10 @@ from collections import defaultdict
 from itertools import combinations, pairwise
 
 if __package__:
-    from . import sim_truth
+    from . import sim_truth, tech_levels
 else:
     import sim_truth
+    import tech_levels
 
 RETURN_STEP = 3
 # The nearer HQ is 8000 from midfield. Even the furthest wire must
@@ -285,18 +286,47 @@ PURCHASE = """function(purchase, request, player, supply, layout)
 end"""
 
 
+# Match typical stock prebattle earthworks spend (~350-450 Supply, reserving >50% for battle).
 STOCK_PREBATTLE_BUDGET_FRAC = 0.45
 STOCK_PREBATTLE_BUDGET_CAP = 450.0
+BALLOON_TECH = "TECH_AIRSUP_MissionBalloon"
+
+_STRUCTURE_TECH_GATES: tuple[tuple[str, str], ...] = (
+    ("RAZORWIRE", tech_levels.RAZORWIRE_TECH),
+    ("BARBWIRE", tech_levels.WIRE_TECH),
+    ("BARB_WIRE", tech_levels.WIRE_TECH),
+    ("MORTAR_CONCRETE", tech_levels.CONCRETE_MORTAR_TECH),
+    ("MORTAR", tech_levels.MORTAR_TECH),
+    ("MG_CONCRETE", tech_levels.CONCRETE_MG_TECH),
+    ("RESERVE_BUNKER", tech_levels.BUNKER_TECH),
+    ("BALLOON", BALLOON_TECH),
+    ("FIRING_TRENCH_ADVANCED", tech_levels.TRENCH_TECH_L3),
+    ("FIRING_TRENCH_IMPROVED", tech_levels.TRENCH_TECH_L2),
+    ("TRENCH_TRIANGLE_TEST", tech_levels.TRENCH_TECH_L2),
+)
+
+
+def _structure_tech_unlocked(obj_type: str, player_states) -> bool:
+    kind = str(obj_type).upper()
+    if "COMMUNICATION_TRENCH" in kind:
+        return True
+    for token, req_tech in _STRUCTURE_TECH_GATES:
+        if token in kind:
+            return req_tech in player_states
+    return True
 
 
 def _purchase_template_directly(request, player_ref, player, rows):
-    """Symmetric template earthworks purchase for commanders without V2_BestAI_PurchaseTrenches (e.g. stock TGWAI)."""
+    """Symmetric, tech-gated template earthworks purchase for commanders without a Lua purchase hook."""
     budget = min(float(player.currency) * STOCK_PREBATTLE_BUDGET_FRAC, STOCK_PREBATTLE_BUDGET_CAP)
+    player_states = getattr(player, "states", ())
     spent = 0.0
     for row in rows:
         obj_type = str(row["ObjectType"])
         price = sim_truth.xml_structure_price(obj_type)
-        if price is None or price < 0.0 or spent + price > budget or player.currency < price:
+        if price is None or price <= 0.0 or spent + price > budget or player.currency < price:
+            continue
+        if not _structure_tech_unlocked(obj_type, player_states):
             continue
         pos = row["Position"]
         ref, _err = request(
@@ -312,18 +342,41 @@ def _purchase_template_directly(request, player_ref, player, rows):
             spent += price
 
 
+def _stock_lua_purchase_fn(host):
+    if not hasattr(host, "get_user_global"):
+        return None
+    v2_fn = host.get_user_global("V2_BestAI_PurchaseTrenches")
+    if v2_fn is not None:
+        return ("v2", v2_fn)
+    pbm = host.get_user_global("PreBattleManager")
+    if pbm is not None:
+        try:
+            if pbm["GameplayData"] is not None and pbm["PurchaseTrenches"] is not None:
+                return ("pbm", pbm)
+        except (KeyError, TypeError):
+            return None
+    return None
+
+
 def purchase(host, player, hq, seed, template=None):
     world = host.world
     rows = layout((hq.x, hq.y), hq.faction, seed, template=template)
     before = set(world.objects)
     request = wrap_request_create(world, host._build_pgserver_lib()["Request_Create_Structure"])
-    purchase_fn = host.get_user_global("V2_BestAI_PurchaseTrenches") if hasattr(host, "get_user_global") else None
-    if purchase_fn is not None:
+    purchase_hook = _stock_lua_purchase_fn(host)
+    if purchase_hook is not None and purchase_hook[0] == "v2":
         # _call_fn forwards only three arguments. Use an in-memory table in this
         # host's Lua runtime so the fourth purchase argument reaches the commander.
         host.lua.eval(PURCHASE)(
-            purchase_fn,
+            purchase_hook[1],
             request,
+            host.ref(player.id),
+            player.currency,
+            host.lua.table_from(rows, recursive=True),
+        )
+    elif purchase_hook is not None and purchase_hook[0] == "pbm":
+        host.lua.eval("function(pbm, p, sup, lay) return pbm:PurchaseTrenches(p, sup, lay) end")(
+            purchase_hook[1],
             host.ref(player.id),
             player.currency,
             host.lua.table_from(rows, recursive=True),

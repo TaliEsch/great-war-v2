@@ -16,7 +16,11 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import earthworks, sim_truth
+if __package__:
+    from . import earthworks, sim_truth
+else:
+    import earthworks
+    import sim_truth
 
 # Decision cadence and wave staging delays (seconds of battle clock).
 STOCK_TICK_INTERVAL_S = 2.0  # Matches stock manager 2 s polling cadence.
