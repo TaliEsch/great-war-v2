@@ -244,8 +244,11 @@ def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
         INTRO_XML: blobs["mod/" + INTRO_XML],
         MUSIC_XML: build_music_xml(),
         LOADING_XML: blobs["mod/" + LOADING_XML],
-        CREDITS: blobs[CREDITS],
     }
+    if CREDITS in files:
+        require(files[CREDITS] == blobs[CREDITS], f"stale {CREDITS} already staged")
+    else:
+        xml_files[CREDITS] = blobs[CREDITS]
     all_new = {**xml_files, **media_files}
     existing_paths = {k.casefold() for k in files}
     existing_names = {Path(k).name.casefold() for k in files}
