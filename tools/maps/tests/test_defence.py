@@ -613,6 +613,20 @@ class Defence(unittest.TestCase):
         carve_river(4, slice(None), (210,), liquid_crossings=(90, 330))
         with self.assertRaisesRegex(ValueError, "crossings"):
             self.pack()
+        # A near-bank Pit pond within 48 cells of the river does not count as a crossing.
+        carve_river(4, slice(None), (120, 300))
+        mv[275:285, 200:215] = cpd.PIT
+        surf[275:285, 200:215] = production.WATER
+        with self.assertRaisesRegex(ValueError, "crossings"):
+            self.pack()
+        # A gap blocked across by forest (MOVEMENT) does not count as a passable crossing.
+        carve_river(4, slice(None), (90, 210, 330))
+        mv[298:302, 205:215] = cpd.MOVEMENT
+        with self.assertRaisesRegex(ValueError, "crossings"):
+            self.pack()
+        # Two valid crossings 32-47 cells apart (with an intervening river reach) stay separate.
+        carve_river(4, slice(None), (90, 210, 250))
+        self.assertEqual(len(self.pack()), 10)
         # Three well-separated dry crossings pass.
         carve_river(4, slice(None), (90, 210, 330))
         self.assertEqual(len(self.pack()), 10)

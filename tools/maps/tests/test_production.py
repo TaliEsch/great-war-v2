@@ -14,6 +14,7 @@ import numpy as np
 from tools.maps.mapformat import field_recipe, finish, frontage, production, scene, scenery, ted, ted_container
 from tools.twwf.tests import registered
 
+from .test_cpd import packed
 from .test_scene import _field, _road
 from .test_scenery import _item
 
@@ -200,6 +201,37 @@ class ProductionTest(unittest.TestCase):
                 old.limit = 11
                 with self.assertRaisesRegex(ValueError, "parent rim"):
                     old.copy(np.zeros((12, 4)), np.zeros((12, 4)))
+
+    def test_overlap_load_enforces_parent_cpd_rim(self):
+        def make_cpd(out_rows):
+            header = struct.pack(
+                "<9IfIf", 0, 0x80000003, 1, 32, 0x22050033, 12, 0x22050133, 4, 0x24050233, 40, 0x24050333, 40
+            )
+            grid = np.zeros((4, 12, finish.cpd.PRIMARY), dtype="u1")
+            for row in out_rows:
+                grid[:, row, 1] = finish.cpd.OUTSIDE
+            data = struct.pack("<II", 4, grid.nbytes) + grid.tobytes()
+            return packed(header + data + struct.pack("<II", 3, 240) + bytes(240))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            parent = base / "FAR_A_1916.TED"
+            parent.write_bytes(_field([], [], 0).serialize())
+            for direction, bad_out in (("north", (0, 10, 11)), ("south", (0, 1, 11))):
+                raw = dict(attack_direction=direction, shift_rows=7, rim_cells=1, depth=1, previous_map="FAR_A")
+                spec = SimpleNamespace(**raw, raw_json=raw, raster_rows=12, raster_cols=4)
+                # Parent playable rows 1..10: shift=7, count=4 stops before rim -> succeeds and sets limit=11.
+                parent.with_suffix(".CPD").write_bytes(make_cpd((0, 11)))
+                old = production.Overlap(spec, parent)
+                self.assertEqual(old.limit, 11)
+                # A parent whose OUTSIDE rim begins one row earlier causes _load to reject the strip.
+                parent.with_suffix(".CPD").write_bytes(make_cpd(bad_out))
+                with self.assertRaisesRegex(ValueError, "parent rim"):
+                    production.Overlap(spec, parent)
+                # A corrupt all-OUTSIDE parent CPD fails closed instead of leaving limit unset.
+                parent.with_suffix(".CPD").write_bytes(make_cpd(range(12)))
+                with self.assertRaisesRegex(ValueError, "no playable parent rows"):
+                    production.Overlap(spec, parent)
 
     def test_play_rectangle(self):
         grid = (1, [(259, _rectangle(220))])

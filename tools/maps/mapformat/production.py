@@ -81,9 +81,9 @@ class Overlap:
         if layer.ndim == CPD_DIMS and layer.dtype == np.uint8 and layer.shape[2] in CPD_STRIDES:
             full_out = (layer[:, :, 1] & cpd.OUTSIDE) != 0
             play_cols = ~full_out.all(axis=0)
-            if play_cols.any():
-                row_out = (copied[getattr(self, "rim", 0) :, play_cols, 1] & cpd.OUTSIDE) != 0
-                require(not (row_out.mean(axis=1) > OUTSIDE_ROW_LIMIT).any(), "copied strip enters parent rim")
+            require(play_cols.any(), "no playable parent columns")
+            row_out = (copied[getattr(self, "rim", 0) :, play_cols, 1] & cpd.OUTSIDE) != 0
+            require(not (row_out.mean(axis=1) > OUTSIDE_ROW_LIMIT).any(), "copied strip enters parent rim")
         target[:n] = copied
         return grid
 
@@ -104,8 +104,8 @@ class Overlap:
         require(lane.shape[:2] == self.field.shape, "wrong parent CPD")
         out = finish.seen((lane[:, :, 1] & cpd.OUTSIDE) != 0, self.south)
         play_rows = np.flatnonzero(~out.all(axis=1))
-        if play_rows.size:
-            self.limit = int(play_rows[-1]) + 1
+        require(play_rows.size > 0, "no playable parent rows")
+        self.limit = int(play_rows[-1]) + 1
         aligned = self.copy(np.zeros_like(lane), lane)
         self.primary = aligned.swapaxes(0, 1).copy()
         mask = aligned[:, :, 1]

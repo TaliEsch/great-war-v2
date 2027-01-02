@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections import Counter, deque
+from collections import Counter
 from math import ceil, hypot
 
 import numpy as np
@@ -27,6 +27,7 @@ from . import (
     scene,
     scenery,
     sob,
+    street,
     ted,
     waist,
     zones,
@@ -49,17 +50,22 @@ SPAWNER_OFFSET = 75
 # Protect the whole snapped span plus the deployment edge allowance on all sides.
 # This also covers the Basic's 250-unit passability half-width and small facing error.
 BANK = deploy.EDGE_MARGIN
+# Engine GPD meshes that exclude the outer reserve ring (meshes 1, 2, 15, 17, 20 cover
+# the reserve strip and can detour around an interior OUTSIDE row through the flanks).
 IN_PLAY_MESHES = (0, 3, 13, 14, 16, 18, 19, 21)
+# An interior row with more than half its playable columns marked OUTSIDE forms a wall.
 OUTSIDE_ROW_LIMIT = 0.5
+# Full-width river rule: >=4-cell wide channel spanning >=80% of interior width needs 3 crossings.
 RIVER_MIN_WIDTH = 4
 MIN_RIVER_CROSSINGS = 3
+FULL_WIDTH_FRAC = 0.8
+# Ignore tiny puddles (<30 cells); close crossing gaps up to 48 cells (1,920 u) with a 5-cell seal.
 MIN_REACH_AREA = 30
 MAX_BRIDGE_GAP = 48.0
 BRIDGE_HALF_WIDTH = 2
-BRIDGE_TOUCH_RADIUS = 4
-BRIDGE_DRY_RADIUS = 3
-FULL_WIDTH_FRAC = 0.8
+# Crossings closer than 32 cells (1,280 u, matching 2 * approach.SPREAD) count as a single crossing.
 MIN_CROSSING_GAP = 32.0
+# Cap per-segment boundary samples for pairwise distance checks, and set minimum wide-river / bank sizes.
 MAX_BOUNDARY_SAMPLES = 300
 MIN_WIDE_FLOOR = 4
 WIDE_WIDTH_DIVISOR = 8
@@ -449,96 +455,6 @@ def _offers(lines, order, slots, sites, size):
     return runs
 
 
-def _runs(mask):
-    rows, cols = mask.shape
-    padded = np.zeros((rows, cols + 2), dtype=bool)
-    padded[:, 1:-1] = mask
-    diff = np.diff(padded.astype(np.int8), axis=1)
-    rs, c0 = np.nonzero(diff == 1)
-    _, c1 = np.nonzero(diff == -1)
-    offsets = np.zeros(rows + 1, dtype=np.int32)
-    np.cumsum(np.bincount(rs, minlength=rows), out=offsets[1:])
-    return rs, c0, c1, offsets
-
-
-def _find(parent, node):
-    while parent[node] != node:
-        parent[node] = parent[parent[node]]
-        node = parent[node]
-    return node
-
-
-def _collect_labels(lbl, rs, c0, c1, parent):
-    rows, cols = lbl.shape
-    roots, info = {}, []
-    for i in range(len(rs)):
-        root = _find(parent, i)
-        cid = roots.get(root)
-        if cid is None:
-            cid = len(roots) + 1
-            roots[root] = cid
-            info.append([0, rows, -1, cols, -1])
-        r, left, right = int(rs[i]), int(c0[i]), int(c1[i])
-        lbl[r, left:right] = cid
-        st = info[cid - 1]
-        st[0] += right - left
-        st[1], st[2] = min(st[1], r), max(st[2], r)
-        st[3], st[4] = min(st[3], left), max(st[4], right - 1)
-    return lbl, info
-
-
-def _label_runs(mask, *, eight=True):
-    rows, cols = mask.shape
-    lbl = np.zeros((rows, cols), dtype=np.int32)
-    rs, c0, c1, offsets = _runs(mask)
-    n = len(rs)
-    if not n:
-        return lbl, []
-    parent = list(range(n))
-    for row in range(rows - 1):
-        i, a1 = int(offsets[row]), int(offsets[row + 1])
-        j, b1 = int(offsets[row + 1]), int(offsets[row + 2])
-        while i < a1 and j < b1:
-            touch = (c0[i] <= c1[j] and c0[j] <= c1[i]) if eight else (c0[i] < c1[j] and c0[j] < c1[i])
-            if touch:
-                ra, rb = _find(parent, i), _find(parent, j)
-                if ra != rb:
-                    parent[rb] = ra
-            if c1[i] < c1[j]:
-                i += 1
-            else:
-                j += 1
-    return _collect_labels(lbl, rs, c0, c1, parent)
-
-
-def _cells_connected(mask, cells):
-    if not all(mask[r, c] for r, c in cells):
-        return False
-    rs, c0, c1, offsets = _runs(mask)
-    targets = set()
-    for r, c in cells:
-        lo, hi = int(offsets[r]), int(offsets[r + 1])
-        idx = lo + int(np.searchsorted(c1[lo:hi], c, side="right"))
-        if idx >= hi or c0[idx] > c:
-            return False
-        targets.add(idx)
-    start = next(iter(targets))
-    seen, queue = {start}, deque([start])
-    while queue and not targets <= seen:
-        u = queue.popleft()
-        row, a0, a1 = int(rs[u]), int(c0[u]), int(c1[u])
-        for nr in (row - 1, row + 1):
-            if 0 <= nr < mask.shape[0]:
-                lo, hi = int(offsets[nr]), int(offsets[nr + 1])
-                i = lo + int(np.searchsorted(c1[lo:hi], a0, side="right"))
-                while i < hi and c0[i] < a1:
-                    if i not in seen:
-                        seen.add(i)
-                        queue.append(i)
-                    i += 1
-    return targets <= seen
-
-
 def _check_outside_rows(plane):
     out = (plane.movement.T & cpd.OUTSIDE) != 0
     ys, xs = np.nonzero(~out)
@@ -555,40 +471,38 @@ def _check_navigation_meshes(nav_bytes, shape, sites):
     for mesh_id in IN_PLAY_MESHES:
         require(mesh_id in nav.meshes, f"missing in-play mesh {mesh_id}")
         mask = occupancy.coverage(nav.meshes[mesh_id], shape)
-        require(_cells_connected(mask, cells), f"in-play mesh {mesh_id} disconnects HQs or flags")
+        require(street.connected(mask, cells), f"in-play mesh {mesh_id} disconnects HQs or flags")
+
+
+def _line_samples(p0, p1):
+    steps = max(1, int(hypot(p1[0] - p0[0], p1[1] - p0[1]) * 2))
+    rs = np.rint(np.linspace(p0[0], p1[0], steps + 1)).astype(int)
+    cs = np.rint(np.linspace(p0[1], p1[1], steps + 1)).astype(int)
+    return rs, cs
 
 
 def _draw_bridge(mask, p0, p1):
     rows, cols = mask.shape
-    steps = max(1, int(hypot(p1[0] - p0[0], p1[1] - p0[1]) * 2))
-    rs = np.rint(np.linspace(p0[0], p1[0], steps + 1)).astype(int)
-    cs = np.rint(np.linspace(p0[1], p1[1], steps + 1)).astype(int)
+    rs, cs = _line_samples(p0, p1)
     span = range(-BRIDGE_HALF_WIDTH, BRIDGE_HALF_WIDTH + 1)
     for dr in span:
         for dc in span:
             mask[np.clip(rs + dr, 0, rows - 1), np.clip(cs + dc, 0, cols - 1)] = True
 
 
-def _bridge_banks(walk_lbl, p0, p1, valid_banks):
-    rows, cols = walk_lbl.shape
-    steps = max(1, int(hypot(p1[0] - p0[0], p1[1] - p0[1]) * 2))
-    rs = np.rint(np.linspace(p0[0], p1[0], steps + 1)).astype(int)
-    cs = np.rint(np.linspace(p0[1], p1[1], steps + 1)).astype(int)
-    touched = set()
-    span = range(-BRIDGE_TOUCH_RADIUS, BRIDGE_TOUCH_RADIUS + 1)
-    for dr in span:
-        for dc in span:
-            vals = walk_lbl[np.clip(rs + dr, 0, rows - 1), np.clip(cs + dc, 0, cols - 1)]
-            touched.update(int(v) for v in np.unique(vals) if int(v) in valid_banks)
-    return touched
+def _chord_clear(wlbl, p0, p1, ci, cj):
+    rs, cs = _line_samples(p0, p1)
+    vals = wlbl[rs, cs]
+    return bool(np.all((vals == 0) | (vals == ci) | (vals == cj)))
 
 
-def _segment_bridges(water, pit):
-    wlbl, winfo = _label_runs(water, eight=True)
-    segs = []
-    for cid, (area, r0, r1, c0, c1) in enumerate(winfo, 1):
-        if area >= MIN_REACH_AREA and (pit[r0 : r1 + 1, c0 : c1 + 1] & (wlbl[r0 : r1 + 1, c0 : c1 + 1] == cid)).any():
-            segs.append((cid, r0, r1, c0, c1))
+def _close_water_gaps(water, pit):
+    wlbl, winfo = street.label_components(water, eight=True)
+    segs = [
+        (cid, r0, r1, c0, c1)
+        for cid, (area, r0, r1, c0, c1) in enumerate(winfo, 1)
+        if area >= MIN_REACH_AREA and (pit[r0 : r1 + 1, c0 : c1 + 1] & (wlbl[r0 : r1 + 1, c0 : c1 + 1] == cid)).any()
+    ]
     boundary = water & ~(
         np.pad(water[1:, :], ((0, 1), (0, 0)))
         & np.pad(water[:-1, :], ((1, 0), (0, 0)))
@@ -603,22 +517,38 @@ def _segment_bridges(water, pit):
             step = len(cy) // MAX_BOUNDARY_SAMPLES
             cy, cx = cy[::step], cx[::step]
         points[cid] = (cy, cx)
-    bridges = []
+    closed = np.zeros_like(water)
+    for cid, *_ in segs:
+        closed |= wlbl == cid
     for i, seg_i in enumerate(segs):
-        yi, xi = points[seg_i[0]]
+        ci = seg_i[0]
+        yi, xi = points[ci]
         for seg_j in segs[i + 1 :]:
-            yj, xj = points[seg_j[0]]
+            cj = seg_j[0]
+            yj, xj = points[cj]
             d2 = (yi[:, None] - yj[None, :]) ** 2 + (xi[:, None] - xj[None, :]) ** 2
             idx = int(np.argmin(d2))
             if float(d2.flat[idx]) <= MAX_BRIDGE_GAP * MAX_BRIDGE_GAP:
                 ia, ib = divmod(idx, len(yj))
-                bridges.append(((int(yi[ia]), int(xi[ia])), (int(yj[ib]), int(xj[ib]))))
-    closed = np.zeros_like(water)
-    for cid, *_ in segs:
-        closed |= wlbl == cid
-    for p0, p1 in bridges:
-        _draw_bridge(closed, p0, p1)
-    return closed, bridges
+                p0, p1 = (int(yi[ia]), int(xi[ia])), (int(yj[ib]), int(xj[ib]))
+                if _chord_clear(wlbl, p0, p1, ci, cj):
+                    _draw_bridge(closed, p0, p1)
+    return closed
+
+
+def _adjacent_banks(gap_lbl, walk_lbl, gid, box, valid_banks):
+    rows, cols = walk_lbl.shape
+    r0, r1, c0, c1 = box
+    rs0, rs1 = max(0, r0 - 1), min(rows, r1 + 2)
+    cs0, cs1 = max(0, c0 - 1), min(cols, c1 + 2)
+    sub = gap_lbl[rs0:rs1, cs0:cs1] == gid
+    nbr = np.zeros_like(sub)
+    nbr[1:, :] |= sub[:-1, :]
+    nbr[:-1, :] |= sub[1:, :]
+    nbr[:, 1:] |= sub[:, :-1]
+    nbr[:, :-1] |= sub[:, 1:]
+    nbr &= ~sub
+    return {int(v) for v in np.unique(walk_lbl[rs0:rs1, cs0:cs1][nbr]) if int(v) in valid_banks}
 
 
 def _separate_crossings(points):
@@ -630,6 +560,16 @@ def _separate_crossings(points):
         else:
             group.append((mr, mc))
     return len(clusters)
+
+
+def _count_passable_crossings(gap_passable, walk_lbl, valid_banks):
+    gap_lbl, gap_info = street.label_components(gap_passable, eight=False)
+    crossings = []
+    for gid, (_, r0, r1, c0, c1) in enumerate(gap_info, 1):
+        if len(_adjacent_banks(gap_lbl, walk_lbl, gid, (r0, r1, c0, c1), valid_banks)) >= SPLIT_SIDES:
+            gy, gx = np.nonzero(gap_lbl[r0 : r1 + 1, c0 : c1 + 1] == gid)
+            crossings.append((r0 + float(gy.mean()), c0 + float(gx.mean())))
+    return _separate_crossings(crossings)
 
 
 def _check_river_crossings(terrain, plane, sites):
@@ -647,33 +587,21 @@ def _check_river_crossings(terrain, plane, sites):
     w4_mask[: -(RIVER_MIN_WIDTH - 1), : -(RIVER_MIN_WIDTH - 1)] = w4_core
     row_widths = in_play.sum(axis=1)
     interior_w = int(np.median(row_widths[row_widths > 0]))
-    closed, bridges = _segment_bridges(water, pit)
-    cl_lbl, cl_info = _label_runs(closed, eight=True)
+    closed = _close_water_gaps(water, pit)
+    cl_lbl, cl_info = street.label_components(closed, eight=True)
     site_rcs = [zones.cell(plane.movement.shape, xy)[::-1] for xy in sites]
-    dry_passable = in_play & ~water & ((mv & cpd.MOVEMENT) == 0)
+    passable = in_play & ((mv & cpd.MOVEMENT) == 0)
     min_wide = max(MIN_WIDE_FLOOR, interior_w // WIDE_WIDTH_DIVISOR)
     min_bank = min(MIN_BANK_CAP, max(MIN_BANK_FLOOR, interior_w // BANK_WIDTH_DIVISOR))
     for rcid, (_, _, _, c0, c1) in enumerate(cl_info, 1):
         comp_mask = cl_lbl == rcid
         if (c1 - c0 + 1) < FULL_WIDTH_FRAC * interior_w or int((comp_mask & w4_mask).sum()) < min_wide:
             continue
-        walk_lbl, walk_info = _label_runs(in_play & ~comp_mask, eight=False)
+        walk_lbl, walk_info = street.label_components(passable & ~comp_mask, eight=False)
         if len({int(walk_lbl[r, c]) for r, c in site_rcs} - {0}) < SPLIT_SIDES:
             continue
         valid_banks = {cid for cid, st in enumerate(walk_info, 1) if st[0] >= min_bank}
-        crossings = []
-        for p0, p1 in bridges:
-            if cl_lbl[p0] != rcid or cl_lbl[p1] != rcid:
-                continue
-            if len(_bridge_banks(walk_lbl, p0, p1, valid_banks)) >= SPLIT_SIDES:
-                mr, mc = (p0[0] + p1[0]) // 2, (p0[1] + p1[1]) // 2
-                patch = dry_passable[
-                    max(0, mr - BRIDGE_DRY_RADIUS) : mr + BRIDGE_DRY_RADIUS + 1,
-                    max(0, mc - BRIDGE_DRY_RADIUS) : mc + BRIDGE_DRY_RADIUS + 1,
-                ]
-                if patch.any():
-                    crossings.append((mr, mc))
-        count = _separate_crossings(crossings)
+        count = _count_passable_crossings(comp_mask & ~water & passable, walk_lbl, valid_banks)
         require(count >= MIN_RIVER_CROSSINGS, f"full-width river has only {count} separate crossings")
 
 
