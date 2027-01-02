@@ -305,14 +305,17 @@ def _collect_pgserver_tables(host):
 def _run_pbm_purchase(host, pbm, request, player, rows):
     wrapped_req = host._wrap_py_fn(request) if hasattr(host, "_wrap_py_fn") else request
     tables = _collect_pgserver_tables(host)
+    # Snapshot every table's original before mutating any of them so distinct Lua wrapper objects
+    # aliasing the same underlying table never capture `wrapped_req`, then restore in reverse order.
     originals = []
     for tbl in tables:
         try:
             prev = tbl["Request_Create_Structure"]
         except (KeyError, TypeError):
             continue
-        tbl["Request_Create_Structure"] = wrapped_req
         originals.append((tbl, prev))
+    for tbl, _prev in originals:
+        tbl["Request_Create_Structure"] = wrapped_req
     try:
         host.lua.eval(PBM_PURCHASE)(
             pbm,
@@ -321,7 +324,7 @@ def _run_pbm_purchase(host, pbm, request, player, rows):
             host.lua.table_from(rows, recursive=True),
         )
     finally:
-        for tbl, prev in originals:
+        for tbl, prev in reversed(originals):
             tbl["Request_Create_Structure"] = prev
 
 

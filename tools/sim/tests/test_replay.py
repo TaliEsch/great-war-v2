@@ -448,6 +448,11 @@ class ReplayTest(unittest.TestCase):
         on = replay.simulate(SimpleNamespace(record=Path("out.json"), **base_args), opts, rt, make_suite, cfg_paths)
         self.assertEqual(off["frames"], [])
         self.assertEqual(len(on["frames"]), 7)
+        self.assertEqual(
+            off["boot_decisions"],
+            [{"kind": "v2_old", "role": "attack", "requested": "old"}],
+        )
+        self.assertEqual(on["boot_decisions"], off["boot_decisions"])
         self.assertEqual(off["summary"], on["summary"])
         self.assertEqual(off["events"], on["events"])
         self.assertNotIn("observations", off)
