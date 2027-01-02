@@ -1013,15 +1013,16 @@ local function load_deliveries(saved, dropped_addrs)
     return out
 end
 
--- Both stock starts use December 1914 = round 1, May 1916 = round 18.
--- A torn round/date read must not advance the archive or poison the next load.
+-- Both stock starts use December 1914 = round 1, May 1916 = round 18, and Endless
+-- campaigns continue past December 1918 (round 49). A torn round/date read must
+-- not advance the archive or poison the next load.
 local function campaign_date(date)
     if type(date) ~= 'table' then
         return nil
     end
-    local year = exact_int_range(date.year, 1914, 1918)
+    local year = exact_int_range(date.year, 1914, 9999)
     local month = exact_int_range(date.month, 1, 12)
-    local round = exact_int_range(date.round, 1, 49)
+    local round = exact_int_range(date.round, 1, 9999)
     if year and month and round and round == (year - 1914) * 12 + month - 11 then
         return { round = round, year = year, month = month }
     end
