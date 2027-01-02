@@ -30,3 +30,13 @@ A British rifle company reached the far bank at the bend. The pictures and sampl
 Prep checked 490 seconds of server samples. Both German companies stayed put. All 24 checks through +240 found full health, unchanged morale and no incoming fire or combat suppression. The increasing counter in the adapter counted intercepted manager calls, not suppressed soldiers. No old AI order was observed during the takeover. Both visibility probes returned zero in all 25 pairs, but the probes were fixed points, not known visible and hidden companies.
 
 At +240 the no-pressure fallback injected one error and handed back once. German reconnaissance 433 appeared at +250 and Supply fell by 15 by +251. That shows activity after handback, not which timer caused it. Neither the 90-second pressure window nor recovery under fire was tested. Use separate assault groups at Sedan and record losses between deployment and first control. No repeat at Villers.
+
+## Sedan · P313d · 2 January 2027
+
+**Y fell without a response. We cannot tell which commander was in control.** Prep matched the closed recording to the new server trace. Two British companies left the same trench, 364, on orders at +173 and +289 seconds. Y changed hands between +219 and +362. All ten German orders in that interval repeated destinations at the two HQ connectors. None sent relief. No counterattack was recorded through +481. X was under fog, not a confirmed garrison.
+
+The north layout offered two firing trenches for purchase. Neither appeared in the German building records. This was not a test with two free trenches. None of the 1,861 German unit samples showed an occupied work. Two companies received 18 orders apiece to the same connectors. Another starter received none. Supply went from 12,000 to 11,620 by battle start, but the trace cannot tell what was rejected or why.
+
+The picker showed Early. Both players actually had Middle research. At +3 the opening bombardment hit trench 447 and both Elite companies in it. These were not the two companies that reached Y. Keep deployment, first control and officer orders distinct.
+
+The 2,171 server records include 71 order receipts, not their author. The AI observer saw initialization and data loads only. Loading a module again in the game can give the observer a different table from the one issuing orders. For P317a observe the tables the entry actually loads. Record purchase decisions and debits, cover at both flags, the response to pressure on the right and any handback. Compare outcomes, not a claimed improvement over a known controller. Test the River attack separately after defence holds.
