@@ -58,6 +58,9 @@ struct TenthsFmt {
 };
 
 TenthsFmt split_tenths(float v) {
+    if (!std::isfinite(v)) {
+        return {};
+    }
     const bool neg = v < 0.0F;
     const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
     const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;

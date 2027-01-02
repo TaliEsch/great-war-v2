@@ -582,7 +582,8 @@ int handle_write_ai_hooks_spec(std::string_view mode) {
 }
 
 bool is_ai_hooks_mode(std::string_view mode) {
-    return mode == "ai-hooks-live" || mode == "ai-hooks-dry-run" || mode == "ai-hooks-absent";
+    return mode == "ai-hooks-live" || mode == "ai-hooks-dry-run" || mode == "ai-hooks-absent" ||
+           mode == "ai-hooks-log-only-mismatch" || mode == "ai-hooks-corrupt-spec";
 }
 
 bool is_client_hg_mode(std::string_view mode) {

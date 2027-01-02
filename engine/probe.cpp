@@ -424,12 +424,22 @@ bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, A
         status.obs.spec_err = SpecErr::kNone;
         return false;
     }
-    // Optional generic V2Engine.AI hooks: absent or invalid ai_hooks.spec leaves AI hooks disarmed
-    // without disturbing carryover, map swap, or Lua bridge arming.
+    // Optional generic V2Engine.AI hooks: enforce log_only parity with Step 4 specs when present;
+    // parse/parity failure leaves AI hooks disarmed with an explicit diagnostic log line.
     const ai_hooks_spec::AiHooksSpec* ai_layout = nullptr;
+    bool ai_present = false;
+    SpecErr ai_spec_err = SpecErr::kSkipped;
     Path ai_path = path;
-    if (sibling(ai_path, L"ai_hooks.spec") && read_ai_hooks_spec(ai_path, scratch) == SpecErr::kNone) {
-        ai_layout = &scratch.ai_hooks_layout;
+    if (sibling(ai_path, L"ai_hooks.spec") && GetFileAttributesW(ai_path.data()) != INVALID_FILE_ATTRIBUTES) {
+        ai_present = true;
+        ai_spec_err = read_ai_hooks_spec(ai_path, scratch);
+        if (ai_spec_err == SpecErr::kNone && (scratch.ai_hooks_layout.log_only != scratch.carryover_layout.log_only ||
+                                              scratch.ai_hooks_layout.log_only != scratch.bridge_layout.log_only)) {
+            ai_spec_err = SpecErr::kParse;
+        }
+        if (ai_spec_err == SpecErr::kNone) {
+            ai_layout = &scratch.ai_hooks_layout;
+        }
     }
     return dispatch_observe(api, ctx,
                             {
@@ -439,6 +449,8 @@ bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, A
                                 .bridge_layout = &scratch.bridge_layout,
                                 .carryover_layout = &scratch.carryover_layout,
                                 .ai_hooks_layout = ai_layout,
+                                .ai_hooks_spec_present = ai_present,
+                                .ai_hooks_spec_err = ai_spec_err,
                             },
                             status);
 }

@@ -1204,6 +1204,7 @@ class SpecCheckTests(unittest.TestCase):
             ("off_go_id", "0x18"),
             ("off_go_flags", "0x48"),
             ("off_go_get_owner_vslot", "0xa8"),
+            ("off_go_get_type_vslot", "0x10"),
             ("off_player_is_human", "0x12c"),
             ("off_comp_owner", "0x10"),
             ("off_pos_x", "0x160"),
@@ -1227,6 +1228,17 @@ class SpecCheckTests(unittest.TestCase):
             "ai_hooks.order_object:patch_len_invalid",
             speccheck.verify_ai_hooks_spec(pe, bad_plen, 1).errors,
         )
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            mods_dir = Path(tmp_dir)
+            (mods_dir / "ai_hooks.spec").write_text(ai_text.replace("log_only=1", "log_only=0"), encoding="ascii")
+            summaries: list[str] = []
+            ai_errs, ai_lo = speccheck._verify_optional_ai_hooks(pe, mods_dir, None, summaries)
+            self.assertEqual(ai_errs, [])
+            self.assertEqual(ai_lo, 0)
+            self.assertIn(
+                "ai_hooks:log_only_mismatch",
+                speccheck.verify_ai_hooks_spec(pe, ai_text.replace("log_only=1", "log_only=0"), 1).errors,
+            )
 
     def test_committed_ai_hooks_spec_keys(self) -> None:
         spec_path = speccheck.DEFAULT_SPEC_DIR / "ai_hooks.spec"

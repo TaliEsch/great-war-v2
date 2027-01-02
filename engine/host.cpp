@@ -34,6 +34,8 @@ struct HostState {
     AiHooksOps ai_hooks_ops{};
     bool ai_hooks_armed = false;
     DWORD ai_hooks_count = 0;
+    DWORD ai_hooks_partial = 0;
+    HookErr ai_hooks_err = HookErr::kSkipped;
     WorkshopSpec workshop_spec{};
     bool workshop_spec_ok = false;
     bool workshop_dry_run = true;
@@ -951,6 +953,8 @@ DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const Observ
     state.ai_hooks_ops = {};
     state.ai_hooks_armed = false;
     state.ai_hooks_count = 0UL;
+    state.ai_hooks_partial = 0UL;
+    state.ai_hooks_err = HookErr::kSkipped;
     const DWORD h_carry = carry_fn(&base_iface, args.carryover_layout, &state.carryover_ops, &hook_err);
     if (h_carry == 0UL) {
         return 0UL;
@@ -962,11 +966,21 @@ DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const Observ
     DWORD h_ai = 0UL;
     if (args.ai_hooks_layout != nullptr) {
         auto* ai_fn = reinterpret_cast<ModuleAiHooks>(GetProcAddress(df, "tgwv2_module_ai_hooks"));
-        if (ai_fn != nullptr) {
+        if (ai_fn == nullptr) {
+            state.ai_hooks_err = HookErr::kBounds;
+        } else {
+            const DWORD hooks_before_ai = state.hook_count;
             HookErr ai_err = HookErr::kSkipped;
             h_ai = ai_fn(&base_iface, args.ai_hooks_layout, &state.ai_hooks_ops, &ai_err);
-            state.ai_hooks_armed = h_ai != 0UL;
-            state.ai_hooks_count = h_ai;
+            const DWORD ai_installed = state.hook_count - hooks_before_ai;
+            state.ai_hooks_err = ai_err;
+            if (h_ai != 0UL) {
+                state.ai_hooks_armed = true;
+                state.ai_hooks_count = h_ai;
+            } else {
+                state.ai_hooks_partial = ai_installed;
+                h_ai = ai_installed;
+            }
         }
     }
     const ObserveHost ext_iface = build_observe_host(state.image_base, state.image_size, &state.carryover_ops, {},
@@ -1009,11 +1023,22 @@ ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveAr
         return installed != 0UL ? err_res : fail_pair(primary, secondary, err_res);
     }
     write_armed_header(args, hooked);
-    if (args.mode == RunMode::kCarryover && state.ai_hooks_armed && args.ai_hooks_layout != nullptr) {
-        std::array<char, 128> body{};
-        const int n = _snprintf(body.data(), body.size(), "event=ai_hooks_armed hooks=%lu log_only=%lu",
-                                state.ai_hooks_count, args.ai_hooks_layout->log_only);
-        emit_host_utc_fmt(true, body.data(), n, body.size());
+    if (args.mode == RunMode::kCarryover) {
+        if (state.ai_hooks_armed && args.ai_hooks_layout != nullptr) {
+            std::array<char, 128> body{};
+            const int n = _snprintf(body.data(), body.size(), "event=ai_hooks_armed hooks=%lu log_only=%lu",
+                                    state.ai_hooks_count, args.ai_hooks_layout->log_only);
+            emit_host_utc_fmt(true, body.data(), n, body.size());
+        } else if (args.ai_hooks_spec_present) {
+            std::array<char, 160> body{};
+            const bool is_spec_err = args.ai_hooks_spec_err != SpecErr::kNone;
+            const char* kind = is_spec_err ? "spec" : "hook";
+            const char* reason =
+                is_spec_err ? spec_err_name(args.ai_hooks_spec_err) : hook_err_name(state.ai_hooks_err);
+            const int n = _snprintf(body.data(), body.size(), "event=ai_hooks_disarmed reason=%s_%s hooks=%lu", kind,
+                                    reason, state.ai_hooks_partial);
+            emit_host_utc_fmt(true, body.data(), n, body.size());
+        }
     }
     ReleaseSRWLockExclusive(&state.lock);
     return {

@@ -202,7 +202,7 @@ inline bool __fastcall vslot_can_see_pos(void* /*inst*/, void* /*player*/, const
         return &obj->pos;
     }
     if (comp_id == w.comp_id_dmg) {
-        return &obj->dmg;
+        return obj == &w.human_unit ? nullptr : &obj->dmg;
     }
     return nullptr;
 }
@@ -230,30 +230,27 @@ inline bool __fastcall vslot_can_see_pos(void* /*inst*/, void* /*player*/, const
     return false;
 }
 
-[[gnu::noinline]] inline bool __fastcall fake_add_object_state(const FakeObjRef* ref, const char* state_name) {
-    std::array<volatile std::uint64_t, 4> guard{};
-    guard[0] = 9004U;
+inline bool toggle_hold_fire_state(const FakeObjRef* ref, const char* state_name, bool enable) {
     if (ref == nullptr || ref->inner == nullptr || ref->inner->object == nullptr || state_name == nullptr) {
         return false;
     }
-    if (std::string_view(state_name) == "TemporaryHoldFireAutonomous") {
-        ref->inner->object->hold_fire_state = true;
-        return true;
+    if (std::string_view(state_name) != "TemporaryHoldFireAutonomous") {
+        return false;
     }
-    return false;
+    ref->inner->object->hold_fire_state = enable;
+    return true;
+}
+
+[[gnu::noinline]] inline bool __fastcall fake_add_object_state(const FakeObjRef* ref, const char* state_name) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = 9004U;
+    return toggle_hold_fire_state(ref, state_name, true);
 }
 
 [[gnu::noinline]] inline bool __fastcall fake_remove_object_state(const FakeObjRef* ref, const char* state_name) {
     std::array<volatile std::uint64_t, 4> guard{};
     guard[0] = 9005U;
-    if (ref == nullptr || ref->inner == nullptr || ref->inner->object == nullptr || state_name == nullptr) {
-        return false;
-    }
-    if (std::string_view(state_name) == "TemporaryHoldFireAutonomous") {
-        ref->inner->object->hold_fire_state = false;
-        return true;
-    }
-    return false;
+    return toggle_hold_fire_state(ref, state_name, false);
 }
 
 [[gnu::noinline]] inline void __fastcall fake_set_ai_player_enabled(void* ai_player, bool enabled) {
@@ -452,12 +449,12 @@ inline void init_ai_world() {
 }
 
 inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
+    init_ai_world();
     const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
-    const DWORD image_size = fake_client_hg::hg_image_size(base);
-    if (base == nullptr || image_size == 0UL) {
+    const DWORD image_size = base != nullptr ? fake_client_hg::hg_image_size(base) : 0UL;
+    if (image_size == 0UL) {
         return 71;
     }
-    init_ai_world();
     const AiWorld& w = ai_world();
     const std::array<const void*, ai_hooks_spec::kHookCount> hook_ptrs = {
         reinterpret_cast<const void*>(&fake_order_object),
@@ -538,6 +535,7 @@ inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
                                "off_go_id=0x18\n"
                                "off_go_flags=0x48\n"
                                "off_go_get_owner_vslot=0xa8\n"
+                               "off_go_get_type_vslot=0x10\n"
                                "off_player_is_human=0x12c\n"
                                "off_comp_owner=0x10\n"
                                "off_pos_x=0x160\n"
@@ -599,6 +597,25 @@ inline bool expect_ai_caps(fake_step3::FakeVm& vm, bool want_armed, bool want_lo
            b("stance", want_armed);
 }
 
+struct VisionExpect {
+    bool vis = false;
+    bool balloon = false;
+    bool brush = false;
+};
+
+inline bool check_vision_call(fake_step3::FakeVm& vm, const fake_step3::FakeVal* args, int nargs,
+                              const VisionExpect& exp) {
+    if (invoke_v2_ai(vm, "Query_Vision", args, nargs, fake_step3::LuaNResults::kThree) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -3);
+    const fake_step3::FakeVal b = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal br = fake_step3::read_slot(&vm, -1);
+    vm.top -= 3;
+    return v.type == fake_step3::kLuaTBoolean && (v.bool_val != 0) == exp.vis && b.type == fake_step3::kLuaTBoolean &&
+           (b.bool_val != 0) == exp.balloon && br.type == fake_step3::kLuaTBoolean && (br.bool_val != 0) == exp.brush;
+}
+
 inline bool check_vision(fake_step3::FakeVm& vm) {
     AiWorld& w = ai_world();
     const auto q_pos = [&](double obs, double x, double y, bool exp_vis) {
@@ -607,31 +624,14 @@ inline bool check_vision(fake_step3::FakeVm& vm) {
             fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = x},
             fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = y},
         };
-        if (invoke_v2_ai(vm, "Query_Vision", a.data(), 3, fake_step3::LuaNResults::kThree) != fake_step3::kLuaOk) {
-            return false;
-        }
-        const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -3);
-        const fake_step3::FakeVal b = fake_step3::read_slot(&vm, -2);
-        const fake_step3::FakeVal br = fake_step3::read_slot(&vm, -1);
-        vm.top -= 3;
-        return v.type == fake_step3::kLuaTBoolean && (v.bool_val != 0) == exp_vis &&
-               b.type == fake_step3::kLuaTBoolean && b.bool_val == 0 && br.type == fake_step3::kLuaTBoolean &&
-               br.bool_val == 0;
+        return check_vision_call(vm, a.data(), 3, {.vis = exp_vis});
     };
     const auto q_obj = [&](double obs, double tgt, bool exp_v, bool exp_b, bool exp_br) {
         const std::array<fake_step3::FakeVal, 2> a = {
             fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = obs},
             fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = tgt},
         };
-        if (invoke_v2_ai(vm, "Query_Vision", a.data(), 2, fake_step3::LuaNResults::kThree) != fake_step3::kLuaOk) {
-            return false;
-        }
-        const fake_step3::FakeVal v = fake_step3::read_slot(&vm, -3);
-        const fake_step3::FakeVal b = fake_step3::read_slot(&vm, -2);
-        const fake_step3::FakeVal br = fake_step3::read_slot(&vm, -1);
-        vm.top -= 3;
-        return v.type == fake_step3::kLuaTBoolean && (v.bool_val != 0) == exp_v && b.type == fake_step3::kLuaTBoolean &&
-               (b.bool_val != 0) == exp_b && br.type == fake_step3::kLuaTBoolean && (br.bool_val != 0) == exp_br;
+        return check_vision_call(vm, a.data(), 2, {.vis = exp_v, .balloon = exp_b, .brush = exp_br});
     };
     if (!q_pos(10.0, 25.0, 0.0, true) || !q_pos(10.0, -5.0, 0.0, false) || !q_pos(101.0, 25.0, 0.0, true)) {
         return false;
@@ -655,6 +655,14 @@ inline bool check_vision(fake_step3::FakeVm& vm) {
     return q_obj(10.0, 101.0, true, false, true);
 }
 
+inline int invoke_set_firewall(fake_step3::FakeVm& vm, double player_id, const char* mode) {
+    const std::array<fake_step3::FakeVal, 2> args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = player_id},
+        fake_step3::make_str(mode),
+    };
+    return invoke_v2_ai(vm, "Set_Order_Firewall", args.data(), 2, fake_step3::LuaNResults::kTwo);
+}
+
 inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
     AiWorld& w = ai_world();
     FakeObjRefInner ai_inner{.object = &w.ai_unit};
@@ -669,12 +677,7 @@ inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
         return false;
     }
     // Live mode blocks non-commander orders; dry-run rejects block_non_commander with ERR_LOG_ONLY.
-    const std::array<fake_step3::FakeVal, 2> blk_args = {
-        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 10.0},
-        fake_step3::make_str("block_non_commander"),
-    };
-    if (invoke_v2_ai(vm, "Set_Order_Firewall", blk_args.data(), 2, fake_step3::LuaNResults::kTwo) !=
-        fake_step3::kLuaOk) {
+    if (invoke_set_firewall(vm, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
         return false;
     }
     const fake_step3::FakeVal ok_v = fake_step3::read_slot(&vm, -2);
@@ -725,7 +728,85 @@ inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
         const fake_step3::FakeVal v = fake_step3::table_get_str(&vm, st_tbl.table_id, k);
         return v.type == fake_step3::kLuaTNumber && v.num_val == exp;
     };
-    return num_eq("lua_commander", 1.0) && num_eq("cpp_ai", 1.0) && num_eq("blocked", 1.0);
+    if (!num_eq("lua_commander", 1.0) || !num_eq("cpp_ai", 1.0) || !num_eq("blocked", 1.0)) {
+        return false;
+    }
+    // Exercise real detour_call_global: InitializeAI tagging, nested cross-VM map_script callback,
+    // commander bracket isolation across VMs, and leaked bracket auto-reset on Call_Global exit.
+    struct NestedCtx {
+        fake_step3::FakeVm* ai_vm = nullptr;
+        fake_step3::FakeManagedState* map_managed = nullptr;
+        FakeObjRef* ai_ref = nullptr;
+        bool ok = true;
+    };
+    fake_step3::Step3World& w3 = fake_step3::world();
+    fake_step3::fake_call_global_function(&w3.managed2, "PG_Initialize_Sandbox", nullptr);
+    fake_step3::fake_call_global_function(&w3.managed1, "InitializeAI", nullptr);
+    NestedCtx nctx{.ai_vm = &vm, .map_managed = &w3.managed2, .ai_ref = &ai_ref};
+    fake_step3::call_global_observer() = [](void* /*managed*/, const char* name, void* raw) {
+        auto* ctx = static_cast<NestedCtx*>(raw);
+        if (ctx == nullptr || name == nullptr) {
+            return;
+        }
+        AiWorld& aw = ai_world();
+        if (std::strcmp(name, "AI_Tick") == 0) {
+            // Unbracketed call inside AI VM -> lua_stock, BLOCKED.
+            const int b0 = aw.order_target_pos_calls;
+            fake_order_target_pos(ctx->ai_ref, "Move", 20.0F, 30.0F);
+            if (aw.order_target_pos_calls != b0) {
+                ctx->ok = false;
+                return;
+            }
+            // Enter commander bracket on vm1, then fire a nested cross-VM callback on vm2 (map script).
+            const fake_step3::FakeVal p10_v{.type = fake_step3::kLuaTNumber, .num_val = 10.0};
+            if (invoke_v2_ai(*ctx->ai_vm, "Begin_Commander_Orders", &p10_v, 1, fake_step3::LuaNResults::kTwo) !=
+                fake_step3::kLuaOk) {
+                ctx->ok = false;
+                return;
+            }
+            ctx->ai_vm->top -= 2;
+            fake_step3::fake_call_global_function(ctx->map_managed, "Map_Callback", ctx);
+            // Back in vm1: frame restored, commander bracket still active -> ALLOWED (lua_commander).
+            const int b1 = aw.order_target_pos_calls;
+            fake_order_target_pos(ctx->ai_ref, "Move", 21.0F, 31.0F);
+            if (aw.order_target_pos_calls != b1 + 1) {
+                ctx->ok = false;
+            }
+            // Intentionally leak Begin_Commander_Orders across AI_Tick exit to test auto-reset!
+        } else if (std::strcmp(name, "Map_Callback") == 0) {
+            // Cross-VM map script MUST NOT inherit vm1's commander bracket -> map_script, BLOCKED.
+            const int bm = aw.order_target_pos_calls;
+            fake_order_target_pos(ctx->ai_ref, "Move", 22.0F, 32.0F);
+            if (aw.order_target_pos_calls != bm) {
+                ctx->ok = false;
+            }
+        }
+    };
+    fake_step3::fake_call_global_function(&w3.managed1, "AI_Tick", &nctx);
+    fake_step3::call_global_observer() = nullptr;
+    if (!nctx.ok) {
+        return false;
+    }
+    // After AI_Tick exit, leaked commander bracket MUST have been auto-reset -> cpp_ai BLOCKED!
+    const int after_leak = w.order_target_pos_calls;
+    fake_order_target_pos(&ai_ref, "Move", 23.0F, 33.0F);
+    if (w.order_target_pos_calls != after_leak) {
+        return false;
+    }
+    if (invoke_v2_ai(vm, "Get_Firewall_Stats", &p10, 1, fake_step3::LuaNResults::kOne) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal st2 = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (st2.type != fake_step3::kLuaTTable || st2.table_id < 0) {
+        return false;
+    }
+    const auto num_eq2 = [&](const char* k, double exp) {
+        const fake_step3::FakeVal v = fake_step3::table_get_str(&vm, st2.table_id, k);
+        return v.type == fake_step3::kLuaTNumber && v.num_val == exp;
+    };
+    return num_eq2("lua_commander", 2.0) && num_eq2("lua_stock", 1.0) && num_eq2("map_script", 1.0) &&
+           num_eq2("cpp_ai", 2.0) && num_eq2("blocked", 4.0);
 }
 
 inline bool check_side_script(fake_step3::FakeVm& vm, bool live_writes) {
@@ -858,8 +939,57 @@ inline bool check_stance(fake_step3::FakeVm& vm, bool live_writes) {
     const fake_step3::FakeVal st_s = fake_step3::read_slot(&vm, -2);
     const fake_step3::FakeVal st_m = fake_step3::read_slot(&vm, -1);
     vm.top -= 2;
-    return st_s.type == fake_step3::kLuaTString && std::string_view(st_s.str.data(), st_s.str_len) == "return_fire" &&
-           st_m.type == fake_step3::kLuaTBoolean && st_m.bool_val == 0;
+    if (st_s.type != fake_step3::kLuaTString || std::string_view(st_s.str.data(), st_s.str_len) != "return_fire" ||
+        st_m.type != fake_step3::kLuaTBoolean || st_m.bool_val != 0) {
+        return false;
+    }
+    // return_fire MUST fail closed with ERR_BAD_TARGET when damageable HP is unreadable (human_unit id=203).
+    const std::array<fake_step3::FakeVal, 2> nohp_args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = 203.0},
+        fake_step3::make_str("return_fire"),
+    };
+    if (invoke_v2_ai(vm, "Set_Unit_Stance", nohp_args.data(), 2, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal nh_ok = fake_step3::read_slot(&vm, -2);
+    const fake_step3::FakeVal nh_err = fake_step3::read_slot(&vm, -1);
+    vm.top -= 2;
+    return nh_ok.type == fake_step3::kLuaTBoolean && nh_ok.bool_val == 0 && nh_err.type == fake_step3::kLuaTString &&
+           std::string_view(nh_err.str.data(), nh_err.str_len) == "ERR_BAD_TARGET";
+}
+
+inline bool check_lifecycle_resets(fake_step3::Step3World& w3) {
+    AiWorld& w = ai_world();
+    FakeObjRefInner ai_inner{.object = &w.ai_unit};
+    FakeObjRef ai_ref{.inner = &ai_inner};
+    // Closing vm1 while vm2 stays open MUST clear vm1's firewall so base AI is never permanently blocked!
+    fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
+    const int c_after_close = w.order_target_pos_calls;
+    fake_order_target_pos(&ai_ref, "Move", 30.0F, 40.0F);
+    if (w.order_target_pos_calls != c_after_close + 1) {
+        return false;
+    }
+    // Re-arm firewall on vm2 + verify Cache_Data battle reset clears BOTH firewall and unit stance!
+    if (invoke_set_firewall(w3.vm2, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
+        return false;
+    }
+    w3.vm2.top -= 2;
+    fake_step4::world4().tactical_region_id = 32U;
+    fake_step4::fake_cache_data(&fake_step4::world4().instance);
+    // After Cache_Data: firewall must be cleared (order ALLOWED) and stance 101 must reset to fire_at_will!
+    const int c_after_cache = w.order_target_pos_calls;
+    fake_order_target_pos(&ai_ref, "Move", 31.0F, 41.0F);
+    if (w.order_target_pos_calls != c_after_cache + 1) {
+        return false;
+    }
+    const fake_step3::FakeVal u101{.type = fake_step3::kLuaTNumber, .num_val = 101.0};
+    if (invoke_v2_ai(w3.vm2, "Get_Unit_Stance", &u101, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal st_s = fake_step3::read_slot(&w3.vm2, -2);
+    w3.vm2.top -= 2;
+    fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm2));
+    return st_s.type == fake_step3::kLuaTString && std::string_view(st_s.str.data(), st_s.str_len) == "fire_at_will";
 }
 
 inline int exercise_ai_hooks(std::string_view mode, unsigned char orig_cg, unsigned char orig_lc) {
@@ -870,7 +1000,7 @@ inline int exercise_ai_hooks(std::string_view mode, unsigned char orig_cg, unsig
     Sleep(20);
     fake_step3::Step3World& w3 = fake_step3::world();
     fake_step3::fake_call_global_function(&w3.managed1, "PG_Initialize_Sandbox", nullptr);
-    if (mode == "ai-hooks-absent") {
+    if (mode == "ai-hooks-absent" || mode == "ai-hooks-log-only-mismatch" || mode == "ai-hooks-corrupt-spec") {
         if (!expect_ai_caps(w3.vm1, false, true)) {
             return 82;
         }
@@ -892,6 +1022,9 @@ inline int exercise_ai_hooks(std::string_view mode, unsigned char orig_cg, unsig
     }
     if (!check_stance(w3.vm1, live_writes)) {
         return 87;
+    }
+    if (live_writes) {
+        return check_lifecycle_resets(w3) ? 0 : 88;
     }
     fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
     return 0;

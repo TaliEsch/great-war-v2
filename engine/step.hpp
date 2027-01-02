@@ -370,8 +370,8 @@ struct AiHooksOps {
     AiErr (*query_vision_pos)(DWORD observer_id, float x, float y, AiVisionOut* out) = nullptr;
     AiErr (*query_vision_obj)(DWORD observer_id, DWORD target_id, AiVisionOut* out) = nullptr;
     AiErr (*set_order_firewall)(DWORD player_id, AiFirewallMode mode, void* caller_vm) = nullptr;
-    AiErr (*begin_commander_orders)(DWORD player_id, DWORD* out_depth) = nullptr;
-    AiErr (*end_commander_orders)(DWORD player_id, DWORD* out_depth) = nullptr;
+    AiErr (*begin_commander_orders)(void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
+    AiErr (*end_commander_orders)(void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
     AiErr (*get_firewall_stats)(DWORD player_id, AiFirewallStatsOut* out) = nullptr;
     AiErr (*set_side_script_rule)(const AiSideScriptRule* rule, DWORD* out_count) = nullptr;
     void (*clear_side_script_rules)() = nullptr;
@@ -379,10 +379,12 @@ struct AiHooksOps {
     AiErr (*resolve_side_script)(const AiSideScriptQuery* query, AiSideScriptResult* out) = nullptr;
     AiErr (*set_unit_stance)(DWORD company_id, AiUnitStance stance, bool disable_cpp_micro) = nullptr;
     AiErr (*get_unit_stance)(DWORD company_id, AiUnitStanceOut* out) = nullptr;
+    bool (*has_active_firewall)() = nullptr;
     void (*on_lua_call_enter)(void* vm, bool is_map_script) = nullptr;
     void (*on_lua_call_exit)(void* vm) = nullptr;
     void (*on_vm_closed)(void* vm) = nullptr;
     void (*on_all_vms_closed)() = nullptr;
+    void (*on_battle_reset)(const char* reason) = nullptr;
 };
 enum class StoreBridgeErr : std::uint8_t {
     kOk = 0,
@@ -487,8 +489,9 @@ inline bool has_workshop_remains_ops(const WorkshopBridgeOps* ops) {
     return has_workshop_colour_look_ops(ops) && ops->size >= kMinSize && ops->remains_live_switch_allowed != nullptr &&
            ops->set_keep_bodies_and_shell_holes != nullptr && ops->set_remains_lifetime != nullptr;
 }
-// Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
+// Internal TGWV2_DeepFront handoffs between Step 2/Step 4 modules inside the same DLL.
 void record_tactical_launch(TacticalLaunchInfo info);
+void reset_ai_battle_state(const char* reason);
 struct ObserveHost {
     DWORD abi = 0;
     DWORD size = 0;
@@ -571,6 +574,8 @@ struct ObserveArgs {
     const bridge_spec::BridgeSpec* bridge_layout = nullptr;
     const carryover_spec::CarryoverSpec* carryover_layout = nullptr;
     const ai_hooks_spec::AiHooksSpec* ai_hooks_layout = nullptr;
+    bool ai_hooks_spec_present = false;
+    SpecErr ai_hooks_spec_err = SpecErr::kSkipped;
     const client_host_spec::ClientHostSpec* client_host_layout = nullptr;
     SpecErr client_bridge_spec_err = SpecErr::kNone;
     char* disarmed_diag = nullptr;

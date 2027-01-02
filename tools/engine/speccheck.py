@@ -484,6 +484,7 @@ AI_HOOKS_OFFSETS = (
     "off_go_id",
     "off_go_flags",
     "off_go_get_owner_vslot",
+    "off_go_get_type_vslot",
     "off_player_is_human",
     "off_comp_owner",
     "off_pos_x",
@@ -496,6 +497,7 @@ AI_HOOKS_ALIGN8 = {
     "off_inst_can_see_pos_vslot",
     "off_go_flags",
     "off_go_get_owner_vslot",
+    "off_go_get_type_vslot",
     "off_comp_owner",
 }
 AI_HOOKS_ALIGN4 = {"off_go_id", "off_pos_x", "off_pos_y", "off_dmg_cur_hp"}
@@ -506,6 +508,7 @@ AI_HOOKS_OFFSET_LIMITS = {
     "off_go_id": 0x200,
     "off_go_flags": 0x200,
     "off_go_get_owner_vslot": 0x400,
+    "off_go_get_type_vslot": 0x400,
     "off_player_is_human": 0x400,
     "off_comp_owner": 0x100,
     "off_pos_x": 0x400,
@@ -2058,19 +2061,19 @@ def _verify_optional_ai_hooks(
     summaries: list[str],
     *,
     self_test: bool = False,
-) -> list[str]:
+) -> tuple[list[str], int | None]:
     ai_path = mods / "ai_hooks.spec"
     if not ai_path.is_file():
-        return []
+        return [], None
     ai_text, ai_err = _read_spec_ascii("ai_hooks.spec", ai_path)
     if ai_err is not None or ai_text is None:
-        return [ai_err or "ai_hooks.spec:read_error"]
+        return [ai_err or "ai_hooks.spec:read_error"], None
     rai = verify_ai_hooks_spec(pe, ai_text, expected_log_only)
     summaries.append(_format_summary("ai_hooks.spec", ai_text, rai))
     errs = list(rai.errors)
     if self_test:
         errs.extend(run_ai_hooks_self_test(pe, ai_text, expected_log_only))
-    return errs
+    return errs, rai.log_only
 
 
 def verify_client_scars_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
@@ -2292,7 +2295,11 @@ def main(argv: list[str] | None = None) -> int:
         _format_summary("bridge.spec", br_text, rb),
         _format_summary("carryover.spec", co_text, rc),
     ]
-    all_errors.extend(_verify_optional_ai_hooks(pe, mods, args.expected_log_only, summaries, self_test=args.self_test))
+    ai_errs, ai_lo = _verify_optional_ai_hooks(pe, mods, args.expected_log_only, summaries, self_test=args.self_test)
+    all_errors.extend(ai_errs)
+    peer_lo = rc.log_only if rc.log_only is not None else rb.log_only
+    if ai_lo is not None and peer_lo is not None and ai_lo != peer_lo:
+        all_errors.append("spec:ai_hooks_log_only_mismatch")
     client_errs, pin_flags = _verify_optional_client_bridge(
         args.client_bin, mods, args.expected_log_only, summaries, self_test=args.self_test
     )

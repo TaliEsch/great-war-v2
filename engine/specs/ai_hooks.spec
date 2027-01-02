@@ -69,6 +69,7 @@ off_inst_can_see_pos_vslot=0x190
 off_go_id=0x18
 off_go_flags=0x48
 off_go_get_owner_vslot=0xa8
+off_go_get_type_vslot=0x10
 off_player_is_human=0x12c
 off_comp_owner=0x10
 off_pos_x=0x160
