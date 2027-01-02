@@ -60,7 +60,7 @@ _FALLBACK_POOL_ATTRS: dict[str, str] = {
     "COMPANY_INFANTRY_FRENCH_FLAMETHROWER": "InfantryCompanyFREFlamethrowerCount",
     "COMPANY_TANK_FRENCH_FT": "TankCompanyFrenchCount",
     "COMPANY_TANK_FRENCH_FT_M": "TankCompanyFrenchMCount",
-    "COMPANY_TANK_FRENCH_HEAVY": "TankCompanyFrenchHeavyCount",
+    "COMPANY_TANK_FRENCH_HEAVY": "FrenchHeavyTankCount",
     "COMPANY_INFANTRY_AMERICAN": "InfantryCompanyAmericanCount",
     "COMPANY_INFANTRY_AMERICAN_ELITE": "EliteCompanyAmericanCount",
     "COMPANY_INFANTRY_AMERICAN_RAIDER": "CompanyAmericanRaiderCount",
@@ -373,6 +373,11 @@ _OFFLINE_TECH_VOTERS: dict[str, tuple[str, ...]] = {
     "COMPANY_INFANTRY_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
     "COMPANY_INFANTRY_BRITISH_FLAMETHROWER": ("TECH_INFCOM_FlameWarfare",),
     "COMPANY_INFANTRY_FRENCH_FLAMETHROWER": ("TECH_INFCOM_FlameWarfare",),
+    "COMPANY_INFANTRY_GERMAN_GRENADIER": ("TECH_INFCOM_EliteTraining",),
+    "COMPANY_INFANTRY_BRITISH_RAIDER": ("TECH_INFCOM_EliteTraining",),
+    "COMPANY_INFANTRY_FRENCH_RAIDER": ("TECH_INFCOM_EliteTraining",),
+    "COMPANY_INFANTRY_AMERICAN_RAIDER": ("TECH_INFCOM_EliteTraining",),
+    "COMPANY_INFANTRY_CANADIAN_RAIDER": ("TECH_INFCOM_EliteTraining",),
 }
 
 
