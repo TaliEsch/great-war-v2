@@ -46,6 +46,12 @@ local function load_modules()
         ott_mod.set_config(ott_data)
         mods.OTTUnitTraits = ott_mod
     end
+    local ok_em, em_mod = pcall(function()
+        return require('AI.Commander.V2_BattleCmd_Emergency')
+    end)
+    if ok_em and type(em_mod) == 'table' then
+        mods.Emergency = em_mod
+    end
     return mods
 end
 
@@ -3579,7 +3585,9 @@ local function build_takeover_opts(enabled)
         if type(MODS.Emergency) == 'table' then
             return MODS.Emergency
         end
-        local ok_e, mod_e = pcall(require, 'AI.Commander.V2_BattleCmd_Emergency')
+        local ok_e, mod_e = pcall(function()
+            return require('AI.Commander.V2_BattleCmd_Emergency')
+        end)
         if ok_e and type(mod_e) == 'table' then
             MODS.Emergency = mod_e
             return mod_e
@@ -3728,7 +3736,9 @@ ensure_hydrated = function()
             Attack.hydrate_state(RUNTIME.cmd, saved.attack)
         end
         if type(saved.emergency) == 'table' then
-            local ok_e, mod_e = pcall(require, 'AI.Commander.V2_BattleCmd_Emergency')
+            local ok_e, mod_e = pcall(function()
+                return require('AI.Commander.V2_BattleCmd_Emergency')
+            end)
             if ok_e and type(mod_e) == 'table' then
                 MODS.Emergency = mod_e
                 RUNTIME.emergency_state = mod_e.hydrate_state(saved.emergency)
