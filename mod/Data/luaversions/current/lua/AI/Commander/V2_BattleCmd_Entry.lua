@@ -3330,13 +3330,13 @@ local function start_tactical_battle_phase()
         return
     end
     RUNTIME.elapsed = 0.0
-    RUNTIME.battle_start_game_time = (
-        MODS.DefenceOps
-        and Core
-        and Core.feature_enabled(Data, 'gap7_defence_tanks', RUNTIME.cmd and RUNTIME.cmd.features)
-        and type(MODS.DefenceOps.capture_start_clock) == 'function'
-    )
-            and MODS.DefenceOps.capture_start_clock({ PGGame = PGGame })
+    RUNTIME.battle_start_game_time = MODS.DefenceOps
+            and MODS.DefenceOps.capture_start_clock_if_enabled(
+                { PGGame = PGGame },
+                Core,
+                Data,
+                RUNTIME.cmd and RUNTIME.cmd.features
+            )
         or nil
     sync_commander_role(RUNTIME.cmd)
     local player = get_ai_player()

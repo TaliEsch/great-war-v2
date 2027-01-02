@@ -1103,10 +1103,10 @@ local function test_gap7_defence_tanks_and_flank_refusal()
             { id = 701, x = 6000, y = 2900, hp = 1.0, kind = 'company' },
             { id = 703, x = 6200, y = 3000, hp = 1.0, kind = 'company' },
             { id = 704, x = 6300, y = 3100, hp = 1.0, kind = 'company' },
-            { id = 702, x = 5200, y = 3400, hp = 1.0, kind = 'at_gun' },
+            { id = 702, x = 4200, y = 4200, hp = 1.0, kind = 'at_gun' },
         },
         enemy_weapons = {
-            { id = 702, x = 5200, y = 3400, is_at_cannon = true, facing = 120 },
+            { id = 702, x = 4200, y = 4200, is_at_cannon = true, facing = 120 },
         },
         lost_targets = { { id = 88, x = 6200, y = 3000, kind = 'flag' } },
         under_bombardment = true,
@@ -1130,7 +1130,7 @@ local function test_gap7_defence_tanks_and_flank_refusal()
     )
     confirm(
         has_order_match(fires, function(f)
-            return f.kind == 'counter_mg' and f.x == 5200
+            return f.kind == 'counter_mg' and f.x == 4200
         end),
         'Gap 7 defending tank requests counter_mg fire on AT gun blocking counter-attack'
     )

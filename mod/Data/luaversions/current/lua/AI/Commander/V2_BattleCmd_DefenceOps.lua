@@ -81,6 +81,16 @@ function M.capture_start_clock(api)
     return type(pg_game) == 'table' and pcall_num(pg_game.Get_Game_Time) or nil
 end
 
+function M.capture_start_clock_if_enabled(api, core, data, features)
+    if type(core) ~= 'table' or type(core.feature_enabled) ~= 'function' then
+        return nil
+    end
+    if not core.feature_enabled(data, 'gap7_defence_tanks', features) then
+        return nil
+    end
+    return M.capture_start_clock(api)
+end
+
 function M.advance_elapsed(api, cur_elapsed, start_clock)
     local next_t = (tonumber(cur_elapsed) or 0.0) + 1.0
     local pg_game = type(api) == 'table' and api.PGGame or nil
