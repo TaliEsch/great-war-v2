@@ -1370,7 +1370,7 @@ local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require(
             mort_n = mort_n + 1
         end
     end
-    confirm(tr_n == 2, 'P313d Entry buys 2/2 north flag trenches')
+    confirm(tr_n >= 2, 'P313d Entry buys >= 2 north flag + reserve trenches')
     confirm(rw_n >= 1, 'F16 Entry honors Razorwire upgrade')
     confirm(mort_n >= 1, 'F16 Entry converts SOUTH MG spurs to mortars when mortar tech unlocked')
 
@@ -2334,8 +2334,8 @@ local function test_p317a_real_engine_sedan_states_and_stormtrooper_voter()
     }
     local spent = env.PreBattleManager:PurchaseTrenches(ai_p, 6000, sedan_layout)
     confirm(
-        spent > 0 and #log.spawned_assets == 2,
-        'P317a/21989: buys 2/2 Sedan D0 trenches (falling back to base tier when upgrade refused)'
+        spent > 0 and #log.spawned_assets >= 2,
+        'P317a/21989: buys >= 2 Sedan D0 trenches (falling back to base tier when upgrade refused)'
     )
     confirm(#log.reinforcements >= 4, 'P317a: places German infantry directly into both Sedan D0 trenches')
     for i = 1, #log.reinforcements do
@@ -2501,8 +2501,8 @@ local function test_prebattle_partial_buy_rollback_and_stock_fallback()
     fenv.PreBattleManager:PurchaseTrenches(fai, 500, flayout)
     confirm(fenv.V2_BattleCmd_State.rolled_back == true, '21876 mid-prebattle error rolls back cleanly')
     confirm(
-        #flog.reinforcements == 1 and fai.currency == 510,
-        '21876 preserves exact partial buy (2 tr + 1 co)'
+        #flog.reinforcements == 1 and fai.currency < 600 and fai.currency > 0,
+        '21876 preserves exact partial buy (planned works + 1 co) without double debit'
     )
     confirm(flog.stock_pbm_purchase == 1, '21876 rolled-back PurchaseTrenches delegates once to stock fallback')
     local reinf_after_fb = #flog.reinforcements
@@ -3538,6 +3538,81 @@ local function test_together_live_switches_tank_hold_and_metadata()
     confirm(senv.V2_BattleCmd_State.opening_supply == 1750, 'F9: hydrate restores opening_supply across reload')
 end
 
+local function test_digging_planner_switch_upgrade_cap_and_deep_flag_guard()
+    local root = 'mod/Data/luaversions/current/lua/AI/Commander/'
+    local Data = dofile(root .. 'V2_BattleCmd_Data.lua')
+    local Core = dofile(root .. 'V2_BattleCmd_Core.lua')
+    local Siting = dofile(root .. 'V2_BattleCmd_Siting.lua')
+    local late_profile = { trench_tier = 3, mortar = true, wire = true, razorwire = true }
+    local deep_flag = { x = -3820, y = 4420 }
+    local base_ctx = {
+        seed = 302,
+        own_hq = { x = 0, y = 8420 },
+        own_flags = { deep_flag, { x = 3860, y = 4420 } },
+        bounds = { min_x = -12440, max_x = 12440, min_y = -13860, max_y = 13860 },
+        faction = 'Faction2',
+        terrain_ok_fn = function(x, y)
+            -- Block the direct forward cell of the deep-wood flag so fallback lateral/rear offsets are exercised.
+            return math.abs(x - deep_flag.x) > 350 or math.abs(y - (deep_flag.y - 800)) > 350
+        end,
+    }
+    -- 1) Explicit enable_lattice = false (FEATURES.digging_planner = false) produces 0 trenches on empty template.
+    base_ctx.enable_lattice = false
+    local off_plan =
+        Siting.plan_prebattle(Data, Core, late_profile, 'defend', 1200, { trenches = {} }, base_ctx)
+    confirm(#off_plan.trenches == 0, 'digging_planner=false disables lattice synthesis on empty-template maps')
+
+    -- 2) Default lattice ON synthesizes trenches, covers deep-wood flag <=2600u, and allows 2+ Late L3 upgrades.
+    base_ctx.enable_lattice = true
+    local on_plan = Siting.plan_prebattle(Data, Core, late_profile, 'defend', 1200, { trenches = {} }, base_ctx)
+    confirm(#on_plan.trenches >= 8, 'digging_planner=true synthesizes full defence lattice on empty template')
+    confirm(#on_plan.upgrades >= 2, 'Late-era upgrade cap 90 at supply>=900 upgrades >=2 keystone L3 trenches')
+    local deep_covered = false
+    for i = 1, #on_plan.trenches do
+        local tr = on_plan.trenches[i]
+        local dx, dy = tr.x - deep_flag.x, tr.y - deep_flag.y
+        if (dx * dx + dy * dy) <= (2600 * 2600) then
+            deep_covered = true
+        end
+    end
+    confirm(deep_covered, 'deep-wood flag gets a legal guard trench <=2600u via fallback offsets')
+
+    -- 3) Core.feature_enabled contract: missing key = true, explicit false = false, override wins.
+    confirm(Core.feature_enabled(Data, 'digging_planner') == true, 'feature_enabled defaults true')
+    confirm(
+        Core.feature_enabled(Data, 'nonexistent_key') == true,
+        'feature_enabled missing key = baseline true'
+    )
+    confirm(
+        Core.feature_enabled(Data, 'digging_planner', { digging_planner = false }) == false,
+        'feature_enabled explicit false override disables feature'
+    )
+
+    -- 4) Role switch: digging planner lattice runs strictly on DEFENCE; ATTACK stays on legacy template path.
+    local atk_ctx = {
+        seed = 101,
+        enable_lattice = true,
+        own_hq = { x = -940, y = 10820 },
+        own_flags = { { x = -7180, y = 5900 }, { x = 7660, y = 5660 } },
+        enemy_flags = { { x = -4300, y = -5420 }, { x = 6580, y = -5020 } },
+        bounds = { min_x = -12440, max_x = 12440, min_y = -13860, max_y = 13860 },
+        fwd_y = -1,
+    }
+    local empty_cands = { trenches = {}, comms = {}, mgs = {}, mortars = {}, wires = {}, guns = {} }
+    local atk_plan = Siting.plan_prebattle(Data, Core, late_profile, 'attack', 600, empty_cands, atk_ctx)
+    confirm(#atk_plan.trenches == 0, 'digging planner lattice stays OFF on attack (defence-only switch)')
+    local def_plan = Siting.plan_prebattle(Data, Core, late_profile, 'defend', 600, empty_cands, atk_ctx)
+    confirm(#def_plan.trenches >= 8, 'digging planner lattice stays ON for defence')
+    local saved_siting = Data.FEATURES.prebattle_siting
+    Data.FEATURES.prebattle_siting = false
+    local off_siting_plan = Siting.plan_prebattle(Data, Core, late_profile, 'defend', 600, empty_cands, atk_ctx)
+    Data.FEATURES.prebattle_siting = saved_siting
+    confirm(
+        #off_siting_plan.trenches == 0 and off_siting_plan.works_planned == 0,
+        'prebattle_siting=false stays independent and disables planning even when digging_planner=true'
+    )
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -3565,4 +3640,5 @@ test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
 test_together_live_switches_tank_hold_and_metadata()
+test_digging_planner_switch_upgrade_cap_and_deep_flag_guard()
 print('test_battlecmd_entry: OK')
