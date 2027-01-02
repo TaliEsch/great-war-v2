@@ -980,6 +980,46 @@ local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
         #m_orders == 1 and m_orders[1].uid == 3 and m_orders[1].kind == 'attack_move',
         'Medium #3 & High #1 pulls 1 spare from 3-co flag and skips blocked contest trench 201'
     )
+
+    -- 4. 21867/21853 Siting.plan_deployment_slots & pick_reinforce_entrance (attack & defence)
+    local trs_dep = {
+        { id = 10, x = 6000, y = -2000, is_front = true, is_comm = false, free_slots = 2 },
+        { id = 11, x = 5000, y = -2200, is_front = true, is_comm = false, free_slots = 2 },
+        { id = 12, x = -4000, y = -3500, is_front = false, is_comm = false, free_slots = 2 },
+        { id = 13, x = 5500, y = -5000, is_front = false, is_comm = false, free_slots = 2 },
+        { id = 14, x = 5500, y = -3500, is_front = false, is_comm = true, free_slots = 2 },
+    }
+    local aplan = Siting.plan_deployment_slots('attack', trs_dep, {
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 51, x = -4000, y = -4000 } },
+        enemy_flags = { { id = 61, x = 6000, y = 4000 } },
+        max_companies = 7,
+    })
+    confirm(#aplan >= 3 and aplan[1].trench_id == 10 and aplan[1].role_tag == 'wave1', 'attack deploys Wave 1 into front jump-off trench 10')
+    local saw_guard, saw_sup = false, false
+    for i = 1, #aplan do
+        confirm(aplan[i].trench_id ~= 14, 'comm trench 14 excluded from direct company slots')
+        if aplan[i].trench_id == 12 and aplan[i].role_tag == 'flag_guard' then
+            saw_guard = true
+        elseif aplan[i].trench_id == 13 and aplan[i].role_tag == 'support' then
+            saw_sup = true
+        end
+    end
+    confirm(saw_guard and saw_sup, 'attack assigns flag_guard (12) and rear support (13) behind Wave 1')
+
+    local dplan = Siting.plan_deployment_slots('defend', trs_dep, {
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 51, x = -4000, y = -4000 } },
+        max_companies = 4,
+    })
+    confirm(dplan[1].trench_id == 12 and dplan[1].role_tag == 'flag_guard', 'defence fills flag trench 12 first')
+
+    local ent = Siting.pick_reinforce_entrance(
+        { { id = 1, x = -6000, y = -9000 }, { id = 2, x = 0, y = -9000 }, { id = 3, x = 6000, y = -9000 } },
+        { x = 5800, y = 4000 },
+        { x = 0, y = -8000 }
+    )
+    confirm(ent.from_magnet == true and ent.id == 3 and ent.x == 6000, 'pick_reinforce_entrance selects nearest east magnet')
 end
 
 test_p313d_siting_and_defence_rules_and_faults()

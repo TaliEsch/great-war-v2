@@ -454,4 +454,150 @@ function M.plan_prebattle(data, core, profile, role, supply, candidates, ctx)
     }
 end
 
+local function pick_opening_axis_xy(enemy_flags, own_hq)
+    local best, best_score = nil, -1e18
+    for i = 1, #(enemy_flags or {}) do
+        local fl = enemy_flags[i]
+        local d_hq = own_hq and dist(fl.x, fl.y, own_hq.x, own_hq.y) or 0.0
+        local edge = math.abs(fl.x or 0) >= 2000.0 and 1200.0 or 0.0
+        local sc = edge - d_hq * 0.25
+        if sc > best_score then
+            best_score, best = sc, fl
+        end
+    end
+    if best then
+        return best.x, best.y
+    end
+    local hy = own_hq and own_hq.y or -8000.0
+    return 0.0, hy < 0 and 4500.0 or -4500.0
+end
+
+local function allocate_trench_slots(ordered, used, rem_budget, role_tag, max_take, out)
+    local taken = 0
+    for i = 1, #ordered do
+        if rem_budget <= 0 or taken >= max_take then
+            break
+        end
+        local tr = ordered[i]
+        local avail = math.max(0, (tr.free_slots or 0) - (used[tr.id] or 0))
+        if avail > 0 then
+            local want = math.min(avail, rem_budget, max_take - taken)
+            if want > 0 then
+                used[tr.id] = (used[tr.id] or 0) + want
+                rem_budget = rem_budget - want
+                taken = taken + want
+                out[#out + 1] = {
+                    trench_id = tr.id,
+                    x = tr.x,
+                    y = tr.y,
+                    slots = want,
+                    role_tag = role_tag,
+                }
+            end
+        end
+    end
+    return rem_budget
+end
+
+local function collect_sorted_firing_trenches(own_trenches, ref_x, ref_y, want_front)
+    local list = {}
+    for i = 1, #(own_trenches or {}) do
+        local tr = own_trenches[i]
+        if
+            not tr.is_comm
+            and (tr.free_slots or 0) > 0
+            and (want_front == nil or (tr.is_front == true) == want_front)
+        then
+            list[#list + 1] = tr
+        end
+    end
+    table.sort(list, function(a, b)
+        local da = dist(a.x, a.y, ref_x, ref_y)
+        local db = dist(b.x, b.y, ref_x, ref_y)
+        if math.abs(da - db) < 1e-3 then
+            return (a.id or 0) < (b.id or 0)
+        end
+        return da < db
+    end)
+    return list
+end
+
+local function plan_attack_deployment_slots(own_trenches, opts, max_cos)
+    local ax, ay = pick_opening_axis_xy(opts.enemy_flags, opts.own_hq)
+    local out, used, rem = {}, {}, max_cos
+    local front = collect_sorted_firing_trenches(own_trenches, ax, ay, true)
+    local wave1_cap = math.min(8, math.max(4, max_cos - math.min(2, #(opts.own_flags or {}))))
+    rem = allocate_trench_slots(front, used, rem, 'wave1', wave1_cap, out)
+    local flags = opts.own_flags or {}
+    for f = 1, #flags do
+        if rem <= 0 then
+            break
+        end
+        local near_f = collect_sorted_firing_trenches(own_trenches, flags[f].x, flags[f].y, nil)
+        rem = allocate_trench_slots(near_f, used, rem, 'flag_guard', 1, out)
+    end
+    local rear = collect_sorted_firing_trenches(own_trenches, ax, ay, false)
+    rem = allocate_trench_slots(rear, used, rem, 'support', rem, out)
+    local any_left = collect_sorted_firing_trenches(own_trenches, ax, ay, nil)
+    allocate_trench_slots(any_left, used, rem, 'support', rem, out)
+    return out
+end
+
+local function plan_defence_deployment_slots(own_trenches, opts, max_cos)
+    local out, used, rem = {}, {}, max_cos
+    local flags = opts.own_flags or {}
+    for f = 1, #flags do
+        if rem <= 0 then
+            break
+        end
+        local near_f = collect_sorted_firing_trenches(own_trenches, flags[f].x, flags[f].y, nil)
+        local in_rad = {}
+        for i = 1, #near_f do
+            if dist(near_f[i].x, near_f[i].y, flags[f].x, flags[f].y) <= 2800.0 then
+                in_rad[#in_rad + 1] = near_f[i]
+            end
+        end
+        rem = allocate_trench_slots(#in_rad > 0 and in_rad or near_f, used, rem, 'flag_guard', 2, out)
+    end
+    local cx, cy = 0.0, opts.own_hq and opts.own_hq.y or 0.0
+    local front = collect_sorted_firing_trenches(own_trenches, cx, cy, true)
+    rem = allocate_trench_slots(front, used, rem, 'front_line', rem, out)
+    local rear = collect_sorted_firing_trenches(own_trenches, cx, cy, false)
+    allocate_trench_slots(rear, used, rem, 'support', rem, out)
+    return out
+end
+
+-- Role-ordered direct pre-battle trench slot assignment (Wave 1 / flag guards / supports).
+function M.plan_deployment_slots(role, own_trenches, opts)
+    opts = type(opts) == 'table' and opts or {}
+    local max_cos = math.max(0, math.floor(tonumber(opts.max_companies) or 0))
+    if max_cos <= 0 or #(own_trenches or {}) == 0 then
+        return {}
+    end
+    if role == 'attack' then
+        return plan_attack_deployment_slots(own_trenches, opts, max_cos)
+    end
+    return plan_defence_deployment_slots(own_trenches, opts, max_cos)
+end
+
+-- Dynamic owner-side REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT selection (actual map count).
+function M.pick_reinforce_entrance(entrances, target_xy, fallback_xy)
+    local ref = target_xy or fallback_xy or { x = 0, y = 0 }
+    local best, best_d = nil, 1e18
+    for i = 1, #(entrances or {}) do
+        local e = entrances[i]
+        if e and e.x ~= nil and e.y ~= nil then
+            local d = dist(e.x, e.y, ref.x or 0, ref.y or 0)
+            if d < best_d or (math.abs(d - best_d) < 1e-3 and (e.id or 0) < (best and best.id or 0)) then
+                best_d, best = d, e
+            end
+        end
+    end
+    if best then
+        return { id = best.id, x = best.x, y = best.y, from_magnet = true }
+    end
+    local fb = fallback_xy or ref
+    return { id = nil, x = fb.x or 0, y = fb.y or 0, from_magnet = false }
+end
+
 return M

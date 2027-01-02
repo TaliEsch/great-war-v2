@@ -1423,6 +1423,7 @@ AI_BATTLECMD_CALLS = {
     "PGGame.Get_Player_Team_ID",
     "PGGame.Get_Player_Currency",
     "PGGame.Get_Player_Population",
+    "PGGame.Get_Player_Max_Population",
     "PGGame.Get_Player_Faction",
     "PGGame.Get_Object_Attribute_Value",
     "PGGame.Get_Is_Campaign",
@@ -1441,6 +1442,7 @@ AI_BATTLECMD_CALLS = {
     "PGServer.Use_Ability_Item_With_No_Target",
     "PGServer.Queue_Pre_Battle_Artillery_Event",
     "PGServer.Create_Reinforcement",
+    "PGServer.Get_Company_Reinforcement_Limit",
     "Misc.StartTacticalStrategicGameEvent",
 }
 AI_BATTLECMD_WRITES = {
@@ -1495,6 +1497,7 @@ AI_BATTLECMD_READS = {
     "PGServer.Order_Company_Ungarrison",
     "PGServer.Can_Ability_Target_Position",
     "PGServer.Create_Reinforcement",
+    "PGServer.Get_Company_Reinforcement_Limit",
     "Misc",
     "Misc.StartTacticalStrategicGameEvent",
 }
