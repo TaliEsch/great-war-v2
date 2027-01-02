@@ -1794,6 +1794,7 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     --    build_live_snapshot() (inside run_live_deploy while RUNTIME.own_hq == nil), and non-combat
     --    objects short-circuit read_static_meta without Classification/Max_Occupation engine calls.
     local env, ai_player, human_player, log, objs = make_env()
+    ai_player.currency = 0
     local hq = table.remove(objs, 1)
     objs[#objs + 1] = hq
     objs[#objs + 1] = {
@@ -1839,6 +1840,7 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     env.DefenseManager:Init(ai_player, gd)
     env.OffenseManager:Init(ai_player, gd)
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(#log.reinforcements == 0, 'patch04: zero cash avoids second snapshot before plan_depth_deployment')
     confirm(
         list_has_id(sink.deploy_front, 11) and not list_has_id(sink.deploy_front, 12),
         'patch04: first-pass HQ-after-trench puts id=11 in front and excludes rear id=12'

@@ -208,6 +208,21 @@ local function is_trench_static_type(upper, cls, is_hq, is_cp)
     return string.find(upper, 'TRENCH', 1, true) ~= nil or string.find(upper, 'BUNKER', 1, true) ~= nil
 end
 
+local NON_COMBAT_META = {
+    ref = nil,
+    cls = nil,
+    ot = '',
+    upper = '',
+    is_non_combat = true,
+    is_hq = false,
+    is_cp = false,
+    is_trench = false,
+    is_comm = false,
+    tier = 1,
+    max_occ = 2,
+    facing = 90,
+}
+
 local function read_static_meta(ref, oid)
     local cached = oid ~= nil and RUNTIME.static_meta[oid] or nil
     if cached ~= nil and cached.ref == ref then
@@ -216,20 +231,7 @@ local function read_static_meta(ref, oid)
     local ot = PGGame.Get_Object_Type_Name(ref) or ''
     local upper = string.upper(ot)
     if is_non_combat_type(upper) then
-        return {
-            ref = ref,
-            cls = nil,
-            ot = ot,
-            upper = upper,
-            is_non_combat = true,
-            is_hq = false,
-            is_cp = false,
-            is_trench = false,
-            is_comm = false,
-            tier = 1,
-            max_occ = 2,
-            facing = 90,
-        }
+        return NON_COMBAT_META
     end
     local cls = PGGame.Get_Object_Classification(ref)
     local is_hq = PGGame.Is_Object_In_State(ref, 'HQ') == true
