@@ -611,9 +611,10 @@ end
 ---@field holder? 'F1'|'F2'|string
 ---@field hq_fell boolean
 ---@field flags table<string, 'F1'|'F2'>
+---@field reloaded? boolean
 
--- Encode a ticket-bound KV packet for tactical->strategic (df.hg.end) or strategic->tactical (df.hg.<r>.<d>).
--- Format: HG1:<ticket>:<region>:<depth>:<instance>:<previous>:<hq_fell 0|1>:<flags|- >[:<F1|F2>]:<checksum>
+-- Encode a ticket-bound KV packet for tactical->strategic (df.hg.end) or strategic->tactical (df.hg.b*).
+-- Format: HG1:<ticket>:<region>:<depth>:<instance>:<previous>:<hq_fell 0|1>:<flags|- >[:<F1|F2>][:R]:<checksum>
 ---@param ticket string
 ---@param payload HeldGroundPacketPayload
 ---@param data HeldGroundData
@@ -641,6 +642,9 @@ function rule.encode_packet(ticket, payload, data)
     }
     if holder then
         parts[#parts + 1] = holder
+    end
+    if payload.reloaded == true then
+        parts[#parts + 1] = 'R'
     end
     local body = table.concat(parts, ':')
     return body .. ':' .. tostring(rule.checksum(body))
@@ -673,6 +677,11 @@ function rule.decode_packet(text, expected_ticket, data)
     if not body or tostring(rule.checksum(body)) ~= sum_str then
         return nil, 'bad_checksum'
     end
+    local reloaded = false
+    if body:sub(-2) == ':R' then
+        reloaded = true
+        body = body:sub(1, -3)
+    end
     local ver, ticket, r_s, d_s, inst, prev_s, hq_s, flag_s, holder_s =
         body:match('^(HG1):([^:]+):(%d+):(%d+):([%w_]+):(%d+):([01]):([^:]+):(F[12])$')
     if not ver then
@@ -701,6 +710,7 @@ function rule.decode_packet(text, expected_ticket, data)
         hq_fell = hq_fell,
         flags = flags,
         count = count,
+        reloaded = reloaded,
     },
         nil
 end
@@ -1616,6 +1626,7 @@ local SETUP_STATE_KEYS = {
     ticket = 'string',
     previous = 'number',
     holder = 'string',
+    elapsed = 'number',
 }
 
 local SETUP_CP_KEYS = {
@@ -1683,18 +1694,37 @@ local function valid_setup_pack_instance(field, carried, sides, max_len)
     return inst
 end
 
--- Build a Save/Load-safe plain-data setup snapshot (all keys/strings <= 128 B, zero handles).
+local function attach_setup_meta(out, field, ticket, phase, opts)
+    if phase == 'BATTLE' then
+        local elapsed = type(opts) == 'table' and opts.elapsed or 0
+        out.elapsed = (is_finite_num(elapsed) and elapsed >= 0) and math.min(86400, elapsed) or 0
+    end
+    if type(ticket) == 'string' and #ticket > 0 and #ticket <= 32 and not ticket:find('[:%c]') then
+        out.ticket = ticket
+    end
+    if is_int(field.previous, 0, MAX_INT) then
+        out.previous = field.previous
+    end
+    local holder = norm_holder(field.holder or field.defender)
+    if holder then
+        out.holder = holder
+    end
+end
+
+-- Build a Save/Load-safe plain-data setup or battle snapshot (all keys/strings <= 128 B, zero handles).
 ---@param field table
 ---@param carried table<string, 'F1'|'F2'>
 ---@param cp_positions table<string, {x:number,y:number}>
 ---@param sides {side_a:string, side_b:string}
 ---@param data HeldGroundData
 ---@param ticket string?
+---@param opts {phase?: 'PRE_BATTLE'|'BATTLE', elapsed?: number}?
 ---@return table?
-function rule.pack_setup_state(field, carried, cp_positions, sides, data, ticket)
+function rule.pack_setup_state(field, carried, cp_positions, sides, data, ticket, opts)
     local max_len = data.setup_state_max_str or 128
     local inst = valid_setup_pack_instance(field, carried, sides, max_len)
-    if not inst then
+    local phase = type(opts) == 'table' and opts.phase or 'PRE_BATTLE'
+    if not inst or (phase ~= 'PRE_BATTLE' and phase ~= 'BATTLE') then
         return nil
     end
     local cps = {}
@@ -1708,13 +1738,13 @@ function rule.pack_setup_state(field, carried, cp_positions, sides, data, ticket
             cps[#cps + 1] = row
         end
     end
-    if #cps == 0 then
+    if phase == 'PRE_BATTLE' and #cps == 0 then
         return nil
     end
     local out = {
         version = 1,
-        active = true,
-        phase = 'PRE_BATTLE',
+        active = #cps > 0,
+        phase = phase,
         region = field.region,
         depth = field.depth,
         instance = inst,
@@ -1722,16 +1752,7 @@ function rule.pack_setup_state(field, carried, cp_positions, sides, data, ticket
         side_b = sides.side_b,
         cps = cps,
     }
-    if type(ticket) == 'string' and #ticket > 0 and #ticket <= 32 and not ticket:find('[:%c]') then
-        out.ticket = ticket
-    end
-    if is_int(field.previous, 0, MAX_INT) then
-        out.previous = field.previous
-    end
-    local holder = norm_holder(field.holder or field.defender)
-    if holder then
-        out.holder = holder
-    end
+    attach_setup_meta(out, field, ticket, phase, opts)
     return out
 end
 
@@ -1746,6 +1767,12 @@ local function validate_setup_meta(saved)
         return 'bad_state'
     end
     if saved.holder ~= nil and saved.holder ~= 'F1' and saved.holder ~= 'F2' then
+        return 'bad_state'
+    end
+    if
+        saved.elapsed ~= nil
+        and (not is_finite_num(saved.elapsed) or saved.elapsed < 0 or saved.elapsed > 86400)
+    then
         return 'bad_state'
     end
     return nil
@@ -1778,19 +1805,29 @@ local function validate_setup_header(saved, live_ctx, max_len)
     if not valid_schema_table(saved, SETUP_STATE_KEYS, max_len) then
         return 'bad_state'
     end
-    if saved.version ~= 1 or saved.active ~= true or saved.phase ~= 'PRE_BATTLE' then
+    if saved.version ~= 1 then
+        return 'inactive_state'
+    end
+    if saved.phase == 'PRE_BATTLE' then
+        if saved.active ~= true then
+            return 'inactive_state'
+        end
+    elseif saved.phase ~= 'BATTLE' then
         return 'inactive_state'
     end
     if type(live_ctx) ~= 'table' or live_ctx.campaign ~= true or live_ctx.active_battle ~= true then
         return 'inactive_battle'
     end
-    if live_ctx.phase ~= 'PRE_BATTLE' then
+    if saved.phase == 'PRE_BATTLE' and live_ctx.phase ~= 'PRE_BATTLE' then
         return 'not_pre_battle'
+    end
+    if saved.phase == 'BATTLE' and live_ctx.phase ~= 'BATTLE' then
+        return 'not_battle'
     end
     return validate_live_setup_match(saved, live_ctx, max_len)
 end
 
-local function validate_setup_cp(row, live_owners, data, seen, max_len)
+local function validate_setup_cp(row, live_owners, data, seen, max_len, check_owner)
     if not valid_schema_table(row, SETUP_CP_KEYS, max_len) or not is_bounded_str(row.cp, max_len) then
         return nil, 'bad_cp_row'
     end
@@ -1801,14 +1838,14 @@ local function validate_setup_cp(row, live_owners, data, seen, max_len)
     if not data.sides[row.owner] or not is_finite_num(row.x) or not is_finite_num(row.y) then
         return nil, 'bad_cp_fields'
     end
-    if type(live_owners) ~= 'table' or live_owners[row.cp] ~= row.owner then
+    if check_owner and (type(live_owners) ~= 'table' or live_owners[row.cp] ~= row.owner) then
         return nil, 'owner_mismatch'
     end
     seen[row.cp] = true
     return { cp = row.cp, owner = row.owner, x = row.x, y = row.y }, nil
 end
 
--- Strictly validate a saved setup snapshot against live tactical state on PG_Load.
+-- Strictly validate a saved setup or battle snapshot against live tactical state on PG_Load.
 ---@param saved any
 ---@param live_ctx table
 ---@param data HeldGroundData
@@ -1820,7 +1857,8 @@ function rule.validate_setup_state(saved, live_ctx, data)
         return nil, header_err
     end
     local raw_cps = saved.cps
-    if type(raw_cps) ~= 'table' or #raw_cps == 0 or #raw_cps > #data.cp_order then
+    local is_pre = saved.phase == 'PRE_BATTLE'
+    if type(raw_cps) ~= 'table' or (is_pre and #raw_cps == 0) or #raw_cps > #data.cp_order then
         return nil, 'bad_cps'
     end
     local seen, out = {}, {}
@@ -1830,7 +1868,7 @@ function rule.validate_setup_state(saved, live_ctx, data)
         end
     end
     for i = 1, #raw_cps do
-        local entry, err = validate_setup_cp(raw_cps[i], live_ctx.cp_owners, data, seen, max_len)
+        local entry, err = validate_setup_cp(raw_cps[i], live_ctx.cp_owners, data, seen, max_len, is_pre)
         if not entry then
             return nil, err
         end
