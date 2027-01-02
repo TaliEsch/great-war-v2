@@ -94,8 +94,10 @@ def _make_sample_sim_recording() -> dict[str, object]:
                     "owner_side": 0,
                     "x": -11800,
                     "y": 3800,
-                    "target_x": -9000,
-                    "target_y": 2500,
+                    "target_x": -11500,
+                    "target_y": 3700,
+                    "pre_gate_objective_x": -9000,
+                    "pre_gate_objective_y": 2500,
                     "direct_placed": False,
                 },
             ],
@@ -133,7 +135,8 @@ class MustHavesAuditTest(unittest.TestCase):
             self.assertEqual(by_num_atk[2].raw["at_edge"], 1)
             self.assertEqual(by_num_atk[2].raw["nearest_to_need_status"], "Measured")
             self.assertEqual(by_num_atk[2].raw["nearest_ok"], 1)
-            self.assertEqual(by_num_atk[2].raw["spawns"][0]["requested_target_xy"], [-9000.0, 2500.0])
+            self.assertEqual(by_num_atk[2].raw["spawns"][0]["call_target_xy"], [-11500.0, 3700.0])
+            self.assertEqual(by_num_atk[2].raw["spawns"][0]["pre_gate_objective_xy"], [-9000.0, 2500.0])
             self.assertEqual(by_num_def[2].status, "Unmeasured")
             self.assertEqual(by_num_atk[3].raw["angled_reserve"], 2)
             self.assertEqual(by_num_def[3].raw["angled_reserve"], 0)
@@ -189,6 +192,26 @@ class MustHavesAuditTest(unittest.TestCase):
             md = must_haves.format_markdown_table(rec, {1: list(rows_ai.values())})
             self.assertIn("| 1 | Companies stand in the trenches at second 0 |", md)
             self.assertIn("Prep owns Yes/No verdicts", md)
+
+    def test_p2_does_not_fallback_to_staging_target_xy_for_nearest_to_need(self):
+        doc = _make_sample_sim_recording()
+        # Strip explicit pre-gate objective; leave only staging/call target_x/target_y.
+        spawn_ev = doc["events"][0][2]
+        assert isinstance(spawn_ev, dict)
+        spawn_ev.pop("pre_gate_objective_x")
+        spawn_ev.pop("pre_gate_objective_y")
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "staging_only.json"
+            p.write_text(json.dumps(doc), encoding="utf-8")
+            rec = must_haves.load_recording(p)
+            p2 = {r.num: r for r in must_haves.evaluate_must_haves(rec, side=0)}[2]
+            self.assertEqual(p2.status, "Measured")
+            self.assertEqual(p2.raw["at_edge"], 1)
+            self.assertEqual(p2.raw["nearest_to_need_status"], "Unmeasured")
+            self.assertEqual(p2.raw["nearest_total"], 0)
+            self.assertEqual(p2.raw["spawns"][0]["call_target_xy"], [-11500.0, 3700.0])
+            self.assertIsNone(p2.raw["spawns"][0]["pre_gate_objective_xy"])
+            self.assertIsNone(p2.raw["spawns"][0]["nearest_to_requested"])
 
 
 if __name__ == "__main__":

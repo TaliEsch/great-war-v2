@@ -251,6 +251,17 @@ def _load_sim_dict(data: dict[str, Any], source_kind: str, source_path: str) -> 
     )
 
 
+def _frame_for_raw_time(
+    frame_by_t: dict[float, dict[str, Any]],
+    state: dict[str, Any],
+    raw_t: float,
+) -> dict[str, Any]:
+    if state["t_base"] is None:
+        state["t_base"] = raw_t
+    rel_t = round(raw_t - state["t_base"], 2)
+    return frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
+
+
 def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str, Any]) -> None:
     sub = parts[7]
     pid_to_side: dict[int, int] = state["pid_to_side"]
@@ -283,11 +294,7 @@ def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str
             rec.capabilities.add("trench_geom")
         return
     if sub == "U" and len(parts) >= MIN_V2REC_U_PARTS:
-        raw_t = float(parts[8])
-        if state["t_base"] is None:
-            state["t_base"] = raw_t
-        rel_t = round(raw_t - state["t_base"], 2)
-        fr = frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
+        fr = _frame_for_raw_time(frame_by_t, state, float(parts[8]))
         for item in parts[9].split(";"):
             vals = item.split(",")
             if len(vals) < MIN_U_FIELDS:
@@ -296,16 +303,12 @@ def _handle_v2rec_sample(rec: BattleRecording, parts: list[str], state: dict[str
             ux, uy = float(vals[1]), float(vals[2])
             tr_id = int(vals[4]) if int(vals[4]) > 0 else None
             meta = rec.objects.get(uid)
-            side = meta["owner_side"] if meta is not None else (1 if uy >= 0.0 else 0)
+            side = meta["owner_side"] if meta is not None else 2
             fr["units"].append([uid, ux, uy, side, tr_id, int(float(vals[3])), 3, None])
         rec.capabilities.add("frames")
         return
     if sub == "T" and len(parts) >= MIN_V2REC_T_PARTS:
-        raw_t = float(parts[8])
-        if state["t_base"] is None:
-            state["t_base"] = raw_t
-        rel_t = round(raw_t - state["t_base"], 2)
-        fr = frame_by_t.setdefault(rel_t, {"t": rel_t, "supply": [0, 0], "units": []})
+        fr = _frame_for_raw_time(frame_by_t, state, float(parts[8]))
         fr["supply"] = [int(float(parts[9])), int(float(parts[10]))]
         return
     if sub == "C" and len(parts) >= MIN_V2REC_C_PARTS:
@@ -453,13 +456,22 @@ def _side_hq_xy(rec: BattleRecording, side: int) -> tuple[float, float] | None:
     return None
 
 
+def _rec_mid_y(rec: BattleRecording) -> float:
+    if rec.map_bounds is not None:
+        return (float(rec.map_bounds[0][1]) + float(rec.map_bounds[1][1])) * 0.5
+    ys = [float(o["y"]) for o in rec.objects.values() if o.get("y") is not None]
+    ys.extend(float(e[2]) for ents in rec.entrances.values() for e in ents)
+    return (min(ys) + max(ys)) * 0.5 if ys else 0.0
+
+
 def _side_is_north(rec: BattleRecording, side: int) -> bool:
+    mid_y = _rec_mid_y(rec)
     hq = _side_hq_xy(rec, side)
     if hq is not None:
-        return hq[1] >= 0.0
+        return hq[1] >= mid_y
     ents = rec.entrances.get(side) or []
     if ents:
-        return sum(e[2] for e in ents) / len(ents) >= 0.0
+        return sum(e[2] for e in ents) / len(ents) >= mid_y
     return side == 0
 
 
@@ -613,18 +625,23 @@ def _eval_p2_edge_reinforcements(rec: BattleRecording, side: int) -> MustHaveRow
         if is_edge:
             at_edge += 1
         d = sp["data"]
-        req_tx = d.get("requested_target_x", d.get("target_x"))
-        req_ty = d.get("requested_target_y", d.get("target_y"))
+        # Preserve pre-gate objective separately from staging/call (`target_x`/`target_y`) and birth:
+        # `target_x`/`target_y` is the call/staging argument and is NOT necessarily the original need.
+        obj_tx = d.get("pre_gate_objective_x", d.get("requested_objective_x", d.get("objective_x")))
+        obj_ty = d.get("pre_gate_objective_y", d.get("requested_objective_y", d.get("objective_y")))
+        call_tx = d.get("target_x")
+        call_ty = d.get("target_y")
         chosen_xy = (
             [float(d["entrance_x"]), float(d["entrance_y"])]
             if d.get("entrance_x") is not None and d.get("entrance_y") is not None
             else [closest_ent[1], closest_ent[2]]
         )
-        req_xy = [float(req_tx), float(req_ty)] if req_tx is not None and req_ty is not None else None
+        call_xy = [float(call_tx), float(call_ty)] if call_tx is not None and call_ty is not None else None
+        obj_xy = [float(obj_tx), float(obj_ty)] if obj_tx is not None and obj_ty is not None else None
         matched_nearest: bool | None = None
-        if req_xy is not None:
+        if obj_xy is not None:
             nearest_total += 1
-            best_ent = min(ents, key=lambda e: (e[1] - req_xy[0]) ** 2 + (e[2] - req_xy[1]) ** 2)
+            best_ent = min(ents, key=lambda e: (e[1] - obj_xy[0]) ** 2 + (e[2] - obj_xy[1]) ** 2)
             matched_nearest = math.hypot(sx - best_ent[1], sy - best_ent[2]) <= EDGE_SPAWN_TOL_U
             if matched_nearest:
                 nearest_ok += 1
@@ -633,7 +650,8 @@ def _eval_p2_edge_reinforcements(rec: BattleRecording, side: int) -> MustHaveRow
                 "t": sp["t"],
                 "spawn_xy": [round(sx, 1), round(sy, 1)],
                 "chosen_entrance_xy": [round(chosen_xy[0], 1), round(chosen_xy[1], 1)],
-                "requested_target_xy": [round(req_xy[0], 1), round(req_xy[1], 1)] if req_xy else None,
+                "call_target_xy": [round(call_xy[0], 1), round(call_xy[1], 1)] if call_xy else None,
+                "pre_gate_objective_xy": [round(obj_xy[0], 1), round(obj_xy[1], 1)] if obj_xy else None,
                 "at_edge": is_edge,
                 "nearest_to_requested": matched_nearest,
             }
@@ -641,7 +659,7 @@ def _eval_p2_edge_reinforcements(rec: BattleRecording, side: int) -> MustHaveRow
     need_str = (
         f"nearest_to_need={nearest_ok}/{nearest_total}"
         if nearest_total > 0
-        else "nearest_to_need=Unmeasured (0 requested objectives)"
+        else "nearest_to_need=Unmeasured (0 pre-gate objectives)"
     )
     detail = f"at_edge={at_edge}/{len(spawns)}; {need_str}"
     return MustHaveRow(
@@ -764,6 +782,14 @@ def _eval_p4_ends_and_flanks(rec: BattleRecording, side: int) -> MustHaveRow:
     )
 
 
+def _side_company_positions(rec: BattleRecording, units: Any, side: int) -> list[tuple[float, float]]:
+    return [
+        (float(u[1]), float(u[2]))
+        for u in units
+        if int(u[3]) == side and rec.objects.get(int(u[0]), {}).get("kind") == "company"
+    ]
+
+
 def _eval_p5_flags_never_empty(rec: BattleRecording, side: int) -> MustHaveRow:
     if not rec.frames:
         return MustHaveRow(5, side, rec.side_labels[side], MUST_HAVE_TITLES[5], "Unmeasured", "no frames", {})
@@ -773,11 +799,7 @@ def _eval_p5_flags_never_empty(rec: BattleRecording, side: int) -> MustHaveRow:
         dt = (float(rec.frames[idx + 1]["t"]) - float(fr["t"])) if idx + 1 < len(rec.frames) else 1.0
         dt = max(0.0, min(10.0, dt))
         units = fr.get("units") or ()
-        own_cos = [
-            (float(u[1]), float(u[2]))
-            for u in units
-            if int(u[3]) == side and rec.objects.get(int(u[0]), {}).get("kind") == "company"
-        ]
+        own_cos = _side_company_positions(rec, units, side)
         for u in units:
             oid = int(u[0])
             if rec.objects.get(oid, {}).get("kind") != "flag" or int(u[3]) != side:
@@ -862,6 +884,7 @@ def _eval_p6_lost_flag_response(rec: BattleRecording, side: int) -> MustHaveRow:
 
 def _find_midfield_crossings(rec: BattleRecording, side: int) -> list[tuple[float, int, float, float]]:
     is_north = _side_is_north(rec, side)
+    mid_y = _rec_mid_y(rec)
     crossed: set[int] = set()
     out: list[tuple[float, int, float, float]] = []
     for fr in rec.frames:
@@ -873,7 +896,7 @@ def _find_midfield_crossings(rec: BattleRecording, side: int) -> list[tuple[floa
             if rec.objects.get(uid, {}).get("kind") != "company":
                 continue
             ux, uy = float(u[1]), float(u[2])
-            if (is_north and uy <= 0.0) or ((not is_north) and uy >= 0.0):
+            if (is_north and uy <= mid_y) or ((not is_north) and uy >= mid_y):
                 crossed.add(uid)
                 out.append((t, uid, ux, uy))
     return out
@@ -998,20 +1021,17 @@ def _eval_p9_watches_own_line(rec: BattleRecording, side: int) -> MustHaveRow:
     if not rec.frames:
         return MustHaveRow(9, side, rec.side_labels[side], MUST_HAVE_TITLES[9], "Unmeasured", "no frames", {})
     is_north = _side_is_north(rec, side)
+    mid_y = _rec_mid_y(rec)
     enemy_probed = False
     unopposed_incursions = 0
     for fr in rec.frames:
         units = fr.get("units") or ()
-        own_cos = [
-            (float(u[1]), float(u[2]))
-            for u in units
-            if int(u[3]) == side and rec.objects.get(int(u[0]), {}).get("kind") == "company"
-        ]
+        own_cos = _side_company_positions(rec, units, side)
         for u in units:
             if int(u[3]) == side or rec.objects.get(int(u[0]), {}).get("kind") != "company":
                 continue
             ex, ey = float(u[1]), float(u[2])
-            in_own_half = (ey > OWN_HALF_PROBE_Y_U) if is_north else (ey < -OWN_HALF_PROBE_Y_U)
+            in_own_half = (ey > mid_y + OWN_HALF_PROBE_Y_U) if is_north else (ey < mid_y - OWN_HALF_PROBE_Y_U)
             if not in_own_half:
                 continue
             enemy_probed = True
