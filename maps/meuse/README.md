@@ -1,7 +1,7 @@
 # Thionville · the first campaign advance
 
 ## Interface
-**[C3 test field](../../docs/tests/advance.md), no campaign credit.** Fresh Allied 1916, Verdun (19) → Thionville (32) only. `lua5.1 tools/lua/front.lua --depth-table` emits schema 1 and `32,2,ALLIED,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1`. Keep the stock start marker. The row names the [instance](../../mod/Data/XML/V2_Advance.xml), not the attack route or result. It cannot distinguish a real push from a test substitution. Require the [settled star change](../../PLAN.md#1-deep-front--load-the-battlefield-the-players-earned) for earned ground.
+**[C3 test field](../../docs/tests/advance.md), no campaign credit.** Fresh Allied 1916, Verdun (19) → Thionville (32) only. `lua5.1 tools/lua/front.lua --depth-table` emits schema 1 and `32,2,ALLIED,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1`. Keep the stock start marker. The row names the [instance](../../mod/Data/XML/V2_Advance.xml), not the attack route or result. It cannot distinguish a real push from a test substitution. Require the [settled star change](../../docs/archive/PLAN-2027-01-02.md#1-deep-front--load-the-battlefield-the-players-earned) for earned ground.
 
 Lead only, heavy scheduler, physical private scratch. `raw` = [advance.json](../bezonvaux/advance.json) bytes. `parts` = five authenticated byte strings: dated `opening.ted` from build 17044257, intermediate `next.ted` and `CTRL.cpd` from the [296-row join](../bezonvaux/join.md#campaign-candidate--1916-art-no-placement-approval), `CTRL.sob` and `SHARED.sob` from [pinned staging](../bezonvaux/inputs.sha256). Keep attribution and originals intact. No study code or registry.
 
