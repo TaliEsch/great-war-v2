@@ -6,7 +6,7 @@ import importlib.util
 import unittest
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, deployment, earthworks, real_maps, replay, sim_truth
+from tools.sim import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, weapons
 
 HAS_SIM_RUNTIME = (
     importlib.util.find_spec("sim") is not None and importlib.util.find_spec("sim.attack.world") is not None
@@ -471,6 +471,62 @@ class DeploymentRealSimIntegrationTest(unittest.TestCase):
         self.assertEqual((round(reinf.x), round(reinf.y)), (11800, 3920))
         self.assertIsNotNone(reinf.order)
         self.assertEqual(reinf.order.kind, "move")
+
+    def test_translated_origin_prebattle_ground_clamping_uses_world_midpoint(self):
+        bmap = SimpleNamespace(bounds_xy=((-5000.0, 2000.0), (5000.0, 14000.0)), woods=())
+        hq_north = SimpleNamespace(
+            id=1, owner_id=10, valid=True, classification="Building", obj_type="HQ", y=13000.0, states={"HeadQuarters"}
+        )
+        hq_south = SimpleNamespace(
+            id=2, owner_id=11, valid=True, classification="Building", obj_type="HQ", y=3000.0, states={"HeadQuarters"}
+        )
+        world = SimpleNamespace(objects={1: hq_north, 2: hq_south}, _terrain_bmap=bmap)
+        # Midpoint is y=8000: North half is [8200, 13800], South half is [2200, 7800].
+        _nx, ny = deployment.resolve_prebattle_ground_xy(world, 10, 0.0, 4000.0)
+        _sx, sy = deployment.resolve_prebattle_ground_xy(world, 11, 0.0, 12000.0)
+        self.assertGreaterEqual(ny, 8200.0)
+        self.assertLessEqual(ny, 13800.0)
+        self.assertGreaterEqual(sy, 2200.0)
+        self.assertLessEqual(sy, 7800.0)
+
+    def test_real_only_states_preserves_hq_vision_cp_capture_and_trench_checks(self):
+        rt = attack_ab.load_sim_runtime()
+        world = rt.world_cls()
+        world.enable_combat = True
+        p_n = world.add_player(name="NORTH", team_id=0, faction="Faction2", is_human=False, currency=500.0)
+        p_s = world.add_player(name="SOUTH", team_id=1, faction="Faction1", is_human=False, currency=500.0)
+        hq_n = world.add_trench(
+            name="HQ_N", obj_type="TRENCH_HQ_TRIANGLE_GERMAN", owner_id=p_n.id, x=0.0, y=5000.0, max_occupation=2
+        )
+        hq_n.states.add("HQ")
+        cp = world.add_trench(name="CP_1", obj_type="CAPTURE_POINT", owner_id=p_s.id, x=0.0, y=0.0, max_occupation=0)
+        cp.states.add("CapturePoint")
+        cp.capture_owning_team = p_s.team_id
+        cp.capture_progress = 0.0
+        tr = world.add_trench(
+            name="T_N", obj_type="FIRING_TRENCH_BASIC_00", owner_id=p_n.id, x=0.0, y=1500.0, max_occupation=2
+        )
+        co = world.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p_n.id, x=0.0, y=100.0)
+        trench_co = world.add_company(
+            obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p_n.id, x=0.0, y=1500.0, trench_id=tr.id
+        )
+        mg = world.add_turret(name="MG_S", obj_type="TRENCH_SPUR_MG_VICKERS_01", owner_id=p_s.id, x=0.0, y=-1500.0)
+        mg.facing = 270.0  # connector south -> fires north at (0, 100)
+        weapons.install_weapons(world)
+        sim_truth.install_world_truth(world, real_only_states=True)
+        world.begin_battle_phase()
+        for _ in range(4):
+            world.step_physics(0.5)
+        for obj in world.objects.values():
+            if obj.valid:
+                self.assertNotIn("HQ", obj.states)
+                self.assertNotIn("CapturePoint", obj.states)
+                self.assertNotIn("UnderFire", obj.states)
+        self.assertTrue(sim_truth.player_can_see_point(world, p_n.id, 0.0, 5200.0))
+        self.assertTrue(sim_truth.is_in_firing_trench(trench_co, world.objects))
+        self.assertGreater(cp.capture_progress, 0.0, f"CP capture must advance for {co.id} under real_only_states")
+        summary = replay.battle_summary(world, [p_n, p_s], 0.0, [])
+        self.assertEqual(len(summary["flags"]), 1)
 
 
 if __name__ == "__main__":

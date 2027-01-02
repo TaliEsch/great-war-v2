@@ -14,16 +14,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 if __package__:
-    from . import earthworks, real_maps, sim_truth, weapons
+    from . import deployment, earthworks, firing_arcs, real_maps, sim_truth, weapons
 else:
+    import deployment
     import earthworks
+    import firing_arcs
     import real_maps
     import sim_truth
     import weapons
 
-DEFAULT_RIFLE_RANGE_U = 3200.0
-TRENCH_RANGE_BONUS_U = {1: 0.0, 2: 200.0, 3: 300.0}
-FIRING_TRENCH_HALF_ARC_DEG = 180.0
+DEFAULT_RIFLE_RANGE_U = firing_arcs.DEFAULT_RIFLE_RANGE_U
+TRENCH_RANGE_BONUS_U = firing_arcs.TRENCH_RANGE_BONUS_U
+FIRING_TRENCH_HALF_ARC_DEG = firing_arcs.TRENCH_HALF_ARC_DEG
 GEOM_EPS = 1e-6
 WIRE_COLLISION_RADIUS_U = 180.0
 MIN_ANGLE_SEPARATION_DEG = 20.0
@@ -89,15 +91,6 @@ def _segment_hits_circle(
     return real_maps.dist_point_to_segment_sq(center, p0, p1) <= radius * radius
 
 
-def _trench_tier(obj_type: str) -> int:
-    kind = str(obj_type).upper()
-    if "ADVANCED" in kind:
-        return 3
-    if "TRIANGLE_TEST" in kind or "IMPROVED" in kind:
-        return 2
-    return 1
-
-
 def _sector_row(
     obj: Any, kind: str, bearing: float, half_arc: float, range_bounds: tuple[float, float]
 ) -> dict[str, Any]:
@@ -121,8 +114,7 @@ def firing_sector(obj: Any) -> dict[str, Any] | None:
     """Return real weapon or firing-trench arc/range geometry for `obj`, or None if non-firing."""
     sector: dict[str, Any] | None = None
     kind = str(getattr(obj, "obj_type", "")).upper()
-    states = getattr(obj, "states", ())
-    if getattr(obj, "valid", True) and "HQ" not in states and "CapturePoint" not in states:
+    if getattr(obj, "valid", True) and not deployment.is_hq_object(obj) and not deployment.is_cp_object(obj):
         facing = float(getattr(obj, "facing", 0.0)) % 360.0
         if weapons.is_mortar_object(obj):
             sector = _sector_row(
@@ -151,8 +143,10 @@ def firing_sector(obj: Any) -> dict[str, Any] | None:
             min_r, max_r, half_arc = sim_truth.artillery_range_bounds(kind)
             sector = _sector_row(obj, "gun", sim_truth.artillery_fire_bearing_deg(obj), half_arc, (min_r, max_r))
         elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")):
-            rng = DEFAULT_RIFLE_RANGE_U + TRENCH_RANGE_BONUS_U[_trench_tier(kind)]
-            sector = _sector_row(obj, "trench", facing, FIRING_TRENCH_HALF_ARC_DEG, (0.0, rng))
+            rng = firing_arcs.trench_range_u(kind)
+            sector = _sector_row(
+                obj, "trench", firing_arcs.trench_fire_bearing_deg(obj), firing_arcs.TRENCH_HALF_ARC_DEG, (0.0, rng)
+            )
     return sector
 
 

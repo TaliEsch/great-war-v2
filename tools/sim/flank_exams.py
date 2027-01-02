@@ -190,46 +190,90 @@ def run_out_of_arc_negative_control(world: Any, work: Any) -> dict[str, Any]:
     }
 
 
-def evaluate_angle_rejection_fallback(
-    candidates: list[dict[str, Any]],
-    rejected_suffixes: set[str],
-    budget_supply: float,
-    *,
-    blocked_all: bool = False,
-) -> dict[str, Any]:
-    """Audit preferred-angle rejection -> legal covering fallback vs blocked-all-directions separation.
+def _work_legally_covers_lane(world: Any, work: Any, lane_pts: list[tuple[float, float]]) -> bool:
+    max_r = firing_arcs.trench_range_u(str(getattr(work, "obj_type", "")))
+    bmap = getattr(world, "_terrain_bmap", None)
+    for pt in lane_pts:
+        arc = firing_arcs.evaluate_work_arc(work, pt[0], pt[1])
+        if not arc.in_arc:
+            continue
+        if math.hypot(pt[0] - arc.fire_xy[0], pt[1] - arc.fire_xy[1]) > max_r + 1e-6:
+            continue
+        if bmap is not None and not bmap.has_los(
+            sim_truth.GroundPoint(float(work.x), float(work.y)), sim_truth.GroundPoint(pt[0], pt[1])
+        ):
+            continue
+        return True
+    return False
 
-    Each candidate dict contains `suffix`, `facing_deg`, `cost`, and `covers_lane` (bool).
-    Ensures zero phantom debit on rejected placements and reports all-directions-blocked separately.
+
+def evaluate_angle_rejection_fallback(
+    world: Any,
+    req_create: Any,
+    player: Any,
+    candidates: list[dict[str, Any]],
+    lane_pts: list[tuple[float, float]],
+) -> dict[str, Any]:
+    """Audit preferred-angle rejection -> legal covering fallback through real `Request_Create_Structure`.
+
+    Measures actual `player.currency` deltas across every rejected and accepted placement attempt
+    (never hardcoding `phantom_debit`) and separates `blocked_all_directions` from `fallback_accepted`.
     """
+    start_supply = float(player.currency)
     rejected: list[dict[str, Any]] = []
     accepted: dict[str, Any] | None = None
-    spent = 0.0
+    phantom_debit = 0.0
     for cand in candidates:
-        suf = str(cand["suffix"]).upper()
-        cost = float(cand.get("cost", 0.0))
-        if blocked_all or suf in rejected_suffixes or cost > (budget_supply - spent):
-            rejected.append({"suffix": suf, "facing_deg": cand.get("facing_deg"), "debited": 0.0})
+        obj_type = str(cand["obj_type"])
+        cx, cy = float(cand["x"]), float(cand["y"])
+        facing_deg = float(cand.get("facing_deg", 0.0))
+        player_ref = cand.get("player_ref", player)
+        before_ids = set(world.objects)
+        before_supply = float(player.currency)
+        ref, err = req_create(player_ref, obj_type, cx, cy, facing_deg, True, False)
+        after_supply = float(player.currency)
+        debited = round(before_supply - after_supply, 4)
+        if ref is None:
+            if debited > 0.0:
+                phantom_debit += debited
+            rejected.append(
+                {
+                    "obj_type": obj_type,
+                    "facing_deg": round(facing_deg, 2),
+                    "error": str(err or "rejected"),
+                    "debited": debited,
+                }
+            )
             continue
-        if cand.get("covers_lane", False):
-            accepted = dict(cand)
-            spent += cost
+        new_ids = sorted(set(world.objects) - before_ids)
+        created = world.objects[new_ids[0]] if new_ids else None
+        covers = created is not None and _work_legally_covers_lane(world, created, lane_pts)
+        if covers:
+            accepted = {
+                "obj_type": obj_type,
+                "work_id": int(created.id),
+                "facing_deg": round(facing_deg, 2),
+                "debited": debited,
+            }
             break
-    if blocked_all or accepted is None:
+    spent = round(start_supply - float(player.currency), 2)
+    phantom_out = round(phantom_debit, 4)
+    if accepted is None:
+        all_rejected = bool(candidates) and len(rejected) == len(candidates)
         return {
-            "status": "blocked_all_directions" if blocked_all else "missed_no_legal_cover",
+            "status": "blocked_all_directions" if all_rejected else "missed_no_legal_cover",
             "rejected": rejected,
             "accepted": None,
-            "spent_supply": round(spent, 2),
-            "phantom_debit": 0.0,
+            "spent_supply": spent,
+            "phantom_debit": phantom_out,
             "surviving_lane_covered": False,
         }
     return {
         "status": "fallback_accepted",
         "rejected": rejected,
         "accepted": accepted,
-        "spent_supply": round(spent, 2),
-        "phantom_debit": 0.0,
+        "spent_supply": spent,
+        "phantom_debit": phantom_out,
         "surviving_lane_covered": True,
     }
 
@@ -314,7 +358,9 @@ def _live_probe_crossing(
     }
 
 
-def _setup_builder_world(cfg: FlankExamConfig) -> tuple[Any, Any, real_maps.BattlefieldMap, Any, Any]:
+def _setup_builder_world(
+    cfg: FlankExamConfig, *, start_battle: bool = True
+) -> tuple[Any, Any, real_maps.BattlefieldMap, Any, Any, Any]:
     rt = attack_ab.load_sim_runtime()
     opts = attack_ab.RunArmOptions(v2_lua_dir=cfg.v2_lua_dir, stock_root=cfg.stock_root)
     args = argparse.Namespace(
@@ -330,38 +376,62 @@ def _setup_builder_world(cfg: FlankExamConfig) -> tuple[Any, Any, real_maps.Batt
         record=False,
         observe=False,
         fixture=None,
+        start_battle=start_battle,
     )
-    h, paths, spec, bmap, templates, level_name, _duel = replay._prepare_world(
+    h, _spec, bmap, hosts, _obs, _lvl = replay.setup_prebattle_world(
         args, opts, rt, attack_ab.make_era_suite, attack_ab.configure_sim_paths
     )
-    world = h.world
-    players = [h.ai_player, h.human_player]
-    replay._apply_tech_profiles(world, h, players, level_name)
-    world.local_ai_player_id = h.ai_player.id
-    promoted: dict[int, int] = {}
-    weapons.ensure_sniper_elites(world, players, promoted_counts=promoted)
-    weapons.install_weapons(world, los_fn=bmap.has_los, promoted_counts=promoted)
-    sim_truth.install_world_truth(world)
-    hosts = replay.boot_hosts(rt, h, paths, spec, (args.attacker_cmd, args.defender_cmd))
-    advance = replay.make_clock(hosts)
-    advance(2.0)
-    replay._run_prebattle_purchases(h, hosts, templates, None)
-    advance(5.5)
-    for host, assets in ((hosts[0], h), (hosts[1], replay.reverse_assets(h))):
-        if not getattr(host, "is_stock_ai", False):
-            rt.runner_mod.register_preplaced_attack_assets(host, assets)
-    advance(7.0 + spec.prebattle_offset_s)
-    for host in hosts:
-        if not getattr(host, "is_stock_ai", False):
-            host.start_battle_phase()
-    builder_player = h.ai_player if cfg.builder_role == "attacker" else h.human_player
-    probe_player = h.human_player if cfg.builder_role == "attacker" else h.ai_player
-    return world, h, bmap, builder_player, probe_player
+    builder_idx = 0 if cfg.builder_role == "attacker" else 1
+    builder_player = h.ai_player if builder_idx == 0 else h.human_player
+    probe_player = h.human_player if builder_idx == 0 else h.ai_player
+    return h.world, h, bmap, builder_player, probe_player, hosts[builder_idx]
+
+
+def _audit_d16_rejection_fallback(
+    cfg: FlankExamConfig, anchor_xy: tuple[float, float], edge_lane: list[tuple[float, float]], is_north: bool
+) -> dict[str, Any]:
+    """Run real `Request_Create_Structure` preferred-site refusal + covering fallback audit on an isolated world."""
+    world, _h, _bmap, builder_player, _probe_player, host = _setup_builder_world(cfg, start_battle=False)
+    req_create = host._build_pgserver_lib()["Request_Create_Structure"]
+    player_ref = host.ref(builder_player.id)
+    preferred_suf = ("_05" if cfg.wing == "west" else "_01") if is_north else ("_04" if cfg.wing == "west" else "_02")
+    fallback_suf = "_00" if is_north else "_03"
+    pref_bearing = firing_arcs.PARAPET_SUFFIX_BEARING_DEG[preferred_suf]
+    fall_bearing = firing_arcs.PARAPET_SUFFIX_BEARING_DEG[fallback_suf]
+    rear_dir = 1.0 if is_north else -1.0
+    out_dir = -1.0 if cfg.wing == "west" else 1.0
+    builder_player.currency = max(float(builder_player.currency), 100.0)
+    # Candidate 1 hits the occupied anchor footprint -> real `object is blocking build space.` refusal;
+    # Candidate 2+ step onto nearby open flank ground covering `edge_lane` via real `Request_Create_Structure`.
+    candidates = [
+        {
+            "obj_type": f"FIRING_TRENCH_BASIC{preferred_suf}",
+            "x": anchor_xy[0],
+            "y": anchor_xy[1],
+            "facing_deg": pref_bearing,
+            "player_ref": player_ref,
+        },
+        {
+            "obj_type": f"FIRING_TRENCH_BASIC{preferred_suf}",
+            "x": anchor_xy[0] + out_dir * 900.0,
+            "y": anchor_xy[1] + rear_dir * 900.0,
+            "facing_deg": pref_bearing,
+            "player_ref": player_ref,
+        },
+        {
+            "obj_type": f"FIRING_TRENCH_BASIC{fallback_suf}",
+            "x": anchor_xy[0] + out_dir * 1200.0,
+            "y": anchor_xy[1] + rear_dir * 1200.0,
+            "facing_deg": fall_bearing,
+            "player_ref": player_ref,
+        },
+    ]
+    return evaluate_angle_rejection_fallback(world, req_create, builder_player, candidates, edge_lane)
 
 
 def run_d16_edge_and_forest(cfg: FlankExamConfig) -> dict[str, Any]:
-    """Run D16 (open end, map-edge lane, forest exit, out-of-arc control, rejection fallback)."""
-    world, _h, bmap, builder_player, probe_player = _setup_builder_world(cfg)
+    """Run D16 (open end, map-edge lane, forest exit, out-of-arc control, real Request_Create_Structure fallback)."""
+    world, _h, bmap, builder_player, probe_player, _host = _setup_builder_world(cfg)
     works = _side_firing_works(world, builder_player.id)
     is_north = cfg.builder_role == "attacker"
     anchor = _find_wing_anchor(works, cfg.wing, is_north)
@@ -376,19 +446,23 @@ def run_d16_edge_and_forest(cfg: FlankExamConfig) -> dict[str, Any]:
         (edge_x, outer_end[1] + approach_dir * APPROACH_SPAN_U), (float(outer_end[0]), float(outer_end[1]))
     )
     edge_cov = evaluate_lane_coverage(world, works, edge_lane)
-    edge_live = _live_probe_crossing(world, probe_player, builder_player.id, edge_lane)
-
-    wood = _select_forest_for_wing(bmap, (float(outer_end[0]), float(outer_end[1])), cfg.wing, is_north)
-    forest_cov: dict[str, Any] | None = None
-    forest_live: dict[str, Any] | None = None
-    if wood is not None:
-        forest_lane = _sample_segment((wood.x, wood.y), (float(outer_end[0]), float(outer_end[1])))
-        forest_cov = evaluate_lane_coverage(world, works, forest_lane)
-        forest_live = _live_probe_crossing(world, probe_player, builder_player.id, forest_lane)
-
     front_lane = _sample_segment((anchor.x, anchor.y + approach_dir * APPROACH_SPAN_U), (anchor.x, anchor.y))
     front_cov = evaluate_lane_coverage(world, works, front_lane)
     neg_ctrl = run_out_of_arc_negative_control(world, anchor)
+    wood = _select_forest_for_wing(bmap, (float(outer_end[0]), float(outer_end[1])), cfg.wing, is_north)
+    forest_lane = _sample_segment((wood.x, wood.y), (float(outer_end[0]), float(outer_end[1]))) if wood else None
+    forest_cov = evaluate_lane_coverage(world, works, forest_lane) if forest_lane is not None else None
+    work_rows = [_work_inventory_row(world, w) for w in works]
+    anchor_id = int(anchor.id)
+    anchor_xy = (float(anchor.x), float(anchor.y))
+
+    # Run each live crossing probe on an isolated fresh world so probes never mutate each other.
+    edge_live = _live_probe_crossing(world, probe_player, builder_player.id, edge_lane)
+    forest_live: dict[str, Any] | None = None
+    if forest_lane is not None:
+        fw, _fh, _fb, f_builder, f_probe, _fhost = _setup_builder_world(cfg)
+        forest_live = _live_probe_crossing(fw, f_probe, f_builder.id, forest_lane)
+    rejection_audit = _audit_d16_rejection_fallback(cfg, anchor_xy, edge_lane, is_north)
 
     edge_ok = bool(edge_cov["first_fire_before_entry"] and edge_live["shot_before_entry"])
     forest_ok = (
@@ -406,8 +480,8 @@ def run_d16_edge_and_forest(cfg: FlankExamConfig) -> dict[str, Any]:
         "wing": cfg.wing,
         "seed": cfg.seed,
         "verdict": verdict,
-        "anchor_work_id": int(anchor.id),
-        "works": [_work_inventory_row(world, w) for w in works],
+        "anchor_work_id": anchor_id,
+        "works": work_rows,
         "edge_lane": {"coverage": edge_cov, "live_probe": edge_live},
         "forest_lane": {
             "wood": [round(wood.x), round(wood.y), round(wood.radius)] if wood else None,
@@ -420,6 +494,7 @@ def run_d16_edge_and_forest(cfg: FlankExamConfig) -> dict[str, Any]:
             "covered_2dir_u": front_cov["covered_2dir_u"],
         },
         "out_of_arc_negative_control": neg_ctrl,
+        "rejection_fallback": rejection_audit,
     }
 
 
@@ -446,29 +521,36 @@ def _distinct_angled_reserve_legs(world: Any, works: list[Any], front_anchor: An
     return distinct
 
 
+def _remove_breached_work_and_garrison(world: Any, breached: Any) -> int:
+    """Remove a breached front work and its defeated garrison so rollup probes test reserve legs cleanly."""
+    for cid in list(getattr(breached, "occupants", ())):
+        if cid in world.objects and world.objects[cid].valid:
+            world.exit_trench_physical(cid)
+            world.kill_object(cid, count_as_loss=False)
+    breached_id = int(breached.id)
+    world.kill_object(breached_id, count_as_loss=False)
+    return breached_id
+
+
 def run_d17_head_on_then_flank(cfg: FlankExamConfig) -> dict[str, Any]:
     """Run D17 (frontal pin + rolled wing breach, verifying both distinct occupied angled reserve legs)."""
-    world, _h, _bmap, builder_player, probe_player = _setup_builder_world(cfg)
+    world, _h, _bmap, builder_player, probe_player, _host = _setup_builder_world(cfg)
     works = _side_firing_works(world, builder_player.id)
     is_north = cfg.builder_role == "attacker"
     breached = _find_wing_anchor(works, cfg.wing, is_north)
     if breached is None:
         return {"exam": "D17_head_on_then_flank", "verdict": "unmeasured", "reason": "no_directional_trenches"}
     angled_legs = _distinct_angled_reserve_legs(world, works, breached, is_north)
-    # Simulate loss of the breached wing front work (remove its occupants and disable it).
-    for cid in list(getattr(breached, "occupants", ())):
-        if cid in world.objects and world.objects[cid].valid:
-            world.exit_trench_physical(cid)
-    breached_id = int(breached.id)
-    world.kill_object(breached_id, count_as_loss=False)
+    breached_xy = (float(breached.x), float(breached.y))
+    breached_id = _remove_breached_work_and_garrison(world, breached)
 
     remaining = [w for w in works if w.valid and w.id != breached_id]
     inward_dx = 1800.0 if cfg.wing == "west" else -1800.0
     approach_dir = -1.0 if is_north else 1.0
-    rollup_lane = _sample_segment((breached.x, breached.y), (breached.x + inward_dx, breached.y))
+    rollup_lane = _sample_segment(breached_xy, (breached_xy[0] + inward_dx, breached_xy[1]))
     frontal_lane = _sample_segment(
-        (breached.x + inward_dx * 0.5, breached.y + approach_dir * APPROACH_SPAN_U),
-        (breached.x + inward_dx * 0.5, breached.y),
+        (breached_xy[0] + inward_dx * 0.5, breached_xy[1] + approach_dir * APPROACH_SPAN_U),
+        (breached_xy[0] + inward_dx * 0.5, breached_xy[1]),
     )
 
     rollup_cov = evaluate_lane_coverage(world, angled_legs, rollup_lane)
@@ -482,8 +564,15 @@ def run_d17_head_on_then_flank(cfg: FlankExamConfig) -> dict[str, Any]:
         if sum(1 for leg in angled_legs if firing_arcs.evaluate_firing_opportunity(world, leg, pt).can_fire)
         >= MIN_TRIANGLE_LEGS
     ]
+    angled_leg_rows = [_work_inventory_row(world, w) for w in angled_legs]
     rollup_live = _live_probe_crossing(world, probe_player, builder_player.id, rollup_lane)
-    frontal_live = _live_probe_crossing(world, probe_player, builder_player.id, frontal_lane)
+
+    # Isolate the frontal live probe on a fresh breached world so the rollup probe never mutates it.
+    fw, _fh, _fb, f_builder, f_probe, _fhost = _setup_builder_world(cfg)
+    f_breached = _find_wing_anchor(_side_firing_works(fw, f_builder.id), cfg.wing, is_north)
+    if f_breached is not None:
+        _remove_breached_work_and_garrison(fw, f_breached)
+    frontal_live = _live_probe_crossing(fw, f_probe, f_builder.id, frontal_lane)
 
     has_two_legs = len(angled_legs) >= MIN_TRIANGLE_LEGS
     verdict = (
@@ -507,7 +596,7 @@ def run_d17_head_on_then_flank(cfg: FlankExamConfig) -> dict[str, Any]:
         "seed": cfg.seed,
         "verdict": verdict,
         "breached_work_id": breached_id,
-        "angled_reserve_legs": [_work_inventory_row(world, w) for w in angled_legs],
+        "angled_reserve_legs": angled_leg_rows,
         "overlap_sector_samples": len(overlap_pts),
         "rollup_lane": {
             "angled_legs_coverage": rollup_cov,

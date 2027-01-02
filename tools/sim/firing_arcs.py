@@ -7,7 +7,7 @@ Enforces verified build-17044257 earthworks geometry across every tactical battl
     `_03` -> 90.0 deg (N), `_04` -> 149.04 deg (NW), `_05` -> 210.96 deg (SW).
 - HQs (`TRENCH_HQ_TRIANGLE`) and reserve bunkers (`TRENCH_RESERVE_BUNKER`) retain 360-degree fire.
 - MG spurs (`TRENCH_SPUR_MG_*`) rotate 180 degrees from connector facing with a 120-degree arc
-  (reusing `weapons.weapon_fire_bearing_deg` / `weapons.weapon_half_arc_deg`).
+  (shared single source of truth imported by `weapons` and `exam_hooks`).
 - Ensures terrain and forest LOS always gate direct infantry fire even when no smoke zones exist
   on the map, and records structured per-opportunity/shot telemetry (`trench_fire`, enriched
   `mg_fire`/`trench_gun_fire`) for flank-siting exams (D16/D17) and `AI-MUST-HAVES` audits.
@@ -20,8 +20,9 @@ from dataclasses import dataclass
 from typing import Any
 
 if __package__:
-    from . import earthworks, sim_truth
+    from . import deployment, earthworks, sim_truth
 else:
+    import deployment
     import earthworks
     import sim_truth
 
@@ -37,8 +38,12 @@ PARAPET_SUFFIX_BEARING_DEG: dict[str, float] = {
 ANGLED_TRENCH_SUFFIXES: frozenset[str] = frozenset({"_01", "_02", "_04", "_05"})
 
 TRENCH_HALF_ARC_DEG = 60.0  # 120-degree parapet arc (+/-60 deg)
+SPUR_MG_HALF_ARC_DEG = 60.0  # Trench_Spur_MG_*.xml FireArcDegrees=120 / MaxRotationAngle=60
+TURRET_MG_HALF_ARC_DEG = 60.0  # Turret_MG_*.xml MaxRotationAngle=60 (+/-60 deg = 120 deg sweep)
+FIELD_CANNON_HALF_ARC_DEG = 70.0  # Light field / trench gun FireArcDegrees=140
 FULL_CIRCLE_HALF_ARC_DEG = 180.0
-DEFAULT_RIFLE_RANGE_U = 3500.0
+DEFAULT_RIFLE_RANGE_U = 3200.0
+TRENCH_RANGE_BONUS_U: dict[int, float] = {1: 0.0, 2: 200.0, 3: 300.0}
 DEFAULT_MG_RANGE_U = 4000.0
 DEFAULT_CANNON_RANGE_U = 4000.0
 FORT_CANNON_RANGE_U = 2400.0
@@ -136,8 +141,7 @@ def is_directional_firing_trench(obj: Any) -> bool:
         return False
     if getattr(obj, "classification", "") != "Building":
         return False
-    states = getattr(obj, "states", ())
-    if "HQ" in states or "CapturePoint" in states:
+    if deployment.is_hq_object(obj) or deployment.is_cp_object(obj):
         return False
     kind = str(getattr(obj, "obj_type", "")).upper()
     if "COMMUNICATION" in kind or "RESERVE_BUNKER" in kind or "BUNKER" in kind:
@@ -145,6 +149,61 @@ def is_directional_firing_trench(obj: Any) -> bool:
     if getattr(obj, "is_comm_trench", False) or getattr(obj, "is_wire", False) or getattr(obj, "is_turret", False):
         return False
     return kind.startswith(("FIRING_TRENCH", "TRENCH_TRIANGLE_TEST"))
+
+
+def trench_tier(kind: str) -> int:
+    """Return firing-trench tier (1=Basic, 2=Improved/Triangle, 3=Advanced)."""
+    up = str(kind).upper()
+    if "ADVANCED" in up:
+        return 3
+    if "IMPROVED" in up or "TRIANGLE_TEST" in up:
+        return 2
+    return 1
+
+
+def trench_range_u(kind: str, base_rifle_range_u: float = DEFAULT_RIFLE_RANGE_U) -> float:
+    """Return XML rifle engagement range for a firing trench of `kind`."""
+    return float(base_rifle_range_u) + TRENCH_RANGE_BONUS_U[trench_tier(kind)]
+
+
+def weapon_fire_bearing_deg(obj: Any) -> float:
+    """Return a fixed weapon's true centre-of-fire bearing in math degrees (0=+X, 90=+Y, 270=-Y).
+
+    Stock `Trench_Spur_MG_*.xml` places the connector at 0 deg and muzzle at -180 deg, so
+    template `Facing` points into the trench and the gun fires along `(facing + 180) % 360`.
+    """
+    facing = float(getattr(obj, "facing", 0.0)) % 360.0
+    if "SPUR_MG" in str(getattr(obj, "obj_type", "")).upper():
+        return (facing + 180.0) % 360.0
+    return facing
+
+
+def weapon_half_arc_deg(obj: Any) -> float:
+    """Return XML half-arc in degrees for fixed MG spurs, turrets, mortars, and trench cannons."""
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    if "SPUR_MORTAR" in kind or "TURRET_FORT_" in kind:
+        return FULL_CIRCLE_HALF_ARC_DEG
+    if "SPUR_MG" in kind:
+        return SPUR_MG_HALF_ARC_DEG
+    if "TURRET_MG" in kind:
+        return TURRET_MG_HALF_ARC_DEG
+    if "CANNON" in kind or "FIELD_GUN" in kind:
+        return FIELD_CANNON_HALF_ARC_DEG
+    return FULL_CIRCLE_HALF_ARC_DEG
+
+
+def in_weapon_firing_arc(obj: Any, target_x: float, target_y: float) -> bool:
+    """Check whether `(target_x, target_y)` lies inside fixed weapon `obj`'s real firing arc."""
+    half_arc = weapon_half_arc_deg(obj)
+    if half_arc >= FULL_CIRCLE_HALF_ARC_DEG:
+        return True
+    dx = float(target_x) - float(obj.x)
+    dy = float(target_y) - float(obj.y)
+    if dx * dx + dy * dy <= MIN_DIST_EPS:
+        return True
+    bearing = math.degrees(math.atan2(dy, dx)) % 360.0
+    centre = weapon_fire_bearing_deg(obj)
+    return angle_delta_deg(bearing, centre) <= half_arc + 1e-6
 
 
 def is_angled_firing_trench(obj: Any) -> bool:
@@ -176,11 +235,7 @@ def work_fire_bearing_deg(work: Any) -> float:
     """Return true centre-of-fire bearing for any firing work (trench, MG spur/turret, cannon)."""
     if is_directional_firing_trench(work):
         return trench_fire_bearing_deg(work)
-    kind = str(getattr(work, "obj_type", "")).upper()
-    facing = float(getattr(work, "facing", 0.0)) % 360.0
-    if "SPUR_MG" in kind:
-        return (facing + 180.0) % 360.0
-    return facing
+    return weapon_fire_bearing_deg(work)
 
 
 def work_half_arc_deg(work: Any) -> float:
@@ -188,13 +243,9 @@ def work_half_arc_deg(work: Any) -> float:
     if is_directional_firing_trench(work):
         return TRENCH_HALF_ARC_DEG
     kind = str(getattr(work, "obj_type", "")).upper()
-    if "SPUR_MORTAR" in kind or "TURRET_FORT_" in kind or "BUNKER" in kind or "HQ" in getattr(work, "states", ()):
+    if "BUNKER" in kind or deployment.is_hq_object(work):
         return FULL_CIRCLE_HALF_ARC_DEG
-    if "SPUR_MG" in kind or "TURRET_MG" in kind:
-        return TRENCH_HALF_ARC_DEG
-    if "CANNON" in kind or "FIELD_GUN" in kind:
-        return 70.0
-    return FULL_CIRCLE_HALF_ARC_DEG
+    return weapon_half_arc_deg(work)
 
 
 def _trench_parapet_points(tr: Any) -> tuple[tuple[float, float], ...]:
@@ -254,13 +305,13 @@ def _work_occupants_and_weapon(world: Any, work: Any) -> tuple[tuple[int, ...], 
         )
         return (int(work.id),), ("trench_gun" if is_at else "mg"), max_r
     occ_ids: list[int] = []
-    max_r = DEFAULT_RIFLE_RANGE_U
+    bonus = TRENCH_RANGE_BONUS_U[trench_tier(kind)] if is_directional_firing_trench(work) else 0.0
+    max_r = DEFAULT_RIFLE_RANGE_U + bonus
     for cid in getattr(work, "occupants", ()):
         comp = world.objects.get(cid)
         if comp is not None and comp.valid and comp.owner_id == work.owner_id:
             occ_ids.append(int(comp.id))
-            comp_r = float(getattr(comp, "attack_range", 3200.0) or 3200.0)
-            bonus = 300.0 if is_directional_firing_trench(work) else 0.0
+            comp_r = float(getattr(comp, "attack_range", DEFAULT_RIFLE_RANGE_U) or DEFAULT_RIFLE_RANGE_U)
             max_r = max(max_r, comp_r + bonus)
     return tuple(sorted(occ_ids)), "trench_rifle", max_r
 
@@ -268,7 +319,7 @@ def _work_occupants_and_weapon(world: Any, work: Any) -> tuple[tuple[int, ...], 
 def _check_forest_and_los(world: Any, work: Any, target_xy: tuple[float, float]) -> tuple[bool, bool, bool]:
     tx, ty = float(target_xy[0]), float(target_xy[1])
     wx, wy = float(work.x), float(work.y)
-    smoke_raw = getattr(world, "_smoke_los_raw", None)
+    smoke_raw = unwrap_directional_arc_los(getattr(world, "_smoke_los_raw", None))
     smoke_blocked = bool(
         getattr(world, "_smoke_zones", None)
         and callable(smoke_raw)
@@ -400,11 +451,21 @@ class _DirectionalArcLosGate:
         return not is_in_trench_arc(tr, x1, y1)
 
 
+def unwrap_directional_arc_los(los_fn: Any) -> Any:
+    """Unwrap any `_DirectionalArcLosGate` layers to obtain the underlying raw smoke/terrain LOS callable."""
+    cur = los_fn
+    while isinstance(cur, _DirectionalArcLosGate):
+        cur = cur._raw_los
+    return cur
+
+
 def install_directional_combat_arcs(world: Any) -> None:
     """Wrap `world.is_los_blocked_by_smoke` so directional firing-trench 120-deg arcs always apply."""
     raw_los = getattr(world, "is_los_blocked_by_smoke", None)
     if not callable(raw_los) or isinstance(raw_los, _DirectionalArcLosGate):
         return
+    if getattr(world, "_smoke_los_raw", None) is None:
+        world._smoke_los_raw = unwrap_directional_arc_los(raw_los)
     if not hasattr(world, "_arc_trench_index"):
         world._arc_trench_index = {}
     if not hasattr(world, "_arc_open_positions"):
@@ -434,22 +495,19 @@ def record_trench_fire_events(world: Any) -> None:
         known = getattr(obj, "known_targets", None)
         if not known:
             continue
-        tgt = _nearest_valid_target(world, obj, known)
+        tgt = _nearest_fireable_target(world, obj, tr, known)
         if tgt is None:
             continue
         pair_key = (int(tr.id), int(tgt.id))
         prev = last_t_map.get(pair_key, -MAX_TRACE_SNAPSHOT_RANGE)
         if now < prev + TRENCH_FIRE_EVENT_INTERVAL_S:
             continue
-        arc = evaluate_work_arc(tr, tgt.x, tgt.y)
-        if not arc.in_arc:
-            continue
         last_t_map[pair_key] = now
         record_fire_event(world, "trench_fire", tr, tgt, {"occupant_id": int(obj.id)})
     world._trench_fire_last_t = last_t_map
 
 
-def _nearest_valid_target(world: Any, src: Any, target_ids: list[int]) -> Any:
+def _nearest_fireable_target(world: Any, src: Any, tr: Any, target_ids: list[int]) -> Any:
     best = None
     best_d2 = float("inf")
     for tid in target_ids:
@@ -457,7 +515,10 @@ def _nearest_valid_target(world: Any, src: Any, target_ids: list[int]) -> Any:
         if tgt is None or not tgt.valid or tgt.team_id == src.team_id:
             continue
         d2 = (tgt.x - src.x) ** 2 + (tgt.y - src.y) ** 2
-        if d2 < best_d2:
-            best_d2 = d2
-            best = tgt
+        if d2 >= best_d2:
+            continue
+        if not evaluate_firing_opportunity(world, tr, (tgt.x, tgt.y)).can_fire:
+            continue
+        best_d2 = d2
+        best = tgt
     return best

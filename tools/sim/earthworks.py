@@ -7,8 +7,9 @@ from collections import defaultdict
 from itertools import combinations, pairwise
 
 if __package__:
-    from . import sim_truth, tech_levels
+    from . import deployment, sim_truth, tech_levels
 else:
+    import deployment
     import sim_truth
     import tech_levels
 
@@ -23,6 +24,14 @@ WIRE_STATES = frozenset({"Structure", "AR_TYPE_DEF_WIRE", "DefensiveWire", "Bomb
 TURRET_TOKENS = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
 CONCRETE_TOKENS = ("CONCRETE", "FORT")
 LATTICE_PREFIXES = ("FIRING_TRENCH_", "COMMUNICATION_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")
+
+
+def _edge_suffix(kind, y0, y1, direction):
+    if kind.startswith("FIRING_TRENCH_"):
+        if direction < 0:
+            return "00" if y0 == y1 else "01" if y1 > y0 else "05"
+        return "03" if y0 == y1 else "04" if y1 > y0 else "02"
+    return "00" if y0 == y1 else "01" if y1 > y0 else "02"
 
 
 def site(kind, x, y, facing):
@@ -54,7 +63,7 @@ def layout(hq_position, side, seed, *, template=None):
             return
         edges.add(key)
         (x0, y0), (x1, y1) = left, right
-        suffix = "00" if y0 == y1 else "01" if y1 > y0 else "02"
+        suffix = _edge_suffix(kind, y0, y1, direction)
         sites.append(site(kind + suffix, (x0 + x1) / 2, (y0 + y1) / 2, facing))
 
     for row, width in ((FRONT, 14), (SUPPORT, 12), (RESERVE, 8)):
@@ -145,9 +154,9 @@ def classify_object(obj):
     kind = str(getattr(obj, "obj_type", "")).upper()
     states = getattr(obj, "states", ())
     label = None
-    if "HQ" in states:
+    if deployment.is_hq_object(obj):
         label = "HQ"
-    elif "CapturePoint" in states:
+    elif deployment.is_cp_object(obj):
         label = "flag"
     elif "ReinforcementSpawnMagnet" in states or "REINFORCEMENT_SPAWN_POINT" in kind:
         label = "entrance"
@@ -163,7 +172,7 @@ def classify_object(obj):
 def endpoints(obj):
     """Grid endpoints, not a cosmetic width based on the current zoom."""
     kind = obj.obj_type.upper()
-    if not kind.startswith(LATTICE_PREFIXES) and "HQ" not in obj.states:
+    if not kind.startswith(LATTICE_PREFIXES) and not deployment.is_hq_object(obj):
         return None
     scale = 0.5 if kind.startswith("COMMUNICATION_") else 1.0
     if kind.endswith(("_01", "_04")):
@@ -247,7 +256,7 @@ def apply_trench_capacity(obj, *, trench_max_occupation=None):
     """Apply real XML MaxFriendlyOccupation (2 per firing trench/HQ, 5 per reserve bunker) or an explicit cap."""
     kind = str(getattr(obj, "obj_type", "")).upper()
     occ = sim_truth.xml_structure_max_occupation(kind)
-    if occ is None and "HQ" in getattr(obj, "states", ()):
+    if occ is None and deployment.is_hq_object(obj):
         occ = sim_truth.FIRING_TRENCH_MAX_OCCUPATION
     if occ is not None and occ > 0:
         if trench_max_occupation is not None:

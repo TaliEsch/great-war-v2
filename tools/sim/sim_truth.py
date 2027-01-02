@@ -403,7 +403,7 @@ def xml_unit_vision_radius(
         radius = xml_balloon_vision_radius(owner_states, states, base_override=balloon_base_override)
     elif base_r > 0.0:
         radius = base_r
-    elif "HQ" in states:
+    elif deployment.is_hq_object(obj):
         radius = REVEAL_HQ
     else:
         return 0.0
@@ -431,7 +431,7 @@ def _candidate_observers(world: Any, player_id: int) -> list[tuple[Any, float, b
     def _entry(o: Any) -> tuple[Any, float, bool, bool, bool] | None:
         base_r, is_bal = _static_vision_info(o)
         if base_r <= 0.0 and not is_bal:
-            if "HQ" not in getattr(o, "states", ()):
+            if not deployment.is_hq_object(o):
                 return None
             base_r = REVEAL_HQ
         is_air = bool(getattr(o, "is_aircraft", False))
@@ -508,7 +508,7 @@ def player_can_see_point(world: Any, player_id: int, x: float, y: float, bmap: A
         bmap = getattr(world, "_terrain_bmap", None)
     los_fn = getattr(world, "_terrain_los_fn", None) or (bmap.has_los if bmap is not None else None)
     smoke_fn = (
-        getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
+        firing_arcs.unwrap_directional_arc_los(getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke))
         if getattr(world, "_smoke_zones", None)
         else None
     )
@@ -700,9 +700,9 @@ def step_xml_capture(world: Any, dt: float, cap_objs: list[Any] | None = None) -
     for obj in targets:
         if not obj.valid:
             continue
-        if "HQ" in obj.states:
+        if deployment.is_hq_object(obj):
             _step_hq_capture(world, obj, infantry, dt, cap_mult)
-        elif "CapturePoint" in obj.states:
+        elif deployment.is_cp_object(obj):
             _step_cp_capture(world, obj, infantry, dt, cap_mult)
 
 
@@ -715,7 +715,7 @@ def is_in_firing_trench(comp: Any, objects: dict[int, Any]) -> bool:
     if tr is None or not tr.valid:
         return False
     kind = str(getattr(tr, "obj_type", "")).upper()
-    return not getattr(tr, "is_comm_trench", False) and "HQ" not in tr.states and "COMMUNICATION" not in kind
+    return not getattr(tr, "is_comm_trench", False) and not deployment.is_hq_object(tr) and "COMMUNICATION" not in kind
 
 
 def _wrap_whippet_trench_filter(world: Any) -> None:
@@ -931,7 +931,9 @@ def _wrap_world_capture(world: Any) -> None:
         n_objs = len(world.objects)
         if cap_cache[0] != n_objs:
             cap_cache[0] = n_objs
-            cap_cache[1] = [o for o in world.objects.values() if "CapturePoint" in o.states or "HQ" in o.states]
+            cap_cache[1] = [
+                o for o in world.objects.values() if deployment.is_cp_object(o) or deployment.is_hq_object(o)
+            ]
         cap_objs = [o for o in cap_cache[1] if o.valid]
         snap = {
             o.id: (
@@ -954,6 +956,7 @@ def _wrap_world_capture(world: Any) -> None:
         saved_cap_cb = world.on_capture_event
         world.on_capture_event = None
         orig_smoke_zones = getattr(world, "_smoke_zones", None)
+        gate_list: firing_arcs.TruthCombatGateList | None = None
         if getattr(world, "game_phase", "") == "GAME_PHASE_TACTICAL_BATTLE":
             trench_idx, open_pos = firing_arcs.build_occupied_trench_index(world)
             world._arc_trench_index = trench_idx
@@ -963,12 +966,15 @@ def _wrap_world_capture(world: Any) -> None:
                 and not orig_smoke_zones
                 and (trench_idx or getattr(world, "_terrain_bmap", None) is not None)
             ):
-                world._smoke_zones = firing_arcs.TruthCombatGateList()
+                gate_list = firing_arcs.TruthCombatGateList()
+                world._smoke_zones = gate_list
         try:
             base_step(dt)
         finally:
             world.on_capture_event = saved_cap_cb
             if orig_smoke_zones is not None:
+                if gate_list:
+                    orig_smoke_zones.extend(gate_list)
                 world._smoke_zones = orig_smoke_zones
         firing_arcs.record_trench_fire_events(world)
         for o in cap_objs:

@@ -164,9 +164,9 @@ class StockAICommander:
             self._step_defend(world, ctx, elapsed)
 
     def _classify_building(self, obj: Any, team_id: int, ctx: dict[str, Any]) -> None:
-        if "HQ" in obj.states:
+        if deployment.is_hq_object(obj):
             ctx["own_hq" if obj.team_id == team_id else "enemy_hq"] = obj
-        elif "CapturePoint" in obj.states:
+        elif deployment.is_cp_object(obj):
             ctx["own_cps" if obj.capture_owning_team == team_id else "enemy_cps"].append(obj)
         elif earthworks.classify_object(obj) == "trench" and _trench_capacity(obj) > 0:
             ctx["own_trenches" if obj.team_id == team_id else "enemy_trenches"].append(obj)

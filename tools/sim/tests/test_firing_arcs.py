@@ -7,7 +7,7 @@ import math
 import unittest
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, earthworks, firing_arcs, flank_exams, real_maps, sim_truth, weapons
+from tools.sim import attack_ab, earthworks, firing_arcs, flank_exams, real_maps, sim_truth, tech_levels, weapons
 
 HAS_SIM_RUNTIME = (
     importlib.util.find_spec("sim") is not None and importlib.util.find_spec("sim.attack.world") is not None
@@ -159,22 +159,77 @@ class FiringArcsUnitTest(unittest.TestCase):
         self.assertTrue(cov["first_fire_before_entry"])
 
     def test_angle_rejection_fallback_and_blocked_all_directions_separation(self):
+        world = _make_stub_world()
+        player = SimpleNamespace(id=10, currency=100.0)
+        next_id = [500]
+
+        def fake_req_create(_pref, obj_type, x, y, facing, _instant, _persisted):
+            if str(obj_type).endswith("_05"):
+                return None, "blocked_angle"
+            player.currency -= 25.0
+            oid = next_id[0]
+            next_id[0] += 1
+            world.objects[oid] = _make_trench(oid, obj_type, (x, y), owner_id=10, facing=facing)
+            return oid, None
+
+        lane = flank_exams._sample_segment((0.0, -1800.0), (0.0, -400.0))
         cands = [
-            {"suffix": "_05", "facing_deg": 210.96, "cost": 25.0, "covers_lane": True},
-            {"suffix": "_04", "facing_deg": 149.04, "cost": 25.0, "covers_lane": True},
+            {"obj_type": "FIRING_TRENCH_BASIC_05", "x": 0.0, "y": 0.0, "facing_deg": 210.96},
+            {"obj_type": "FIRING_TRENCH_BASIC_00", "x": 0.0, "y": 0.0, "facing_deg": 270.0},
         ]
-        fb = flank_exams.evaluate_angle_rejection_fallback(cands, {"_05"}, budget_supply=100.0)
+        fb = flank_exams.evaluate_angle_rejection_fallback(world, fake_req_create, player, cands, lane)
         self.assertEqual(fb["status"], "fallback_accepted")
-        self.assertEqual(fb["accepted"]["suffix"], "_04")
+        self.assertEqual(fb["accepted"]["obj_type"], "FIRING_TRENCH_BASIC_00")
         self.assertEqual(fb["phantom_debit"], 0.0)
         self.assertEqual(fb["spent_supply"], 25.0)
         self.assertTrue(fb["surviving_lane_covered"])
 
-        blocked = flank_exams.evaluate_angle_rejection_fallback(cands, set(), budget_supply=100.0, blocked_all=True)
+        # Verify a buggy handler that debits on refusal is measured honestly in phantom_debit.
+        def phantom_req_create(_pref, _obj_type, _x, _y, _facing, _instant, _persisted):
+            player.currency -= 5.0
+            return None, "all_blocked"
+
+        blocked = flank_exams.evaluate_angle_rejection_fallback(world, phantom_req_create, player, cands, lane)
         self.assertEqual(blocked["status"], "blocked_all_directions")
         self.assertIsNone(blocked["accepted"])
-        self.assertEqual(blocked["phantom_debit"], 0.0)
+        self.assertEqual(blocked["phantom_debit"], 10.0)
         self.assertFalse(blocked["surviving_lane_covered"])
+
+    def test_south_layout_and_tier_range_and_nearest_fireable_target(self):
+        # South-side layout trenches must fire North (90 deg +/- 60 deg), never backwards into South rear.
+        south_sites = earthworks.layout((0.0, -8000.0), "Faction1", seed=7)
+        south_firing = [s for s in south_sites if str(s["ObjectType"]).startswith("FIRING_TRENCH_")]
+        self.assertTrue(south_firing)
+        for idx, s in enumerate(south_firing):
+            for lvl in (1, 2, 3):
+                ot = tech_levels.firing_trench_type_for_level(s["ObjectType"], lvl)
+                tr = _make_trench(idx + 1, ot, (s["Position"]["X"], s["Position"]["Y"]), facing=s["Facing"])
+                bearing = firing_arcs.trench_fire_bearing_deg(tr)
+                self.assertLess(
+                    firing_arcs.angle_delta_deg(bearing, 90.0),
+                    65.0,
+                    f"South L{lvl} {ot} should face northward, got {bearing}",
+                )
+
+        # Tier-aware rifle engagement ranges: L1=3200, L2=3400, L3=3500.
+        self.assertEqual(firing_arcs.trench_range_u("FIRING_TRENCH_BASIC_00"), 3200.0)
+        self.assertEqual(firing_arcs.trench_range_u("TRENCH_TRIANGLE_TEST_00"), 3400.0)
+        self.assertEqual(firing_arcs.trench_range_u("FIRING_TRENCH_ADVANCED_00"), 3500.0)
+
+        # Nearer out-of-arc enemy must NOT suppress trench_fire telemetry against a farther in-arc target.
+        world = _make_stub_world()
+        events: list[tuple[str, dict]] = []
+        world.record = lambda kind, **kw: events.append((kind, kw))
+        tr = _make_trench(1, "FIRING_TRENCH_BASIC_00", (0.0, 0.0), owner_id=10, facing=270.0)
+        shooter = _make_company(100, 10, tr)
+        shooter.states = {"InTrench", "InCombat"}
+        rear_near = SimpleNamespace(id=201, valid=True, team_id=1, x=0.0, y=600.0)
+        front_far = SimpleNamespace(id=202, valid=True, team_id=1, x=0.0, y=-1800.0)
+        shooter.known_targets = [201, 202]
+        world.objects = {1: tr, 100: shooter, 201: rear_near, 202: front_far}
+        firing_arcs.record_trench_fire_events(world)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0][1]["target_id"], 202)
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")
@@ -245,6 +300,32 @@ class FiringArcsRealSimTest(unittest.TestCase):
                     target.health, hp0, "Blocking forest must block infantry fire even with zero smoke zones"
                 )
 
+    def test_install_order_never_leaks_parapet_arcs_into_360_player_vision(self):
+        rt = attack_ab.load_sim_runtime()
+        for truth_first in (False, True):
+            world = rt.world_cls()
+            world.enable_combat = True
+            p_n = world.add_player(name="NORTH", team_id=0, faction="Faction2", is_human=False, currency=500.0)
+            p_s = world.add_player(name="SOUTH", team_id=1, faction="Faction1", is_human=False, currency=500.0)
+            bmap = real_maps.synthetic_battlefield_map("install-order-test")
+            if truth_first:
+                sim_truth.install_world_truth(world)
+                real_maps.install_terrain_physics(world, bmap)
+            else:
+                real_maps.install_terrain_physics(world, bmap)
+                sim_truth.install_world_truth(world)
+            self.assertNotIsInstance(world._smoke_los_raw, firing_arcs._DirectionalArcLosGate)
+            tr = world.add_trench(
+                name="T_VIS", obj_type="FIRING_TRENCH_BASIC_00", owner_id=p_n.id, x=0.0, y=0.0, max_occupation=2
+            )
+            world.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p_n.id, x=0.0, y=0.0, trench_id=tr.id)
+            world.add_company(obj_type="COMPANY_INFANTRY_BRITISH", owner_id=p_s.id, x=0.0, y=1500.0)
+            world._smoke_zones.append({"x": 9000.0, "y": 9000.0, "radius": 100.0, "expires_at": 999.0})
+            world.begin_battle_phase()
+            world.step_physics(0.5)
+            # Entrenched infantry facing South (270 deg) must still retain 360-deg player vision behind it (North).
+            self.assertTrue(sim_truth.player_can_see_point(world, p_n.id, 0.0, 1500.0))
+
     def test_d16_and_d17_standing_exams_run_on_provins_and_bastogne(self):
         for map_id, wing in (("provins-d2", "west"), ("bastogne-d0", "east")):
             cfg = flank_exams.FlankExamConfig(
@@ -255,6 +336,9 @@ class FiringArcsRealSimTest(unittest.TestCase):
             self.assertIn(d16["verdict"], ("earned", "missed"))
             self.assertTrue(d16["out_of_arc_negative_control"]["passed"])
             self.assertIsNotNone(d16["forest_lane"]["wood"])
+            self.assertEqual(d16["rejection_fallback"]["status"], "fallback_accepted")
+            self.assertEqual(d16["rejection_fallback"]["phantom_debit"], 0.0)
+            self.assertGreater(d16["rejection_fallback"]["spent_supply"], 0.0)
             d17 = flank_exams.run_d17_head_on_then_flank(cfg)
             self.assertEqual(d17["exam"], "D17_head_on_then_flank")
             self.assertIn(d17["verdict"], ("earned", "missed"))

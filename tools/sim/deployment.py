@@ -251,7 +251,8 @@ def _to_entrance_point(obj: Any) -> EntrancePoint:
     )
 
 
-def _is_hq_obj(obj: Any) -> bool:
+def is_hq_object(obj: Any) -> bool:
+    """Return True if `obj` is an HQ work under either real `ObjectStates.xml` or legacy sim tags."""
     states = getattr(obj, "states", ())
     if any(st in states for st in HQ_STATE_NAMES):
         return True
@@ -259,9 +260,14 @@ def _is_hq_obj(obj: Any) -> bool:
     return "_HQ_" in kind or kind.endswith("_HQ") or "TRENCH_HQ" in kind
 
 
-def _is_cp_obj(obj: Any) -> bool:
+def is_cp_object(obj: Any) -> bool:
+    """Return True if `obj` is a capture point under real `ObjectStates.xml` or legacy sim tags."""
     states = getattr(obj, "states", ())
     return any(st in states for st in CP_STATE_NAMES)
+
+
+_is_hq_obj = is_hq_object
+_is_cp_obj = is_cp_object
 
 
 def _owner_anchor_y(world: Any, owner_id: int) -> float | None:
@@ -360,13 +366,14 @@ def nearest_passable_point(
 ) -> tuple[bool, float, float]:
     """Clamp `(x, y)` inside playable bounds (and optional owner half) and nudge vehicles clear of dense woods."""
     (xmin, ymin), (xmax, ymax) = world_bounds(world)
+    mid_y = (ymin + ymax) * 0.5
     y_lo = (
-        max(ymin + BOUNDS_MARGIN_U, LEGAL_HALF_MARGIN_U)
+        max(ymin + BOUNDS_MARGIN_U, mid_y + LEGAL_HALF_MARGIN_U)
         if side_sign is not None and side_sign > 0.0
         else ymin + BOUNDS_MARGIN_U
     )
     y_hi = (
-        min(ymax - BOUNDS_MARGIN_U, -LEGAL_HALF_MARGIN_U)
+        min(ymax - BOUNDS_MARGIN_U, mid_y - LEGAL_HALF_MARGIN_U)
         if side_sign is not None and side_sign < 0.0
         else ymax - BOUNDS_MARGIN_U
     )
@@ -386,9 +393,9 @@ def nearest_passable_point(
                 ux, uy = (
                     (dx / d, dy / d)
                     if d > EPS
-                    else (0.0, side_sign if side_sign is not None else (1.0 if py >= 0.0 else -1.0))
+                    else (0.0, side_sign if side_sign is not None else (1.0 if py >= mid_y else -1.0))
                 )
-                if side_sign is not None and (wood.y + uy * need) * side_sign < LEGAL_HALF_MARGIN_U:
+                if side_sign is not None and ((wood.y + uy * need) - mid_y) * side_sign < LEGAL_HALF_MARGIN_U:
                     uy = side_sign
                     ux = 0.0 if abs(dx) < EPS else math.copysign(0.5, dx)
                     norm = math.hypot(ux, uy)
@@ -402,13 +409,15 @@ def _owner_side_sign(world: Any, owner_id: int) -> float:
     hq_sign = _hq_side_sign(world, owner_id)
     if hq_sign is not None:
         return hq_sign
+    (_xmin, ymin), (_xmax, ymax) = world_bounds(world)
+    mid_y = (ymin + ymax) * 0.5
     pts = owner_entrances(world, owner_id)
     if pts:
         avg_y = sum(p.y for p in pts) / len(pts)
-        return 1.0 if avg_y >= 0.0 else -1.0
+        return 1.0 if avg_y >= mid_y else -1.0
     sp = getattr(world, "spawn_points", {}).get(owner_id)
     if sp is not None:
-        return 1.0 if float(sp[1]) >= 0.0 else -1.0
+        return 1.0 if float(sp[1]) >= mid_y else -1.0
     return 1.0
 
 
@@ -714,16 +723,17 @@ def _make_retreat_wrapper(host: Any, world: Any, raw_retreat: Any) -> Any:
 
 def apply_real_only_object_states(world: Any) -> None:
     """Strip legacy sim-only `'HQ'`/`'CapturePoint'`/`'UnderFire'` tags, leaving real ObjectStates.xml states."""
+    world._real_only_states = True
     for obj in world.objects.values():
         if not getattr(obj, "valid", False):
             continue
         states = getattr(obj, "states", None)
         if not isinstance(states, set):
             continue
-        if "HQ" in states or _is_hq_obj(obj):
+        if "HQ" in states or is_hq_object(obj):
             states.discard("HQ")
             states.update(("HeadQuarters", "ScoreTrackCapturePointHQ", "AR_TYPE_TRENCH_HQ"))
-        if "CapturePoint" in states or _is_cp_obj(obj):
+        if "CapturePoint" in states or is_cp_object(obj):
             states.discard("CapturePoint")
             states.add("ScoreTrackCapturePoint")
         states.discard("UnderFire")
