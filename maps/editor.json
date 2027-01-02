@@ -362,7 +362,10 @@
     "rochfortb": "V2_ROCHFORT_D1_BANK_1916",
     "sarrebourga": "V2_SARREBOURG_D0_CROSSROADS_1916",
     "vervinsa": "V2_VERVINS_D0_RICHEMONT_1916",
-    "vervinsb": "V2_VERVINS_D1_CILLY_1916"
+    "vervinsb": "V2_VERVINS_D1_CILLY_1916",
+    "montdidiera": "V2_MONTDIDIER_D0_GUERBIGNY_1916",
+    "montdidierb": "V2_MONTDIDIER_D1_WARSY_1916",
+    "montdidierc": "V2_MONTDIDIER_D2_BECQUIGNY_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1682,6 +1685,18 @@
     "vervinsb/save": {
       "mode": "crossing",
       "sha256": "b29de87791d736eb03c787a5168accb9f12eac89861d34b8aaf427399dcc4052"
+    },
+    "montdidiera/save": {
+      "mode": "crossing",
+      "sha256": "faece01eeaac840f590e06d5fb68527fedeec457a60d7de2e6e5a818c28b896d"
+    },
+    "montdidierb/save": {
+      "mode": "crossing",
+      "sha256": "2cbc2950de33b1e2ca9b52c193501fad284b83b961123ca6a173eca8a82f861c"
+    },
+    "montdidierc/save": {
+      "mode": "crossing",
+      "sha256": "6e158a58893e992560e4420ec8558392a00ba78d0166afc4e6c5e3b87d626c65"
     }
   }
 }

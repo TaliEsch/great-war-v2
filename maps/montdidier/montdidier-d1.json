@@ -1,0 +1,1036 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montdidier-d1",
+  "leaf": "V2_MONTDIDIER_D1_WARSY_1916",
+  "region": {
+    "slug": "montdidier",
+    "name": "Montdidier",
+    "region_id": 8,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 260.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Warsy bluffs",
+  "previous_map": "montdidier-d0",
+  "battle_summary": "The road beyond Warsy is confined between marsh and high wood. The track on the opposite bank opens a second approach to Becquigny.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [
+      675454.586,
+      6955157.722
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -2380,
+        -10780
+      ],
+      "reason": "The captured position on the hillside at Warsy.",
+      "elevation_m": 81.4
+    },
+    "N": {
+      "xy": [
+        -4300,
+        11620
+      ],
+      "reason": "Above the bend of the valley on the way out of Becquigny.",
+      "elevation_m": 103.31
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -6860,
+          -5710
+        ],
+        "reason": "The edge of the Warsy wood above the river.",
+        "elevation_m": 94.61
+      },
+      "B": {
+        "xy": [
+          8530,
+          -4590
+        ],
+        "reason": "The approach from the Warsy bridge on the village side.",
+        "elevation_m": 89.67
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -5920,
+          5710
+        ],
+        "reason": "A break in the wood towards the end of the bluffs.",
+        "elevation_m": 97.22
+      },
+      "Y": {
+        "xy": [
+          2850,
+          5990
+        ],
+        "reason": "The western shoulder over the track crossing.",
+        "elevation_m": 53.33
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2670,
+      3090
+    ],
+    [
+      -9600,
+      -2360,
+      3400
+    ],
+    [
+      -6400,
+      -2290,
+      3470
+    ],
+    [
+      -3200,
+      -2580,
+      3180
+    ],
+    [
+      0,
+      -2840,
+      2920
+    ],
+    [
+      3200,
+      -2810,
+      2950
+    ],
+    [
+      6400,
+      -2510,
+      3250
+    ],
+    [
+      9600,
+      -2430,
+      3330
+    ],
+    [
+      12440,
+      -2560,
+      3200
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -7900,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          8450,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3880
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4070
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8470,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          5760,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4050
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4100
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Guerbigny church road",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          5566.3369140625,
+          -16760
+        ],
+        [
+          5369.5,
+          -15520
+        ],
+        [
+          5360,
+          -15460
+        ],
+        [
+          5360,
+          -12300
+        ],
+        [
+          5720,
+          -9500
+        ],
+        [
+          6840,
+          -7020
+        ],
+        [
+          6916.400390625,
+          -6880
+        ],
+        [
+          7800,
+          -5260
+        ],
+        [
+          9280,
+          -3140
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Road out of Guerbigny",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -8495.0947265625
+        ],
+        [
+          -9600,
+          -10820
+        ],
+        [
+          -6080,
+          -13180
+        ],
+        [
+          -2720,
+          -14180
+        ],
+        [
+          0,
+          -14740
+        ],
+        [
+          862.099609375,
+          -15520
+        ],
+        [
+          1680,
+          -16260
+        ],
+        [
+          2099.3544921875,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Track to the bluffs",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -8480,
+          -16760
+        ],
+        [
+          -7760,
+          -16340
+        ],
+        [
+          -4680,
+          -16100
+        ],
+        [
+          -2630.7001953125,
+          -15520
+        ],
+        [
+          -2560,
+          -15500
+        ],
+        [
+          0,
+          -14740
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Passage at Warsy",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -4160,
+          -7420
+        ],
+        [
+          -1480,
+          -8420
+        ],
+        [
+          2320,
+          -8380
+        ],
+        [
+          3280,
+          -9180
+        ],
+        [
+          5720,
+          -9500
+        ],
+        [
+          8360,
+          -9780
+        ],
+        [
+          11760,
+          -9300
+        ],
+        [
+          13640,
+          -8582.181640625
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Along the Avre",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          1680,
+          -16260
+        ],
+        [
+          1763.5,
+          -15520
+        ],
+        [
+          1960,
+          -13780
+        ],
+        [
+          2440,
+          -11220
+        ],
+        [
+          2320,
+          -8380
+        ],
+        [
+          2102.2998046875,
+          -6880
+        ],
+        [
+          1960,
+          -5900
+        ],
+        [
+          2120,
+          -4020
+        ],
+        [
+          1960,
+          -180
+        ],
+        [
+          1760,
+          2300
+        ],
+        [
+          600,
+          4900
+        ],
+        [
+          1024.2998046875,
+          6880
+        ],
+        [
+          1080,
+          7140
+        ],
+        [
+          2080,
+          8420
+        ],
+        [
+          3280,
+          9900
+        ],
+        [
+          4440,
+          11060
+        ]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R02."
+    },
+    {
+      "id": "R09",
+      "name": "Through Ligni\u00e8res wood",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -11040,
+          1860
+        ],
+        [
+          -9640,
+          -340
+        ],
+        [
+          -8400,
+          -2700
+        ],
+        [
+          -6360,
+          -4140
+        ],
+        [
+          -4522.2001953125,
+          -6880
+        ],
+        [
+          -4160,
+          -7420
+        ],
+        [
+          -3760,
+          -10260
+        ],
+        [
+          -3040,
+          -12860
+        ],
+        [
+          -2720,
+          -14180
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The marsh crossing",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -8400,
+          -2700
+        ],
+        [
+          -4800,
+          -3460
+        ],
+        [
+          -1240,
+          -3900
+        ],
+        [
+          2120,
+          -4020
+        ],
+        [
+          4400,
+          -3940
+        ],
+        [
+          5440,
+          -4940
+        ],
+        [
+          6745.7998046875,
+          -6880
+        ],
+        [
+          6840,
+          -7020
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Becquigny bridge road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -6000,
+          16760
+        ],
+        [
+          -4313.599609375,
+          15520
+        ],
+        [
+          -3960,
+          15260
+        ],
+        [
+          -1320,
+          13740
+        ],
+        [
+          1760,
+          12100
+        ],
+        [
+          3440,
+          11900
+        ],
+        [
+          4440,
+          11060
+        ],
+        [
+          6280,
+          10140
+        ],
+        [
+          8600,
+          9840
+        ],
+        [
+          9880,
+          9500
+        ],
+        [
+          10400,
+          8660
+        ],
+        [
+          11080,
+          7490
+        ],
+        [
+          13260.7001953125,
+          6880
+        ],
+        [
+          13640,
+          6643.99609375
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Becquigny to the north meadows",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          6280,
+          10140
+        ],
+        [
+          7680,
+          12140
+        ],
+        [
+          9520,
+          14060
+        ],
+        [
+          10553.2001953125,
+          15520
+        ],
+        [
+          11360,
+          16660
+        ],
+        [
+          11612.173828125,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Hill track to Figni\u00e8res",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          58.64453125,
+          16760
+        ],
+        [
+          160,
+          16500
+        ],
+        [
+          1474.099609375,
+          15520
+        ],
+        [
+          2520,
+          14740
+        ],
+        [
+          3440,
+          11900
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Ligni\u00e8res hill road",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1320,
+          13740
+        ],
+        [
+          -2080,
+          12060
+        ],
+        [
+          -4240,
+          11020
+        ],
+        [
+          -7520,
+          11340
+        ],
+        [
+          -10400,
+          11540
+        ],
+        [
+          -13640,
+          11316.5517578125
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Becquigny hollow way",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          1760,
+          12100
+        ],
+        [
+          -800,
+          10580
+        ],
+        [
+          -3960,
+          7580
+        ],
+        [
+          -4667.7998046875,
+          6880
+        ],
+        [
+          -7600,
+          3980
+        ],
+        [
+          -11040,
+          1860
+        ],
+        [
+          -13640,
+          448.5712890625
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Lower wood track",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -11431.9443359375,
+          16760
+        ],
+        [
+          -11440,
+          16740
+        ],
+        [
+          -11285.2001953125,
+          15520
+        ],
+        [
+          -10760,
+          11380
+        ],
+        [
+          -8800,
+          7260
+        ],
+        [
+          -8661,
+          6880
+        ],
+        [
+          -7600,
+          3980
+        ],
+        [
+          -5920,
+          1060
+        ],
+        [
+          -3160,
+          -2620
+        ],
+        [
+          -1240,
+          -3900
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Avre",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 260,
+      "pts_xy": [
+        [
+          4361.1767578125,
+          -16760
+        ],
+        [
+          4320,
+          -16620
+        ],
+        [
+          3838.7998046875,
+          -15520
+        ],
+        [
+          3760,
+          -15340
+        ],
+        [
+          4200,
+          -14500
+        ],
+        [
+          3920,
+          -13340
+        ],
+        [
+          3840,
+          -11780
+        ],
+        [
+          3480,
+          -11140
+        ],
+        [
+          3640,
+          -10380
+        ],
+        [
+          3160,
+          -9860
+        ],
+        [
+          3280,
+          -9180
+        ],
+        [
+          3960,
+          -8340
+        ],
+        [
+          3923.5,
+          -6880
+        ],
+        [
+          3920,
+          -6740
+        ],
+        [
+          4400,
+          -3940
+        ],
+        [
+          4640,
+          -2580
+        ],
+        [
+          4920,
+          -1060
+        ],
+        [
+          4400,
+          2860
+        ],
+        [
+          4160,
+          3420
+        ],
+        [
+          4320,
+          4100
+        ],
+        [
+          4480,
+          4460
+        ],
+        [
+          6240,
+          5740
+        ],
+        [
+          7338.5,
+          6880
+        ],
+        [
+          8360,
+          7940
+        ],
+        [
+          9320,
+          8420
+        ],
+        [
+          10400,
+          8660
+        ],
+        [
+          10640,
+          9220
+        ],
+        [
+          10520,
+          9820
+        ],
+        [
+          11600,
+          11020
+        ],
+        [
+          11160,
+          12060
+        ],
+        [
+          11280,
+          13660
+        ],
+        [
+          11520,
+          14940
+        ],
+        [
+          12757.2998046875,
+          15520
+        ],
+        [
+          12800,
+          15540
+        ],
+        [
+          12660.5712890625,
+          16760
+        ]
+      ],
+      "crossings": [
+        {
+          "road": "R11",
+          "xy": [
+            10397.247402169389,
+            8658.226335407397
+          ],
+          "width_u": 720
+        },
+        {
+          "road": "R10",
+          "xy": [
+            4439.4208542716215,
+            -4064.954532647993
+          ],
+          "width_u": 640
+        }
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 25.686,
+    "kept_blocking_wood_pct": 5.588,
+    "open_trees_pct": 1.56
+  },
+  "places": [
+    {
+      "name": "Warsy",
+      "xy": [
+        5839,
+        -8355
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    },
+    {
+      "name": "Becquigny",
+      "xy": [
+        4452,
+        9721
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -940,
+      -3580
+    ],
+    "B": [
+      9140,
+      -5980
+    ],
+    "X": [
+      -3340,
+      5220
+    ],
+    "Y": [
+      1940,
+      4420
+    ]
+  },
+  "grade_at_parent_water": true,
+  "next_north": true,
+  "yard_fringe": true,
+  "river": {
+    "level_u": 8,
+    "blend_cells": 20,
+    "freeze_next": false
+  }
+}
