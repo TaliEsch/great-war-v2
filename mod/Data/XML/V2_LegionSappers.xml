@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Legion Sappers grenade-range upgrade parity (Tali 28 Dec ruling).
+  Legion Sappers grenade-range upgrade parity.
   Stock COMPANY_Infantry_Legion_Elite carries TranspExplosives_1 (+damage) and
   TranspExplosives_2 (+AoE) but omits TranspExplosives_3_Grenade_Range_Bonus_Effect_Generator
   (+450 MaxRange on Category=Grenade abilities), leaving its Sapper ability

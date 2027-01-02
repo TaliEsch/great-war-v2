@@ -1,6 +1,6 @@
 -- Thin additive strategic AI entrypoint wrapping unmodified stock `AI.TGWStrategicAI`.
--- Implements Stage 6a (gq-ai-desk-3 Arm C dynamic limits + 4 mandatory safety rails) and
--- Stage 6b (gq-ai-desk-4 Arm N need-based builder, cap <= 2/turn + 3 mandatory safety rails).
+-- Implements dynamic force/economic limits with 4 safety rails and
+-- need-based regional building (cap <= 2/turn) with 3 safety rails.
 -- Zero forked stock files, zero difficulty reads, weather kept stock, zero per-frame UpdateAI
 -- override, single-loaded module refs (matching V2_BestAI_Tactical.lua for non-caching
 -- build-17044257 Sandbox:restricted_require), and validated plain V2/Core + V2/Store state

@@ -1,4 +1,4 @@
--- Stage 6a + 6b Strategic Enemy Commander constants (gq-ai-desk-3 Arm C + gq-ai-desk-4 Arm N).
+-- Strategic Enemy Commander constants.
 -- Pure read-only plain data: zero engine calls, zero difficulty-scaled nerfs.
 
 return {
@@ -15,7 +15,7 @@ return {
     major_income_share = 0.50,
     inf_cost_mult_floor = 1.50,
     upgrade_reserve_mult = 1.50,
-    -- Stage 6a four mandatory safety rails (ablation-proven in gq-ai-desk-3)
+    -- Four mandatory economic and military safety rails
     rail_max_attack_corps = 12,
     rail_min_defense_floor = 1,
     rail_min_defense_ceil = 2,
@@ -32,7 +32,7 @@ return {
     default_supply_desired_min = 1500,
     default_def_ratio = 0.50,
     default_pri_mult = 2.50,
-    -- Stage 6b three mandatory safety rails & XML-grounded building parameters (gq-ai-desk-4)
+    -- Three mandatory building safety rails and XML-grounded depot parameters
     rail_default_build_cap = 2,
     heat_decay = 0.70,
     heat_attacked_bonus = 0.80,

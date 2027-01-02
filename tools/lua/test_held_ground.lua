@@ -630,7 +630,7 @@ local function test_reconcile_ai_context_and_log_lines()
     check(ctx.forward_cap_left == 3, 'AI has 3 forward slots left (1/4 used)')
     check(ctx.unlock_in_s == 180, 'AI unlock_in_s == 180')
 
-    -- Canonical 6 proving log lines agreed with Claude
+    -- Canonical 6 diagnostic log lines
     check(
         HG.log_record(19, 2, 'CAPTURE_POINT_GERMAN_01_000', 'F1', false)
             == 'HG record 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 hq_fell=false',

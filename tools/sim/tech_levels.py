@@ -122,7 +122,7 @@ SIM_LIMITATIONS: tuple[str, ...] = (
     "undermine tunnels disabled (TECH_TWAR_DeathFromBelow)",
     "no in-battle trench digging or upgrading (pre-battle only, matching game XML)",
     "air-to-air dogfight interception and tank breakdown/ditch-crossing simplified",
-    "real-battle empirical calibration margin pending gq-battle-record-1 traces",
+    "real-battle empirical calibration margin pending live battle-record traces",
 )
 
 ROTATION_SUFFIXES = ("_00", "_01", "_02", "_03", "_04", "_05")

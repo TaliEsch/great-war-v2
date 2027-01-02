@@ -1,4 +1,4 @@
--- Stage 6a + 6b Strategic Enemy Commander offline test suite (gq-ai-desk-3 Arm C + gq-ai-desk-4 Arm N).
+-- Strategic Enemy Commander offline test suite (cashflow, dynamic limits, and building planner).
 -- Verifies V2/Core + V2/Store dispatch & validation, pure rules, FFI cdata/userdata HeatMap proxy + nil
 -- HeatMap handling, maxed-structure rejection, espionage cost gating, nationality pass 1 vs 0,
 -- zero Misc.GetDifficulty reads, single-loaded non-caching require safety, V2_BestAI_StratState

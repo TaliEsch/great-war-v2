@@ -1,4 +1,4 @@
--- Pure data table for the Winter Fog weather rule (Tali 28 Dec ruling).
+-- Pure data table for the Winter Fog weather rule.
 -- Gives winter weather draws a bounded chance of Heavy Fog instead of always rolling Blizzard,
 -- matching stock's declared WEATHER_CHANCE_WINTER_FOG (0.25) while leaving winter storms unused.
 return {

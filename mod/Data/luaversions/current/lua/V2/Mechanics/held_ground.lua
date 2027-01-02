@@ -1293,7 +1293,7 @@ local function make_ai_zone(cp_name, owner, reg, cp_positions, data)
     }
 end
 
--- Plain-data AI context getter (zero CObjectRefs, nil when inactive; matches Gemini contract).
+-- Plain-data AI context getter (zero CObjectRefs, nil when inactive).
 ---@param carried table<string, 'F1'|'F2'>?
 ---@param lock_state HeldGroundLockState?
 ---@param by_flag table<string, HeldGroundFlagCap>?
@@ -1342,7 +1342,7 @@ function rule.format_mmss(seconds)
     return string.format('%02d:%02d', math.floor(s / 60), s % 60)
 end
 
--- Canonical proving log formatters (exact lines agreed with Claude).
+-- Canonical held-ground diagnostic log formatters.
 ---@param region integer
 ---@param depth integer
 ---@param cp_name string
