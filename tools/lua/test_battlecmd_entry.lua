@@ -1995,6 +1995,47 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
         math.abs(last_r.x - 7500) <= 20 and math.abs(last_r.y + 9000) <= 20,
         '21853/54 selects nearest eastern owner-side REINFORCEMENT_SPAWN_POINT (7500,-9000), not HQ (-5000,-8000)'
     )
+
+    -- 4. Prep 21876: partial commander prebattle buy -> error -> rollback -> stock fallback (no double deploy)
+    local fenv, fai, fhum, flog = make_env()
+    fai.currency = 600
+    fai.attrs = { InfantryCompanyGermanCount = 6 }
+    local orig_f_cur = fenv.PGGame.Get_Player_Currency
+    local boom_armed = false
+    local orig_f_reinf = fenv.PGServer.Create_Reinforcement
+    fenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        local obj = orig_f_reinf(p, ot, x, y, tr_ref, fail)
+        boom_armed = true
+        return obj
+    end
+    fenv.PGGame.Get_Player_Currency = function(p)
+        if boom_armed then
+            boom_armed = false
+            error('simulated_mid_prebattle_boom')
+        end
+        return orig_f_cur(p)
+    end
+    load_entry(fenv)
+    fenv.InitializeAI(fai)
+    local fgd = { AIPlayer = fai, HumanPlayer = fhum, OffensiveMode = false, IsNotHistorical = true }
+    fenv.PreBattleManager:Init(fgd)
+    fenv.DefenseManager:Init(fai, fgd)
+    fenv.OffenseManager:Init(fai, fgd)
+    local flayout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 4000, Y = -3400 }, Facing = 90 },
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = -4000, Y = -3400 }, Facing = 90 },
+    }
+    fenv.PreBattleManager:PurchaseTrenches(fai, 500, flayout)
+    confirm(fenv.V2_BattleCmd_State.rolled_back == true, '21876 mid-prebattle error rolls back cleanly')
+    confirm(#flog.reinforcements == 1 and fai.currency == 530, '21876 preserves exact partial buy (1 tr + 1 co)')
+    confirm(flog.stock_pbm_purchase == 1, '21876 rolled-back PurchaseTrenches delegates once to stock fallback')
+    local reinf_after_fb = #flog.reinforcements
+    local cur_after_fb = fai.currency
+    flog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(
+        #flog.reinforcements == reinf_after_fb and fai.currency == cur_after_fb,
+        '21876 GamePhaseStarted after rollback never re-runs commander deploy or double-charges Supply'
+    )
 end
 
 local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
