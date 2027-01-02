@@ -204,6 +204,28 @@ local function store_static_meta(oid, meta)
     RUNTIME.static_meta[oid] = meta
 end
 
+local function is_trench_static_type(upper, cls, is_hq, is_cp)
+    if is_hq or is_cp or cls == 'Company' or string.find(upper, 'SPUR', 1, true) ~= nil then
+        return false
+    end
+    return string.find(upper, 'TRENCH', 1, true) ~= nil or string.find(upper, 'BUNKER', 1, true) ~= nil
+end
+
+local NON_COMBAT_META = {
+    ref = nil,
+    cls = nil,
+    ot = '',
+    upper = '',
+    is_non_combat = true,
+    is_hq = false,
+    is_cp = false,
+    is_trench = false,
+    is_comm = false,
+    tier = 1,
+    max_occ = 2,
+    facing = 90,
+}
+
 local function read_static_meta(ref, oid)
     local cached = oid ~= nil and RUNTIME.static_meta[oid] or nil
     if cached ~= nil and cached.ref == ref then
@@ -211,13 +233,13 @@ local function read_static_meta(ref, oid)
     end
     local ot = PGGame.Get_Object_Type_Name(ref) or ''
     local upper = string.upper(ot)
-    local non_combat = is_non_combat_type(upper)
+    if is_non_combat_type(upper) then
+        return NON_COMBAT_META
+    end
     local cls = PGGame.Get_Object_Classification(ref)
     local is_hq = PGGame.Is_Object_In_State(ref, 'HQ') == true
     local is_cp = PGGame.Is_Object_In_State(ref, 'CapturePoint') == true
-    local is_trench = not is_hq
-        and string.find(upper, 'SPUR', 1, true) == nil
-        and (string.find(upper, 'TRENCH', 1, true) ~= nil or string.find(upper, 'BUNKER', 1, true) ~= nil)
+    local is_trench = is_trench_static_type(upper, cls, is_hq, is_cp)
     local is_comm, tier, max_occ, facing = false, 1, 2, 90
     if is_trench then
         is_comm, tier, max_occ, facing = read_trench_static_fields(ref, upper)
@@ -227,7 +249,7 @@ local function read_static_meta(ref, oid)
         cls = cls,
         ot = ot,
         upper = upper,
-        is_non_combat = non_combat,
+        is_non_combat = false,
         is_hq = is_hq,
         is_cp = is_cp,
         is_trench = is_trench,
@@ -280,6 +302,12 @@ local function prune_dead_caches()
     for oid in pairs(RUNTIME.trait_cache) do
         if RUNTIME.refs_by_id[oid] == nil then
             RUNTIME.trait_cache[oid] = nil
+        end
+    end
+    for oid in pairs(RUNTIME.static_meta) do
+        if RUNTIME.refs_by_id[oid] == nil then
+            RUNTIME.static_meta[oid] = nil
+            RUNTIME.static_meta_n = math.max(0, RUNTIME.static_meta_n - 1)
         end
     end
 end

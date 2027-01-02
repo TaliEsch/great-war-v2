@@ -382,6 +382,7 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
+    meta.find("ModInfo/Author").text = "The Great War V2 Team"
     meta.find("ModInfo/VersionLow").text = VERSION_LOW
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
