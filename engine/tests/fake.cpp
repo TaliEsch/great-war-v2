@@ -9,6 +9,7 @@
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
+#include "tests/fake_ai_hooks.hpp"
 #include "tests/fake_client_hg.hpp"
 #include "tests/fake_client_scars.hpp"
 #include "tests/fake_step1.hpp"
@@ -571,6 +572,20 @@ int handle_write_client_scars_spec(std::string_view mode) {
                                                                   mode == "client-scars-write-spec-bad-pro");
 }
 
+int handle_write_ai_hooks_spec(std::string_view mode) {
+    tgwv2::Path path{};
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\ai_hooks.spec")) {
+        return 37;
+    }
+    const unsigned long log_only = mode == "ai-hooks-write-spec-dry" ? 1UL : 0UL;
+    return tgwv2::fake_ai_hooks::write_ai_hooks_spec_file(path, log_only);
+}
+
+bool is_ai_hooks_mode(std::string_view mode) {
+    return mode == "ai-hooks-live" || mode == "ai-hooks-dry-run" || mode == "ai-hooks-absent" ||
+           mode == "ai-hooks-log-only-mismatch" || mode == "ai-hooks-corrupt-spec";
+}
+
 bool is_client_hg_mode(std::string_view mode) {
     return mode == "client-hg-live" || mode == "client-hg-dry-run" || mode == "client-hg-unmodded" ||
            mode == "client-hg-multiplayer";
@@ -652,6 +667,10 @@ bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& 
         out_rc = tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
         return true;
     }
+    if (is_ai_hooks_mode(mode)) {
+        out_rc = tgwv2::fake_ai_hooks::exercise_ai_hooks(mode, bases.step3.orig_cg, bases.step3.orig_lc);
+        return true;
+    }
     return false;
 }
 
@@ -674,9 +693,12 @@ bool is_write_spec_mode(std::string_view mode) {
     return mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec") ||
            mode.starts_with("step3-write-spec") || mode.starts_with("step4-write-spec") ||
            mode.starts_with("client-write-spec") || mode.starts_with("client-hg-write-spec") ||
-           mode.starts_with("client-scars-write-spec");
+           mode.starts_with("client-scars-write-spec") || mode.starts_with("ai-hooks-write-spec");
 }
 int handle_write_mode(std::string_view mode) {
+    if (mode.starts_with("ai-hooks-write-spec")) {
+        return handle_write_ai_hooks_spec(mode);
+    }
     if (mode.starts_with("client-scars-write-spec")) {
         return handle_write_client_scars_spec(mode);
     }
@@ -692,7 +714,7 @@ int handle_write_mode(std::string_view mode) {
     return handle_write_spec(mode);
 }
 RunBaselines prepare_baselines(std::string_view mode) {
-    const bool step4_mode = mode == "step4-positive" || mode == "step4-writes";
+    const bool step4_mode = mode == "step4-positive" || mode == "step4-writes" || is_ai_hooks_mode(mode);
     const bool armed_mode =
         mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode) || step4_mode;
     const bool scars_mode = is_client_scars_mode(mode);

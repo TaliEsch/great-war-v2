@@ -21,3 +21,9 @@ extern "C" __declspec(dllexport) DWORD tgwv2_module_carryover(const tgwv2::Obser
                                                               tgwv2::CarryoverOps* ops_out, tgwv2::HookErr* hook_err) {
     return tgwv2::arm_carryover(host, layout, ops_out, hook_err);
 }
+
+extern "C" __declspec(dllexport) DWORD tgwv2_module_ai_hooks(const tgwv2::ObserveHost* host,
+                                                             const tgwv2::ai_hooks_spec::AiHooksSpec* layout,
+                                                             tgwv2::AiHooksOps* ops_out, tgwv2::HookErr* hook_err) {
+    return tgwv2::arm_ai_hooks(host, layout, ops_out, hook_err);
+}

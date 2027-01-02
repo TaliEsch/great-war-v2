@@ -82,24 +82,69 @@ def _captured(render, footprint):
     require(len(np.unique(slots[gap & render.roads.surface()])) == count, "missing inherited road")
 
 
+def _pools(render, count, held):
+    """Reconcile a whole captured marsh, including arms continuing onto fresh ground."""
+    old = render.old
+    play, _, _ = render.engine.compute_territory_masks(render.spec)
+    captured = play.copy()
+    view = captured if old.south else captured[::-1]
+    view[old.count :] = False
+    inside = captured & ~render.reserve
+    primary = old.primary.swapaxes(0, 1)
+    wet = old.copy(np.zeros_like(inside), old.field.layers[37, ted.SURFACE] == LIQUID)
+    # Former reserve is still wet. It has no movement bit until retired_bank
+    # verifies the parent region, water plane and freedom from obstructions.
+    ring = primary[:, :, cpd.RESERVE_LANE] == cpd.RESERVE
+    motion = primary[:, :, 1]
+    require(np.array_equal(wet & captured, (count > 0) & captured), "captured marsh moved")
+    require((motion[inside & wet & ring] == 0).all(), "blocked former pool")
+    require(np.array_equal((motion == cpd.PIT) & inside, wet & inside & ~ring), "missing marsh movement")
+    # A surveyed arm can run wholly inside a wider flood. Do not discard
+    # its centreline: streams.trace still checks it against the parent.
+    nested = render.spec.raw_json.get("nested_pools", [])
+    require(isinstance(nested, list) and all(type(k) is int for k in nested), "nested pool indices")
+    require(nested == sorted(set(nested)) and set(nested) <= held.keys(), "unknown nested pool")
+    cover = np.zeros_like(captured)
+    for index, patch in held.items():
+        require(not (patch & play & ~captured).any(), "held pool enters fresh ground")
+        if index not in nested:
+            require((patch & captured & wet & (count == 1)).any(), "missing inherited pool")
+            cover |= patch & captured & wet
+    for index in nested:
+        patch = held[index] & captured
+        require(patch.any() and not (patch & ~cover).any(), "uncovered nested pool")
+        for other, arm in held.items():
+            if other != index:
+                require(not np.array_equal(patch, arm & captured), "duplicate pool")
+
+
 def channels(streams, roads, editable, shoulders=None, *, inherited=None):
     """Return blocking water and separate approach masks on new ground only."""
     axes = _axes(editable.shape)
+    pools = inherited.spec.raw_json.get("held_pools", ()) if inherited else ()
     pits = np.zeros_like(editable)
     clear = np.zeros_like(editable)
+    held = {}
+    count = np.zeros(editable.shape, dtype=np.int32) if pools else None
     routes = {}
     for road in roads:
         routes.setdefault(road["id"], []).append(road)
-    for stream in streams:
+    for index, stream in enumerate(streams):
         mode = stream.get("movement", "open")
         require(mode in ("open", "Pit"), "unknown stream movement")
         if mode == "open":
             continue
-        footprint = _water(axes, stream)
+        footprint = _water(axes, stream, 4 if pools else 2)
+        if pools:
+            count += footprint
         bed = footprint & editable
         if not bed.any():
             require(inherited is not None and not stream.get("crossings"), "channel missed field")
-            _captured(inherited, footprint)
+            if pools:
+                require(stream.get("kind") == "marsh", "expected marsh")
+                held[index] = footprint
+            else:
+                _captured(inherited, footprint)
             continue
         opened = np.zeros_like(editable)
         for entry in stream.get("crossings", ()):
@@ -111,6 +156,9 @@ def channels(streams, roads, editable, shoulders=None, *, inherited=None):
         require((bed & ~opened).any(), "crossing removed entire channel")
         pits |= bed & ~opened
         clear |= opened
+    if pools:
+        require(list(held) == pools, "wrong inherited pools")
+        _pools(inherited, count, held)
     require(not (pits & clear).any(), "water blocks another crossing")
     return pits, clear
 
@@ -150,7 +198,14 @@ def apply(render):
         else:
             reaches.append(reach)
     single = sum(reach.get("movement") == "Pit" for reach in reaches) == 1
-    carry = render if "river" in spec.raw_json and render.old.count and single else None
+    pools = spec.raw_json.get("held_pools", ())
+    if "nested_pools" in spec.raw_json:
+        require(pools and spec.raw_json["nested_pools"], "empty pool list")
+    if "held_pools" in spec.raw_json:
+        require(isinstance(pools, list) and all(type(k) is int for k in pools), "held pool indices")
+        require(pools and len(reaches) == len(spec.raw_json["streams"]), "pool list")
+        require("river" in spec.raw_json and render.old.count and not render.old.stock, "expected generated marsh")
+    carry = render if "river" in spec.raw_json and render.old.count and (single or pools) else None
     pit, gap = channels(reaches, roads, editable, shoulders, inherited=carry)
     if "river" in spec.raw_json:
         banks.join_forks(render.engine.nd, pit, gap, editable)

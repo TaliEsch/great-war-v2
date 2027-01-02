@@ -27,7 +27,7 @@ prepare() {
     [[ $("${zig[@]}" version) == 0.17.1 ]] || fail 'expected ziglang 0.17.1'
     cc=("${zig[@]}" cc -target x86_64-windows-gnu -s)
     # Only reviewed, committed source. In particular no extra include roots or test defines.
-    git archive "$revision" -- engine/{bridge,bridge_module,carryover,client_held_ground,client_scars,crash_latch,entry,host,hook,module,observe,settings_store,version,probe,verify,workshop_loader,workshop_spec}.cpp engine/{bridge,bridge_spec,carryover_spec,client_held_ground_spec,client_host_spec,client_plugin_spec,client_scars_spec,crash_latch,maps,marker,pin,settings_store,spec,step,workshop_loader,workshop_spec,workshop_spec_path}.hpp engine/version.def |
+    git archive "$revision" -- engine/{ai_hooks,bridge,bridge_module,carryover,client_held_ground,client_scars,crash_latch,entry,host,hook,module,observe,settings_store,version,probe,verify,workshop_loader,workshop_spec}.cpp engine/{ai_hooks_spec,bridge,bridge_spec,carryover_spec,client_held_ground_spec,client_host_spec,client_plugin_spec,client_scars_spec,crash_latch,engine_mem,maps,marker,pin,settings_store,spec,step,workshop_loader,workshop_spec,workshop_spec_path}.hpp engine/version.def |
         tar -xf - -C "$scratch"
 }
 compile() {

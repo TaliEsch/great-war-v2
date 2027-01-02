@@ -1,14 +1,17 @@
 """XML-grounded MG, mortar, sniper, and trench-gun combat rules for the tactical simulator.
 
 Fixes the missing real-battlefield weapon physics when wrapping `sim.attack.BattlefieldWorld`:
-- Machine guns: real firing arcs (120 deg spur with 180 deg connector flip, 140 deg turret, 360 deg fort),
-  friendly spotting, smoke & terrain LOS, open-ground suppression, and crew overrun.
-- Mortars: 360 deg indirect fire (500-5000 u German / 500-4400 u Stokes), 8 s volley cycle,
-  6 s AoE suppression including targets in firing trenches, and `mortar_volley` trace events.
+- Machine guns: real firing arcs (120 deg spur with 180 deg connector flip, 120 deg turret
+  MaxRotationAngle=60, 360 deg fort), flat EffectiveRangeFraction=1.0, AutoWeapons_1 (+25%),
+  friendly spotting, smoke/prone/African cover, IsInBrush exclusion, and no invented MG suppression.
+- Mortars: 360 deg indirect fire (500-5000 u German & Concrete / 500-4400 u Stokes), 8 s volley
+  cycle, IndirectWeapon_2 (50/30x), IsInBrush exclusion, 6 s AoE suppression excluding HQ/Bunker,
+  and `mortar_volley` trace events.
 - Snipers: entrenched Elite infantry with `TECH_INFCOM_SniperTraining` (10000 u anti-infantry,
-  4000 u anti-tank rifle, 10 s cycle, 2.5 s arming delay), smoke & terrain LOS, `sniper_shot` events.
-- Trench guns: direct-fire fort/field cannons (2400 u / 4000 u, 360 deg / 140 deg arc) and light
-  field gun batteries with `trench_gun_fire` trace events.
+  4000 u anti-tank rifle, 10 s cycle, 2.5 s arming delay, 12 HP assault cap, InSmoke cover),
+  smoke & terrain LOS, `sniper_shot` events.
+- Trench guns: direct-fire fort/field cannons (2400 u / 4000 u, 360 deg / 140 deg arc) with
+  `trench_gun_fire` trace events.
 """
 
 from __future__ import annotations
@@ -17,9 +20,10 @@ import math
 from typing import Any
 
 if __package__:
-    from . import earthworks, tech_levels
+    from . import earthworks, sim_truth, tech_levels
 else:
     import earthworks
+    import sim_truth
     import tech_levels
 
 SNIPER_TECH = tech_levels.SNIPER_TECH
@@ -35,13 +39,16 @@ FIELD_CANNON_DPS = 28.0
 FORT_SELF_REVEAL_RANGE = 4800.0
 
 SPUR_MG_HALF_ARC_DEG = 60.0  # Trench_Spur_MG_*.xml FireArcDegrees=120 / MaxRotationAngle=60
-TURRET_MG_HALF_ARC_DEG = 70.0  # Turret_MG_*.xml FireArcDegrees=140
+TURRET_MG_HALF_ARC_DEG = 60.0  # Turret_MG_*.xml MaxRotationAngle=60 (+/-60 deg = 120 deg sweep)
 FIELD_CANNON_HALF_ARC_DEG = 70.0  # Light field / trench gun FireArcDegrees=140
 FULL_CIRCLE_HALF_ARC_DEG = 180.0
 
-MG_SUPPRESS_DURATION_S = 2.5
-MG_SUPPRESS_PULSE_INTERVAL_S = 1.5
 MG_EVENT_INTERVAL_S = 4.0
+AUTO_WEAPONS_1_TECH = "TECH_TWAR_AutoWeapons_1"
+AUTO_WEAPONS_1_MULT = 1.25
+INDIRECT_WEAPON_2_TECH = "TECH_TWAR_IndirectWeapon_2"
+INDIRECT_WEAPON_2_MULT = 50.0 / 30.0
+GAS_SPUR_MULT = 0.50
 
 MORTAR_MIN_RANGE = 500.0
 MORTAR_GERMAN_MAX_RANGE = 5000.0
@@ -57,9 +64,11 @@ SNIPER_TANK_RANGE = 4000.0
 SNIPER_TANK_DAMAGE = 30.0
 SNIPER_PULSE_S = 10.0
 SNIPER_ARM_DELAY_S = 2.5
+SOLDIER_HP_ASSAULT = 12.0
 SOLDIER_HP_ELITE = 6.0
 SOLDIER_HP_CONSCRIPT = 3.0
 SOLDIER_HP_REGULAR = 4.0
+ASSAULT_INFANTRY_TOKENS = ("RAIDER", "GRENADIER", "FLAMETHROWER", "STORMTROOPER")
 
 OVERRUN_ENEMY_RADIUS = 260.0
 OVERRUN_FRIENDLY_RADIUS = 450.0
@@ -308,21 +317,32 @@ def _apply_damage(world: Any, damage_buffer: dict[int, float], attackers: dict[i
             world.kill_object(tid, count_as_loss=True)
 
 
+def _turret_can_target(world: Any, obj: Any, tgt: Any, *, is_at: bool, is_fort: bool) -> bool:
+    if not tgt.valid or tgt.team_id == obj.team_id or tgt.is_artillery or tgt.is_aircraft:
+        return False
+    if "WalkingThroughCommunicationTrench" in tgt.states or "InMeleeCombat" in tgt.states:
+        return False
+    if not is_fort and "IsInBrush" in tgt.states:
+        return False
+    if bool(getattr(world, "enforce_trench_target_filters", False)):
+        in_firing = _in_firing_trench(tgt, world.objects)
+        if (not is_at and in_firing) or (is_at and not tgt.is_tank and in_firing):
+            return False
+    return True
+
+
 def _select_turret_target(
     world: Any, obj: Any, companies: list[Any], tur_range: float, los_fn: Any
 ) -> tuple[Any, float]:
     tur_r2 = tur_range * tur_range
-    is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in str(obj.obj_type).upper())
-    self_reveal = FORT_SELF_REVEAL_RANGE if "TURRET_FORT_" in str(obj.obj_type).upper() else 0.0
-    enforce_tr = bool(getattr(world, "enforce_trench_target_filters", False))
+    kind = str(obj.obj_type).upper()
+    is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in kind)
+    is_fort = "TURRET_FORT_" in kind
+    self_reveal = FORT_SELF_REVEAL_RANGE if is_fort else 0.0
     best_tgt = None
     best_score = (2, tur_r2 + 1.0)
     for tgt in companies:
-        if not tgt.valid or tgt.team_id == obj.team_id or tgt.is_artillery or tgt.is_aircraft:
-            continue
-        if "WalkingThroughCommunicationTrench" in tgt.states or "InMeleeCombat" in tgt.states:
-            continue
-        if enforce_tr and not is_at and _in_firing_trench(tgt, world.objects):
+        if not _turret_can_target(world, obj, tgt, is_at=is_at, is_fort=is_fort):
             continue
         d2 = (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2
         if d2 > tur_r2 or not in_firing_arc(obj, tgt.x, tgt.y):
@@ -332,8 +352,7 @@ def _select_turret_target(
         preferred = (
             (tgt.is_tank or rps_val >= PREFERRED_RPS_THRESHOLD) if is_at else (rps_val >= PREFERRED_RPS_THRESHOLD)
         )
-        tier = 0 if preferred else 1
-        cand = (tier, d2)
+        cand = (0 if preferred else 1, d2)
         if cand >= best_score:
             continue
         if not _can_spot_target(world, obj, tgt, self_reveal=self_reveal):
@@ -345,52 +364,68 @@ def _select_turret_target(
     return best_tgt, best_score[1]
 
 
+def _turret_step_damage(world: Any, obj: Any, tgt: Any, dt: float) -> tuple[float, bool]:
+    kind = str(obj.obj_type).upper()
+    is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in kind)
+    is_fort = "TURRET_FORT_" in kind
+    cover_fn = getattr(world, "_trench_cover_mult", None)
+    cover_mult = (
+        float(cover_fn(tgt, is_artillery=False, is_mg=(not is_at), attacker_pos=(obj.x, obj.y)))
+        if callable(cover_fn)
+        else 1.0
+    )
+    smoke_mult = sim_truth.smoke_cover_mult(tgt)
+    prone_mult = sim_truth.prone_or_cover_region_mult(tgt) if getattr(world, "enable_prone_cover", True) else 1.0
+    af_mult = 1.0 if is_at else sim_truth.african_open_ground_mult(tgt)
+    gas_mult = GAS_SPUR_MULT if "SpurGasAttack" in obj.states else 1.0
+    owner = world.objects.get(obj.owner_id) if obj.owner_id is not None else None
+    owner_states = owner.states if owner is not None else ()
+    if is_at:
+        base_dps = FORT_CANNON_DPS if is_fort else FIELD_CANNON_DPS
+        rps_val = 1.0 if tgt.is_tank else _rps(world, "Damage_Cannon", tgt.damage_group)
+    else:
+        tech_mult = AUTO_WEAPONS_1_MULT if (not is_fort and AUTO_WEAPONS_1_TECH in owner_states) else 1.0
+        base_dps = (FORT_MG_DPS if is_fort else SPUR_MG_DPS) * tech_mult
+        rps_val = _rps(world, "Damage_MachineGun", tgt.damage_group)
+    dmg = (
+        base_dps
+        * cover_mult
+        * smoke_mult
+        * prone_mult
+        * af_mult
+        * gas_mult
+        * rps_val
+        * _dmult(world, obj.owner_id, tgt.owner_id)
+        * dt
+    )
+    return dmg, is_at
+
+
 def step_turrets(world: Any, dt: float, companies: list[Any], turrets: list[Any], *, los_fn: Any = None) -> None:
-    """Resolve MG spurs, MG turrets, and fort/trench cannons with real arcs, LOS, spotting, and suppression."""
+    """Resolve MG spurs, MG turrets, and fort/trench cannons with XML arcs, flat ERF=1.0, LOS, and cover."""
     damage_buffer: dict[int, float] = {}
     attackers: dict[int, int] = {}
+    allow_overrun = bool(getattr(world, "enable_spur_overrun", False))
     for obj in turrets:
         if not obj.valid or world.now < obj.suppressed_until or "UnderSuppression" in obj.states:
             continue
-        if not is_spur_crewed(obj, companies):
+        if allow_overrun and not is_spur_crewed(obj, companies):
             continue
         kind = str(obj.obj_type).upper()
         is_at = bool(getattr(obj, "is_at_turret", False) or "CANNON" in kind)
         is_fort = "TURRET_FORT_" in kind
         tur_range = FORT_CANNON_RANGE if (is_at and is_fort) else (FIELD_CANNON_RANGE if is_at else SPUR_MG_RANGE)
-        tgt, d2 = _select_turret_target(world, obj, companies, tur_range, los_fn)
+        tgt, _d2 = _select_turret_target(world, obj, companies, tur_range, los_fn)
         if tgt is None:
             continue
         tgt.states.add("UnderFire")
-        dist_frac = math.sqrt(d2) / max(1.0, tur_range)
-        range_mult = max(0.45, 1.15 - 0.55 * dist_frac)
-        cover_fn = getattr(world, "_trench_cover_mult", None)
-        cover_mult = (
-            float(cover_fn(tgt, is_artillery=False, is_mg=(not is_at), attacker_pos=(obj.x, obj.y)))
-            if callable(cover_fn)
-            else 1.0
-        )
-        gas_mult = 0.50 if "SpurGasAttack" in obj.states else 1.0
-        if is_at:
-            base_dps = FORT_CANNON_DPS if is_fort else FIELD_CANNON_DPS
-            rps_val = 1.0 if tgt.is_tank else _rps(world, "Damage_Cannon", tgt.damage_group)
-        else:
-            base_dps = FORT_MG_DPS if is_fort else SPUR_MG_DPS
-            rps_val = _rps(world, "Damage_MachineGun", tgt.damage_group)
-        dmg = base_dps * range_mult * cover_mult * gas_mult * rps_val * _dmult(world, obj.owner_id, tgt.owner_id) * dt
+        dmg, is_at_shot = _turret_step_damage(world, obj, tgt, dt)
         damage_buffer[tgt.id] = damage_buffer.get(tgt.id, 0.0) + dmg
         attackers.setdefault(tgt.id, obj.id)
-        if not is_at and not tgt.is_tank and tgt.occupied_trench_id is None and "SuppressionImmune" not in tgt.states:
-            last_pin = getattr(obj, "_last_mg_pin_t", -1e9)
-            if world.now >= last_pin + MG_SUPPRESS_PULSE_INTERVAL_S:
-                obj._last_mg_pin_t = world.now
-                tgt.suppressed_until = max(tgt.suppressed_until, world.now + MG_SUPPRESS_DURATION_S)
-                tgt.states.add("UnderSuppression")
-                tgt.states.add("HitBySuppression")
         last_ev = getattr(obj, "_last_fire_event_t", -1e9)
         if world.now >= last_ev + MG_EVENT_INTERVAL_S:
             obj._last_fire_event_t = world.now
-            ev_kind = "trench_gun_fire" if is_at else "mg_fire"
+            ev_kind = "trench_gun_fire" if is_at_shot else "mg_fire"
             world.record(
                 ev_kind,
                 source_id=obj.id,
@@ -421,50 +456,72 @@ def _suppress_radius(
             continue
         if getattr(tgt, "is_tank", False) or getattr(tgt, "is_artillery", False):
             continue
+        if _in_bunker_or_hq(tgt, world.objects):
+            continue
         if (tgt.x - cx) ** 2 + (tgt.y - cy) ** 2 <= r2:
             tgt.suppressed_until = max(tgt.suppressed_until, world.now + MORTAR_SUPPRESS_DURATION_S)
             tgt.states.add("UnderSuppression")
             tgt.states.add("HitBySuppression")
 
 
+def _pick_mortar_target(world: Any, obj: Any, companies: list[Any]) -> Any:
+    min_r2 = MORTAR_MIN_RANGE * MORTAR_MIN_RANGE
+    max_r = mortar_max_range(obj.obj_type)
+    max_r2 = max_r * max_r
+    best_tgt = None
+    best_d2 = max_r2 + 1.0
+    for tgt in companies:
+        if not tgt.valid or tgt.team_id == obj.team_id or tgt.is_artillery or tgt.is_aircraft:
+            continue
+        if "InMeleeCombat" in tgt.states or "IsInBrush" in tgt.states or _in_bunker_or_hq(tgt, world.objects):
+            continue
+        d2 = (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2
+        if not (min_r2 <= d2 <= max_r2) or d2 >= best_d2:
+            continue
+        if not _can_spot_target(world, obj, tgt):
+            continue
+        best_d2 = d2
+        best_tgt = tgt
+    return best_tgt
+
+
 def step_mortars(world: Any, dt: float, companies: list[Any], mortars: list[Any], turrets: list[Any]) -> None:
-    """Resolve 360-deg indirect mortar spurs: HP damage on exposed/comm targets and 6 s suppression on all targets."""
+    """Resolve 360-deg indirect mortar spurs: HP damage on exposed/comm targets and 6 s suppression."""
     damage_buffer: dict[int, float] = {}
     attackers: dict[int, int] = {}
-    min_r2 = MORTAR_MIN_RANGE * MORTAR_MIN_RANGE
     suppressibles = companies + turrets + mortars
+    allow_overrun = bool(getattr(world, "enable_spur_overrun", False))
     for obj in mortars:
         if not obj.valid or world.now < obj.suppressed_until or "UnderSuppression" in obj.states:
             continue
-        if not is_spur_crewed(obj, companies):
+        if allow_overrun and not is_spur_crewed(obj, companies):
             continue
-        max_r = mortar_max_range(obj.obj_type)
-        max_r2 = max_r * max_r
-        best_tgt = None
-        best_d2 = max_r2 + 1.0
-        for tgt in companies:
-            if not tgt.valid or tgt.team_id == obj.team_id or tgt.is_artillery or tgt.is_aircraft:
-                continue
-            if "InMeleeCombat" in tgt.states or _in_bunker_or_hq(tgt, world.objects):
-                continue
-            d2 = (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2
-            if not (min_r2 <= d2 <= max_r2) or d2 >= best_d2:
-                continue
-            if not _can_spot_target(world, obj, tgt):
-                continue
-            best_d2 = d2
-            best_tgt = tgt
+        best_tgt = _pick_mortar_target(world, obj, companies)
         if best_tgt is None:
             continue
         best_tgt.states.add("UnderFire")
-        trenched = _in_firing_trench(best_tgt, world.objects)
-        if not trenched:
+        if not _in_firing_trench(best_tgt, world.objects):
             cover_fn = getattr(world, "_trench_cover_mult", None)
             cover_mult = float(cover_fn(best_tgt, is_artillery=True)) if callable(cover_fn) else 1.0
-            gas_mult = 0.50 if "SpurGasAttack" in obj.states else 1.0
+            prone_mult = (
+                sim_truth.prone_or_cover_region_mult(best_tgt) if getattr(world, "enable_prone_cover", True) else 1.0
+            )
+            af_mult = sim_truth.african_open_ground_mult(best_tgt)
+            gas_mult = GAS_SPUR_MULT if "SpurGasAttack" in obj.states else 1.0
+            owner = world.objects.get(obj.owner_id) if obj.owner_id is not None else None
+            owner_states = owner.states if owner is not None else ()
+            iw2_mult = INDIRECT_WEAPON_2_MULT if INDIRECT_WEAPON_2_TECH in owner_states else 1.0
             rps_val = _rps(world, "Damage_Mortar", best_tgt.damage_group)
             dmg = (
-                MORTAR_BASE_DPS * cover_mult * gas_mult * rps_val * _dmult(world, obj.owner_id, best_tgt.owner_id) * dt
+                MORTAR_BASE_DPS
+                * iw2_mult
+                * cover_mult
+                * prone_mult
+                * af_mult
+                * gas_mult
+                * rps_val
+                * _dmult(world, obj.owner_id, best_tgt.owner_id)
+                * dt
             )
             damage_buffer[best_tgt.id] = damage_buffer.get(best_tgt.id, 0.0) + dmg
             attackers.setdefault(best_tgt.id, obj.id)
@@ -485,6 +542,8 @@ def step_mortars(world: Any, dt: float, companies: list[Any], mortars: list[Any]
 
 def _soldier_hp_cap(obj_type: str, owner_states: Any) -> float:
     kind = str(obj_type).upper()
+    if any(tok in kind for tok in ASSAULT_INFANTRY_TOKENS):
+        return SOLDIER_HP_ASSAULT
     if "ELITE" in kind:
         base = SOLDIER_HP_ELITE
     elif "CONSCRIPT" in kind:
@@ -560,7 +619,7 @@ def step_snipers(world: Any, companies: list[Any], *, los_fn: Any = None) -> Non
                 tgt_owner = world.objects.get(tgt.owner_id) if tgt.owner_id is not None else None
                 raw = SNIPER_INF_DAMAGE * _rps(world, "Damage_Infantry_Rifle", tgt.damage_group)
                 cap = _soldier_hp_cap(tgt.obj_type, tgt_owner.states if tgt_owner is not None else ())
-                dmg = min(raw, cap) * _dmult(world, src.owner_id, tgt.owner_id)
+                dmg = min(raw, cap) * sim_truth.smoke_cover_mult(tgt) * _dmult(world, src.owner_id, tgt.owner_id)
                 damage_buffer[tgt.id] = damage_buffer.get(tgt.id, 0.0) + dmg
                 attackers.setdefault(tgt.id, src.id)
                 src.next_sniper_inf_at = world.now + SNIPER_PULSE_S
