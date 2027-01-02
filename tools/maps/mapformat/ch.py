@@ -79,13 +79,14 @@ def trace(path):
 MAGIC = 0x01024843
 PACKED = 0xFFFFFF21
 STORED = 0xFFFFFF00
+SOB = 0xFFFFFF01
 DIRECTORY = struct.Struct("<4I")
 
 
 def encode(plain, flags):
     """Construct a single-part CH with a body-first, directory-last CRC32."""
-    require(flags in (PACKED, STORED) and 0 < len(plain) <= MAX_PLAIN, "unsupported CH output")
-    part = zlib.compress(plain) if flags == PACKED else plain
+    require(flags in (PACKED, STORED, SOB) and 0 < len(plain) <= MAX_PLAIN, "unsupported CH output")
+    part = zlib.compress(plain) if flags & 1 else plain
     directory = DIRECTORY.pack(8, len(part), 0, 0)
     check = zlib.crc32(directory, zlib.crc32(part))
     return struct.pack("<3I", MAGIC, flags, check) + directory + bytes(8) + part
