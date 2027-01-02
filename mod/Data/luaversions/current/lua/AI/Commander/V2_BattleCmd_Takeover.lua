@@ -170,6 +170,7 @@ local function make_state(opts)
         prebattle_handled = false,
         deploy_handled = false,
         last_valid_order_t = 0,
+        last_tick_t = 0,
         idle_threat_since_t = -1,
         liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
         overrun_streak = 0,
@@ -1289,6 +1290,25 @@ local function dispatch_pbm_special(inst, key, ...)
     return true, nil
 end
 
+local OM_RPC_FORWARD = {
+    ManualAttack = 'AISendAttack',
+    RallyUnits = 'AIRallyUnits',
+    ReturnToDefense = 'AIReturnToDefense',
+    ContinueAttacking = 'AIContinueAttacking',
+    RedirectRally = 'AIRedirectRally',
+}
+
+local function dispatch_om_special(inst, key, ...)
+    local rpc_name = OM_RPC_FORWARD[key]
+    if rpc_name == nil then
+        return true, nil
+    end
+    local _, data = ...
+    local now_s = tonumber(inst.state.last_tick_t) or 0
+    local ok = run_commander(inst, 'on_rpc:' .. rpc_name, 'on_rpc', now_s, rpc_name, data)
+    return ok, nil
+end
+
 local function dispatch_dm_special(inst, key, ...)
     if key == 'AllocateDefenses' then
         inst.state.deploy_handled = true
@@ -1301,6 +1321,16 @@ local function dispatch_dm_special(inst, key, ...)
         return true, {}
     end
     return true, nil
+end
+
+local function dispatch_rpc_special(inst, key, orig, ...)
+    if key == 'LoadGameplayData' then
+        return dispatch_load_gameplay_data(inst, orig, ...)
+    end
+    local data = ...
+    local now_s = tonumber(inst.state.last_tick_t) or 0
+    local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', now_s, key, data)
+    return ok, nil
 end
 
 local function dispatch_special(inst, group, key, orig, ...)
@@ -1319,16 +1349,14 @@ local function dispatch_special(inst, group, key, orig, ...)
     if group == 'pbm' then
         return dispatch_pbm_special(inst, key, ...)
     end
+    if group == 'om' then
+        return dispatch_om_special(inst, key, ...)
+    end
     if group == 'dm' then
         return dispatch_dm_special(inst, key, ...)
     end
     if group == 'rpc' then
-        if key == 'LoadGameplayData' then
-            return dispatch_load_gameplay_data(inst, orig, ...)
-        end
-        local data = ...
-        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
-        return ok, nil
+        return dispatch_rpc_special(inst, key, orig, ...)
     end
     return true, nil
 end
@@ -1521,6 +1549,7 @@ function M.tick(inst, now_s, dt, activity)
         return false
     end
     local t = tonumber(now_s) or 0
+    inst.state.last_tick_t = t
     inst.state.ticks = (inst.state.ticks or 0) + 1
     local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
     inst.state.needs_rebuild = false
@@ -1559,6 +1588,7 @@ function M.export_state(inst)
         prebattle_handled = s.prebattle_handled == true,
         deploy_handled = s.deploy_handled == true,
         last_valid_order_t = tonumber(s.last_valid_order_t) or 0,
+        last_tick_t = tonumber(s.last_tick_t) or 0,
         idle_threat_since_t = tonumber(s.idle_threat_since_t) or -1,
         liveness_timeout_s = tonumber(s.liveness_timeout_s) or DEFAULT_LIVENESS_S,
         overrun_streak = tonumber(s.overrun_streak) or 0,
@@ -1574,6 +1604,7 @@ local function hydrate_counters(s, saved, opts)
     s.stock_order_unresolved = tonumber(saved.stock_order_unresolved) or 0
     s.order_leak_wrapped = tonumber(saved.order_leak_wrapped) or 0
     s.last_valid_order_t = tonumber(saved.last_valid_order_t) or 0
+    s.last_tick_t = tonumber(saved.last_tick_t) or 0
     s.idle_threat_since_t = tonumber(saved.idle_threat_since_t) or -1
     s.liveness_timeout_s = tonumber(saved.liveness_timeout_s) or opts.liveness_timeout_s
     s.overrun_streak = tonumber(saved.overrun_streak) or 0

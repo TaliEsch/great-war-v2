@@ -26,6 +26,8 @@ local function load_modules()
             TankCoord = require('AI.Commander.V2_BattleCmd_TankCoord'),
             PrebattleSupport = require('AI.Commander.V2_BattleCmd_PrebattleSupport'),
             SupportBridge = require('AI.Commander.V2_BattleCmd_SupportBridge'),
+            DefenceOps = require('AI.Commander.V2_BattleCmd_DefenceOps'),
+            DiplomacyRpc = require('AI.Commander.V2_BattleCmd_DiplomacyRpc'),
             UnitTraits = require('AI.V2_Strategies.V2_AI_UnitTraits'),
             UnitTraitsData = require('V2.Mechanics.unit_traitsData'),
         }
@@ -86,6 +88,9 @@ local RUNTIME = {
     seen_wires = {},
     wire_breaches = {},
     support_rt = nil,
+    defence_ops_rt = nil,
+    battle_start_game_time = nil,
+    last_snap = nil,
     prebattle_works_done = false,
     prebattle_infantry_bought = false,
     prebattle_reserve_floor = nil,
@@ -911,12 +916,17 @@ end
 
 function ENEMY.record_static_weapon(ref, oid, ot, x, y, visible, is_mg, is_mortar, is_wire, is_at, bag)
     local suppressed = visible and has_state(ref, 'UnderSuppression')
+    local is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil
+    local facing = type(PGGame.Get_Object_Facing) == 'function' and (PGGame.Get_Object_Facing(ref) or 0) or 0
     bag.enemy_weapons[#bag.enemy_weapons + 1] = {
         id = oid,
         x = x,
         y = y,
+        facing = facing,
+        visible = visible == true,
         is_mg = is_mg,
-        is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil,
+        is_concrete = is_concrete,
+        is_fort = is_concrete,
         is_mortar = is_mortar,
         is_wire = is_wire,
         is_at_cannon = is_at,
@@ -1453,7 +1463,7 @@ local function build_live_snapshot()
     local rear_tr = pick_rear_trench(own_trs, RUNTIME.own_hq)
     local stock = read_infantry_stock(player)
     local desired = math.min(20, math.max(16, count_seen_enemy_companies(RUNTIME.cmd) + 6))
-    return {
+    local snap = {
         observer_id = own_pid,
         supply = PGGame.Get_Player_Currency(player) or 0,
         corps_stock = stock,
@@ -1479,8 +1489,31 @@ local function build_live_snapshot()
         time_remaining_s = nil,
         trench_intact = #own_trs > 0,
         under_bombardment = false,
+        allow_surrender = (live_aidata() == nil or live_aidata().AllowSurrender ~= false),
         links = build_live_trench_links(own_trs),
     }
+    if
+        MODS.DefenceOps
+        and Core
+        and Core.feature_enabled(Data, 'gap7_defence_tanks', RUNTIME.cmd and RUNTIME.cmd.features)
+    then
+        RUNTIME.defence_ops_rt = RUNTIME.defence_ops_rt or MODS.DefenceOps.new_runtime()
+        MODS.DefenceOps.enrich_snapshot(
+            { PGGame = PGGame, PGServer = PGServer },
+            RUNTIME.defence_ops_rt,
+            snap,
+            {
+                now_s = RUNTIME.elapsed,
+                own_team = RUNTIME.own_team,
+                refs_by_id = RUNTIME.refs_by_id,
+                state_cache = RUNTIME.valid_state_cache,
+                support_rt = RUNTIME.support_rt,
+                difficulty_idx = RUNTIME.cmd and RUNTIME.cmd.difficulty_index or nil,
+            }
+        )
+    end
+    RUNTIME.last_snap = snap
+    return snap
 end
 
 local function get_support_runtime()
@@ -2156,11 +2189,33 @@ end
 
 local function maybe_spawn_attack_tank(player, tx, ty)
     local is_atk = RUNTIME.cmd ~= nil and RUNTIME.cmd.role == 'attack'
-    if not is_atk or (PGGame.Get_Player_Currency(player) or 0) < 180 then
-        return 0
+    if is_atk then
+        if (PGGame.Get_Player_Currency(player) or 0) < 180 then
+            return 0
+        end
+        local obj = spawn_one_tank(player, tx, ty)
+        return obj ~= nil and 1 or 0
     end
-    local obj = spawn_one_tank(player, tx, ty)
-    return obj ~= nil and 1 or 0
+    if
+        MODS.DefenceOps
+        and Core
+        and Core.feature_enabled(Data, 'gap7_defence_tanks', RUNTIME.cmd and RUNTIME.cmd.features)
+    then
+        local snap = RUNTIME.last_snap or build_live_snapshot()
+        if
+            MODS.DefenceOps.plan_defence_tank_spawn(
+                'defend',
+                snap.supply,
+                RUNTIME.prebattle_reserve_floor,
+                snap,
+                false
+            ) > 0
+        then
+            local obj = spawn_one_tank(player, tx, ty)
+            return obj ~= nil and 1 or 0
+        end
+    end
+    return 0
 end
 
 local function live_issue_reinforce(n_call, staging_tr_id)
@@ -2547,6 +2602,10 @@ local function sync_commander_role(active_cmd)
     if type(active_cmd) ~= 'table' then
         return
     end
+    local ov = type(active_cmd.diplomacy_state) == 'table' and active_cmd.diplomacy_state.role_override or nil
+    if ov == 'attack' or ov == 'defend' then
+        return
+    end
     local gd = live_aidata()
     if gd == nil or gd.OffensiveMode == nil then
         return
@@ -2783,14 +2842,24 @@ local function count_own_tanks(cos)
 end
 
 local function deploy_opening_tanks(player, snap, active_cmd, reserve_floor)
-    if active_cmd.role ~= 'attack' or player == nil then
+    if player == nil then
         return 0
     end
-    local want = 2 - count_own_tanks(snap.own_companies)
+    local want = 0
+    if active_cmd.role == 'attack' then
+        want = 2 - count_own_tanks(snap.own_companies)
+    elseif
+        MODS.DefenceOps
+        and Core
+        and Core.feature_enabled(Data, 'gap7_defence_tanks', active_cmd.features)
+    then
+        want = MODS.DefenceOps.plan_defence_tank_spawn(active_cmd.role, snap.supply, reserve_floor, snap, true)
+    end
     if want <= 0 then
         return 0
     end
-    local floor = math.max(tonumber(reserve_floor) or 150, 320)
+    local floor = active_cmd.role == 'attack' and math.max(tonumber(reserve_floor) or 150, 320)
+        or (tonumber(reserve_floor) or 150)
     local tx, ty = pick_tank_deploy_xy(snap, active_cmd.role)
     local placed = 0
     for _ = 1, want do
@@ -3302,7 +3371,8 @@ function V2_BC_OnEnemyArtyFired(_, user_data)
             { PGGame = PGGame, PGServer = PGServer },
             rt,
             get_ai_player(),
-            user_data
+            user_data,
+            RUNTIME.elapsed
         )
     end
 end
@@ -3324,7 +3394,20 @@ function V2_BC_Tick()
         stop_tick_timer()
         return
     end
-    RUNTIME.elapsed = RUNTIME.elapsed + 1.0
+    if
+        MODS.DefenceOps
+        and Core
+        and Core.feature_enabled(Data, 'gap7_defence_tanks', RUNTIME.cmd and RUNTIME.cmd.features)
+        and type(MODS.DefenceOps.advance_elapsed) == 'function'
+    then
+        RUNTIME.elapsed = MODS.DefenceOps.advance_elapsed(
+            { PGGame = PGGame },
+            RUNTIME.elapsed,
+            RUNTIME.battle_start_game_time
+        )
+    else
+        RUNTIME.elapsed = RUNTIME.elapsed + 1.0
+    end
     Takeover.tick(RUNTIME.inst, RUNTIME.elapsed, 1.0)
     if not Takeover.is_active(RUNTIME.inst) then
         stop_tick_timer()
@@ -3339,6 +3422,14 @@ local function start_tactical_battle_phase()
         return
     end
     RUNTIME.elapsed = 0.0
+    RUNTIME.battle_start_game_time = MODS.DefenceOps
+            and MODS.DefenceOps.capture_start_clock_if_enabled(
+                { PGGame = PGGame },
+                Core,
+                Data,
+                RUNTIME.cmd and RUNTIME.cmd.features
+            )
+        or nil
     sync_commander_role(RUNTIME.cmd)
     local player = get_ai_player()
     if player ~= nil and RUNTIME.cmd and Core and Data then
@@ -3481,31 +3572,47 @@ local function dispatch_step_plugin(cmd, ctx, snap)
     return Defence.step_defence(cmd, ctx, snap)
 end
 
-local function live_issue_ceasefire()
-    if RUNTIME.ceasefire_offered then
-        return false
+local function live_issue_ceasefire(_, offer_kind, now_s)
+    local feat = RUNTIME.cmd and RUNTIME.cmd.features or nil
+    if MODS.DiplomacyRpc and Core and Core.feature_enabled(Data, 'gap10_surrender_ceasefire', feat) then
+        local kind = offer_kind == 'surrender' and 'surrender' or 'ceasefire'
+        local st = RUNTIME.cmd and RUNTIME.cmd.diplomacy_state or nil
+        local ok = MODS.DiplomacyRpc.dispatch_endgame_event(
+            { PGGame = PGGame, Misc = Misc },
+            get_ai_player(),
+            kind,
+            st,
+            now_s or RUNTIME.elapsed
+        )
+        RUNTIME.ceasefire_offered = RUNTIME.ceasefire_offered or ok == true
+        return ok
     end
-    if type(PGGame.Get_Is_Campaign) == 'function' then
-        local ok_c, is_camp = pcall(PGGame.Get_Is_Campaign)
-        if ok_c and is_camp == false then
+    local function dispatch_legacy()
+        if
+            RUNTIME.ceasefire_offered
+            or type(Misc) ~= 'table'
+            or type(Misc.StartTacticalStrategicGameEvent) ~= 'function'
+        then
             return false
         end
+        if type(PGGame.Get_Is_Campaign) == 'function' then
+            local ok_c, is_camp = pcall(PGGame.Get_Is_Campaign)
+            if ok_c and is_camp == false then
+                return false
+            end
+        end
+        local player = get_ai_player()
+        local ok_f, fac = false, nil
+        if player ~= nil then
+            ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
+        end
+        local ev = (ok_f and fac == 'Faction1') and 'HARDCHOICE_AI_CEASE_FIRE_AS_ALLIED_00'
+            or 'HARDCHOICE_AI_CEASE_FIRE_AS_GERMANS_00'
+        local ok = pcall(Misc.StartTacticalStrategicGameEvent, ev)
+        RUNTIME.ceasefire_offered = RUNTIME.ceasefire_offered or ok == true
+        return ok
     end
-    if type(Misc) ~= 'table' or type(Misc.StartTacticalStrategicGameEvent) ~= 'function' then
-        return false
-    end
-    local player = get_ai_player()
-    local ok_f, fac = false, nil
-    if player ~= nil then
-        ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
-    end
-    local event_name = (ok_f and fac == 'Faction1') and 'HARDCHOICE_AI_CEASE_FIRE_AS_ALLIED_00'
-        or 'HARDCHOICE_AI_CEASE_FIRE_AS_GERMANS_00'
-    local ok = pcall(Misc.StartTacticalStrategicGameEvent, event_name)
-    if ok then
-        RUNTIME.ceasefire_offered = true
-    end
-    return ok
+    return dispatch_legacy()
 end
 
 local function build_commander(player)
@@ -3514,11 +3621,22 @@ local function build_commander(player)
     local support_bundle = (SUPPORT_CFG and FireSupport and FireSafety and AirBalloon)
             and { cfg = SUPPORT_CFG, fire_support = FireSupport, safety = FireSafety, air = AirBalloon }
         or nil
+    local rpc_api = { PGGame = PGGame, PGServer = PGServer, Misc = Misc }
+    local diff_name, diff_idx = 'Normal', 2
+    if MODS.DiplomacyRpc and Core and Core.feature_enabled(Data, 'gap11_difficulty_rpcs') then
+        diff_name, diff_idx = MODS.DiplomacyRpc.read_campaign_difficulty(rpc_api)
+    end
     return Shell.new(Data, Core, {
         side = role == 'attack' and 'atk' or 'def',
         role = role,
+        difficulty = diff_name,
+        difficulty_index = diff_idx,
         own_techs = collect_techs(player),
         unit_traits = UnitTraits,
+        defence_ops = MODS.DefenceOps,
+        diplomacy_rpc = MODS.DiplomacyRpc,
+        tank_coord = TankCoord,
+        rpc_api = rpc_api,
         support = support_bundle,
         step_plugin = dispatch_step_plugin,
         on_prebattle_fn = run_live_prebattle,
@@ -3529,6 +3647,9 @@ local function build_commander(player)
         run_fire_support = live_step_fire_support,
         issue_reinforce = live_issue_reinforce,
         issue_ceasefire = live_issue_ceasefire,
+        issue_endgame = function(kind, reason, now_s)
+            return live_issue_ceasefire(reason, kind, now_s)
+        end,
     })
 end
 
@@ -3757,11 +3878,15 @@ persist_state = function()
         exported.attack = Attack.export_state(RUNTIME.cmd)
     end
     exported.elapsed = RUNTIME.elapsed
+    exported.battle_start_game_time = RUNTIME.battle_start_game_time
     exported.prebattle_works_done = RUNTIME.prebattle_works_done == true
     exported.prebattle_infantry_bought = RUNTIME.prebattle_infantry_bought == true
     exported.prebattle_reserve_floor = RUNTIME.prebattle_reserve_floor
     exported.stock_deploy_fallback_used = RUNTIME.stock_deploy_fallback_used == true
     exported.ceasefire_offered = RUNTIME.ceasefire_offered == true
+    if MODS.DefenceOps and RUNTIME.defence_ops_rt ~= nil then
+        exported.defence_ops = MODS.DefenceOps.export_state(RUNTIME.defence_ops_rt)
+    end
     exported.wire_breaches = export_wire_breaches()
     exported.own_team = RUNTIME.own_team
     exported.own_flag_ids = export_initial_flag_ids()
@@ -3791,14 +3916,30 @@ ensure_hydrated = function()
     sync_ott_traits()
     local saved = V2_BattleCmd_State
     RUNTIME.cmd = build_commander(get_ai_player())
-    if type(saved.cmd) == 'table' and type(RUNTIME.cmd.hydrate_state) == 'function' then
-        RUNTIME.cmd.hydrate_state(saved.cmd)
+    local function hydrate_cmd_modules()
+        if type(saved.cmd) == 'table' and type(RUNTIME.cmd.hydrate_state) == 'function' then
+            RUNTIME.cmd.hydrate_state(saved.cmd)
+        end
+        if Attack and type(saved.attack) == 'table' and type(Attack.hydrate_state) == 'function' then
+            Attack.hydrate_state(RUNTIME.cmd, saved.attack)
+        end
+        if MODS.DefenceOps then
+            RUNTIME.defence_ops_rt = MODS.DefenceOps.hydrate_state(saved.defence_ops)
+        end
     end
-    if Attack and type(saved.attack) == 'table' and type(Attack.hydrate_state) == 'function' then
-        Attack.hydrate_state(RUNTIME.cmd, saved.attack)
-    end
+    hydrate_cmd_modules()
     local function restore_runtime_fields(s)
         RUNTIME.elapsed = tonumber(s.elapsed) or 0.0
+        if MODS.DefenceOps and type(MODS.DefenceOps.restore_start_clock) == 'function' then
+            RUNTIME.battle_start_game_time = MODS.DefenceOps.restore_start_clock(
+                { PGGame = PGGame },
+                s.battle_start_game_time,
+                RUNTIME.elapsed
+            )
+        else
+            RUNTIME.battle_start_game_time = tonumber(s.battle_start_game_time)
+        end
+        RUNTIME.last_snap = nil
         RUNTIME.prebattle_works_done = s.prebattle_works_done == true
         RUNTIME.prebattle_infantry_bought = s.prebattle_infantry_bought == true
         RUNTIME.prebattle_reserve_floor = tonumber(s.prebattle_reserve_floor)
@@ -3822,9 +3963,7 @@ ensure_hydrated = function()
     end
     restore_runtime_fields(saved)
     local env = capture_env_table()
-    if RUNTIME.originals == nil then
-        RUNTIME.originals = Takeover.capture_originals(env)
-    end
+    RUNTIME.originals = RUNTIME.originals or Takeover.capture_originals(env)
     local inst = Takeover.new(env, build_takeover_opts(false))
     Takeover.hydrate_state(inst, saved)
 end
@@ -3865,6 +4004,9 @@ function InitializeAI(player_id, a2, a3)
     RUNTIME.refs_by_id = {}
     RUNTIME.company_peak_hp = {}
     RUNTIME.support_rt = nil
+    RUNTIME.defence_ops_rt = nil
+    RUNTIME.battle_start_game_time = nil
+    RUNTIME.last_snap = nil
     RUNTIME.own_flag_ids_cache = nil
     RUNTIME.seen_wires = {}
     RUNTIME.wire_breaches = {}

@@ -3310,6 +3310,169 @@ local function test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
     confirm(saw_airburst_open, 'live Entry tick fired airburst on open infantry clump at (1800, 1500)')
 end
 
+local function test_gap7_gap10_gap11_live_entry_real_calling_conventions()
+    local env, ai, hum, log, objs = make_env()
+    ai.currency = 2200
+    local diff_reads = 0
+    local events = {}
+    local t_now = 0.0
+    env.PGGame.Get_Game_Time = function()
+        return t_now
+    end
+    env.PGGame.Get_Is_Campaign = function()
+        return true
+    end
+    env.PGGame.Get_Campaign_Difficulty = function()
+        diff_reads = diff_reads + 1
+        return 3
+    end
+    env.PGGame.Get_Campaign_Custom_Difficulty_BattleTimeLimit = function()
+        return 20
+    end
+    env.PGGame.Get_Capture_Point_Capturing_Team = function(o)
+        return o.capturing_team
+    end
+    env.PGGame.Get_Capture_Point_Progress = function(o)
+        return o.cp_progress or 100
+    end
+    env.PGGame.Get_Capture_Point_Max_Value = function()
+        return 100
+    end
+    env.PGGame.Get_Object_Name = function(o)
+        return o.name or o.ot or ''
+    end
+    env.Misc = env.Misc or {}
+    env.Misc.StartTacticalStrategicGameEvent = function(name)
+        events[#events + 1] = name
+        return true
+    end
+    local function noop_rpc(_) end
+    env.AIRallyUnits = noop_rpc
+    env.AISendAttack = noop_rpc
+    env.AISetTargetingPriorities = noop_rpc
+    env.AIDisableSurrender = noop_rpc
+    env.AIReturnToDefense = noop_rpc
+    env.AIContinueAttacking = noop_rpc
+    env.OffenseManager.ManualAttack = function(_, _) end
+    -- Add a friendly defending tank (id=825) + visible enemy breakthrough (id=835).
+    objs[#objs + 1] = {
+        id = 825,
+        owner = ai,
+        cls = 'Company',
+        ot = 'COMPANY_TANK_GERMAN_M4',
+        x = 200,
+        y = -2400,
+        hp = 100,
+        states = { AR_TYPE_TANK_HEAVY = true },
+    }
+    objs[#objs + 1] = {
+        id = 835,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH',
+        x = 0,
+        y = -900,
+        hp = 100,
+        states = { AR_TYPE_INFANTRY = true },
+    }
+    load_entry(env)
+    env.InitializeAI(ai)
+    confirm(diff_reads >= 1, 'live Entry reads PGGame.Get_Campaign_Difficulty on boot')
+
+    local gd = { AIPlayer = ai, HumanPlayer = hum, OffensiveMode = false, IsNotHistorical = true }
+    env.DefenseManager:Init(ai, gd)
+    env.OffenseManager:Init(ai, gd)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for i = 1, 4 do
+        t_now = i
+        log.timers[1].fn()
+    end
+    local tank_ordered = false
+    for i = 1, #log.move_orders do
+        if log.move_orders[i].cid == 825 then
+            tank_ordered = true
+        end
+    end
+    confirm(tank_ordered, 'live Entry defending tank 825 ordered against breakthrough 835')
+
+    -- Real calling conventions for allied/map-script RPCs + direct OffenseManager colon calls.
+    local rally_pt = { x = -1800, y = -2200 }
+    env.AIRallyUnits({ ForceName = 'AllyRally', RallyTarget = rally_pt, AnyInfantryCount = 2 })
+    env.OffenseManager:ManualAttack({
+        ForceName = 'AllyPush',
+        Target = { x = 0, y = 1400 },
+        AnyInfantryCount = 2,
+    })
+    env.AISetTargetingPriorities({ CAPTURE_POINT_ALLIED_01 = 5.0 })
+    env.AIDisableSurrender()
+    log.timers[1].fn()
+    local saved = env.V2_BattleCmd_State
+    confirm(
+        saved and saved.cmd and saved.cmd.diplomacy and saved.cmd.diplomacy.surrender_disabled == true,
+        'AIDisableSurrender persisted in SaveLoad state'
+    )
+    confirm(
+        saved.cmd.difficulty == 'Hard' and saved.cmd.difficulty_index == 3,
+        'Hard difficulty persisted in SaveLoad state'
+    )
+
+    -- Collapse defender (0 companies, 0 flags, 0 supply) at t>=300 -> defensive ceasefire.
+    ai.currency = 0
+    ai.attrs = { InfantryCompanyGermanCount = 0 }
+    for i = #objs, 1, -1 do
+        local o = objs[i]
+        if o.owner == ai and (o.cls == 'Company' or o.cls == 'CapturePoint') then
+            table.remove(objs, i)
+        end
+    end
+    t_now = 320.0
+    log.timers[1].fn()
+    confirm(
+        #events == 1 and events[1] == 'HARDCHOICE_AI_CEASE_FIRE_AS_GERMANS_00',
+        'collapsed defender with AIDisableSurrender offers defensive ceasefire'
+    )
+    -- Re-offer cooldown blocks repeat at t=450, then re-offers at t=630.
+    t_now = 450.0
+    log.timers[1].fn()
+    confirm(#events == 1, 're-offer cooldown prevents duplicate offer at t=450')
+    t_now = 630.0
+    log.timers[1].fn()
+    confirm(#events == 2, 're-offers cleanly after 300s cooldown at t=630')
+end
+
+local function test_pr1310_saveload_clock_and_last_tick_t()
+    -- Save/Load preserves battle_start_game_time (non-zero deployment clock) and last_tick_t.
+    local sl_env, sl_ai, sl_hum, sl_log = make_env()
+    local sl_t = 45.0
+    sl_env.PGGame.Get_Game_Time = function()
+        return sl_t
+    end
+    load_entry(sl_env)
+    sl_env.InitializeAI(sl_ai)
+    local sl_gd = { AIPlayer = sl_ai, HumanPlayer = sl_hum, OffensiveMode = false, IsNotHistorical = true }
+    sl_env.DefenseManager:Init(sl_ai, sl_gd)
+    sl_env.OffenseManager:Init(sl_ai, sl_gd)
+    sl_log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    sl_t = 48.0
+    sl_log.timers[1].fn()
+    local sl_saved = sl_env.V2_BattleCmd_State
+    confirm(
+        sl_saved.battle_start_game_time == 45.0 and sl_saved.last_tick_t == 3.0,
+        'SaveLoad persists battle_start_game_time=45 and last_tick_t=3'
+    )
+    local sl_env3 = make_env()
+    sl_env3.V2_BattleCmd_State = sl_saved
+    sl_env3.PGGame.Get_Game_Time = function()
+        return 49.0
+    end
+    load_entry(sl_env3)
+    sl_env3.V2_BC_Tick()
+    confirm(
+        sl_env3.V2_BattleCmd_State.elapsed == 4.0 and sl_env3.V2_BattleCmd_State.last_tick_t == 4.0,
+        'post-reload tick advances elapsed to 4.0s (no 45s deployment jump)'
+    )
+end
+
 local function test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
     local env, ai_p, hum_p, log, objs = make_env()
     local prints = {}
@@ -3563,6 +3726,8 @@ test_review_transient_refusal_recovery_limit_log_and_floor()
 test_gap3_dynamic_mod_and_ott_company_roster()
 test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
+test_gap7_gap10_gap11_live_entry_real_calling_conventions()
+test_pr1310_saveload_clock_and_last_tick_t()
 test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
 test_together_live_switches_tank_hold_and_metadata()
 print('test_battlecmd_entry: OK')

@@ -12,6 +12,7 @@ local Data = require('AI.Commander.V2_BattleCmd_Data')
 local Core = require('AI.Commander.V2_BattleCmd_Core')
 local Shell = require('AI.Commander.V2_BattleCmd_Shell')
 local Attack = require('AI.Commander.V2_BattleCmd_Attack')
+local DiplomacyRpc = require('AI.Commander.V2_BattleCmd_DiplomacyRpc')
 
 local function test_weak_spot_reachability_and_flank_rollup()
     local st = { failed_axes = {}, captured_flags = 0 }
@@ -616,6 +617,282 @@ local function test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
     confirm(cmd.attack.barrage_end_t == 14.0, 'confirmed lift_fired receipt arms barrage_end_t')
 end
 
+local function test_gap10_endgame_surrender_ceasefire_and_cooldown()
+    local st = DiplomacyRpc.new_state()
+    local collapsed = {
+        own_companies = {},
+        corps_stock = 0,
+        supply = 0,
+        own_flags = {},
+        enemy_flags = { { id = 1, x = 0, y = 1000 } },
+        own_flags_held = 0,
+        enemy_flags_held = 1,
+        lost_targets = { { id = 1, x = 0, y = 1000 } },
+        time_remaining_s = 600,
+    }
+    local early_k = DiplomacyRpc.evaluate_endgame_offer(Data, st, 'defend', collapsed, 120.0, {})
+    confirm(early_k == nil, 'never surrender/ceasefire before min_elapsed_s')
+
+    local k1 = DiplomacyRpc.evaluate_endgame_offer(Data, st, 'defend', collapsed, 300.0, {})
+    confirm(k1 == 'surrender', 'collapsed defender offers surrender at t=300')
+
+    local events = {}
+    local api = {
+        PGGame = {
+            Get_Is_Campaign = function()
+                return true
+            end,
+            Get_Player_Faction = function()
+                return 'Faction2'
+            end,
+        },
+        Misc = {
+            StartTacticalStrategicGameEvent = function(name)
+                events[#events + 1] = name
+                return true
+            end,
+        },
+    }
+    local ok1, ev1 = DiplomacyRpc.dispatch_endgame_event(api, {}, k1, st, 300.0)
+    confirm(ok1 and ev1 == 'HARDCHOICE_AI_SURRENDER_AS_GERMANS_00', 'dispatches German surrender event')
+
+    -- Re-offer cooldown blocks spam at t=450, allows clean re-offer at t=605.
+    local k_cd, r_cd = DiplomacyRpc.evaluate_endgame_offer(Data, st, 'defend', collapsed, 450.0, {})
+    confirm(k_cd == nil and r_cd == 'reoffer_cooldown', 're-offer cooldown blocks repeat before 300s')
+
+    -- Save/Load preserves cooldown and surrender_disabled lock.
+    local restored = DiplomacyRpc.hydrate_state(DiplomacyRpc.export_state(st))
+    confirm(restored.last_offer_t == 300.0, 'SaveLoad preserves last_offer_t')
+    local k_re = DiplomacyRpc.evaluate_endgame_offer(Data, restored, 'defend', collapsed, 605.0, {})
+    confirm(k_re == 'surrender', 're-offers cleanly after 300s cooldown')
+
+    -- AIDisableSurrender switches collapsed defender from surrender to defensive ceasefire.
+    restored.surrender_disabled = true
+    local k_cf = DiplomacyRpc.evaluate_endgame_offer(Data, restored, 'defend', collapsed, 605.0, {})
+    confirm(k_cf == 'ceasefire', 'surrender lock falls back to defensive ceasefire')
+    local ok2, ev2 = DiplomacyRpc.dispatch_endgame_event(api, {}, k_cf, restored, 605.0)
+    confirm(ok2 and ev2 == 'HARDCHOICE_AI_CEASE_FIRE_AS_GERMANS_00', 'dispatches German ceasefire event')
+
+    -- Skirmish never dispatches ceasefire or surrender.
+    api.PGGame.Get_Is_Campaign = function()
+        return false
+    end
+    local ok_sk = DiplomacyRpc.dispatch_endgame_event(api, {}, 'ceasefire', restored, 910.0)
+    confirm(ok_sk == false, 'Skirmish blocks ceasefire/surrender events')
+end
+
+local function test_gap11_difficulty_rpcs_priorities_and_rally_redirect()
+    local dname, didx = DiplomacyRpc.read_campaign_difficulty({
+        PGGame = {
+            Get_Campaign_Difficulty = function()
+                return 3
+            end,
+        },
+    })
+    confirm(dname == 'Hard' and didx == 3, 'reads campaign difficulty 3 -> Hard')
+    confirm(
+        Data.DIFFICULTY_CADENCE.VeryEasy == 1.0 and Data.DIFFICULTY_CADENCE.VeryHard == 1.0,
+        'OWNER-DECISIONS 25 Dec: full-strength cadence (1.0) at every difficulty'
+    )
+
+    local orders = {}
+    local snap = {
+        own_hq = { x = 0, y = -4500 },
+        enemy_hq = { x = 0, y = 4500 },
+        own_flags = { { id = 1, x = 0, y = -2500 } },
+        enemy_flags = {
+            { id = 10, name = 'CAPTURE_POINT_ALLIED_01', x = -2500, y = 1800 },
+            { id = 11, name = 'CAPTURE_POINT_ALLIED_02', x = 2500, y = 1800 },
+        },
+        own_trenches = {
+            { id = 100, x = 0, y = -1200, is_comm = false, free_slots = 2 },
+            { id = 101, x = -2200, y = -2400, is_comm = false, free_slots = 2 },
+        },
+        enemy_trenches = {},
+        enemy_weapons = {},
+        own_companies = {
+            { id = 20, x = 0, y = -1200, hp = 1.0, occupied_trench_id = 100 },
+            { id = 21, x = 100, y = -1200, hp = 1.0, occupied_trench_id = 100 },
+        },
+        raw_enemies = {
+            { id = 90, x = 200, y = -1000, kind = 'company', hp = 1.0 },
+        },
+    }
+    local function read_snap()
+        return snap
+    end
+    local function record_order(uid, kind, tid, x, y)
+        orders[#orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        return true
+    end
+    local cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        difficulty = dname,
+        difficulty_index = didx,
+        diplomacy_rpc = DiplomacyRpc,
+        snapshot_fn = read_snap,
+        vision_fn = function()
+            return true, false, false
+        end,
+        issue_order = record_order,
+        step_plugin = Attack.step_attack,
+    })
+    local ctx = { now = 10.0, log = function() end, note_valid_order = function() end }
+    cmd.on_rpc(
+        ctx,
+        'AISetTargetingPriorities',
+        { CAPTURE_POINT_ALLIED_02 = 5.0, CAPTURE_POINT_ALLIED_01 = 0.0 }
+    )
+    local best = Attack.select_weak_spot_axis(Data, snap, {}, { failed_axes = {} }, 10.0, cmd)
+    confirm(
+        best and best.id == 11,
+        'AISetTargetingPriorities biases attack axis to CP 11 and skips 0-weight CP 10'
+    )
+
+    -- Put company 20 in staging trench 100 contested by enemy 90 (283u away) -> redirects to safe trench 101!
+    Core.reg_transfer(cmd.registry, 20, 'atk', 'stage', 'STAGE', 5.0, 'staging', true, 100)
+    cmd.on_tick(ctx, 1.0, false)
+    local redirected = false
+    for i = 1, #orders do
+        if orders[i].uid == 20 and orders[i].tid == 101 then
+            redirected = true
+        end
+    end
+    confirm(redirected, 'contested staging trench 100 redirects company 20 to safe trench 101')
+
+    -- Virtual/missing target_id on a 'stage' unit must NEVER falsely redirect backwards.
+    orders = {}
+    snap.own_companies[1].occupied_trench_id = nil
+    Core.reg_transfer(cmd.registry, 20, 'atk', 'stage', 'STAGE', 20.0, 'staging', true, -1001)
+    cmd.on_tick({ now = 25.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local bad_redir = false
+    for i = 1, #orders do
+        if orders[i].uid == 20 and orders[i].tid == 101 then
+            bad_redir = true
+        end
+    end
+    confirm(not bad_redir, 'stage unit with non-trench target_id is never falsely redirected')
+
+    -- Enemy 1000u away (across No Man's Land) must NOT pull a normal 'stage' unit out of its jump-off trench.
+    orders = {}
+    snap.own_companies[1].occupied_trench_id = 100
+    snap.raw_enemies = { { id = 90, x = 0, y = -200, kind = 'company', hp = 1.0 } }
+    Core.reg_transfer(cmd.registry, 20, 'atk', 'stage', 'STAGE', 30.0, 'staging', true, 100)
+    cmd.on_tick({ now = 35.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local nml_redir = false
+    for i = 1, #orders do
+        if orders[i].uid == 20 and orders[i].tid == 101 then
+            nml_redir = true
+        end
+    end
+    confirm(not nml_redir, 'enemy 1000u across NML does not pull stage unit out of jump-off trench')
+
+    -- AIReturnToDefense switches live cmd.role to defend; AIContinueAttacking switches back to attack.
+    cmd.on_rpc(ctx, 'AIReturnToDefense', {})
+    confirm(cmd.role == 'defend' and cmd.posture == 'HOLD_IN_DEPTH', 'AIReturnToDefense switches live cmd.role')
+    cmd.on_rpc(ctx, 'AIContinueAttacking', {})
+    confirm(
+        cmd.role == 'attack' and cmd.posture == 'STEP_ASSAULT',
+        'AIContinueAttacking switches live cmd.role'
+    )
+end
+
+local function test_pr1310_diplomacy_and_fire_priority_regressions()
+    local rctx = { now = 10.0, log = function() end, note_valid_order = function() end }
+    -- Skirmish endgame offer returning false reports endgame_dispatch_declined (no per-tick spam).
+    local sk_cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        diplomacy_rpc = DiplomacyRpc,
+        issue_endgame = function()
+            return false
+        end,
+    })
+    local handled, kind, reason = DiplomacyRpc.step_endgame_offer(sk_cmd, 'defend', {
+        own_companies = {},
+        corps_stock = 0,
+        supply = 0,
+        own_flags = {},
+        own_flags_held = 0,
+    }, 350.0, {})
+    confirm(
+        handled == false and kind == nil and reason == 'endgame_dispatch_declined',
+        'declined issue_endgame returns false instead of spamming OFFER action'
+    )
+
+    -- AIRedirectRally updates active st.rally even with no enemy near the old rally point.
+    local rd_orders = {}
+    local rd_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = {},
+        enemy_flags = { { id = 10, x = 0, y = 4000, obj_type = 'CAPTURE_POINT_ALLIED_01' } },
+        own_trenches = {
+            { id = 200, x = 0, y = -2000, free_slots = 2 },
+            { id = 201, x = -2800, y = -2500, free_slots = 2 },
+        },
+        own_companies = { { id = 30, x = 0, y = -2000, hp = 1.0 } },
+        raw_enemies = {},
+    }
+    local rd_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        diplomacy_rpc = DiplomacyRpc,
+        snapshot_fn = function()
+            return rd_snap
+        end,
+        issue_order = function(u, k, t, x, y)
+            rd_orders[#rd_orders + 1] = { uid = u, kind = k, tid = t, x = x, y = y }
+            return true
+        end,
+    })
+    rd_cmd.on_rpc(rctx, 'AIRallyUnits', { ForceName = 'R1', RallyTarget = { x = 0, y = -2000 }, count = 1 })
+    rd_cmd.on_rpc(rctx, 'AIRedirectRally', {})
+    DiplomacyRpc.step_rpc_directives(rd_cmd, rd_snap, {}, {}, {}, 12.0)
+    confirm(
+        rd_cmd.diplomacy_state.rally and rd_cmd.diplomacy_state.rally.x == -2800,
+        'AIRedirectRally updates active st.rally target even without nearby enemy'
+    )
+    confirm(
+        rd_cmd.diplomacy_state.force_redirect_rally == false,
+        'force_redirect_rally cleared at end of step_rpc_directives'
+    )
+
+    -- boost_fire_priority boosts priority inside Shell.step_fire_support.
+    local boosted_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        diplomacy_rpc = DiplomacyRpc,
+        support = {
+            cfg = {},
+            fire_support = {
+                new_state = function()
+                    return {}
+                end,
+                step_desk = function(_, call_ctx)
+                    confirm(
+                        call_ctx.requests[1].priority > 50,
+                        'Shell.step_fire_support boosts priority from AISetTargetingPriorities'
+                    )
+                    return {}
+                end,
+            },
+        },
+    })
+    boosted_cmd.on_rpc(rctx, 'AISetTargetingPriorities', { CAPTURE_POINT_ALLIED_01 = 5.0 })
+    Core.fire_request(boosted_cmd.fire_desk, {
+        kind = 'pin_target',
+        priority = 50,
+        target_name = 'CAPTURE_POINT_ALLIED_01',
+        x = 0,
+        y = 0,
+    })
+    boosted_cmd.step_fire_support({})
+end
+
 local function make_gap1_attack_harness(see_fn, reject_retreat)
     local snap = {
         observer_id = 1,
@@ -799,6 +1076,9 @@ test_walk_commit_full_trench_defense_and_wired_rules()
 test_breach_release_at_fire_safety_and_multihop_staging()
 test_multihop_covered_staging()
 test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
+test_gap10_endgame_surrender_ceasefire_and_cooldown()
+test_gap11_difficulty_rpcs_priorities_and_rally_redirect()
+test_pr1310_diplomacy_and_fire_priority_regressions()
 test_gap1_attack_target_and_offmap_retreat_fog_safe()
 test_gap1_retreat_fallback_mg_id_and_static_threat_filter()
 test_assess_sector_skips_static_weapon_contacts()

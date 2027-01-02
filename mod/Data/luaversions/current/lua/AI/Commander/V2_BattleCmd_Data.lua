@@ -17,6 +17,9 @@ M.FEATURES = {
     attack_orders = true,
     attack_groups = true,
     prebattle_siting = true,
+    gap7_defence_tanks = true,
+    gap10_surrender_ceasefire = true,
+    gap11_difficulty_rpcs = true,
     undermining = false,
 }
 
@@ -42,12 +45,14 @@ M.INTEL_HALF_LIFE_MOBILE_S = 20.0
 M.INTEL_HALF_LIFE_STATIC_S = 60.0
 M.INTEL_MIN_TARGET_CONF = 0.20
 
--- Difficulty adjusts ONLY decision beat reaction cadence (never Supply, fog, or stats).
+-- OWNER-DECISIONS.md (25 Dec): our AI plays at full strength at every difficulty
+-- (no difficulty-based slowing, inaccuracy, or smaller waves; stock XML owns bonuses).
 M.DIFFICULTY_CADENCE = {
-    Easy = 1.35,
+    VeryEasy = 1.00,
+    Easy = 1.00,
     Normal = 1.00,
-    Hard = 0.85,
-    VeryHard = 0.75,
+    Hard = 1.00,
+    VeryHard = 1.00,
 }
 
 -- Verified XML firing trench tiers (pre-battle upgrades only; no in-battle upgrade).
@@ -215,12 +220,14 @@ M.REINFORCE = {
     reserve_keep_supply = 90,
 }
 
--- Objective ceasefire thresholds (never quit while ahead/tied or after one stall).
+-- Objective ceasefire/surrender thresholds (never quit while ahead/tied or after one stall).
 M.CEASEFIRE = {
     min_elapsed_s = 300,
     max_live_companies = 3,
     max_reserve_companies = 2,
     min_supply_floor = 60,
+    reoffer_cooldown_s = 300,
+    stop_surrender_remaining_s = 210,
 }
 
 -- Combined-arms attack doctrine thresholds (Step 3, pure data, zero magic numbers).

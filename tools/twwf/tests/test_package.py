@@ -3631,6 +3631,9 @@ class FinishTest(unittest.TestCase):
         ]:
             with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, "TEST content"):
                 package.archive_check({key: value}, None, "V2-daily.zip", self.fail)
+        # Only the Battle Commander diplomacy module may emit the stock campaign surrender event.
+        dipl_path = "mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_DiplomacyRpc.lua"
+        package.player_only({dipl_path: b"HARDCHOICE_AI_SURRENDER_AS_GERMANS_00"})
 
     def test_test_archive_not_installable_as_daily(self):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):

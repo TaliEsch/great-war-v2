@@ -284,7 +284,14 @@ local function collect_axis_candidates(cfg, snap, st)
     local eflags = snap.enemy_flags or {}
     for i = 1, #eflags do
         local f = eflags[i]
-        cands[#cands + 1] = { id = f.id, x = f.x, y = f.y, kind = 'CONTROL_POINT' }
+        cands[#cands + 1] = {
+            id = f.id,
+            x = f.x,
+            y = f.y,
+            name = f.name,
+            obj_type = f.obj_type,
+            kind = 'CONTROL_POINT',
+        }
     end
     local ehq = snap.enemy_hq
     if ehq ~= nil and (#eflags == 0 or (st.captured_flags or 0) >= 2) then
@@ -298,8 +305,23 @@ local function collect_axis_candidates(cfg, snap, st)
     return cands
 end
 
+local function rpc_axis_priority_delta(cmd, cand)
+    if type(cmd) ~= 'table' or type(cmd.diplomacy_rpc) ~= 'table' then
+        return 0.0
+    end
+    local feat_fn = cmd.core and cmd.core.feature_enabled
+    if
+        type(feat_fn) == 'function'
+        and feat_fn(cmd.data, 'gap11_difficulty_rpcs', cmd.features)
+        and type(cmd.diplomacy_rpc.priority_score_delta) == 'function'
+    then
+        return cmd.diplomacy_rpc.priority_score_delta(cmd, cand)
+    end
+    return 0.0
+end
+
 -- Rule 1 (A01, A07, A13, A14): fog-strict weak-spot axis selection with reachability & flank roll-up.
-function M.select_weak_spot_axis(data, snap, contacts, st, now_s)
+function M.select_weak_spot_axis(data, snap, contacts, st, now_s, cmd)
     local cfg = atk_cfg(data)
     prune_failed_axes(st.failed_axes or {}, now_s or 0)
     local cands = collect_axis_candidates(cfg, snap, st)
@@ -311,10 +333,12 @@ function M.select_weak_spot_axis(data, snap, contacts, st, now_s)
         local c = cands[i]
         local intel = M.assess_sector(data, c, snap.enemy_weapons, contacts)
         local d_jump = nearest_own_trench_dist(snap.own_trenches, c.x, c.y, snap.own_hq)
+        local sc = score_candidate_axis(cfg, c, intel, d_jump, st, st.failed_axes)
+            + rpc_axis_priority_delta(cmd, c)
         local row = {
             cand = c,
             intel = intel,
-            score = score_candidate_axis(cfg, c, intel, d_jump, st, st.failed_axes),
+            score = sc,
             reachable = is_axis_time_reachable(cfg, d_jump, snap.time_remaining_s),
         }
         scored[#scored + 1] = row
@@ -1920,7 +1944,7 @@ local function update_phase_machine(cmd, st, snap, contacts, fresh_inf, combat_i
         active = nil
     end
     if not active then
-        local best, _, reason, sec = M.select_weak_spot_axis(cmd.data, snap, contacts, st, now_s)
+        local best, _, reason, sec = M.select_weak_spot_axis(cmd.data, snap, contacts, st, now_s, cmd)
         if not best then
             return nil, reason
         end
@@ -2096,9 +2120,25 @@ local function execute_phase_orders(
     return 0
 end
 
-local function check_objective_ceasefire(cmd, st, snap, live_n, now_s)
+local function check_diplomacy_endgame(cmd, st, snap, now_s, contacts)
+    local dipl = type(cmd.diplomacy_rpc) == 'table' and cmd.diplomacy_rpc or nil
+    if not (dipl and type(dipl.step_endgame_offer) == 'function') then
+        return nil, nil, nil
+    end
+    local handled, kind, reason = dipl.step_endgame_offer(cmd, 'attack', snap, now_s, contacts)
+    if handled == true then
+        st.ceasefire_offered = true
+    end
+    return handled, reason, kind
+end
+
+local function check_objective_ceasefire(cmd, st, snap, live_n, now_s, contacts)
+    local handled, d_reason, d_kind = check_diplomacy_endgame(cmd, st, snap, now_s, contacts)
+    if handled ~= nil then
+        return handled, d_reason, d_kind
+    end
     if type(cmd.should_ceasefire) ~= 'function' then
-        return false, 'continue'
+        return false, 'continue', nil
     end
     local want_cf, cf_reason = cmd.should_ceasefire(
         cmd.data,
@@ -2115,7 +2155,22 @@ local function check_objective_ceasefire(cmd, st, snap, live_n, now_s)
         end
         st.ceasefire_offered = true
     end
-    return want_cf, cf_reason
+    return want_cf, cf_reason, want_cf and 'ceasefire' or nil
+end
+
+local function step_attack_rpc_directives(cmd, snap, contacts, assigned, reserved, now_s)
+    local dipl = type(cmd.diplomacy_rpc) == 'table' and cmd.diplomacy_rpc or nil
+    if dipl and type(dipl.step_if_enabled) == 'function' then
+        return dipl.step_if_enabled(cmd, snap, contacts, assigned, reserved, now_s)
+    end
+    return 0
+end
+
+local function format_attack_action(endgame_kind, want_cf, phase)
+    if endgame_kind == 'surrender' then
+        return 'SURRENDER_OFFER'
+    end
+    return want_cf and 'CEASEFIRE_OFFER' or phase
 end
 
 local function has_unactioned_attack_work(cmd, axis, wave, now_s, commit_s)
@@ -2182,6 +2237,7 @@ local function execute_attack_company_orders(
     local cfg = atk_cfg(cmd.data)
     local reserved, assigned = {}, {}
     local issued = order_shattered_to_rear(cmd, forces.shattered, snap, reserved, now_s, commit_s)
+        + step_attack_rpc_directives(cmd, snap, contacts, assigned, reserved, now_s)
     issued = issued
         + order_captured_flag_garrisons(cmd, st, forces.combat_inf, snap, reserved, assigned, now_s, commit_s)
     local hold_n = M.compute_own_line_need(cmd.data, snap, contacts, st.phase == 'CALL_OFF')
@@ -2224,7 +2280,8 @@ function M.step_attack(cmd, ctx, snap)
     local combat_inf = merge_combat_infantry(fresh, tired)
     track_losses_and_captures(st, snap, #combat_inf + #shattered)
 
-    local want_cf, cf_reason = check_objective_ceasefire(cmd, st, snap, #combat_inf, now_s)
+    local want_cf, cf_reason, endgame_kind =
+        check_objective_ceasefire(cmd, st, snap, #combat_inf, now_s, contacts)
     local axis, reason = update_phase_machine(cmd, st, snap, contacts, fresh, combat_inf, now_s)
     local enemy_axis_trs = axis
             and select_front_enemy_trenches(
@@ -2252,7 +2309,7 @@ function M.step_attack(cmd, ctx, snap)
     issued = issued + dispatch_attack_support_and_reinf(cmd, snap, now_s)
     prune_dead_units(cmd, own_cos)
 
-    local action = want_cf and 'CEASEFIRE_OFFER' or st.phase
+    local action = format_attack_action(endgame_kind, want_cf, st.phase)
     local final_reason = want_cf and cf_reason or reason
     if issued > 0 then
         local line = cmd.core.format_decision(now_s, cmd.side, 'sector', action, issued, final_reason)

@@ -94,9 +94,16 @@ def reject_shortcuts(files, *extra):
         b"hardchoice_ai_surrender_as_",
         b"main_timer_count",
     )
+    # Stock campaign surrender event is legitimate ONLY in the Battle Commander diplomacy module.
+    diplomacy_allow = "mod/data/luaversions/current/lua/ai/commander/v2_battlecmd_diplomacyrpc.lua"
     for name, data in files.items():
         body = data.replace(b"\0", b"").lower() if name.lower().endswith((".lua", ".xml")) else b""
-        if "v2_test" in name.casefold() or any(token in body for token in forbidden):
+        is_dipl = name.replace("\\", "/").casefold().endswith(diplomacy_allow) or (
+            name.replace("\\", "/").casefold()
+            == "data/luaversions/current/lua/ai/commander/v2_battlecmd_diplomacyrpc.lua"
+        )
+        hits = [tok for tok in forbidden if tok in body and not (is_dipl and tok == b"hardchoice_ai_surrender_as_")]
+        if "v2_test" in name.casefold() or hits:
             raise ValueError("TEST content outside private test package: " + name)
 
 

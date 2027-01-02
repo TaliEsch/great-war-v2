@@ -77,11 +77,9 @@
     "dm_AdjustDefenses": {
       "status": "replaced",
       "original_location": "DefenseManager.lua:562-660",
-      "our_location": "V2_BattleCmd_Defence.lua:step_defence",
-      "reason": "Replaced by Defence.step_defence threat-weighted redeployment and local counter-attack.",
-      "partial_gaps": [
-        "G7_DEFENCE_DEAD_HOOKS_AND_NO_TANK_CONTROL"
-      ]
+      "our_location": "V2_BattleCmd_DefenceOps.lua:step_defence_tanks",
+      "reason": "Replaced by Defence.step_defence + DefenceOps defending tanks, flank refusal, HQ security, contested flags, bombardment sensing, and battle clock.",
+      "partial_gaps": []
     },
     "om_Init": {
       "status": "replaced",
@@ -114,11 +112,9 @@
     "om_Director_CheckCeaseFireOrSurrender": {
       "status": "replaced",
       "original_location": "OffenseManager.lua:392-462",
-      "our_location": "V2_BattleCmd_Entry.lua:live_issue_ceasefire",
-      "reason": "Partially replaced by Attack.lua ceasefire check and live_issue_ceasefire.",
-      "partial_gaps": [
-        "G10_SURRENDER_DEFENCE_CEASEFIRE_AND_COOLDOWN"
-      ]
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:evaluate_endgame_offer",
+      "reason": "Replaced by DiplomacyRpc.evaluate_endgame_offer + dispatch_endgame_event for surrender and ceasefire on both Attack and Defence with re-offer cooldown.",
+      "partial_gaps": []
     },
     "om_ScoutCheck": {
       "status": "replaced",
@@ -165,28 +161,32 @@
       "partial_gaps": []
     },
     "om_ManualAttack": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "OffenseManager.lua:1010-1080",
-      "our_location": null,
-      "reason": "Switched off by Takeover; AISendAttack RPC is swallowed by Shell.on_rpc with no replacement."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Forwarded by Takeover to Shell.on_rpc -> DiplomacyRpc.handle_rpc + step_rpc_directives.",
+      "partial_gaps": []
     },
     "om_RallyUnits": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "OffenseManager.lua:1082-1155",
-      "our_location": null,
-      "reason": "Switched off by Takeover; AIRallyUnits RPC is swallowed by Shell.on_rpc with no replacement."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Forwarded by Takeover to Shell.on_rpc -> DiplomacyRpc.handle_rpc + step_rpc_directives.",
+      "partial_gaps": []
     },
     "om_ReturnToDefense": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "OffenseManager.lua:1157-1200",
-      "our_location": null,
-      "reason": "Switched off by Takeover; Takeover drops om_ReturnToDefense without forwarding and Shell.on_rpc updates posture rather than live cmd.role."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Forwarded by Takeover to Shell.on_rpc -> DiplomacyRpc.handle_rpc switching live cmd.role and posture to defend.",
+      "partial_gaps": []
     },
     "om_ContinueAttacking": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "OffenseManager.lua:1202-1230",
-      "our_location": null,
-      "reason": "Switched off by Takeover; Takeover drops om_ContinueAttacking without forwarding and Shell.on_rpc updates posture rather than live cmd.role."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Forwarded by Takeover to Shell.on_rpc -> DiplomacyRpc.handle_rpc switching live cmd.role and posture to attack.",
+      "partial_gaps": []
     },
     "om_ConductUndermining": {
       "status": "unreplaced_gap",
@@ -195,10 +195,11 @@
       "reason": "Switched off by Takeover without live undermining replacement (stock calls PGServer.Request_Create_Structure for UNDERMINE_MOAB_00)."
     },
     "om_RedirectRally": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "OffenseManager.lua:1232-1290",
-      "our_location": null,
-      "reason": "Switched off by Takeover; commander does not yet redirect staging when enemies contest the staging trench."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:step_redirect_contested_rally",
+      "reason": "Replaced by DiplomacyRpc.step_redirect_contested_rally relocating contested staging/rally companies to safe own trenches.",
+      "partial_gaps": []
     },
     "om_ReturnAttackers": {
       "status": "replaced",
@@ -324,28 +325,32 @@
       "partial_gaps": []
     },
     "rpc_AIReturnToDefense": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:980-995",
-      "our_location": null,
-      "reason": "Intercepted by Takeover and forwarded to Shell.on_rpc, which changes cmd.posture but not cmd.role used by live Entry dispatch."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Handled by DiplomacyRpc.handle_rpc switching live cmd.role, side, and posture to defend with role_override.",
+      "partial_gaps": []
     },
     "rpc_AIContinueAttacking": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:997-1012",
-      "our_location": null,
-      "reason": "Intercepted by Takeover and forwarded to Shell.on_rpc, which changes cmd.posture but not cmd.role used by live Entry dispatch."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Handled by DiplomacyRpc.handle_rpc switching live cmd.role, side, and posture to attack with optional manual attack payload.",
+      "partial_gaps": []
     },
     "rpc_AIRallyUnits": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:1014-1025",
-      "our_location": null,
-      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which ignores it completely."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Handled by DiplomacyRpc.handle_rpc + step_rpc_directives rallying companies to the requested target with contested redirection.",
+      "partial_gaps": []
     },
     "rpc_AISendAttack": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:1027-1038",
-      "our_location": null,
-      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which ignores it completely."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Handled by DiplomacyRpc.handle_rpc + step_rpc_directives launching single-owner manual attack forces.",
+      "partial_gaps": []
     },
     "rpc_AISetEventEnabled": {
       "status": "on_purpose",
@@ -355,16 +360,18 @@
       "reason": "Normal-battle stock EventManager actions are intentionally disabled; Historical/Tutorials remain unhooked."
     },
     "rpc_AISetTargetingPriorities": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:1054-1070",
-      "our_location": null,
-      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which ignores map-supplied targeting priority overrides."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:priority_score_delta",
+      "reason": "Handled by DiplomacyRpc.handle_rpc + priority_score_delta modulating attack axis selection and fire priorities.",
+      "partial_gaps": []
     },
     "rpc_AIDisableSurrender": {
-      "status": "unreplaced_gap",
+      "status": "replaced",
       "original_location": "TGWAI.lua:1072-1084",
-      "our_location": null,
-      "reason": "Intercepted by Takeover and passed to Shell.on_rpc, which drops it instead of setting a ceasefire/surrender lock."
+      "our_location": "V2_BattleCmd_DiplomacyRpc.lua:handle_rpc",
+      "reason": "Handled by DiplomacyRpc.handle_rpc setting SaveLoad-persisted surrender_disabled lock checked by evaluate_endgame_offer.",
+      "partial_gaps": []
     },
     "rpc_LoadGameplayData": {
       "status": "replaced",
@@ -454,8 +461,7 @@
       "our_location": "V2_BattleCmd_Entry.lua:live_issue_order",
       "reason": "Replaced by live_issue_order (Attack target, Skirmish formation, off-map Retreat_Company) and Attack/Defence visible combat target selection.",
       "partial_gaps": [
-        "G6_NO_GAS_OR_DANGER_EVASION",
-        "G7_DEFENCE_DEAD_HOOKS_AND_NO_TANK_CONTROL"
+        "G6_NO_GAS_OR_DANGER_EVASION"
       ]
     },
     "cb_combat_state": {
@@ -464,8 +470,7 @@
       "our_location": "V2_BattleCmd_Entry.lua:live_issue_order",
       "reason": "Replaced by live_issue_order explicit Attack target dispatch and Attack/Defence visible contact re-targeting.",
       "partial_gaps": [
-        "G6_NO_GAS_OR_DANGER_EVASION",
-        "G7_DEFENCE_DEAD_HOOKS_AND_NO_TANK_CONTROL"
+        "G6_NO_GAS_OR_DANGER_EVASION"
       ]
     },
     "cb_control": {
