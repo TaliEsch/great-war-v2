@@ -1,0 +1,53 @@
+"""Fair, deterministic 21-opponent practice suite on Range's corrected tactical simulator."""
+
+from .api import (
+    DAILY_FIVE,
+    LEVEL_SUPPLY,
+    REAL_MAPS,
+    TECH_LEVELS,
+    OpponentAPI,
+    SideContext,
+    install_forest_hiding,
+    make_fair_host,
+)
+from .runner import (
+    ALL_OPPONENT_CLASSES,
+    OPPONENT_NAMES,
+    OPPONENTS,
+    BattleConfig,
+    BattleResult,
+    SuiteConfig,
+    build_jobs,
+    list_opponents,
+    main,
+    make_opponent,
+    make_unit_attrs,
+    run_baseline,
+    run_battle,
+    summarize_results,
+)
+
+__all__ = [
+    "ALL_OPPONENT_CLASSES",
+    "DAILY_FIVE",
+    "LEVEL_SUPPLY",
+    "OPPONENTS",
+    "OPPONENT_NAMES",
+    "REAL_MAPS",
+    "TECH_LEVELS",
+    "BattleConfig",
+    "BattleResult",
+    "OpponentAPI",
+    "SideContext",
+    "SuiteConfig",
+    "build_jobs",
+    "install_forest_hiding",
+    "list_opponents",
+    "main",
+    "make_fair_host",
+    "make_opponent",
+    "make_unit_attrs",
+    "run_baseline",
+    "run_battle",
+    "summarize_results",
+]
