@@ -217,30 +217,23 @@
       "status": "replaced",
       "original_location": "AbilityManager.lua:140-470",
       "our_location": "V2_BattleCmd_FireSupport.lua:step_desk",
-      "reason": "Replaced by FireSupport arbitration + FireSafety.",
-      "partial_gaps": [
-        "G4_DEAD_FIRE_PRODUCERS",
-        "G8_NO_LEAD_POINT"
-      ]
+      "reason": "Replaced by FireSupport arbitration + FireSafety + Attack/Defence fire-support producers + moving-target lead.",
+      "partial_gaps": []
     },
     "am_FireArtillery": {
       "status": "replaced",
       "original_location": "AbilityManager.lua:590-690",
       "our_location": "V2_BattleCmd_SupportBridge.lua:execute_commands",
-      "reason": "Replaced by SupportBridge.execute_commands.",
-      "partial_gaps": [
-        "G4_DEAD_FIRE_PRODUCERS",
-        "G8_NO_LEAD_POINT"
-      ]
+      "reason": "Replaced by SupportBridge.execute_commands with fog/brush/trench-safe moving-target lead and FF-checked fallback.",
+      "partial_gaps": []
     },
     "am_LaunchAirMission": {
       "status": "replaced",
       "original_location": "AbilityManager.lua:692-830",
       "our_location": "V2_BattleCmd_AirBalloon.lua:try_air_mission",
-      "reason": "Replaced by AirBalloon.try_air_mission + SupportBridge.",
+      "reason": "Replaced by AirBalloon.try_air_mission + SupportBridge + FireSupport fighter air_intercept and trench_harass producers.",
       "partial_gaps": [
-        "G2_NO_PREBATTLE_BALLOON_AA_AMMO_BUNKER_CONCRETE",
-        "G4_DEAD_FIRE_PRODUCERS"
+        "G2_NO_PREBATTLE_BALLOON_AA_AMMO_BUNKER_CONCRETE"
       ]
     },
     "am_AdjustBalloons": {
@@ -410,11 +403,8 @@
       "status": "replaced",
       "original_location": "CompanyBehaviors.lua:982-1160",
       "our_location": "V2_BattleCmd_FireSupport.lua:step_desk",
-      "reason": "Replaced by FireSupport + SupportBridge artillery dispatch.",
-      "partial_gaps": [
-        "G4_DEAD_FIRE_PRODUCERS",
-        "G8_NO_LEAD_POINT"
-      ]
+      "reason": "Replaced by FireSupport + SupportBridge artillery dispatch with fire producers and moving-target lead.",
+      "partial_gaps": []
     },
     "cb_help": {
       "status": "replaced",

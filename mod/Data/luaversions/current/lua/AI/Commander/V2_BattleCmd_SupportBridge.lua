@@ -140,6 +140,7 @@ function M.new_runtime()
         acoustic_queue = {},
         watched_enemy_arty = {},
         prev_pos = {},
+        enemy_prev_pos = {},
         opening_supply = nil,
     }
 end
@@ -228,6 +229,9 @@ local function bind_runtime_ref(runtime, oid, ref)
         runtime.trait_cache[oid] = nil
         runtime.watched_enemy_arty[oid] = nil
         runtime.prev_pos[oid] = nil
+        if type(runtime.enemy_prev_pos) == 'table' then
+            runtime.enemy_prev_pos[oid] = nil
+        end
     end
     runtime.refs_by_id[oid] = ref
 end
@@ -433,10 +437,12 @@ local function classify_enemy_entity(g, ref, tu, opts, runtime)
         end
         if prof.role == 'support' then
             local is_bal = is_deployable_balloon_type(tu)
+            local arole = not is_bal and M.detect_air_role(tu) or nil
             return {
                 kind = is_bal and 'balloon' or 'aircraft',
                 is_balloon = is_bal,
-                is_aircraft = not is_bal and (tags.aircraft == true or M.detect_air_role(tu) ~= 'UNKNOWN'),
+                is_aircraft = not is_bal and (tags.aircraft == true or arole ~= 'UNKNOWN'),
+                air_role = arole,
                 is_structure = is_bal,
             }
         end
@@ -455,21 +461,86 @@ local function is_concrete_type(tu)
     return string.find(tu, 'CONCRETE', 1, true) ~= nil
         or string.find(tu, 'ADVANCED', 1, true) ~= nil
         or string.find(tu, 'FORT', 1, true) ~= nil
+        or string.find(tu, 'BUNKER', 1, true) ~= nil
+        or string.find(tu, 'COMMAND_TRENCH', 1, true) ~= nil
+        or string.find(tu, 'COMMAND_TRNCH', 1, true) ~= nil
+        or string.find(tu, '_HQ_', 1, true) ~= nil
+end
+
+local function resolve_trench_tier(tu)
+    if is_concrete_type(tu) then
+        return 3
+    end
+    if string.find(tu, 'TRIANGLE_TEST', 1, true) ~= nil or string.find(tu, 'IMPROVED', 1, true) ~= nil then
+        return 2
+    end
+    return 1
 end
 
 local WORK_KINDS = { trench = true, mg = true, mortar = true, at_gun = true, wire = true }
 
-local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime)
+local MAX_ENEMY_LEAD_AGE_S = 6.0
+local ENGINE_LEAD_SAMPLE_S = 3.0
+
+local function track_enemy_velocity(runtime, oid, ref, x, y, now, dt)
+    if type(runtime.enemy_prev_pos) ~= 'table' then
+        runtime.enemy_prev_pos = {}
+    end
+    local prev = runtime.enemy_prev_pos[oid]
+    local vx, vy = 0.0, 0.0
+    local step_dt = (prev and prev.t ~= nil and now ~= nil) and (now - prev.t) or dt
+    if prev and prev.ref == ref and step_dt > 0.1 and step_dt <= MAX_ENEMY_LEAD_AGE_S then
+        local dvx = (x - prev.x) / step_dt
+        local dvy = (y - prev.y) / step_dt
+        if (dvx * dvx + dvy * dvy) <= (MAX_GROUND_SPEED_U_S * MAX_GROUND_SPEED_U_S) then
+            vx, vy = dvx, dvy
+        end
+    end
+    runtime.enemy_prev_pos[oid] = { x = x, y = y, vx = vx, vy = vy, t = now, ref = ref }
+    return vx, vy
+end
+
+local function compute_visible_enemy_lead(s, ref, x, y, vx, vy, is_mobile_open)
+    if not is_mobile_open then
+        return 0.0, 0.0, false
+    end
+    if type(s.Find_Target_Company_Lead_Point) == 'function' then
+        local ok_l, lx, ly = pcall(s.Find_Target_Company_Lead_Point, ref, ENGINE_LEAD_SAMPLE_S)
+        if ok_l and type(lx) == 'number' and type(ly) == 'number' then
+            local lvx = (lx - x) / ENGINE_LEAD_SAMPLE_S
+            local lvy = (ly - y) / ENGINE_LEAD_SAMPLE_S
+            if (lvx * lvx + lvy * lvy) > 25.0 then
+                return lvx, lvy, true
+            end
+            return 0.0, 0.0, false
+        end
+    end
+    if (vx * vx + vy * vy) > 25.0 then
+        return vx, vy, true
+    end
+    return 0.0, 0.0, false
+end
+
+local function build_visible_enemy_row(api, ref, oid, x, y, info, concrete, runtime, vx, vy)
+    local g, s = api.PGGame, api.PGServer
     local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
+    local trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref)
     local ok_f, facing = pcall(g.Get_Object_Facing, ref)
     local raised = nil
     if info.is_balloon == true then
         raised = safe_state(g, ref, 'IsDeployed', runtime)
     end
+    local mobile_open = not info.is_structure and not info.is_aircraft and not info.is_arty and not trenched
+    local lvx, lvy, has_lead = compute_visible_enemy_lead(s, ref, x, y, vx, vy, mobile_open)
     return {
         id = oid,
         x = x,
         y = y,
+        vx = vx or 0.0,
+        vy = vy or 0.0,
+        lead_vx = lvx,
+        lead_vy = lvy,
+        has_lead = has_lead,
         facing = ok_f and tonumber(facing) or nil,
         visible = true,
         alive = true,
@@ -480,11 +551,12 @@ local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtim
         is_artillery = info.is_arty == true,
         is_tank = info.is_tank == true,
         is_aircraft = info.is_aircraft == true,
+        role = info.air_role,
         is_stormtrooper = info.is_stormtrooper == true,
         is_structure = info.is_structure == true,
         is_fort = info.is_fort == true,
         is_concrete = concrete,
-        trenched = ok_tr and tr_ref ~= nil and safe_valid(g, tr_ref),
+        trenched = trenched,
         suppressed = safe_state(g, ref, 'UnderSuppression', runtime),
     }
 end
@@ -510,6 +582,20 @@ local function maybe_watch_enemy_arty(g, runtime, oid, ref, info, opts)
     end
 end
 
+local function record_enemy_cp_or_hq(g, s, player_ref, ref, oid, tu, x, y, runtime, out)
+    if is_cp_structure(g, ref, tu, runtime) then
+        out.control_points[#out.control_points + 1] = { id = oid, x = x, y = y }
+        return true
+    end
+    if is_hq_structure(g, ref, tu, runtime) then
+        if can_see(s, player_ref, x, y) then
+            out.enemy_hq = { id = oid, x = x, y = y }
+        end
+        return true
+    end
+    return false
+end
+
 local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     local g, s = api.PGGame, api.PGServer
     local oid = safe_id(g, ref)
@@ -519,14 +605,7 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     end
     bind_runtime_ref(runtime, oid, ref)
     local tu = safe_type_upper(g, ref)
-    if is_cp_structure(g, ref, tu, runtime) then
-        out.control_points[#out.control_points + 1] = { id = oid, x = x, y = y }
-        return
-    end
-    if is_hq_structure(g, ref, tu, runtime) then
-        if can_see(s, player_ref, x, y) then
-            out.enemy_hq = { id = oid, x = x, y = y }
-        end
+    if record_enemy_cp_or_hq(g, s, player_ref, ref, oid, tu, x, y, runtime, out) then
         return
     end
     local info = classify_enemy_entity(g, ref, tu, opts, runtime)
@@ -543,6 +622,7 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
             x = x,
             y = y,
             is_comm = string.find(tu, 'COMMUNICATION', 1, true) ~= nil,
+            trench_tier = (info.kind == 'trench') and resolve_trench_tier(tu) or nil,
             is_concrete = concrete,
             is_fort = info.is_fort == true,
         }
@@ -550,7 +630,11 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     if not info.is_structure and safe_state(g, ref, 'IsInBrush', runtime) then
         return
     end
-    local row = build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime)
+    local vx, vy = 0.0, 0.0
+    if not info.is_structure then
+        vx, vy = track_enemy_velocity(runtime, oid, ref, x, y, opts.now, opts.dt or 1.0)
+    end
+    local row = build_visible_enemy_row(api, ref, oid, x, y, info, concrete, runtime, vx, vy)
     out.visible_enemies[#out.visible_enemies + 1] = row
     if info.kind == 'at_gun' then
         out.spotted_at_guns[#out.spotted_at_guns + 1] = row
@@ -650,6 +734,13 @@ local function prune_dead_runtime_caches(g, runtime, live_own_cos, scanned_enemi
         for oid in pairs(runtime.watched_enemy_arty) do
             if runtime.refs_by_id[oid] == nil then
                 runtime.watched_enemy_arty[oid] = nil
+            end
+        end
+        if type(runtime.enemy_prev_pos) == 'table' then
+            for oid in pairs(runtime.enemy_prev_pos) do
+                if runtime.refs_by_id[oid] == nil then
+                    runtime.enemy_prev_pos[oid] = nil
+                end
             end
         end
     end
@@ -792,22 +883,38 @@ function M.air_mission_type_name(g, player_ref, role)
     return 'COMPANY_AIRCRAFT_' .. nation .. '_' .. tostring(role)
 end
 
+local function can_target_xy(s, ref, ability, x, y)
+    if type(s.Can_Ability_Target_Position) ~= 'function' then
+        return true
+    end
+    local ok, can = pcall(s.Can_Ability_Target_Position, ref, ability, x, y)
+    return ok and can == true
+end
+
 local function exec_artillery_cmd(g, s, runtime, c)
     local ref = runtime.refs_by_id[c.gun_id]
     if not safe_valid(g, ref) then
         return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'invalid_gun_ref' }
     end
-    if type(s.Can_Ability_Target_Position) == 'function' then
-        local can_ok, can = pcall(s.Can_Ability_Target_Position, ref, c.ability, c.x, c.y)
-        if not (can_ok and can == true) then
+    local aim_x, aim_y, was_led = c.x, c.y, c.led == true
+    if not can_target_xy(s, ref, c.ability, aim_x, aim_y) then
+        if
+            was_led
+            and c.base_x ~= nil
+            and c.base_y ~= nil
+            and can_target_xy(s, ref, c.ability, c.base_x, c.base_y)
+        then
+            aim_x, aim_y, was_led = c.base_x, c.base_y, false
+        else
             return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'cannot_target' }
         end
     end
     -- Pass optional 5th facing arg only when needed (rolling barrage).
     local facing = (c.weapon == 'rolling') and (tonumber(c.facing) or 0.0) or nil
-    local ok, fired = pcall(s.Use_Ability_Item_With_Target_Position, ref, c.ability, c.x, c.y, facing)
+    local ok, fired = pcall(s.Use_Ability_Item_With_Target_Position, ref, c.ability, aim_x, aim_y, facing)
     if ok and fired == true then
-        return true, { kind = 'artillery_fire', ok = true, gun_id = c.gun_id }
+        return true,
+            { kind = 'artillery_fire', ok = true, gun_id = c.gun_id, x = aim_x, y = aim_y, led = was_led }
     end
     return false, { kind = 'artillery_fire', ok = false, gun_id = c.gun_id, reason = 'engine_rejected' }
 end
@@ -842,8 +949,9 @@ local function exec_air_cmd(g, s, player_ref, c)
     return false, { kind = 'air_mission', ok = false, mission = mname, fail_reason = fail_reason[0] }
 end
 
-local function exec_undermine_cmd(g, s, player_ref, c)
-    if not safe_valid(g, player_ref) or type(s.Request_Create_Structure) ~= 'function' then
+local function exec_undermine_cmd(api, g, s, player_ref, c)
+    local pbm = type(api) == 'table' and api.PreBattleManager or nil
+    if not safe_valid(g, player_ref) or type(pbm) ~= 'table' or type(pbm.SpawnAsset) ~= 'function' then
         return false, { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'missing_api' }
     end
     if not can_see(s, player_ref, c.x, c.y) then
@@ -857,15 +965,20 @@ local function exec_undermine_cmd(g, s, player_ref, c)
                 { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'cannot_build' }
         end
     end
-    local ok, obj = pcall(s.Request_Create_Structure, player_ref, obj_type, c.x, c.y, 0, false, false)
+    local asset = {
+        ObjectType = obj_type,
+        Position = { X = c.x, Y = c.y },
+        Facing = 0,
+    }
+    local ok, obj = pcall(pbm.SpawnAsset, pbm, player_ref, asset, false)
     if ok and obj ~= nil then
         return true, { kind = 'undermine_moab', ok = true, trench_id = c.trench_id, object_type = obj_type }
     end
     return false, { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'engine_rejected' }
 end
 
--- Execute FireSupportDesk commands against verified build-17044257 PGServer APIs, returning
--- 1-to-1 receipts (`results[i]`) for `FireSupport.commit_results`.
+-- Execute FireSupportDesk commands against verified build-17044257 PGServer/PreBattleManager APIs,
+-- returning 1-to-1 receipts (`results[i]`) for `FireSupport.commit_results`.
 function M.execute_commands(api, runtime, player_ref, cmds, cfg)
     local g, s = api.PGGame, api.PGServer
     local executed, results = 0, {}
@@ -879,7 +992,7 @@ function M.execute_commands(api, runtime, player_ref, cmds, cfg)
         elseif c.kind == 'air_mission' then
             ok, rec = exec_air_cmd(g, s, player_ref, c)
         elseif c.kind == 'undermine_moab' then
-            ok, rec = exec_undermine_cmd(g, s, player_ref, c)
+            ok, rec = exec_undermine_cmd(api, g, s, player_ref, c)
         end
         if ok then
             executed = executed + 1

@@ -875,6 +875,17 @@ local function classify_enemy_weapon_flags(ot)
     return is_mg, is_mortar, is_wire, is_at, los_only
 end
 
+local function is_hard_enemy_trench(meta)
+    return meta.tier == 3
+        or string.find(meta.upper, 'CONCRETE', 1, true) ~= nil
+        or string.find(meta.upper, 'BUNKER', 1, true) ~= nil
+end
+
+local function is_company_trenched(ref)
+    local ok_tr, tr_ref = pcall(PGGame.Get_Trench_Occupied_By_Company, ref)
+    return ok_tr and tr_ref ~= nil and is_alive_obj(tr_ref)
+end
+
 local function classify_enemy_static(ref, oid, meta, bag)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
     if meta.is_hq then
@@ -882,13 +893,18 @@ local function classify_enemy_static(ref, oid, meta, bag)
         return
     end
     if meta.is_trench then
+        local visible = can_see_xy(get_ai_player(), x, y)
+        local is_hard = is_hard_enemy_trench(meta)
         local row = {
             id = oid,
             x = x,
             y = y,
+            tier = is_hard and 3 or meta.tier,
+            is_concrete = is_hard,
             is_comm = meta.is_comm,
+            visible = visible,
         }
-        if can_see_xy(get_ai_player(), x, y) then
+        if visible then
             bag.all_trs[#bag.all_trs + 1] = row
         end
         bag.enemy_trs[#bag.enemy_trs + 1] = row
@@ -957,6 +973,7 @@ local function inspect_enemy_object(ref, own_team, bag)
                 kind = role == 'tank' and 'tank' or 'company',
                 is_tank = role == 'tank',
                 is_stormtrooper = is_storm,
+                trenched = is_company_trenched(ref),
             }
         end
     else
@@ -1476,7 +1493,7 @@ local function live_step_fire_support(cmd, snap, now_s)
         return 0, { arty_fired = false, lift_fired = false }
     end
     local own_pid = PGGame.Get_Object_ID(player)
-    local api = { PGGame = PGGame, PGServer = PGServer }
+    local api = { PGGame = PGGame, PGServer = PGServer, PreBattleManager = PreBattleManager }
     local assaulting = cmd.posture == 'STEP_ASSAULT'
     if cmd.role == 'attack' and type(cmd.attack) == 'table' then
         assaulting = cmd.attack.phase == 'ASSAULT'
