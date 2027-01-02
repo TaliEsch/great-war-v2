@@ -268,12 +268,18 @@ class StockAICommander:
             if player.currency < cost:
                 break
             player.currency -= cost
-            jitter_x = self._rng.uniform(-450.0, 450.0)
+            jitter = self._rng.uniform(-450.0, 450.0)
+            edge = ent.edge if ent is not None else "north"
+            sx = float(spawn_xy[0]) + (0.0 if edge in ("east", "west") else jitter)
+            sy = float(spawn_xy[1]) + (jitter if edge in ("east", "west") else 0.0)
+            (xmin, ymin), (xmax, ymax) = deployment._world_bounds(world)
+            sx = max(xmin, min(xmax, sx))
+            sy = max(ymin, min(ymax, sy))
             comp = world.add_company(
                 obj_type=unit_type,
                 owner_id=self.player_id,
-                x=float(spawn_xy[0]) + jitter_x,
-                y=float(spawn_xy[1]),
+                x=sx,
+                y=sy,
             )
             if hasattr(world, "record"):
                 world.record(

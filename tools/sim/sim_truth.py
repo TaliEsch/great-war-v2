@@ -98,8 +98,8 @@ ROLLING_SMOKE_DURATION_S = 15.0
 ROLLING_SMOKE_RADIUS = 600.0
 ROLLING_SUPPRESS_S = 6.0
 AIR_BURST_SUPPRESS_S = 6.0
-AIR_SUPERIORITY_FUEL_S = 90.0
-AIR_ENGINE_UPGRADE_BONUS_S = 20.0
+AIR_SUPERIORITY_FUEL_S = deployment.AIR_SUPERIORITY_FUEL_S
+AIR_ENGINE_UPGRADE_BONUS_S = deployment.AIR_ENGINE_UPGRADE_BONUS_S
 
 # Stock open-ground direct-fire / indirect-fire cover multipliers
 PRONE_COVER_MULT = 0.75
@@ -793,16 +793,22 @@ def _step_retreating_companies(world: Any) -> None:
         elif obj.id not in retreating_ids or order is not None:
             retreating_ids.discard(obj.id)
             continue
-        exit_xy = spawn_points.get(obj.owner_id)
-        if exit_xy is None:
+        entrances = deployment.owner_entrances(world, obj.owner_id)
+        exit_pts = [(e.x, e.y) for e in entrances]
+        if not exit_pts:
+            sp = spawn_points.get(obj.owner_id)
+            if sp is not None:
+                exit_pts = [(float(sp[0]), float(sp[1]))]
+        if not exit_pts:
             continue
+        nearest_xy = min(exit_pts, key=lambda pt: (pt[0] - obj.x) ** 2 + (pt[1] - obj.y) ** 2)
         if order is not None and (
             order.target_x is None
             or order.target_y is None
             or (abs(order.target_x - obj.x) < 1.0 and abs(order.target_y - obj.y) < 1.0)
         ):
-            order.target_x, order.target_y = float(exit_xy[0]), float(exit_xy[1])
-        if math.hypot(obj.x - exit_xy[0], obj.y - exit_xy[1]) <= RETREAT_EXIT_RADIUS:
+            order.target_x, order.target_y = float(nearest_xy[0]), float(nearest_xy[1])
+        if any(math.hypot(obj.x - ex, obj.y - ey) <= RETREAT_EXIT_RADIUS for ex, ey in exit_pts):
             retreating_ids.discard(obj.id)
             world.record("company_retreated", company_id=obj.id, owner_id=obj.owner_id)
             world.kill_object(obj.id, count_as_loss=False)

@@ -259,6 +259,21 @@ class DeploymentContractUnitTest(unittest.TestCase):
         self.assertEqual(
             (world.objects[east_co].order.target_x, world.objects[east_co].order.target_y), (11800.0, 3920.0)
         )
+        # Step retreat completion at the east side entrance (distinct from rear spawn_points).
+        world.kill_object = lambda oid, count_as_loss=False: setattr(world.objects[oid], "valid", False)
+        world.objects[east_co].x, world.objects[east_co].y = 11760.0, 3920.0
+        sim_truth._step_retreating_companies(world)
+        self.assertFalse(world.objects[east_co].valid)
+        self.assertTrue(
+            any(ev.kind == "company_retreated" and ev.data.get("company_id") == east_co for ev in world.trace)
+        )
+
+        # Verify stock tank variant pool attributes are enforced by Get_Company_Reinforcement_Limit.
+        p_n.attributes["TankCompanySturmCount"] = 1.0
+        p_n.attributes["TankCompanyCount"] = 3.0
+        self.assertEqual(
+            pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V"), (1, "")
+        )
 
         entrances = replay._collect_entrances(world, [p_n, p_s])
         self.assertEqual(len(entrances), len(bmap.north_entrances) + len(bmap.south_entrances))
@@ -288,6 +303,30 @@ class DeploymentContractUnitTest(unittest.TestCase):
         ok, px, py = deployment.nearest_passable_point(world, "TankPassability", 1050.0, 3050.0)
         self.assertTrue(ok)
         self.assertFalse(bmap.in_woods(px, py, blocking_only=True))
+
+        # Pre-battle ground clamp from enemy half stays on owner half and clear of centerline blocking woods.
+        wood_near_mid = real_maps.WoodCopse(0.0, 220.0, 500.0, True)
+        bmap_mid = real_maps.BattlefieldMap(
+            map_id="wood-mid-test",
+            label="WoodMidTest",
+            stock_map_family="",
+            bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
+            north_hq=(0.0, 8000.0),
+            south_hq=(0.0, -8000.0),
+            north_flags=(),
+            south_flags=(),
+            front_lines=(),
+            roads=(),
+            streams=(),
+            fords=(),
+            woods=(wood_near_mid,),
+            elevation_points=(),
+        )
+        world_mid = _StubDeployWorld(bmap_mid)
+        world_mid.objects[1] = SimpleNamespace(id=1, valid=True, owner_id=10, y=8000.0, states={"HQ"})
+        gx, gy = deployment.resolve_prebattle_ground_xy(world_mid, 10, 0.0, -4000.0, is_tank=True)
+        self.assertGreaterEqual(gy, deployment.LEGAL_HALF_MARGIN_U)
+        self.assertFalse(bmap_mid.in_woods(gx, gy, blocking_only=True))
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")

@@ -532,6 +532,8 @@ def _is_plain_defender_trench(obj: Any, owner_id: int) -> bool:
         and "HQ" not in obj.states
         and "CapturePoint" not in obj.states
         and deployment.MAGNET_STATE not in obj.states
+        and not getattr(obj, "is_comm_trench", False)
+        and int(getattr(obj, "max_occupation", 0) or 0) > 0
         and not (obj.is_wire or obj.is_turret or obj.is_balloon or getattr(obj, "is_mortar_spur", False))
     )
 
@@ -555,9 +557,14 @@ def _slot_companies_into_trenches(
                 old_tr.occupants.remove(comp.id)
         comp.occupied_trench_id = None
         comp.states.discard("InTrench")
+        comp.states.discard("ManningTrench")
     slots: list[Any] = []
     for tr in trenches:
-        cap = max(1, int(getattr(tr, "max_occupation", 1) or 1))
+        if getattr(tr, "is_comm_trench", False):
+            continue
+        cap = int(getattr(tr, "max_occupation", 0) or 0)
+        if cap <= 0:
+            continue
         slots.extend([tr] * cap)
     for idx, comp in enumerate(comps):
         if idx < len(slots):

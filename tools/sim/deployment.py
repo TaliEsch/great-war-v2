@@ -20,6 +20,7 @@ and `PGServer.Get_Company_Reinforcement_Limit(player, type)` contracts consisten
 
 from __future__ import annotations
 
+import importlib
 import math
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -29,6 +30,7 @@ MAGNET_OBJ_TYPE = "REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT"
 MAGNET_STATE = "ReinforcementSpawnMagnet"
 MAGNET_INDESTRUCTIBLE_HP = 1e9
 DEFAULT_BOUNDS: tuple[tuple[float, float], tuple[float, float]] = ((-12440.0, -13860.0), (12440.0, 13860.0))
+BOUNDS_TUPLE_LEN = 4
 BOUNDS_MARGIN_U = 200.0
 LEGAL_HALF_MARGIN_U = 200.0
 WOOD_CLEARANCE_U = 80.0
@@ -42,24 +44,61 @@ MAX_ARG_COUNT_FAIL = 5
 MIN_GROUND_OCC = 1
 
 # Exact stock attribute pool keys matching `sim.core.combat_rules.COMPANY_POOL_ATTRIBUTES`.
-_COMPANY_POOL_ATTRS: dict[str, str] = {
-    "COMPANY_INFANTRY_FRENCH": "InfantryCompanyFrenchCount",
-    "COMPANY_INFANTRY_FRENCH_ELITE": "InfantryCompanyFrenchEliteCount",
+_FALLBACK_POOL_ATTRS: dict[str, str] = {
     "COMPANY_INFANTRY_BRITISH": "InfantryCompanyBritishCount",
-    "COMPANY_INFANTRY_BRITISH_ELITE": "InfantryCompanyBritishEliteCount",
+    "COMPANY_INFANTRY_BRITISH_ELITE": "EliteCompanyBritishCount",
+    "COMPANY_INFANTRY_BRITISH_RAIDER": "InfantryCompanyRaiderCount",
+    "COMPANY_INFANTRY_BRITISH_FLAMETHROWER": "InfantryCompanyFlamethrowerCount",
+    "COMPANY_TANK_BRITISH_M1": "TankCompanyM1Count",
+    "COMPANY_TANK_BRITISH_M1_F": "TankCompanyM1FCount",
+    "COMPANY_TANK_BRITISH_M4": "TankCompanyM4Count",
+    "COMPANY_TANK_BRITISH_M4_F": "TankCompanyM4FCount",
+    "COMPANY_TANK_BRITISH_WHIPPET": "TankCompanyWhippetCount",
+    "COMPANY_INFANTRY_FRENCH": "InfantryCompanyFrenchCount",
+    "COMPANY_INFANTRY_FRENCH_ELITE": "EliteCompanyFrenchCount",
+    "COMPANY_INFANTRY_FRENCH_RAIDER": "InfantryCompanyFRERaiderCount",
+    "COMPANY_INFANTRY_FRENCH_FLAMETHROWER": "InfantryCompanyFREFlamethrowerCount",
+    "COMPANY_TANK_FRENCH_FT": "TankCompanyFrenchCount",
+    "COMPANY_TANK_FRENCH_FT_M": "TankCompanyFrenchMCount",
+    "COMPANY_TANK_FRENCH_HEAVY": "TankCompanyFrenchHeavyCount",
     "COMPANY_INFANTRY_AMERICAN": "InfantryCompanyAmericanCount",
-    "COMPANY_INFANTRY_AMERICAN_ELITE": "InfantryCompanyAmericanEliteCount",
+    "COMPANY_INFANTRY_AMERICAN_ELITE": "EliteCompanyAmericanCount",
+    "COMPANY_INFANTRY_AMERICAN_RAIDER": "CompanyAmericanRaiderCount",
+    "COMPANY_TANK_AMERICAN_FT": "TankCompanyAmericanCount",
+    "COMPANY_TANK_AMERICAN_FT_M": "TankCompanyAmericanMCount",
+    "COMPANY_INFANTRY_CANADIAN": "InfantryCompanyCanadianCount",
+    "COMPANY_INFANTRY_CANADIAN_RAIDER": "CompanyCanadianRaiderCount",
+    "COMPANY_INFANTRY_BELGIAN": "InfantryCompanyBelgianCount",
+    "COMPANY_INFANTRY_INDIAN": "InfantryCompanyIndianCount",
+    "COMPANY_INFANTRY_INDIAN_RAIDER": "InfantryCompanyIndianRaiderCount",
+    "COMPANY_INFANTRY_AUSTRALIAN": "InfantryCompanyAustralianCount",
     "COMPANY_INFANTRY_GERMAN": "InfantryCompanyGermanCount",
-    "COMPANY_INFANTRY_GERMAN_ELITE": "InfantryCompanyGermanEliteCount",
+    "COMPANY_INFANTRY_GERMAN_ELITE": "EliteCompanyGermanCount",
+    "COMPANY_INFANTRY_GERMAN_CONSCRIPT": "ConscriptCompanyGermanCount",
     "COMPANY_INFANTRY_GERMAN_STORMTROOPER": "InfantryCompanyStormtrooperCount",
     "COMPANY_INFANTRY_STORMTROOPER": "InfantryCompanyStormtrooperCount",
-    "COMPANY_TANK_BRITISH_M4_F": "TankCompanyBritishM4FCount",
-    "COMPANY_TANK_BRITISH_M4_M": "TankCompanyBritishM4MCount",
-    "COMPANY_TANK_BRITISH_WHIPPET": "TankCompanyWhippetCount",
-    "COMPANY_TANK_FRENCH_FT": "TankCompanyFrenchFTCount",
+    "COMPANY_INFANTRY_GERMAN_GRENADIER": "InfantryCompanyGrenadierCount",
+    "COMPANY_TANK_GERMAN_M1": "TankCompanyGermanM1Count",
+    "COMPANY_TANK_GERMAN_M4": "TankCompanyGermanM4Count",
     "COMPANY_TANK_GERMAN_M4_F": "TankCompanyGermanM4FCount",
-    "COMPANY_TANK_GERMAN_A7V": "TankCompanyGermanA7VCount",
+    "COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V": "TankCompanySturmCount",
+    "COMPANY_TANK_GERMAN_A7V": "TankCompanySturmCount",
 }
+
+
+def _load_pool_attrs() -> dict[str, str]:
+    merged = dict(_FALLBACK_POOL_ATTRS)
+    try:
+        rules_mod = importlib.import_module("sim.core.combat_rules")
+        live_map = getattr(rules_mod, "COMPANY_POOL_ATTRIBUTES", None)
+        if isinstance(live_map, dict):
+            merged.update({str(k).upper(): str(v) for k, v in live_map.items()})
+    except ImportError:
+        pass
+    return merged
+
+
+_COMPANY_POOL_ATTRS: dict[str, str] = _load_pool_attrs()
 _ARTY_TOKENS = ("ARTY", "ARTILLERY", "FIELD_GUN", "HOWITZER", "BL60")
 
 
@@ -80,7 +119,7 @@ def _world_bounds(world: Any) -> tuple[tuple[float, float], tuple[float, float]]
     if bmap is not None and hasattr(bmap, "bounds_xy"):
         return bmap.bounds_xy
     pb = getattr(world, "playable_bounds", None)
-    if pb is not None and len(pb) == MAX_ARG_COUNT_TARGET:
+    if pb is not None and len(pb) == BOUNDS_TUPLE_LEN:
         return ((float(pb[0]), float(pb[1])), (float(pb[2]), float(pb[3])))
     return DEFAULT_BOUNDS
 
@@ -233,11 +272,23 @@ def pick_nearest_entrance(world: Any, player_id: int, target_x: float, target_y:
     return min(pts, key=lambda e: (e.x - tx) ** 2 + (e.y - ty) ** 2)
 
 
-def nearest_passable_point(world: Any, move_class: str, x: float, y: float) -> tuple[bool, float, float]:
-    """Clamp `(x, y)` inside playable bounds and nudge tanks/vehicles out of blocking dense woods."""
+def nearest_passable_point(
+    world: Any, move_class: str, x: float, y: float, *, side_sign: float | None = None
+) -> tuple[bool, float, float]:
+    """Clamp `(x, y)` inside playable bounds (and optional owner half) and nudge vehicles clear of dense woods."""
     (xmin, ymin), (xmax, ymax) = _world_bounds(world)
+    y_lo = (
+        max(ymin + BOUNDS_MARGIN_U, LEGAL_HALF_MARGIN_U)
+        if side_sign is not None and side_sign > 0.0
+        else ymin + BOUNDS_MARGIN_U
+    )
+    y_hi = (
+        min(ymax - BOUNDS_MARGIN_U, -LEGAL_HALF_MARGIN_U)
+        if side_sign is not None and side_sign < 0.0
+        else ymax - BOUNDS_MARGIN_U
+    )
     px = max(xmin + BOUNDS_MARGIN_U, min(xmax - BOUNDS_MARGIN_U, float(x)))
-    py = max(ymin + BOUNDS_MARGIN_U, min(ymax - BOUNDS_MARGIN_U, float(y)))
+    py = max(y_lo, min(y_hi, float(y)))
     bmap = getattr(world, "_terrain_bmap", None)
     mc_up = str(move_class or "").upper()
     avoid_blocking = any(tok in mc_up for tok in ("TANK", "VEH", "ARMOR", "ARTY"))
@@ -249,9 +300,18 @@ def nearest_passable_point(world: Any, move_class: str, x: float, y: float) -> t
             d = math.hypot(dx, dy)
             need = wood.radius + WOOD_CLEARANCE_U
             if d < need:
-                ux, uy = (dx / d, dy / d) if d > EPS else (0.0, 1.0 if py >= 0.0 else -1.0)
+                ux, uy = (
+                    (dx / d, dy / d)
+                    if d > EPS
+                    else (0.0, side_sign if side_sign is not None else (1.0 if py >= 0.0 else -1.0))
+                )
+                if side_sign is not None and (wood.y + uy * need) * side_sign < LEGAL_HALF_MARGIN_U:
+                    uy = side_sign
+                    ux = 0.0 if abs(dx) < EPS else math.copysign(0.5, dx)
+                    norm = math.hypot(ux, uy)
+                    ux, uy = ux / norm, uy / norm
                 px = max(xmin + BOUNDS_MARGIN_U, min(xmax - BOUNDS_MARGIN_U, wood.x + ux * need))
-                py = max(ymin + BOUNDS_MARGIN_U, min(ymax - BOUNDS_MARGIN_U, wood.y + uy * need))
+                py = max(y_lo, min(y_hi, wood.y + uy * need))
     return True, px, py
 
 
@@ -273,9 +333,10 @@ def resolve_prebattle_ground_xy(
     world: Any, owner_id: int, x: float, y: float, *, is_tank: bool = False
 ) -> tuple[float, float]:
     """Clamp a pre-battle ground placement onto legal owner-half passable terrain."""
-    _, px, py = nearest_passable_point(world, "TankPassability" if is_tank else "GroundNormal", x, y)
     side_sign = _owner_side_sign(world, owner_id)
-    py = max(LEGAL_HALF_MARGIN_U, py) if side_sign > 0.0 else min(-LEGAL_HALF_MARGIN_U, py)
+    _, px, py = nearest_passable_point(
+        world, "TankPassability" if is_tank else "GroundNormal", x, y, side_sign=side_sign
+    )
     return px, py
 
 
