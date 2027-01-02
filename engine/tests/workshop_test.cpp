@@ -750,14 +750,18 @@ struct WorkshopTestDirs {
     std::wstring_view workshop_root;
 };
 
-void test_per_mod_latch_clear_regression(WorkshopTestDirs dirs) {
-    const tgwv2::WorkshopConfig cfg{
+tgwv2::WorkshopConfig make_test_workshop_cfg(WorkshopTestDirs dirs, bool dry_run) {
+    return {
         .store_dir = dirs.store_dir,
         .workshop_root = dirs.workshop_root,
         .game_build = kTestBuild,
         .loader_abi = tgwv2::kWorkshopLoaderAbi,
-        .dry_run = false,
+        .dry_run = dry_run,
     };
+}
+
+void test_per_mod_latch_clear_regression(WorkshopTestDirs dirs) {
+    const tgwv2::WorkshopConfig cfg = make_test_workshop_cfg(dirs, false);
     static tgwv2::WorkshopManifestList discovered{};
     tgwv2::scan_workshop_manifests(dirs.workshop_root, discovered);
     const tgwv2::WorkshopManifest* core_man = nullptr;
@@ -843,13 +847,7 @@ void test_enabled_dlls_strict_and_compact_regression(WorkshopTestDirs dirs) {
     require_true(tgwv2::write_store_json(dirs.store_dir, tgwv2::StoreFile::kEnabledDlls, tgwv2::buf_view(padded)) ==
                      tgwv2::StoreErr::kOk,
                  "write whitespace-padded enabled_dlls");
-    const tgwv2::WorkshopConfig cfg{
-        .store_dir = dirs.store_dir,
-        .workshop_root = dirs.workshop_root,
-        .game_build = kTestBuild,
-        .loader_abi = tgwv2::kWorkshopLoaderAbi,
-        .dry_run = true,
-    };
+    const tgwv2::WorkshopConfig cfg = make_test_workshop_cfg(dirs, true);
     static tgwv2::JsonBuffer state_buf{};
     require_true(tgwv2::build_dll_state_json(cfg, false, true, state_buf, false),
                  "F5c: build_dll_state_json compacts persisted enabled_dlls under 64 KiB");
