@@ -887,7 +887,8 @@ local function place_remains_row(state, slot, row_idx, keep)
         type = 'bool',
         default = true,
         label = 'Keep bodies, shell holes and wrecks until battle ends',
-        tooltip = 'Turn off to restore the original timing. Campaign damage is unchanged.',
+        tooltip = 'Turn off to restore the original timing. '
+            .. 'May lower FPS in long battles. Campaign damage is unchanged.',
     }
     local y, store = place_row_chrome(state, slot, row_idx, item, x, lo.chk_dy, lo.chk_w, lo.chk_h)
     if slot.lbl then
@@ -971,7 +972,8 @@ local COLOUR_LOOK = {
     type = 'enum',
     default = 'neutral_daylight',
     label = 'Colour look',
-    tooltip = 'Warm keeps the golden light. Neutral daylight cools it.',
+    tooltip = 'Neutral daylight cools the warm tint. Warm keeps the golden light. '
+        .. 'Both sharpen terrain and shadows.',
     choices = {
         { id = 'neutral_daylight', label = 'Neutral daylight' },
         { id = 'warm', label = 'Warm' },
