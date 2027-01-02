@@ -749,6 +749,27 @@ local function test_takeover_f02_f03_f10_f11_guards()
     )
 end
 
+local function test_feature_switch_contract()
+    confirm(Core.feature_enabled({}, 'gap7_defence_tanks') == true, 'absent FEATURES defaults true')
+    confirm(Core.feature_enabled(Data, nil) == true, 'nil switch key defaults true')
+    confirm(Core.feature_enabled(Data, 'unknown_key') == true, 'missing switch key defaults true')
+    confirm(
+        Core.feature_enabled({ FEATURES = { gap7_defence_tanks = false } }, 'gap7_defence_tanks') == false,
+        'explicit false disables feature'
+    )
+    confirm(
+        Core.feature_enabled(Data, 'gap7_defence_tanks', { gap7_defence_tanks = false }) == false,
+        'override false disables feature'
+    )
+    local meta = Core.effective_features(Data, { gap10_surrender_ceasefire = false })
+    confirm(
+        meta.defaults.gap10_surrender_ceasefire == true
+            and meta.effective.gap10_surrender_ceasefire == false
+            and meta.effective.gap7_defence_tanks == true,
+        'effective_features reports defaults and overrides cleanly'
+    )
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
@@ -756,4 +777,5 @@ test_takeover_f02_f03_f10_f11_guards()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()
+test_feature_switch_contract()
 print('test_battlecmd_shell: OK')

@@ -139,6 +139,30 @@ function M.should_ceasefire(data, elapsed_s, live_companies, corps_stock, supply
     return false, 'combat_power_remaining'
 end
 
+local function init_support_state(sup)
+    if type(sup) == 'table' and type(sup.fire_support) == 'table' then
+        return sup.fire_support.new_state()
+    end
+    return nil
+end
+
+local function init_diplomacy_state(mod)
+    if type(mod) == 'table' and type(mod.new_state) == 'function' then
+        return mod.new_state()
+    end
+    return nil
+end
+
+local function hydrate_subsystems(cmd, saved)
+    if type(cmd.diplomacy_rpc) == 'table' and type(cmd.diplomacy_rpc.hydrate_state) == 'function' then
+        cmd.diplomacy_state = cmd.diplomacy_rpc.hydrate_state(saved.diplomacy)
+        cmd.surrender_disabled = cmd.diplomacy_state.surrender_disabled == true
+    end
+    if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' then
+        cmd.support_state = cmd.support.fire_support.hydrate_state(saved.support)
+    end
+end
+
 function M.new(data, core, opts)
     opts = type(opts) == 'table' and opts or {}
     local cmd = {
@@ -148,19 +172,22 @@ function M.new(data, core, opts)
         role = tostring(opts.role or 'defend'),
         seed = tonumber(opts.seed) or 1917,
         difficulty = tostring(opts.difficulty or 'Normal'),
+        difficulty_index = tonumber(opts.difficulty_index) or 2,
+        features = type(opts.features) == 'table' and opts.features or nil,
         rng = core.new_rng(opts.seed or 1917),
         intel = core.new_intel(data),
         field_map = core.new_field_map(data),
         registry = core.new_registry(data),
         -- Injected shared `V2_AI_UnitTraits` module (single unit-trait source across the mod).
         unit_traits = opts.unit_traits,
+        defence_ops = opts.defence_ops,
+        diplomacy_rpc = opts.diplomacy_rpc,
+        tank_coord = opts.tank_coord,
+        rpc_api = opts.rpc_api,
+        diplomacy_state = init_diplomacy_state(opts.diplomacy_rpc),
         fire_desk = core.new_fire_desk(data),
         support = opts.support,
-        support_state = (
-            type(opts.support) == 'table'
-            and type(opts.support.fire_support) == 'table'
-            and opts.support.fire_support.new_state()
-        ) or nil,
+        support_state = init_support_state(opts.support),
         profile = core.build_capability_profile(data, opts.own_techs, opts.enemy_techs, opts.difficulty),
         decisions = {},
         posture = opts.role == 'attack' and 'STEP_ASSAULT' or 'HOLD_IN_DEPTH',
@@ -173,6 +200,7 @@ function M.new(data, core, opts)
         run_fire_support = opts.run_fire_support,
         issue_reinforce = opts.issue_reinforce,
         issue_ceasefire = opts.issue_ceasefire,
+        issue_endgame = opts.issue_endgame,
         on_prebattle_fn = opts.on_prebattle_fn,
         on_deploy_fn = opts.on_deploy_fn,
         step_plugin = opts.step_plugin,
@@ -236,8 +264,23 @@ function M.new(data, core, opts)
         return default_shell_orders(cmd, ctx, snap, ctx.now)
     end
 
-    function cmd.on_rpc(ctx, name)
-        if name == 'AIReturnToDefense' then
+    function cmd.get_feature_metadata()
+        if type(core.effective_features) == 'function' then
+            return core.effective_features(cmd.data, cmd.features)
+        end
+        return { defaults = {}, effective = {} }
+    end
+
+    function cmd.on_rpc(ctx, name, rpc_data)
+        local rpc_on = type(core.feature_enabled) == 'function'
+            and core.feature_enabled(cmd.data, 'gap11_difficulty_rpcs', cmd.features)
+        if
+            rpc_on
+            and type(cmd.diplomacy_rpc) == 'table'
+            and type(cmd.diplomacy_rpc.handle_rpc) == 'function'
+        then
+            cmd.diplomacy_rpc.handle_rpc(cmd, name, rpc_data, ctx.now, cmd.rpc_api)
+        elseif name == 'AIReturnToDefense' then
             cmd.posture = 'HOLD_IN_DEPTH'
         elseif name == 'AIContinueAttacking' then
             cmd.posture = 'STEP_ASSAULT'
@@ -296,11 +339,19 @@ function M.new(data, core, opts)
             seed = cmd.seed,
             rng_state = cmd.rng.state,
             difficulty = cmd.difficulty,
+            difficulty_index = cmd.difficulty_index,
             posture = cmd.posture,
             last_plan_t = cmd.last_plan_t,
             last_reinforce_t = cmd.last_reinforce_t,
             retake_cooldowns = cmd.retake_cooldowns,
         }
+        if
+            type(cmd.diplomacy_rpc) == 'table'
+            and type(cmd.diplomacy_rpc.export_state) == 'function'
+            and cmd.diplomacy_state
+        then
+            out.diplomacy = cmd.diplomacy_rpc.export_state(cmd.diplomacy_state)
+        end
         if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' and cmd.support_state then
             out.support = cmd.support.fire_support.export_state(cmd.support_state)
         end
@@ -327,6 +378,7 @@ function M.new(data, core, opts)
         cmd.seed = tonumber(saved.seed) or cmd.seed
         cmd.rng = core.restore_rng(saved.rng_state or cmd.seed)
         cmd.difficulty = tostring(saved.difficulty or cmd.difficulty)
+        cmd.difficulty_index = tonumber(saved.difficulty_index) or cmd.difficulty_index
         cmd.posture = tostring(saved.posture or cmd.posture)
         cmd.last_plan_t = tonumber(saved.last_plan_t) or -1e9
         cmd.last_reinforce_t = tonumber(saved.last_reinforce_t) or nil
@@ -339,9 +391,7 @@ function M.new(data, core, opts)
         cmd.intel = core.new_intel(cmd.data)
         cmd.registry = core.new_registry(cmd.data)
         cmd.fire_desk = core.new_fire_desk(cmd.data)
-        if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' then
-            cmd.support_state = cmd.support.fire_support.hydrate_state(saved.support)
-        end
+        hydrate_subsystems(cmd, saved)
         return true
     end
 

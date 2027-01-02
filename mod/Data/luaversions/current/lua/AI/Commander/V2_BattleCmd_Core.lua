@@ -93,6 +93,43 @@ function M.has_tech(techs, key)
     return key == nil or (type(techs) == 'table' and techs[key] == true)
 end
 
+-- Check whether a named feature switch is enabled.
+-- Shared contract: returns true when data.FEATURES is absent or key is nil/missing,
+-- false ONLY when explicitly set to false (via overrides or data.FEATURES).
+function M.feature_enabled(data, key, overrides)
+    if type(key) ~= 'string' then
+        return true
+    end
+    if type(overrides) == 'table' and overrides[key] ~= nil then
+        return overrides[key] ~= false
+    end
+    local feats = type(data) == 'table' and type(data.FEATURES) == 'table' and data.FEATURES or nil
+    if feats == nil or feats[key] == nil then
+        return true
+    end
+    return feats[key] ~= false
+end
+
+-- Build stable switch metadata (defaults + effective values) for run diagnostics outside action streams.
+function M.effective_features(data, overrides)
+    local defaults, effective = {}, {}
+    local feats = type(data) == 'table' and type(data.FEATURES) == 'table' and data.FEATURES or {}
+    for k, v in pairs(feats) do
+        local def = v ~= false
+        defaults[k] = def
+        effective[k] = def
+    end
+    if type(overrides) == 'table' then
+        for k, v in pairs(overrides) do
+            if defaults[k] == nil then
+                defaults[k] = true
+            end
+            effective[k] = v ~= false
+        end
+    end
+    return { defaults = defaults, effective = effective }
+end
+
 function M.weather_locked(weather, lockouts)
     if type(lockouts) ~= 'table' or weather == nil then
         return false

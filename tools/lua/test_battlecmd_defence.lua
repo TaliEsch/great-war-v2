@@ -8,6 +8,7 @@ end
 local confirm = select(2, dofile('tools/lua/harness.lua'))
 local Data, Core, Takeover, Shell = grab('Data'), grab('Core'), grab('Takeover'), grab('Shell')
 local Siting, Defence = grab('Siting'), grab('Defence')
+local DefenceOps, TankCoord, SupportCfg = grab('DefenceOps'), grab('TankCoord'), grab('SupportData')
 
 local function test_siting_d01_d03_d11_a10_and_merge8()
     local profile = Core.build_capability_profile(Data, {
@@ -1032,9 +1033,246 @@ local function test_deployment_slot_and_entrance_planning()
     )
 end
 
+local function has_order_match(list, pred)
+    for i = 1, #list do
+        if pred(list[i]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function make_gap7_cmd(snap, orders, fires, features)
+    local function get_snap()
+        return snap
+    end
+    local function see_all()
+        return true, false, false
+    end
+    local function on_order(uid, kind, tid, x, y)
+        orders[#orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        return true
+    end
+    local function on_fire(req)
+        fires[#fires + 1] = req
+        return true
+    end
+    return Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        features = features,
+        defence_ops = DefenceOps,
+        tank_coord = TankCoord,
+        support = { cfg = SupportCfg.build_config(Data) },
+        step_plugin = Defence.step_defence,
+        snapshot_fn = get_snap,
+        vision_fn = see_all,
+        issue_order = on_order,
+        issue_fire = fires and on_fire or nil,
+    })
+end
+
+local function test_gap7_defence_tanks_and_flank_refusal()
+    local orders, fires = {}, {}
+    local snap = {
+        observer_id = 1,
+        supply = 900,
+        corps_stock = 0,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = {
+            { id = 51, x = -6000, y = 3000, contested = false, capture_progress_frac = 0.0 },
+            { id = 52, x = 6000, y = 3000, contested = true, capture_progress_frac = 0.55 },
+        },
+        own_flags_held = 2,
+        enemy_flags_held = 2,
+        own_trenches = {
+            { id = 101, x = -6000, y = 2600, free_slots = 0 },
+            { id = 102, x = 6000, y = 2600, free_slots = 0 },
+            { id = 103, x = 4200, y = 5200, free_slots = 1 },
+        },
+        own_companies = {
+            { id = 1, x = -6000, y = 2600, hp = 1.0, occupied_trench_id = 101 },
+            { id = 2, x = 6000, y = 2600, hp = 1.0, occupied_trench_id = 102 },
+            { id = 3, x = 0, y = 6200, hp = 1.0 },
+            { id = 4, x = 200, y = 6200, hp = 1.0 },
+            { id = 5, x = 1200, y = 6200, hp = 1.0 },
+            { id = 90, x = 1000, y = 6400, hp = 0.90, is_tank = true },
+            { id = 91, x = 5800, y = 3200, hp = 0.18, is_tank = true },
+        },
+        raw_enemies = {
+            { id = 701, x = 6000, y = 2900, hp = 1.0, kind = 'company' },
+            { id = 703, x = 6200, y = 3000, hp = 1.0, kind = 'company' },
+            { id = 704, x = 6300, y = 3100, hp = 1.0, kind = 'company' },
+            { id = 702, x = 5200, y = 3400, hp = 1.0, kind = 'at_gun' },
+        },
+        enemy_weapons = {
+            { id = 702, x = 5200, y = 3400, is_at_cannon = true, facing = 120 },
+        },
+        lost_targets = { { id = 88, x = 6200, y = 3000, kind = 'flag' } },
+        under_bombardment = true,
+        time_remaining_s = 180,
+    }
+    local cmd = make_gap7_cmd(snap, orders, fires)
+    local ctx = { now = 10.0, log = function() end, note_valid_order = function() end }
+    cmd.on_tick(ctx, 1.0, false)
+
+    confirm(
+        has_order_match(orders, function(o)
+            return o.uid == 91 and o.kind == 'move' and o.y and o.y > 4000
+        end),
+        'Gap 7 wounded defending tank (<25% HP) pulls back toward HQ'
+    )
+    confirm(
+        has_order_match(orders, function(o)
+            return o.kind == 'enter_trench' and o.tid == 103
+        end),
+        'Gap 7 flank refusal moves spare company into covering side trench 103'
+    )
+    confirm(
+        has_order_match(fires, function(f)
+            return f.kind == 'counter_mg' and f.x == 5200
+        end),
+        'Gap 7 defending tank requests counter_mg fire on AT gun blocking counter-attack'
+    )
+
+    -- Once AT gun 702 is suppressed, healthy defending tank 90 counter-attacks Flag Y breakthrough.
+    for i = #orders, 1, -1 do
+        orders[i] = nil
+    end
+    snap.enemy_weapons[1].suppressed = true
+    ctx.now = 25.0
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(
+        has_order_match(orders, function(o)
+            return o.uid == 90 and o.kind == 'attack_move' and o.x and o.x > 4000
+        end),
+        'Gap 7 healthy defending tank counter-attacks Flag Y breakthrough'
+    )
+
+    -- HQ security: enemy near HQ triggers spare reserve screen while never stripping sole flag garrison.
+    for i = #orders, 1, -1 do
+        orders[i] = nil
+    end
+    snap.lost_targets = {}
+    snap.own_trenches[3].free_slots = 0
+    snap.raw_enemies = { { id = 750, x = 200, y = 7400, hp = 1.0, kind = 'company' } }
+    ctx.now = 45.0
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(
+        has_order_match(orders, function(o)
+            return (o.uid == 3 or o.uid == 4 or o.uid == 5) and o.y and o.y > 6800
+        end),
+        'Gap 7 HQ security dispatches spare reserve to intercept HQ raid'
+    )
+    confirm(not has_order_match(orders, function(o)
+        return o.uid == 1 or o.uid == 2
+    end), 'Gap 7 HQ security never strips sole flag garrisons')
+end
+
+local function test_gap7_sensing_clock_bombardment_and_tank_spawn()
+    local ctx = { now = 10.0, log = function() end, note_valid_order = function() end }
+    local off_orders = {}
+    local off_snap = {
+        observer_id = 1,
+        supply = 500,
+        corps_stock = 0,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = { { id = 52, x = 6000, y = 3000 } },
+        own_trenches = {},
+        own_companies = { { id = 90, x = 1000, y = 6400, hp = 1.0, is_tank = true } },
+        raw_enemies = { { id = 701, x = 6000, y = 2900, hp = 1.0, kind = 'company' } },
+    }
+    local off_cmd = make_gap7_cmd(off_snap, off_orders, nil, { gap7_defence_tanks = false })
+    off_cmd.on_tick(ctx, 1.0, false)
+    confirm(#off_orders == 0, 'Gap 7 off-switch leaves defending tank untouched (baseline path)')
+
+    -- Sensing: enrich_snapshot detects contested flag (dropping progress), acoustic bombardment, & clock
+    local rt = DefenceOps.new_runtime()
+    local flag_ref = { tag = 'flag52' }
+    local prog_val = 90.0
+    local fake_api = {
+        PGGame = {
+            Get_Is_Campaign = function()
+                return true
+            end,
+            Get_Campaign_Custom_Difficulty_BattleTimeLimit = function()
+                return 0
+            end,
+            Get_Campaign_Difficulty = function()
+                return 2
+            end,
+            Get_Capture_Point_Capturing_Team = function()
+                return 1
+            end,
+            Get_Capture_Point_Progress = function()
+                return prog_val
+            end,
+            Get_Capture_Point_Max_Value = function()
+                return 100.0
+            end,
+        },
+    }
+    local s1 = {
+        own_flags = { { id = 52, x = 6000, y = 3000 } },
+        own_companies = { { id = 2, x = 6000, y = 2600, hp = 1.0 } },
+        under_bombardment = false,
+    }
+    DefenceOps.enrich_snapshot(fake_api, rt, s1, {
+        now_s = 100.0,
+        own_team = 1,
+        refs_by_id = { [52] = flag_ref },
+        state_cache = {},
+        support_rt = { watched_enemy_arty = {} },
+    })
+    confirm(s1.own_flags[1].contested == false, 'initial stable flag is not contested')
+    confirm(s1.time_remaining_s == 1400, 'Normal campaign clock = 1500s - 100s elapsed')
+
+    prog_val = 65.0
+    local s2 = {
+        own_flags = { { id = 52, x = 6000, y = 3000 } },
+        own_companies = { { id = 2, x = 6000, y = 2600, hp = 0.85, suppressed = true } },
+        under_bombardment = false,
+    }
+    DefenceOps.enrich_snapshot(fake_api, rt, s2, {
+        now_s = 105.0,
+        own_team = 1,
+        refs_by_id = { [52] = flag_ref },
+        state_cache = {},
+        support_rt = { watched_enemy_arty = { [999] = true } },
+    })
+    confirm(
+        s2.own_flags[1].contested == true and math.abs(s2.own_flags[1].capture_progress_frac - 0.65) < 0.01,
+        'enrich_snapshot marks flag contested on progress drop and records capture_progress_frac'
+    )
+    confirm(
+        s2.under_bombardment == true,
+        'enrich_snapshot sets under_bombardment from fair acoustic + suppressed HP drop'
+    )
+    local four_inf = {
+        { id = 1, is_tank = false },
+        { id = 2, is_tank = false },
+        { id = 3, is_tank = false },
+        { id = 4, is_tank = false },
+    }
+    local tank_cnt = DefenceOps.plan_defence_tank_spawn('defend', 1000, 300, {
+        own_companies = four_inf,
+    }, true)
+    confirm(tank_cnt == 1, 'plan_defence_tank_spawn budgets 1 defending tank when supply clears reserve floor')
+    local tank_none = DefenceOps.plan_defence_tank_spawn('defend', 420, 300, {
+        own_companies = four_inf,
+    }, true)
+    confirm(tank_none == 0, 'plan_defence_tank_spawn respects prebattle reserve floor')
+    local tank_starve = DefenceOps.plan_defence_tank_spawn('defend', 1000, 300, {
+        own_companies = { { id = 1, is_tank = false }, { id = 2, is_tank = false } },
+    }, true)
+    confirm(tank_starve == 0, 'plan_defence_tank_spawn refuses to starve infantry garrisons (<4 cos)')
+end
+
 test_p313d_siting_and_defence_rules_and_faults()
 test_p313d_two_strike_lock_and_retake_isolation()
 test_review_fixes_contest_ttl_slots_wire_and_reserves()
 test_liveness_ttl_settled_reserves_and_source_flag_floor()
 test_deployment_slot_and_entrance_planning()
+test_gap7_defence_tanks_and_flank_refusal()
+test_gap7_sensing_clock_bombardment_and_tank_spawn()
 print('test_battlecmd_defence: OK')

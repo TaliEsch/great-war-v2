@@ -1013,6 +1013,39 @@ local function dispatch_pbm_special(inst, key, ...)
     return true, nil
 end
 
+local OM_RPC_FORWARD = {
+    ManualAttack = 'AISendAttack',
+    RallyUnits = 'AIRallyUnits',
+    ReturnToDefense = 'AIReturnToDefense',
+    ContinueAttacking = 'AIContinueAttacking',
+    RedirectRally = 'AIRedirectRally',
+}
+
+local function dispatch_om_special(inst, key, ...)
+    local rpc_name = OM_RPC_FORWARD[key]
+    if rpc_name == nil then
+        return true, nil
+    end
+    local _, data = ...
+    local now_s = tonumber(inst.state.last_tick_t) or 0
+    local ok = run_commander(inst, 'on_rpc:' .. rpc_name, 'on_rpc', now_s, rpc_name, data)
+    return ok, nil
+end
+
+local function dispatch_dm_special(inst, key, ...)
+    if key == 'AllocateDefenses' then
+        inst.state.deploy_handled = true
+        local self_dm, trenches = ...
+        ensure_defensive_companies(inst, self_dm)
+        local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
+        return ok, nil
+    end
+    if key == 'SpawnDefenders' then
+        return true, {}
+    end
+    return true, nil
+end
+
 local function dispatch_special(inst, group, key, orig, ...)
     if group == 'tgwai' then
         return dispatch_tgwai(inst, key, orig, ...)
@@ -1026,19 +1059,16 @@ local function dispatch_special(inst, group, key, orig, ...)
     if group == 'pbm' then
         return dispatch_pbm_special(inst, key, ...)
     end
-    if group == 'dm' and key == 'AllocateDefenses' then
-        inst.state.deploy_handled = true
-        local self_dm, trenches = ...
-        ensure_defensive_companies(inst, self_dm)
-        local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
-        return ok, nil
+    if group == 'om' then
+        return dispatch_om_special(inst, key, ...)
     end
-    if group == 'dm' and key == 'SpawnDefenders' then
-        return true, {}
+    if group == 'dm' then
+        return dispatch_dm_special(inst, key, ...)
     end
     if group == 'rpc' then
         local data = ...
-        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
+        local now_s = tonumber(inst.state.last_tick_t) or 0
+        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', now_s, key, data)
         return ok, nil
     end
     return true, nil
@@ -1201,6 +1231,7 @@ function M.tick(inst, now_s, dt, activity)
         return false
     end
     local t = tonumber(now_s) or 0
+    inst.state.last_tick_t = t
     inst.state.ticks = (inst.state.ticks or 0) + 1
     local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
     inst.state.needs_rebuild = false

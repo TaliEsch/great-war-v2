@@ -1783,6 +1783,61 @@ local function reinforce_contested_flags(
     return issued
 end
 
+local function step_defence_extensions(
+    cmd,
+    snap,
+    enemies,
+    reserved_units,
+    reserved_slots,
+    flag_counts,
+    tr_by_id,
+    clock_hold,
+    now_s
+)
+    local issued = 0
+    local dipl = type(cmd.diplomacy_rpc) == 'table' and cmd.diplomacy_rpc or nil
+    if dipl and type(dipl.step_if_enabled) == 'function' then
+        issued = issued + dipl.step_if_enabled(cmd, snap, enemies, reserved_units, reserved_slots, now_s)
+    end
+    local feat_fn = cmd.core and cmd.core.feature_enabled
+    if
+        type(feat_fn) == 'function'
+        and feat_fn(cmd.data, 'gap7_defence_tanks', cmd.features)
+        and type(cmd.defence_ops) == 'table'
+    then
+        if type(cmd.defence_ops.step_defence_tanks) == 'function' then
+            local scfg = type(cmd.support) == 'table' and cmd.support.cfg or nil
+            issued = issued
+                + cmd.defence_ops.step_defence_tanks(
+                    cmd,
+                    snap,
+                    enemies,
+                    reserved_units,
+                    clock_hold,
+                    now_s,
+                    cmd.tank_coord,
+                    scfg
+                )
+        end
+        if type(cmd.defence_ops.step_flank_and_hq) == 'function' then
+            issued = issued
+                + cmd.defence_ops.step_flank_and_hq(
+                    cmd,
+                    M,
+                    snap,
+                    enemies,
+                    reserved_units,
+                    reserved_slots,
+                    flag_counts,
+                    tr_by_id,
+                    clock_hold,
+                    now_s
+                )
+        end
+    end
+    return issued
+end
+
 local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clock_hold, now_s, enemies)
     local reserved_slots, live_set = {}, {}
     local issued, has_idle_or_threat = 0, false
@@ -1805,6 +1860,18 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
                 now_s
             )
     end
+    issued = issued
+        + step_defence_extensions(
+            cmd,
+            snap,
+            enemies,
+            reserved_units,
+            reserved_slots,
+            flag_counts,
+            tr_by_id,
+            clock_hold,
+            now_s
+        )
     for i = 1, #companies do
         local c = companies[i]
         if c.valid ~= false then
@@ -1841,11 +1908,34 @@ local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clo
     return issued, has_idle_or_threat
 end
 
+local function check_defence_endgame(cmd, snap, enemies, now_s)
+    local dipl = type(cmd.diplomacy_rpc) == 'table' and cmd.diplomacy_rpc or nil
+    if not (dipl and type(dipl.step_endgame_offer) == 'function') then
+        return nil, nil
+    end
+    local _, kind, reason = dipl.step_endgame_offer(cmd, 'defend', snap, now_s, enemies)
+    return kind, reason
+end
+
+local function resolve_defence_action_reason(endgame_kind, endgame_reason, clock_hold, issued)
+    if endgame_kind == 'surrender' then
+        return 'SURRENDER_OFFER', endgame_reason or 'surrender'
+    end
+    if endgame_kind == 'ceasefire' then
+        return 'CEASEFIRE_OFFER', endgame_reason or 'ceasefire'
+    end
+    if clock_hold then
+        return 'CLOCK_HOLD', 'clock_hold'
+    end
+    return issued > 0 and 'DEFENCE_STEP' or 'HOLD_LINE', issued > 0 and 'need_based' or 'positions_held'
+end
+
 -- Single-owner sector executor plugging cleanly into `V2_BattleCmd_Shell.step_plugin`.
 function M.step_defence(cmd, ctx, snap)
     local now_s = ctx.now
     local enemies = collect_targetable_enemies(cmd)
     queue_defense_fire(cmd, enemies, snap.own_flags, snap.own_companies)
+    local endgame_kind, endgame_reason = check_defence_endgame(cmd, snap, enemies, now_s)
     local clock_hold = M.is_clock_hold_active(
         cmd.data,
         snap.time_remaining_s,
@@ -1868,13 +1958,14 @@ function M.step_defence(cmd, ctx, snap)
     local garr_issued, has_idle_or_threat =
         step_company_garrisons(cmd, snap, need_by_id, reserved_units, clock_hold, now_s, enemies)
     issued = issued + garr_issued + dispatch_fire_and_reinforce(cmd, snap, now_s)
-    local action = clock_hold and 'CLOCK_HOLD' or (issued > 0 and 'DEFENCE_STEP' or 'HOLD_LINE')
-    local reason = clock_hold and 'clock_hold' or (issued > 0 and 'need_based' or 'positions_held')
-    if issued > 0 then
+    local action, reason = resolve_defence_action_reason(endgame_kind, endgame_reason, clock_hold, issued)
+    if issued > 0 or endgame_kind ~= nil then
         local line = cmd.core.format_decision(now_s, cmd.side, 'sector', action, issued, reason)
         record_decision(cmd, line)
         ctx.log(line)
-        ctx.note_valid_order(now_s)
+        if issued > 0 then
+            ctx.note_valid_order(now_s)
+        end
     end
     return {
         action = action,
@@ -1883,6 +1974,7 @@ function M.step_defence(cmd, ctx, snap)
         issued_valid_order = issued > 0,
         has_idle_or_threat = has_idle_or_threat,
         clock_hold = clock_hold,
+        endgame_offer = endgame_kind,
     }
 end
 
