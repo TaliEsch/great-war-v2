@@ -1311,12 +1311,17 @@ local function verify_subtitle_header_render(net_handlers, mg)
     end
     local hdr1 = mg.children.V2ModHdr_1
     local hdr2 = mg.children.V2ModHdr_2
+    local hdr3 = mg.children.V2ModHdr_3
     expect(
-        hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'TEXT_V2_MODS_RAW:AI Cheats',
+        hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'TEXT_V2_ADDON_MISSING_NOTICE',
+        'missing add-on notice rendered at top when bridge absent'
+    )
+    expect(
+        hdr2 ~= nil and hdr2.hidden == false and hdr2.text == 'TEXT_V2_MODS_RAW:AI Cheats',
         'AI Cheats title header rendered'
     )
     expect(
-        hdr2 ~= nil and hdr2.hidden == false and hdr2.text == ('TEXT_V2_MODS_RAW:' .. sub),
+        hdr3 ~= nil and hdr3.hidden == false and hdr3.text == ('TEXT_V2_MODS_RAW:' .. sub),
         'no-add-on subtitle header rendered below title'
     )
 end
@@ -1512,8 +1517,16 @@ local function test_ui_renders_all_8_ai_cheat_rows()
     local mods_btn = menu.children.Mods_Settings_Button
     expect(mods_btn ~= nil, 'Mods_Settings_Button created')
     click_button(signals, mods_btn)
-    local hdr = mg.children.V2ModHdr_1
-    expect(hdr ~= nil and hdr.hidden == false, 'AI Cheats header rendered')
+    local notice_hdr = mg.children.V2ModHdr_1
+    local hdr = mg.children.V2ModHdr_2
+    expect(
+        notice_hdr ~= nil and notice_hdr.hidden == false and notice_hdr.text == 'TEXT_V2_ADDON_MISSING_NOTICE',
+        'missing add-on notice rendered first when bridge absent'
+    )
+    expect(
+        hdr ~= nil and hdr.hidden == false and hdr.text == 'TEXT_V2_MODS_RAW:AI Cheats',
+        'AI Cheats header rendered'
+    )
     for i = 1, 4 do
         local cmb = mg.children['V2ModCmb_' .. tostring(i)]
         local chk = mg.children['V2ModBoolBtn_' .. tostring(i)]

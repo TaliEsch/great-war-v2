@@ -723,6 +723,7 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
     local empty_btn = empty_scene.comps.Main_Menu_Group.children.Mods_Settings_Button
     fire('Button_Clicked', empty_btn)
     local expected = {
+        'TEXT_V2_ADDON_MISSING_NOTICE',
         'TEXT_V2_MODS_EMPTY',
         'TEXT_V2_CREDITS_HEADER',
         'TEXT_V2_CREDITS_PHOTOS',
@@ -760,10 +761,15 @@ local function verify_credits_empty_and_cutoff(env, mock_lazy, fire, sends)
     fire('Button_Clicked', empty_scene.comps.Video_Settings_Button)
     fire('Button_Clicked', empty_btn)
     local first_hdr = empty_scene.comps.Main_Group.children.V2ModHdr_1
-    check(first_hdr ~= nil, 'dense mod header exists')
-    check(first_hdr.hidden == false, 'dense mod header visible')
-    check(first_hdr.text == 'TEXT_V2_MODS_RAW:Dense Mod', 'dense mod header text')
-    for i = 2, 4 do
+    local second_hdr = empty_scene.comps.Main_Group.children.V2ModHdr_2
+    check(first_hdr ~= nil and first_hdr.hidden == false, 'missing add-on header visible')
+    check(
+        first_hdr.text == 'TEXT_V2_ADDON_MISSING_NOTICE',
+        'missing add-on notice precedes mods when bridge absent'
+    )
+    check(second_hdr ~= nil and second_hdr.hidden == false, 'dense mod header visible')
+    check(second_hdr.text == 'TEXT_V2_MODS_RAW:Dense Mod', 'dense mod header text')
+    for i = 3, 5 do
         local hdr = empty_scene.comps.Main_Group.children['V2ModHdr_' .. tostring(i)]
         check(hdr ~= nil, 'max_rows cutoff header slot exists ' .. tostring(i))
         check(hdr.hidden == true, 'max_rows cutoff hides Credits row ' .. tostring(i))
@@ -1017,22 +1023,24 @@ local function run_ui_and_rpc_tests()
 
     local hdr1 = scene.comps.Main_Group.children.V2ModHdr_1
     local hdr2 = scene.comps.Main_Group.children.V2ModHdr_2
+    local hdr3 = scene.comps.Main_Group.children.V2ModHdr_3
     local sld = scene.comps.Main_Group.children.V2ModSld_1
     local sld_val = scene.comps.Main_Group.children.V2ModSldVal_1
     local cmb = scene.comps.Main_Group.children.V2ModCmb_1
     local flag_btn = scene.comps.Main_Group.children.V2ModBoolBtn_1
-    check(hdr1 and hdr2 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
-    check(hdr1.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
-    check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
-    local hdr3 = scene.comps.Main_Group.children.V2ModHdr_3
+    check(hdr1 and hdr2 and hdr3 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
+    check(hdr1.text == 'TEXT_V2_ADDON_MISSING_NOTICE', 'missing add-on notice rendered when bridge absent')
+    check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
+    check(hdr3.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
     local hdr4 = scene.comps.Main_Group.children.V2ModHdr_4
     local hdr5 = scene.comps.Main_Group.children.V2ModHdr_5
-    check(hdr3 ~= nil, 'Credits header slot exists')
-    check(hdr3.text == 'TEXT_V2_CREDITS_HEADER', 'Options MODS tab appends read-only Credits header')
-    check(hdr4 ~= nil, 'Credits photos slot exists')
-    check(hdr4.text == 'TEXT_V2_CREDITS_PHOTOS', 'Options MODS tab appends read-only Credits photos row')
-    check(hdr5 ~= nil, 'Credits music slot exists')
-    check(hdr5.text == 'TEXT_V2_CREDITS_MUSIC', 'Options MODS tab appends read-only Credits music row')
+    local hdr6 = scene.comps.Main_Group.children.V2ModHdr_6
+    check(hdr4 ~= nil, 'Credits header slot exists')
+    check(hdr4.text == 'TEXT_V2_CREDITS_HEADER', 'Options MODS tab appends read-only Credits header')
+    check(hdr5 ~= nil, 'Credits photos slot exists')
+    check(hdr5.text == 'TEXT_V2_CREDITS_PHOTOS', 'Options MODS tab appends read-only Credits photos row')
+    check(hdr6 ~= nil, 'Credits music slot exists')
+    check(hdr6.text == 'TEXT_V2_CREDITS_MUSIC', 'Options MODS tab appends read-only Credits music row')
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
     local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
@@ -1359,10 +1367,222 @@ local function run_multi_instance_post_load_tests()
     Server._reset_for_test()
 end
 
+local function assert_page2_flags_synced(env, mg, phase)
+    for idx = 1, 12 do
+        local btn = mg['V2ModBoolBtn_' .. tostring(idx)]
+        local lbl = mg['V2ModBoolLbl_' .. tostring(idx)]
+        if btn and not btn.hidden and lbl then
+            local num = tonumber(string.match(lbl.text, 'Paged Flag (%d+)$'))
+            if num then
+                local want = env.ModSettings.Get('paged_save', 'pflag_' .. tostring(num)) == true
+                check(
+                    (btn.check_state == 1) == want,
+                    'page-2 bool slot synced ' .. phase .. ' ' .. tostring(idx)
+                )
+            end
+        end
+    end
+end
+
+local function verify_paged_save_error_and_recovery(env, scene, mods_btn, mg, fire, set_allow_write)
+    local paged_settings = {}
+    for i = 1, 13 do
+        paged_settings[i] = {
+            key = 'pflag_' .. tostring(i),
+            label = 'Paged Flag ' .. tostring(i),
+            type = 'bool',
+            default = (i % 2 == 0),
+        }
+    end
+    paged_settings[14] = {
+        key = 'pslider',
+        label = 'Paged Slider',
+        type = 'int',
+        min = 0,
+        max = 100,
+        step = 10,
+        default = 40,
+    }
+    check(
+        env.ModSettings.Register({
+            mod_id = 'paged_save',
+            title = 'Paged Save',
+            version = '1.0',
+            order = 20,
+            settings = paged_settings,
+        }),
+        'register paged_save mod'
+    )
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', mods_btn)
+    fire('Button_Clicked', mg.V2ModNext_Button)
+    check(
+        mg.V2ModPage_Text ~= nil and string.find(mg.V2ModPage_Text.text, 'Page 2 /', 1, true) ~= nil,
+        'navigated to page 2'
+    )
+    set_allow_write(false)
+    local p2_bool = mg.V2ModBoolBtn_1
+    p2_bool.check_state = (p2_bool.check_state == 1) and 0 or 1
+    fire('Button_Clicked', p2_bool)
+    check(
+        mg.V2ModHdr_1.text == 'TEXT_V2_DLL_SAVE_FAILED' and mg.V2ModHdr_1.hidden == false,
+        'page-2 save failure pins error banner visibly on page 2'
+    )
+    check(
+        string.find(mg.V2ModPage_Text.text, 'Page 2 /', 1, true) ~= nil,
+        'page-2 save failure keeps player on page 2'
+    )
+    assert_page2_flags_synced(env, mg, 'after fail')
+
+    set_allow_write(true)
+    local rec_num = tonumber(string.match(mg.V2ModBoolLbl_1.text, 'Paged Flag (%d+)$'))
+    check(rec_num ~= nil, 'first page-2 slot is a paged flag')
+    local rec_want = env.ModSettings.Get('paged_save', 'pflag_' .. tostring(rec_num)) ~= true
+    mg.V2ModBoolBtn_1.check_state = rec_want and 1 or 0
+    fire('Button_Clicked', mg.V2ModBoolBtn_1)
+    check(
+        env.ModSettings.Get('paged_save', 'pflag_' .. tostring(rec_num)) == rec_want,
+        'page-2 recovery persisted toggled flag'
+    )
+    check(mg.V2ModHdr_1.text ~= 'TEXT_V2_DLL_SAVE_FAILED', 'page-2 recovery cleared pinned error banner')
+    assert_page2_flags_synced(env, mg, 'after recovery')
+end
+
+local function run_addon_status_and_save_error_tests()
+    local env = getfenv(0)
+    local saved_pggame = env.PGGame
+    local saved_reg = env.Register_GUI_Event_Signal
+    local saved_sfx = env.Client_Start_SFX_Event_2D
+    local signals = {}
+    local sfx_count = 0
+    env.Register_GUI_Event_Signal = function(ev, target, fn)
+        signals[#signals + 1] = { event = ev, target = target, fn = fn }
+    end
+    env.Client_Start_SFX_Event_2D = function()
+        sfx_count = sfx_count + 1
+    end
+    env.PGGame = {
+        Register_Network_Message_Handler = function() end,
+        Server_Send_Network_Message = function() end,
+    }
+    local function fire(ev, target)
+        for i = 1, #signals do
+            local s = signals[i]
+            if s.event == ev and s.target == target then
+                s.fn()
+            end
+        end
+    end
+
+    UI._reset_for_test()
+    Server._reset_for_test()
+    ModStore.set_bridge(nil)
+    UI.init_client()
+    local scene = make_mock_options_scene()
+    check(UI.attach(scene), 'attach options for status/save tests')
+    local mods_btn = scene.comps.Main_Menu_Group.children.Mods_Settings_Button
+    check(
+        env.ModSettings.Register({
+            mod_id = 'save_test',
+            title = 'Save Test',
+            version = '1.0',
+            order = 5,
+            settings = {
+                { key = 'flag', label = 'Flag', type = 'bool', default = false },
+                { key = 'timer', label = 'Timer', type = 'int', min = 0, max = 100, step = 10, default = 20 },
+                {
+                    key = 'mode',
+                    label = 'Mode',
+                    type = 'enum',
+                    default = 'a',
+                    choices = { { id = 'a', label = 'A' }, { id = 'b', label = 'B' } },
+                },
+            },
+        }),
+        'register save_test mod'
+    )
+
+    -- 1. Missing/dormant native add-on shows plain notice with tooltip.
+    fire('Button_Clicked', mods_btn)
+    local mg = scene.comps.Main_Group.children
+    check(
+        mg.V2ModHdr_1.text == 'TEXT_V2_ADDON_MISSING_NOTICE' and mg.V2ModHdr_1.hidden == false,
+        'missing add-on notice shown when bridge is absent'
+    )
+    check(type(mg.V2ModHdr_1.tooltip) == 'string' and #mg.V2ModHdr_1.tooltip > 0, 'missing add-on tooltip set')
+    check(mg.V2ModHdr_1.mouse_collision == true, 'missing add-on header enables mouse collision for tooltip')
+
+    -- 2. Bridge active with core_crash_stopped surfaces TEXT_V2_DLL_NOTICE_CORE_CRASH.
+    local allow_write = false
+    local stored_blob = ''
+    ModStore.set_bridge({
+        Settings_Read = function()
+            return stored_blob
+        end,
+        Settings_Write = function(payload)
+            if not allow_write then
+                return false
+            end
+            stored_blob = payload
+            return true
+        end,
+        DLL_State_Read = function()
+            return '{"core_crash_stopped":true,"discovered":[]}'
+        end,
+    })
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', mods_btn)
+    check(
+        mg.V2ModHdr_1.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH' and mg.V2ModHdr_1.hidden == false,
+        'core crash-stop notice shown in Options MODS when bridge active'
+    )
+    check(mg.V2ModHdr_1.mouse_collision == false, 'plain header without tooltip disables mouse collision')
+
+    -- 3. Failed Settings_Write reverts bool, slider, and enum controls and shows TEXT_V2_DLL_SAVE_FAILED.
+    local sfx_before = sfx_count
+    mg.V2ModBoolBtn_1.check_state = 1
+    fire('Button_Clicked', mg.V2ModBoolBtn_1)
+    check(env.ModSettings.Get('save_test', 'flag') == false, 'failed save reverts bool in registry')
+    check(mg.V2ModBoolBtn_1.check_state == 0, 'failed save reverts bool control visually')
+    check(mg.V2ModHdr_1.text == 'TEXT_V2_DLL_SAVE_FAILED', 'failed save surfaces error banner')
+    check(sfx_count == sfx_before, 'failed save does not play confirmation click')
+
+    mg.V2ModSld_1.slider_value = 80
+    fire('Slider_Bar_Value_Changed', mg.V2ModSld_1)
+    check(env.ModSettings.Get('save_test', 'timer') == 20, 'failed save reverts slider in registry')
+    check(mg.V2ModSldVal_1.text == 'TEXT_V2_MODS_RAW:20', 'failed save reverts slider value label')
+    check(mg.V2ModHdr_1.text == 'TEXT_V2_DLL_SAVE_FAILED', 'failed slider save keeps error banner')
+
+    mg.V2ModCmb_1.combo_selected = 1
+    fire('List_Selected_Index_Changed', mg.V2ModCmb_1)
+    check(env.ModSettings.Get('save_test', 'mode') == 'a', 'failed save reverts enum in registry')
+    check(mg.V2ModCmb_1.combo_selected == 0, 'failed save reverts enum selection visually')
+
+    -- 4. Subsequent successful save clears TEXT_V2_DLL_SAVE_FAILED and persists change.
+    allow_write = true
+    mg.V2ModBoolBtn_1.check_state = 1
+    fire('Button_Clicked', mg.V2ModBoolBtn_1)
+    check(env.ModSettings.Get('save_test', 'flag') == true, 'successful save persists bool')
+    check(mg.V2ModHdr_1.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH', 'successful save clears save-error banner')
+
+    -- 5. Multi-page save failure on Page 2 pins TEXT_V2_DLL_SAVE_FAILED on Page 2 without shifting adjacent slots.
+    verify_paged_save_error_and_recovery(env, scene, mods_btn, mg, fire, function(v)
+        allow_write = v
+    end)
+
+    ModStore.set_bridge(nil)
+    UI._reset_for_test()
+    Server._reset_for_test()
+    env.PGGame = saved_pggame
+    env.Register_GUI_Event_Signal = saved_reg
+    env.Client_Start_SFX_Event_2D = saved_sfx
+end
+
 run_registry_tests()
 run_codec_and_pending_tests()
 run_ui_and_rpc_tests()
 run_rebind_order_tests()
 run_pagination_tests()
 run_multi_instance_post_load_tests()
+run_addon_status_and_save_error_tests()
 print('test_mod_settings: OK')
