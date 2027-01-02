@@ -1007,6 +1007,14 @@ local function run_ui_and_rpc_tests()
     check(#signals == signals_after_open, 'repeated MODS opens registered zero extra signals')
     check(server_sync_reqs == 1, 'repeated MODS opens sent zero extra MODSETTINGS_REQUEST_SYNC')
 
+    -- Re-attaching a reused Options scene (e.g. after battle return or campaign load) resets sync_requested
+    -- so the next MODS tab open requests fresh server values without re-cloning widgets.
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
+    check(UI.attach(scene) == true, 're-attach on reused Options scene succeeds')
+    fire('Button_Clicked', mods_btn)
+    check(clone_count == clones_after_open, 're-attach on reused scene cloned zero extra widgets')
+    check(server_sync_reqs == 2, 're-attach on reused scene triggered fresh MODSETTINGS_REQUEST_SYNC')
+
     local hdr1 = scene.comps.Main_Group.children.V2ModHdr_1
     local hdr2 = scene.comps.Main_Group.children.V2ModHdr_2
     local sld = scene.comps.Main_Group.children.V2ModSld_1

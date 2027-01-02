@@ -502,7 +502,14 @@ function V2_ModSetting_Strat(key, new_val)
     if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync or not HOST.deps_ok then
         return
     end
-    if type(TGWStrategicAI) ~= 'table' or type(HOST.cheats_bridge.apply_strategic_setting) ~= 'function' then
+    if type(TGWStrategicAI) ~= 'table' then
+        return
+    end
+    if key == '__sync__' then
+        sync_ai_cheats(TGWStrategicAI)
+        return
+    end
+    if type(HOST.cheats_bridge.apply_strategic_setting) ~= 'function' then
         return
     end
     local s = ensure_state()
