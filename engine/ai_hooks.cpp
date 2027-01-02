@@ -1356,7 +1356,31 @@ void op_on_lua_call_enter(const void* vm, bool is_map_script) {
     }
 }
 
-void op_on_lua_call_exit(const void* /*vm*/) {
+bool thread_has_active_vm_frame(const ThreadCallSlot& slot, const void* vm) {
+    const std::size_t rem = std::min<std::size_t>(slot.lua_depth, kMaxCallFrames);
+    for (std::size_t i = 0; i < rem; ++i) {
+        if (slot.frames[i].vm == vm) {
+            return true;
+        }
+    }
+    return false;
+}
+
+const void* pop_lua_call_frame_locked(ThreadCallSlot& slot, const void* fallback_vm) {
+    const void* exiting_vm = fallback_vm;
+    if (slot.lua_depth > 0UL) {
+        slot.lua_depth -= 1UL;
+        if (slot.lua_depth < kMaxCallFrames) {
+            if (slot.frames[slot.lua_depth].vm != nullptr) {
+                exiting_vm = slot.frames[slot.lua_depth].vm;
+            }
+            slot.frames[slot.lua_depth] = {};
+        }
+    }
+    return exiting_vm;
+}
+
+void op_on_lua_call_exit(const void* vm, bool pop_frame) {
     AiHooksState& st = ai_state();
     SrwExclusiveGuard guard(st.lock);
     const int tidx = find_thread_locked(st, GetCurrentThreadId());
@@ -1364,11 +1388,14 @@ void op_on_lua_call_exit(const void* /*vm*/) {
         return;
     }
     ThreadCallSlot& slot = st.threads[static_cast<std::size_t>(tidx)];
-    if (slot.lua_depth > 0UL) {
-        slot.lua_depth -= 1UL;
+    const void* exiting_vm = pop_frame ? pop_lua_call_frame_locked(slot, vm) : vm;
+    // Auto-reset any leaked commander-order bracket whenever the last active frame for cmd_vm exits.
+    if (slot.cmd_vm != nullptr && slot.cmd_vm == exiting_vm && !thread_has_active_vm_frame(slot, slot.cmd_vm)) {
+        slot.cmd_vm = nullptr;
+        slot.cmd_player_id = 0UL;
+        slot.cmd_depth = 0UL;
     }
-    // Always auto-reset any leaked commander-order bracket when a top-level Lua call exits (normal or error).
-    if (slot.lua_depth == 0UL) {
+    if (slot.lua_depth == 0UL && slot.cmd_depth == 0UL) {
         slot = {};
     }
 }

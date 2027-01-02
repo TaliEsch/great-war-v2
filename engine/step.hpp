@@ -418,7 +418,7 @@ struct AiHooksOps {
     AiErr (*get_unit_stance)(DWORD company_id, AiUnitStanceOut* out) = nullptr;
     bool (*has_active_firewall)() = nullptr;
     void (*on_lua_call_enter)(const void* vm, bool is_map_script) = nullptr;
-    void (*on_lua_call_exit)(const void* vm) = nullptr;
+    void (*on_lua_call_exit)(const void* vm, bool pop_frame) = nullptr;
     void (*on_vm_closed)(const void* vm) = nullptr;
     void (*on_all_vms_closed)() = nullptr;
     void (*on_battle_reset)(const char* reason) = nullptr;
