@@ -1,6 +1,6 @@
 # File and folder names
 
-Read this only when you create a file or folder. A working rule from Tali (24 Dec), not a gate: no lint or build step enforces it. Existing names stay unless two of them clash.
+Read this only when you create a file or folder. A project working rule, not a gate: no lint or build step enforces it. Existing names stay unless two of them clash.
 
 The game sees one flat list of names, so the name itself says where a file belongs (the [BEM](https://en.bem.info/methodology/naming-convention/) idea).
 

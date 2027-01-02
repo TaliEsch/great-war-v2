@@ -59,6 +59,12 @@ FRONT = (
     "PRIVATE. 1916: 261 fixed battlefields in 105 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
+LEGAL_FILES = {
+    "LICENSE": "LICENSE",
+    "NOTICE.md": "NOTICE.md",
+    "CREDITS.md": "CREDITS.md",
+    "THIRD_PARTY_NOTICES.md": "engine/graphics/THIRD_PARTY_NOTICES.md",
+}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
@@ -423,6 +429,11 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     ):
         pkg._southern_field(rev, files, spec)
     player_mod_settings.attach(rev, files)
+    legal = pkg.snapshot(rev, LEGAL_FILES.values())
+    existing_lower = {k.casefold() for k in files}
+    for dst, src in LEGAL_FILES.items():
+        pkg.require(dst.casefold() not in existing_lower)
+        files[dst] = legal[src]
     presentation.attach(rev, files, media_dir)
     check_player(files)
     return files
@@ -468,6 +479,8 @@ def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
     """Check the actual combined registrations, then replay each unmodified skirmish."""
     files = campaign_files(root, pair)
     check_player(files)
+    for legal_name in LEGAL_FILES:
+        pkg.require(legal_name in files)
     game_data.check_xml(root, stock)
     if manifest_raw is not None:
         presentation.validate_extracted(root, manifest_raw)
@@ -518,7 +531,7 @@ def build(art, validate_pair, *, media_dir=None):
     """One clean revision and one checked extraction. No installer or launch path."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE) if media_dir is None else pkg.revision(GUIDE, extra=(presentation.CREDITS,))
+    rev = pkg.revision(GUIDE, extra=tuple(sorted(LEGAL_FILES.values())))
     stock = checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
     files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art, media_dir=media_dir)

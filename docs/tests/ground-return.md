@@ -34,6 +34,10 @@ The loss appeared at 17:56 on the battle clock. Count from the later settled vie
 
 On build `34f2e2e5`, the server recorded barrage 3895 killing Whippet 2825 at (15063, −2564) on tick 345. In the same logged second, both server and client changed a 300-second lifetime to −1 with the default setting on. Neither lifetime event names a unit. The timing supports the pictures but cannot tell us which change kept the hull visible. No result for infantry, the off setting, persistence across battles or a save.
 
-## P315a · the street at Formerie
+## P318b · two approaches to Verdun
 
-A British company walked between the houses and out onto the grass. The formation cut across the verge. The three readings showed 225 of 225 men, full morale and 0% cover. One was already on grass. They do not establish whether a wall gives cover. The pale posts and logs stood out. No separate view settled how the tree and its soil patch lined up. This was a skirmish on one trial layout, not an approval to replace the campaign scenery.
+In May 1916 the player attacked from Thionville, then from Metz in the same turn. Prep checked both deployments. Both used Bois des Caures (19:2). They were **not** a step to the next depth. The earlier P318a lacked the engine observer and does not establish what the game recorded.
+
+On the first approach a German Basic trench (2372, 800/800) and its Artillery Ammo Cache (2375, 2000/2000) pointed to each other. All seven works matched from Begin to close. The ground record identified the cache as a separate emplacement. Its omission from that list does not prove that the game removed the object. No flag changed hands. At the next deployment neither work was visible. The loader recorded no suppression or reinjection at 19:2. A preparation warning for 19:3 did not describe this deployment.
+
+Why does the player see the same field without the trench? The stock game counts battles on each border. The first approach used front 22639, the second 31038, both with zero prior battles. In build 17044257 `Instances.xml:13148–53,13200–05` sends the Allied 1916 leaf to `FAR_20x22_MAP_03.lua:1923–52`. That script expects persisted works only on a previously fought front. Otherwise it seeds works according to the front’s age. This fits the result. It is not an unmodified comparison run. Leave the repeat native. Check transfer of the parent and the cache on a real depth change when one arises.

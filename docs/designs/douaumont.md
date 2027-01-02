@@ -1,6 +1,6 @@
 # Douaumont · Two places, one reserve (F1)
 
-* **Author:** OpenChamber · 15 December 2026
+* **Author:** The Great War V2 project · 15 December 2026
 * **Status:** F1a approved after [independent review](../egm/goldfish/douaumont/consolidated_review_report.md), including offline integration controls. Not approval to build the field. The Great War V2 is one private, local single-player mod, not a public release.
 
 ## Overview
@@ -111,7 +111,7 @@ If placement alone adds a decision, separately review a readable period silhouet
 ### Target files and order
 
 1. Lead only, from the repository root. Before writing anything, require `docs/tests/douaumont-fit.md` and `tools/lua/fort.lua` absent (including symlinks), no pending edits to `tools/lua/replay.lua`, `PLAN.md` or `PROGRESS.md`, and the approved design. Stop on conflict; do not overwrite worker output. Create only those two files, modify only those three, apart from ignored scratch/evidence under `work/`. Revert just this study's commits for rollback. No game material in git.
-2. Use Python 3 standard library for a short reproducible calculation in the evidence note. For this project every test or simulation needs a scheduler ticket. Run `/usr/bin/node /home/tali/.local/lib/node_modules/@openchamber/web/build/bin/heavy.cjs wait "F1a"`, then the same helper with `claim TICKET -- EXECUTABLE ARGS` for a foreground payload; a serial batch stays inside its claim. Measure elapsed wall seconds with a monotonic timer around each payload including interpreter startup, excluding admission and queueing. Record versions, exact inputs, calculations and all results or the failed stage. No generic command, file format or public measurement API.
+2. Use Python 3 standard library for a short reproducible calculation in the evidence note. For this project every test or simulation needs a scheduler ticket. Run the local heavy scheduler (`heavy.cjs wait "F1a"`), then the same helper with `claim TICKET -- EXECUTABLE ARGS` for a foreground payload; a serial batch stays inside its claim. Measure elapsed wall seconds with a monotonic timer around each payload including interpreter startup, excluding admission and queueing. Record versions, exact inputs, calculations and all results or the failed stage. No generic command, file format or public measurement API.
 3. Under the owner's additional validation request, inspect one fixed SM09 template; use `tools/lua/fort.lua` from `tools/lua/replay.lua` to exercise stock list registration, ownership and reversal from both seats, including a malformed event stream as a negative control. Use the existing analyser on the real private sample and incomplete site sketches, and the existing paired simulator as a negative control for placement. Require the authorised 17044257 export, standard harness dependencies and separate private outputs. Missing evidence blocks that claim; it does not change the arithmetic. Record the game smoke separately as blocked unless a supported, isolated route exists. Link disposition and next gate in both ledgers.
 
 ### Frozen geometry
