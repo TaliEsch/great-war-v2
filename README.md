@@ -10,7 +10,7 @@
 
 ## What Is Included Today (v0.32)
 
-- **Deep Front (29 regions, 76 fixed battlefields):** Campaign battles advance across linked historical Western Front fields (derived from IGN, OpenStreetMap, Digitaal Vlaanderen, Copernicus DEM, and LGL-BW surveys). Trenches carry between connected battles and can be kept or turned during deployment. *(Requires the native add-on for deeper-field loading and persistence.)*
+- **Deep Front (105 regions, 261 fixed battlefields: 248 custom and 13 stock openings):** Campaign battles advance across linked historical Western Front fields (derived from IGN, OpenStreetMap, Digitaal Vlaanderen, Copernicus DEM, and LGL-BW surveys). Trenches carry between connected battles and can be kept or turned during deployment. *(Requires the native add-on for deeper-field loading and persistence.)*
 - **Held Ground:** Flags captured during a fight remain yours on repeat battles in that region, with a 4-infantry-company deployment limit and no trench editing inside the held flag's protected area.
 - **Enemy Commander AI (Tactical & Strategic):** Replaces the stock AI entry points with an additive tactical and strategic commander (scouting, fire support, combined-arms assaults, defensive siting, dynamic force limits, regional building, and valid campaign research lists). Difficulty presets control bonuses rather than how well the AI plays.
 - **Campaign Orders & Rules:**
