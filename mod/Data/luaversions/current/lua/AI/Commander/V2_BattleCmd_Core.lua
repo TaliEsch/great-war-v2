@@ -164,6 +164,11 @@ function M.intel_update(intel, now_s, observer_id, raw_enemies, vision_fn)
                     last_seen_t = now_s,
                     kind = e.kind or 'company',
                     is_static = e.is_static == true,
+                    is_tank = e.is_tank == true or e.kind == 'tank',
+                    is_stormtrooper = e.is_stormtrooper == true,
+                    hp = tonumber(e.hp),
+                    firing = e.firing == true,
+                    under_barrage = e.under_barrage == true,
                     strength = tonumber(e.strength) or 1.0,
                     by_balloon = by_balloon,
                     in_brush = in_brush,
@@ -423,7 +428,14 @@ function M.reg_can_issue(reg, unit_id, group_id)
     return rec ~= nil and rec.group_id == group_id
 end
 
-function M.reg_transfer(reg, unit_id, sector_id, group_id, role, now_s, reason, emergency)
+function M.reg_set_target(reg, unit_id, target_id)
+    local rec = reg.owners[unit_id]
+    if rec ~= nil then
+        rec.target_id = target_id
+    end
+end
+
+function M.reg_transfer(reg, unit_id, sector_id, group_id, role, now_s, reason, emergency, target_id)
     local cur = reg.owners[unit_id]
     local t = tonumber(now_s) or 0
     if cur and not emergency and cur.group_id ~= group_id and t < (cur.lock_until_t or 0) then
@@ -434,6 +446,8 @@ function M.reg_transfer(reg, unit_id, sector_id, group_id, role, now_s, reason, 
         sector_id = sector_id,
         group_id = group_id,
         role = role,
+        since_t = t,
+        target_id = target_id,
         lock_until_t = t + lock_s,
         reason = tostring(reason or 'assigned'),
     }
@@ -543,6 +557,10 @@ function M.new_fire_desk(data)
         data = data,
         requests = {},
     }
+end
+
+function M.fire_clear(desk)
+    desk.requests = {}
 end
 
 function M.fire_request(desk, req)
