@@ -1,6 +1,13 @@
 {
   "description": "Complete manifest of every original battle AI step switched off or altered by V2_BattleCmd_Takeover.lua. Status must be 'replaced' (with verified live commander symbol), 'on_purpose' (with documented owner/Claude ruling), or 'unreplaced_gap' (fails the strict takeover honesty gate).",
   "entries": {
+    "entry_InitializeAI": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:InitializeAI",
+      "our_location": "V2_BattleCmd_Entry.lua:InitializeAI",
+      "reason": "Entry wrapper boots the unified Battle Commander alongside stock InitializeAI in normal battles while keeping Historical/Tutorial stock.",
+      "partial_gaps": []
+    },
     "pbm_Init": {
       "status": "replaced",
       "original_location": "PreBattleManager.lua:45-64",
@@ -173,18 +180,16 @@
       "reason": "Switched off by Takeover; AIRallyUnits RPC is swallowed by Shell.on_rpc with no replacement."
     },
     "om_ReturnToDefense": {
-      "status": "replaced",
+      "status": "unreplaced_gap",
       "original_location": "OffenseManager.lua:1157-1200",
-      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
-      "reason": "Replaced by Shell.on_rpc('AIReturnToDefense') flipping commander role to defence.",
-      "partial_gaps": []
+      "our_location": null,
+      "reason": "Switched off by Takeover; Takeover drops om_ReturnToDefense without forwarding and Shell.on_rpc updates posture rather than live cmd.role."
     },
     "om_ContinueAttacking": {
-      "status": "replaced",
+      "status": "unreplaced_gap",
       "original_location": "OffenseManager.lua:1202-1230",
-      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
-      "reason": "Replaced by Shell.on_rpc('AIContinueAttacking') flipping commander role to attack.",
-      "partial_gaps": []
+      "our_location": null,
+      "reason": "Switched off by Takeover; Takeover drops om_ContinueAttacking without forwarding and Shell.on_rpc updates posture rather than live cmd.role."
     },
     "om_ConductUndermining": {
       "status": "unreplaced_gap",
@@ -296,18 +301,16 @@
       "partial_gaps": []
     },
     "rpc_AIReturnToDefense": {
-      "status": "replaced",
+      "status": "unreplaced_gap",
       "original_location": "TGWAI.lua:980-995",
-      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
-      "reason": "Handled by Shell.on_rpc flipping posture to defence.",
-      "partial_gaps": []
+      "our_location": null,
+      "reason": "Intercepted by Takeover and forwarded to Shell.on_rpc, which changes cmd.posture but not cmd.role used by live Entry dispatch."
     },
     "rpc_AIContinueAttacking": {
-      "status": "replaced",
+      "status": "unreplaced_gap",
       "original_location": "TGWAI.lua:997-1012",
-      "our_location": "V2_BattleCmd_Shell.lua:on_rpc",
-      "reason": "Handled by Shell.on_rpc flipping posture to attack.",
-      "partial_gaps": []
+      "our_location": null,
+      "reason": "Intercepted by Takeover and forwarded to Shell.on_rpc, which changes cmd.posture but not cmd.role used by live Entry dispatch."
     },
     "rpc_AIRallyUnits": {
       "status": "unreplaced_gap",
