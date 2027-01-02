@@ -696,7 +696,16 @@ local function quiet_mailbox(data, link, state)
     then
         return false
     end
-    local keys = { 'df.begin', 'df.end', 'df.field', 'df.skipped', 'df.hg.end', runtime.end_key(data) }
+    local keys = {
+        'df.begin',
+        'df.begin.2',
+        'df.end',
+        'df.end.2',
+        'df.field',
+        'df.skipped',
+        'df.hg.end',
+        runtime.end_key(data),
+    }
     for _, name in ipairs(keys) do
         if not mailbox_matches(link, name, nil) then
             return false

@@ -43,6 +43,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTModSettingsProbeA.lua) vm=modsettings_probe_a ;;
         tools/lua/V2_TESTModSettingsProbeB.lua) vm=modsettings_probe_b ;;
         mod/*/AI/V2_Strategies/*.lua) vm=pure ;;
+        mod/*/AI/Commander/V2_BattleCmd_Entry.lua) vm=battlecmd_entry ;;
         mod/*/AI/Commander/*.lua) vm=pure ;;
         mod/*/AI/V2_BestAI_Tactical.lua) vm=aistage1 ;;
         mod/*/AI/V2_BestAI_Strategic.lua) vm=aistage6 ;;
@@ -168,9 +169,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'aistage1', 'aistage6', 'battlecmd_entry', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'aistage1', 'aistage6', 'battlecmd_entry', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ai_cheats', 'modsettings_map_relay', 'modsettings_ui', 'modsettings_dll_ui', 'modsettings_star_ui', 'setupui', 'modsettings_probe_b'):
     config['workspace.library'] = [str(root.parent / 'pure/mod')]
@@ -285,6 +286,7 @@ check state map state rows
 check strategic strategic
 check tactical tactical
 check aistage1 aistage1
+check battlecmd_entry battlecmd_entry
 check aistage1test aistage1test
 check setupui setupui
 check modsettings_store modsettings_store

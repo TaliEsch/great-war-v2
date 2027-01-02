@@ -290,6 +290,11 @@ CARRYOVER_V6_EXTRA_HOOK_KEYS = (
     "validate_place_patch_len",
     "validate_place_prologue",
 )
+CARRYOVER_REMAINS_OPT_HOOK_KEYS = (
+    "remains_lifetime_rva",
+    "remains_lifetime_patch_len",
+    "remains_lifetime_prologue",
+)
 CARRYOVER_V4_HELPERS = (
     "fn_get_current_instance",
     "fn_get_comp_by_type_id",
@@ -430,16 +435,20 @@ MAX_CLIENT_SCARS_BYTES = 2048
 CLIENT_SCARS_MIN_STRUCT_SIZE = 0x30
 CLIENT_SCARS_MAX_STRUCT_SIZE = 0x80
 CLIENT_SCARS_SSO_THRESHOLD = 0x10
+CLIENT_SCARS_MIN_RB_LIFETIME_OFF = 0x100
+CLIENT_SCARS_MAX_RB_LIFETIME_OFF = 0x2000
 CLIENT_SCARS_HOOKS = (
     "blob_spawn",
     "register_dead_body",
     "start_dead_body_fade",
+    "rigid_body_init_timers",
 )
 CLIENT_SCARS_OFFSETS = (
     "off_blob_str_len",
     "off_blob_str_cap",
     "off_blob_fade_out",
     "blob_struct_size",
+    "off_rb_lifetime",
 )
 
 MAX_AI_HOOKS_BYTES = 8192
@@ -1307,7 +1316,9 @@ def verify_carryover_spec(
         return rep
     _, hook_keys, helpers, addrs, offsets = sets
     expected_keys = ("schema", "build", "image_size", "log_only", *hook_keys, *helpers, *addrs, *offsets)
-    if tuple(order) != expected_keys:
+    expected_with_remains = (*expected_keys, *CARRYOVER_REMAINS_OPT_HOOK_KEYS)
+    has_remains = expected_schema == SCHEMA_CARRYOVER_V7 and tuple(order) == expected_with_remains
+    if tuple(order) != expected_keys and not has_remains:
         rep.errors.append("carryover:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
@@ -1317,6 +1328,10 @@ def verify_carryover_spec(
         rep.log_only = lo
 
     parsed = _parse_carryover_entries(pe, kv, sets, rep)
+    if has_remains:
+        rva = _check_hook_entry(pe, "carryover", kv, "remains_lifetime", rep)
+        if rva is not None:
+            parsed.hooks["remains_lifetime"] = rva
     if len(parsed.offsets) == len(offsets):
         check_carryover_offset_bounds(parsed.offsets, expected_schema, rep.errors)
 
@@ -1924,16 +1939,40 @@ def _derive_client_scars_fade_offset(pe: PEImage, blob_spawn_rva: int) -> int | 
     return matches[0] if len(matches) == 1 else None
 
 
+def _derive_client_scars_rb_lifetime_offset(pe: PEImage, rb_init_rva: int) -> int | None:
+    code = pe.read_rva(rb_init_rva, 0x120, require_exec=True)
+    if code is None:
+        return None
+    matches: list[int] = []
+    for i in range(len(code) - 6):
+        if code[i : i + 3] == b"\x0f\x2f\xb3":
+            disp = struct.unpack_from("<I", code, i + 3)[0]
+            if CLIENT_SCARS_MIN_RB_LIFETIME_OFF <= disp <= CLIENT_SCARS_MAX_RB_LIFETIME_OFF:
+                matches.append(disp)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _record_derived_offset(derived: int | None, actual: int, key: str, rep: SpecReport) -> None:
+    if derived is None:
+        rep.unproven_bounds_only.append(key)
+    elif derived == actual:
+        rep.code_derived.append(key)
+    else:
+        rep.errors.append(f"client_scars.{key}:code_derivation_mismatch")
+
+
 def _check_client_scars_offsets(
     pe: PEImage,
     kv: dict[str, str],
     blob_rva: int | None,
+    rb_init_rva: int | None,
     rep: SpecReport,
 ) -> None:
     vals: dict[str, int] = {}
     for key in CLIENT_SCARS_OFFSETS:
         val = parse_hex(kv[key])
-        if val is None or val > CLIENT_SCARS_MAX_STRUCT_SIZE:
+        upper = CLIENT_SCARS_MAX_RB_LIFETIME_OFF if key == "off_rb_lifetime" else CLIENT_SCARS_MAX_STRUCT_SIZE
+        if val is None or val > upper:
             rep.errors.append(f"client_scars.{key}:offset_invalid")
         else:
             vals[key] = val
@@ -1943,23 +1982,27 @@ def _check_client_scars_offsets(
     str_cap = vals["off_blob_str_cap"]
     fade_out = vals["off_blob_fade_out"]
     struct_sz = vals["blob_struct_size"]
-    aligned = (str_len % PTR_ALIGN) == 0 and (str_cap % PTR_ALIGN) == 0 and (fade_out % WORD_ALIGN) == 0
+    rb_life = vals["off_rb_lifetime"]
+    aligned = (
+        (str_len % PTR_ALIGN) == 0
+        and (str_cap % PTR_ALIGN) == 0
+        and (fade_out % WORD_ALIGN) == 0
+        and (rb_life % WORD_ALIGN) == 0
+    )
     ordered = (
         str_len >= CLIENT_SCARS_SSO_THRESHOLD and str_cap >= str_len + PTR_ALIGN and fade_out >= str_cap + PTR_ALIGN
     )
     sized = (
-        CLIENT_SCARS_MIN_STRUCT_SIZE <= struct_sz <= CLIENT_SCARS_MAX_STRUCT_SIZE and fade_out + WORD_ALIGN <= struct_sz
+        CLIENT_SCARS_MIN_STRUCT_SIZE <= struct_sz <= CLIENT_SCARS_MAX_STRUCT_SIZE
+        and fade_out + WORD_ALIGN <= struct_sz
+        and CLIENT_SCARS_MIN_RB_LIFETIME_OFF <= rb_life <= CLIENT_SCARS_MAX_RB_LIFETIME_OFF
     )
     if not (aligned and ordered and sized):
         rep.errors.append("client_scars:blob_offsets_invalid")
     derived_fade = _derive_client_scars_fade_offset(pe, blob_rva) if blob_rva is not None else None
-    if derived_fade is not None:
-        if derived_fade == fade_out:
-            rep.code_derived.append("off_blob_fade_out")
-        else:
-            rep.errors.append("client_scars.off_blob_fade_out:code_derivation_mismatch")
-    else:
-        rep.unproven_bounds_only.append("off_blob_fade_out")
+    _record_derived_offset(derived_fade, fade_out, "off_blob_fade_out", rep)
+    derived_rb = _derive_client_scars_rb_lifetime_offset(pe, rb_init_rva) if rb_init_rva is not None else None
+    _record_derived_offset(derived_rb, rb_life, "off_rb_lifetime", rep)
     rep.unproven_bounds_only.extend(["off_blob_str_len", "off_blob_str_cap", "blob_struct_size"])
 
 
@@ -2077,7 +2120,7 @@ def _verify_optional_ai_hooks(
 
 
 def verify_client_scars_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
-    """Verify client_scars.spec header, 3 hook prologues, derived fade offset, and blob struct bounds."""
+    """Verify client_scars.spec header, 4 hook prologues, derived offsets, and struct bounds."""
     rep = SpecReport()
     order, kv, errs = parse_spec_lines(text)
     rep.errors.extend(errs)
@@ -2091,16 +2134,19 @@ def verify_client_scars_spec(pe: PEImage, text: str, expected_log_only: int | No
         rep.errors.append("client_scars:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
-    rep.errors.extend(check_header_common(pe, "client_scars", kv, "1", expected_log_only))
+    rep.errors.extend(check_header_common(pe, "client_scars", kv, "2", expected_log_only))
     lo = parse_dec(kv["log_only"])
     if lo in (0, 1):
         rep.log_only = lo
     blob_rva: int | None = None
+    rb_init_rva: int | None = None
     for name in CLIENT_SCARS_HOOKS:
         rva = _check_hook_entry(pe, "client_scars", kv, name, rep)
         if name == "blob_spawn":
             blob_rva = rva
-    _check_client_scars_offsets(pe, kv, blob_rva, rep)
+        elif name == "rigid_body_init_timers":
+            rb_init_rva = rva
+    _check_client_scars_offsets(pe, kv, blob_rva, rb_init_rva, rep)
     return rep
 
 
@@ -2127,6 +2173,16 @@ def run_client_scars_self_test(client_pe: PEImage, scars_text: str, expected_log
     rep_off = verify_client_scars_spec(client_pe, "\n".join(mutated_off) + "\n", expected_log_only)
     if "client_scars.off_blob_fade_out:code_derivation_mismatch" not in rep_off.errors:
         errors.append("self_test:client_scars_failed_to_catch_fade_offset_mutation")
+    mutated_rb: list[str] = []
+    for line in scars_text.splitlines():
+        if line.startswith("off_rb_lifetime="):
+            cur = parse_hex(line.split("=", 1)[1])
+            mutated_rb.append(f"off_rb_lifetime={hex((cur if cur is not None else 0) + 4)}")
+        else:
+            mutated_rb.append(line)
+    rep_rb = verify_client_scars_spec(client_pe, "\n".join(mutated_rb) + "\n", expected_log_only)
+    if "client_scars.off_rb_lifetime:code_derivation_mismatch" not in rep_rb.errors:
+        errors.append("self_test:client_scars_failed_to_catch_rb_lifetime_mutation")
     return errors
 
 

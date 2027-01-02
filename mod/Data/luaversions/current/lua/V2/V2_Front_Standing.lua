@@ -17,31 +17,80 @@ local function put(link, key, text)
     assert(get(link, key) == text, 'lost field packet')
 end
 
+local function del(link, name)
+    local removed, why = link.KV_Del(name)
+    assert(type(removed) == 'boolean' and not why and not get(link, name), 'stale field packet')
+end
+
 local function key(region, depth)
     return 'df.g.' .. region .. '.' .. depth
 end
 
--- Keep the small ordering index separate. A maximum-size C2 packet still
--- fits a single value. Bind its header, including the body sum, to its slot.
-local function publish(env, link, session, ticket, hg_book, scars_book)
+local function chunk_key(env, name)
+    if env.carry and type(env.carry.chunk_key) == 'function' then
+        return env.carry.chunk_key(name)
+    end
+    return name .. '.2'
+end
+
+local function split_packet(env, text)
+    if env.carry and type(env.carry.split) == 'function' then
+        return env.carry.split(text)
+    end
+    return text, nil
+end
+
+local function join_packet(env, first, second)
+    if env.carry and type(env.carry.join) == 'function' then
+        return env.carry.join(first, second)
+    end
+    return first
+end
+
+-- Keep the small ordering index separate. Oversized 192-work packets split
+-- across two <= 16 KiB KV slots while normal <= 16 KiB packets use one slot.
+-- Isolate per-field encode errors so one bad field never drops all regions.
+local function stage_packets(env, link, session, ticket)
     local lines = { ticket }
+    local published = {}
     for region, route in pairs(env.depthData.routes) do
         for depth in pairs(route.sites) do
             local visit = session.visit(region, depth)
             local name = key(region, depth)
+            local tail = chunk_key(env, name)
             if visit then
-                local text = env.carry.encode(visit.report, ticket, visit.field, env.rt.util)
-                put(link, name, text)
-                local header = text:match('^[^\n]+')
-                lines[#lines + 1] = table.concat({ name, visit.serial, env.carry.checksum(header) }, ':')
+                local ok_enc, text = pcall(env.carry.encode, visit.report, ticket, visit.field, env.rt.util)
+                if ok_enc then
+                    local first, second = split_packet(env, text)
+                    put(link, name, first)
+                    if second then
+                        put(link, tail, second)
+                    else
+                        del(link, tail)
+                    end
+                    local header = text:match('^[^\n]+')
+                    lines[#lines + 1] = table.concat({ name, visit.serial, env.carry.checksum(header) }, ':')
+                    published[region] = published[region] or {}
+                    published[region][depth] = visit
+                else
+                    del(link, name)
+                    del(link, tail)
+                    env.log(
+                        'DF publish skipped ' .. region .. ':' .. depth .. ' ' .. tostring(text):sub(1, 120)
+                    )
+                end
             else
-                local removed, why = link.KV_Del(name)
-                assert(type(removed) == 'boolean' and not why and not get(link, name), 'stale field packet')
+                del(link, name)
+                del(link, tail)
             end
         end
     end
     local index = table.concat(lines, '\n')
     put(link, 'df.g', env.carry.checksum(index) .. '\n' .. index)
+    return published
+end
+
+local function finish_publish(env, link, ticket, hg_book, scars_book)
     if env.held_ground_rt and env.held_ground_rt.standing_publish then
         local ok, why = pcall(env.held_ground_rt.standing_publish, env, link, ticket, hg_book)
         if not ok then
@@ -108,18 +157,25 @@ end
 local function arm(env, link, state)
     accepted(link.clear())
     local session = env.ground.open(env, state.book)
+    local published = stage_packets(env, link, session, state.ticket)
+    local pub_session = {
+        latest = session.latest,
+        visit = function(r, d)
+            return published[r] and published[r][d] or nil
+        end,
+    }
     for region, route in pairs(env.depthData.routes) do
         local last = session.latest(region)
-        if last then
+        if last and published[region] and published[region][last] then
             env.log('DF native hold ' .. region .. ':' .. last)
             for depth in pairs(route.sites) do
-                if depth ~= last and possible(env, session, region, depth) then
+                if depth ~= last and possible(env, pub_session, region, depth) then
                     request(env, link, region, depth, route)
                 end
             end
         end
     end
-    publish(env, link, session, state.ticket, state.held_ground, state.scars)
+    finish_publish(env, link, state.ticket, state.held_ground, state.scars)
 end
 
 local function resume_held_ground(env, link, saved, prior, ticket, field, phase)
@@ -200,7 +256,8 @@ function standing.arm(env, link, state)
     if not ok then
         accepted(link.clear())
         link.KV_Del('df.in')
-        assert(not get(link, 'df.in'), 'stale ticket')
+        link.KV_Del('df.g')
+        assert(not get(link, 'df.in') and not get(link, 'df.g'), 'stale ticket')
         error(why)
     end
 end
@@ -220,8 +277,10 @@ local function order(env, link, ticket)
 end
 
 local function visit(env, link, ticket, region, depth, slot)
-    local text = assert(get(link, key(region, depth)), 'missing campaign line')
-    local header = assert(text:match('^[^\n]+'), 'no field header')
+    local name = key(region, depth)
+    local first = assert(get(link, name), 'missing campaign line')
+    local text = join_packet(env, first, get(link, chunk_key(env, name)))
+    local header = assert(text and text:match('^[^\n]+'), 'no field header')
     assert(slot.hash == env.carry.checksum(header), 'wrong field packet')
     local a, b = header:match('^C2:[^:]+:[^:]+:%d+:%d+:(%d+):(%d+):')
     local age, previous = tonumber(a), tonumber(b)

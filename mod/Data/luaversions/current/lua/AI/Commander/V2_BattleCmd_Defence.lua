@@ -1,0 +1,995 @@
+-- Unified Defence, Flexible Need-Based Garrison, Counterattack/Seal, Flank Refusal,
+-- Relief Rotation, Scout-Before-Raid, and Clock-Hold (`new-battle-commander` Step 2).
+-- Runs strictly inside the 4-layer single-owner architecture (`UnitRegistry` + `FireSupportDesk`).
+
+local M = {}
+
+local function dist(ax, ay, bx, by)
+    return math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+end
+
+-- Lone enemy tanks (no accompanying enemy infantry within 1200u) cannot capture flags or HQ.
+local function is_lone_tank(enemy, all_enemies)
+    if not enemy.is_tank then
+        return false
+    end
+    for i = 1, #all_enemies do
+        local other = all_enemies[i]
+        if other.id ~= enemy.id and not other.is_tank and not other.is_artillery and not other.is_aircraft then
+            if dist(enemy.x, enemy.y, other.x, other.y) <= 1200 then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+-- Enemy threat weight in GarrisonNeed (lone tanks 0.25x, distant uncommitted 0.35x).
+local function enemy_threat_weight(data, enemy, all_enemies, trench_dist)
+    if is_lone_tank(enemy, all_enemies) then
+        return data.LONE_TANK_NEED_WEIGHT or 0.25
+    end
+    if trench_dist > (data.UNCOMMITTED_FAR_DIST_U or 3500) and not enemy.firing and not enemy.under_barrage then
+        return data.UNCOMMITTED_FAR_NEED_WEIGHT or 0.35
+    end
+    if enemy.is_tank then
+        return 1.20
+    end
+    if enemy.is_stormtrooper then
+        return 1.30
+    end
+    return 1.00
+end
+
+local function pick_nearest_trench_idx(c, trenches, used)
+    local best_i, best_d = nil, 1e18
+    for i = 1, #trenches do
+        if not used[i] then
+            local tr = trenches[i]
+            local d = (c.x and tr.x) and dist(c.x, c.y, tr.x, tr.y) or i
+            if c.occupied_trench_id == tr.id then
+                d = -1.0
+            end
+            if d < best_d then
+                best_d, best_i = d, i
+            end
+        end
+    end
+    return best_i
+end
+
+-- Depth deployment: occupy front posts, strictly more behind than front,
+-- >=1 uncommitted central reserve, 0 static HQ companies while lanes are screened.
+-- Matches companies to nearest trenches (never cross-map swapping already-garrisoned troops).
+function M.plan_depth_deployment(companies, front_trenches, rear_trenches, reserve_junction_id)
+    local infantry = {}
+    for i = 1, #companies do
+        if companies[i].is_tank ~= true then
+            infantry[#infantry + 1] = companies[i]
+        end
+    end
+    local assignments, assigned, used_front, used_rear = {}, {}, {}, {}
+    local front_n, rear_n, reserve_n = 0, 0, 0
+    local max_front = math.min(#front_trenches, math.floor((#infantry - 1) / 2))
+    if max_front < #front_trenches and #infantry >= (#front_trenches * 2 + 1) then
+        max_front = #front_trenches
+    end
+    for i = 1, #infantry do
+        local c = infantry[i]
+        if front_n < max_front then
+            local fi = pick_nearest_trench_idx(c, front_trenches, used_front)
+            if fi then
+                used_front[fi] = true
+                assigned[c.id] = true
+                front_n = front_n + 1
+                assignments[#assignments + 1] = {
+                    unit_id = c.id,
+                    trench_id = front_trenches[fi].id,
+                    role = 'SCREEN',
+                    reason = 'depth_front_screen',
+                }
+            end
+        end
+    end
+    for i = 1, #infantry do
+        local c = infantry[i]
+        if not assigned[c.id] then
+            local ri = pick_nearest_trench_idx(c, rear_trenches, used_rear)
+            if reserve_n == 0 and reserve_junction_id ~= nil then
+                assigned[c.id] = true
+                reserve_n = reserve_n + 1
+                assignments[#assignments + 1] = {
+                    unit_id = c.id,
+                    trench_id = reserve_junction_id,
+                    role = 'RESERVE',
+                    reason = 'uncommitted_central_reserve',
+                }
+            elseif ri then
+                used_rear[ri] = true
+                assigned[c.id] = true
+                rear_n = rear_n + 1
+                assignments[#assignments + 1] = {
+                    unit_id = c.id,
+                    trench_id = rear_trenches[ri].id,
+                    role = 'GARRISON',
+                    reason = 'depth_support_cover',
+                }
+            else
+                assigned[c.id] = true
+                reserve_n = reserve_n + 1
+                assignments[#assignments + 1] = {
+                    unit_id = c.id,
+                    trench_id = reserve_junction_id or (rear_trenches[1] and rear_trenches[1].id),
+                    role = 'RESERVE',
+                    reason = 'depth_mobile_reserve',
+                }
+            end
+        end
+    end
+    return {
+        assignments = assignments,
+        front_count = front_n,
+        behind_count = rear_n + reserve_n,
+        reserve_count = reserve_n,
+        static_hq_count = 0,
+    }
+end
+
+local function compute_trench_threat(data, tr, enemies)
+    local threat = 0.0
+    local close_inf = 0
+    for j = 1, #enemies do
+        local e = enemies[j]
+        local d = dist(tr.x, tr.y, e.x, e.y)
+        if d <= 5200 then
+            local w = enemy_threat_weight(data, e, enemies, d)
+            threat = threat + w * (d <= 2800 and 1.15 or 0.55)
+            if not e.is_tank and d <= 1500 and (e.hp or 1.0) >= 0.50 then
+                close_inf = close_inf + 1
+            end
+        end
+    end
+    return threat, close_inf
+end
+
+local function flag_protect_bonus(tr, flags)
+    local bonus = tr.covers_lost_flank and 1.50 or 0.0
+    local near_flag = false
+    for k = 1, #flags do
+        if dist(tr.x, tr.y, flags[k].x, flags[k].y) <= 2600 then
+            bonus = bonus + 1.65
+            near_flag = true
+        end
+    end
+    return bonus, near_flag
+end
+
+local function score_one_trench(data, tr, enemies, flags, opts)
+    if tr.under_lethal_fire then
+        return { trench_id = tr.id, need = 0.0, want = 0, close_inf = 0, reason = 'withdraw_under_lethal_fire' }
+    end
+    local threat, close_inf = compute_trench_threat(data, tr, enemies)
+    local protect, near_flag = flag_protect_bonus(tr, flags)
+    local need = threat + protect
+    local want = 0
+    local reason = opts.all_in_breakthrough and 'all_in_breakthrough' or 'enemy_pinned_or_low_threat'
+    if close_inf >= 2 and tr.is_front then
+        want, reason = 2, 'reinforce_against_double_up'
+    elseif not tr.is_comm and need >= 1.60 then
+        want, reason = 2, near_flag and 'double_stack_flag_cover' or 'high_threat_or_key_cover'
+    elseif not tr.is_comm and need >= 0.80 then
+        want, reason = 1, 'screen_or_flag_cover'
+    end
+    return { trench_id = tr.id, need = need, want = want, close_inf = close_inf, reason = reason }
+end
+
+-- Dynamic GarrisonNeed per own trench (zero fixed minimum; records explicit empty reason).
+function M.evaluate_garrison_need(data, trenches, enemies, flags, opts)
+    opts = type(opts) == 'table' and opts or {}
+    local results = {}
+    for i = 1, #trenches do
+        results[#results + 1] = score_one_trench(data, trenches[i], enemies, flags, opts)
+    end
+    return results
+end
+
+local function inspect_breach_enemies(target, enemies)
+    local support_behind = 0
+    local total_near = 0
+    local has_tanks = false
+    for i = 1, #enemies do
+        local e = enemies[i]
+        local d = dist(target.x, target.y, e.x, e.y)
+        if d <= 2500 then
+            total_near = total_near + 1
+            if e.is_tank then
+                has_tanks = true
+            end
+            if d > 1200 then
+                support_behind = support_behind + 1
+            end
+        end
+    end
+    return support_behind, has_tanks, total_near
+end
+
+local function collect_retake_units(target, own_companies, max_dist)
+    local limit = tonumber(max_dist) or 14000
+    local ready = {}
+    for i = 1, #own_companies do
+        local c = own_companies[i]
+        if
+            c.valid ~= false
+            and c.is_tank ~= true
+            and (c.hp or 1.0) >= 0.55
+            and not c.suppressed
+            and not c.holding_contested_other_flag
+        then
+            local d = dist(c.x, c.y, target.x, target.y)
+            if d <= limit then
+                ready[#ready + 1] = { c = c, d = d }
+            end
+        end
+    end
+    table.sort(ready, function(a, b)
+        return a.d < b.d
+    end)
+    local out = {}
+    for i = 1, #ready do
+        out[i] = ready[i].c
+    end
+    return out
+end
+
+local function check_counterattack_guards(target, support_behind, has_tanks, total_near, commit_n, opts)
+    if has_tanks and not opts.tanks_suppressed then
+        return {
+            action = 'SEAL_ANTI_ARMOR',
+            units = {},
+            fire = 'counter_armor',
+            reason = 'shell_tanks_before_retake',
+        }
+    end
+    if target.has_active_mg and not opts.mg_suppressed_or_smoked then
+        return {
+            action = 'COUNTERATTACK_PREPARED',
+            units = {},
+            fire = 'counter_mg',
+            reason = 'suppress_active_mg_first',
+        }
+    end
+    if opts.comm_route_beaten or (support_behind > commit_n * 1.5) then
+        return {
+            action = 'COUNTERATTACK_PREPARED',
+            units = {},
+            fire = 'pin_target',
+            reason = 'avoid_gegenstoss_killbox',
+        }
+    end
+    if total_near > commit_n and not target.allow_outnumbered then
+        return {
+            action = 'SEAL',
+            units = {},
+            fire = 'pin_target',
+            reason = 'outnumbered_at_breach_seal_and_shell',
+        }
+    end
+    return nil
+end
+
+-- Immediate counterattack vs prepared counterattack vs seal with anti-armor and bait guards.
+function M.decide_counterattack(target, own_companies, enemies, opts)
+    opts = type(opts) == 'table' and opts or {}
+    local support_behind, has_tanks, total_near = inspect_breach_enemies(target, enemies)
+    local ready = collect_retake_units(target, own_companies, opts.max_retake_dist)
+    if #ready < 2 then
+        return { action = 'SEAL', units = {}, reason = 'insufficient_reserves_no_solo_rush' }
+    end
+    local commit_n = math.min(3, #ready)
+    local guard = check_counterattack_guards(target, support_behind, has_tanks, total_near, commit_n, opts)
+    if guard then
+        return guard
+    end
+    local picked = {}
+    for i = 1, commit_n do
+        picked[i] = ready[i].id
+    end
+    local act = target.enemy_disordered and 'COUNTERATTACK_IMMEDIATE' or 'COUNTERATTACK_PREPARED'
+    local reason = target.enemy_disordered and 'immediate_retake_disordered_enemy'
+        or 'prepared_retake_under_cover'
+    return { action = act, units = picked, reason = reason }
+end
+
+-- D14: wing flag lost -> move local support into side trench covering new flank while keeping front screen.
+function M.plan_flank_refusal(lost_wing_pos, side_trenches, own_companies)
+    local best_tr = nil
+    local best_d = 1e18
+    for i = 1, #side_trenches do
+        local tr = side_trenches[i]
+        if tr.covers_lost_wing and (tr.free_slots or 1) > 0 then
+            local d = dist(tr.x, tr.y, lost_wing_pos.x, lost_wing_pos.y)
+            if d < best_d then
+                best_d = d
+                best_tr = tr
+            end
+        end
+    end
+    if not best_tr then
+        return nil, 'no_covering_side_trench'
+    end
+    for i = 1, #own_companies do
+        local c = own_companies[i]
+        if (c.hp or 1.0) >= 0.60 and not c.sole_front_screen then
+            return { unit_id = c.id, trench_id = best_tr.id, reason = 'refuse_flank_keep_front_screen' }, nil
+        end
+    end
+    return nil, 'no_spare_flank_holder'
+end
+
+-- D08: zero-gap covered relief rotation (relief enters BEFORE wounded withdraws).
+function M.plan_relief_rotation(wounded_comp, fresh_comp, front_trench_id, rear_trench_id)
+    if not wounded_comp or not fresh_comp then
+        return nil
+    end
+    if (wounded_comp.hp or 1.0) >= 0.55 or (fresh_comp.hp or 0.0) < 0.72 then
+        return nil
+    end
+    if fresh_comp.occupied_trench_id ~= front_trench_id then
+        return {
+            phase = 'relief_enter_first',
+            unit_id = fresh_comp.id,
+            trench_id = front_trench_id,
+            reason = 'zero_gap_relief_takeover',
+        }
+    end
+    return {
+        phase = 'wounded_withdraw_after_handoff',
+        unit_id = wounded_comp.id,
+        trench_id = rear_trench_id,
+        reason = 'relief_in_place_wounded_to_cover',
+    }
+end
+
+-- Scout empty opposite wing first; cap at 1 scout if accounted enemy mass is <50% near woods;
+-- withhold unsupported push if scouting reveals an armed MG.
+function M.decide_empty_wing_raid(data, core, intel, expected_enemies, wing_info)
+    if wing_info.revealed_loaded_mg then
+        return { action = 'WITHHOLD', reason = 'scout_revealed_loaded_mg' }
+    end
+    if not wing_info.scouted_empty then
+        return { action = 'SCOUT_FIRST', units_n = 1, reason = 'recon_vacated_wing_before_push' }
+    end
+    local ratio = core.intel_accounted_ratio(intel, expected_enemies)
+    if wing_info.has_unscouted_woods_behind and ratio < (data.ACCOUNTED_MASS_RAID_FLOOR or 0.50) then
+        return { action = 'CAP_SCOUT_ONLY', units_n = 1, reason = 'low_accounted_mass_ghost_trap_guard' }
+    end
+    if not wing_info.own_flags_covered then
+        return { action = 'WITHHOLD', reason = 'retain_own_flag_cover_first' }
+    end
+    return { action = 'LIMITED_RAID', units_n = 2, reason = 'confirmed_empty_wing_exploit' }
+end
+
+-- Hold on the clock: <=120s left and ahead on flags -> 0 unforced sorties.
+function M.is_clock_hold_active(
+    data,
+    time_remaining_s,
+    own_flags,
+    enemy_flags,
+    trench_intact,
+    under_bombardment
+)
+    local win = data.HOLD_CLOCK_WINDOW_S or 120
+    if (tonumber(time_remaining_s) or 999) > win then
+        return false
+    end
+    if (tonumber(own_flags) or 0) <= (tonumber(enemy_flags) or 0) then
+        return false
+    end
+    return trench_intact ~= false and under_bombardment ~= true
+end
+
+-- HQ lane security: 0 static HQ while screened; forward block if faster, else <=2 scramblers.
+function M.decide_hq_security(unblocked_enemy, eta_enemy_s, eta_forward_block_s, scramblers_avail)
+    if not unblocked_enemy then
+        return { action = 'ZERO_STATIC_HQ', units_n = 0, reason = 'lanes_screened' }
+    end
+    if eta_forward_block_s ~= nil and (eta_forward_block_s + 12.0) < eta_enemy_s then
+        return {
+            action = 'FORWARD_BLOCK',
+            units_n = math.min(2, scramblers_avail),
+            reason = 'intercept_ahead_of_hq',
+        }
+    end
+    return { action = 'SCRAMBLE_HQ', units_n = math.min(2, scramblers_avail), reason = 'unblocked_hq_lane' }
+end
+
+local function queue_defense_fire(cmd, enemies, flags)
+    local core = cmd.core
+    core.fire_clear(cmd.fire_desk)
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if e.is_tank then
+            core.fire_request(cmd.fire_desk, {
+                kind = 'counter_mg',
+                x = e.x,
+                y = e.y,
+                target_id = e.id,
+                reason = 'heavy_or_at_on_tank',
+            })
+        else
+            local near_flag = false
+            for f = 1, #(flags or {}) do
+                if dist(e.x, e.y, flags[f].x, flags[f].y) <= 2400 then
+                    near_flag = true
+                    break
+                end
+            end
+            if near_flag then
+                core.fire_request(cmd.fire_desk, {
+                    kind = 'pin_target',
+                    x = e.x,
+                    y = e.y,
+                    target_id = e.id,
+                    reason = 'pin_assault_near_flag',
+                })
+            end
+        end
+    end
+end
+
+local function count_trench_occupants(companies)
+    local occ = {}
+    for i = 1, #companies do
+        local tid = companies[i].occupied_trench_id
+        if tid ~= nil and companies[i].valid ~= false then
+            occ[tid] = (occ[tid] or 0) + 1
+        end
+    end
+    return occ
+end
+
+local function count_close_enemies(tr, enemies, radius)
+    local n = 0
+    for i = 1, #(enemies or {}) do
+        if dist(tr.x, tr.y, enemies[i].x, enemies[i].y) <= radius then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function score_garrison_choice(c, tr, ev, cur_occ, enemies)
+    local d = dist(c.x, c.y, tr.x, tr.y)
+    -- Exposed company under fire dives straight into nearest safe trench.
+    if c.occupied_trench_id == nil and c.under_fire then
+        return 5000.0 - d - count_close_enemies(tr, enemies, 1600) * 1800.0
+    end
+    -- Strongly prioritize unfilled flag/threat trenches over idle rear overflow trenches.
+    local need_bonus = ev.want > cur_occ and 3500.0 or 0.0
+    local sc = need_bonus + (ev.want - cur_occ) * 600.0 + ev.need * 900.0 - d * 0.15
+    -- Never march a company >1600u over open ground into a hot beaten front trench.
+    if d > 1600 then
+        local hot = count_close_enemies(tr, enemies, 1900)
+        if hot >= 2 then
+            sc = sc - 7500.0 - hot * 1200.0
+        end
+    end
+    return sc
+end
+
+local function target_trench_still_open(trenches, tid, reserved_slots, enemies)
+    for j = 1, #trenches do
+        local tr = trenches[j]
+        if tr.id == tid then
+            local avail = (tr.free_slots or 1) - (reserved_slots[tid] or 0)
+            return avail > 0 and not tr.under_lethal_fire and count_close_enemies(tr, enemies, 1600) < 2
+        end
+    end
+    return false
+end
+
+local function has_active_walk_commitment(existing, c, trenches, reserved_slots, now_s, enemies)
+    if not existing or c.occupied_trench_id ~= nil then
+        return false
+    end
+    local age = now_s - (existing.since_t or 0)
+    if existing.group_id == 'relief' or existing.sector_id == 'retake' then
+        return age < 25.0
+    end
+    if existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0 then
+        if target_trench_still_open(trenches, existing.target_id, reserved_slots, enemies) then
+            reserved_slots[existing.target_id] = (reserved_slots[existing.target_id] or 0) + 1
+            return true
+        end
+    end
+    return false
+end
+
+local function candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need, enemies)
+    if not ev or avail <= 0 or tr.id == c.occupied_trench_id or ev.need < min_need then
+        return false
+    end
+    local allow_cover = (c.occupied_trench_id == nil and not tr.is_comm)
+    if not (ev.want > cur_occ or (allow_cover and ev.need >= 0.0)) then
+        return false
+    end
+    if c.occupied_trench_id ~= nil then
+        return dist(c.x, c.y, tr.x, tr.y) <= 7000 and count_close_enemies(tr, enemies, 1900) < 2
+    end
+    return true
+end
+
+local function pick_best_trench_candidate(c, trenches, need_by_id, occ_by_id, reserved_slots, min_need, enemies)
+    local best_tr, best_score, best_reason = nil, -1e9, 'screen_or_flag_cover'
+    for j = 1, #trenches do
+        local tr = trenches[j]
+        local ev = need_by_id[tr.id]
+        local cur_occ = (occ_by_id[tr.id] or 0) + (reserved_slots[tr.id] or 0)
+        local avail = (tr.free_slots or 1) - (reserved_slots[tr.id] or 0)
+        if candidate_trench_eligible(c, tr, ev, cur_occ, avail, min_need or 0.0, enemies) then
+            local sc = score_garrison_choice(c, tr, ev, cur_occ, enemies)
+            if sc > best_score then
+                best_score, best_tr, best_reason = sc, tr, ev.reason
+            end
+        end
+    end
+    return best_tr, best_reason
+end
+
+local function assign_free_trench(cmd, c, snap, need_by_id, occ_by_id, reserved_slots, now_s, min_need, enemies)
+    local trenches = snap.own_trenches or {}
+    local existing = cmd.core.reg_owner(cmd.registry, c.id)
+    if has_active_walk_commitment(existing, c, trenches, reserved_slots, now_s, enemies) then
+        return 0
+    end
+    local best_tr, best_reason =
+        pick_best_trench_candidate(c, trenches, need_by_id, occ_by_id, reserved_slots, min_need, enemies)
+    if
+        best_tr
+        and cmd.core.reg_transfer(
+            cmd.registry,
+            c.id,
+            'def',
+            'garrison',
+            'GARRISON',
+            now_s,
+            best_reason,
+            false,
+            best_tr.id
+        )
+        and type(cmd.issue_order) == 'function'
+    then
+        cmd.core.reg_set_target(cmd.registry, c.id, best_tr.id)
+        cmd.issue_order(c.id, 'enter_trench', best_tr.id, best_tr.x, best_tr.y)
+        reserved_slots[best_tr.id] = (reserved_slots[best_tr.id] or 0) + 1
+        if c.occupied_trench_id ~= nil then
+            occ_by_id[c.occupied_trench_id] = math.max(0, (occ_by_id[c.occupied_trench_id] or 1) - 1)
+        end
+        return 1
+    end
+    return 0
+end
+
+local function try_lethal_withdrawal(cmd, c, snap, now_s)
+    local safe_tr = snap.fallback_trench
+    if
+        safe_tr
+        and cmd.core.reg_transfer(cmd.registry, c.id, 'def', 'withdraw', 'RELIEF', now_s, 'lethal_fire', true)
+        and type(cmd.issue_order) == 'function'
+    then
+        cmd.issue_order(c.id, 'enter_trench', safe_tr.id, safe_tr.x, safe_tr.y)
+        return 1
+    end
+    return 0
+end
+
+local function can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s)
+    local existing = cmd.core.reg_owner(cmd.registry, c.id)
+    if existing and (now_s - (existing.since_t or 0)) < 25.0 then
+        return false
+    end
+    if c.under_fire then
+        return false
+    end
+    local cur_occ = occ_by_id[c.occupied_trench_id] or 1
+    return (not cur_ev) or (cur_ev.need < 0.85 and cur_occ > cur_ev.want)
+end
+
+local function step_one_defender(
+    cmd,
+    c,
+    snap,
+    need_by_id,
+    occ_by_id,
+    reserved_slots,
+    clock_hold,
+    now_s,
+    enemies
+)
+    if c.is_tank == true then
+        return 0
+    end
+    local cur_ev = c.occupied_trench_id and need_by_id[c.occupied_trench_id] or nil
+    if cur_ev and cur_ev.want == 0 and cur_ev.reason == 'withdraw_under_lethal_fire' then
+        return try_lethal_withdrawal(cmd, c, snap, now_s)
+    end
+    if clock_hold then
+        return 0
+    end
+    if c.occupied_trench_id == nil then
+        return assign_free_trench(cmd, c, snap, need_by_id, occ_by_id, reserved_slots, now_s, 0.0, enemies)
+    end
+    if can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s) then
+        return assign_free_trench(cmd, c, snap, need_by_id, occ_by_id, reserved_slots, now_s, 1.40, enemies)
+    end
+    return 0
+end
+
+local function nearest_trench_to_point(trenches, x, y, max_r)
+    local best = nil
+    local best_d = max_r or 2200
+    for i = 1, #trenches do
+        local tr = trenches[i]
+        if not tr.is_comm then
+            local d = dist(tr.x, tr.y, x, y)
+            if d < best_d then
+                best_d = d
+                best = tr
+            end
+        end
+    end
+    return best
+end
+
+local function issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
+    if not (dec.units and #dec.units >= 2 and type(cmd.issue_order) == 'function') then
+        return 0
+    end
+    local cap_tr = nearest_trench_to_point(snap.all_trenches or snap.own_trenches or {}, tgt.x, tgt.y, 2100)
+    local grp = 'retake_' .. tostring(tgt.id)
+    local issued = 0
+    for j = 1, #dec.units do
+        local uid = dec.units[j]
+        if
+            not reserved_units[uid]
+            and cmd.core.reg_transfer(cmd.registry, uid, 'retake', grp, 'ASSAULT', now_s, dec.reason, true)
+        then
+            reserved_units[uid] = true
+            if cap_tr then
+                cmd.issue_order(uid, 'enter_trench', cap_tr.id, cap_tr.x, cap_tr.y)
+            else
+                cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
+            end
+            issued = issued + 1
+        end
+    end
+    return issued
+end
+
+local function collect_recent_contacts(cmd, now_s)
+    local out = {}
+    for _, c in pairs(cmd.intel.contacts) do
+        if (now_s - (c.last_seen_t or -999)) <= 35.0 then
+            out[#out + 1] = c
+        end
+    end
+    return out
+end
+
+local function execute_lost_target_retakes(cmd, snap, reserved_units, now_s)
+    local lost = snap.lost_targets or {}
+    if #lost == 0 then
+        return 0
+    end
+    local recent_enemies = collect_recent_contacts(cmd, now_s)
+    cmd.retake_cooldowns = cmd.retake_cooldowns or {}
+    local issued = 0
+    for i = 1, #lost do
+        local tgt = lost[i]
+        local opts = {
+            tanks_suppressed = tgt.tanks_suppressed,
+            mg_suppressed_or_smoked = tgt.mg_suppressed_or_smoked,
+            comm_route_beaten = tgt.comm_route_beaten,
+            max_retake_dist = 5500,
+        }
+        local dec = M.decide_counterattack(tgt, snap.own_companies or {}, recent_enemies, opts)
+        if dec.fire then
+            cmd.core.fire_request(cmd.fire_desk, {
+                kind = dec.fire == 'counter_mg' and 'counter_mg' or 'pin_target',
+                x = tgt.x,
+                y = tgt.y,
+                target_id = tgt.id,
+                reason = dec.reason,
+            })
+        end
+        local last_try = cmd.retake_cooldowns[tgt.id] or -999
+        if (now_s - last_try) >= 35.0 then
+            local sent = issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
+            if sent > 0 then
+                cmd.retake_cooldowns[tgt.id] = now_s
+                issued = issued + sent
+            end
+        end
+    end
+    return issued
+end
+
+local function dispatch_fire_order(cmd, snap)
+    if type(cmd.issue_fire) ~= 'function' then
+        return 0
+    end
+    local req = cmd.core.fire_pop_best(cmd.fire_desk, snap.own_companies or {}, {
+        weather = snap.weather,
+        supply = snap.supply,
+    })
+    if req and cmd.issue_fire(req) ~= false then
+        return 1
+    end
+    return 0
+end
+
+local function dispatch_fire_and_reinforce(cmd, snap, now_s)
+    local issued = dispatch_fire_order(cmd, snap)
+    local last_reinf = cmd.last_reinforce_t or -999
+    local reinf_cd = now_s < 45.0 and 4.0 or 12.0
+    if
+        type(cmd.issue_reinforce) == 'function'
+        and (now_s - last_reinf) >= reinf_cd
+        and snap.corps_stock
+        and snap.corps_stock > 0
+    then
+        local deficit = math.max(0, (snap.desired_companies or 16) - #(snap.own_companies or {}))
+        local n_call, tr_id = cmd.core.plan_reinforcement_batch(
+            cmd.data,
+            snap.supply,
+            snap.corps_stock,
+            deficit,
+            snap.staging_trench_id
+        )
+        if n_call > 0 and cmd.issue_reinforce(n_call, tr_id, now_s) ~= false then
+            cmd.last_reinforce_t = now_s
+            issued = issued + 1
+        end
+    end
+    return issued
+end
+
+local DECISIONS_CAP = 512
+
+local function record_decision(cmd, line)
+    if #cmd.decisions >= DECISIONS_CAP then
+        table.remove(cmd.decisions, 1)
+    end
+    cmd.decisions[#cmd.decisions + 1] = line
+end
+
+local function is_relief_eligible(c, reserved_units)
+    return c.valid ~= false and not reserved_units[c.id] and not c.is_tank
+end
+
+local function is_fresh_reserve(c, fallback_id)
+    if (c.hp or 0.0) < 0.72 or c.under_fire then
+        return false
+    end
+    return c.occupied_trench_id == nil or c.occupied_trench_id == fallback_id
+end
+
+local function find_partner_in_trench(companies, trench_id, wounded_id, reserved_units)
+    for i = 1, #companies do
+        local c = companies[i]
+        if
+            is_relief_eligible(c, reserved_units)
+            and c.id ~= wounded_id
+            and c.occupied_trench_id == trench_id
+            and (c.hp or 0.0) >= 0.72
+        then
+            return c
+        end
+    end
+    return nil
+end
+
+local function find_relief_pair(companies, fallback_id, reserved_units)
+    local wounded, fresh = nil, nil
+    for i = 1, #companies do
+        local c = companies[i]
+        if is_relief_eligible(c, reserved_units) then
+            local in_front = c.occupied_trench_id ~= nil and c.occupied_trench_id ~= fallback_id
+            if not wounded and in_front and (c.hp or 1.0) < 0.55 then
+                wounded = c
+            elseif not fresh and is_fresh_reserve(c, fallback_id) then
+                fresh = c
+            end
+        end
+    end
+    if wounded then
+        local on_site =
+            find_partner_in_trench(companies, wounded.occupied_trench_id, wounded.id, reserved_units)
+        if on_site then
+            return wounded, on_site
+        end
+    end
+    return wounded, fresh
+end
+
+local function find_trench_pos(trenches, trench_id, fallback)
+    for i = 1, #(trenches or {}) do
+        if trenches[i].id == trench_id then
+            return trenches[i].x, trenches[i].y
+        end
+    end
+    return fallback.x, fallback.y
+end
+
+local function step_relief_rotations(cmd, snap, reserved_units, now_s)
+    local fallback = snap.fallback_trench
+    if not fallback or type(cmd.issue_order) ~= 'function' then
+        return 0
+    end
+    local wounded, fresh = find_relief_pair(snap.own_companies or {}, fallback.id, reserved_units)
+    if not (wounded and fresh) then
+        return 0
+    end
+    local step = M.plan_relief_rotation(wounded, fresh, wounded.occupied_trench_id, fallback.id)
+    if
+        step
+        and cmd.core.reg_transfer(
+            cmd.registry,
+            step.unit_id,
+            'def',
+            'relief',
+            'RELIEF',
+            now_s,
+            step.reason,
+            true,
+            step.trench_id
+        )
+    then
+        reserved_units[step.unit_id] = true
+        local tx, ty = find_trench_pos(snap.own_trenches, step.trench_id, fallback)
+        cmd.issue_order(step.unit_id, 'enter_trench', step.trench_id, tx, ty)
+        return 1
+    end
+    return 0
+end
+
+local function collect_targetable_enemies(cmd)
+    local enemies = {}
+    for _, c in pairs(cmd.intel.contacts) do
+        if cmd.core.intel_targetable(cmd.intel, c.id) then
+            enemies[#enemies + 1] = c
+        end
+    end
+    return enemies
+end
+
+local function company_is_walking_on_order(cmd, c, now_s)
+    if c.occupied_trench_id ~= nil then
+        return false
+    end
+    local existing = cmd.core.reg_owner(cmd.registry, c.id)
+    if not existing then
+        return false
+    end
+    local age = now_s - (existing.since_t or 0)
+    if existing.group_id == 'relief' or existing.sector_id == 'retake' then
+        return age < 25.0
+    end
+    return existing.group_id == 'garrison' and existing.target_id ~= nil and age < 28.0
+end
+
+local function any_open_non_comm_trench(trenches, reserved_slots)
+    for i = 1, #(trenches or {}) do
+        local tr = trenches[i]
+        local avail = (tr.free_slots or 0) - (reserved_slots[tr.id] or 0)
+        if not tr.is_comm and avail > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+local function company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s)
+    if c.is_tank == true then
+        return false
+    end
+    local cur_ev = c.occupied_trench_id and need_by_id[c.occupied_trench_id] or nil
+    if
+        cur_ev
+        and cur_ev.want == 0
+        and cur_ev.reason == 'withdraw_under_lethal_fire'
+        and snap.fallback_trench ~= nil
+    then
+        return true
+    end
+    if clock_hold then
+        return false
+    end
+    return c.occupied_trench_id == nil and has_open_trench and not company_is_walking_on_order(cmd, c, now_s)
+end
+
+local function step_company_garrisons(cmd, snap, need_by_id, reserved_units, clock_hold, now_s, enemies)
+    local reserved_slots, live_set = {}, {}
+    local issued, has_idle_or_threat = 0, false
+    local companies = snap.own_companies or {}
+    local occ_by_id = count_trench_occupants(companies)
+    for i = 1, #companies do
+        local c = companies[i]
+        if c.valid ~= false then
+            live_set[c.id] = true
+            if not reserved_units[c.id] then
+                issued = issued
+                    + step_one_defender(
+                        cmd,
+                        c,
+                        snap,
+                        need_by_id,
+                        occ_by_id,
+                        reserved_slots,
+                        clock_hold,
+                        now_s,
+                        enemies
+                    )
+            end
+        end
+    end
+    local has_open_trench = any_open_non_comm_trench(snap.own_trenches, reserved_slots)
+    for i = 1, #companies do
+        local c = companies[i]
+        if c.valid ~= false and not reserved_units[c.id] then
+            if company_needs_action(cmd, c, need_by_id, snap, clock_hold, has_open_trench, now_s) then
+                has_idle_or_threat = true
+                break
+            end
+        end
+    end
+    cmd.core.reg_prune_dead(cmd.registry, live_set)
+    return issued, has_idle_or_threat
+end
+
+-- Single-owner sector executor plugging cleanly into `V2_BattleCmd_Shell.step_plugin`.
+function M.step_defence(cmd, ctx, snap)
+    local now_s = ctx.now
+    local enemies = collect_targetable_enemies(cmd)
+    queue_defense_fire(cmd, enemies, snap.own_flags)
+    local clock_hold = M.is_clock_hold_active(
+        cmd.data,
+        snap.time_remaining_s,
+        snap.own_flags_held,
+        snap.enemy_flags_held,
+        snap.trench_intact,
+        snap.under_bombardment
+    )
+    local reserved_units = {}
+    local issued = execute_lost_target_retakes(cmd, snap, reserved_units, now_s)
+    if not clock_hold then
+        issued = issued + step_relief_rotations(cmd, snap, reserved_units, now_s)
+    end
+    local evals =
+        M.evaluate_garrison_need(cmd.data, snap.own_trenches or {}, enemies, snap.own_flags or {}, snap)
+    local need_by_id = {}
+    for i = 1, #evals do
+        need_by_id[evals[i].trench_id] = evals[i]
+    end
+    local garr_issued, has_idle_or_threat =
+        step_company_garrisons(cmd, snap, need_by_id, reserved_units, clock_hold, now_s, enemies)
+    issued = issued + garr_issued + dispatch_fire_and_reinforce(cmd, snap, now_s)
+    local action = clock_hold and 'CLOCK_HOLD' or (issued > 0 and 'DEFENCE_STEP' or 'HOLD_LINE')
+    local reason = clock_hold and 'clock_hold' or (issued > 0 and 'need_based' or 'positions_held')
+    if issued > 0 then
+        local line = cmd.core.format_decision(now_s, cmd.side, 'sector', action, issued, reason)
+        record_decision(cmd, line)
+        ctx.log(line)
+        ctx.note_valid_order(now_s)
+    end
+    return {
+        action = action,
+        reason = reason,
+        issued = issued,
+        issued_valid_order = issued > 0,
+        has_idle_or_threat = has_idle_or_threat,
+        clock_hold = clock_hold,
+    }
+end
+
+return M

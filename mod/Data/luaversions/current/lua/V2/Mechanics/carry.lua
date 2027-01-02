@@ -91,7 +91,7 @@ local function known(id, tag, cfg, util)
         and id ~= 32767
         and (#tag == 1 or tag:match('^.0[1-5]$'))
         and (cfg.roster or tag:match('^[AB]'))
-        and (cfg.ordinary or not tag:match('^[KLDR]'))
+        and (cfg.ordinary or not tag:match('^[KLDRU]'))
         and (tag:sub(1, 1) ~= 'O' or tag == 'O')
 end
 
@@ -117,7 +117,7 @@ local function check(row, cfg, util)
         end
     end
     local key, tag, side, flags, occupied, u, v, face, left, full = body:match(
-        '^(%d+)|([ABCHMTOKLDR]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$'
+        '^(%d+)|([ABCHMTOKLDRU]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$'
     )
     local id = tonumber(key) or 0
     -- 32767 is the invalid object handle. No object IDs survive as live references.
@@ -174,7 +174,7 @@ local function point_count(tag)
     if tag == 'O' then
         return 0
     end
-    return tag:match('^[MTKLD]') and 1 or 2
+    return tag:match('^[MTKLDU]') and 1 or 2
 end
 
 local function read_edges(work, graph, util)
@@ -590,6 +590,48 @@ local function header(report, ticket, body)
     }, ':')
 end
 
+local MAX_CHUNK = 16384
+
+local function packet_limit(cfg)
+    -- 192-work ordinary rosters with quantized floats and links can exceed 16 KiB;
+    -- allow up to two 16 KiB KV chunks while keeping 128-work trials at 16 KiB.
+    return cfg.limit == 192 and (MAX_CHUNK * 2) or MAX_CHUNK
+end
+
+---@param name string
+---@return string
+function rule.chunk_key(name)
+    return name .. '.2'
+end
+
+---@param text string
+---@return string, string?
+function rule.split(text)
+    assert(type(text) == 'string' and #text <= MAX_CHUNK * 2, 'packet too large')
+    if #text <= MAX_CHUNK then
+        return text, nil
+    end
+    return text:sub(1, MAX_CHUNK), text:sub(MAX_CHUNK + 1)
+end
+
+---@param first string?
+---@param second string?
+---@return string?
+function rule.join(first, second)
+    if second == nil then
+        return first
+    end
+    assert(
+        type(first) == 'string'
+            and type(second) == 'string'
+            and #first == MAX_CHUNK
+            and #second > 0
+            and #second <= MAX_CHUNK,
+        'missing or partial packet'
+    )
+    return first .. second
+end
+
 ---@param report V2CarryReport
 ---@param ticket string
 ---@param cfg V2CarryData
@@ -600,7 +642,7 @@ function rule.encode(report, ticket, cfg, util)
     validate_census(report, cfg, util, {})
     local body = table.concat(report.rows, '\n') .. '\n'
     local text = header(report, ticket, body) .. '\n' .. body
-    assert(#text <= 16384, 'packet too large')
+    assert(#text <= packet_limit(cfg), 'packet too large')
     return text
 end
 
@@ -632,7 +674,10 @@ end
 ---@param util V2Util
 ---@return V2CarryReport
 function rule.decode(text, ticket, cfg, util)
-    assert(type(text) == 'string' and #text <= 16384 and text:sub(-1) == '\n', 'missing or partial packet')
+    assert(
+        type(text) == 'string' and #text <= packet_limit(cfg) and text:sub(-1) == '\n',
+        'missing or partial packet'
+    )
     local rows, prefix = {}, nil
     for line in text:gmatch('([^\n]*)\n') do
         if not prefix then

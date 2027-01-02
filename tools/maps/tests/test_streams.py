@@ -142,6 +142,22 @@ class WaterTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "dry generated mouth"):
                 water_region.surface(layout, old, blank)
 
+    def test_first_shallows(self):
+        layout, meta = _field()
+        layout.update(depth=0, streams=[_river((0, 200), (0, -200))], initial_shallows=True)
+        meta["seam_row"] = 0
+        wet = np.zeros(meta["shape"], bool)
+        wet[2, 1] = True
+        initial = water_region.surface(layout, SimpleNamespace(prior=None), wet)
+        self.assertTrue(initial[2, 1] and initial[:, 3:5].all())
+        self.assertEqual(wet.sum(), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            final = root / "final_SHARED.sob"
+            for water, missed in ((initial, False), (wet, True)):
+                final.write_bytes(_layer([], height=12, bounds=layout["bounds"], water=water))
+                self.assertEqual(water_region.review(root, layout, meta)["failed"], missed)
+
     def test_recipe_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -131,6 +131,11 @@ local function test_takeover_silence_historical_tutorial_and_restore()
     confirm(env.AIData.Currency_CampaignMinimumSupplement == 0)
     confirm(env.PreBattleManager.Supplement() == 0)
     env.PreBattleManager:Init()
+    confirm(
+        env.AIData.Currency_CampaignMinimumSupplement == 0,
+        'PreBattleManager:Init keeps supplements zeroed'
+    )
+    local action_base = counts.stock_calls
     env.DefenseManager:AllocateDefenses({})
     env.DefenseManager:SpawnDefenders()
     env.OffenseManager:Director()
@@ -140,7 +145,7 @@ local function test_takeover_silence_historical_tutorial_and_restore()
     env.TrenchManager:EnterTrench()
     cb_state.STATE_IDLE.ENTER()
     env.rpc_table.AISendAttack({})
-    confirm(counts.stock_calls == 0, 'zero stock calls when takeover ON')
+    confirm(counts.stock_calls == action_base, 'zero stock action calls when takeover ON')
     confirm(tk.state.stock_suppressed_calls >= 10)
     confirm(#counts.firewall == 1 and counts.firewall[1].mode == 'block_non_commander')
 

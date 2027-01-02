@@ -119,3 +119,9 @@ When a stock region uses a different shared grid, declare its `region.stock_vari
 Use `--water maps/<region>/dN-water.json` for a revised survey. Supply `streams` in layout order: keep existing names, crossings, movement and surveyed widths; add a width to an unmeasured open channel or append an omitted open brook. Connect branches at a shared knot. For each real inland tip list `{xy, kind, evidence}` in `sources` (spring, pond or marsh; cite the sheet or terrain). Otherwise reach the edge. Copy every inherited bend shifted by the advance, including a captured source.
 
 Keep the prior field with its sibling `input/` for `bank_review`. It compares both banks, the whole captured survey and every shared water cell, not only low terrain. Stock contributes its region grid. A pinned export without a survey instead requires measured open widths at the join: carry them onto fresh ground without blocking movement. Review period overlays as well; a grid cannot identify a spring.
+
+### Polder survey
+
+For [Dunkirk](dunkirk/README.md), use the field's `survey_raster` instead of a French sheet. Place the conditioned heights, credit and woodland masks in one period pack. Check the [grid, window and two digests](../tools/maps/mapformat/README.md) before grading. Start with `initial_shallows` so the open drains as well as the marshes reach the shared water region. Produce D0, D1 and D2 in order, passing the preceding `clean` directory as `--parent`. Compare all six files per field, including the TED pins in the Save As notes.
+
+Treat stream order as part of the signed survey. If a line changes, remeasure the wholly captured `held_pools` and submerged `nested_pools` against the parent and regenerate the zero-based lists before signing again. Check both the union and each arm: the old reserve may now be playable but no held arm should extend onto fresh ground.

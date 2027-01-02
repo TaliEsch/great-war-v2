@@ -526,6 +526,90 @@ class ProductionTest(unittest.TestCase):
                     field_recipe._masks(cfg, spec, engine, root)
                     self.assertEqual(cfg["masks_dir"], tmp)
 
+    def test_stage_pinned_survey(self):
+        def site(y):
+            return SimpleNamespace(xy=(0, y))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "region_styles.json").write_text(json.dumps(dict(stock_dir=tmp)))
+            decoy = root / "data/masks"
+            decoy.mkdir(parents=True)
+            src = root / "heights.npz"
+            (decoy / src.name).write_bytes(b"obsolete")
+            grid = np.zeros((4, 6), bool)
+            np.savez(src, blocking_wood=grid, brush_ctx=grid, open_trees=grid)
+            raw = dict(map_id=src.stem, depth=0, leaf="V2_HEIGHTS")
+            spec = SimpleNamespace(
+                **raw,
+                attack_direction="north",
+                hqs={"N": site(12000), "S": site(-12000)},
+                flags_north=[site(3000), site(4000)],
+                flags_south=[site(-3000), site(-4000)],
+                rear_south_y=-8000,
+                rear_north_y=8000,
+                raster_rows=4,
+                raster_cols=6,
+            )
+            engine = Mock(WORK=root)
+            engine.load_layout_spec.return_value = spec
+            layout = src.with_suffix(".json")
+            args = SimpleNamespace(
+                layout=layout, masks=root, facts=None, parent=None, baked=None, water=None, roads=None
+            )
+            args.geodata = root
+            raw["survey_raster"] = dict(mask_sha256="0" * 64)
+            layout.write_text(json.dumps(raw))
+            with self.assertRaisesRegex(ValueError, "two terrain surveys"):
+                field_recipe.prepare(engine, args, root / "two")
+            args.geodata = None
+            with self.assertRaisesRegex(ValueError, "wrong survey archive"):
+                field_recipe.prepare(engine, args, root / "wrong")
+            raw["survey_raster"]["mask_sha256"] = sha256(src.read_bytes()).hexdigest()
+            layout.write_text(json.dumps(raw))
+            work = root / "ready"
+            _, settings, *_ = field_recipe.prepare(engine, args, work)
+            self.assertEqual(json.loads(settings.read_bytes())["masks_dir"], str(work))
+            self.assertEqual((work / src.name).read_bytes(), src.read_bytes())
+
+    def test_conditioned_window(self):
+        dem = np.arange(24, dtype="<f4").reshape(6, 4)
+        window = dict(
+            field="test", region=3, depth=0, attack="north", bearing=18, origin_en_epsg2154=[1, 2], center=-800
+        )
+        pin = dict(window=window, raster_sha256=sha256(dem.tobytes()).hexdigest())
+        spec = SimpleNamespace(
+            map_id="test",
+            region_id=3,
+            depth=0,
+            attack_direction="north",
+            plus_y_bearing_deg=18,
+            origin_en=(1, 2),
+            corridor_y_center=-800,
+            raster_rows=6,
+            raster_cols=4,
+            raw_json=dict(grid=dict(cell_size_u=40, metres_per_cell=4), survey_raster=pin),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = dict(masks_dir=tmp)
+            file = Path(tmp) / "test.npz"
+            np.savez(file, conditioned=dem)
+            with self.assertRaisesRegex(ValueError, "survey source"):
+                field_recipe.survey(None, spec, cfg)
+            np.savez(file, conditioned=dem, source="survey")
+            values, history, stats = field_recipe.survey(None, spec, cfg)
+            np.testing.assert_array_equal(values, dem)
+            self.assertIsNone(history)
+            self.assertEqual(stats["conditioned"], pin["raster_sha256"])
+            spec.corridor_y_center += 40
+            with self.assertRaisesRegex(ValueError, "survey window"):
+                field_recipe.survey(None, spec, cfg)
+            spec.corridor_y_center -= 40
+            for wrong in (dem[::-1], dem.T, dem.astype(float), np.full_like(dem, np.nan)):
+                np.savez(file, conditioned=wrong, source="survey")
+                with self.assertRaisesRegex(ValueError, "height"):
+                    field_recipe.survey(None, spec, cfg)
+
     def test_shipped_bank(self):
         leaf = "V2_TEST"
         with tempfile.TemporaryDirectory() as tmp:

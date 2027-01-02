@@ -188,10 +188,76 @@ class RealMapsTest(unittest.TestCase):
             enemy_turrets=[tur],
         )
         real_maps.apply_real_map(handles, bmap, duel=False)
+        self.assertEqual(tr1.max_occupation, 2)  # real game XML: 2 companies per firing trench
         self.assertEqual(c1.occupied_trench_id, 5)
-        self.assertIsNone(c2.occupied_trench_id)  # capacity 1 respected
+        self.assertEqual(c2.occupied_trench_id, 5)  # second company fits in the same firing trench
         self.assertIsNone(tank.occupied_trench_id)  # tank never garrisoned
         self.assertEqual(wire.y, -2000.0 + 920.0)  # scripted wire repositioned to south flag
         self.assertEqual(tur.y, -2000.0 + 380.0)
         self.assertIn(10, world.spawn_points)
         self.assertIn(20, world.spawn_points)
+
+    def test_woods_hide_troops_from_balloons_and_distant_ground(self):
+        bmap = real_maps.BattlefieldMap(
+            map_id="wood-hide",
+            label="WoodHide",
+            stock_map_family="FAR_20X25_MAP_01",
+            bounds_xy=((-6000.0, -6000.0), (6000.0, 6000.0)),
+            north_hq=(0.0, 5000.0),
+            south_hq=(0.0, -5000.0),
+            north_flags=(),
+            south_flags=(),
+            front_lines=(),
+            roads=(),
+            streams=(),
+            fords=(),
+            woods=(real_maps.WoodCopse(0.0, 0.0, 700.0, True),),
+            elevation_points=(),
+        )
+        balloon = SimpleNamespace(
+            id=1,
+            owner_id=10,
+            valid=True,
+            classification="Building",
+            obj_type="OBSERVATION_BALLOON",
+            x=0.0,
+            y=2500.0,
+            is_balloon=True,
+            is_aircraft=False,
+            is_turret=False,
+            is_artillery=False,
+            states={"IsDeployed"},
+        )
+        far_inf = SimpleNamespace(
+            id=2,
+            owner_id=10,
+            valid=True,
+            classification="Company",
+            obj_type="COMPANY_INFANTRY",
+            x=0.0,
+            y=1500.0,
+            is_balloon=False,
+            is_aircraft=False,
+            is_turret=False,
+            is_artillery=False,
+            states=set(),
+        )
+        objs = {1: balloon, 2: far_inf}
+        world = SimpleNamespace(
+            objects=objs,
+            always_visible=False,
+            vision_radius=3200.0,
+            hq_vision_radius=2400.0,
+            balloon_vision_radius=12000.0,
+            add_physics_hook=lambda _h: None,
+            is_los_blocked_by_smoke=lambda *_a, **_kw: False,
+            can_see_position=lambda *_a: True,
+        )
+        real_maps.install_terrain_physics(world, bmap)
+        # Balloon and 1500u infantry cannot spot inside woods; direct fire >900u into woods blocked.
+        self.assertFalse(world.can_see_position(10, 0.0, 0.0))
+        self.assertTrue(world.is_los_blocked_by_smoke(0.0, 1500.0, 0.0, 0.0))
+        # Moving ground infantry within 750u reveals woods; aircraft also spots woods.
+        far_inf.y = 600.0
+        self.assertTrue(world.can_see_position(10, 0.0, 0.0))
+        self.assertFalse(world.is_los_blocked_by_smoke(0.0, 600.0, 0.0, 0.0))

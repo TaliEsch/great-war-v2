@@ -843,6 +843,7 @@ class SpecCheckTests(unittest.TestCase):
             *speccheck.CARRYOVER_V4_OFFSETS,
             *speccheck.CARRYOVER_V5_EXTRA_OFFSETS,
             *speccheck.CARRYOVER_V6_EXTRA_OFFSETS,
+            *speccheck.CARRYOVER_REMAINS_OPT_HOOK_KEYS,
         )
         self.assertEqual(tuple(co_order), expected_co_keys)
         self.assertEqual(s2_kv["build"], speccheck.EXPECTED_BUILD)
@@ -1082,11 +1083,12 @@ class SpecCheckTests(unittest.TestCase):
 
     def test_client_scars_spec_pin_orders_and_self_test(self) -> None:
         pe, pe_bytes, _, br_kv = self._fixture_client_pe()
-        # Embed `mov eax, [r13+0x2c]` inside blob_spawn so code derivation is verified.
+        # Embed `mov eax, [r13+0x2c]` in blob_spawn and `comiss xmm6, [rbx+0x548]` in rigid_body_init_timers.
         raw = bytearray(pe_bytes)
         text_vaddr = 0x1000
         text_rptr = next(rptr for vaddr, _span, rptr, _rsize, _chars in pe._sections if vaddr == text_vaddr)
         raw[text_rptr + 0x10 : text_rptr + 0x14] = b"\x41\x8b\x45\x2c"
+        raw[text_rptr + 0x70 : text_rptr + 0x77] = b"\x0f\x2f\xb3\x48\x05\x00\x00"
         patched_bytes = bytes(raw)
         patched_sha = hashlib.sha256(patched_bytes).hexdigest()
         with tempfile.TemporaryDirectory() as tmp:
@@ -1094,7 +1096,7 @@ class SpecCheckTests(unittest.TestCase):
             pe_path.write_bytes(patched_bytes)
             pe = speccheck.PEImage(pe_path, expected_sha256=patched_sha)
         lines = [
-            "schema=1",
+            "schema=2",
             f"build={speccheck.EXPECTED_BUILD}",
             f"image_size={br_kv['image_size']}",
             "log_only=1",
@@ -1110,12 +1112,14 @@ class SpecCheckTests(unittest.TestCase):
                 "off_blob_str_cap=0x18",
                 "off_blob_fade_out=0x2c",
                 "blob_struct_size=0x38",
+                "off_rb_lifetime=0x548",
             ]
         )
         scars_text = "\n".join(lines) + "\n"
         rep = speccheck.verify_client_scars_spec(pe, scars_text, 1)
         self.assertEqual(rep.errors, [])
         self.assertIn("off_blob_fade_out", rep.code_derived)
+        self.assertIn("off_rb_lifetime", rep.code_derived)
         self.assertEqual(len(rep.prologue_verified), len(speccheck.CLIENT_SCARS_HOOKS))
         self.assertEqual(speccheck.run_client_scars_self_test(pe, scars_text, 1), [])
         bad_off = scars_text.replace("off_blob_fade_out=0x2c", "off_blob_fade_out=0x2d")
@@ -1127,6 +1131,11 @@ class SpecCheckTests(unittest.TestCase):
         self.assertIn(
             "client_scars.off_blob_fade_out:code_derivation_mismatch",
             speccheck.verify_client_scars_spec(pe, bad_derived, 1).errors,
+        )
+        bad_rb = scars_text.replace("off_rb_lifetime=0x548", "off_rb_lifetime=0x54c")
+        self.assertIn(
+            "client_scars.off_rb_lifetime:code_derivation_mismatch",
+            speccheck.verify_client_scars_spec(pe, bad_rb, 1).errors,
         )
 
         self.assertEqual(
@@ -1156,6 +1165,45 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(kv["log_only"], "1")
         self.assertEqual(len(speccheck.CLIENT_SCARS_PIN_ORDER), 12)
         self.assertEqual(len(speccheck.CLIENT_HG_SCARS_PIN_ORDER), 14)
+
+    def test_carryover_optional_remains_lifetime_hook(self) -> None:
+        pe_bytes, _, _, co = _build_fixture_pe_and_specs()
+        with tempfile.TemporaryDirectory() as tmp:
+            pe_path = Path(tmp) / "server.bin"
+            pe_path.write_bytes(pe_bytes)
+            pe = speccheck.PEImage(pe_path, expected_sha256=hashlib.sha256(pe_bytes).hexdigest())
+
+            pro = pe.read_rva(0x1100, 16, require_exec=True)
+            assert pro is not None
+            co_with = (
+                co
+                + f"remains_lifetime_rva=0x1100\nremains_lifetime_patch_len=6\nremains_lifetime_prologue={pro.hex()}\n"
+            )
+            rep = speccheck.verify_carryover_spec(pe, co_with, speccheck.SCHEMA_CARRYOVER_V7, expected_log_only=1)
+            self.assertEqual(rep.errors, [])
+            self.assertEqual(rep.total_keys, 85)
+            self.assertIn("remains_lifetime_rva", rep.prologue_verified)
+
+            bad_partial = co + "remains_lifetime_rva=0x1100\nremains_lifetime_patch_len=6\n"
+            self.assertIn(
+                "carryover:key_order_or_set_mismatch",
+                speccheck.verify_carryover_spec(pe, bad_partial, speccheck.SCHEMA_CARRYOVER_V7, 1).errors,
+            )
+
+            flipped = f"{(pro[0] ^ 0xFF):02x}{pro[1:].hex()}"
+            bad_pro = co_with.replace(f"remains_lifetime_prologue={pro.hex()}", f"remains_lifetime_prologue={flipped}")
+            self.assertIn(
+                "carryover.remains_lifetime:prologue_mismatch",
+                speccheck.verify_carryover_spec(pe, bad_pro, speccheck.SCHEMA_CARRYOVER_V7, 1).errors,
+            )
+
+        committed = (speccheck.DEFAULT_SPEC_DIR / "carryover.spec").read_text(encoding="ascii")
+        order, kv, errs = speccheck.parse_spec_lines(committed)
+        self.assertEqual(errs, [])
+        self.assertEqual(len(order), 85)
+        self.assertEqual(tuple(order[-3:]), speccheck.CARRYOVER_REMAINS_OPT_HOOK_KEYS)
+        self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(kv["log_only"], "1")
 
     def test_ai_hooks_spec_verification_and_self_test(self) -> None:
         pe_bytes, _, _, _ = _build_fixture_pe_and_specs()

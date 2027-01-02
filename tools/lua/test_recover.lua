@@ -225,7 +225,7 @@ local function observed(fixture, source, region, level, option, shape)
         end
         local rows = {}
         for _, work in ipairs(rule.fieldworks(packet, target, env.rt.util)) do
-            assert(not work.occupied and not work.tag:match('^[MTOKLDR]'), 'retained crew or emplacement')
+            assert(not work.occupied and not work.tag:match('^[MTOKLDRU]'), 'retained crew or emplacement')
             rows[work.id] = work
         end
         return rows, packet.count
@@ -402,9 +402,51 @@ local function unsafe(confirm, fixture, source)
     confirm(not project())
 end
 
+local function ammo_dump_withdrawal(confirm, fixture, source)
+    local env = start(fixture, source)
+    local rule, _, _, lib = fixture.mechanic('carry', source)
+    local frontier, push_mod = lib('Frontier'), lib('Push')
+    local project, run = observed(fixture, source, 32, 1, 'plain')
+    -- Append an Ammo Dump ('U') spur linked to trench 62 on both opening and closing of the second battle.
+    local u_row = rule.row(72, 'U', run.side, '001', false, 5600, -10200, 270, 800, 800) .. '#0:62:1'
+    for _, report in pairs(run.second) do
+        report.rows[6] = report.rows[6] .. ',1:72:0'
+        report.count = report.count + 1
+        report.rows[report.count] = u_row
+    end
+    -- 1. Recover.back withdraws 'U' cleanly and prunes its joint from trench 62.
+    local rows, count = project()
+    confirm(rows and count == 8 and not rows[72])
+    -- 2. Frontier.cross withdraws 'U' cleanly when advancing from -> target.
+    local _, visit, from, target, _, _, cross_side = push(fixture, source, 32)
+    local cross_u = rule.row(73, 'U', cross_side, '001', false, 4400, 7400, 270, 800, 800) .. '#0:5:1'
+    for _, rep in pairs(visit.pair) do
+        rep.rows[5] = rep.rows[5] .. ',1:73:0'
+        rep.count = rep.count + 1
+        rep.rows[rep.count] = cross_u
+    end
+    local cross_plan, cross_why = frontier.cross(rule, from, visit, target, env.rt.util)
+    confirm(cross_plan and not cross_why, cross_why)
+    local saw_withdrawn_u = false
+    for _, w in ipairs(cross_plan.withdrawn) do
+        if w.id == 73 and w.tag == 'U' then
+            saw_withdrawn_u = true
+        end
+    end
+    for _, step in ipairs(cross_plan.order) do
+        confirm(step.original.tag ~= 'U')
+    end
+    confirm(saw_withdrawn_u)
+    -- 3. Push.check omits 'U' cleanly on a report containing an Ammo Dump.
+    local push_env = { carry = rule, frontier = frontier, util = env.rt.util }
+    local checked, why = push_mod.check(push_env, run.there, run.second.report)
+    confirm(checked and checked > 0 and not why, why)
+end
+
 return function(confirm, fixture, source, session, settlement, advance)
     start, facts, push = session, settlement, advance
     deployed(confirm, fixture, source, 32, 1)
+    ammo_dump_withdrawal(confirm, fixture, source)
     gaps(confirm, fixture, source)
     conflicts(confirm, fixture, source)
     capacity(confirm, fixture, source)

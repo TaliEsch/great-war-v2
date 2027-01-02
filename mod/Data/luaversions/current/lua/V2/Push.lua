@@ -481,7 +481,7 @@ local function partition(env, target, report)
     local sites = {}
     for _, work in ipairs(env.carry.census(report, target, env.util)) do
         local id, side = work.id, work.side
-        if work.tag:match('^[MTOKLDR]') then
+        if work.tag:match('^[MTOKLDRU]') then
             omitted[id] = work.tag .. ' withdrawn on capture'
         else
             supported(env.frontier, bounds, work)

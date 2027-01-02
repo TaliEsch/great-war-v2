@@ -60,6 +60,7 @@ using PlaceEntDtorFn = void(__fastcall*)(void* ignore_set);
 using FindSnapFn = void(__fastcall*)(const void* obj_type, const void* player, const float* pos3, float angle_rad,
                                      void* out_set, const void* ignore_obj);
 using ValidatePlaceFn = bool(__fastcall*)(const void* query, void* result);
+using GetObjectRemainsLifetimeFn = float(__fastcall*)(void* death_comp, bool flag);
 using EngineAllocFn = void*(__fastcall*)(std::size_t bytes);
 using SetClearFn = void(__fastcall*)(void* tree, void* tree_copy);
 using GetTerrainRegionBitsFn = std::uint32_t(__fastcall*)(float x, float y);
@@ -174,6 +175,8 @@ struct CarryoverState {
     void* orig_sell_structure = nullptr;
     void* orig_upgrade_structure = nullptr;
     void* orig_validate_place = nullptr;
+    void* orig_remains_lifetime = nullptr;
+    std::atomic<std::uint32_t> remains_logged_mask{0U};
     std::atomic<bool> armed{false};
     SRWLOCK state_lock = SRWLOCK_INIT;
     RecreateReq recreate_req{};
@@ -2038,6 +2041,36 @@ bool __fastcall detour_validate_place(const void* query, void* result) {
     return false;
 }
 
+float __fastcall detour_remains_lifetime(void* death_comp, bool flag) {
+    CarryoverState& st = carryover_state();
+    if (st.orig_remains_lifetime == nullptr) {
+        return 0.0F;
+    }
+    auto* orig_fn = reinterpret_cast<GetObjectRemainsLifetimeFn>(st.orig_remains_lifetime);
+    const float orig = orig_fn(death_comp, flag);
+    if (!st.armed.load(std::memory_order_acquire) || !std::isfinite(orig) || orig < kTankWreckMinLifetimeSec ||
+        orig > kTankWreckMaxLifetimeSec) {
+        return orig;
+    }
+    const bool keep = st.spec.log_only == 0UL && has_workshop_server_remains_ops(st.host.workshop_ext) &&
+                      st.host.workshop_ext->read_keep_bodies_and_shell_holes();
+    const float eff = keep ? kPermanentWreckLifetimeSec : orig;
+    const std::uint32_t bit = keep ? 1U : 2U;
+    if ((st.remains_logged_mask.fetch_or(bit, std::memory_order_acq_rel) & bit) == 0U) {
+        const TenthsFmt orig_f = split_tenths(orig);
+        const TenthsFmt eff_f = split_tenths(eff);
+        std::array<char, 160> body{};
+        const int n = _snprintf(body.data(), body.size(),
+                                "event=server_wreck_remains_hit active=%u orig=%s%lu.%lu eff=%s%lu.%lu log_only=%lu",
+                                keep ? 1U : 0U, orig_f.sign, orig_f.whole, orig_f.frac, eff_f.sign, eff_f.whole,
+                                eff_f.frac, st.spec.log_only);
+        if (n > 0 && std::cmp_less(n, body.size())) {
+            emit_utc_log_line(st.host, {body.data(), static_cast<std::size_t>(n)});
+        }
+    }
+    return eff;
+}
+
 template <typename Fn> bool bind_helper(const ObserveHost& host, const CarryoverSpec& sp, HelperId id, Fn& out) {
     const ApiSpec& entry = sp.helpers[static_cast<std::size_t>(id)];
     if (!verify_code_prologue(host.image_base, host.image_size, entry.rva, entry.prologue.data(), entry.prologue_len)) {
@@ -2094,7 +2127,8 @@ bool valid_carryover_host(const ObserveHost* host, const CarryoverSpec* layout, 
     return layout != nullptr && ops_out != nullptr && valid_observe_host(host, layout->image_size);
 }
 
-HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
+HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st, DWORD& installed_out) {
+    installed_out = 0UL;
     const std::array<HookRequest, 6> reqs = {
         make_hook_req(st.spec.recreate_state, reinterpret_cast<void*>(&detour_recreate_state), &st.orig_recreate),
         make_hook_req(st.spec.cache_data, reinterpret_cast<void*>(&detour_cache_data), &st.orig_cache_data),
@@ -2111,6 +2145,16 @@ HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
         if (res.ok == 0UL) {
             return res.error;
         }
+        installed_out += 1UL;
+    }
+    if (st.spec.has_remains_lifetime) {
+        const HookRequest req = make_hook_req(
+            st.spec.remains_lifetime, reinterpret_cast<void*>(&detour_remains_lifetime), &st.orig_remains_lifetime);
+        const HookInstallResult res = host.install_hook(&req);
+        if (res.ok == 0UL) {
+            return res.error;
+        }
+        installed_out += 1UL;
     }
     return HookErr::kNone;
 }
@@ -2132,13 +2176,16 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     if (!verify_hook_prologue(*host, layout->recreate_state) || !verify_hook_prologue(*host, layout->cache_data) ||
         !verify_hook_prologue(*host, layout->load_save) || !verify_hook_prologue(*host, layout->sell_structure) ||
         !verify_hook_prologue(*host, layout->upgrade_structure) ||
-        !verify_hook_prologue(*host, layout->validate_place)) {
+        !verify_hook_prologue(*host, layout->validate_place) ||
+        (layout->has_remains_lifetime && !verify_hook_prologue(*host, layout->remains_lifetime))) {
         set_carry_err(hook_err, HookErr::kPrologueMismatch);
         return 0UL;
     }
     st.host = *host;
     st.spec = *layout;
     st.fns = fns;
+    st.orig_remains_lifetime = nullptr;
+    st.remains_logged_mask.store(0U, std::memory_order_release);
     {
         const SrwExclusiveGuard guard(st.state_lock);
         st.recreate_req = {.allow = true};
@@ -2150,7 +2197,8 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     st.battle_cached.store(false, std::memory_order_release);
     st.tactical_return.store(false, std::memory_order_release);
     st.before_cache_notify.store(nullptr, std::memory_order_release);
-    const HookErr err = install_carryover_hooks(*host, st);
+    DWORD installed = 0UL;
+    const HookErr err = install_carryover_hooks(*host, st, installed);
     if (err != HookErr::kNone) {
         set_carry_err(hook_err, err);
         return 0UL;
@@ -2178,7 +2226,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     };
     st.armed.store(true, std::memory_order_release);
     set_carry_err(hook_err, HookErr::kNone);
-    return 6UL;
+    return installed;
 }
 
 void record_tactical_launch(TacticalLaunchInfo info) {
