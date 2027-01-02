@@ -649,6 +649,30 @@ local function build_campaign_runtime(scars_cfg)
     return runtime
 end
 
+local function test_panoramic_capacity()
+    local g = assert(scars.new_grid(1, 4, 'panoramic', data, { era = 1916 }))
+    check(g.cols == 24 and g.rows == 18, 'Paris includes both partial edges')
+    local impacts = {}
+    for c = 0, g.cols - 1 do
+        for r = 0, g.rows - 1 do
+            impacts[#impacts + 1] = {
+                x = g.x_origin + c * data.cell_size + 1,
+                y = g.y_origin + r * data.cell_size + 1,
+                weight = 6,
+                in_wood = (c + r) % 2 == 0,
+            }
+        end
+    end
+    g = scars.record_battle(g, impacts, {}, data, { month = 5 })
+    local packet = assert(scars.encode_grid(g, data))
+    local restored = assert(scars.validate_chunks(assert(scars.encode_chunks(g, data)), data))
+    local count = 0
+    for _ in pairs(restored.cells) do
+        count = count + 1
+    end
+    check(count == 432 and assert(scars.encode_grid(restored, data)) == packet, 'all Paris cells round-trip')
+end
+
 local function make_400_cell_grid(cfg_400)
     local g = assert(scars.new_grid(32, 2, 'max400', cfg_400, { era = 1916 }))
     local impacts = {}
@@ -855,6 +879,7 @@ test_exposed_shoulder()
 test_fringe_follows_front()
 test_repeated_returns_zeroing_and_duplicate_delivery()
 test_budgets_seasons_forbidden_and_fifo_ring()
+test_panoramic_capacity()
 test_400_cell_dispatch_and_cold_store_with_campaign_slots()
 test_v2_core_malformed_oob_and_lifecycle()
 print('test_scars: PASS')

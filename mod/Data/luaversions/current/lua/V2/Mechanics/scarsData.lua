@@ -36,7 +36,7 @@ return {
     -- Exact integer divisor of both Deep Front advances: 22400/1600 = 14 rows, 19200/1600 = 12 rows.
     cell_size = 1600,
     kv_prefix = 'df.sc',
-    max_cells_per_field = 400,
+    max_cells_per_field = 432, -- Paris: 24 columns by 18 rows, including the partial rim.
     max_packet_bytes = 8192,
     -- Keep every saved Lua string strictly under V2/Util.copy's 128 B bound and the 253 B autosave cap.
     save_chunk_bytes = 120,
