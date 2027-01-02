@@ -531,73 +531,7 @@ class StockAIUnitTest(unittest.TestCase):
 
     def test_earthworks_purchase_dispatch_precedence_and_pbm_configure_structure(self):
         calls: list[str] = []
-        world = _StubWorld()
-        player = _make_obj(10, owner_id=10, team_id=0, classification="Player", currency=600.0, states=set())
-        hq = _make_obj(20, owner_id=10, team_id=0, classification="Building", obj_type="TRENCH_HQ", x=0.0, y=-4000.0)
-        hq.faction = "FRENCH"
-        world.objects[10] = player
-        world.objects[20] = hq
-
-        def raw_req(owner_id, obj_type, x, y, facing, *_rest):
-            oid = world._next_id
-            world._next_id += 1
-            obj = _make_obj(
-                oid,
-                owner_id=owner_id,
-                team_id=0,
-                classification="Building",
-                obj_type=obj_type,
-                x=x,
-                y=y,
-                facing=0.0,
-                health=100.0,
-                max_health=100.0,
-                states=set(),
-            )
-            obj.facing_explicit = False
-            world.objects[oid] = obj
-            return oid, None
-
-        pg_server = {"Request_Create_Structure": raw_req}
-
-        class _LuaStub:
-            def table_from(self, rows, recursive=True):
-                assert recursive
-                return rows
-
-            def eval(self, src):
-                if "pbm:PurchaseTrenches" in src:
-
-                    def _run_pbm(pbm, req, p_ref, sup, lay):
-                        prev = pg_server["Request_Create_Structure"]
-                        pg_server["Request_Create_Structure"] = req
-                        try:
-                            return pbm["PurchaseTrenches"](pbm, p_ref, sup, lay)
-                        finally:
-                            pg_server["Request_Create_Structure"] = prev
-
-                    return _run_pbm
-
-                def _run_v2(fn, req, p_ref, sup, lay):
-                    return fn(req, p_ref, sup, lay)
-
-                return _run_v2
-
-        class _PurchaseHost:
-            def __init__(self, globals_map):
-                self.world = world
-                self._globals = globals_map
-                self.lua = _LuaStub()
-
-            def get_user_global(self, name):
-                return self._globals.get(name)
-
-            def ref(self, oid):
-                return oid
-
-            def _build_pgserver_lib(self):
-                return {"Request_Create_Structure": raw_req}
-
+        world, player, hq, raw_req, pg_cache, pg_public, host_cls = _make_pbm_purchase_fixture()
         template = [
             earthworks.site("FIRING_TRENCH_BASIC_00", 0.0, -3500.0, 90.0),
             earthworks.site("TRENCH_SPUR_MG_CONCRETE", 400.0, -3500.0, 180.0),
@@ -610,27 +544,26 @@ class StockAIUnitTest(unittest.TestCase):
             "PurchaseTrenches": lambda _s, p_ref, _sup, lay: (
                 calls.append("pbm"),
                 [
-                    pg_server["Request_Create_Structure"](
+                    pg_cache["Request_Create_Structure"](
                         p_ref, row["ObjectType"], row["Position"]["X"], row["Position"]["Y"], row["Facing"], True, False
                     )
                     for row in lay
                 ],
             ),
         }
-        v2_host = _PurchaseHost(
-            {"V2_BestAI_PurchaseTrenches": lambda *_a: calls.append("v2"), "PreBattleManager": pbm_stub}
-        )
+        v2_host = host_cls({"V2_BestAI_PurchaseTrenches": lambda *_a: calls.append("v2"), "PreBattleManager": pbm_stub})
         earthworks.purchase(v2_host, player, hq, seed=7, template=template)
         self.assertEqual(calls, ["v2"])
 
-        # 2. Initialized PreBattleManager path wraps PGServer.Request_Create_Structure, restores it,
-        # and gives every spawned structure configure_structure flags, capacities, and facing.
+        # 2. Initialized PreBattleManager path swaps host Libs.PGServer tables in Python,
+        # restores them afterward, and applies configure_structure to spawned structures.
         calls.clear()
         before_pbm = set(world.objects)
-        pbm_host = _PurchaseHost({"PreBattleManager": pbm_stub})
+        pbm_host = host_cls({"PreBattleManager": pbm_stub})
         earthworks.purchase(pbm_host, player, hq, seed=7, template=template)
         self.assertEqual(calls, ["pbm"])
-        self.assertIs(pg_server["Request_Create_Structure"], raw_req)
+        self.assertIs(pg_cache["Request_Create_Structure"], raw_req)
+        self.assertIs(pg_public["Request_Create_Structure"], raw_req)
         by_type = {world.objects[oid].obj_type: world.objects[oid] for oid in set(world.objects) - before_pbm}
         self.assertEqual(by_type["FIRING_TRENCH_BASIC_00"].max_occupation, 2)
         self.assertTrue(by_type["FIRING_TRENCH_BASIC_00"].facing_explicit)
@@ -640,13 +573,86 @@ class StockAIUnitTest(unittest.TestCase):
         self.assertTrue(by_type["GRID_PLACE_BARBWIRE_00"].is_wire)
         self.assertTrue(earthworks.WIRE_STATES.issubset(by_type["GRID_PLACE_BARBWIRE_00"].states))
 
+        # 2b. Restoration holds even if PreBattleManager:PurchaseTrenches raises.
+        def _boom(*_a):
+            self.assertIsNot(pg_cache["Request_Create_Structure"], raw_req)
+            self.assertIsNot(pg_public["Request_Create_Structure"], raw_req)
+            raise RuntimeError("boom")
+
+        boom_host = host_cls({"PreBattleManager": {"GameplayData": {"ready": True}, "PurchaseTrenches": _boom}})
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            earthworks.purchase(boom_host, player, hq, seed=7, template=template)
+        self.assertIs(pg_cache["Request_Create_Structure"], raw_req)
+        self.assertIs(pg_public["Request_Create_Structure"], raw_req)
+
         # 3. Uninitialized PreBattleManager (GameplayData is None) falls back to direct purchase.
-        uninit_host = _PurchaseHost({"PreBattleManager": {"GameplayData": None, "PurchaseTrenches": lambda *_a: None}})
+        uninit_host = host_cls({"PreBattleManager": {"GameplayData": None, "PurchaseTrenches": lambda *_a: None}})
         self.assertIsNone(earthworks._stock_lua_purchase_fn(uninit_host))
         before_ids = set(world.objects)
         earthworks.purchase(uninit_host, player, hq, seed=7, template=template)
         added = [world.objects[oid].obj_type for oid in set(world.objects) - before_ids]
         self.assertEqual(added, ["FIRING_TRENCH_BASIC_00"])
+
+
+def _make_pbm_purchase_fixture():
+    world = _StubWorld()
+    player = _make_obj(10, owner_id=10, team_id=0, classification="Player", currency=600.0, states=set())
+    hq = _make_obj(20, owner_id=10, team_id=0, classification="Building", obj_type="TRENCH_HQ", x=0.0, y=-4000.0)
+    hq.faction = "FRENCH"
+    world.objects[10] = player
+    world.objects[20] = hq
+
+    def raw_req(owner_id, obj_type, x, y, _facing, *_rest):
+        oid = world._next_id
+        world._next_id += 1
+        obj = _make_obj(
+            oid,
+            owner_id=owner_id,
+            team_id=0,
+            classification="Building",
+            obj_type=obj_type,
+            x=x,
+            y=y,
+            facing=0.0,
+            health=100.0,
+            max_health=100.0,
+            states=set(),
+        )
+        obj.facing_explicit = False
+        world.objects[oid] = obj
+        return oid, None
+
+    pg_cache = {"Request_Create_Structure": raw_req}
+    pg_public = {"Request_Create_Structure": raw_req}
+
+    class _LuaStub:
+        def table_from(self, rows, recursive=True):
+            assert recursive
+            return rows
+
+        def eval(self, src):
+            if "pbm:PurchaseTrenches" in src:
+                return lambda pbm, p_ref, sup, lay: pbm["PurchaseTrenches"](pbm, p_ref, sup, lay)
+            return lambda fn, req, p_ref, sup, lay: fn(req, p_ref, sup, lay)
+
+    class _PurchaseHost:
+        def __init__(self, globals_map):
+            self.world = world
+            self._globals = globals_map
+            self._pglua_cache = {"Libs.PGServer": pg_cache}
+            self._public_libs = {"Libs.PGServer": pg_public}
+            self.lua = _LuaStub()
+
+        def get_user_global(self, name):
+            return self._globals.get(name)
+
+        def ref(self, oid):
+            return oid
+
+        def _build_pgserver_lib(self):
+            return {"Request_Create_Structure": raw_req}
+
+    return world, player, hq, raw_req, pg_cache, pg_public, _PurchaseHost
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")
