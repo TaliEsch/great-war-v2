@@ -172,6 +172,9 @@ local NON_COMBAT_SUBSTRINGS = {
 }
 
 local function is_non_combat_type(upper)
+    if string.find(upper, 'REINFORCEMENT_SPAWN_POINT', 1, true) ~= nil then
+        return false
+    end
     for i = 1, #NON_COMBAT_SUBSTRINGS do
         if string.find(upper, NON_COMBAT_SUBSTRINGS[i], 1, true) ~= nil then
             return true
@@ -217,6 +220,7 @@ local NON_COMBAT_META = {
     ot = '',
     upper = '',
     is_non_combat = true,
+    is_entrance = false,
     is_hq = false,
     is_cp = false,
     is_trench = false,
@@ -236,6 +240,26 @@ local function read_static_meta(ref, oid)
     if is_non_combat_type(upper) then
         return NON_COMBAT_META
     end
+    local is_entrance = string.find(upper, 'REINFORCEMENT_SPAWN_POINT', 1, true) ~= nil
+    if is_entrance then
+        local emeta = {
+            ref = ref,
+            cls = nil,
+            ot = ot,
+            upper = upper,
+            is_non_combat = false,
+            is_entrance = true,
+            is_hq = false,
+            is_cp = false,
+            is_trench = false,
+            is_comm = false,
+            tier = 1,
+            max_occ = 2,
+            facing = 90,
+        }
+        store_static_meta(oid, emeta)
+        return emeta
+    end
     local cls = PGGame.Get_Object_Classification(ref)
     local is_hq = PGGame.Is_Object_In_State(ref, 'HQ') == true
     local is_cp = PGGame.Is_Object_In_State(ref, 'CapturePoint') == true
@@ -250,6 +274,7 @@ local function read_static_meta(ref, oid)
         ot = ot,
         upper = upper,
         is_non_combat = false,
+        is_entrance = false,
         is_hq = is_hq,
         is_cp = is_cp,
         is_trench = is_trench,
@@ -556,7 +581,7 @@ local function collect_side_entities(player_ref)
             if meta.is_hq then
                 hq_y, hq_found_now = update_side_hq(ref, hq_y, hq_found_now)
             end
-            if string.find(meta.upper, 'REINFORCEMENT_SPAWN_POINT', 1, true) ~= nil then
+            if meta.is_entrance then
                 record_own_entrance(own_entrances, oid, ref)
             elseif meta.is_cp then
                 record_own_capture_point(ref, oid, own_flags, player_ref)
@@ -2084,12 +2109,11 @@ local function run_live_deploy(cmd)
         snap = build_live_snapshot()
     end
     local loose = collect_ungarrisoned_companies(snap.own_companies)
-    if #loose == 0 then
-        return
-    end
     local front, rear = split_front_rear_trenches(snap.own_trenches)
     if active_cmd.role == 'attack' and (#front > 0 or #rear > 0) then
-        deploy_attack_jump_off(loose, front, rear)
+        if #loose > 0 then
+            deploy_attack_jump_off(loose, front, rear)
+        end
         return
     end
     local res_id = snap.fallback_trench and snap.fallback_trench.id or (rear[1] and rear[1].id)
