@@ -6,7 +6,7 @@ import importlib.util
 import unittest
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, deployment, earthworks, real_maps, replay, sim_truth
+from tools.sim import attack_ab, deployment, earthworks, real_maps, replay, sim_truth, weapons
 
 HAS_SIM_RUNTIME = (
     importlib.util.find_spec("sim") is not None and importlib.util.find_spec("sim.attack.world") is not None
@@ -268,14 +268,17 @@ class DeploymentContractUnitTest(unittest.TestCase):
             any(ev.kind == "company_retreated" and ev.data.get("company_id") == east_co for ev in world.trace)
         )
 
-        # Verify stock tank variant pool attributes and tech voters are enforced by Get_Company_Reinforcement_Limit.
+        # Verify stock tank variant pool attributes and Early War empty-states tech voters are enforced.
         p_n.attributes["TankCompanySturmCount"] = 1.0
         p_n.attributes["TankCompanyCount"] = 3.0
         p_n.attributes["InfantryCompanyStormtrooperCount"] = 2.0
-        p_n.states.add("TECH_INFCOM_Regular")
+        self.assertEqual(p_n.states, set())
         lim_st, reason_st = pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_INFANTRY_GERMAN_STORMTROOPER")
         self.assertEqual(lim_st, 0)
         self.assertIn("TECH_INFCOM_FlameWarfare", reason_st)
+        lim_tk, reason_tk = pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V")
+        self.assertEqual(lim_tk, 0)
+        self.assertIn("TECH_MECH_MechWarfare_1", reason_tk)
         p_n.states.add("TECH_INFCOM_FlameWarfare")
         self.assertEqual(pgsrv["Get_Company_Reinforcement_Limit"](10, "COMPANY_INFANTRY_GERMAN_STORMTROOPER"), (2, ""))
         p_n.states.add("TECH_MECH_MechWarfare_1")
@@ -289,34 +292,82 @@ class DeploymentContractUnitTest(unittest.TestCase):
         ev_kinds = {ev[1] for ev in replay._collect_events(world, 0.0)}
         self.assertIn("spawn_reinforcement", ev_kinds)
 
-    @staticmethod
-    def _make_wood_bmap(map_id: str, wood: real_maps.WoodCopse) -> real_maps.BattlefieldMap:
-        return real_maps.BattlefieldMap(
-            map_id=map_id,
-            label=map_id,
-            stock_map_family="",
-            bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
-            north_hq=(0.0, 8000.0),
-            south_hq=(0.0, -8000.0),
-            north_flags=(),
-            south_flags=(),
-            front_lines=(),
-            roads=(),
-            streams=(),
-            fords=(),
-            woods=(wood,),
-            elevation_points=(),
+    def test_translated_neutral_mixed_entrances_and_real_only_states(self):
+        # Verify absent tech metadata is reported distinctly from empty tech set and unlocked control.
+        p_no_meta = SimpleNamespace(
+            id=99, valid=True, faction="Faction2", attributes={"InfantryCompanyStormtrooperCount": 2.0}, states=None
         )
+        lim_abs, reason_abs = deployment.company_reinforcement_limit(p_no_meta, "COMPANY_INFANTRY_GERMAN_STORMTROOPER")
+        self.assertEqual((lim_abs, reason_abs), (0, "DIRECT_PLACE_FAILED_TECH_METADATA_ABSENT"))
+        self.assertEqual(deployment.company_reinforcement_limit(p_no_meta, "COMPANY_INFANTRY_GERMAN")[0], 30)
+
+        # Verify translated origin, neutral raw owner 1 distinct from players, mixed owners, and real-only states.
+        world_tr = _StubDeployWorld(real_maps.synthetic_battlefield_map("translated-test"))
+        world_tr.playable_bounds = (-12000.0, 2000.0, 12000.0, 14000.0)
+        world_tr.objects[501] = SimpleNamespace(
+            id=501, valid=True, owner_id=10, obj_type="Structure_Faction2_HQ_00_Spawn_Object", y=12500.0, states={"HQ"}
+        )
+        world_tr.objects[502] = SimpleNamespace(
+            id=502, valid=True, owner_id=20, obj_type="Structure_Faction1_HQ_00_Spawn_Object", y=3500.0, states={"HQ"}
+        )
+        world_tr.objects[503] = SimpleNamespace(
+            id=503,
+            valid=True,
+            owner_id=10,
+            obj_type="CAPTURABLE_STRATEGIC_LOCATION_MARKER",
+            y=10500.0,
+            states={"CapturePoint"},
+        )
+        deployment.apply_real_only_object_states(world_tr)
+        self.assertNotIn("HQ", world_tr.objects[501].states)
+        self.assertIn("HeadQuarters", world_tr.objects[501].states)
+        self.assertNotIn("CapturePoint", world_tr.objects[503].states)
+        self.assertIn("ScoreTrackCapturePoint", world_tr.objects[503].states)
+
+        # Neutral raw owner 1 on both flanks (distinct from sim players 10 and 20).
+        for eid, owner, x, y, edge in (
+            (601, 1, -11000.0, 11500.0, "west"),
+            (602, 1, 11000.0, 11500.0, "east"),
+            (603, 1, -11000.0, 4500.0, "west"),
+            (604, 1, 11000.0, 4500.0, "east"),
+        ):
+            world_tr.objects[eid] = SimpleNamespace(
+                id=eid,
+                name=f"MAG_{eid}",
+                obj_type=deployment.MAGNET_OBJ_TYPE,
+                owner_id=owner,
+                x=x,
+                y=y,
+                entrance_edge=edge,
+                valid=True,
+                states={deployment.MAGNET_STATE},
+            )
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 10)), [601, 602])
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 20)), [603, 604])
+
+        # Even if a player has raw ID 1 matching neutral magnets, geometric midpoint filter keeps only own side.
+        world_tr.objects[501].owner_id = 1
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 1)), [601, 602])
+
+        # Mixed owners: player 10 owns one north magnet while neutral owns the other; enemy-side excluded.
+        world_tr.objects[501].owner_id = 10
+        world_tr.objects[601].owner_id = 10
+        world_tr.objects[603].owner_id = 10
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 10)), [601, 602])
 
     def test_nearest_passable_point_nudges_tanks_out_of_blocking_woods(self):
-        bmap = self._make_wood_bmap("wood-test", real_maps.WoodCopse(1000.0, 3000.0, 600.0, True))
+        bmap = real_maps.synthetic_battlefield_map(
+            "wood-test", woods=(real_maps.WoodCopse(1000.0, 3000.0, 600.0, True),)
+        )
         world = _StubDeployWorld(bmap)
         ok, px, py = deployment.nearest_passable_point(world, "TankPassability", 1050.0, 3050.0)
         self.assertTrue(ok)
         self.assertFalse(bmap.in_woods(px, py, blocking_only=True))
 
         # Pre-battle ground clamp from enemy half stays on owner half and clear of centerline blocking woods.
-        bmap_mid = self._make_wood_bmap("wood-mid-test", real_maps.WoodCopse(0.0, 220.0, 500.0, True))
+        bmap_mid = real_maps.synthetic_battlefield_map(
+            "wood-mid-test", woods=(real_maps.WoodCopse(0.0, 220.0, 500.0, True),)
+        )
         world_mid = _StubDeployWorld(bmap_mid)
         world_mid.objects[1] = SimpleNamespace(id=1, valid=True, owner_id=10, y=8000.0, states={"HQ"})
         gx, gy = deployment.resolve_prebattle_ground_xy(world_mid, 10, 0.0, -4000.0, is_tank=True)
@@ -420,6 +471,62 @@ class DeploymentRealSimIntegrationTest(unittest.TestCase):
         self.assertEqual((round(reinf.x), round(reinf.y)), (11800, 3920))
         self.assertIsNotNone(reinf.order)
         self.assertEqual(reinf.order.kind, "move")
+
+    def test_translated_origin_prebattle_ground_clamping_uses_world_midpoint(self):
+        bmap = SimpleNamespace(bounds_xy=((-5000.0, 2000.0), (5000.0, 14000.0)), woods=())
+        hq_north = SimpleNamespace(
+            id=1, owner_id=10, valid=True, classification="Building", obj_type="HQ", y=13000.0, states={"HeadQuarters"}
+        )
+        hq_south = SimpleNamespace(
+            id=2, owner_id=11, valid=True, classification="Building", obj_type="HQ", y=3000.0, states={"HeadQuarters"}
+        )
+        world = SimpleNamespace(objects={1: hq_north, 2: hq_south}, _terrain_bmap=bmap)
+        # Midpoint is y=8000: North half is [8200, 13800], South half is [2200, 7800].
+        _nx, ny = deployment.resolve_prebattle_ground_xy(world, 10, 0.0, 4000.0)
+        _sx, sy = deployment.resolve_prebattle_ground_xy(world, 11, 0.0, 12000.0)
+        self.assertGreaterEqual(ny, 8200.0)
+        self.assertLessEqual(ny, 13800.0)
+        self.assertGreaterEqual(sy, 2200.0)
+        self.assertLessEqual(sy, 7800.0)
+
+    def test_real_only_states_preserves_hq_vision_cp_capture_and_trench_checks(self):
+        rt = attack_ab.load_sim_runtime()
+        world = rt.world_cls()
+        world.enable_combat = True
+        p_n = world.add_player(name="NORTH", team_id=0, faction="Faction2", is_human=False, currency=500.0)
+        p_s = world.add_player(name="SOUTH", team_id=1, faction="Faction1", is_human=False, currency=500.0)
+        hq_n = world.add_trench(
+            name="HQ_N", obj_type="TRENCH_HQ_TRIANGLE_GERMAN", owner_id=p_n.id, x=0.0, y=5000.0, max_occupation=2
+        )
+        hq_n.states.add("HQ")
+        cp = world.add_trench(name="CP_1", obj_type="CAPTURE_POINT", owner_id=p_s.id, x=0.0, y=0.0, max_occupation=0)
+        cp.states.add("CapturePoint")
+        cp.capture_owning_team = p_s.team_id
+        cp.capture_progress = 0.0
+        tr = world.add_trench(
+            name="T_N", obj_type="FIRING_TRENCH_BASIC_00", owner_id=p_n.id, x=0.0, y=1500.0, max_occupation=2
+        )
+        co = world.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p_n.id, x=0.0, y=100.0)
+        trench_co = world.add_company(
+            obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p_n.id, x=0.0, y=1500.0, trench_id=tr.id
+        )
+        mg = world.add_turret(name="MG_S", obj_type="TRENCH_SPUR_MG_VICKERS_01", owner_id=p_s.id, x=0.0, y=-1500.0)
+        mg.facing = 270.0  # connector south -> fires north at (0, 100)
+        weapons.install_weapons(world)
+        sim_truth.install_world_truth(world, real_only_states=True)
+        world.begin_battle_phase()
+        for _ in range(4):
+            world.step_physics(0.5)
+        for obj in world.objects.values():
+            if obj.valid:
+                self.assertNotIn("HQ", obj.states)
+                self.assertNotIn("CapturePoint", obj.states)
+                self.assertNotIn("UnderFire", obj.states)
+        self.assertTrue(sim_truth.player_can_see_point(world, p_n.id, 0.0, 5200.0))
+        self.assertTrue(sim_truth.is_in_firing_trench(trench_co, world.objects))
+        self.assertGreater(cp.capture_progress, 0.0, f"CP capture must advance for {co.id} under real_only_states")
+        summary = replay.battle_summary(world, [p_n, p_s], 0.0, [])
+        self.assertEqual(len(summary["flags"]), 1)
 
 
 if __name__ == "__main__":

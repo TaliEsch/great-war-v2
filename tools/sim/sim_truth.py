@@ -11,7 +11,7 @@ import inspect
 import math
 from typing import Any
 
-from . import deployment
+from . import deployment, firing_arcs
 
 # Stock structure TacticalPrice values
 XML_STRUCTURE_PRICE_PATTERNS: tuple[tuple[str, float], ...] = (
@@ -160,17 +160,7 @@ _WHIPPET_POS_EPS = 1e-3
 _CAPTURE_TRACE_KINDS = frozenset({"cp_captured", "hq_captured"})
 
 
-class GroundPoint:
-    """Lightweight point object for terrain LOS queries without per-call class allocation."""
-
-    __slots__ = ("is_aircraft", "is_balloon", "is_tank", "x", "y")
-
-    def __init__(self, x: float, y: float) -> None:
-        self.x = x
-        self.y = y
-        self.is_aircraft = False
-        self.is_balloon = False
-        self.is_tank = False
+GroundPoint = firing_arcs.GroundPoint
 
 
 def xml_structure_price(obj_type: str) -> float | None:
@@ -403,7 +393,7 @@ def xml_unit_vision_radius(
         radius = xml_balloon_vision_radius(owner_states, states, base_override=balloon_base_override)
     elif base_r > 0.0:
         radius = base_r
-    elif "HQ" in states:
+    elif deployment.is_hq_object(obj):
         radius = REVEAL_HQ
     else:
         return 0.0
@@ -431,7 +421,7 @@ def _candidate_observers(world: Any, player_id: int) -> list[tuple[Any, float, b
     def _entry(o: Any) -> tuple[Any, float, bool, bool, bool] | None:
         base_r, is_bal = _static_vision_info(o)
         if base_r <= 0.0 and not is_bal:
-            if "HQ" not in getattr(o, "states", ()):
+            if not deployment.is_hq_object(o):
                 return None
             base_r = REVEAL_HQ
         is_air = bool(getattr(o, "is_aircraft", False))
@@ -508,7 +498,7 @@ def player_can_see_point(world: Any, player_id: int, x: float, y: float, bmap: A
         bmap = getattr(world, "_terrain_bmap", None)
     los_fn = getattr(world, "_terrain_los_fn", None) or (bmap.has_los if bmap is not None else None)
     smoke_fn = (
-        getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
+        firing_arcs.unwrap_directional_arc_los(getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke))
         if getattr(world, "_smoke_zones", None)
         else None
     )
@@ -700,9 +690,9 @@ def step_xml_capture(world: Any, dt: float, cap_objs: list[Any] | None = None) -
     for obj in targets:
         if not obj.valid:
             continue
-        if "HQ" in obj.states:
+        if deployment.is_hq_object(obj):
             _step_hq_capture(world, obj, infantry, dt, cap_mult)
-        elif "CapturePoint" in obj.states:
+        elif deployment.is_cp_object(obj):
             _step_cp_capture(world, obj, infantry, dt, cap_mult)
 
 
@@ -715,7 +705,7 @@ def is_in_firing_trench(comp: Any, objects: dict[int, Any]) -> bool:
     if tr is None or not tr.valid:
         return False
     kind = str(getattr(tr, "obj_type", "")).upper()
-    return not getattr(tr, "is_comm_trench", False) and "HQ" not in tr.states and "COMMUNICATION" not in kind
+    return not getattr(tr, "is_comm_trench", False) and not deployment.is_hq_object(tr) and "COMMUNICATION" not in kind
 
 
 def _wrap_whippet_trench_filter(world: Any) -> None:
@@ -931,7 +921,9 @@ def _wrap_world_capture(world: Any) -> None:
         n_objs = len(world.objects)
         if cap_cache[0] != n_objs:
             cap_cache[0] = n_objs
-            cap_cache[1] = [o for o in world.objects.values() if "CapturePoint" in o.states or "HQ" in o.states]
+            cap_cache[1] = [
+                o for o in world.objects.values() if deployment.is_cp_object(o) or deployment.is_hq_object(o)
+            ]
         cap_objs = [o for o in cap_cache[1] if o.valid]
         snap = {
             o.id: (
@@ -953,10 +945,28 @@ def _wrap_world_capture(world: Any) -> None:
         trace_len = len(world.trace)
         saved_cap_cb = world.on_capture_event
         world.on_capture_event = None
+        orig_smoke_zones = getattr(world, "_smoke_zones", None)
+        gate_list: firing_arcs.TruthCombatGateList | None = None
+        if getattr(world, "game_phase", "") == "GAME_PHASE_TACTICAL_BATTLE":
+            trench_idx, open_pos = firing_arcs.build_occupied_trench_index(world)
+            world._arc_trench_index = trench_idx
+            world._arc_open_positions = open_pos
+            if (
+                isinstance(orig_smoke_zones, list)
+                and not orig_smoke_zones
+                and (trench_idx or getattr(world, "_terrain_bmap", None) is not None)
+            ):
+                gate_list = firing_arcs.TruthCombatGateList()
+                world._smoke_zones = gate_list
         try:
             base_step(dt)
         finally:
             world.on_capture_event = saved_cap_cb
+            if orig_smoke_zones is not None:
+                if gate_list:
+                    orig_smoke_zones.extend(gate_list)
+                world._smoke_zones = orig_smoke_zones
+        firing_arcs.record_trench_fire_events(world)
         for o in cap_objs:
             if o.id in snap:
                 (
@@ -978,22 +988,12 @@ def _wrap_world_capture(world: Any) -> None:
     world._step_combat_and_capture = truth_step_combat_and_capture
 
 
-def install_world_truth(world: Any) -> None:
-    """Install XML-verified capture, vision, strike, balloon, retreat, and Whippet fixes onto `world`."""
-    if getattr(world, "_sim_truth_installed", False):
-        return
-    if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
-        return
-    world._sim_truth_installed = True
-    world._pending_balloon_toggles = []
-    world._balloon_cooldowns = {}
-    world._retreating_ids = set()
+def _sync_initial_world_objects(world: Any, *, real_only_states: bool) -> None:
     for obj in world.objects.values():
         if not getattr(obj, "valid", False):
             continue
         states = getattr(obj, "states", None)
         if isinstance(states, set):
-            # Mirror real build-17044257 ObjectStates.xml HQ/CapturePoint states alongside legacy sim tags.
             if "HQ" in states:
                 states.update(("HeadQuarters", "ScoreTrackCapturePointHQ", "AR_TYPE_TRENCH_HQ"))
             if "CapturePoint" in states:
@@ -1004,9 +1004,27 @@ def install_world_truth(world: Any) -> None:
                 ratio = float(obj.health) / max(1.0, float(obj.max_health))
                 obj.max_health = xml_hp
                 obj.health = xml_hp * ratio
+    if real_only_states:
+        deployment.apply_real_only_object_states(world)
+
+
+def install_world_truth(world: Any, *, real_only_states: bool = False) -> None:
+    """Install XML-verified capture, vision, strike, balloon, retreat, and Whippet fixes onto `world`."""
+    if getattr(world, "_sim_truth_installed", False):
+        if real_only_states:
+            deployment.apply_real_only_object_states(world)
+        return
+    if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
+        return
+    world._sim_truth_installed = True
+    world._pending_balloon_toggles = []
+    world._balloon_cooldowns = {}
+    world._retreating_ids = set()
+    _sync_initial_world_objects(world, real_only_states=real_only_states)
     _wrap_whippet_trench_filter(world)
     _wrap_strikes_and_smoke(world)
     _wrap_world_vision(world)
+    firing_arcs.install_directional_combat_arcs(world)
     _wrap_world_capture(world)
     if hasattr(world, "add_physics_hook"):
         world.add_physics_hook(_step_retreats_and_balloons)

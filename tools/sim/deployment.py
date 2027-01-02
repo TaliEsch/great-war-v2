@@ -42,6 +42,9 @@ ARG_IDX_Y = 3
 MAX_ARG_COUNT_TARGET = 4
 MAX_ARG_COUNT_FAIL = 5
 MIN_GROUND_OCC = 1
+ENTRANCE_SPAN_MIN_Y_U = 2000.0
+HQ_STATE_NAMES: frozenset[str] = frozenset({"HQ", "HeadQuarters", "ScoreTrackCapturePointHQ", "AR_TYPE_TRENCH_HQ"})
+CP_STATE_NAMES: frozenset[str] = frozenset({"CapturePoint", "ScoreTrackCapturePoint"})
 
 # Exact stock attribute pool keys matching `sim.core.combat_rules.COMPANY_POOL_ATTRIBUTES`.
 _FALLBACK_POOL_ATTRS: dict[str, str] = {
@@ -114,7 +117,8 @@ class EntrancePoint:
     y: float
 
 
-def _world_bounds(world: Any) -> tuple[tuple[float, float], tuple[float, float]]:
+def world_bounds(world: Any) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Return playable `(xmin, ymin), (xmax, ymax)` bounds for `world`."""
     bmap = getattr(world, "_terrain_bmap", None)
     if bmap is not None and hasattr(bmap, "bounds_xy"):
         return bmap.bounds_xy
@@ -208,7 +212,7 @@ def spawn_map_entrances(world: Any, north_player: Any, south_player: Any, bmap: 
     for oid, obj in list(world.objects.items()):
         if MAGNET_STATE in getattr(obj, "states", ()) or str(getattr(obj, "obj_type", "")).upper() == MAGNET_OBJ_TYPE:
             del world.objects[oid]
-    bounds_xy = bmap.bounds_xy if bmap is not None else _world_bounds(world)
+    bounds_xy = bmap.bounds_xy if bmap is not None else world_bounds(world)
     if bmap is not None and getattr(bmap, "north_entrances", ()) and getattr(bmap, "south_entrances", ()):
         north_specs = tuple((e.name, e.edge, e.x, e.y) for e in bmap.north_entrances)
         south_specs = tuple((e.name, e.edge, e.x, e.y) for e in bmap.south_entrances)
@@ -247,27 +251,89 @@ def _to_entrance_point(obj: Any) -> EntrancePoint:
     )
 
 
+def is_hq_object(obj: Any) -> bool:
+    """Return True if `obj` is an HQ work under either real `ObjectStates.xml` or legacy sim tags."""
+    states = getattr(obj, "states", ())
+    if any(st in states for st in HQ_STATE_NAMES):
+        return True
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    return "_HQ_" in kind or kind.endswith("_HQ") or "TRENCH_HQ" in kind
+
+
+def is_cp_object(obj: Any) -> bool:
+    """Return True if `obj` is a capture point under real `ObjectStates.xml` or legacy sim tags."""
+    states = getattr(obj, "states", ())
+    return any(st in states for st in CP_STATE_NAMES)
+
+
+_is_hq_obj = is_hq_object
+_is_cp_obj = is_cp_object
+
+
+def _owner_anchor_y(world: Any, owner_id: int) -> float | None:
+    for obj in world.objects.values():
+        if getattr(obj, "valid", False) and getattr(obj, "owner_id", None) == owner_id and _is_hq_obj(obj):
+            return float(obj.y)
+    flag_ys = [
+        float(obj.y)
+        for obj in world.objects.values()
+        if getattr(obj, "valid", False) and getattr(obj, "owner_id", None) == owner_id and _is_cp_obj(obj)
+    ]
+    if flag_ys:
+        return sum(flag_ys) / len(flag_ys)
+    return None
+
+
+def filter_own_side_entrances(entrances: list[EntrancePoint], anchor_y: float | None) -> list[EntrancePoint]:
+    """Filter entrances to the owner's half around magnet midpoint `(min_y + max_y) / 2` (translation-invariant)."""
+    if not entrances or anchor_y is None:
+        return list(entrances)
+    min_y = min(e.y for e in entrances)
+    max_y = max(e.y for e in entrances)
+    if max_y - min_y < ENTRANCE_SPAN_MIN_Y_U:
+        return list(entrances)
+    mid_y = (min_y + max_y) * 0.5
+    own_sign = float(anchor_y) - mid_y
+    kept = [e for e in entrances if (e.y - mid_y) * own_sign >= 0.0]
+    return kept if kept else list(entrances)
+
+
+def _select_live_entrances(world: Any, player_id: int, all_mags: list[EntrancePoint]) -> list[EntrancePoint]:
+    anchor_y = _owner_anchor_y(world, player_id)
+    geo_mags = filter_own_side_entrances(all_mags, anchor_y)
+    player_obj = world.objects.get(player_id)
+    my_team = getattr(player_obj, "team_id", None)
+    enemy_pids = {
+        oid
+        for oid, obj in world.objects.items()
+        if oid != player_id
+        and getattr(obj, "valid", False)
+        and getattr(obj, "classification", "") == "Player"
+        and (my_team is None or getattr(obj, "team_id", None) != my_team)
+    }
+    eligible = [e for e in geo_mags if e.owner_id not in enemy_pids]
+    if anchor_y is not None and eligible:
+        return eligible
+    own_mags = [e for e in geo_mags if e.owner_id == player_id]
+    if own_mags:
+        return own_mags
+    if anchor_y is not None:
+        return geo_mags
+    return [e for e in all_mags if e.owner_id == player_id]
+
+
 def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
-    """Return all live map-edge entrances belonging to `player_id` (falling back to owner-half neutral magnets)."""
+    """Return live own-side map-edge entrances for `player_id` (handling neutral/mixed owners & translated origins)."""
     all_mags = [
-        obj
+        _to_entrance_point(obj)
         for obj in world.objects.values()
         if getattr(obj, "valid", False)
         and (MAGNET_STATE in getattr(obj, "states", ()) or str(getattr(obj, "obj_type", "")).upper() == MAGNET_OBJ_TYPE)
     ]
-    live = [_to_entrance_point(obj) for obj in all_mags if getattr(obj, "owner_id", None) == player_id]
-    if live:
-        return live
     if all_mags:
-        hq_sign = _hq_side_sign(world, player_id)
-        if hq_sign is not None:
-            half_mags = [
-                _to_entrance_point(obj)
-                for obj in all_mags
-                if (float(obj.y) >= 0.0 if hq_sign > 0.0 else float(obj.y) < 0.0)
-            ]
-            if half_mags:
-                return half_mags
+        picked = _select_live_entrances(world, player_id, all_mags)
+        if picked:
+            return picked
     cached = getattr(world, "entrances", None)
     if isinstance(cached, dict) and cached.get(player_id):
         return list(cached[player_id])
@@ -278,10 +344,12 @@ def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
 
 
 def _hq_side_sign(world: Any, owner_id: int) -> float | None:
-    for obj in world.objects.values():
-        if getattr(obj, "valid", False) and obj.owner_id == owner_id and "HQ" in getattr(obj, "states", ()):
-            return 1.0 if float(obj.y) >= 0.0 else -1.0
-    return None
+    anchor_y = _owner_anchor_y(world, owner_id)
+    if anchor_y is None:
+        return None
+    (_, ymin), (_, ymax) = world_bounds(world)
+    mid_y = (ymin + ymax) * 0.5
+    return 1.0 if anchor_y >= mid_y else -1.0
 
 
 def pick_nearest_entrance(world: Any, player_id: int, target_x: float, target_y: float) -> EntrancePoint | None:
@@ -297,14 +365,15 @@ def nearest_passable_point(
     world: Any, move_class: str, x: float, y: float, *, side_sign: float | None = None
 ) -> tuple[bool, float, float]:
     """Clamp `(x, y)` inside playable bounds (and optional owner half) and nudge vehicles clear of dense woods."""
-    (xmin, ymin), (xmax, ymax) = _world_bounds(world)
+    (xmin, ymin), (xmax, ymax) = world_bounds(world)
+    mid_y = (ymin + ymax) * 0.5
     y_lo = (
-        max(ymin + BOUNDS_MARGIN_U, LEGAL_HALF_MARGIN_U)
+        max(ymin + BOUNDS_MARGIN_U, mid_y + LEGAL_HALF_MARGIN_U)
         if side_sign is not None and side_sign > 0.0
         else ymin + BOUNDS_MARGIN_U
     )
     y_hi = (
-        min(ymax - BOUNDS_MARGIN_U, -LEGAL_HALF_MARGIN_U)
+        min(ymax - BOUNDS_MARGIN_U, mid_y - LEGAL_HALF_MARGIN_U)
         if side_sign is not None and side_sign < 0.0
         else ymax - BOUNDS_MARGIN_U
     )
@@ -324,9 +393,9 @@ def nearest_passable_point(
                 ux, uy = (
                     (dx / d, dy / d)
                     if d > EPS
-                    else (0.0, side_sign if side_sign is not None else (1.0 if py >= 0.0 else -1.0))
+                    else (0.0, side_sign if side_sign is not None else (1.0 if py >= mid_y else -1.0))
                 )
-                if side_sign is not None and (wood.y + uy * need) * side_sign < LEGAL_HALF_MARGIN_U:
+                if side_sign is not None and ((wood.y + uy * need) - mid_y) * side_sign < LEGAL_HALF_MARGIN_U:
                     uy = side_sign
                     ux = 0.0 if abs(dx) < EPS else math.copysign(0.5, dx)
                     norm = math.hypot(ux, uy)
@@ -337,16 +406,18 @@ def nearest_passable_point(
 
 
 def _owner_side_sign(world: Any, owner_id: int) -> float:
-    for obj in world.objects.values():
-        if getattr(obj, "valid", False) and obj.owner_id == owner_id and "HQ" in getattr(obj, "states", ()):
-            return 1.0 if float(obj.y) >= 0.0 else -1.0
+    hq_sign = _hq_side_sign(world, owner_id)
+    if hq_sign is not None:
+        return hq_sign
+    (_xmin, ymin), (_xmax, ymax) = world_bounds(world)
+    mid_y = (ymin + ymax) * 0.5
     pts = owner_entrances(world, owner_id)
     if pts:
         avg_y = sum(p.y for p in pts) / len(pts)
-        return 1.0 if avg_y >= 0.0 else -1.0
+        return 1.0 if avg_y >= mid_y else -1.0
     sp = getattr(world, "spawn_points", {}).get(owner_id)
     if sp is not None:
-        return 1.0 if float(sp[1]) >= 0.0 else -1.0
+        return 1.0 if float(sp[1]) >= mid_y else -1.0
     return 1.0
 
 
@@ -361,6 +432,8 @@ def resolve_prebattle_ground_xy(
     return px, py
 
 
+# NOTE: `COMPANY_INFANTRY_INDIAN_RAIDER` is intentionally omitted — stock `Faction1_Unit_Voters.xml:216`
+# unlocks Indian Raiders without `TECH_INFCOM_EliteTraining`.
 _OFFLINE_TECH_VOTERS: dict[str, tuple[str, ...]] = {
     "COMPANY_INFANTRY_GERMAN_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
     "COMPANY_INFANTRY_STORMTROOPER": ("TECH_INFCOM_FlameWarfare",),
@@ -375,12 +448,14 @@ _OFFLINE_TECH_VOTERS: dict[str, tuple[str, ...]] = {
 
 
 def _check_unit_tech_voter(owner: Any, ot_up: str) -> tuple[bool, str]:
-    states = getattr(owner, "states", None)
-    if not states:
-        return True, ""
     req_techs: tuple[str, ...] = _OFFLINE_TECH_VOTERS.get(ot_up, ())
     if "TANK" in ot_up and not req_techs:
         req_techs = ("TECH_MECH_MechWarfare_1",)
+    if not req_techs:
+        return True, ""
+    states = getattr(owner, "states", None)
+    if states is None:
+        return False, "DIRECT_PLACE_FAILED_TECH_METADATA_ABSENT"
     for rt in req_techs:
         if rt not in states:
             return False, f"DIRECT_PLACE_FAILED_MISSING_TECH:{rt}"
@@ -644,6 +719,24 @@ def _make_retreat_wrapper(host: Any, world: Any, raw_retreat: Any) -> Any:
                 comp.order.target_y = ent.y
 
     return retreat_company
+
+
+def apply_real_only_object_states(world: Any) -> None:
+    """Strip legacy sim-only `'HQ'`/`'CapturePoint'`/`'UnderFire'` tags, leaving real ObjectStates.xml states."""
+    world._real_only_states = True
+    for obj in world.objects.values():
+        if not getattr(obj, "valid", False):
+            continue
+        states = getattr(obj, "states", None)
+        if not isinstance(states, set):
+            continue
+        if "HQ" in states or is_hq_object(obj):
+            states.discard("HQ")
+            states.update(("HeadQuarters", "ScoreTrackCapturePointHQ", "AR_TYPE_TRENCH_HQ"))
+        if "CapturePoint" in states or is_cp_object(obj):
+            states.discard("CapturePoint")
+            states.add("ScoreTrackCapturePoint")
+        states.discard("UnderFire")
 
 
 def make_reinforcement_wrappers(host: Any, world: Any, raw_create: Any, raw_retreat: Any) -> dict[str, Any]:
