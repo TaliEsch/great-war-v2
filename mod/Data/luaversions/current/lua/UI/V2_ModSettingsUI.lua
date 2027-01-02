@@ -225,12 +225,12 @@ end
 ---@param key string
 ---@param raw_val any
 ---@param send_net boolean
----@return boolean|number|string|nil, boolean
+---@return boolean|number|string|nil, boolean, boolean
 apply_setting = function(store, mod_id, key, raw_val, send_net)
     local prev_val = Registry.get(store.reg, mod_id, key)
     local val, changed, clamped = Registry.set(store.reg, mod_id, key, raw_val)
     if val == nil then
-        return nil, false
+        return nil, false, false
     end
     if clamped then
         print(
@@ -247,6 +247,7 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
     if changed or clamped then
         print('[ModSettings] set mod=' .. mod_id .. ' key=' .. key .. ' val=' .. tostring(val))
     end
+    local rebuilt = false
     if send_net and changed then
         local payload = Registry.encode_set(mod_id, key, val)
         local sent = payload ~= nil and send_server_message(store, 'MODSETTINGS_SET', payload)
@@ -259,15 +260,15 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
                 store.save_error = true
                 print('[ModSettings] save failed mod=' .. mod_id .. ' key=' .. key .. ' err=' .. tostring(err))
                 rebuild_if_active(store)
-                return prev_val, false
+                return prev_val, false, true
+            elseif store.save_error then
+                store.save_error = false
+                rebuild_if_active(store)
+                rebuilt = true
             end
         end
-        if store.save_error then
-            store.save_error = false
-            rebuild_if_active(store)
-        end
     end
-    return val, changed
+    return val, changed, rebuilt
 end
 
 ---@param store ModSettingsSharedStore
@@ -655,6 +656,9 @@ local function hide_slot_list(list)
             s.bg:Set_Hidden(true)
         end
         if s.lbl then
+            if type(s.lbl.Enable_Mouse_Collision) == 'function' then
+                s.lbl:Enable_Mouse_Collision(false)
+            end
             s.lbl:Set_Hidden(true)
         end
         if s.ctrl then
@@ -862,6 +866,9 @@ local function place_header(state, slot, row_idx, text, tooltip)
     slot.lbl:Set_Tint(ACTIVE_R, ACTIVE_G, ACTIVE_B, 1.0)
     set_text_label(slot.lbl, text)
     set_tooltip(slot.lbl, tooltip)
+    if type(slot.lbl.Enable_Mouse_Collision) == 'function' then
+        slot.lbl:Enable_Mouse_Collision(type(tooltip) == 'string' and #tooltip > 0)
+    end
     slot.lbl:Set_Hidden(false)
 end
 
@@ -948,8 +955,8 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
         if next_val == cur then
             return
         end
-        local updated, applied = apply_setting(store, mod_id, item.key, next_val, true)
-        if updated ~= nil then
+        local updated, applied, rebuilt = apply_setting(store, mod_id, item.key, next_val, true)
+        if not rebuilt and updated ~= nil then
             set_checkbox_silent(slot.ctrl, updated == true)
         end
         if applied then
@@ -978,14 +985,23 @@ local function place_slider_row(state, slot, row_idx, mod_id, item)
     slot.ctrl:Set_Value(item.min or 0, item.max or 100, item.step or 1, cur, false)
     slot.on_change = function()
         local raw = slot.ctrl:Get_Value(item.min or 0, item.max or 100)
-        local updated, applied = apply_setting(store, mod_id, item.key, raw, true)
-        if slot.val and updated ~= nil then
-            set_text_label(slot.val, format_value(item, updated))
+        local updated, applied, rebuilt = apply_setting(store, mod_id, item.key, raw, true)
+        if not rebuilt and updated ~= nil then
+            if slot.val then
+                set_text_label(slot.val, format_value(item, updated))
+            end
+            if not applied then
+                slot.ctrl:Set_Value(
+                    item.min or 0,
+                    item.max or 100,
+                    item.step or 1,
+                    tonumber(updated) or cur,
+                    false
+                )
+            end
         end
         if applied then
             play_sfx(store, SFX_SLIDER)
-        elseif updated ~= nil then
-            slot.ctrl:Set_Value(item.min or 0, item.max or 100, item.step or 1, tonumber(updated) or cur, false)
         end
     end
 end
@@ -1096,13 +1112,9 @@ local function is_core_crash_stopped()
 end
 
 ---@param mods table[]
----@param store ModSettingsSharedStore
 ---@return table[]
-local function build_row_entries(mods, store)
+local function build_row_entries(mods)
     local entries = {}
-    if store.save_error then
-        entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_DLL_SAVE_FAILED' }
-    end
     if not ModStore.has_bridge() then
         entries[#entries + 1] = {
             kind = 'header',
@@ -1277,17 +1289,25 @@ local function rebuild_rows_inner(state)
     hide_all_pool(state)
     local store = get_store()
     local mods = Registry.list(store.reg)
-    local entries = build_row_entries(mods, store)
+    local entries = build_row_entries(mods)
     local counts = { headers = 0, bools = 0, sliders = 0, enums = 0 }
     local max_rows = state.layout.max_rows or 12
-    local paged = #entries > max_rows
-    local per_page = paged and math.max(1, max_rows - 1) or max_rows
+    local row_idx = 1
+    local avail_rows = max_rows
+    if store.save_error and max_rows > 1 then
+        -- Pin save failure above paginated slices so failures on Page 2+ stay visible on-screen.
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_DLL_SAVE_FAILED', nil)
+        row_idx = row_idx + 1
+        avail_rows = max_rows - 1
+    end
+    local paged = #entries > avail_rows
+    local per_page = paged and math.max(1, avail_rows - 1) or avail_rows
     local total_pages = math.max(1, math.floor((#entries - 1) / per_page) + 1)
     local page = math.max(1, math.min(state.page or 1, total_pages))
     state.page = page
     local start_i = ((page - 1) * per_page) + 1
     local end_i = math.min(#entries, start_i + per_page - 1)
-    local row_idx = 1
     for i = start_i, end_i do
         local entry = entries[i]
         if entry.kind == 'header' then

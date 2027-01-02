@@ -1367,6 +1367,87 @@ local function run_multi_instance_post_load_tests()
     Server._reset_for_test()
 end
 
+local function assert_page2_flags_synced(env, mg, phase)
+    for idx = 1, 12 do
+        local btn = mg['V2ModBoolBtn_' .. tostring(idx)]
+        local lbl = mg['V2ModBoolLbl_' .. tostring(idx)]
+        if btn and not btn.hidden and lbl then
+            local num = tonumber(string.match(lbl.text, 'Paged Flag (%d+)$'))
+            if num then
+                local want = env.ModSettings.Get('paged_save', 'pflag_' .. tostring(num)) == true
+                check(
+                    (btn.check_state == 1) == want,
+                    'page-2 bool slot synced ' .. phase .. ' ' .. tostring(idx)
+                )
+            end
+        end
+    end
+end
+
+local function verify_paged_save_error_and_recovery(env, scene, mods_btn, mg, fire, set_allow_write)
+    local paged_settings = {}
+    for i = 1, 13 do
+        paged_settings[i] = {
+            key = 'pflag_' .. tostring(i),
+            label = 'Paged Flag ' .. tostring(i),
+            type = 'bool',
+            default = (i % 2 == 0),
+        }
+    end
+    paged_settings[14] = {
+        key = 'pslider',
+        label = 'Paged Slider',
+        type = 'int',
+        min = 0,
+        max = 100,
+        step = 10,
+        default = 40,
+    }
+    check(
+        env.ModSettings.Register({
+            mod_id = 'paged_save',
+            title = 'Paged Save',
+            version = '1.0',
+            order = 20,
+            settings = paged_settings,
+        }),
+        'register paged_save mod'
+    )
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', mods_btn)
+    fire('Button_Clicked', mg.V2ModNext_Button)
+    check(
+        mg.V2ModPage_Text ~= nil and string.find(mg.V2ModPage_Text.text, 'Page 2 /', 1, true) ~= nil,
+        'navigated to page 2'
+    )
+    set_allow_write(false)
+    local p2_bool = mg.V2ModBoolBtn_1
+    p2_bool.check_state = (p2_bool.check_state == 1) and 0 or 1
+    fire('Button_Clicked', p2_bool)
+    check(
+        mg.V2ModHdr_1.text == 'TEXT_V2_DLL_SAVE_FAILED' and mg.V2ModHdr_1.hidden == false,
+        'page-2 save failure pins error banner visibly on page 2'
+    )
+    check(
+        string.find(mg.V2ModPage_Text.text, 'Page 2 /', 1, true) ~= nil,
+        'page-2 save failure keeps player on page 2'
+    )
+    assert_page2_flags_synced(env, mg, 'after fail')
+
+    set_allow_write(true)
+    local rec_num = tonumber(string.match(mg.V2ModBoolLbl_1.text, 'Paged Flag (%d+)$'))
+    check(rec_num ~= nil, 'first page-2 slot is a paged flag')
+    local rec_want = env.ModSettings.Get('paged_save', 'pflag_' .. tostring(rec_num)) ~= true
+    mg.V2ModBoolBtn_1.check_state = rec_want and 1 or 0
+    fire('Button_Clicked', mg.V2ModBoolBtn_1)
+    check(
+        env.ModSettings.Get('paged_save', 'pflag_' .. tostring(rec_num)) == rec_want,
+        'page-2 recovery persisted toggled flag'
+    )
+    check(mg.V2ModHdr_1.text ~= 'TEXT_V2_DLL_SAVE_FAILED', 'page-2 recovery cleared pinned error banner')
+    assert_page2_flags_synced(env, mg, 'after recovery')
+end
+
 local function run_addon_status_and_save_error_tests()
     local env = getfenv(0)
     local saved_pggame = env.PGGame
@@ -1429,6 +1510,7 @@ local function run_addon_status_and_save_error_tests()
         'missing add-on notice shown when bridge is absent'
     )
     check(type(mg.V2ModHdr_1.tooltip) == 'string' and #mg.V2ModHdr_1.tooltip > 0, 'missing add-on tooltip set')
+    check(mg.V2ModHdr_1.mouse_collision == true, 'missing add-on header enables mouse collision for tooltip')
 
     -- 2. Bridge active with core_crash_stopped surfaces TEXT_V2_DLL_NOTICE_CORE_CRASH.
     local allow_write = false
@@ -1454,6 +1536,7 @@ local function run_addon_status_and_save_error_tests()
         mg.V2ModHdr_1.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH' and mg.V2ModHdr_1.hidden == false,
         'core crash-stop notice shown in Options MODS when bridge active'
     )
+    check(mg.V2ModHdr_1.mouse_collision == false, 'plain header without tooltip disables mouse collision')
 
     -- 3. Failed Settings_Write reverts bool, slider, and enum controls and shows TEXT_V2_DLL_SAVE_FAILED.
     local sfx_before = sfx_count
@@ -1481,6 +1564,11 @@ local function run_addon_status_and_save_error_tests()
     fire('Button_Clicked', mg.V2ModBoolBtn_1)
     check(env.ModSettings.Get('save_test', 'flag') == true, 'successful save persists bool')
     check(mg.V2ModHdr_1.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH', 'successful save clears save-error banner')
+
+    -- 5. Multi-page save failure on Page 2 pins TEXT_V2_DLL_SAVE_FAILED on Page 2 without shifting adjacent slots.
+    verify_paged_save_error_and_recovery(env, scene, mods_btn, mg, fire, function(v)
+        allow_write = v
+    end)
 
     ModStore.set_bridge(nil)
     UI._reset_for_test()
