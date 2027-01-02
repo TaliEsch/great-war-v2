@@ -31,6 +31,11 @@ struct HostState {
     DWORD image_size = 0;
     DWORD hook_count = 0;
     CarryoverOps carryover_ops{};
+    AiHooksOps ai_hooks_ops{};
+    bool ai_hooks_armed = false;
+    DWORD ai_hooks_count = 0;
+    DWORD ai_hooks_partial = 0;
+    HookErr ai_hooks_err = HookErr::kSkipped;
     WorkshopSpec workshop_spec{};
     bool workshop_spec_ok = false;
     bool workshop_dry_run = true;
@@ -861,7 +866,7 @@ struct ObserveClientFlags {
 };
 
 ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext,
-                               ObserveClientFlags flags = {}) {
+                               ObserveClientFlags flags = {}, const AiHooksOps* ai_ext = nullptr) {
     HostState& state = host_state();
     return {
         .abi = kAbi,
@@ -880,6 +885,7 @@ ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, cons
         .client_only = flags.client_only,
         .graphics_bridge = (flags.client_only && flags.with_graphics_bridge) ? &state.graphics_bridge : nullptr,
         .scars_bridge = (flags.client_only && flags.with_scars_bridge) ? &state.scars_bridge : nullptr,
+        .ai_ext = flags.client_only ? nullptr : ai_ext,
     };
 }
 
@@ -945,6 +951,52 @@ bool preflight_carryover_specs(const unsigned char* base, DWORD image_size, cons
     return true;
 }
 
+DWORD arm_optional_ai_hooks(HMODULE df, const ObserveHost& base_iface, HostState& state, const ObserveArgs& args) {
+    if (args.ai_hooks_layout == nullptr) {
+        return 0UL;
+    }
+    auto* ai_fn = reinterpret_cast<ModuleAiHooks>(GetProcAddress(df, "tgwv2_module_ai_hooks"));
+    if (ai_fn == nullptr) {
+        state.ai_hooks_err = HookErr::kBounds;
+        return 0UL;
+    }
+    const DWORD hooks_before_ai = state.hook_count;
+    HookErr ai_err = HookErr::kSkipped;
+    const DWORD h_ai = ai_fn(&base_iface, args.ai_hooks_layout, &state.ai_hooks_ops, &ai_err);
+    const DWORD ai_installed = state.hook_count - hooks_before_ai;
+    state.ai_hooks_err = ai_err;
+    if (h_ai != 0UL) {
+        state.ai_hooks_armed = true;
+        state.ai_hooks_count = h_ai;
+        return h_ai;
+    }
+    state.ai_hooks_partial = ai_installed;
+    return ai_installed;
+}
+
+void log_optional_ai_hooks_status(const HostState& state, const ObserveArgs& args) {
+    if (args.mode != RunMode::kCarryover) {
+        return;
+    }
+    if (state.ai_hooks_armed && args.ai_hooks_layout != nullptr) {
+        std::array<char, 128> body{};
+        const int n = _snprintf(body.data(), body.size(), "event=ai_hooks_armed hooks=%lu log_only=%lu",
+                                state.ai_hooks_count, args.ai_hooks_layout->log_only);
+        emit_host_utc_fmt(true, body.data(), n, body.size());
+        return;
+    }
+    if (!args.ai_hooks_spec_present) {
+        return;
+    }
+    std::array<char, 160> body{};
+    const bool is_spec_err = args.ai_hooks_spec_err != SpecErr::kNone;
+    const char* kind = is_spec_err ? "spec" : "hook";
+    const char* reason = is_spec_err ? spec_err_name(args.ai_hooks_spec_err) : hook_err_name(state.ai_hooks_err);
+    const int n = _snprintf(body.data(), body.size(), "event=ai_hooks_disarmed reason=%s_%s hooks=%lu", kind, reason,
+                            state.ai_hooks_partial);
+    emit_host_utc_fmt(true, body.data(), n, body.size());
+}
+
 DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const ObserveArgs& args, HookErr& hook_err) {
     if (!preflight_carryover_specs(state.image_base, state.image_size, args, hook_err)) {
         return 0UL;
@@ -958,6 +1010,11 @@ DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const Observ
         return 0UL;
     }
     state.carryover_ops = {};
+    state.ai_hooks_ops = {};
+    state.ai_hooks_armed = false;
+    state.ai_hooks_count = 0UL;
+    state.ai_hooks_partial = 0UL;
+    state.ai_hooks_err = HookErr::kSkipped;
     const DWORD h_carry = carry_fn(&base_iface, args.carryover_layout, &state.carryover_ops, &hook_err);
     if (h_carry == 0UL) {
         return 0UL;
@@ -966,12 +1023,14 @@ DWORD arm_carryover_chain(HMODULE df, HMODULE br, HostState& state, const Observ
     if (h_swap == 0UL) {
         return 0UL;
     }
-    const ObserveHost ext_iface = build_observe_host(state.image_base, state.image_size, &state.carryover_ops);
+    const DWORD h_ai = arm_optional_ai_hooks(df, base_iface, state, args);
+    const ObserveHost ext_iface = build_observe_host(state.image_base, state.image_size, &state.carryover_ops, {},
+                                                     state.ai_hooks_armed ? &state.ai_hooks_ops : nullptr);
     const DWORD h_bridge = bridge_fn(&ext_iface, args.bridge_layout, &hook_err);
     if (h_bridge == 0UL) {
         return 0UL;
     }
-    return h_carry + h_swap + h_bridge;
+    return h_carry + h_swap + h_ai + h_bridge;
 }
 
 ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveArgs& args, const unsigned char* base,
@@ -1005,6 +1064,7 @@ ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveAr
         return installed != 0UL ? err_res : fail_pair(primary, secondary, err_res);
     }
     write_armed_header(args, hooked);
+    log_optional_ai_hooks_status(state, args);
     ReleaseSRWLockExclusive(&state.lock);
     return {
         .module = 1,

@@ -1,0 +1,787 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montdidier-d2",
+  "leaf": "V2_MONTDIDIER_D2_BECQUIGNY_1916",
+  "region": {
+    "slug": "montdidier",
+    "name": "Montdidier",
+    "region_id": 8,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 260.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "The Santerre plateau",
+  "previous_map": "montdidier-d1",
+  "battle_summary": "Leave the Avre at Becquigny and climb between the woods onto the plateau. The old railway gives cover across the open ground.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13640,
+        -16760
+      ],
+      [
+        13640,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400.0,
+    "origin_en_epsg2154": [
+      675454.586,
+      6955157.722
+    ]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -4300,
+        -10780
+      ],
+      "reason": "Above the last bend, in the captured position west of the bluffs.",
+      "elevation_m": 103.31
+    },
+    "N": {
+      "xy": [
+        3380,
+        11620
+      ],
+      "reason": "Behind the open ground on the plateau.",
+      "elevation_m": 92.45
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7640,
+          -4750
+        ],
+        "reason": "The flank of the climb on the Figni\u00e8res side.",
+        "elevation_m": 104.36
+      },
+      "B": {
+        "xy": [
+          5270,
+          -5370
+        ],
+        "reason": "Above the road from Becquigny.",
+        "elevation_m": 87.04
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -5120,
+          5780
+        ],
+        "reason": "The high ground facing the edge of the woods.",
+        "elevation_m": 102.94
+      },
+      "Y": {
+        "xy": [
+          7820,
+          5150
+        ],
+        "reason": "The far side of the ascent on the open plateau.",
+        "elevation_m": 102.72
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3190,
+      2570
+    ],
+    [
+      -9600,
+      -2910,
+      2850
+    ],
+    [
+      -6400,
+      -2650,
+      3110
+    ],
+    [
+      -3200,
+      -2700,
+      3060
+    ],
+    [
+      0,
+      -3000,
+      2760
+    ],
+    [
+      3200,
+      -3080,
+      2680
+    ],
+    [
+      6400,
+      -2810,
+      2950
+    ],
+    [
+      9600,
+      -2580,
+      3180
+    ],
+    [
+      12440,
+      -2720,
+      3040
+    ]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -8420,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          3870,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4030
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4180
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -7260,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          8120,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3870
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4130
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R08",
+      "name": "Along the Avre",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          758.5771484375,
+          -16760
+        ],
+        [
+          1024.2998046875,
+          -15520
+        ],
+        [
+          1080,
+          -15260
+        ],
+        [
+          2080,
+          -13980
+        ],
+        [
+          3280,
+          -12500
+        ],
+        [
+          4440,
+          -11340
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Becquigny bridge road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          -703.595703125
+        ],
+        [
+          -10280,
+          -2780
+        ],
+        [
+          -6680,
+          -5140
+        ],
+        [
+          -4313.599609375,
+          -6880
+        ],
+        [
+          -3960,
+          -7140
+        ],
+        [
+          -1320,
+          -8660
+        ],
+        [
+          1760,
+          -10300
+        ],
+        [
+          3440,
+          -10500
+        ],
+        [
+          4440,
+          -11340
+        ],
+        [
+          6280,
+          -12260
+        ],
+        [
+          8360,
+          -13580
+        ],
+        [
+          10400,
+          -13740
+        ],
+        [
+          13260.7001953125,
+          -15520
+        ],
+        [
+          13640,
+          -15756.00390625
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Becquigny to the north meadows",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          6280,
+          -12260
+        ],
+        [
+          7680,
+          -10260
+        ],
+        [
+          9520,
+          -8340
+        ],
+        [
+          10553.2001953125,
+          -6880
+        ],
+        [
+          11360,
+          -5740
+        ],
+        [
+          13640,
+          -4835.8623046875
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Across the Santerre",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          9652
+        ],
+        [
+          -11800,
+          9100
+        ],
+        [
+          -6320,
+          7620
+        ],
+        [
+          -2840,
+          6740
+        ],
+        [
+          520,
+          5020
+        ],
+        [
+          4280,
+          2620
+        ],
+        [
+          8760,
+          340
+        ],
+        [
+          13640,
+          -1861.50390625
+        ]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Figni\u00e8res village road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1588.2607421875,
+          16760
+        ],
+        [
+          -2680,
+          15140
+        ],
+        [
+          -3360,
+          13380
+        ],
+        [
+          -4840,
+          10820
+        ],
+        [
+          -6320,
+          7620
+        ]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Far lane above the woods",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -8712.97265625,
+          16760
+        ],
+        [
+          -6640,
+          15580
+        ],
+        [
+          -5160,
+          14340
+        ],
+        [
+          -3360,
+          13380
+        ],
+        [
+          -120,
+          11380
+        ],
+        [
+          3080,
+          9580
+        ],
+        [
+          7080,
+          7300
+        ],
+        [
+          10240,
+          5260
+        ],
+        [
+          13640,
+          3039.591796875
+        ]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Hill track to Figni\u00e8res",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -2840,
+          6740
+        ],
+        [
+          -1920,
+          2980
+        ],
+        [
+          -760,
+          -20
+        ],
+        [
+          -760,
+          -3540
+        ],
+        [
+          160,
+          -5900
+        ],
+        [
+          1474.099609375,
+          -6880
+        ],
+        [
+          2520,
+          -7660
+        ],
+        [
+          3440,
+          -10500
+        ]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Ligni\u00e8res hill road",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -1320,
+          -8660
+        ],
+        [
+          -2080,
+          -10340
+        ],
+        [
+          -4240,
+          -11380
+        ],
+        [
+          -7520,
+          -11060
+        ],
+        [
+          -10400,
+          -10860
+        ],
+        [
+          -13640,
+          -11083.4482421875
+        ]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Becquigny hollow way",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          1760,
+          -10300
+        ],
+        [
+          -800,
+          -11820
+        ],
+        [
+          -3960,
+          -14820
+        ],
+        [
+          -4667.7998046875,
+          -15520
+        ],
+        [
+          -5921.568359375,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Lower wood track",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -10280,
+          -2780
+        ],
+        [
+          -11440,
+          -5660
+        ],
+        [
+          -11285.2001953125,
+          -6880
+        ],
+        [
+          -10760,
+          -11020
+        ],
+        [
+          -8800,
+          -15140
+        ],
+        [
+          -8661,
+          -15520
+        ],
+        [
+          -8207.3310546875,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Crossroads at the heights",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN \u00c9tat-major 1820\u20131866",
+      "pts_xy": [
+        [
+          -13640,
+          2153.4453125
+        ],
+        [
+          -9040,
+          2540
+        ],
+        [
+          -5200,
+          2500
+        ],
+        [
+          -1920,
+          2980
+        ],
+        [
+          2120,
+          2700
+        ],
+        [
+          4280,
+          2620
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Avre",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 260,
+      "pts_xy": [
+        [
+          6102.5,
+          -16760
+        ],
+        [
+          6240,
+          -16660
+        ],
+        [
+          7338.5,
+          -15520
+        ],
+        [
+          8360,
+          -14460
+        ],
+        [
+          9320,
+          -13980
+        ],
+        [
+          10400,
+          -13740
+        ],
+        [
+          10640,
+          -13180
+        ],
+        [
+          10520,
+          -12580
+        ],
+        [
+          11600,
+          -11380
+        ],
+        [
+          11160,
+          -10340
+        ],
+        [
+          11280,
+          -8740
+        ],
+        [
+          11520,
+          -7460
+        ],
+        [
+          12757.2998046875,
+          -6880
+        ],
+        [
+          12800,
+          -6860
+        ],
+        [
+          12640,
+          -5460
+        ],
+        [
+          13640,
+          -5399.3935546875
+        ]
+      ],
+      "crossings": []
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 12.118,
+    "kept_blocking_wood_pct": 6.044,
+    "open_trees_pct": 0.55
+  },
+  "places": [
+    {
+      "name": "Becquigny",
+      "xy": [
+        4452,
+        -12679
+      ],
+      "source": "IGN \u00c9tat-major 1820\u20131866"
+    }
+  ],
+  "firing_banks": {
+    "A": [
+      -5740,
+      -3580
+    ],
+    "B": [
+      2900,
+      -5180
+    ],
+    "X": [
+      -5260,
+      3620
+    ],
+    "Y": [
+      8180,
+      3620
+    ]
+  },
+  "grade_at_parent_water": true,
+  "next_north": false,
+  "yard_fringe": true,
+  "river": {
+    "level_u": 8,
+    "blend_cells": 20,
+    "freeze_next": false
+  }
+}

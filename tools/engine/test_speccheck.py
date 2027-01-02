@@ -1205,6 +1205,111 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
         self.assertEqual(kv["log_only"], "1")
 
+    def test_ai_hooks_spec_verification_and_self_test(self) -> None:
+        pe_bytes, _, _, _ = _build_fixture_pe_and_specs()
+        raw = bytearray(pe_bytes)
+        pe_tmp_sha = hashlib.sha256(pe_bytes).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            p0 = Path(tmp) / "s0.bin"
+            p0.write_bytes(pe_bytes)
+            pe0 = speccheck.PEImage(p0, expected_sha256=pe_tmp_sha)
+            text_rptr = next(rptr for vaddr, _span, rptr, _rsize, _chars in pe0._sections if vaddr == TEXT_RVA)
+            # Plant a 9-byte `test rcx, rcx; je +0x10` prologue for relocated order_target_obj check.
+            rel_hook_idx = 3
+            rel_hook_off = rel_hook_idx * 0x20
+            raw[text_rptr + rel_hook_off : text_rptr + rel_hook_off + 9] = b"\x48\x85\xc9\x0f\x84" + struct.pack(
+                "<i", 0x10
+            )
+            patched = bytes(raw)
+            patched_sha = hashlib.sha256(patched).hexdigest()
+            p1 = Path(tmp) / "s1.bin"
+            p1.write_bytes(patched)
+            pe = speccheck.PEImage(p1, expected_sha256=patched_sha)
+
+        lines = [
+            "schema=1",
+            f"build={speccheck.EXPECTED_BUILD}",
+            f"image_size={hex(pe.image_size)}",
+            "log_only=1",
+        ]
+        for i, name in enumerate(speccheck.AI_HOOKS_HOOKS):
+            rva = TEXT_RVA + i * 0x20
+            pro = pe.read_rva(rva, 16, require_exec=True)
+            assert pro is not None
+            plen = 9 if i == rel_hook_idx else 5
+            lines.extend([f"{name}_rva={hex(rva)}", f"{name}_patch_len={plen}", f"{name}_prologue={pro.hex()}"])
+        for i, key in enumerate(speccheck.AI_HOOKS_HELPERS):
+            rva = 0x1400 + i * 0x20
+            pro = pe.read_rva(rva, 12, require_exec=True)
+            assert pro is not None
+            lines.append(f"{key}={hex(rva)}:{pro.hex()}")
+        for i, key in enumerate(speccheck.AI_HOOKS_ADDRS):
+            lines.append(f"{key}={hex(0x2000 + i * 8)}")
+        for key, val in (
+            ("off_inst_obj_mgr", "0x98"),
+            ("off_obj_mgr_find_vslot", "0x48"),
+            ("off_inst_can_see_pos_vslot", "0x190"),
+            ("off_go_id", "0x18"),
+            ("off_go_flags", "0x48"),
+            ("off_go_get_owner_vslot", "0xa8"),
+            ("off_go_get_type_vslot", "0x10"),
+            ("off_player_is_human", "0x12c"),
+            ("off_comp_owner", "0x10"),
+            ("off_pos_x", "0x160"),
+            ("off_pos_y", "0x164"),
+            ("off_dmg_cur_hp", "0x20"),
+        ):
+            lines.append(f"{key}={val}")
+        ai_text = "\n".join(lines) + "\n"
+        rep = speccheck.verify_ai_hooks_spec(pe, ai_text, 1)
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(len(rep.prologue_verified), len(speccheck.AI_HOOKS_HOOKS) + len(speccheck.AI_HOOKS_HELPERS))
+        self.assertEqual(speccheck.run_ai_hooks_self_test(pe, ai_text, 1), [])
+
+        bad_align = ai_text.replace("off_inst_obj_mgr=0x98", "off_inst_obj_mgr=0x94")
+        self.assertIn(
+            "ai_hooks.off_inst_obj_mgr:align8_invalid",
+            speccheck.verify_ai_hooks_spec(pe, bad_align, 1).errors,
+        )
+        bad_plen = ai_text.replace("order_object_patch_len=5", "order_object_patch_len=10")
+        self.assertIn(
+            "ai_hooks.order_object:patch_len_invalid",
+            speccheck.verify_ai_hooks_spec(pe, bad_plen, 1).errors,
+        )
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            mods_dir = Path(tmp_dir)
+            (mods_dir / "ai_hooks.spec").write_text(ai_text.replace("log_only=1", "log_only=0"), encoding="ascii")
+            summaries: list[str] = []
+            ai_errs, ai_lo = speccheck._verify_optional_ai_hooks(pe, mods_dir, None, summaries)
+            self.assertEqual(ai_errs, [])
+            self.assertEqual(ai_lo, 0)
+            self.assertIn(
+                "ai_hooks:log_only_mismatch",
+                speccheck.verify_ai_hooks_spec(pe, ai_text.replace("log_only=1", "log_only=0"), 1).errors,
+            )
+
+    def test_committed_ai_hooks_spec_keys(self) -> None:
+        spec_path = speccheck.DEFAULT_SPEC_DIR / "ai_hooks.spec"
+        text = spec_path.read_text(encoding="ascii")
+        order, kv, errs = speccheck.parse_spec_lines(text)
+        self.assertEqual(errs, [])
+        hook_keys = tuple(
+            k for name in speccheck.AI_HOOKS_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue")
+        )
+        expected = (
+            "schema",
+            "build",
+            "image_size",
+            "log_only",
+            *hook_keys,
+            *speccheck.AI_HOOKS_HELPERS,
+            *speccheck.AI_HOOKS_ADDRS,
+            *speccheck.AI_HOOKS_OFFSETS,
+        )
+        self.assertEqual(tuple(order), expected)
+        self.assertEqual(kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(kv["log_only"], "1")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -360,7 +360,15 @@
     "euskirchenb": "V2_EUSKIRCHEN_D1_WOOD_1916",
     "aachenb": "V2_AACHEN_D1_CROSSROADS_1916",
     "rochfortb": "V2_ROCHFORT_D1_BANK_1916",
-    "sarrebourga": "V2_SARREBOURG_D0_CROSSROADS_1916"
+    "sarrebourga": "V2_SARREBOURG_D0_CROSSROADS_1916",
+    "vervinsa": "V2_VERVINS_D0_RICHEMONT_1916",
+    "vervinsb": "V2_VERVINS_D1_CILLY_1916",
+    "montdidiera": "V2_MONTDIDIER_D0_GUERBIGNY_1916",
+    "montdidierb": "V2_MONTDIDIER_D1_WARSY_1916",
+    "montdidierc": "V2_MONTDIDIER_D2_BECQUIGNY_1916",
+    "sarrewerdena": "V2_SARREWERDEN_D0_VIBERSVILLER_1916",
+    "sarrewerdenb": "V2_SARREWERDEN_D1_NASSAU_1916",
+    "sarrewerdenc": "V2_SARREWERDEN_D2_BONNEFONTAINE_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1672,6 +1680,38 @@
     "sarrebourga/save": {
       "mode": "crossing",
       "sha256": "856a0c1a69576afccd74e1d8638ca6168cd7f3e86902134e92451e5b8ca4e371"
+    },
+    "vervinsa/save": {
+      "mode": "crossing",
+      "sha256": "75cdddb746d1b01d25194607624c10159c6556dda6af7bcc0d27681948545657"
+    },
+    "vervinsb/save": {
+      "mode": "crossing",
+      "sha256": "b29de87791d736eb03c787a5168accb9f12eac89861d34b8aaf427399dcc4052"
+    },
+    "montdidiera/save": {
+      "mode": "crossing",
+      "sha256": "faece01eeaac840f590e06d5fb68527fedeec457a60d7de2e6e5a818c28b896d"
+    },
+    "montdidierb/save": {
+      "mode": "crossing",
+      "sha256": "2cbc2950de33b1e2ca9b52c193501fad284b83b961123ca6a173eca8a82f861c"
+    },
+    "montdidierc/save": {
+      "mode": "crossing",
+      "sha256": "6e158a58893e992560e4420ec8558392a00ba78d0166afc4e6c5e3b87d626c65"
+    },
+    "sarrewerdena/save": {
+      "mode": "crossing",
+      "sha256": "3d2ce6546a271e8802294d7aae4989e138095e8806382a07d89ec75380a4e2cb"
+    },
+    "sarrewerdenb/save": {
+      "mode": "crossing",
+      "sha256": "6b66e1a1d7eafe9d3d5705b521a313c751d5591a2611274d2ffc1b0b591d7ea9"
+    },
+    "sarrewerdenc/save": {
+      "mode": "crossing",
+      "sha256": "8f26920be54448e596b645aa05f02fce81b211848698e73a033435883a143179"
     }
   }
 }

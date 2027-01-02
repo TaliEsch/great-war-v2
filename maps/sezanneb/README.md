@@ -16,7 +16,7 @@
 
 ## Reproduction
 
-Use the [production procedure](../production.md) with the bank mask recipe in this revision (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `17709b698adcfe5a01a8a56a16128d1058acbc65b202f2c4eb46d5e50622ceaf`, wood and channel mask `7dcdfc47b32daa9c3690883e6b17c956577e52c50f926996bdc5ff402b48c3d4`. Use the Sézanne geodata from survey 12. No new landmark list. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
+Use the [production procedure](../production.md) with the bank mask recipe in this revision (yard fringe enabled) with this survey’s unchanged calibration, generation modules `595419e04ddb099eff8a39a55ef02c12feba124f17b045b8d9dde32532c2c0a4`, projected parameters `17709b698adcfe5a01a8a56a16128d1058acbc65b202f2c4eb46d5e50622ceaf`, wood and channel mask `7dcdfc47b32daa9c3690883e6b17c956577e52c50f926996bdc5ff402b48c3d4`. Use the Sézanne geodata from survey 12. Supply the layout’s `places` list (Villevenard) against the stock bounds. No landmark passed the clearance check. Use the preceding `clean/` directory as parent. Compare the actual save before opening the editor.
 
 ## Ground review
 

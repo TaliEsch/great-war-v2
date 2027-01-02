@@ -73,6 +73,20 @@ return function(spec)
         Misc.TextControl_Set_Hidden('gameTimerGroup', true)
     end
 
+    -- Registered at script load so SaveLoad can serialize recurring timers.
+    function V2_FieldTick(_, timer)
+        local entry = timer ~= nil and timers[timer] or nil
+        if ended or not entry then
+            if timer ~= nil and type(Stop_Timer) == 'function' then
+                pcall(Stop_Timer, timer)
+            end
+            return
+        end
+        if not entry.repeating then
+            timers[timer] = nil
+        end
+        entry.callback()
+    end
     function field.cancel(timer)
         if timers[timer] then
             timers[timer] = nil
@@ -81,16 +95,8 @@ return function(spec)
     end
     local function schedule(seconds, repeating, callback)
         local timer = Create_Timer()
-        timers[timer] = true
-        Start_Timer(timer, repeating, seconds, function()
-            if ended or not timers[timer] then
-                return
-            end
-            if not repeating then
-                timers[timer] = nil
-            end
-            callback()
-        end)
+        timers[timer] = { repeating = repeating, callback = callback }
+        Start_Timer(timer, repeating, seconds, V2_FieldTick)
         return timer
     end
     function field.after(seconds, callback)

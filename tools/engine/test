@@ -1126,4 +1126,63 @@ done
     for scenario in client-scars-live client-scars-dry-run client-scars-log-only-mismatch client-scars-bad-prologue; do
         check_client_scars_case "$scenario"
     done
+
+    # Generic server V2Engine.AI.* hooks synthetic Wine suite (vision, order firewall + 9B reloc, side script, stance).
+    check_ai_hooks_case() (
+        local name=$1 expect_hooks=9
+        mkdir -p "$scratch/cases/$name/play-evidence/P108a/loader"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P108a/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" InstanceServerG64.exe
+        printf 'enable=1\nstep=4\nrun_id=P108a\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+        printf 'schema=1\nregion,depth,faction,instance_name,marker\n32,1,ALLIED,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step2-write-spec >s2-out 2>&1 || fail "$name: step2 spec"
+        case $name in
+            ai-hooks-live)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec-writes >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec-writes >s4-out 2>&1 || fail "$name: carry spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" ai-hooks-write-spec >sai-out 2>&1 || fail "$name: ai spec"
+                expect_hooks=26 ;;
+            ai-hooks-dry-run)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec >s4-out 2>&1 || fail "$name: carry spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" ai-hooks-write-spec-dry >sai-out 2>&1 || fail "$name: ai spec"
+                expect_hooks=26 ;;
+            ai-hooks-absent)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec-writes >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec-writes >s4-out 2>&1 || fail "$name: carry spec"
+                expect_hooks=9 ;;
+            ai-hooks-log-only-mismatch)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec >s4-out 2>&1 || fail "$name: carry spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" ai-hooks-write-spec >sai-out 2>&1 || fail "$name: ai spec"
+                expect_hooks=9 ;;
+            ai-hooks-corrupt-spec)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec-writes >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec-writes >s4-out 2>&1 || fail "$name: carry spec"
+                printf 'schema=99\nbroken=1\n' > tgwv2_modules/ai_hooks.spec
+                expect_hooks=9 ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" "$name" >wine-output 2>&1 || fail "$name: run ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^step4-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one step4 log"
+        grep -q "mode=carryover .* hooks=${expect_hooks} hook_err=none armed=1 shutdown=0$" "${files[0]}" || fail "$name: unexpected hook count"
+        if [[ $name == ai-hooks-live ]]; then
+            grep -q 'event=ai_hooks_armed hooks=17 log_only=0$' "${files[0]}" || fail "$name: missing ai_hooks_armed live"
+            grep -q 'event=ai_firewall player=10 cmd=order_target_pos src=cpp_ai mode=2 allow=0$' "${files[0]}" || fail "$name: missing firewall block log"
+            grep -q 'event=ai_vm_close_reset cleared_fw=1$' "${files[0]}" || fail "$name: missing vm close reset log"
+            grep -q 'event=ai_battle_reset reason=cache_data fw=1 stances=1$' "${files[0]}" || fail "$name: missing battle reset log"
+        elif [[ $name == ai-hooks-dry-run ]]; then
+            grep -q 'event=ai_hooks_armed hooks=17 log_only=1$' "${files[0]}" || fail "$name: missing ai_hooks_armed dry"
+        elif [[ $name == ai-hooks-log-only-mismatch || $name == ai-hooks-corrupt-spec ]]; then
+            grep -q 'event=ai_hooks_disarmed reason=spec_parse hooks=0$' "${files[0]}" || fail "$name: missing ai_hooks_disarmed diag"
+        fi
+        echo "Server V2Engine.AI synthetic: $name"
+    )
+    for scenario in ai-hooks-live ai-hooks-dry-run ai-hooks-absent ai-hooks-log-only-mismatch ai-hooks-corrupt-spec; do
+        check_ai_hooks_case "$scenario"
+    done
 )
