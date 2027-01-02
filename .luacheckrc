@@ -729,7 +729,8 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
             'Get_Object_Y', 'Get_Object_Facing', 'Get_Capture_Point_Owning_Team',
             'Get_Company_Health', 'Get_Trench_Occupied_By_Company',
             'Get_Trench_Max_Occupation', 'Get_Trench_Occupation',
-            'Get_First_Player_Of_Faction', 'Get_Player_Currency', 'Get_Player_Population',
+            'Get_First_Player_Of_Faction', 'Get_Players', 'Get_Player_Team_ID',
+            'Get_Player_Currency', 'Get_Player_Population',
             'Get_Player_Faction', 'Get_Object_Attribute_Value', 'Get_Is_Campaign',
             'Get_Nearest_Passable_Point', 'Create_Timer', 'Start_Timer', 'Register_Global_Signal'
         }},

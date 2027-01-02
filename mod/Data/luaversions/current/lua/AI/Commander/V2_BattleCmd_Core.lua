@@ -514,10 +514,18 @@ function M.reg_set_target(reg, unit_id, target_id)
     end
 end
 
+local function is_transfer_locked(cur, group_id, target_id, t, emergency)
+    if not cur or emergency or t >= (cur.lock_until_t or 0) then
+        return false
+    end
+    local target_changed = target_id ~= nil and cur.target_id ~= nil and cur.target_id ~= target_id
+    return cur.group_id ~= group_id or target_changed
+end
+
 function M.reg_transfer(reg, unit_id, sector_id, group_id, role, now_s, reason, emergency, target_id)
     local cur = reg.owners[unit_id]
     local t = tonumber(now_s) or 0
-    if cur and not emergency and cur.group_id ~= group_id and t < (cur.lock_until_t or 0) then
+    if is_transfer_locked(cur, group_id, target_id, t, emergency) then
         return false, 'locked'
     end
     local lock_s = reg.data.OWNER_LOCK_S or 8.0
@@ -705,7 +713,7 @@ function M.plan_reinforcement_batch(data, supply, stock_avail, deficit_companies
         return 0, nil, 'hold_for_batch_or_supply'
     end
     if support_trench_id == nil then
-        return 0, nil, 'no_covered_staging_trench'
+        return want, nil, 'batched_to_hq_cover'
     end
     return want, support_trench_id, 'batched_to_support_trench'
 end

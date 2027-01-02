@@ -51,6 +51,25 @@ local function compute_buckets(data, role, supply)
     }
 end
 
+local function faces_forward_half(core, facing_deg, fwd_y)
+    if fwd_y == nil or fwd_y == 0 then
+        return true
+    end
+    return (core.sin_deg(tonumber(facing_deg) or 0.0) * fwd_y) > -0.15
+end
+
+local function near_own_flag(cand, own_flags)
+    if cand.is_front_flag == true then
+        return true
+    end
+    for i = 1, #(own_flags or {}) do
+        if dist(cand.x, cand.y, own_flags[i].x, own_flags[i].y) <= 2800.0 then
+            return true
+        end
+    end
+    return false
+end
+
 local function score_trench_site(core, data, cand, ctx, existing_sectors, tier)
     local sec = core.build_sector(data, cand.id, 'trench', cand.x, cand.y, cand.facing, tier)
     if not sec then
@@ -79,6 +98,9 @@ local function score_trench_site(core, data, cand, ctx, existing_sectors, tier)
         if core.sector_covers_point(sec, exits[i].x, exits[i].y) then
             score = score + 12.0
         end
+    end
+    if near_own_flag(cand, ctx.own_flags) and faces_forward_half(core, cand.facing, ctx.fwd_y) then
+        score = score + 8.0
     end
     if cand.is_diagonal then
         score = score + 3.0
@@ -131,7 +153,7 @@ local function pick_covering_trenches(data, core, rng, trench_cands, ctx, budget
     return chosen, spent
 end
 
-local function pick_connected_comms(comm_cands, existing_links, budget)
+local function pick_connected_comms(comm_cands, existing_links, budget, valid_trench_ids)
     local uf = make_uf()
     for i = 1, #existing_links do
         uf.union(existing_links[i][1], existing_links[i][2])
@@ -141,7 +163,9 @@ local function pick_connected_comms(comm_cands, existing_links, budget)
     for i = 1, #comm_cands do
         local c = comm_cands[i]
         local price = tonumber(c.price) or 2
-        if c.a_id ~= nil and c.b_id ~= nil and spent + price <= budget then
+        local endpoints_ok = valid_trench_ids == nil
+            or (valid_trench_ids[c.a_id] == true and valid_trench_ids[c.b_id] == true)
+        if c.a_id ~= nil and c.b_id ~= nil and endpoints_ok and spent + price <= budget then
             if uf.union(c.a_id, c.b_id) then
                 spent = spent + price
                 chosen[#chosen + 1] = {
@@ -372,6 +396,23 @@ function M.select_combined_force(budget, options)
     return valid[1], 'viable_combined_arms_within_budget'
 end
 
+local function collect_built_trench_ids(trenches, ctx)
+    local built_ids = {}
+    for i = 1, #trenches do
+        built_ids[trenches[i].id] = true
+    end
+    for i = 1, #(ctx.existing_sectors or {}) do
+        if ctx.existing_sectors[i].id ~= nil then
+            built_ids[ctx.existing_sectors[i].id] = true
+        end
+    end
+    for i = 1, #(ctx.existing_links or {}) do
+        built_ids[ctx.existing_links[i][1]] = true
+        built_ids[ctx.existing_links[i][2]] = true
+    end
+    return built_ids
+end
+
 function M.plan_prebattle(data, core, profile, role, supply, candidates, ctx)
     ctx = type(ctx) == 'table' and ctx or {}
     candidates = type(candidates) == 'table' and candidates or {}
@@ -391,8 +432,10 @@ function M.plan_prebattle(data, core, profile, role, supply, candidates, ctx)
         all_sectors,
         profile.trench_tier or 1
     )
+    local built_ids = collect_built_trench_ids(trenches, ctx)
     local comm_budget = math.max(0, buckets.earthworks - t_spent)
-    local comms, c_spent = pick_connected_comms(candidates.comms or {}, ctx.existing_links or {}, comm_budget)
+    local comms, c_spent =
+        pick_connected_comms(candidates.comms or {}, ctx.existing_links or {}, comm_budget, built_ids)
     local fp_budget = buckets.firepower + math.max(0, comm_budget - c_spent)
     local firepower, f_spent = pick_firepower(data, core, profile, rng, candidates, ctx, fp_budget, all_sectors)
     local upg_budget = buckets.upgrades + math.max(0, fp_budget - f_spent)

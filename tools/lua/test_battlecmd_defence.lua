@@ -560,9 +560,200 @@ local function test_tank_walking_liveness_and_fire_queue_bound()
     end
 end
 
+local function test_p313d_siting_and_defence_rules_and_faults()
+    -- 1. P313d exact Sedan-D0 North 2-trench siting + F16 dangling comm rejection
+    local prof = Core.build_capability_profile(Data, { [Data.TECHS.trench_l2] = true }, nil, 'Normal')
+    local p313_cands = {
+        trenches = {
+            { id = 1, x = -7180, y = 3620, facing = 269.978, is_front_flag = true },
+            { id = 2, x = 7220, y = 3620, facing = 269.978, is_front_flag = true },
+            { id = 3, x = -4000, y = 8000, facing = 90 },
+            { id = 4, x = -3000, y = 8000, facing = 90 },
+        },
+        comms = { { id = 10, x = -3500, y = 8000, facing = 0, a_id = 3, b_id = 4, price = 2 } },
+        mgs = {},
+        mortars = {},
+        wires = {},
+        guns = {},
+    }
+    local p313_plan = Siting.plan_prebattle(Data, Core, prof, 'defend', 12000, p313_cands, {
+        seed = 1917,
+        own_flags = { { id = 51, x = -7180, y = 5900 }, { id = 52, x = 7660, y = 5660 } },
+        front_targets = { { x = -7180, y = 2720 }, { x = 7220, y = 2720 } },
+        fwd_y = -1,
+    })
+    confirm(#p313_plan.trenches == 2, 'P313d buys both north flag trenches')
+    confirm(#p313_plan.comms == 0, 'F16 rejects dangling comm between unbuilt trenches')
+
+    -- 2. F06 slot-capped depth deployment + zero-trench flag garrison & intermediate reserve cover
+    local cos8 = {}
+    for i = 1, 8 do
+        cos8[i] = { id = 900 + i, x = -940, y = 10820, hp = 1.0 }
+    end
+    local dep_cap = Defence.plan_depth_deployment(
+        cos8,
+        { { id = 10, x = -7180, y = 3620, free_slots = 1 }, { id = 11, x = 7220, y = 3620, free_slots = 1 } },
+        { { id = 20, x = 0, y = 8000, free_slots = 2 } },
+        20,
+        {
+            own_hq = { x = -940, y = 10820 },
+            own_flags = { { id = 51, x = -7180, y = 5900 }, { id = 52, x = 7660, y = 5660 } },
+        }
+    )
+    local by_tr = {}
+    for i = 1, #dep_cap.assignments do
+        local tid = dep_cap.assignments[i].trench_id
+        if tid then
+            by_tr[tid] = (by_tr[tid] or 0) + 1
+        end
+    end
+    confirm((by_tr[20] or 0) <= 2, 'F06 depth deploy never crams >free_slots into rear trench')
+
+    -- 3. Rules 1, 3, 4 & F06: zero trenches -> garrisons both X and Y, stages reserves between HQ & flags,
+    --    and answers contested flag Y with fire + nearest reserve
+    local orders, fires = {}, {}
+    local z_snap = {
+        observer_id = 1,
+        supply = 800,
+        corps_stock = 0,
+        own_hq = { x = -940, y = 10820 },
+        own_flags = { { id = 51, x = -7180, y = 5900 }, { id = 52, x = 7660, y = 5660 } },
+        own_flags_held = 2,
+        enemy_flags_held = 2,
+        own_trenches = {},
+        all_trenches = {},
+        own_companies = {
+            { id = 1, x = -940, y = 10820, hp = 1.0 },
+            { id = 2, x = -900, y = 10820, hp = 1.0 },
+            { id = 3, x = -860, y = 10820, hp = 1.0 },
+            { id = 4, x = -820, y = 10820, hp = 1.0 },
+            { id = 5, x = -780, y = 10820, hp = 1.0 },
+            { id = 6, x = -740, y = 10820, hp = 1.0 },
+        },
+        raw_enemies = { { id = 801, x = 7660, y = 4200, hp = 1.0, kind = 'company' } },
+    }
+    local zcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return z_snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        issue_order = function(uid, kind, tid, x, y)
+            orders[#orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+            return true
+        end,
+        issue_fire = function(req)
+            fires[#fires + 1] = req
+            return true
+        end,
+    })
+    local ctx = { now = 1.0, log = function() end, note_valid_order = function() end }
+    zcmd.on_tick(ctx, 1.0, false)
+    local to_x, to_y, to_res = 0, 0, 0
+    for i = 1, #orders do
+        if orders[i].tid == 51 then
+            to_x = to_x + 1
+        elseif orders[i].tid == 52 then
+            to_y = to_y + 1
+        elseif orders[i].y and orders[i].y < 10000 and orders[i].y > 5600 then
+            to_res = to_res + 1
+        end
+    end
+    confirm(to_x == 2 and to_y == 2, 'zero-trench defence garrisons both flags X and Y')
+    confirm(to_res == 2, 'surplus reserves stage in intermediate cover between HQ and flags')
+    confirm(#fires >= 1 and fires[1].kind == 'pin_target', 'contested flag Y receives priority fire')
+end
+
+local function test_p313d_two_strike_lock_and_retake_isolation()
+    -- 4. Rule 5 + F05 + F13: 2-strike ineffective walk blacklist, same-group lock, and two-flag retake isolation
+    local ctx = { now = 1.0, log = function() end, note_valid_order = function() end }
+    local reg = Core.new_registry(Data)
+    confirm(Core.reg_transfer(reg, 77, 'def', 'garrison', 'GARRISON', 1.0, 'a', false, 10) == true)
+    local ok_sw = Core.reg_transfer(reg, 77, 'def', 'garrison', 'GARRISON', 2.0, 'b', false, 11)
+    confirm(ok_sw == false, 'F05 reg_transfer enforces lock on same-group target change')
+
+    local stall_orders = {}
+    local s_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_flags = { { id = 51, x = 0, y = 0 } },
+        own_trenches = {
+            { id = 501, x = 0, y = 0, free_slots = 1 },
+            { id = 502, x = 600, y = 0, free_slots = 1 },
+        },
+        own_companies = { { id = 57, x = 0, y = -300, hp = 1.0 } },
+        raw_enemies = {},
+    }
+    local scmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return s_snap
+        end,
+        issue_order = function(uid, _, tid)
+            stall_orders[#stall_orders + 1] = { uid = uid, tid = tid }
+            return true
+        end,
+    })
+    for _, ts in ipairs({ 1.0, 31.0, 61.0 }) do
+        ctx.now = ts
+        scmd.on_tick(ctx, 1.0, false)
+    end
+    confirm(
+        #stall_orders == 3
+            and stall_orders[1].tid == 501
+            and stall_orders[2].tid == 501
+            and stall_orders[3].tid == 502,
+        'Rule 5 switches away from trench 501 after 2 stalled 28s attempts'
+    )
+
+    -- F13: second lost flag at t+1 must not steal companies on active retake of first flag
+    local r_orders = {}
+    local lost = { { id = 701, kind = 'flag', x = -2000, y = -3000, enemy_disordered = true } }
+    local rcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return {
+                own_companies = {
+                    { id = 1, x = 0, y = -5000, hp = 1 },
+                    { id = 2, x = 100, y = -5000, hp = 1 },
+                    { id = 3, x = -100, y = -5000, hp = 1 },
+                },
+                own_trenches = {},
+                all_trenches = {},
+                own_flags = {},
+                lost_targets = lost,
+                raw_enemies = {},
+            }
+        end,
+        issue_order = function(uid, _, tid)
+            r_orders[#r_orders + 1] = { uid = uid, tid = tid }
+            return true
+        end,
+    })
+    ctx.now = 10.0
+    rcmd.on_tick(ctx, 1.0, false)
+    lost[2] = { id = 702, kind = 'flag', x = 2000, y = -3000, enemy_disordered = true }
+    ctx.now = 11.0
+    rcmd.on_tick(ctx, 1.0, false)
+    for i = 1, #r_orders do
+        confirm(r_orders[i].tid ~= 702, 'F13 second lost flag does not steal active retake group')
+    end
+end
+
 test_siting_d01_d03_d11_a10_and_merge8()
 test_depth_garrison_and_merge2_4_5_7()
 test_retake_bait_flank_relief_raid_and_clock()
 test_walk_commitment_intel_attrs_and_two_tick_relief()
 test_tank_walking_liveness_and_fire_queue_bound()
+test_p313d_siting_and_defence_rules_and_faults()
+test_p313d_two_strike_lock_and_retake_isolation()
 print('test_battlecmd_defence: OK')

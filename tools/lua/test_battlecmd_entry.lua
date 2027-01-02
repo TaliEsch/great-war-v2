@@ -899,10 +899,131 @@ local function test_historical_tutorial_exclusion_and_delayed_attack_role()
     confirm(#alog.reinforcements == 0, 'attack role skips defender prebattle infantry purchase')
 end
 
+local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require()
+    -- 1. P313d North 2-trench prebattle purchase + F16 Razorwire, SOUTH mortar conversion & rollback
+    local env, ai_p, hum_p, log, objs = make_env()
+    objs[1].x, objs[1].y = -940, 10820
+    objs[4].x, objs[4].y = -7180, 5900
+    objs[#objs + 1] = {
+        id = 22,
+        owner = ai_p,
+        cls = 'CapturePoint',
+        ot = 'CP_Y',
+        x = 7660,
+        y = 5660,
+        states = { CapturePoint = true },
+        team = 2,
+    }
+    ai_p.currency = 12000
+    ai_p.states.TECH_TWAR_FieldDeter_1 = true
+    ai_p.states.TECH_TWAR_FieldDeter_3 = true
+    ai_p.states.TECH_TWAR_IndirectWeapon_1 = true
+    env.PGGame.Get_Player_Team_ID = function(p)
+        return p == ai_p and 2 or 1
+    end
+    load_entry(env)
+    env.InitializeAI(ai_p)
+    local gd = { AIPlayer = ai_p, HumanPlayer = hum_p, OffensiveMode = false, IsNotHistorical = true }
+    env.PreBattleManager:Init(gd)
+    local p313_layout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC', Position = { X = -7180, Y = 3620 }, Facing = 269.978 },
+        { ObjectType = 'FIRING_TRENCH_BASIC', Position = { X = 7220, Y = 3620 }, Facing = 269.978 },
+        { ObjectType = 'TRENCH_SPUR_MG_GERMAN_01', Position = { X = -6900, Y = 3800 }, Facing = 90 },
+        { ObjectType = 'TRENCH_SPUR_MG_GERMAN_02', Position = { X = 6900, Y = 3800 }, Facing = 90 },
+        { ObjectType = 'GRID_PLACE_BARBWIRE_00', Position = { X = -7180, Y = 3000 }, Facing = 270 },
+    }
+    env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, ai_p, 12000, p313_layout)
+    local tr_n, rw_n, mort_n = 0, 0, 0
+    for i = 1, #log.spawned_assets do
+        local ot = log.spawned_assets[i]
+        if string.find(ot, 'FIRING_TRENCH', 1, true) or string.find(ot, 'TRENCH_TRIANGLE_TEST', 1, true) then
+            tr_n = tr_n + 1
+        elseif string.find(ot, 'RAZORWIRE', 1, true) then
+            rw_n = rw_n + 1
+        elseif string.find(ot, 'SPUR_MORTAR', 1, true) then
+            mort_n = mort_n + 1
+        end
+    end
+    confirm(tr_n == 2, 'P313d Entry buys 2/2 north flag trenches')
+    confirm(rw_n >= 1, 'F16 Entry honors Razorwire upgrade')
+    confirm(mort_n >= 1, 'F16 Entry converts SOUTH MG spurs to mortars when mortar tech unlocked')
+
+    -- 2. F17 neutral first flag + mirror Get_Players + F12 dead-but-valid own units/trenches + F04 fog
+    local menv, m_ai, m_hum, mlog, mobjs = make_env()
+    m_hum.faction = 'Faction2'
+    mobjs[4].team = 0
+    mobjs[#mobjs + 1] = {
+        id = 701,
+        owner = m_ai,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -5000,
+        states = { AR_TYPE_INFANTRY = true, Dead = true },
+        hp = 100,
+    }
+    mobjs[#mobjs + 1] = {
+        id = 702,
+        owner = m_ai,
+        cls = 'Building',
+        ot = 'FIRING_TRENCH_BASIC_00',
+        x = 0,
+        y = -4800,
+        states = { Dead = true },
+        max_occ = 2,
+    }
+    mobjs[#mobjs + 1] = {
+        id = 703,
+        owner = m_ai,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 100,
+        y = -5000,
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 100,
+    }
+    menv.PGGame.Get_Player_Team_ID = function(p)
+        return p == m_ai and 2 or 1
+    end
+    menv.PGGame.Get_Players = function(set)
+        set[1], set[2] = m_ai, m_hum
+    end
+    menv.PGServer.Can_See_Position = function(_, _, y)
+        return y < 1000
+    end
+    -- Non-caching require (build-17044257 Sandbox.lua:423-438)
+    menv.require = function(name)
+        if name == 'AI.TGWAI' then
+            return true
+        end
+        package.loaded[name] = nil
+        return require(name)
+    end
+    load_entry(menv)
+    menv.InitializeAI(m_ai)
+    local mgd = { AIPlayer = m_ai, OffensiveMode = false, IsNotHistorical = true }
+    menv.DefenseManager:Init(m_ai, mgd)
+    menv.OffenseManager:Init(m_ai, mgd)
+    mlog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    mlog.timers[1].fn()
+    confirm(menv.V2_BattleCmd_State.own_team == 2, 'F17 uses Get_Player_Team_ID instead of latching team 0')
+    for i = 1, #mlog.garrison_orders do
+        confirm(mlog.garrison_orders[i].cid ~= 701, 'F12 never orders Dead-but-valid own company')
+        confirm(mlog.garrison_orders[i].tid ~= 702, 'F12 never garrisons Dead-but-valid own trench')
+    end
+    confirm(#mlog.garrison_orders >= 1, 'non-caching Sandbox require still activates Entry cleanly')
+
+    -- 3. F08 Save/Load preserves company_peak_hp & F16 bad V2_BestAI_PurchaseTrenches triggers rollback
+    confirm(type(menv.V2_BattleCmd_State.company_peak_hp) == 'table', 'F08 exports company_peak_hp in state')
+    menv.V2_BestAI_PurchaseTrenches(nil, nil, 'bad', {})
+    confirm(menv.V2_BattleCmd_State.rolled_back == true, 'F16 bad PurchaseTrenches rolls back')
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
 test_live_attack_tank_moves_to_enemy_flag()
 test_prebattle_rollback_and_gating()
 test_historical_tutorial_exclusion_and_delayed_attack_role()
+test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require()
 print('test_battlecmd_entry: OK')
