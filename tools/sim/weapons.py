@@ -374,8 +374,12 @@ def _turret_step_damage(world: Any, obj: Any, tgt: Any, dt: float) -> tuple[floa
         if callable(cover_fn)
         else 1.0
     )
-    smoke_mult = sim_truth.smoke_cover_mult(tgt)
-    prone_mult = sim_truth.prone_or_cover_region_mult(tgt) if getattr(world, "enable_prone_cover", True) else 1.0
+    smoke_mult = 1.0 if is_at else sim_truth.smoke_cover_mult(tgt)
+    prone_mult = (
+        1.0
+        if is_at
+        else (sim_truth.prone_or_cover_region_mult(tgt) if getattr(world, "enable_prone_cover", True) else 1.0)
+    )
     af_mult = 1.0 if is_at else sim_truth.african_open_ground_mult(tgt)
     gas_mult = GAS_SPUR_MULT if "SpurGasAttack" in obj.states else 1.0
     owner = world.objects.get(obj.owner_id) if obj.owner_id is not None else None

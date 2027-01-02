@@ -58,6 +58,33 @@ class SimTruthWeaponsTest(unittest.TestCase):
         weapons.step_turrets(_truth_world({2: p2, 10: tur, 5: in_brush}), 1.0, [in_brush], [tur])
         self.assertEqual(in_brush.health, FULL_HP)
 
+        smoke_tank = _make_obj(
+            8,
+            obj_type="COMPANY_TANK_BRITISH_MKIV_MALE",
+            y=1000.0,
+            health=FULL_HP,
+            max_health=FULL_HP,
+            is_tank=True,
+            damage_group="Armor_Tank",
+            states={"InSmoke"},
+        )
+        self.assertEqual(sim_truth.smoke_cover_mult(smoke_tank), 1.0)
+        at_gun = _make_obj(
+            12,
+            owner_id=2,
+            team_id=1,
+            obj_type="TURRET_FORT_CANNON_GERMAN",
+            classification="Building",
+            is_turret=True,
+            is_at_turret=True,
+        )
+        weapons.step_turrets(_truth_world({2: p2, 12: at_gun, 8: smoke_tank}), 1.0, [smoke_tank], [at_gun])
+        self.assertAlmostEqual(FULL_HP - smoke_tank.health, weapons.FORT_CANNON_DPS, places=5)
+
+        comm_mover = _make_obj(9, states={"WalkingThroughCommunicationTrench", "InCoverRegion", "InSmoke"})
+        self.assertEqual(sim_truth.prone_or_cover_region_mult(comm_mover), 1.0)
+        self.assertEqual(sim_truth.smoke_cover_mult(comm_mover), 1.0)
+
     def test_mortar_indirect_weapon_2_brush_and_bunker_hq_suppression_exclusions(self):
         p2 = _make_obj(2, owner_id=2, team_id=1, classification="Player", states={weapons.INDIRECT_WEAPON_2_TECH})
         mortar = _make_obj(
@@ -145,7 +172,16 @@ class SimTruthWeaponsTest(unittest.TestCase):
         )
         gmort = _make_obj(2, owner_id=20, team_id=1, classification="Building", obj_type="TRENCH_SPUR_MORTAR_GERMAN")
         amort = _make_obj(3, owner_id=21, team_id=0, classification="Building", obj_type="TRENCH_SPUR_MORTAR_STOKES")
-        world = SimpleNamespace(objects={1: tr, 2: gmort, 3: amort})
+        over_mg = _make_obj(
+            4,
+            owner_id=21,
+            team_id=0,
+            classification="Building",
+            obj_type="TRENCH_SPUR_MG_VICKERS_01",
+            health=800.0,
+            max_health=800.0,
+        )
+        world = SimpleNamespace(objects={1: tr, 2: gmort, 3: amort, 4: over_mg})
         tech_levels.upgrade_starting_works(world, ger)
         tech_levels.upgrade_starting_works(world, allies)
         self.assertEqual(tr.obj_type, "FIRING_TRENCH_ADVANCED")
@@ -156,7 +192,15 @@ class SimTruthWeaponsTest(unittest.TestCase):
         )
         self.assertEqual(
             (amort.obj_type, amort.max_health),
-            ("TRENCH_SPUR_MORTAR_CONCRETE_ALLIES", sim_truth.CONCRETE_ALLIED_MAX_HEALTH),
+            ("TRENCH_SPUR_MORTAR_CONCRETE_ALLIES", sim_truth.CONCRETE_TURRET_MAX_HEALTH),
+        )
+        self.assertEqual(
+            (over_mg.obj_type, over_mg.health, over_mg.max_health),
+            (
+                "TRENCH_SPUR_MG_CONCRETE_ALLIES",
+                sim_truth.CONCRETE_TURRET_MAX_HEALTH,
+                sim_truth.CONCRETE_TURRET_MAX_HEALTH,
+            ),
         )
         self.assertIn("SuppressionImmune", gmort.states)
         self.assertEqual(
@@ -172,7 +216,7 @@ class SimTruthWeaponsTest(unittest.TestCase):
             sim_truth.xml_structure_max_health("TURRET_FORT_CANNON_ALLIES"), sim_truth.FORT_OR_BUNKER_MAX_HEALTH
         )
         self.assertEqual(
-            sim_truth.xml_structure_max_health("TRENCH_SPUR_MG_CONCRETE_ALLIES"), sim_truth.CONCRETE_ALLIED_MAX_HEALTH
+            sim_truth.xml_structure_max_health("TRENCH_SPUR_MG_CONCRETE_ALLIES"), sim_truth.CONCRETE_TURRET_MAX_HEALTH
         )
         self.assertEqual(
             sim_truth.xml_structure_max_health("TRENCH_SPUR_MG_VICKERS"), sim_truth.SPUR_STANDARD_MAX_HEALTH

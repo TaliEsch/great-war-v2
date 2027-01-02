@@ -20,7 +20,7 @@ WIRE_MAX_HEALTH = 5.0
 BALLOON_HP_ALLIES = 300.0
 BALLOON_HP_GERMAN = 330.0
 FORT_OR_BUNKER_MAX_HEALTH = 2000.0
-CONCRETE_ALLIED_MAX_HEALTH = 600.0
+CONCRETE_TURRET_MAX_HEALTH = 600.0
 GERMAN_CONCRETE_MORTAR_MAX_HEALTH = 300.0
 SPUR_STANDARD_MAX_HEALTH = 300.0
 COMM_TRENCH_MAX_HEALTH = 600.0
@@ -58,10 +58,11 @@ def xml_structure_max_health(obj_type: str) -> float | None:
     elif any(tok in kind for tok in _HEAVY_STRUCTURE_TOKENS):
         health = FORT_OR_BUNKER_MAX_HEALTH
     elif "CONCRETE" in kind and "MORTAR" in kind:
-        # Stock asymmetry: German Concrete Mortar has 300 HP vs Allied 600 HP.
-        health = GERMAN_CONCRETE_MORTAR_MAX_HEALTH if "GERMAN" in kind else CONCRETE_ALLIED_MAX_HEALTH
+        # Stock XML sets German Concrete Mortar to 300 HP vs Allied 600 HP
+        # (V2 mod stock_fixes.py raises it to 600 HP when the mod XML is active).
+        health = GERMAN_CONCRETE_MORTAR_MAX_HEALTH if "GERMAN" in kind else CONCRETE_TURRET_MAX_HEALTH
     elif "CONCRETE" in kind and "MG" in kind:
-        health = CONCRETE_ALLIED_MAX_HEALTH
+        health = CONCRETE_TURRET_MAX_HEALTH
     elif any(tok in kind for tok in _STANDARD_SPUR_TOKENS):
         health = SPUR_STANDARD_MAX_HEALTH
     elif "COMMUNICATION_TRENCH" in kind:
@@ -73,6 +74,8 @@ def xml_structure_max_health(obj_type: str) -> float | None:
 
 def smoke_cover_mult(target: Any) -> float:
     """Return open-ground `InSmoke` direct-fire multiplier (`0.20x` standard, `0.05x` Canadian)."""
+    if getattr(target, "is_tank", False) or getattr(target, "is_aircraft", False):
+        return 1.0
     states = getattr(target, "states", ())
     if "InSmoke" not in states:
         return 1.0
@@ -90,6 +93,8 @@ def prone_or_cover_region_mult(target: Any) -> float:
     if getattr(target, "occupied_trench_id", None) is not None:
         return 1.0
     states = getattr(target, "states", ())
+    if "WalkingThroughCommunicationTrench" in states:
+        return 1.0
     if any(st in states for st in _PRONE_OR_COVER_STATES):
         return PRONE_COVER_MULT
     return 1.0

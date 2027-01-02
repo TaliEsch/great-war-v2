@@ -193,9 +193,9 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
             obj.obj_type = (
                 "TRENCH_SPUR_MG_CONCRETE_ALLIES" if player.faction == "Faction1" else "TRENCH_SPUR_MG_CONCRETE_GERMAN"
             )
-            mg_hp = sim_truth.xml_structure_max_health(obj.obj_type) or sim_truth.CONCRETE_ALLIED_MAX_HEALTH
-            obj.health = max(float(obj.health), mg_hp)
-            obj.max_health = max(float(obj.max_health), mg_hp)
+            mg_hp = sim_truth.xml_structure_max_health(obj.obj_type) or sim_truth.CONCRETE_TURRET_MAX_HEALTH
+            obj.health = mg_hp
+            obj.max_health = mg_hp
             obj.damage_group = "Armor_Concrete"
             obj.states.add("SuppressionImmune")
             promoted += 1
@@ -205,7 +205,7 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
                 if player.faction == "Faction1"
                 else "TRENCH_SPUR_MORTAR_CONCRETE_GERMAN"
             )
-            mortar_hp = sim_truth.xml_structure_max_health(obj.obj_type) or sim_truth.CONCRETE_ALLIED_MAX_HEALTH
+            mortar_hp = sim_truth.xml_structure_max_health(obj.obj_type) or sim_truth.CONCRETE_TURRET_MAX_HEALTH
             obj.health = mortar_hp
             obj.max_health = mortar_hp
             obj.damage_group = "Armor_Concrete"
