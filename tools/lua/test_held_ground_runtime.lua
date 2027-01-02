@@ -3696,15 +3696,22 @@ local function verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
     )
 end
 
+local function make_reload_g1_case(verdun, human_is_f1, magnet_id)
+    local c = make_hud_march_case(verdun, false, human_is_f1)
+    local m = magnet_id and c.w.add_magnet(magnet_id, 2000, 4000, 16, c.w.p_env) or nil
+    if m then
+        m.states = { ReinforcementSpawnMagnet = false }
+    end
+    c.w.cp_g1.team = c.w.p_f1.team
+    c.w.cp_g1.score = 0
+    veto_spy(c.w.host)
+    return c, m
+end
+
 local function verify_reloaded_battle_direct_begin_and_recapture(verdun, persisted)
     -- Simulates real V2_FirstField direct Begin without PRE_BATTLE_EVENTS: stock_phase invokes
     -- V2_HeldGround.attach().on_phase('GAME_PHASE_TACTICAL_BATTLE', false) -> open_driver(true) -> open_hg.
-    local c2 = make_hud_march_case(verdun, false, false)
-    local m2 = c2.w.add_magnet(952, 2000, 4000, 16, c2.w.p_env)
-    m2.states = { ReinforcementSpawnMagnet = false }
-    c2.w.cp_g1.team = c2.w.p_f1.team
-    c2.w.cp_g1.score = 0
-    veto_spy(c2.w.host)
+    local c2, m2 = make_reload_g1_case(verdun, false, 952)
     local locate_calls = 0
     c2.spec.locate = function()
         return function()
@@ -3972,12 +3979,7 @@ local function test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
 
     -- 2) Fresh VM reloads during Pre-Battle: cap, new-work removal, Pre-Battle ticks,
     -- 180 s lockout without double-tick, decision freeze, and df.hg.end must all work.
-    local c2 = make_hud_march_case(verdun, false, true)
-    local m2 = c2.w.add_magnet(955, 2000, 4000, 16, c2.w.p_env)
-    m2.states = { ReinforcementSpawnMagnet = false }
-    c2.w.cp_g1.team = c2.w.p_f1.team
-    c2.w.cp_g1.score = 0
-    veto_spy(c2.w.host)
+    local c2, m2 = make_reload_g1_case(verdun, true, 955)
     c2.w.add_building(501, c2.w.p_f1, 'FIRING_TRENCH_BASIC_ALLIES', 2000, 4000, 16)
     c2.env.PG.IsLoad = true
     c2.env.V2_HeldGround_SetupState = saved
