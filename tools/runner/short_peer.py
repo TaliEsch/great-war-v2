@@ -55,7 +55,7 @@ def settled(root, read, check):
 
 
 '''
-SCREEN = '''    def check():
+SCREEN = """    def check():
         P["permit"](root, "2", name, pid)
 
     def separate():
@@ -66,8 +66,8 @@ SCREEN = '''    def check():
         if observed(root, other) != pair:
             raise Moving("peer changed")
 
-    settled(root, separate, check)'''
-INVENTORY = '''    def twice():
+    settled(root, separate, check)"""
+INVENTORY = """    def twice():
         before = observed(root, sample)
         after = observed(root, sample)
         if before[0] != after[0]:
@@ -75,7 +75,7 @@ INVENTORY = '''    def twice():
         require(after == before)
         return before
 
-    before = settled(root, twice, lambda: None)'''
+    before = settled(root, twice, lambda: None)"""
 
 
 def render(watch, stage):
@@ -88,13 +88,13 @@ def render(watch, stage):
             (entry, PROBE + entry),
             ('raise ValueError("missing paired screen")', 'raise Moving("missing paired screen")'),
             ('raise ValueError("orphaned network marker")', 'raise Moving("orphaned network marker")'),
-            ('    pair = other(root)\n    require(not pair or (x != pair[0] and wayland != pair[1]))\n', ''),
+            ("    pair = other(root)\n    require(not pair or (x != pair[0] and wayland != pair[1]))\n", ""),
             (
                 '    P["permit"](root, "2", name, pid)\n'
-                '    require(path.lstat().st_ctime_ns == info.st_ctime_ns and other(root) == pair)',
-                '\n' + SCREEN,
+                "    require(path.lstat().st_ctime_ns == info.st_ctime_ns and other(root) == pair)",
+                "\n" + SCREEN,
             ),
-            ('    before = sample(root)\n    require(sample(root) == before)', INVENTORY),
+            ("    before = sample(root)\n    require(sample(root) == before)", INVENTORY),
         ],
     ).encode("utf8")
     stage = splice(stage.decode("utf8"), [(WATCH, digest(watch))]).encode("utf8")
