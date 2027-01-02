@@ -560,7 +560,8 @@ class SimTruthWeaponsTest(unittest.TestCase):
         sim_truth.wrap_host_truth(host)
         self.assertIs(pgsrv["Untouched_API"], untouched)
         self.assertNotIn("Untouched_API", wrapped_keys)
-        self.assertEqual(len(wrapped_keys), 5)
+        self.assertIn("Get_Company_Reinforcement_Limit", wrapped_keys)
+        self.assertEqual(len(wrapped_keys), 6)
 
         self.assertTrue(pgsrv["Can_Ability_Target_Position"](50, "AREA_BARRAGE", 0.0, 0.0))
         self.assertFalse(pgsrv["Can_Ability_Target_Position"](50, "AREA_BARRAGE", 6000.0, 7000.0))
