@@ -134,8 +134,9 @@ local function read_snapshot(env, host, sm, field)
             cp_owners[cp_name] = owner
         end
     end
-    -- Stock surrender (FAR_20x22_MAP_03.lua:2783-2810) transfers all CPs and HQs to the victor,
-    -- which evaluate_end detects cleanly through hq_owners -> hq_fell.
+    -- Stock AI surrender (FAR_20x22_MAP_03.lua:2783-2810) transfers all CPs and HQs to the victor,
+    -- which evaluate_end detects through hq_owners -> hq_fell. Human Cease Fire also sets the
+    -- PlayerSurrendered object state (TRT_SURRENDER_HUMAN_CEASE_FIRED), so keep surrender = false.
     local snap = {
         region = field.region,
         depth = field.depth,
@@ -229,6 +230,9 @@ end
 ---@param emit_logs boolean
 ---@return string?, table?
 local function write_end_packet(env, host, sm, field, ticket, emit_logs)
+    if type(ticket) ~= 'string' or #ticket == 0 then
+        return nil, nil
+    end
     local data = env.held_groundData
     local _, eval = read_snapshot(env, host, sm, field)
     local pkt = encode_eval_packet(env, field, ticket, eval)
@@ -1301,7 +1305,8 @@ local function save_setup_snapshot(env, host, sm, state)
         state.carried,
         state.cp_positions,
         sides,
-        env.held_groundData
+        env.held_groundData,
+        state.ticket
     )
     pcall(host.save_setup_state, packed)
 end
@@ -1782,82 +1787,45 @@ end
 
 ---@param env table
 ---@param host table
----@return table?
-function runtime.open(env, host)
+---@param sm table
+---@param state table
+---@param is_reload boolean
+---@return table
+local function make_driver(env, host, sm, state, is_reload)
     local hg, data = env.held_ground, env.held_groundData
-    local ticket = hg and data and resolve_ticket(host) or nil
-    if not ticket then
-        return nil
-    end
-    local ok_field, field = pcall(host.locate)
-    if not ok_field or type(field) ~= 'table' then
-        return nil
-    end
-    local sm = side_map(host)
-    ---@type table<string, any>
-    local state = {
-        ticket = ticket,
-        field = field,
-        phase = 'PRE_BATTLE',
-        active = false,
-        closed = false,
-        frozen = false,
-        frozen_reason = nil,
-        frozen_packet = nil,
-        frozen_eval = nil,
-        auditing = false,
-        suppress_capture = false,
-        carried = {},
-        cp_positions = {},
-        nobuild_cps = {},
-        initial_works = {},
-        initial_sites = {},
-        notice_shown = false,
-        nobuild_armed = false,
-        veto_pending = false,
-        defer_nobuild = false,
-        baseline_ready = false,
-        removal_disabled = false,
-        magnets = {},
-        signal_handles = {},
-        by_flag = {},
-        seq = {},
-        relocated = {},
-        logged_relocate = {},
-        faults = {},
-        pre_ticks = 0,
-        battle_elapsed = 0,
-        next_seq = 0,
-    }
-    activate_if_carried(env, host, sm, state)
-
     local driver = {}
 
-    function driver.disable_removal(reason)
-        if state.closed then
-            return
+    if is_reload then
+        function driver.is_reload()
+            return true
         end
-        state.baseline_ready = false
-        state.removal_disabled = true
-        log_fault_once(host, state, 'protect', reason or 'uncertain restore placement')
-    end
+    else
+        function driver.disable_removal(reason)
+            if state.closed then
+                return
+            end
+            state.baseline_ready = false
+            state.removal_disabled = true
+            log_fault_once(host, state, 'protect', reason or 'uncertain restore placement')
+        end
 
-    function driver.protect_work(ref)
-        if state.closed then
-            return
+        function driver.protect_work(ref)
+            if state.closed then
+                return
+            end
+            if not ref or type(host.game.Get_Object_ID) ~= 'function' then
+                driver.disable_removal('missing restored work ref')
+                return
+            end
+            local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
+            local x, y = object_xy(host, ref)
+            if not ok_id or oid == nil or not x or not y then
+                driver.disable_removal('incomplete restored work identity')
+                return
+            end
+            state.initial_works[oid] = true
+            state.initial_sites[#state.initial_sites + 1] = { x = x, y = y }
         end
-        if not ref or type(host.game.Get_Object_ID) ~= 'function' then
-            driver.disable_removal('missing restored work ref')
-            return
-        end
-        local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
-        local x, y = object_xy(host, ref)
-        if not ok_id or oid == nil or not x or not y then
-            driver.disable_removal('incomplete restored work identity')
-            return
-        end
-        state.initial_works[oid] = true
-        state.initial_sites[#state.initial_sites + 1] = { x = x, y = y }
     end
 
     function driver.can_edit_work(x, y)
@@ -1985,6 +1953,9 @@ function runtime.open(env, host)
         if not teardown_common(env, host, state, preserve_saved) then
             return
         end
+        if preserve_saved == true then
+            return
+        end
         if state.frozen then
             if state.frozen_packet then
                 pcall(host.link.KV_Set, data.kv_prefix .. '.end', state.frozen_packet)
@@ -2001,6 +1972,9 @@ function runtime.open(env, host)
             )
             return
         end
+        if is_reload and state.phase ~= 'BATTLE' then
+            return
+        end
         local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, true)
         log_line(
             host,
@@ -2015,9 +1989,64 @@ function runtime.open(env, host)
     end
 
     function driver.active()
-        return state.active
+        return state.active and not state.closed
     end
 
+    return driver
+end
+
+---@param env table
+---@param host table
+---@return table?
+function runtime.open(env, host)
+    local hg, data = env.held_ground, env.held_groundData
+    local ticket = hg and data and resolve_ticket(host) or nil
+    if not ticket then
+        return nil
+    end
+    local ok_field, field = pcall(host.locate)
+    if not ok_field or type(field) ~= 'table' then
+        return nil
+    end
+    local sm = side_map(host)
+    ---@type table<string, any>
+    local state = {
+        ticket = ticket,
+        field = field,
+        phase = 'PRE_BATTLE',
+        active = false,
+        closed = false,
+        frozen = false,
+        frozen_reason = nil,
+        frozen_packet = nil,
+        frozen_eval = nil,
+        auditing = false,
+        suppress_capture = false,
+        carried = {},
+        cp_positions = {},
+        nobuild_cps = {},
+        initial_works = {},
+        initial_sites = {},
+        notice_shown = false,
+        nobuild_armed = false,
+        veto_pending = false,
+        defer_nobuild = false,
+        baseline_ready = false,
+        removal_disabled = false,
+        magnets = {},
+        signal_handles = {},
+        by_flag = {},
+        seq = {},
+        relocated = {},
+        logged_relocate = {},
+        faults = {},
+        pre_ticks = 0,
+        battle_elapsed = 0,
+        next_seq = 0,
+    }
+    activate_if_carried(env, host, sm, state)
+
+    local driver = make_driver(env, host, sm, state, false)
     bind_capture_signals(env, host, state, driver.on_capture)
     bind_player_state_signals(host, sm, state, driver.on_state)
 
@@ -2115,69 +2144,24 @@ local function collect_live_reload_ctx(env, host, sm)
     }
 end
 
----@param env table
 ---@param host table
----@param sm table
----@param state table
----@return table
-local function make_reload_driver(env, host, sm, state)
-    local driver = {}
-
-    function driver.active()
-        return state.active and not state.closed
+---@param saved table
+---@return integer?
+local function resolve_reload_previous(host, saved)
+    if
+        type(saved.previous) == 'number'
+        and saved.previous >= 0
+        and saved.previous == math.floor(saved.previous)
+    then
+        return saved.previous
     end
-
-    function driver.is_reload()
-        return true
-    end
-
-    function driver.can_edit_work(x, y)
-        return can_edit_work_at(env, host, state, x, y)
-    end
-
-    function driver.on_tick(dt)
-        if state.closed or state.phase ~= 'BATTLE' then
-            return
-        end
-        state.battle_elapsed = state.battle_elapsed + (dt or 1)
-        if check_terminal_player_state(host, sm) then
-            driver.on_close(false)
-            return
-        end
-        step_battle_lockout(env, host, sm, state, dt)
-    end
-
-    function driver.on_state(event_data)
-        if state.closed or not terminal_state_event(host, sm, event_data) then
-            return
-        end
-        driver.on_close(false)
-    end
-
-    function driver.on_capture(event_data)
-        if state.closed or type(event_data) ~= 'table' or event_data.CaptureEventType ~= 'Captured' then
-            return
-        end
-        local cp_name = event_cp_name(host, event_data)
-        local owner = cp_owner_side(host, sm, event_data.Object)
-        maybe_clear_flipped_cp(env, host, sm, state, cp_name, owner)
-        handle_live_recapture(env, host, sm, state, cp_name)
-    end
-
-    function driver.on_phase(phase_name)
-        if phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
-            enter_battle_phase(env, host, state, driver.on_tick)
+    if type(host.live_previous) == 'function' then
+        local ok, prev = pcall(host.live_previous)
+        if ok and type(prev) == 'number' and prev >= 0 and prev == math.floor(prev) then
+            return prev
         end
     end
-
-    function driver.on_close(preserve_saved)
-        teardown_common(env, host, state, preserve_saved)
-    end
-
-    -- Build 17044257 GameSignals is SaveLoad-persisted: open()'s top-level
-    -- V2_HeldGround_OnCapture/V2_HeldGround_OnState registrations survive PG_Load
-    -- automatically, so reload must not register duplicate object signal handles.
-    return driver
+    return nil
 end
 
 -- Thin tactical save-in-setup reload path (PG_Load only; never replays terrain, orders, or payments).
@@ -2217,30 +2201,61 @@ function runtime.on_setup_load(env, host)
         cp_positions[row.cp] = { x = row.x, y = row.y }
     end
     local lock = hg.init_lockout(carried, data)
+    local ticket = (type(saved.ticket) == 'string' and #saved.ticket > 0) and saved.ticket
+        or resolve_ticket(host)
     local state = {
-        field = { region = live_ctx.region, depth = live_ctx.depth, instance = live_ctx.instance },
+        ticket = ticket,
+        field = {
+            region = live_ctx.region,
+            depth = live_ctx.depth,
+            instance = live_ctx.instance,
+            previous = resolve_reload_previous(host, saved),
+            holder = saved.holder,
+        },
         phase = 'PRE_BATTLE',
         active = true,
         closed = false,
+        frozen = false,
+        frozen_reason = nil,
+        frozen_packet = nil,
+        frozen_eval = nil,
+        auditing = false,
+        suppress_capture = false,
         carried = carried,
         cp_positions = cp_positions,
         nobuild_cps = {},
+        initial_works = {},
+        initial_sites = {},
+        notice_flag = single_human_flag(host, sm, carried),
         lock = lock,
         magnets = scan_carried_magnets(env, host, lock, nil),
         signal_handles = {},
         by_flag = {},
+        seq = {},
+        relocated = {},
+        logged_relocate = {},
         notice_shown = false,
         nobuild_armed = false,
         veto_pending = false,
+        defer_nobuild = false,
+        baseline_ready = false,
+        removal_disabled = false,
+        pre_ticks = 0,
         battle_elapsed = 0,
+        next_seq = 0,
         faults = {},
     }
+    snapshot_initial_works(host, state)
     local states_count = apply_nobuild_states(env, host, state)
     arm_nobuild(data, host, state, hg)
     show_held_notice(env, host, state)
+    audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
     log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, #entries, states_count))
-    return make_reload_driver(env, host, sm, state), nil
+    -- Build 17044257 GameSignals is SaveLoad-persisted: open()'s top-level
+    -- V2_HeldGround_OnCapture/V2_HeldGround_OnState registrations survive PG_Load
+    -- automatically, so reload must not register duplicate object signal handles.
+    return make_driver(env, host, sm, state, true), nil
 end
 
 ---@param link table

@@ -40,7 +40,8 @@ local objective = {fields = {'Obj'}}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     globals = {
         'InstanceInfo', 'MapData', 'Misc', 'SetObjectiveText', 'GamePhaseStarted_Handler',
-        'VictoryCPCheck', 'MainObjectiveTimerComplete', 'ServerTacticalStrategicScriptEvent_Handler'
+        'VictoryCPCheck', 'MainObjectiveTimerComplete', 'ServerTacticalStrategicScriptEvent_Handler',
+        'V2_FieldTick'
     },
     read_globals = {
         'Faction1Control', 'Faction2Control', 'Get_Capture_Point_Owning_Team',
@@ -120,11 +121,12 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete',
-               'Main_Load','GamePhaseStarted_Handler','V2_HeldGround_SetupState',
+               'Main_Load','GamePhaseStarted_Handler','CTrenchPauseTimer','V2_HeldGround_SetupState',
                'V2_HeldGround_OnCapture','V2_HeldGround_OnState',
-               'V2_HeldGround_OnCompany','V2_HeldGround_OnWork'},
-    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
-        'Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
+               'V2_HeldGround_OnCompany','V2_HeldGround_OnWork','V2_HeldGround_OnBattleTick',
+               'V2_March_OnSelect','V2_March_OnUnselect'},
+    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Unregister_Global_Signal',
+        'Register_Object_Signal','Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
         'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Get_Timer_Remaining_Time',
         'Faction1Control','Faction2Control',
         MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo','MainTimer'}},
