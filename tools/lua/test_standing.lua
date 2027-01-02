@@ -396,33 +396,51 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     -- Oversized > 16 KiB field splits across two <= 16 KiB KV slots and round-trips,
     -- shrinks back to 1 slot without leaving a stale .2 chunk, and per-field encode errors stay isolated.
     local big_rows = {
-        env.carry.row(1, 'H', 'F1', '001', false, north.here.homeX, north.here.homeY, 90.022003173828125, 2000, 2000)
-            .. '#',
-        env.carry.row(2, 'H', 'F2', '001', false, north.here.awayX, north.here.awayY, 90.022003173828125, 2000, 2000)
-            .. '#',
-    }
-    for i = 3, 165 do
-        local x = -10000.123456789 + i * 95.3333333333333
-        local y = 6000.8765432109 + (i % 6) * 800.111111111111
-        local links = {}
-        if i > 3 then
-            links[#links + 1] = '0:' .. (i - 1) .. ':1'
-        end
-        if i < 165 then
-            links[#links + 1] = '1:' .. (i + 1) .. ':0'
-        end
-        big_rows[i] = env.carry.row(
-            i,
-            'A01',
+        env.carry.row(
+            1,
+            'H',
+            'F1',
+            '001',
+            false,
+            north.here.homeX,
+            north.here.homeY,
+            90.022003173828125,
+            2000,
+            2000
+        ) .. '#',
+        env.carry.row(
+            2,
+            'H',
             'F2',
+            '001',
+            false,
+            north.here.awayX,
+            north.here.awayY,
+            90.022003173828125,
+            2000,
+            2000
+        ) .. '#',
+        env.carry.row(3, 'B', 'F2', '011', false, 3380, 9200, 269.97802734375, 541.5, 800) .. '#',
+        env.carry.row(4, 'B', 'F2', '011', false, 5300, 9200, 269.97802734375, 612.5, 800) .. '#',
+    }
+    for idx = 5, 175 do
+        local px = -9200.25 + idx * 88.125 + 1 / 7
+        local py = -8600.5 + (idx % 4) * 900.25 + 1 / 9
+        local prev_link = idx > 5 and ('0:' .. (idx - 1) .. ':1') or nil
+        local next_link = idx < 175 and ('1:' .. (idx + 1) .. ':0') or nil
+        local tail = prev_link and next_link and (prev_link .. ',' .. next_link) or prev_link or next_link or ''
+        big_rows[idx] = env.carry.row(
+            idx,
+            'B03',
+            'F1',
             '011',
             false,
-            x,
-            y,
-            329.022003173828125,
-            612.3333333333334,
+            px,
+            py,
+            90.022003173828125,
+            541.6666666666666,
             800
-        ) .. '#' .. table.concat(links, ',')
+        ) .. '#' .. tail
     end
     local big_report = {
         instance = north.here.instance,
@@ -451,6 +469,7 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     -- Shrinking back to <= 16 KiB removes stale .2 chunk cleanly.
     big_session.record(north.here, north.first)
     big_state.book = big_session.save()
+    big_box.values['df.in'] = nil
     standing.arm(env, big_box.api, big_state)
     confirm(big_box.values['df.g.32.1'] ~= nil and big_box.values['df.g.32.1.2'] == nil)
     -- Per-field encode error skips only that field without wiping other regions' rules or df.in.

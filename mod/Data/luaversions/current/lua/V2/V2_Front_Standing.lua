@@ -26,6 +26,27 @@ local function key(region, depth)
     return 'df.g.' .. region .. '.' .. depth
 end
 
+local function chunk_key(env, name)
+    if env.carry and type(env.carry.chunk_key) == 'function' then
+        return env.carry.chunk_key(name)
+    end
+    return name .. '.2'
+end
+
+local function split_packet(env, text)
+    if env.carry and type(env.carry.split) == 'function' then
+        return env.carry.split(text)
+    end
+    return text, nil
+end
+
+local function join_packet(env, first, second)
+    if env.carry and type(env.carry.join) == 'function' then
+        return env.carry.join(first, second)
+    end
+    return first
+end
+
 -- Keep the small ordering index separate. Oversized 192-work packets split
 -- across two <= 16 KiB KV slots while normal <= 16 KiB packets use one slot.
 -- Isolate per-field encode errors so one bad field never drops all regions.
@@ -35,11 +56,11 @@ local function publish(env, link, session, ticket, hg_book, scars_book)
         for depth in pairs(route.sites) do
             local visit = session.visit(region, depth)
             local name = key(region, depth)
-            local tail = env.carry.chunk_key(name)
+            local tail = chunk_key(env, name)
             if visit then
                 local ok_enc, text = pcall(env.carry.encode, visit.report, ticket, visit.field, env.rt.util)
                 if ok_enc then
-                    local first, second = env.carry.split(text)
+                    local first, second = split_packet(env, text)
                     put(link, name, first)
                     if second then
                         put(link, tail, second)
@@ -51,7 +72,9 @@ local function publish(env, link, session, ticket, hg_book, scars_book)
                 else
                     del(link, name)
                     del(link, tail)
-                    env.log('DF publish skipped ' .. region .. ':' .. depth .. ' ' .. tostring(text):sub(1, 120))
+                    env.log(
+                        'DF publish skipped ' .. region .. ':' .. depth .. ' ' .. tostring(text):sub(1, 120)
+                    )
                 end
             else
                 del(link, name)
@@ -241,7 +264,7 @@ end
 local function visit(env, link, ticket, region, depth, slot)
     local name = key(region, depth)
     local first = assert(get(link, name), 'missing campaign line')
-    local text = env.carry.join(first, get(link, env.carry.chunk_key(name)))
+    local text = join_packet(env, first, get(link, chunk_key(env, name)))
     local header = assert(text and text:match('^[^\n]+'), 'no field header')
     assert(slot.hash == env.carry.checksum(header), 'wrong field packet')
     local a, b = header:match('^C2:[^:]+:[^:]+:%d+:%d+:(%d+):(%d+):')
