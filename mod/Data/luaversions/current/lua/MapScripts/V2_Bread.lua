@@ -1,4 +1,4 @@
--- Allied 1916. Stock owns the timers, missions and rewards.
+-- Allied campaign entry (1914 & 1916 fixes; Amiens Bread on 1916 only). Stock owns timers, missions and rewards.
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_BreadStock = Main
 
@@ -325,7 +325,9 @@ function Main()
     local saved, pending = V2_BreadOrder, V2_BreadPending
     V2_BreadSeen, V2_BreadPending, V2_BreadOrder = true, nil, nil
     V2_BreadBriefing = nil
-    local campaign = PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    local instance = PGGame.Get_Instance_Name()
+    local allies_1914 = instance == 'CAMPAIGN_STRATEGIC_ALLIES_00'
+    local campaign = instance == 'CAMPAIGN_STRATEGIC_ALLIES_01' or allies_1914
     if fresh and campaign then
         local window = require('V2.Mechanics.luxury')
         window(TGWStrategicEventManager.StrategicEventsShared, PGGame.Get_Campaign_Custom_Difficulty_Endless())
@@ -352,7 +354,7 @@ function Main()
         end
     end
     V2_BreadStock()
-    if fresh then
+    if fresh and not allies_1914 then
         V2_BreadTry('start', V2_BreadStart)
     elseif PG.IsLoad and saved then
         V2_BreadTry('restore', V2_BreadUpdate, saved, 'restore')

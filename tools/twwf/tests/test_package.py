@@ -288,7 +288,14 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
             archive = package.WORK / path
             self.assertEqual(package.digest(archive.read_bytes()), digest)
-            self.assertEqual([call.args[0] for call in seat.call_args_list], [pilot.GERMAN, march.ALLIES])
+            self.assertEqual(
+                [call.args[0] for call in seat.call_args_list],
+                [pilot.GERMAN, march.ALLIES, player_front.ALLIES_1914, player_front.GERMAN_1914],
+            )
+            self.assertEqual(
+                [call.kwargs for call in seat.call_args_list],
+                [{}, {}, {"regions": r"Strategic\Regions.xml"}, {"regions": r"Strategic\Regions.xml"}],
+            )
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
@@ -674,7 +681,7 @@ class CombinedTrialTest(DailyPair):
 
     def _assert_campaign_entries(self, files):
         seats = ET.fromstring(files[march.CAMPAIGN])
-        self.assertEqual(len(seats), 5)
+        self.assertEqual(len(seats), 7)
         window = package.LUA + "V2/Mechanics/luxury.lua"
         self.assertEqual(files[window], Path("mod", window).read_bytes())
         guided = march.SCRIPTS + "V2_Guided_German.lua"
@@ -692,14 +699,16 @@ class CombinedTrialTest(DailyPair):
         self.assertEqual(files[guided].count(b"require('MapScripts.V2_MarchLaunch')"), 1)
         for name, script in (
             (march.ALLIES, "Bread"),
+            (player_front.ALLIES_1914, "Bread"),
             (pilot.GERMAN, "Guided_German"),
+            (player_front.GERMAN_1914, "Guided_German"),
             ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
             (march.HOME, "ModSettingsMarchRelay"),
             (march.LATE, "ModSettingsMarchRelay"),
         ):
             entry = seats.find(f"Instance[@Name='{name}']")
             self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
-        for seat_name in (march.ALLIES, pilot.GERMAN):
+        for seat_name in (march.ALLIES, player_front.ALLIES_1914, pilot.GERMAN, player_front.GERMAN_1914):
             entry = seats.find(f"Instance[@Name='{seat_name}']")
             self.assertEqual(
                 entry.findtext("LuaVictoryConditionsScriptName"),
