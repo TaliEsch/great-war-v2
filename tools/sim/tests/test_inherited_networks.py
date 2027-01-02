@@ -56,6 +56,7 @@ class _StubWorld:
             max_occupation=int(kw.get("max_occupation", 0)),
             classification="Building",
             valid=True,
+            occupants=[],
             states=set(kw.get("states") or ()),
         )
         self.objects[oid] = obj
@@ -156,19 +157,7 @@ class InheritedNetworksUnitTest(unittest.TestCase):
         self.assertIn(inherited_networks.DAMAGED_HP_PRIMARY, [w["health"] for w in rep2])
         self.assertIn(inherited_networks.DAMAGED_HP_SECONDARY, [w["health"] for w in rep2])
 
-        # 3) captured_reversed: 5 reversed works (180 deg offset), 2 occupied + 3 empty captured works
-        w3, pl3 = _make_stub_battlefield()
-        inherited_networks.apply_inherited_state(w3, pl3, "captured_reversed", subject_side=0)
-        led3 = inherited_networks.freeze_pre_plan_ledger(w3, pl3, state_name="captured_reversed", subject_side=0)
-        wrong3 = [w for w in led3["works"] if w["side"] == 0 and w["classification"] == "wrong_facing"]
-        self.assertEqual(len(wrong3), 5)
-        self.assertTrue(all(w["facing_vs_threat_deg"] == REVERSED_DEG for w in wrong3))
-        self.assertEqual(sum(1 for w in wrong3 if w["occupants"]), 2)
-        self.assertEqual(sum(1 for w in wrong3 if not w["occupants"]), 3)
-        occ_units = [u for u in led3["units"] if u["side"] == 0 and u["initial_work_class"] == "wrong_facing"]
-        self.assertEqual(len(occ_units), 2)
-
-        # 4) both_inherited: both side 0 and side 1 have inherited networks
+        # 3) both_inherited: both side 0 and side 1 have inherited networks
         w4, pl4 = _make_stub_battlefield()
         inherited_networks.apply_inherited_state(w4, pl4, "both_inherited", subject_side=0)
         led4 = inherited_networks.freeze_pre_plan_ledger(w4, pl4, state_name="both_inherited", subject_side=0)
@@ -176,6 +165,40 @@ class InheritedNetworksUnitTest(unittest.TestCase):
         self.assertGreaterEqual(
             sum(1 for w in led4["works"] if w["side"] == 1 and w["classification"] == "repairable"), 2
         )
+
+    def test_captured_reversed_occupancy_sync_and_missing_facing_fallback(self):
+        # 5 reversed works (180 deg offset), 2 occupied + 3 empty captured works
+        w3, pl3 = _make_stub_battlefield()
+        # Pre-seat one company in an old trench to verify _clear_side_non_core_buildings clears InTrench + occupants
+        stale_tr = w3.add_trench(name="STALE", obj_type="FIRING_TRENCH_BASIC_00", owner_id=pl3[0].id, x=0.0, y=3000.0)
+        c0 = next(o for o in w3.objects.values() if o.classification == "Company" and o.owner_id == pl3[0].id)
+        c0.occupied_trench_id = stale_tr.id
+        stale_tr.occupants.append(c0.id)
+        c0.states.update({"InTrench", "ManningTrench"})
+        inherited_networks.apply_inherited_state(w3, pl3, "captured_reversed", subject_side=0)
+        self.assertEqual(stale_tr.occupants, [])
+        led3 = inherited_networks.freeze_pre_plan_ledger(w3, pl3, state_name="captured_reversed", subject_side=0)
+        wrong3 = [w for w in led3["works"] if w["side"] == 0 and w["classification"] == "wrong_facing"]
+        self.assertEqual(len(wrong3), 5)
+        self.assertTrue(all(w["facing_vs_threat_deg"] == REVERSED_DEG for w in wrong3))
+        self.assertEqual(sum(1 for w in wrong3 if w["occupants"]), 2)
+        self.assertEqual(sum(1 for w in wrong3 if not w["occupants"]), 3)
+        # Verify tr.occupants and both InTrench + ManningTrench states were synced on seated companies
+        seated_trs = [w3.objects[w["id"]] for w in wrong3 if w["occupants"]]
+        self.assertTrue(all(len(tr.occupants) == 1 for tr in seated_trs))
+        for tr in seated_trs:
+            comp = w3.objects[tr.occupants[0]]
+            self.assertIn("InTrench", comp.states)
+            self.assertIn("ManningTrench", comp.states)
+        # Verify facing=None fallback via firing_arcs.trench_fire_bearing_deg without AttributeError
+        no_face = w3.add_trench(name="NF", obj_type="FIRING_TRENCH_BASIC_03", owner_id=pl3[0].id, x=0.0, y=4200.0)
+        no_face.facing = None
+        led3_nf = inherited_networks.freeze_pre_plan_ledger(w3, pl3, state_name="captured_reversed", subject_side=0)
+        nf_row = next(w for w in led3_nf["works"] if w["id"] == no_face.id)
+        self.assertEqual(nf_row["facing_vs_threat_deg"], REVERSED_DEG)
+        self.assertEqual(nf_row["classification"], "wrong_facing")
+        occ_units = [u for u in led3["units"] if u["side"] == 0 and u["initial_work_class"] == "wrong_facing"]
+        self.assertEqual(len(occ_units), 2)
 
     def test_wrap_request_create_repair_upgrade_duplicate_and_rejected_transactions(self):
         world, players = _make_stub_battlefield()
@@ -233,9 +256,11 @@ class InheritedNetworksUnitTest(unittest.TestCase):
         self.assertIsNotNone(ref_upg)
         self.assertIsNone(err_upg)
 
-        # 3) Duplicate dig 400u from intact useful work
+        # 3) Duplicate dig 400u from intact useful work + duplicate dig 400u from damaged repairable work
         ref_dup, _ = wrapped(p0, "FIRING_TRENCH_BASIC_00", intact.x + 400.0, intact.y, 270.0, True, False)
         self.assertIsNotNone(ref_dup)
+        ref_dup_dmg, _ = wrapped(p0, "FIRING_TRENCH_BASIC_00", damaged.x + 400.0, damaged.y, 270.0, True, False)
+        self.assertIsNotNone(ref_dup_dmg)
 
         # 4) Rejected dig must record accepted=False and cost=0.0
         ref_rej, err_rej = wrapped(p0, "REJECT_ME", 0.0, 1000.0, 270.0, True, False)
@@ -243,7 +268,7 @@ class InheritedNetworksUnitTest(unittest.TestCase):
         self.assertEqual(err_rej, "blocked")
 
         txs = world._prebattle_tx
-        self.assertEqual([t["kind"] for t in txs], ["repair", "upgrade", "dig", "accessory"])
+        self.assertEqual([t["kind"] for t in txs], ["repair", "upgrade", "dig", "dig", "accessory"])
         self.assertEqual(txs[0]["old_id"], damaged.id)
         self.assertEqual(txs[0]["new_id"], damaged.id)
         self.assertEqual(txs[1]["old_id"], intact.id)
@@ -251,8 +276,9 @@ class InheritedNetworksUnitTest(unittest.TestCase):
         self.assertEqual(txs[1]["level_before"], 1)
         self.assertEqual(txs[1]["level_after"], 2)
         self.assertEqual(txs[2]["near_old_useful_id"], intact.id)
-        self.assertFalse(txs[3]["accepted"])
-        self.assertEqual(txs[3]["cost"], 0.0)
+        self.assertEqual(txs[3]["near_old_useful_id"], damaged.id)
+        self.assertFalse(txs[4]["accepted"])
+        self.assertEqual(txs[4]["cost"], 0.0)
 
     def test_must_haves_point_15_scoring_denominator_relocation_and_avoidance(self):
         # Without pre_plan_ledger -> Unmeasured
@@ -265,23 +291,35 @@ class InheritedNetworksUnitTest(unittest.TestCase):
         bare_rec = must_haves._load_sim_dict(bare_doc, "sim_json", "bare.json")
         self.assertEqual(must_haves.evaluate_point_15(bare_rec, side=0).status, "Unmeasured")
 
-        # Full Point 15 fixture: 2 useful (1 damaged->repaired, 1 upgraded old 10->50), 1 abandoned useful (11),
-        # 1 empty wrong-facing (12, avoided), 2 occupied wrong-facing (13->unit 101 arrives in 50; 14->unit 102 dies!).
+        # Full Point 15 fixture: chained upgrade 10 -> 50 -> 90, damaged->repaired 11, empty wrong-facing 12,
+        # occupied wrong-facing 13 (101 enters nearby newly dug trench 60 <800u away -> credited!),
+        # occupied wrong-facing 14 (102 dies -> NOT credited!), occupied wrong-facing 15 (103 moves open >=800u).
+        surviving = [
+            [100, -1600.0, 3400.0, 0, 90, 100, 3, None],
+            [101, -4500.0, 3400.0, 0, 60, 100, 3, None],
+            [103, 2800.0, 4600.0, 0, None, 100, 3, None],
+        ]
         doc = {
             "scenario": "p15_test",
-            "tech_level": "middle",
+            "tech_level": "late",
             "player_sides": {"1": 0, "2": 1},
             "team_sides": {"0": 0, "1": 1},
             "prebattle_supply": [600.0, 600.0],
             "objects": {
                 "10": ["trench", "FIRING_TRENCH_BASIC_00", "OLD_USEFUL_1"],
-                "50": ["trench", "FIRING_TRENCH_IMPROVED_00", "UPG_USEFUL_1"],
+                "50": ["trench", "FIRING_TRENCH_IMPROVED_00", "UPG_L2"],
+                "90": ["trench", "FIRING_TRENCH_ADVANCED_00", "UPG_L3"],
+                "60": ["trench", "FIRING_TRENCH_BASIC_00", "NEW_FWD_NEAR"],
                 "11": ["trench", "FIRING_TRENCH_BASIC_00", "OLD_DAMAGED_ABANDONED"],
                 "12": ["trench", "FIRING_TRENCH_BASIC_03", "EMPTY_WRONG"],
                 "13": ["trench", "FIRING_TRENCH_BASIC_03", "OCC_WRONG_1"],
                 "14": ["trench", "FIRING_TRENCH_BASIC_03", "OCC_WRONG_2"],
-                "101": ["company", "COMPANY_INFANTRY_GERMAN", "C1_RELOCATES"],
+                "15": ["trench", "FIRING_TRENCH_BASIC_03", "OCC_WRONG_3"],
+                "20": ["trench", "FIRING_TRENCH_BASIC_03", "SIDE1_STOCK"],
+                "100": ["company", "COMPANY_INFANTRY_GERMAN", "C0_IN_L3"],
+                "101": ["company", "COMPANY_INFANTRY_GERMAN", "C1_RELOCATES_NEAR_TR"],
                 "102": ["company", "COMPANY_INFANTRY_GERMAN", "C2_DIES_NO_RELOC"],
+                "103": ["company", "COMPANY_INFANTRY_GERMAN", "C3_OPEN_GROUND"],
             },
             "pre_plan_ledger": {
                 "state_name": "captured_reversed",
@@ -307,27 +345,38 @@ class InheritedNetworksUnitTest(unittest.TestCase):
                         "classification": "wrong_facing",
                         "occupants": [102],
                     },
+                    {
+                        "id": 15,
+                        "side": 0,
+                        "x": 2800.0,
+                        "y": 3400.0,
+                        "classification": "wrong_facing",
+                        "occupants": [103],
+                    },
+                    {"id": 20, "side": 1, "x": 0.0, "y": -3400.0, "classification": "useful", "occupants": []},
                 ],
                 "units": [
                     {"id": 101, "side": 0, "x": -4800.0, "y": 3400.0, "occupied_trench_id": 13},
                     {"id": 102, "side": 0, "x": 0.0, "y": 3400.0, "occupied_trench_id": 14},
+                    {"id": 103, "side": 0, "x": 2800.0, "y": 3400.0, "occupied_trench_id": 15},
                 ],
             },
             "prebattle_transactions": [
                 {"seq": 1, "side": 0, "accepted": True, "kind": "repair", "old_id": 11, "new_id": 11, "cost": 10.0},
                 {"seq": 2, "side": 0, "accepted": True, "kind": "upgrade", "old_id": 10, "new_id": 50, "cost": 15.0},
+                {"seq": 3, "side": 0, "accepted": True, "kind": "upgrade", "old_id": 50, "new_id": 90, "cost": 20.0},
                 {
-                    "seq": 3,
+                    "seq": 4,
                     "side": 0,
                     "accepted": True,
                     "kind": "dig",
                     "old_id": None,
-                    "new_id": 51,
+                    "new_id": 60,
                     "cost": 20.0,
                     "near_old_useful_id": 10,
                 },
                 {
-                    "seq": 4,
+                    "seq": 5,
                     "side": 0,
                     "accepted": False,
                     "kind": "dig",
@@ -338,19 +387,8 @@ class InheritedNetworksUnitTest(unittest.TestCase):
                 },
             ],
             "frames": [
-                {
-                    "t": 0.0,
-                    "supply": [555.0, 600.0],
-                    "units": [
-                        [101, -1600.0, 3400.0, 0, 50, 100, 3, None],
-                        [102, 0.0, 3400.0, 0, 14, 100, 3, None],
-                    ],
-                },
-                {
-                    "t": 10.0,
-                    "supply": [555.0, 600.0],
-                    "units": [[101, -1600.0, 3400.0, 0, 50, 100, 3, None]],
-                },
+                {"t": 0.0, "supply": [535.0, 600.0], "units": [*surviving, [102, 0.0, 3400.0, 0, 14, 100, 3, None]]},
+                {"t": 10.0, "supply": [535.0, 600.0], "units": list(surviving)},
             ],
             "events": [[5.0, "object_killed", {"object_id": 102}]],
         }
@@ -359,28 +397,32 @@ class InheritedNetworksUnitTest(unittest.TestCase):
             jp.write_text(json.dumps(doc), encoding="utf-8")
             buf = io.StringIO()
             with redirect_stdout(buf):
-                rc = must_haves.main([str(jp), "--side", "0", "--json"])
+                rc = must_haves.main([str(jp), "--side", "both", "--json"])
             self.assertEqual(rc, 0)
             parsed = json.loads(buf.getvalue())
             self.assertEqual(len(parsed["sides"]["Attack"]), 12)
+            # Non-subject side (Defence=1) MUST be Unmeasured on single-side state captured_reversed!
+            self.assertEqual(parsed["point_15"]["Defence"]["status"], "Unmeasured")
             p15 = parsed["point_15"]["Attack"]
             self.assertEqual(p15["status"], "Measured")
             raw = p15["raw"]
-            # Denominator preserves BOTH useful works (10 + 11); upgraded 10->50 is manned -> 1/2
+            # Denominator preserves BOTH useful works (10 + 11); chained upgrade 10->50->90 manned -> 1/2
             self.assertEqual(raw["useful_old_total"], 2)
             self.assertEqual(raw["useful_old_manned"], 1)
             self.assertEqual(raw["recovered_damaged_works"], 1)
             self.assertEqual(raw["repairs"], 1)
-            self.assertEqual(raw["upgrades_on_old"], 1)
+            self.assertEqual(raw["upgrades_on_old"], 2)
             self.assertEqual(raw["new_digs"], 1)
             self.assertEqual(raw["rejected_tx_count"], 1)
             self.assertEqual(raw["gross_duplicate_dig_spend"], 20.0)
             self.assertTrue(raw["old_improved_before_new_dig"])
-            # Empty captured work avoided (1/1); relocation credits ONLY live arrival (101), NOT dead 102 (1/2)
+            # Empty captured avoided (1/1); entrenched relocation credits 101 in nearby trench 60 (<800u),
+            # separates 103 open-ground move, and excludes dead 102 -> 1/3 entrenched, 1 open
             self.assertEqual(raw["empty_wrong_facing_total"], 1)
             self.assertEqual(raw["empty_wrong_facing_avoided"], 1)
-            self.assertEqual(raw["relocation_candidates"], 2)
+            self.assertEqual(raw["relocation_candidates"], 3)
             self.assertEqual(raw["relocated_and_arrived"], 1)
+            self.assertEqual(raw["relocated_open_ground"], 1)
 
     def test_attack_ab_cli_accepts_inherited_state_with_record_only(self):
         args = attack_ab.parse_args(
@@ -422,6 +464,23 @@ class InheritedNetworksRealSimTest(unittest.TestCase):
             rec = must_haves._load_sim_dict(res, "sim_json", f"{state_name}.json")
             p15 = must_haves.evaluate_point_15(rec, side=0)
             self.assertEqual(p15.status, "Measured", f"{state_name}: {p15.detail}")
+            if state_name != "both_inherited":
+                self.assertEqual(must_haves.evaluate_point_15(rec, side=1).status, "Unmeasured")
+            # Inherited works must NOT be silently promoted to L2/L3 for 0 Supply when no upgrade tx occurred.
+            upgraded_ids = {
+                int(t["old_id"])
+                for t in res["prebattle_transactions"]
+                if t.get("accepted") and t.get("kind") == "upgrade" and t.get("old_id") is not None
+            }
+            for w in res["pre_plan_ledger"]["works"]:
+                if (
+                    w["side"] == 0
+                    and str(w["obj_type"]).upper().startswith("FIRING_TRENCH_BASIC_")
+                    and w["id"] not in upgraded_ids
+                ):
+                    obj_meta = res["objects"].get(w["id"]) or res["objects"].get(str(w["id"]))
+                    if obj_meta is not None:
+                        self.assertIn("BASIC", str(obj_meta[1]).upper(), f"silent free upgrade on {w['id']}")
 
 
 if __name__ == "__main__":

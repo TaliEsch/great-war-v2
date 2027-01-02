@@ -338,7 +338,7 @@ def _find_duplicate_useful_id(world, side, fx, fy):
     best_id = None
     best_d2 = 1100.0 * 1100.0
     for row in ledger.get("works") or ():
-        if row.get("side") != side or row.get("classification") != "useful":
+        if row.get("side") != side or row.get("classification") not in ("useful", "repairable"):
             continue
         d2 = (float(row["x"]) - fx) ** 2 + (float(row["y"]) - fy) ** 2
         if d2 <= best_d2:

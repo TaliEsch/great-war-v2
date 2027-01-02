@@ -51,11 +51,6 @@ def _is_firing_trench_type(obj_type: str) -> bool:
     return up.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST", "TRENCH_RESERVE_BUNKER"))
 
 
-def _angle_diff_deg(a: float, b: float) -> float:
-    diff = abs((float(a) - float(b)) % 360.0)
-    return 360.0 - diff if diff > HALF_CIRCLE_DEG else diff
-
-
 def _side_geometry(world: Any, player: Any, bmap: Any | None) -> tuple[bool, float, float, float]:
     """Return `(is_north, threat_facing_deg, front_y, rear_y)` for `player`."""
     hq = next(
@@ -100,12 +95,16 @@ def _clear_side_non_core_buildings(world: Any, owner_id: int) -> None:
         ):
             continue
         obj.valid = False
+        occ_list = getattr(obj, "occupants", None)
+        if isinstance(occ_list, list):
+            occ_list.clear()
         removed_ids.add(obj.id)
     if removed_ids:
         for obj in world.objects.values():
             if obj.valid and getattr(obj, "occupied_trench_id", None) in removed_ids:
                 obj.occupied_trench_id = None
                 obj.states.discard("ManningTrench")
+                obj.states.discard("InTrench")
 
 
 def _spawn_inherited_trench(
@@ -214,12 +213,32 @@ def _seed_side_network(
             and not getattr(o, "is_aircraft", False)
         ]
         for comp, tr in zip(inf[:OCCUPIED_REVERSED_MAX], front_objs[:OCCUPIED_REVERSED_MAX], strict=False):
-            comp.x = float(tr.x)
-            comp.y = float(tr.y)
-            comp.occupied_trench_id = tr.id
-            comp.states.add("ManningTrench")
+            _seat_company_in_trench(world, comp, tr)
 
     return created
+
+
+def _seat_company_in_trench(world: Any, comp: Any, tr: Any) -> None:
+    """Seat `comp` cleanly into `tr`, syncing occupants list, `occupied_trench_id`, and trench states."""
+    if hasattr(world, "enter_trench_physical"):
+        world.enter_trench_physical(comp.id, tr.id)
+        comp.states.add("ManningTrench")
+        comp.states.add("InTrench")
+        return
+    prev_tid = getattr(comp, "occupied_trench_id", None)
+    if prev_tid is not None and prev_tid != tr.id:
+        prev_tr = world.objects.get(prev_tid)
+        prev_occ = getattr(prev_tr, "occupants", None) if prev_tr is not None else None
+        if isinstance(prev_occ, list) and comp.id in prev_occ:
+            prev_occ.remove(comp.id)
+    comp.x = float(tr.x)
+    comp.y = float(tr.y)
+    comp.occupied_trench_id = tr.id
+    occ_list = getattr(tr, "occupants", None)
+    if isinstance(occ_list, list) and comp.id not in occ_list:
+        occ_list.append(comp.id)
+    comp.states.add("ManningTrench")
+    comp.states.add("InTrench")
 
 
 def apply_inherited_state(
@@ -330,11 +349,12 @@ def freeze_pre_plan_ledger(
         facing = None if facing_raw is None else round(float(facing_raw) % 360.0, 2)
         threat_deg = threat_by_side.get(side)
         if facing is None and _is_firing_trench_type(str(getattr(obj, "obj_type", ""))):
-            bearing = firing_arcs.trench_parapet_bearing(str(getattr(obj, "obj_type", "")))
-            if bearing is not None:
-                facing = round(bearing % 360.0, 2)
+            bearing = firing_arcs.trench_fire_bearing_deg(obj)
+            facing = round(bearing % 360.0, 2)
         facing_offset = (
-            round(_angle_diff_deg(facing, threat_deg), 2) if facing is not None and threat_deg is not None else None
+            round(firing_arcs.angle_delta_deg(facing, threat_deg), 2)
+            if facing is not None and threat_deg is not None
+            else None
         )
         nearest_flag_id: int | None = None
         nearest_flag_dist: float | None = None

@@ -1504,19 +1504,24 @@ def summarize_order_kinds(rec: BattleRecording, sides: list[int]) -> dict[int, d
 RELOCATE_ARRIVAL_DIST_U = 800.0
 
 
-def _apply_accepted_tx(tx: dict[str, Any], old_useful_ids: set[int], acc: dict[str, Any]) -> None:
+SINGLE_SIDE_INHERITED_STATES = frozenset({"own_intact", "own_damaged", "captured_reversed"})
+
+
+def _apply_accepted_tx(tx: dict[str, Any], acc: dict[str, Any]) -> None:
     seq = int(tx.get("seq", 0))
     kind = str(tx.get("kind", ""))
     old_id = tx.get("old_id")
-    old_in_set = old_id is not None and int(old_id) in old_useful_ids
-    if kind == "repair" and old_in_set:
+    origin = acc["current_to_origin"].get(int(old_id)) if old_id is not None else None
+    if kind == "repair" and origin is not None:
         acc["repairs"] += 1
-        acc["repaired_ids"].add(int(old_id))
+        acc["repaired_ids"].add(origin)
         acc["first_old_imp_seq"] = seq if acc["first_old_imp_seq"] is None else acc["first_old_imp_seq"]
-    elif kind == "upgrade" and old_in_set:
+    elif kind == "upgrade" and origin is not None:
         acc["upgrades_on_old"] += 1
         if tx.get("new_id") is not None:
-            acc["old_to_new"][int(old_id)] = int(tx["new_id"])
+            new_id = int(tx["new_id"])
+            acc["old_to_new"][origin] = new_id
+            acc["current_to_origin"][new_id] = origin
         acc["first_old_imp_seq"] = seq if acc["first_old_imp_seq"] is None else acc["first_old_imp_seq"]
     elif kind == "dig":
         acc["new_digs"] += 1
@@ -1532,6 +1537,7 @@ def _p15_tx_summary(rec: BattleRecording, side: int, old_useful_ids: set[int]) -
     """Summarize ordered pre-clock transactions for `side` (never counting rejected requests as spend)."""
     acc: dict[str, Any] = {
         "old_to_new": {},
+        "current_to_origin": {oid: oid for oid in old_useful_ids},
         "repaired_ids": set(),
         "repairs": 0,
         "upgrades_on_old": 0,
@@ -1549,7 +1555,7 @@ def _p15_tx_summary(rec: BattleRecording, side: int, old_useful_ids: set[int]) -
         if not tx.get("accepted"):
             acc["rejected"] += 1
             continue
-        _apply_accepted_tx(tx, old_useful_ids, acc)
+        _apply_accepted_tx(tx, acc)
     imp_s, dig_s = acc["first_old_imp_seq"], acc["first_new_dig_seq"]
     imp_before_dig = (imp_s < dig_s) if (imp_s is not None and dig_s is not None) else None
     return acc["old_to_new"], {
@@ -1570,9 +1576,8 @@ def _p15_relocation_summary(
     side: int,
     work_by_id: dict[int, dict[str, Any]],
     bad_ids: set[int],
-    useful_effective_ids: set[int],
-) -> tuple[int, int]:
-    """Count units initially in wrong-facing/obsolete works that genuinely relocated and arrived alive."""
+) -> tuple[int, int, int]:
+    """Count units from wrong-facing/obsolete works arriving in valid non-bad trenches vs open ground."""
     ledger = rec.pre_plan_ledger or {}
     candidates = [
         u
@@ -1580,29 +1585,32 @@ def _p15_relocation_summary(
         if u.get("side") == side and u.get("occupied_trench_id") is not None and int(u["occupied_trench_id"]) in bad_ids
     ]
     if not candidates or not rec.frames:
-        return len(candidates), 0
-    arrived = 0
+        return len(candidates), 0, 0
+    arrived_trench = 0
+    moved_open = 0
     for cand in candidates:
         uid = int(cand["id"])
         old_tid = int(cand["occupied_trench_id"])
         old_w = work_by_id.get(old_tid)
         ox = float(old_w["x"]) if old_w else float(cand.get("x", 0.0))
         oy = float(old_w["y"]) if old_w else float(cand.get("y", 0.0))
-        saw_relocated = False
+        saw_trench = False
+        saw_open = False
         for fr in rec.frames:
             row = next((u for u in (fr.get("units") or ()) if int(u[0]) == uid and int(u[3]) == side), None)
             if row is None or int(row[5]) <= 0:
                 continue
             cur_tr = None if row[4] is None else int(row[4])
-            if cur_tr is not None and cur_tr in useful_effective_ids:
-                saw_relocated = True
+            if cur_tr is not None and cur_tr not in bad_ids:
+                saw_trench = True
                 break
-            if cur_tr not in bad_ids and math.hypot(float(row[1]) - ox, float(row[2]) - oy) >= RELOCATE_ARRIVAL_DIST_U:
-                saw_relocated = True
-                break
-        if saw_relocated:
-            arrived += 1
-    return len(candidates), arrived
+            if cur_tr is None and math.hypot(float(row[1]) - ox, float(row[2]) - oy) >= RELOCATE_ARRIVAL_DIST_U:
+                saw_open = True
+        if saw_trench:
+            arrived_trench += 1
+        elif saw_open:
+            moved_open += 1
+    return len(candidates), arrived_trench, moved_open
 
 
 def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
@@ -1611,6 +1619,17 @@ def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
     if not isinstance(ledger, dict):
         return MustHaveRow(
             15, side, rec.side_labels[side], MUST_HAVE_TITLES[15], "Unmeasured", "no pre-plan inherited ledger", {}
+        )
+    state_name = str(ledger.get("state_name") or "")
+    if state_name in SINGLE_SIDE_INHERITED_STATES and ledger.get("subject_side") != side:
+        return MustHaveRow(
+            15,
+            side,
+            rec.side_labels[side],
+            MUST_HAVE_TITLES[15],
+            "Unmeasured",
+            f"non-subject side on single-side state {state_name}",
+            {},
         )
     own_works = [w for w in (ledger.get("works") or ()) if w.get("side") == side]
     work_by_id = {int(w["id"]): w for w in own_works}
@@ -1634,7 +1653,6 @@ def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
     old_to_new, tx_info = _p15_tx_summary(rec, side, useful_ids)
     effective_map = {oid: old_to_new.get(oid, oid) for oid in useful_ids}
     effective_to_old = {eff: oid for oid, eff in effective_map.items()}
-    useful_eff_ids = set(effective_map.values())
 
     f0_units = (rec.frames[0].get("units") or ()) if rec.frames else ()
     avail_cos = 0
@@ -1662,14 +1680,15 @@ def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
     recovered_damaged = sum(
         1 for w in repairable_works if int(w["id"]) in set(tx_info["repaired_old_ids"]) or int(w["id"]) in old_to_new
     )
-    reloc_cands, reloc_arrived = _p15_relocation_summary(rec, side, work_by_id, bad_ids, useful_eff_ids)
+    reloc_cands, reloc_arrived, reloc_open = _p15_relocation_summary(rec, side, work_by_id, bad_ids)
 
     detail = (
         f"useful old manned {len(manned_old_ids)}/{len(useful_works)} "
         f"(slots={occupied_slots}, cos={avail_cos}, dmg_rec={recovered_damaged}/{len(repairable_works)}), "
         f"tx rep={tx_info['repairs']} upg={tx_info['upgrades_on_old']} dig={tx_info['new_digs']} "
         f"dup_spend={tx_info['gross_duplicate_dig_spend']}, "
-        f"empty_wrong_avoided={empty_wrong_avoided}/{len(empty_wrong)}, reloc={reloc_arrived}/{reloc_cands}"
+        f"empty_wrong_avoided={empty_wrong_avoided}/{len(empty_wrong)}, "
+        f"reloc={reloc_arrived}/{reloc_cands} (open={reloc_open})"
     )
     return MustHaveRow(
         15,
@@ -1679,7 +1698,7 @@ def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
         "Measured",
         detail,
         {
-            "state_name": ledger.get("state_name"),
+            "state_name": state_name,
             "useful_old_total": len(useful_works),
             "useful_old_manned": len(manned_old_ids),
             "no_usable_works": len(useful_works) == 0,
@@ -1695,6 +1714,7 @@ def evaluate_point_15(rec: BattleRecording, side: int) -> MustHaveRow:
             "obsolete_total": len(obsolete_works),
             "relocation_candidates": reloc_cands,
             "relocated_and_arrived": reloc_arrived,
+            "relocated_open_ground": reloc_open,
             **tx_info,
         },
     )
