@@ -192,6 +192,43 @@ class FordTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing inherited water"):
             carry(stream)
 
+    def test_held_marsh(self):
+        for south in (True, False):
+            render = self._field(south)
+            old = render.old
+            old.stock = False
+            old.count = 15
+            render.engine.nd.binary_dilation.return_value = np.zeros(render.shape, bool)
+            sign = 1 if south else -1
+            pools = [
+                dict(kind="marsh", movement="Pit", width_u=160, pts_xy=[[x, -600 * sign], [x, y * sign]])
+                for x, y in [(-400, -400), (0, -400), (400, 500)]
+            ]
+            raw = render.spec.raw_json
+            raw.update(river={}, streams=pools, held_pools=[0, 1])
+            arms = [ford._water(ford._axes(render.shape), p) for p in pools]
+            wet = np.logical_or.reduce(arms)
+            wet[::sign][old.count :] = False
+            old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
+            old.copy = lambda target, source: source.copy()
+            old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
+            motion = old.primary[:, :, 1].T
+            motion[wet] = cpd.PIT
+            motion[arms[1]] = 0
+            with self.assertRaisesRegex(ValueError, "marsh movement"):
+                ford.apply(render)
+            old.primary[:, :, cpd.RESERVE_LANE].T[arms[1]] = cpd.RESERVE
+            fresh, gap = ford.apply(render)
+            np.testing.assert_array_equal(fresh, arms[2] & ~wet)
+            self.assertFalse(gap.any())
+            raw["held_pools"] = [1]
+            with self.assertRaisesRegex(ValueError, "wrong inherited pools"):
+                ford.apply(render)
+            raw["held_pools"] = [0, 1]
+            pools[0] = pools[1]
+            with self.assertRaisesRegex(ValueError, "marsh moved"):
+                ford.apply(render)
+
     def test_clear_channel_not_rear(self):
         self.stream["pts_xy"] = [[0, -850], [0, 850]]
         for south in (True, False):

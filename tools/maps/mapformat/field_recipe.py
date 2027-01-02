@@ -17,6 +17,7 @@ from . import command_grade, finish, grading, junctions, route, streams
 # for the IGN height grid and the period sheet. Modern OSM is exclusion only.
 SHEETS = dict(dem="ign_rge_alti_raw.tif", hist_map="ign_etatmajor_1820_1866.png", osm="osm_raw.json")
 CLEARANCE = 2 * grading.CELL
+SURVEY_METRES = 4
 
 
 def _baked(layout, options, folder):
@@ -188,8 +189,9 @@ def _survey(cfg, spec, dest):
     cfg["survey_root"] = str(folder.parent)
 
 
-def _masks(cfg, spec, engine, extra):
-    for root in (engine.WORK / "data/masks", extra):
+def _masks(cfg, spec, engine, extra, *, exact=False):
+    roots = (extra,) if exact else (engine.WORK / "data/masks", extra)
+    for root in roots:
         path = root / (spec.map_id + ".npz")
         if path.is_file():
             # A mis-sized woodland layer silently selects a different tree
@@ -200,6 +202,37 @@ def _masks(cfg, spec, engine, extra):
             cfg["masks_dir"] = str(root)
             return
     raise ValueError("missing period masks for " + spec.map_id)
+
+
+def survey(engine, spec, cfg):
+    """Use the exact conditioned survey window when supplied, without re-detecting roads."""
+    if "survey_raster" not in spec.raw_json:
+        return engine.load_survey_dem_and_etatmajor(spec, cfg)
+    pin = spec.raw_json["survey_raster"]
+    path = Path(cfg["masks_dir"]) / (spec.map_id + ".npz")
+    grid = spec.raw_json["grid"]
+    require(grid["cell_size_u"] == grading.CELL and grid["metres_per_cell"] == SURVEY_METRES, "wrong survey pitch")
+    require(
+        pin["window"]
+        == dict(
+            field=spec.map_id,
+            region=spec.region_id,
+            depth=spec.depth,
+            attack=spec.attack_direction,
+            bearing=spec.plus_y_bearing_deg,
+            origin_en_epsg2154=list(spec.origin_en),
+            center=spec.corridor_y_center,
+        ),
+        "wrong survey window",
+    )
+    shape = (spec.raster_rows, spec.raster_cols)
+    with np.load(path, allow_pickle=False) as layers:
+        dem = layers["conditioned"]
+    require(dem.dtype.str == "<f4" and dem.shape == shape and np.isfinite(dem).all(), "invalid height grid")
+    require(sha256(dem.tobytes()).hexdigest() == pin["raster_sha256"], "wrong conditioned heights")
+    # Input convention: south-first metres. Woodland masks, not imagery,
+    # are authoritative on this path, even on treeless fields.
+    return dem.astype(float), None, dict(conditioned=pin["raster_sha256"])
 
 
 def fades(path):
@@ -265,11 +298,21 @@ def prepare(engine, args, work):
     require(spec.map_id == name and spec.attack_direction in ("north", "south"), "layout mismatch")
     require(re.fullmatch(r"V2_[A-Za-z0-9_]+", spec.leaf), "invalid output leaf")
     require(spec.leaf == raw["leaf"] and spec.depth == raw["depth"], "wrong output field")
-    if args.geodata:
+    conditioned = "survey_raster" in raw
+    if conditioned:
+        require(not args.geodata, "two terrain surveys")
+        # Stage height and period masks from the same pinned container, not
+        # a similarly named mask left in the projection workspace.
+        filename = name + ".npz"
+        data = (masks / filename).read_bytes()
+        require(sha256(data).hexdigest() == raw["survey_raster"]["mask_sha256"], "wrong survey archive")
+        (work / filename).write_bytes(data)
+        masks = work
+    elif args.geodata:
         valley(cfg, spec, work, args.geodata)
     else:
         _survey(cfg, spec, work)
-    _masks(cfg, spec, engine, masks)
+    _masks(cfg, spec, engine, masks, exact=conditioned)
     settings = work / "styles.json"
     settings.write_text(json.dumps(cfg, indent=2))
     return layout, settings, spec, prior, links

@@ -504,6 +504,41 @@ class ProductionTest(unittest.TestCase):
                     field_recipe._masks(cfg, spec, engine, root)
                     self.assertEqual(cfg["masks_dir"], tmp)
 
+    def test_conditioned_window(self):
+        dem = np.arange(24, dtype="<f4").reshape(6, 4)
+        window = dict(
+            field="test", region=3, depth=0, attack="north", bearing=18, origin_en_epsg2154=[1, 2], center=-800
+        )
+        pin = dict(window=window, raster_sha256=sha256(dem.tobytes()).hexdigest())
+        spec = SimpleNamespace(
+            map_id="test",
+            region_id=3,
+            depth=0,
+            attack_direction="north",
+            plus_y_bearing_deg=18,
+            origin_en=(1, 2),
+            corridor_y_center=-800,
+            raster_rows=6,
+            raster_cols=4,
+            raw_json=dict(grid=dict(cell_size_u=40, metres_per_cell=4), survey_raster=pin),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = dict(masks_dir=tmp)
+            file = Path(tmp) / "test.npz"
+            np.savez(file, conditioned=dem)
+            values, history, stats = field_recipe.survey(None, spec, cfg)
+            np.testing.assert_array_equal(values, dem)
+            self.assertIsNone(history)
+            self.assertEqual(stats["conditioned"], pin["raster_sha256"])
+            spec.corridor_y_center += 40
+            with self.assertRaisesRegex(ValueError, "survey window"):
+                field_recipe.survey(None, spec, cfg)
+            spec.corridor_y_center -= 40
+            for wrong in (dem[::-1], dem.T, dem.astype(float), np.full_like(dem, np.nan)):
+                np.savez(file, conditioned=wrong)
+                with self.assertRaisesRegex(ValueError, "height"):
+                    field_recipe.survey(None, spec, cfg)
+
     def test_shipped_bank(self):
         leaf = "V2_TEST"
         with tempfile.TemporaryDirectory() as tmp:
