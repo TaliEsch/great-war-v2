@@ -824,6 +824,18 @@ bool host_set_remains_lifetime(RemainsConfig cfg) {
     return ok;
 }
 
+bool host_read_keep_bodies_and_shell_holes() {
+    HostState& state = host_state();
+    AcquireSRWLockShared(&state.store_lock);
+    bool keep = false;
+    if (state.workshop_spec_ok && !state.workshop_dry_run) {
+        keep = load_keep_bodies_and_shell_holes_with_source(spec_store_dir(state.workshop_spec))
+                   .keep_bodies_and_shell_holes;
+    }
+    ReleaseSRWLockShared(&state.store_lock);
+    return keep;
+}
+
 const WorkshopBridgeOps* workshop_bridge_ops() {
     static constexpr WorkshopBridgeOps kOps{
         .abi = kAbi,
@@ -842,6 +854,7 @@ const WorkshopBridgeOps* workshop_bridge_ops() {
         .remains_live_switch_allowed = &host_remains_live_switch_allowed,
         .set_keep_bodies_and_shell_holes = &host_set_keep_bodies_and_shell_holes,
         .set_remains_lifetime = &host_set_remains_lifetime,
+        .read_keep_bodies_and_shell_holes = &host_read_keep_bodies_and_shell_holes,
     };
     return &kOps;
 }
@@ -928,6 +941,7 @@ bool preflight_carryover_specs(const unsigned char* base, DWORD image_size, cons
         preflight_hook_spec(base, image_size, cs.sell_structure) &&
         preflight_hook_spec(base, image_size, cs.upgrade_structure) &&
         preflight_hook_spec(base, image_size, cs.validate_place) &&
+        (!cs.has_remains_lifetime || preflight_hook_spec(base, image_size, cs.remains_lifetime)) &&
         verify_code_prologue(base, image_size, s2.hook_rva, s2.prologue.data(), s2.prologue_len) &&
         preflight_hook_spec(base, image_size, bs.call_global) && preflight_hook_spec(base, image_size, bs.lua_close);
     if (!hooks_ok) {

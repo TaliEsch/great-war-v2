@@ -278,6 +278,104 @@ local function retaken(confirm, fixture, source, data)
     confirm(not pilot.open() and pilot.reads == 0)
 end
 
+local function oversized_survey(confirm, fixture, source)
+    -- Oversized > 16 KiB Begin/End packets split into <= 16 KiB primary + .2 KV slots
+    -- and reassemble cleanly through Settlement.collect while clearing all .2 keys.
+    local carry_m, carry_base, rt_m, lib_m = fixture.mechanic('carry', source)
+    local h_big = fixture_for(fixture, source, 32, 2)
+    local map_big = assert(lib_m('Mechanics/depth').field(lib_m('Mechanics/depthData'), 32, 2))
+    function h_big.census(field)
+        h_big.reads = h_big.reads + 1
+        local rows = {
+            carry_m.row(
+                1,
+                'H',
+                'F1',
+                '001',
+                false,
+                map_big.homeX,
+                map_big.homeY,
+                90.022003173828125,
+                2000,
+                2000
+            ) .. '#',
+            carry_m.row(
+                2,
+                'H',
+                'F2',
+                '001',
+                false,
+                map_big.awayX,
+                map_big.awayY,
+                90.022003173828125,
+                2000,
+                2000
+            ) .. '#',
+        }
+        for n = 3, 175 do
+            local x = -8500.125 + n * 77.25 + 1 / 11
+            local y = -4100.375 + (n % 7) * 710.5 + 1 / 13
+            local e1 = n > 3 and ('0:' .. (n - 1) .. ':1') or ''
+            local e2 = n < 175 and ('1:' .. (n + 1) .. ':0') or ''
+            local sep = (e1 ~= '' and e2 ~= '') and ',' or ''
+            rows[n] = carry_m.row(n, 'A01', 'F1', '011', false, x, y, 90.022003173828125, 700.125, 800)
+                .. '#'
+                .. e1
+                .. sep
+                .. e2
+        end
+        return {
+            region = field.region,
+            instance = field.instance,
+            depth = field.depth,
+            age = field.age,
+            previous = field.previous,
+            count = #rows,
+            rows = rows,
+        }
+    end
+    confirm(h_big.open()())
+    h_big.final()
+    confirm(
+        type(h_big.values['df.begin']) == 'string'
+            and #h_big.values['df.begin'] == 16384
+            and type(h_big.values['df.begin.2']) == 'string'
+            and #h_big.values['df.begin.2'] > 0
+            and #h_big.values['df.begin.2'] <= 16384
+            and type(h_big.values['df.end.2']) == 'string'
+    )
+    local ret_flag = true
+    h_big.link.Is_Tactical_Return = function()
+        return ret_flag
+    end
+    h_big.link.Consume_Tactical_Return = function()
+        ret_flag = false
+        return true
+    end
+    h_big.link.Get_Info = function()
+        return { vm_id = 3 }
+    end
+    rt_m.config.enabled = true
+    local settle_env = {
+        rt = rt_m,
+        carry = carry_m,
+        carryData = carry_base,
+        depth = lib_m('Mechanics/depth'),
+        depthData = lib_m('Mechanics/depthData'),
+    }
+    local next_t, f_out, pair_out, phase_out =
+        lib_m('Settlement').collect(settle_env, h_big.link, 'DF_3_1', true)
+    confirm(
+        next_t == 'DF_3_2'
+            and phase_out == 'return'
+            and f_out ~= nil
+            and pair_out ~= nil
+            and pair_out.report.count == 175
+            and h_big.values['df.begin.2'] == nil
+            and h_big.values['df.end.2'] == nil
+    )
+end
+
 return function(confirm, fixture, source)
     for _, region in ipairs({ 19, 32 }) do
         for depth = region == 32 and 1 or 2, 3 do
@@ -325,5 +423,6 @@ return function(confirm, fixture, source)
     different(confirm, fixture, source, make)
     refusals(confirm, make)
     failed_writes(confirm, make)
+    oversized_survey(confirm, fixture, source)
     return fixture_for
 end

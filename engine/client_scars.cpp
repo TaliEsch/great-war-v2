@@ -21,6 +21,7 @@ using client_scars_spec::ClientScarsSpec;
 using BlobSpawnFn = void(__fastcall*)(void* mgr, const unsigned char* fx, const void* matrix);
 using RegisterDeadBodyFn = void(__fastcall*)(void* corpse_obj, const void* mgr, float lifetime);
 using StartDeadBodyFadeFn = void(__fastcall*)(void* death_comp, float lifetime);
+using RigidBodyInitTimersFn = void(__fastcall*)(unsigned char* rigid_body, void* world_ctx);
 
 constexpr std::size_t kMaxBlobMaterialLen = 64U;
 constexpr std::array<std::string_view, 2> kStockShellCraterMaterials = {
@@ -36,6 +37,7 @@ struct ClientScarsState {
     void* orig_blob_spawn = nullptr;
     void* orig_register_dead_body = nullptr;
     void* orig_start_dead_body_fade = nullptr;
+    void* orig_rigid_body_init_timers = nullptr;
 };
 
 ClientScarsState& scars_state() {
@@ -50,27 +52,6 @@ struct ScarsLogHit {
     float orig_v = 0.0F;
     float eff_v = 0.0F;
 };
-
-struct TenthsFmt {
-    const char* sign = "";
-    unsigned long whole = 0UL;
-    unsigned long frac = 0UL;
-};
-
-TenthsFmt split_tenths(float v) {
-    if (!std::isfinite(v)) {
-        return {};
-    }
-    const bool neg = v < 0.0F;
-    const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
-    const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
-    const auto tenths = static_cast<unsigned long>(clamped);
-    return {
-        .sign = (neg && tenths > 0UL) ? "-" : "",
-        .whole = tenths / 10UL,
-        .frac = tenths % 10UL,
-    };
-}
 
 void maybe_log_once(ClientScarsState& st, const ScarsLogHit& hit) {
     if ((st.logged_mask.fetch_or(hit.bit, std::memory_order_acq_rel) & hit.bit) != 0U) {
@@ -240,13 +221,48 @@ void __fastcall detour_start_dead_body_fade(void* death_comp, float lifetime) {
     orig(death_comp, eff_life);
 }
 
+void __fastcall detour_rigid_body_init_timers(unsigned char* rigid_body, void* world_ctx) {
+    ClientScarsState& st = scars_state();
+    auto* orig = reinterpret_cast<RigidBodyInitTimersFn>(st.orig_rigid_body_init_timers);
+    if (orig == nullptr) {
+        return;
+    }
+    if (!st.armed.load(std::memory_order_acquire) || rigid_body == nullptr ||
+        !writable_range(rigid_body + st.spec.off_rb_lifetime, sizeof(float))) {
+        orig(rigid_body, world_ctx);
+        return;
+    }
+    float orig_life = 0.0F;
+    std::memcpy(&orig_life, rigid_body + st.spec.off_rb_lifetime, sizeof(orig_life));
+    if (!std::isfinite(orig_life) || orig_life < kTankWreckMinLifetimeSec || orig_life > kTankWreckMaxLifetimeSec) {
+        orig(rigid_body, world_ctx);
+        return;
+    }
+    const RemainsSnapshot snap = read_remains_snapshot(st);
+    const bool apply = !st.host.is_dry_run && snap.active;
+    const float eff_life = apply ? kPermanentWreckLifetimeSec : orig_life;
+    maybe_log_once(st, {
+                           .bit = snap.active ? 0x40U : 0x80U,
+                           .tag = "scars_wreck_rb_hit",
+                           .active = snap.active,
+                           .orig_v = orig_life,
+                           .eff_v = eff_life,
+                       });
+    if (apply) {
+        std::memcpy(rigid_body + st.spec.off_rb_lifetime, &eff_life, sizeof(eff_life));
+    }
+    orig(rigid_body, world_ctx);
+}
+
 bool preflight_prologues(const ClientHostApi& host, const ClientScarsSpec& sp, HookErr* err) {
     const bool ok =
         host.verify_prologue(sp.blob_spawn.rva, sp.blob_spawn.prologue.data(), sp.blob_spawn.prologue_len) &&
         host.verify_prologue(sp.register_dead_body.rva, sp.register_dead_body.prologue.data(),
                              sp.register_dead_body.prologue_len) &&
         host.verify_prologue(sp.start_dead_body_fade.rva, sp.start_dead_body_fade.prologue.data(),
-                             sp.start_dead_body_fade.prologue_len);
+                             sp.start_dead_body_fade.prologue_len) &&
+        host.verify_prologue(sp.rigid_body_init_timers.rva, sp.rigid_body_init_timers.prologue.data(),
+                             sp.rigid_body_init_timers.prologue_len);
     if (!ok) {
         client_plugin::set_hook_err(err, HookErr::kPrologueMismatch);
     }
@@ -272,9 +288,15 @@ HookErr install_all_scars_hooks(const ClientHostApi& host, const ClientScarsSpec
     if (err != HookErr::kNone) {
         return err;
     }
-    return client_plugin::install_hook(host, spec.start_dead_body_fade,
-                                       reinterpret_cast<void*>(&detour_start_dead_body_fade),
-                                       st.orig_start_dead_body_fade);
+    err = client_plugin::install_hook(host, spec.start_dead_body_fade,
+                                      reinterpret_cast<void*>(&detour_start_dead_body_fade),
+                                      st.orig_start_dead_body_fade);
+    if (err != HookErr::kNone) {
+        return err;
+    }
+    return client_plugin::install_hook(host, spec.rigid_body_init_timers,
+                                       reinterpret_cast<void*>(&detour_rigid_body_init_timers),
+                                       st.orig_rigid_body_init_timers);
 }
 
 DWORD arm_scars_impl(const ClientHostApi& host, const ClientScarsSpec& spec, HookErr* err) {
@@ -290,7 +312,7 @@ DWORD arm_scars_impl(const ClientHostApi& host, const ClientScarsSpec& spec, Hoo
     st.host.scars_bridge->armed.store(1U, std::memory_order_release);
     st.armed.store(true, std::memory_order_release);
     client_plugin::set_hook_err(err, HookErr::kNone);
-    return 3UL;
+    return 4UL;
 }
 
 constexpr client_plugin::PluginArmOps<ClientScarsSpec> kScarsArmOps{

@@ -377,10 +377,15 @@ end
 
 local function posts(rule, report)
     local rows = report.rows
-    for i, tag in ipairs({ 'M', 'M02', 'T', 'R' }) do
+    for i, tag in ipairs({ 'M', 'M02', 'T', 'R', 'U' }) do
         local id = i + 5
-        rows[id] = rule.row(id, tag, 'F1', '001', false, 1500 * i, -3400, 270, 800, 800) .. '#0:5:1'
-        rows[5] = rows[5] .. ',1:' .. id .. ':0'
+        if tag == 'U' then
+            rows[id] = rule.row(id, tag, 'F2', '001', false, 1500 * i, -3400, 270, 800, 800) .. '#0:3:0'
+            rows[3] = rows[3]:gsub('#', '#0:' .. id .. ':0,')
+        else
+            rows[id] = rule.row(id, tag, 'F1', '001', false, 1500 * i, -3400, 270, 800, 800) .. '#0:5:1'
+            rows[5] = rows[5] .. ',1:' .. id .. ':0'
+        end
     end
     report.count = #rows
 end
@@ -560,7 +565,7 @@ local function returns(confirm, fixture, source, setup)
     local state, mixed, trial = run('mixed')
     confirm(state == 'partial' and mixed.ids[5] == 85 and trial.hits == 2 and trial.creates == 3)
     confirm(mixed.trenches.F1 == 1 and mixed.trenches.F2 == 2 and not next(mixed.gaps))
-    for i, tag in ipairs({ 'M', 'M02', 'T', 'R' }) do
+    for i, tag in ipairs({ 'M', 'M02', 'T', 'R', 'U' }) do
         confirm(not mixed.ids[i + 5] and mixed.missing[i + 5] == tag .. ' withdrawn on capture')
         confirm(
             table.concat(trial.log, ';'):find('omitted ' .. (i + 5) .. ' ' .. mixed.missing[i + 5], 1, true)

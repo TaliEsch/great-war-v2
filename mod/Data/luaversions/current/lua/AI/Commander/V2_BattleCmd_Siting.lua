@@ -1,0 +1,412 @@
+-- Pre-Battle Earthworks, Triangular Depth Siting, Crossing-Fire MGs, Connected Comms,
+-- Pre-Battle-Only L1-L3 Tier Upgrades, and Supply Budget Discipline (`new-battle-commander`).
+-- Pure `stds.v2` Lua: zero globals, deterministic with SeedRng tie-breaking, XML-grounded arcs.
+
+local M = {}
+
+local function dist(ax, ay, bx, by)
+    return math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+end
+
+local function make_uf()
+    local parent = {}
+    local function find(x)
+        local p = parent[x]
+        if p == nil then
+            parent[x] = x
+            return x
+        end
+        while p ~= parent[p] do
+            parent[p] = parent[parent[p]]
+            p = parent[p]
+        end
+        return p
+    end
+    local function union(a, b)
+        local ra, rb = find(a), find(b)
+        if ra == rb then
+            return false
+        end
+        parent[rb] = ra
+        return true
+    end
+    return { find = find, union = union }
+end
+
+local function compute_buckets(data, role, supply)
+    local b = data.SUPPLY_BUCKETS[role == 'attack' and 'attack' or 'defend']
+    local total = math.max(0, tonumber(supply) or 0)
+    local floor_keep = math.min(total, math.max(total * b.reserve_floor_share, b.reserve_floor_min))
+    if total < b.reserve_floor_min then
+        floor_keep = math.floor(total * 0.50)
+    end
+    local spendable = math.max(0, total - floor_keep)
+    return {
+        total = total,
+        reserve_floor = floor_keep,
+        spendable = spendable,
+        earthworks = math.floor(spendable * (b.earthworks_share / math.max(0.01, 1.0 - b.reserve_floor_share))),
+        firepower = math.floor(spendable * (b.firepower_share / math.max(0.01, 1.0 - b.reserve_floor_share))),
+        upgrades = math.floor(spendable * (b.upgrades_share / math.max(0.01, 1.0 - b.reserve_floor_share))),
+    }
+end
+
+local function score_trench_site(core, data, cand, ctx, existing_sectors, tier)
+    local sec = core.build_sector(data, cand.id, 'trench', cand.x, cand.y, cand.facing, tier)
+    if not sec then
+        return 0.0, nil
+    end
+    local score = 0.0
+    local fronts = ctx.front_targets or {}
+    for i = 1, #fronts do
+        local ft = fronts[i]
+        if core.sector_covers_point(sec, ft.x, ft.y) then
+            score = score + 10.0
+            local with_cand = {}
+            for j = 1, #existing_sectors do
+                with_cand[j] = existing_sectors[j]
+            end
+            with_cand[#with_cand + 1] = sec
+            if not core.distinct_angles_cover(existing_sectors, ft.x, ft.y, 20.0) then
+                if core.distinct_angles_cover(with_cand, ft.x, ft.y, 20.0) then
+                    score = score + 14.0
+                end
+            end
+        end
+    end
+    local exits = ctx.forest_exits or {}
+    for i = 1, #exits do
+        if core.sector_covers_point(sec, exits[i].x, exits[i].y) then
+            score = score + 12.0
+        end
+    end
+    if cand.is_diagonal then
+        score = score + 3.0
+    end
+    if cand.is_rear_junction then
+        score = score + 4.0
+    end
+    return score, sec
+end
+
+local function pick_covering_trenches(data, core, rng, trench_cands, ctx, budget, sectors, tier)
+    local chosen = {}
+    local spent = 0
+    local used = {}
+    local price = data.TRENCH_TIERS[1].price
+    while spent + price <= budget do
+        local scored = {}
+        for i = 1, #trench_cands do
+            local c = trench_cands[i]
+            if not used[c.id] then
+                local sc, sec = score_trench_site(core, data, c, ctx, sectors, tier)
+                if sc > 0 then
+                    scored[#scored + 1] = { cand = c, score = sc, sector = sec }
+                end
+            end
+        end
+        if #scored == 0 then
+            break
+        end
+        local pick = core.pick_near_best(rng, scored, data.TIE_EQUIVALENCE_BAND)
+        if not pick then
+            break
+        end
+        used[pick.cand.id] = true
+        spent = spent + price
+        sectors[#sectors + 1] = pick.sector
+        chosen[#chosen + 1] = {
+            kind = 'trench',
+            id = pick.cand.id,
+            obj_type = pick.cand.obj_type or data.TRENCH_TIERS[1].prefix,
+            x = pick.cand.x,
+            y = pick.cand.y,
+            facing = pick.cand.facing,
+            is_rear_junction = pick.cand.is_rear_junction == true,
+            is_front_flag = pick.cand.is_front_flag == true,
+            cost = price,
+            reason = 'triangular_covering_fire',
+        }
+    end
+    return chosen, spent
+end
+
+local function pick_connected_comms(comm_cands, existing_links, budget)
+    local uf = make_uf()
+    for i = 1, #existing_links do
+        uf.union(existing_links[i][1], existing_links[i][2])
+    end
+    local chosen = {}
+    local spent = 0
+    for i = 1, #comm_cands do
+        local c = comm_cands[i]
+        local price = tonumber(c.price) or 2
+        if c.a_id ~= nil and c.b_id ~= nil and spent + price <= budget then
+            if uf.union(c.a_id, c.b_id) then
+                spent = spent + price
+                chosen[#chosen + 1] = {
+                    kind = 'comm',
+                    id = c.id,
+                    obj_type = c.obj_type or 'COMMUNICATION_TRENCH_00',
+                    x = c.x,
+                    y = c.y,
+                    facing = c.facing or 0,
+                    a_id = c.a_id,
+                    b_id = c.b_id,
+                    cost = price,
+                    reason = 'connect_trench_components_no_dead_end',
+                }
+            end
+        end
+    end
+    return chosen, spent
+end
+
+local function score_mg_site(core, data, cand, ctx, mg_sectors)
+    local kind = cand.weapon_kind or 'spur_mg'
+    local sec = core.build_sector(data, cand.id, kind, cand.x, cand.y, cand.facing, 1)
+    if not sec then
+        return 0.0, nil
+    end
+    local score = 0.0
+    local gaps = ctx.wire_gaps or {}
+    for i = 1, #gaps do
+        local g = gaps[i]
+        if core.sector_covers_point(sec, g.x, g.y) then
+            score = score + 15.0
+            local with_cand = {}
+            for j = 1, #mg_sectors do
+                with_cand[j] = mg_sectors[j]
+            end
+            with_cand[#with_cand + 1] = sec
+            if not core.distinct_angles_cover(mg_sectors, g.x, g.y, 20.0) then
+                if core.distinct_angles_cover(with_cand, g.x, g.y, 20.0) then
+                    score = score + 20.0
+                end
+            end
+        end
+    end
+    local exits = ctx.forest_exits or {}
+    for i = 1, #exits do
+        if core.sector_covers_point(sec, exits[i].x, exits[i].y) then
+            score = score + 18.0
+        end
+    end
+    if cand.is_rear_oblique then
+        score = score + 6.0
+    end
+    return score, sec
+end
+
+local function separated_from(cand, placed, min_spacing)
+    for i = 1, #placed do
+        if dist(cand.x, cand.y, placed[i].x, placed[i].y) < min_spacing then
+            return false
+        end
+    end
+    return true
+end
+
+local function pick_mgs(data, core, rng, mg_cands, ctx, mg_budget, all_sectors)
+    local chosen = {}
+    local mg_sectors = {}
+    local placed_mgs = {}
+    local used_mg = {}
+    local spent = 0
+    while true do
+        local scored = {}
+        for i = 1, #mg_cands do
+            local c = mg_cands[i]
+            local price = tonumber(c.price) or 30
+            if not used_mg[c.id] and spent + price <= mg_budget and separated_from(c, placed_mgs, 600) then
+                local sc, sec = score_mg_site(core, data, c, ctx, mg_sectors)
+                if sc > 0 then
+                    scored[#scored + 1] = { cand = c, score = sc, sector = sec, price = price }
+                end
+            end
+        end
+        if #scored == 0 then
+            break
+        end
+        local pick = core.pick_near_best(rng, scored, data.TIE_EQUIVALENCE_BAND)
+        if not pick then
+            break
+        end
+        used_mg[pick.cand.id] = true
+        spent = spent + pick.price
+        mg_sectors[#mg_sectors + 1] = pick.sector
+        all_sectors[#all_sectors + 1] = pick.sector
+        placed_mgs[#placed_mgs + 1] = pick.cand
+        chosen[#chosen + 1] = {
+            kind = 'mg',
+            id = pick.cand.id,
+            obj_type = pick.cand.obj_type or 'TRENCH_SPUR_MG_VICKERS_01',
+            x = pick.cand.x,
+            y = pick.cand.y,
+            facing = pick.cand.facing,
+            cost = pick.price,
+            reason = 'crossfire_gap_or_forest_exit',
+        }
+    end
+    return chosen, mg_sectors, spent
+end
+
+local function pick_mortars(mortars, budget, chosen)
+    local spent = 0
+    for i = 1, #mortars do
+        local m = mortars[i]
+        local price = tonumber(m.price) or 30
+        if spent + price <= budget then
+            spent = spent + price
+            chosen[#chosen + 1] = {
+                kind = 'mortar',
+                id = m.id,
+                obj_type = m.obj_type or 'TRENCH_SPUR_MORTAR_STOKES',
+                x = m.x,
+                y = m.y,
+                facing = m.facing or 0,
+                cost = price,
+                reason = 'indirect_suppression_behind_cover',
+            }
+        end
+    end
+    return spent
+end
+
+local function wire_is_covered(core, mg_sectors, all_sectors, wx, wy)
+    for j = 1, #mg_sectors do
+        if core.sector_covers_point(mg_sectors[j], wx, wy) then
+            return true
+        end
+    end
+    return #mg_sectors == 0 and core.distinct_angles_cover(all_sectors, wx, wy, 15.0)
+end
+
+local function pick_wires(core, profile, wires, mg_sectors, all_sectors, budget, chosen)
+    local spent = 0
+    for i = 1, #wires do
+        local w = wires[i]
+        local price = tonumber(w.price) or (profile.razorwire and 15 or 7)
+        if spent + price <= budget and wire_is_covered(core, mg_sectors, all_sectors, w.x, w.y) then
+            spent = spent + price
+            chosen[#chosen + 1] = {
+                kind = 'wire',
+                id = w.id,
+                obj_type = profile.razorwire and 'GRID_PLACE_RAZORWIRE_00' or 'GRID_PLACE_BARBWIRE_00',
+                x = w.x,
+                y = w.y,
+                facing = w.facing or 0,
+                cost = price,
+                reason = 'wire_strictly_inside_live_arc',
+            }
+        end
+    end
+    return spent
+end
+
+local function pick_firepower(data, core, profile, rng, cands, ctx, budget, all_sectors)
+    local mg_budget = profile.mortar and math.floor(budget * 0.65) or budget
+    local chosen, mg_sectors, spent = pick_mgs(data, core, rng, cands.mgs or {}, ctx, mg_budget, all_sectors)
+    if profile.mortar then
+        spent = spent + pick_mortars(cands.mortars or {}, budget - spent, chosen)
+    end
+    if profile.wire then
+        spent = spent
+            + pick_wires(core, profile, cands.wires or {}, mg_sectors, all_sectors, budget - spent, chosen)
+    end
+    return chosen, spent
+end
+
+local function pick_prebattle_upgrades(data, profile, placed_trenches, upgrade_budget)
+    local target_tier = profile.trench_tier or 1
+    if target_tier <= 1 or upgrade_budget <= 0 then
+        return {}, 0
+    end
+    local delta_cost = data.TRENCH_TIERS[target_tier].price - data.TRENCH_TIERS[1].price
+    local ordered = {}
+    for i = 1, #placed_trenches do
+        local tr = placed_trenches[i]
+        -- Upgrade central rear junction before 3rd front trench, then front-flag keystones.
+        local prio = (tr.is_rear_junction and 3) or (tr.is_front_flag and 2) or 1
+        ordered[#ordered + 1] = { tr = tr, prio = prio }
+    end
+    table.sort(ordered, function(a, b)
+        if a.prio ~= b.prio then
+            return a.prio > b.prio
+        end
+        return (a.tr.id or 0) < (b.tr.id or 0)
+    end)
+    local upgrades = {}
+    local spent = 0
+    for i = 1, #ordered do
+        if spent + delta_cost <= upgrade_budget then
+            spent = spent + delta_cost
+            upgrades[#upgrades + 1] = {
+                kind = 'upgrade_trench',
+                id = ordered[i].tr.id,
+                to_tier = target_tier,
+                obj_type = data.TRENCH_TIERS[target_tier].prefix,
+                cost = delta_cost,
+                reason = ordered[i].prio == 3 and 'rear_junction_keystone' or 'front_flag_keystone',
+            }
+        end
+    end
+    return upgrades, spent
+end
+
+-- Check combined-arms affordability (Exam A10): refuse elite-only buy that leaves 0 support.
+function M.select_combined_force(budget, options)
+    local valid = {}
+    for i = 1, #options do
+        local opt = options[i]
+        if (opt.total_cost or 0) <= budget and opt.has_infantry and opt.has_support then
+            valid[#valid + 1] = opt
+        end
+    end
+    if #valid == 0 then
+        return nil, 'no_viable_combined_arms_package'
+    end
+    table.sort(valid, function(a, b)
+        return (a.score or 0) > (b.score or 0)
+    end)
+    return valid[1], 'viable_combined_arms_within_budget'
+end
+
+function M.plan_prebattle(data, core, profile, role, supply, candidates, ctx)
+    ctx = type(ctx) == 'table' and ctx or {}
+    candidates = type(candidates) == 'table' and candidates or {}
+    local rng = core.new_rng(ctx.seed or 1917)
+    local buckets = compute_buckets(data, role, supply)
+    local all_sectors = {}
+    for i = 1, #(ctx.existing_sectors or {}) do
+        all_sectors[i] = ctx.existing_sectors[i]
+    end
+    local trenches, t_spent = pick_covering_trenches(
+        data,
+        core,
+        rng,
+        candidates.trenches or {},
+        ctx,
+        buckets.earthworks,
+        all_sectors,
+        profile.trench_tier or 1
+    )
+    local comm_budget = math.max(0, buckets.earthworks - t_spent)
+    local comms, c_spent = pick_connected_comms(candidates.comms or {}, ctx.existing_links or {}, comm_budget)
+    local fp_budget = buckets.firepower + math.max(0, comm_budget - c_spent)
+    local firepower, f_spent = pick_firepower(data, core, profile, rng, candidates, ctx, fp_budget, all_sectors)
+    local upg_budget = buckets.upgrades + math.max(0, fp_budget - f_spent)
+    local upgrades, u_spent = pick_prebattle_upgrades(data, profile, trenches, upg_budget)
+    local total_spent = t_spent + c_spent + f_spent + u_spent
+    return {
+        trenches = trenches,
+        comms = comms,
+        firepower = firepower,
+        upgrades = upgrades,
+        total_spent = total_spent,
+        remaining_supply = buckets.total - total_spent,
+        reserve_floor = buckets.reserve_floor,
+    }
+end
+
+return M

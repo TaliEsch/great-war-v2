@@ -286,7 +286,7 @@ local function assemble(env, frontier, here, there, original, target, plan, work
         if ids[work.id] then
             local old = assert(old_site(plan, work), 'unknown crossing')
             add(old.id, work, owner, old.x, old.rawY)
-        elseif not work.tag:match('^[MTOKLD]') and frontier.shared(work, there, -dir) then
+        elseif not work.tag:match('^[MTOKLDU]') and frontier.shared(work, there, -dir) then
             assert(work.tag ~= 'H' and frontier.origin(start, work) == plan.side, 'unknown return owner')
             repeat
                 fresh = fresh + 1
@@ -446,7 +446,7 @@ local function checked(env, pair, site, name)
     for _, work in ipairs(last) do
         if not survivors[work.id] then
             omit(env, name, work, 'wreck')
-        elseif work.tag:match('^[MTOKLDR]') then
+        elseif work.tag:match('^[MTOKLDRU]') then
             assert(env.frontier.origin(first, work), 'unknown emplacement origin')
             omit(env, name, work, 'emplacement lost on capture')
         else

@@ -61,7 +61,7 @@ ADAPTERS = {
     "V2_FirstField": "7a7ff8d870d316047f61944de87fe3cd35256b02f983f26b33b96cd5889cd024",
     "V2_MarchLaunch": "3d5969f33d6ba2be04760f9d71a1ed15a05cf7623db0b3e123c213f38ec5e80a",
     "V2_MarchOrders": "a45baf780bbd124e4601e18bc3f4172900eedccada01bb9a1456a287aa748f70",
-    "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
+    "V2_Return": "25333c8b8428611502dd8267ec76876973b8c5bf5d769fef6e5f72f4bb1b8112",
 }
 
 

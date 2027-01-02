@@ -518,12 +518,16 @@ int handle_write_carryover_spec(std::string_view mode) {
     if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\carryover.spec")) {
         return 34;
     }
-    return tgwv2::fake_step4::write_carryover_spec_file(path,
-                                                        {
-                                                            .log_only = mode == "step4-write-spec-writes" ? 0UL : 1UL,
-                                                            .bad_helper = mode == "step4-write-spec-bad-helper",
-                                                            .bad_hook = mode == "step4-write-spec-bad-hook",
-                                                        });
+    const bool live = mode == "step4-write-spec-writes" || mode == "step4-write-spec-remains-live";
+    const bool with_remains = mode == "step4-write-spec-remains-live" || mode == "step4-write-spec-remains-dry" ||
+                              mode == "step4-write-spec-bad-remains";
+    return tgwv2::fake_step4::write_carryover_spec_file(path, {
+                                                                  .log_only = live ? 0UL : 1UL,
+                                                                  .bad_helper = mode == "step4-write-spec-bad-helper",
+                                                                  .bad_hook = mode == "step4-write-spec-bad-hook",
+                                                                  .with_remains = with_remains,
+                                                                  .bad_remains = mode == "step4-write-spec-bad-remains",
+                                                              });
 }
 int wait_for_workshop_log_line() {
     tgwv2::Path log_path{};
@@ -641,6 +645,11 @@ struct RunBaselines {
     tgwv2::fake_client_scars::ScarsBaseline scars{};
 };
 
+bool is_step4_armed_mode(std::string_view mode) {
+    return mode == "step4-positive" || mode == "step4-writes" || mode == "step4-remains-live" ||
+           mode == "step4-remains-off" || mode == "step4-remains-dry" || mode == "step4-remains-default-toggle";
+}
+
 bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& out_rc) {
     if (mode == "step1-positive" || mode == "step1-bad-vtable") {
         out_rc = tgwv2::fake_step1::verify_armed_readonly(bases.step1, mode == "step1-bad-vtable");
@@ -663,7 +672,7 @@ bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& 
             mode, {.scars = bases.scars, .orig_cg = bases.step3.orig_cg, .orig_lc = bases.step3.orig_lc});
         return true;
     }
-    if (mode == "step4-positive" || mode == "step4-writes") {
+    if (is_step4_armed_mode(mode)) {
         out_rc = tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
         return true;
     }
@@ -714,7 +723,7 @@ int handle_write_mode(std::string_view mode) {
     return handle_write_spec(mode);
 }
 RunBaselines prepare_baselines(std::string_view mode) {
-    const bool step4_mode = mode == "step4-positive" || mode == "step4-writes" || is_ai_hooks_mode(mode);
+    const bool step4_mode = is_step4_armed_mode(mode) || is_ai_hooks_mode(mode);
     const bool armed_mode =
         mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode) || step4_mode;
     const bool scars_mode = is_client_scars_mode(mode);

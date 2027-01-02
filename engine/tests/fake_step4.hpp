@@ -775,6 +775,17 @@ inline std::uint32_t call_fake_upgrade(void* old_struct_obj) {
     world4().cache_data_calls += 1;
 }
 
+[[gnu::noinline]] inline float __fastcall fake_get_object_remains_lifetime(void* death_comp, bool flag) {
+    std::array<volatile std::uint64_t, 4> guard{};
+    guard[0] = reinterpret_cast<std::uintptr_t>(death_comp);
+    guard[1] = flag ? 1U : 0U;
+    guard[2] = 4018U;
+    if (death_comp == nullptr) {
+        return 0.0F;
+    }
+    return *static_cast<const float*>(death_comp);
+}
+
 [[gnu::noinline]] inline bool __fastcall fake_load_save(FakeObjMgr* mgr, const FakeLoadSettings* settings,
                                                         FakeInstance* inst) {
     std::array<volatile std::uint64_t, 4> guard{};
@@ -1071,15 +1082,30 @@ struct CarryoverSpecOpts {
     DWORD log_only = 1UL;
     bool bad_helper = false;
     bool bad_hook = false;
+    bool with_remains = false;
+    bool bad_remains = false;
 };
 
-inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
-    init_world4();
-    const DWORD image_size = fake_step1::current_image_size(0);
-    if (image_size == 0UL) {
+inline int append_optional_remains_hook(SpecBuf& buf, bool bad_remains) {
+    std::array<char, 33> rem_hex{};
+    const auto* rem_fn = reinterpret_cast<const unsigned char*>(&fake_get_object_remains_lifetime);
+    const unsigned long rem_patch = fake_step1::detect_patch_len(rem_fn);
+    if (rem_patch < 5UL) {
+        return 25;
+    }
+    fake_step1::encode_hex(rem_fn, 16U, bad_remains, rem_hex.data());
+    const int add =
+        _snprintf(buf.data + buf.pos, buf.cap - buf.pos,
+                  "remains_lifetime_rva=0x%lx\nremains_lifetime_patch_len=%lu\nremains_lifetime_prologue=%s\n",
+                  static_cast<unsigned long>(fake_step1::rva_of(rem_fn)), rem_patch, rem_hex.data());
+    if (add <= 0 || !std::cmp_less(add, buf.cap - buf.pos)) {
         return 21;
     }
-    std::array<char, carryover_spec::kMaxSpecBytes> raw{};
+    buf.pos += static_cast<std::size_t>(add);
+    return 0;
+}
+
+inline int append_core_carryover_hooks(SpecBuf& buf, DWORD image_size, CarryoverSpecOpts opts) {
     std::array<char, 33> rec_hex{};
     std::array<char, 33> cache_hex{};
     std::array<char, 33> load_hex{};
@@ -1110,7 +1136,7 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     fake_step1::encode_hex(upg_fn, 16U, false, upg_hex.data());
     fake_step1::encode_hex(val_fn, 16U, false, val_hex.data());
     const int head = _snprintf(
-        raw.data(), raw.size(),
+        buf.data, buf.cap,
         "schema=7\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
         "recreate_rva=0x%lx\nrecreate_patch_len=%lu\nrecreate_prologue=%s\n"
         "cache_data_rva=0x%lx\ncache_data_patch_len=%lu\ncache_data_prologue=%s\n"
@@ -1124,21 +1150,44 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
         static_cast<unsigned long>(fake_step1::rva_of(sell_fn)), sell_patch, sell_hex.data(),
         static_cast<unsigned long>(fake_step1::rva_of(upg_fn)), upg_patch, upg_hex.data(),
         static_cast<unsigned long>(fake_step1::rva_of(val_fn)), val_patch, val_hex.data());
-    if (head <= 0 || !std::cmp_less(head, raw.size())) {
+    if (head <= 0 || !std::cmp_less(head, buf.cap)) {
         return 21;
     }
-    SpecBuf buf{.data = raw.data(), .cap = raw.size(), .pos = static_cast<std::size_t>(head)};
-    if (!append_helpers(buf, opts.bad_helper) || !append_addrs_and_offsets(buf)) {
-        return 21;
-    }
+    buf.pos = static_cast<std::size_t>(head);
+    return 0;
+}
+
+inline int write_spec_buf_file(const Path& path, const SpecBuf& buf) {
     HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) {
         return 22;
     }
     DWORD written = 0;
     const auto len = static_cast<DWORD>(buf.pos);
-    const bool ok = WriteFile(f, raw.data(), len, &written, nullptr) != 0 && written == len;
+    const bool ok = WriteFile(f, buf.data, len, &written, nullptr) != 0 && written == len;
     return (CloseHandle(f) != 0 && ok) ? 0 : 23;
+}
+
+inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
+    init_world4();
+    const DWORD image_size = fake_step1::current_image_size(0);
+    if (image_size == 0UL) {
+        return 21;
+    }
+    std::array<char, carryover_spec::kMaxSpecBytes> raw{};
+    SpecBuf buf{.data = raw.data(), .cap = raw.size(), .pos = 0U};
+    if (const int core_rc = append_core_carryover_hooks(buf, image_size, opts); core_rc != 0) {
+        return core_rc;
+    }
+    if (!append_helpers(buf, opts.bad_helper) || !append_addrs_and_offsets(buf)) {
+        return 21;
+    }
+    if (opts.with_remains) {
+        if (const int rem_rc = append_optional_remains_hook(buf, opts.bad_remains); rem_rc != 0) {
+            return rem_rc;
+        }
+    }
+    return write_spec_buf_file(path, buf);
 }
 
 inline int fake_before_cache_lua_cb(bridge::LuaState* state) {
@@ -2938,12 +2987,74 @@ inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     return verify_step4_tactical_return(vm);
 }
 
+inline bool write_synth_remains_setting(bool keep) {
+    const std::string_view payload =
+        keep ? "{\"schema\":1,\"mods\":{\"v2_battlefield\":{\"keep_bodies_and_shell_holes\":true}}}\n"
+             : "{\"schema\":1,\"mods\":{\"v2_battlefield\":{\"keep_bodies_and_shell_holes\":false}}}\n";
+    HANDLE h = CreateFileW(L"store\\mod_settings.json.tmp", GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    const BOOL ok = WriteFile(h, payload.data(), static_cast<DWORD>(payload.size()), &written, nullptr);
+    const BOOL closed = CloseHandle(h);
+    if (ok == 0 || written != payload.size() || closed == 0) {
+        return false;
+    }
+    return MoveFileExW(L"store\\mod_settings.json.tmp", L"store\\mod_settings.json",
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
+inline int verify_remains_toggle(float& tank_sec) {
+    // Mid-session toggle off must take effect immediately, then toggling back on restores -1.0s.
+    if (!write_synth_remains_setting(false)) {
+        return 163;
+    }
+    const float got_toggled_off = fake_get_object_remains_lifetime(&tank_sec, false);
+    if (std::fabs(got_toggled_off - 300.0F) > 0.01F) {
+        return 164;
+    }
+    if (!write_synth_remains_setting(true)) {
+        return 165;
+    }
+    const float got_toggled_on = fake_get_object_remains_lifetime(&tank_sec, true);
+    return std::fabs(got_toggled_on - (-1.0F)) <= 0.01F ? 0 : 166;
+}
+
+inline int verify_step4_remains(std::string_view mode) {
+    float tank_sec = 300.0F;
+    float short_sec = 10.0F;
+    float rubble_sec = -1.0F;
+    float other_sec = 60.0F;
+    const float got_tank = fake_get_object_remains_lifetime(&tank_sec, false);
+    const float got_short = fake_get_object_remains_lifetime(&short_sec, false);
+    const float got_rubble = fake_get_object_remains_lifetime(&rubble_sec, false);
+    const float got_other = fake_get_object_remains_lifetime(&other_sec, false);
+    const bool want_live = mode == "step4-remains-live" || mode == "step4-remains-default-toggle";
+    const float want_tank = want_live ? -1.0F : 300.0F;
+    if (std::fabs(got_tank - want_tank) > 0.01F || std::fabs(got_short - 10.0F) > 0.01F ||
+        std::fabs(got_rubble - (-1.0F)) > 0.01F || std::fabs(got_other - 60.0F) > 0.01F) {
+        return 161;
+    }
+    if (mode == "step4-remains-default-toggle") {
+        return verify_remains_toggle(tank_sec);
+    }
+    // Second call must stay consistent without duplicating the one-shot telemetry line.
+    const float got_tank2 = fake_get_object_remains_lifetime(&tank_sec, true);
+    return std::fabs(got_tank2 - want_tank) <= 0.01F ? 0 : 162;
+}
+
 inline int exercise_step4(std::string_view mode, const fake_step1::BaselineBatch& s1_base, unsigned char orig_cg,
                           unsigned char orig_lc) {
     if (!fake_step3::wait_for_bridge_patch(orig_cg, orig_lc)) {
         return 51;
     }
     Sleep(20);
+    if (mode == "step4-remains-live" || mode == "step4-remains-off" || mode == "step4-remains-dry" ||
+        mode == "step4-remains-default-toggle") {
+        return verify_step4_remains(mode);
+    }
     if (const int swap_rc = fake_step1::verify_step2_swap(s1_base, "step2-positive"); swap_rc != 0) {
         return swap_rc;
     }
