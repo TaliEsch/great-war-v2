@@ -494,6 +494,23 @@ local function record_own_capture_point(ref, oid, own_flags, player_ref)
     end
 end
 
+local function record_own_entrance(own_entrances, oid, ref)
+    own_entrances[#own_entrances + 1] = {
+        id = oid,
+        x = PGGame.Get_Object_X(ref),
+        y = PGGame.Get_Object_Y(ref),
+    }
+end
+
+local function update_side_hq(ref, hq_y, hq_found_now)
+    local hx, hy = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
+    RUNTIME.own_hq = { x = hx, y = hy }
+    if hq_y ~= hy then
+        return hy, true
+    end
+    return hq_y, hq_found_now
+end
+
 local function collect_side_entities(player_ref)
     local own_cos, own_trs, own_flags, mobile_guns, own_entrances = {}, {}, {}, {}, {}
     if RUNTIME.own_team == nil then
@@ -509,19 +526,10 @@ local function collect_side_entities(player_ref)
             cache_object_ref(oid, ref)
             local meta = read_static_meta(ref, oid)
             if meta.is_hq then
-                local hx, hy = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
-                RUNTIME.own_hq = { x = hx, y = hy }
-                if hq_y ~= hy then
-                    hq_y = hy
-                    hq_found_now = true
-                end
+                hq_y, hq_found_now = update_side_hq(ref, hq_y, hq_found_now)
             end
             if string.find(meta.upper, 'REINFORCEMENT_SPAWN_POINT', 1, true) ~= nil then
-                own_entrances[#own_entrances + 1] = {
-                    id = oid,
-                    x = PGGame.Get_Object_X(ref),
-                    y = PGGame.Get_Object_Y(ref),
-                }
+                record_own_entrance(own_entrances, oid, ref)
             elseif meta.is_cp then
                 record_own_capture_point(ref, oid, own_flags, player_ref)
             elseif meta.cls == 'Company' then
@@ -1197,7 +1205,10 @@ local function pick_tank_type(player)
 end
 
 local function has_population_headroom(player)
-    if type(PGGame.Get_Player_Max_Population) ~= 'function' or type(PGGame.Get_Player_Population) ~= 'function' then
+    if
+        type(PGGame.Get_Player_Max_Population) ~= 'function'
+        or type(PGGame.Get_Player_Population) ~= 'function'
+    then
         return true
     end
     local ok_m, max_p = pcall(PGGame.Get_Player_Max_Population, player)
@@ -1243,7 +1254,7 @@ local function spawn_company_type(player, obj_type, x, y, trench_ref)
     if not has_reinforcement_limit(player, obj_type) then
         return nil, 'LIMIT_ZERO'
     end
-    local sx, sy = x, y
+    local sx, sy
     if trench_ref ~= nil then
         if trench_free_capacity(trench_ref, player) <= 0 then
             return nil, 'TRENCH_FULL'
@@ -1266,37 +1277,55 @@ local function spawn_one_infantry(player, x, y, trench_ref)
     return spawn_company_type(player, pick_infantry_type(player), x, y, trench_ref)
 end
 
+local function find_nearest_own_trench_to(ax, ay)
+    local own_trs = RUNTIME.last_own_trenches or {}
+    local best_tr, best_d = nil, 1e18
+    for i = 1, #own_trs do
+        local row = own_trs[i]
+        if not row.is_comm then
+            local d = dist(row.x, row.y, ax, ay)
+            local ref = d < best_d and resolve_object_ref(row.id) or nil
+            if ref ~= nil and is_alive_obj(ref) then
+                best_d, best_tr = d, ref
+            end
+        end
+    end
+    return best_tr
+end
+
+local function obj_xy_or(ref, dx, dy)
+    return PGGame.Get_Object_X(ref) or dx, PGGame.Get_Object_Y(ref) or dy
+end
+
+local function fallback_reinforce_xy()
+    local fb = RUNTIME.own_hq
+    if fb == nil and RUNTIME.last_own_flags ~= nil then
+        fb = RUNTIME.last_own_flags[1]
+    end
+    if fb ~= nil then
+        return fb.x, fb.y
+    end
+    return 0, 0
+end
+
 local function pick_reinforce_target(staging_tr_id)
     local tr = resolve_object_ref(staging_tr_id)
     if tr ~= nil and is_alive_obj(tr) then
-        return tr, PGGame.Get_Object_X(tr) or 0, PGGame.Get_Object_Y(tr) or 0
+        local tx, ty = obj_xy_or(tr, 0, 0)
+        return tr, tx, ty
     end
     local cmd = RUNTIME.cmd
     local atk = cmd and cmd.role == 'attack' and cmd.attack or nil
     if atk and atk.axis_x ~= nil and atk.axis_y ~= nil then
-        local own_trs = RUNTIME.last_own_trenches or {}
-        local best_tr, best_d = nil, 1e18
-        for i = 1, #own_trs do
-            local row = own_trs[i]
-            if not row.is_comm then
-                local d = dist(row.x, row.y, atk.axis_x, atk.axis_y)
-                if d < best_d then
-                    local ref = resolve_object_ref(row.id)
-                    if ref ~= nil and is_alive_obj(ref) then
-                        best_d, best_tr = d, ref
-                    end
-                end
-            end
-        end
+        local best_tr = find_nearest_own_trench_to(atk.axis_x, atk.axis_y)
         if best_tr ~= nil then
-            return best_tr, PGGame.Get_Object_X(best_tr) or atk.axis_x, PGGame.Get_Object_Y(best_tr) or atk.axis_y
+            local bx, by = obj_xy_or(best_tr, atk.axis_x, atk.axis_y)
+            return best_tr, bx, by
         end
         return nil, atk.axis_x, atk.axis_y
     end
-    local fallback_flag = RUNTIME.last_own_flags and RUNTIME.last_own_flags[1] or nil
-    local tx = (RUNTIME.own_hq and RUNTIME.own_hq.x) or (fallback_flag and fallback_flag.x) or 0
-    local ty = (RUNTIME.own_hq and RUNTIME.own_hq.y) or (fallback_flag and fallback_flag.y) or 0
-    return nil, tx, ty
+    local fx, fy = fallback_reinforce_xy()
+    return nil, fx, fy
 end
 
 local function resolve_reinforce_destination(staging_tr_id)
@@ -1533,17 +1562,31 @@ local function promote_south_mortar_candidates(manager, cands, profile)
     end
 end
 
-local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id)
+local function resolve_planned_spawn_row(item, by_id, upgrades_by_id)
+    local src = by_id[item.id]
+    if not (src and src.raw) then
+        return nil
+    end
+    if upgrades_by_id and upgrades_by_id[item.id] then
+        return upgraded_row(src.raw, upgrades_by_id[item.id])
+    end
+    if item.obj_type and item.obj_type ~= src.raw.ObjectType then
+        return { ObjectType = item.obj_type, Position = src.raw.Position, Facing = src.raw.Facing }
+    end
+    return src.raw
+end
+
+local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id, on_spawned)
+    if type(manager) ~= 'table' or type(manager.SpawnAsset) ~= 'function' then
+        return
+    end
     for i = 1, #items do
-        local src = by_id[items[i].id]
-        if src and src.raw and type(manager) == 'table' and type(manager.SpawnAsset) == 'function' then
-            local row = src.raw
-            if upgrades_by_id and upgrades_by_id[items[i].id] then
-                row = upgraded_row(src.raw, upgrades_by_id[items[i].id])
-            elseif items[i].obj_type and items[i].obj_type ~= src.raw.ObjectType then
-                row = { ObjectType = items[i].obj_type, Position = src.raw.Position, Facing = src.raw.Facing }
+        local row = resolve_planned_spawn_row(items[i], by_id, upgrades_by_id)
+        if row ~= nil then
+            local ok_s, obj = pcall(manager.SpawnAsset, manager, player, row, false)
+            if ok_s and obj ~= nil and type(on_spawned) == 'function' then
+                on_spawned(obj)
             end
-            pcall(manager.SpawnAsset, manager, player, row, false)
         end
     end
 end
@@ -1801,25 +1844,15 @@ local function make_prebattle_fill_state(snap, reserve_floor, active_cmd)
 end
 
 local function spawn_and_fill_planned_trenches(manager, player, items, by_id, upgrades_by_id, state)
-    for i = 1, #items do
-        local src = by_id[items[i].id]
-        if src and src.raw and type(manager) == 'table' and type(manager.SpawnAsset) == 'function' then
-            local row = src.raw
-            if upgrades_by_id and upgrades_by_id[items[i].id] then
-                row = upgraded_row(src.raw, upgrades_by_id[items[i].id])
-            elseif items[i].obj_type and items[i].obj_type ~= src.raw.ObjectType then
-                row = { ObjectType = items[i].obj_type, Position = src.raw.Position, Facing = src.raw.Facing }
-            end
-            local ok_s, tr_obj = pcall(manager.SpawnAsset, manager, player, row, false)
-            if ok_s and tr_obj ~= nil and is_alive_obj(tr_obj) then
-                local oid = PGGame.Get_Object_ID(tr_obj)
-                cache_object_ref(oid, tr_obj)
-                local free = trench_free_capacity(tr_obj, player)
-                state.max_total = math.min(12, math.max(state.max_total, state.total_cos + free))
-                fill_one_trench_direct(player, tr_obj, free, state)
-            end
+    spawn_planned_list(manager, player, items, by_id, upgrades_by_id, function(tr_obj)
+        if is_alive_obj(tr_obj) then
+            local oid = PGGame.Get_Object_ID(tr_obj)
+            cache_object_ref(oid, tr_obj)
+            local free = trench_free_capacity(tr_obj, player)
+            state.max_total = math.min(12, math.max(state.max_total, state.total_cos + free))
+            fill_one_trench_direct(player, tr_obj, free, state)
         end
-    end
+    end)
 end
 
 local function fill_planned_trenches_direct(player, snap, active_cmd, reserve_floor)

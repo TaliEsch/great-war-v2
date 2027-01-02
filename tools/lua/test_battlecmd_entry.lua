@@ -225,40 +225,42 @@ local function build_base_env(ai_player, human_player, objs, log)
                 log.set_currency_calls = (log.set_currency_calls or 0) + 1
             end,
             Create_Reinforcement = function(player, obj_type, x, y, target_ref, fail_reason)
-                if target_ref ~= nil and (target_ref.occ or 0) >= (target_ref.max_occ or 2) then
+                local function fail_reinf(code)
                     if type(fail_reason) == 'table' then
-                        fail_reason[0] = 'TRENCH_FULL'
+                        fail_reason[0] = code
                     end
                     return nil
                 end
+                if target_ref ~= nil and (target_ref.occ or 0) >= (target_ref.max_occ or 2) then
+                    return fail_reinf('TRENCH_FULL')
+                end
                 if (player.currency or 0) < 50 then
-                    if type(fail_reason) == 'table' then
-                        fail_reason[0] = 'DIRECT_PLACE_FAILED_INSUFFICIENT_CURRENCY'
-                    end
-                    return nil
+                    return fail_reinf('DIRECT_PLACE_FAILED_INSUFFICIENT_CURRENCY')
                 end
                 player.currency = player.currency - 50
                 next_id = next_id + 1
+                local rx, ry, tid = x, y, nil
+                if target_ref ~= nil then
+                    rx, ry, tid = target_ref.x, target_ref.y, target_ref.id
+                    target_ref.occ = (target_ref.occ or 0) + 1
+                end
                 local co = register_obj({
                     id = next_id,
                     owner = player,
                     cls = 'Company',
                     ot = obj_type,
-                    x = target_ref and target_ref.x or x,
-                    y = target_ref and target_ref.y or y,
+                    x = rx,
+                    y = ry,
                     occ_tr = target_ref,
                     states = {},
                     hp = 100,
                 })
-                if target_ref ~= nil then
-                    target_ref.occ = (target_ref.occ or 0) + 1
-                end
                 log.reinforcements[#log.reinforcements + 1] = {
                     id = co.id,
                     ot = obj_type,
                     x = co.x,
                     y = co.y,
-                    trench_id = target_ref and target_ref.id or nil,
+                    trench_id = tid,
                 }
                 return co
             end,
@@ -556,6 +558,26 @@ local function verify_saveload_hydration(saved_state)
     )
 end
 
+local function assert_direct_prebattle_placement_log(log)
+    local direct_in_trench = 0
+    for i = 1, #log.reinforcements do
+        if log.reinforcements[i].trench_id ~= nil then
+            direct_in_trench = direct_in_trench + 1
+        end
+    end
+    confirm(
+        direct_in_trench >= 4,
+        '21867 purchased pre-battle infantry are placed directly into trenches via target_ref'
+    )
+    for i = 1, #log.garrison_orders do
+        local cid = log.garrison_orders[i].cid
+        confirm(
+            cid ~= 30 and cid ~= 31 and cid ~= 32,
+            'own COMPANY_ARTY_* and mission aircraft never receive trench garrison orders'
+        )
+    end
+end
+
 local function test_live_prebattle_deploy_tick_and_saveload()
     local env, ai_player, human_player, log = make_env()
     load_entry(env)
@@ -601,23 +623,7 @@ local function test_live_prebattle_deploy_tick_and_saveload()
 
     env.DefenseManager:AllocateDefenses({})
     confirm(#log.reinforcements >= 4, 'pre-battle deployment purchases paid infantry')
-    local direct_in_trench = 0
-    for i = 1, #log.reinforcements do
-        if log.reinforcements[i].trench_id ~= nil then
-            direct_in_trench = direct_in_trench + 1
-        end
-    end
-    confirm(
-        direct_in_trench >= 4,
-        '21867 purchased pre-battle infantry are placed directly into trenches via target_ref'
-    )
-    for i = 1, #log.garrison_orders do
-        local cid = log.garrison_orders[i].cid
-        confirm(
-            cid ~= 30 and cid ~= 31 and cid ~= 32,
-            'own COMPANY_ARTY_* and mission aircraft never receive trench garrison orders'
-        )
-    end
+    assert_direct_prebattle_placement_log(log)
 
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(#log.timers == 1 and type(log.timers[1].fn) == 'function', 'battle tick timer started')
@@ -1810,18 +1816,52 @@ local function test_f18_hq_fallback_and_ott_wiring()
     renv.V2_BC_Tick()
     assert_ott_snapshot(hyd_sink.snap, 'F18 hydrate')
 end
-local function test_direct_prebattle_placement_capacity_idempotency_and_entrances()
-    -- 1. Build-then-fill in PurchaseTrenches + kept trench non-double-charge + repeated callback idempotency
-    local env, ai_p, hum_p, log, objs = make_env()
-    ai_p.currency = 1000
-    ai_p.attrs = { InfantryCompanyGermanCount = 12 }
-    objs[1].x, objs[1].y = 0, -8000
-    objs[4].x, objs[4].y = -4000, -4000
+local function strip_ai_companies(objs, ai_p)
     for i = #objs, 1, -1 do
         if objs[i].cls == 'Company' and objs[i].owner == ai_p then
             table.remove(objs, i)
         end
     end
+end
+
+local function find_build_fill_indices(events)
+    local tr_idx, first_reinf_idx, wire_idx = nil, nil, nil
+    for i = 1, #events do
+        local ev = events[i]
+        if ev.kind == 'spawn_asset' and not tr_idx and string.find(ev.ot, 'TRENCH', 1, true) then
+            tr_idx = i
+        elseif ev.kind == 'reinf' and ev.tr_id ~= nil and not first_reinf_idx then
+            first_reinf_idx = i
+        elseif ev.kind == 'spawn_asset' and not wire_idx and string.find(ev.ot, 'WIRE', 1, true) then
+            wire_idx = i
+        end
+    end
+    return tr_idx, first_reinf_idx, wire_idx
+end
+
+local function verify_hydrated_prebattle_idempotency(saved_state, layout)
+    local henv, hai, hhum, hlog = make_env()
+    hai.currency = 700
+    henv.V2_BattleCmd_State = saved_state
+    load_entry(henv)
+    local hgd = { AIPlayer = hai, HumanPlayer = hhum, OffensiveMode = false, IsNotHistorical = true }
+    henv.PreBattleManager:Init(hgd)
+    henv.DefenseManager:Init(hai, hgd)
+    henv.PreBattleManager:PurchaseTrenches(hai, 700, layout)
+    henv.DefenseManager:AllocateDefenses({})
+    confirm(
+        #hlog.reinforcements == 0 and #hlog.spawned_assets == 0 and hai.currency == 700,
+        '21872 hydrated SaveLoad state causes zero double placement or debit'
+    )
+end
+
+local function test_prebattle_build_then_fill_capacity_and_idempotency()
+    local env, ai_p, hum_p, log, objs = make_env()
+    ai_p.currency = 1000
+    ai_p.attrs = { InfantryCompanyGermanCount = 12 }
+    objs[1].x, objs[1].y = 0, -8000
+    objs[4].x, objs[4].y = -4000, -4000
+    strip_ai_companies(objs, ai_p)
     -- Kept trench 2 has 1 existing occupant (1 free slot left); trench 3 is FULL (2/2)
     objs[2].x, objs[2].y, objs[2].occ, objs[2].max_occ = -4000, -3400, 1, 2
     objs[3].x, objs[3].y, objs[3].occ, objs[3].max_occ = 0, -6800, 2, 2
@@ -1847,16 +1887,7 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
         { ObjectType = 'GRID_PLACE_BARBWIRE_01', Position = { X = 4000, Y = -2900 }, Facing = 90 },
     }
     env.PreBattleManager:PurchaseTrenches(ai_p, 800, layout)
-    local tr_idx, first_reinf_idx, wire_idx = nil, nil, nil
-    for i = 1, #events do
-        if events[i].kind == 'spawn_asset' and string.find(events[i].ot, 'TRENCH', 1, true) and not tr_idx then
-            tr_idx = i
-        elseif events[i].kind == 'reinf' and events[i].tr_id ~= nil and not first_reinf_idx then
-            first_reinf_idx = i
-        elseif events[i].kind == 'spawn_asset' and string.find(events[i].ot, 'WIRE', 1, true) and not wire_idx then
-            wire_idx = i
-        end
-    end
+    local tr_idx, first_reinf_idx, wire_idx = find_build_fill_indices(events)
     confirm(
         tr_idx ~= nil and first_reinf_idx ~= nil and tr_idx < first_reinf_idx,
         '21867 build-then-fill places company directly into newly built trench'
@@ -1865,7 +1896,10 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
     confirm(objs[2].occ == 2, 'kept trench 2 filled to exact capacity (1->2) without double-charging work')
     confirm(objs[3].occ == 2, 'full trench 3 (2/2) never overfilled')
     for i = 1, #log.reinforcements do
-        confirm(log.reinforcements[i].trench_id ~= nil, 'every pre-battle infantry placed directly in trench_ref')
+        confirm(
+            log.reinforcements[i].trench_id ~= nil,
+            'every pre-battle infantry placed directly in trench_ref'
+        )
         confirm(log.reinforcements[i].trench_id ~= 3, 'full trench 3 never passed to Create_Reinforcement')
     end
     confirm(#log.garrison_orders == 0, 'direct pre-battle trench placement needs 0 walk-in garrison orders')
@@ -1886,32 +1920,14 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
             and env.V2_BattleCmd_State.prebattle_infantry_bought == true,
         '21872 prebattle idempotency flags persisted in V2_BattleCmd_State'
     )
+    verify_hydrated_prebattle_idempotency(env.V2_BattleCmd_State, layout)
+end
 
-    -- Save/Load hydration must preserve prebattle idempotency across repeated callbacks
-    local h_saved = env.V2_BattleCmd_State
-    local henv, hai, hhum, hlog = make_env()
-    hai.currency = 700
-    henv.V2_BattleCmd_State = h_saved
-    load_entry(henv)
-    local hgd = { AIPlayer = hai, HumanPlayer = hhum, OffensiveMode = false, IsNotHistorical = true }
-    henv.PreBattleManager:Init(hgd)
-    henv.DefenseManager:Init(hai, hgd)
-    henv.PreBattleManager:PurchaseTrenches(hai, 700, layout)
-    henv.DefenseManager:AllocateDefenses({})
-    confirm(
-        #hlog.reinforcements == 0 and #hlog.spawned_assets == 0 and hai.currency == 700,
-        '21872 hydrated SaveLoad state causes zero double placement or debit'
-    )
-
-    -- 2. Partial refusal + pop-cap + reinforcement-limit checks
+local function test_prebattle_partial_refusal_and_pop_cap()
     local penv, pai, phum, plog, pobjs = make_env()
     pai.currency = 600
     pai.attrs = { InfantryCompanyGermanCount = 8 }
-    for i = #pobjs, 1, -1 do
-        if pobjs[i].cls == 'Company' and pobjs[i].owner == pai then
-            table.remove(pobjs, i)
-        end
-    end
+    strip_ai_companies(pobjs, pai)
     local calls = 0
     local orig_p_reinf = penv.PGServer.Create_Reinforcement
     penv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
@@ -1932,11 +1948,7 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
     local cenv, cai, chum, clog, cobjs = make_env()
     cai.currency = 600
     cai.attrs = { InfantryCompanyGermanCount = 8 }
-    for i = #cobjs, 1, -1 do
-        if cobjs[i].cls == 'Company' and cobjs[i].owner == cai then
-            table.remove(cobjs, i)
-        end
-    end
+    strip_ai_companies(cobjs, cai)
     cenv.PGGame.Get_Player_Population = function()
         return 30
     end
@@ -1948,8 +1960,9 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
     cenv.DefenseManager:Init(cai, { AIPlayer = cai, HumanPlayer = chum, IsNotHistorical = true })
     cenv.DefenseManager:AllocateDefenses({})
     confirm(#clog.reinforcements == 0 and cai.currency == 600, 'pop-cap blocks pre-battle spawns with 0 debit')
+end
 
-    -- 3. Dynamic owner-side REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT discovery (6 entrances, east flank)
+local function test_dynamic_reinforcement_entrance_selection()
     local eenv, eai, ehum, elog, eobjs = make_env()
     eai.currency = 900
     eai.attrs = { InfantryCompanyGermanCount = 10 }
@@ -1995,8 +2008,10 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
         math.abs(last_r.x - 7500) <= 20 and math.abs(last_r.y + 9000) <= 20,
         '21853/54 selects nearest eastern owner-side REINFORCEMENT_SPAWN_POINT (7500,-9000), not HQ (-5000,-8000)'
     )
+end
 
-    -- 4. Prep 21876: partial commander prebattle buy -> error -> rollback -> stock fallback (no double deploy)
+local function test_prebattle_partial_buy_rollback_and_stock_fallback()
+    -- Prep 21876: partial commander prebattle buy -> error -> rollback -> stock fallback (no double deploy)
     local fenv, fai, fhum, flog = make_env()
     fai.currency = 600
     fai.attrs = { InfantryCompanyGermanCount = 6 }
@@ -2027,7 +2042,10 @@ local function test_direct_prebattle_placement_capacity_idempotency_and_entrance
     }
     fenv.PreBattleManager:PurchaseTrenches(fai, 500, flayout)
     confirm(fenv.V2_BattleCmd_State.rolled_back == true, '21876 mid-prebattle error rolls back cleanly')
-    confirm(#flog.reinforcements == 1 and fai.currency == 530, '21876 preserves exact partial buy (1 tr + 1 co)')
+    confirm(
+        #flog.reinforcements == 1 and fai.currency == 530,
+        '21876 preserves exact partial buy (1 tr + 1 co)'
+    )
     confirm(flog.stock_pbm_purchase == 1, '21876 rolled-back PurchaseTrenches delegates once to stock fallback')
     local reinf_after_fb = #flog.reinforcements
     local cur_after_fb = fai.currency
@@ -2136,6 +2154,9 @@ test_team0_neutral_filter_and_fog_snapshot_assertions()
 test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
 test_takeover_f01_f02_f03_f10_f11_live()
 test_f18_hq_fallback_and_ott_wiring()
-test_direct_prebattle_placement_capacity_idempotency_and_entrances()
+test_prebattle_build_then_fill_capacity_and_idempotency()
+test_prebattle_partial_refusal_and_pop_cap()
+test_dynamic_reinforcement_entrance_selection()
+test_prebattle_partial_buy_rollback_and_stock_fallback()
 test_patch04_static_meta_cache_and_postbattle_timer_stop()
 print('test_battlecmd_entry: OK')

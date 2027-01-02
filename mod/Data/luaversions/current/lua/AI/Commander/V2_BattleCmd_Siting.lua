@@ -580,15 +580,23 @@ function M.plan_deployment_slots(role, own_trenches, opts)
     return plan_defence_deployment_slots(own_trenches, opts, max_cos)
 end
 
+local function is_better_entrance(d, eid, best_d, best)
+    if d < best_d then
+        return true
+    end
+    return best ~= nil and math.abs(d - best_d) < 1e-3 and (eid or 0) < (best.id or 0)
+end
+
 -- Dynamic owner-side REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT selection (actual map count).
 function M.pick_reinforce_entrance(entrances, target_xy, fallback_xy)
     local ref = target_xy or fallback_xy or { x = 0, y = 0 }
+    local rx, ry = ref.x or 0, ref.y or 0
     local best, best_d = nil, 1e18
     for i = 1, #(entrances or {}) do
         local e = entrances[i]
         if e and e.x ~= nil and e.y ~= nil then
-            local d = dist(e.x, e.y, ref.x or 0, ref.y or 0)
-            if d < best_d or (math.abs(d - best_d) < 1e-3 and (e.id or 0) < (best and best.id or 0)) then
+            local d = dist(e.x, e.y, rx, ry)
+            if is_better_entrance(d, e.id, best_d, best) then
                 best_d, best = d, e
             end
         end

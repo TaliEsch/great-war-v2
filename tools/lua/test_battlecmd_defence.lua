@@ -980,8 +980,9 @@ local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
         #m_orders == 1 and m_orders[1].uid == 3 and m_orders[1].kind == 'attack_move',
         'Medium #3 & High #1 pulls 1 spare from 3-co flag and skips blocked contest trench 201'
     )
+end
 
-    -- 4. 21867/21853 Siting.plan_deployment_slots & pick_reinforce_entrance (attack & defence)
+local function test_deployment_slot_and_entrance_planning()
     local trs_dep = {
         { id = 10, x = 6000, y = -2000, is_front = true, is_comm = false, free_slots = 2 },
         { id = 11, x = 5000, y = -2200, is_front = true, is_comm = false, free_slots = 2 },
@@ -995,7 +996,10 @@ local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
         enemy_flags = { { id = 61, x = 6000, y = 4000 } },
         max_companies = 7,
     })
-    confirm(#aplan >= 3 and aplan[1].trench_id == 10 and aplan[1].role_tag == 'wave1', 'attack deploys Wave 1 into front jump-off trench 10')
+    confirm(
+        #aplan >= 3 and aplan[1].trench_id == 10 and aplan[1].role_tag == 'wave1',
+        'attack deploys Wave 1 into front jump-off trench 10'
+    )
     local saw_guard, saw_sup = false, false
     for i = 1, #aplan do
         confirm(aplan[i].trench_id ~= 14, 'comm trench 14 excluded from direct company slots')
@@ -1012,18 +1016,25 @@ local function test_liveness_ttl_settled_reserves_and_source_flag_floor()
         own_flags = { { id = 51, x = -4000, y = -4000 } },
         max_companies = 4,
     })
-    confirm(dplan[1].trench_id == 12 and dplan[1].role_tag == 'flag_guard', 'defence fills flag trench 12 first')
+    confirm(
+        dplan[1].trench_id == 12 and dplan[1].role_tag == 'flag_guard',
+        'defence fills flag trench 12 first'
+    )
 
     local ent = Siting.pick_reinforce_entrance(
         { { id = 1, x = -6000, y = -9000 }, { id = 2, x = 0, y = -9000 }, { id = 3, x = 6000, y = -9000 } },
         { x = 5800, y = 4000 },
         { x = 0, y = -8000 }
     )
-    confirm(ent.from_magnet == true and ent.id == 3 and ent.x == 6000, 'pick_reinforce_entrance selects nearest east magnet')
+    confirm(
+        ent.from_magnet == true and ent.id == 3 and ent.x == 6000,
+        'pick_reinforce_entrance selects nearest east magnet'
+    )
 end
 
 test_p313d_siting_and_defence_rules_and_faults()
 test_p313d_two_strike_lock_and_retake_isolation()
 test_review_fixes_contest_ttl_slots_wire_and_reserves()
 test_liveness_ttl_settled_reserves_and_source_flag_floor()
+test_deployment_slot_and_entrance_planning()
 print('test_battlecmd_defence: OK')
