@@ -233,11 +233,7 @@ class FordTest(unittest.TestCase):
             arms = [ford._water(ford._axes(render.shape), p) for p in pools]
             wet = np.logical_or.reduce(arms)
             wet[::sign][old.count :] = False
-            old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
-            old.copy = lambda target, source: source.copy()
-            old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
-            motion = old.primary[:, :, 1].T
-            motion[wet] = cpd.PIT
+            motion = self._captured_motion(old, wet)
             motion[arms[1]] = 0
             with self.assertRaisesRegex(ValueError, "marsh movement"):
                 ford.apply(render)
