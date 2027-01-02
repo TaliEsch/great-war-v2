@@ -1291,6 +1291,344 @@ local function test_takeover_load_gameplay_data_skirmish_guard()
     confirm(pdef.get_calls() == 1 and dflt_gd.DebugOffensiveOn == false, 'DefaultData untouched')
 end
 
+local function clone_data_with_feature(key, val)
+    local d = {}
+    for k, v in pairs(Data) do
+        d[k] = v
+    end
+    d.FEATURES = {}
+    for k, v in pairs(Data.FEATURES) do
+        d.FEATURES[k] = v
+    end
+    if key == 'ALL_OFF' then
+        for k in pairs(d.FEATURES) do
+            d.FEATURES[k] = false
+        end
+    elseif key ~= nil then
+        d.FEATURES[key] = val
+    end
+    return d
+end
+
+local function make_integration_snap(live_supply_box, extra_cos)
+    local cos = {
+        { id = 101, x = 0, y = 2000, hp = 1.0, occupied_trench_id = 10 },
+        { id = 102, x = 0, y = 2000, hp = 1.0, occupied_trench_id = 10 },
+        { id = 103, x = 0, y = 2000, hp = 1.0, occupied_trench_id = 10 },
+        { id = 104, x = 0, y = 2000, hp = 1.0, occupied_trench_id = 10 },
+    }
+    for i = 5, (extra_cos or 4) do
+        cos[i] = { id = 100 + i, x = 0, y = 2000, hp = 1.0, occupied_trench_id = 10 }
+    end
+    return {
+        supply = live_supply_box.v,
+        corps_stock = 10,
+        desired_companies = 16,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 1, x = 0, y = -3000 } },
+        enemy_flags = { { id = 2, x = 0, y = 3000 }, { id = 3, x = 4000, y = 3000 } },
+        own_trenches = {
+            {
+                id = 10,
+                x = 0,
+                y = 2000,
+                facing = 90,
+                tier = 1,
+                is_comm = false,
+                is_front = true,
+                free_slots = 2,
+            },
+        },
+        enemy_trenches = {
+            { id = 20, x = 0, y = 3000, facing = 270, tier = 1, is_comm = false },
+        },
+        all_trenches = {
+            { id = 10, x = 0, y = 2000, facing = 90, tier = 1, is_comm = false },
+            { id = 20, x = 0, y = 3000, facing = 270, tier = 1, is_comm = false },
+        },
+        own_companies = cos,
+        raw_enemies = {
+            { id = 501, x = 0, y = 3000, hp = 1.0, kind = 'company' },
+            { id = 502, x = 50, y = 3000, hp = 1.0, kind = 'company' },
+            { id = 503, x = -50, y = 3000, hp = 1.0, kind = 'company' },
+        },
+        lost_targets = {},
+        own_flags_held = 1,
+        enemy_flags_held = 1,
+        trench_intact = true,
+    }
+end
+
+local function test_together_f4_f5_f6_f7_f9_integration()
+    local Defence = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Defence.lua', sandbox())
+    local Attack = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Attack.lua', sandbox())
+    local FireSupport = load(mod_lua .. 'AI/Commander/V2_BattleCmd_FireSupport.lua', sandbox())
+    local FireSafety = load(mod_lua .. 'AI/Commander/V2_BattleCmd_FireSafety.lua', sandbox())
+    local AirBalloon = load(mod_lua .. 'AI/Commander/V2_BattleCmd_AirBalloon.lua', sandbox())
+    local SupportData = load(mod_lua .. 'AI/Commander/V2_BattleCmd_SupportData.lua', sandbox())
+    local scfg = SupportData.build_config(Data)
+    local noop = function() end
+
+    -- F4: Shared Supply accounting across fire support + reinforcements keeps >= 90 reserve on both roles.
+    local roles = { { 'defend', Defence.step_defence }, { 'attack', Attack.step_attack } }
+    for i = 1, #roles do
+        local box = { v = 180 }
+        local snap = make_integration_snap(box, 4)
+        local cmd = Shell.new(Data, Core, {
+            side = roles[i][1],
+            role = roles[i][1],
+            step_plugin = roles[i][2],
+            snapshot_fn = function()
+                snap.supply = box.v
+                return snap
+            end,
+            vision_fn = function()
+                return false
+            end,
+            issue_order = function()
+                return true
+            end,
+            run_fire_support = function()
+                box.v = box.v - 80
+                return 1, { arty_fired = true, lift_fired = false, spent_supply = 80 }
+            end,
+            issue_reinforce = function(n_call)
+                box.v = box.v - (n_call * 30)
+                return true
+            end,
+        })
+        cmd.on_tick({ now = 10, log = noop, note_valid_order = noop }, 1.0, false)
+        confirm(box.v >= 90, 'F4 ' .. roles[i][1] .. ': fire + reinf never double-spend below 90 floor')
+    end
+
+    -- F5b: Core.fire_pop_best enforces HE FF guard on counter_mg, wire_breach, anti_tank, counter_battery.
+    local desk = Core.new_fire_desk(Data)
+    local near_f = { { id = 101, x = 100, y = 100, valid = true } }
+    Core.fire_request(desk, { kind = 'counter_mg', x = 200, y = 200, reason = 'mg' })
+    Core.fire_request(desk, { kind = 'wire_breach', x = 220, y = 220, reason = 'wire' })
+    Core.fire_request(desk, { kind = 'anti_tank', x = 240, y = 240, reason = 'at' })
+    Core.fire_request(desk, { kind = 'counter_battery', x = 250, y = 250, reason = 'cb' })
+    confirm(Core.fire_pop_best(desk, near_f, { supply = 500 }) == nil, 'F5b: HE FF guard blocks unsafe kinds')
+
+    -- F5a: Attack holds STAGE_AND_PREP instead of marching into own active 60s gas cloud.
+    local gas_snap = make_integration_snap({ v = 500 }, 4)
+    gas_snap.corps_stock = 0
+    local gas_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        own_techs = { TECH_MECH_GasShells = true },
+        support = { cfg = scfg, fire_support = FireSupport, safety = FireSafety, air = AirBalloon },
+        step_plugin = Attack.step_attack,
+        snapshot_fn = function()
+            return gas_snap
+        end,
+        vision_fn = function()
+            return false
+        end,
+        issue_order = function()
+            return true
+        end,
+    })
+    FireSupport.commit_results(gas_cmd.support_state, 10.0, {
+        {
+            kind = 'artillery_fire',
+            gun_id = 'H1',
+            weapon = 'gas',
+            x = 0,
+            y = 3000,
+            request_kind = 'gas_cluster',
+        },
+    }, { { ok = true } }, scfg, Core)
+    gas_cmd.on_tick({ now = 11.0, log = noop, note_valid_order = noop }, 1.0, false)
+    local r_gas = gas_cmd.on_tick({ now = 12.0, log = noop, note_valid_order = noop }, 1.0, false)
+    confirm(r_gas.phase ~= 'ASSAULT', 'F5a: Attack waits instead of launching into own active gas cloud')
+
+    -- F6: Autonomous counter_battery (assault_arty_fired=false) must NOT lock out assault fire for 22s.
+    local cb_snap = make_integration_snap({ v = 600 }, 4)
+    cb_snap.corps_stock = 0
+    cb_snap.enemy_weapons = { { id = 90, x = 100, y = 3000, is_mg = true } }
+    local call_n, q_t2 = 0, 0
+    local cb_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        own_techs = { TECH_MECH_OrdersSmokeRounds = true },
+        step_plugin = Attack.step_attack,
+        snapshot_fn = function()
+            return cb_snap
+        end,
+        vision_fn = function()
+            return false
+        end,
+        issue_order = function()
+            return true
+        end,
+        run_fire_support = function(c)
+            call_n = call_n + 1
+            if call_n == 1 then
+                return 1, { arty_fired = true, assault_arty_fired = false, lift_fired = false }
+            end
+            q_t2 = #c.fire_desk.requests
+            return 0, { arty_fired = false, assault_arty_fired = false, lift_fired = false }
+        end,
+    })
+    cb_cmd.on_tick({ now = 10.0, log = noop, note_valid_order = noop }, 1.0, false)
+    cb_cmd.on_tick({ now = 12.0, log = noop, note_valid_order = noop }, 1.0, false)
+    confirm(q_t2 > 0, 'F6: autonomous counter_battery does not lock out Attack assault fire requests')
+
+    -- F7a: Captured-flag garrisoning respects 8s OWNER_LOCK_S and does not hijack an assault unit.
+    local lock_snap = make_integration_snap({ v = 500 }, 4)
+    lock_snap.corps_stock = 0
+    lock_snap.own_flags = { { id = 1, x = 0, y = -1500 } }
+    lock_snap.own_trenches = {
+        { id = 10, x = 0, y = 0, facing = 90, tier = 1, is_comm = false, is_front = true, free_slots = 2 },
+        { id = 11, x = 0, y = -1500, facing = 90, tier = 1, is_comm = false, is_front = false, free_slots = 2 },
+    }
+    lock_snap.own_companies[1] = { id = 101, x = 0, y = 0, hp = 1.0, occupied_trench_id = 10 }
+    local lock_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        step_plugin = Attack.step_attack,
+        snapshot_fn = function()
+            return lock_snap
+        end,
+        vision_fn = function()
+            return false
+        end,
+        issue_order = function()
+            return true
+        end,
+    })
+    lock_cmd.attack = {
+        phase = 'ASSAULT',
+        phase_since_t = 9.0,
+        assault_since_t = 9.0,
+        axis_id = 2,
+        axis_x = 0,
+        axis_y = 3000,
+        axis_kind = 'CONTROL_POINT',
+        initial_enemy_flags = 2,
+        initial_enemy_flag_ids = { [1] = true, [2] = true },
+        captured_flags = 1,
+        axis_losses = 0,
+        failed_axes = {},
+    }
+    Core.reg_transfer(lock_cmd.registry, 101, 'atk', 'assault', 'ASSAULT', 10.0, 'committed_assault', true, 20)
+    lock_cmd.on_tick({ now = 11.0, log = noop, note_valid_order = noop }, 1.0, false)
+    local own_after = Core.reg_owner(lock_cmd.registry, 101)
+    confirm(own_after and own_after.group_id ~= 'hold_cap', 'F7a: hold_cap respects 8s OWNER_LOCK_S')
+
+    -- F9: Save/Load preserves reg_owners, order_failures, and Attack prev_live_inf.
+    lock_cmd.order_failures = { [101] = { counts = {}, blocked = { [99] = 120.0 }, api_fail = {} } }
+    lock_cmd.attack.prev_live_inf = 8
+    local saved_cmd = lock_cmd.export_state()
+    local saved_atk = Attack.export_state(lock_cmd)
+    local hydrated = Shell.new(Data, Core, { side = 'atk', role = 'attack' })
+    hydrated.hydrate_state(saved_cmd)
+    Attack.hydrate_state(hydrated, saved_atk)
+    local h_own = Core.reg_owner(hydrated.registry, 101)
+    confirm(h_own ~= nil and h_own.group_id == 'assault', 'F9: Save/Load preserves UnitRegistry owners')
+    confirm(
+        hydrated.order_failures and hydrated.order_failures[101].blocked[99] == 120.0,
+        'F9: Save/Load preserves Defence order_failures blacklist'
+    )
+    confirm(hydrated.attack.prev_live_inf == 8, 'F9: Save/Load preserves Attack prev_live_inf')
+end
+
+local function test_shared_features_contract_and_isolation()
+    local Attack = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Attack.lua', sandbox())
+    local Siting = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Siting.lua', sandbox())
+    local SupportData = load(mod_lua .. 'AI/Commander/V2_BattleCmd_SupportData.lua', sandbox())
+    local Prebattle = load(mod_lua .. 'AI/Commander/V2_BattleCmd_PrebattleSupport.lua', sandbox())
+    local noop = function() end
+
+    -- Shared switch contract (Battle 22417 + Prep 22386): missing/nil = true, explicit false = false.
+    confirm(Core.feature_enabled(nil, 'gap1_combat_orders') == true, 'absent data = enabled')
+    confirm(Core.feature_enabled({}, 'gap1_combat_orders') == true, 'absent FEATURES = enabled')
+    confirm(Core.feature_enabled(Data, 'unknown_future_key') == true, 'missing key = enabled')
+    confirm(Core.feature_enabled(Data, nil) == true, 'nil key = enabled')
+    confirm(Core.feature_enabled(Data, 'undermining') == false, 'explicit false in Data.FEATURES = disabled')
+    confirm(
+        Core.feature_enabled(Data, 'gap1_combat_orders', { gap1_combat_orders = false }) == false,
+        'explicit false override disables single feature'
+    )
+    local meta = Core.describe_features(Data, { gap1_combat_orders = false })
+    confirm(
+        #meta.names >= 9
+            and meta.defaults.gap1_combat_orders == true
+            and meta.effective.gap1_combat_orders == false,
+        'Prep 22386: describe_features exposes stable names, defaults, and effective values'
+    )
+
+    local function make_switch_cmd(key, snap, issue_fn, fire_fn)
+        return Shell.new(clone_data_with_feature(key, false), Core, {
+            side = 'atk',
+            role = 'attack',
+            step_plugin = Attack.step_attack,
+            snapshot_fn = function()
+                return snap
+            end,
+            vision_fn = function()
+                return true, false, false
+            end,
+            issue_order = issue_fn or function()
+                return true
+            end,
+            run_fire_support = fire_fn,
+        })
+    end
+
+    -- 1. attack_orders = false emits 0 company orders without crashing.
+    local snap = make_integration_snap({ v = 600 }, 14)
+    snap.corps_stock = 0
+    local n_ord = 0
+    local c1 = make_switch_cmd('attack_orders', snap, function()
+        n_ord = n_ord + 1
+        return true
+    end)
+    c1.on_tick({ now = 10, log = noop, note_valid_order = noop }, 1.0, false)
+    confirm(n_ord == 0, 'F10: attack_orders=false emits 0 company orders')
+
+    -- 2. support_producers = false queues 0 gas_cluster/anti_clump/trench_harass requests.
+    local prod = {}
+    local c2 = make_switch_cmd('support_producers', snap, nil, function(c)
+        for i = 1, #c.fire_desk.requests do
+            prod[c.fire_desk.requests[i].kind] = true
+        end
+        return 0, { arty_fired = false, lift_fired = false }
+    end)
+    c2.on_tick({ now = 10, log = noop, note_valid_order = noop }, 1.0, false)
+    confirm(
+        not prod.gas_cluster and not prod.anti_clump and not prod.trench_harass,
+        'F10: support_producers=false suppresses cluster and trench_harass producers'
+    )
+
+    -- 3. prebattle_siting = false returns empty plan cleanly (leaving digging_planner to lattice toggle).
+    local d_np = clone_data_with_feature('prebattle_siting', false)
+    local prof = Core.build_capability_profile(d_np, {}, nil, 'Normal')
+    local plan_off = Siting.plan_prebattle(d_np, Core, prof, 'defend', 800, {
+        trenches = { { id = 1, x = 0, y = -2000, facing = 90 } },
+    }, { front_targets = { { x = 0, y = 0 } } })
+    confirm(
+        #plan_off.trenches == 0 and plan_off.total_spent == 0,
+        'F10: prebattle_siting=false returns empty plan'
+    )
+
+    -- 4. undermining = false refuses undermining cleanly.
+    local cfg_nu = SupportData.build_config(clone_data_with_feature('undermining', false))
+    local und = Prebattle.plan_undermine({
+        supply = 1200,
+        is_offense = true,
+        techs = { TECH_TWAR_DeathFromBelow = true },
+        revealed_enemy_works = { { id = 1, kind = 'trench', x = 0, y = 3000 } },
+    }, cfg_nu, Core)
+    confirm(und.place ~= true, 'F10: undermining=false keeps undermining off')
+
+    -- 5. ALL_OFF runs cleanly with 0 orders and 0 errors.
+    local c_all = make_switch_cmd('ALL_OFF', snap)
+    local r_all = c_all.on_tick({ now = 10, log = noop, note_valid_order = noop }, 1.0, false)
+    confirm(r_all.issued == 0, 'F10: ALL_OFF issues 0 orders without error')
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
@@ -1303,4 +1641,6 @@ test_takeover_load_gameplay_data_skirmish_guard()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()
+test_together_f4_f5_f6_f7_f9_integration()
+test_shared_features_contract_and_isolation()
 print('test_battlecmd_shell: OK')

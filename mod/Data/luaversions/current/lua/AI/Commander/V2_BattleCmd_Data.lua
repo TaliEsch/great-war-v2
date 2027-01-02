@@ -6,6 +6,21 @@ local M = {}
 
 M.VERSION = 1
 
+-- Independent per-feature off-switches (shared contract: absent FEATURES or nil key = enabled;
+-- explicit false disables ONLY that feature and retains the pre-feature baseline path).
+M.FEATURES = {
+    master_enabled = true,
+    gap1_combat_orders = true,
+    gap3_dynamic_roster = true,
+    support_producers = true,
+    prebattle_support = true,
+    attack_orders = true,
+    attack_groups = true,
+    prebattle_siting = true,
+    digging_planner = true,
+    undermining = false,
+}
+
 -- Liveness watchdog, compute overrun guard, and memory decay constants.
 M.LIVENESS_TIMEOUT_S = 20.0
 M.OVERRUN_CEILING_MS = 8.0
