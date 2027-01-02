@@ -292,6 +292,69 @@ class DeploymentContractUnitTest(unittest.TestCase):
         ev_kinds = {ev[1] for ev in replay._collect_events(world, 0.0)}
         self.assertIn("spawn_reinforcement", ev_kinds)
 
+    def test_translated_neutral_mixed_entrances_and_real_only_states(self):
+        # Verify absent tech metadata is reported distinctly from empty tech set and unlocked control.
+        p_no_meta = SimpleNamespace(
+            id=99, valid=True, faction="Faction2", attributes={"InfantryCompanyStormtrooperCount": 2.0}, states=None
+        )
+        lim_abs, reason_abs = deployment.company_reinforcement_limit(p_no_meta, "COMPANY_INFANTRY_GERMAN_STORMTROOPER")
+        self.assertEqual((lim_abs, reason_abs), (0, "DIRECT_PLACE_FAILED_TECH_METADATA_ABSENT"))
+        self.assertEqual(deployment.company_reinforcement_limit(p_no_meta, "COMPANY_INFANTRY_GERMAN")[0], 30)
+
+        # Verify translated origin, neutral raw owner 1 distinct from players, mixed owners, and real-only states.
+        world_tr = _StubDeployWorld(real_maps.synthetic_battlefield_map("translated-test"))
+        world_tr.playable_bounds = (-12000.0, 2000.0, 12000.0, 14000.0)
+        world_tr.objects[501] = SimpleNamespace(
+            id=501, valid=True, owner_id=10, obj_type="Structure_Faction2_HQ_00_Spawn_Object", y=12500.0, states={"HQ"}
+        )
+        world_tr.objects[502] = SimpleNamespace(
+            id=502, valid=True, owner_id=20, obj_type="Structure_Faction1_HQ_00_Spawn_Object", y=3500.0, states={"HQ"}
+        )
+        world_tr.objects[503] = SimpleNamespace(
+            id=503,
+            valid=True,
+            owner_id=10,
+            obj_type="CAPTURABLE_STRATEGIC_LOCATION_MARKER",
+            y=10500.0,
+            states={"CapturePoint"},
+        )
+        deployment.apply_real_only_object_states(world_tr)
+        self.assertNotIn("HQ", world_tr.objects[501].states)
+        self.assertIn("HeadQuarters", world_tr.objects[501].states)
+        self.assertNotIn("CapturePoint", world_tr.objects[503].states)
+        self.assertIn("ScoreTrackCapturePoint", world_tr.objects[503].states)
+
+        # Neutral raw owner 1 on both flanks (distinct from sim players 10 and 20).
+        for eid, owner, x, y, edge in (
+            (601, 1, -11000.0, 11500.0, "west"),
+            (602, 1, 11000.0, 11500.0, "east"),
+            (603, 1, -11000.0, 4500.0, "west"),
+            (604, 1, 11000.0, 4500.0, "east"),
+        ):
+            world_tr.objects[eid] = SimpleNamespace(
+                id=eid,
+                name=f"MAG_{eid}",
+                obj_type=deployment.MAGNET_OBJ_TYPE,
+                owner_id=owner,
+                x=x,
+                y=y,
+                entrance_edge=edge,
+                valid=True,
+                states={deployment.MAGNET_STATE},
+            )
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 10)), [601, 602])
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 20)), [603, 604])
+
+        # Even if a player has raw ID 1 matching neutral magnets, geometric midpoint filter keeps only own side.
+        world_tr.objects[501].owner_id = 1
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 1)), [601, 602])
+
+        # Mixed owners: player 10 owns one north magnet while neutral owns the other; enemy-side excluded.
+        world_tr.objects[501].owner_id = 10
+        world_tr.objects[601].owner_id = 10
+        world_tr.objects[603].owner_id = 10
+        self.assertEqual(sorted(e.obj_id for e in deployment.owner_entrances(world_tr, 10)), [601, 602])
+
     def test_nearest_passable_point_nudges_tanks_out_of_blocking_woods(self):
         bmap = real_maps.synthetic_battlefield_map(
             "wood-test", woods=(real_maps.WoodCopse(1000.0, 3000.0, 600.0, True),)

@@ -185,8 +185,8 @@ def snapshot(world, players, hosts, elapsed, objects):
     )
 
 
-def battle_summary(world, players, start, events):
-    """Deterministic end-of-battle state for bit-identical on/off visualization checks."""
+def battle_summary(world, players, start, events, frames=None):
+    """Deterministic end-of-battle state and order-kind counts for bit-identical checks."""
     live_units = [
         [
             obj.id,
@@ -205,13 +205,28 @@ def battle_summary(world, players, start, events):
         for obj in sorted(world.objects.values(), key=lambda o: o.id)
         if obj.valid and "CapturePoint" in obj.states
     ]
+    order_counts = _count_order_kinds(frames or ())
     return {
         "elapsed": round(world.now - start, 2),
         "supply": [round(p.currency, 2) for p in players],
         "flags": flags,
         "live_units": live_units,
         "event_count": len(events),
+        "order_counts": order_counts,
     }
+
+
+def _count_order_kinds(frames):
+    counts = {
+        0: {"attack": 0, "move": 0, "garrison": 0, "retreat": 0},
+        1: {"attack": 0, "move": 0, "garrison": 0, "retreat": 0},
+    }
+    for fr in frames:
+        for u in fr.get("units") or ():
+            side, order = u[3], u[7]
+            if side in counts and order and order[0] in counts[side]:
+                counts[side][order[0]] += 1
+    return counts
 
 
 def _apply_tech_profiles(world, h, players, level_name):
@@ -399,7 +414,7 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         objects=objects,
         frames=frames,
         events=events,
-        summary=battle_summary(world, players, start, events),
+        summary=battle_summary(world, players, start, events, frames=frames),
     )
     if observer is not None:
         result["observations"] = observer.to_dict(world, start, args.duration, fixture=fixture)

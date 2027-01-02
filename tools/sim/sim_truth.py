@@ -992,22 +992,12 @@ def _wrap_world_capture(world: Any) -> None:
     world._step_combat_and_capture = truth_step_combat_and_capture
 
 
-def install_world_truth(world: Any) -> None:
-    """Install XML-verified capture, vision, strike, balloon, retreat, and Whippet fixes onto `world`."""
-    if getattr(world, "_sim_truth_installed", False):
-        return
-    if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
-        return
-    world._sim_truth_installed = True
-    world._pending_balloon_toggles = []
-    world._balloon_cooldowns = {}
-    world._retreating_ids = set()
+def _sync_initial_world_objects(world: Any, *, real_only_states: bool) -> None:
     for obj in world.objects.values():
         if not getattr(obj, "valid", False):
             continue
         states = getattr(obj, "states", None)
         if isinstance(states, set):
-            # Mirror real build-17044257 ObjectStates.xml HQ/CapturePoint states alongside legacy sim tags.
             if "HQ" in states:
                 states.update(("HeadQuarters", "ScoreTrackCapturePointHQ", "AR_TYPE_TRENCH_HQ"))
             if "CapturePoint" in states:
@@ -1018,6 +1008,23 @@ def install_world_truth(world: Any) -> None:
                 ratio = float(obj.health) / max(1.0, float(obj.max_health))
                 obj.max_health = xml_hp
                 obj.health = xml_hp * ratio
+    if real_only_states:
+        deployment.apply_real_only_object_states(world)
+
+
+def install_world_truth(world: Any, *, real_only_states: bool = False) -> None:
+    """Install XML-verified capture, vision, strike, balloon, retreat, and Whippet fixes onto `world`."""
+    if getattr(world, "_sim_truth_installed", False):
+        if real_only_states:
+            deployment.apply_real_only_object_states(world)
+        return
+    if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
+        return
+    world._sim_truth_installed = True
+    world._pending_balloon_toggles = []
+    world._balloon_cooldowns = {}
+    world._retreating_ids = set()
+    _sync_initial_world_objects(world, real_only_states=real_only_states)
     _wrap_whippet_trench_filter(world)
     _wrap_strikes_and_smoke(world)
     _wrap_world_vision(world)
