@@ -114,12 +114,20 @@ struct ThreadCallSlot {
 struct StanceSlot {
     bool used = false;
     DWORD obj_id = 0;
+    const void* obj_ptr = nullptr;
+    const void* owner_player = nullptr;
     AiUnitStance stance = AiUnitStance::kFireAtWill;
     bool disable_cpp_micro = false;
     bool added_hold_state = false;
     bool has_hp_baseline = false;
     float baseline_hp = 0.0F;
     bool return_fire_triggered = false;
+};
+
+struct StanceIdentity {
+    DWORD obj_id = 0UL;
+    const void* obj_ptr = nullptr;
+    const void* owner_player = nullptr;
 };
 
 struct ResolvedHelpers {
@@ -666,6 +674,27 @@ bool __fastcall detour_strategic_event(const char* event_name) {
     return trampoline_as<StrategicEventFn>(orig_ptr(st, HookId::kStrategicEvent))(event_name);
 }
 
+bool is_human_owner(const AiHooksState& st, const void* player) {
+    if (player == nullptr) {
+        return false;
+    }
+    std::uint8_t is_human = 0U;
+    return engine_mem::read_pod(player, spec_off(st.spec, OffId::kPlayerIsHuman), is_human) && is_human != 0U;
+}
+
+bool matches_stance_identity(const StanceSlot& slot, StanceIdentity id) {
+    return slot.used && slot.obj_id == id.obj_id && slot.obj_ptr == id.obj_ptr && slot.owner_player == id.owner_player;
+}
+
+void evict_stance_if_matching(AiHooksState& st, StanceIdentity id) {
+    SrwExclusiveGuard guard(st.lock);
+    const int idx = find_stance_locked(st, id.obj_id);
+    if (idx >= 0 && matches_stance_identity(st.stances[static_cast<std::size_t>(idx)], id)) {
+        st.stances[static_cast<std::size_t>(idx)] = {};
+        recount_active_stances_locked(st);
+    }
+}
+
 bool read_stance_snapshot(const AiHooksState& st, DWORD obj_id, StanceSlot& out_snap) {
     SrwSharedGuard guard(st.lock);
     const int idx = find_stance_locked(st, obj_id);
@@ -676,20 +705,28 @@ bool read_stance_snapshot(const AiHooksState& st, DWORD obj_id, StanceSlot& out_
     return true;
 }
 
-bool should_block_return_fire(AiHooksState& st, void* obj, DWORD obj_id, const StanceSlot& snap) {
+bool should_block_return_fire(AiHooksState& st, void* obj, StanceIdentity id, const StanceSlot& snap) {
     if (snap.return_fire_triggered) {
         return false;
     }
     float cur_hp = 0.0F;
     if (snap.has_hp_baseline && read_object_hp(st, obj, cur_hp) && cur_hp + kReturnFireHpEpsilon < snap.baseline_hp) {
         SrwExclusiveGuard guard(st.lock);
-        const int idx = find_stance_locked(st, obj_id);
-        if (idx >= 0) {
+        const int idx = find_stance_locked(st, id.obj_id);
+        if (idx >= 0 && matches_stance_identity(st.stances[static_cast<std::size_t>(idx)], id)) {
             st.stances[static_cast<std::size_t>(idx)].return_fire_triggered = true;
         }
         return false;
     }
     return true;
+}
+
+bool stance_target_valid(const AiHooksState& st, void* obj, StanceIdentity id) {
+    if (obj == nullptr || is_delete_pending(st, obj) || obj != id.obj_ptr) {
+        return false;
+    }
+    const void* cur_owner = resolve_owner_player(st, obj);
+    return cur_owner != nullptr && cur_owner == id.owner_player && !is_human_owner(st, cur_owner);
 }
 
 bool should_suppress_auto_acquire(AiHooksState& st, const void* comp) {
@@ -707,10 +744,15 @@ bool should_suppress_auto_acquire(AiHooksState& st, const void* comp) {
     if (!read_stance_snapshot(st, obj_id, snap)) {
         return false;
     }
+    const StanceIdentity snap_id{.obj_id = snap.obj_id, .obj_ptr = snap.obj_ptr, .owner_player = snap.owner_player};
+    if (!stance_target_valid(st, obj, snap_id)) {
+        evict_stance_if_matching(st, snap_id);
+        return false;
+    }
     if (snap.stance == AiUnitStance::kHoldFire || snap.disable_cpp_micro) {
         return true;
     }
-    return snap.stance == AiUnitStance::kReturnFire && should_block_return_fire(st, obj, obj_id, snap);
+    return snap.stance == AiUnitStance::kReturnFire && should_block_return_fire(st, obj, snap_id, snap);
 }
 
 void __fastcall detour_auto_acquire(void* comp, unsigned char* out_acquired) {
@@ -1174,15 +1216,17 @@ AiErr op_resolve_side_script(const AiSideScriptQuery* query, AiSideScriptResult*
     return AiErr::kOk;
 }
 
-bool mark_dead_stances(const AiHooksState& st, const void* inst, const std::array<DWORD, kMaxStanceUnits>& ids,
-                       std::array<bool, kMaxStanceUnits>& dead) {
+constexpr std::size_t kEvictChunk = 32U;
+
+bool mark_dead_stances(const AiHooksState& st, const void* inst, const std::array<StanceIdentity, kEvictChunk>& ids,
+                       std::size_t count, std::array<bool, kEvictChunk>& dead) {
     bool any_dead = false;
-    for (std::size_t i = 0; i < ids.size(); ++i) {
-        if (ids[i] == 0UL) {
+    for (std::size_t i = 0U; i < count; ++i) {
+        if (ids[i].obj_id == 0UL) {
             continue;
         }
-        const void* probe = find_object_by_id(st, inst, ids[i]);
-        if (probe == nullptr || is_delete_pending(st, probe)) {
+        void* probe = find_object_by_id(st, inst, ids[i].obj_id);
+        if (!stance_target_valid(st, probe, ids[i])) {
             dead[i] = true;
             any_dead = true;
         }
@@ -1190,25 +1234,36 @@ bool mark_dead_stances(const AiHooksState& st, const void* inst, const std::arra
     return any_dead;
 }
 
-void evict_dead_stances(AiHooksState& st, const void* inst) {
-    std::array<DWORD, kMaxStanceUnits> ids{};
+void evict_stance_chunk(AiHooksState& st, const void* inst, std::size_t base) {
+    const std::size_t count = std::min(kEvictChunk, st.stances.size() - base);
+    std::array<StanceIdentity, kEvictChunk> ids{};
     {
         SrwSharedGuard guard(st.lock);
-        for (std::size_t i = 0; i < st.stances.size(); ++i) {
-            ids[i] = st.stances[i].used ? st.stances[i].obj_id : 0UL;
+        for (std::size_t i = 0U; i < count; ++i) {
+            const StanceSlot& slot = st.stances[base + i];
+            if (slot.used) {
+                ids[i] = {.obj_id = slot.obj_id, .obj_ptr = slot.obj_ptr, .owner_player = slot.owner_player};
+            }
         }
     }
-    std::array<bool, kMaxStanceUnits> dead{};
-    if (!mark_dead_stances(st, inst, ids, dead)) {
+    std::array<bool, kEvictChunk> dead{};
+    if (!mark_dead_stances(st, inst, ids, count, dead)) {
         return;
     }
     SrwExclusiveGuard guard(st.lock);
-    for (std::size_t i = 0; i < st.stances.size(); ++i) {
-        if (dead[i] && st.stances[i].used && st.stances[i].obj_id == ids[i]) {
-            st.stances[i] = {};
+    for (std::size_t i = 0U; i < count; ++i) {
+        if (dead[i] && matches_stance_identity(st.stances[base + i], ids[i])) {
+            st.stances[base + i] = {};
         }
     }
     recount_active_stances_locked(st);
+}
+
+void evict_dead_stances(AiHooksState& st, const void* inst) {
+    // 32-slot chunks (~800B stack) stay well under Windows x64's 4KiB freestanding stack probe threshold.
+    for (std::size_t base = 0U; base < st.stances.size(); base += kEvictChunk) {
+        evict_stance_chunk(st, inst, base);
+    }
 }
 
 int find_free_stance_locked(const AiHooksState& st) {
@@ -1221,7 +1276,7 @@ int find_free_stance_locked(const AiHooksState& st) {
 }
 
 struct StanceUpdate {
-    DWORD company_id = 0UL;
+    StanceIdentity id{};
     AiUnitStance stance = AiUnitStance::kFireAtWill;
     bool disable_cpp_micro = false;
     bool has_hp = false;
@@ -1230,10 +1285,11 @@ struct StanceUpdate {
 
 bool store_stance_locked(AiHooksState& st, const StanceUpdate& req, bool& prev_added_hold) {
     SrwExclusiveGuard guard(st.lock);
-    int idx = find_stance_locked(st, req.company_id);
+    int idx = find_stance_locked(st, req.id.obj_id);
     if (req.stance == AiUnitStance::kFireAtWill && !req.disable_cpp_micro) {
         if (idx >= 0) {
-            prev_added_hold = st.stances[static_cast<std::size_t>(idx)].added_hold_state;
+            const StanceSlot& cur = st.stances[static_cast<std::size_t>(idx)];
+            prev_added_hold = matches_stance_identity(cur, req.id) && cur.added_hold_state;
             st.stances[static_cast<std::size_t>(idx)] = {};
             recount_active_stances_locked(st);
         }
@@ -1246,10 +1302,12 @@ bool store_stance_locked(AiHooksState& st, const StanceUpdate& req, bool& prev_a
         return false;
     }
     StanceSlot& slot = st.stances[static_cast<std::size_t>(idx)];
-    prev_added_hold = slot.used && slot.added_hold_state;
+    prev_added_hold = matches_stance_identity(slot, req.id) && slot.added_hold_state;
     slot = {
         .used = true,
-        .obj_id = req.company_id,
+        .obj_id = req.id.obj_id,
+        .obj_ptr = req.id.obj_ptr,
+        .owner_player = req.id.owner_player,
         .stance = req.stance,
         .disable_cpp_micro = req.disable_cpp_micro,
         .added_hold_state = prev_added_hold,
@@ -1261,23 +1319,23 @@ bool store_stance_locked(AiHooksState& st, const StanceUpdate& req, bool& prev_a
     return true;
 }
 
-void set_added_hold_flag(AiHooksState& st, DWORD company_id, bool added) {
+void set_added_hold_flag(AiHooksState& st, StanceIdentity id, bool added) {
     SrwExclusiveGuard guard(st.lock);
-    const int idx = find_stance_locked(st, company_id);
-    if (idx >= 0) {
+    const int idx = find_stance_locked(st, id.obj_id);
+    if (idx >= 0 && matches_stance_identity(st.stances[static_cast<std::size_t>(idx)], id)) {
         st.stances[static_cast<std::size_t>(idx)].added_hold_state = added;
     }
 }
 
-void sync_hold_fire_object_state(AiHooksState& st, void* obj, DWORD company_id, bool want_hold, bool prev_added) {
+void sync_hold_fire_object_state(AiHooksState& st, void* obj, StanceIdentity id, bool want_hold, bool prev_added) {
     if (want_hold && !prev_added) {
         if (!call_object_state_fn(st.fn.is_object_in_state, obj, kStateHoldFire) &&
             call_object_state_fn(st.fn.add_object_state, obj, kStateHoldFire)) {
-            set_added_hold_flag(st, company_id, true);
+            set_added_hold_flag(st, id, true);
         }
     } else if (!want_hold && prev_added) {
         static_cast<void>(call_object_state_fn(st.fn.remove_object_state, obj, kStateHoldFire));
-        set_added_hold_flag(st, company_id, false);
+        set_added_hold_flag(st, id, false);
     }
 }
 
@@ -1297,13 +1355,18 @@ AiErr op_set_unit_stance(DWORD company_id, AiUnitStance stance, bool disable_cpp
     if (obj == nullptr || is_delete_pending(st, obj)) {
         return AiErr::kBadTarget;
     }
+    const void* owner = resolve_owner_player(st, obj);
+    if (owner == nullptr || is_human_owner(st, owner)) {
+        return AiErr::kBadTarget;
+    }
     float cur_hp = 0.0F;
     const bool has_hp = read_object_hp(st, obj, cur_hp);
     if (stance == AiUnitStance::kReturnFire && !has_hp) {
         return AiErr::kBadTarget;
     }
+    const StanceIdentity id{.obj_id = company_id, .obj_ptr = obj, .owner_player = owner};
     const StanceUpdate req{
-        .company_id = company_id,
+        .id = id,
         .stance = stance,
         .disable_cpp_micro = disable_cpp_micro,
         .has_hp = has_hp,
@@ -1316,7 +1379,7 @@ AiErr op_set_unit_stance(DWORD company_id, AiUnitStance stance, bool disable_cpp
             return AiErr::kFull;
         }
     }
-    sync_hold_fire_object_state(st, obj, company_id, stance == AiUnitStance::kHoldFire, prev_added_hold);
+    sync_hold_fire_object_state(st, obj, id, stance == AiUnitStance::kHoldFire, prev_added_hold);
     return AiErr::kOk;
 }
 
@@ -1325,17 +1388,25 @@ AiErr op_get_unit_stance(DWORD company_id, AiUnitStanceOut* out) {
         return AiErr::kBadArgs;
     }
     *out = {};
-    const AiHooksState& st = ai_state();
+    AiHooksState& st = ai_state();
     if (const AiErr pre = check_armed_and_id(st, company_id); pre != AiErr::kOk) {
         return pre;
     }
-    SrwSharedGuard guard(st.lock);
-    const int idx = find_stance_locked(st, company_id);
-    if (idx >= 0) {
-        const StanceSlot& slot = st.stances[static_cast<std::size_t>(idx)];
-        out->stance = slot.stance;
-        out->disable_cpp_micro = slot.disable_cpp_micro;
+    StanceSlot snap{};
+    if (!read_stance_snapshot(st, company_id, snap)) {
+        return AiErr::kOk;
     }
+    const void* inst = st.fn.get_current_instance();
+    if (inst != nullptr) {
+        const StanceIdentity snap_id{.obj_id = snap.obj_id, .obj_ptr = snap.obj_ptr, .owner_player = snap.owner_player};
+        void* obj = find_object_by_id(st, inst, company_id);
+        if (!stance_target_valid(st, obj, snap_id)) {
+            evict_stance_if_matching(st, snap_id);
+            return AiErr::kOk;
+        }
+    }
+    out->stance = snap.stance;
+    out->disable_cpp_micro = snap.disable_cpp_micro;
     return AiErr::kOk;
 }
 
