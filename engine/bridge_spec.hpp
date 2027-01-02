@@ -127,6 +127,51 @@ constexpr bool valid_api(unsigned long image_size, const ApiSpec& a) {
     return a.rva != 0UL && a.rva < image_size && a.prologue_len <= image_size - a.rva;
 }
 
+template <std::size_t N>
+constexpr bool parse_api_table(std::string_view& text, const std::array<std::string_view, N>& keys,
+                               std::array<ApiSpec, N>& out) {
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!parse_api_entry(text, keys[i], out[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template <std::size_t N>
+constexpr bool parse_hex_table(std::string_view& text, const std::array<std::string_view, N>& keys,
+                               std::array<unsigned long, N>& out) {
+    std::string_view val;
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!spec::detail::take_line(text, keys[i], val) || !spec::detail::parse_hex32(val, out[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template <std::size_t NH, std::size_t NA, std::size_t NO> struct SpecTableKeys {
+    const std::array<std::string_view, NH>* helpers = nullptr;
+    const std::array<std::string_view, NA>* addrs = nullptr;
+    const std::array<std::string_view, NO>* offsets = nullptr;
+};
+
+template <std::size_t NH, std::size_t NA, std::size_t NO, typename Spec>
+constexpr bool parse_spec_tables(std::string_view& text, const SpecTableKeys<NH, NA, NO>& keys, Spec& out) {
+    return keys.helpers != nullptr && keys.addrs != nullptr && keys.offsets != nullptr &&
+           parse_api_table(text, *keys.helpers, out.helpers) && parse_hex_table(text, *keys.addrs, out.addrs) &&
+           parse_hex_table(text, *keys.offsets, out.offsets);
+}
+
+template <std::size_t N> constexpr bool valid_api_table(unsigned long image_size, const std::array<ApiSpec, N>& apis) {
+    return std::ranges::all_of(apis, [image_size](const ApiSpec& a) { return valid_api(image_size, a); });
+}
+
+template <std::size_t N>
+constexpr bool valid_addr_table(unsigned long image_size, const std::array<unsigned long, N>& addrs) {
+    return std::ranges::all_of(addrs, [image_size](unsigned long rva) { return rva != 0UL && rva < image_size; });
+}
+
 struct CommonHeader {
     unsigned long schema = 0;
     unsigned long build = 0;

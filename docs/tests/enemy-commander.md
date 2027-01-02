@@ -22,3 +22,11 @@ The HUD observations lasted 12:11 and 10:13. The server log covers a longer inte
 A British rifle company reached the far bank at the bend. The pictures and sampled positions do not resolve every step. The global order listener recorded no orders. Missing events are not evidence that companies stood idle. Use per-company listeners on the next field, including reinforcements. No save, reload or repeat for this gap.
 
 **Why the simulator needs work.** Battle compared River with 690-second runs at Provins, not a replay on identical ground. Median open movement was 100.5 and 110.5 units per second in play against 165 in simulation. First infantry contact within 3,200 units came at +327 and +150 seconds against +55 to +59. The simulation kept far more companies in trenches, lost fewer defenders and showed no captures against two per real battle. Match ground, timing and forces before using these differences to tune the opponent or declare a rush.
+
+## Quiet handback · P312a · 2 January 2027
+
+**Claude accepted quiet takeover and handback at 01:46 UTC, not defence under attack.** In the Villers TEST skirmish the opening bombardment destroyed British rifle company 296 and its trench 213 at +4 server seconds, before the player could move. It was not an order by the new commander. The other paid company, 219, held its position as planned.
+
+Prep checked 490 seconds of server samples. Both German companies stayed put. All 24 checks through +240 found full health, unchanged morale and no incoming fire or combat suppression. The increasing counter in the adapter counted intercepted manager calls, not suppressed soldiers. No old AI order was observed during the takeover. Both visibility probes returned zero in all 25 pairs, but the probes were fixed points, not known visible and hidden companies.
+
+At +240 the no-pressure fallback injected one error and handed back once. German reconnaissance 433 appeared at +250 and Supply fell by 15 by +251. That shows activity after handback, not which timer caused it. Neither the 90-second pressure window nor recovery under fire was tested. Use separate assault groups at Sedan and record losses between deployment and first control. No repeat at Villers.

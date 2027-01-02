@@ -8,9 +8,9 @@
 
 ## Active slots
 
-**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. [River · P311a](docs/tests/enemy-commander.md#river-calibration--p311a--2-january-2027) gave two usable recordings. The simulator comparison is directional, not a replay. **P312a** checks silent takeover at Villers. **P313a** asks whether the Sedan defenders move help to a threatened flag. No campaign completion, ledger promotion or release.
+**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. [River · P311a](docs/tests/enemy-commander.md#river-calibration--p311a--2-january-2027) gave two usable recordings. The simulator comparison is directional, not a replay. [Villers · P312a](docs/tests/enemy-commander.md#quiet-handback--p312a--2-january-2027) showed one quiet handback, not defence under pressure. **P313a** asks whether the Sedan defenders move help to a threatened flag. No campaign completion, ledger promotion or release.
 
-**Maps · 2 January.** Montdidier and Sarrewerden bring the checked backups to 245/248. Dunkirk has independent design approval. Finish its three fields before the single repair round and final backup. Approval of a layout does not establish a working campaign transition.
+**Maps · 2 January.** **248/248 saved.** Dunkirk closed the set at 01:41 UTC. All three editor jobs retired and all 30 entries in the last backup matched. Next: one repair round for 22 fields, then the village trial. An editor save does not prove a campaign transition.
 
 **[Saclay · P310a](docs/tests/ground-return.md#p310a--saclay).** Claude confirmed the join, dry causeway, fallen and readable crosses. The gun still looked parked. No route or spawn verdict. The server recorded first Jäger damage at +119.6 seconds, not the 63 implied by the display. Both attackers existed before battle. Copy 2 returned to stock.
 

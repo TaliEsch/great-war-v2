@@ -66,7 +66,7 @@ struct FakeEntry {
 
 struct FakeTable {
     int mt_id = -1;
-    std::array<FakeEntry, 24> entries{};
+    std::array<FakeEntry, 36> entries{};
 };
 
 struct FakeClosure {
@@ -85,9 +85,9 @@ struct FakeVm {
     int sandbox_tid = -1;
     int blacklisted_count = 0;
     int orig_setup_calls = 0;
-    std::array<FakeTable, 128> tables{};
+    std::array<FakeTable, 256> tables{};
     int table_count = 0;
-    std::array<FakeClosure, 160> closures{};
+    std::array<FakeClosure, 512> closures{};
     int closure_count = 0;
 };
 
@@ -646,15 +646,28 @@ inline void init_world() {
     static_cast<void>(fake_lua_pcall(as_lua(vm), 2, LuaNResults::kZero, 0));
 }
 
+using CallGlobalHookFn = void (*)(void* managed_state, const char* func_name, void* args);
+
+inline CallGlobalHookFn& call_global_observer() {
+    static CallGlobalHookFn fn = nullptr;
+    return fn;
+}
+
 [[gnu::noinline]] inline void __fastcall fake_call_global_function(void* managed_state, const char* func_name,
-                                                                   void* /*args*/) {
+                                                                   void* args) {
     std::array<volatile std::uint64_t, 2> guard{};
     guard[0] = reinterpret_cast<std::uintptr_t>(managed_state);
     guard[1] = reinterpret_cast<std::uintptr_t>(func_name);
-    if (managed_state == nullptr || func_name == nullptr || std::strcmp(func_name, "PG_Initialize_Sandbox") != 0) {
+    if (managed_state == nullptr || func_name == nullptr) {
         return;
     }
-    run_fake_init_sandbox(managed_state);
+    if (std::strcmp(func_name, "PG_Initialize_Sandbox") == 0) {
+        run_fake_init_sandbox(managed_state);
+        return;
+    }
+    if (const CallGlobalHookFn cb = call_global_observer(); cb != nullptr) {
+        cb(managed_state, func_name, args);
+    }
 }
 
 [[gnu::noinline]] inline void __cdecl fake_lua_close(LuaState* state) {

@@ -79,7 +79,7 @@ def _make_world(objects, *, now=10.0, always_visible=True):
 
 
 class WeaponsTest(unittest.TestCase):
-    def test_mg_spur_180_flip_arc_and_suppression(self):
+    def test_mg_spur_180_flip_arc_and_no_invented_suppression(self):
         # Template North MG spur facing 60 deg (into trench) fires along 240 deg (SW, ±60 deg -> 180..300 deg)
         mg = _make_obj(
             10,
@@ -103,11 +103,11 @@ class WeaponsTest(unittest.TestCase):
         self.assertEqual(behind.health, 100.0)
         self.assertLess(front.health, 100.0)
         self.assertEqual(front.last_combat_time, world.now)
-        self.assertIn("UnderSuppression", front.states)
-        self.assertGreater(front.suppressed_until, world.now)
+        self.assertNotIn("UnderSuppression", front.states)
+        self.assertEqual(front.suppressed_until, 0.0)
         self.assertTrue(any(k == "mg_fire" for k, _ in world.trace))
 
-    def test_spur_overrun_silences_mg(self):
+    def test_spur_not_silenced_by_default_and_opt_in_overrun(self):
         mg = _make_obj(
             10,
             owner_id=2,
@@ -121,6 +121,11 @@ class WeaponsTest(unittest.TestCase):
         )
         raider = _make_obj(1, owner_id=1, team_id=0, x=0.0, y=-150.0)
         world = _make_world({1: raider, 10: mg})
+        weapons.step_turrets(world, 1.0, [raider], [mg])
+        self.assertLess(raider.health, 100.0)
+        self.assertNotIn("SpurOverrun", mg.states)
+        raider.health = 100.0
+        world.enable_spur_overrun = True
         weapons.step_turrets(world, 1.0, [raider], [mg])
         self.assertEqual(raider.health, 100.0)
         self.assertIn("SpurOverrun", mg.states)
