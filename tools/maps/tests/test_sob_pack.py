@@ -36,130 +36,140 @@ from .test_mapformat import job_scratch
 from .test_probes import cli
 
 
+def _sob_xml_doc(dims, bounds, body_xml, tail_xml, user_data="0, 0"):
+    w, h, cell = dims
+    bw, bh = bounds
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n<ChunkFile>\n'
+        f"<Header><UserData>{user_data}</UserData></Header>\n"
+        '<Chunk Name="0" Id="0">'
+        f'<MicroChunk Name="GameModeClass::MAP_WIDTH_CHUNK" Id="13"><Float>{w * cell:.6f}</Float></MicroChunk>'
+        f'<MicroChunk Name="GameModeClass::MAP_HEIGHT_CHUNK" Id="14"><Float>{h * cell:.6f}</Float></MicroChunk>'
+        '</Chunk>\n<Chunk Name="2" Id="2">'
+        '<MicroChunk Name="GameModeClass::MAP_MIN_BOUNDS_CHUNK" Id="145">'
+        f"<Vector3>{-bw:.6f} {-bh:.6f} 0.000000</Vector3></MicroChunk>"
+        '<MicroChunk Name="GameModeClass::MAP_MAX_BOUNDS_CHUNK" Id="146">'
+        f"<Vector3>{bw:.6f} {bh:.6f} 0.000000</Vector3></MicroChunk></Chunk>\n"
+        f"{body_xml}{tail_xml}</ChunkFile>\n"
+    ).encode()
+
+
+def synthetic_detail_sob(h: int, w: int, leaf: str, *, cell: float = 40.0, rim: int = 6) -> bytes:
+    """Build a minimal valid XML ChunkFile SOB with one generic marker and empty 64-bit region grid."""
+    pw, ph = (w - 2 * rim) * cell / 2.0, (h - 2 * rim) * cell / 2.0
+    raw_hex = bytes(h * w * 8).hex()
+    body = (
+        '<Chunk Name="140" Id="140"><Chunk Name="125" Id="125"><Chunk Name="126" Id="126">'
+        '<MicroChunk Name="GameModeClass::MAP_OBJECT_TYPE_NAME_MICROCHUNK" Id="3">'
+        "<String>MARKER_GENERIC_GREEN</String></MicroChunk>"
+        '<MicroChunk Name="GameModeClass::MAP_OBJECT_EDITOR_ID_MICROCHUNK" Id="30"><Int32>5</Int32></MicroChunk>'
+        '<MicroChunk Name="GameModeClass::MAP_OBJECT_FACTION_NAME_MICROCHUNK" Id="32">'
+        "<String>ENVIRONMENTPLAYER</String></MicroChunk>"
+        '</Chunk><Chunk Name="141" Id="141"><Chunk Name="142" Id="142"><String>PositionComponent</String></Chunk>'
+        '<Chunk Name="-280295719" Id="-280295719"><MicroChunk Name="POSITION_DATAPACK_CHUNK" Id="0">'
+        "<Vector3>0.000000 0.000000 0.000000</Vector3></MicroChunk></Chunk></Chunk></Chunk></Chunk>\n"
+        '<Chunk Name="7000" Id="7000"><Chunk Name="TERRAIN_REGION_VARS_CHUNK" Id="1">'
+        f'<MicroChunk Name="TERRAIN_REGION_WIDTH_MC" Id="0"><Float>{w:.6f}</Float></MicroChunk>'
+        f'<MicroChunk Name="TERRAIN_REGION_HEIGHT_MC" Id="1"><Float>{h:.6f}</Float></MicroChunk>'
+        f'<MicroChunk Name="TERRAIN_REGION_CELLSIZE_MC" Id="2"><Float>{cell:.6f}</Float></MicroChunk></Chunk>'
+        '<Chunk Name="TERRAIN_REGION_INSTANCE_CHUNK" Id="2"><Chunk Name="TERRAIN_REGION_INSTANCE_NAME" Id="0">'
+        "<String>Allied</String></Chunk>"
+        '<MicroChunk Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC" Id="1"><Int32>0</Int32></MicroChunk></Chunk>'
+        f'<Chunk Name="TERRAIN_REGION_BITS_DATA_64_CHUNK" Id="3"><Raw>{raw_hex}</Raw></Chunk></Chunk>\n'
+    )
+    tail = (
+        '<Chunk Name="7008" Id="7008"><Chunk Name="0" Id="0"><Chunk Name="1" Id="1">'
+        f'<MicroChunk Name="SOB_INSTANCE_DATA_NAME_MICROCHUNK" Id="100"><String>{leaf}_SHARED</String></MicroChunk>'
+        "</Chunk></Chunk></Chunk>\n"
+    )
+    return _sob_xml_doc((w, h, cell), (pw, ph), body, tail)
+
+
 def _synthetic_sob(*, with_regions=False, bit_index=20, with_custom_color=False, user_data="0, 0"):
     width, height, cell = 4, 3, 40.0
-    map_w, map_h = width * cell, height * cell
     cells = [0] * (width * height)
     if with_regions:
-        cells[0] = 1 << bit_index
-        cells[5] = 1 << bit_index
+        cells[0] = cells[5] = 1 << bit_index
     raw_hex = b"".join(v.to_bytes(8, "little") for v in cells).hex().upper()
-    region_inst = ""
-    if with_regions:
-        region_inst = (
-            '<Chunk Name="TERRAIN_REGION_INSTANCE_CHUNK" Id="8032015">'
-            '<Chunk Name="TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK" Id="8032111">'
-            f'<MicroChunk Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC" Id="0"><Int32>{bit_index}</Int32></MicroChunk>'
-            '<MicroChunk Name="TERRAIN_REGION_INSTANCE_USER_FLOAT_MC" Id="5"><Float>0.000000</Float></MicroChunk>'
-            '<MicroChunk Name="TERRAIN_REGION_INSTANCE_USER_INT_MC" Id="6"><Int32>0</Int32></MicroChunk>'
-            "</Chunk>"
-            '<Chunk Name="TERRAIN_REGION_INSTANCE_NAME" Id="8032112">'
-            "<String>Capturable_Region_Allied_Home</String></Chunk>"
-            '<Chunk Name="TERRAIN_REGION_INSTANCE_DESC" Id="8032113"><String>Allied Home Region</String></Chunk>'
-            "</Chunk>"
-        )
+    region_inst = (
+        '<Chunk Name="TERRAIN_REGION_INSTANCE_CHUNK" Id="8032015">'
+        '<Chunk Name="TERRAIN_REGION_INSTANCE_VARIABLES_CHUNK" Id="8032111">'
+        f'<MicroChunk Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC" Id="0"><Int32>{bit_index}</Int32></MicroChunk>'
+        '<MicroChunk Name="TERRAIN_REGION_INSTANCE_USER_FLOAT_MC" Id="5"><Float>0.000000</Float></MicroChunk>'
+        '<MicroChunk Name="TERRAIN_REGION_INSTANCE_USER_INT_MC" Id="6"><Int32>0</Int32></MicroChunk></Chunk>'
+        '<Chunk Name="TERRAIN_REGION_INSTANCE_NAME" Id="8032112"><String>Capturable_Region_Allied_Home</String></Chunk>'
+        '<Chunk Name="TERRAIN_REGION_INSTANCE_DESC" Id="8032113"><String>Allied Home Region</String></Chunk></Chunk>'
+        if with_regions
+        else ""
+    )
     color_mc = (
         '<MicroChunk Name="GameModeClass::MAP_CUSTOM_OBJECT_COLOR_MICROCHUNK" Id="38"><Int32>0</Int32></MicroChunk>'
         if with_custom_color
         else ""
     )
-    return (
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        "<ChunkFile>\n"
-        f"<Header><UserData>{user_data}</UserData></Header>\n"
-        '<Chunk Name="0" Id="0">'
-        f'<MicroChunk Name="GameModeClass::MAP_WIDTH_CHUNK" Id="13"><Float>{map_w:.6f}</Float></MicroChunk>'
-        f'<MicroChunk Name="GameModeClass::MAP_HEIGHT_CHUNK" Id="14"><Float>{map_h:.6f}</Float></MicroChunk>'
-        '<MicroChunk Name="GameModeClass::IS_CAMPAIGN_MAP_MICRO_CHUNK" Id="25"><Bool>false</Bool></MicroChunk>'
-        "</Chunk>\n"
-        '<Chunk Name="2" Id="2">'
-        '<MicroChunk Name="GameModeClass::MAP_MIN_BOUNDS_CHUNK" Id="145">'
-        "<Vector3>-80.000000 -60.000000 0.000000</Vector3></MicroChunk>"
-        '<MicroChunk Name="GameModeClass::MAP_MAX_BOUNDS_CHUNK" Id="146">'
-        "<Vector3>80.000000 60.000000 0.000000</Vector3></MicroChunk>"
-        "</Chunk>\n"
-        '<Chunk Name="143" Id="143">'
-        '<MicroChunk Name="GameModeClass::MAP_AI_PLAYER_LIST_ENTRY_MICROCHUNK" Id="33">'
+    body = (
+        '<Chunk Name="143" Id="143"><MicroChunk Name="GameModeClass::MAP_AI_PLAYER_LIST_ENTRY_MICROCHUNK" Id="33">'
         "<String>ENEMYPLAYER</String></MicroChunk></Chunk>\n"
-        '<Chunk Name="140" Id="140">'
-        '<Chunk Name="125" Id="125">'
-        '<Chunk Name="126" Id="126">'
+        '<Chunk Name="140" Id="140"><Chunk Name="125" Id="125"><Chunk Name="126" Id="126">'
         '<MicroChunk Name="GameModeClass::MAP_OBJECT_TYPE_NAME_MICROCHUNK" Id="3">'
         "<String>MARKER_PLAYER_START</String></MicroChunk>"
         '<MicroChunk Name="GameModeClass::MAP_OBJECT_EDITOR_ID_MICROCHUNK" Id="30"><Int32>3</Int32></MicroChunk>'
         '<MicroChunk Name="GameModeClass::MAP_OBJECT_FACTION_NAME_MICROCHUNK" Id="32">'
         "<String>HUMANPLAYER</String></MicroChunk></Chunk>"
-        '<Chunk Name="141" Id="141">'
-        '<Chunk Name="142" Id="142"><String>PositionComponent</String></Chunk>'
+        '<Chunk Name="141" Id="141"><Chunk Name="142" Id="142"><String>PositionComponent</String></Chunk>'
         '<Chunk Name="-280295719" Id="-280295719">'
         '<MicroChunk Name="POSITION_DATAPACK_CHUNK" Id="0"><Vector3>-40.000000 -20.000000 12.250000</Vector3>'
         "</MicroChunk>"
         '<MicroChunk Name="FACING_DATAPACK_CHUNK" Id="1"><Facing>0.000000 0.000000 45.010986</Facing></MicroChunk>'
         '<MicroChunk Name="HIDE_DATAPACK_CHUNK" Id="2"><Bool>false</Bool></MicroChunk>'
-        '<MicroChunk Name="Z_OFFSET_DATAPACK_CHUNK" Id="3"><Float>0.000000</Float></MicroChunk>'
-        "</Chunk></Chunk>"
-        '<Chunk Name="141" Id="141">'
-        '<Chunk Name="142" Id="142"><String>NameComponent</String></Chunk>'
+        '<MicroChunk Name="Z_OFFSET_DATAPACK_CHUNK" Id="3"><Float>0.000000</Float></MicroChunk></Chunk></Chunk>'
+        '<Chunk Name="141" Id="141"><Chunk Name="142" Id="142"><String>NameComponent</String></Chunk>'
         '<Chunk Name="2053167279" Id="2053167279">'
         '<MicroChunk Name="NAME_DATAPACK_MICROCHUNK" Id="0"><String>MARKER_PLAYER_START_000</String></MicroChunk>'
         '<MicroChunk Name="GROUP_NAME_DATAPACK_MICROCHUNK" Id="1"><String /></MicroChunk>'
-        '<MicroChunk Name="CAMPAIGN_TEAM_ID_MICROCHUNK" Id="7"><Int32>-1</Int32></MicroChunk>'
-        "</Chunk></Chunk></Chunk>"
-        '<Chunk Name="125" Id="125">'
-        '<Chunk Name="126" Id="126">'
+        '<MicroChunk Name="CAMPAIGN_TEAM_ID_MICROCHUNK" Id="7"><Int32>-1</Int32></MicroChunk></Chunk></Chunk></Chunk>'
+        '<Chunk Name="125" Id="125"><Chunk Name="126" Id="126">'
         '<MicroChunk Name="GameModeClass::MAP_OBJECT_TYPE_NAME_MICROCHUNK" Id="3"><String>SPAWNER</String></MicroChunk>'
         '<MicroChunk Name="GameModeClass::MAP_OBJECT_EDITOR_ID_MICROCHUNK" Id="30"><Int32>10</Int32></MicroChunk>'
         '<MicroChunk Name="GameModeClass::MAP_OBJECT_FACTION_NAME_MICROCHUNK" Id="32">'
         "<String>ENEMYPLAYER</String></MicroChunk></Chunk>"
-        '<Chunk Name="141" Id="141">'
-        '<Chunk Name="142" Id="142"><String>SpawnerComponent</String></Chunk>'
-        '<Chunk Name="-495378817" Id="-495378817">'
-        '<Chunk Name="SPAWNER_OBJECT_LIST_CHUNK" Id="1">'
-        '<Chunk Name="SPAWNER_OBJECT_CHUNK" Id="2">'
-        '<Chunk Name="SPAWNER_OBJECT_VARIABLES_CHUNK" Id="3">'
+        '<Chunk Name="141" Id="141"><Chunk Name="142" Id="142"><String>SpawnerComponent</String></Chunk>'
+        '<Chunk Name="-495378817" Id="-495378817"><Chunk Name="SPAWNER_OBJECT_LIST_CHUNK" Id="1">'
+        '<Chunk Name="SPAWNER_OBJECT_CHUNK" Id="2"><Chunk Name="SPAWNER_OBJECT_VARIABLES_CHUNK" Id="3">'
         '<MicroChunk Name="SPAWNER_OBJECT_TYPE_NAME_MICROCHUNK" Id="11">'
         "<String>CAPTURE_POINT_ALLIED_01</String></MicroChunk>"
-        '<MicroChunk Name="SPAWNER_OBJECT_EDITOR_ID_MICROCHUNK" Id="19"><Int32>11</Int32></MicroChunk>'
-        "</Chunk>"
+        '<MicroChunk Name="SPAWNER_OBJECT_EDITOR_ID_MICROCHUNK" Id="19"><Int32>11</Int32></MicroChunk></Chunk>'
         '<Chunk Name="SPAWNER_OBJECT_COMPONENT_CHUNK" Id="4">'
-        '<Chunk Name="5" Id="5"><String>PositionComponent</String></Chunk>'
-        '<Chunk Name="-280295719" Id="-280295719">'
+        '<Chunk Name="5" Id="5"><String>PositionComponent</String></Chunk><Chunk Name="-280295719" Id="-280295719">'
         '<MicroChunk Name="POSITION_DATAPACK_CHUNK" Id="0"><Vector3>20.000000 10.000000 0.000000</Vector3>'
         "</MicroChunk>"
         '<MicroChunk Name="FACING_DATAPACK_CHUNK" Id="1"><Facing>0.000000 0.000000 0.000000</Facing></MicroChunk>'
         "</Chunk></Chunk>"
         '<Chunk Name="SPAWNER_OBJECT_COMPONENT_CHUNK" Id="4">'
         '<Chunk Name="5" Id="5"><String>NameComponent</String></Chunk>'
-        '<Chunk Name="2053167279" Id="2053167279">'
-        '<MicroChunk Name="NAME_DATAPACK_MICROCHUNK" Id="0"><String>CAPTURE_POINT_ALLIED_01_000</String></MicroChunk>'
-        "</Chunk></Chunk></Chunk></Chunk></Chunk></Chunk>"
-        '<Chunk Name="141" Id="141">'
-        '<Chunk Name="142" Id="142"><String>PositionComponent</String></Chunk>'
-        '<Chunk Name="-280295719" Id="-280295719">'
-        '<MicroChunk Name="POSITION_DATAPACK_CHUNK" Id="0"><Vector3>40.000000 20.000000 0.000000</Vector3>'
-        "</MicroChunk>"
+        '<Chunk Name="2053167279" Id="2053167279"><MicroChunk Name="NAME_DATAPACK_MICROCHUNK" Id="0">'
+        "<String>CAPTURE_POINT_ALLIED_01_000</String></MicroChunk></Chunk></Chunk></Chunk></Chunk></Chunk></Chunk>"
+        '<Chunk Name="141" Id="141"><Chunk Name="142" Id="142"><String>PositionComponent</String></Chunk>'
+        '<Chunk Name="-280295719" Id="-280295719"><MicroChunk Name="POSITION_DATAPACK_CHUNK" Id="0">'
+        "<Vector3>40.000000 20.000000 0.000000</Vector3></MicroChunk>"
         '<MicroChunk Name="FACING_DATAPACK_CHUNK" Id="1"><Facing>0.000000 0.000000 0.000000</Facing></MicroChunk>'
-        "</Chunk></Chunk></Chunk>"
-        "</Chunk>\n"
+        "</Chunk></Chunk></Chunk></Chunk>\n"
         '<Chunk Name="133" Id="133" />\n'
-        '<Chunk Name="6000" Id="6000">'
-        '<Chunk Name="TERRAIN_REGION_MAIN_CHUNK" Id="8032011">'
+        '<Chunk Name="6000" Id="6000"><Chunk Name="TERRAIN_REGION_MAIN_CHUNK" Id="8032011">'
         '<Chunk Name="TERRAIN_REGION_VARS_CHUNK" Id="8032012">'
         f'<MicroChunk Name="TERRAIN_REGION_WIDTH_MC" Id="0"><Int32>{width}</Int32></MicroChunk>'
         f'<MicroChunk Name="TERRAIN_REGION_HEIGHT_MC" Id="1"><Int32>{height}</Int32></MicroChunk>'
-        f'<MicroChunk Name="TERRAIN_REGION_CELLSIZE_MC" Id="2"><Float>{cell:.6f}</Float></MicroChunk>'
-        "</Chunk>"
+        f'<MicroChunk Name="TERRAIN_REGION_CELLSIZE_MC" Id="2"><Float>{cell:.6f}</Float></MicroChunk></Chunk>'
         f'<Chunk Name="TERRAIN_REGION_BITS_DATA_64_CHUNK" Id="8032016"><Raw>{raw_hex}</Raw></Chunk>'
-        f'<Chunk Name="TERRAIN_REGION_INSTANCES_CHUNK" Id="8032014">{region_inst}</Chunk>'
-        "</Chunk></Chunk>\n"
+        f'<Chunk Name="TERRAIN_REGION_INSTANCES_CHUNK" Id="8032014">{region_inst}</Chunk></Chunk></Chunk>\n'
+    )
+    tail = (
         f'<Chunk Name="7007" Id="7007">{color_mc}</Chunk>\n'
-        '<Chunk Name="7008" Id="7008"><Chunk Name="0" Id="0">'
-        '<Chunk Name="11" Id="11"><Chunk Name="12" Id="12"><String /></Chunk>'
-        '<Chunk Name="13" Id="13"><String /></Chunk></Chunk>'
-        '<Chunk Name="2" Id="2" /><Chunk Name="7" Id="7" /><Chunk Name="9" Id="9" />'
-        "</Chunk></Chunk>\n"
-        "</ChunkFile>\n"
-    ).encode()
+        '<Chunk Name="7008" Id="7008"><Chunk Name="0" Id="0"><Chunk Name="11" Id="11">'
+        '<Chunk Name="12" Id="12"><String /></Chunk><Chunk Name="13" Id="13"><String /></Chunk></Chunk>'
+        '<Chunk Name="2" Id="2" /><Chunk Name="7" Id="7" /><Chunk Name="9" Id="9" /></Chunk></Chunk>\n'
+    )
+    return _sob_xml_doc((width, height, cell), (80.0, 60.0), body, tail, user_data=user_data)
 
 
 class BinarySobPack(unittest.TestCase):
