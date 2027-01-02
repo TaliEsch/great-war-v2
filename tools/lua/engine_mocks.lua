@@ -46,6 +46,7 @@ M.VALID_OBJECT_STATES = {
     -- Additive mod state from mod/Data/XML/V2_HeldGroundState.xml (IsRefCounted=false; default replication).
     V2_HeldGroundNoBuild = true,
     IsInBrush = true,
+    IsDeployed = true,
     BarrageInProgress = true,
     CombatAbilityInUse = true,
     UnderSuppression = true,
@@ -57,6 +58,9 @@ M.VALID_OBJECT_STATES = {
     MuddyGroundSlow = true,
     TacticalRainAircraftLockout = true,
     TacticalHeavyFogLockout = true,
+    HeavyStormsArtilleryBlock = true,
+    TacticalMuddyGround = true,
+    TacticalArtilleryDamageReduced = true,
     TacticalMovementSpeedDecrease = true,
     RegionEventRainySeason = true,
     StrategicWeatherSeasonWinter = true,
@@ -72,10 +76,19 @@ M.VALID_OBJECT_STATES = {
     TECH_AIRSUP_FlightTech_2 = true,
     TECH_MECH_GasShells = true,
     TECH_AIRSUP_FlightTech_1 = true,
+    TECH_AIRSUP_MissionBalloon = true,
+    TECH_AIRSUP_MissionHarrass = true,
+    TECH_AIRSUP_InterrupterGear = true,
     TECH_MECH_OrdersRollingBarrage = true,
     TECH_MECH_AdvArtillery_1 = true,
     TECH_MECH_TimedExplShells = true,
     TECH_TWAR_IndirectWeapon_1 = true,
+    TECH_TWAR_GasWeaponry_1 = true,
+    TECH_TWAR_GasWeaponry_2 = true,
+    TECH_TWAR_GasWeaponry_3 = true,
+    TECH_TWAR_DeathFromBelow = true,
+    TECH_TWAR_TrenchEngineer_1 = true,
+    TECH_TWAR_TrenchEngineer_2 = true,
     AR_TYPE_TANK_SPECIAL = true,
     AR_TYPE_TANK_HEAVY = true,
     AR_TYPE_TANK_LIGHT = true,
@@ -259,6 +272,9 @@ local function build_tactical_pg_game(world, opts)
             return obj.hp
         end,
         Is_Object_In_State = read_object_state,
+        Is_Object_State_String_Valid = function(state_name)
+            return type(state_name) == 'string' and M.VALID_OBJECT_STATES[state_name] == true
+        end,
         Create_ObjectSet = function()
             return {}
         end,

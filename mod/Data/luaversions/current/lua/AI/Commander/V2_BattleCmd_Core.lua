@@ -48,6 +48,69 @@ local function angle_diff_deg(a, b)
     return math.abs(d)
 end
 
+-- Shared pure-Lua geometry, tech, and weather helpers (single source across all Commander modules).
+function M.sq_dist(ax, ay, bx, by)
+    local dx = (bx or 0.0) - (ax or 0.0)
+    local dy = (by or 0.0) - (ay or 0.0)
+    return dx * dx + dy * dy
+end
+
+function M.dist(ax, ay, bx, by)
+    return math.sqrt(M.sq_dist(ax, ay, bx, by))
+end
+
+M.atan2_deg = atan2_deg
+M.angle_diff_deg = angle_diff_deg
+
+-- Bhaskara I sine approximation on [0, 180] deg (<0.0016 error) using stds.v2 math only.
+function M.sin_deg(deg)
+    local d = math.fmod(tonumber(deg) or 0.0, 360.0)
+    if d < 0.0 then
+        d = d + 360.0
+    end
+    local sign = 1.0
+    if d >= 180.0 then
+        d = d - 180.0
+        sign = -1.0
+    end
+    local p = d * (180.0 - d)
+    return sign * (4.0 * p) / (40500.0 - p)
+end
+
+function M.cos_deg(deg)
+    return M.sin_deg((tonumber(deg) or 0.0) + 90.0)
+end
+
+-- Clockwise azimuth from +Y axis (matches rolling barrage facing convention).
+function M.rolling_facing_deg(dx, dy)
+    if math.abs(dx or 0.0) < 1e-9 and math.abs(dy or 0.0) < 1e-9 then
+        return 0.0
+    end
+    return math.fmod(90.0 - atan2_deg(dy or 0.0, dx or 0.0) + 360.0, 360.0)
+end
+
+function M.has_tech(techs, key)
+    return key == nil or (type(techs) == 'table' and techs[key] == true)
+end
+
+function M.weather_locked(weather, lockouts)
+    if type(lockouts) ~= 'table' or weather == nil then
+        return false
+    end
+    if type(weather) == 'string' then
+        return lockouts[weather] == true
+    end
+    if type(weather) ~= 'table' then
+        return false
+    end
+    for k in pairs(lockouts) do
+        if weather[k] == true then
+            return true
+        end
+    end
+    return false
+end
+
 -- Fast pure-Lua exp(-x) for x >= 0 (Padé/Taylor accurate to <0.5% for contact decay).
 local function exp_neg(x)
     if x <= 0 then
@@ -134,6 +197,7 @@ function M.new_intel(data)
     return {
         data = data,
         contacts = {},
+        last_enemy_seen_t = 0.0,
     }
 end
 
@@ -148,6 +212,34 @@ function M.query_vision(vision_fn, observer_id, target_id, x, y)
     return vis == true, by_balloon == true, in_brush == true
 end
 
+local function build_intel_contact(e, now_s, by_balloon, in_brush)
+    local kind = e.kind or 'company'
+    return {
+        id = e.id,
+        x = e.x,
+        y = e.y,
+        last_seen_t = now_s,
+        kind = kind,
+        is_static = e.is_static == true,
+        is_tank = e.is_tank == true or kind == 'tank',
+        is_stormtrooper = e.is_stormtrooper == true,
+        is_artillery = e.is_artillery == true or kind == 'artillery' or kind == 'gun',
+        is_balloon = e.is_balloon == true or kind == 'balloon',
+        is_concrete = e.is_concrete == true,
+        trenched = e.trenched == true,
+        trench_tier = tonumber(e.trench_tier),
+        suppressed = e.suppressed == true,
+        raised = e.raised,
+        hp = tonumber(e.hp),
+        firing = e.firing == true,
+        under_barrage = e.under_barrage == true,
+        strength = tonumber(e.strength) or 1.0,
+        by_balloon = by_balloon,
+        in_brush = in_brush,
+        confidence = 1.0,
+    }
+end
+
 function M.intel_update(intel, now_s, observer_id, raw_enemies, vision_fn)
     local d = intel.data
     local seen_now = {}
@@ -157,23 +249,8 @@ function M.intel_update(intel, now_s, observer_id, raw_enemies, vision_fn)
             local vis, by_balloon, in_brush = M.query_vision(vision_fn, observer_id, e.id, e.x, e.y)
             if vis then
                 seen_now[e.id] = true
-                intel.contacts[e.id] = {
-                    id = e.id,
-                    x = e.x,
-                    y = e.y,
-                    last_seen_t = now_s,
-                    kind = e.kind or 'company',
-                    is_static = e.is_static == true,
-                    is_tank = e.is_tank == true or e.kind == 'tank',
-                    is_stormtrooper = e.is_stormtrooper == true,
-                    hp = tonumber(e.hp),
-                    firing = e.firing == true,
-                    under_barrage = e.under_barrage == true,
-                    strength = tonumber(e.strength) or 1.0,
-                    by_balloon = by_balloon,
-                    in_brush = in_brush,
-                    confidence = 1.0,
-                }
+                intel.last_enemy_seen_t = now_s
+                intel.contacts[e.id] = build_intel_contact(e, now_s, by_balloon, in_brush)
             end
         end
     end
@@ -395,10 +472,12 @@ local function dist_pt_seg_sq(px, py, ax, ay, bx, by)
     return (px - cx) ^ 2 + (py - cy) ^ 2
 end
 
-function M.smoke_blocks_ray(smoke_list, now_s, x0, y0, x1, y1)
-    for i = 1, #smoke_list do
+function M.smoke_blocks_ray(smoke_list, now_s, x0, y0, x1, y1, margin_s)
+    local margin = tonumber(margin_s) or 0.0
+    for i = 1, #(smoke_list or {}) do
         local z = smoke_list[i]
-        if (z.expires_t or 0) > now_s and (z.start_t or 0) <= now_s then
+        local exp_t = z.expires_t or z.expires_at or 0
+        if (exp_t - margin) > now_s and (z.start_t or 0) <= now_s then
             if dist_pt_seg_sq(z.x, z.y, x0, y0, x1, y1) <= (z.radius * z.radius) then
                 return true
             end
@@ -564,17 +643,15 @@ function M.fire_clear(desk)
 end
 
 function M.fire_request(desk, req)
-    local prio = desk.data.FIRE_PRIORITY[req.kind] or 10
-    desk.requests[#desk.requests + 1] = {
-        kind = req.kind,
-        priority = prio,
-        x = req.x,
-        y = req.y,
-        target_id = req.target_id,
-        sector_id = req.sector_id,
-        is_air = req.is_air == true,
-        reason = tostring(req.reason or req.kind),
-    }
+    local prio = req.priority or desk.data.FIRE_PRIORITY[req.kind] or 10
+    local copy = {}
+    for k, v in pairs(req) do
+        copy[k] = v
+    end
+    copy.priority = prio
+    copy.is_air = req.is_air == true
+    copy.reason = tostring(req.reason or req.kind)
+    desk.requests[#desk.requests + 1] = copy
 end
 
 local function has_friendly_in_radius(friendlies, x, y, radius)
@@ -590,8 +667,7 @@ end
 
 local function request_is_safe(desk, r, friendlies, ctx_opts)
     local opts = type(ctx_opts) == 'table' and ctx_opts or {}
-    local weather = opts.weather
-    if r.is_air and weather and desk.data.AIR_LOCKOUT_WEATHERS[weather] then
+    if r.is_air and M.weather_locked(opts.weather, desk.data.AIR_LOCKOUT_WEATHERS) then
         return false
     end
     if r.kind == 'gas_cluster' then
