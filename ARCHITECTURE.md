@@ -12,6 +12,10 @@
 
 **P313b–d · Sedan TEST kit.** Keep the defence entry (#1219) separate from the Villers fault test. Bind the prebattle manager before purchase. The AI can receive a numeric player ID before the game supplies a player object. Observe the shell binding, selected side, paid deployment and attempted orders. Join the server's company events by ID and time. Register the order signal on each company, including later arrivals. A planned order, an accepted order and an observed movement answer different questions. The observer and staged scenery stay in TEST.
 
+**[Two approaches to Verdun](docs/tests/ground-return.md#p318b--two-approaches-to-verdun).** A stock front belongs to a border. Two attacks on the same region and depth can both have zero previous battles. Keep the border identity and count separate from the region and depth used to retrieve a closing record. Report the actual selected field separately from any prepared alternative.
+
+**P317a · command attribution.** A second game `require` may execute the module again. For the next TEST, observe the exact module tables the entry uses. Preserve argument lists and return values. The server can confirm a destination, not the officer who chose it. Match the tactical instance and owner to the takeover, deployment, orders and handback. A missing observer record does not identify the stock AI.
+
 ## In ten lines
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
