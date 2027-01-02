@@ -3538,6 +3538,62 @@ local function test_together_live_switches_tank_hold_and_metadata()
     confirm(senv.V2_BattleCmd_State.opening_supply == 1750, 'F9: hydrate restores opening_supply across reload')
 end
 
+local function test_live_entry_emergency_mode_on_commander_crash()
+    local env, ai, hum, log, objs = make_env()
+    ai.currency = 600
+    ai.attrs = { InfantryCompanyGermanCount = 6 }
+    objs[#objs + 1] = {
+        id = 881,
+        owner = ai,
+        cls = 'Artillery',
+        ot = 'ARTILLERY_LIGHT_GERMAN',
+        x = 0,
+        y = -5000,
+        hp = 100,
+        states = { AR_TYPE_ARTILLERY_LIGHT = true },
+    }
+    objs[#objs + 1] = {
+        id = 882,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH',
+        x = 2200,
+        y = 1200,
+        hp = 100,
+        states = { AR_TYPE_INFANTRY = true },
+    }
+    local orig_req = env.require
+    env.require = function(mod_name)
+        local m = orig_req(mod_name)
+        if mod_name == 'AI.Commander.V2_BattleCmd_Defence' and type(m) == 'table' then
+            m.step_defence = function()
+                error('simulated_defence_crash')
+            end
+        end
+        return m
+    end
+    load_entry(env)
+    env.InitializeAI(ai)
+    local gd = { AIPlayer = ai, HumanPlayer = hum, OffensiveMode = false, IsNotHistorical = true }
+    env.DefenseManager:Init(ai, gd)
+    env.OffenseManager:Init(ai, gd)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    log.timers[1].fn()
+    local saved = env.V2_BattleCmd_State
+    confirm(
+        saved and saved.emergency_mode == true and saved.rolled_back == false,
+        'live Entry enters Emergency Mode on Defence module crash without stock rollback'
+    )
+    confirm(
+        saved.emergency and saved.emergency.active == true and saved.emergency.ticks >= 1,
+        'live Entry persists Emergency Mode state for SaveLoad'
+    )
+    confirm(
+        #log.garrison_orders + #log.move_orders + #log.fire_orders > 0,
+        'live Entry Emergency Mode issues real orders/fire after main Defence crash'
+    )
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -3565,4 +3621,5 @@ test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
 test_together_live_switches_tank_hold_and_metadata()
+test_live_entry_emergency_mode_on_commander_crash()
 print('test_battlecmd_entry: OK')

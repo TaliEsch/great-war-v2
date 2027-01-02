@@ -157,6 +157,9 @@ local function make_state(opts)
         rolled_back = false,
         fallback_reason = '',
         fallback_stage = '',
+        emergency_mode = false,
+        emergency_reason = '',
+        emergency_stage = '',
         side_matched = true,
         is_normal_battle = true,
         battle_started = false,
@@ -574,14 +577,52 @@ local function emit_order_leak_status(inst, stage, active_override)
     )
 end
 
+local NON_EMERGENCY_STAGES = {
+    on_init = true,
+    on_prebattle = true,
+    on_deploy = true,
+    late_join = true,
+    manual = true,
+    emergency_last_resort = true,
+}
+
+local function can_enter_emergency(inst, stage, skip_handoff)
+    local s = inst.state
+    if s.rolled_back or s.emergency_mode or skip_handoff then
+        return false
+    end
+    if inst.opts.emergency_enabled ~= true or type(inst.opts.emergency_tick) ~= 'function' then
+        return false
+    end
+    return not NON_EMERGENCY_STAGES[tostring(stage or '')]
+end
+
+local function enter_emergency(inst, reason, stage)
+    local s = inst.state
+    s.emergency_mode = true
+    s.emergency_reason = trim_str(reason or 'commander_error')
+    s.emergency_stage = trim_str(stage or 'unknown')
+    s.idle_threat_since_t = -1
+    s.overrun_streak = 0
+    emit_log(inst, 'emergency_mode stage=' .. s.emergency_stage .. ' reason=' .. s.emergency_reason)
+    if type(inst.opts.on_emergency_enter) == 'function' then
+        pcall(inst.opts.on_emergency_enter, s.emergency_reason, s.emergency_stage)
+    end
+end
+
 local function rollback(inst, reason, stage, skip_handoff)
     local s = inst.state
     if s.rolled_back then
         return
     end
+    if can_enter_emergency(inst, stage, skip_handoff) then
+        enter_emergency(inst, reason, stage)
+        return
+    end
     emit_order_leak_status(inst, 'pre_rollback', inst.installed and 1 or 0)
     inst.in_fallback = true
     s.rolled_back = true
+    s.emergency_mode = false
     s.fallback_reason = trim_str(reason or 'error')
     s.fallback_stage = trim_str(stage or 'unknown')
     emit_stop(inst, s.fallback_stage, s.fallback_reason)
@@ -1398,6 +1439,9 @@ local function normalize_opts(opts)
         on_log = opts.on_log,
         on_handoff = opts.on_handoff,
         on_bind = opts.on_bind,
+        emergency_enabled = opts.emergency_enabled == true,
+        emergency_tick = opts.emergency_tick,
+        on_emergency_enter = opts.on_emergency_enter,
         on_om_init = opts.on_om_init,
         get_player = opts.get_player,
         get_aidata = opts.get_aidata,
@@ -1442,6 +1486,10 @@ end
 
 function M.is_active(inst)
     return is_active(inst)
+end
+
+function M.is_emergency(inst)
+    return type(inst) == 'table' and is_active(inst) and inst.state.emergency_mode == true
 end
 
 function M.check_human_seat(inst)
@@ -1495,6 +1543,27 @@ local function maybe_emit_tick_leak_status(inst)
     end
 end
 
+local function run_tick_step(inst, t, dt)
+    if inst.state.emergency_mode == true then
+        local ok, res = M.run_scoped(inst, inst.opts.emergency_tick, t, dt)
+        if not ok then
+            rollback(inst, res, 'emergency_last_resort', false)
+            return false, nil
+        end
+        if type(res) == 'table' and res.all_parts_disabled == true then
+            rollback(inst, 'emergency_all_parts_disabled', 'emergency_last_resort', false)
+            return false, nil
+        end
+        return true, res
+    end
+    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
+    inst.state.needs_rebuild = false
+    if not ok and inst.state.emergency_mode == true then
+        return run_tick_step(inst, t, dt)
+    end
+    return ok, res
+end
+
 local function check_liveness_watchdog(inst, act, t)
     if act.issued_valid_order then
         inst.state.last_valid_order_t = t
@@ -1507,7 +1576,7 @@ local function check_liveness_watchdog(inst, act, t)
         elseif (t - inst.state.idle_threat_since_t) >= inst.state.liveness_timeout_s then
             local idle_s = math.floor(t - inst.state.idle_threat_since_t + 0.5)
             rollback(inst, 'idle_' .. tostring(idle_s) .. 's', 'liveness_watchdog', false)
-            return false
+            return inst.state.emergency_mode == true
         end
     else
         inst.state.idle_threat_since_t = -1
@@ -1522,8 +1591,7 @@ function M.tick(inst, now_s, dt, activity)
     end
     local t = tonumber(now_s) or 0
     inst.state.ticks = (inst.state.ticks or 0) + 1
-    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
-    inst.state.needs_rebuild = false
+    local ok, res = run_tick_step(inst, t, dt)
     if not ok then
         return false
     end
@@ -1547,6 +1615,9 @@ function M.export_state(inst)
         rolled_back = s.rolled_back == true,
         fallback_reason = trim_str(s.fallback_reason),
         fallback_stage = trim_str(s.fallback_stage),
+        emergency_mode = s.emergency_mode == true,
+        emergency_reason = trim_str(s.emergency_reason),
+        emergency_stage = trim_str(s.emergency_stage),
         side_matched = s.side_matched == true,
         is_normal_battle = s.is_normal_battle == true,
         battle_started = s.battle_started == true,
@@ -1590,6 +1661,9 @@ function M.hydrate_state(inst, saved)
     s.rolled_back = saved.rolled_back == true
     s.fallback_reason = trim_str(saved.fallback_reason)
     s.fallback_stage = trim_str(saved.fallback_stage)
+    s.emergency_mode = saved.emergency_mode == true
+    s.emergency_reason = trim_str(saved.emergency_reason)
+    s.emergency_stage = trim_str(saved.emergency_stage)
     s.side_matched = saved.side_matched ~= false
     s.is_normal_battle = saved.is_normal_battle ~= false
     s.battle_started = saved.battle_started == true

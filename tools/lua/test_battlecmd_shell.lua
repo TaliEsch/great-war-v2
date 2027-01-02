@@ -8,6 +8,7 @@ local Data = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Data.lua', sandbox())
 local Takeover = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Takeover.lua', sandbox())
 local Core = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Core.lua', sandbox())
 local Shell = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Shell.lua', sandbox())
+local Emergency = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Emergency.lua', sandbox())
 local UnitTraits = load(mod_lua .. 'AI/V2_Strategies/V2_AI_UnitTraits.lua', sandbox())
 local UnitTraitsData = load(mod_lua .. 'V2/Mechanics/unit_traitsData.lua', sandbox())
 UnitTraits.set_config(UnitTraitsData)
@@ -872,6 +873,68 @@ local function has_log_substr(logs, needle)
     return false
 end
 
+local function make_emergency_snap(role)
+    return {
+        supply = 400,
+        corps_stock = 4,
+        staging_trench_id = 101,
+        own_hq = { x = 0, y = 8000 },
+        own_flags = {
+            { id = 51, x = -4000, y = 3000, contested = false },
+            { id = 52, x = 4000, y = 3000, contested = true },
+        },
+        enemy_flags = { { id = 61, x = 0, y = -3000 } },
+        own_trenches = {
+            { id = 101, x = -4000, y = 2600, free_slots = 1, is_comm = false },
+            { id = 102, x = -3500, y = 2600, free_slots = 2, is_comm = true },
+        },
+        own_companies = {
+            { id = 1, x = -3800, y = 3200, hp = 1.0, is_tank = false },
+            { id = 2, x = 3500, y = 4200, hp = 1.0, is_tank = false },
+            { id = 3, x = 0, y = 2000, hp = 1.0, is_tank = false },
+        },
+        raw_enemies = {
+            { id = 901, x = 4000, y = 800, hp = 1.0 },
+            { id = 902, x = 0, y = -2800, hp = 1.0 },
+        },
+        lost_targets = role == 'defend' and { { id = 71, x = 6000, y = 2000 } } or {},
+    }
+end
+
+local function make_emergency_api(vis_x, vis_y)
+    local rec = { orders = {}, fires = {}, buys = {}, logs = {} }
+    local api = {
+        vision_fn = function(x, y)
+            return vis_x ~= nil and math.abs(x - vis_x) < 1 and math.abs(y - vis_y) < 1
+        end,
+        issue_order = function(uid, kind, tid, x, y)
+            rec.orders[#rec.orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+            return true
+        end,
+        issue_fire = function(req)
+            rec.fires[#rec.fires + 1] = req
+            return true
+        end,
+        issue_reinforce = function(n, tid)
+            rec.buys[#rec.buys + 1] = { n = n, tid = tid }
+            return true
+        end,
+        log = function(msg)
+            rec.logs[#rec.logs + 1] = msg
+        end,
+    }
+    return api, rec
+end
+
+local function has_em_order(list, kind, tid)
+    for i = 1, #list do
+        if list[i].kind == kind and list[i].tid == tid then
+            return true
+        end
+    end
+    return false
+end
+
 local function test_takeover_pgs_order_leak_counter_and_status()
     local ai_p = { id = 2 }
     local hum_p = { id = 1 }
@@ -1709,6 +1772,161 @@ local function test_shared_features_contract_and_isolation()
     confirm(r_all.issued == 0, 'F10: ALL_OFF issues 0 orders without error')
 end
 
+local function test_emergency_five_duties_fog_ff_and_fault_isolation()
+    -- 1. All 5 duties under strict fair-sight, friendly-fire clearance, and fair Supply.
+    local st = Emergency.new_state()
+    Emergency.activate(st, 10.0, 'unit_test', 'on_tick')
+    local api, rec = make_emergency_api(4000, 800)
+    local r = Emergency.step(st, 'defend', make_emergency_snap('defend'), api, 10.0)
+    confirm(r.action == 'EMERGENCY_ACTIVE' and r.active_parts == 5, 'all 5 emergency parts active')
+    confirm(r.visible_enemy_count == 1, 'fog filter exposes only visible enemy 901 (hides 902)')
+    confirm(#rec.fires == 1 and rec.fires[1].target_id == 901, 'shoots visible safe enemy 901')
+    confirm(#rec.buys == 1 and rec.buys[1].n == 1, 'buys 1 infantry when stock>0 and supply>=160')
+    confirm(has_em_order(rec.orders, 'enter_trench', 101), 'man_trenches enters non-comm trench 101')
+    confirm(has_em_order(rec.orders, 'attack_move', 52), 'hold_flags moves infantry to contested flag 52')
+
+    -- Friendly-fire guard blocks shelling within 1450u of friendly company 3.
+    local snap_ff = make_emergency_snap('defend')
+    snap_ff.raw_enemies = { { id = 905, x = 0, y = 2400, hp = 1.0 } }
+    local api_ff, rec_ff = make_emergency_api(0, 2400)
+    Emergency.step(Emergency.new_state(), 'defend', snap_ff, api_ff, 20.0)
+    confirm(#rec_ff.fires == 0, 'friendly-fire guard blocks shelling near own company')
+
+    -- Low supply blocks reinforce; nil vision_fn sees 0 enemies.
+    local snap_fair = make_emergency_snap('defend')
+    snap_fair.supply = 80
+    local api_fair, rec_fair = make_emergency_api(4000, 800)
+    api_fair.vision_fn = nil
+    local rf = Emergency.step(Emergency.new_state(), 'defend', snap_fair, api_fair, 20.0)
+    confirm(rf.visible_enemy_count == 0 and #rec_fair.fires == 0, 'nil vision_fn fails closed')
+    confirm(#rec_fair.buys == 0, 'supply < 160 blocks reinforce')
+
+    -- Attack role keeps advancing toward enemy flag 61.
+    local snap_atk = make_emergency_snap('attack')
+    snap_atk.own_trenches = {}
+    snap_atk.own_flags = {}
+    local api_atk, rec_atk = make_emergency_api(4000, 800)
+    Emergency.step(Emergency.new_state(), 'attack', snap_atk, api_atk, 30.0)
+    confirm(has_em_order(rec_atk.orders, 'attack_move', 61), 'advance_attack pushes toward enemy flag 61')
+
+    -- 2. Break EACH of the 5 parts on purpose: only the broken part disables itself.
+    for i = 1, #Emergency.PARTS do
+        local broken = Emergency.PARTS[i]
+        local pst = Emergency.new_state()
+        local papi, prec = make_emergency_api(4000, 800)
+        local ov = {}
+        ov[broken] = function()
+            error('forced_fault_' .. broken)
+        end
+        local pr = Emergency.step(pst, 'attack', make_emergency_snap('attack'), papi, 50.0, ov)
+        confirm(
+            pst.disabled_parts[broken] == true and pr.active_parts == 4 and pr.issued > 0,
+            'breaking ' .. broken .. ' disables only itself while 4 parts keep acting'
+        )
+        confirm(#prec.logs >= 1, 'part shutdown logged for ' .. broken)
+    end
+end
+
+local function test_takeover_emergency_saveload_offswitch_and_last_resort()
+    local env, counts = make_stock_env(true, false, nil)
+    local orig = Takeover.capture_originals(env)
+    local slot = {}
+    local em_state = Emergency.new_state()
+    local snap = make_emergency_snap('defend')
+    local api, rec = make_emergency_api(4000, 800)
+    local all_broken, handoffs = false, 0
+    local function em_tick(now_s)
+        local ov = nil
+        if all_broken then
+            ov = {}
+            for i = 1, #Emergency.PARTS do
+                ov[Emergency.PARTS[i]] = function()
+                    error('total_em_fail')
+                end
+            end
+        end
+        return Emergency.step(em_state, 'defend', snap, api, now_s, ov)
+    end
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        originals = orig,
+        emergency_enabled = true,
+        on_emergency_enter = function(reason, stage)
+            Emergency.activate(em_state, 10.0, reason, stage)
+        end,
+        emergency_tick = em_tick,
+        on_handoff = function()
+            handoffs = handoffs + 1
+        end,
+        on_bind = function(inst)
+            slot.inst = inst
+        end,
+        commander = {
+            on_tick = function()
+                error('main_commander_crash')
+            end,
+        },
+    })
+    confirm(Takeover.tick(tk, 10.0, 1.0) == true, 'Takeover enters Emergency Mode on main crash')
+    confirm(Takeover.is_emergency(tk) and not tk.state.rolled_back and handoffs == 0)
+    env.DefenseManager.SendDefenders()
+    confirm(counts.stock_calls == 0, 'stock AI stays silenced while Emergency Mode runs')
+    confirm(#rec.orders > 0 and #rec.fires == 1, 'Emergency Mode actively commands on crash tick')
+
+    -- Save/Load roundtrip preserves Emergency Mode and disabled parts.
+    em_state.disabled_parts.buy_infantry = true
+    local restored_em = Emergency.hydrate_state(Emergency.export_state(em_state))
+    confirm(restored_em.active == true and restored_em.disabled_parts.buy_infantry == true)
+    local env2 = make_stock_env(true, false, nil)
+    local slot2 = {}
+    local tk2 = Takeover.new(env2, {
+        enabled = false,
+        wrappers = make_entry_wrappers(slot2),
+        originals = Takeover.capture_originals(env2),
+        emergency_enabled = true,
+        emergency_tick = em_tick,
+        on_bind = function(inst)
+            slot2.inst = inst
+        end,
+    })
+    Takeover.hydrate_state(tk2, Takeover.export_state(tk))
+    confirm(Takeover.is_emergency(tk2) == true, 'Takeover SaveLoad restores emergency_mode=true')
+
+    -- All 5 emergency parts fail -> last-resort rollback to stock AI.
+    all_broken = true
+    confirm(Takeover.tick(tk, 25.0, 1.0) == false and tk.state.rolled_back == true)
+    confirm(tk.state.fallback_stage == 'emergency_last_resort' and handoffs == 1)
+    env.DefenseManager.SendDefenders()
+    confirm(counts.stock_calls == 1, 'stock AI restored on last-resort fallback')
+
+    -- Explicit off-switch (emergency_enabled=false) preserves immediate stock rollback.
+    local env3, counts3 = make_stock_env(true, false, nil)
+    local slot3 = {}
+    local h3 = 0
+    local tk3 = Takeover.new(env3, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot3),
+        originals = Takeover.capture_originals(env3),
+        emergency_enabled = false,
+        emergency_tick = em_tick,
+        on_handoff = function()
+            h3 = h3 + 1
+        end,
+        on_bind = function(inst)
+            slot3.inst = inst
+        end,
+        commander = {
+            on_tick = function()
+                error('baseline_crash')
+            end,
+        },
+    })
+    confirm(Takeover.tick(tk3, 10.0, 1.0) == false and tk3.state.rolled_back == true and h3 == 1)
+    env3.DefenseManager.SendDefenders()
+    confirm(counts3.stock_calls == 1, 'off-switch rolls back straight to stock')
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
@@ -1723,4 +1941,6 @@ test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()
 test_together_f4_f5_f6_f7_f9_integration()
 test_shared_features_contract_and_isolation()
+test_emergency_five_duties_fog_ff_and_fault_isolation()
+test_takeover_emergency_saveload_offswitch_and_last_resort()
 print('test_battlecmd_shell: OK')

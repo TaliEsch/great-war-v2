@@ -86,6 +86,7 @@ local RUNTIME = {
     seen_wires = {},
     wire_breaches = {},
     support_rt = nil,
+    emergency_state = nil,
     prebattle_works_done = false,
     prebattle_infantry_bought = false,
     prebattle_reserve_floor = nil,
@@ -3695,6 +3696,74 @@ local function handoff_companies_to_stock(env)
 end
 
 local function build_takeover_opts(enabled)
+    local function pick_emergency_ability(obj)
+        if has_state(obj, 'AR_TYPE_ARTILLERY_LIGHT') then
+            return 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
+        end
+        if has_state(obj, 'AR_TYPE_ARTILLERY_HEAVY') then
+            return 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
+        end
+        return nil
+    end
+    local function fire_emergency_ability(req)
+        local player = get_ai_player()
+        if player == nil or type(req) ~= 'table' or req.x == nil or req.y == nil then
+            return false
+        end
+        local list = list_player_objects(player)
+        for i = 1, #list do
+            local obj = list[i]
+            local ab = (obj ~= nil and is_alive_obj(obj)) and pick_emergency_ability(obj) or nil
+            if ab ~= nil then
+                local ok_c, can = pcall(PGServer.Can_Ability_Target_Position, obj, ab, req.x, req.y)
+                if ok_c and can == true then
+                    local ok_u, used =
+                        pcall(PGServer.Use_Ability_Item_With_Target_Position, obj, ab, req.x, req.y, 0.0)
+                    if ok_u and used ~= false then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    local function get_emergency_mod()
+        if type(MODS.Emergency) == 'table' then
+            return MODS.Emergency
+        end
+        local ok_e, mod_e = pcall(require, 'AI.Commander.V2_BattleCmd_Emergency')
+        if ok_e and type(mod_e) == 'table' then
+            MODS.Emergency = mod_e
+            return mod_e
+        end
+        return nil
+    end
+    local function step_live_emergency(now_s)
+        local em = get_emergency_mod()
+        if type(em) ~= 'table' then
+            return { all_parts_disabled = true }
+        end
+        RUNTIME.emergency_state = RUNTIME.emergency_state or em.new_state()
+        local ok_s, snap = pcall(build_live_snapshot)
+        if not ok_s or type(snap) ~= 'table' then
+            snap = { own_companies = {}, own_trenches = {}, own_flags = {}, raw_enemies = {} }
+        end
+        local gd = live_aidata()
+        local role = (RUNTIME.cmd and RUNTIME.cmd.role)
+            or ((gd and gd.OffensiveMode == true) and 'attack' or 'defend')
+        return em.step(RUNTIME.emergency_state, role, snap, {
+            vision_fn = function(x, y, tid)
+                local vis = live_vision_query(nil, tid, x, y)
+                return vis == true
+            end,
+            issue_order = live_issue_order,
+            issue_fire = fire_emergency_ability,
+            issue_reinforce = live_issue_reinforce,
+            log = log_commander,
+        }, now_s)
+    end
+    local em_enabled = get_emergency_mod() ~= nil
+        and (Data == nil or type(Data.FEATURES) ~= 'table' or Data.FEATURES.emergency_mode ~= false)
     return {
         enabled = enabled,
         wrappers = build_wrapper_map(),
@@ -3705,6 +3774,15 @@ local function build_takeover_opts(enabled)
         end,
         on_log = log_commander,
         on_handoff = handoff_companies_to_stock,
+        emergency_enabled = em_enabled,
+        on_emergency_enter = function(reason, stage)
+            local em = get_emergency_mod()
+            if em ~= nil then
+                RUNTIME.emergency_state = RUNTIME.emergency_state or em.new_state()
+                em.activate(RUNTIME.emergency_state, RUNTIME.elapsed, reason, stage)
+            end
+        end,
+        emergency_tick = step_live_emergency,
         on_bind = function(inst)
             RUNTIME.inst = inst
         end,
@@ -3762,6 +3840,9 @@ persist_state = function()
     exported.prebattle_reserve_floor = RUNTIME.prebattle_reserve_floor
     exported.stock_deploy_fallback_used = RUNTIME.stock_deploy_fallback_used == true
     exported.ceasefire_offered = RUNTIME.ceasefire_offered == true
+    if MODS.Emergency and RUNTIME.emergency_state ~= nil then
+        exported.emergency = MODS.Emergency.export_state(RUNTIME.emergency_state)
+    end
     exported.wire_breaches = export_wire_breaches()
     exported.own_team = RUNTIME.own_team
     exported.own_flag_ids = export_initial_flag_ids()
@@ -3791,11 +3872,22 @@ ensure_hydrated = function()
     sync_ott_traits()
     local saved = V2_BattleCmd_State
     RUNTIME.cmd = build_commander(get_ai_player())
-    if type(saved.cmd) == 'table' and type(RUNTIME.cmd.hydrate_state) == 'function' then
-        RUNTIME.cmd.hydrate_state(saved.cmd)
-    end
-    if Attack and type(saved.attack) == 'table' and type(Attack.hydrate_state) == 'function' then
-        Attack.hydrate_state(RUNTIME.cmd, saved.attack)
+    local function hydrate_cmd_modules()
+        if type(saved.cmd) == 'table' and type(RUNTIME.cmd.hydrate_state) == 'function' then
+            RUNTIME.cmd.hydrate_state(saved.cmd)
+        end
+        if Attack and type(saved.attack) == 'table' and type(Attack.hydrate_state) == 'function' then
+            Attack.hydrate_state(RUNTIME.cmd, saved.attack)
+        end
+        if type(saved.emergency) == 'table' then
+            local ok_e, mod_e = pcall(require, 'AI.Commander.V2_BattleCmd_Emergency')
+            if ok_e and type(mod_e) == 'table' then
+                MODS.Emergency = mod_e
+                RUNTIME.emergency_state = mod_e.hydrate_state(saved.emergency)
+            end
+        else
+            RUNTIME.emergency_state = nil
+        end
     end
     local function restore_runtime_fields(s)
         RUNTIME.elapsed = tonumber(s.elapsed) or 0.0
@@ -3820,6 +3912,7 @@ ensure_hydrated = function()
             end
         end
     end
+    hydrate_cmd_modules()
     restore_runtime_fields(saved)
     local env = capture_env_table()
     if RUNTIME.originals == nil then
@@ -3865,6 +3958,7 @@ function InitializeAI(player_id, a2, a3)
     RUNTIME.refs_by_id = {}
     RUNTIME.company_peak_hp = {}
     RUNTIME.support_rt = nil
+    RUNTIME.emergency_state = nil
     RUNTIME.own_flag_ids_cache = nil
     RUNTIME.seen_wires = {}
     RUNTIME.wire_breaches = {}

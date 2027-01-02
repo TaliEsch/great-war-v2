@@ -18,6 +18,7 @@ M.FEATURES = {
     attack_groups = true,
     prebattle_siting = true,
     undermining = false,
+    emergency_mode = true,
 }
 
 -- Liveness watchdog, compute overrun guard, and memory decay constants.
