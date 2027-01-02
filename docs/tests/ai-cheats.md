@@ -89,3 +89,14 @@ The private observer matched a successful paid upgrade to the same AI and node b
 - Turn 3: the AI bought Taxation & Bonds II for both available points.
 
 Private evidence: frame 08, dates 10a/12c/14d, server log `6be6c7b0` lines 17–23, 26–31 and 35–37. This does not establish a third level, other starts or an economic benefit. No Supply purchase was measured.
+
+## Two attacks on Colmar · P321a · 2 January 2027
+
+**Same forecast, different results.** Prep matched two Allied attacks on turn 19 of a fresh 1916 campaign. Neither attack was scripted. Turn 18 had none. The defender saw 300 + 400 Supply and a forecast of Major Loss both times.
+
+- From Épinal: seven infantry, two artillery and two aircraft corps. The defender started without fatigue. Major Loss cost 80 Gold, 100 Supply and 19 National Will.
+- From Lunéville: eight infantry, three artillery and three aircraft corps. The defender now showed −15 fatigue. Loss cost 74 Gold, 100 Supply and 13 National Will.
+
+Both AI estimates returned victory codes 9/1. The reported attacking Supply of 1,860 and 2,060 has no independent check on the defender’s screen. Do not infer a reason for attacking, a casualty formula or an advantage. Join by sequence, source, target, roster and settlement (24,882 then 19,399). Both completion callbacks used object 161.
+
+**Separate TEST probes after combat.** The AI ordered one infantry corps from friendly front 15 to adjacent rear 87. Ten were movable. The immediate counts remained 10 and 0. The call returns no result. Neither a transfer nor permanent rejection is proved. The tank list was empty with both mechanised warfare nodes locked. There was no purchase attempt. The operator stopped the run at the menu after the last observation. The runner reported status 75, drained the client and confirmed restoration. This was not a normal desktop exit.
