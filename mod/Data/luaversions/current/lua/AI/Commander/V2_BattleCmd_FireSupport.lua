@@ -152,12 +152,12 @@ local function compute_heavy_split_offset(state, pending, now, tx, ty, trench_fa
     return tx + core.cos_deg(angle) * off * sign, ty + core.sin_deg(angle) * off * sign, true
 end
 
-local function gun_is_free(state, pending, now, g, request_id)
+local function gun_is_free(state, pending, now, g)
     if not g or g.alive == false or (tonumber(g.ready_at) or 0.0) > now or g.busy == true then
         return false
     end
     local lease = state.leases[g.id]
-    if lease ~= nil and lease.locked_until_t > now and lease.request_id ~= request_id then
+    if lease ~= nil and lease.locked_until_t > now then
         return false
     end
     if pending.leases[g.id] ~= nil then
@@ -166,28 +166,28 @@ local function gun_is_free(state, pending, now, g, request_id)
     return true
 end
 
-local function count_available_classes(state, pending, now, guns, request_id)
+local function count_available_classes(state, pending, now, guns)
     local counts = { light = 0, heavy = 0, siege = 0 }
     if type(guns) ~= 'table' then
         return counts
     end
     for i = 1, #guns do
         local g = guns[i]
-        if gun_is_free(state, pending, now, g, request_id) and g.battery_class then
+        if gun_is_free(state, pending, now, g) and g.battery_class then
             counts[g.battery_class] = (counts[g.battery_class] or 0) + 1
         end
     end
     return counts
 end
 
-local function find_available_gun(state, pending, now, guns, wspec, tx, ty, request_id, core)
+local function find_available_gun(state, pending, now, guns, wspec, tx, ty, core)
     if type(guns) ~= 'table' then
         return nil
     end
     local best, best_d = nil, math.huge
     for i = 1, #guns do
         local g = guns[i]
-        if g and g.battery_class == wspec.battery_class and gun_is_free(state, pending, now, g, request_id) then
+        if g and g.battery_class == wspec.battery_class and gun_is_free(state, pending, now, g) then
             local d = core.dist(g.x, g.y, tx, ty)
             local in_rng = (not wspec.min_range or d >= wspec.min_range)
                 and (not wspec.max_range or d <= wspec.max_range)
@@ -402,7 +402,7 @@ local function append_enemy_balloon_reqs(all, visible_enemies)
             and e.visible == true
             and e.alive ~= false
             and (e.is_balloon == true or e.kind == 'balloon')
-        if is_bal and e.raised ~= false then
+        if is_bal and e.raised == true then
             all[#all + 1] = {
                 id = 'hunt_bal_' .. tostring(e.id),
                 kind = 'counter_balloon',
@@ -577,6 +577,36 @@ local function reserve_pending_artillery(pending, now, gun, wspec, req, tx, ty, 
     }
 end
 
+local BOMBING_FALLBACK_KINDS = {
+    counter_mg = true,
+    anti_tank = true,
+    counter_battery = true,
+}
+
+local function try_offensive_bombing_fallback(
+    req,
+    state,
+    pending,
+    now,
+    ctx,
+    ctx_air,
+    supply,
+    air_wings,
+    air,
+    cfg,
+    core
+)
+    if not air or ctx.is_offense ~= true or not BOMBING_FALLBACK_KINDS[req.kind] then
+        return nil, supply, air_wings
+    end
+    ctx_air.air_wings = air_wings
+    local bcmd = air.try_air_mission(req, state, pending, now, ctx_air, supply, cfg, core)
+    if bcmd then
+        return bcmd, math.max(0.0, supply - bcmd.cost), math.max(0, air_wings - 1)
+    end
+    return nil, supply, air_wings
+end
+
 local function dispatch_artillery_or_fallback(
     req,
     state,
@@ -590,11 +620,23 @@ local function dispatch_artillery_or_fallback(
     cfg
 )
     local core, safety, air = mods.core, mods.safety, mods.air
-    local avail_cls = count_available_classes(state, pending, now, ctx.guns, req.id)
+    local avail_cls = count_available_classes(state, pending, now, ctx.guns)
     local wspec, reason =
         choose_artillery_weapon(req, state, pending, now, ctx, supply, avail_cls, safety, cfg, core)
     if not wspec then
-        return nil, supply, air_wings
+        return try_offensive_bombing_fallback(
+            req,
+            state,
+            pending,
+            now,
+            ctx,
+            ctx_air,
+            supply,
+            air_wings,
+            air,
+            cfg,
+            core
+        )
     end
     local ok_aim, tx, ty, facing, aim_reason =
         resolve_artillery_aim(req, wspec, reason, state, pending, now, ctx, safety, cfg, core)
@@ -602,19 +644,24 @@ local function dispatch_artillery_or_fallback(
         push_log(state, now, 'hold_' .. req.kind, aim_reason, cfg, core)
         return nil, supply, air_wings
     end
-    local gun = find_available_gun(state, pending, now, ctx.guns, wspec, tx, ty, req.id, core)
+    local gun = find_available_gun(state, pending, now, ctx.guns, wspec, tx, ty, core)
     if gun then
         local cmd = reserve_pending_artillery(pending, now, gun, wspec, req, tx, ty, facing, aim_reason)
         return cmd, math.max(0.0, supply - wspec.cost), air_wings
     end
-    if air and ctx.is_offense == true and (req.kind == 'counter_mg' or req.kind == 'anti_tank') then
-        ctx_air.air_wings = air_wings
-        local bcmd = air.try_air_mission(req, state, pending, now, ctx_air, supply, cfg, core)
-        if bcmd then
-            return bcmd, math.max(0.0, supply - bcmd.cost), math.max(0, air_wings - 1)
-        end
-    end
-    return nil, supply, air_wings
+    return try_offensive_bombing_fallback(
+        req,
+        state,
+        pending,
+        now,
+        ctx,
+        ctx_air,
+        supply,
+        air_wings,
+        air,
+        cfg,
+        core
+    )
 end
 
 local AIR_PRIMARY_KINDS = { counter_balloon = true, air_intercept = true, recon = true, trench_harass = true }

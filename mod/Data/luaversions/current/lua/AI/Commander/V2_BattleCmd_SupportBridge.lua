@@ -243,8 +243,32 @@ local function record_own_company(g, ref, oid, role, x, y, now, dt, runtime, out
     out.observers[#out.observers + 1] = { id = oid, x = x, y = y, alive = true, vision_radius = 3200.0 }
 end
 
-local function classify_own_asset(g, ref, oid, tu, x, y, now, dt, runtime, opts, out)
-    if string.find(tu, 'BALLOON', 1, true) ~= nil then
+local function is_deployable_balloon_type(tu)
+    if string.find(tu, 'OBSERVATION_BALLOON', 1, true) == nil then
+        return false
+    end
+    return string.find(tu, 'SPUR', 1, true) == nil
+        and string.find(tu, 'TRUCK', 1, true) == nil
+        and string.find(tu, 'BUST', 1, true) == nil
+end
+
+local function append_siege_caster(g, ref, oid, x, y, now, runtime, out)
+    local busy = safe_state(g, ref, 'BarrageInProgress', runtime)
+        or safe_state(g, ref, 'CombatAbilityInUse', runtime)
+    out.guns[#out.guns + 1] = {
+        id = oid,
+        battery_class = 'siege',
+        x = x,
+        y = y,
+        alive = true,
+        busy = busy,
+        ready_at = busy and (now + 5.0) or 0.0,
+    }
+    out.has_siege_gun = true
+end
+
+local function classify_own_structure(g, ref, oid, tu, x, y, now, runtime, out)
+    if is_deployable_balloon_type(tu) then
         out.balloon = {
             id = oid,
             exists = true,
@@ -265,17 +289,29 @@ local function classify_own_asset(g, ref, oid, tu, x, y, now, dt, runtime, opts,
         }
         return
     end
+    -- Build 17044257 casts off-map Siege Artillery from the player's HQ SpawnObject.
+    if (out.siege_count or 0) > 0 and string.find(tu, 'SPAWN_OBJECT', 1, true) ~= nil then
+        append_siege_caster(g, ref, oid, x, y, now, runtime, out)
+    end
+end
+
+local function classify_own_asset(g, ref, oid, tu, x, y, now, dt, runtime, opts, out)
     local ok_cls, obj_cls = pcall(g.Get_Object_Classification, ref)
     if not (ok_cls and obj_cls == 'Company') then
+        classify_own_structure(g, ref, oid, tu, x, y, now, runtime, out)
         return
     end
     local prof = resolve_company_profile(g, ref, tu, opts.unit_traits, opts.aidata, runtime)
     if prof.role == 'artillery' then
         local busy = safe_state(g, ref, 'BarrageInProgress', runtime)
             or safe_state(g, ref, 'CombatAbilityInUse', runtime)
+        local bcls = battery_class_from_profile(tu, prof)
+        if bcls == 'siege' then
+            out.has_siege_gun = true
+        end
         out.guns[#out.guns + 1] = {
             id = oid,
-            battery_class = battery_class_from_profile(tu, prof),
+            battery_class = bcls,
             x = x,
             y = y,
             alive = true,
@@ -314,7 +350,7 @@ local function count_air_wings(g, player_ref)
 end
 
 local function classify_enemy_structure(tu)
-    if string.find(tu, 'BALLOON', 1, true) ~= nil then
+    if is_deployable_balloon_type(tu) then
         return 'balloon', true, false
     end
     if string.find(tu, 'MORTAR', 1, true) ~= nil then
@@ -351,7 +387,7 @@ local function classify_enemy_entity(g, ref, tu, opts, runtime)
             return { kind = 'tank', is_tank = true, is_structure = false }
         end
         if prof.role == 'support' then
-            local is_bal = string.find(tu, 'BALLOON', 1, true) ~= nil
+            local is_bal = is_deployable_balloon_type(tu)
             return {
                 kind = is_bal and 'balloon' or 'aircraft',
                 is_balloon = is_bal,
@@ -381,6 +417,10 @@ local WORK_KINDS = { trench = true, mg = true, mortar = true, at_gun = true, wir
 local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtime)
     local ok_tr, tr_ref = pcall(g.Get_Trench_Occupied_By_Company, ref)
     local ok_f, facing = pcall(g.Get_Object_Facing, ref)
+    local raised = nil
+    if info.is_balloon == true then
+        raised = safe_state(g, ref, 'IsDeployed', runtime)
+    end
     return {
         id = oid,
         x = x,
@@ -391,7 +431,7 @@ local function build_visible_enemy_row(g, ref, oid, x, y, info, concrete, runtim
         kind = info.kind,
         is_static = info.is_structure == true,
         is_balloon = info.is_balloon == true,
-        raised = info.is_balloon and safe_state(g, ref, 'IsDeployed', runtime) or nil,
+        raised = raised,
         is_artillery = info.is_arty == true,
         is_tank = info.is_tank == true,
         is_aircraft = info.is_aircraft == true,
@@ -478,8 +518,16 @@ local function drain_live_enemy_air(g, runtime)
     return active
 end
 
-local function scan_own_objects(g, runtime, player_ref, now, dt, opts)
-    local out = { guns = {}, friendlies = {}, observers = {}, friendly_aa = {}, balloon = nil }
+local function scan_own_objects(g, runtime, player_ref, now, dt, siege_count, opts)
+    local out = {
+        guns = {},
+        friendlies = {},
+        observers = {},
+        friendly_aa = {},
+        balloon = nil,
+        siege_count = siege_count,
+        has_siege_gun = false,
+    }
     local own_refs = collect_player_refs(g, player_ref, runtime)
     for i = 1, #own_refs do
         local ref = own_refs[i]
@@ -488,6 +536,15 @@ local function scan_own_objects(g, runtime, player_ref, now, dt, opts)
         if oid ~= nil and x ~= nil and y ~= nil then
             runtime.refs_by_id[oid] = ref
             classify_own_asset(g, ref, oid, safe_type_upper(g, ref), x, y, now, dt, runtime, opts, out)
+        end
+    end
+    local spawn_ref = type(opts.aidata) == 'table' and opts.aidata.SpawnObject or nil
+    if siege_count > 0 and not out.has_siege_gun and safe_valid(g, spawn_ref) then
+        local oid = safe_id(g, spawn_ref)
+        local x, y = safe_xy(g, spawn_ref)
+        if oid ~= nil and x ~= nil and y ~= nil then
+            runtime.refs_by_id[oid] = spawn_ref
+            append_siege_caster(g, spawn_ref, oid, x, y, now, runtime, out)
         end
     end
     return out
@@ -504,7 +561,8 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
     if runtime.opening_supply == nil then
         runtime.opening_supply = supply
     end
-    local own_out = scan_own_objects(g, runtime, player_ref, now, dt, opts)
+    local siege_count = math.max(0, math.floor(safe_attr(g, player_ref, 'ArtilleryCompanySiegeCount')))
+    local own_out = scan_own_objects(g, runtime, player_ref, now, dt, siege_count, opts)
     local techs, weather = scan_techs_and_weather(g, player_ref, runtime, cfg)
     local foe_out = scan_enemy_objects(api, runtime, player_ref, enemy_players, opts)
     local acoustic_now = runtime.acoustic_queue
@@ -518,7 +576,7 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
         techs = techs,
         weather = weather,
         guns = own_out.guns,
-        siege_count = math.max(0, math.floor(safe_attr(g, player_ref, 'ArtilleryCompanySiegeCount'))),
+        siege_count = siege_count,
         air_wings = count_air_wings(g, player_ref),
         balloon = own_out.balloon,
         enemy_aircraft = drain_live_enemy_air(g, runtime),

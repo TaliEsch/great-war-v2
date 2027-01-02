@@ -41,6 +41,8 @@ MIDDLE_TECHS: tuple[str, ...] = (
     "TECH_MECH_GasShells",
     "TECH_MECH_AdvArtillery_1",
     "TECH_AIRSUP_FlightTech_1",
+    "TECH_AIRSUP_MissionBalloon",
+    "TECH_AIRSUP_InterrupterGear",
     "TECH_MECH_MechWarfare_1",
 )
 
@@ -52,6 +54,7 @@ LATE_TECHS: tuple[str, ...] = (
     CONCRETE_MORTAR_TECH,
     BUNKER_TECH,
     "TECH_AIRSUP_FlightTech_2",
+    "TECH_AIRSUP_MissionHarrass",
     "TECH_MECH_TimedExplShells",
     "TECH_INFCOM_FlameWarfare",
 )

@@ -96,6 +96,9 @@ M.TECHS = {
     siege_arty = 'TECH_MECH_AdvArtillery_1',
     air_1 = 'TECH_AIRSUP_FlightTech_1',
     air_2 = 'TECH_AIRSUP_FlightTech_2',
+    air_balloon_bust = 'TECH_AIRSUP_MissionBalloon',
+    air_harass = 'TECH_AIRSUP_MissionHarrass',
+    air_aa_spur = 'TECH_AIRSUP_InterrupterGear',
     tank_1 = 'TECH_MECH_MechWarfare_1',
     flame = 'TECH_INFCOM_FlameWarfare',
 }
