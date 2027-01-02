@@ -47,7 +47,9 @@ The 2,171 server records include 71 order receipts, not their author. The AI obs
 
 The observer followed the module tables used by the entry itself. The German AI (38) took the defensive role, handled preparation and deployment and was still suppressing stock calls at the last state sample (+780). The north offered two Basic firing trenches, one in front of each flag. The planner selected neither. The server found two HQ connectors, no firing trench and no German company at Begin. All 22 starting companies belonged to the British (30). Their 12 infantry companies occupied six firing trenches in pairs.
 
-Through +781 the commander called for reinforcements 781 times. German Supply stayed at 12,000. No company appeared. The trace captured neither a returned object nor an engine refusal code. Do not infer a failed technology check, empty inventory or exhausted budget. The closed recording has 1,221 AI and 1,896 server records, consecutive within each stream. Keep these clocks separate: battle starts at server frame 22,648, timer 4,536.
+Through +781 the commander called for reinforcements 781 times. German Supply stayed at 12,000. No company appeared. Each call named connector 52. That does not mean 781 requests reached the game. The trace captured neither a returned object nor an engine refusal code. Do not infer a failed technology check, empty inventory or exhausted budget. The closed recording has 1,221 AI and 1,896 server records, consecutive within each stream. Keep these clocks separate: battle starts at server frame 22,648, timer 4,536.
+
+Prep confirmed No for points 1, 2, 3 and 5 in this battle. Both sides had Middle research. No arrival could show which entrance the commander would choose. Nothing here grades the later deployment changes.
 
 ## Battle AI requirements
 
