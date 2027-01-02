@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw
 
 from tools.twwf.validation import require
 
-from . import approach, cpd, defence, hamlet, production, scene, scenery, sob, street, ted, zones
+from . import cpd, defence, hamlet, scene, scenery, sob, street, ted, zones
 from .ted_content import _name, fields
 
 DEFAULT_CONFIG = Path(__file__).with_suffix(".json")
@@ -48,9 +48,6 @@ L93_LAM0_DEG = 3.0
 L93_X0 = 700000.0
 L93_Y0 = 6600000.0
 MIN_AXIS_LEN = 1.0
-PLACES_DEDUP_U = 600.0
-OSM_PLACE_DEDUP_U = 800.0
-ORIGIN_FALLBACK_M = 500.0
 RGB_MAX = 255
 DIR_MODE = 0o700
 FILE_MODE = 0o600
@@ -216,9 +213,10 @@ class _FieldContext:
     existing_trees: int
     existing_sob_props: int
     existing_wire: list[tuple[float, float, float, tuple[float, float]]]
+    existing_sob_occ: np.ndarray
     baseline_river: dict[str, Any]
-    baseline_foot_ok: bool
-    baseline_tank_ok: bool
+    baseline_foot_pairs: frozenset[tuple[int, int]]
+    baseline_tank_pairs: frozenset[tuple[int, int]]
     baseline_paired_failures: frozenset[int]
     sob_occ: np.ndarray
     bldg_occ: np.ndarray
@@ -430,6 +428,7 @@ def _nearest_village(cx: float, cy_pt: float, v_centers: list[tuple[str, float, 
 def _survey_village_centers(
     survey: dict[str, Any] | None,
     places: list[dict[str, Any]] | None = None,
+    dedup_u: float = 600.0,
 ) -> list[tuple[str, float, float]]:
     centers: list[tuple[str, float, float]] = []
     if survey:
@@ -445,7 +444,7 @@ def _survey_village_centers(
             if not name or not xy or len(xy) < COORD_AXES:
                 continue
             px, py = float(xy[0]), float(xy[1])
-            if not any(math.hypot(px - vx, py - vy) <= PLACES_DEDUP_U for _, vx, vy in centers):
+            if not any(math.hypot(px - vx, py - vy) <= dedup_u for _, vx, vy in centers):
                 centers.append((name, px, py))
     return centers
 
@@ -454,9 +453,10 @@ def _osm_place_centers(
     osm: dict[str, Any],
     layout: dict[str, Any],
     existing: list[tuple[str, float, float]],
-    units_per_m: float,
+    params: tuple[float, float],
 ) -> list[tuple[str, float, float]]:
     """Add named OSM village/hamlet/town nodes inside playable bounds if not already covered."""
+    units_per_m, dedup_u = params
     out = list(existing)
     (pw, plo), (pe, phi) = layout["grid"]["playable_bounds_xy"]
     place_kinds = frozenset({"village", "hamlet", "town", "suburb"})
@@ -470,13 +470,13 @@ def _osm_place_centers(
         px, py = float(xs[0]), float(ys[0])
         if not (pw <= px <= pe and plo <= py <= phi):
             continue
-        if not any(math.hypot(px - vx, py - vy) <= OSM_PLACE_DEDUP_U for _, vx, vy in out):
+        if not any(math.hypot(px - vx, py - vy) <= dedup_u for _, vx, vy in out):
             out.append((str(tags["name"]), px, py))
     return out
 
 
-def _effective_layout(layout: dict[str, Any], survey: dict[str, Any] | None) -> dict[str, Any]:
-    """Use survey EPSG:2154 origin when a layout carries a stale >500 m origin."""
+def _effective_layout(layout: dict[str, Any], survey: dict[str, Any] | None, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Use survey EPSG:2154 origin when a layout carries a stale >origin_fallback_m origin."""
     if not survey:
         return layout
     cf = survey.get("calibration_and_footprint") or {}
@@ -484,7 +484,8 @@ def _effective_layout(layout: dict[str, Any], survey: dict[str, Any] | None) -> 
         return layout
     o_lay = layout["grid"]["origin_en_epsg2154"]
     o_srv = cf["origin_en"]
-    if math.hypot(float(o_lay[0]) - float(o_srv[0]), float(o_lay[1]) - float(o_srv[1])) <= ORIGIN_FALLBACK_M:
+    fallback_m = float(cfg["guards"]["origin_fallback_m"])
+    if math.hypot(float(o_lay[0]) - float(o_srv[0]), float(o_lay[1]) - float(o_srv[1])) <= fallback_m:
         return layout
     return {
         **layout,
@@ -498,12 +499,14 @@ def _extract_osm_features(
     survey: dict[str, Any] | None,
     cfg: dict[str, Any],
     places: list[dict[str, Any]] | None = None,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, int], list[str]]:
-    proj_layout = _effective_layout(layout, survey)
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, int], list[tuple[str, float, float]]]:
+    proj_layout = _effective_layout(layout, survey, cfg)
     osm = json.loads(osm_path.read_text(encoding="utf-8"))
     nodes = {el["id"]: (float(el["lon"]), float(el["lat"])) for el in osm["elements"] if el["type"] == "node"}
     units_per_m = float(cfg["units_per_metre"])
-    v_centers = _osm_place_centers(osm, proj_layout, _survey_village_centers(survey, places), units_per_m)
+    guards = cfg["guards"]
+    base_centers = _survey_village_centers(survey, places, float(guards["places_dedup_u"]))
+    v_centers = _osm_place_centers(osm, proj_layout, base_centers, (units_per_m, float(guards["osm_place_dedup_u"])))
     modern_tags = frozenset(cfg["modern_building_tags"])
     modern_prefixes = tuple(cfg["modern_key_prefixes"])
     inset = float(cfg["guards"]["edge_inset_u"])
@@ -663,10 +666,10 @@ def _in_captured_strip(ctx: _FieldContext, y: float) -> bool:
 
 
 def _routes_preserved(ctx: _FieldContext, routes: dict[str, Any]) -> bool:
-    """Return True if routes keep every baseline connectivity and paired-approach guarantee."""
-    if ctx.baseline_foot_ok and not routes["foot_5cell_connected"]:
+    """Return True if routes keep every baseline connected pair and paired-approach guarantee."""
+    if not ctx.baseline_foot_pairs.issubset(routes["foot_connected_pairs"]):
         return False
-    if ctx.baseline_tank_ok and not routes["tank_11cell_connected"]:
+    if not ctx.baseline_tank_pairs.issubset(routes["tank_connected_pairs"]):
         return False
     return frozenset(routes["paired_failures"]).issubset(ctx.baseline_paired_failures)
 
@@ -1054,7 +1057,11 @@ def _place_churches(ctx: _FieldContext, osm_churches: list[dict[str, Any]], osm_
         ruined = abs(cy_pt - float(np.interp(cx, ctx.fl_xs, ctx.fl_mid))) <= float(ctx.recipe["church_ruined_within_u"])
         ptype = ctx.cfg["pools"]["church_ruin"] if ruined else ctx.cfg["pools"]["church_intact"]
         ext = tuple(map(float, ctx.cfg["destructible_extents"][ptype]))
-        sites = _score_church_site(ctx, ch_rec, ext, max_ch_slope)
+        sites = [
+            s
+            for s in _score_church_site(ctx, ch_rec, ext, max_ch_slope)
+            if all(math.hypot(s[1] - ox, s[2] - oy) >= min_ch_gap for ox, oy in church_xy)
+        ]
         cat = "church_ruin" if ruined else "church_intact"
         if sites and _try_admit_church_with_setting(ctx, (cat, ptype, ext, vname), sites, osm_bldgs, max_bldg_slope):
             placed_villages.add(vname)
@@ -1890,91 +1897,23 @@ def _extract_sites(layout: dict[str, Any], shape: tuple[int, int]) -> dict[str, 
     }
 
 
-def _river_crossing_info(
-    terrain: ted.Terrain,
-    pass_obj: cpd.Passability,
-    sites_xy: list[tuple[float, float]],
-    occ: np.ndarray | None = None,
-) -> dict[str, Any]:
-    """Detect full-width rivers and measure passable and 11-wide crossings."""
-    mv = pass_obj.movement.T
-    res = pass_obj.primary[:, :, cpd.RESERVE_LANE].T != 0
-    in_play = ((mv & cpd.OUTSIDE) == 0) & ~res
-    pit = (mv & cpd.PIT) != 0
-    empty_mask = np.zeros_like(in_play)
-    if not (pit & in_play).any() or min(mv.shape) < defence.RIVER_MIN_WIDTH:
-        return {"has_full_width_river": False, "crossings": 0, "tank_crossings": 0, "crossing_mask": empty_mask}
-    water = (pit | (terrain.layers[37, ted.SURFACE] == production.WATER)) & in_play
-    w4_core = np.lib.stride_tricks.sliding_window_view(water, (defence.RIVER_MIN_WIDTH, defence.RIVER_MIN_WIDTH)).all(
-        axis=(2, 3)
-    )
-    if not w4_core.any():
-        return {"has_full_width_river": False, "crossings": 0, "tank_crossings": 0, "crossing_mask": empty_mask}
-    w4_mask = np.zeros_like(water)
-    w4_mask[: -(defence.RIVER_MIN_WIDTH - 1), : -(defence.RIVER_MIN_WIDTH - 1)] = w4_core
-    row_widths = in_play.sum(axis=1)
-    interior_w = int(np.median(row_widths[row_widths > 0])) if (row_widths > 0).any() else 0
-    closed = defence._close_water_gaps(water, pit)
-    cl_lbl, cl_info = street.label_components(closed, eight=True)
-    site_rcs = [zones.cell(pass_obj.movement.shape, xy)[::-1] for xy in sites_xy]
-    passable = in_play & ((mv & cpd.MOVEMENT) == 0)
-    if occ is not None:
-        passable = passable & ~occ
-    tank_passable = street.erode(passable, approach.ARMOUR)
-    min_wide = max(defence.MIN_WIDE_FLOOR, interior_w // defence.WIDE_WIDTH_DIVISOR)
-    min_bank = min(defence.MIN_BANK_CAP, max(defence.MIN_BANK_FLOOR, interior_w // defence.BANK_WIDTH_DIVISOR))
-
-    has_river = False
-    min_crossings: int | None = None
-    min_tank_crossings: int | None = None
-    crossing_mask = np.zeros_like(in_play)
-    for rcid, (_, _, _, c0, c1) in enumerate(cl_info, 1):
-        comp_mask = cl_lbl == rcid
-        if (c1 - c0 + 1) < defence.FULL_WIDTH_FRAC * interior_w or int((comp_mask & w4_mask).sum()) < min_wide:
-            continue
-        walk_lbl, walk_info = street.label_components(passable & ~comp_mask, eight=False)
-        if len({int(walk_lbl[r, c]) for r, c in site_rcs} - {0}) < defence.SPLIT_SIDES:
-            continue
-        has_river = True
-        valid_banks = {cid for cid, st in enumerate(walk_info, 1) if st[0] >= min_bank}
-        gap_pass = comp_mask & ~water & passable
-        crossing_mask |= gap_pass
-        cnt = defence._count_passable_crossings(gap_pass, walk_lbl, valid_banks)
-        t_lbl, t_info = street.label_components(tank_passable & ~comp_mask, eight=False)
-        t_valid = {cid for cid, st in enumerate(t_info, 1) if st[0] >= max(4, min_bank // 4)}
-        t_cnt = defence._count_passable_crossings(comp_mask & ~water & tank_passable, t_lbl, t_valid)
-        min_crossings = cnt if min_crossings is None else min(min_crossings, cnt)
-        min_tank_crossings = t_cnt if min_tank_crossings is None else min(min_tank_crossings, t_cnt)
-    return {
-        "has_full_width_river": has_river,
-        "crossings": 0 if min_crossings is None else min_crossings,
-        "tank_crossings": 0 if min_tank_crossings is None else min_tank_crossings,
-        "crossing_mask": crossing_mask,
-    }
-
-
 def _extract_existing_sob(
     sob_obj: sob.Objects, cfg: dict[str, Any]
 ) -> tuple[
     list[tuple[float, float, float, tuple[float, float]]], list[tuple[float, float, float, tuple[float, float]]]
 ]:
-    """Collect pre-existing non-marker SOB props and wire obstacles so new scenery never overlaps them."""
+    """Collect pre-existing non-marker SOB props (with real facing yaw) and wire obstacles."""
     ext_ci = {k.upper(): (float(v[0]), float(v[1])) for k, v in cfg["destructible_extents"].items()}
     def_ext = tuple(map(float, cfg["guards"]["existing_prop_default_extent_u"]))
     non_markers: list[tuple[float, float, float, tuple[float, float]]] = []
     wires: list[tuple[float, float, float, tuple[float, float]]] = []
     skip_types = frozenset({"SPAWNER", "REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT"})
-    for obj in sob_obj.doc["objects"]:
-        if obj.get("parent") is not None:
-            continue
-        otype = str(obj.get("type", ""))
+    for rec in sob_obj.destructibles():
+        otype = str(rec["type"])
         if otype in skip_types or otype.startswith(("MARKER_", "CAPTURE_POINT_")):
             continue
-        xyz = obj.get("xyz")
-        if not xyz or len(xyz) < COORD_AXES:
-            continue
         ext = ext_ci.get(otype.upper(), def_ext)
-        item = (float(xyz[0]), float(xyz[1]), 0.0, ext)
+        item = (float(rec["x"]), float(rec["y"]), float(rec["yaw_deg"]), ext)
         non_markers.append(item)
         if "WIRE" in otype.upper():
             wires.append(item)
@@ -2042,7 +1981,7 @@ def _stamp_existing_and_rivers(
         _stamp_obb(sob_occ, (ex, ey, eyaw), eext, 0.0)
         _stamp_obb(masks["bldg_blocked"], (ex, ey, eyaw), eext, wire_pad)
         _stamp_obb(masks["dress_blocked"], (ex, ey, eyaw), eext, wire_pad)
-    baseline_river = _river_crossing_info(terrain, pass_obj, sites_xy, sob_occ if existing_sob else None)
+    baseline_river = defence.river_crossings(terrain, pass_obj, sites_xy, sob_occ if existing_sob else None)
     if baseline_river["has_full_width_river"] and baseline_river["crossing_mask"].any():
         cross_guard = street.dilate(baseline_river["crossing_mask"], int(cfg["guards"]["river_crossing_pad_cells"]))
         masks["bldg_blocked"] |= cross_guard
@@ -2143,9 +2082,10 @@ def _build_context(
         existing_trees=existing_trees,
         existing_sob_props=existing_sob_n,
         existing_wire=existing_wire,
+        existing_sob_occ=sob_occ.copy(),
         baseline_river=baseline_river,
-        baseline_foot_ok=True,
-        baseline_tank_ok=True,
+        baseline_foot_pairs=frozenset(),
+        baseline_tank_pairs=frozenset(),
         baseline_paired_failures=frozenset(),
         sob_occ=sob_occ,
         bldg_occ=np.zeros((h, w), dtype=bool),
@@ -2153,7 +2093,7 @@ def _build_context(
         placed=[],
         placed_bldgs=[],
         flag_ring_counts=Counter(),
-        sob_count=0,
+        sob_count=existing_sob_n,
         ted_count=len(existing_nodes),
     )
     return ctx, layout, cpd_bytes, sob_bytes, ted_bytes, leaf
@@ -2192,7 +2132,7 @@ def _evaluate_checks(
     ctx: _FieldContext, baseline_routes: dict[str, Any], cpd_unchanged: bool
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     guards = ctx.cfg["guards"]
-    final_sob_occ = np.zeros(ctx.z.shape, dtype=bool)
+    final_sob_occ = ctx.existing_sob_occ.copy()
     for p in ctx.placed:
         if p.layer == "SOB":
             _stamp_obb(final_sob_occ, (p.x, p.y, p.yaw_deg), p.extent_xy, 0.0)
@@ -2201,7 +2141,7 @@ def _evaluate_checks(
     )
 
     sites_xy = [(hx, hy) for hx, hy, _ in ctx.hqs] + [(fx, fy) for fx, fy, _, _ in ctx.flags]
-    final_river = _river_crossing_info(ctx.terrain, ctx.pass_obj, sites_xy, final_sob_occ)
+    final_river = defence.river_crossings(ctx.terrain, ctx.pass_obj, sites_xy, final_sob_occ)
     river_ok = not ctx.baseline_river["has_full_width_river"] or (
         final_river["crossings"] >= ctx.baseline_river["crossings"]
         and final_river["tank_crossings"] >= ctx.baseline_river["tank_crossings"]
@@ -2231,7 +2171,7 @@ def _evaluate_checks(
 
     layer_counts = Counter(p.layer for p in ctx.placed)
     total_ted = ctx.existing_ted_props + layer_counts["TED"]
-    total_sob = layer_counts["SOB"]
+    total_sob = ctx.existing_sob_props + layer_counts["SOB"]
     max_slope = float(guards["max_foundation_dev_u"])
     dig_checks = _check_digging(ctx, dig_props, cpd_unchanged)
     flag_pad_ok = min_flag_d is None or min_flag_d >= float(guards["flag_inner_pad_u"]) - tol
@@ -2353,8 +2293,8 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
     baseline_routes = street.check_routes(
         ctx.play_free, ctx.reserve, ctx.sob_occ, ctx.hqs_rc + ctx.flags_rc, ctx.gates_rc
     )
-    ctx.baseline_foot_ok = bool(baseline_routes["foot_5cell_connected"])
-    ctx.baseline_tank_ok = bool(baseline_routes["tank_11cell_connected"])
+    ctx.baseline_foot_pairs = baseline_routes["foot_connected_pairs"]
+    ctx.baseline_tank_pairs = baseline_routes["tank_connected_pairs"]
     ctx.baseline_paired_failures = frozenset(baseline_routes["paired_failures"])
 
     inherit_stats = (
@@ -2364,7 +2304,7 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
     )
     survey = json.loads(inputs.survey_path.read_text(encoding="utf-8")) if inputs.survey_path is not None else None
     places = json.loads(inputs.places_path.read_text(encoding="utf-8")) if inputs.places_path is not None else None
-    proj_layout = _effective_layout(layout, survey)
+    proj_layout = _effective_layout(layout, survey, cfg)
     osm_bldgs, osm_churches, osm_stats, v_centers = _extract_osm_features(inputs.osm_path, layout, survey, cfg, places)
     known_villages = sorted({name for name, _, _ in v_centers})
     osm_bldgs, sheet_stats = _filter_by_period_sheet(osm_bldgs, inputs.period_sheet, proj_layout, cfg)
