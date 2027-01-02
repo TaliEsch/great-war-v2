@@ -402,9 +402,71 @@ local function unsafe(confirm, fixture, source)
     confirm(not project())
 end
 
+local function ammo_dump_withdrawal(confirm, fixture, source)
+    local env = start(fixture, source)
+    local rule, _, _, lib = fixture.mechanic('carry', source)
+    local frontier, push_mod = lib('Frontier'), lib('Push')
+    local project, run = observed(fixture, source, 32, 1, 'plain')
+    -- Append an Ammo Dump ('U') spur linked to trench 62 on both opening and closing of the second battle.
+    local u_row = rule.row(72, 'U', run.side, '001', false, 5600, -10200, 270, 800, 800) .. '#0:62:1'
+    for _, report in pairs(run.second) do
+        report.rows[6] = report.rows[6] .. ',1:72:0'
+        report.count = report.count + 1
+        report.rows[report.count] = u_row
+    end
+    -- 1. Recover.back withdraws 'U' cleanly and prunes its joint from trench 62.
+    local rows, count = project()
+    confirm(rows and count == 8 and not rows[72])
+    -- 2. Frontier.cross withdraws 'U' cleanly when crossing from there -> target.
+    local cross_plan, cross_why =
+        frontier.cross(rule, run.there, { pair = run.second, result = 'attacker_won' }, run.target, env.rt.util)
+    confirm(cross_plan and not cross_why, cross_why)
+    local saw_withdrawn_u = false
+    for _, w in ipairs(cross_plan.withdrawn) do
+        if w.id == 72 and w.tag == 'U' then
+            saw_withdrawn_u = true
+        end
+    end
+    for _, step in ipairs(cross_plan.order) do
+        confirm(step.original.tag ~= 'U')
+    end
+    confirm(saw_withdrawn_u)
+    -- 3. Push.check omits 'U' cleanly and Push.back accepts a report containing 'U' without failing.
+    local push_env = { carry = rule, frontier = frontier, util = env.rt.util }
+    local checked, why = push_mod.check(push_env, run.there, run.second.report)
+    confirm(checked and checked > 0 and not why, why)
+    local host = {
+        guard = function()
+            return true
+        end,
+        commands = function()
+            return '68', '70'
+        end,
+        read = function()
+            return nil
+        end,
+        preview = function()
+            return true
+        end,
+        create = function()
+            return nil, 'dry', true
+        end,
+        wound = function()
+            return true
+        end,
+        funds = function()
+            return 500, 500
+        end,
+        notice = function() end,
+    }
+    local pushed = push_mod.back(true, push_env, host, run.there, run.second.report)
+    confirm(pushed and pushed.tick)
+end
+
 return function(confirm, fixture, source, session, settlement, advance)
     start, facts, push = session, settlement, advance
     deployed(confirm, fixture, source, 32, 1)
+    ammo_dump_withdrawal(confirm, fixture, source)
     gaps(confirm, fixture, source)
     conflicts(confirm, fixture, source)
     capacity(confirm, fixture, source)

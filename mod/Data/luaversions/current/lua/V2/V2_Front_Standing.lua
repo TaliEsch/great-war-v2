@@ -50,8 +50,9 @@ end
 -- Keep the small ordering index separate. Oversized 192-work packets split
 -- across two <= 16 KiB KV slots while normal <= 16 KiB packets use one slot.
 -- Isolate per-field encode errors so one bad field never drops all regions.
-local function publish(env, link, session, ticket, hg_book, scars_book)
+local function stage_packets(env, link, session, ticket)
     local lines = { ticket }
+    local published = {}
     for region, route in pairs(env.depthData.routes) do
         for depth in pairs(route.sites) do
             local visit = session.visit(region, depth)
@@ -69,6 +70,8 @@ local function publish(env, link, session, ticket, hg_book, scars_book)
                     end
                     local header = text:match('^[^\n]+')
                     lines[#lines + 1] = table.concat({ name, visit.serial, env.carry.checksum(header) }, ':')
+                    published[region] = published[region] or {}
+                    published[region][depth] = visit
                 else
                     del(link, name)
                     del(link, tail)
@@ -84,6 +87,10 @@ local function publish(env, link, session, ticket, hg_book, scars_book)
     end
     local index = table.concat(lines, '\n')
     put(link, 'df.g', env.carry.checksum(index) .. '\n' .. index)
+    return published
+end
+
+local function finish_publish(env, link, ticket, hg_book, scars_book)
     if env.held_ground_rt and env.held_ground_rt.standing_publish then
         local ok, why = pcall(env.held_ground_rt.standing_publish, env, link, ticket, hg_book)
         if not ok then
@@ -150,18 +157,25 @@ end
 local function arm(env, link, state)
     accepted(link.clear())
     local session = env.ground.open(env, state.book)
+    local published = stage_packets(env, link, session, state.ticket)
+    local pub_session = {
+        latest = session.latest,
+        visit = function(r, d)
+            return published[r] and published[r][d] or nil
+        end,
+    }
     for region, route in pairs(env.depthData.routes) do
         local last = session.latest(region)
-        if last then
+        if last and published[region] and published[region][last] then
             env.log('DF native hold ' .. region .. ':' .. last)
             for depth in pairs(route.sites) do
-                if depth ~= last and possible(env, session, region, depth) then
+                if depth ~= last and possible(env, pub_session, region, depth) then
                     request(env, link, region, depth, route)
                 end
             end
         end
     end
-    publish(env, link, session, state.ticket, state.held_ground, state.scars)
+    finish_publish(env, link, state.ticket, state.held_ground, state.scars)
 end
 
 local function resume_held_ground(env, link, saved, prior, ticket, field, phase)

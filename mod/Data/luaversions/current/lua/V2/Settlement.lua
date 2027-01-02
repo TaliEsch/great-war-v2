@@ -290,6 +290,11 @@ local function handoff(env, ticket, prior, older, link, visit, missing)
         for i = 5, #inputs do
             assert(read(link, inputs[i]) == nil, 'unexpected earlier field')
         end
+        assert(
+            read(link, env.carry.chunk_key('df.before')) == nil
+                and read(link, env.carry.chunk_key('df.after')) == nil,
+            'unexpected earlier field'
+        )
     end
 end
 
@@ -365,6 +370,9 @@ local function returnedPair(env, link, ticket, prior, older, watching, ignored, 
         assert(watching, 'missing nomination')
         for i = 2, #inputs do
             assert(read(link, inputs[i]) == nil, 'partial nomination')
+        end
+        for _, name in ipairs(packet_inputs) do
+            assert(read(link, name) == nil, 'partial nomination')
         end
         return nil, 'unobserved'
     end

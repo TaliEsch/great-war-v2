@@ -363,6 +363,35 @@ local function build_oversized_report(env, field)
     }
 end
 
+local function latest_encode_failure(confirm, env, transport, standing, north, south)
+    local two_depth = env.ground.open(env)
+    two_depth.record(north.here, north.first)
+    two_depth.record(north.there, north.second)
+    two_depth.record(south.here, south.first)
+    local two_state = { version = 3, ticket = 'DF_31_8', book = two_depth.save() }
+    local latest_fail_box = bridge(transport)
+    local real_encode = env.carry.encode
+    env.carry.encode = function(rep, ...)
+        if rep.region == 32 and rep.depth == 2 then
+            error('forced latest depth encode failure')
+        end
+        return real_encode(rep, ...)
+    end
+    local ok_latest = pcall(standing.arm, env, latest_fail_box.api, two_state)
+    env.carry.encode = real_encode
+    confirm(
+        ok_latest
+            and latest_fail_box.values['df.in'] == two_state.ticket
+            and latest_fail_box.values['df.g.32.1'] ~= nil
+            and latest_fail_box.values['df.g.32.2'] == nil
+            and latest_fail_box.rules['32:1:ALLIED:override'] == nil
+            and latest_fail_box.rules['32:1:GERMAN:override'] == nil
+            and latest_fail_box.rules['32:3:ALLIED:override'] == nil
+            and latest_fail_box.rules['32:3:GERMAN:override'] == nil
+            and latest_fail_box.rules['19:3:GERMAN:override'] == true
+    )
+end
+
 local function oversized_standing(confirm, env, transport, standing, north, south)
     local big_report = build_oversized_report(env, north.here)
     local big_session = env.ground.open(env)
@@ -401,9 +430,11 @@ local function oversized_standing(confirm, env, transport, standing, north, sout
         ok_iso
             and bad_encode_box.values['df.in'] == big_state.ticket
             and bad_encode_box.values['df.g.32.1'] == nil
+            and bad_encode_box.rules['32:2:ALLIED:override'] == nil
             and bad_encode_box.values['df.g.19.2'] ~= nil
             and bad_encode_box.rules['19:3:GERMAN:override'] == true
     )
+    latest_encode_failure(confirm, env, transport, standing, north, south)
 end
 
 return function(confirm, env, transport, lib, north, south, deep, campaign, openings)
