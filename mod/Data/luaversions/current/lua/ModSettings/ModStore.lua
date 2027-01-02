@@ -2,6 +2,7 @@ local Registry = require('ModSettings.Registry')
 
 ---@class ModSettingsBridge
 ---@field Graphics table?
+---@field Remains table?
 ---@field Settings_Read (fun(): string?)?
 ---@field Settings_Write (fun(payload: string): boolean?)?
 ---@field DLL_State_Read (fun(): string?)?
@@ -186,6 +187,53 @@ function M.choose_look(before, choice)
     end
     local ok, applied = pcall(bridge.Graphics.Set_Colour_Look, choice)
     return ok and applied == true and M.current_look() == choice
+end
+
+-- The client owns both the live effect lifetimes and the persisted choice.
+-- False means stock timing; nil means the switch cannot safely be offered.
+---@return boolean?
+function M.current_remains()
+    local bridge = get_bridge()
+    local r = bridge and bridge.Remains
+    if type(r) ~= 'table' or type(r.Set_Keep_Bodies_And_Shell_Holes) ~= 'function' then
+        return nil
+    end
+    local ok, caps = pcall(r.Get_Capabilities)
+    if
+        not ok
+        or type(caps) ~= 'table'
+        or caps.armed ~= true
+        or caps.live_switch ~= true
+        or caps.supported ~= true
+    then
+        return nil
+    end
+    local read, keep = pcall(r.Get_Keep_Bodies_And_Shell_Holes)
+    if read and type(keep) == 'boolean' then
+        return keep
+    end
+    return nil
+end
+
+---@param before boolean
+---@param keep boolean
+---@return boolean
+function M.choose_remains(before, keep)
+    if
+        type(before) ~= 'boolean'
+        or type(keep) ~= 'boolean'
+        or keep == before
+        or M.current_remains() ~= before
+    then
+        return false
+    end
+    local bridge = get_bridge()
+    local r = bridge and bridge.Remains
+    if type(r) ~= 'table' then
+        return false
+    end
+    local ok, applied = pcall(r.Set_Keep_Bodies_And_Shell_Holes, keep)
+    return ok and applied == true and M.current_remains() == keep
 end
 
 ---Mark an empty Lua table so json_encode emits "[]" instead of "{}".

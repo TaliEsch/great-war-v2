@@ -554,9 +554,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--record", type=Path, help="Record first-era battle to .html or .json instead of A/B")
     ap.add_argument("--defender", choices=("ai", "scripted"), default="ai")
     ap.add_argument("--battle-index", type=int, default=0)
+    ap.add_argument(
+        "--map",
+        dest="map_id",
+        type=str,
+        default=None,
+        help="Authored map id or 'synthetic' (--record mode only; defaults to provins-d2)",
+    )
+    ap.add_argument(
+        "--tech-level",
+        choices=("early", "middle", "late", "uneven_atk", "uneven_def"),
+        default=None,
+        help="Canonical research setup (--record mode only; defaults to --eras)",
+    )
     args = ap.parse_args(argv)
     if args.record and args.record.suffix.lower() not in {".json", ".html"}:
         ap.error("--record needs a .json or .html path")
+    if not args.record and (args.map_id is not None or args.tech_level is not None):
+        ap.error("--map and --tech-level are only supported with --record")
     if args.battle_index < 0:
         ap.error("--battle-index must be nonnegative")
     if args.seeds < 1:

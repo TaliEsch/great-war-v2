@@ -7,9 +7,13 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks
+    from . import earthworks, exam_hooks, real_maps, tech_levels, weapons
 else:
     import earthworks
+    import exam_hooks
+    import real_maps
+    import tech_levels
+    import weapons
 
 NEUTRAL = 2
 
@@ -129,32 +133,16 @@ def observe_decisions(host, name, module):
     module[method] = host.lua.eval(OBSERVE)(module[method], capture)
 
 
+classify_object = earthworks.classify_object
+
+
 def snapshot(world, players, hosts, elapsed, objects):
     rows = []
     for obj in world.objects.values():
         if not obj.valid or obj.classification == "Player":
             continue
         if obj.id not in objects:
-            kind = (
-                "HQ"
-                if "HQ" in obj.states
-                else "flag"
-                if "CapturePoint" in obj.states
-                else "gun"
-                if obj.is_artillery
-                else "plane"
-                if obj.is_aircraft
-                else "tank"
-                if obj.is_tank
-                else "company"
-                if obj.classification == "Company"
-                else "trench"
-                if "TRENCH" in obj.obj_type.upper()
-                else "wire"
-                if obj.is_wire
-                else "structure"
-            )
-            objects[obj.id] = [kind, obj.obj_type, obj.name]
+            objects[obj.id] = [classify_object(obj), obj.obj_type, obj.name]
         order = obj.order
         side = next((i for i, p in enumerate(players) if p.id == obj.owner_id), 2)
         if objects[obj.id][0] == "flag":
@@ -187,58 +175,208 @@ def snapshot(world, players, hosts, elapsed, objects):
     )
 
 
-def simulate(args, opts, rt, make_suite, configure_paths):
-    era = args.era_list[0]
-    spec = make_suite(era, args.battle_index + 1, args.record_seed, args.duration, runtime=rt)[-1]
-    duel = args.defender == "ai"
+def battle_summary(world, players, start, events):
+    """Deterministic end-of-battle state for bit-identical on/off visualization checks."""
+    live_units = [
+        [
+            obj.id,
+            round(obj.x, 2),
+            round(obj.y, 2),
+            round(obj.health, 2),
+            round(obj.morale, 2),
+            obj.occupied_trench_id,
+            obj.owner_id,
+        ]
+        for obj in sorted(world.objects.values(), key=lambda o: o.id)
+        if obj.valid and obj.classification == "Company"
+    ]
+    flags = [
+        [obj.id, obj.capture_owning_team]
+        for obj in sorted(world.objects.values(), key=lambda o: o.id)
+        if obj.valid and "CapturePoint" in obj.states
+    ]
+    return {
+        "elapsed": round(world.now - start, 2),
+        "supply": [round(p.currency, 2) for p in players],
+        "flags": flags,
+        "live_units": live_units,
+        "event_count": len(events),
+    }
+
+
+def _apply_tech_profiles(world, h, players, level_name):
+    atk_prof, def_prof = tech_levels.resolve_pair(level_name)
+    tech_levels.apply_side_techs(players[0], atk_prof)
+    tech_levels.apply_side_techs(players[1], def_prof)
+    if not atk_prof.has_balloon and h.ai_balloon is not None and h.ai_balloon.valid:
+        world.kill_object(h.ai_balloon.id, count_as_loss=False)
+    if not def_prof.has_balloon and h.enemy_balloon is not None and h.enemy_balloon.valid:
+        world.kill_object(h.enemy_balloon.id, count_as_loss=False)
+    return atk_prof, def_prof
+
+
+def _apply_spec_techs(spec, atk_prof, def_prof, *, duel):
     if duel:
         spec = replace(spec, enemy_air_missions=False, enemy_arty_interval_s=1e9, defender_corps_strength=0.0)
+    return replace(
+        spec,
+        ai_tank_stock=atk_prof.tanks,
+        ai_stormtrooper_stock=atk_prof.stormtroopers,
+        ai_air_wings=atk_prof.air_wings,
+        has_ai_balloon=atk_prof.has_balloon,
+        ai_siege_artillery_count=atk_prof.siege_arty,
+        ai_researched_techs=atk_prof.techs,
+        enemy_researched_techs=def_prof.techs,
+        human_air_wings=def_prof.air_wings,
+        has_late_war_tech=(atk_prof.name == "late"),
+        use_razorwire=(def_prof.name == "late"),
+        concrete_turrets=(def_prof.name == "late"),
+        has_at_turret=(def_prof.name != "early"),
+    )
+
+
+def _collect_events(world, start):
+    kept = {
+        "object_killed",
+        "cp_captured",
+        "area_strike_resolved",
+        "mortar_volley",
+        "sniper_shot",
+        "mg_fire",
+        "trench_gun_fire",
+    }
+    return [[round(e.t - start, 2), e.kind, e.data] for e in world.trace if e.kind in kept]
+
+
+def _run_prebattle_purchases(h, hosts, templates, observer):
+    world = h.world
+    players = (h.ai_player, h.human_player)
+    hqs = (h.ai_hq, h.enemy_hq)
+    for side_idx, (host, player, hq) in enumerate(zip(hosts, players, hqs, strict=False)):
+        before_ids = set(world.objects)
+        before_supply = float(player.currency)
+        earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
+        tech_levels.upgrade_starting_works(world, player)
+        if observer is not None:
+            observer.record_prebattle_purchase(world, side_idx, before_ids, before_supply)
+    for player in players[len(hosts) :]:
+        tech_levels.upgrade_starting_works(world, player)
+
+
+def _step_battle_loop(h, hosts, args, observer, fixture):
+    world = h.world
+    players = [h.ai_player, h.human_player]
+    record_frames = bool(getattr(args, "record", None))
+    start = world.now
+    objects = {}
+    frames = []
+    scheduled = list(fixture.scheduled_events) if fixture is not None else []
+    fired: set[int] = set()
+    advance = make_clock(hosts)
+    while True:
+        elapsed = world.now - start
+        if scheduled:
+            exam_hooks.run_scheduled_events(scheduled, fired, elapsed, world, h)
+        if observer is not None:
+            observer.sample(world, hosts, elapsed)
+        if record_frames:
+            frames.append(snapshot(world, players, hosts, elapsed, objects))
+        if world.now >= start + args.duration - 1e-9:
+            break
+        advance(min(start + args.duration, world.now + 1))
+    return start, objects, frames
+
+
+def _prepare_world(args, opts, rt, make_suite, configure_paths):
+    level_name = getattr(args, "tech_level", None) or args.era_list[0]
+    atk_prof, def_prof = tech_levels.resolve_pair(level_name)
+    base_era = "mid" if atk_prof.name == "middle" else atk_prof.name
+    spec = make_suite(base_era, args.battle_index + 1, args.record_seed, args.duration, runtime=rt)[-1]
+    duel = args.defender == "ai"
+    spec = _apply_spec_techs(spec, atk_prof, def_prof, duel=duel)
     paths = configure_paths(rt.paths_cls, opts.v2_lua_dir, opts.stock_root)
     h = rt.scen_mod.build_attack_world(
         spec, difficulty=2, apply_stock_difficulty_cheats=False, enable_reserve_shift=not duel
     )
+    h.seed = spec.seed
+    map_id = getattr(args, "map_id", None) or real_maps.DEFAULT_MAP_ID
+    bmap = None if map_id == "synthetic" else real_maps.load_battlefield_map(map_id)
+    templates = dict(getattr(h, "trench_templates", {}))
+    if bmap is not None:
+        templates.update(
+            real_maps.apply_real_map(
+                h,
+                bmap,
+                modtools_lua=getattr(paths, "modtools_lua", None),
+                duel=duel,
+                variant=args.battle_index % 3,
+            )
+        )
+    return h, paths, spec, bmap, templates, level_name, duel
+
+
+def simulate(args, opts, rt, make_suite, configure_paths):
+    fixture = getattr(args, "fixture", None)
+    observe_opt = getattr(args, "observe", None)
+    record_frames = bool(getattr(args, "record", None))
+    observe_on = bool(record_frames or fixture is not None) if observe_opt is None else bool(observe_opt)
+    h, paths, spec, bmap, templates, level_name, duel = _prepare_world(args, opts, rt, make_suite, configure_paths)
     world = h.world
     players = [h.ai_player, h.human_player]
+    atk_prof, def_prof = _apply_tech_profiles(world, h, players, level_name)
+    if fixture is not None:
+        exam_hooks.apply_fixture_constraints(h, fixture, templates, bmap=bmap)
+    promoted_counts: dict[int, int] = {}
+    weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
+    gun_sides = [
+        (p, hq)
+        for p, hq, prof in zip(players, (h.ai_hq, h.enemy_hq), (atk_prof, def_prof), strict=True)
+        if prof.name != "early"
+    ]
+    if gun_sides:
+        weapons.ensure_trench_guns(world, [p for p, _ in gun_sides], [hq for _, hq in gun_sides])
+    weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None), promoted_counts=promoted_counts)
     world.local_ai_player_id = h.ai_player.id
 
+    observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
     hosts = boot_hosts(rt, h, paths, spec, duel)
     advance = make_clock(hosts)
     advance(2.0)
-    templates = getattr(h, "trench_templates", {})
-    for host, player, hq in zip(hosts, players, (h.ai_hq, h.enemy_hq), strict=False):
-        earthworks.purchase(host, player, hq, spec.seed, templates.get(player.id))
+    _run_prebattle_purchases(h, hosts, templates, observer)
     advance(5.5)
     rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
     if duel:
         rt.runner_mod.register_preplaced_attack_assets(hosts[1], reverse_assets(h))
     advance(7 + spec.prebattle_offset_s)
+    if fixture is not None and fixture.post_purchase_fn is not None:
+        fixture.post_purchase_fn(world, h, players)
     for host in hosts:
         host.start_battle_phase()
-    start = world.now
-    objects = {}
-    frames = []
-    while True:
-        frames.append(snapshot(world, players, hosts, world.now - start, objects))
-        if world.now >= start + args.duration - 1e-9:
-            break
-        advance(min(start + args.duration, world.now + 1))
+    weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
+    if observer is not None:
+        observer.snapshot_initial_state(world)
+    start, objects, frames = _step_battle_loop(h, hosts, args, observer, fixture)
     if world.lua_errors:
         raise RuntimeError(world.lua_errors[:3])
-    events = [
-        [round(e.t - start, 2), e.kind, e.data]
-        for e in world.trace
-        if e.kind in {"object_killed", "cp_captured", "area_strike_resolved"}
-    ]
+    events = _collect_events(world, start)
     trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
-    return dict(
+    result = dict(
         trenches=trenches,
         scenario=spec.scenario_id,
+        tech_level=level_name,
+        sim_limitations=list(tech_levels.SIM_LIMITATIONS),
         seed=spec.seed,
         defender=args.defender,
         objects=objects,
         frames=frames,
         events=events,
+        summary=battle_summary(world, players, start, events),
     )
+    if observer is not None:
+        result["observations"] = observer.to_dict(world, start, args.duration, fixture=fixture)
+    if bmap is not None:
+        result["map"] = bmap.to_viewer_dict()
+    return result
 
 
 def level_zero_lookup(lookup):
@@ -280,7 +418,8 @@ def boot_hosts(rt, h, paths, spec, duel):
     hosts = [Commander(world, paths=paths, seed=spec.seed, extra_user_paths=[paths.v2_lua])]
     if duel:
         world._physics_hooks[:] = [f for f in world._physics_hooks if f.__name__ != "defender_counterplay_hook"]
-        h.human_player.states.update(h.ai_player.states)
+        non_tech_states = {s for s in h.ai_player.states if not str(s).startswith("TECH_")}
+        h.human_player.states.update(non_tech_states)
         view = defender_view(world, h.human_player.id)
         hosts.append(Commander(view, paths=paths, seed=spec.seed + 1, extra_user_paths=[paths.v2_lua]))
         join_hosts(world, view, h.human_player.id)
@@ -313,8 +452,10 @@ def make_clock(hosts):
 
 
 def write_recording(path, data):
-    payload = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
-    if path.suffix.lower() == ".html":
+    is_html = path.suffix.lower() == ".html"
+    body = {k: v for k, v in data.items() if k != "observations"} if is_html else data
+    payload = json.dumps(body, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+    if is_html:
         template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
         payload = template.replace("/*RECORDING*/", payload)
     path.write_text(payload, encoding="utf-8")
