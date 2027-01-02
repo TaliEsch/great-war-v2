@@ -27,7 +27,6 @@ using carryover_spec::OffId;
 using engine_mem::kDeletePendingBit;
 using engine_mem::kInvalidCompId;
 using engine_mem::kMaxCoordAbs;
-using engine_mem::kMaxRttiHops;
 using engine_mem::NoArgVCallFn;
 using engine_mem::read_finite_float;
 using engine_mem::read_uptr;

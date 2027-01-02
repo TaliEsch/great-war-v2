@@ -1959,9 +1959,13 @@ bool read_opt_bool_field(const LuaApi& api, LuaState* state, const char* key, bo
     return true;
 }
 
-bool read_opt_slot_field(const LuaApi& api, LuaState* state, const char* key, bool& bound, std::int32_t& out) {
-    bound = false;
-    out = -1;
+struct OptSlot {
+    bool bound = false;
+    std::int32_t slot = -1;
+};
+
+bool read_opt_slot_field(const LuaApi& api, LuaState* state, const char* key, OptSlot& out) {
+    out = {};
     const OptField f = fetch_opt_field(api, state, key, kLuaTNumber);
     if (f != OptField::kFound) {
         return f == OptField::kMissing;
@@ -1975,8 +1979,8 @@ bool read_opt_slot_field(const LuaApi& api, LuaState* state, const char* key, bo
     if (static_cast<LuaNumber>(val) != raw) {
         return false;
     }
-    bound = true;
-    out = val;
+    out.bound = true;
+    out.slot = val;
     return true;
 }
 
@@ -2071,8 +2075,10 @@ int handle_ai_set_order_firewall(const BridgeState& st, LuaState* state) {
 
 int handle_ai_commander_bracket(const BridgeState& st, LuaState* state, bool begin) {
     const LuaApi& api = st.api;
-    auto* fn = begin ? (has_ai_hooks(st) ? st.host.ai_ext->begin_commander_orders : nullptr)
-                     : (has_ai_hooks(st) ? st.host.ai_ext->end_commander_orders : nullptr);
+    if (!has_ai_hooks(st)) {
+        return push_ai_bool_err(api, state, AiErr::kUnavailable);
+    }
+    auto* fn = begin ? st.host.ai_ext->begin_commander_orders : st.host.ai_ext->end_commander_orders;
     if (fn == nullptr) {
         return push_ai_bool_err(api, state, AiErr::kUnavailable);
     }
@@ -2139,11 +2145,14 @@ bool read_common_selector_fields(const LuaApi& api, LuaState* state, maps::Facti
 }
 
 bool parse_ai_side_rule_table(const LuaApi& api, LuaState* state, AiSideScriptRule& rule) {
-    if (!read_opt_slot_field(api, state, "slot", rule.slot_bound, rule.slot) ||
+    OptSlot opt_slot{};
+    if (!read_opt_slot_field(api, state, "slot", opt_slot) ||
         !read_opt_bool_field(api, state, "allow_human_seat", rule.allow_human_seat) ||
         !read_common_selector_fields(api, state, rule.faction, rule.role, rule.mode)) {
         return false;
     }
+    rule.slot_bound = opt_slot.bound;
+    rule.slot = opt_slot.slot;
     bool has_str = false;
     std::string_view sv{};
     if (!read_opt_str_field(api, state, "action", has_str, sv) || !has_str ||
@@ -2239,8 +2248,13 @@ bool parse_ai_side_query_table(const LuaApi& api, LuaState* state, AiSideScriptQ
         q.has_player_id = true;
     }
     lua_pop(api, state, 1);
-    return read_opt_slot_field(api, state, "slot", q.has_slot, q.slot) &&
-           read_opt_bool_field(api, state, "is_human_seat", q.is_human_seat) &&
+    OptSlot opt_slot{};
+    if (!read_opt_slot_field(api, state, "slot", opt_slot)) {
+        return false;
+    }
+    q.has_slot = opt_slot.bound;
+    q.slot = opt_slot.slot;
+    return read_opt_bool_field(api, state, "is_human_seat", q.is_human_seat) &&
            read_opt_bool_field(api, state, "is_historical", q.is_historical) &&
            read_opt_bool_field(api, state, "is_tutorial", q.is_tutorial) &&
            read_common_selector_fields(api, state, q.faction, q.role, q.mode);
@@ -2807,7 +2821,8 @@ bool ai_firewall_active(const BridgeState& st) {
     return has_ai_hooks(st) && st.host.ai_ext->has_active_firewall != nullptr && st.host.ai_ext->has_active_firewall();
 }
 
-LuaState* enter_call_global_hooks(const BridgeState& st, void* managed_state, const char* func_name, bool& entered_ai) {
+const LuaState* enter_call_global_hooks(const BridgeState& st, const void* managed_state, const char* func_name,
+                                        bool& entered_ai) {
     entered_ai = false;
     if (!st.armed.load(std::memory_order_acquire)) {
         return nullptr;
@@ -2838,7 +2853,7 @@ LuaState* enter_call_global_hooks(const BridgeState& st, void* managed_state, co
 void __fastcall detour_call_global(void* managed_state, const char* func_name, void* args_refptr) {
     const BridgeState& st = bridge_state();
     bool entered_ai = false;
-    LuaState* lua_state = enter_call_global_hooks(st, managed_state, func_name, entered_ai);
+    const LuaState* lua_state = enter_call_global_hooks(st, managed_state, func_name, entered_ai);
     if (st.orig_call_global != nullptr) {
         auto* orig = reinterpret_cast<CallGlobalFn>(st.orig_call_global);
         orig(managed_state, func_name, args_refptr);

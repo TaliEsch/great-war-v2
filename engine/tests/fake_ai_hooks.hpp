@@ -55,7 +55,7 @@ struct FakeGameObj {
     std::array<unsigned char, 0xdc> pad2{};
     std::uint8_t is_human = 0U;
     // Test-only tail metadata (outside game offsets).
-    const AiRttiNode* rtti = nullptr;
+    AiRttiNode* rtti = nullptr;
     FakeGameObj* owner = nullptr;
     FakePosComp pos{};
     FakeDmgComp dmg{};
@@ -143,12 +143,12 @@ inline AiWorld& ai_world() {
 }
 
 inline void* __fastcall vslot_get_rtti(void* self) {
-    auto* obj = static_cast<FakeGameObj*>(self);
-    return obj != nullptr ? const_cast<AiRttiNode*>(obj->rtti) : nullptr;
+    const auto* obj = static_cast<const FakeGameObj*>(self);
+    return obj != nullptr ? obj->rtti : nullptr;
 }
 
 inline void* __fastcall vslot_get_owner(void* self) {
-    auto* obj = static_cast<FakeGameObj*>(self);
+    const auto* obj = static_cast<const FakeGameObj*>(self);
     return obj != nullptr ? obj->owner : nullptr;
 }
 
@@ -294,17 +294,45 @@ fake_reloc_target_pos_body(void* /*ref*/, const char* /*t*/, float /*x*/, float 
     ai_world().order_target_pos_calls += 1;
 }
 
-// Exact 9-byte `test rcx, rcx; je rel32` prologue matching real LuaAPI_Order_Company_With_Target_Position.
-extern "C" void __fastcall fake_order_target_pos(void* ref, const char* order_type, float x, float y);
-__asm__(".text\n"
-        ".p2align 4\n"
-        "fake_order_target_pos:\n"
-        ".byte 0x48, 0x85, 0xc9, 0x0f, 0x84\n"
-        ".long 1f - (. + 4)\n"
-        "jmp fake_reloc_target_pos_body\n"
-        "1:\n"
-        "ret\n"
-        ".byte 0x90, 0x90, 0x90, 0x90, 0x90, 0x90\n");
+// Patched in-place by patch_fake_order_target_pos_prologue() with an exact 9-byte
+// `test rcx, rcx; je +12` prologue matching real LuaAPI_Order_Company_With_Target_Position.
+[[gnu::noinline]] inline void __fastcall fake_order_target_pos(void* ref, const char* order_type, float x, float y) {
+    std::array<volatile std::uint64_t, 8> pad{};
+    pad[0] = 9105U;
+    pad[1] = 9106U;
+    pad[2] = 9107U;
+    pad[3] = 9108U;
+    pad[4] = 9109U;
+    pad[5] = 9110U;
+    if (ref != nullptr) {
+        fake_reloc_target_pos_body(ref, order_type, x, y);
+    }
+}
+
+inline void patch_fake_order_target_pos_prologue() {
+    static bool patched = false;
+    if (patched) {
+        return;
+    }
+    auto* fn = reinterpret_cast<unsigned char*>(&fake_order_target_pos);
+    const auto body_addr = reinterpret_cast<std::uintptr_t>(&fake_reloc_target_pos_body);
+    std::array<unsigned char, 22> stub = {
+        0x48U, 0x85U, 0xc9U,                                                  // test rcx, rcx
+        0x0fU, 0x84U, 0x0cU, 0x00U, 0x00U, 0x00U,                             // je +12 (to ret at +21)
+        0x48U, 0xb8U,                                                         // movabs rax, imm64
+        0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0xffU, 0xe0U, // jmp rax
+        0xc3U,                                                                // ret
+    };
+    std::memcpy(stub.data() + 11U, &body_addr, sizeof(body_addr));
+    DWORD old_prot = 0;
+    if (VirtualProtect(fn, stub.size(), PAGE_EXECUTE_READWRITE, &old_prot) != 0) {
+        std::memcpy(fn, stub.data(), stub.size());
+        static_cast<void>(FlushInstructionCache(GetCurrentProcess(), fn, stub.size()));
+        DWORD restore_prot = 0;
+        static_cast<void>(VirtualProtect(fn, stub.size(), old_prot, &restore_prot));
+        patched = true;
+    }
+}
 
 [[gnu::noinline]] inline void __fastcall fake_order_no_target(void* /*ref*/, const char* /*t*/) {
     std::array<volatile std::uint64_t, 4> guard{};
@@ -444,13 +472,20 @@ inline void init_ai_world() {
 
     w.ai_weapon = {.owner_obj = &w.ai_unit};
     w.ai_enabled = true;
+    patch_fake_order_target_pos_prologue();
 }
+
+struct AiSpecBuf {
+    char* data = nullptr;
+    std::size_t cap = 0;
+    std::size_t pos = 0;
+};
 
 inline unsigned long ai_rva_of(const unsigned char* base, const void* ptr) {
     return static_cast<unsigned long>(reinterpret_cast<const unsigned char*>(ptr) - base);
 }
 
-inline int append_ai_spec_hooks(char* text, std::size_t cap, int& pos, const unsigned char* base) {
+inline int append_ai_spec_hooks(AiSpecBuf& buf, const unsigned char* base) {
     const std::array<const void*, ai_hooks_spec::kHookCount> hook_ptrs = {
         reinterpret_cast<const void*>(&fake_order_object),
         reinterpret_cast<const void*>(&fake_order_garrison),
@@ -481,19 +516,19 @@ inline int append_ai_spec_hooks(char* text, std::size_t cap, int& pos, const uns
         std::array<char, 33> pro_hex{};
         fake_step1::encode_hex(fn_bytes, 16U, false, pro_hex.data());
         const auto& k = ai_hooks_spec::kHookKeys[i];
-        const int n = _snprintf(text + pos, cap - static_cast<std::size_t>(pos), "%.*s=0x%lx\n%.*s=%lu\n%.*s=%s\n",
+        const int n = _snprintf(buf.data + buf.pos, buf.cap - buf.pos, "%.*s=0x%lx\n%.*s=%lu\n%.*s=%s\n",
                                 static_cast<int>(k.rva.size()), k.rva.data(), ai_rva_of(base, fn_bytes),
                                 static_cast<int>(k.patch.size()), k.patch.data(), plen,
                                 static_cast<int>(k.prologue.size()), k.prologue.data(), pro_hex.data());
-        if (n <= 0 || static_cast<std::size_t>(pos + n) >= cap) {
+        if (n <= 0 || !std::cmp_less(n, buf.cap - buf.pos)) {
             return 74;
         }
-        pos += n;
+        buf.pos += static_cast<std::size_t>(n);
     }
     return 0;
 }
 
-inline int append_ai_spec_helpers(char* text, std::size_t cap, int& pos, const unsigned char* base) {
+inline int append_ai_spec_helpers(AiSpecBuf& buf, const unsigned char* base) {
     const std::array<const void*, ai_hooks_spec::kHelperCount> helper_ptrs = {
         reinterpret_cast<const void*>(&fake_get_current_instance),
         reinterpret_cast<const void*>(&fake_get_comp_by_type_id),
@@ -507,12 +542,12 @@ inline int append_ai_spec_helpers(char* text, std::size_t cap, int& pos, const u
         std::array<char, 25> pro_hex{};
         fake_step1::encode_hex(fn_bytes, 12U, false, pro_hex.data());
         const auto k = ai_hooks_spec::kHelperKeys[i];
-        const int n = _snprintf(text + pos, cap - static_cast<std::size_t>(pos), "%.*s=0x%lx:%s\n",
-                                static_cast<int>(k.size()), k.data(), ai_rva_of(base, fn_bytes), pro_hex.data());
-        if (n <= 0 || static_cast<std::size_t>(pos + n) >= cap) {
+        const int n = _snprintf(buf.data + buf.pos, buf.cap - buf.pos, "%.*s=0x%lx:%s\n", static_cast<int>(k.size()),
+                                k.data(), ai_rva_of(base, fn_bytes), pro_hex.data());
+        if (n <= 0 || !std::cmp_less(n, buf.cap - buf.pos)) {
             return 75;
         }
-        pos += n;
+        buf.pos += static_cast<std::size_t>(n);
     }
     return 0;
 }
@@ -526,18 +561,19 @@ inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
     }
     const AiWorld& w = ai_world();
     std::array<char, 6144> text{};
-    int pos = _snprintf(text.data(), text.size(), "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n",
-                        static_cast<unsigned long>(image_size), log_only);
-    if (pos <= 0) {
+    const int head = _snprintf(text.data(), text.size(), "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n",
+                               static_cast<unsigned long>(image_size), log_only);
+    if (head <= 0 || !std::cmp_less(head, text.size())) {
         return 72;
     }
-    if (const int h_rc = append_ai_spec_hooks(text.data(), text.size(), pos, base); h_rc != 0) {
+    AiSpecBuf buf{.data = text.data(), .cap = text.size(), .pos = static_cast<std::size_t>(head)};
+    if (const int h_rc = append_ai_spec_hooks(buf, base); h_rc != 0) {
         return h_rc;
     }
-    if (const int a_rc = append_ai_spec_helpers(text.data(), text.size(), pos, base); a_rc != 0) {
+    if (const int a_rc = append_ai_spec_helpers(buf, base); a_rc != 0) {
         return a_rc;
     }
-    const int tail = _snprintf(text.data() + pos, text.size() - static_cast<std::size_t>(pos),
+    const int tail = _snprintf(buf.data + buf.pos, buf.cap - buf.pos,
                                "rva_rtti_player=0x%lx\n"
                                "rva_rtti_ai_player=0x%lx\n"
                                "rva_comp_id_position=0x%lx\n"
@@ -555,19 +591,21 @@ inline int write_ai_hooks_spec_file(const Path& path, unsigned long log_only) {
                                "off_pos_y=0x164\n"
                                "off_dmg_cur_hp=0x20\n",
                                ai_rva_of(base, &w.rtti_player), ai_rva_of(base, &w.rtti_ai_player),
-                               ai_rva_of(base, &w.p_comp_id_pos), ai_rva_of(base, &w.p_comp_id_dmg));
-    if (tail <= 0 || static_cast<std::size_t>(pos + tail) >= text.size()) {
+                               ai_rva_of(base, static_cast<const void*>(&w.p_comp_id_pos)),
+                               ai_rva_of(base, static_cast<const void*>(&w.p_comp_id_dmg)));
+    if (tail <= 0 || !std::cmp_less(tail, buf.cap - buf.pos)) {
         return 76;
     }
-    pos += tail;
+    buf.pos += static_cast<std::size_t>(tail);
     HANDLE f = CreateFileW(path.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) {
         return 77;
     }
     DWORD written = 0;
-    const BOOL ok = WriteFile(f, text.data(), static_cast<DWORD>(pos), &written, nullptr);
+    const auto len = static_cast<DWORD>(buf.pos);
+    const BOOL ok = WriteFile(f, buf.data, len, &written, nullptr);
     static_cast<void>(CloseHandle(f));
-    return (ok != 0 && written == static_cast<DWORD>(pos)) ? 0 : 78;
+    return (ok != 0 && written == len) ? 0 : 78;
 }
 
 inline int invoke_v2_ai(fake_step3::FakeVm& vm, const char* fn_name, const fake_step3::FakeVal* args, int nargs,
@@ -680,7 +718,7 @@ inline void nested_call_global_cb(void* /*managed*/, const char* name, void* raw
     if (ctx == nullptr || name == nullptr) {
         return;
     }
-    AiWorld& aw = ai_world();
+    const AiWorld& aw = ai_world();
     if (std::strcmp(name, "AI_Tick") == 0) {
         // Unbracketed call inside AI VM -> lua_stock, BLOCKED.
         const int b0 = aw.order_target_pos_calls;
@@ -716,7 +754,7 @@ inline void nested_call_global_cb(void* /*managed*/, const char* name, void* raw
 }
 
 inline bool check_firewall_nested_calls(fake_step3::FakeVm& vm, FakeObjRef& ai_ref) {
-    AiWorld& w = ai_world();
+    const AiWorld& w = ai_world();
     fake_step3::Step3World& w3 = fake_step3::world();
     fake_step3::fake_call_global_function(&w3.managed2, "PG_Initialize_Sandbox", nullptr);
     fake_step3::fake_call_global_function(&w3.managed1, "InitializeAI", nullptr);
@@ -758,11 +796,16 @@ inline int invoke_set_firewall(fake_step3::FakeVm& vm, double player_id, const c
     return invoke_v2_ai(vm, "Set_Order_Firewall", args.data(), 2, fake_step3::LuaNResults::kTwo);
 }
 
-inline bool check_firewall_live_orders(fake_step3::FakeVm& vm, FakeObjRef& ai_ref, FakeObjRef& hu_ref) {
-    AiWorld& w = ai_world();
+struct FirewallRefs {
+    FakeObjRef* ai = nullptr;
+    FakeObjRef* human = nullptr;
+};
+
+inline bool check_firewall_live_orders(fake_step3::FakeVm& vm, FirewallRefs refs) {
+    const AiWorld& w = ai_world();
     const int c0 = w.order_target_pos_calls;
-    fake_order_target_pos(&ai_ref, "Move", 10.0F, 20.0F);
-    fake_order_target_pos(&hu_ref, "Move", 10.0F, 20.0F);
+    fake_order_target_pos(refs.ai, "Move", 10.0F, 20.0F);
+    fake_order_target_pos(refs.human, "Move", 10.0F, 20.0F);
     if (w.order_target_pos_calls != c0 + 1) {
         return false;
     }
@@ -771,7 +814,7 @@ inline bool check_firewall_live_orders(fake_step3::FakeVm& vm, FakeObjRef& ai_re
         return false;
     }
     vm.top -= 2;
-    fake_order_target_pos(&ai_ref, "Move", 15.0F, 25.0F);
+    fake_order_target_pos(refs.ai, "Move", 15.0F, 25.0F);
     if (w.order_target_pos_calls != c0 + 2 ||
         invoke_v2_ai(vm, "End_Commander_Orders", &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
         return false;
@@ -819,7 +862,7 @@ inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
     if (ok_v.type != fake_step3::kLuaTBoolean || ok_v.bool_val == 0) {
         return false;
     }
-    return check_firewall_live_orders(vm, ai_ref, hu_ref) && check_firewall_nested_calls(vm, ai_ref);
+    return check_firewall_live_orders(vm, {.ai = &ai_ref, .human = &hu_ref}) && check_firewall_nested_calls(vm, ai_ref);
 }
 
 struct SideResolveCase {

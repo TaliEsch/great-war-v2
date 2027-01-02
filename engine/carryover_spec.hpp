@@ -287,9 +287,9 @@ constexpr bool parse(std::string_view text, CarryoverSpec& out) {
         return false;
     }
     constexpr bridge_spec::detail::SpecTableKeys<kHelperCount, kAddrCount, kOffsetCount> kTables{
-        .helpers = kHelperKeys,
-        .addrs = kAddrKeys,
-        .offsets = kOffsetKeys,
+        .helpers = &kHelperKeys,
+        .addrs = &kAddrKeys,
+        .offsets = &kOffsetKeys,
     };
     if (!bridge_spec::detail::parse_spec_tables(text, kTables, out)) {
         return false;

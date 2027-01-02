@@ -229,9 +229,9 @@ constexpr bool parse(std::string_view text, AiHooksSpec& out) {
     if (!bridge_spec::detail::parse_spec_tables(
             text,
             bridge_spec::detail::SpecTableKeys<kHelperCount, kAddrCount, kOffsetCount>{
-                .helpers = kHelperKeys,
-                .addrs = kAddrKeys,
-                .offsets = kOffsetKeys,
+                .helpers = &kHelperKeys,
+                .addrs = &kAddrKeys,
+                .offsets = &kOffsetKeys,
             },
             out)) {
         return false;
