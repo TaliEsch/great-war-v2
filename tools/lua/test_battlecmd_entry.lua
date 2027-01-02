@@ -1331,10 +1331,7 @@ local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require(
     menv.PGServer.Can_See_Position = function(_, _, y)
         return y < 1000
     end
-    -- Non-caching require (build-17044257 Sandbox.lua:423-438)
-    menv.require = EngineMocks.make_sandbox_require(load_in_env(nil), 'mod/Data/luaversions/current/lua/', {
-        ['AI.TGWAI'] = true,
-    })
+    -- Non-caching require from make_env() (EngineMocks.make_sandbox_require, build-17044257 Sandbox.lua:423-438)
     load_entry(menv)
     menv.InitializeAI(m_ai)
     local mgd = { AIPlayer = m_ai, OffensiveMode = false, IsNotHistorical = true }
