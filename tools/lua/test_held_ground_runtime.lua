@@ -931,6 +931,12 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     env._cache_cbs = {}
     env.PG = { IsLoad = false }
     env.Main_Load = function() end
+    env.MainObjectiveTimerComplete = function() end
+    env.CTrenchPauseTimer = function()
+        if type(env._stock_pause_tick) == 'function' then
+            return env._stock_pause_tick()
+        end
+    end
     env.GamePhaseStarted_Handler = function(data)
         if type(env._stock_phase) == 'function' then
             return env._stock_phase(data)
@@ -3841,7 +3847,7 @@ local function test_march_orders_saveable_timer_and_selection_signals()
         unreg_handles[#unreg_handles + 1] = handle
     end
 
-    -- Bug 3 (V2_MarchOrders): Start_Timer must receive the top-level load-time global callback.
+    -- Battle timer must bind the load-time top-level global callback so SaveLoad preserves it.
     veto_spy(c.w.host)
     local d1 = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
     d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -3861,7 +3867,7 @@ local function test_march_orders_saveable_timer_and_selection_signals()
     check(c.clock.stopped == stopped_before + 1 and c.clock.timers[stale] == nil, 'stale battle timer retires')
     d1.on_close()
 
-    -- Bug 8: ObjectSelected / ObjectUnselected must use load-time globals and unregister on close.
+    -- Selection signals must bind load-time top-level globals and unregister on close.
     check(type(c.env.V2_March_OnSelect) == 'function', 'V2_March_OnSelect is top-level global')
     check(type(c.env.V2_March_OnUnselect) == 'function', 'V2_March_OnUnselect is top-level global')
     local drv = run_march_offer_with_hud(c, verdun, true)
@@ -3878,7 +3884,7 @@ local function test_march_orders_saveable_timer_and_selection_signals()
         'MarchOrders unregisters both global selection handles on close'
     )
 
-    -- Bug 8 error path: deploy failure also unregisters both global selection handles.
+    -- Deploy failure must also unregister both global selection handles.
     unreg_handles = {}
     c.senv.deployment = {
         open = function()
@@ -3899,7 +3905,7 @@ local function test_march_orders_saveable_timer_and_selection_signals()
     local ok_fail = pcall(c.deploy_fn, c.senv, mhost, { target = verdun, standing = false })
     check(not ok_fail and #unreg_handles == 2, 'MarchOrders unregisters selection handles on deploy error')
 
-    -- Bug 3 (V2_Field): Start_Timer must use top-level global V2_FieldTick instead of closure.
+    -- V2_Field timers must bind top-level global V2_FieldTick instead of an anonymous closure.
     local fenv = sandbox()
     local ftimers, fstopped = {}, {}
     fenv.require = function() end
@@ -3964,8 +3970,11 @@ local function test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
     )
     d1.on_close(true)
 
-    -- 2) Fresh VM reloads during Pre-Battle: cap, new-work removal, decision freeze, and df.hg.end must all work.
+    -- 2) Fresh VM reloads during Pre-Battle: cap, new-work removal, Pre-Battle ticks,
+    -- 180 s lockout without double-tick, decision freeze, and df.hg.end must all work.
     local c2 = make_hud_march_case(verdun, false, true)
+    local m2 = c2.w.add_magnet(955, 2000, 4000, 16, c2.w.p_env)
+    m2.states = { ReinforcementSpawnMagnet = false }
     c2.w.cp_g1.team = c2.w.p_f1.team
     c2.w.cp_g1.score = 0
     veto_spy(c2.w.host)
@@ -3982,25 +3991,53 @@ local function test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
     c2.env.V2_HeldGround_OnCompany()
     check(#c2.w.orders == 3, 'Pre-Battle reload enforces 4-infantry/0-tank cap on CompanyObjectCreated')
 
-    -- Build a new illegal trench inside carried G1 after reload -> removed while baseline work 501 stays!
-    local illegal = c2.w.add_building(502, c2.w.p_f1, 'FIRING_TRENCH_BASIC_ALLIES', 2200, 4100, 16)
-    c2.env.V2_HeldGround_OnWork({ Object = illegal })
+    -- Build a new illegal trench inside carried G1 after reload -> removed on Pre-Battle pause tick
+    -- while baseline work 501 stays protected.
+    c2.w.add_building(502, c2.w.p_f1, 'FIRING_TRENCH_BASIC_ALLIES', 2200, 4100, 16)
+    c2.env.CTrenchPauseTimer()
     check(
         #c2.w.removed_works == 1 and c2.w.removed_works[1] == 502,
-        'Pre-Battle reload removes illegal new work while preserving baseline work'
+        'Pre-Battle reload removes illegal new work on CTrenchPauseTimer while preserving baseline'
     )
 
-    -- Enter battle, recapture G1 back to F2, freeze on timer_complete, and close -> df.hg.end clears G1!
+    -- Enter battle: CTrenchPauseTimer firing alongside V2_HeldGround_OnBattleTick must NEVER double-tick
+    -- battle_elapsed (magnet must stay locked through 179 s and unlock only at 180 s).
     c2.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for _ = 1, 179 do
+        c2.env.CTrenchPauseTimer()
+        c2.clock.fire_tick(false)
+    end
+    check(m2.states.ReinforcementSpawnMagnet == false, 'CTrenchPauseTimer does not double-tick battle lockout')
+    c2.clock.fire_tick(false)
+    check(
+        m2.states.ReinforcementSpawnMagnet == true
+            and has_log(c2.logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
+        'reloaded battle unlocks magnet at exact 180 s despite concurrent CTrenchPauseTimer'
+    )
+
+    -- Recapture G1 back to F2, freeze via MainObjectiveTimerComplete, verify post-freeze capture
+    -- cannot overwrite df.hg.end, and close with frozen=true fallback=false.
     c2.w.cp_g1.team = c2.w.p_f2.team
+    c2.env.V2_HeldGround_OnCapture({ CaptureEventType = 'Captured', Object = c2.w.cp_g1 })
+    c2.env.MainObjectiveTimerComplete()
+    check(
+        has_log(c2.logs, 'HG freeze 19:2 reason=timer_complete count=0 t=180 rem=na'),
+        'reloaded battle freezes closing ownership at MainObjectiveTimerComplete'
+    )
+    c2.w.cp_g1.team = c2.w.p_f1.team
     c2.env.V2_HeldGround_OnCapture({ CaptureEventType = 'Captured', Object = c2.w.cp_g1 })
     c2.env._cache_cbs[1]()
     local raw_end = c2.link.kv['df.hg.end']
     local pkt =
         assert(raw_end and HG.decode_packet(raw_end, c1.ticket, HGData), 'reload writes valid df.hg.end')
     check(
-        pkt.region == 19 and pkt.depth == 2 and pkt.previous == 2 and pkt.count == 0 and not pkt.hq_fell,
-        'reloaded battle records recaptured G1 cleanly in df.hg.end'
+        pkt.region == 19
+            and pkt.depth == 2
+            and pkt.previous == 2
+            and pkt.count == 0
+            and not pkt.hq_fell
+            and has_log(c2.logs, 'HG close 19:2 frozen=true fallback=false count=0'),
+        'reloaded battle persists frozen df.hg.end without late recapture overwrite'
     )
 
     -- 3) Legacy save without ticket/previous/holder still loads cleanly and resolves ticket via df.in!

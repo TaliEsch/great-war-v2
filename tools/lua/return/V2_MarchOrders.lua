@@ -666,8 +666,14 @@ local function install()
     local stock_pause_tick = CTrenchPauseTimer
     if type(stock_pause_tick) == 'function' then
         function CTrenchPauseTimer(...)
-            if hg_driver and hg_driver.is_reload and hg_driver.is_reload() then
-                pcall(hg_driver.on_tick, 1)
+            if
+                is_pre_battle()
+                and hg_driver
+                and hg_driver.is_reload
+                and hg_driver.is_reload()
+                and type(hg_driver.on_prebattle_tick) == 'function'
+            then
+                pcall(hg_driver.on_prebattle_tick, 1)
             end
             return stock_pause_tick(...)
         end
@@ -704,12 +710,13 @@ local function install()
             end
         end
         assert(not active, 'repeated deployment')
-        active = true
         local current = host.guard
         local attacker, defender, attacking = host.role()
         local faction = host.game.Get_Player_Faction(attacking and attacker or defender)
         local seat = assert(env.depth.army(faction .. '_Strategic'), 'unknown player')
         assert(attacking or offer.standing, 'legacy attack only')
+        local title = field_title(env.depthData, offer.target, attacking)
+        active = true
         host.guard = function()
             if not active or not current() then
                 return false
@@ -737,11 +744,12 @@ local function install()
             end
         end
         if not rel_handle then
+            active = false
             unbind_selection()
             error('release unavailable')
         end
         local hide
-        host.notice, hide = hud.bind_march(field_title(env.depthData, offer.target, attacking))
+        host.notice, hide = hud.bind_march(title)
         host.editable = function(x, y)
             return not hg_driver or hg_driver.can_edit_work(x, y)
         end

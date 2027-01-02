@@ -1869,6 +1869,13 @@ local function make_driver(env, host, sm, state, is_reload)
         freeze_decision(env, host, sm, state, why)
     end
 
+    function driver.on_prebattle_tick(dt)
+        if state.closed or state.frozen or state.phase ~= 'PRE_BATTLE' or not state.active then
+            return
+        end
+        tick_pre_battle(env, host, sm, state, dt)
+    end
+
     function driver.on_tick(dt)
         if state.closed or state.frozen then
             return
