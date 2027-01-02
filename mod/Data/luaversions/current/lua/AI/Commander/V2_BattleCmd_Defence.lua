@@ -1071,11 +1071,15 @@ local function can_shift_surplus_garrison(cmd, c, cur_ev, occ_by_id, now_s)
     return (not cur_ev) or (cur_ev.need < 0.85 and cur_occ > cur_ev.want)
 end
 
-local function pick_defence_combat_target(x, y, enemies, max_d)
+local function pick_defence_combat_target(x, y, enemies, max_d, now_s)
     local best, best_d = nil, max_d or 2000.0
     for i = 1, #(enemies or {}) do
         local e = enemies[i]
-        if e and e.id ~= nil and e.x ~= nil and e.y ~= nil and e.in_brush ~= true then
+        local live_vis = e ~= nil
+            and e.last_seen_t ~= nil
+            and math.abs(now_s - e.last_seen_t) <= 0.001
+            and (e.confidence or 0) >= 0.99
+        if live_vis and e.id ~= nil and e.x ~= nil and e.y ~= nil and e.in_brush ~= true then
             local d = dist(x, y, e.x, e.y)
             if d < best_d then
                 best_d, best = d, e
@@ -1085,12 +1089,24 @@ local function pick_defence_combat_target(x, y, enemies, max_d)
     return best
 end
 
+local function is_defender_retreating(cmd, c, now_s)
+    local cur = cmd.core.reg_owner(cmd.registry, c.id)
+    if cur == nil or cur.group_id ~= 'retreat' then
+        return false
+    end
+    return c.occupied_trench_id == nil or (now_s - (cur.since_t or 0)) < 6.0
+end
+
 local function try_shattered_retreat(cmd, c, now_s)
-    if (c.hp or 1.0) > 0.15 or type(cmd.issue_order) ~= 'function' then
-        return 0
+    local retreat_hp = (cmd.data and cmd.data.RETREAT_HP_MAX) or 0.15
+    if (c.hp or 1.0) > retreat_hp or type(cmd.issue_order) ~= 'function' then
+        return 0, false
+    end
+    if is_defender_retreating(cmd, c, now_s) then
+        return 0, true
     end
     if c.occupied_trench_id ~= nil and c.under_fire == true then
-        return 0
+        return 0, false
     end
     if
         cmd.core.reg_transfer(
@@ -1105,11 +1121,12 @@ local function try_shattered_retreat(cmd, c, now_s)
         )
     then
         if cmd.issue_order(c.id, 'retreat', nil, nil, nil) == false then
-            return 0
+            cmd.core.reg_release(cmd.registry, c.id)
+            return 0, false
         end
-        return 1
+        return 1, true
     end
-    return 0
+    return 0, false
 end
 
 local function step_one_defender(
@@ -1129,8 +1146,9 @@ local function step_one_defender(
     if c.is_tank == true then
         return 0
     end
-    if try_shattered_retreat(cmd, c, now_s) > 0 then
-        return 1
+    local ret_issued, ret_handled = try_shattered_retreat(cmd, c, now_s)
+    if ret_handled then
+        return ret_issued
     end
     local cur_ev = c.occupied_trench_id and need_by_id[c.occupied_trench_id] or nil
     if cur_ev and cur_ev.want == 0 and cur_ev.reason == 'withdraw_under_lethal_fire' then
@@ -1200,12 +1218,12 @@ local function dispatch_retake_order(cmd, uid, cap_tr, ct, tgt)
     return cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
 end
 
-local function resolve_retake_target(snap, tgt, recent_enemies)
+local function resolve_retake_target(snap, tgt, recent_enemies, now_s)
     local cap_tr = nearest_trench_to_point(snap.all_trenches or snap.own_trenches or {}, tgt.x, tgt.y, 2100)
     if cap_tr then
         return cap_tr, nil, cap_tr.id
     end
-    local ct = pick_defence_combat_target(tgt.x, tgt.y, recent_enemies, 1800.0)
+    local ct = pick_defence_combat_target(tgt.x, tgt.y, recent_enemies, 1800.0, now_s)
     return nil, ct, (ct and ct.id) or tgt.id
 end
 
@@ -1213,7 +1231,7 @@ local function issue_retake_group(cmd, tgt, dec, snap, recent_enemies, reserved_
     if not (dec.units and #dec.units >= 2 and type(cmd.issue_order) == 'function') then
         return 0
     end
-    local cap_tr, ct, tid = resolve_retake_target(snap, tgt, recent_enemies)
+    local cap_tr, ct, tid = resolve_retake_target(snap, tgt, recent_enemies, now_s)
     local grp = 'retake_' .. tostring(tgt.id)
     local issued = 0
     for j = 1, #dec.units do

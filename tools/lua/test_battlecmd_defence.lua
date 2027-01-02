@@ -1052,6 +1052,7 @@ local function test_gap1_defence_retreat_and_open_retake_attack_target()
         },
         raw_enemies = { { id = 88, x = 2000, y = -1900, hp = 1.0, kind = 'company' } },
     }
+    local can_see = true
     local cmd = Shell.new(Data, Core, {
         side = 'def',
         role = 'defend',
@@ -1060,7 +1061,7 @@ local function test_gap1_defence_retreat_and_open_retake_attack_target()
             return snap
         end,
         vision_fn = function()
-            return true, false, false
+            return can_see, false, false
         end,
         issue_order = function(uid, kind, tid)
             orders[#orders + 1] = { uid = uid, kind = kind, tid = tid }
@@ -1068,19 +1069,30 @@ local function test_gap1_defence_retreat_and_open_retake_attack_target()
         end,
     })
     cmd.on_tick({ now = 20, log = function() end, note_valid_order = function() end }, 1.0, false)
-    local saw_retreat, saw_retake_atk = false, false
+    local retreat_n, saw_retake_atk = 0, false
     for i = 1, #orders do
         if orders[i].uid == 3 and orders[i].kind == 'retreat' then
-            saw_retreat = true
+            retreat_n = retreat_n + 1
         elseif orders[i].kind == 'attack_target' and orders[i].tid == 88 then
             saw_retake_atk = true
         end
     end
-    confirm(saw_retreat, 'gap1 defence: shattered defender #3 (hp=0.12) retreats off-map')
+    confirm(retreat_n == 1, 'gap1 defence: shattered defender #3 (hp=0.12) retreats off-map once')
     confirm(
         saw_retake_atk,
         'gap1 defence: open-ground retake group engages visible enemy #88 with attack_target'
     )
+    -- Subsequent ticks (including fogged enemy #88 and retake cooldown elapsed):
+    -- #3 must NOT spam Retreat_Company, and retake must NOT attack_target stale fogged #88.
+    can_see = false
+    local before_fog = #orders
+    cmd.on_tick({ now = 21, log = function() end, note_valid_order = function() end }, 1.0, false)
+    cmd.on_tick({ now = 22, log = function() end, note_valid_order = function() end }, 1.0, false)
+    cmd.on_tick({ now = 60, log = function() end, note_valid_order = function() end }, 1.0, false)
+    for i = before_fog + 1, #orders do
+        confirm(orders[i].kind ~= 'retreat', 'gap1 defence: shattered #3 does not spam retreat every tick')
+        confirm(orders[i].kind ~= 'attack_target', 'gap1 defence: fogged contact never gets attack_target')
+    end
 end
 
 test_p313d_siting_and_defence_rules_and_faults()

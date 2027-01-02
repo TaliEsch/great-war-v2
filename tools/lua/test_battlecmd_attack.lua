@@ -617,7 +617,6 @@ local function test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
 end
 
 local function test_gap1_attack_target_and_offmap_retreat_fog_safe()
-    local orders = {}
     local snap = {
         observer_id = 1,
         supply = 400,
@@ -639,9 +638,9 @@ local function test_gap1_attack_target_and_offmap_retreat_fog_safe()
         own_flags_held = 0,
         enemy_flags_held = 1,
     }
-    local function run_case(can_see)
-        orders = {}
-        local cmd = Shell.new(Data, Core, {
+    local function build_cmd(see_fn, reject_retreat)
+        local rec = {}
+        local c = Shell.new(Data, Core, {
             side = 'atk',
             role = 'attack',
             step_plugin = Attack.step_attack,
@@ -649,17 +648,20 @@ local function test_gap1_attack_target_and_offmap_retreat_fog_safe()
                 return snap
             end,
             vision_fn = function()
-                return can_see, false, false
+                return see_fn(), false, false
             end,
             issue_order = function(uid, kind, tid)
-                orders[#orders + 1] = { uid = uid, kind = kind, tid = tid }
+                rec[#rec + 1] = { uid = uid, kind = kind, tid = tid }
+                return not (reject_retreat and kind == 'retreat')
             end,
         })
-        cmd.on_tick({ now = 3, log = function() end, note_valid_order = function() end }, 1.0, false)
-        return orders
+        return c, rec
     end
     -- 1) Fog hides enemy #30 -> NO attack_target order issued; #21 still retreats off-map.
-    local fog_orders = run_case(false)
+    local fog_cmd, fog_orders = build_cmd(function()
+        return false
+    end, false)
+    fog_cmd.on_tick({ now = 3, log = function() end, note_valid_order = function() end }, 1.0, false)
     local saw_fog_atk, saw_retreat = false, false
     for i = 1, #fog_orders do
         if fog_orders[i].kind == 'attack_target' then
@@ -671,15 +673,77 @@ local function test_gap1_attack_target_and_offmap_retreat_fog_safe()
     confirm(not saw_fog_atk, 'gap1 attack: fog-hidden enemy never receives attack_target')
     confirm(saw_retreat, 'gap1 attack: critically broken company (hp=0.12) retreats off-map')
 
-    -- 2) Visible enemy #30 -> forward open-ground company #20 receives attack_target on #30.
-    local vis_orders = run_case(true)
-    local saw_vis_atk = false
+    -- 2) Visible enemy #30 on tick 1 -> #20 receives attack_target, #21 retreats ONCE;
+    --    on tick 2 enemy #30 re-enters fog (stale contact in intel) and fresh #22 arrives:
+    --    #22 must NOT get attack_target on stale #30 and #21 must NOT get a second retreat!
+    local can_see = true
+    local cmd, vis_orders = build_cmd(function()
+        return can_see
+    end, false)
+    cmd.on_tick({ now = 3, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local saw_vis_atk, retreat_n = false, 0
     for i = 1, #vis_orders do
         if vis_orders[i].uid == 20 and vis_orders[i].kind == 'attack_target' and vis_orders[i].tid == 30 then
             saw_vis_atk = true
+        elseif vis_orders[i].uid == 21 and vis_orders[i].kind == 'retreat' then
+            retreat_n = retreat_n + 1
         end
     end
     confirm(saw_vis_atk, 'gap1 attack: visible forward enemy receives attack_target')
+    confirm(retreat_n == 1, 'gap1 attack: shattered #21 retreats on tick 1')
+
+    can_see = false
+    snap.own_companies[#snap.own_companies + 1] = { id = 22, x = 50, y = -1100, hp = 1.0 }
+    local before_fog = #vis_orders
+    cmd.on_tick({ now = 6, log = function() end, note_valid_order = function() end }, 1.0, false)
+    cmd.on_tick({ now = 35, log = function() end, note_valid_order = function() end }, 1.0, false)
+    for i = before_fog + 1, #vis_orders do
+        confirm(
+            vis_orders[i].kind ~= 'attack_target',
+            'gap1 attack: stale fogged contact never gets attack_target'
+        )
+        confirm(vis_orders[i].kind ~= 'retreat', 'gap1 attack: off-map retreat does not re-fire across ticks')
+    end
+
+    -- 4) Static enemy works (MG turrets / AT guns) do not trigger own_hq_crisis.
+    local static_hold, static_reason = Attack.compute_own_line_need(Data, {
+        own_hq = { x = 0, y = -3000 },
+        own_flags = { { x = 0, y = -2000 } },
+        lost_targets = {},
+    }, {
+        { id = 30, x = 0, y = 800, is_mg = true, is_static = true },
+        { id = 31, x = 100, y = 600, is_static = false },
+    }, false)
+    confirm(
+        static_hold == 0 and static_reason == 'no_own_line_threat',
+        'static enemy weapons do not inflate own_hq_crisis threat count'
+    )
+
+    -- 3) Failed retreat (issue_order returns false) falls back cleanly to fallback_trench #11.
+    local fb_cmd, fb_orders = build_cmd(function()
+        return false
+    end, true)
+    fb_cmd.on_tick({ now = 3, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local fell_back = false
+    for i = 1, #fb_orders do
+        if fb_orders[i].uid == 21 and fb_orders[i].kind == 'enter_trench' and fb_orders[i].tid == 11 then
+            fell_back = true
+        end
+    end
+    confirm(fell_back, 'gap1 attack: failed retreat falls back to fallback_trench #11')
+
+    -- 4) plan_tank_escort populates mg_id when escort is suppressed by an unsuppressed MG.
+    local tk_plan = Attack.plan_tank_escort(
+        Data,
+        { id = 50, x = 0, y = -800 },
+        { { id = 20, x = 0, y = -600, suppressed = true } },
+        { id = 12, x = 0, y = 1500 },
+        { { id = 301, x = 0, y = 400, is_mg = true } }
+    )
+    confirm(
+        tk_plan.action == 'HALT_SUPPRESS_MG' and tk_plan.mg_id == 301,
+        'gap1 attack: plan_tank_escort populates mg_id for HALT_SUPPRESS_MG'
+    )
 end
 
 test_weak_spot_reachability_and_flank_rollup()

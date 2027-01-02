@@ -2855,6 +2855,7 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
     local env, ai_player, _, log = boot_review_sedan_env(1500, {
         InfantryCompanyCount = 0,
         InfantryCompanyGermanCount = 0,
+        InfantryCompanyBritishCount = 9,
         ModPioneerCount = 2,
         OttWeaponsCount = 2,
         ModLightTankCount = 2,
@@ -2892,9 +2893,15 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
         }
     end)
     env.AIData.OffensiveMode = true
-    env.AIData.ObjectsToTrack = { COMPANY_INFANTRY_OTT_WEAPONS = 'INFANTRY' }
+    env.AIData.ObjectsToTrack = {
+        COMPANY_WEAPONS_GERMAN = 'INFANTRY',
+        COMPANY_INFANTRY_BRITISH = 'INFANTRY',
+        COMPANY_INFANTRY_WRONG_FACTION = 'INFANTRY',
+    }
     env.AIData.PlayerAttributes = {
-        COMPANY_INFANTRY_OTT_WEAPONS = 'OttWeaponsCount',
+        COMPANY_Weapons_German = 'OttWeaponsCount',
+        COMPANY_INFANTRY_BRITISH = 'InfantryCompanyBritishCount',
+        COMPANY_INFANTRY_WRONG_FACTION = 'WrongFactionCount',
         InfantryCompanyCount = 'InfantryCompanyCount',
     }
     env.DefenseManager:AllocateDefenses({})
@@ -2902,7 +2909,7 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
     for _ = 1, 3 do
         log.timers[1].fn()
     end
-    local saw_mod_inf, saw_mod_tank, saw_wrong = false, false, false
+    local saw_mod_inf, saw_mod_tank, saw_wrong, saw_enemy_stock = false, false, false, false
     for i = 1, #log.reinforcements do
         local ot = log.reinforcements[i].ot
         if ot == 'COMPANY_INFANTRY_MOD_PIONEER' then
@@ -2911,11 +2918,14 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
             saw_mod_tank = true
         elseif ot == 'COMPANY_INFANTRY_WRONG_FACTION' then
             saw_wrong = true
+        elseif ot == 'COMPANY_INFANTRY_BRITISH' then
+            saw_enemy_stock = true
         end
     end
     confirm(saw_mod_inf, 'gap3: ModCompanyData custom infantry spawned for matching faction')
     confirm(saw_mod_tank, 'gap3: ModCompanyData custom tank spawned for matching faction')
-    confirm(not saw_wrong, 'gap3: wrong-faction ModCompanyData unit never spawned')
+    confirm(not saw_wrong, 'gap3: wrong-faction ModCompanyData unit never spawned even via PlayerAttributes')
+    confirm(not saw_enemy_stock, 'gap3: opposing-faction stock unit in PlayerAttributes never spawned')
     ai_player.attrs.ModPioneerCount = 0
     local before_n = #log.reinforcements
     for _ = 1, 3 do
@@ -2923,16 +2933,16 @@ local function test_gap3_dynamic_mod_and_ott_company_roster()
     end
     local saw_ott = false
     for i = before_n + 1, #log.reinforcements do
-        if log.reinforcements[i].ot == 'COMPANY_INFANTRY_OTT_WEAPONS' then
+        if log.reinforcements[i].ot == 'COMPANY_Weapons_German' then
             saw_ott = true
         end
     end
-    confirm(saw_ott, 'gap3: AIData.PlayerAttributes OTT infantry spawned when stock & mod counts are 0')
+    confirm(saw_ott, 'gap3: mixed-case COMPANY_Weapons_German matches uppercase ObjectsToTrack and spawns')
 end
 
 local function test_gap1_attack_target_skirmish_and_offmap_retreat()
-    local tr_own = nil
-    local env, _, _, log = boot_review_sedan_env(100, { InfantryCompanyGermanCount = 0 }, {
+    local tr_own, can_see_enemies = nil, true
+    local env, _, _, log, objs = boot_review_sedan_env(100, { InfantryCompanyGermanCount = 0 }, {
         function(ai)
             tr_own = {
                 id = 11,
@@ -3028,16 +3038,20 @@ local function test_gap1_attack_target_skirmish_and_offmap_retreat()
         e.PGGame.Get_Is_Campaign = function()
             return true
         end
+        e.PGServer.Can_See_Position = function(_, _, y)
+            if y and y > 0 then
+                return can_see_enemies
+            end
+            return true
+        end
     end)
     env.AIData.OffensiveMode = true
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    for _ = 1, 3 do
-        log.timers[1].fn()
-    end
-    confirm(#log.target_orders >= 1, 'gap1: explicit Order_Company_With_Target_Object(Attack) issued')
+    log.timers[1].fn()
+    confirm(#log.target_orders == 1, 'gap1: explicit Order_Company_With_Target_Object(Attack) issued')
     confirm(
-        log.target_orders[1].cid == 20 and (log.target_orders[1].tid == 30 or log.target_orders[1].tid == 31),
-        'gap1: forward open-ground infantry #20 targets visible enemy turret/company'
+        log.target_orders[1].cid == 20 and log.target_orders[1].tid == 30,
+        'gap1: forward infantry #20 explicitly targets visible enemy MG turret #30'
     )
     local saw_inf_skirmish, saw_tank_skirmish = false, false
     for i = 1, #log.formations do
@@ -3050,13 +3064,35 @@ local function test_gap1_attack_target_skirmish_and_offmap_retreat()
     confirm(saw_inf_skirmish, 'gap1: infantry receives Skirmish formation')
     confirm(not saw_tank_skirmish, 'gap1: tanks never receive infantry Skirmish formation')
     confirm(
-        #log.retreats >= 1 and log.retreats[1] == 21,
+        #log.retreats == 1 and log.retreats[1] == 21,
         'gap1: wounded company #21 (12/100 via Get_Company_Max_Health) retreats off-map'
     )
     confirm(
         #log.ungarrison_orders >= 1 and log.ungarrison_orders[1] == 21,
         'gap1: garrisoned wounded company #21 ungarrisons before Retreat_Company'
     )
+    -- Subsequent ticks: enemy #30/#31 re-enter fog (and #23 arrives in the open); no fogged
+    -- Order_Company_With_Target_Object leak and no duplicate Retreat_Company for #21!
+    can_see_enemies = false
+    objs[#objs + 1] = {
+        id = 23,
+        owner = env.AIData.AIPlayer,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 50,
+        y = -1100,
+        states = {},
+        hp = 100,
+        max_hp = 100,
+    }
+    for _ = 1, 4 do
+        log.timers[1].fn()
+    end
+    confirm(
+        #log.target_orders == 1,
+        'gap1: fogged enemy #30/#31 never receives Order_Company_With_Target_Object on later ticks'
+    )
+    confirm(#log.retreats == 1, 'gap1: Retreat_Company fires once per shattered company across ticks')
 end
 
 test_live_prebattle_deploy_tick_and_saveload()

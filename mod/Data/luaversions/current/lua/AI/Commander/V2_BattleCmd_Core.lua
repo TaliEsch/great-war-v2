@@ -221,6 +221,7 @@ local function build_intel_contact(e, now_s, by_balloon, in_brush)
         last_seen_t = now_s,
         kind = kind,
         is_static = e.is_static == true,
+        is_mg = e.is_mg == true or kind == 'mg',
         is_tank = e.is_tank == true or kind == 'tank',
         is_stormtrooper = e.is_stormtrooper == true,
         is_artillery = e.is_artillery == true or kind == 'artillery' or kind == 'gun',
@@ -511,6 +512,12 @@ function M.reg_set_target(reg, unit_id, target_id)
     local rec = reg.owners[unit_id]
     if rec ~= nil then
         rec.target_id = target_id
+    end
+end
+
+function M.reg_release(reg, unit_id)
+    if reg ~= nil and type(reg.owners) == 'table' and unit_id ~= nil then
+        reg.owners[unit_id] = nil
     end
 end
 

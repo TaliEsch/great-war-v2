@@ -260,10 +260,12 @@ M.ATTACK = {
     rebuild_max_s = 34.0,
     fresh_hp_min = 0.50,
     shattered_hp_max = 0.25,
+    retreat_hp_max = 0.15,
     walk_commit_s = 24.0,
     min_hq_push_reserve_frac = 0.30,
 }
 
+M.RETREAT_HP_MAX = 0.15
 M.MAX_LOG_HISTORY = 200
 
 return M

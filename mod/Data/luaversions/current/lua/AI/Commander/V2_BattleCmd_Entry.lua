@@ -892,6 +892,35 @@ local function classify_enemy_weapon_flags(ot)
     return is_mg, is_mortar, is_wire, is_at, los_only
 end
 
+local ENEMY = {}
+
+function ENEMY.record_static_weapon(ref, oid, ot, x, y, visible, is_mg, is_mortar, is_wire, is_at, bag)
+    local suppressed = visible and has_state(ref, 'UnderSuppression')
+    bag.enemy_weapons[#bag.enemy_weapons + 1] = {
+        id = oid,
+        x = x,
+        y = y,
+        is_mg = is_mg,
+        is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil,
+        is_mortar = is_mortar,
+        is_wire = is_wire,
+        is_at_cannon = is_at,
+        suppressed = suppressed,
+    }
+    if visible and (is_mg or is_at) then
+        bag.raw_enemies[#bag.raw_enemies + 1] = {
+            id = oid,
+            x = x,
+            y = y,
+            hp = 1.0,
+            kind = is_mg and 'mg' or 'at_cannon',
+            is_mg = is_mg,
+            is_static = true,
+            suppressed = suppressed,
+        }
+    end
+end
+
 local function classify_enemy_static(ref, oid, meta, bag)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
     if meta.is_hq then
@@ -924,17 +953,7 @@ local function classify_enemy_static(ref, oid, meta, bag)
         bag.live_wire_ids[oid] = true
         RUNTIME.seen_wires[oid] = { id = oid, x = x, y = y }
     end
-    bag.enemy_weapons[#bag.enemy_weapons + 1] = {
-        id = oid,
-        x = x,
-        y = y,
-        is_mg = is_mg,
-        is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil,
-        is_mortar = is_mortar,
-        is_wire = is_wire,
-        is_at_cannon = is_at,
-        suppressed = visible and has_state(ref, 'UnderSuppression'),
-    }
+    ENEMY.record_static_weapon(ref, oid, ot, x, y, visible, is_mg, is_mortar, is_wire, is_at, bag)
 end
 
 local function inspect_enemy_object(ref, own_team, bag)
@@ -1111,16 +1130,8 @@ local CATALOG = {
         { unit = 'COMPANY_INFANTRY_BAVARIAN', attr = 'InfantryCompanyBavarianCount' },
         { unit = 'COMPANY_INFANTRY_PIONEER', attr = 'InfantryCompanyPioneerCount' },
         { unit = 'COMPANY_INFANTRY_JAEGER_ELITE', attr = 'InfantryCompanyJaegerCount' },
-        {
-            unit = 'COMPANY_INFANTRY_GERMAN_GRENADIER',
-            attr = 'InfantryCompanyGrenadierCount',
-            tech = 'TECH_INFCOM_EliteTraining',
-        },
-        {
-            unit = 'COMPANY_INFANTRY_GERMAN_STORMTROOPER',
-            attr = 'InfantryCompanyStormtrooperCount',
-            tech = 'TECH_INFCOM_FlameWarfare',
-        },
+        { unit = 'COMPANY_INFANTRY_GERMAN_GRENADIER', attr = 'InfantryCompanyGrenadierCount' },
+        { unit = 'COMPANY_INFANTRY_GERMAN_STORMTROOPER', attr = 'InfantryCompanyStormtrooperCount' },
     },
     F1_INF = {
         { unit = 'COMPANY_INFANTRY_BRITISH', attr = 'InfantryCompanyBritishCount' },
@@ -1142,23 +1153,11 @@ local CATALOG = {
         { unit = 'COMPANY_INFANTRY_AMERICAN_RAIDER', attr = 'CompanyAmericanRaiderCount' },
         { unit = 'COMPANY_INFANTRY_CANADIAN_RAIDER', attr = 'CompanyCanadianRaiderCount' },
         { unit = 'COMPANY_INFANTRY_INDIAN_RAIDER', attr = 'InfantryCompanyIndianRaiderCount' },
-        {
-            unit = 'COMPANY_INFANTRY_BRITISH_FLAMETHROWER',
-            attr = 'InfantryCompanyFlamethrowerCount',
-            tech = 'TECH_INFCOM_FlameWarfare',
-        },
-        {
-            unit = 'COMPANY_INFANTRY_FRENCH_FLAMETHROWER',
-            attr = 'InfantryCompanyFREFlamethrowerCount',
-            tech = 'TECH_INFCOM_FlameWarfare',
-        },
+        { unit = 'COMPANY_INFANTRY_BRITISH_FLAMETHROWER', attr = 'InfantryCompanyFlamethrowerCount' },
+        { unit = 'COMPANY_INFANTRY_FRENCH_FLAMETHROWER', attr = 'InfantryCompanyFREFlamethrowerCount' },
     },
     F2_TANK = {
-        {
-            attr = 'TankCompanySturmCount',
-            unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V',
-            tech = 'TECH_MECH_MechWarfare_1',
-        },
+        { attr = 'TankCompanySturmCount', unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V' },
         { attr = 'TankCompanyGermanM4Count', unit = 'COMPANY_TANK_GERMAN_M4' },
         { attr = 'TankCompanyGermanM4FCount', unit = 'COMPANY_TANK_GERMAN_M4_F' },
         { attr = 'TankCompanyGermanM1Count', unit = 'COMPANY_TANK_GERMAN_M1' },
@@ -1213,41 +1212,114 @@ function ROSTER.append_row(out, seen_units, unit, attr, want_kind, kind)
     out[#out + 1] = { unit = unit, attr = type(attr) == 'string' and attr ~= '' and attr or nil }
 end
 
+ROSTER.F2_TOKENS = { 'GERMAN', 'BAVARIAN', 'PIONEER', 'JAEGER', 'STURM', 'CENTRAL' }
+ROSTER.F1_TOKENS = {
+    'BRITISH',
+    'FRENCH',
+    'AMERICAN',
+    'CANADIAN',
+    'BELGIAN',
+    'INDIAN',
+    'AUSTRALIAN',
+    'AFRICAN',
+    'SENEGAL',
+    'LEGION',
+    'COLONIAL',
+    'WHIPPET',
+    'ALLIED',
+}
+
+function ROSTER.has_any_token(upper, tokens)
+    for i = 1, #tokens do
+        if string.find(upper, tokens[i], 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+function ROSTER.matches_faction(obj_type, fac)
+    if fac == nil or type(obj_type) ~= 'string' then
+        return true
+    end
+    local upper = string.upper(obj_type)
+    if fac == 'Faction2' then
+        return not ROSTER.has_any_token(upper, ROSTER.F1_TOKENS)
+    end
+    if fac == 'Faction1' then
+        return not ROSTER.has_any_token(upper, ROSTER.F2_TOKENS)
+    end
+    return true
+end
+
+function ROSTER.index_tracked_kinds(tracked)
+    local kinds = {}
+    if type(tracked) ~= 'table' then
+        return kinds
+    end
+    for obj_name, raw_kind in pairs(tracked) do
+        if type(obj_name) == 'string' and type(raw_kind) == 'string' then
+            local norm = ROSTER.classify_dynamic(obj_name, raw_kind)
+            if norm ~= nil then
+                kinds[string.upper(obj_name)] = norm
+            end
+        end
+    end
+    return kinds
+end
+
 function ROSTER.add_mod_companies(fac, want_kind, out, seen_units)
     if type(ModCompanyData) ~= 'table' then
         return
     end
     for _, item in pairs(ModCompanyData) do
-        if type(item) == 'table' and (item.Faction == nil or fac == nil or item.Faction == fac) then
-            local kind = ROSTER.classify_dynamic(item.CompanyName, item.Type)
-            ROSTER.append_row(out, seen_units, item.CompanyName, item.CountAttribute, want_kind, kind)
+        if type(item) == 'table' and type(item.CompanyName) == 'string' and item.CompanyName ~= '' then
+            if item.Faction ~= nil and fac ~= nil and item.Faction ~= fac then
+                seen_units[string.upper(item.CompanyName)] = true
+            else
+                local kind = ROSTER.classify_dynamic(item.CompanyName, item.Type)
+                ROSTER.append_row(out, seen_units, item.CompanyName, item.CountAttribute, want_kind, kind)
+            end
         end
     end
 end
 
-function ROSTER.add_aidata_attrs(want_kind, out, seen_units)
+function ROSTER.add_aidata_attrs(fac, want_kind, out, seen_units)
     local ad = live_aidata()
     if type(ad) ~= 'table' or type(ad.PlayerAttributes) ~= 'table' then
         return
     end
     local pa = ad.PlayerAttributes
-    local tracked = type(ad.ObjectsToTrack) == 'table' and ad.ObjectsToTrack or nil
+    local tracked_kinds = ROSTER.index_tracked_kinds(ad.ObjectsToTrack)
     for obj_type, attr in pairs(pa) do
-        if type(attr) == 'string' and string.upper(attr) ~= 'INFANTRYCOMPANYCOUNT' then
-            local kind = ROSTER.classify_dynamic(obj_type, tracked and tracked[obj_type] or nil)
+        if
+            type(obj_type) == 'string'
+            and type(attr) == 'string'
+            and string.upper(attr) ~= 'INFANTRYCOMPANYCOUNT'
+            and ROSTER.matches_faction(obj_type, fac)
+        then
+            local kind = tracked_kinds[string.upper(obj_type)] or ROSTER.classify_dynamic(obj_type, nil)
             ROSTER.append_row(out, seen_units, obj_type, attr, want_kind, kind)
         end
+    end
+end
+
+function ROSTER.seed_catalog_units(seen_units, list)
+    for i = 1, #(list or {}) do
+        seen_units[string.upper(list[i].unit)] = true
     end
 end
 
 function ROSTER.collect_dynamic(fac, want_tank, existing_list)
     local want_kind = want_tank and 'tank' or 'infantry'
     local seen_units, out = {}, {}
-    for i = 1, #(existing_list or {}) do
-        seen_units[string.upper(existing_list[i].unit)] = true
-    end
+    ROSTER.seed_catalog_units(seen_units, existing_list)
+    ROSTER.seed_catalog_units(seen_units, CATALOG.F2_INF)
+    ROSTER.seed_catalog_units(seen_units, CATALOG.F1_INF)
+    ROSTER.seed_catalog_units(seen_units, CATALOG.F2_TANK)
+    ROSTER.seed_catalog_units(seen_units, CATALOG.F1_TANK)
     ROSTER.add_mod_companies(fac, want_kind, out, seen_units)
-    ROSTER.add_aidata_attrs(want_kind, out, seen_units)
+    ROSTER.add_aidata_attrs(fac, want_kind, out, seen_units)
     table.sort(out, function(a, b)
         return a.unit < b.unit
     end)
@@ -1450,6 +1522,9 @@ function ORDERS.attack_target(comp, target_id)
     end
     local tgt = resolve_object_ref(target_id)
     if tgt == nil or not is_alive_obj(tgt) then
+        return false
+    end
+    if not can_see_enemy_ref(tgt, PGGame.Get_Object_X(tgt), PGGame.Get_Object_Y(tgt)) then
         return false
     end
     if PGGame.Get_Trench_Occupied_By_Company(comp) == nil then
@@ -1767,9 +1842,6 @@ end
 
 local function infantry_row_eligible(player, row, use_limit_api)
     if RUNTIME.refused_company_types[row.unit] ~= nil then
-        return false
-    end
-    if row.tech ~= nil and not has_state(player, row.tech) then
         return false
     end
     if use_limit_api then
