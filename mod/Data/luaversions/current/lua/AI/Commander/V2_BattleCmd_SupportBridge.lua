@@ -289,7 +289,38 @@ local function append_siege_caster(g, ref, oid, x, y, now, runtime, out)
     out.has_siege_gun = true
 end
 
+local function is_hq_type_name(tu)
+    return string.find(tu, 'TRENCH_HQ', 1, true) ~= nil
+        or string.find(tu, 'COMMAND_TRENCH', 1, true) ~= nil
+        or string.find(tu, 'COMMAND_TRNCH', 1, true) ~= nil
+        or string.find(tu, '_HQ_', 1, true) ~= nil
+end
+
+local function is_hq_structure(g, ref, tu, runtime)
+    return safe_state(g, ref, 'HeadQuarters', runtime)
+        or safe_state(g, ref, 'ScoreTrackCapturePointHQ', runtime)
+        or is_hq_type_name(tu)
+end
+
+local function is_cp_structure(g, ref, tu, runtime)
+    return safe_state(g, ref, 'ScoreTrackCapturePoint', runtime)
+        or safe_state(g, ref, 'BlocksUndermine', runtime)
+        or string.find(tu, 'CAPTURE_POINT', 1, true) ~= nil
+        or string.find(tu, 'STRATEGIC_LOCATION', 1, true) ~= nil
+end
+
 local function classify_own_structure(g, ref, oid, tu, x, y, now, runtime, out)
+    if is_hq_structure(g, ref, tu, runtime) then
+        out.hq = { id = oid, x = x, y = y }
+        if (out.siege_count or 0) > 0 and string.find(tu, 'SPAWN_OBJECT', 1, true) ~= nil then
+            append_siege_caster(g, ref, oid, x, y, now, runtime, out)
+        end
+        return
+    end
+    if is_cp_structure(g, ref, tu, runtime) then
+        out.control_points[#out.control_points + 1] = { id = oid, x = x, y = y }
+        return
+    end
     if is_deployable_balloon_type(tu) then
         out.balloon = {
             id = oid,
@@ -435,9 +466,7 @@ local function is_concrete_type(tu)
         or string.find(tu, 'ADVANCED', 1, true) ~= nil
         or string.find(tu, 'FORT', 1, true) ~= nil
         or string.find(tu, 'BUNKER', 1, true) ~= nil
-        or string.find(tu, 'COMMAND_TRENCH', 1, true) ~= nil
-        or string.find(tu, 'COMMAND_TRNCH', 1, true) ~= nil
-        or string.find(tu, '_HQ_', 1, true) ~= nil
+        or is_hq_type_name(tu)
 end
 
 local function resolve_trench_tier(tu)
@@ -555,6 +584,20 @@ local function maybe_watch_enemy_arty(g, runtime, oid, ref, info, opts)
     end
 end
 
+local function record_enemy_cp_or_hq(g, s, player_ref, ref, oid, tu, x, y, runtime, out)
+    if is_cp_structure(g, ref, tu, runtime) then
+        out.control_points[#out.control_points + 1] = { id = oid, x = x, y = y }
+        return true
+    end
+    if is_hq_structure(g, ref, tu, runtime) then
+        if can_see(s, player_ref, x, y) then
+            out.enemy_hq = { id = oid, x = x, y = y }
+        end
+        return true
+    end
+    return false
+end
+
 local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     local g, s = api.PGGame, api.PGServer
     local oid = safe_id(g, ref)
@@ -564,6 +607,9 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
     end
     bind_runtime_ref(runtime, oid, ref)
     local tu = safe_type_upper(g, ref)
+    if record_enemy_cp_or_hq(g, s, player_ref, ref, oid, tu, x, y, runtime, out) then
+        return
+    end
     local info = classify_enemy_entity(g, ref, tu, opts, runtime)
     local concrete = is_concrete_type(tu)
     maybe_watch_enemy_arty(g, runtime, oid, ref, info, opts)
@@ -577,6 +623,7 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
             kind = info.kind,
             x = x,
             y = y,
+            is_comm = string.find(tu, 'COMMUNICATION', 1, true) ~= nil,
             trench_tier = (info.kind == 'trench') and resolve_trench_tier(tu) or nil,
             is_concrete = concrete,
             is_fort = info.is_fort == true,
@@ -599,7 +646,14 @@ local function inspect_one_enemy_ref(api, runtime, player_ref, ref, opts, out)
 end
 
 local function scan_enemy_objects(api, runtime, player_ref, enemy_players, opts)
-    local out = { visible_enemies = {}, revealed_works = {}, spotted_at_guns = {}, spotted_mgs = {} }
+    local out = {
+        visible_enemies = {},
+        revealed_works = {},
+        spotted_at_guns = {},
+        spotted_mgs = {},
+        control_points = {},
+        enemy_hq = nil,
+    }
     for p_idx = 1, #(enemy_players or {}) do
         local refs = collect_player_refs(api.PGGame, enemy_players[p_idx], runtime)
         for i = 1, #refs do
@@ -631,6 +685,8 @@ local function scan_own_objects(g, runtime, player_ref, now, dt, siege_count, op
         friendlies = {},
         observers = {},
         friendly_aa = {},
+        control_points = {},
+        hq = nil,
         balloon = nil,
         siege_count = siege_count,
         has_siege_gun = false,
@@ -692,6 +748,17 @@ local function prune_dead_runtime_caches(g, runtime, live_own_cos, scanned_enemi
     end
 end
 
+local function merge_lists(a, b)
+    local out = {}
+    for i = 1, #(a or {}) do
+        out[#out + 1] = a[i]
+    end
+    for i = 1, #(b or {}) do
+        out[#out + 1] = b[i]
+    end
+    return out
+end
+
 -- Build fog-strict FireSupportDesk context from live PGGame/PGServer handles (no Get_Object_By_ID).
 function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
     local g = api.PGGame
@@ -712,12 +779,16 @@ function M.collect_context(api, runtime, player_ref, enemy_players, opts, cfg)
     runtime.acoustic_queue = {}
     return {
         now = now,
+        in_battle = opts.in_battle ~= false and now > 0.0,
         supply = supply,
         purse_supply = math.max(supply, runtime.opening_supply or supply),
         is_offense = opts.is_offense == true,
         is_assaulting = opts.is_assaulting == true,
         techs = techs,
         weather = weather,
+        hq = own_out.hq,
+        enemy_hq = foe_out.enemy_hq,
+        control_points = merge_lists(own_out.control_points, foe_out.control_points),
         guns = own_out.guns,
         siege_count = siege_count,
         air_wings = count_air_wings(g, player_ref),
@@ -880,8 +951,36 @@ local function exec_air_cmd(g, s, player_ref, c)
     return false, { kind = 'air_mission', ok = false, mission = mname, fail_reason = fail_reason[0] }
 end
 
--- Execute FireSupportDesk commands against verified build-17044257 PGServer APIs, returning
--- 1-to-1 receipts (`results[i]`) for `FireSupport.commit_results`.
+local function exec_undermine_cmd(api, g, s, player_ref, c)
+    local pbm = type(api) == 'table' and api.PreBattleManager or nil
+    if not safe_valid(g, player_ref) or type(pbm) ~= 'table' or type(pbm.SpawnAsset) ~= 'function' then
+        return false, { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'missing_api' }
+    end
+    if not can_see(s, player_ref, c.x, c.y) then
+        return false, { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'fog_unseen' }
+    end
+    local obj_type = tostring(c.object_type or 'UNDERMINE_MOAB_00')
+    if type(g.Can_Player_Build_Structure) == 'function' then
+        local ok_b, can_build = pcall(g.Can_Player_Build_Structure, player_ref, obj_type)
+        if ok_b and can_build == false then
+            return false,
+                { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'cannot_build' }
+        end
+    end
+    local asset = {
+        ObjectType = obj_type,
+        Position = { X = c.x, Y = c.y },
+        Facing = 0,
+    }
+    local ok, obj = pcall(pbm.SpawnAsset, pbm, player_ref, asset, false)
+    if ok and obj ~= nil then
+        return true, { kind = 'undermine_moab', ok = true, trench_id = c.trench_id, object_type = obj_type }
+    end
+    return false, { kind = 'undermine_moab', ok = false, trench_id = c.trench_id, reason = 'engine_rejected' }
+end
+
+-- Execute FireSupportDesk commands against verified build-17044257 PGServer/PreBattleManager APIs,
+-- returning 1-to-1 receipts (`results[i]`) for `FireSupport.commit_results`.
 function M.execute_commands(api, runtime, player_ref, cmds, cfg)
     local g, s = api.PGGame, api.PGServer
     local executed, results = 0, {}
@@ -894,6 +993,8 @@ function M.execute_commands(api, runtime, player_ref, cmds, cfg)
             ok, rec = exec_balloon_cmd(g, s, runtime, c, cfg)
         elseif c.kind == 'air_mission' then
             ok, rec = exec_air_cmd(g, s, player_ref, c)
+        elseif c.kind == 'undermine_moab' then
+            ok, rec = exec_undermine_cmd(api, g, s, player_ref, c)
         end
         if ok then
             executed = executed + 1

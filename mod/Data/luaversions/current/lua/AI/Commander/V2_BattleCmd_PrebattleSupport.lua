@@ -1,15 +1,7 @@
 -- Pre-battle support planning for the unified Battle Commander: surplus-only pre-battle
--- bombardment, explicit mine/undermining disposition (kept off today), weather-gated balloon
--- and AA spur purchases (with dedicated support reserve floor), and split battery siting.
--- Reuses `V2_BattleCmd_Core` for geometry, tech, and weather helpers. Pure `stds.v2` Lua.
---
--- What enabling pre-battle mines (`UNDERMINE_MOAB_00`) would require (kept OFF today):
---   1. Re-enable `TECH_TWAR_DeathFromBelow` in mod XML and simulator tech presets.
---   2. Set `prebattle.undermine_enabled = true` in `V2_BattleCmd_SupportData.lua`.
---   3. Spawn the returned `{ object_type = 'UNDERMINE_MOAB_00', x, y }` via the pre-battle
---      structure manager strictly before `GAME_PHASE_TACTICAL_BATTLE`, keeping >=1400 u CP
---      clearance, >=1400 u friendly-fire clearance, and the 350 Supply reserve floor.
---   4. Add simulator blast/crater physics for the 1200 u charge and verify live timing.
+-- bombardment, in-battle undermining disposition (deferred to `FireSupport` + `FireSafety`),
+-- weather-gated balloon and AA spur purchases (with dedicated support reserve floor), and
+-- split battery siting. Reuses `V2_BattleCmd_Core`. Pure `stds.v2` Lua.
 
 local M = {
     id = 'prebattle_support',
@@ -56,83 +48,10 @@ function M.plan_bombardment(ctx, cfg, core)
     }
 end
 
-local function point_clears_list(mx, my, items, min_dist, check_alive, core)
-    for j = 1, #items do
-        local item = items[j]
-        local active = (not check_alive) or item.alive ~= false
-        if active and core.dist(mx, my, item.x, item.y) < min_dist then
-            return false
-        end
-    end
-    return true
-end
-
-local function collect_safe_undermine_sites(ctx, pcfg, core)
-    local works = ctx.revealed_enemy_works or {}
-    local cps = ctx.control_points or {}
-    local friendlies = ctx.friendlies or {}
-    local hq = ctx.hq or { x = 0.0, y = 0.0 }
-    local out = {}
-    for i = 1, #works do
-        local w = works[i]
-        if w and w.alive ~= false and w.kind == 'trench' then
-            local mx = (w.x or 0.0) + pcfg.undermine_offset_x
-            local my = w.y or 0.0
-            local cp_ok = point_clears_list(mx, my, cps, pcfg.undermine_cp_clearance, false, core)
-            local ff_ok = cp_ok
-                and point_clears_list(mx, my, friendlies, pcfg.undermine_ff_clearance, true, core)
-            if ff_ok then
-                out[#out + 1] = {
-                    trench_id = w.id,
-                    x = mx,
-                    y = my,
-                    d = core.dist(hq.x, hq.y, w.x, w.y),
-                }
-            end
-        end
-    end
-    table.sort(out, function(a, b)
-        if a.d ~= b.d then
-            return a.d < b.d
-        end
-        return tostring(a.trench_id) < tostring(b.trench_id)
-    end)
-    return out
-end
-
--- Plan pre-battle undermining (mines). Disabled by default (`undermine_enabled == false`).
-function M.plan_undermine(ctx, cfg, core)
-    local pcfg = cfg.prebattle
-    local supply = tonumber(ctx.supply) or 0.0
-    if pcfg.undermine_enabled ~= true then
-        return { place = false, cost = 0, reason = 'undermine_disabled_by_mod' }
-    end
-    if ctx.is_offense ~= true then
-        return { place = false, cost = 0, reason = 'defense_no_undermine' }
-    end
-    if not core.has_tech(ctx.techs, pcfg.undermine_tech) then
-        return { place = false, cost = 0, reason = 'missing_death_from_below_tech' }
-    end
-    local reserve_floor = tonumber(ctx.undermine_reserve_floor)
-        or tonumber(ctx.reserve_floor)
-        or pcfg.undermine_reserve_floor
-    if supply < (pcfg.undermine_cost + reserve_floor) then
-        return { place = false, cost = 0, reason = 'preserve_reserve_floor' }
-    end
-    local candidates = collect_safe_undermine_sites(ctx, pcfg, core)
-    if #candidates == 0 then
-        return { place = false, cost = 0, reason = 'no_safe_undermine_trench' }
-    end
-    local best = candidates[1]
-    return {
-        place = true,
-        object_type = 'UNDERMINE_MOAB_00',
-        trench_id = best.trench_id,
-        x = best.x,
-        y = best.y,
-        cost = pcfg.undermine_cost,
-        reason = 'safe_front_trench_undermine',
-    }
+-- Pre-battle undermining is never queued blind before battle starts; in-battle undermining
+-- executes via `FireSupport` + `FireSafety.plan_undermine` once enemy trenches are revealed.
+function M.plan_undermine()
+    return { place = false, cost = 0, reason = 'undermine_in_battle_only' }
 end
 
 local function site_clears_picked(cand, picked, min_sep, core)
@@ -223,18 +142,9 @@ function M.plan_prebattle(ctx, cfg, core)
     local bomb = M.plan_bombardment(ctx, cfg, core)
     supply = math.max(0.0, supply - bomb.cost)
 
-    local mine = M.plan_undermine({
-        supply = supply,
-        is_offense = ctx.is_offense,
-        techs = ctx.techs,
-        reserve_floor = ctx.reserve_floor,
-        undermine_reserve_floor = ctx.undermine_reserve_floor,
-        revealed_enemy_works = ctx.revealed_enemy_works,
-        control_points = ctx.control_points,
-        friendlies = ctx.friendlies,
-        hq = ctx.hq,
-    }, cfg, core)
-    supply = math.max(0.0, supply - mine.cost)
+    -- Undermining (`UNDERMINE_MOAB_00`) executes in-battle via `FireSupport` + `FireSafety.plan_undermine`
+    -- once enemy front trenches are revealed under fair fog, never spending pre-battle Supply blindly.
+    local mine = { place = false, cost = 0, reason = 'undermine_in_battle_only' }
 
     local buy_balloon, sup_after_bal, balloon_reason =
         plan_balloon_purchase(ctx, supply, support_floor, cfg, core)

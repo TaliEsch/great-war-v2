@@ -291,8 +291,8 @@ local M = {
         wire_crush_radius_u = 360.0,
     },
 
-    -- Pre-battle bombardment (90 Supply/day for 5-7% hit chance -> surplus only) and mines.
-    -- Mines (`UNDERMINE_MOAB_00`) stay switched off (`undermine_enabled = false`) by default.
+    -- Pre-battle bombardment (90 Supply/day for 5-7% hit chance -> surplus only) and in-battle mines
+    -- (`UNDERMINE_MOAB_00`, verified XML: 500 Supply, 1600 u blast radius, 1800 u force-remove radius).
     prebattle = {
         bombardment_cost_per_day = 90,
         bombardment_max_days = 2,
@@ -301,13 +301,14 @@ local M = {
         bombardment_min_supply = 1050,
         bombardment_min_enemy_works = 4,
         bombardment_tech = 'TECH_MECH_AdvArtillery_1',
-        undermine_enabled = false,
+        undermine_enabled = true,
         undermine_cost = 500,
         undermine_reserve_floor = 350,
-        undermine_radius = 1200.0,
-        undermine_cp_clearance = 1400.0,
-        undermine_ff_clearance = 1400.0,
-        undermine_offset_x = 480.0,
+        undermine_radius = 1600.0,
+        undermine_cp_clearance = 600.0,
+        undermine_ff_clearance = 1800.0,
+        undermine_offset_x = 0.0,
+        undermine_cooldown_s = 30.0,
         undermine_tech = 'TECH_TWAR_DeathFromBelow',
         support_reserve_floor = 250,
         battery_split_min_sep_u = 2400.0,

@@ -236,8 +236,15 @@ end
 
 for i, w in ipairs(watched_tables) do
     local before = pre_tables[i]
+    local emitted = {}
     for k, v in pairs(w.tbl) do
         if type(v) == 'function' and v ~= before[k] then
+            print('MUTATED_HOOK:' .. w.prefix .. '_' .. tostring(k))
+            emitted[k] = true
+        end
+    end
+    for k, old_v in pairs(before) do
+        if type(old_v) == 'function' and not emitted[k] and w.tbl[k] ~= old_v then
             print('MUTATED_HOOK:' .. w.prefix .. '_' .. tostring(k))
         end
     end
@@ -263,16 +270,28 @@ for _, rname in ipairs(rpc_names) do
     end
 end
 
+local aidata_emitted = {}
 for k, new_v in pairs(AIData) do
     local old_v = pre_aidata[k]
     if new_v ~= old_v then
         if type(old_v) == 'number' and new_v == 0 then
             print('MUTATED_AIDATA:supplement_' .. tostring(k))
+            aidata_emitted[k] = true
         elseif type(old_v) == 'boolean' and new_v == false then
             print('MUTATED_AIDATA:flag_' .. tostring(k))
+            aidata_emitted[k] = true
         elseif old_v == nil and (type(new_v) == 'boolean' or type(new_v) == 'number' or type(new_v) == 'function') then
             print('MUTATED_AIDATA:aidata_' .. tostring(k))
+            aidata_emitted[k] = true
         elseif type(old_v) == 'number' or type(old_v) == 'boolean' or type(old_v) == 'function' then
+            print('MUTATED_AIDATA:aidata_' .. tostring(k))
+            aidata_emitted[k] = true
+        end
+    end
+end
+for k, old_v in pairs(pre_aidata) do
+    if not aidata_emitted[k] and AIData[k] == nil then
+        if type(old_v) == 'boolean' or type(old_v) == 'number' or type(old_v) == 'function' then
             print('MUTATED_AIDATA:aidata_' .. tostring(k))
         end
     end
@@ -408,8 +427,7 @@ def _defines_lua_symbol(code: str, symbol: str) -> bool:
     patterns = (
         rf"\bfunction\s+(?:[A-Za-z_][A-Za-z0-9_]*[.:])*{esc}\s*\(",
         rf"\blocal\s+{esc}\b",
-        rf"(?:^|[^A-Za-z0-9_]){esc}\s*=",
-        rf"\.{esc}\s*=",
+        rf"(?:^|[^A-Za-z0-9_]){esc}\s*=(?!=)",
     )
     return any(re.search(pat, code, flags=re.MULTILINE) for pat in patterns)
 

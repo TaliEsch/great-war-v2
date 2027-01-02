@@ -28,15 +28,26 @@ class TakeoverHonestyTest(unittest.TestCase):
 
     def test_unlisted_live_runtime_mutation_fails_gate(self) -> None:
         tampered_disc = th.discover_takeover_state(
-            extra_lua="DefenseManager.SilentUntrackedHook = function() end; AIData.SilentNewFlag = false"
+            extra_lua=(
+                "DefenseManager.SilentUntrackedHook = function() end; "
+                "DefenseManager.AllocateTrenches = false; "
+                "PreBattleManager.SpawnAsset = nil; "
+                "AIData.SilentNewFlag = false; "
+                "AIData.IsNotHistorical = nil"
+            )
         )
         self.assertIn("dm_SilentUntrackedHook", tampered_disc.mutated_hooks)
+        self.assertIn("dm_AllocateTrenches", tampered_disc.mutated_hooks)
+        self.assertIn("pbm_SpawnAsset", tampered_disc.mutated_hooks)
         self.assertIn("aidata_SilentNewFlag", tampered_disc.switches)
+        self.assertIn("aidata_IsNotHistorical", tampered_disc.switches)
         code, lines = th.run_gate(strict=False, discovery=tampered_disc)
         self.assertEqual(code, 1)
         joined = "\n".join(lines)
         self.assertIn("dm_SilentUntrackedHook", joined)
+        self.assertIn("pbm_SpawnAsset", joined)
         self.assertIn("aidata_SilentNewFlag", joined)
+        self.assertIn("aidata_IsNotHistorical", joined)
 
     def test_every_replaced_symbol_defined_outside_comments(self) -> None:
         manifest = th.load_manifest()
@@ -49,7 +60,9 @@ class TakeoverHonestyTest(unittest.TestCase):
                 "-- local comment_only = 1\n"
                 "--[[ function block_comment_fn() end ]]\n"
                 "local M = {}\n"
-                "function M.real_fn() end\n"
+                "function M.real_fn(x)\n"
+                "    if eq_only == nil then return x end\n"
+                "end\n"
                 "return M\n",
                 encoding="utf-8",
             )
@@ -60,11 +73,12 @@ class TakeoverHonestyTest(unittest.TestCase):
                 "missing_file": {"status": "replaced", "our_location": "NoSuch.lua:real_fn"},
                 "comment_sym": {"status": "replaced", "our_location": "Sample.lua:comment_only"},
                 "block_sym": {"status": "replaced", "our_location": "Sample.lua:block_comment_fn"},
+                "eq_sym": {"status": "replaced", "our_location": "Sample.lua:eq_only"},
             }
             bad = th.find_missing_replaced_symbols(sample, commander_dir=tmp_dir)
             joined = "\n".join(bad)
             self.assertNotIn("ok_sym", joined)
-            for key in ("empty_sym", "empty_file", "missing_file", "comment_sym", "block_sym"):
+            for key in ("empty_sym", "empty_file", "missing_file", "comment_sym", "block_sym", "eq_sym"):
                 self.assertIn(key, joined)
 
     def test_every_on_purpose_entry_cites_documented_source(self) -> None:

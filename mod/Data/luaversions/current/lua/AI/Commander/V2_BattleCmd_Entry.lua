@@ -1493,7 +1493,7 @@ local function live_step_fire_support(cmd, snap, now_s)
         return 0, { arty_fired = false, lift_fired = false }
     end
     local own_pid = PGGame.Get_Object_ID(player)
-    local api = { PGGame = PGGame, PGServer = PGServer }
+    local api = { PGGame = PGGame, PGServer = PGServer, PreBattleManager = PreBattleManager }
     local assaulting = cmd.posture == 'STEP_ASSAULT'
     if cmd.role == 'attack' and type(cmd.attack) == 'table' then
         assaulting = cmd.attack.phase == 'ASSAULT'

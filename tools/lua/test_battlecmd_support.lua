@@ -657,7 +657,7 @@ local function test_prebattle_support_and_mines_off()
         batteries_to_place = 2,
     }, Cfg, Core)
     confirm(mid_plan.bombardment.days == 0, 'no surplus bombardment at 500 Supply')
-    confirm(mid_plan.undermine.place == false and mid_plan.undermine.reason == 'undermine_disabled_by_mod')
+    confirm(mid_plan.undermine.place == false and mid_plan.undermine.reason == 'undermine_in_battle_only')
     confirm(mid_plan.buy_balloon == true, 'balloon bought at 500 Supply using support_reserve_floor (250)')
     confirm(mid_plan.buy_aa_spur == true, 'AA spur bought after balloon (350 - 18 = 332 >= 250 floor)')
     confirm(
@@ -722,6 +722,12 @@ local function build_bridge_api(p1, own_objs, foe_objs, calls, flags)
             Get_Object_Attribute_Value = function(p, a)
                 return (p.attrs and p.attrs[a]) or 0
             end,
+            Can_Player_Build_Structure = function(_, obj_type)
+                if flags.cannot_build_type == obj_type then
+                    return false
+                end
+                return true
+            end,
             Get_Trench_Occupied_By_Company = function(o)
                 return type(o) == 'table' and o.trench or nil
             end,
@@ -772,6 +778,22 @@ local function build_bridge_api(p1, own_objs, foe_objs, calls, flags)
             Queue_Pre_Battle_Artillery_Event = function(_, days)
                 calls.prebattle[#calls.prebattle + 1] = days
                 return true
+            end,
+        },
+        PreBattleManager = {
+            SpawnAsset = function(_, _, asset, persisted)
+                calls.undermine = calls.undermine or {}
+                calls.undermine[#calls.undermine + 1] = {
+                    obj_type = asset.ObjectType,
+                    x = asset.Position and asset.Position.X or 0,
+                    y = asset.Position and asset.Position.Y or 0,
+                    facing = asset.Facing or 0,
+                    persisted = persisted == true,
+                }
+                if flags.reject_undermine then
+                    return nil, 'rejected', 0
+                end
+                return { id = 888, name = asset.ObjectType }, nil, 0
             end,
         },
     }
@@ -1335,7 +1357,7 @@ local function test_f07_f14_f15_f18_support_regressions()
 end
 
 local function assert_gap08_ff_fallback_and_stationary(api, rt, p1, p2, foe_objs, log)
-    -- High #1: untargetable led coords with FF-unsafe (base_x, base_y) MUST NOT export fallback onto friendlies!
+    -- Untargetable led coords with FF-unsafe (base_x, base_y) MUST NOT export fallback onto friendlies.
     local ff_base_foe = {
         id = 34,
         owner = p2,
@@ -1382,7 +1404,7 @@ local function assert_gap08_ff_fallback_and_stationary(api, rt, p1, p2, foe_objs
         'Gap 8 FF fallback: untargetable led coords reject instead of firing onto friendlies at base_x/base_y'
     )
 
-    -- Low #4: stationary Find_Target_Company_Lead_Point returning (x, y) sets led=false (no redundant Can_Target).
+    -- Stationary Find_Target_Company_Lead_Point returning (x, y) keeps led=false (no redundant Can_Target).
     local stat_before = can_target_calls
     local ctx_st = Bridge.collect_context(
         api,
@@ -1549,6 +1571,44 @@ local function test_gap08_moving_target_lead_and_ff_guard()
     local cmds_k = FireSupport.step_desk(FireSupport.new_state(), ctx_k, Cfg, MODS)
     confirm(#cmds_k == 1 and cmds_k[1].led == true and cmds_k[1].x > 400, 'Gap 8: kinematic fallback leads')
     assert_gap08_ff_fallback_and_stationary(api, rt, p1, p2, foe_objs, log)
+end
+
+local function assert_anti_clump_fail_closed_and_non_infantry()
+    local function step_clump(vis, req_id, guns)
+        return FireSupport.step_desk(FireSupport.new_state(), {
+            now = 26.0,
+            supply = 1200,
+            techs = { TECH_MECH_TimedExplShells = true },
+            guns = guns,
+            friendlies = {},
+            visible_enemies = vis,
+            requests = {
+                { id = req_id, kind = 'anti_clump', x = 0, y = 1000, cluster_size = 3, trench_tier = 1 },
+            },
+        }, Cfg, MODS)
+    end
+    local fog_clump_cmds = step_clump({}, 'ac_decayed', {
+        { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true },
+        { id = 'L1', battery_class = 'light', x = 100, y = -3800, alive = true },
+    })
+    confirm(#fog_clump_cmds == 0, 'Gap 4: decayed/fogged anti_clump fails closed (no airburst or blind HE)')
+
+    local air_pad_cmds = step_clump({
+        { id = 401, x = 0, y = 1000, visible = true, alive = true, kind = 'infantry' },
+        { id = 402, x = 50, y = 1000, visible = true, alive = true, kind = 'aircraft', is_aircraft = true },
+        {
+            id = 403,
+            x = -50,
+            y = 1000,
+            visible = true,
+            alive = true,
+            kind = 'artillery',
+            is_artillery = true,
+        },
+    }, 'ac_airpad', { { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true } })
+    for i = 1, #air_pad_cmds do
+        confirm(air_pad_cmds[i].weapon ~= 'airburst', 'Gap 4: aircraft/arty do not pad open_n for airburst')
+    end
 end
 
 -- 13. Gap 4: Attack & Defence fire-support producers (`gas_cluster`, `anti_clump`, `trench_harass`, rolling).
@@ -1730,23 +1790,7 @@ local function test_gap04_fire_support_producers_and_rolling_barrage()
         confirm(hard_cmds[i].mission ~= 'harassment', 'Gap 4: no harassment on fogged/L2/L3 trench')
         confirm(hard_cmds[i].weapon ~= 'airburst', 'Gap 4: no 70-Supply airburst on entrenched defenders')
     end
-
-    -- Decayed/fogged anti_clump contact (req.visible == nil and visible_enemies empty or far away) fails closed!
-    local fog_clump_cmds = FireSupport.step_desk(FireSupport.new_state(), {
-        now = 26.0,
-        supply = 1200,
-        techs = { TECH_MECH_TimedExplShells = true },
-        guns = {
-            { id = 'H1', battery_class = 'heavy', x = 0, y = -3800, alive = true },
-            { id = 'L1', battery_class = 'light', x = 100, y = -3800, alive = true },
-        },
-        friendlies = {},
-        visible_enemies = {},
-        requests = {
-            { id = 'ac_decayed', kind = 'anti_clump', x = 0, y = 1000, cluster_size = 3, trench_tier = 1 },
-        },
-    }, Cfg, MODS)
-    confirm(#fog_clump_cmds == 0, 'Gap 4: decayed/fogged anti_clump fails closed (no airburst or blind HE)')
+    assert_anti_clump_fail_closed_and_non_infantry()
 
     -- SupportBridge classifies TRENCH_RESERVE_BUNKER as hard tier-3 concrete, rejecting trench_harass.
     local p1 = {
@@ -1856,6 +1900,232 @@ local function test_gap02_air_intercept_without_balloon()
     confirm(#rain_cmds == 0, 'Gap 2: rain locks out fighter intercept')
 end
 
+-- 15. Gap 9: In-battle undermining (UNDERMINE_MOAB_00) via PreBattleManager:SpawnAsset with fair fog & FF guard.
+local function test_gap09_in_battle_undermining_fair_fog_and_ff()
+    local p1 = {
+        id = 100,
+        valid = true,
+        currency = 950,
+        faction = 'Faction1',
+        states = { TECH_TWAR_DeathFromBelow = true },
+        attrs = {},
+    }
+    local p2 = { id = 200, valid = true, currency = 500, faction = 'Faction2', states = {}, attrs = {} }
+    local own_objs = {
+        {
+            id = 1,
+            owner = p1,
+            class = 'Building',
+            name = 'Structure_Faction1_HQ_00_Spawn_Object',
+            x = 0,
+            y = -6000,
+            states = { HeadQuarters = true, BlocksUndermine = true },
+        },
+        {
+            id = 2,
+            owner = p1,
+            class = 'Company',
+            name = 'COMPANY_INFANTRY_BRITISH_00',
+            x = -2500,
+            y = 1200,
+            states = {},
+        },
+    }
+    local foe_objs = {
+        {
+            id = 50,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_FRONT_LINE_GERMAN_01',
+            x = 0,
+            y = 4500,
+            states = {},
+        },
+        {
+            id = 51,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_COMMUNICATION_GERMAN_01',
+            x = 0,
+            y = 1600,
+            states = {},
+        },
+        {
+            id = 52,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_FRONT_LINE_GERMAN_01',
+            x = -2500,
+            y = 2200,
+            states = {},
+        },
+        {
+            id = 53,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_FRONT_LINE_GERMAN_01',
+            x = 2000,
+            y = 2100,
+            states = {},
+        },
+        {
+            id = 54,
+            owner = p2,
+            class = 'Building',
+            name = 'Capture_Point_German_01',
+            x = 2000,
+            y = 2300,
+            states = { ScoreTrackCapturePoint = true, BlocksUndermine = true },
+        },
+        {
+            id = 55,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_FRONT_LINE_GERMAN_01',
+            x = 500,
+            y = 2000,
+            states = {},
+        },
+        {
+            id = 56,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_FRONT_LINE_GERMAN_01',
+            x = 800,
+            y = 2600,
+            states = {},
+        },
+    }
+    local calls = { arty = {}, toggle = {}, reinforce = {}, prebattle = {}, undermine = {} }
+    local flags = {}
+    local api = build_bridge_api(p1, own_objs, foe_objs, calls, flags)
+    local rt = Bridge.new_runtime()
+    local st = FireSupport.new_state()
+
+    local ctx_pre = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 0.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(#FireSupport.step_desk(st, ctx_pre, Cfg, MODS) == 0, 'G9: pre-battle never undermines')
+    local ctx_def = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 20.0, dt = 1.0, is_offense = false, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(#FireSupport.step_desk(st, ctx_def, Cfg, MODS) == 0, 'G9: defense never undermines')
+
+    p1.states.TECH_TWAR_DeathFromBelow = nil
+    local ctx_nt = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 21.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(#FireSupport.step_desk(st, ctx_nt, Cfg, MODS) == 0, 'G9: missing DeathFromBelow tech blocks mine')
+    p1.states.TECH_TWAR_DeathFromBelow = true
+    p1.currency = 800
+    local ctx_low = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 22.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(#FireSupport.step_desk(st, ctx_low, Cfg, MODS) == 0, 'G9: reserve floor blocks mine at 800 Supply')
+    p1.currency = 950
+
+    local kin_plan = FireSafety.plan_undermine({
+        supply = 950,
+        is_offense = true,
+        techs = { TECH_TWAR_DeathFromBelow = true },
+        hq = { x = 0, y = -6000 },
+        revealed_enemy_works = { { id = 77, kind = 'trench', x = 0, y = 2000 } },
+        friendlies = { { id = 9, x = 0, y = -100, vx = 0, vy = 100, alive = true } },
+    }, Cfg, Core)
+    confirm(
+        kin_plan.place == false and kin_plan.reason == 'no_safe_undermine_trench',
+        'G9: 5s kinematic FF projection blocks friendly advancing into 1800 u crater radius'
+    )
+
+    flags.reject_undermine = true
+    local ctx_try1 = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 30.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    local cmds1 = FireSupport.step_desk(st, ctx_try1, Cfg, MODS)
+    confirm(
+        #cmds1 == 1 and cmds1[1].kind == 'undermine_moab' and cmds1[1].trench_id == 55,
+        'G9: skips fogged/comm/FF/CP trenches and picks closest safe trench 55'
+    )
+    local n1, res1 = Bridge.execute_commands(api, rt, p1, cmds1, Cfg)
+    confirm(n1 == 0 and res1[1].ok == false)
+    FireSupport.commit_results(st, 30.0, cmds1, res1, Cfg, Core)
+    confirm(st.undermine_used == false and st.undermine_failed_ids[55] == true)
+
+    local ctx_cd = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 45.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(#FireSupport.step_desk(st, ctx_cd, Cfg, MODS) == 0, 'G9: 30s backoff after engine rejection')
+
+    flags.reject_undermine = false
+    local ctx_try2 = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 65.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    local cmds2 = FireSupport.step_desk(st, ctx_try2, Cfg, MODS)
+    confirm(#cmds2 == 1 and cmds2[1].kind == 'undermine_moab' and cmds2[1].trench_id == 56)
+    local n2, res2 = Bridge.execute_commands(api, rt, p1, cmds2, Cfg)
+    confirm(
+        n2 == 1
+            and res2[1].ok == true
+            and #calls.undermine == 2
+            and calls.undermine[2].obj_type == 'UNDERMINE_MOAB_00'
+            and calls.undermine[2].x == 800
+            and calls.undermine[2].y == 2600
+    )
+    FireSupport.commit_results(st, 65.0, cmds2, res2, Cfg, Core)
+    confirm(st.undermine_used == true)
+
+    local saved = FireSupport.export_state(st)
+    local st_re = FireSupport.hydrate_state(saved)
+    confirm(st_re.undermine_used == true and st_re.undermine_failed_ids[55] == true)
+    local ctx_after = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 120.0, dt = 1.0, is_offense = true, unit_traits = UnitTraits },
+        Cfg
+    )
+    confirm(
+        #FireSupport.step_desk(st_re, ctx_after, Cfg, MODS) == 0,
+        'G9: once-per-battle persists across SaveLoad'
+    )
+end
+
 test_unified_shell_intel_and_saveload()
 test_ff_and_aligned_barrage_lift()
 test_heavy_split_fallbacks_and_lease_persistence()
@@ -1871,4 +2141,5 @@ test_f07_f14_f15_f18_support_regressions()
 test_gap08_moving_target_lead_and_ff_guard()
 test_gap04_fire_support_producers_and_rolling_barrage()
 test_gap02_air_intercept_without_balloon()
+test_gap09_in_battle_undermining_fair_fog_and_ff()
 print('test_battlecmd_support: OK')
