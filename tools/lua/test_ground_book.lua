@@ -211,6 +211,131 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
     end
 end
 
+local function fill_dense_rows(carry, field, rows, ys, side, tag, ang, cap)
+    for _, y in ipairs(ys) do
+        for x = -10540, 10580, 1920 do
+            local near_hq = (math.abs(x - field.homeX) < 100 and math.abs(y - field.homeY) < 100)
+                or (math.abs(x - field.awayX) < 100 and math.abs(y - field.awayY) < 100)
+            if #rows < cap and not near_hq and math.abs(x) + 962 < field.clearX then
+                local hp = (#rows == 2 and side == 'F1') and 200 or 800
+                local flags = hp < 800 and '011' or '001'
+                rows[#rows + 1] = carry.row(#rows + 1, tag, side, flags, false, x, y, ang, hp, 800) .. '#'
+            end
+        end
+    end
+end
+
+local function make_dense_report(carry, field, f1_ys, f2_ys, cap)
+    local rows = {
+        carry.row(1, 'H', 'F1', '001', false, field.homeX, field.homeY, 90.022003173828125, 2000, 2000) .. '#',
+        carry.row(2, 'H', 'F2', '001', false, field.awayX, field.awayY, 90.022003173828125, 2000, 2000) .. '#',
+    }
+    fill_dense_rows(carry, field, rows, f1_ys, 'F1', 'B03', 90.022003173828125, cap)
+    fill_dense_rows(carry, field, rows, f2_ys, 'F2', 'B', 269.97802734375, cap)
+    return {
+        region = field.region,
+        depth = field.depth,
+        instance = field.instance,
+        age = field.age,
+        previous = field.previous,
+        count = #rows,
+        rows = rows,
+    }
+end
+
+local function dense_strip_merge(confirm, env, book, notes)
+    local m1 = assert(env.depth.field(env.depthData, 32, 1, 17, 0))
+    local f1 = env.carry.battle(env.carryData, m1, 17, 0, env.rt.util)
+    local m2 = assert(env.depth.field(env.depthData, 32, 2, 18, 1))
+    local f2 = env.carry.battle(env.carryData, m2, 18, 1, env.rt.util)
+    local m2n = assert(env.depth.field(env.depthData, 32, 2, 19, 2))
+    local t2 = env.carry.battle(env.carryData, m2n, 19, 2, env.rt.util)
+
+    -- Legal 155-work battle on 32:2 + legal 48-work shared strip on 32:1 => 203 > 192 works combined.
+    local r1 = make_dense_report(env.carry, f1, { -9980 }, { 9220, 10820, 12420, 14020 }, 120)
+    local r2 = make_dense_report(
+        env.carry,
+        f2,
+        { -6780, -5180, -3580, -1980, -380 },
+        { 1220, 2820, 4420, 6020, 7620, 9220, 10820, 12420 },
+        155
+    )
+    confirm(r1.count <= 192 and r2.count <= 192)
+    local sess = book.open(env)
+    sess.record(f2, { opening = r2, report = r2 })
+    sess.record(f1, { opening = r1, report = r1 })
+    local before_notes = #notes
+    local merged, why = book.plan(env, sess, t2)
+    confirm(merged ~= nil, 'SOAK-07: dense >192 merge must trim instead of crashing: ' .. tostring(why))
+    confirm(merged.report.count == 192, 'trimmed cleanly to 192 limit')
+    local works = env.carry.census(merged.report, t2, env.rt.util)
+    local hqs, f1_n, f2_n, kept_damaged = 0, 0, 0, false
+    for _, w in ipairs(works) do
+        if w.tag == 'H' then
+            hqs = hqs + 1
+        elseif w.side == 'F1' then
+            f1_n = f1_n + 1
+            if w.hp == 200 then
+                kept_damaged = true
+            end
+        else
+            f2_n = f2_n + 1
+        end
+    end
+    confirm(hqs == 2 and f1_n > 0 and f2_n > 0, 'both HQs and both armies preserved')
+    confirm(not kept_damaged, 'damaged rear F1 work trimmed ahead of healthy front works')
+    local logged_limit = false
+    for i = before_notes + 1, #notes do
+        if notes[i]:find(': limit', 1, true) then
+            logged_limit = true
+            break
+        end
+    end
+    confirm(logged_limit, 'logged trimmed work omissions')
+
+    -- Linked works and single-work-side preservation: trimming linked works prunes reciprocal edges cleanly
+    -- and never wipes a side (F2 with 1 damaged work) down to zero while the other side has spare works.
+    local f1_dense = make_dense_report(
+        env.carry,
+        f2,
+        { -6780, -5180, -3580, -1980, -380, 1220, 2820, 4420, 6020, 7620, 9220, 10820 },
+        {},
+        154
+    )
+    local sole_f2_id = #f1_dense.rows + 1
+    f1_dense.rows[sole_f2_id] = env.carry.row(
+        sole_f2_id,
+        'B',
+        'F2',
+        '011',
+        false,
+        -10540,
+        12420,
+        269.97802734375,
+        200,
+        800
+    ) .. '#'
+    for id = 3, sole_f2_id - 2, 2 do
+        f1_dense.rows[id] = f1_dense.rows[id] .. '0:' .. tostring(id + 1) .. ':1'
+        f1_dense.rows[id + 1] = f1_dense.rows[id + 1] .. '1:' .. tostring(id) .. ':0'
+    end
+    f1_dense.count = #f1_dense.rows
+    local sess_l = book.open(env)
+    sess_l.record(f2, { opening = f1_dense, report = f1_dense })
+    sess_l.record(f1, { opening = r1, report = r1 })
+    local merged_l, why_l = book.plan(env, sess_l, t2)
+    confirm(merged_l ~= nil, 'SOAK-07 linked dense merge must prune edges cleanly: ' .. tostring(why_l))
+    confirm(merged_l.report.count == 192, 'linked dense merge trimmed cleanly to 192')
+    local works_l = env.carry.census(merged_l.report, t2, env.rt.util)
+    local kept_f2 = 0
+    for _, w in ipairs(works_l) do
+        if w.side == 'F2' and w.tag ~= 'H' then
+            kept_f2 = kept_f2 + 1
+        end
+    end
+    confirm(kept_f2 == 1, 'sole F2 work preserved while denser linked F1 works trimmed')
+end
+
 local function refusals(confirm, env, book, run, other)
     for _, bad in ipairs({ false, 1, {}, { version = 1, serial = -1, fields = {} } }) do
         confirm(not pcall(book.open, env, bad))
@@ -262,6 +387,7 @@ return function(confirm, fixture, source, observed, transport, rules)
     local _, soissons = observed(fixture, source, 23, 1, 'preTurn', { campaign = true, direction = 1 })
     rules(confirm, env, transport, lib, north, south, deep, campaign, { verdun, soissons })
     newPose(confirm, env, book, north)
+    dense_strip_merge(confirm, env, book, notes)
     refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)
     session.record(south.here, south.first)

@@ -319,11 +319,104 @@ local function seam(env, target, works, side, dir)
     return plan
 end
 
+local function trim_candidate_order(a, b)
+    if a.tier ~= b.tier then
+        return a.tier < b.tier
+    end
+    if a.hp_ratio ~= b.hp_ratio then
+        return a.hp_ratio < b.hp_ratio
+    end
+    if a.deg ~= b.deg then
+        return a.deg < b.deg
+    end
+    if a.seam_dist ~= b.seam_dist then
+        return a.seam_dist < b.seam_dist
+    end
+    return a.id > b.id
+end
+
+local function collect_trim_candidates(rows, order, meta, dir)
+    local candidates, side_counts = {}, {}
+    for _, id in ipairs(order) do
+        local info = meta[id]
+        local w = info.work
+        if w.tag ~= 'H' then
+            side_counts[info.side] = (side_counts[info.side] or 0) + 1
+            local deg = #rows[id].ends
+            local tier = (info.imported and 2 or 0) + (deg > 0 and 1 or 0)
+            candidates[#candidates + 1] = {
+                id = id,
+                side = info.side,
+                tier = tier,
+                hp_ratio = w.hp / w.maximum,
+                deg = deg,
+                seam_dist = dir * info.y,
+            }
+        end
+    end
+    table.sort(candidates, trim_candidate_order)
+    return candidates, side_counts
+end
+
+local function prune_dropped_edges(rows, order, dropped)
+    local kept = {}
+    for _, id in ipairs(order) do
+        if not dropped[id] then
+            kept[#kept + 1] = id
+            local clean = {}
+            for _, edge in ipairs(rows[id].ends) do
+                local peer = tonumber(edge:match('^%d+:(%d+):%d+$'))
+                if not dropped[peer] then
+                    clean[#clean + 1] = edge
+                end
+            end
+            rows[id].ends = clean
+        end
+    end
+    return kept
+end
+
+-- Cap a dense cross-depth strip merge at target.limit (192) by trimming the
+-- least important non-HQ works (unlinked, damaged, farthest rear first) while
+-- never dropping an HQ or wiping out an entire army's line.
+local function trim_to_limit(env, rows, order, meta, captured, limit, dir)
+    local need = #order - limit
+    if need <= 0 then
+        return order
+    end
+    local candidates, side_counts = collect_trim_candidates(rows, order, meta, dir)
+    local dropped = {}
+    local function pick(keep_last_per_side)
+        for _, cand in ipairs(candidates) do
+            if need <= 0 then
+                break
+            end
+            if not dropped[cand.id] and (not keep_last_per_side or (side_counts[cand.side] or 0) > 1) then
+                dropped[cand.id] = true
+                side_counts[cand.side] = (side_counts[cand.side] or 1) - 1
+                omit(env, 'strip', meta[cand.id].work, 'limit')
+                rows[cand.id] = nil
+                captured[cand.id] = nil
+                need = need - 1
+            end
+        end
+    end
+    pick(true)
+    if need > 0 then
+        pick(false)
+    end
+    return prune_dropped_edges(rows, order, dropped)
+end
+
 local function overlay(env, target, plan, source, incoming, owner, dir)
-    local ids, rows, order, flipped = {}, {}, {}, {}
-    local add = append(rows, order, env.carry)
+    local ids, rows, order, flipped, meta = {}, {}, {}, {}, {}
+    local raw_add = append(rows, order, env.carry)
+    local function add(id, work, side, x, y, imported)
+        raw_add(id, work, side, x, y)
+        meta[id] = { work = work, side = side, y = y, imported = imported == true }
+    end
     for _, work in ipairs(plan.left) do
-        add(work.id, work, work.side, work.x, work.rawY)
+        add(work.id, work, work.side, work.x, work.rawY, false)
     end
     local fresh = 0
     local function import(work)
@@ -334,7 +427,7 @@ local function overlay(env, target, plan, source, incoming, owner, dir)
             local known, turned = pcall(facing, old, work)
             if known then
                 flipped[old.id], ids[work.id] = turned, old.id
-                add(old.id, work, owner, old.x, old.rawY)
+                add(old.id, work, owner, old.x, old.rawY, true)
                 return
             end
         end
@@ -342,7 +435,7 @@ local function overlay(env, target, plan, source, incoming, owner, dir)
             fresh = fresh + 1
         until not rows[fresh] and not plan.selected[fresh]
         ids[work.id] = fresh
-        add(fresh, work, owner, work.x, y)
+        add(fresh, work, owner, work.x, y, true)
     end
     for _, work in ipairs(incoming) do
         if work.side ~= owner and env.frontier.shared(work, source, -dir) then
@@ -354,6 +447,7 @@ local function overlay(env, target, plan, source, incoming, owner, dir)
     for _, id in pairs(ids) do
         captured[id] = owner
     end
+    order = trim_to_limit(env, rows, order, meta, captured, target.limit, dir)
     return packet(env.carry, env.rt.util, rows, order, target), captured
 end
 
