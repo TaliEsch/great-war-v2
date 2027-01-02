@@ -23,22 +23,7 @@ EXPECTED_PARAPETS: tuple[tuple[str, float], ...] = (
 
 
 def _make_stub_world(woods: tuple[real_maps.WoodCopse, ...] = ()) -> SimpleNamespace:
-    bmap = real_maps.BattlefieldMap(
-        map_id="arc-test",
-        label="ArcTest",
-        stock_map_family="",
-        bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
-        north_hq=(0.0, 8000.0),
-        south_hq=(0.0, -8000.0),
-        north_flags=(),
-        south_flags=(),
-        front_lines=(),
-        roads=(),
-        streams=(),
-        fords=(),
-        woods=woods,
-        elevation_points=(),
-    )
+    bmap = real_maps.synthetic_battlefield_map("arc-test", woods=woods)
     return SimpleNamespace(
         now=0.0,
         game_phase="GAME_PHASE_TACTICAL_BATTLE",
@@ -198,25 +183,11 @@ class FiringArcsRealSimTest(unittest.TestCase):
         rt = attack_ab.load_sim_runtime()
         world = rt.world_cls()
         world.enable_combat = True
+        self.assertTrue(world.enable_combat)
         p_n = world.add_player(name="NORTH", team_id=0, faction="Faction2", is_human=False, currency=500.0)
         p_s = world.add_player(name="SOUTH", team_id=1, faction="Faction1", is_human=False, currency=500.0)
         if woods:
-            bmap = real_maps.BattlefieldMap(
-                map_id="wood-los-test",
-                label="WoodLosTest",
-                stock_map_family="",
-                bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
-                north_hq=(0.0, 8000.0),
-                south_hq=(0.0, -8000.0),
-                north_flags=(),
-                south_flags=(),
-                front_lines=(),
-                roads=(),
-                streams=(),
-                fords=(),
-                woods=woods,
-                elevation_points=(),
-            )
+            bmap = real_maps.synthetic_battlefield_map("wood-los-test", woods=woods)
             real_maps.install_terrain_physics(world, bmap)
         weapons.install_weapons(world)
         sim_truth.install_world_truth(world)

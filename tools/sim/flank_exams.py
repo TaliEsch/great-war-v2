@@ -337,11 +337,11 @@ def _setup_builder_world(cfg: FlankExamConfig) -> tuple[Any, Any, real_maps.Batt
     world = h.world
     players = [h.ai_player, h.human_player]
     replay._apply_tech_profiles(world, h, players, level_name)
+    world.local_ai_player_id = h.ai_player.id
     promoted: dict[int, int] = {}
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted)
     weapons.install_weapons(world, los_fn=bmap.has_los, promoted_counts=promoted)
     sim_truth.install_world_truth(world)
-    world.local_ai_player_id = h.ai_player.id
     hosts = replay.boot_hosts(rt, h, paths, spec, (args.attacker_cmd, args.defender_cmd))
     advance = replay.make_clock(hosts)
     advance(2.0)
@@ -527,8 +527,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--map",
         dest="map_id",
-        default="provins-d2",
-        choices=("provins-d2", "bastogne-d0", "arras-d0", "amiens-d2", "sedan-d0", "aachen-d0"),
+        default=DEFAULT_MAPS[0],
+        choices=(*DEFAULT_MAPS, "arras-d0", "amiens-d2", "sedan-d0", "aachen-d0"),
     )
     parser.add_argument("--cmd", dest="cmd_kind", default="new", choices=("old", "new", "stock"))
     parser.add_argument("--role", dest="builder_role", default="defender", choices=("defender", "attacker"))

@@ -348,6 +348,36 @@ def build_occupied_trench_index(world: Any) -> tuple[dict[tuple[int, int], Any],
     return trench_by_pos, open_positions
 
 
+def record_fire_event(
+    world: Any,
+    ev_kind: str,
+    work: Any,
+    tgt: Any,
+    extra: dict[str, Any] | None = None,
+) -> None:
+    """Record a standardized directional firing telemetry event (`trench_fire`, `mg_fire`, `trench_gun_fire`)."""
+    arc = evaluate_work_arc(work, tgt.x, tgt.y)
+    payload: dict[str, Any] = {
+        "work_id": int(work.id),
+        "work_type": str(work.obj_type),
+        "owner_id": int(work.owner_id),
+        "target_id": int(tgt.id),
+        "facing_deg": round(float(getattr(work, "facing", 0.0)) % 360.0, 2),
+        "centre_deg": round(arc.centre_deg, 2),
+        "bearing_deg": round(arc.bearing_deg, 2),
+        "delta_deg": round(arc.delta_deg, 2),
+        "half_arc_deg": round(arc.half_arc_deg, 2),
+        "range_u": round(math.hypot(tgt.x - arc.fire_xy[0], tgt.y - arc.fire_xy[1]), 1),
+        "x": round(float(work.x), 1),
+        "y": round(float(work.y), 1),
+        "tx": round(float(tgt.x), 1),
+        "ty": round(float(tgt.y), 1),
+    }
+    if extra:
+        payload.update(extra)
+    world.record(ev_kind, **payload)
+
+
 def install_directional_combat_arcs(world: Any) -> None:
     """Wrap `world.is_los_blocked_by_smoke` so directional firing-trench 120-deg arcs always apply."""
     raw_los = getattr(world, "is_los_blocked_by_smoke", None)
@@ -359,7 +389,6 @@ def install_directional_combat_arcs(world: Any) -> None:
         world._arc_open_positions = set()
     if not hasattr(world, "_trench_fire_last_t"):
         world._trench_fire_last_t = {}
-    world._directional_arcs_installed = True
 
     def arc_and_los_blocked(x0: float, y0: float, x1: float, y1: float, is_aircraft_observer: bool = False) -> bool:
         if raw_los(x0, y0, x1, y1, is_aircraft_observer=is_aircraft_observer):
@@ -410,24 +439,7 @@ def record_trench_fire_events(world: Any) -> None:
         if not arc.in_arc:
             continue
         last_t_map[pair_key] = now
-        world.record(
-            "trench_fire",
-            work_id=int(tr.id),
-            work_type=str(tr.obj_type),
-            occupant_id=int(obj.id),
-            owner_id=int(obj.owner_id),
-            target_id=int(tgt.id),
-            facing_deg=round(float(getattr(tr, "facing", 0.0)) % 360.0, 2),
-            centre_deg=round(arc.centre_deg, 2),
-            bearing_deg=round(arc.bearing_deg, 2),
-            delta_deg=round(arc.delta_deg, 2),
-            half_arc_deg=round(arc.half_arc_deg, 2),
-            range_u=round(math.hypot(tgt.x - arc.fire_xy[0], tgt.y - arc.fire_xy[1]), 1),
-            x=round(tr.x, 1),
-            y=round(tr.y, 1),
-            tx=round(tgt.x, 1),
-            ty=round(tgt.y, 1),
-        )
+        record_fire_event(world, "trench_fire", tr, tgt, {"occupant_id": int(obj.id)})
     world._trench_fire_last_t = last_t_map
 
 

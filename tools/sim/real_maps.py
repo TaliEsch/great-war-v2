@@ -792,6 +792,30 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap, *, forest_hiding: 
         world.can_see_position = terrain_can_see
 
 
+def synthetic_battlefield_map(
+    map_id: str = "synthetic-test",
+    *,
+    woods: tuple[WoodCopse, ...] = (),
+) -> BattlefieldMap:
+    """Create a minimal deterministic `BattlefieldMap` fixture for unit and LOS tests."""
+    return BattlefieldMap(
+        map_id=map_id,
+        label=map_id,
+        stock_map_family="",
+        bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
+        north_hq=(0.0, 8000.0),
+        south_hq=(0.0, -8000.0),
+        north_flags=(),
+        south_flags=(),
+        front_lines=(),
+        roads=(),
+        streams=(),
+        fords=(),
+        woods=woods,
+        elevation_points=(),
+    )
+
+
 def apply_real_map(
     handles: Any,
     bmap: BattlefieldMap,
