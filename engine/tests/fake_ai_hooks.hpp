@@ -834,16 +834,11 @@ inline void handle_early_ai_order_tick(const NestedFirewallCtx& ctx) {
     fake_order_target_pos(ctx.ai_ref, "Move", 41.0F, 51.0F);
 }
 
-inline void f4_f6_call_global_cb(void* /*managed*/, const char* name, void* raw) {
-    auto* ctx = static_cast<NestedFirewallCtx*>(raw);
-    if (ctx == nullptr || name == nullptr) {
-        return;
-    }
-    const std::string_view fn(name);
+inline void dispatch_f4_f6_cb(NestedFirewallCtx& ctx, std::string_view fn) {
     if (fn == "Off_Leak_Tick") {
-        handle_off_leak_tick(*ctx);
+        handle_off_leak_tick(ctx);
     } else if (fn == "Early_AI_Order_Tick") {
-        handle_early_ai_order_tick(*ctx);
+        handle_early_ai_order_tick(ctx);
     }
 }
 
@@ -869,6 +864,8 @@ inline void firewall_call_global_cb(void* /*managed*/, const char* name, void* r
         handle_init_ai_nested_arm(*ctx);
     } else if (fn == "Init_Arm_Helper") {
         static_cast<void>(arm_firewall_in_ctx(*ctx));
+    } else {
+        dispatch_f4_f6_cb(*ctx, fn);
     }
 }
 
@@ -1040,6 +1037,21 @@ inline bool resolve_side_expect(fake_step3::FakeVm& vm, const SideResolveCase& c
     return path_v.type == fake_step3::kLuaTString && std::string_view(path_v.str.data(), path_v.str_len) == c.want_path;
 }
 
+inline bool register_attacker_replace_rule(fake_step3::FakeVm& vm) {
+    const int tbl = fake_step3::new_table(&vm);
+    fake_step3::table_set_str(&vm, tbl, "role", fake_step3::make_str("ATTACKER"));
+    fake_step3::table_set_str(&vm, tbl, "mode", fake_step3::make_str("SKIRMISH"));
+    fake_step3::table_set_str(&vm, tbl, "action", fake_step3::make_str("replace"));
+    fake_step3::table_set_str(&vm, tbl, "script_path", fake_step3::make_str("AI/V2_BattleCommander.lua"));
+    const fake_step3::FakeVal arg{.type = fake_step3::kLuaTTable, .table_id = tbl};
+    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -2);
+    vm.top -= 2;
+    return ok.type == fake_step3::kLuaTBoolean && ok.bool_val != 0;
+}
+
 inline bool check_side_script_disable(fake_step3::FakeVm& vm, bool live_writes) {
     AiWorld& w = ai_world();
     const int r2 = fake_step3::new_table(&vm);
@@ -1070,16 +1082,9 @@ inline bool check_side_script(fake_step3::FakeVm& vm, bool live_writes) {
     if (bad_ok.type != fake_step3::kLuaTBoolean || bad_ok.bool_val != 0) {
         return false;
     }
-    const int r1 = fake_step3::new_table(&vm);
-    fake_step3::table_set_str(&vm, r1, "role", fake_step3::make_str("ATTACKER"));
-    fake_step3::table_set_str(&vm, r1, "mode", fake_step3::make_str("SKIRMISH"));
-    fake_step3::table_set_str(&vm, r1, "action", fake_step3::make_str("replace"));
-    fake_step3::table_set_str(&vm, r1, "script_path", fake_step3::make_str("AI/V2_BattleCommander.lua"));
-    const fake_step3::FakeVal r1_arg{.type = fake_step3::kLuaTTable, .table_id = r1};
-    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &r1_arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+    if (!register_attacker_replace_rule(vm)) {
         return false;
     }
-    vm.top -= 2;
     const bool replace_ok =
         resolve_side_expect(vm, {.want_act = "replace", .want_path = "AI/V2_BattleCommander.lua"}) &&
         resolve_side_expect(vm, {.hist = true, .want_act = "stock"}) &&
@@ -1234,37 +1239,33 @@ inline bool check_stance(fake_step3::FakeVm& vm, bool live_writes) {
     return check_stance_return_fire_flow(vm, a0);
 }
 
-inline bool register_attacker_replace_rule(fake_step3::FakeVm& vm) {
-    const int tbl = fake_step3::new_table(&vm);
-    fake_step3::table_set_str(&vm, tbl, "role", fake_step3::make_str("ATTACKER"));
-    fake_step3::table_set_str(&vm, tbl, "mode", fake_step3::make_str("SKIRMISH"));
-    fake_step3::table_set_str(&vm, tbl, "action", fake_step3::make_str("replace"));
-    fake_step3::table_set_str(&vm, tbl, "script_path", fake_step3::make_str("AI/V2_BattleCommander.lua"));
-    const fake_step3::FakeVal arg{.type = fake_step3::kLuaTTable, .table_id = tbl};
-    if (invoke_v2_ai(vm, "Set_Side_Script_Rule", &arg, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
-        return false;
-    }
-    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -2);
-    vm.top -= 2;
-    return ok.type == fake_step3::kLuaTBoolean && ok.bool_val != 0;
+inline bool run_firewall_global_tick(fake_step3::Step3World& w3, FakeObjRef& ai_ref, const char* fn_name) {
+    NestedFirewallCtx ectx{.ai_vm = &w3.vm2, .map_managed = &w3.managed2, .ai_ref = &ai_ref};
+    fake_step3::call_global_observer() = &firewall_call_global_cb;
+    fake_step3::fake_call_global_function(&w3.managed2, fn_name, &ectx);
+    fake_step3::call_global_observer() = nullptr;
+    return ectx.ok;
 }
 
 inline bool check_f6c_early_ai_vm(fake_step3::Step3World& w3, FakeObjRef& ai_ref) {
     // F6c: InitializeAI before PG_Initialize_Sandbox must preserve is_ai_vm across wrapping.
+    // Arm the firewall and read stats from separate vm1 so vm2 is marked AI solely by early InitializeAI.
+    fake_step3::init_vm(w3.vm1);
+    fake_step3::fake_call_global_function(&w3.managed1, "PG_Initialize_Sandbox", nullptr);
     fake_step3::init_vm(w3.vm2);
     fake_step3::fake_call_global_function(&w3.managed2, "InitializeAI", nullptr);
     fake_step3::fake_call_global_function(&w3.managed2, "PG_Initialize_Sandbox", nullptr);
-    if (invoke_set_firewall(w3.vm2, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
+    if (invoke_set_firewall(w3.vm1, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
+        fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
         return false;
     }
-    w3.vm2.top -= 2;
-    const double stock0 = read_fw_stat(w3.vm2, "lua_stock");
-    const double map0 = read_fw_stat(w3.vm2, "map_script");
-    NestedFirewallCtx ectx{.ai_vm = &w3.vm2, .map_managed = &w3.managed2, .ai_ref = &ai_ref};
-    fake_step3::call_global_observer() = &f4_f6_call_global_cb;
-    fake_step3::fake_call_global_function(&w3.managed2, "Early_AI_Order_Tick", &ectx);
-    fake_step3::call_global_observer() = nullptr;
-    return read_fw_stat(w3.vm2, "lua_stock") == stock0 + 1.0 && read_fw_stat(w3.vm2, "map_script") == map0;
+    w3.vm1.top -= 2;
+    const double stock0 = read_fw_stat(w3.vm1, "lua_stock");
+    const double map0 = read_fw_stat(w3.vm1, "map_script");
+    static_cast<void>(run_firewall_global_tick(w3, ai_ref, "Early_AI_Order_Tick"));
+    const bool ok = read_fw_stat(w3.vm1, "lua_stock") == stock0 + 1.0 && read_fw_stat(w3.vm1, "map_script") == map0;
+    fake_step3::fake_lua_close(fake_step3::as_lua(&w3.vm1));
+    return ok;
 }
 
 inline bool check_f4_off_bracket_leak(fake_step3::Step3World& w3, FakeObjRef& ai_ref) {
@@ -1274,11 +1275,8 @@ inline bool check_f4_off_bracket_leak(fake_step3::Step3World& w3, FakeObjRef& ai
         return false;
     }
     w3.vm2.top -= 2;
-    NestedFirewallCtx ectx{.ai_vm = &w3.vm2, .map_managed = &w3.managed2, .ai_ref = &ai_ref};
-    fake_step3::call_global_observer() = &f4_f6_call_global_cb;
-    fake_step3::fake_call_global_function(&w3.managed2, "Off_Leak_Tick", &ectx);
-    fake_step3::call_global_observer() = nullptr;
-    if (!ectx.ok || invoke_set_firewall(w3.vm2, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
+    if (!run_firewall_global_tick(w3, ai_ref, "Off_Leak_Tick") ||
+        invoke_set_firewall(w3.vm2, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
         return false;
     }
     w3.vm2.top -= 2;
