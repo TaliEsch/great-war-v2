@@ -130,7 +130,7 @@ def pimprez_replay(root, stock=None):
 
 
 def _verify_extracted(rev, root, stock, pair, binding):
-    files = pkg.readback(root)
+    files = player_front.campaign_files(root)
     game_data.check_xml(root, stock)
     rest = _player_subset(rev, files, _seams(binding.attach))
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix=binding.name + "-") as tmp:

@@ -178,7 +178,7 @@ local function approachAlias(site, route, depth)
         return false
     end
     local side = site.homeY < 0 and 'ALLIED' or 'GERMAN'
-    local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
+    local family = site.parent:match('^(.-)_000_' .. side .. '_191[56]$')
     local alias = site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$')
     return alias ~= nil
         and site.early == alias .. '_1914'

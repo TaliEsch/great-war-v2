@@ -385,7 +385,7 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\{script}")
                 scripts.append(script)
             self.assertEqual(scripts.count(held_ground_test.HELPER), 1)
-            self.assertEqual(scripts.count("V2_ModSettingsApproachRelay.lua"), 15)
+            self.assertEqual(scripts.count("V2_ModSettingsApproachRelay.lua"), 36)
             root = package.WORK / "hg-test"
             stage(root, files)
             game_data.check_xml(root, None)
@@ -480,6 +480,27 @@ class CombinedTrialTest(DailyPair):
             104: ["Châlons-sur-Marne: Hurlus", "Châlons-sur-Marne: Roman Rd"],
             105: ["Labuissière: Loos", "Labuissière: Crassier"],
             134: [None, "Montmirail: Rouge Fossé"],
+            1: [None, None, None, "Paris: Villiers-le-Bâcle", None],
+            4: ["Châtillon-sur-Seine: Bois", "Châtillon-sur-Seine: Hill"],
+            9: ["Épinal: Domfaing", "Épinal: Monplaisir", "Épinal: Forêt de Faîte"],
+            11: ["Neufchâteau: Martigny", "Neufchâteau"],
+            25: ["Beauvais: Rémérangles", None],
+            26: [None, "Montmorency: Épinay", None, None],
+            45: [None, "Vervins: Thiérache spurs"],
+            50: [None, None, "Luxembourg: Härebësch", None, None],
+            60: [None, "Merzig: Büdingen"],
+            87: ["Sézanne: Crossroads", "Sézanne: Villevenard"],
+            90: ["Brienne-le-Château: Labraux", "Brienne-le-Château: Rances"],
+            96: ["Rochefort: Éprave", None],
+            101: ["Lunéville: Emberménil", "Lunéville: Parroy", "Lunéville: Pantonviller"],
+            114: ["Saarbrücken: Völklingen", "Saarbrücken: Püttlingen"],
+            117: ["Pontoise: Épiais-Rhus", None],
+            118: ["Simmern: Rödern", "Simmern: Schönborn"],
+            119: ["Gembloux: Corroy-le-Château"],
+            121: ["Homburg: Einöder Höhe", "Homburg: Mörsbach"],
+            143: ["Liège: Beaufays", "Liège: Trooz"],
+            144: [None, "Malmedy: Hédomont"],
+            145: ["Prüm: Schloßheck", "Prüm: Giesdorf"],
         }
         expected = {
             f"TEXT_V2_FIELD_{role}_{region}_{level}": [f"{prefix} {site}"] * len(package.LANGUAGES)
@@ -738,7 +759,7 @@ class CombinedTrialTest(DailyPair):
                 else:
                     self.assertEqual(entry.get("Variant"), base.attrib["Name"])
                     self.assertIsNone(entry.find("RegionEffectGenerators"))
-        self.assertEqual(len(targets), 45)
+        self.assertEqual(len(targets), 66)
         for entry in [base, *targets]:
             (regions,) = entry.findall("RegionEffectGenerators")
             self.assertEqual(regions.attrib, {"network": "server", "overwrite": ""})
@@ -860,7 +881,7 @@ class CombinedTrialTest(DailyPair):
             "V2_CALAIS_D0_APPROACH_1916": "FAR_20x22_MAP_06_000_ALLIED_1916",
             "V2_KREUZNACH_D0_APPROACH_1916": "FAR_25x22_MAP_01_000_ALLIED_1916",
             "V2_LUXEMBOURG_D0_APPROACH_1916": "FAR_20x25_MAP_05_000_ALLIED_1916",
-            "V2_MONTMORENCY_D0_APPROACH_1916": "FAR_20x22_MAP_04_000_ALLIED_1916",
+            "V2_MONTMORENCY_D0_APPROACH_1916": "FAR_20x22_MAP_04_000_ALLIED_1915",
             "V2_PARIS_D0_APPROACH_1916": "FAR_30x22_MAP_01_000_ALLIED_1916",
             "V2_PROVINS_D0_APPROACH_1916": "FAR_20x22_MAP_05_000_ALLIED_1916",
             "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
@@ -870,9 +891,9 @@ class CombinedTrialTest(DailyPair):
             "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
         }
         for middle, source in list(parents.items()):
-            family = source.removesuffix("_1916")
+            family, year = source.rsplit("_", 1)
             parents[middle.replace("_1916", "_1914")] = family
-            parents[middle.replace("_1916", "_1918")] = family + "_1918"
+            parents[middle.replace("_1916", "_1918")] = family + ("_1917" if year == "1915" else "_1918")
         for entry in [node for node in fields if node.find("MapFileName") is None]:
             self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
             self.assertEqual([node.tag for node in entry], ["LuaMapScriptName", "RegionEffectGenerators"])
@@ -3628,6 +3649,28 @@ class ScratchArchive(unittest.TestCase):
 
 
 class ArchiveTest(ScratchArchive):
+    def test_campaign_layer_reopens_exact_bytes_before_and_after_seal(self):
+        source = self.work / "field.tga"
+        source.write_bytes(b"image")
+        field = package.CampaignLayer(source, package.digest(b"image"))
+        key = "V2/Data/Art/fixture.tga"
+        members = self.members | {key: field}
+        for change in ("none", "before", "during", "link"):
+            out = self.work / change
+            out.mkdir()
+            source.write_bytes(b"image")
+            if change == "none":
+                result = package.archive_check(members, out, "a.zip", self.assertTrue)
+                self.assertEqual(package.original(result, stem="A"), self.files)
+                continue
+            if change == "before":
+                source.write_bytes(b"drift")
+            if change == "link":
+                (self.work / "second-name").hardlink_to(source)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                package.archive_check(members, out, "a.zip", lambda _: source.write_bytes(b"drift"))
+            self.assertFalse((out / "a.zip").exists())
+
     def test_stem_and_round_trip(self):
         out = self.work / "new"
         out.mkdir()

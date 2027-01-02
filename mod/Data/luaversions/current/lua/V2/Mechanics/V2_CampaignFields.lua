@@ -1806,7 +1806,7 @@ return function(data)
         instance = 'V2_MONTMORENCY_D0_APPROACH_1916',
         early = 'V2_MONTMORENCY_D0_APPROACH_1914',
         late = 'V2_MONTMORENCY_D0_APPROACH_1918',
-        parent = 'FAR_20X22_MAP_04_000_ALLIED_1916',
+        parent = 'FAR_20X22_MAP_04_000_ALLIED_1915',
         homeX = 9140,
         homeY = -10780,
         awayX = -8620,
