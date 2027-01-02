@@ -57,7 +57,10 @@ def copied(layout, height, shift, rim):
         return regular
     require(layout["previous_map"].startswith("FAR_") and integer(layout["depth"], 1, 1), "not a stock edge")
     maximum = integer(settings["previous_playable_max_y"], 1, height * cpd.CELL_SIZE // 2)
-    end = (height * (cpd.CELL_SIZE // 2) + maximum + cpd.CELL_SIZE - 1) // cpd.CELL_SIZE
+    sign = 1 if layout.get("attack_direction", "north") == "north" else -1
+    # Stock CPDs include row j iff |j - height // 2| <= maximum // CELL_SIZE.
+    # Never round a fractional stock edge up into an OUTSIDE rim row.
+    end = min(height, height // 2 + maximum // cpd.CELL_SIZE + (1 if sign == 1 or height % 2 else 0))
     stop = max(regular, end - shift)
     if "stock_frame_rows" in settings:
         trim = integer(settings["stock_frame_rows"], 1, rim)
@@ -71,7 +74,6 @@ def copied(layout, height, shift, rim):
             and settings.get("overlap_units") == (stop - rim) * cpd.CELL_SIZE,
             "wrong retained stock strip",
         )
-    sign = 1 if layout.get("attack_direction", "north") == "north" else -1
     require(
         settings["copy_rows"] == stop and settings["captured_seam_y"] == sign * (stop - height / 2) * cpd.CELL_SIZE,
         "wrong stock edge",

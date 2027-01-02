@@ -76,15 +76,10 @@ def _uf_find(parent, idx):
     return idx
 
 
-def connected(clear, points):
-    """Verify all (row, col) points lie in one 4-connected True component without SciPy."""
-    if not points:
-        return True
-    if not all(clear[r, c] for r, c in points):
-        return False
-    h, w = clear.shape
+def _run_components(mask, *, eight=False):
+    h, w = mask.shape
     padded = np.zeros((h, w + 2), dtype=np.int8)
-    padded[:, 1:-1] = clear
+    padded[:, 1:-1] = mask
     diff = np.diff(padded, axis=1)
     start_r, start_c = np.nonzero(diff == 1)
     _, end_c = np.nonzero(diff == -1)
@@ -98,7 +93,8 @@ def connected(clear, points):
         while i < len(upper) and j < len(lower):
             s0, e0, id0 = upper[i]
             s1, e1, id1 = lower[j]
-            if s0 < e1 and s1 < e0:
+            touch = (s0 <= e1 and s1 <= e0) if eight else (s0 < e1 and s1 < e0)
+            if touch:
                 r0, r1 = _uf_find(parent, id0), _uf_find(parent, id1)
                 if r0 != r1:
                     parent[r1] = r0
@@ -106,6 +102,38 @@ def connected(clear, points):
                 i += 1
             else:
                 j += 1
+    return row_runs, parent
+
+
+def label_components(mask, *, eight=False):
+    """Label connected True components without SciPy; return (labels, [(area, r0, r1, c0, c1), ...])."""
+    h, w = mask.shape
+    labels = np.zeros((h, w), dtype=np.int32)
+    row_runs, parent = _run_components(mask, eight=eight)
+    roots, info = {}, []
+    for r, runs in enumerate(row_runs):
+        for s, e, rid in runs:
+            root = _uf_find(parent, rid)
+            cid = roots.get(root)
+            if cid is None:
+                cid = len(roots) + 1
+                roots[root] = cid
+                info.append([0, h, -1, w, -1])
+            labels[r, s:e] = cid
+            st = info[cid - 1]
+            st[0] += e - s
+            st[1], st[2] = min(st[1], r), max(st[2], r)
+            st[3], st[4] = min(st[3], s), max(st[4], e - 1)
+    return labels, info
+
+
+def connected(clear, points):
+    """Verify all (row, col) points lie in one 4-connected True component without SciPy."""
+    if not points:
+        return True
+    if not all(clear[r, c] for r, c in points):
+        return False
+    row_runs, parent = _run_components(clear, eight=False)
     roots = set()
     for r, c in points:
         hit = next((rid for s, e, rid in row_runs[r] if s <= c < e), -1)
