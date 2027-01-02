@@ -489,6 +489,88 @@ local function test_peronne(kids, forecast, select_region, reply, label)
     label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
 end
 
+local function test_non_ascii_months(h, kids, forecast, select_region, reply, label)
+    kids.InfopanelMorale_Group.world_rect = box(668, 592, 85, 31)
+    local saved_jun = h.localized.TEXT_V2_STAR_MONTH_06
+    local field_key = 'TEXT_V2_STAR_FIELD_40_2'
+    local cjk, stale_compact, field_width = false, false, 120
+    local function compact_text(m, y)
+        return cjk and (y .. '年' .. m .. '？') or (m .. ' ' .. y .. '?')
+    end
+    function label:Get_Text_Width()
+        return (self.fmt_id == field_key or self.fmt_id == StarRecovery.TEXT_FIELD) and field_width or 50
+    end
+    function label:Set_Word_Wrap(enabled)
+        self.wrap = enabled
+    end
+    function label:Get_Text()
+        if self.fmt_id == StarRecovery.TEXT_COMPACT then
+            if stale_compact then
+                return 'Jul 1916?'
+            end
+            return compact_text(self.fmt_args[1], self.fmt_args[2])
+        end
+        if self.fmt_id == field_key then
+            return 'Hardécourt · ' .. compact_text(self.fmt_args[1], self.fmt_args[2])
+        end
+        if self.fmt_id == StarRecovery.TEXT_FIELD then
+            return self.fmt_args[3] .. ' · ' .. compact_text(self.fmt_args[1], self.fmt_args[2])
+        end
+        return self.fmt_args[1]
+    end
+
+    local cases = {
+        { locale = 'de', month = 'Mär', is_cjk = false },
+        { locale = 'fr-feb', month = 'fév', is_cjk = false },
+        { locale = 'fr-aug', month = 'aoû', is_cjk = false },
+        { locale = 'fr-dec', month = 'déc', is_cjk = false },
+        { locale = 'pl', month = 'paź', is_cjk = false },
+        { locale = 'tr-feb', month = 'Şub', is_cjk = false },
+        { locale = 'tr-aug', month = 'Ağu', is_cjk = false },
+        { locale = 'ru', month = 'июн', is_cjk = false },
+        { locale = 'zh', month = '6月', is_cjk = true },
+    }
+    for i = 1, #cases do
+        local tc = cases[i]
+        h.localized.TEXT_V2_STAR_MONTH_06 = tc.month
+        cjk, stale_compact = tc.is_cjk, false
+        forecast(3, 40)
+        reply(select_region(40), 2)
+        expect(
+            not label.hidden and label.fmt_id == field_key and label.fmt_args[1] == tc.month,
+            tc.locale .. ' keeps Hardécourt with localized month ' .. tc.month
+        )
+        forecast(3, 19)
+        reply(select_region(19), 2)
+        expect(
+            not label.hidden
+                and label.fmt_id == StarRecovery.TEXT_FIELD
+                and label.fmt_args[1] == tc.month
+                and label.fmt_args[3] == 'Bois des Caures',
+            tc.locale .. ' keeps long Bois des Caures with localized month ' .. tc.month
+        )
+    end
+
+    -- Overflow on a localized month still falls back cleanly to compact date-only.
+    h.localized.TEXT_V2_STAR_MONTH_06 = 'Mär'
+    cjk, stale_compact, field_width = false, false, 180
+    forecast(3, 40)
+    reply(select_region(40), 2)
+    expect(
+        not label.hidden and label.fmt_id == StarRecovery.TEXT_COMPACT and label.fmt_args[1] == 'Mär',
+        'localized month overflow keeps compact date alone'
+    )
+
+    -- Stale compact readback is rejected by both reference_width and date_only, hiding the label.
+    stale_compact, field_width = true, 120
+    forecast(3, 40)
+    reply(select_region(40), 2)
+    expect(label.hidden, 'stale compact readback cannot show mismatched date or field')
+
+    h.localized.TEXT_V2_STAR_MONTH_06 = saved_jun
+    label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
+end
+
 -- P266a: all three labels kept just the date. These are *synthetic* text
 -- extents, not an inference that an actual reply arrived or fitted.
 local function test_district_names(kids, forecast, select_region, reply, label, h)
@@ -641,6 +723,7 @@ local function test_metz_header(h, info, select_region, reply, label)
     expect(h.has_trace('field=unmeasured'), 'unsupported measurements differ from a rejected template')
     test_district_names(kids, forecast, select_region, reply, label, h)
     test_peronne(kids, forecast, select_region, reply, label)
+    test_non_ascii_months(h, kids, forecast, select_region, reply, label)
     test_cut_off_metz(h, select_region, reply, label)
 end
 

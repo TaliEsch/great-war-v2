@@ -431,10 +431,16 @@ local function ensure_label_ready(state)
     return true
 end
 
+-- All compact captions use one of these two orders. Require the complete
+-- tentative date, not just two tokens left from a previous selection.
+local function matches_date(text, month, year)
+    return text == month .. ' ' .. year .. '?' or text == year .. '年' .. month .. '？'
+end
+
 -- Match the campaign reply to this reading before combining their text.
 -- Do not compare the native text advance directly to a world rectangle:
 -- the GUI contract does not specify the units. In P266a the June date
--- spans ~50px at 1280. Allow 58 for a short ASCII date plus a margin,
+-- spans ~50px at 1280. Allow 58 for a short localized date plus a margin,
 -- comparing both advances on this same clone, without inventing a date.
 local function reference_width(label, month, year)
     if
@@ -444,13 +450,13 @@ local function reference_width(label, month, year)
     then
         return nil
     end
-    if not month:match('^[a-zA-Z][a-zA-Z][a-zA-Z]$') or label:Set_Word_Wrap(false) == false then
+    if type(month) ~= 'string' or #month == 0 or label:Set_Word_Wrap(false) == false then
         return nil
     end
     if label:Set_Formatted_Text(StarRecovery.TEXT_COMPACT, month, year) == false then
         return nil
     end
-    if label:Get_Text() ~= month .. ' ' .. year .. '?' then
+    if not matches_date(label:Get_Text(), month, year) then
         return nil
     end
     local width = label:Get_Text_Width()
@@ -473,12 +479,6 @@ local function forecast_site(state, row)
         return name, 'candidate'
     end
     return nil, 'atlas'
-end
-
--- All compact captions use one of these two orders. Require the complete
--- tentative date, not just two tokens left from a previous selection.
-local function matches_date(text, month, year)
-    return text == month .. ' ' .. year .. '?' or text == year .. '年' .. month .. '？'
 end
 
 -- Get_Text can cross a narrow boundary. Translate only the expected atlas
