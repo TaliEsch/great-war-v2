@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **2 Jan · Tali via Claude (21894).** Before replacing any stock AI step, describe what it does. Account for each original ability and engine call. Test that taking control does not quietly discard a stock duty.
 - **2 Jan · Tali via Claude (21867).** Before the clock starts, spend the same Supply on works and companies. Put companies straight into the trenches as they are built, not at HQ with orders to walk. Use new, template and retained trenches on both sides in the simulator and in play. Give the first wave, supports and flag guards places from the start.
 - **2 Jan · Tali via Claude (21853).** In the simulator, both armies deploy before the clock starts, in trenches and on legal ground. Match real costs, limits and trench capacity. Reinforcements enter from off the map through their side’s actual entrances, with the same choice, delay and cost as in play. Show these arrivals. Apply the rules to every opponent and field. Stage the commander’s first wave in forward trenches with supports behind, call reserves near the objective and assemble them before moving out. Verify in real deployment too. Earlier step 2 and 3 comparisons are provisional until repeated.
 
