@@ -131,18 +131,19 @@ local function test_delta_math_all_difficulties()
     }
     -- Normal (stock 1.0 across the board): 'off' == stock -> exact no-op `{}`!
     expect(next(CheatsRule.resolve(all_off, 2, CheatsData)) == nil, 'Off on Normal is exact no-op')
-    -- Hard (stock gold=1.1, supply=1.1, health=1.25, damage=1.0): Off applies <1.0 deltas.
+    -- Hard (stock gold=1.1, battle supply=1.1, strat supply convert=1.0, health=1.25, damage=1.0).
     local hard_off = CheatsRule.resolve(all_off, 3, CheatsData)
     expect(approx(hard_off.gold_delta, 1.0 / 1.10), 'Hard Off gold_delta = 1/1.10')
-    expect(approx(hard_off.strat_supply_delta, 1.0 / 1.10), 'Hard Off strat_supply_delta = 1/1.10')
+    expect(hard_off.strat_supply_delta == nil, 'Hard Off strat_supply_delta is nil (stock convert is 1.0)')
     expect(approx(hard_off.battle_supply_delta, 1.0 / 1.10), 'Hard Off battle_supply_delta = 1/1.10')
     expect(hard_off.health_gen == 'V2_AI_Cheat_Health_M20', 'Hard Off health_gen = M20')
     expect(hard_off.damage_gen == nil, 'Hard Off damage_gen is nil (stock is already 1.0)')
 
-    -- VeryHard (stock 1.50 across all 4): Off applies 1/1.50 (-33%) deltas on all 4.
+    -- VeryHard (stock gold/battle supply/health/damage=1.50, strat supply convert=1.0).
     local vh_off = CheatsRule.resolve(all_off, 4, CheatsData)
     expect(approx(vh_off.gold_delta, 1.0 / 1.50), 'VH Off gold_delta = 1/1.50')
-    expect(approx(vh_off.strat_supply_delta, 1.0 / 1.50), 'VH Off supply_delta = 1/1.50')
+    expect(vh_off.strat_supply_delta == nil, 'VH Off strat_supply_delta is nil (stock convert is 1.0)')
+    expect(approx(vh_off.battle_supply_delta, 1.0 / 1.50), 'VH Off battle_supply_delta = 1/1.50')
     expect(vh_off.health_gen == 'V2_AI_Cheat_Health_M33', 'VH Off health_gen = M33')
     expect(vh_off.damage_gen == 'V2_AI_Cheat_Damage_M33', 'VH Off damage_gen = M33')
 
@@ -189,8 +190,17 @@ local function test_delta_math_all_difficulties()
     expect(hard_50.health_gen == 'V2_AI_Cheat_Health_P20', 'Hard +50 health_gen = P20')
     expect(hard_50.damage_gen == 'V2_AI_Cheat_Damage_P50', 'Hard +50 damage_gen = P50')
     expect(hard_50.free_vision == nil and hard_50.free_tech == nil, 'false bools omitted')
-    -- VeryHard +50 == stock -> no-op `{}`!
-    expect(next(CheatsRule.resolve(plus50, 4, CheatsData)) == nil, 'VH +50 matches stock (no-op)')
+    -- VeryHard +50 matches stock for gold/battle_supply/health/damage (no-op), while strat_supply_convert
+    -- is 1.0 in stock GameConstants.xml on all difficulties -> strat_supply_delta = 1.50.
+    local vh_50 = CheatsRule.resolve(plus50, 4, CheatsData)
+    expect(
+        vh_50.gold_delta == nil
+            and vh_50.battle_supply_delta == nil
+            and vh_50.health_gen == nil
+            and vh_50.damage_gen == nil
+            and approx(vh_50.strat_supply_delta, 1.50),
+        'VH +50 matches stock except strat_supply_delta=1.50'
+    )
 end
 
 local function assert_malformed_kv_rejected(pkt)
@@ -294,7 +304,7 @@ end
 local function test_save_lock_in_and_non_compounding_attrs()
     local env = getfenv(0)
     local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
-    local attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.1 }
+    local attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.0 }
     local attr_writes = 0
     local sent_syncs = {}
     local mock_modstore = {
@@ -367,7 +377,7 @@ local function test_save_lock_in_and_non_compounding_attrs()
     local res1 = Bridge.sync_strategic(rt, root, ai, vstate)
     expect(approx(res1.gold_delta, 1.0 / 1.10), 'new Hard campaign gold_delta locked')
     expect(attrs.StrategicResourcesPerTurn == 100, 'gold scaled 110 -> 100')
-    expect(approx(attrs.ResourceToSupplyConversionRate, 1.5, 1e-3), 'supply conv scaled 1.1 -> 1.5')
+    expect(approx(attrs.ResourceToSupplyConversionRate, 1.5, 1e-3), 'supply conv scaled 1.0 -> 1.5')
     expect(attr_writes == 2, '2 attribute writes on first sync')
 
     -- Repeated turn sync must NOT compound attributes!
@@ -403,7 +413,8 @@ local function test_save_lock_in_and_non_compounding_attrs()
     local vstate2 = {}
     local res2 = Bridge.sync_strategic(rt, reloaded, ai, vstate2)
     expect(res2.gold_delta == nil, 'reloaded campaign kept saved gold_bonus=preset (ignored Main Menu +50)')
-    expect(approx(res2.strat_supply_delta, 1.50 / 1.10), 'reloaded campaign kept saved supply_bonus=50')
+    expect(approx(res2.strat_supply_delta, 1.50), 'reloaded campaign kept saved supply_bonus=50')
+    expect(approx(res2.battle_supply_delta, 1.50 / 1.10), 'reloaded campaign kept battle supply delta')
     expect(res2.free_tech == true, 'reloaded campaign kept saved free_tech=true')
     expect(mock_modstore.writes == writes_before_reload, 'reloading save did NOT clobber global ModStore JSON')
     expect(attr_writes == attr_writes_before_reload, 'reload performed ZERO compounding attribute writes')
@@ -419,15 +430,15 @@ local function test_save_lock_in_and_non_compounding_attrs()
     expect(attr_writes == attr_writes_before_reload, '2nd reload still performed ZERO attribute writes')
     expect(approx(attrs.ResourceToSupplyConversionRate, 1.5, 1e-4), 'supply rate stayed 1.5 after 2nd reload')
 
-    -- Post-reload live change ('50' -> 'off' on Hard) recovers stock 1.1 from 1.5/applied_delta -> exact 1.0!
+    -- Post-reload live change ('50' -> 'off' on Hard) recovers stock 1.0 from 1.5/applied_delta -> exact 1.0!
     send_set('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'off'))
     expect(
         approx(attrs.ResourceToSupplyConversionRate, 1.0, 1e-4),
-        'post-reload override recovered exact base 1.1 -> 1.0'
+        'post-reload override recovered exact base 1.0 -> 1.0'
     )
     ---@type table
     local saved_slot = reloaded2.slots.ai_cheats.data
-    expect(approx(saved_slot.applied_supply_delta, 1.0 / 1.10, 1e-4), 'persisted new applied delta')
+    expect(approx(saved_slot.applied_supply_delta, 1.0, 1e-4), 'persisted new applied delta')
 
     -- External economy tech upgrade while gold_bonus='25' is active: toggling back to 'preset' must preserve tech!
     send_set('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
@@ -1634,7 +1645,7 @@ local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, tac_
     tac_ret_box.val = true
     local ret_res = Bridge.sync_strategic(rt, ret_root, ai, ret_vstate)
     expect(ret_res.fast_reinforce == nil, 'Strategic return adopted mid-battle fast_reinforce=false')
-    expect(approx(ret_res.strat_supply_delta, 1.50 / 1.10), 'Strategic return kept supply_bonus=50')
+    expect(approx(ret_res.strat_supply_delta, 1.50), 'Strategic return kept supply_bonus=50')
     local ret_slot = ret_root.slots.ai_cheats.data
     ---@cast ret_slot table
     expect(ret_slot.kv_seq == 3, 'Strategic store adopted kv_seq=3')
@@ -1649,7 +1660,7 @@ local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, tac_
     expect(consumed ~= nil and consumed.src == 'S' and consumed.kv_seq == 3, 'Strategic consumed src=T tag')
 
     broadcast_set(ret_handlers, 'supply_bonus', 'preset')
-    expect(approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4), 'supply rate restored to exact 1.10')
+    expect(approx(ret_attrs.ResourceToSupplyConversionRate, 1.00, 1e-4), 'supply rate restored to exact 1.00')
 
     -- True manual reload of pre-battle save P234-SETTINGS after abandoned battle toggle MUST NOT adopt KV.
     local pre_slot = saved_prebattle.slots.ai_cheats.data
@@ -1748,7 +1759,7 @@ local function test_two_vm_production_kv_handoff_and_return()
     }
 
     local strat_handlers, strat_synced, strat_gens = {}, {}, {}
-    local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.00 }
     make_two_vm_server_env(env, strat_handlers, strat_synced, strat_attrs, { val = 0 }, strat_gens)
     Server._reset_for_test()
     ModStore.set_bridge(nil)
@@ -1769,12 +1780,12 @@ local function test_two_vm_production_kv_handoff_and_return()
     local init_ev = find_obs(strat_obs, 'strat_init')
     expect(
         init_ev ~= nil
-            and approx(init_ev.base_supply_rate, 1.10)
+            and approx(init_ev.base_supply_rate, 1.00)
             and init_ev.base_gold_rate == 110
             and init_ev.strat_supply == 320,
         'strat_init observer recorded baseline OFF supply/gold/rate before any toggle'
     )
-    expect(approx(strat_attrs.ResourceToSupplyConversionRate, 1.10), 'stock supply rate untouched at defaults')
+    expect(approx(strat_attrs.ResourceToSupplyConversionRate, 1.00), 'stock supply rate untouched at defaults')
     expect(strat_attrs.StrategicResourcesPerTurn == 110, 'stock gold untouched at defaults')
     expect(kv_store['v2.ai_cheats'] ~= nil, 'production AICheatsKV wrote initial CHEAT2 packet automatically')
 
@@ -2222,7 +2233,7 @@ local function test_strategic_return_through_bestai_and_edge_cases()
 
     -- Phase 1: Boot V2_BestAI_Strategic, toggle cheats pre-battle, snapshot PG_Save tables.
     local handlers1, synced1, signals1 = {}, {}, {}
-    local attrs1 = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    local attrs1 = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.00 }
     make_bestai_return_env(env, handlers1, synced1, signals1, attrs1)
     Server._reset_for_test()
     ModStore.set_bridge(nil)
@@ -2288,8 +2299,8 @@ local function test_strategic_return_through_bestai_and_edge_cases()
     end
     broadcast_set(handlers2, 'supply_bonus', 'preset')
     expect(
-        approx(attrs2.ResourceToSupplyConversionRate, 1.10, 1e-4),
-        'PG_Load return MODSETTINGS_SET restored supply rate to exact 1.10'
+        approx(attrs2.ResourceToSupplyConversionRate, 1.00, 1e-4),
+        'PG_Load return MODSETTINGS_SET restored supply rate to exact 1.00'
     )
     expect(
         env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data.kv_seq == 4,
@@ -2764,8 +2775,8 @@ local function verify_p234a_return_and_cross_save(
     )
     expect(ret_rpc_calls == 1, 'return Supply reset fired exactly 1 AI RPC')
     expect(
-        approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4),
-        'return reset restored exact base 1.10'
+        approx(ret_attrs.ResourceToSupplyConversionRate, 1.00, 1e-4),
+        'return reset restored exact base 1.00'
     )
     local ret_slot = strat_ai2.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
     expect(
@@ -2800,10 +2811,10 @@ local function verify_p234a_return_and_cross_save(
         )
         expect(
             joined:find(
-                '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.1000',
+                '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.0000 applied=1%.0000',
                 1
             ) ~= nil,
-            'loader log captured exact 1.1000 restoration'
+            'loader log captured exact 1.0000 restoration'
         )
     end
 end
@@ -2828,7 +2839,7 @@ local function assert_p234a_loader_lines(bridge_logs)
     )
     expect(
         joined:find(
-            '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.5000',
+            '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.0000 applied=1%.5000',
             1
         ) ~= nil,
         'loader log has strat_attr 1.5'
@@ -2871,7 +2882,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
         end,
     }
     local strat_ai_player = { id = 'german_strat_ai' }
-    local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.00 }
     local strat_ai = make_strat_ai_sandbox(v2_engine, strat_attrs, strat_ai_player)
     local _, ai1_by_fn, ai1_keys = build_function_index_table(strat_ai)
     -- Verify V2_ModSetting_Strat sorts strictly after all existing V2_BestAI_Strat_* globals (0 index shift).
@@ -2931,7 +2942,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     expect(#strat_rpc_calls == 1, 'Click 1 + duplicate retry + sync fired EXACTLY 1 AI RPC')
     expect(
         approx(strat_attrs.ResourceToSupplyConversionRate, 1.50, 1e-4),
-        'Click 1 scaled supply rate 1.1 -> 1.5'
+        'Click 1 scaled supply rate 1.0 -> 1.5'
     )
 
     -- 3. P234a 06:40:11,203: Click 2 (fast_reinforce = true) -> EXACTLY 1 more RPC!
@@ -3319,7 +3330,7 @@ local function make_p234b_return_fixture(kv_store, tac_ret_box, strat_ai_player)
             bridge_logs[#bridge_logs + 1] = tostring(msg)
         end,
     }
-    -- Build real pre-battle saved globals from Turn 1 Veteran (base_supply_rate=0.3, diff=3 -> 0.4091).
+    -- Build real pre-battle saved globals from Turn 1 Veteran (base_supply_rate=0.3, diff=3 -> 0.45).
     local t1_attrs = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 }
     local strat_ai1 = make_strat_ai_sandbox(eng, t1_attrs, strat_ai_player)
     local _, ai1_by_fn = build_function_index_table(strat_ai1)
@@ -3331,10 +3342,7 @@ local function make_p234b_return_fixture(kv_store, tac_ret_box, strat_ai_player)
     dispatch_server_msg(h1, 'MODSETTINGS_REQUEST_SYNC', '')
     dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', '50'))
     dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true))
-    expect(
-        approx(t1_attrs.ResourceToSupplyConversionRate, 0.30 * (1.50 / 1.10), 1e-4),
-        'P234b T1 scaled 0.30->0.4091'
-    )
+    expect(approx(t1_attrs.ResourceToSupplyConversionRate, 0.30 * 1.50, 1e-4), 'P234b T1 scaled 0.30->0.45')
     local saved_ai = simulate_pg_save_globals(strat_ai1, ai1_by_fn)
     local saved_relay = simulate_pg_save_globals(strat_relay1, relay1_by_fn)
     -- Step4 L31 (09:53:21Z): Battle OFF writes src='T', same campaign_nonce, seq=3, supply=50, fast=false.
@@ -3365,8 +3373,7 @@ local function boot_p234b_return_pair(
     kv_store['v2.ai_cheats'] = battle_kv
     local writes_before = #kv_writes
     local logs_before = #bridge_logs
-    local ret_attrs =
-        { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    local ret_attrs = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * 1.50 }
     local strat_ai2 = make_strat_ai_sandbox(eng, ret_attrs, ai_player)
     local ai2_by_idx = build_function_index_table(strat_ai2)
     -- L39-40 (09:55:21Z): engine invokes provisional InitializeAI() on throwaway root BEFORE PG_Load!
@@ -3486,7 +3493,7 @@ local function test_p234b_provisional_init_return_trace()
     -- Case D: Manual-load veto preserved after df_vm_empty cleared_tactical_return=1 (Is_Tactical_Return==false).
     tac_ret_box.val = false
     kv_store['v2.ai_cheats'] = battle_kv -- abandoned Battle T packet from same campaign nonce
-    local attrs_d = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    local attrs_d = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * 1.50 }
     local ai_d = make_strat_ai_sandbox(eng, attrs_d, ai_player)
     local ai_d_idx = build_function_index_table(ai_d)
     ai_d.InitializeAI(1, 1) -- manual load (not tactical_return)
@@ -3580,8 +3587,212 @@ local function test_backfilled_slot_recovery_and_no_dll_honest_title()
     )
 end
 
+local function test_supply_conversion_stock_baseline_by_difficulty()
+    -- Stock GameConstants.xml keeps AIStrategicSupplyConvertMultiplier = 1.0 on all difficulties (0..4),
+    -- while battle supply multipliers are 1.0 / 1.0 / 1.0 / 1.10 / 1.50.
+    local vet_off = CheatsRule.resolve({ values = { supply_bonus = 'off' } }, 3, CheatsData)
+    expect(vet_off.strat_supply_delta == nil, 'Veteran Off strat_supply_delta is nil (stock convert is 1.0)')
+    expect(approx(vet_off.battle_supply_delta, 1.0 / 1.10), 'Veteran Off battle_supply_delta = 1/1.10')
+
+    local elite_off = CheatsRule.resolve({ values = { supply_bonus = 'off' } }, 4, CheatsData)
+    expect(elite_off.strat_supply_delta == nil, 'Elite Off strat_supply_delta is nil (stock convert is 1.0)')
+    expect(approx(elite_off.battle_supply_delta, 1.0 / 1.50), 'Elite Off battle_supply_delta = 1/1.50')
+
+    local elite_50 = CheatsRule.resolve({ values = { supply_bonus = '50' } }, 4, CheatsData)
+    expect(approx(elite_50.strat_supply_delta, 1.50), 'Elite +50 strat_supply_delta = 1.50')
+    expect(elite_50.battle_supply_delta == nil, 'Elite +50 battle_supply_delta is nil (stock battle is 1.50)')
+
+    local vet_50 = CheatsRule.resolve({ values = { supply_bonus = '50' } }, 3, CheatsData)
+    expect(approx(vet_50.strat_supply_delta, 1.50), 'Veteran +50 strat_supply_delta = 1.50')
+    expect(approx(vet_50.battle_supply_delta, 1.50 / 1.10), 'Veteran +50 battle_supply_delta = 1.50/1.10')
+
+    -- Old-save self-healing: a Veteran save with legacy applied_supply_delta = 1.50/1.10 and
+    -- saved ResourceToSupplyConversionRate = 0.30 * (1.50/1.10) recovers exact 0.30 and scales to 0.45.
+    local env = getfenv(0)
+    local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
+    local legacy_attrs =
+        { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    env.Misc = {
+        GetDifficulty = function()
+            return 3
+        end,
+    }
+    env.PGGame = {
+        Get_Object_Attribute_Value = function(_, a)
+            return legacy_attrs[a]
+        end,
+        Register_Network_Message_Handler = noop_fn,
+        Client_Send_Network_Message = noop_fn,
+    }
+    env.PGServer = {
+        Set_Object_Attribute = function(_, a, v)
+            legacy_attrs[a] = v
+        end,
+        Create_EffectApplicationStruct = function()
+            return {}
+        end,
+        Activate_Effect_Generator = noop_fn,
+        Deactivate_Effect_Generator = noop_fn,
+        Modify_Player_Currency = noop_fn,
+    }
+    Server._reset_for_test()
+    local rt = make_runtime()
+    local legacy_root = Store.start(rt, 0, nil, false)
+    local legacy_slot = legacy_root.slots.ai_cheats.data
+    ---@cast legacy_slot table
+    legacy_slot.initialized = true
+    legacy_slot.difficulty = 3
+    legacy_slot.campaign_nonce = 555
+    legacy_slot.kv_seq = 2
+    legacy_slot.applied_supply_delta = 1.50 / 1.10
+    legacy_slot.values = {
+        gold_bonus = 'preset',
+        supply_bonus = '50',
+        health_bonus = 'preset',
+        damage_bonus = 'preset',
+        free_vision = false,
+        free_tech = false,
+        relaxed_limits = false,
+        fast_reinforce = false,
+    }
+    local healed = Bridge.sync_strategic(rt, legacy_root, { AIPlayer = 'AI_P' }, {})
+    expect(approx(healed.strat_supply_delta, 1.50), 'legacy save resolved to 1.50 strat_supply_delta')
+    expect(
+        approx(legacy_attrs.ResourceToSupplyConversionRate, 0.45, 1e-4),
+        'legacy save self-healed ResourceToSupplyConversionRate from 0.4091 to exact 0.45'
+    )
+    Server._reset_for_test()
+    env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
+end
+
+local function test_manual_load_republishes_kv_before_immediate_battle()
+    local kv_store = {}
+    local tac_ret_box = { val = false }
+    local ai_player = { id = 'german_strat_ai' }
+    local eng = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = noop_fn,
+    }
+    -- 1. Save a Turn 1 campaign with gold_bonus='50'.
+    local attrs1 = { StrategicResourcesPerTurn = 1000, ResourceToSupplyConversionRate = 0.30 }
+    local ai1 = make_strat_ai_sandbox(eng, attrs1, ai_player)
+    local _, ai1_by_fn = build_function_index_table(ai1)
+    ai1.InitializeAI(1, 1)
+    local relay1, h1 = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return ai1[fn](...)
+    end)
+    local _, relay1_by_fn = build_function_index_table(relay1)
+    dispatch_server_msg(h1, 'MODSETTINGS_REQUEST_SYNC', '')
+    dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '50'))
+    local saved_pkt = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData), 'saved KV')
+    local orig_nonce = saved_pkt.campaign_nonce
+    expect(orig_nonce > 0 and saved_pkt.values.gold_bonus == '50', 'pre-save nonce and gold_bonus=50')
+    local saved_ai = simulate_pg_save_globals(ai1, ai1_by_fn)
+    local saved_relay = simulate_pg_save_globals(relay1, relay1_by_fn)
+
+    -- 2. Manual campaign load: KV is empty, Is_Tactical_Return() is false, PG.IsLoad is true.
+    --    Engine restores globals via PG_Load and runs Main_Common() (never EndTurn/OnAIClearedToStart).
+    kv_store['v2.ai_cheats'] = nil
+    tac_ret_box.val = false
+    local attrs2 = { StrategicResourcesPerTurn = 1500, ResourceToSupplyConversionRate = 0.30 }
+    local ai2 = make_strat_ai_sandbox(eng, attrs2, ai_player)
+    local ai2_idx = build_function_index_table(ai2)
+    local relay2 = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return ai2[fn](...)
+    end)
+    local relay2_idx = build_function_index_table(relay2)
+    simulate_pg_load_set_new_env(ai2, saved_ai, ai2_idx)
+    simulate_pg_load_set_new_env(relay2, saved_relay, relay2_idx)
+    relay2.PG = { IsLoad = true }
+    expect(relay2.Main_Common() == 'stock_strat_ok', 'manual load Main_Common preserved stock return')
+
+    -- 3. Player immediately enters a tactical battle before End Turn -> Tactical must see gold='50' and orig_nonce!
+    local kv_bridge = {
+        get = function(k)
+            return kv_store[k]
+        end,
+        set = function(k, v)
+            kv_store[k] = v
+            return true
+        end,
+        is_tactical_return = function()
+            return tac_ret_box.val == true
+        end,
+    }
+    Server._reset_for_test()
+    local tac_vstate = { kv_bridge = kv_bridge }
+    Bridge.init_tactical(ai_player, tac_vstate, nil, kv_bridge)
+    expect(
+        Server.get(CheatsData.mod_id, 'gold_bonus') == '50',
+        'immediate battle after manual load received saved gold_bonus=50'
+    )
+    expect(
+        tac_vstate.campaign_nonce == orig_nonce,
+        'immediate battle after manual load kept exact campaign_nonce'
+    )
+
+    -- 4. Player enables health_bonus='50' mid-battle -> Strategic return must adopt it!
+    Bridge.apply_tactical_setting(ai_player, tac_vstate, 'health_bonus', '50', nil)
+    tac_ret_box.val = true
+    ai2.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai2.TGWStrategicAI })
+    local after_ret = ai2.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        after_ret.values.health_bonus == '50' and after_ret.values.gold_bonus == '50',
+        'Strategic return adopted mid-battle health_bonus=50 after manual load'
+    )
+
+    -- 5. Active tactical return suppresses Main_Common() __sync__ so stale strategic state cannot overwrite KV.
+    tac_ret_box.val = true
+    local sync_calls_on_ret = 0
+    local relay_ret = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, key)
+        if fn == 'V2_ModSetting_Strat' and key == '__sync__' then
+            sync_calls_on_ret = sync_calls_on_ret + 1
+        end
+    end)
+    simulate_pg_load_set_new_env(relay_ret, saved_relay, build_function_index_table(relay_ret))
+    relay_ret.PG = { IsLoad = true }
+    expect(relay_ret.Main_Common() == 'stock_strat_ok', 'tactical return Main_Common preserved stock return')
+    expect(sync_calls_on_ret == 0, 'Main_Common suppressed __sync__ during active tactical return')
+
+    -- 6. Legacy save fallback (old save whose Main_Common was saved as stock bytecode):
+    --    MODSETTINGS_REQUEST_SYNC with empty KV and saved relay_nonce forwards __sync__ to refill KV,
+    --    and stays silent when no DLL KV bridge is loaded.
+    kv_store['v2.ai_cheats'] = nil
+    tac_ret_box.val = false
+    local sync_calls_nodll = 0
+    local relay_nodll, h_nodll = make_map_relay_sandbox('strategic', nil, ai_player, function(_, fn, key)
+        if fn == 'V2_ModSetting_Strat' and key == '__sync__' then
+            sync_calls_nodll = sync_calls_nodll + 1
+        end
+    end)
+    simulate_pg_load_set_new_env(relay_nodll, saved_relay, build_function_index_table(relay_nodll))
+    dispatch_server_msg(h_nodll, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(sync_calls_nodll == 0, 'no-DLL fallback sends zero redundant __sync__ RPCs')
+
+    local relay3, h3 = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return ai2[fn](...)
+    end)
+    simulate_pg_load_set_new_env(relay3, saved_relay, build_function_index_table(relay3))
+    dispatch_server_msg(h3, 'MODSETTINGS_REQUEST_SYNC', '')
+    local refilled = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData), 'fallback refilled KV')
+    expect(
+        refilled.campaign_nonce == orig_nonce and refilled.values.gold_bonus == '50',
+        'MODSETTINGS_REQUEST_SYNC empty-KV fallback re-published saved cheats and nonce'
+    )
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
+test_supply_conversion_stock_baseline_by_difficulty()
 test_kv_codec_and_validation()
 test_zero_calls_under_defaults()
 test_save_lock_in_and_non_compounding_attrs()
@@ -3604,4 +3815,5 @@ test_map_relay_wrapper_composition()
 test_map_relay_manual_load_and_inflight_isolation()
 test_p234b_provisional_init_return_trace()
 test_backfilled_slot_recovery_and_no_dll_honest_title()
+test_manual_load_republishes_kv_before_immediate_battle()
 print('test_ai_cheats: OK')

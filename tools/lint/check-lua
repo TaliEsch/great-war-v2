@@ -789,9 +789,10 @@ for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer.Se
     forbid 85 "return $bad"
 done
 
-accept 86 'return VictoryData.GermanPlayer, VictoryData.AlliedPlayerIsAI'
+accept 86 'return VictoryData.GermanPlayer, VictoryData.AlliedPlayerIsAI, PG.IsLoad'
 forbid 86 'VictoryData.GermanPlayer = nil' W122 incorrect_standard_library_use
-for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer MapData; do
+forbid 86 'PG.IsLoad = false' W122 incorrect_standard_library_use
+for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer MapData PG.Other; do
     forbid 86 "return $bad"
 done
 

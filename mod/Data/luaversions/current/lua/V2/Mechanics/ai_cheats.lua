@@ -342,9 +342,9 @@ function M.resolve(state, difficulty, cfg)
     local stock = stock_row_for(cfg, state, difficulty)
     if type(stock) == 'table' then
         out.gold_delta = compute_ratio_delta(vals.gold_bonus, stock.gold, cfg.enum_mult)
-        local sup_delta = compute_ratio_delta(vals.supply_bonus, stock.strat_supply, cfg.enum_mult)
-        out.strat_supply_delta = sup_delta
-        out.battle_supply_delta = sup_delta
+        out.strat_supply_delta =
+            compute_ratio_delta(vals.supply_bonus, stock.strat_supply_convert or 1.0, cfg.enum_mult)
+        out.battle_supply_delta = compute_ratio_delta(vals.supply_bonus, stock.strat_supply, cfg.enum_mult)
         out.health_gen = lookup_delta_gen(vals.health_bonus, stock.health, cfg.enum_mult, cfg.health_delta_gens)
         out.damage_gen = lookup_delta_gen(vals.damage_bonus, stock.damage, cfg.enum_mult, cfg.damage_delta_gens)
     end

@@ -804,8 +804,10 @@ files['mod/Data/luaversions/current/lua/ModSettings/MapRelay.lua'] = {
     }
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsStratRelay.lua'] = {
+    globals = {'Main_Common'},
     read_globals = {
         'require',
+        PG = {fields = {'IsLoad'}},
         VictoryData = {fields = {'AlliedPlayer', 'GermanPlayer', 'AlliedPlayerIsAI', 'GermanPlayerIsAI'}}
     }
 }
