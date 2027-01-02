@@ -24,12 +24,12 @@ TEXT_V2_DLL_STATUS_MISSING_DEP	Needs another mod
 TEXT_V2_DLL_STATUS_DEP_CYCLE	Conflicting requirements
 TEXT_V2_DLL_STATUS_LOAD_FAILED	Could not start
 TEXT_V2_DLL_STATUS_INIT_FAILED	Switched off (failed to start)
-TEXT_V2_DLL_NOTICE_CORE_CRASH	Great War V2's own features were switched off after a crash so the game can start safely.
+TEXT_V2_DLL_NOTICE_CORE_CRASH	Great War V2 features paused after a crash for a safe start.
 TEXT_V2_DLL_CORE_RESET	Try Again Next Launch
 TEXT_V2_DLL_TOGGLE_ON	[X]
 TEXT_V2_DLL_TOGGLE_OFF	[ ]
 TEXT_V2_DLL_NOTICE_MOD_CRASH	Switched off after a crash: ##0. Great War V2 stayed on.
-TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH	All other mods' add-ons were switched off after a crash so the game can start safely. Great War V2 stayed on.
+TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH	Other add-ons paused after a crash. Great War V2 stayed on.
 TEXT_V2_DLL_QUIT_NOTICE	Your changes are saved. Quit and start the game again to apply them.
 TEXT_V2_DLL_SAVE_FAILED	Could not save your changes. Please try again.
 TEXT_V2_DLL_PAGE_PREV	Previous
@@ -39,6 +39,6 @@ TEXT_V2_DLL_CORE_META	The Great War V2 Team - Version ##0
 TEXT_V2_DLL_CORE_DESC	Core engine features for The Great War V2. Always enabled while the mod is active.
 TEXT_V2_DLL_DEFAULT_META	Third-Party Author - Version ##0
 TEXT_V2_DLL_DEFAULT_DESC	Optional third-party code add-on. Stays switched off until you enable it and restart the game.
-TEXT_V2_CREDITS_HEADER	Photo and music credits
+TEXT_V2_CREDITS_HEADER	Credits and licences
 TEXT_V2_CREDITS_PHOTOS	Photos: IWM, AWM, BnF, BUFA, Bundesarchiv (CC BY-SA 3.0 DE).
-TEXT_V2_CREDITS_MUSIC	Music: Scott Buckley, Alexander Nakarada (CC BY 4.0). See CREDITS.md.
+TEXT_V2_CREDITS_MUSIC	Music: Buckley, Nakarada (CC BY 4.0); Maps: OSM/IGN. CREDITS.md

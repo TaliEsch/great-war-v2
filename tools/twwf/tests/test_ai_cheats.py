@@ -259,7 +259,7 @@ class AICheatsTests(unittest.TestCase):
         self.assertFalse(any("gameconstants" in k.lower() for k in files))
         spec_text = (LUA / "ModSettings/Specs/V2_AICheatsSpec.lua").read_text(encoding="utf-8")
         self.assertNotIn("&", spec_text)
-        self.assertIn("+50% (Campaign and Battle)", spec_text)
+        self.assertIn("+50% (Map and Battle)", spec_text)
 
         self._assert_kit_tamper_refusals(files, kv_bytes)
 

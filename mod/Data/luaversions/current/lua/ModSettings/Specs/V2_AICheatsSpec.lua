@@ -35,7 +35,7 @@ return {
         {
             key = 'supply_bonus',
             label = 'AI Extra Supply',
-            tooltip = 'Adjusts AI campaign Gold-to-Supply conversion and, with the V2 engine bridge, '
+            tooltip = 'Adjusts AI campaign Gold-to-Supply conversion and, with the V2 native add-on, '
                 .. 'battle Supply. Difficulty Default leaves base game levels untouched and extra battle Supply Off.',
             type = 'enum',
             default = 'preset',
@@ -43,8 +43,8 @@ return {
             choices = {
                 { id = 'preset', label = 'Difficulty Default' },
                 { id = 'off', label = 'Off (Fair)' },
-                { id = '25', label = '+25% (Campaign and Battle)' },
-                { id = '50', label = '+50% (Campaign and Battle)' },
+                { id = '25', label = '+25% (Map and Battle)' },
+                { id = '50', label = '+50% (Map and Battle)' },
             },
         },
         {

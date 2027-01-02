@@ -55,7 +55,7 @@ ALLIES_1914 = "CAMPAIGN_STRATEGIC_ALLIES_00"
 GERMAN_1914 = "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "32"
-FRONT = "PRIVATE. 1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = "1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 LEGAL_FILES = {
     "LICENSE": "LICENSE",
@@ -383,6 +383,7 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
+    meta.find("ModInfo/Author").text = "The Great War V2 Team"
     meta.find("ModInfo/VersionLow").text = VERSION_LOW
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
