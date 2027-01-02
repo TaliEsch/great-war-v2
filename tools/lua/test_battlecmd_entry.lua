@@ -2831,6 +2831,195 @@ local function test_review_transient_refusal_recovery_limit_log_and_floor()
     )
 end
 
+local function test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
+    local env, ai, hum, log, objs = make_env()
+    ai.currency = 2500
+    ai.states.TECH_AIRSUP_MissionHarrass = true
+    ai.states.TECH_MECH_TimedExplShells = true
+    ai.attrs = {
+        InfantryCompanyGermanCount = 6,
+        AircraftWingGermanCount = 2,
+        ArtilleryCompanyHeavyCount = 1,
+    }
+    -- Strip default enemy objects so we control exact visibility, trench tiers, and open vs entrenched clumps.
+    for i = #objs, 1, -1 do
+        if objs[i].owner == hum then
+            table.remove(objs, i)
+        end
+    end
+    objs[#objs + 1] = {
+        id = 698,
+        owner = hum,
+        cls = 'CapturePoint',
+        ot = 'CAPTURE_POINT_ALLIED_01',
+        x = 0,
+        y = 1800,
+        states = { ScoreTrackCapturePoint = true },
+        team = 1,
+    }
+    objs[#objs + 1] = {
+        id = 699,
+        owner = hum,
+        cls = 'Building',
+        ot = 'Structure_Faction1_HQ_00_Spawn_Object',
+        x = 0,
+        y = 5000,
+        states = { HeadQuarters = true },
+    }
+    -- Add a live heavy battery + 3 staged infantry (outside FF radius) so Attack immediately runs PREP fire support.
+    objs[#objs + 1] = {
+        id = 700,
+        owner = ai,
+        cls = 'Company',
+        ot = 'COMPANY_ARTY_GERMAN_HOWITZER_00',
+        x = 0,
+        y = -5000,
+        hp = 100,
+        states = { AR_TYPE_ARTILLERY_HEAVY = true },
+    }
+    for k = 1, 3 do
+        objs[#objs + 1] = {
+            id = 690 + k,
+            owner = ai,
+            cls = 'Company',
+            ot = 'COMPANY_INFANTRY_GERMAN',
+            x = (k - 2) * 120,
+            y = -2800,
+            hp = 100,
+            states = { AR_TYPE_INFANTRY = true },
+        }
+    end
+    local tr_bunker = {
+        id = 701,
+        owner = hum,
+        cls = 'Building',
+        ot = 'TRENCH_RESERVE_BUNKER_01',
+        x = 0,
+        y = 1200,
+        states = {},
+    }
+    local tr_l2 = {
+        id = 702,
+        owner = hum,
+        cls = 'Building',
+        ot = 'TRENCH_TRIANGLE_TEST_ALLIES_01',
+        x = 100,
+        y = 1300,
+        states = {},
+    }
+    local tr_fog = {
+        id = 703,
+        owner = hum,
+        cls = 'Building',
+        ot = 'TRENCH_FRONT_LINE_ALLIES_01',
+        x = -100,
+        y = 5500,
+        states = {},
+    }
+    local tr_soft_vis = {
+        id = 704,
+        owner = hum,
+        cls = 'Building',
+        ot = 'TRENCH_FRONT_LINE_ALLIES_01',
+        x = 200,
+        y = 1800,
+        states = {},
+    }
+    objs[#objs + 1] = tr_bunker
+    objs[#objs + 1] = tr_l2
+    objs[#objs + 1] = tr_fog
+    objs[#objs + 1] = tr_soft_vis
+    -- 3 entrenched enemy infantry in tr_bunker (must be tagged trenched=true and NOT steal anti_clump!)
+    -- + 2 open enemy infantry at (1800, 1500) (must win anti_clump!).
+    objs[#objs + 1] = {
+        id = 711,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH_00',
+        x = 0,
+        y = 1200,
+        occ_tr = tr_bunker,
+        hp = 100,
+        states = {},
+    }
+    objs[#objs + 1] = {
+        id = 712,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH_00',
+        x = 40,
+        y = 1210,
+        occ_tr = tr_bunker,
+        hp = 100,
+        states = {},
+    }
+    objs[#objs + 1] = {
+        id = 713,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH_00',
+        x = -40,
+        y = 1190,
+        occ_tr = tr_bunker,
+        hp = 100,
+        states = {},
+    }
+    objs[#objs + 1] = {
+        id = 714,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH_00',
+        x = 1800,
+        y = 1500,
+        hp = 100,
+        states = {},
+    }
+    objs[#objs + 1] = {
+        id = 715,
+        owner = hum,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_BRITISH_00',
+        x = 1860,
+        y = 1520,
+        hp = 100,
+        states = {},
+    }
+    env.PGServer.Can_See_Position = function(_, _, y)
+        return y <= 3500
+    end
+    load_entry(env)
+    env.InitializeAI(ai)
+    local gd = { AIPlayer = ai, HumanPlayer = hum, OffensiveMode = true, IsNotHistorical = true }
+    env.DefenseManager:Init(ai, gd)
+    env.OffenseManager:Init(ai, gd)
+    env.DefenseManager:AllocateDefenses({})
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for _ = 1, 25 do
+        log.timers[1].fn()
+    end
+    local saw_harass_soft, saw_airburst_open = false, false
+    for _, r in ipairs(log.reinforcements or {}) do
+        if string.find(string.upper(tostring(r.ot or '')), 'HARASS', 1, true) then
+            confirm(
+                r.x == 200 and r.y == 1800,
+                'Entry snapshot tier/is_concrete/visible lets trench_harass skip bunker/L2/fog and hit soft L1 704'
+            )
+            saw_harass_soft = true
+        end
+    end
+    for _, f in ipairs(log.fire_orders or {}) do
+        if string.find(string.upper(tostring(f.ability or '')), 'AIR_BURST', 1, true) then
+            confirm(
+                f.x >= 1700,
+                'Entry snapshot trenched=true stops entrenched 3-stack from stealing anti_clump from open 2-stack'
+            )
+            saw_airburst_open = true
+        end
+    end
+    confirm(saw_harass_soft, 'live Entry tick launched trench harassment on visible soft L1 trench 704')
+    confirm(saw_airburst_open, 'live Entry tick fired airburst on open infantry clump at (1800, 1500)')
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -2853,4 +3042,5 @@ test_prebattle_partial_buy_rollback_and_stock_fallback()
 test_patch04_static_meta_cache_and_postbattle_timer_stop()
 test_review_state_validation_and_entrance_cache()
 test_review_transient_refusal_recovery_limit_log_and_floor()
+test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 print('test_battlecmd_entry: OK')

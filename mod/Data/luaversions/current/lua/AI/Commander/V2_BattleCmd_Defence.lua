@@ -572,9 +572,10 @@ function M.decide_hq_security(unblocked_enemy, eta_enemy_s, eta_forward_block_s,
     return { action = 'SCRAMBLE_HQ', units_n = math.min(2, scramblers_avail), reason = 'unblocked_hq_lane' }
 end
 
-local function queue_defense_fire(cmd, enemies, flags)
+local function queue_defense_fire(cmd, enemies, flags, own_cos)
     local core = cmd.core
     core.fire_clear(cmd.fire_desk)
+    core.queue_cluster_fire_requests(cmd.fire_desk, enemies, own_cos, cmd.data)
     for i = 1, #enemies do
         local e = enemies[i]
         if e.is_tank then
@@ -1844,7 +1845,7 @@ end
 function M.step_defence(cmd, ctx, snap)
     local now_s = ctx.now
     local enemies = collect_targetable_enemies(cmd)
-    queue_defense_fire(cmd, enemies, snap.own_flags)
+    queue_defense_fire(cmd, enemies, snap.own_flags, snap.own_companies)
     local clock_hold = M.is_clock_hold_active(
         cmd.data,
         snap.time_remaining_s,
