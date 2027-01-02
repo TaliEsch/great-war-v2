@@ -1227,10 +1227,10 @@ end
 
 function ROSTER.add_aidata_attrs(want_kind, out, seen_units)
     local ad = live_aidata()
-    local pa = type(ad) == 'table' and type(ad.PlayerAttributes) == 'table' and ad.PlayerAttributes or nil
-    if pa == nil then
+    if type(ad) ~= 'table' or type(ad.PlayerAttributes) ~= 'table' then
         return
     end
+    local pa = ad.PlayerAttributes
     local tracked = type(ad.ObjectsToTrack) == 'table' and ad.ObjectsToTrack or nil
     for obj_type, attr in pairs(pa) do
         if type(attr) == 'string' and string.upper(attr) ~= 'INFANTRYCOMPANYCOUNT' then
