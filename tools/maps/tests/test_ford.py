@@ -221,6 +221,15 @@ class FordTest(unittest.TestCase):
             fresh, gap = ford.apply(render)
             np.testing.assert_array_equal(fresh, arms[2] & ~wet)
             self.assertFalse(gap.any())
+            # A rear pool can survive exclusively in the new reserve. Its
+            # liquid still has to be present; movement belongs to the reserve.
+            render.reserve[arms[0]] = True
+            motion[arms[0]] = 0
+            ford.apply(render)
+            old.field.layers[37, ford.ted.SURFACE][arms[0]] = 0
+            with self.assertRaisesRegex(ValueError, "marsh moved"):
+                ford.apply(render)
+            old.field.layers[37, ford.ted.SURFACE] = wet * 4
             raw["held_pools"] = [1]
             with self.assertRaisesRegex(ValueError, "wrong inherited pools"):
                 ford.apply(render)

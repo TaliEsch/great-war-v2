@@ -526,6 +526,9 @@ class ProductionTest(unittest.TestCase):
             cfg = dict(masks_dir=tmp)
             file = Path(tmp) / "test.npz"
             np.savez(file, conditioned=dem)
+            with self.assertRaisesRegex(ValueError, "survey source"):
+                field_recipe.survey(None, spec, cfg)
+            np.savez(file, conditioned=dem, source="survey")
             values, history, stats = field_recipe.survey(None, spec, cfg)
             np.testing.assert_array_equal(values, dem)
             self.assertIsNone(history)
@@ -535,7 +538,7 @@ class ProductionTest(unittest.TestCase):
                 field_recipe.survey(None, spec, cfg)
             spec.corridor_y_center -= 40
             for wrong in (dem[::-1], dem.T, dem.astype(float), np.full_like(dem, np.nan)):
-                np.savez(file, conditioned=wrong)
+                np.savez(file, conditioned=wrong, source="survey")
                 with self.assertRaisesRegex(ValueError, "height"):
                     field_recipe.survey(None, spec, cfg)
 

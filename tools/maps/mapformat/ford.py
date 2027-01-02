@@ -86,19 +86,20 @@ def _pools(render, count, held):
     """Reconcile a whole captured marsh, including arms continuing onto fresh ground."""
     old = render.old
     play, _, _ = render.engine.compute_territory_masks(render.spec)
-    inside = play & ~render.reserve
-    view = inside if old.south else inside[::-1]
+    captured = play.copy()
+    view = captured if old.south else captured[::-1]
     view[old.count :] = False
+    inside = captured & ~render.reserve
     primary = old.primary.swapaxes(0, 1)
     wet = old.copy(np.zeros_like(inside), old.field.layers[37, ted.SURFACE] == LIQUID)
     # Former reserve is still wet. It has no movement bit until retired_bank
     # verifies the parent region, water plane and freedom from obstructions.
     ring = primary[:, :, cpd.RESERVE_LANE] == cpd.RESERVE
     motion = primary[:, :, 1]
-    require(np.array_equal(wet & inside, (count > 0) & inside), "captured marsh moved")
+    require(np.array_equal(wet & captured, (count > 0) & captured), "captured marsh moved")
     require((motion[inside & wet & ring] == 0).all(), "blocked former pool")
     require(np.array_equal((motion == cpd.PIT) & inside, wet & inside & ~ring), "missing marsh movement")
-    require(all((patch & inside & wet & (count == 1)).any() for patch in held), "missing inherited pool")
+    require(all((patch & captured & wet & (count == 1)).any() for patch in held), "missing inherited pool")
 
 
 def channels(streams, roads, editable, shoulders=None, *, inherited=None):

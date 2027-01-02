@@ -227,6 +227,9 @@ def survey(engine, spec, cfg):
     )
     shape = (spec.raster_rows, spec.raster_cols)
     with np.load(path, allow_pickle=False) as layers:
+        require("source" in layers, "missing survey source")
+        source = layers["source"]
+        require(source.shape == () and source.dtype.kind == "U" and str(source).strip(), "invalid survey source")
         dem = layers["conditioned"]
     require(dem.dtype.str == "<f4" and dem.shape == shape and np.isfinite(dem).all(), "invalid height grid")
     require(sha256(dem.tobytes()).hexdigest() == pin["raster_sha256"], "wrong conditioned heights")
