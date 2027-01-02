@@ -1106,6 +1106,38 @@ inline bool expect_stance_state(fake_step3::FakeVm& vm, double unit_id, std::str
            st_m.type == fake_step3::kLuaTBoolean && (st_m.bool_val != 0) == want_micro;
 }
 
+inline bool check_stance_owner_fail_closed(fake_step3::FakeVm& vm) {
+    constexpr std::size_t kGuardPageBytes = 4096U;
+    constexpr std::uint32_t kTempOwnerId = 11U;
+    AiWorld& w = ai_world();
+    w.ai_unit.owner = nullptr;
+    const bool ownerless_ok = expect_stance_err(vm, 101.0, "hold_fire", "ERR_BAD_TARGET");
+    w.ai_unit.owner = &w.ai_player;
+    if (!ownerless_ok) {
+        return false;
+    }
+    void* raw_page = VirtualAlloc(nullptr, kGuardPageBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (raw_page == nullptr) {
+        return false;
+    }
+    auto* temp_owner = static_cast<FakeGameObj*>(raw_page);
+    temp_owner->vtable = w.obj_vt.data();
+    temp_owner->id = kTempOwnerId;
+    temp_owner->is_human = 0U;
+    temp_owner->rtti = &w.rtti_ai_player;
+    w.ai_unit.owner = temp_owner;
+    DWORD old_prot = 0U;
+    const bool ok = set_stance_call(vm, 101.0, "hold_fire", true) &&
+                    VirtualProtect(raw_page, kGuardPageBytes, PAGE_NOACCESS, &old_prot) != 0 &&
+                    expect_stance_state(vm, 101.0, "fire_at_will", false) &&
+                    expect_stance_err(vm, 101.0, "hold_fire", "ERR_BAD_TARGET") &&
+                    VirtualProtect(raw_page, kGuardPageBytes, PAGE_READWRITE, &old_prot) != 0 &&
+                    expect_stance_state(vm, 101.0, "fire_at_will", false);
+    w.ai_unit.owner = &w.ai_player;
+    VirtualFree(raw_page, 0U, MEM_RELEASE);
+    return ok;
+}
+
 inline bool check_stance_id_reuse(fake_step3::FakeVm& vm) {
     AiWorld& w = ai_world();
     // 1. Arm AI unit 101 on hold_fire, then recycle ID 101 to a distinct human-owned FakeGameObj pointer.
@@ -1116,20 +1148,22 @@ inline bool check_stance_id_reuse(fake_step3::FakeVm& vm) {
     unsigned char acquired = 0U;
     const int before = w.auto_acquire_calls;
     fake_auto_acquire(&w.recycled_weapon, &acquired);
+    // Clear override before querying Get_Unit_Stance to prove the original slot was actually evicted.
+    w.unit101_override = nullptr;
     if (w.auto_acquire_calls != before + 1 || acquired != 1U ||
         !expect_stance_state(vm, 101.0, "fire_at_will", false)) {
-        w.unit101_override = nullptr;
         return false;
     }
     // 2. Pool-reuse case: same pointer & ID 101, but owner flips from AI to human -> Get_Unit_Stance evicts stale slot.
-    w.unit101_override = nullptr;
     if (!set_stance_call(vm, 101.0, "hold_fire", true)) {
         return false;
     }
     w.ai_unit.owner = &w.human_player;
     const bool pool_evicted = expect_stance_state(vm, 101.0, "fire_at_will", false);
     w.ai_unit.owner = &w.ai_player;
-    if (!pool_evicted || !set_stance_call(vm, 101.0, "hold_fire", true)) {
+    // Assert fire_at_will after restoring original owner to prove actual eviction before re-arming.
+    if (!pool_evicted || !expect_stance_state(vm, 101.0, "fire_at_will", false) ||
+        !check_stance_owner_fail_closed(vm) || !set_stance_call(vm, 101.0, "hold_fire", true)) {
         return false;
     }
     return expect_stance_state(vm, 101.0, "hold_fire", true);

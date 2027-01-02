@@ -167,6 +167,14 @@ local function build_base_env(ai_player, human_player, objs, log)
                 handle.sec = sec
                 handle.fn = fn
             end,
+            Stop_Timer = function(handle)
+                if type(handle) == 'table' then
+                    handle.running = false
+                end
+            end,
+            Is_Player_Human = function(p)
+                return type(p) == 'table' and p.is_human == true
+            end,
             Register_Global_Signal = function(sig, fn)
                 log.signals[sig] = fn
             end,
@@ -211,6 +219,12 @@ local function build_base_env(ai_player, human_player, objs, log)
                 log.prebattle_bombardments[#log.prebattle_bombardments + 1] = days
                 return true
             end,
+            Set_Player_Currency = function(p, val)
+                if type(p) == 'table' then
+                    p.currency = val
+                end
+                log.set_currency_calls = (log.set_currency_calls or 0) + 1
+            end,
             Create_Reinforcement = function(player, obj_type, x, y, _, fail_reason)
                 if (player.currency or 0) < 50 then
                     if type(fail_reason) == 'table' then
@@ -236,7 +250,21 @@ local function build_base_env(ai_player, human_player, objs, log)
         },
         Companies = {
             NewList = function(_, name)
-                return { name = name }
+                local list = { name = name, items = {} }
+                function list:Add(item, behaviors, gameplay_data)
+                    self.items[#self.items + 1] = {
+                        gameReference = item,
+                        behaviors = behaviors,
+                        GameplayData = gameplay_data,
+                    }
+                end
+                function list:Count()
+                    return #self.items
+                end
+                function list:GetList()
+                    return self.items
+                end
+                return list
             end,
         },
         PreBattleManager = {
@@ -589,6 +617,20 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     verify_saveload_hydration(env.V2_BattleCmd_State)
 end
 
+local function add_enemy_trenches(objs, owner, base_id, count)
+    for k = 1, count do
+        objs[#objs + 1] = {
+            id = base_id + k,
+            owner = owner,
+            cls = 'Building',
+            ot = 'FIRING_TRENCH_BASIC_00',
+            x = -1500 + k * 600,
+            y = 1200,
+            states = {},
+        }
+    end
+end
+
 local function test_live_fire_support_balloon_tank_and_prebattle()
     local env, ai_player, human_player, log, objs = make_env()
     ai_player.currency = 1300
@@ -633,17 +675,7 @@ local function test_live_fire_support_balloon_tank_and_prebattle()
         states = { AR_TYPE_TANK_HEAVY = true },
         hp = 100,
     }
-    for k = 1, 4 do
-        objs[#objs + 1] = {
-            id = 200 + k,
-            owner = human_player,
-            cls = 'Building',
-            ot = 'FIRING_TRENCH_BASIC_00',
-            x = -1500 + k * 600,
-            y = 1200,
-            states = {},
-        }
-    end
+    add_enemy_trenches(objs, human_player, 200, 4)
     load_entry(env)
     env.InitializeAI(ai_player)
     local atk_gd = {
@@ -1449,6 +1481,179 @@ local function test_team0_neutral_filter_and_fog_snapshot_assertions()
     end
 end
 
+local function test_takeover_f01_f02_f03_f10_f11_live()
+    local env, ai_player, human_player, log, objs = make_env()
+    ai_player.currency = 40
+    objs[#objs + 1] = {
+        id = 35,
+        owner = ai_player,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -6000,
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 100,
+    }
+    objs[#objs + 1] = {
+        id = 36,
+        owner = ai_player,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 200,
+        y = -6000,
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 100,
+    }
+    local cb_leaks, rpc_leaks = 0, 0
+    local cap_fsm = {
+        STATE_IDLE = {
+            ENTER = function()
+                cb_leaks = cb_leaks + 1
+            end,
+        },
+    }
+    local comb_fsm = {
+        STATE_IDLE = {
+            ENTER = function()
+                cb_leaks = cb_leaks + 1
+            end,
+        },
+        STATE_COMBAT = {
+            ENTER = function()
+                cb_leaks = cb_leaks + 1
+            end,
+        },
+    }
+    env.CompanyBehaviors = {
+        SetBehaviors = function(_, comp_ref, opts)
+            return { company = comp_ref, opts = opts, Cleanup = function() end }
+        end,
+        GetCaptureControlPoint = function()
+            return cap_fsm
+        end,
+        GetEngageCombat = function()
+            return comb_fsm
+        end,
+    }
+    env.AIReturnToDefense = function()
+        rpc_leaks = rpc_leaks + 1
+    end
+    env.AISetEventEnabled = function()
+        rpc_leaks = rpc_leaks + 1
+    end
+    env.AIDisableSurrender = function()
+        rpc_leaks = rpc_leaks + 1
+    end
+    env.TGWAI = {
+        CheckUnderminingAndPrebattleBombardment = function()
+            log.stock_prebattle_check = (log.stock_prebattle_check or 0) + 1
+        end,
+    }
+
+    load_entry(env)
+    env.InitializeAI(ai_player)
+    env.AIData = {
+        AIPlayer = ai_player,
+        HumanPlayer = human_player,
+        IsNotHistorical = true,
+        Currency_CampaignMinimumSupplement = 100,
+    }
+    -- F02: stock pre-battle top-up & barrage silenced BEFORE PreBattleManager:Init
+    env.PGServer.Set_Player_Currency(ai_player, 100)
+    env.PGServer.Queue_Pre_Battle_Artillery_Event(ai_player, 2)
+    env.TGWAI:CheckUnderminingAndPrebattleBombardment()
+    confirm(ai_player.currency == 40, 'F02: Campaign Supply top-up suppressed')
+    confirm(#log.prebattle_bombardments == 0, 'F02: stock pre-battle artillery suppressed')
+    confirm((log.stock_prebattle_check or 0) == 0, 'F02: TGWAI pre-battle check suppressed')
+
+    -- F01 & F11: stock CompanyBehaviors (incl. STATE_COMBAT) and global RPCs silenced
+    env.PreBattleManager:Init(env.AIData)
+    env.DefenseManager:Init(ai_player, env.AIData)
+    env.OffenseManager:Init(ai_player, env.AIData)
+    env.CompanyBehaviors.GetCaptureControlPoint().STATE_IDLE.ENTER({}, {})
+    env.CompanyBehaviors.GetEngageCombat().STATE_COMBAT.ENTER({}, {})
+    env.AISetEventEnabled({ Event = 'Wave1', Enabled = true })
+    env.AIDisableSurrender({})
+    confirm(cb_leaks == 0, 'F01: GetCaptureControlPoint and EngageCombat.STATE_COMBAT silenced')
+    confirm(rpc_leaks == 0, 'F11: global RPCs silenced while takeover active')
+
+    -- F03: mid-battle rollback (with AllocateDefenses skipped) populates stock-shaped DefensiveCompanies
+    -- with behaviors + GameplayData, deduplicates existing wrapped entries, and stops tick timer.
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(log.timers[1] and log.timers[1].running == true, 'tick timer running')
+    env.DefenseManager.Assets.DefensiveCompanies = env.Companies:NewList('Defense')
+    env.DefenseManager.Assets.DefensiveCompanies:Add(
+        objs[#objs - 1],
+        env.CompanyBehaviors:SetBehaviors(objs[#objs - 1], {}),
+        env.AIData
+    )
+    env.PreBattleManager.SpawnAsset = nil
+    env.PreBattleManager:PurchaseTrenches(ai_player, 200, {})
+    confirm(env.V2_BattleCmd_State.rolled_back == true, 'F03: rollback recorded')
+    confirm(log.timers[1].running == false, 'F03: tick timer stopped on rollback')
+    local def_list = env.DefenseManager.Assets.DefensiveCompanies
+    confirm(def_list ~= nil and def_list:Count() == 2, 'F03: DefensiveCompanies deduped and populated (2)')
+    for _, row in pairs(def_list:GetList()) do
+        confirm(
+            type(row) == 'table'
+                and row.gameReference ~= nil
+                and type(row.behaviors) == 'table'
+                and type(row.GameplayData) == 'table',
+            'F03: handoff entries carry stock behaviors and GameplayData'
+        )
+    end
+
+    -- F10 (pre-battle): human joining before GamePhaseStarted must block run_live_deploy & timer start.
+    local penv, p_ai, p_hum, plog = make_env()
+    load_entry(penv)
+    penv.InitializeAI(p_ai)
+    local pgd = { AIPlayer = p_ai, HumanPlayer = p_hum, IsNotHistorical = true }
+    penv.DefenseManager:Init(p_ai, pgd)
+    penv.OffenseManager:Init(p_ai, pgd)
+    p_ai.is_human = true
+    plog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(penv.V2_BattleCmd_State.rolled_back == true, 'F10 pre-battle: human seat rolls back')
+    confirm(#plog.reinforcements == 0 and #plog.garrison_orders == 0, 'F10 pre-battle: zero deploy orders')
+    confirm(#plog.timers == 0, 'F10 pre-battle: tick timer never started for human seat')
+
+    -- F02 + V2_BestAI_PurchaseTrenches shim: commander pre-battle artillery passes through scoped call.
+    local senv, s_ai, s_hum, slog, sobjs = make_env()
+    s_ai.currency = 1800
+    s_ai.states.TECH_MECH_AdvArtillery_1 = true
+    s_ai.attrs = { ArtilleryCompanySiegeCount = 2, InfantryCompanyGermanCount = 8 }
+    add_enemy_trenches(sobjs, s_hum, 250, 4)
+    load_entry(senv)
+    senv.InitializeAI(s_ai)
+    local sgd = {
+        AIPlayer = s_ai,
+        HumanPlayer = s_hum,
+        OffensiveMode = true,
+        IsNotHistorical = true,
+        GamePhase = 'GAME_PHASE_PRE_BATTLE',
+    }
+    senv.PreBattleManager:Init(sgd)
+    senv.V2_BestAI_PurchaseTrenches(senv.PreBattleManager, s_ai, 1800, {})
+    confirm(
+        #slog.prebattle_bombardments == 1,
+        'F02: V2_BestAI_PurchaseTrenches allows commander prebattle arty'
+    )
+
+    -- F10 (mid-battle): late-joining human player yields control and stops tick timer
+    local henv, h_ai, h_hum, hlog = make_env()
+    load_entry(henv)
+    henv.InitializeAI(h_ai)
+    local hgd = { AIPlayer = h_ai, HumanPlayer = h_hum, IsNotHistorical = true }
+    henv.DefenseManager:Init(h_ai, hgd)
+    henv.OffenseManager:Init(h_ai, hgd)
+    hlog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    h_ai.is_human = true
+    local before_ord = #hlog.garrison_orders + #hlog.move_orders
+    hlog.timers[1].fn()
+    confirm(henv.V2_BattleCmd_State.rolled_back == true, 'F10: late-join human rolls back takeover')
+    confirm(hlog.timers[1].running == false, 'F10: tick timer stopped for late-join human')
+    confirm(#hlog.garrison_orders + #hlog.move_orders == before_ord, 'F10: zero orders issued to human seat')
+end
+
 local function test_non_caching_require_matches_game_sandbox()
     local req, stats = EngineMocks.make_sandbox_require(load_in_env(nil), 'mod/Data/luaversions/current/lua/', {
         ['AI.TGWAI'] = true,
@@ -1472,4 +1677,5 @@ test_historical_tutorial_exclusion_and_delayed_attack_role()
 test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require()
 test_team0_neutral_filter_and_fog_snapshot_assertions()
 test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
+test_takeover_f01_f02_f03_f10_f11_live()
 print('test_battlecmd_entry: OK')

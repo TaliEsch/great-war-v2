@@ -1083,8 +1083,12 @@ local function issue_retake_group(cmd, tgt, dec, snap, reserved_units, now_s)
             and cmd.core.reg_transfer(cmd.registry, uid, 'retake', grp, 'ASSAULT', now_s, dec.reason, true, tid)
         then
             reserved_units[uid] = true
-            local ok_o = cap_tr and cmd.issue_order(uid, 'enter_trench', cap_tr.id, cap_tr.x, cap_tr.y)
-                or cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
+            local ok_o
+            if cap_tr then
+                ok_o = cmd.issue_order(uid, 'enter_trench', cap_tr.id, cap_tr.x, cap_tr.y)
+            else
+                ok_o = cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
+            end
             if ok_o ~= false then
                 issued = issued + 1
             else

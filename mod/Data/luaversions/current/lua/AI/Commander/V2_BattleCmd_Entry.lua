@@ -70,11 +70,50 @@ local RUNTIME = {
     ceasefire_offered = false,
 }
 
+local function get_global_rpc(name)
+    if name == 'AIReturnToDefense' then
+        return AIReturnToDefense
+    elseif name == 'AIContinueAttacking' then
+        return AIContinueAttacking
+    elseif name == 'AIRallyUnits' then
+        return AIRallyUnits
+    elseif name == 'AISendAttack' then
+        return AISendAttack
+    elseif name == 'AISetEventEnabled' then
+        return AISetEventEnabled
+    elseif name == 'AISetTargetingPriorities' then
+        return AISetTargetingPriorities
+    elseif name == 'AIDisableSurrender' then
+        return AIDisableSurrender
+    end
+    return nil
+end
+
+local function set_global_rpc(name, fn)
+    if name == 'AIReturnToDefense' then
+        AIReturnToDefense = fn
+    elseif name == 'AIContinueAttacking' then
+        AIContinueAttacking = fn
+    elseif name == 'AIRallyUnits' then
+        AIRallyUnits = fn
+    elseif name == 'AISendAttack' then
+        AISendAttack = fn
+    elseif name == 'AISetEventEnabled' then
+        AISetEventEnabled = fn
+    elseif name == 'AISetTargetingPriorities' then
+        AISetTargetingPriorities = fn
+    elseif name == 'AIDisableSurrender' then
+        AIDisableSurrender = fn
+    end
+end
+
 local function capture_env_table()
     return {
         AIData = AIData,
+        PGAI = PGAI,
         PGGame = PGGame,
         PGServer = PGServer,
+        TGWAI = TGWAI,
         Companies = Companies,
         PreBattleManager = PreBattleManager,
         DefenseManager = DefenseManager,
@@ -83,6 +122,7 @@ local function capture_env_table()
         EventManager = EventManager,
         TrenchManager = TrenchManager,
         CompanyBehaviors = CompanyBehaviors,
+        rpc_access = { get = get_global_rpc, set = set_global_rpc },
     }
 end
 
@@ -1608,6 +1648,9 @@ local persist_state
 function V2_BC_Dispatch(group, key, ...)
     if Takeover then
         ensure_hydrated()
+        if RUNTIME.inst ~= nil and type(AIData) == 'table' and type(Takeover.sync_aidata) == 'function' then
+            Takeover.sync_aidata(RUNTIME.inst, AIData)
+        end
         local res = Takeover.dispatch_slot(RUNTIME, RUNTIME.originals, group, key, ...)
         persist_state()
         return res
@@ -1732,6 +1775,9 @@ end
 function V2_BC_CbComb(...)
     return V2_BC_Dispatch('cb', 'cb_combat', ...)
 end
+function V2_BC_CbCombState(...)
+    return V2_BC_Dispatch('cb', 'cb_combat_state', ...)
+end
 function V2_BC_CbCtrl(...)
     return V2_BC_Dispatch('cb', 'cb_control', ...)
 end
@@ -1740,6 +1786,39 @@ function V2_BC_CbArty(...)
 end
 function V2_BC_CbHelp(...)
     return V2_BC_Dispatch('cb', 'cb_help', ...)
+end
+function V2_BC_RpcRetDef(...)
+    return V2_BC_Dispatch('rpc', 'AIReturnToDefense', ...)
+end
+function V2_BC_RpcContAtk(...)
+    return V2_BC_Dispatch('rpc', 'AIContinueAttacking', ...)
+end
+function V2_BC_RpcRally(...)
+    return V2_BC_Dispatch('rpc', 'AIRallyUnits', ...)
+end
+function V2_BC_RpcSendAtk(...)
+    return V2_BC_Dispatch('rpc', 'AISendAttack', ...)
+end
+function V2_BC_RpcSetEvent(...)
+    return V2_BC_Dispatch('rpc', 'AISetEventEnabled', ...)
+end
+function V2_BC_RpcSetPrio(...)
+    return V2_BC_Dispatch('rpc', 'AISetTargetingPriorities', ...)
+end
+function V2_BC_RpcDisSurr(...)
+    return V2_BC_Dispatch('rpc', 'AIDisableSurrender', ...)
+end
+function V2_BC_TgwaiInit(...)
+    return V2_BC_Dispatch('tgwai', 'Initialize', ...)
+end
+function V2_BC_TgwaiPrebattle(...)
+    return V2_BC_Dispatch('tgwai', 'CheckUnderminingAndPrebattleBombardment', ...)
+end
+function V2_BC_PgsSetCurrency(...)
+    return V2_BC_Dispatch('pgs', 'Set_Player_Currency', ...)
+end
+function V2_BC_PgsQueuePrebattleArty(...)
+    return V2_BC_Dispatch('pgs', 'Queue_Pre_Battle_Artillery_Event', ...)
 end
 
 function V2_BC_OnObjectCreated(ev)
@@ -1782,16 +1861,56 @@ function V2_BC_OnEnemyArtyFired(_, user_data)
     end
 end
 
+local function stop_tick_timer()
+    if RUNTIME.timer_id ~= nil and type(PGGame.Stop_Timer) == 'function' then
+        pcall(PGGame.Stop_Timer, RUNTIME.timer_id)
+    end
+    RUNTIME.timer_id = nil
+end
+
 function V2_BC_Tick()
     if not Takeover then
         return
     end
     ensure_hydrated()
     if not RUNTIME.inst or not Takeover.is_active(RUNTIME.inst) then
+        stop_tick_timer()
         return
     end
     RUNTIME.elapsed = RUNTIME.elapsed + 1.0
     Takeover.tick(RUNTIME.inst, RUNTIME.elapsed, 1.0)
+    if not Takeover.is_active(RUNTIME.inst) then
+        stop_tick_timer()
+    end
+    persist_state()
+end
+
+local function start_tactical_battle_phase()
+    if Takeover.check_human_seat(RUNTIME.inst) then
+        stop_tick_timer()
+        persist_state()
+        return
+    end
+    RUNTIME.elapsed = 0.0
+    sync_commander_role(RUNTIME.cmd)
+    local player = get_ai_player()
+    if player ~= nil and RUNTIME.cmd and Core and Data then
+        local techs = collect_techs(player)
+        RUNTIME.cmd.own_techs = techs
+        RUNTIME.cmd.profile = Core.build_capability_profile(Data, techs, nil, RUNTIME.cmd.difficulty)
+    end
+    if not RUNTIME.inst.state.deploy_handled then
+        run_live_deploy(RUNTIME.cmd)
+    end
+    Takeover.battle_start(RUNTIME.inst, 0.0)
+    if Takeover.is_active(RUNTIME.inst) then
+        if RUNTIME.timer_id == nil then
+            RUNTIME.timer_id = PGGame.Create_Timer()
+        end
+        PGGame.Start_Timer(RUNTIME.timer_id, true, 1.0, V2_BC_Tick)
+    else
+        stop_tick_timer()
+    end
     persist_state()
 end
 
@@ -1800,23 +1919,7 @@ function V2_BC_PhaseStarted(payload)
     if phase == 'GAME_PHASE_TACTICAL_BATTLE' and Takeover then
         ensure_hydrated()
         if RUNTIME.inst and Takeover.is_active(RUNTIME.inst) then
-            RUNTIME.elapsed = 0.0
-            sync_commander_role(RUNTIME.cmd)
-            local player = get_ai_player()
-            if player ~= nil and RUNTIME.cmd and Core and Data then
-                local techs = collect_techs(player)
-                RUNTIME.cmd.own_techs = techs
-                RUNTIME.cmd.profile = Core.build_capability_profile(Data, techs, nil, RUNTIME.cmd.difficulty)
-            end
-            if not RUNTIME.inst.state.deploy_handled then
-                run_live_deploy(RUNTIME.cmd)
-            end
-            Takeover.battle_start(RUNTIME.inst, 0.0)
-            if RUNTIME.timer_id == nil then
-                RUNTIME.timer_id = PGGame.Create_Timer()
-            end
-            PGGame.Start_Timer(RUNTIME.timer_id, true, 1.0, V2_BC_Tick)
-            persist_state()
+            start_tactical_battle_phase()
         end
     end
 end
@@ -1829,7 +1932,8 @@ function V2_BestAI_PurchaseTrenches(manager, player, supply, layout)
     if not RUNTIME.inst or not Takeover.is_active(RUNTIME.inst) then
         return 0
     end
-    local ok, res = pcall(run_live_prebattle, RUNTIME.cmd, nil, manager, player, supply, layout)
+    local ok, res =
+        Takeover.run_scoped(RUNTIME.inst, run_live_prebattle, RUNTIME.cmd, nil, manager, player, supply, layout)
     if not ok then
         Takeover.rollback(RUNTIME.inst, tostring(res), 'on_prebattle')
         persist_state()
@@ -1880,9 +1984,21 @@ local function build_wrapper_map()
         tm_EnterTrench = V2_BC_TmEnter,
         cb_capture = V2_BC_CbCap,
         cb_combat = V2_BC_CbComb,
+        cb_combat_state = V2_BC_CbCombState,
         cb_control = V2_BC_CbCtrl,
         cb_arty = V2_BC_CbArty,
         cb_help = V2_BC_CbHelp,
+        rpc_AIReturnToDefense = V2_BC_RpcRetDef,
+        rpc_AIContinueAttacking = V2_BC_RpcContAtk,
+        rpc_AIRallyUnits = V2_BC_RpcRally,
+        rpc_AISendAttack = V2_BC_RpcSendAtk,
+        rpc_AISetEventEnabled = V2_BC_RpcSetEvent,
+        rpc_AISetTargetingPriorities = V2_BC_RpcSetPrio,
+        rpc_AIDisableSurrender = V2_BC_RpcDisSurr,
+        tgwai_Initialize = V2_BC_TgwaiInit,
+        tgwai_CheckUnderminingAndPrebattleBombardment = V2_BC_TgwaiPrebattle,
+        pgs_Set_Player_Currency = V2_BC_PgsSetCurrency,
+        pgs_Queue_Pre_Battle_Artillery_Event = V2_BC_PgsQueuePrebattleArty,
     }
 end
 
@@ -2004,11 +2120,94 @@ local function restore_peak_hp(tbl)
     end
 end
 
+local function extract_entry_oid(entry)
+    if type(entry) == 'table' then
+        if entry.gameReference ~= nil then
+            return PGGame.Get_Object_ID(entry.gameReference)
+        end
+        if entry.id ~= nil then
+            return entry.id
+        end
+    end
+    return PGGame.Get_Object_ID(entry)
+end
+
+local function collect_existing_list_ids(list)
+    local seen = {}
+    if type(list.GetList) ~= 'function' then
+        return seen
+    end
+    local ok, items = pcall(list.GetList, list)
+    if ok and type(items) == 'table' then
+        for _, entry in pairs(items) do
+            local oid = extract_entry_oid(entry)
+            if oid ~= nil then
+                seen[oid] = true
+            end
+        end
+    end
+    return seen
+end
+
+local function build_stock_behaviors(ref)
+    if type(CompanyBehaviors) == 'table' and type(CompanyBehaviors.SetBehaviors) == 'function' then
+        local ok_b, handle = pcall(CompanyBehaviors.SetBehaviors, CompanyBehaviors, ref, {})
+        if ok_b then
+            return handle
+        end
+    end
+    return nil
+end
+
+local function is_handoff_company_ref(ref)
+    if ref == nil or not PGGame.Is_Object_Valid(ref) or PGGame.Is_Object_In_State(ref, 'Dead') == true then
+        return false
+    end
+    if PGGame.Get_Object_Classification(ref) ~= 'Company' then
+        return false
+    end
+    local ot = string.upper(PGGame.Get_Object_Type_Name(ref) or '')
+    local role = classify_company_role(ref, ot)
+    return role == 'infantry' or role == 'tank'
+end
+
+local function add_handoff_company(list, seen, ref, gd)
+    if not is_handoff_company_ref(ref) then
+        return
+    end
+    local oid = PGGame.Get_Object_ID(ref)
+    if oid ~= nil and seen[oid] then
+        return
+    end
+    if oid ~= nil then
+        seen[oid] = true
+    end
+    pcall(list.Add, list, ref, build_stock_behaviors(ref), gd)
+end
+
+local function handoff_companies_to_stock(env)
+    stop_tick_timer()
+    local dm = type(env) == 'table' and env.DefenseManager or DefenseManager
+    local player = get_ai_player()
+    local list = (type(dm) == 'table' and type(dm.Assets) == 'table') and dm.Assets.DefensiveCompanies or nil
+    if type(list) ~= 'table' or type(list.Add) ~= 'function' or player == nil then
+        return
+    end
+    local gd = (type(dm) == 'table' and dm.GameplayData) or live_aidata()
+    local seen = collect_existing_list_ids(list)
+    local objs = list_player_objects(player)
+    for i = 1, #objs do
+        add_handoff_company(list, seen, objs[i], gd)
+    end
+end
+
 local function build_takeover_opts(enabled)
     return {
         enabled = enabled,
         wrappers = build_wrapper_map(),
         originals = RUNTIME.originals,
+        get_player = get_ai_player,
+        on_handoff = handoff_companies_to_stock,
         on_bind = function(inst)
             RUNTIME.inst = inst
         end,

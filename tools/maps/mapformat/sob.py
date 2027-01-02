@@ -252,19 +252,21 @@ class Objects:
         require(updated.serialize() == result and np.array_equal(updated.cells, cells), "region readback")
         return result
 
-    def destructibles(self, allowed_types):
-        """Read top-level destructible objects whose type belongs to allowed_types."""
-        allowed = set(allowed_types)
+    def destructibles(self, allowed_types=None):
+        """Read top-level SOB objects with positions and FACING yaw (filtered by allowed_types if given)."""
+        allowed = None if allowed_types is None else set(allowed_types)
         found = []
-        for item in self.root.findall('.//Chunk[@Name="125"]'):
+        for item in self.root.findall('.//Chunk[@Name="140"]/Chunk[@Name="125"]'):
             otype = item.findtext(
                 'Chunk[@Name="126"]/MicroChunk[@Name="GameModeClass::MAP_OBJECT_TYPE_NAME_MICROCHUNK"]/String'
             )
-            if otype not in allowed:
+            if not otype or (allowed is not None and otype not in allowed):
                 continue
             pos = item.findtext('Chunk[@Name="141"]/Chunk/MicroChunk[@Name="POSITION_DATAPACK_CHUNK"]/Vector3')
+            if pos is None:
+                require(allowed is None, "missing destructible position")
+                continue
             face = item.findtext('Chunk[@Name="141"]/Chunk/MicroChunk[@Name="FACING_DATAPACK_CHUNK"]/Facing')
-            require(pos is not None, "missing destructible position")
             px, py, pz = (float(v) for v in pos.split())
             yaw = float(face.split()[-1]) if face else 0.0
             found.append({"type": otype, "x": px, "y": py, "z": pz, "yaw_deg": yaw})
