@@ -373,6 +373,13 @@
       "reason": "Handled by DiplomacyRpc.handle_rpc setting SaveLoad-persisted surrender_disabled lock checked by evaluate_endgame_offer.",
       "partial_gaps": []
     },
+    "rpc_LoadGameplayData": {
+      "status": "replaced",
+      "original_location": "TGWAI.lua:106-111",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_load_gameplay_data",
+      "reason": "Passthrough to stock LoadGameplayData; binds fresh AIData, zeroes supplements, and protects Skirmish ATTACK OffensiveMode from stock TGWAI:Initialize random flip until PreBattleManager:Init restores DebugOffensiveOn.",
+      "partial_gaps": []
+    },
     "tgwai_Initialize": {
       "status": "replaced",
       "original_location": "TGWAI.lua:480-814",

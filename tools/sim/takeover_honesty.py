@@ -173,7 +173,7 @@ CompanyBehaviors = {
 
 local rpc_names = {
     'AIReturnToDefense', 'AIContinueAttacking', 'AIRallyUnits', 'AISendAttack',
-    'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender',
+    'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender', 'LoadGameplayData',
 }
 for _, rname in ipairs(rpc_names) do
     _G[rname] = function() end

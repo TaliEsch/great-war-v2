@@ -109,6 +109,7 @@ local RPC_NAMES = {
     'AISetEventEnabled',
     'AISetTargetingPriorities',
     'AIDisableSurrender',
+    'LoadGameplayData',
 }
 
 local CB_SPECS = {
@@ -391,8 +392,20 @@ local function restore_rpc_methods(env, saved)
     end
 end
 
+local function restore_skirmish_debug_guard(inst)
+    local g = type(inst) == 'table' and inst.skirmish_debug_guard or nil
+    if type(g) ~= 'table' then
+        return
+    end
+    inst.skirmish_debug_guard = nil
+    if type(g.gd) == 'table' then
+        g.gd.DebugOffensiveOn = g.prev
+    end
+end
+
 local function restore_all_hooks(inst)
     local env = inst.env
+    restore_skirmish_debug_guard(inst)
     preserve_saved_into_originals(inst)
     restore_table_methods(env.PreBattleManager, inst.saved.pbm)
     restore_table_methods(env.DefenseManager, inst.saved.dm)
@@ -1046,6 +1059,7 @@ local function dispatch_init(inst, group, orig, ...)
     end
     local res = call_orig_if_fn(orig, ...)
     if group == 'pbm' then
+        restore_skirmish_debug_guard(inst)
         save_and_zero_supplements(inst)
     elseif group == 'em' then
         local self_em = ...
@@ -1083,6 +1097,47 @@ function M.sync_aidata(inst, gd)
     return bind_live_gameplay_data(inst, gd)
 end
 
+local function should_guard_skirmish_offensive(inst, gd, active)
+    if not active or not is_active(inst) or type(gd) ~= 'table' then
+        return false
+    end
+    if gd.OffensiveMode ~= true or gd.DisableAttack == true then
+        return false
+    end
+    local pgg = inst.env.PGGame
+    if type(pgg) ~= 'table' or type(pgg.Get_Is_Campaign) ~= 'function' then
+        return false
+    end
+    local ok, is_camp = pcall(pgg.Get_Is_Campaign)
+    return ok and is_camp == false
+end
+
+local function read_live_aidata(inst)
+    local fn = type(inst.opts) == 'table' and inst.opts.get_aidata or nil
+    if type(fn) == 'function' then
+        local ok, gd = pcall(fn)
+        if ok and type(gd) == 'table' then
+            return gd
+        end
+    end
+    return inst.env.AIData
+end
+
+local function dispatch_load_gameplay_data(inst, orig, ...)
+    restore_skirmish_debug_guard(inst)
+    local ok, res = pcall(call_orig_if_fn, orig, ...)
+    if not ok then
+        error(res)
+    end
+    local gd = read_live_aidata(inst)
+    local active = bind_live_gameplay_data(inst, gd)
+    if should_guard_skirmish_offensive(inst, gd, active) then
+        inst.skirmish_debug_guard = { gd = gd, prev = gd.DebugOffensiveOn }
+        gd.DebugOffensiveOn = true
+    end
+    return true, res
+end
+
 local function dispatch_tgwai(inst, key, orig, ...)
     if key ~= 'Initialize' then
         return true, nil
@@ -1091,7 +1146,22 @@ local function dispatch_tgwai(inst, key, orig, ...)
     local gd = (type(self_tgw) == 'table' and type(self_tgw.GameplayData) == 'table') and self_tgw.GameplayData
         or inst.env.AIData
     local active = bind_live_gameplay_data(inst, gd)
-    local res = call_orig_if_fn(orig, ...)
+    local already_guarded = type(inst.skirmish_debug_guard) == 'table' and inst.skirmish_debug_guard.gd == gd
+    local guard = (not already_guarded) and should_guard_skirmish_offensive(inst, gd, active)
+    local prev_debug
+    if guard then
+        prev_debug = gd.DebugOffensiveOn
+        gd.DebugOffensiveOn = true
+    end
+    local ok, res = pcall(call_orig_if_fn, orig, ...)
+    if guard then
+        gd.DebugOffensiveOn = prev_debug
+    elseif already_guarded then
+        restore_skirmish_debug_guard(inst)
+    end
+    if not ok then
+        error(res)
+    end
     if active and is_active(inst) then
         save_and_zero_supplements(inst)
     end
@@ -1275,6 +1345,9 @@ local function dispatch_special(inst, group, key, orig, ...)
         return dispatch_dm_special(inst, key, ...)
     end
     if group == 'rpc' then
+        if key == 'LoadGameplayData' then
+            return dispatch_load_gameplay_data(inst, orig, ...)
+        end
         local data = ...
         local now_s = tonumber(inst.state.last_tick_t) or 0
         local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', now_s, key, data)
@@ -1350,6 +1423,7 @@ local function normalize_opts(opts)
         on_bind = opts.on_bind,
         on_om_init = opts.on_om_init,
         get_player = opts.get_player,
+        get_aidata = opts.get_aidata,
         set_order_firewall = opts.set_order_firewall,
         wrappers = opts.wrappers,
         originals = type(opts.originals) == 'table' and opts.originals or nil,
