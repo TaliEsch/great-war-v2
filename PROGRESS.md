@@ -8,9 +8,9 @@
 
 ## Active slots
 
-**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. [River · P311a](docs/tests/enemy-commander.md#river-calibration--p311a--2-january-2027) gave two usable recordings. The simulator comparison is directional, not a replay. [Villers · P312a](docs/tests/enemy-commander.md#quiet-handback--p312a--2-january-2027) showed one quiet handback, not defence under pressure. **P313a** asks whether the Sedan defenders move help to a threatened flag. No campaign completion, ledger promotion or release.
+**New work first.** [P298a](docs/tests/laon.md) reached Nouvion after a single TEST surrender at Lierval. [River · P311a](docs/tests/enemy-commander.md#river-calibration--p311a--2-january-2027) gave two usable recordings. The simulator comparison is directional, not a replay. [Villers · P312a](docs/tests/enemy-commander.md#quiet-handback--p312a--2-january-2027) showed one quiet handback, not defence under pressure. **P313d** asks whether the Sedan defenders move help to a threatened flag. P313b and P313c stopped before Begin. At [River · P314a](docs/tests/ground-return.md#p314a--the-whippet-on-river), Claude and Prep confirmed a Whippet hull still visible 380 seconds after the first settled view. No infantry result. No campaign completion, ledger promotion or release.
 
-**Maps · 2 January.** **248/248 saved.** Dunkirk closed the set at 01:41 UTC. All three editor jobs retired and all 30 entries in the last backup matched. Next: one repair round for 22 fields, then the village trial. An editor save does not prove a campaign transition.
+**Maps · 2 January.** **248/248 saved.** Dunkirk closed the set at 01:41 UTC. All three editor jobs retired and all 30 entries in the last backup matched. All 22 repairs are backed up separately: ten fresh navigation saves and twelve changes that needed no rebake. The originals remain intact. Try villages on three fields only. **P315a** asks whether troops can pass between the houses at Formerie D1. An editor save does not prove a campaign transition.
 
 **[Saclay · P310a](docs/tests/ground-return.md#p310a--saclay).** Claude confirmed the join, dry causeway, fallen and readable crosses. The gun still looked parked. No route or spawn verdict. The server recorded first Jäger damage at +119.6 seconds, not the 63 implied by the display. Both attackers existed before battle. Copy 2 returned to stock.
 
@@ -21,8 +21,6 @@
 **[The Marne, 31 December](docs/tests/before-spending.md).** P286c showed the loss of cover and an eight-Supply barrage at Beuveille. P287a reached Bergnicourt without the planned guns. P288a ended before battle. P288b distinguished two fresh arrivals from the seven opening companies seen at A. No reserve-purchase claim.
 
 **[Playback](tools/runner/game-replay).** Both seats have numbered repeat pictures, guarded zoom, the advisory mailbox and explicit zero-minute starts. A reference miss hands control back to the tester. The independent-start changes in #1145 are merged, not installed.
-
-**Map production.** 234 of 248 custom fields saved, retired and backed up through wave 36. Count replacements once. The two Sarrebourg fields are registered, not saved. Map registration and campaign selection are separate from editor saves.
 
 **[Confirming an attack on Noyon · P280a](docs/tests/before-spending.md#two-approaches-to-noyon--p280a-31-december).** Gemini confirmed both starting forces but neither approach showed a battle price or forecast. The player held at the preview. In P279a a second right-click on the same name while the arrow was green opened the battle window from Villers-Bretonneux.
 

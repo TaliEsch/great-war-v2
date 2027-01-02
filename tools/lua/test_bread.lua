@@ -95,7 +95,15 @@ return function(trial, confirm, path, liberation, luxury)
         confirm(valid({ seat = 71, phase = 1, intro = intro }, data, 18, r.util))
         confirm(valid({ seat = 71, phase = 1, intro = 'OTT_CAMPAIGN_INTRO' }, data, 18, r.util))
     end
-    local excluded = { load = true, opening = true, year = true, month = true, ['bad id'] = true }
+    local excluded = {
+        load = true,
+        opening = true,
+        year = true,
+        month = true,
+        ['bad id'] = true,
+        ['1914'] = true,
+        ['1914 load'] = true,
+    }
     local names = {
         success = 'ServerStrategicEventCompletedSuccess',
         failed = 'ServerStrategicEventCompletedFailed',
@@ -183,16 +191,22 @@ return function(trial, confirm, path, liberation, luxury)
     local function mission_pool(e, fault, host)
         local roster = e.TGWStrategicEventManager
         local pool = roster.StrategicEventsFaction1
-        local unchanged = fault == 'opening' or fault == 'load' or host.endless
+        local no_fix = fault == 'opening' or fault == 'load' or fault == '1914 load'
+        local unchanged = no_fix or host.endless
         luxury.verify(roster, confirm, unchanged and 48 or 43)
         confirm(pool.EVENT_OBJ_F1_209 and roster.StrategicEventsFaction2.EVENT_OBJ_F2_210)
-        confirm((pool.EVENT_OBJ_F1_210 ~= nil) == (fault == 'opening' or fault == 'load'))
-        if fault == 'ok' then
+        confirm((pool.EVENT_OBJ_F1_210 ~= nil) == no_fix)
+        if fault == 'ok' or fault == '1914' then
             research(roster, pool)
             liberation(e, confirm, host.region)
-        elseif fault == 'opening' or fault == 'load' then
+        elseif no_fix then
             confirm(not host.region and not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
         end
+    end
+    local reloads = { load = true, ['1914 load'] = true }
+    local function check_excluded(e, host, fault, shown, closed)
+        confirm(not shown and not closed and not e.V2_BreadPending and host.registered == 0)
+        check_stop(host, fault)
     end
     local function run(fault, host)
         host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
@@ -209,6 +223,9 @@ return function(trial, confirm, path, liberation, luxury)
                 return host.endless == true
             end
             game.Get_Instance_Name = function()
+                if fault == '1914' or fault == '1914 load' then
+                    return 'CAMPAIGN_STRATEGIC_ALLIES_00'
+                end
                 if fault == 'opening' or fault == 'changed' and fire then
                     return 'CAMPAIGN_STRATEGIC_ALLIES_02'
                 end
@@ -283,12 +300,11 @@ return function(trial, confirm, path, liberation, luxury)
             bread = setup,
             probe = path .. 'MapScripts/V2_Bread.lua',
             round = 18,
-            reload = fault == 'load',
+            reload = reloads[fault] == true,
         })
         mission_pool(e, fault, host)
         if excluded[fault] then
-            confirm(not shown and not closed)
-            check_stop(host, fault)
+            check_excluded(e, host, fault, shown, closed)
             return e
         end
         if fault == 'subscription' then
@@ -434,11 +450,14 @@ return function(trial, confirm, path, liberation, luxury)
         'extra',
         'restart',
         'load',
+        '1914',
+        '1914 load',
         'registration',
         'subscription',
     }) do
         run(fault)
     end
+    run('1914', { round = 18, seat = 71, registered = 0, signals = {}, endless = true })
     local function replay_missions(fault, expected, missions)
         run(
             fault,

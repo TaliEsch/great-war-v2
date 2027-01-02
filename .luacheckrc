@@ -616,7 +616,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_attack', 'lua/test_battlecmd_defence', 'lua/test_battlecmd_entry', 'lua/test_battlecmd_shell', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_attack', 'lua/test_battlecmd_defence', 'lua/test_battlecmd_entry', 'lua/test_battlecmd_shell', 'lua/test_battlecmd_support', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -704,6 +704,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
     globals = {
         'InitializeAI', 'V2_BestAI_PurchaseTrenches', 'V2_BattleCmd_State',
         'V2_BC_Dispatch', 'V2_BC_Tick', 'V2_BC_PhaseStarted',
+        'V2_BC_OnObjectCreated', 'V2_BC_OnEnemyArtyFired',
         'V2_BC_PbmInit', 'V2_BC_PbmPurchase', 'V2_BC_PbmSupplement',
         'V2_BC_DmAlloc', 'V2_BC_DmInit', 'V2_BC_DmSpawn', 'V2_BC_DmSend',
         'V2_BC_DmTrenches', 'V2_BC_DmAdjust', 'V2_BC_OmInit', 'V2_BC_OmCoord',
@@ -719,7 +720,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
     read_globals = {
         'require', 'Companies', 'PreBattleManager', 'DefenseManager',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager', 'CompanyBehaviors',
-        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode'}},
+        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},
         PGAI = {fields = {'Get_Local_Player'}},
         PGGame = {fields = {
@@ -805,8 +806,10 @@ files['mod/Data/luaversions/current/lua/ModSettings/MapRelay.lua'] = {
     }
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsStratRelay.lua'] = {
+    globals = {'Main_Common'},
     read_globals = {
         'require',
+        PG = {fields = {'IsLoad'}},
         VictoryData = {fields = {'AlliedPlayer', 'GermanPlayer', 'AlliedPlayerIsAI', 'GermanPlayerIsAI'}}
     }
 }

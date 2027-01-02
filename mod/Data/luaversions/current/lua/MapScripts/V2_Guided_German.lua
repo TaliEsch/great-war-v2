@@ -4,7 +4,10 @@ require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_GuidedStart = Main
 
 function Main()
-    if not PG.IsLoad and PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01' then
+    local instance = PGGame.Get_Instance_Name()
+    local german_campaign = instance == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+        or instance == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00'
+    if not PG.IsLoad and german_campaign then
         local window = require('V2.Mechanics.luxury')
         window(TGWStrategicEventManager.StrategicEventsShared, PGGame.Get_Campaign_Custom_Difficulty_Endless())
         local german = TGWStrategicEventManager.StrategicEventsFaction2

@@ -234,7 +234,7 @@ def make_era_suite(
             enemy_air_missions=(era != "early"),
             enemy_arty_interval_s=round(srng.uniform(18.0, 28.0), 1),
             always_visible=False,
-            vision_radius=3200.0,
+            vision_radius=4500.0,
             ai_air_wings=0,
             human_air_wings=(0 if era == "early" else 2),
             ai_siege_artillery_count=0,

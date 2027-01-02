@@ -7,11 +7,12 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, exam_hooks, real_maps, tech_levels, weapons
+    from . import earthworks, exam_hooks, real_maps, sim_truth, tech_levels, weapons
 else:
     import earthworks
     import exam_hooks
     import real_maps
+    import sim_truth
     import tech_levels
     import weapons
 
@@ -327,19 +328,13 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     h, paths, spec, bmap, templates, level_name, duel = _prepare_world(args, opts, rt, make_suite, configure_paths)
     world = h.world
     players = [h.ai_player, h.human_player]
-    atk_prof, def_prof = _apply_tech_profiles(world, h, players, level_name)
+    _apply_tech_profiles(world, h, players, level_name)
     if fixture is not None:
         exam_hooks.apply_fixture_constraints(h, fixture, templates, bmap=bmap)
     promoted_counts: dict[int, int] = {}
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
-    gun_sides = [
-        (p, hq)
-        for p, hq, prof in zip(players, (h.ai_hq, h.enemy_hq), (atk_prof, def_prof), strict=True)
-        if prof.name != "early"
-    ]
-    if gun_sides:
-        weapons.ensure_trench_guns(world, [p for p, _ in gun_sides], [hq for _, hq in gun_sides])
     weapons.install_weapons(world, los_fn=(bmap.has_los if bmap is not None else None), promoted_counts=promoted_counts)
+    sim_truth.install_world_truth(world)
     world.local_ai_player_id = h.ai_player.id
 
     observer = exam_hooks.BattleObserver(players, markers=fixture.markers if fixture else ()) if observe_on else None
@@ -387,11 +382,15 @@ def simulate(args, opts, rt, make_suite, configure_paths):
 
 
 def level_zero_lookup(lookup):
-    """The siting API requests level 0; sim.attack only models the default level."""
+    """The siting API requests level 0; return XML-verified stock structure prices when queried."""
 
     def value(obj_type, attr, level=None):
         if level not in (None, 0):
             return None
+        if str(attr).upper() == "TACTICALPRICE":
+            xml_price = sim_truth.xml_structure_price(str(obj_type))
+            if xml_price is not None:
+                return xml_price
         return lookup(obj_type, attr)
 
     return value
@@ -444,6 +443,7 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
 
     world.set_external_creation_hook(created)
     for host, player, kind in zip(hosts, players, cmd_kinds, strict=False):
+        sim_truth.wrap_host_truth(host)
         host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
     return hosts
 

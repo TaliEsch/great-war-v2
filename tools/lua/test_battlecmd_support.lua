@@ -1,0 +1,1211 @@
+-- Offline unit, Save/Load, fog-of-war, UnitTraits, and build-17044257 calling-convention tests
+-- for the unified Battle Commander fire-support desk, tank coordination, pre-battle support,
+-- and live API bridge (`new-battle-commander`).
+local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local EngineMocks = dofile('tools/lua/engine_mocks.lua')
+local dir, source = arg[1], arg[2]
+local load, sandbox = host_fixture(source)
+local mod_lua = dir or 'mod/Data/luaversions/current/lua/'
+
+local Data = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Data.lua', sandbox())
+local Core = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Core.lua', sandbox())
+local Shell = load(mod_lua .. 'AI/Commander/V2_BattleCmd_Shell.lua', sandbox())
+local SupportData = load(mod_lua .. 'AI/Commander/V2_BattleCmd_SupportData.lua', sandbox())
+local FireSafety = load(mod_lua .. 'AI/Commander/V2_BattleCmd_FireSafety.lua', sandbox())
+local AirBalloon = load(mod_lua .. 'AI/Commander/V2_BattleCmd_AirBalloon.lua', sandbox())
+local FireSupport = load(mod_lua .. 'AI/Commander/V2_BattleCmd_FireSupport.lua', sandbox())
+local TankCoord = load(mod_lua .. 'AI/Commander/V2_BattleCmd_TankCoord.lua', sandbox())
+local Prebattle = load(mod_lua .. 'AI/Commander/V2_BattleCmd_PrebattleSupport.lua', sandbox())
+local Bridge = load(mod_lua .. 'AI/Commander/V2_BattleCmd_SupportBridge.lua', sandbox())
+local UnitTraits = load(mod_lua .. 'AI/V2_Strategies/V2_AI_UnitTraits.lua', sandbox())
+local UnitTraitsData = load(mod_lua .. 'V2/Mechanics/unit_traitsData.lua', sandbox())
+UnitTraits.set_config(UnitTraitsData)
+
+local Cfg = SupportData.build_config(Data)
+local MODS = { core = Core, safety = FireSafety, air = AirBalloon }
+
+local function make_full_techs()
+    local t = {}
+    for i = 1, #Cfg.scan_techs do
+        t[Cfg.scan_techs[i]] = true
+    end
+    return t
+end
+
+local function make_guns()
+    return {
+        { id = 'L1', battery_class = 'light', x = 0, y = -6000, alive = true, busy = false, ready_at = 0 },
+        { id = 'L2', battery_class = 'light', x = 1200, y = -6000, alive = true, busy = false, ready_at = 0 },
+        { id = 'H1', battery_class = 'heavy', x = -1200, y = -6500, alive = true, busy = false, ready_at = 0 },
+        { id = 'H2', battery_class = 'heavy', x = 1600, y = -6500, alive = true, busy = false, ready_at = 0 },
+        { id = 'S1', battery_class = 'siege', x = 0, y = -8000, alive = true, busy = false, ready_at = 0 },
+    }
+end
+
+local function make_smoke_req(id, wx, wy, fx, fy, tx, ty)
+    return {
+        id = id,
+        kind = 'smoke_screen',
+        x = wx,
+        y = wy,
+        watcher = { x = wx, y = wy },
+        crossing_from = { x = fx, y = fy },
+        crossing_to = { x = tx, y = ty },
+    }
+end
+
+local function ok_receipts(cmds)
+    local out = {}
+    for i = 1, #cmds do
+        out[i] = { cmd_index = i, kind = cmds[i].kind, ok = true }
+    end
+    return out
+end
+
+local function fail_receipts(cmds)
+    local out = {}
+    for i = 1, #cmds do
+        out[i] = { cmd_index = i, kind = cmds[i].kind, ok = false, reason = 'engine_rejected' }
+    end
+    return out
+end
+
+local function step_and_commit(state, ctx)
+    local cmds = FireSupport.step_desk(state, ctx, Cfg, MODS)
+    FireSupport.commit_results(state, ctx.now or 0, cmds, ok_receipts(cmds), Cfg, Core)
+    return cmds
+end
+
+-- 1. Unified Core/Data/Shell integration + single IntelStore + Save/Load round-trip.
+local function test_unified_shell_intel_and_saveload()
+    confirm(Cfg.priorities == Data.FIRE_PRIORITY, 'SupportData binds Data.FIRE_PRIORITY directly')
+    confirm(Cfg.priorities.counter_balloon > Cfg.priorities.counter_mg, 'higher number = higher priority')
+    confirm(Data.TECHS.air_balloon_bust == Cfg.aircraft.balloon_busting.tech, 'aligned balloon busting tech')
+    confirm(Data.TECHS.air_harass == Cfg.aircraft.harassment.tech, 'aligned harassment tech')
+    confirm(Data.TECHS.air_aa_spur == Cfg.balloon.aa_spur_tech, 'aligned AA spur tech')
+    confirm(Cfg.discipline.ff_gas_radius == Data.GAS_FRIENDLY_SAFE_RADIUS_U, 'unified gas FF radius')
+    confirm(Cfg.discipline.gas_min_supply == Data.GAS_MIN_SUPPLY, 'unified gas supply floor')
+    confirm(Cfg.discipline.ff_he_open_radius == Data.HE_FRIENDLY_SAFE_RADIUS_U, 'unified HE FF radius')
+    confirm(Core.weather_locked('Rain', Cfg.weather_lockouts.air), 'short weather key supported')
+    confirm(
+        Core.weather_locked({ TacticalRainAircraftLockout = true }, Cfg.weather_lockouts.air),
+        'XML weather state table supported'
+    )
+
+    local snap = {
+        observer_id = 10,
+        trenches = {},
+        own_trenches = {},
+        own_companies = {},
+        raw_enemies = {
+            { id = 501, x = 0, y = 4000, kind = 'artillery', is_artillery = true, is_static = true },
+        },
+    }
+    local cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        seed = 1917,
+        unit_traits = UnitTraits,
+        support = { cfg = Cfg, fire_support = FireSupport, safety = FireSafety, air = AirBalloon },
+        snapshot_fn = function()
+            return snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+    })
+    local ctx = { now = 10.0, log = function() end, note_valid_order = function() end }
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(
+        cmd.intel.contacts[501] and cmd.intel.contacts[501].is_artillery == true,
+        'single IntelStore tracks arty'
+    )
+
+    -- Queue a request on Shell's single FireSupportDesk and step through Shell.step_fire_support.
+    Core.fire_request(cmd.fire_desk, { id = 'sh_mg', kind = 'counter_mg', x = 2000, y = 2000, visible = true })
+    local cmds = cmd.step_fire_support({
+        now = 10.0,
+        supply = 400,
+        techs = make_full_techs(),
+        guns = make_guns(),
+        friendlies = {},
+        visible_enemies = {},
+    })
+    confirm(#cmds == 2, 'fires queued counter_mg AND visual CB from single IntelStore')
+    confirm(cmds[1].request_id == 'sh_mg', 'counter_mg (90) prioritized ahead of counter_battery (48)')
+    confirm(#cmd.fire_desk.requests == 0, 'Shell fire_desk drained after step_fire_support')
+    confirm(cmd.commit_fire_results(10.0, cmds, ok_receipts(cmds)) == 2)
+
+    local saved = cmd.export_state()
+    confirm(type(saved.support) == 'table' and saved.support.leases.H1 ~= nil, 'Shell exports support leases')
+    local cmd2 = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        seed = 1,
+        unit_traits = UnitTraits,
+        support = { cfg = Cfg, fire_support = FireSupport, safety = FireSafety, air = AirBalloon },
+    })
+    confirm(cmd2.hydrate_state(saved))
+    confirm(cmd2.support_state.leases.H1 and cmd2.support_state.leases.H1.locked_until_t == 90.0)
+end
+
+-- 2. Friendly-fire kinematic gate + aligned barrage lift (ZERO gap between lift=='fire' and FF).
+local function test_ff_and_aligned_barrage_lift()
+    local w_light = Cfg.weapons.light_suppress
+    local w_roll = Cfg.weapons.rolling
+    local vanguard_moving = { { id = 1, x = 0, y = 0, vx = 0, vy = 200, alive = true, trenched = false } }
+    local ok_ff = FireSafety.check_friendly_fire(w_light, 0, 3000, vanguard_moving, Cfg, Core)
+    confirm(not ok_ff, 'kinematic FF blocks shell where moving vanguard arrives during barrage')
+
+    local ok_roll = FireSafety.check_friendly_fire(w_roll, 0, 5000, {
+        { id = 2, x = 0, y = 7600, vx = 0, vy = 0, alive = true, trenched = false },
+    }, Cfg, Core, 0.0)
+    confirm(not ok_roll, 'rolling barrage checks all 4 steps for friendly fire')
+
+    -- Sweep eta_s from 5 s to 40 s: whenever compute_barrage_lift returns 'fire', FF MUST allow!
+    local _, _, active_s = FireSafety.compute_ff_bounds(w_light, Cfg.discipline)
+    local hazard_r = math.max(w_light.ff_open_radius, w_light.radius + 150.0)
+    local saw_lift, saw_fire, saw_hold = false, false, false
+    for eta = 5, 40 do
+        local dist_c = hazard_r + eta * 200.0
+        local van = { id = 1, x = 0, y = 0, vx = 0, vy = 200, alive = true, trenched = false }
+        local tgt = { x = 0, y = dist_c }
+        local lift = FireSafety.compute_barrage_lift(van, tgt, w_light, 200, Cfg, Core)
+        if lift.action == 'lift' then
+            saw_lift = true
+            confirm(eta <= active_s, 'lift only triggers within active projection window')
+        elseif lift.action == 'fire' then
+            saw_fire = true
+            local ff_ok = FireSafety.check_friendly_fire(w_light, tgt.x, tgt.y, { van }, Cfg, Core)
+            confirm(ff_ok, 'zero gap: lift==fire MUST pass check_friendly_fire at eta=' .. tostring(eta))
+        elseif lift.action == 'hold' then
+            saw_hold = true
+        end
+    end
+    confirm(saw_lift and saw_fire and saw_hold, 'lift/fire/hold sweep covers all three regimes')
+end
+
+-- 3. Same-beat heavy split + double-tap protection + battery-class fallbacks + lease persistence.
+local function test_heavy_split_fallbacks_and_lease_persistence()
+    local st = FireSupport.new_state()
+    local techs = make_full_techs()
+    -- Two heavy requests at the SAME trench on the SAME beat: 2nd splits by 420 u and fires!
+    local cmds = step_and_commit(st, {
+        now = 10.0,
+        supply = 400,
+        techs = techs,
+        guns = make_guns(),
+        friendlies = {},
+        visible_enemies = {},
+        requests = {
+            { id = 'mg_a', kind = 'counter_mg', x = 0, y = 2000, visible = true, trench_facing = 90 },
+            { id = 'mg_b', kind = 'counter_mg', x = 0, y = 2000, visible = true, trench_facing = 90 },
+        },
+    })
+    confirm(#cmds == 2, 'heavy split fires 2nd heavy on same beat without false double-tap rejection')
+    confirm(
+        Core.dist(cmds[1].x, cmds[1].y, cmds[2].x, cmds[2].y) >= 400.0,
+        '2nd heavy strike offset ~420 u along trench line'
+    )
+    -- A 3rd strike at the exact same spot with no trench_facing is blocked by double-tap.
+    local cmds_dup = step_and_commit(st, {
+        now = 12.0,
+        supply = 400,
+        techs = techs,
+        guns = {
+            { id = 'H3', battery_class = 'heavy', x = 0, y = -6500, alive = true, busy = false, ready_at = 0 },
+        },
+        friendlies = {},
+        visible_enemies = {},
+        requests = { { id = 'mg_dup', kind = 'counter_mg', x = 0, y = 2000, visible = true } },
+    })
+    confirm(#cmds_dup == 0, 'unsplit duplicate strike within 20 s blocked by double-tap')
+
+    local function single_heavy_ctx(t, req)
+        return {
+            now = t,
+            supply = 400,
+            techs = techs,
+            guns = {
+                {
+                    id = 'H1',
+                    battery_class = 'heavy',
+                    x = 0,
+                    y = -6500,
+                    alive = true,
+                    busy = false,
+                    ready_at = 0,
+                },
+            },
+            friendlies = {},
+            visible_enemies = {},
+            requests = { req },
+        }
+    end
+
+    -- Committed cooldown leases MUST NOT be wiped on the next tick when enemies vacate (e.g. wire_breach / CB).
+    local st_lease = FireSupport.new_state()
+    local c1 = step_and_commit(
+        st_lease,
+        single_heavy_ctx(20.0, { id = 'wb1', kind = 'wire_breach', x = 0, y = 1000, revealed_work = true })
+    )
+    confirm(#c1 == 1 and st_lease.leases.H1 ~= nil)
+    -- Next tick (t=25) with zero visible enemies: H1 stays leased on its 80 s cooldown!
+    local c2 = step_and_commit(
+        st_lease,
+        single_heavy_ctx(25.0, { id = 'mg_other', kind = 'counter_mg', x = 4000, y = 1000, visible = true })
+    )
+    confirm(#c2 == 0 and st_lease.leases.H1 ~= nil, 'committed cooldown lease survives vacated target')
+
+    -- Battery-class fallback: pin_target uses heavy_area when only heavy guns are free.
+    local st_fb1 = FireSupport.new_state()
+    local c_pin_h = step_and_commit(
+        st_fb1,
+        single_heavy_ctx(10.0, { id = 'pin1', kind = 'pin_target', x = 0, y = 1500, visible = true })
+    )
+    confirm(
+        #c_pin_h == 1 and c_pin_h[1].weapon == 'heavy_area',
+        'pin_target falls back to heavy when no light gun free'
+    )
+
+    -- Battery-class fallback: counter_mg & anti_clump fall back to light_suppress when only light guns are free.
+    local st_fb2 = FireSupport.new_state()
+    local c_mg_l = step_and_commit(st_fb2, {
+        now = 10.0,
+        supply = 400,
+        techs = techs,
+        guns = {
+            { id = 'L1', battery_class = 'light', x = 0, y = -6000, alive = true, busy = false, ready_at = 0 },
+            {
+                id = 'L2',
+                battery_class = 'light',
+                x = 500,
+                y = -6000,
+                alive = true,
+                busy = false,
+                ready_at = 0,
+            },
+        },
+        friendlies = {},
+        visible_enemies = {},
+        requests = {
+            { id = 'mg1', kind = 'counter_mg', x = 0, y = 1500, visible = true },
+            { id = 'clump1', kind = 'anti_clump', x = 3000, y = 1500, visible = true },
+        },
+    })
+    confirm(#c_mg_l == 2 and c_mg_l[1].weapon == 'light_suppress' and c_mg_l[2].weapon == 'light_suppress')
+end
+
+-- 3b. Lease enforcement for nil & repeated deterministic request IDs + offensive bombing_run fallback.
+local function test_lease_ids_and_bombing_fallback()
+    local techs = make_full_techs()
+    local st_nil = FireSupport.new_state()
+    local one_h = {
+        { id = 'H1', battery_class = 'heavy', x = 0, y = -6500, alive = true, busy = false, ready_at = 0 },
+    }
+    local c_nil1 = step_and_commit(st_nil, {
+        now = 10.0,
+        supply = 400,
+        techs = techs,
+        guns = one_h,
+        friendlies = {},
+        visible_enemies = {},
+        requests = { { kind = 'counter_mg', x = 0, y = 2000, visible = true } },
+    })
+    confirm(#c_nil1 == 1 and st_nil.leases.H1 ~= nil)
+    local c_nil2 = step_and_commit(st_nil, {
+        now = 15.0,
+        supply = 400,
+        techs = techs,
+        guns = one_h,
+        friendlies = {},
+        visible_enemies = {},
+        requests = { { kind = 'counter_mg', x = 3000, y = 2000, visible = true } },
+    })
+    confirm(#c_nil2 == 0, 'un-IDd request must not bypass committed cooldown lease')
+
+    local st_det = FireSupport.new_state()
+    local two_h = {
+        { id = 'H1', battery_class = 'heavy', x = 0, y = -6500, alive = true, busy = false, ready_at = 0 },
+        { id = 'H2', battery_class = 'heavy', x = 400, y = -6500, alive = true, busy = false, ready_at = 0 },
+    }
+    local det_req = { id = 'def_at_99', kind = 'anti_tank', x = 0, y = 2000, visible = true }
+    local c_d1 = step_and_commit(st_det, {
+        now = 10.0,
+        supply = 400,
+        techs = techs,
+        guns = two_h,
+        friendlies = {},
+        visible_enemies = {},
+        requests = { det_req },
+    })
+    local c_d2 = step_and_commit(st_det, {
+        now = 35.0,
+        supply = 400,
+        techs = techs,
+        guns = two_h,
+        friendlies = {},
+        visible_enemies = {},
+        requests = { det_req },
+    })
+    confirm(#c_d1 == 1 and #c_d2 == 1)
+    confirm(
+        c_d1[1].gun_id == 'H1' and c_d2[1].gun_id == 'H2',
+        'repeated deterministic ID fails over to free gun'
+    )
+
+    -- Offensive bombing_run fallback fires when all artillery guns are absent/busy (incl. counter_battery).
+    local st_bomb = FireSupport.new_state()
+    local c_bomb = step_and_commit(st_bomb, {
+        now = 40.0,
+        supply = 800,
+        air_wings = 2,
+        is_offense = true,
+        is_assaulting = true,
+        techs = techs,
+        guns = {},
+        friendlies = {},
+        visible_enemies = {},
+        requests = {
+            { id = 'cb_hard', kind = 'counter_battery', x = 0, y = 4000, confirmed = true, is_concrete = true },
+        },
+    })
+    confirm(#c_bomb == 1 and c_bomb[1].kind == 'air_mission' and c_bomb[1].mission == 'bombing_run')
+end
+
+-- 4. Zero speculative commits: rejected engine commands leave zero leases/clouds/cooldowns/spend!
+local function test_zero_speculative_commits_on_rejection()
+    local st = FireSupport.new_state()
+    local techs = make_full_techs()
+    local ctx = {
+        now = 30.0,
+        supply = 500,
+        purse_supply = 600,
+        air_wings = 2,
+        techs = techs,
+        guns = make_guns(),
+        balloon = { id = 'B1', exists = true, alive = true, raised = true, x = 0, y = -5000 },
+        enemy_aircraft = { { id = 'EA1', role = 'BALLOON_BUSTING', x = 0, y = -2000, alive = true } },
+        friendly_aa = {},
+        friendlies = {},
+        visible_enemies = {},
+        requests = {
+            make_smoke_req('smk1', 0, 1000, 0, -1000, 0, 600),
+            { id = 'mg1', kind = 'counter_mg', x = 2500, y = 2500, visible = true },
+        },
+    }
+    local cmds = FireSupport.step_desk(st, ctx, Cfg, MODS)
+    confirm(#cmds >= 4, 'planned balloon retract + fighter cover + smoke + heavy')
+    -- Before commit_results (and after rejected receipts), NO persistent leases/clouds/cooldowns/spend exist!
+    confirm(next(st.leases) == nil, 'zero leases before confirmation')
+    confirm(#st.smoke_clouds == 0 and #st.recent_strikes == 0, 'zero clouds/strikes before confirmation')
+    confirm(
+        next(st.air_cooldowns) == nil and #st.reactive_air_spend == 0,
+        'zero air cooldown/spend before confirmation'
+    )
+    confirm(st.balloon.raised == true, 'balloon.raised still reflects observed world state')
+
+    local committed = FireSupport.commit_results(st, 30.0, cmds, fail_receipts(cmds), Cfg, Core)
+    confirm(committed == 0)
+    confirm(next(st.leases) == nil and #st.smoke_clouds == 0 and #st.reactive_air_spend == 0)
+    confirm(st.balloon.raised == true, 'rejected balloon toggle leaves balloon.raised unchanged')
+
+    -- Re-running on next tick succeeds cleanly because no phantom locks were left behind!
+    ctx.now = 31.0
+    local retry = step_and_commit(st, ctx)
+    confirm(#retry == #cmds and st.leases.L1 ~= nil and #st.smoke_clouds == 1 and st.balloon.raised == false)
+end
+
+-- 5. Smoke-on-ray + Gas discipline (`gas_cluster`, 260 floor, 1650 u FF, 4-tier FilterTech).
+local function test_smoke_and_gas_discipline()
+    local st = FireSupport.new_state()
+    local techs = make_full_techs()
+    local smk_ctx = {
+        now = 10.0,
+        supply = 200,
+        techs = techs,
+        guns = make_guns(),
+        friendlies = {},
+        visible_enemies = {},
+        requests = { make_smoke_req('smk1', 0, 2000, 0, -500, 0, 500) },
+    }
+    local c1 = step_and_commit(st, smk_ctx)
+    confirm(#c1 == 1 and c1[1].weapon == 'smoke' and c1[1].y > 0 and c1[1].y < 2000)
+    smk_ctx.now = 25.0
+    confirm(#step_and_commit(st, smk_ctx) == 0, 'deduplicates smoke while active cloud covers ray')
+
+    local enemies = {
+        { id = 1, x = 0, y = 2000, visible = true, alive = true, kind = 'infantry' },
+        { id = 2, x = 300, y = 2100, visible = true, alive = true, kind = 'infantry' },
+        { id = 3, x = -300, y = 1900, visible = true, alive = true, kind = 'infantry' },
+    }
+    -- Blocked below 260 Supply floor
+    local ok_low = FireSafety.evaluate_gas(
+        st,
+        nil,
+        20,
+        { x = 0, y = 2000, kind = 'infantry' },
+        enemies,
+        {},
+        techs,
+        240,
+        0,
+        false,
+        Cfg,
+        Core
+    )
+    confirm(not ok_low, 'gas blocked below 260 Supply')
+    -- Blocked when friendly within 1650 u
+    local ok_ff = FireSafety.evaluate_gas(
+        st,
+        nil,
+        20,
+        { x = 0, y = 2000, kind = 'infantry' },
+        enemies,
+        { { id = 10, x = 0, y = 500, alive = true, trenched = true } },
+        techs,
+        400,
+        0,
+        false,
+        Cfg,
+        Core
+    )
+    confirm(not ok_ff, 'gas blocked within 1650 u of friendly even in trench')
+    -- Tear gas blocked by FilterTech 1 when not assaulting; allowed when assaulting for morale break
+    local tear_only = { TECH_MECH_GasShells = true }
+    local ok_flt = FireSafety.evaluate_gas(
+        st,
+        nil,
+        20,
+        { x = 0, y = 2000, kind = 'infantry' },
+        enemies,
+        {},
+        tear_only,
+        400,
+        1,
+        false,
+        Cfg,
+        Core
+    )
+    confirm(not ok_flt, 'Tear gas refused vs FilterTech 1 when not assaulting')
+    local ok_brk = FireSafety.evaluate_gas(
+        st,
+        nil,
+        20,
+        { x = 0, y = 2000, kind = 'infantry' },
+        enemies,
+        {},
+        tear_only,
+        400,
+        1,
+        true,
+        Cfg,
+        Core
+    )
+    confirm(ok_brk, 'gas permitted for morale break during assault')
+    -- Canonical `gas_cluster` request fires through FireSupport.step_desk
+    local gc = step_and_commit(st, {
+        now = 20.0,
+        supply = 400,
+        techs = techs,
+        guns = make_guns(),
+        friendlies = {},
+        visible_enemies = enemies,
+        requests = { { id = 'g1', kind = 'gas_cluster', x = 0, y = 2000, visible = true } },
+    })
+    confirm(#gc == 1 and gc[1].weapon == 'gas', 'gas_cluster fires gas via unified priority contract')
+end
+
+-- 6. Balloon safety + lost-balloon Recon fallback when `balloon == nil` after `seen_alive`.
+local function test_balloon_safety_and_lost_recon_fallback()
+    local st = FireSupport.new_state()
+    local techs = make_full_techs()
+    local bal = { id = 'B1', exists = true, alive = true, raised = true, x = 0, y = -5000 }
+    -- Recon does NOT retract balloon
+    local c_rec = step_and_commit(st, {
+        now = 10.0,
+        supply = 400,
+        air_wings = 2,
+        techs = techs,
+        balloon = bal,
+        enemy_aircraft = { { id = 'R1', role = 'RECON', x = 0, y = -3000, alive = true } },
+        friendly_aa = {},
+    })
+    confirm(#c_rec == 0 and st.balloon.seen_alive == true, 'Recon ignores balloon; seen_alive latched')
+
+    -- Single Buster with covering AA: retracts balloon, lets AA screen without spending fighter
+    local c_aa = step_and_commit(st, {
+        now = 15.0,
+        supply = 400,
+        air_wings = 2,
+        techs = techs,
+        balloon = bal,
+        enemy_aircraft = { { id = 'B1E', role = 'BALLOON_BUSTING', x = 0, y = -1500, alive = true } },
+        friendly_aa = { { id = 'AA1', x = 500, y = -4800, alive = true, suppressed = false } },
+    })
+    confirm(#c_aa == 1 and c_aa[1].kind == 'balloon_toggle' and c_aa[1].target_raised == false)
+
+    -- Balloon disappears (`balloon == nil`, as SupportBridge produces when dead object is drained):
+    -- MUST latch `lost = true` and emit Recon to `silent_front_target` (NEVER blind (0, 0))!
+    local c_no_front = step_and_commit(st, {
+        now = 80.0,
+        supply = 400,
+        air_wings = 2,
+        techs = techs,
+        balloon = nil,
+        enemy_aircraft = {},
+    })
+    confirm(
+        #c_no_front == 0 and st.balloon.lost == true,
+        'balloon==nil after seen_alive latches lost; no blind (0,0) Recon'
+    )
+
+    local c_front = step_and_commit(st, {
+        now = 85.0,
+        supply = 400,
+        air_wings = 2,
+        techs = techs,
+        balloon = nil,
+        enemy_aircraft = {},
+        silent_front_target = { x = 1800, y = 2600 },
+    })
+    confirm(#c_front == 1 and c_front[1].kind == 'air_mission' and c_front[1].mission == 'recon')
+    confirm(c_front[1].x == 1800 and c_front[1].y == 2600, 'lost-balloon Recon targets active front, not (0,0)')
+end
+
+-- 7. Tank coordination: leash, pinned standoff, 4000 u field-cannon standoff, AT defence.
+local function test_tank_coordination_and_field_cannon_standoff()
+    local target = { x = 0, y = 3000 }
+    -- Field cannon (`is_fort = false`, `range_u = nil`) MUST use 4000 u base range -> standoff >= 4450 u!
+    local field_cannon = {
+        id = 'FC1',
+        x = 0,
+        y = 3000,
+        facing = 270,
+        is_fort = false,
+        visible = true,
+        alive = true,
+        suppressed = false,
+    }
+    local orders, reqs = TankCoord.step_attack_tanks({
+        axis_target = target,
+        tanks = { { id = 'T1', x = 0, y = 0, alive = true } },
+        escorts = { { id = 'I1', x = 0, y = -200, alive = true, suppressed = false } },
+        spotted_at_guns = { field_cannon },
+    }, Cfg, Core)
+    confirm(#orders == 1 and orders[1].action == 'hold_outside_at')
+    local standoff_d = Core.dist(orders[1].x, orders[1].y, field_cannon.x, field_cannon.y)
+    confirm(
+        standoff_d >= 4550.0,
+        'field cannon standoff must clear 4000 u + 450 u margin (got ' .. tostring(standoff_d) .. ')'
+    )
+    confirm(#reqs == 1 and reqs[1].kind == 'counter_mg', 'queues fire request to clear field cannon')
+
+    -- Fort cannon (`is_fort = true`, `range_u = nil`) uses 2400 u base range -> standoff ~3000 u
+    local fort_cannon =
+        { id = 'FT1', x = 0, y = 3000, is_fort = true, visible = true, alive = true, suppressed = false }
+    local f_orders = TankCoord.step_attack_tanks({
+        axis_target = target,
+        tanks = { { id = 'T1', x = 0, y = 1000, alive = true } },
+        escorts = { { id = 'I1', x = 0, y = 800, alive = true, suppressed = false } },
+        spotted_at_guns = { fort_cannon },
+    }, Cfg, Core)
+    local fort_d = Core.dist(f_orders[1].x, f_orders[1].y, fort_cannon.x, fort_cannon.y)
+    confirm(fort_d >= 2950.0 and fort_d <= 3050.0, 'fort cannon uses 2400 u + margin standoff')
+
+    -- Anti-tank defence: lone tank weight 0.25x, no flag-strip / HQ panic; escorted tank splits fire
+    local assess, def_reqs = TankCoord.step_defense_anti_tank({
+        visible_enemies = {
+            { id = 'ET1', x = 0, y = 1000, visible = true, alive = true, is_tank = true },
+            { id = 'ET2', x = 5000, y = 1000, visible = true, alive = true, is_tank = true },
+            { id = 'EI1', x = 5200, y = 900, visible = true, alive = true, kind = 'infantry' },
+        },
+    }, Cfg, Core)
+    confirm(
+        #assess == 2
+            and assess[1].is_lone
+            and assess[1].garrison_weight == 0.25
+            and not assess[1].allow_hq_scramble
+    )
+    confirm((not assess[2].is_lone) and assess[2].garrison_weight == 1.0 and #def_reqs == 3)
+end
+
+-- 8. Pre-battle support: separated support_reserve_floor (balloon/AA at 500 Supply) vs surplus bombardment + mines off.
+local function test_prebattle_support_and_mines_off()
+    local techs = make_full_techs()
+    local works = {
+        { id = 'w1', kind = 'trench', x = 0, y = 2000 },
+        { id = 'w2', kind = 'mg', x = 600, y = 2000 },
+        { id = 'w3', kind = 'trench', x = -600, y = 2000 },
+        { id = 'w4', kind = 'wire', x = 0, y = 1400 },
+    }
+    -- At 500 Supply: refuses surplus bombardment (needs >=1050 & 850 floor), MUST buy balloon (150) AND AA (18)!
+    local mid_plan = Prebattle.plan_prebattle({
+        supply = 500,
+        is_offense = true,
+        siege_count = 1,
+        techs = techs,
+        weather = {},
+        balloon_allowed = true,
+        has_balloon = false,
+        revealed_enemy_works = works,
+        battery_sites = {
+            { id = 's1', x = -3000, y = -6000 },
+            { id = 's2', x = -2800, y = -6000 },
+            { id = 's3', x = 2900, y = -6000 },
+        },
+        batteries_to_place = 2,
+    }, Cfg, Core)
+    confirm(mid_plan.bombardment.days == 0, 'no surplus bombardment at 500 Supply')
+    confirm(mid_plan.undermine.place == false and mid_plan.undermine.reason == 'undermine_disabled_by_mod')
+    confirm(mid_plan.buy_balloon == true, 'balloon bought at 500 Supply using support_reserve_floor (250)')
+    confirm(mid_plan.buy_aa_spur == true, 'AA spur bought after balloon (350 - 18 = 332 >= 250 floor)')
+    confirm(
+        #mid_plan.battery_sites == 2
+            and Core.dist(mid_plan.battery_sites[1].x, 0, mid_plan.battery_sites[2].x, 0) >= 2400
+    )
+
+    -- At 1200 Supply: queues 2 days of bombardment while preserving >= 850 floor
+    local rich_plan = Prebattle.plan_prebattle({
+        supply = 1200,
+        is_offense = true,
+        siege_count = 1,
+        techs = techs,
+        weather = {},
+        balloon_allowed = false,
+        revealed_enemy_works = works,
+    }, Cfg, Core)
+    confirm(rich_plan.bombardment.days == 2 and rich_plan.bombardment.cost == 180)
+end
+
+local function build_bridge_api(p1, own_objs, foe_objs, calls, flags)
+    return {
+        PGGame = {
+            -- Intentionally NO Get_Object_By_ID (matches build 17044257 tactical AI VM)!
+            Is_Object_Valid = function(r)
+                return type(r) == 'table' and r.dead ~= true
+            end,
+            Is_Object_State_String_Valid = function(st)
+                return type(st) == 'string' and EngineMocks.VALID_OBJECT_STATES[st] == true
+            end,
+            Is_Object_In_State = function(r, st)
+                EngineMocks.assert_valid_object_state(st)
+                return type(r.states) == 'table' and r.states[st] or nil
+            end,
+            Get_Object_ID = function(r)
+                return r.id
+            end,
+            Get_Object_X = function(r)
+                return r.x
+            end,
+            Get_Object_Y = function(r)
+                return r.y
+            end,
+            Get_Object_Facing = function(r)
+                return r.facing or 90
+            end,
+            Get_Object_Type_Name = function(r)
+                return r.name or ''
+            end,
+            Get_Object_Classification = function(r)
+                return r.class or 'Building'
+            end,
+            Get_Object_Owner_Player = function(r)
+                return r.owner
+            end,
+            Get_Player_Currency = function(p)
+                return p.currency or 0
+            end,
+            Get_Player_Faction = function(p)
+                return p.faction or 'Faction1'
+            end,
+            Get_Object_Attribute_Value = function(p, a)
+                return (p.attrs and p.attrs[a]) or 0
+            end,
+            Get_Trench_Occupied_By_Company = function()
+                return nil
+            end,
+            Create_ObjectSet = function()
+                return {}
+            end,
+            Collect_Player_Objects = function(oset, p)
+                local src = (p == p1) and own_objs or foe_objs
+                for i = 1, #src do
+                    oset[#oset + 1] = src[i]
+                end
+            end,
+            ObjectSet_Values = function(oset)
+                local i = 0
+                return function()
+                    i = i + 1
+                    return oset[i]
+                end
+            end,
+            Register_Object_Signal = function()
+                return true
+            end,
+        },
+        PGServer = {
+            Can_See_Position = function(_, _, y)
+                return y <= 3000
+            end,
+            Can_Ability_Target_Position = function()
+                return true
+            end,
+            Use_Ability_Item_With_Target_Position = function(ref, ability, x, y, facing)
+                calls.arty[#calls.arty + 1] = { id = ref.id, ability = ability, x = x, y = y, facing = facing }
+                return not flags.reject_arty
+            end,
+            Use_Ability_Item_With_No_Target = function(ref, ability)
+                calls.toggle[#calls.toggle + 1] = { id = ref.id, ability = ability }
+                if flags.reject_toggle then
+                    return false
+                end
+                ref.states.IsDeployed = not ref.states.IsDeployed
+                return true
+            end,
+            Create_Reinforcement = function(_, mtype, x, y, _, fail_reason)
+                calls.reinforce[#calls.reinforce + 1] = { mtype = mtype, x = x, y = y }
+                fail_reason[0] = 'ok'
+                return { id = 999 }
+            end,
+            Queue_Pre_Battle_Artillery_Event = function(_, days)
+                calls.prebattle[#calls.prebattle + 1] = days
+                return true
+            end,
+        },
+    }
+end
+
+local function assert_bridge_guns_and_fog(ctx)
+    confirm(#ctx.guns == 4, '3 stock artillery companies + HQ SpawnObject siege caster')
+    confirm(ctx.balloon.id == 14, 'balloon not overwritten by truck, spur, or fighter')
+    local by_gun = {}
+    for i = 1, #ctx.guns do
+        by_gun[ctx.guns[i].id] = ctx.guns[i].battery_class
+    end
+    confirm(by_gun[10] == 'heavy', 'howitzer classified heavy')
+    confirm(by_gun[11] == 'light', 'French 75 classified light')
+    confirm(by_gun[12] == 'heavy', 'BL60 classified heavy')
+    confirm(by_gun[18] == 'siege', 'HQ SpawnObject exposed as off-map siege caster')
+    for i = 1, #ctx.revealed_enemy_works do
+        local wid = ctx.revealed_enemy_works[i].id
+        confirm(wid ~= 26 and wid ~= 27 and wid ~= 28, 'hidden enemy work must never leak')
+    end
+end
+
+local function assert_bridge_balloon_and_enemies(by_vis)
+    confirm(by_vis[20].is_tank == true, 'stock WHIPPET classified as tank via UnitTraits')
+    confirm(by_vis[21].is_tank == true, 'modded OTT tank classified as tank via UnitTraits')
+    confirm(by_vis[22].kind == 'mortar', 'TRENCH_SPUR_MORTAR classified as mortar')
+    confirm(by_vis[23].kind == 'at_gun' and by_vis[23].is_fort == true, 'fort at_gun')
+    confirm(by_vis[24].kind == 'at_gun' and by_vis[24].is_fort == false, 'field at_gun')
+    confirm(by_vis[29].is_balloon == true and by_vis[29].raised == false, 'lowered balloon keeps raised=false')
+    confirm(
+        by_vis[30].is_balloon == false and by_vis[30].is_aircraft == true,
+        'enemy balloon buster is aircraft'
+    )
+end
+
+local function assert_bridge_fog_and_traits(ctx)
+    assert_bridge_guns_and_fog(ctx)
+    local by_vis = {}
+    for i = 1, #ctx.visible_enemies do
+        by_vis[ctx.visible_enemies[i].id] = ctx.visible_enemies[i]
+    end
+    confirm(by_vis[25] == nil, 'IsInBrush infantry excluded from visible_enemies')
+    confirm(by_vis[26] == nil, 'hidden fort cannon excluded')
+    confirm(by_vis[27] == nil, 'hidden trench excluded')
+    confirm(by_vis[28] == nil, 'hidden wire excluded')
+    assert_bridge_balloon_and_enemies(by_vis)
+end
+
+local function assert_bridge_execution(api, rt, p1, calls, flags)
+    flags.reject_toggle = true
+    flags.reject_arty = true
+    local n_fail, res_fail, any_fail = Bridge.execute_commands(api, rt, p1, {
+        {
+            kind = 'artillery_fire',
+            gun_id = 11,
+            weapon = 'light_suppress',
+            ability = Cfg.weapons.light_suppress.ability,
+            x = 0,
+            y = 2000,
+        },
+        { kind = 'balloon_toggle', balloon_id = 14, target_raised = false },
+    }, Cfg)
+    confirm(n_fail == 0 and not any_fail and res_fail[1].ok == false and res_fail[2].ok == false)
+
+    flags.reject_toggle = false
+    flags.reject_arty = false
+    local n_ok, res_ok, any_ok = Bridge.execute_commands(api, rt, p1, {
+        {
+            kind = 'artillery_fire',
+            gun_id = 11,
+            weapon = 'rolling',
+            ability = Cfg.weapons.rolling.ability,
+            x = 0,
+            y = 2000,
+            facing = 15.0,
+        },
+        {
+            kind = 'artillery_fire',
+            gun_id = 10,
+            weapon = 'heavy_area',
+            ability = Cfg.weapons.heavy_area.ability,
+            x = 0,
+            y = 2000,
+            facing = 0.0,
+        },
+        { kind = 'balloon_toggle', balloon_id = 14, target_raised = false },
+        { kind = 'air_mission', mission = 'recon', role = 'RECON', x = 500, y = 1800, cost = 15 },
+    }, Cfg)
+    confirm(n_ok == 4 and any_ok and res_ok[1].ok and res_ok[2].ok and res_ok[3].ok and res_ok[4].ok)
+    confirm(calls.arty[2].facing == 15.0, 'rolling barrage passes 5th facing arg')
+    confirm(calls.arty[3].facing == nil, 'non-rolling passes nil 5th arg')
+    confirm(calls.reinforce[1].mtype == 'COMPANY_AIRCRAFT_BRITISH_RECON')
+
+    local ok_late =
+        Bridge.execute_prebattle(api, p1, { bombardment = { days = 2 } }, 'GAME_PHASE_TACTICAL_BATTLE')
+    confirm(not ok_late, 'pre-battle bombardment refused once tactical battle started')
+    local ok_pre = Bridge.execute_prebattle(api, p1, { bombardment = { days = 2 } }, 'GAME_PHASE_PRE_BATTLE')
+    confirm(ok_pre and calls.prebattle[1] == 2)
+end
+
+-- 9. Strict build-17044257 SupportBridge calling convention + Fog + UnitTraits + Invalid-State Guard.
+local function test_build_17044257_bridge_fog_and_unit_traits()
+    UnitTraits.register_traits({
+        COMPANY_OTT_CUSTOM_TANK = { role = 'tank', class = 'tank', tags = { wire_crusher = true } },
+    })
+    local p1 = {
+        id = 100,
+        valid = true,
+        currency = 500,
+        faction = 'Faction1',
+        states = {
+            TECH_MECH_OrdersSmokeRounds = true,
+            TECH_MECH_OrdersRollingBarrage = true,
+            TECH_AIRSUP_FlightTech_1 = true,
+            TECH_AIRSUP_MissionBalloon = true,
+        },
+        attrs = { AircraftWingBritishCount = 2, ArtilleryCompanySiegeCount = 1 },
+    }
+    local p2 = { id = 200, valid = true, currency = 400, faction = 'Faction2', states = {}, attrs = {} }
+    local own_objs = {
+        {
+            id = 10,
+            owner = p1,
+            class = 'Company',
+            name = 'COMPANY_ARTY_GERMAN_HOWITZER_00',
+            x = -1000,
+            y = -6000,
+            states = { AR_TYPE_ARTILLERY_HEAVY = true },
+        },
+        {
+            id = 11,
+            owner = p1,
+            class = 'Company',
+            name = 'COMPANY_ARTY_FRENCH_75',
+            x = 500,
+            y = -6000,
+            states = { AR_TYPE_ARTILLERY_LIGHT = true },
+        },
+        {
+            id = 12,
+            owner = p1,
+            class = 'Company',
+            name = 'COMPANY_ARTY_BRITISH_BL60',
+            x = 1500,
+            y = -6000,
+            states = {},
+        },
+        {
+            id = 13,
+            owner = p1,
+            class = 'Company',
+            name = 'COMPANY_INFANTRY_BRITISH_00',
+            x = 0,
+            y = -2000,
+            states = {},
+        },
+        {
+            id = 14,
+            owner = p1,
+            class = 'Building',
+            name = 'OBSERVATION_BALLOON_BRITISH',
+            x = 0,
+            y = -5000,
+            states = { IsDeployed = true },
+        },
+        {
+            id = 15,
+            owner = p1,
+            class = 'Building',
+            name = 'BALLOON_SUPPORT_TRUCK_BRITISH',
+            x = 50,
+            y = -5000,
+            states = {},
+        },
+        {
+            id = 16,
+            owner = p1,
+            class = 'Building',
+            name = 'TRENCH_SPUR_OBS_BALLOON_00',
+            x = 100,
+            y = -5000,
+            states = {},
+        },
+        {
+            id = 17,
+            owner = p1,
+            class = 'Company',
+            name = 'COMPANY_AIRCRAFT_BRITISH_BALLOON_BUSTING',
+            x = 0,
+            y = 0,
+            states = { AR_TYPE_AIRCRAFT = true },
+        },
+        {
+            id = 18,
+            owner = p1,
+            class = 'Building',
+            name = 'STRUCTURE_FACTION1_HQ_00_SPAWN_OBJECT',
+            x = 0,
+            y = -8000,
+            states = {},
+        },
+    }
+    local foe_objs = {
+        {
+            id = 20,
+            owner = p2,
+            class = 'Company',
+            name = 'COMPANY_TANK_BRITISH_WHIPPET',
+            x = 0,
+            y = 2000,
+            states = {},
+        },
+        {
+            id = 21,
+            owner = p2,
+            class = 'Company',
+            name = 'COMPANY_OTT_CUSTOM_TANK',
+            x = 200,
+            y = 2000,
+            states = {},
+        },
+        {
+            id = 22,
+            owner = p2,
+            class = 'Building',
+            name = 'TRENCH_SPUR_MORTAR_GERMAN_00',
+            x = 400,
+            y = 2000,
+            states = {},
+        },
+        {
+            id = 23,
+            owner = p2,
+            class = 'Building',
+            name = 'TURRET_FORT_CANNON_GERMAN_00',
+            x = 600,
+            y = 2000,
+            facing = 270,
+            states = {},
+        },
+        {
+            id = 24,
+            owner = p2,
+            class = 'Building',
+            name = 'TURRET_FIELD_CANNON_00',
+            x = 800,
+            y = 2000,
+            facing = 270,
+            states = {},
+        },
+        {
+            id = 25,
+            owner = p2,
+            class = 'Company',
+            name = 'COMPANY_INFANTRY_GERMAN_00',
+            x = 100,
+            y = 1500,
+            states = { IsInBrush = true },
+        },
+        {
+            id = 26,
+            owner = p2,
+            class = 'Building',
+            name = 'TURRET_FORT_CANNON_HIDDEN',
+            x = 0,
+            y = 5000,
+            states = {},
+        },
+        {
+            id = 27,
+            owner = p2,
+            class = 'Building',
+            name = 'FIRING_TRENCH_HIDDEN',
+            x = 300,
+            y = 5000,
+            states = {},
+        },
+        {
+            id = 28,
+            owner = p2,
+            class = 'Building',
+            name = 'GRID_PLACE_RAZORWIRE_HIDDEN',
+            x = 600,
+            y = 5000,
+            states = {},
+        },
+        {
+            id = 29,
+            owner = p2,
+            class = 'Building',
+            name = 'OBSERVATION_BALLOON_GERMAN',
+            x = -500,
+            y = 2500,
+            states = {},
+        },
+        {
+            id = 30,
+            owner = p2,
+            class = 'Company',
+            name = 'COMPANY_AIRCRAFT_GERMAN_BALLOON_BUSTING',
+            x = -200,
+            y = 2000,
+            states = { AR_TYPE_AIRCRAFT = true },
+        },
+    }
+    local calls = { arty = {}, toggle = {}, reinforce = {}, prebattle = {} }
+    local flags = { reject_toggle = false, reject_arty = false }
+    local api = build_bridge_api(p1, own_objs, foe_objs, calls, flags)
+
+    for i = 1, #Cfg.scan_techs do
+        EngineMocks.assert_valid_object_state(Cfg.scan_techs[i])
+    end
+    for i = 1, #Cfg.scan_weather do
+        EngineMocks.assert_valid_object_state(Cfg.scan_weather[i])
+    end
+
+    local rt = Bridge.new_runtime()
+    local bad_cfg = { scan_techs = { 'BogusUnknownState_ShouldNotAssert' }, scan_weather = {} }
+    local bad_ctx = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 1.0, unit_traits = UnitTraits },
+        bad_cfg
+    )
+    confirm(next(bad_ctx.techs) == nil, 'Is_Object_State_String_Valid blocks unknown enum before C++ assert')
+
+    local ctx = Bridge.collect_context(
+        api,
+        rt,
+        p1,
+        { p2 },
+        { now = 10.0, dt = 1.0, unit_traits = UnitTraits },
+        Cfg
+    )
+    assert_bridge_fog_and_traits(ctx)
+
+    -- Lowered enemy balloon (29) and enemy balloon-buster fighter (30) must NOT trigger counter_balloon!
+    local st_b = FireSupport.new_state()
+    local no_bal_cmds = FireSupport.step_desk(st_b, ctx, Cfg, MODS)
+    confirm(#no_bal_cmds == 0, 'no counter_balloon issued for lowered balloon or enemy fighter')
+
+    -- Siege Artillery fires through HQ SpawnObject (id=18) when AdvArtillery tech & supply are met.
+    ctx.supply = 900
+    ctx.techs.TECH_MECH_AdvArtillery_1 = true
+    ctx.requests = {
+        {
+            id = 'hard_cl',
+            kind = 'counter_mg',
+            x = 600,
+            y = 2000,
+            visible = true,
+            is_concrete = true,
+            cluster_size = 2,
+        },
+    }
+    local siege_cmds = FireSupport.step_desk(st_b, ctx, Cfg, MODS)
+    confirm(#siege_cmds == 1 and siege_cmds[1].weapon == 'siege' and siege_cmds[1].gun_id == 18)
+    local n_sg, res_sg = Bridge.execute_commands(api, rt, p1, siege_cmds, Cfg)
+    confirm(n_sg == 1 and res_sg[1].ok == true and calls.arty[1].id == 18)
+    calls.arty = {}
+
+    confirm(Bridge.on_object_created(api, rt, p1, {
+        Object = {
+            id = 801,
+            owner = p2,
+            class = 'Company',
+            name = 'BOMBER_GERMAN_GOTHA',
+            x = 0,
+            y = 0,
+            states = {},
+        },
+    }, UnitTraits))
+    confirm(Bridge.on_object_created(api, rt, p1, {
+        Object = {
+            id = 802,
+            owner = p2,
+            class = 'Company',
+            name = 'RECON_BIPLANE_BRITISH',
+            x = 0,
+            y = 0,
+            states = {},
+        },
+    }, UnitTraits))
+    confirm(#rt.enemy_air == 2 and rt.enemy_air[1].role == 'BOMBING_RUN' and rt.enemy_air[2].role == 'RECON')
+
+    assert_bridge_execution(api, rt, p1, calls, flags)
+    UnitTraits.clear_registered_traits()
+end
+
+-- 10. Early-war (1914) zero-tech degradation: still operates cleanly with light/heavy HE only.
+local function test_early_war_zero_tech_degradation()
+    local st = FireSupport.new_state()
+    local cmds = step_and_commit(st, {
+        now = 15.0,
+        supply = 200,
+        air_wings = 0,
+        techs = {},
+        weather = {},
+        guns = {
+            { id = 'L1', battery_class = 'light', x = 0, y = -6000, alive = true, busy = false, ready_at = 0 },
+            {
+                id = 'H1',
+                battery_class = 'heavy',
+                x = 1000,
+                y = -6500,
+                alive = true,
+                busy = false,
+                ready_at = 0,
+            },
+        },
+        friendlies = {},
+        visible_enemies = {},
+        requests = {
+            make_smoke_req('smk_early', 0, 1000, 0, -500, 0, 500),
+            { id = 'pin_early', kind = 'pin_target', x = 0, y = 2000, visible = true },
+            { id = 'mg_early', kind = 'counter_mg', x = 2500, y = 2000, visible = true },
+            { id = 'gas_early', kind = 'gas_cluster', x = 4000, y = 2000, visible = true },
+        },
+    })
+    confirm(#cmds == 2, 'early war skips smoke/gas cleanly and fires light pin + heavy counter-MG')
+    confirm(cmds[1].weapon == 'heavy_area' and cmds[2].weapon == 'light_suppress')
+end
+
+test_unified_shell_intel_and_saveload()
+test_ff_and_aligned_barrage_lift()
+test_heavy_split_fallbacks_and_lease_persistence()
+test_lease_ids_and_bombing_fallback()
+test_zero_speculative_commits_on_rejection()
+test_smoke_and_gas_discipline()
+test_balloon_safety_and_lost_recon_fallback()
+test_tank_coordination_and_field_cannon_standoff()
+test_prebattle_support_and_mines_off()
+test_build_17044257_bridge_fog_and_unit_traits()
+test_early_war_zero_tech_degradation()
+print('test_battlecmd_support: OK')

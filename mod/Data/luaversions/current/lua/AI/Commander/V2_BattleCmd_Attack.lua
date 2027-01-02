@@ -1372,7 +1372,29 @@ local function order_tanks(cmd, tanks, wave, axis, snap, now_s, commit_s)
     return issued
 end
 
+local function has_queued_barrage_lift(desk)
+    local reqs = (type(desk) == 'table' and type(desk.requests) == 'table') and desk.requests or {}
+    for i = 1, #reqs do
+        if reqs[i].kind == 'barrage_lift' then
+            return true
+        end
+    end
+    return false
+end
+
 local function dispatch_fire_queue(cmd, st, snap, now_s)
+    if type(cmd.run_fire_support) == 'function' then
+        local had_lift = has_queued_barrage_lift(cmd.fire_desk)
+        local fired = math.floor(tonumber(cmd.run_fire_support(cmd, snap, now_s)) or 0)
+        if fired > 0 then
+            st.last_fire_t = now_s
+            if had_lift then
+                st.barrage_end_t = now_s + 10.0
+                st.suppression_end_t = now_s + 26.0
+            end
+        end
+        return fired
+    end
     if type(cmd.issue_fire) ~= 'function' then
         return 0
     end
@@ -1696,8 +1718,10 @@ end
 local function execute_phase_orders(cmd, st, axis, wave, tanks, enemy_axis_trs, snap, reserved, now_s, commit_s)
     local cfg = atk_cfg(cmd.data)
     if axis and st.phase == 'ASSAULT' then
+        local tank_orders = type(cmd.run_fire_support) == 'function' and 0
+            or order_tanks(cmd, tanks, wave, axis, snap, now_s, commit_s)
         return order_assault_wave(cmd, st, wave, tanks, enemy_axis_trs, axis, snap, reserved, now_s, commit_s)
-            + order_tanks(cmd, tanks, wave, axis, snap, now_s, commit_s)
+            + tank_orders
             + maybe_reposition_early_gun(cmd, st, snap, axis)
     end
     if axis and st.phase == 'CONSOLIDATE' then

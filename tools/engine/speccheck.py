@@ -2037,7 +2037,7 @@ def _check_ai_hooks_offsets(kv: dict[str, str], rep: SpecReport) -> None:
 
 
 def verify_ai_hooks_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
-    """Verify ai_hooks.spec header, 17 hook prologues, 6 helper prologues, 4 addrs, and 11 offsets."""
+    """Verify ai_hooks.spec header, 17 hook prologues, 6 helper prologues, 4 addrs, and 12 offsets."""
     rep = SpecReport()
     order, kv, errs = parse_spec_lines(text)
     rep.errors.extend(errs)

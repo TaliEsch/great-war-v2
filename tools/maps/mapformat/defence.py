@@ -19,12 +19,15 @@ from . import (
     finish,
     front,
     frontage,
+    gpd,
     hamlet,
+    occupancy,
     production,
     route,
     scene,
     scenery,
     sob,
+    street,
     ted,
     waist,
     zones,
@@ -47,6 +50,29 @@ SPAWNER_OFFSET = 75
 # Protect the whole snapped span plus the deployment edge allowance on all sides.
 # This also covers the Basic's 250-unit passability half-width and small facing error.
 BANK = deploy.EDGE_MARGIN
+# Engine GPD meshes that exclude the outer reserve ring (meshes 1, 2, 15, 17, 20 cover
+# the reserve strip and can detour around an interior OUTSIDE row through the flanks).
+IN_PLAY_MESHES = (0, 3, 13, 14, 16, 18, 19, 21)
+# An interior row with more than half its playable columns marked OUTSIDE forms a wall.
+OUTSIDE_ROW_LIMIT = 0.5
+# Full-width river rule: >=4-cell wide channel spanning >=80% of interior width needs 3 crossings.
+RIVER_MIN_WIDTH = 4
+MIN_RIVER_CROSSINGS = 3
+FULL_WIDTH_FRAC = 0.8
+# Ignore tiny puddles (<30 cells); close crossing gaps up to 48 cells (1,920 u) with a 5-cell seal.
+MIN_REACH_AREA = 30
+MAX_BRIDGE_GAP = 48.0
+BRIDGE_HALF_WIDTH = 2
+# Crossings closer than 32 cells (1,280 u, matching 2 * approach.SPREAD) count as a single crossing.
+MIN_CROSSING_GAP = 32.0
+# Cap per-segment boundary samples for pairwise distance checks, and set minimum wide-river / bank sizes.
+MAX_BOUNDARY_SAMPLES = 300
+MIN_WIDE_FLOOR = 4
+WIDE_WIDTH_DIVISOR = 8
+MIN_BANK_FLOOR = 20
+MIN_BANK_CAP = 200
+BANK_WIDTH_DIVISOR = 3
+SPLIT_SIDES = 2
 
 
 def _side(point):
@@ -174,7 +200,7 @@ def _anchors(control, shared, plane, count, expected_hqs=None):
     expected = {name for names in order.values() for name in names}
     active = {name for bit, name in bits.items() if not name.endswith("_Home") and (ownership == bit).any()}
     require(active == flags.keys() == expected, "missing or extra numbered claim")
-    return order, flags, obstacles + _entrances(shared, plane, bits, armies)
+    return order, hqs, flags, obstacles + _entrances(shared, plane, bits, armies)
 
 
 def _entrances(shared, plane, bits, armies):
@@ -259,7 +285,9 @@ def _plan(folder, size, wanted):
     south, north = meta["flags_per_side"]
     require(integer(south, 2, 3) == integer(north, 2, 3), "unequal flag counts")
     control, shared, plane, terrain = _layers(folder, meta)
-    order, flags, obstacles = _anchors(control, shared, plane, south)
+    _check_outside_rows(plane)
+    order, hqs, flags, obstacles = _anchors(control, shared, plane, south)
+    _check_river_crossings(terrain, plane, [*hqs.values(), *flags.values()])
     order = {side: keys if side in wanted else [] for side, keys in order.items()}
     needed = [key for keys in order.values() for key in keys]
     candidates = {1 << shared.slots[key]: [] for key in needed}
@@ -427,6 +455,156 @@ def _offers(lines, order, slots, sites, size):
     return runs
 
 
+def _check_outside_rows(plane):
+    out = (plane.movement.T & cpd.OUTSIDE) != 0
+    ys, xs = np.nonzero(~out)
+    require(ys.size > 0, "no playable cells")
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+    bad = np.flatnonzero(out[y0 : y1 + 1, x0 : x1 + 1].mean(axis=1) > OUTSIDE_ROW_LIMIT)
+    if bad.size:
+        raise ValueError(f"interior OUTSIDE row across play area: {int(bad[0]) + y0}")
+
+
+def _check_navigation_meshes(nav_bytes, shape, sites):
+    nav = gpd.Navigation(nav_bytes)
+    cells = [zones.cell(shape, xy) for xy in sites]
+    for mesh_id in IN_PLAY_MESHES:
+        require(mesh_id in nav.meshes, f"missing in-play mesh {mesh_id}")
+        mask = occupancy.coverage(nav.meshes[mesh_id], shape)
+        require(street.connected(mask, cells), f"in-play mesh {mesh_id} disconnects HQs or flags")
+
+
+def _line_samples(p0, p1):
+    steps = max(1, int(hypot(p1[0] - p0[0], p1[1] - p0[1]) * 2))
+    rs = np.rint(np.linspace(p0[0], p1[0], steps + 1)).astype(int)
+    cs = np.rint(np.linspace(p0[1], p1[1], steps + 1)).astype(int)
+    return rs, cs
+
+
+def _draw_bridge(mask, p0, p1):
+    rows, cols = mask.shape
+    rs, cs = _line_samples(p0, p1)
+    span = range(-BRIDGE_HALF_WIDTH, BRIDGE_HALF_WIDTH + 1)
+    for dr in span:
+        for dc in span:
+            mask[np.clip(rs + dr, 0, rows - 1), np.clip(cs + dc, 0, cols - 1)] = True
+
+
+def _chord_clear(wlbl, p0, p1, ci, cj):
+    rs, cs = _line_samples(p0, p1)
+    vals = wlbl[rs, cs]
+    return bool(np.all((vals == 0) | (vals == ci) | (vals == cj)))
+
+
+def _close_water_gaps(water, pit):
+    wlbl, winfo = street.label_components(water, eight=True)
+    segs = [
+        (cid, r0, r1, c0, c1)
+        for cid, (area, r0, r1, c0, c1) in enumerate(winfo, 1)
+        if area >= MIN_REACH_AREA and (pit[r0 : r1 + 1, c0 : c1 + 1] & (wlbl[r0 : r1 + 1, c0 : c1 + 1] == cid)).any()
+    ]
+    boundary = water & ~(
+        np.pad(water[1:, :], ((0, 1), (0, 0)))
+        & np.pad(water[:-1, :], ((1, 0), (0, 0)))
+        & np.pad(water[:, 1:], ((0, 0), (0, 1)))
+        & np.pad(water[:, :-1], ((0, 0), (1, 0)))
+    )
+    points = {}
+    for cid, r0, r1, c0, c1 in segs:
+        cy, cx = np.nonzero((wlbl[r0 : r1 + 1, c0 : c1 + 1] == cid) & boundary[r0 : r1 + 1, c0 : c1 + 1])
+        cy, cx = cy + r0, cx + c0
+        if len(cy) > MAX_BOUNDARY_SAMPLES:
+            step = len(cy) // MAX_BOUNDARY_SAMPLES
+            cy, cx = cy[::step], cx[::step]
+        points[cid] = (cy, cx)
+    closed = np.zeros_like(water)
+    for cid, *_ in segs:
+        closed |= wlbl == cid
+    for i, seg_i in enumerate(segs):
+        ci = seg_i[0]
+        yi, xi = points[ci]
+        for seg_j in segs[i + 1 :]:
+            cj = seg_j[0]
+            yj, xj = points[cj]
+            d2 = (yi[:, None] - yj[None, :]) ** 2 + (xi[:, None] - xj[None, :]) ** 2
+            idx = int(np.argmin(d2))
+            if float(d2.flat[idx]) <= MAX_BRIDGE_GAP * MAX_BRIDGE_GAP:
+                ia, ib = divmod(idx, len(yj))
+                p0, p1 = (int(yi[ia]), int(xi[ia])), (int(yj[ib]), int(xj[ib]))
+                if _chord_clear(wlbl, p0, p1, ci, cj):
+                    _draw_bridge(closed, p0, p1)
+    return closed
+
+
+def _adjacent_banks(gap_lbl, walk_lbl, gid, box, valid_banks):
+    rows, cols = walk_lbl.shape
+    r0, r1, c0, c1 = box
+    rs0, rs1 = max(0, r0 - 1), min(rows, r1 + 2)
+    cs0, cs1 = max(0, c0 - 1), min(cols, c1 + 2)
+    sub = gap_lbl[rs0:rs1, cs0:cs1] == gid
+    nbr = np.zeros_like(sub)
+    nbr[1:, :] |= sub[:-1, :]
+    nbr[:-1, :] |= sub[1:, :]
+    nbr[:, 1:] |= sub[:, :-1]
+    nbr[:, :-1] |= sub[:, 1:]
+    nbr &= ~sub
+    return {int(v) for v in np.unique(walk_lbl[rs0:rs1, cs0:cs1][nbr]) if int(v) in valid_banks}
+
+
+def _separate_crossings(points):
+    clusters = []
+    for mr, mc in sorted(points, key=lambda pt: pt[1]):
+        group = next((cl for cl in clusters if any(hypot(mr - r, mc - c) < MIN_CROSSING_GAP for r, c in cl)), None)
+        if group is None:
+            clusters.append([(mr, mc)])
+        else:
+            group.append((mr, mc))
+    return len(clusters)
+
+
+def _count_passable_crossings(gap_passable, walk_lbl, valid_banks):
+    gap_lbl, gap_info = street.label_components(gap_passable, eight=False)
+    crossings = []
+    for gid, (_, r0, r1, c0, c1) in enumerate(gap_info, 1):
+        if len(_adjacent_banks(gap_lbl, walk_lbl, gid, (r0, r1, c0, c1), valid_banks)) >= SPLIT_SIDES:
+            gy, gx = np.nonzero(gap_lbl[r0 : r1 + 1, c0 : c1 + 1] == gid)
+            crossings.append((r0 + float(gy.mean()), c0 + float(gx.mean())))
+    return _separate_crossings(crossings)
+
+
+def _check_river_crossings(terrain, plane, sites):
+    mv = plane.movement.T
+    res = plane.primary[:, :, cpd.RESERVE_LANE].T != 0
+    in_play = ((mv & cpd.OUTSIDE) == 0) & ~res
+    pit = (mv & cpd.PIT) != 0
+    if not (pit & in_play).any() or min(mv.shape) < RIVER_MIN_WIDTH:
+        return
+    water = (pit | (terrain.layers[37, ted.SURFACE] == production.WATER)) & in_play
+    w4_core = np.lib.stride_tricks.sliding_window_view(water, (RIVER_MIN_WIDTH, RIVER_MIN_WIDTH)).all(axis=(2, 3))
+    if not w4_core.any():
+        return
+    w4_mask = np.zeros_like(water)
+    w4_mask[: -(RIVER_MIN_WIDTH - 1), : -(RIVER_MIN_WIDTH - 1)] = w4_core
+    row_widths = in_play.sum(axis=1)
+    interior_w = int(np.median(row_widths[row_widths > 0]))
+    closed = _close_water_gaps(water, pit)
+    cl_lbl, cl_info = street.label_components(closed, eight=True)
+    site_rcs = [zones.cell(plane.movement.shape, xy)[::-1] for xy in sites]
+    passable = in_play & ((mv & cpd.MOVEMENT) == 0)
+    min_wide = max(MIN_WIDE_FLOOR, interior_w // WIDE_WIDTH_DIVISOR)
+    min_bank = min(MIN_BANK_CAP, max(MIN_BANK_FLOOR, interior_w // BANK_WIDTH_DIVISOR))
+    for rcid, (_, _, _, c0, c1) in enumerate(cl_info, 1):
+        comp_mask = cl_lbl == rcid
+        if (c1 - c0 + 1) < FULL_WIDTH_FRAC * interior_w or int((comp_mask & w4_mask).sum()) < min_wide:
+            continue
+        walk_lbl, walk_info = street.label_components(passable & ~comp_mask, eight=False)
+        if len({int(walk_lbl[r, c]) for r, c in site_rcs} - {0}) < SPLIT_SIDES:
+            continue
+        valid_banks = {cid for cid, st in enumerate(walk_info, 1) if st[0] >= min_bank}
+        count = _count_passable_crossings(comp_mask & ~water & passable, walk_lbl, valid_banks)
+        require(count >= MIN_RIVER_CROSSINGS, f"full-width river has only {count} separate crossings")
+
+
 def baked(folder, raw, spec, size):
     """Check a pinned campaign export and return its six assets and four paid template files."""
     hqs, lines, count = _request(spec, size)
@@ -434,7 +612,11 @@ def baked(folder, raw, spec, size):
     assets = _art(folder, raw, leaf)
     data = {leaf + suffix: assets[mapio.asset(leaf + suffix)] for suffix in LAYERS}
     control, shared, plane, terrain = _decode(folder, leaf, data)
-    order, flags, obstacles = _anchors(control, shared, plane, count, hqs)
+    _check_outside_rows(plane)
+    order, hqs, flags, obstacles = _anchors(control, shared, plane, count, hqs)
+    sites_xy = [*hqs.values(), *flags.values()]
+    _check_navigation_meshes(assets[mapio.asset(leaf + "_SHARED.gpd")], plane.movement.shape, sites_xy)
+    _check_river_crossings(terrain, plane, sites_xy)
     _headings(control)
     _headings(shared)
     water = _water(terrain)

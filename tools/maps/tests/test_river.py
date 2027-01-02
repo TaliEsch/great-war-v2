@@ -96,6 +96,39 @@ class RiverTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unmapped"):
                     river.retired_bank(render)
 
+    def test_retired_reserve_restores_pit_channel_without_river_key(self):
+        stream = dict(movement="Pit", width_u=160, pts_xy=[[-80, 0], [80, 0]])
+        for south in (True, False):
+            old, wet = self.stock(south)
+            old.stock = False
+            old.prior = "earlier.ted"
+            blank = np.zeros_like(wet)
+            old.primary = np.zeros((*wet.T.shape, cpd.PRIMARY), np.uint8)
+            old.primary[:, :, cpd.RESERVE_LANE].T[wet] = cpd.RESERVE
+            prior = old.field.layers[37, ted.SURFACE] == river.LIQUID
+            render = SimpleNamespace(
+                old=old,
+                spec=SimpleNamespace(raw_json={"streams": [stream]}),
+                wet=wet,
+                water=0,
+                gap=blank,
+                woods=blank,
+                open=blank,
+                brush=blank,
+                reserve=blank,
+                roads=SimpleNamespace(surface=lambda mask=blank: mask),
+                engine=SimpleNamespace(compute_territory_masks=lambda _, mask=blank: (~mask, None, None)),
+            )
+            with (
+                patch.object(river.water_region, "_parent", return_value=(prior, {"streams": [stream]})),
+                patch.object(river.ford, "_water", return_value=prior),
+                patch.object(river, "level", return_value=0),
+            ):
+                np.testing.assert_array_equal(river.retired_bank(render), wet)
+            # Without a Pit stream or river key, retired_bank stays inert.
+            render.spec.raw_json = {"streams": [dict(movement="open", width_u=80, pts_xy=[[-80, 0], [80, 0]])]}
+            self.assertFalse(river.retired_bank(render).any())
+
     def test_stock_ceiling(self):
         for south in (True, False):
             old, wet = self.stock(south)
