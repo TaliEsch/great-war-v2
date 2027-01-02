@@ -37,6 +37,7 @@ COORD_AXES = 2
 BUILDING_CATEGORIES = frozenset({"building_intact", "building_ruin", "church_intact", "church_ruin"})
 CHURCH_CATEGORIES = frozenset({"church_intact", "church_ruin"})
 DIG_GUARD_CATEGORIES = BUILDING_CATEGORIES | frozenset({"wall"})
+WALL_CLEAR_CATEGORIES = BUILDING_CATEGORIES | frozenset({"wall", "ruin_frag"})
 OUTLYING_FARM = "Outlying Farm"
 INHERITED_LABEL = "Inherited"
 WGS84_A = 6378137.0
@@ -196,6 +197,8 @@ class _FieldContext:
     bldg_blocked: np.ndarray
     dress_blocked: np.ndarray
     front_setback: np.ndarray
+    dead_tree_allowed: np.ndarray
+    wall_bush_blocked: np.ndarray
     hqs: list[tuple[float, float, str]]
     flags: list[tuple[float, float, str, str]]
     entrances: list[tuple[float, float, str]]
@@ -696,7 +699,7 @@ def _spacing_ok(ctx: _FieldContext, x: float, y: float, extent_xy: tuple[float, 
     return True
 
 
-def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, np.ndarray, Counter[str]]:
+def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, np.ndarray, np.ndarray, Counter[str]]:
     return (
         len(ctx.placed),
         len(ctx.placed_bldgs),
@@ -704,18 +707,22 @@ def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, n
         ctx.ted_count,
         ctx.sob_occ.copy(),
         ctx.bldg_occ.copy(),
+        ctx.wall_bush_blocked.copy(),
         ctx.flag_ring_counts.copy(),
     )
 
 
-def _restore_ctx(ctx: _FieldContext, snap: tuple[int, int, int, int, np.ndarray, np.ndarray, Counter[str]]) -> None:
-    n_placed, n_bldgs, sob_c, ted_c, occ, bocc, rings = snap
+def _restore_ctx(
+    ctx: _FieldContext, snap: tuple[int, int, int, int, np.ndarray, np.ndarray, np.ndarray, Counter[str]]
+) -> None:
+    n_placed, n_bldgs, sob_c, ted_c, occ, bocc, wocc, rings = snap
     del ctx.placed[n_placed:]
     del ctx.placed_bldgs[n_bldgs:]
     ctx.sob_count = sob_c
     ctx.ted_count = ted_c
     ctx.sob_occ[:] = occ
     ctx.bldg_occ[:] = bocc
+    ctx.wall_bush_blocked[:] = wocc
     ctx.flag_ring_counts = rings
 
 
@@ -749,13 +756,14 @@ def _add_prop(
         ctx.ted_count += 1
     if category in BUILDING_CATEGORIES:
         ctx.placed_bldgs.append((rx, ry, max(extent_xy) * HALF))
-        if layer == "SOB":
-            _stamp_obb(ctx.bldg_occ, (rx, ry, yaw), extent_xy, 0.0)
+        _stamp_obb(ctx.bldg_occ, (rx, ry, yaw), extent_xy, 0.0)
         flag_ring = float(ctx.cfg["guards"]["flag_capture_ring_u"])
         for fx, fy, fk, _ in ctx.flags:
             if math.hypot(rx - fx, ry - fy) <= flag_ring:
                 ctx.flag_ring_counts[fk] += 1
                 break
+    if category in WALL_CLEAR_CATEGORIES:
+        _stamp_obb(ctx.wall_bush_blocked, (rx, ry, yaw), extent_xy, float(ctx.cfg["guards"]["bush_wall_gap_u"]))
     return prop
 
 
@@ -1479,7 +1487,7 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
     jit_u = float(guards["garden_row_jitter_u"])
     side_bias = 1.0 if float(ctx.rng.random()) >= HALF else -1.0
     n_bushes = int(ctx.recipe["bushes_per_bldg"])
-    garden_mask = ctx.dress_blocked | ctx.bldg_occ
+    garden_mask = ctx.dress_blocked | ctx.bldg_occ | ctx.sob_occ | ctx.wall_bush_blocked
     for i in range(n_bushes):
         if ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
             break
@@ -1487,8 +1495,8 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
         lat = side_bias * (i - HALF * max(0, n_bushes - 2)) * step_u + float(ctx.rng.uniform(-jit_u, jit_u))
         rear0 = min(max_rear, base_rear + float(ctx.rng.uniform(0.0, jit_u * 2.0)))
         yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
-        for extra in (0.0, wall_step):
-            rear = min(max_rear + wall_step, rear0 + extra)
+        for extra in (0.0, wall_step, 2.0 * wall_step):
+            rear = min(max_rear + 2.0 * wall_step, rear0 + extra)
             gx, gy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
             if (ctx.inherited_strip_locked and _in_captured_strip(ctx, gy)) or not _in_nearest_bldg_rear(
                 ctx, (gx, gy), bp, (nx, ny)
@@ -1514,9 +1522,7 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
         yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
         if _footprint_blocked(ctx, garden_mask, (ox, oy, yaw), t_ext):
             continue
-        dead = float(ctx.rng.random()) < float(ctx.recipe["dead_tree_share"][bp.zone])
-        ttype = pools["tree_dead"] if dead else pools["tree_live"]
-        _add_prop(ctx, ("TED", "tree_dead" if dead else "tree_live", ttype), (ox, oy, yaw), t_ext, (False, bp.village))
+        _add_prop(ctx, ("TED", "tree_live", pools["tree_live"]), (ox, oy, yaw), t_ext, (False, bp.village))
 
 
 def _place_farm_prop(ctx: _FieldContext, bp: PlacedProp, farm_added: int) -> int:
@@ -1544,9 +1550,12 @@ def _place_farm_prop(ctx: _FieldContext, bp: PlacedProp, farm_added: int) -> int
 def _place_building_dressing(ctx: _FieldContext) -> None:
     buildings = [p for p in ctx.placed if p.category in BUILDING_CATEGORIES and not p.inherited]
     walls_added = farm_added = 0
+    # Pass 1: place all ruin fragments and yard walls so every wall stamps into wall_bush_blocked first.
     for bp in buildings:
         _place_ruin_frags(ctx, bp)
         walls_added = _place_yard_walls(ctx, bp, walls_added)
+    # Pass 2: place rear gardens, orchards, and farm props with guaranteed clearance from all buildings and walls.
+    for bp in buildings:
         _place_garden_and_orchard(ctx, bp)
         farm_added = _place_farm_prop(ctx, bp, farm_added)
 
@@ -1585,6 +1594,14 @@ def _place_roadside_poles_and_trees(ctx: _FieldContext) -> None:
     _place_roadside_trees(ctx)
 
 
+def _can_place_dead_tree(ctx: _FieldContext, px: float, py: float) -> bool:
+    r, c = _clamped_rc(ctx.z.shape, px, py)
+    if not bool(ctx.dead_tree_allowed[r, c]):
+        return False
+    bldg_clear = float(ctx.cfg["guards"]["dead_tree_bldg_clear_u"])
+    return all(math.hypot(px - bx, py - by) >= bldg_clear for bx, by, _ in ctx.placed_bldgs)
+
+
 def _place_roadside_trees(ctx: _FieldContext) -> None:
     if not ctx.roads:
         return
@@ -1593,6 +1610,7 @@ def _place_roadside_trees(ctx: _FieldContext) -> None:
     tangs = np.vstack([r["tangs"] for r in ctx.roads])
     widths = np.concatenate([r["widths"] for r in ctx.roads])
     t_ext = tuple(map(float, ctx.cfg["decoration_extents"]["tree_live"]))
+    tree_mask = ctx.dress_blocked | ctx.bldg_occ | ctx.sob_occ
     target = int(ctx.recipe["roadside_trees_target"])
     rt_added = 0
     for _ in range(target * int(guards["farm_tries"])):
@@ -1608,10 +1626,12 @@ def _place_roadside_trees(ctx: _FieldContext) -> None:
         px, py = round(rx + side_s * (-ty) * off, 1), round(ry + side_s * tx * off, 1)
         yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
         if (ctx.inherited_strip_locked and _in_captured_strip(ctx, py)) or _footprint_blocked(
-            ctx, ctx.dress_blocked, (px, py, yaw), t_ext
+            ctx, tree_mask, (px, py, yaw), t_ext
         ):
             continue
-        dead = float(ctx.rng.random()) < float(ctx.recipe["dead_tree_share"][_zone_of(ctx, px, py)])
+        dead = _can_place_dead_tree(ctx, px, py) and float(ctx.rng.random()) < float(
+            ctx.recipe["dead_tree_share"][_zone_of(ctx, px, py)]
+        )
         ttype = pools["tree_dead"] if dead else pools["tree_live"]
         _add_prop(ctx, ("TED", "tree_dead" if dead else "tree_live", ttype), (px, py, yaw), t_ext)
         rt_added += 1
@@ -1651,7 +1671,7 @@ def _place_camps(ctx: _FieldContext) -> None:
     guards, pools = ctx.cfg["guards"], ctx.cfg["pools"]
     target = int(ctx.recipe["camp_props_target"])
     camp_added = 0
-    per_hq = max(1, target // 3)
+    per_hq = max(1, target // max(1, len(ctx.hqs)))
     for hx, hy, _ in ctx.hqs:
         hq_added = 0
         for _ in range(per_hq * int(guards["farm_tries"])):
@@ -1672,39 +1692,6 @@ def _place_camps(ctx: _FieldContext) -> None:
             _add_prop(ctx, ("SOB", "camp", ctype), (cx, cy_p, yaw), cext)
             camp_added += 1
             hq_added += 1
-    _place_forward_sandbags(ctx, camp_added)
-
-
-def _place_forward_sandbags(ctx: _FieldContext, camp_added: int) -> None:
-    guards, pools = ctx.cfg["guards"], ctx.cfg["pools"]
-    target = int(ctx.recipe["camp_props_target"])
-    (pw, _), (pe, _) = ctx.layout["grid"]["playable_bounds_xy"]
-    edge_u = float(guards["forward_sandbag_edge_u"])
-    if pe - pw <= 2.0 * edge_u:
-        return
-    sb_type = pools["camp_forward"]
-    sb_ext = tuple(map(float, ctx.cfg["destructible_extents"][sb_type]))
-    sb_mask = ctx.dress_blocked | ctx.front_setback
-    for _ in range(target * 4):
-        if camp_added >= target or ctx.sob_count + 1 > int(ctx.recipe["max_sob_props"]):
-            break
-        wx = round(float(ctx.rng.uniform(pw + edge_u, pe - edge_u)), 1)
-        side_sign = -1.0 if camp_added % 2 == 0 else 1.0
-        wy = round(
-            float(np.interp(wx, ctx.fl_xs, ctx.fl_mid))
-            + side_sign
-            * float(ctx.rng.uniform(float(guards["forward_sandbag_min_u"]), float(guards["forward_sandbag_max_u"]))),
-            1,
-        )
-        yaw = float(ctx.rng.uniform(0.0, HALF_CIRCLE_DEG))
-        if (ctx.inherited_strip_locked and _in_captured_strip(ctx, wy)) or _footprint_blocked(
-            ctx, sb_mask | ctx.sob_occ, (wx, wy, yaw), sb_ext
-        ):
-            continue
-        if not _try_admit_sob(ctx, (wx, wy, yaw), sb_ext):
-            continue
-        _add_prop(ctx, ("SOB", "camp", sb_type), (wx, wy, yaw), sb_ext)
-        camp_added += 1
 
 
 def _rot_rect_poly(cx: float, cy: float, half_w: float, half_h: float, yaw_deg: float) -> list[tuple[float, float]]:
@@ -1989,6 +1976,36 @@ def _stamp_existing_and_rivers(
     return sob_occ, len(existing_sob), existing_wire, baseline_river
 
 
+def _build_dead_tree_mask(
+    terrain: ted.Terrain,
+    mov: np.ndarray,
+    front_lines: np.ndarray,
+    cfg: dict[str, Any],
+) -> np.ndarray:
+    """Allow dead birch trunks only along woods edges or cratered front-zone ground."""
+    h, w = terrain.shape
+    guards = cfg["guards"]
+    play_mask = (mov & cpd.OUTSIDE) == 0
+    water = ((mov & cpd.PIT) != 0) & play_mask
+    woods_only = ((mov & (cpd.MOVEMENT | cpd.BRUSH)) != 0) & play_mask
+    wood_kws = tuple(k.lower() for k in guards["woods_material_keywords"])
+    crater_kws = tuple(k.lower() for k in guards["shelled_material_keywords"])
+    pal = terrain.palette
+    wood_ids = [i for i, mat in enumerate(pal) if any(kw in mat.diffuse.lower() for kw in wood_kws)]
+    crater_ids = [i for i, mat in enumerate(pal) if any(kw in mat.diffuse.lower() for kw in crater_kws)]
+    woods_mat = np.isin(terrain.material, wood_ids) & play_mask if wood_ids else np.zeros((h, w), dtype=bool)
+    crater_mat = np.isin(terrain.material, crater_ids) & play_mask if crater_ids else np.zeros((h, w), dtype=bool)
+    woods_edge = street.dilate(woods_only | woods_mat, int(guards["dead_tree_woods_pad_cells"])) & play_mask & ~water
+    xs_grid = (np.arange(w)[None, :] - (w - 1) * HALF) * cpd.CELL_SIZE
+    ys_grid = (np.arange(h)[:, None] - (h - 1) * HALF) * cpd.CELL_SIZE
+    fl_mid = HALF * (front_lines[:, 1] + front_lines[:, 2])
+    front_zone = np.abs(ys_grid - np.interp(xs_grid[0], front_lines[:, 0], fl_mid)[None, :]) <= float(
+        guards["zone_front_max_u"]
+    )
+    shelled = street.dilate(crater_mat, int(guards["dead_tree_crater_pad_cells"])) & front_zone & play_mask & ~water
+    return woods_edge | shelled
+
+
 def _build_context(
     inputs: DetailInputs, cfg: dict[str, Any]
 ) -> tuple[_FieldContext, dict[str, Any], bytes, bytes, bytes, str]:
@@ -2065,6 +2082,8 @@ def _build_context(
         bldg_blocked=masks["bldg_blocked"],
         dress_blocked=masks["dress_blocked"],
         front_setback=masks["front_setback"],
+        dead_tree_allowed=_build_dead_tree_mask(terrain, mov, fl, cfg),
+        wall_bush_blocked=np.zeros((h, w), dtype=bool),
         hqs=sites["hqs"],
         flags=sites["flags"],
         entrances=sites["entrances"],
@@ -2177,6 +2196,25 @@ def _evaluate_checks(
     flag_pad_ok = min_flag_d is None or min_flag_d >= float(guards["flag_inner_pad_u"]) - tol
     hq_pad_ok = min_hq_d is None or min_hq_d >= float(guards["hq_building_pad_u"]) - tol
     routes_preserved_ok = _routes_preserved(ctx, final_routes)
+    fresh_dead = [p for p in ctx.placed if p.category == "tree_dead" and not p.inherited]
+    bldg_clear = float(guards["dead_tree_bldg_clear_u"]) - tol
+    dead_trees_ok = all(
+        p.village == ""
+        and bool(ctx.dead_tree_allowed[_clamped_rc(ctx.z.shape, p.x, p.y)])
+        and all(math.hypot(p.x - bx, p.y - by) >= bldg_clear for bx, by, _ in ctx.placed_bldgs)
+        for p in fresh_dead
+    )
+    camp_max = float(guards["hq_camp_max_radius_u"]) + tol
+    no_open_meadow_camp_ok = all(
+        any(math.hypot(p.x - hx, p.y - hy) <= camp_max for hx, hy, _ in ctx.hqs)
+        for p in ctx.placed
+        if p.category == "camp" and not p.inherited
+    )
+    bush_wall_gap_ok = all(
+        not _obb_hits_mask(ctx.wall_bush_blocked, (p.x, p.y, p.yaw_deg), p.extent_xy, 0.0)
+        for p in ctx.placed
+        if p.category == "garden" and not p.inherited
+    )
     checks = {
         "baseline_routes_pass": baseline_routes["all_pass"],
         "final_routes_pass": final_routes["all_pass"],
@@ -2196,6 +2234,9 @@ def _evaluate_checks(
         "sob_under_cap": total_sob <= int(ctx.recipe["max_sob_props"]),
         "river_crossings_ok": river_ok,
         "wire_ok": wire_ok,
+        "dead_trees_in_woods_or_shelled_ok": dead_trees_ok,
+        "no_open_meadow_camp_ok": no_open_meadow_camp_ok,
+        "bush_wall_gap_ok": bush_wall_gap_ok,
         **dig_checks,
         "trenches_ok": dig_checks["front_trench_setback_ok"]
         and dig_checks["firing_banks_clear_ok"]
@@ -2390,6 +2431,8 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
         "total_sob_props": metrics["total_sob"],
         "caps": {"max_ted": int(ctx.recipe["max_ted_props"]), "max_sob": int(ctx.recipe["max_sob_props"])},
         "counts_by_category": dict(Counter(p.category for p in ctx.placed)),
+        "fresh_counts_by_category": dict(Counter(p.category for p in ctx.placed if not p.inherited)),
+        "inherited_counts_by_category": dict(Counter(p.category for p in ctx.placed if p.inherited)),
         "buildings_in_flag_1000u_ring": metrics["bldgs_in_flag_1000u_ring"],
         "min_building_to_flag_u": metrics["min_building_to_flag_u"],
         "min_building_to_hq_u": metrics["min_building_to_hq_u"],
