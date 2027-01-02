@@ -468,22 +468,17 @@ class MustHavesAuditTest(unittest.TestCase):
                     [101, 0, 0, 0, None, 100, 3, None],
                 ],
             },
-            {
-                "t": 10.0,
-                "supply": [500, 500],
-                "units": [
-                    [14, 0, 0, 2, None, 100, 3, None],
-                    [101, 0, 5000, 0, None, 100, 3, None],
-                ],
-            },
-            {
-                "t": 20.0,
-                "supply": [500, 500],
-                "units": [
-                    [14, 0, 0, 2, None, 100, 3, None],
-                    [101, 0, 5000, 0, None, 100, 3, None],
-                ],
-            },
+            *[
+                {
+                    "t": t,
+                    "supply": [500, 500],
+                    "units": [
+                        [14, 0, 0, 2, None, 100, 3, None],
+                        [101, 0, 5000, 0, None, 100, 3, None],
+                    ],
+                }
+                for t in (10.0, 20.0)
+            ],
             {
                 "t": 30.0,
                 "supply": [500, 500],
