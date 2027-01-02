@@ -35,12 +35,23 @@ def _dist(ax: float, ay: float, bx: float, by: float) -> float:
     return math.hypot(bx - ax, by - ay)
 
 
-def _run_sedan_north_defence(template_rows: tuple[dict, ...], duration_s: float = 240.0) -> dict[str, int | bool]:
+def build_sedan_north_defence(
+    template_rows: tuple[dict, ...],
+    cfg: dict[str, object] | None = None,
+) -> dict[str, object]:
+    opts = cfg or {}
+    duration_s = float(opts.get("duration_s", 240.0))
+    suite_era = str(opts.get("suite_era", "mid"))
+    tech_era = str(opts.get("tech_era", "middle"))
+    north_supply = float(opts.get("north_supply", 12000.0))
+    north_stock = int(opts.get("north_stock", 20))
+    lua_root = opts.get("lua_root")
+    south_xy = opts.get("south_xy", (7660.0, 4200.0))
     rt = attack_ab.load_sim_runtime()
-    spec = attack_ab.make_era_suite("mid", 1, 1, duration_s, runtime=rt)[-1]
-    atk_prof, def_prof = tech_levels.resolve_pair("middle")
+    spec = attack_ab.make_era_suite(suite_era, 1, 1, duration_s, runtime=rt)[-1]
+    atk_prof, def_prof = tech_levels.resolve_pair(tech_era)
     spec = replay._apply_spec_techs(spec, atk_prof, def_prof, duel=True)
-    paths = attack_ab.configure_sim_paths(rt.paths_cls, attack_ab.REPO_LUA, None)
+    paths = attack_ab.configure_sim_paths(rt.paths_cls, lua_root or attack_ab.REPO_LUA, None)
     h = rt.scen_mod.build_attack_world(
         spec, difficulty=2, apply_stock_difficulty_cheats=False, enable_reserve_shift=False
     )
@@ -50,7 +61,7 @@ def _run_sedan_north_defence(template_rows: tuple[dict, ...], duration_s: float 
     h = replay.reverse_assets(h)
     world = h.world
     players = [h.ai_player, h.human_player]
-    replay._apply_tech_profiles(world, h, players, "middle")
+    replay._apply_tech_profiles(world, h, players, tech_era)
     promoted: dict[int, int] = {}
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted)
     weapons.install_weapons(world, los_fn=bmap.has_los, promoted_counts=promoted)
@@ -62,10 +73,10 @@ def _run_sedan_north_defence(template_rows: tuple[dict, ...], duration_s: float 
         is_hq = "HQ" in obj.states or "COMMAND" in obj.obj_type.upper()
         if obj.valid and obj.owner_id == north_p.id and is_tr and not is_hq:
             world.kill_object(obj.id, count_as_loss=False)
-    north_p.currency = 12000.0
+    north_p.currency = north_supply
     south_p.currency = 0.0
     for attr in STOCK_ATTRS:
-        north_p.attributes[attr] = 20
+        north_p.attributes[attr] = north_stock
         south_p.attributes[attr] = 0
     hosts = replay.boot_hosts(rt, h, paths, spec, ("old", "new"))
     def_host = hosts[1]
@@ -90,9 +101,29 @@ def _run_sedan_north_defence(template_rows: tuple[dict, ...], duration_s: float 
     ]
     for co in south_cos[2:]:
         world.kill_object(co.id, count_as_loss=False)
+    sx, sy = south_xy
     for idx, co in enumerate(south_cos[:2]):
         co.occupied_trench_id = None
-        co.x, co.y = 7660.0 + idx * 140.0, 4200.0
+        co.x, co.y = sx + idx * 140.0, sy
+    return {
+        "world": world,
+        "def_host": def_host,
+        "advance": advance,
+        "north_p": north_p,
+        "south_p": south_p,
+        "north_hq": north_hq,
+        "bought": bought,
+    }
+
+
+def _run_sedan_north_defence(template_rows: tuple[dict, ...], duration_s: float = 240.0) -> dict[str, int | bool]:
+    ctx = build_sedan_north_defence(template_rows, {"duration_s": duration_s})
+    world = ctx["world"]
+    def_host = ctx["def_host"]
+    advance = ctx["advance"]
+    north_p = ctx["north_p"]
+    north_hq = ctx["north_hq"]
+    bought = ctx["bought"]
     def_host.start_battle_phase()
     advance(world.now + duration_s)
     ncos = [

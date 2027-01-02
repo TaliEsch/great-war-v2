@@ -33,10 +33,8 @@ local RPC_WALK_COOLDOWN_S = 18.0
 local CONTESTED_RALLY_DIST_U = 1400.0
 local SAFE_RALLY_MIN_ENEMY_DIST_U = 1800.0
 
-local function dist(ax, ay, bx, by)
-    local dx = (bx or 0.0) - (ax or 0.0)
-    local dy = (by or 0.0) - (ay or 0.0)
-    return math.sqrt(dx * dx + dy * dy)
+local function dist(x1, y1, x2, y2)
+    return math.sqrt(((x2 or 0.0) - (x1 or 0.0)) ^ 2 + ((y2 or 0.0) - (y1 or 0.0)) ^ 2)
 end
 
 local function copy_num_map(src)
