@@ -42,6 +42,9 @@ SURFACE, OUTSIDE, WATER = 2, 255, 4
 GRAVEL_CLEARANCE, TRACK_CLEARANCE = 2.2, 1.8
 # In cells: soil out to each rut shoulder, then the 11-cell blended ground margin.
 GRAVEL_APRON, TRACK_APRON, VERGE = 4.2, 2.8, 11
+CPD_DIMS = 3
+CPD_STRIDES = (5, cpd.PRIMARY)
+OUTSIDE_ROW_LIMIT = 0.5
 
 
 class Overlap:
@@ -52,7 +55,9 @@ class Overlap:
         self.prior = prior
         self.south = spec.attack_direction == "north"
         self.shift = spec.shift_rows
-        self.count = finish.copied(spec.raw_json, spec.raster_rows, self.shift, spec.rim_cells) if prior else 0
+        self.rim = getattr(spec, "rim_cells", 0)
+        self.count = finish.copied(spec.raw_json, spec.raster_rows, self.shift, self.rim) if prior else 0
+        self.limit = None
         self.options = dict(seam_row=self.count, copied_is_south=self.south)
         self.stock = prior and prior.suffix == ".TED"
         self.wall = None
@@ -64,10 +69,22 @@ class Overlap:
     def copy(self, grid, layer, count=None):
         """Translate rows in world order without flipping a southward attack."""
         n = self.count if count is None else count
-        require(grid.shape == layer.shape and 0 < n <= self.count, "invalid copied layer")
+        require(
+            grid.shape == layer.shape and 0 < n <= self.count and self.shift + n <= grid.shape[0],
+            "invalid copied layer",
+        )
+        limit = getattr(self, "limit", None)
+        require(limit is None or self.shift + n <= limit, "copied strip enters parent rim")
         target = grid if self.south else grid[::-1]
         old = layer if self.south else layer[::-1]
-        target[:n] = old[self.shift : self.shift + n]
+        copied = old[self.shift : self.shift + n]
+        if layer.ndim == CPD_DIMS and layer.dtype == np.uint8 and layer.shape[2] in CPD_STRIDES:
+            full_out = (layer[:, :, 1] & cpd.OUTSIDE) != 0
+            play_cols = ~full_out.all(axis=0)
+            require(play_cols.any(), "no playable parent columns")
+            row_out = (copied[getattr(self, "rim", 0) :, play_cols, 1] & cpd.OUTSIDE) != 0
+            require(not (row_out.mean(axis=1) > OUTSIDE_ROW_LIMIT).any(), "copied strip enters parent rim")
+        target[:n] = copied
         return grid
 
     def _load(self, spec):
@@ -85,6 +102,10 @@ class Overlap:
         data = self.path.read_bytes()
         lane = cpd.stock_grid(data, self.field.shape[::-1]).swapaxes(0, 1)
         require(lane.shape[:2] == self.field.shape, "wrong parent CPD")
+        out = finish.seen((lane[:, :, 1] & cpd.OUTSIDE) != 0, self.south)
+        play_rows = np.flatnonzero(~out.all(axis=1))
+        require(play_rows.size > 0, "no playable parent rows")
+        self.limit = int(play_rows[-1]) + 1
         aligned = self.copy(np.zeros_like(lane), lane)
         self.primary = aligned.swapaxes(0, 1).copy()
         mask = aligned[:, :, 1]
