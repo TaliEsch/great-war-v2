@@ -437,11 +437,40 @@ local function matches_date(text, month, year)
     return text == month .. ' ' .. year .. '?' or text == year .. '年' .. month .. '？'
 end
 
+local function utf8_len(text)
+    local count = 0
+    for i = 1, #text do
+        local b = text:byte(i)
+        if b < 128 or b >= 192 then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+-- Bound the reference pixel cap to match the actual short localized date:
+-- in P266a a 9-unit Western date ('Jun 1916?') spans ~50px at 1280 (allow 58);
+-- an 11-12-unit CJK date ('1916年12月？') needs ~78px so width/ref never
+-- underestimates combined width. Reject unexpectedly long month strings.
+local function reference_cap(text, month, year)
+    if type(text) ~= 'string' or type(month) ~= 'string' or #month == 0 or month:find('[%c%s]') then
+        return nil
+    end
+    if text == month .. ' ' .. year .. '?' and utf8_len(month) <= 3 then
+        return 58
+    end
+    if
+        text == year .. '年' .. month .. '？' and (month:match('^[1-9]月$') or month:match('^1[0-2]月$'))
+    then
+        return 78
+    end
+    return nil
+end
+
 -- Match the campaign reply to this reading before combining their text.
 -- Do not compare the native text advance directly to a world rectangle:
--- the GUI contract does not specify the units. In P266a the June date
--- spans ~50px at 1280. Allow 58 for a short localized date plus a margin,
--- comparing both advances on this same clone, without inventing a date.
+-- the GUI contract does not specify the units. Compare both advances on
+-- this same clone using the format-specific pixel cap, without inventing a date.
 local function reference_width(label, month, year)
     if
         type(label.Set_Word_Wrap) ~= 'function'
@@ -456,12 +485,13 @@ local function reference_width(label, month, year)
     if label:Set_Formatted_Text(StarRecovery.TEXT_COMPACT, month, year) == false then
         return nil
     end
-    if not matches_date(label:Get_Text(), month, year) then
+    local cap = reference_cap(label:Get_Text(), month, year)
+    if not cap then
         return nil
     end
     local width = label:Get_Text_Width()
     if type(width) == 'number' and width > 0 and width < math.huge then
-        return width
+        return width, cap
     end
     return nil
 end
@@ -518,10 +548,10 @@ end
 
 local function combined_text(state, month, year, name)
     local label, room = state.label, state.last_rect.screen_width * 1280
-    local ref
+    local ref, ref_px
     -- Require an actual measurement and readback for translated place names.
     if name:find('[^ -~]') or (#name + 15) * 8 > room then
-        ref = reference_width(label, month, year)
+        ref, ref_px = reference_width(label, month, year)
         if not ref then
             return 'unmeasured'
         end
@@ -530,9 +560,9 @@ local function combined_text(state, month, year, name)
     if result ~= 'combined' then
         return result
     end
-    if ref then
+    if ref and ref_px then
         local width = label:Get_Text_Width()
-        if not (type(width) == 'number' and width > ref and width / ref * 58 + 2 <= room) then
+        if not (type(width) == 'number' and width > ref and width / ref * ref_px + 2 <= room) then
             return 'width'
         end
     end
