@@ -402,7 +402,7 @@ local function deliver_split(env, box, region, depth, age, previous)
     }
     local raw_begin = carry.encode(report, ticket, data, util)
     local b1, b2 = carry.split(raw_begin)
-    assert(b2 ~= nil and #b1 == 16384 and #b2 > 0)
+    assert(b2 ~= nil and #b1 == 16384 and #b2 > 0, 'expected split chunk')
     box.returned = true
     box.values = {
         ['df.field'] = table.concat({ region, depth, age, previous }, ':'),
@@ -412,6 +412,35 @@ local function deliver_split(env, box, region, depth, age, previous)
         ['df.end.2'] = b2,
     }
     return report
+end
+
+local function split_chunk_faults(confirm, env, frame, survey, s2, first)
+    -- Orphaned df.oldBegin.2 in Survey.open must still drain every input key so watching degrades to 'gap'.
+    local orphan = mailbox()
+    local s3 = assert(frame(env, orphan.api, s2, true))
+    orphan.values['df.oldBegin'] = nil
+    orphan.api.Log = function()
+        return true
+    end
+    local begin_bad = survey.open(env, {
+        link = orphan.api,
+        field = function()
+            error('should fail during consume')
+        end,
+        census = function()
+            error('unused')
+        end,
+    })
+    confirm(begin_bad == nil and not next(orphan.values))
+    orphan.returned = true
+    local gapped, _, gphase = frame(env, orphan.api, s3, true, true)
+    confirm(gapped and gphase == 'gap')
+    -- Stray packet_inputs (.2) on prior-less return must be rejected by returnedPair.
+    local dirty = mailbox()
+    dirty.returned = true
+    dirty.values['df.in'] = first.ticket
+    dirty.values['df.oldBegin.2'] = 'stray'
+    confirm(not frame(env, dirty.api, first, true, true) and not next(dirty.values))
 end
 
 local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
@@ -428,14 +457,8 @@ local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
     -- Second consecutive depth carries both prior (.2) and earlier (df.before.2/df.after.2).
     local rep2 = deliver_split(env, box, 32, 2, 21, 1)
     local s2, _, p2 = frame(env, box.api, s1, true)
-    confirm(
-        s2
-            and p2 == 'return'
-            and box.values['df.oldBegin.2']
-            and box.values['df.oldEnd.2']
-            and box.values['df.before.2']
-            and box.values['df.after.2']
-    )
+    confirm(s2 and p2 == 'return' and box.values['df.oldBegin.2'] and box.values['df.before.2'])
+    confirm(box.values['df.oldEnd.2'] and box.values['df.after.2'])
     local f2, _, earlier = offer(env, box.api, s2)
     confirm(f2 and earlier and earlier.field.depth == 1 and rep1.count == 175 and rep2.count == 175)
     -- Survey.open consumes valid split .2 inputs cleanly on a different field and returns a detached nomination.
@@ -464,32 +487,7 @@ local function split_chunk_handoffs(confirm, env, frame, survey, offer, first)
         end,
     })
     confirm(begin_ok and cand and cand.earlier and cand.earlier.field.depth == 1 and not next(box.values))
-    -- Orphaned df.oldBegin.2 in Survey.open must still drain every input key so watching degrades to 'gap'.
-    local orphan = mailbox()
-    local s3 = assert(frame(env, orphan.api, s2, true))
-    orphan.values['df.oldBegin'] = nil
-    orphan.api.Log = function()
-        return true
-    end
-    local begin_bad = survey.open(env, {
-        link = orphan.api,
-        field = function()
-            error('should fail during consume')
-        end,
-        census = function()
-            error('unused')
-        end,
-    })
-    confirm(begin_bad == nil and not next(orphan.values))
-    orphan.returned = true
-    local gapped, _, gphase = frame(env, orphan.api, s3, true, true)
-    confirm(gapped and gphase == 'gap')
-    -- Stray packet_inputs (.2) on prior-less return must be rejected by returnedPair.
-    local dirty = mailbox()
-    dirty.returned = true
-    dirty.values['df.in'] = first.ticket
-    dirty.values['df.oldBegin.2'] = 'stray'
-    confirm(not frame(env, dirty.api, first, true, true) and not next(dirty.values))
+    split_chunk_faults(confirm, env, frame, survey, s2, first)
 end
 
 local function test(confirm, fixture, source)
