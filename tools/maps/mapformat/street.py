@@ -1,7 +1,7 @@
 """Clear the mouths of the eight arrival lanes and test cumulative roadside obstructions."""
 
-from itertools import combinations
-from math import atan2, ceil, degrees, dist, hypot
+from itertools import combinations, pairwise
+from math import atan2, ceil, cos, degrees, dist, hypot, radians, sin
 
 import numpy as np
 
@@ -13,6 +13,7 @@ from .farmstead import PAIR_RANGE
 
 INWARD = {"south": (1, 0), "north": (-1, 0), "west": (0, 1), "east": (0, -1)}
 MIN_SPLINE_SEG = 1e-3
+EPS = 1e-12
 
 
 def _cell(mask, site):
@@ -158,26 +159,133 @@ def _sample_spline(knots, step_u):
     return pts, tangs, widths
 
 
+def _seg_dist_to_box(p0, p1, hx, hy):
+    """Exact Euclidean distance from segment (p0, p1) to axis-aligned box [-hx, hx] x [-hy, hy]."""
+    x0, y0 = p0
+    x1, y1 = p1
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    hit = True
+    for start, delta, half in ((x0, dx, hx), (y0, dy, hy)):
+        if abs(delta) < EPS:
+            if start < -half or start > half:
+                hit = False
+                break
+        else:
+            ta, tb = (-half - start) / delta, (half - start) / delta
+            t0 = max(t0, min(ta, tb))
+            t1 = min(t1, max(ta, tb))
+            if t0 > t1:
+                hit = False
+                break
+    if hit:
+        return 0.0
+    best = min(
+        hypot(max(0.0, abs(x0) - hx), max(0.0, abs(y0) - hy)),
+        hypot(max(0.0, abs(x1) - hx), max(0.0, abs(y1) - hy)),
+    )
+    l2 = dx * dx + dy * dy
+    if l2 < EPS:
+        return best
+    for cx in (-hx, hx):
+        for cy in (-hy, hy):
+            t = max(0.0, min(1.0, ((cx - x0) * dx + (cy - y0) * dy) / l2))
+            best = min(best, hypot(cx - (x0 + t * dx), cy - (y0 + t * dy)))
+    return best
+
+
+def road_segments(roads):
+    """Precompute straight polyline road/track segments for exact rotated-footprint checks."""
+    starts, ends, half_ws = [], [], []
+    for road in roads:
+        knots = road.get("knots")
+        if knots is not None:
+            pairs = [((k0[0], k0[1]), (k1[0], k1[1]), max(k0[3], k1[3]) / 2.0) for k0, k1 in pairwise(knots)]
+        else:
+            pts, ws = road["pts"], road["widths"]
+            pairs = [
+                (
+                    (float(pts[i, 0]), float(pts[i, 1])),
+                    (float(pts[i + 1, 0]), float(pts[i + 1, 1])),
+                    max(float(ws[i]), float(ws[i + 1])) / 2.0,
+                )
+                for i in range(len(pts) - 1)
+            ]
+        for a, b, hw in pairs:
+            if hypot(b[0] - a[0], b[1] - a[1]) >= MIN_SPLINE_SEG:
+                starts.append(a)
+                ends.append(b)
+                half_ws.append(hw)
+    if not starts:
+        empty = np.zeros((0, 2), dtype=float)
+        return {"a": empty, "b": empty, "mid": empty, "half_len": np.zeros(0), "half_w": np.zeros(0)}
+    a_arr = np.asarray(starts, dtype=float)
+    b_arr = np.asarray(ends, dtype=float)
+    return {
+        "a": a_arr,
+        "b": b_arr,
+        "mid": (a_arr + b_arr) * 0.5,
+        "half_len": np.linalg.norm(b_arr - a_arr, axis=1) * 0.5,
+        "half_w": np.asarray(half_ws, dtype=float),
+    }
+
+
+def obb_hits_roads(segments, pose, extent_xy, extra_clear_u=0.0):
+    """Return True if the rotated rectangle comes within half_width + extra_clear_u of any road or track."""
+    a_arr = segments["a"]
+    if len(a_arr) == 0:
+        return False
+    cx, cy, yaw_deg = pose
+    hx, hy = extent_xy[0] * 0.5, extent_xy[1] * 0.5
+    r_obb = hypot(hx, hy)
+    d_mid = np.hypot(segments["mid"][:, 0] - cx, segments["mid"][:, 1] - cy)
+    limit = r_obb + segments["half_len"] + segments["half_w"] + extra_clear_u
+    cand = np.flatnonzero(d_mid <= limit)
+    if cand.size == 0:
+        return False
+    th = radians(yaw_deg)
+    ct, st = cos(th), sin(th)
+    b_arr = segments["b"]
+    half_w = segments["half_w"]
+    for idx in cand.tolist():
+        ax, ay = float(a_arr[idx, 0] - cx), float(a_arr[idx, 1] - cy)
+        bx, by = float(b_arr[idx, 0] - cx), float(b_arr[idx, 1] - cy)
+        p0 = (ax * ct + ay * st, -ax * st + ay * ct)
+        p1 = (bx * ct + by * st, -bx * st + by * ct)
+        if _seg_dist_to_box(p0, p1, hx, hy) < float(half_w[idx]) + extra_clear_u:
+            return True
+    return False
+
+
 def ted_roads(terrain, step_u, extra_clear_u):
-    """Extract gravel and dirt-track splines (ignoring wheel-rut overlays) and rasterize surface."""
+    """Extract gravel, dirt-path and standalone wheel-track splines and rasterize their surface."""
     h, w = terrain.shape
     roads = []
     surface = np.zeros((h, w), dtype=bool)
+    parsed = []
+    gravel_xy = set()
     for node in scene.splines(terrain):
         tex = road_strip.texture(node)
+        knots = scene.knots(node)
+        xy = tuple((p[0], p[1]) for p in knots)
+        parsed.append((tex, knots, xy))
+        if tex == road_strip.GRAVEL:
+            gravel_xy.add(xy)
+            gravel_xy.add(xy[::-1])
+    for tex, knots, xy in parsed:
         if tex == road_strip.GRAVEL:
             kind = "gravel"
-        elif tex.startswith("sp_dirtpath_"):
+        elif tex.startswith("sp_dirtpath_") or (tex == road_strip.RUT and xy not in gravel_xy):
             kind = "track"
         else:
             continue
-        pts, tangs, widths = _sample_spline(scene.knots(node), step_u)
+        pts, tangs, widths = _sample_spline(knots, step_u)
         if not pts:
             continue
         arr_pts = np.array(pts, dtype=float)
         arr_tangs = np.array(tangs, dtype=float)
         arr_widths = np.array(widths, dtype=float)
-        roads.append({"kind": kind, "pts": arr_pts, "tangs": arr_tangs, "widths": arr_widths})
+        roads.append({"kind": kind, "pts": arr_pts, "tangs": arr_tangs, "widths": arr_widths, "knots": knots})
         for (px, py), rw in zip(pts, widths, strict=True):
             cc = max(0, min(w - 1, round(px / CELL_SIZE + (w - 1) / 2)))
             rr = max(0, min(h - 1, round(py / CELL_SIZE + (h - 1) / 2)))
