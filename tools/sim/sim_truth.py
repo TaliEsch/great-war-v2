@@ -81,10 +81,12 @@ BALLOON_HP_ALLIES = 300.0
 BALLOON_HP_GERMAN = 330.0
 
 # Stock capture tracking radii, rates, and signal cadence
+# Verified against Capturable_Strategic_Location_Marker.xml, Trench_HQ_Triangle.xml,
+# and live recorded captures: RefreshInterval=0.5s, Pow(n, 1.0) -> 2.0 pts/co/s, OwnedCaptureValue=240.0 (120 co*s).
 CP_TRACKING_DISTANCE = 2200.0
 HQ_TRACKING_DISTANCE = 650.0
-CP_CAPTURE_RATE = 3.0
-HQ_CAPTURE_RATE = 4.5
+CP_CAPTURE_RATE = 2.0
+HQ_CAPTURE_RATE = 2.0
 CAPTURE_DECAY_RATE = 2.0
 CAPTURE_SIGNAL_INTERVAL_S = 5.0
 RETREAT_EXIT_RADIUS = 120.0
@@ -651,7 +653,7 @@ def _complete_cp_flip(world: Any, cp: Any, top_team: int, new_owner: tuple[int, 
 def _step_cp_capture(world: Any, cp: Any, infantry: list[Any], dt: float, cap_mult: float) -> None:
     cap_r = float(getattr(world, "capture_radius", CP_TRACKING_DISTANCE))
     cap_r2 = cap_r * cap_r
-    full_flip = cp.capture_max * 2.0
+    full_flip = cp.capture_max
     team_counts: dict[int, int] = {}
     team_owner: dict[int, tuple[int, str]] = {}
     for comp in infantry:

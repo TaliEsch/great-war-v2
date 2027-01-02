@@ -390,6 +390,9 @@ class SimTruthWeaponsTest(unittest.TestCase):
         world.objects[7] = flag_inf
         sim_truth.step_xml_capture(world, 60.0)
         self.assertGreater(cp.capture_progress, 0.0)
+        self.assertEqual(cp.capture_owning_team, 1)
+        sim_truth.step_xml_capture(world, 65.0)
+        self.assertEqual(cp.capture_owning_team, 0)
         self.assertEqual(hq_b.capture_owning_team, 0)
         self.assertEqual(hq_b.team_id, 0)
         self.assertEqual(hq_b.owner_id, 10)
@@ -397,7 +400,7 @@ class SimTruthWeaponsTest(unittest.TestCase):
 
         # Post-capture ticks do not keep firing "Attacking" for the new owner, and recapture works.
         cap_events.clear()
-        world.now = 80.0
+        world.now = 150.0
         sim_truth.step_xml_capture(world, 10.0)
         self.assertFalse(any(ev[0] == hq_b.id and ev[1] == "Attacking" for ev in cap_events))
         manning.valid = False
@@ -405,7 +408,7 @@ class SimTruthWeaponsTest(unittest.TestCase):
             10, owner_id=11, team_id=1, y=-8000.0, occupied_trench_id=2, states={"InTrench", "ManningTrench"}
         )
         world.objects[10] = recaptor
-        sim_truth.step_xml_capture(world, 60.0)
+        sim_truth.step_xml_capture(world, 125.0)
         self.assertEqual(hq_b.capture_owning_team, 1)
 
     def _stub_truth_world_and_objects(self):
@@ -495,7 +498,7 @@ class SimTruthWeaponsTest(unittest.TestCase):
             states={"InTrench", "ManningTrench"},
         )
         world.objects[201] = captor
-        sim_truth.step_xml_capture(world, 60.0)
+        sim_truth.step_xml_capture(world, 125.0)
         self.assertEqual(hq.owner_id, 10)
         self.assertFalse(world.can_see_position(11, 5000.0, 5000.0))
         self.assertTrue(world.can_see_position(10, 5000.0, 5000.0))
@@ -644,7 +647,7 @@ class SimTruthRealRuntimeTest(unittest.TestCase):
             obj_type="COMPANY_INFANTRY_BRITISH", owner_id=p_a.id, x=hq_g.x, y=hq_g.y, trench_id=hq_g.id
         )
         atk_inf.states.add("ManningTrench")
-        world.advance_physics(60.0, dt=1.0)
+        world.advance_physics(125.0, dt=1.0)
         self.assertEqual(hq_g.capture_owning_team, p_a.team_id)
 
     def test_real_host_pgserver_truth_wrappers(self):
