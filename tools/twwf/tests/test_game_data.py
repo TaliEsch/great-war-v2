@@ -431,6 +431,10 @@ Known_Timer()
             data.check_lua(self.mod, self.stock, self.manual)
         stock.write_text("function CTrenchPauseTimer() end")
         self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 1)
+        orders = self.script.parent / "MapScripts/V2_MarchOrders.lua"
+        orders.write_text('require("MapScripts.V2_FirstField")\nfunction CTrenchPauseTimer() end\n')
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 1)
+        orders.unlink()
         path.write_text(load + "function FillTrenchDataByInstance() end")
         with self.assertRaisesRegex(ValueError, "FillTrenchDataByInstance"):
             data.check_lua(self.mod, self.stock, self.manual)

@@ -1183,6 +1183,34 @@ local function test_setup_state_pack_and_validation()
     check(HG.log_nobuild_state(2) == 'HG nobuild state count=2', 'log_nobuild_state')
     check(HG.log_reload_restore(19, 2, 2, 2) == 'HG reload restore 19:2 count=2 states=2', 'log_reload_restore')
     check(HG.log_reload_skip('not_pre_battle') == 'HG reload skip reason=not_pre_battle', 'log_reload_skip')
+
+    -- New saves persist optional ticket, previous, and holder while legacy v1 saves stay valid.
+    local field_full = {
+        region = 19,
+        depth = 2,
+        instance = 'v2_verdun_d1_bois_des_caures_1916',
+        previous = 4,
+        defender = 'Faction1_Strategic',
+    }
+    local packed_full = assert(
+        HG.pack_setup_state(field_full, carried, pos, { side_a = 'F2', side_b = 'F1' }, HGData, 'DF_9_2'),
+        'pack_setup_state stores optional battle metadata'
+    )
+    check(
+        packed_full.ticket == 'DF_9_2' and packed_full.previous == 4 and packed_full.holder == 'F1',
+        'packed setup state carries ticket, previous, and holder'
+    )
+    local entries_full, err_full = HG.validate_setup_state(packed_full, live, HGData)
+    check(entries_full ~= nil and err_full == nil and #entries_full == 2, 'full setup snapshot validates')
+    expect_fail(function(s)
+        s.ticket = 'bad:ticket'
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.previous = -1
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.holder = 'F3'
+    end, nil, 'bad_state')
 end
 
 test_defaults_and_config_validation()

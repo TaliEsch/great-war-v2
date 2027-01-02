@@ -1,0 +1,632 @@
+"""Offline unit tests for tools.maps.mapformat.detail and shared scenery/sob/street helpers."""
+
+from __future__ import annotations
+
+import json
+import math
+import stat
+import struct
+import tempfile
+import unittest
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from tools.maps import editor
+from tools.maps.mapformat import cpd, detail, road_strip, scene, scenery, sob, street, ted, ted_container
+from tools.twwf.tests import registered
+
+from .test_cpd import packed
+from .test_scene import _road
+from .test_ted import _groups, _micro, _tree
+
+SYNTH_H = 160
+SYNTH_W = 140
+RIM = 6
+CELL = 40.0
+ORIGIN_E = 617277.802
+ORIGIN_N = 6951253.091
+WOOD_ROW_BOUNDS = (74, 78)
+WOOD_COL_BOUNDS = (18, 22)
+DIR_PERM = 0o700
+FILE_PERM = 0o600
+
+
+def _en_to_lonlat(east: float, north: float) -> tuple[float, float]:
+    """Invert Lambert-93 via Newton steps for synthetic OSM fixtures."""
+    lon, lat = 2.0, 49.5
+    eps = 1e-5
+    for _ in range(6):
+        e0, n0 = detail.wgs84_to_lambert93(np.array([lon]), np.array([lat]))
+        ee, ne = detail.wgs84_to_lambert93(np.array([lon + eps]), np.array([lat]))
+        en, nn = detail.wgs84_to_lambert93(np.array([lon]), np.array([lat + eps]))
+        de_dlon, dn_dlon = (float(ee[0] - e0[0]) / eps), (float(ne[0] - n0[0]) / eps)
+        de_dlat, dn_dlat = (float(en[0] - e0[0]) / eps), (float(nn[0] - n0[0]) / eps)
+        det = de_dlon * dn_dlat - de_dlat * dn_dlon
+        rx, ry = east - float(e0[0]), north - float(n0[0])
+        lon += (rx * dn_dlat - ry * de_dlat) / det
+        lat += (de_dlon * ry - dn_dlon * rx) / det
+    return lon, lat
+
+
+def _local_to_lonlat(x: float, y: float, cy: float = 0.0, bearing_deg: float = 0.0) -> tuple[float, float]:
+    th = math.radians(bearing_deg)
+    ct, st = math.cos(th), math.sin(th)
+    xm, ym = x / 10.0, (y + cy) / 10.0
+    return _en_to_lonlat(ORIGIN_E + xm * ct + ym * st, ORIGIN_N - xm * st + ym * ct)
+
+
+def _make_synthetic_cpd(h: int, w: int) -> bytes:
+    records = bytearray()
+    for col in range(w):
+        for row in range(h):
+            out = row < RIM or row >= h - RIM or col < RIM or col >= w - RIM
+            res = not out and (row < RIM + 3 or row >= h - RIM - 3 or col < RIM + 3 or col >= w - RIM - 3)
+            in_wood = (
+                WOOD_ROW_BOUNDS[0] <= row <= WOOD_ROW_BOUNDS[1] and WOOD_COL_BOUNDS[0] <= col <= WOOD_COL_BOUNDS[1]
+            )
+            mov = cpd.OUTSIDE if out else (cpd.MOVEMENT if in_wood else 0)
+            records.extend(bytes([0, mov, cpd.RESERVE if res else 0, 0, 0, 0, 0, 0, 0]))
+    primary = struct.pack("<II", 4, len(records)) + bytes(records)
+    secondary = struct.pack("<II", 3, h * w * 5) + bytes(h * w * 5)
+    return packed(cpd._metadata(w, h) + primary + secondary)
+
+
+def _textured_road(tex: str, start: float, end: float, x: float, mat_id: int) -> tuple:
+    tag, children = _road(tex, start, end, x)
+    mat = (267, [(0, [(11, [(12, _micro(17, mat_id)), (13, [(14, _micro(22, 0) + _micro(23, tex))])])])])
+    return tag, [*children, mat]
+
+
+def _make_synthetic_ted(h: int, w: int, existing_tree_xy: tuple[float, float], include_rut: bool = True) -> bytes:
+    tx, ty = existing_tree_xy
+    cfg = detail.load_config()
+    seed_tree = scenery.build("P_TREE_HAZEL_01_01", (tx, ty, 0.0, 0.0), 1001, defaults=cfg["ted_defaults"])
+    roads = [
+        _textured_road(road_strip.GRAVEL, -2800.0, 2800.0, -400.0, 1),
+        _textured_road(road_strip.GRAVEL, -2800.0, 2800.0, 400.0, 2),
+    ]
+    if include_rut:
+        roads.append(_textured_road(road_strip.RUT, -2800.0, 2800.0, 400.0, 3))
+    groups = _groups(
+        shape=(w, h),
+        heights=[0] * (h * w),
+        colour=bytes([120, 145, 130, 255] * (h * w)),
+        material=bytes(h * w),
+        extras=[(9, roads)],
+    )
+    groups[2] = _tree(140, [seed_tree])
+    return ted_container.encode(groups)
+
+
+def _make_synthetic_sob(h: int, w: int, leaf: str) -> bytes:
+    width_u = w * CELL
+    height_u = h * CELL
+    pw = (w - 2 * RIM) * CELL / 2.0
+    ph = (h - 2 * RIM) * CELL / 2.0
+    raw_hex = bytes(h * w * 8).hex()
+    xml = f"""<?xml version="1.0" encoding="UTF-8" ?>
+<ChunkFile>
+\t<Header>
+\t\t<UserData>0, 0</UserData>
+\t</Header>
+\t<Chunk Name="0" Id="0">
+\t\t<MicroChunk Name="GameModeClass::MAP_WIDTH_CHUNK" Id="13">
+\t\t\t<Float>{width_u:.6f}</Float>
+\t\t</MicroChunk>
+\t\t<MicroChunk Name="GameModeClass::MAP_HEIGHT_CHUNK" Id="14">
+\t\t\t<Float>{height_u:.6f}</Float>
+\t\t</MicroChunk>
+\t</Chunk>
+\t<Chunk Name="2" Id="2">
+\t\t<MicroChunk Name="GameModeClass::MAP_MIN_BOUNDS_CHUNK" Id="145">
+\t\t\t<Vector3>{-pw:.6f} {-ph:.6f} 0.000000</Vector3>
+\t\t</MicroChunk>
+\t\t<MicroChunk Name="GameModeClass::MAP_MAX_BOUNDS_CHUNK" Id="146">
+\t\t\t<Vector3>{pw:.6f} {ph:.6f} 0.000000</Vector3>
+\t\t</MicroChunk>
+\t</Chunk>
+\t<Chunk Name="140" Id="140">
+\t\t<Chunk Name="125" Id="125">
+\t\t\t<Chunk Name="126" Id="126">
+\t\t\t\t<MicroChunk Name="GameModeClass::MAP_OBJECT_TYPE_NAME_MICROCHUNK" Id="3">
+\t\t\t\t\t<String>MARKER_GENERIC_GREEN</String>
+\t\t\t\t</MicroChunk>
+\t\t\t\t<MicroChunk Name="GameModeClass::MAP_OBJECT_EDITOR_ID_MICROCHUNK" Id="30">
+\t\t\t\t\t<Int32>5</Int32>
+\t\t\t\t</MicroChunk>
+\t\t\t\t<MicroChunk Name="GameModeClass::MAP_OBJECT_FACTION_NAME_MICROCHUNK" Id="32">
+\t\t\t\t\t<String>ENVIRONMENTPLAYER</String>
+\t\t\t\t</MicroChunk>
+\t\t\t</Chunk>
+\t\t\t<Chunk Name="141" Id="141">
+\t\t\t\t<Chunk Name="142" Id="142"><String>PositionComponent</String></Chunk>
+\t\t\t\t<Chunk Name="-280295719" Id="-280295719">
+\t\t\t\t\t<MicroChunk Name="POSITION_DATAPACK_CHUNK" Id="0">
+\t\t\t\t\t\t<Vector3>0.000000 0.000000 0.000000</Vector3>
+\t\t\t\t\t</MicroChunk>
+\t\t\t\t</Chunk>
+\t\t\t</Chunk>
+\t\t</Chunk>
+\t</Chunk>
+\t<Chunk Name="7000" Id="7000">
+\t\t<Chunk Name="TERRAIN_REGION_VARS_CHUNK" Id="1">
+\t\t\t<MicroChunk Name="TERRAIN_REGION_WIDTH_MC" Id="0"><Float>{w:.6f}</Float></MicroChunk>
+\t\t\t<MicroChunk Name="TERRAIN_REGION_HEIGHT_MC" Id="1"><Float>{h:.6f}</Float></MicroChunk>
+\t\t\t<MicroChunk Name="TERRAIN_REGION_CELLSIZE_MC" Id="2"><Float>{CELL:.6f}</Float></MicroChunk>
+\t\t</Chunk>
+\t\t<Chunk Name="TERRAIN_REGION_INSTANCE_CHUNK" Id="2">
+\t\t\t<Chunk Name="TERRAIN_REGION_INSTANCE_NAME" Id="0"><String>Allied</String></Chunk>
+\t\t\t<MicroChunk Name="TERRAIN_REGION_INSTANCE_BITINDEX_MC" Id="1"><Int32>0</Int32></MicroChunk>
+\t\t</Chunk>
+\t\t<Chunk Name="TERRAIN_REGION_BITS_DATA_64_CHUNK" Id="3">
+\t\t\t<Raw>{raw_hex}</Raw>
+\t\t</Chunk>
+\t</Chunk>
+\t<Chunk Name="7008" Id="7008">
+\t\t<Chunk Name="0" Id="0">
+\t\t\t<Chunk Name="1" Id="1">
+\t\t\t\t<MicroChunk Name="SOB_INSTANCE_DATA_NAME_MICROCHUNK" Id="100"><String>{leaf}_SHARED</String></MicroChunk>
+\t\t\t</Chunk>
+\t\t</Chunk>
+\t</Chunk>
+</ChunkFile>
+"""
+    return xml.encode("utf-8")
+
+
+def _make_synthetic_layout(
+    leaf: str, depth: int = 0, cy: float = 0.0, *, attack_direction: str = "north", bearing_deg: float = 0.0
+) -> dict:
+    pw = (SYNTH_W - 2 * RIM) * CELL / 2.0
+    ph = (SYNTH_H - 2 * RIM) * CELL / 2.0
+    lay = {
+        "map_id": f"synth-d{depth}",
+        "leaf": leaf,
+        "depth": depth,
+        "attack_direction": attack_direction,
+        "region": {"name": "Synth", "region_id": 7, "attack_bearing_deg": bearing_deg},
+        "grid": {
+            "playable_bounds_xy": [[-pw, -ph], [pw, ph]],
+            "origin_en_epsg2154": [ORIGIN_E, ORIGIN_N],
+            "corridor_y_center": cy,
+        },
+        "hqs": {"S": {"xy": [0.0, -2100.0]}, "N": {"xy": [0.0, 2100.0]}},
+        "flags": {
+            "attacker": {"A": {"xy": [-500.0, -1000.0]}},
+            "defender": {"X": {"xy": [500.0, 1000.0]}},
+        },
+        "entrances": {
+            "attacker": [{"id": "S1", "edge": "south", "xy": [-800.0, -2840.0]}],
+            "defender": [{"id": "N1", "edge": "north", "xy": [800.0, 2840.0]}],
+        },
+        "front_lines": [[-pw, -200.0, 200.0], [pw, -200.0, 200.0]],
+        "firing_banks": {"FB0": [-900.0, -240.0]},
+    }
+    if depth > 0:
+        seam = 1100.0 if attack_direction == "south" else -1100.0
+        lay["shift"] = {"rows": 20, "units": 800.0, "captured_seam_y": seam}
+    return lay
+
+
+def _add_osm_building(
+    elements: list, ids: tuple[int, int], xy: tuple[float, float], btag: str, frame: tuple[float, float] = (0.0, 0.0)
+) -> tuple[int, int]:
+    nid, wid = ids
+    cx, cy_pt = xy
+    cy, bearing_deg = frame
+    corners = [(cx - 80, cy_pt - 60), (cx + 80, cy_pt - 60), (cx + 80, cy_pt + 60), (cx - 80, cy_pt + 60)]
+    node_ids = []
+    for x, y in corners:
+        lon, lat = _local_to_lonlat(x, y, cy, bearing_deg)
+        elements.append({"type": "node", "id": nid, "lon": lon, "lat": lat})
+        node_ids.append(nid)
+        nid += 1
+    node_ids.append(node_ids[0])
+    elements.append({"type": "way", "id": wid, "nodes": node_ids, "tags": {"building": btag}})
+    return nid, wid + 1
+
+
+def _make_synthetic_osm(cy: float = 0.0, bearing_deg: float = 0.0) -> dict:
+    elements: list[dict] = []
+    nid, wid = 1, 1000
+    spots = [
+        (680.0, 750.0, "house"),
+        (680.0, 1350.0, "house"),
+        (-680.0, 750.0, "house"),
+        (-680.0, 1350.0, "church"),
+        (680.0, -750.0, "house"),
+        (-680.0, -750.0, "house"),
+        (700.0, 1000.0, "warehouse"),
+        (700.0, -1000.0, "supermarket"),
+    ]
+    for x, y, btag in spots:
+        nid, wid = _add_osm_building(elements, (nid, wid), (x, y), btag, (cy, bearing_deg))
+    return {"elements": elements}
+
+
+def _make_synthetic_config(tmp: Path) -> Path:
+    cfg = detail.load_config()
+    cfg["guards"]["hq_building_pad_u"] = 600.0
+    cfg["guards"]["hq_camp_min_radius_u"] = 480.0
+    cfg["guards"]["hq_camp_max_radius_u"] = 700.0
+    cfg["guards"]["flag_inner_pad_u"] = 300.0
+    cfg["guards"]["flag_capture_ring_u"] = 900.0
+    cfg["guards"]["entrance_pad_u"] = 360.0
+    cfg["guards"]["wreck_edge_margin_u"] = 280.0
+    cfg["guards"]["forward_sandbag_edge_u"] = 280.0
+    cfg["guards"]["forward_sandbag_min_u"] = 400.0
+    cfg["guards"]["forward_sandbag_max_u"] = 900.0
+    for tier in cfg["tiers"].values():
+        tier["min_spacing_u"] = 320.0
+        tier["roadside_trees_target"] = 12
+        tier["camp_props_target"] = 12
+        tier["farm_props_target"] = 6
+        tier["wrecks_target"] = min(tier["wrecks_target"], 6)
+    out = tmp / "detail_test.json"
+    out.write_text(json.dumps(cfg), encoding="utf-8")
+    return out
+
+
+def _write_synthetic_source(src: Path, leaf: str, tree_xy: tuple[float, float]) -> dict[str, bytes]:
+    src.mkdir(parents=True, exist_ok=True)
+    files = {
+        ".ted": _make_synthetic_ted(SYNTH_H, SYNTH_W, tree_xy),
+        "_SHARED.cpd": _make_synthetic_cpd(SYNTH_H, SYNTH_W),
+        "_SHARED.sob": _make_synthetic_sob(SYNTH_H, SYNTH_W, leaf),
+        "_CTRL.sob": _make_synthetic_sob(SYNTH_H, SYNTH_W, leaf + "_CTRL"),
+    }
+    for suffix, data in files.items():
+        (src / f"{leaf}{suffix}").write_bytes(data)
+    return files
+
+
+def _ted_with(roads: list, props: list) -> bytes:
+    groups = _groups(
+        shape=(SYNTH_W, SYNTH_H),
+        heights=[0] * (SYNTH_H * SYNTH_W),
+        colour=bytes([120, 145, 130, 255] * (SYNTH_H * SYNTH_W)),
+        material=bytes(SYNTH_H * SYNTH_W),
+        extras=[(9, roads)],
+    )
+    groups[2] = _tree(140, props)
+    return ted_container.encode(groups)
+
+
+def _setup_guard_fixture(tmp: Path, leaf: str) -> tuple[Path, Path, Path]:
+    src = tmp / "src"
+    _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+    osm = tmp / "osm.json"
+    osm.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
+    return src, osm, _make_synthetic_config(tmp)
+
+
+class DetailModuleTest(unittest.TestCase):
+    def test_config_and_rotated_lambert93_projection(self):
+        cfg = detail.load_config()
+        self.assertEqual(set(cfg["tiers"]), {"intact", "damaged", "front"})
+        self.assertGreaterEqual(len(cfg["destructible_extents"]), 20)
+        east, north = detail.wgs84_to_lambert93(np.array([1.855]), np.array([49.655]))
+        self.assertAlmostEqual(float(east[0]), 617277.802, delta=0.05)
+        self.assertAlmostEqual(float(north[0]), 6951253.091, delta=0.05)
+        # Non-zero attack bearing round-trip (270 deg and 245 deg)
+        for bearing in (270.0, 245.0):
+            lay = _make_synthetic_layout("V2_ROT_D0_1916", cy=16000.0, bearing_deg=bearing)
+            lon, lat = _local_to_lonlat(650.0, -420.0, cy=16000.0, bearing_deg=bearing)
+            xs, ys = detail._project_osm_way([(lon, lat)], lay, 10.0)
+            self.assertAlmostEqual(float(xs[0]), 650.0, delta=0.5)
+            self.assertAlmostEqual(float(ys[0]), -420.0, delta=0.5)
+
+    def test_street_helpers_and_rut_ignored(self):
+        mask = np.zeros((15, 15), dtype=bool)
+        mask[2:13, 2:13] = True
+        eroded = street.erode(mask, 2)
+        self.assertTrue(eroded[4:11, 4:11].all())
+        self.assertFalse(eroded[3, 5])
+        diag = np.zeros((6, 6), dtype=bool)
+        diag[1, 1] = diag[2, 2] = True
+        self.assertFalse(street.connected(diag, [(1, 1), (2, 2)]))
+        diag[1, 2] = True
+        self.assertTrue(street.connected(diag, [(1, 1), (2, 2)]))
+        # Wheel-rut overlays (road_strip.RUT) must be ignored by ted_roads, and short <= step_u chords must not crash
+        terrain = ted.Terrain(_make_synthetic_ted(SYNTH_H, SYNTH_W, (-900.0, -1200.0), include_rut=True))
+        roads, roadside, _ = street.ted_roads(terrain, 35.0, 40.0)
+        self.assertEqual(len(roads), 2)
+        self.assertTrue(all(r["kind"] == "gravel" for r in roads))
+        self.assertIsNotNone(roadside)
+
+        short_ted = ted.Terrain(_ted_with([_textured_road(road_strip.GRAVEL, 0.0, 20.0, 0.0, 1)], []))
+        short_roads, short_side, _ = street.ted_roads(short_ted, 35.0, 40.0)
+        self.assertEqual(len(short_roads), 1)
+        self.assertEqual(len(short_roads[0]["pts"]), 2)
+        self.assertIsNotNone(short_side)
+
+        # Direct check_routes failure when a wall bisects the corridor
+        free = np.ones((80, 80), dtype=bool)
+        res = np.zeros((80, 80), dtype=bool)
+        occ = np.zeros((80, 80), dtype=bool)
+        self.assertTrue(street.check_routes(free, res, occ, [(15, 40), (65, 40)], [(10, 40)])["all_pass"])
+        occ[40, :] = True
+        blocked = street.check_routes(free, res, occ, [(15, 40), (65, 40)], [(10, 40)])
+        self.assertFalse(blocked["foot_5cell_connected"])
+        self.assertFalse(blocked["tank_11cell_connected"])
+        self.assertFalse(blocked["all_pass"])
+
+    def test_period_sheet_rejects_post_1914_village_and_keeps_historic(self):
+        cfg = detail.load_config()
+        layout = _make_synthetic_layout("V2_SYNTH_D0_1916")
+        rgb = np.full((120, 120, 3), [200, 174, 142], dtype=np.uint8)
+        bbox = (ORIGIN_E - 250.0, ORIGIN_N - 250.0, ORIGIN_E + 250.0, ORIGIN_N + 250.0)
+        rgb[32:44, 70:82] = [156, 62, 68]
+        sheet = detail.PeriodSheet(rgb=rgb, en_bbox=bbox, kind="etatmajor")
+
+        bldgs = [
+            *[{"x": 700.0 + i * 20.0, "y": 900.0, "historic_core": False} for i in range(6)],
+            *[{"x": -1200.0 + i * 20.0, "y": -1100.0, "historic_core": False} for i in range(6)],
+        ]
+        kept, stats = detail._filter_by_period_sheet(bldgs, sheet, layout, cfg)
+        self.assertEqual(stats["period_sheet_rejected_villages"], 1)
+        self.assertEqual(stats["period_sheet_rejected_buildings"], 6)
+        self.assertEqual(len(kept), 6)
+        self.assertTrue(all(b["x"] > 0 and b["historic_core"] for b in kept))
+
+    def test_detail_map_read_only_permissions_and_all_checks(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src = tmp / "source"
+            leaf = "V2_SYNTH_D0_1916"
+            raws = _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+            layout_path = tmp / "layout.json"
+            layout_path.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
+            osm_path = tmp / "osm.json"
+            osm_path.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
+            cfg_path = _make_synthetic_config(tmp)
+
+            with self.assertRaises(ValueError):
+                detail.detail_map(detail.DetailInputs(src, layout_path, osm_path, "intact", config_path=cfg_path), src)
+
+            reports = {}
+            for tier in ("intact", "damaged", "front"):
+                out = tmp / f"out_{tier}"
+                rep = detail.detail_map(
+                    detail.DetailInputs(src, layout_path, osm_path, tier, config_path=cfg_path), out
+                )
+                reports[tier] = rep
+                self.assertTrue(rep["checks"]["all_passed"], f"{tier}: {rep['checks']}")
+                self.assertEqual(stat.S_IMODE(out.stat().st_mode), DIR_PERM)
+                self.assertEqual(stat.S_IMODE((out / f"{leaf}.ted").stat().st_mode), FILE_PERM)
+                self.assertEqual((out / f"{leaf}_SHARED.cpd").read_bytes(), raws["_SHARED.cpd"])
+                self.assertEqual((out / f"{leaf}_CTRL.sob").read_bytes(), raws["_CTRL.sob"])
+                self.assertEqual((src / f"{leaf}.ted").read_bytes(), raws[".ted"])
+                self.assertEqual((src / f"{leaf}_SHARED.sob").read_bytes(), raws["_SHARED.sob"])
+                out_ted = ted.Terrain((out / f"{leaf}.ted").read_bytes())
+                ted_uids = [scenery.uid(item) for _, _, item, _ in scene._props(out_ted)]
+                self.assertEqual(len(ted_uids), len(set(ted_uids)))
+                self.assertEqual(len(ted_uids), rep["total_ted_props"])
+                out_sob = sob.Objects(out / f"{leaf}_SHARED.sob", (out / f"{leaf}_SHARED.sob").read_bytes())
+                self.assertEqual(len(out_sob.doc["objects"]), 1 + rep["added_sob_props"])
+                self.assertEqual(
+                    len(out_sob.destructibles(detail.load_config()["destructible_extents"])), rep["added_sob_props"]
+                )
+                with Image.open(out / f"{leaf}_natural.png") as img:
+                    self.assertEqual(img.mode, "RGB")
+
+            self.assertEqual(reports["intact"]["counts_by_category"].get("wreck", 0), 0)
+            self.assertGreater(reports["front"]["counts_by_category"].get("wreck", 0), 0)
+            self.assertGreaterEqual(reports["damaged"]["filtering_counts"]["modern_tag_skipped"], 2)
+
+    def test_depth_without_prior_never_marks_fresh_props_inherited(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, out = tmp / "src", tmp / "out"
+            leaf = "V2_SYNTH_D1_1916"
+            _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+            lay = tmp / "lay.json"
+            lay.write_text(json.dumps(_make_synthetic_layout(leaf, depth=1, cy=800.0)), encoding="utf-8")
+            osm = tmp / "osm.json"
+            osm.write_text(json.dumps(_make_synthetic_osm(cy=800.0)), encoding="utf-8")
+            rep = detail.detail_map(
+                detail.DetailInputs(src, lay, osm, "damaged", config_path=_make_synthetic_config(tmp)), out
+            )
+            self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+            self.assertFalse(rep["inherited_from_prior"])
+            self.assertTrue(all(not p["inherited"] for p in rep["props"]))
+
+    def test_northward_and_southward_strip_inheritance(self):
+        for direction in ("north", "south"):
+            with self.subTest(direction=direction), tempfile.TemporaryDirectory() as tmp_str:
+                tmp = Path(tmp_str)
+                cfg_path = _make_synthetic_config(tmp)
+                src0, out0 = tmp / "src0", tmp / "out0"
+                leaf0 = "V2_SYNTH_D0_1916"
+                tree_y0 = -200.0 if direction == "north" else 200.0
+                _write_synthetic_source(src0, leaf0, (-900.0, tree_y0))
+                lay0 = tmp / "lay0.json"
+                lay0.write_text(
+                    json.dumps(_make_synthetic_layout(leaf0, depth=0, cy=0.0, attack_direction=direction)),
+                    encoding="utf-8",
+                )
+                osm0 = tmp / "osm0.json"
+                osm0.write_text(json.dumps(_make_synthetic_osm(cy=0.0)), encoding="utf-8")
+                rep0 = detail.detail_map(detail.DetailInputs(src0, lay0, osm0, "damaged", config_path=cfg_path), out0)
+                self.assertTrue(rep0["checks"]["all_passed"])
+
+                src1, out1 = tmp / "src1", tmp / "out1"
+                leaf1 = "V2_SYNTH_D1_1916"
+                cy1 = 800.0 if direction == "north" else -800.0
+                _write_synthetic_source(src1, leaf1, (-900.0, -600.0))
+                lay1 = tmp / "lay1.json"
+                lay1.write_text(
+                    json.dumps(_make_synthetic_layout(leaf1, depth=1, cy=cy1, attack_direction=direction)),
+                    encoding="utf-8",
+                )
+                osm1 = tmp / "osm1.json"
+                osm1.write_text(json.dumps(_make_synthetic_osm(cy=cy1)), encoding="utf-8")
+                rep1 = detail.detail_map(
+                    detail.DetailInputs(src1, lay1, osm1, "damaged", prior_dir=out0, config_path=cfg_path), out1
+                )
+                self.assertTrue(rep1["checks"]["all_passed"], rep1["checks"])
+                self.assertEqual(rep1["attack_direction"], direction)
+                self.assertTrue(rep1["inherited_from_prior"])
+                self.assertGreater(
+                    rep1["inheritance_counts"]["inherited_sob"] + rep1["inheritance_counts"]["inherited_ted"], 0
+                )
+                seam = rep1["seam_y"]
+                for prop in rep1["props"]:
+                    if direction == "north":
+                        self.assertEqual(prop["inherited"], prop["y"] < seam)
+                    else:
+                        self.assertEqual(prop["inherited"], prop["y"] > seam)
+
+    def test_negative_guards_and_validation(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaf = "V2_SYNTH_D1_1916"
+            src, osm, cfg_path = _setup_guard_fixture(tmp, leaf)
+
+            # Missing shift.captured_seam_y on Depth >= 1 must fail
+            bad_lay = _make_synthetic_layout(leaf, depth=1)
+            del bad_lay["shift"]["captured_seam_y"]
+            bad_lay_path = tmp / "bad_lay.json"
+            bad_lay_path.write_text(json.dumps(bad_lay), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "captured_seam_y"):
+                detail.detail_map(
+                    detail.DetailInputs(src, bad_lay_path, osm, "intact", config_path=cfg_path), tmp / "o1"
+                )
+
+            # prior_dir with out_dir == prior_dir must fail
+            good_lay_path = tmp / "good_lay.json"
+            good_lay_path.write_text(json.dumps(_make_synthetic_layout(leaf, depth=1)), encoding="utf-8")
+            prior = tmp / "prior"
+            prior.mkdir()
+            with self.assertRaisesRegex(ValueError, "prior_dir"):
+                detail.detail_map(
+                    detail.DetailInputs(src, good_lay_path, osm, "intact", prior_dir=prior, config_path=cfg_path), prior
+                )
+
+            # CPD/TED shape mismatch must fail
+            bad_src = tmp / "bad_src"
+            _write_synthetic_source(bad_src, leaf, (-900.0, -1200.0))
+            (bad_src / f"{leaf}_SHARED.cpd").write_bytes(_make_synthetic_cpd(SYNTH_H - 4, SYNTH_W))
+            with self.assertRaisesRegex(ValueError, "shape mismatch"):
+                detail.detail_map(
+                    detail.DetailInputs(bad_src, good_lay_path, osm, "intact", config_path=cfg_path), tmp / "o2"
+                )
+
+            # Tight prop caps must be respected even with churches/buildings/camps
+            tight_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            tight_cfg["tiers"]["damaged"]["max_sob_props"] = 2
+            tight_cfg["tiers"]["damaged"]["max_ted_props"] = 3
+            tight_path = tmp / "tight.json"
+            tight_path.write_text(json.dumps(tight_cfg), encoding="utf-8")
+            d0_lay = tmp / "d0_lay.json"
+            d0_lay.write_text(json.dumps(_make_synthetic_layout(leaf, depth=0)), encoding="utf-8")
+            rep = detail.detail_map(
+                detail.DetailInputs(src, d0_lay, osm, "damaged", config_path=tight_path), tmp / "o3"
+            )
+            self.assertLessEqual(rep["total_sob_props"], 2)
+            self.assertLessEqual(rep["total_ted_props"], 3)
+            self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+
+    def test_inherited_ted_guard_and_incomplete_cli(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaf = "V2_SYNTH_D1_1916"
+            src, osm, cfg_path = _setup_guard_fixture(tmp, leaf)
+            cfg = detail.load_config(cfg_path)
+            lay = _make_synthetic_layout(leaf, depth=0)
+            d0_lay = tmp / "d0_lay.json"
+            d0_lay.write_text(json.dumps(lay), encoding="utf-8")
+            good_lay_path = tmp / "good_lay.json"
+            good_lay_path.write_text(json.dumps(_make_synthetic_layout(leaf, depth=1)), encoding="utf-8")
+
+            # Guard masks must exclude firing banks, HQ cores, and HQ horizontal sockets from dressing
+            zeros = np.zeros((SYNTH_H, SYNTH_W), dtype=bool)
+            masks = detail._build_guard_masks(lay, (SYNTH_H, SYNTH_W), (zeros, zeros, zeros, zeros), cfg)
+            for xy in ((-900.0, -240.0), (0.0, -2100.0), (500.0, -2100.0)):
+                r, c = detail._clamped_rc((SYNTH_H, SYNTH_W), *xy)
+                self.assertTrue(masks["dress_blocked"][r, c], f"expected dress_blocked at {xy}")
+                self.assertTrue(masks["bldg_blocked"][r, c], f"expected bldg_blocked at {xy}")
+
+            # Inherited TED ruin landing on a new HQ pad must be skipped rather than breaking hq_pad_ok
+            prior_ted_dir = tmp / "prior_ted_clash"
+            prior_ted_dir.mkdir()
+            clash_ruin = scenery.build(
+                "p_farms_House_01_RuinA", (0.0, -1300.0, 0.0, 0.0), 2002, defaults=cfg["ted_defaults"]
+            )
+            (prior_ted_dir / f"{leaf}.ted").write_bytes(
+                _ted_with([_textured_road(road_strip.GRAVEL, -2800.0, 2800.0, -400.0, 1)], [clash_ruin])
+            )
+            (prior_ted_dir / f"{leaf}_SHARED.sob").write_bytes(_make_synthetic_sob(SYNTH_H, SYNTH_W, leaf))
+            rep_clash = detail.detail_map(
+                detail.DetailInputs(src, good_lay_path, osm, "damaged", prior_dir=prior_ted_dir, config_path=cfg_path),
+                tmp / "o4",
+            )
+            self.assertGreaterEqual(rep_clash["inheritance_counts"]["inherited_ted_skipped"], 1)
+            self.assertTrue(rep_clash["checks"]["hq_pad_ok"])
+            self.assertTrue(rep_clash["checks"]["all_passed"], rep_clash["checks"])
+
+            # Incomplete --period-sheet / --period-bbox CLI flags must fail
+            with self.assertRaisesRegex(ValueError, "--period-sheet"):
+                detail.main(
+                    [
+                        "--source-dir",
+                        str(src),
+                        "--layout",
+                        str(d0_lay),
+                        "--osm",
+                        str(osm),
+                        "--tier",
+                        "intact",
+                        "--out-dir",
+                        str(tmp / "o5"),
+                        "--period-sheet",
+                        str(tmp / "missing.png"),
+                    ]
+                )
+
+    def test_cli_entrypoint(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, out = tmp / "src", tmp / "out"
+            leaf = "V2_SYNTH_D0_1916"
+            _write_synthetic_source(src, leaf, (-900.0, -1200.0))
+            lay = tmp / "lay.json"
+            lay.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
+            osm = tmp / "osm.json"
+            osm.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
+            sheet_path = tmp / "sheet.png"
+            Image.fromarray(np.full((40, 40, 3), [200, 174, 142], dtype=np.uint8)).save(sheet_path)
+            rc = detail.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--layout",
+                    str(lay),
+                    "--osm",
+                    str(osm),
+                    "--tier",
+                    "intact",
+                    "--out-dir",
+                    str(out),
+                    "--period-sheet",
+                    str(sheet_path),
+                    "--period-bbox",
+                    str(ORIGIN_E - 250.0),
+                    str(ORIGIN_N - 250.0),
+                    str(ORIGIN_E + 250.0),
+                    str(ORIGIN_N + 250.0),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                sha256((out / f"{leaf}_SHARED.cpd").read_bytes()).hexdigest(),
+                sha256((src / f"{leaf}_SHARED.cpd").read_bytes()).hexdigest(),
+            )
+            parsed = editor.parse_sob(out / f"{leaf}_SHARED.sob", (out / f"{leaf}_SHARED.sob").read_bytes())[1]
+            self.assertGreaterEqual(len(parsed["objects"]), 1)
+
+
+load_tests = registered(DetailModuleTest)

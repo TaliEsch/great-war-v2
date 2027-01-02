@@ -265,27 +265,6 @@ constexpr bool valid_offsets(const CarryoverSpec& out) {
     return aligned_offsets(out) && bounded_offsets(out);
 }
 
-template <std::size_t N>
-constexpr bool parse_hex_table(std::string_view& text, const std::array<std::string_view, N>& keys,
-                               std::array<unsigned long, N>& out) {
-    std::string_view val;
-    for (std::size_t i = 0; i < N; ++i) {
-        if (!spec::detail::take_line(text, keys[i], val) || !spec::detail::parse_hex32(val, out[i])) {
-            return false;
-        }
-    }
-    return true;
-}
-
-constexpr bool parse_helpers(std::string_view& text, CarryoverSpec& out) {
-    for (std::size_t i = 0; i < kHelperCount; ++i) {
-        if (!bridge_spec::detail::parse_api_entry(text, kHelperKeys[i], out.helpers[i])) {
-            return false;
-        }
-    }
-    return true;
-}
-
 constexpr bool valid_spec_bounds(const CarryoverSpec& out) {
     if (!bridge_spec::detail::valid_hook(out.image_size, out.recreate_state) ||
         !bridge_spec::detail::valid_hook(out.image_size, out.cache_data) ||
@@ -295,12 +274,8 @@ constexpr bool valid_spec_bounds(const CarryoverSpec& out) {
         !bridge_spec::detail::valid_hook(out.image_size, out.validate_place) || !valid_offsets(out)) {
         return false;
     }
-    const auto limit = out.image_size;
-    const bool helpers_ok = std::ranges::all_of(
-        out.helpers, [limit](const bridge_spec::ApiSpec& h) { return bridge_spec::detail::valid_api(limit, h); });
-    const bool addrs_ok =
-        std::ranges::all_of(out.addrs, [limit](unsigned long rva) { return rva != 0UL && rva < limit; });
-    return helpers_ok && addrs_ok;
+    return bridge_spec::detail::valid_api_table(out.image_size, out.helpers) &&
+           bridge_spec::detail::valid_addr_table(out.image_size, out.addrs);
 }
 
 } // namespace detail
@@ -311,8 +286,12 @@ constexpr bool parse(std::string_view text, CarryoverSpec& out) {
         !detail::parse_hooks(text, out)) {
         return false;
     }
-    if (!detail::parse_helpers(text, out) || !detail::parse_hex_table(text, kAddrKeys, out.addrs) ||
-        !detail::parse_hex_table(text, kOffsetKeys, out.offsets)) {
+    constexpr bridge_spec::detail::SpecTableKeys<kHelperCount, kAddrCount, kOffsetCount> kTables{
+        .helpers = &kHelperKeys,
+        .addrs = &kAddrKeys,
+        .offsets = &kOffsetKeys,
+    };
+    if (!bridge_spec::detail::parse_spec_tables(text, kTables, out)) {
         return false;
     }
     return text.empty() && detail::valid_spec_bounds(out);

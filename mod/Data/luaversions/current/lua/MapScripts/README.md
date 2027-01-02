@@ -32,7 +32,7 @@
   on load. Initialization failure clears `V2_State`; do not infer engine save or signal delivery.
 ## Side effects
 - Handover reveals the designer group after stock setup, adds only row 4 and owns one recurring 1 s `V2_HandoverTick` timer. No stock clock, result or save writes.
-- Skirmish installation wraps map-local callbacks and UI bindings, changes HUD visibility and logs setup and outcome. `finish` stops owned timers once. No new score, victory or reward.
+- Skirmish installation wraps map-local callbacks and UI bindings, changes HUD visibility and logs setup and outcome. `finish` stops owned timers once via the load-time `V2_FieldTick` callback. No new score, victory or reward.
 - The private observer extends the VM's campaign registry, subscribes on a new enabled game
   and logs reports. Only the opt-in receipt variant supplies `V2_ShowReceipt(source,dest)`
   via `Misc.DialogBox_Display_Popup`; its OK handler does nothing. No effect adapter or external storage. The repository default is disabled.

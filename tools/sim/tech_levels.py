@@ -9,10 +9,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-# Firing trench levels (Trench_Firing_Basic.xml, Trench_Triangle_Test.xml, Trench_Firing_Advanced.xml):
+if __package__:
+    from . import sim_truth
+else:
+    import sim_truth
+
+# Firing trench levels:
 # L1: FIRING_TRENCH_BASIC (no tech, price 2, HP 800, 0.2s pre-battle, cover 0.60x, +0u range)
-# L2: TRENCH_TRIANGLE_TEST (TECH_TWAR_TrenchEngineer_1, price 20, HP 800, 0.2s, cover 0.40x, +200u, suppress-immune)
-# L3: FIRING_TRENCH_ADVANCED (TECH_TWAR_TrenchEngineer_2, price 30, HP 800, 0.2s, cover 0.20x, +300u, suppress-immune)
+# L2: TRENCH_TRIANGLE_TEST (TECH_TWAR_TrenchEngineer_1, price 20, HP 800, 0.2s, cover 0.40x, +200u)
+# L3: FIRING_TRENCH_ADVANCED (TECH_TWAR_TrenchEngineer_2, price 30, HP 800, 0.2s, cover 0.20x, +300u)
+# Note: Only concrete/fort turrets carry SuppressionImmune, not L2/L3 firing trenches.
 TRENCH_TECH_L2 = "TECH_TWAR_TrenchEngineer_1"
 TRENCH_TECH_L3 = "TECH_TWAR_TrenchEngineer_2"
 WIRE_TECH = "TECH_TWAR_FieldDeter_1"
@@ -182,15 +188,14 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
             target = firing_trench_type_for_level(kind, level)
             if target != kind:
                 obj.obj_type = target
-                if level > 1:
-                    obj.states.add("SuppressionImmune")
                 promoted += 1
         elif CONCRETE_MG_TECH in player.states and kind.startswith("TRENCH_SPUR_MG") and "CONCRETE" not in kind:
             obj.obj_type = (
                 "TRENCH_SPUR_MG_CONCRETE_ALLIES" if player.faction == "Faction1" else "TRENCH_SPUR_MG_CONCRETE_GERMAN"
             )
-            obj.health = max(float(obj.health), 600.0)
-            obj.max_health = max(float(obj.max_health), 600.0)
+            mg_hp = sim_truth.xml_structure_max_health(obj.obj_type) or sim_truth.CONCRETE_ALLIED_MAX_HEALTH
+            obj.health = max(float(obj.health), mg_hp)
+            obj.max_health = max(float(obj.max_health), mg_hp)
             obj.damage_group = "Armor_Concrete"
             obj.states.add("SuppressionImmune")
             promoted += 1
@@ -200,8 +205,9 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
                 if player.faction == "Faction1"
                 else "TRENCH_SPUR_MORTAR_CONCRETE_GERMAN"
             )
-            obj.health = max(float(obj.health), 600.0)
-            obj.max_health = max(float(obj.max_health), 600.0)
+            mortar_hp = sim_truth.xml_structure_max_health(obj.obj_type) or sim_truth.CONCRETE_ALLIED_MAX_HEALTH
+            obj.health = mortar_hp
+            obj.max_health = mortar_hp
             obj.damage_group = "Armor_Concrete"
             obj.states.add("SuppressionImmune")
             promoted += 1

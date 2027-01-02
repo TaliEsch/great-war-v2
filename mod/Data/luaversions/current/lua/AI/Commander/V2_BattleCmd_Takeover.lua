@@ -1,0 +1,863 @@
+-- Pure `stds.v2` battle takeover layer for the new Battle Commander.
+-- Silences all 13 stock tactical Lua AI parts on normal battles, leaves Historical Battles
+-- and Tutorials untouched stock (zero hooks installed), enforces fair Supply, binds only
+-- caller-supplied zero-upvalue entry wrappers (build-17044257 SaveLoad-safe), supports
+-- mid-battle Save/Load state export/hydration, and falls back cleanly to base-game stock AI
+-- on any runtime error, consecutive compute overrun, or silent-failure liveness timeout.
+
+local M = {}
+
+local MAX_SAVE_STR = 240
+local DEFAULT_LIVENESS_S = 20.0
+local DEFAULT_OVERRUN_MS = 8.0
+local DEFAULT_OVERRUN_STREAK = 3
+
+local SUPPLEMENT_KEYS = {
+    'Currency_CampaignMinimumSupplement',
+    'Currency_TrenchPurchaseMinimumSupplement',
+    'Currency_SpurPurchaseMinimumSupplement',
+    'Currency_CommunicationsTrenchPurchaseMinimumSupplement',
+}
+
+-- AllocateDefenses is handled separately in prebattle/deploy dispatch (never double-wrapped).
+local DEFENSE_METHODS = {
+    'Init',
+    'SpawnDefenders',
+    'SendDefenders',
+    'AllocateTrenches',
+    'AdjustDefenses',
+}
+
+local OFFENSE_METHODS = {
+    'Init',
+    'CoordinateAttackers',
+    'Director',
+    'Director_CheckCeaseFireOrSurrender',
+    'ScoutCheck',
+    'Rally',
+    'IsRallyComplete',
+    'AttackWithRalliedForces',
+    'Attack',
+    'SendAttackForce',
+    'ManualAttack',
+    'RallyUnits',
+    'ReturnToDefense',
+    'ContinueAttacking',
+    'ConductUndermining',
+    'RedirectRally',
+    'ReturnAttackers',
+}
+
+local ABILITY_METHODS = { 'RequestArtillery', 'FireArtillery', 'LaunchAirMission', 'AdjustBalloons' }
+
+local EVENT_FN_METHODS = {
+    'FireActions',
+    'FireAction',
+    'FireActionDelayed',
+    'FireActionRepeat',
+    'FireActionsWithDelay',
+}
+
+local RPC_NAMES = {
+    'AIReturnToDefense',
+    'AIContinueAttacking',
+    'AIRallyUnits',
+    'AISendAttack',
+    'AISetEventEnabled',
+    'AISetTargetingPriorities',
+    'AIDisableSurrender',
+}
+
+local CB_SPECS = {
+    { id = 'cb_capture', getter = 'GetCaptureCP', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_combat', getter = 'GetEngageCombat', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_control', getter = 'GetControlArea', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_arty', getter = 'GetArtilleryTargeting', sub = 'STATE_IDLE', key = 'ENTER' },
+    { id = 'cb_help', getter = 'GetCallForHelpListen', sub = nil, key = 'HelpTimer' },
+}
+
+local function trim_str(val)
+    local s = tostring(val or '')
+    if #s > MAX_SAVE_STR then
+        return string.sub(s, 1, MAX_SAVE_STR)
+    end
+    return s
+end
+
+local function fresh_saved()
+    return { pbm = {}, dm = {}, om = {}, am = {}, em = {}, em_fns = {}, tm = {}, rpcs = {}, cb = {} }
+end
+
+local function make_state(opts)
+    return {
+        enabled = opts.enabled == true,
+        rolled_back = false,
+        fallback_reason = '',
+        fallback_stage = '',
+        side_matched = true,
+        is_normal_battle = true,
+        battle_started = false,
+        needs_rebuild = false,
+        ticks = 0,
+        stock_suppressed_calls = 0,
+        prebattle_handled = false,
+        deploy_handled = false,
+        last_valid_order_t = 0,
+        idle_threat_since_t = -1,
+        liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
+        overrun_streak = 0,
+        overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
+        overrun_max_streak = tonumber(opts.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
+    }
+end
+
+local function emit_log(inst, msg)
+    local fn = inst.opts.on_log
+    if type(fn) == 'function' then
+        pcall(fn, msg)
+    end
+end
+
+local function emit_stop(inst, stage, got)
+    emit_log(
+        inst,
+        string.format(
+            'stop reason=takeover_fallback stage=%s need=ok got=%s',
+            trim_str(stage or 'unknown'),
+            trim_str(got or 'error')
+        )
+    )
+end
+
+local function lookup_tutorial_region(inst, gd)
+    if gd.TutorialRegion ~= nil then
+        return gd.TutorialRegion
+    end
+    local pgs = inst.env.PGServer
+    if type(pgs) == 'table' and type(pgs.Get_Current_Defender_Strategic_Region) == 'function' then
+        local ok_r, r = pcall(pgs.Get_Current_Defender_Strategic_Region)
+        if ok_r then
+            return r
+        end
+    end
+    return nil
+end
+
+local function is_normal_battle(inst)
+    if inst.opts.preserve_historical_and_tutorial == false then
+        return true
+    end
+    local gd = inst.env.AIData
+    if type(gd) ~= 'table' then
+        return true
+    end
+    if gd.IsNotHistorical == false or gd.TutorialActive == true then
+        return false
+    end
+    local pgg = inst.env.PGGame
+    if gd.HumanPlayer ~= nil and type(pgg) == 'table' and type(pgg.Is_Object_In_State) == 'function' then
+        local ok_t, in_tut = pcall(pgg.Is_Object_In_State, gd.HumanPlayer, 'TutorialAIModifier')
+        if ok_t and in_tut == true then
+            local region = lookup_tutorial_region(inst, gd)
+            if region == 15 or region == 16 then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+local function is_active(inst)
+    local s = inst.state
+    if not s.enabled or s.rolled_back or inst.in_fallback then
+        return false
+    end
+    if not is_normal_battle(inst) then
+        s.is_normal_battle = false
+        return false
+    end
+    return s.side_matched == true
+end
+
+local function note_suppressed(inst)
+    inst.state.stock_suppressed_calls = (inst.state.stock_suppressed_calls or 0) + 1
+end
+
+local function save_and_zero_supplements(inst)
+    local gd = inst.env.AIData
+    if type(gd) ~= 'table' then
+        return
+    end
+    local orig_ai = type(inst.originals) == 'table' and inst.originals.aidata or nil
+    for i = 1, #SUPPLEMENT_KEYS do
+        local k = SUPPLEMENT_KEYS[i]
+        if inst.saved_aidata[k] == nil then
+            local cur = gd[k]
+            if (cur == nil or cur == 0) and type(orig_ai) == 'table' and orig_ai[k] ~= nil then
+                inst.saved_aidata[k] = orig_ai[k]
+            else
+                inst.saved_aidata[k] = cur
+            end
+        end
+        gd[k] = 0
+    end
+end
+
+local function restore_table_methods(tbl, saved)
+    if type(tbl) ~= 'table' then
+        return
+    end
+    for k, fn in pairs(saved) do
+        tbl[k] = fn
+    end
+end
+
+local function merge_bucket_originals(dst, src)
+    for k, v in pairs(src) do
+        if dst[k] == nil then
+            dst[k] = v
+        end
+    end
+end
+
+local function preserve_saved_into_originals(inst)
+    if type(inst.originals) ~= 'table' then
+        inst.originals = fresh_saved()
+        inst.originals.aidata = {}
+    end
+    local keys = { 'pbm', 'dm', 'om', 'am', 'em', 'em_fns', 'tm', 'rpcs' }
+    for i = 1, #keys do
+        local k = keys[i]
+        inst.originals[k] = inst.originals[k] or {}
+        merge_bucket_originals(inst.originals[k], inst.saved[k])
+    end
+    inst.originals.cb = inst.originals.cb or {}
+    for i = 1, #inst.saved.cb do
+        local entry = inst.saved.cb[i]
+        local found = false
+        for j = 1, #inst.originals.cb do
+            if inst.originals.cb[j].id == entry.id then
+                found = true
+                break
+            end
+        end
+        if not found then
+            inst.originals.cb[#inst.originals.cb + 1] = entry
+        end
+    end
+    inst.originals.aidata = inst.originals.aidata or {}
+    merge_bucket_originals(inst.originals.aidata, inst.saved_aidata)
+end
+
+local function restore_all_hooks(inst)
+    local env = inst.env
+    preserve_saved_into_originals(inst)
+    restore_table_methods(env.PreBattleManager, inst.saved.pbm)
+    restore_table_methods(env.DefenseManager, inst.saved.dm)
+    restore_table_methods(env.OffenseManager, inst.saved.om)
+    restore_table_methods(env.AbilityManager, inst.saved.am)
+    restore_table_methods(env.EventManager, inst.saved.em)
+    restore_table_methods(inst.saved_em_fn_tbl, inst.saved.em_fns)
+    restore_table_methods(env.TrenchManager, inst.saved.tm)
+    restore_table_methods(env.rpc_table, inst.saved.rpcs)
+    for i = #inst.saved.cb, 1, -1 do
+        local entry = inst.saved.cb[i]
+        entry.tbl[entry.key] = entry.fn
+    end
+    if type(env.AIData) == 'table' then
+        for k, v in pairs(inst.saved_aidata) do
+            env.AIData[k] = v
+        end
+    end
+    inst.saved_aidata = {}
+    inst.saved = fresh_saved()
+    inst.installed = false
+end
+
+local function handoff_live_state(inst)
+    local dm = inst.env.DefenseManager
+    local om = inst.env.OffenseManager
+    if type(dm) == 'table' and type(dm.UpdateTimer) == 'table' and type(dm.UpdateTimer.Start) == 'function' then
+        pcall(dm.UpdateTimer.Start, dm.UpdateTimer)
+    end
+    if type(om) == 'table' and type(om.UpdateTimer) == 'function' then
+        pcall(om.UpdateTimer, om)
+    elseif
+        type(om) == 'table'
+        and type(om.UpdateTimer) == 'table'
+        and type(om.UpdateTimer.Start) == 'function'
+    then
+        pcall(om.UpdateTimer.Start, om.UpdateTimer)
+    end
+    if type(inst.opts.on_handoff) == 'function' then
+        pcall(inst.opts.on_handoff, inst.env)
+    end
+end
+
+local function firewall_set(inst, mode)
+    local cb = inst.opts.set_order_firewall
+    if type(cb) == 'function' then
+        local gd = inst.env.AIData
+        local pid = type(gd) == 'table' and gd.AIPlayerID or nil
+        if pid ~= nil then
+            pcall(cb, pid, mode)
+        end
+    end
+end
+
+local function rollback(inst, reason, stage, skip_handoff)
+    local s = inst.state
+    if s.rolled_back then
+        return
+    end
+    inst.in_fallback = true
+    s.rolled_back = true
+    s.fallback_reason = trim_str(reason or 'error')
+    s.fallback_stage = trim_str(stage or 'unknown')
+    emit_stop(inst, s.fallback_stage, s.fallback_reason)
+    firewall_set(inst, 'off')
+    restore_all_hooks(inst)
+    if not skip_handoff then
+        handoff_live_state(inst)
+    end
+    if type(inst.commander) == 'table' and type(inst.commander.on_fallback) == 'function' then
+        pcall(inst.commander.on_fallback, s.fallback_reason, s.fallback_stage)
+    end
+    inst.in_fallback = false
+end
+
+local function build_ctx(inst, now_s, skip_handoff)
+    return {
+        env = inst.env,
+        state = inst.state,
+        now = tonumber(now_s) or 0,
+        note_valid_order = function(t)
+            inst.state.last_valid_order_t = tonumber(t) or tonumber(now_s) or inst.state.last_valid_order_t
+            inst.state.idle_threat_since_t = -1
+        end,
+        fallback = function(reason, stage)
+            rollback(inst, reason or 'voluntary_fallback', stage or 'commander', skip_handoff == true)
+        end,
+        log = function(msg)
+            emit_log(inst, msg)
+        end,
+    }
+end
+
+local function run_commander(inst, stage, method, now_s, a1, a2, a3)
+    local cmd = inst.commander
+    if type(cmd) ~= 'table' or type(cmd[method]) ~= 'function' then
+        return true, nil
+    end
+    local skip_handoff = stage == 'on_deploy'
+    local ctx = build_ctx(inst, now_s, skip_handoff)
+    local ok, res = pcall(cmd[method], ctx, a1, a2, a3)
+    if not ok then
+        rollback(inst, res, stage, skip_handoff)
+        return false, res
+    end
+    if inst.state.rolled_back then
+        return false, inst.state.fallback_reason
+    end
+    return true, res
+end
+
+local function copy_methods(tbl, keys)
+    local out = {}
+    if type(tbl) ~= 'table' then
+        return out
+    end
+    for i = 1, #keys do
+        local k = keys[i]
+        if type(tbl[k]) == 'function' then
+            out[k] = tbl[k]
+        end
+    end
+    return out
+end
+
+local function capture_cb_originals(cb)
+    local out = {}
+    if type(cb) ~= 'table' then
+        return out
+    end
+    for i = 1, #CB_SPECS do
+        local spec = CB_SPECS[i]
+        if type(cb[spec.getter]) == 'function' then
+            local ok, tbl = pcall(cb[spec.getter])
+            if ok and type(tbl) == 'table' then
+                local target = spec.sub and tbl[spec.sub] or tbl
+                if type(target) == 'table' and type(target[spec.key]) == 'function' then
+                    out[#out + 1] = { id = spec.id, tbl = target, key = spec.key, fn = target[spec.key] }
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Snapshot stock manager functions and supplement defaults once at script load (before Save/Load).
+function M.capture_originals(env)
+    env = type(env) == 'table' and env or {}
+    local orig = fresh_saved()
+    orig.pbm = copy_methods(env.PreBattleManager, { 'Init', 'PurchaseTrenches', 'Supplement' })
+    orig.dm = copy_methods(env.DefenseManager, DEFENSE_METHODS)
+    if type(env.DefenseManager) == 'table' and type(env.DefenseManager.AllocateDefenses) == 'function' then
+        orig.dm.AllocateDefenses = env.DefenseManager.AllocateDefenses
+    end
+    orig.om = copy_methods(env.OffenseManager, OFFENSE_METHODS)
+    orig.am = copy_methods(env.AbilityManager, ABILITY_METHODS)
+    orig.em = copy_methods(env.EventManager, { 'Init' })
+    if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
+        orig.em_fns = copy_methods(env.EventManager.EventFunctions, EVENT_FN_METHODS)
+    end
+    orig.tm = copy_methods(env.TrenchManager, { 'EnterTrench' })
+    orig.rpcs = copy_methods(env.rpc_table, RPC_NAMES)
+    orig.cb = capture_cb_originals(env.CompanyBehaviors)
+    orig.aidata = {}
+    if type(env.AIData) == 'table' then
+        for i = 1, #SUPPLEMENT_KEYS do
+            local k = SUPPLEMENT_KEYS[i]
+            orig.aidata[k] = env.AIData[k]
+        end
+    end
+    return orig
+end
+
+local function pick_original_fn(tbl, saved, orig_bucket, key, wrapper_fn)
+    if type(saved[key]) == 'function' and saved[key] ~= wrapper_fn then
+        return saved[key]
+    end
+    if type(tbl[key]) == 'function' and tbl[key] ~= wrapper_fn then
+        return tbl[key]
+    end
+    if
+        type(orig_bucket) == 'table'
+        and type(orig_bucket[key]) == 'function'
+        and orig_bucket[key] ~= wrapper_fn
+    then
+        return orig_bucket[key]
+    end
+    return nil
+end
+
+local function bind_wrapper(tbl, saved, orig_bucket, key, wrapper_fn)
+    if type(tbl) ~= 'table' or type(wrapper_fn) ~= 'function' then
+        return
+    end
+    local orig_fn = pick_original_fn(tbl, saved, orig_bucket, key, wrapper_fn)
+    if orig_fn ~= nil then
+        saved[key] = orig_fn
+        tbl[key] = wrapper_fn
+    end
+end
+
+local function bind_list(tbl, saved, orig_bucket, keys, wrappers, prefix)
+    if type(tbl) ~= 'table' then
+        return
+    end
+    for i = 1, #keys do
+        local key = keys[i]
+        bind_wrapper(tbl, saved, orig_bucket, key, wrappers[prefix .. '_' .. key])
+    end
+end
+
+local function cb_already_saved(cb_list, tbl, key)
+    for i = 1, #cb_list do
+        if cb_list[i].tbl == tbl and cb_list[i].key == key then
+            return true
+        end
+    end
+    return false
+end
+
+local function find_cb_in_list(cb_list, id)
+    if type(cb_list) ~= 'table' then
+        return nil
+    end
+    for i = 1, #cb_list do
+        if cb_list[i].id == id then
+            return cb_list[i].fn
+        end
+    end
+    return nil
+end
+
+local function bind_one_cb_hook(inst, cb, orig_cb, spec, w)
+    if type(cb[spec.getter]) ~= 'function' or type(w) ~= 'function' then
+        return
+    end
+    local ok, tbl = pcall(cb[spec.getter])
+    local target = (ok and type(tbl) == 'table') and (spec.sub and tbl[spec.sub] or tbl) or nil
+    if type(target) ~= 'table' or cb_already_saved(inst.saved.cb, target, spec.key) then
+        return
+    end
+    local cur = target[spec.key]
+    local orig_fn = (type(cur) == 'function' and cur ~= w) and cur or find_cb_in_list(orig_cb, spec.id)
+    if type(orig_fn) == 'function' and orig_fn ~= w then
+        inst.saved.cb[#inst.saved.cb + 1] = { id = spec.id, tbl = target, key = spec.key, fn = orig_fn }
+        target[spec.key] = w
+    end
+end
+
+local function bind_cb_hooks(inst, wrappers)
+    local cb = inst.env.CompanyBehaviors
+    if type(cb) ~= 'table' then
+        return
+    end
+    local orig_cb = type(inst.originals) == 'table' and inst.originals.cb or nil
+    for i = 1, #CB_SPECS do
+        local spec = CB_SPECS[i]
+        bind_one_cb_hook(inst, cb, orig_cb, spec, wrappers[spec.id])
+    end
+end
+
+-- Only caller-supplied top-level zero-upvalue wrappers are bound onto stock manager tables
+-- so build-17044257 SaveLoad serialization never sees closures with upvalues.
+local function install_all_hooks(inst)
+    if inst.installed then
+        return true
+    end
+    local wrappers = inst.opts.wrappers
+    if type(wrappers) ~= 'table' then
+        return false
+    end
+    local env = inst.env
+    local orig = type(inst.originals) == 'table' and inst.originals or {}
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, orig.pbm, 'Init', wrappers.pbm_Init)
+    bind_wrapper(
+        env.PreBattleManager,
+        inst.saved.pbm,
+        orig.pbm,
+        'PurchaseTrenches',
+        wrappers.pbm_PurchaseTrenches
+    )
+    bind_wrapper(env.PreBattleManager, inst.saved.pbm, orig.pbm, 'Supplement', wrappers.pbm_Supplement)
+    bind_wrapper(env.DefenseManager, inst.saved.dm, orig.dm, 'AllocateDefenses', wrappers.dm_AllocateDefenses)
+    bind_list(env.DefenseManager, inst.saved.dm, orig.dm, DEFENSE_METHODS, wrappers, 'dm')
+    bind_list(env.OffenseManager, inst.saved.om, orig.om, OFFENSE_METHODS, wrappers, 'om')
+    bind_list(env.AbilityManager, inst.saved.am, orig.am, ABILITY_METHODS, wrappers, 'am')
+    bind_wrapper(env.EventManager, inst.saved.em, orig.em, 'Init', wrappers.em_Init)
+    if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
+        inst.saved_em_fn_tbl = env.EventManager.EventFunctions
+        bind_list(inst.saved_em_fn_tbl, inst.saved.em_fns, orig.em_fns, EVENT_FN_METHODS, wrappers, 'em_fn')
+    end
+    bind_wrapper(env.TrenchManager, inst.saved.tm, orig.tm, 'EnterTrench', wrappers.tm_EnterTrench)
+    bind_list(env.rpc_table, inst.saved.rpcs, orig.rpcs, RPC_NAMES, wrappers, 'rpc')
+    bind_cb_hooks(inst, wrappers)
+    inst.installed = true
+    return true
+end
+
+-- Returns the canonical wrapper keys an entry script binds as zero-upvalue top-level functions.
+function M.hook_keys()
+    local keys = {
+        { group = 'pbm', key = 'Init', name = 'pbm_Init' },
+        { group = 'pbm', key = 'PurchaseTrenches', name = 'pbm_PurchaseTrenches' },
+        { group = 'pbm', key = 'Supplement', name = 'pbm_Supplement' },
+        { group = 'dm', key = 'AllocateDefenses', name = 'dm_AllocateDefenses' },
+        { group = 'em', key = 'Init', name = 'em_Init' },
+        { group = 'tm', key = 'EnterTrench', name = 'tm_EnterTrench' },
+    }
+    local lists = {
+        { 'dm', DEFENSE_METHODS },
+        { 'om', OFFENSE_METHODS },
+        { 'am', ABILITY_METHODS },
+        { 'em_fn', EVENT_FN_METHODS },
+        { 'rpc', RPC_NAMES },
+    }
+    for i = 1, #lists do
+        local grp, arr = lists[i][1], lists[i][2]
+        for j = 1, #arr do
+            keys[#keys + 1] = { group = grp, key = arr[j], name = grp .. '_' .. arr[j] }
+        end
+    end
+    for i = 1, #CB_SPECS do
+        keys[#keys + 1] = { group = 'cb', key = CB_SPECS[i].id, name = CB_SPECS[i].id }
+    end
+    return keys
+end
+
+local function lookup_in_bag(bag, group, key)
+    if type(bag) ~= 'table' then
+        return nil
+    end
+    if group == 'cb' then
+        return find_cb_in_list(bag.cb, key)
+    end
+    local map = {
+        pbm = bag.pbm,
+        dm = bag.dm,
+        om = bag.om,
+        am = bag.am,
+        em = bag.em,
+        em_fn = bag.em_fns,
+        tm = bag.tm,
+        rpc = bag.rpcs,
+    }
+    local bucket = map[group]
+    return bucket and bucket[key] or nil
+end
+
+local function lookup_saved(inst, group, key)
+    local fn = lookup_in_bag(inst.saved, group, key)
+    if type(fn) == 'function' then
+        return fn
+    end
+    return lookup_in_bag(inst.originals, group, key)
+end
+
+local function dispatch_special(inst, group, key, ...)
+    if group == 'pbm' and key == 'Init' then
+        save_and_zero_supplements(inst)
+        return true, nil
+    end
+    if group == 'pbm' and key == 'Supplement' then
+        return true, 0
+    end
+    if group == 'pbm' and key == 'PurchaseTrenches' then
+        inst.state.prebattle_handled = true
+        local _, player, supply, layout = ...
+        local ok = run_commander(inst, 'on_prebattle', 'on_prebattle', 0, player, supply, layout)
+        return ok, nil
+    end
+    if group == 'dm' and key == 'AllocateDefenses' then
+        inst.state.deploy_handled = true
+        local _, trenches = ...
+        local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
+        return ok, nil
+    end
+    if group == 'rpc' then
+        local data = ...
+        local ok = run_commander(inst, 'on_rpc:' .. key, 'on_rpc', 0, key, data)
+        return ok, nil
+    end
+    return true, nil
+end
+
+-- Entry-point dispatcher invoked by the entry script's zero-upvalue top-level hook functions.
+-- Safe when `inst` is nil (e.g. a restored SaveLoad callback firing before hydration binds the slot).
+function M.dispatch(inst, group, key, ...)
+    if type(inst) ~= 'table' then
+        return nil
+    end
+    local orig = lookup_saved(inst, group, key)
+    if not is_active(inst) then
+        if type(orig) == 'function' then
+            return orig(...)
+        end
+        return nil
+    end
+    note_suppressed(inst)
+    local handled, ret = dispatch_special(inst, group, key, ...)
+    if handled then
+        return ret
+    end
+    if type(orig) == 'function' then
+        local res = orig(...)
+        if group == 'dm' and key == 'AllocateDefenses' then
+            handoff_live_state(inst)
+        end
+        return res
+    end
+    return nil
+end
+
+-- Dispatch via a runtime slot with pre-captured stock originals fallback when `slot.inst` is nil.
+function M.dispatch_slot(slot, originals, group, key, ...)
+    local inst = type(slot) == 'table' and slot.inst or nil
+    if type(inst) == 'table' then
+        return M.dispatch(inst, group, key, ...)
+    end
+    local orig = lookup_in_bag(originals, group, key)
+    if type(orig) == 'function' then
+        return orig(...)
+    end
+    return nil
+end
+
+local function fail_closed_missing_wrappers(inst, stage)
+    inst.state.rolled_back = true
+    inst.state.fallback_reason = 'missing_wrappers'
+    inst.state.fallback_stage = stage
+    emit_stop(inst, stage, 'missing_wrappers')
+    if inst.installed then
+        restore_all_hooks(inst)
+    end
+    firewall_set(inst, 'off')
+end
+
+function M.new(env, opts)
+    opts = type(opts) == 'table' and opts or {}
+    local norm_opts = {
+        enabled = opts.enabled == true,
+        preserve_historical_and_tutorial = opts.preserve_historical_and_tutorial ~= false,
+        liveness_timeout_s = tonumber(opts.liveness_timeout_s) or DEFAULT_LIVENESS_S,
+        overrun_ceiling_ms = tonumber(opts.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
+        overrun_max_streak = tonumber(opts.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
+        on_log = opts.on_log,
+        on_handoff = opts.on_handoff,
+        on_bind = opts.on_bind,
+        set_order_firewall = opts.set_order_firewall,
+        wrappers = opts.wrappers,
+        originals = type(opts.originals) == 'table' and opts.originals or nil,
+    }
+    local inst = {
+        env = type(env) == 'table' and env or {},
+        opts = norm_opts,
+        commander = type(opts.commander) == 'table' and opts.commander or nil,
+        state = make_state(norm_opts),
+        saved = fresh_saved(),
+        originals = norm_opts.originals,
+        saved_aidata = {},
+        saved_em_fn_tbl = nil,
+        installed = false,
+        in_fallback = false,
+    }
+    if type(norm_opts.on_bind) == 'function' then
+        norm_opts.on_bind(inst)
+    end
+    if is_active(inst) then
+        if not install_all_hooks(inst) then
+            fail_closed_missing_wrappers(inst, 'on_init')
+        else
+            save_and_zero_supplements(inst)
+            firewall_set(inst, 'block_non_commander')
+            run_commander(inst, 'on_init', 'on_init', 0)
+        end
+    end
+    return inst
+end
+
+function M.is_active(inst)
+    return is_active(inst)
+end
+
+function M.battle_start(inst, now_s)
+    if not is_active(inst) then
+        return false
+    end
+    inst.state.battle_started = true
+    inst.state.last_valid_order_t = tonumber(now_s) or 0
+    inst.state.idle_threat_since_t = -1
+    return run_commander(inst, 'on_battle_start', 'on_battle_start', now_s)
+end
+
+local function check_overrun_guard(inst, act)
+    local ms = tonumber(act.tick_ms)
+    if ms ~= nil and ms > (inst.state.overrun_ceiling_ms or DEFAULT_OVERRUN_MS) then
+        inst.state.overrun_streak = (inst.state.overrun_streak or 0) + 1
+        if inst.state.overrun_streak >= (inst.state.overrun_max_streak or DEFAULT_OVERRUN_STREAK) then
+            rollback(inst, 'overrun_' .. tostring(inst.state.overrun_streak) .. 'x', 'overrun_guard', false)
+            return false
+        end
+    else
+        inst.state.overrun_streak = 0
+    end
+    return true
+end
+
+-- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
+function M.tick(inst, now_s, dt, activity)
+    if not is_active(inst) then
+        return false
+    end
+    local t = tonumber(now_s) or 0
+    inst.state.ticks = (inst.state.ticks or 0) + 1
+    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
+    inst.state.needs_rebuild = false
+    if not ok then
+        return false
+    end
+    local act = type(activity) == 'table' and activity or (type(res) == 'table' and res or {})
+    if not check_overrun_guard(inst, act) then
+        return false
+    end
+    if act.issued_valid_order then
+        inst.state.last_valid_order_t = t
+        inst.state.idle_threat_since_t = -1
+        return true
+    end
+    if act.has_idle_or_threat then
+        if inst.state.idle_threat_since_t < 0 then
+            inst.state.idle_threat_since_t = t
+        elseif (t - inst.state.idle_threat_since_t) >= inst.state.liveness_timeout_s then
+            local idle_s = math.floor(t - inst.state.idle_threat_since_t + 0.5)
+            rollback(inst, 'idle_' .. tostring(idle_s) .. 's', 'liveness_watchdog', false)
+            return false
+        end
+    else
+        inst.state.idle_threat_since_t = -1
+    end
+    return true
+end
+
+function M.rollback(inst, reason, stage)
+    rollback(inst, reason or 'manual_rollback', stage or 'manual', false)
+end
+
+-- SaveLoad-safe plain-table export (no functions, no metatables, short strings <= 240 B).
+function M.export_state(inst)
+    local s = inst.state
+    return {
+        enabled = s.enabled == true,
+        rolled_back = s.rolled_back == true,
+        fallback_reason = trim_str(s.fallback_reason),
+        fallback_stage = trim_str(s.fallback_stage),
+        side_matched = s.side_matched == true,
+        is_normal_battle = s.is_normal_battle == true,
+        battle_started = s.battle_started == true,
+        ticks = tonumber(s.ticks) or 0,
+        stock_suppressed_calls = tonumber(s.stock_suppressed_calls) or 0,
+        prebattle_handled = s.prebattle_handled == true,
+        deploy_handled = s.deploy_handled == true,
+        last_valid_order_t = tonumber(s.last_valid_order_t) or 0,
+        idle_threat_since_t = tonumber(s.idle_threat_since_t) or -1,
+        liveness_timeout_s = tonumber(s.liveness_timeout_s) or DEFAULT_LIVENESS_S,
+        overrun_streak = tonumber(s.overrun_streak) or 0,
+        overrun_ceiling_ms = tonumber(s.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
+        overrun_max_streak = tonumber(s.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
+    }
+end
+
+function M.hydrate_state(inst, saved)
+    if type(saved) ~= 'table' then
+        return false
+    end
+    local s = make_state(inst.opts)
+    s.enabled = saved.enabled == true
+    s.rolled_back = saved.rolled_back == true
+    s.fallback_reason = trim_str(saved.fallback_reason)
+    s.fallback_stage = trim_str(saved.fallback_stage)
+    s.side_matched = saved.side_matched ~= false
+    s.is_normal_battle = saved.is_normal_battle ~= false
+    s.battle_started = saved.battle_started == true
+    s.ticks = tonumber(saved.ticks) or 0
+    s.stock_suppressed_calls = tonumber(saved.stock_suppressed_calls) or 0
+    s.prebattle_handled = saved.prebattle_handled == true
+    s.deploy_handled = saved.deploy_handled == true
+    s.last_valid_order_t = tonumber(saved.last_valid_order_t) or 0
+    s.idle_threat_since_t = tonumber(saved.idle_threat_since_t) or -1
+    s.liveness_timeout_s = tonumber(saved.liveness_timeout_s) or inst.opts.liveness_timeout_s
+    s.overrun_streak = tonumber(saved.overrun_streak) or 0
+    s.overrun_ceiling_ms = tonumber(saved.overrun_ceiling_ms) or inst.opts.overrun_ceiling_ms
+    s.overrun_max_streak = tonumber(saved.overrun_max_streak) or inst.opts.overrun_max_streak
+    s.needs_rebuild = true
+    inst.state = s
+    if is_active(inst) then
+        if not install_all_hooks(inst) then
+            fail_closed_missing_wrappers(inst, 'hydrate')
+        else
+            save_and_zero_supplements(inst)
+            firewall_set(inst, 'block_non_commander')
+        end
+    else
+        if inst.installed then
+            restore_all_hooks(inst)
+        end
+        firewall_set(inst, 'off')
+    end
+    return true
+end
+
+return M

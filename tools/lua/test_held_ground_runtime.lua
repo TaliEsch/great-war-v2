@@ -931,6 +931,12 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     env._cache_cbs = {}
     env.PG = { IsLoad = false }
     env.Main_Load = function() end
+    env.MainObjectiveTimerComplete = function() end
+    env.CTrenchPauseTimer = function()
+        if type(env._stock_pause_tick) == 'function' then
+            return env._stock_pause_tick()
+        end
+    end
     env.GamePhaseStarted_Handler = function(data)
         if type(env._stock_phase) == 'function' then
             return env._stock_phase(data)
@@ -3690,15 +3696,20 @@ local function verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
     )
 end
 
+local function make_reload_g1_case(verdun, human_is_f1, magnet_id)
+    local c = make_hud_march_case(verdun, false, human_is_f1)
+    local m = c.w.add_magnet(magnet_id, 2000, 4000, 16, c.w.p_env)
+    m.states = { ReinforcementSpawnMagnet = false }
+    c.w.cp_g1.team = c.w.p_f1.team
+    c.w.cp_g1.score = 0
+    veto_spy(c.w.host)
+    return c, m
+end
+
 local function verify_reloaded_battle_direct_begin_and_recapture(verdun, persisted)
     -- Simulates real V2_FirstField direct Begin without PRE_BATTLE_EVENTS: stock_phase invokes
     -- V2_HeldGround.attach().on_phase('GAME_PHASE_TACTICAL_BATTLE', false) -> open_driver(true) -> open_hg.
-    local c2 = make_hud_march_case(verdun, false, false)
-    local m2 = c2.w.add_magnet(952, 2000, 4000, 16, c2.w.p_env)
-    m2.states = { ReinforcementSpawnMagnet = false }
-    c2.w.cp_g1.team = c2.w.p_f1.team
-    c2.w.cp_g1.score = 0
-    veto_spy(c2.w.host)
+    local c2, m2 = make_reload_g1_case(verdun, false, 952)
     local locate_calls = 0
     c2.spec.locate = function()
         return function()
@@ -3818,6 +3829,248 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     d1.on_close()
 end
 
+local function test_march_orders_saveable_timer_and_selection_signals()
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        age = 17,
+        defender = 'Faction1_Strategic',
+    }
+    local c = make_hud_march_case(verdun, true, false)
+    local reg_order, unreg_handles = {}, {}
+    local next_gid = 0
+    c.env.Register_Global_Signal = function(sig, fn)
+        next_gid = next_gid + 1
+        local handle = { gid = next_gid, sig = sig, fn = fn }
+        c.global_sigs[sig] = fn
+        reg_order[sig] = handle
+        return handle
+    end
+    c.env.Unregister_Global_Signal = function(handle)
+        unreg_handles[#unreg_handles + 1] = handle
+    end
+
+    -- Battle timer must bind the load-time top-level global callback so SaveLoad preserves it.
+    veto_spy(c.w.host)
+    local d1 = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+    d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    local timer_handle, timer_entry = next(c.clock.timers)
+    check(
+        timer_handle ~= nil
+            and timer_entry ~= nil
+            and type(c.env.V2_HeldGround_OnBattleTick) == 'function'
+            and timer_entry.fn == c.env.V2_HeldGround_OnBattleTick,
+        'battle timer uses load-time top-level global V2_HeldGround_OnBattleTick'
+    )
+    -- Restored stale timer handle after reload must stop itself cleanly without error.
+    local stale = c.clock.create()
+    c.clock.start(stale, true, 1.0, c.env.V2_HeldGround_OnBattleTick)
+    local stopped_before = c.clock.stopped
+    c.env.V2_HeldGround_OnBattleTick(nil, stale)
+    check(c.clock.stopped == stopped_before + 1 and c.clock.timers[stale] == nil, 'stale battle timer retires')
+    d1.on_close()
+
+    -- Selection signals must bind load-time top-level globals and unregister on close.
+    check(type(c.env.V2_March_OnSelect) == 'function', 'V2_March_OnSelect is top-level global')
+    check(type(c.env.V2_March_OnUnselect) == 'function', 'V2_March_OnUnselect is top-level global')
+    local drv = run_march_offer_with_hud(c, verdun, true)
+    check(c.global_sigs.ObjectSelected == c.env.V2_March_OnSelect, 'ObjectSelected binds top-level global')
+    check(
+        c.global_sigs.ObjectUnselected == c.env.V2_March_OnUnselect,
+        'ObjectUnselected binds top-level global'
+    )
+    drv.close()
+    check(
+        #unreg_handles == 2
+            and unreg_handles[1] == reg_order.ObjectSelected
+            and unreg_handles[2] == reg_order.ObjectUnselected,
+        'MarchOrders unregisters both global selection handles on close'
+    )
+
+    -- Deploy failure must also unregister both global selection handles.
+    unreg_handles = {}
+    c.senv.deployment = {
+        open = function()
+            error('forced deploy failure')
+        end,
+    }
+    local mhost = {
+        guard = function()
+            return true
+        end,
+        role = function()
+            return c.w.side_a.PlayerRef, c.w.side_b.PlayerRef, true
+        end,
+        game = c.w.host.game,
+        link = c.link.api,
+        locate = c.w.host.locate,
+    }
+    local ok_fail = pcall(c.deploy_fn, c.senv, mhost, { target = verdun, standing = false })
+    check(not ok_fail and #unreg_handles == 2, 'MarchOrders unregisters selection handles on deploy error')
+
+    -- V2_Field timers must bind top-level global V2_FieldTick instead of an anonymous closure.
+    local fenv = sandbox()
+    local ftimers, fstopped = {}, {}
+    fenv.require = function() end
+    fenv.MapData = { SideAInfo = { TeamRef = 1 }, SideBInfo = { TeamRef = 2 } }
+    fenv.Faction1Control = { ControlPointsIds = {} }
+    fenv.Faction2Control = { ControlPointsIds = {} }
+    fenv.Misc = { ListBoxText_Set_Text = function() end, ListBoxText_Set_Hidden = function() end }
+    fenv.SetObjectiveText = function() end
+    fenv.GamePhaseStarted_Handler = function(_) end
+    fenv.VictoryCPCheck = function(_) end
+    fenv.MainObjectiveTimerComplete = function() end
+    fenv.ServerTacticalStrategicScriptEvent_Handler = function(_) end
+    fenv.Create_Timer = function()
+        return { id = #ftimers + 1 }
+    end
+    fenv.Start_Timer = function(t, _, _, fn)
+        ftimers[#ftimers + 1] = { t = t, fn = fn }
+    end
+    fenv.Stop_Timer = function(t)
+        fstopped[t] = true
+    end
+    local install_field = loader(mod_root .. 'MapScripts/V2_Field.lua', fenv)
+    install_field({
+        base = 'TEST',
+        tag = 'TEST',
+        intro = 'Test',
+        begin = function(f)
+            f.update = function() end
+            f.after(5, function() end)
+        end,
+    })
+    fenv.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    check(
+        type(fenv.V2_FieldTick) == 'function'
+            and #ftimers >= 2
+            and ftimers[1].fn == fenv.V2_FieldTick
+            and ftimers[2].fn == fenv.V2_FieldTick,
+        'V2_Field timers use load-time top-level global V2_FieldTick'
+    )
+    local orphan = { id = 99 }
+    fenv.V2_FieldTick(nil, orphan)
+    check(fstopped[orphan] == true, 'V2_FieldTick stops unrecognized restored timer handles')
+end
+
+local function test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 2,
+        age = 17,
+        defender = 'Faction1_Strategic',
+    }
+    -- 1) Fresh battle opens and writes V2_HeldGround_SetupState (including ticket/previous/holder)
+    local c1 = make_hud_march_case(verdun, true, true)
+    veto_spy(c1.w.host)
+    local d1 = assert(c1.spec.open(c1.senv, c1.link.api, c1.w.host.game, c1.w.host.locate, c1.ticket))
+    local saved = assert(c1.env.V2_HeldGround_SetupState, 'fresh open writes setup state')
+    check(
+        saved.ticket == c1.ticket and saved.previous == 2 and saved.holder == 'F1',
+        'setup state stores ticket'
+    )
+    d1.on_close(true)
+
+    -- 2) Fresh VM reloads during Pre-Battle: cap, new-work removal, Pre-Battle ticks,
+    -- 180 s lockout without double-tick, decision freeze, and df.hg.end must all work.
+    local c2, m2 = make_reload_g1_case(verdun, true, 955)
+    c2.w.add_building(501, c2.w.p_f1, 'FIRING_TRENCH_BASIC_ALLIES', 2000, 4000, 16)
+    c2.env.PG.IsLoad = true
+    c2.env.V2_HeldGround_SetupState = saved
+    c2.env.Main_Load()
+
+    -- Deploy 6 infantry + 1 tank onto carried G1 -> 2 excess infantry + 1 tank relocated!
+    for i = 1, 6 do
+        c2.w.add_company(600 + i, c2.w.p_f1, 'COMPANY_INFANTRY_FRENCH', 2000, 4000, 16)
+    end
+    c2.w.add_company(607, c2.w.p_f1, 'COMPANY_TANK_BRITISH_MARK_IV', 2000, 4000, 16)
+    c2.env.V2_HeldGround_OnCompany()
+    check(#c2.w.orders == 3, 'Pre-Battle reload enforces 4-infantry/0-tank cap on CompanyObjectCreated')
+
+    -- Build a new illegal trench inside carried G1 after reload -> removed on Pre-Battle pause tick
+    -- while baseline work 501 stays protected.
+    c2.w.add_building(502, c2.w.p_f1, 'FIRING_TRENCH_BASIC_ALLIES', 2200, 4100, 16)
+    c2.env.CTrenchPauseTimer()
+    check(
+        #c2.w.removed_works == 1 and c2.w.removed_works[1] == 502,
+        'Pre-Battle reload removes illegal new work on CTrenchPauseTimer while preserving baseline'
+    )
+
+    -- Enter battle: CTrenchPauseTimer firing alongside V2_HeldGround_OnBattleTick must NEVER double-tick
+    -- battle_elapsed (magnet must stay locked through 179 s and unlock only at 180 s).
+    c2.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for _ = 1, 179 do
+        c2.env.CTrenchPauseTimer()
+        c2.clock.fire_tick(false)
+    end
+    check(m2.states.ReinforcementSpawnMagnet == false, 'CTrenchPauseTimer does not double-tick battle lockout')
+    c2.clock.fire_tick(false)
+    check(
+        m2.states.ReinforcementSpawnMagnet == true
+            and has_log(c2.logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
+        'reloaded battle unlocks magnet at exact 180 s despite concurrent CTrenchPauseTimer'
+    )
+
+    -- Recapture G1 back to F2, freeze via MainObjectiveTimerComplete, verify post-freeze capture
+    -- cannot overwrite df.hg.end, and close with frozen=true fallback=false.
+    c2.w.cp_g1.team = c2.w.p_f2.team
+    c2.env.V2_HeldGround_OnCapture({ CaptureEventType = 'Captured', Object = c2.w.cp_g1 })
+    c2.env.MainObjectiveTimerComplete()
+    check(
+        has_log(c2.logs, 'HG freeze 19:2 reason=timer_complete count=0 t=180 rem=na'),
+        'reloaded battle freezes closing ownership at MainObjectiveTimerComplete'
+    )
+    c2.w.cp_g1.team = c2.w.p_f1.team
+    c2.env.V2_HeldGround_OnCapture({ CaptureEventType = 'Captured', Object = c2.w.cp_g1 })
+    c2.env._cache_cbs[1]()
+    local raw_end = c2.link.kv['df.hg.end']
+    local pkt =
+        assert(raw_end and HG.decode_packet(raw_end, c1.ticket, HGData), 'reload writes valid df.hg.end')
+    check(
+        pkt.region == 19
+            and pkt.depth == 2
+            and pkt.previous == 2
+            and pkt.count == 0
+            and not pkt.hq_fell
+            and has_log(c2.logs, 'HG close 19:2 frozen=true fallback=false count=0'),
+        'reloaded battle persists frozen df.hg.end without late recapture overwrite'
+    )
+
+    -- 3) Legacy save without ticket/previous/holder still loads cleanly and resolves ticket via df.in!
+    local legacy_saved = {
+        version = 1,
+        active = true,
+        phase = 'PRE_BATTLE',
+        region = saved.region,
+        depth = saved.depth,
+        instance = saved.instance,
+        side_a = saved.side_a,
+        side_b = saved.side_b,
+        cps = saved.cps,
+    }
+    local c3 = make_hud_march_case(verdun, false, true)
+    c3.w.cp_g1.team = c3.w.p_f1.team
+    c3.w.cp_g1.score = 0
+    veto_spy(c3.w.host)
+    c3.env.PG.IsLoad = true
+    c3.env.V2_HeldGround_SetupState = legacy_saved
+    c3.env.Main_Load()
+    c3.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    c3.w.cp_g2.team = c3.w.p_f1.team
+    c3.env._cache_cbs[1]()
+    local raw_legacy = c3.link.kv['df.hg.end']
+    local pkt_legacy =
+        assert(raw_legacy and HG.decode_packet(raw_legacy, c3.ticket, HGData), 'legacy reload writes df.hg.end')
+    check(
+        pkt_legacy.count == 2 and pkt_legacy.flags.CAPTURE_POINT_GERMAN_02_000 == 'F1',
+        'legacy setup reload carries new captures cleanly into df.hg.end'
+    )
+end
+
 test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
@@ -3856,6 +4109,8 @@ test_ai_receiver_malformed_blocked_regions()
 test_nobuild_state_lifecycle_and_owner_flip()
 test_nobuild_state_skipped_when_unregistered()
 test_march_orders_setup_load_idempotence_abort_and_negatives()
+test_march_orders_saveable_timer_and_selection_signals()
+test_prebattle_reload_keeps_cap_work_removal_and_closing_packet()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '

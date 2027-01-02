@@ -9,3 +9,24 @@
 - **Normal build attack · P236a, 27 Dec, 0.27.** Within about three minutes the Germans held flags A, B and C and closed on the headquarters (`78_surrender_confirm.png`). Seen by Claude and Gemini; both graded the run, for the settings, on the same evening. The player had only one company out, so this says little about strength.
 
 **Limits.** P222d, P225c and P226b used TEST packages of the code now in the normal build. No claim on balance, late-war attacks, a whole campaign, the use of units' special effects or the Over the Top units. Those need their own proof. Fair difficulty stays a separate, unverified row.
+
+## River calibration · P311a · 2 January 2027
+
+**Recording passed, not a test of the replacement commander.** Claude accepted the two battles on 2 January at 00:54 UTC. The same TEST launch kept the current V2 opponent and changed sides between maps. The British player attacked in A and defended in B. The menu showed Late and Early respectively. All 25 sampled research flags were set in A. In B the observed sequence was `0000100010100000001010010`. Do not infer the live research or role from a preset: the human-attacker query returned false both times.
+
+The HUD observations lasted 12:11 and 10:13. The server log covers a longer interval. Measure each battle from its own first tactical sample, not the start of the process. The independent check found:
+
+- **A.** 35 opening companies (7 British and 28 enemy). All 41 creations tracked. 3,210 sequential records, 859 clock samples and 20 entrance readings. The first German infantry centre within 2,000 units of British HQ was at +812 seconds, **after** the observed HUD interval.
+- **B.** 32 opening companies (6 British and 26 enemy). All 51 creations tracked. 2,791 sequential records, 691 clock samples and 20 entrance readings. The first such approach was at +302 seconds. No German infantry centre reached the 650-unit threshold in the recorded interval.
+
+A British rifle company reached the far bank at the bend. The pictures and sampled positions do not resolve every step. The global order listener recorded no orders. Missing events are not evidence that companies stood idle. Use per-company listeners on the next field, including reinforcements. No save, reload or repeat for this gap.
+
+**Why the simulator needs work.** Battle compared River with 690-second runs at Provins, not a replay on identical ground. Median open movement was 100.5 and 110.5 units per second in play against 165 in simulation. First infantry contact within 3,200 units came at +327 and +150 seconds against +55 to +59. The simulation kept far more companies in trenches, lost fewer defenders and showed no captures against two per real battle. Match ground, timing and forces before using these differences to tune the opponent or declare a rush.
+
+## Quiet handback · P312a · 2 January 2027
+
+**Claude accepted quiet takeover and handback at 01:46 UTC, not defence under attack.** In the Villers TEST skirmish the opening bombardment destroyed British rifle company 296 and its trench 213 at +4 server seconds, before the player could move. It was not an order by the new commander. The other paid company, 219, held its position as planned.
+
+Prep checked 490 seconds of server samples. Both German companies stayed put. All 24 checks through +240 found full health, unchanged morale and no incoming fire or combat suppression. The increasing counter in the adapter counted intercepted manager calls, not suppressed soldiers. No old AI order was observed during the takeover. Both visibility probes returned zero in all 25 pairs, but the probes were fixed points, not known visible and hidden companies.
+
+At +240 the no-pressure fallback injected one error and handed back once. German reconnaissance 433 appeared at +250 and Supply fell by 15 by +251. That shows activity after handback, not which timer caused it. Neither the 90-second pressure window nor recovery under fire was tested. Use separate assault groups at Sedan and record losses between deployment and first control. No repeat at Villers.

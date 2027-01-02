@@ -360,28 +360,7 @@ local function hg_host(link, base_game, locate, ticket, ops)
     game.Get_Trench_Occupation = PGGame.Get_Trench_Occupation
     game.Get_Trench_Max_Occupation = PGGame.Get_Trench_Max_Occupation
     game.Is_Object_State_String_Valid = PGGame.Is_Object_State_String_Valid
-    local timers
-    if type(Create_Timer) == 'function' and type(Start_Timer) == 'function' then
-        timers = {
-            start_battle_tick = function(fn)
-                local t = Create_Timer()
-                Start_Timer(t, true, 1.0, function()
-                    -- Match V2_Handover: engine clears pending timer before firing, so
-                    -- Is_Timer_Active(t) == true only on a duplicate delivered after rearm.
-                    if type(Is_Timer_Active) == 'function' and Is_Timer_Active(t) == true then
-                        return
-                    end
-                    fn()
-                end)
-                return t
-            end,
-            stop = function(t)
-                if type(Stop_Timer) == 'function' then
-                    Stop_Timer(t)
-                end
-            end,
-        }
-    end
+    local timers = ops.timers
     local host = {
         link = link,
         game = game,
@@ -443,6 +422,7 @@ local function install()
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
     local driver, hg_driver, hg_spec, reload_cache_armed, hg_globals_armed
+    local hg_battle_timer, hg_battle_tick_fn
     local active, restored_ready, uncertain_place
     local hud = make_hud()
     local remove_work = V2Engine.Remove_Structure
@@ -495,15 +475,34 @@ local function install()
             return stock_complete(...)
         end
     end
-    local function select(data)
+    -- Registered at script load so SaveLoad can serialize selection and timer callbacks.
+    function V2_March_OnSelect(data)
         if driver then
             driver.selection(data, true)
         end
     end
-    local function release(data)
+    function V2_March_OnUnselect(data)
         if driver then
             driver.selection(data, false)
         end
+    end
+    function V2_HeldGround_OnBattleTick(_, handle)
+        if
+            not hg_battle_tick_fn
+            or (handle ~= nil and hg_battle_timer ~= nil and handle ~= hg_battle_timer)
+        then
+            if handle ~= nil and type(Stop_Timer) == 'function' then
+                pcall(Stop_Timer, handle)
+            end
+            return
+        end
+        local t = handle or hg_battle_timer
+        -- Match V2_Handover: engine clears pending timer before firing, so
+        -- Is_Timer_Active(t) == true only on a duplicate delivered after rearm.
+        if t ~= nil and type(Is_Timer_Active) == 'function' and Is_Timer_Active(t) == true then
+            return
+        end
+        hg_battle_tick_fn()
     end
     function V2_HeldGround_OnCompany()
         if hg_driver and type(hg_driver.on_company) == 'function' then
@@ -545,8 +544,33 @@ local function install()
             pcall(Unregister_Object_Signal, handle)
         end
     end
+    local timers
+    if type(Create_Timer) == 'function' and type(Start_Timer) == 'function' then
+        timers = {
+            start_battle_tick = function(fn)
+                if hg_battle_timer ~= nil and type(Stop_Timer) == 'function' then
+                    pcall(Stop_Timer, hg_battle_timer)
+                end
+                local t = Create_Timer()
+                hg_battle_timer = t
+                hg_battle_tick_fn = fn
+                Start_Timer(t, true, 1.0, V2_HeldGround_OnBattleTick)
+                return t
+            end,
+            stop = function(t)
+                if t == hg_battle_timer then
+                    hg_battle_timer = nil
+                    hg_battle_tick_fn = nil
+                end
+                if type(Stop_Timer) == 'function' then
+                    Stop_Timer(t)
+                end
+            end,
+        }
+    end
     local function hg_ops(title)
         return {
+            timers = timers,
             remove_work = remove_work,
             is_restoring = is_restoring,
             save_setup_state = save_setup_state,
@@ -639,6 +663,21 @@ local function install()
             return stock_phase(data, ...)
         end
     end
+    local stock_pause_tick = CTrenchPauseTimer
+    if type(stock_pause_tick) == 'function' then
+        function CTrenchPauseTimer(...)
+            if
+                is_pre_battle()
+                and hg_driver
+                and hg_driver.is_reload
+                and hg_driver.is_reload()
+                and type(hg_driver.on_prebattle_tick) == 'function'
+            then
+                pcall(hg_driver.on_prebattle_tick, 1)
+            end
+            return stock_pause_tick(...)
+        end
+    end
     local function bind_hg(spec)
         hg_spec = spec
         spec.open = open_hg
@@ -671,12 +710,13 @@ local function install()
             end
         end
         assert(not active, 'repeated deployment')
-        active = true
         local current = host.guard
         local attacker, defender, attacking = host.role()
         local faction = host.game.Get_Player_Faction(attacking and attacker or defender)
         local seat = assert(env.depth.army(faction .. '_Strategic'), 'unknown player')
         assert(attacking or offer.standing, 'legacy attack only')
+        local title = field_title(env.depthData, offer.target, attacking)
+        active = true
         host.guard = function()
             if not active or not current() then
                 return false
@@ -684,10 +724,32 @@ local function install()
             local a, b, now = host.role()
             return a == attacker and b == defender and now == attacking
         end
-        assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
-        assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
+        ---@type userdata?
+        local sel_handle =
+            assert(Register_Global_Signal('ObjectSelected', V2_March_OnSelect), 'selection unavailable')
+        ---@type userdata?
+        local rel_handle = Register_Global_Signal('ObjectUnselected', V2_March_OnUnselect)
+        local function unbind_selection()
+            if type(Unregister_Global_Signal) ~= 'function' then
+                sel_handle, rel_handle = nil, nil
+                return
+            end
+            if sel_handle ~= nil then
+                pcall(Unregister_Global_Signal, sel_handle)
+                sel_handle = nil
+            end
+            if rel_handle ~= nil then
+                pcall(Unregister_Global_Signal, rel_handle)
+                rel_handle = nil
+            end
+        end
+        if not rel_handle then
+            active = false
+            unbind_selection()
+            error('release unavailable')
+        end
         local hide
-        host.notice, hide = hud.bind_march(field_title(env.depthData, offer.target, attacking))
+        host.notice, hide = hud.bind_march(title)
         host.editable = function(x, y)
             return not hg_driver or hg_driver.can_edit_work(x, y)
         end
@@ -695,6 +757,7 @@ local function install()
         if not ok then
             -- No driver will reach close; FirstField still owns the survey.
             active = false
+            unbind_selection()
             pcall(hide)
             error(result)
         end
@@ -708,6 +771,7 @@ local function install()
             end,
             close = function()
                 active = false
+                unbind_selection()
                 local last = driver
                 driver = nil
                 last.close()
