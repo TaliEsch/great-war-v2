@@ -55,7 +55,7 @@ ALLIES_1914 = "CAMPAIGN_STRATEGIC_ALLIES_00"
 GERMAN_1914 = "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "32"
-FRONT = "1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = "PRIVATE. 1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 LEGAL_FILES = {
     "LICENSE": "LICENSE",

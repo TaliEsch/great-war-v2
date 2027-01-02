@@ -886,9 +886,9 @@ local function place_remains_row(state, slot, row_idx, keep)
         key = 'keep_bodies_and_shell_holes',
         type = 'bool',
         default = true,
-        label = 'Keep bodies, shell holes and wrecks',
-        tooltip = 'Keep bodies, craters and wrecks until battle ends. '
-            .. 'May lower FPS in long battles. Turn off for stock timing.',
+        label = 'Keep bodies, shell holes and wrecks until battle ends',
+        tooltip = 'Turn off to restore the original timing. '
+            .. 'May lower FPS in long battles. Campaign damage is unchanged.',
     }
     local y, store = place_row_chrome(state, slot, row_idx, item, x, lo.chk_dy, lo.chk_w, lo.chk_h)
     if slot.lbl then

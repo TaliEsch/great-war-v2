@@ -2,10 +2,10 @@
 <GreatWarMods>
   <ModInfo>
     <Name>The Great War V2</Name>
-    <Description>1916 Western Front overhaul: persistent battlefields, improved enemy commander, campaign rules, and custom skirmishes. New campaigns only.</Description>
+    <Description>Private tactical studies. Find Belleau Wood and Cambrai under Skirmish. English.</Description>
     <Author>V2 project</Author>
     <VersionHigh>0</VersionHigh>
-    <VersionLow>32</VersionLow>
-    <ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_GENERAL</ModTypeText>
+    <VersionLow>3</VersionLow>
+    <ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>
   </ModInfo>
 </GreatWarMods>

@@ -668,7 +668,10 @@ local function verify_remains(scene, btn, fire, sends)
     local group = scene.comps.Main_Group.children
     local box, label = group.V2ModBoolBtn_1, group.V2ModBoolLbl_1
     check(group.V2ModHdr_1.text == 'TEXT_V2_MODS_RAW:Battlefield', 'local battlefield section')
-    check(label.text == 'TEXT_V2_MODS_RAW:Keep bodies, shell holes and wrecks', 'named preference')
+    check(
+        label.text == 'TEXT_V2_MODS_RAW:Keep bodies, shell holes and wrecks until battle ends',
+        'named preference'
+    )
     check(
         label.bounds.x + label.bounds.width < box.bounds.x and label.bounds.width > 0.7,
         'wide row, clear switch'

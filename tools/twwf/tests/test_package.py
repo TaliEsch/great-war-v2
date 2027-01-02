@@ -302,7 +302,10 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "32")
+                mod_meta = ET.fromstring(bundle.read("V2/" + META))
+                self.assertEqual(mod_meta.findtext("ModInfo/VersionLow"), "32")
+                self.assertEqual(mod_meta.findtext("ModInfo/Author"), "The Great War V2 Team")
+                self.assertEqual(mod_meta.findtext("ModInfo/Description"), player_front.FRONT)
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
