@@ -51,6 +51,17 @@ Through +781 the commander called for reinforcements 781 times. German Supply st
 
 Prep confirmed No for points 1, 2, 3 and 5 in this battle. Both sides had Middle research. No arrival could show which entrance the commander would choose. Nothing here grades the later deployment changes.
 
+## Sedan openings · P322a and P323a
+
+**Planned, not results.** Will the commander put a paid army in its trenches before Begin? When help is needed, will it arrive from the nearest legal entrance? Test the same commander and field twice. Keep the works on their original sides. Do not move the flags or change the map to reverse the human role.
+
+- **P322a · Copy 2.** British player attacks from the south. Press the right approach to Y. Watch the German defence and any relief without assuming that fog means an empty trench.
+- **P323a · Copy 1.** German player holds both northern approaches. Watch where the British AI forms up, crosses and sends support. If the lobby does not offer this role, record that instead of substituting a different battle.
+
+Before play, Range and Prep compare the simulator with closed battles. Match technology, Supply, role and field. Compare opening companies, works, arrivals, crossing time and losses. Name each mismatch and any comparison the recordings cannot support. Write down predictions for both seats. Prep checks that the armies appear, occupy trenches and produce no Lua errors in the matched simulations. **Do not wait for a good attack.** This minimum permits a field test, not a Yes on any requirement.
+
+Match the lobby to the actual player, faction, AI data and callbacks. Join each purchase to its price, debit, returned ID, work and first position. Separate direct placement from walking, stock rescue and losses before control. For relief, record the need before the choice, then the alternatives, delay, birth and first movement. Arriving at an edge does not establish why the commander chose it. Compare the result with the prediction. Repeat the same simulator controls after each change.
+
 ## Battle AI requirements
 
 2 January, decisions 21918, 21932 and 21942. These are tests of the **replacement**, not a revision of E232. For each point Prep records Yes, No or Unmeasured on current master, separately in the simulator and in real play. A suite, an older recording or a builder’s report cannot supply a Yes. Compare opponents only after the first five are Yes in the simulator.
