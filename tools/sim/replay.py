@@ -390,6 +390,7 @@ def setup_prebattle_world(args, opts, rt, make_suite, configure_paths):
     hosts = boot_hosts(rt, h, paths, spec, cmd_kinds)
     advance = make_clock(hosts)
     advance(2.0)
+    world._prebattle_supply = [round(float(p.currency), 1) for p in players]
     _run_prebattle_purchases(h, hosts, templates, observer)
     advance(5.5)
     if not getattr(hosts[0], "is_stock_ai", False):
@@ -423,9 +424,18 @@ def simulate(args, opts, rt, make_suite, configure_paths):
         raise RuntimeError(world.lua_errors[:3])
     events = _collect_events(world, start)
     trenches = {obj.id: points for obj in world.objects.values() if (points := earthworks.endpoints(obj))}
+    facings = {
+        str(obj.id): round(float(obj.facing), 2)
+        for obj in world.objects.values()
+        if obj.classification == "Building" and getattr(obj, "facing", None) is not None
+    }
     result = dict(
         trenches=trenches,
+        facings=facings,
         entrances=_collect_entrances(world, players),
+        player_sides={str(p.id): idx for idx, p in enumerate(players)},
+        team_sides={str(p.team_id): idx for idx, p in enumerate(players)},
+        prebattle_supply=list(getattr(world, "_prebattle_supply", [round(float(p.currency), 1) for p in players])),
         scenario=spec.scenario_id,
         tech_level=level_name,
         sim_limitations=list(tech_levels.SIM_LIMITATIONS),

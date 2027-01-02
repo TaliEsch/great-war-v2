@@ -6,7 +6,7 @@ Owner decisions bind: before you decide on a topic, search it in [OWNER-DECISION
 - **Lead, at a start:** `HANDOFF.md`, the top ledger line and Active slots of `PROGRESS.md`, `git log --oneline -20`, then the task in hand.
 - **Worker or tester:** the Hard limits below, then your brief; it names the files and cards you need.
 - **Before a new kind of task:** `grep -H '^when:\|^paths:' docs/rules/*.md` and read what fits.
-- **Only when the task needs them:** [docs map](ATLAS.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md#in-ten-lines), [SANITY](docs/SANITY.md), [names](docs/NAMING.md). Each folder's README is its contract.
+- **Only when the task needs them:** [docs map](ATLAS.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md#in-ten-lines), [SANITY](docs/SANITY.md), [engine traps](docs/rules/engine-traps.md), [names](docs/NAMING.md). Each folder's README is its contract.
 
 ## Hard limits
 - Lead owns all runners, test tools and any future authorized install guard. Read `../RUNNER-SAFETY.md` before changes. Claude audits; contact only for owner decisions or real blockers. No Claude CLI, secrets, publishing, spending, Steam changes, multiplayer, manual profile/save/install access or Workshop. No game content, binaries or >5 MB in git.

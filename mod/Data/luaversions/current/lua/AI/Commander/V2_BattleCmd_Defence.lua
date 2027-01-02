@@ -26,7 +26,13 @@ local function is_lone_tank(enemy, all_enemies)
     local ex, ey = enemy.x, enemy.y
     for i = 1, #all_enemies do
         local other = all_enemies[i]
-        if other.id ~= enemy.id and not other.is_tank and not other.is_artillery and not other.is_aircraft then
+        if
+            other.id ~= enemy.id
+            and not other.is_static
+            and not other.is_tank
+            and not other.is_artillery
+            and not other.is_aircraft
+        then
             local dx, dy = other.x - ex, other.y - ey
             if dx * dx + dy * dy <= LONE_TANK_INF_RADIUS_SQ then
                 return false
@@ -302,13 +308,15 @@ local function compute_trench_threat(data, tr, enemies, lone_map, far_dist_sq)
     local tx, ty = tr.x, tr.y
     for j = 1, #enemies do
         local e = enemies[j]
-        local dx, dy = e.x - tx, e.y - ty
-        local d2 = dx * dx + dy * dy
-        if d2 <= THREAT_MAX_DIST_SQ then
-            local w = enemy_threat_weight(data, e, enemies, d2, lone_map, far_dist_sq)
-            threat = threat + w * (d2 <= THREAT_CLOSE_DIST_SQ and 1.15 or 0.55)
-            if not e.is_tank and d2 <= CLOSE_INF_DIST_SQ and (e.hp or 1.0) >= 0.50 then
-                close_inf = close_inf + 1
+        if not e.is_static then
+            local dx, dy = e.x - tx, e.y - ty
+            local d2 = dx * dx + dy * dy
+            if d2 <= THREAT_MAX_DIST_SQ then
+                local w = enemy_threat_weight(data, e, enemies, d2, lone_map, far_dist_sq)
+                threat = threat + w * (d2 <= THREAT_CLOSE_DIST_SQ and 1.15 or 0.55)
+                if not e.is_tank and d2 <= CLOSE_INF_DIST_SQ and (e.hp or 1.0) >= 0.50 then
+                    close_inf = close_inf + 1
+                end
             end
         end
     end
@@ -1381,13 +1389,15 @@ local function find_partner_in_trench(companies, trench_id, wounded_id, reserved
     return nil
 end
 
-local function find_relief_pair(companies, fallback_id, reserved_units)
+local function find_relief_pair(companies, fallback_id, reserved_units, retreat_hp)
     local wounded, fresh = nil, nil
+    local min_relief_hp = tonumber(retreat_hp) or 0.15
     for i = 1, #companies do
         local c = companies[i]
         if is_relief_eligible(c, reserved_units) then
             local in_front = c.occupied_trench_id ~= nil and c.occupied_trench_id ~= fallback_id
-            if not wounded and in_front and (c.hp or 1.0) < 0.55 then
+            local hp = c.hp or 1.0
+            if not wounded and in_front and hp > min_relief_hp and hp < 0.55 then
                 wounded = c
             elseif not fresh and is_fresh_reserve(c, fallback_id) then
                 fresh = c
@@ -1434,7 +1444,8 @@ local function step_relief_rotations(cmd, snap, reserved_units, now_s)
     if not fallback or type(cmd.issue_order) ~= 'function' then
         return 0
     end
-    local wounded, fresh = find_relief_pair(snap.own_companies or {}, fallback.id, reserved_units)
+    local retreat_hp = (cmd.data and cmd.data.RETREAT_HP_MAX) or 0.15
+    local wounded, fresh = find_relief_pair(snap.own_companies or {}, fallback.id, reserved_units, retreat_hp)
     local step = (wounded and fresh)
         and M.plan_relief_rotation(wounded, fresh, wounded.occupied_trench_id, fallback.id)
     if not step then
@@ -1664,7 +1675,7 @@ local function flag_has_threat(fl, enemies)
         return true
     end
     for i = 1, #(enemies or {}) do
-        if dist(fl.x, fl.y, enemies[i].x, enemies[i].y) <= 2600.0 then
+        if not enemies[i].is_static and dist(fl.x, fl.y, enemies[i].x, enemies[i].y) <= 2600.0 then
             return true
         end
     end

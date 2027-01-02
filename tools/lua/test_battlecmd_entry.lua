@@ -3440,6 +3440,99 @@ local function test_gap7_gap10_gap11_live_entry_real_calling_conventions()
     confirm(#events == 2, 're-offers cleanly after 300s cooldown at t=630')
 end
 
+local function test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
+    local env, ai_p, hum_p, log, objs = make_env()
+    local prints = {}
+    env.TGWAI = env.TGWAI or {}
+    env.TGWAI.Print = function(_, msg)
+        prints[#prints + 1] = tostring(msg)
+    end
+    env.PGServer.Order_Company_With_Target_Object = env.PGServer.Order_Company_With_Target_Object
+        or function()
+            return true
+        end
+    env.PGServer.Retreat_Company = env.PGServer.Retreat_Company or function()
+        return true
+    end
+    local alloc_trenches_calls = 0
+    local alloc_trenches_n = 0
+    env.DefenseManager.AllocateTrenches = function(_, co_list)
+        alloc_trenches_calls = alloc_trenches_calls + 1
+        alloc_trenches_n = type(co_list) == 'table' and #co_list or 0
+    end
+    local list_items = {}
+    env.DefenseManager.Assets = {
+        DefensiveCompanies = {
+            Add = function(_, ref, bhv)
+                list_items[#list_items + 1] = { gameReference = ref, behaviors = bhv }
+            end,
+            GetList = function()
+                return list_items
+            end,
+        },
+    }
+    -- Give AI an ungarrisoned infantry company so fallback run_live_deploy issues a real garrison order.
+    local ai_co = {
+        id = 610,
+        owner = ai_p,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN_00',
+        x = 0,
+        y = -5000,
+        hp = 100,
+        states = {},
+    }
+    objs[#objs + 1] = ai_co
+    load_entry(env)
+    env.InitializeAI(ai_p)
+    local gd = { AIPlayer = ai_p, HumanPlayer = hum_p, OffensiveMode = false, IsNotHistorical = true }
+    env.DefenseManager:Init(ai_p, gd)
+    env.OffenseManager:Init(ai_p, gd)
+    -- Intentionally skip AllocateDefenses so start_tactical_battle_phase runs fallback run_live_deploy.
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(#log.garrison_orders >= 1, 'fallback deploy in start_tactical_battle_phase garrisoned AI company')
+    local saw_start_zero, saw_false_leak = false, false
+    for i = 1, #prints do
+        if string.find(prints[i], 'V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=0', 1, true) then
+            saw_start_zero = true
+        end
+        if string.find(prints[i], 'V2_BC_STOCK_LEAK ', 1, true) then
+            saw_false_leak = true
+        end
+    end
+    confirm(saw_start_zero, 'live Entry emits V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=0 via on_log')
+    confirm(not saw_false_leak, 'fallback run_live_deploy runs inside run_scoped with 0 false leaks')
+
+    -- Unscoped stock order on AI company logs V2_BC_STOCK_LEAK and still forwards to original PGServer.
+    local before_moves = #log.move_orders
+    env.PGServer.Order_Company_With_Target_Position(ai_co, 'MoveToLocation', 100, -4000)
+    confirm(#log.move_orders == before_moves + 1, 'leak counter forwards order without blocking')
+    local saw_real_leak = false
+    for i = 1, #prints do
+        if
+            string.find(prints[i], 'V2_BC_STOCK_LEAK api=Order_Company_With_Target_Position unit=610', 1, true)
+        then
+            saw_real_leak = true
+        end
+    end
+    confirm(saw_real_leak, 'unscoped AI order emits V2_BC_STOCK_LEAK via Entry on_log')
+
+    -- Trigger rollback -> emits pre_rollback status + calls restored DefenseManager:AllocateTrenches.
+    env.V2_BestAI_PurchaseTrenches(nil, nil, nil, nil)
+    confirm(env.V2_BattleCmd_State.rolled_back == true, 'rollback recorded on bad prebattle args')
+    confirm(
+        alloc_trenches_calls == 1 and alloc_trenches_n >= 1,
+        'F2b handoff calls restored DefenseManager:AllocateTrenches with live companies'
+    )
+    local saw_pre_rb = false
+    for i = 1, #prints do
+        if string.find(prints[i], 'V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=1', 1, true) then
+            saw_pre_rb = true
+        end
+    end
+    confirm(saw_pre_rb, 'rollback emits pre_rollback V2_BC_STOCK_LEAK_STATUS with cumulative total=1')
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -3466,4 +3559,5 @@ test_gap3_dynamic_mod_and_ott_company_roster()
 test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 test_gap7_gap10_gap11_live_entry_real_calling_conventions()
+test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
 print('test_battlecmd_entry: OK')

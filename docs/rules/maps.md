@@ -1,12 +1,12 @@
 when: before creating, changing, baking or checking maps, layouts or map tools
 paths: maps/**, tools/maps/**, docs/designs/map-layout.md
 
-- Share operations in `tools/maps/mapformat/`. Keep tools under `tools/maps/`. Everyone uses approved recipes and data, never field Python or hand repairs.
-- Play first. One period map suffices. Keep major roads, villages and woods recognisable and natural. No metre limits or minor rework. Match stock field and attack side. Join exactly. Blend farther into stock to fix steps or severed roads/streams. Preserve flag positions, HQ distances and connections. Give spanning rivers three separate crossings.
-- Smooth roads and ruts before comparing both fields in play. Match stock streets and roadside scenery across period roads where they fit. Check footprints, both approaches and capture space, not empty circles.
-- Depth 1+: advance 560 rows (three steps). Build only the next playable slice. Never cut captured works or carry wire forward. Prefer written heights and one recorded editor Save As over smoothing research.
-- Keep joins identical and woods alive yearly. Keep landmarks, quarries and light local pits; compare counts with equal-sized stock before baking. Fighting makes damage. No scripted craters, crater carpets, shelled variants, dead woods, wrecks, snow, puddles or gore. Only approved small realistic groups of fallen soldiers lying flat.
-- Before baking: offline checks and lead review. Check every field offline. Turn new faults, including visual defects, into checks across all fields. Keep [proving gate](../archive/map-gate.md). Review woodland full-size: dark green blocking, light green open. Above 50% surveyed forest report final overall/central blocking and open trees. Show Claude only final renders below 9% central blocking or with closed lanes.
-- Finally sample each size and distinct terrain, play several full battles. Test each feature on one field.
+- Share operations in `tools/maps/mapformat/` and `tools/maps/SHARED-FOLDERS`. Keep inputs/recipes in `maps/`, never per-field Python or hand repairs.
+- Play first; one period map suffices. Keep stock-colour ground, major roads, villages and woods recognisable; woods stay alive in every year. Match stock field and attack side; keep flag positions and HQ distances. Depth 1+ shifts 560 rows (4 v 4 entrances, 2–3 flags/side, full edge no-build strips, never slice captured works or carry wire forward). Join roads and rivers exactly (a river across the whole map has three separate crossings); blend farther into stock for rims, steps or severed crossings. City fronts sit in open country/suburban edge. If a bank trench dries up a stock river too, leave ours alone.
+- **HARD gates** stop a field: reachable flags/HQs/guns/lanes, passable approaches, intact water/road/inherited joins, broken main roads or tips at bridges/water/structures, floating/buried props, file integrity, privacy, heat. **STYLE warnings** (`s_loc_cv`, relief, flats, quiet share, rings, paint core, farm/wood track ends) need named independent visual approval beside a stock field bound to the TED digest.
+- Above 50% surveyed forest, check final renders (dark green blocking, light green open); show Claude only if middle is <9% blocking or a lane is closed.
+- Villages (all 248 fields, add only where it fits): match stock streets/clusters/setbacks; check footprints, approaches and capture space. Pack 500 binary SOBs last; back up to hidden GitHub draft.
+- Fighting makes damage: no scripted craters, shelled variants, dead woods, wrecks, snow or gore (permanent mine craters and flat fallen-soldier groups allowed).
+- Offline checks on every field; game-test a sample at the end (no scenery campaign retest).
 
-Read: [layout](../designs/map-layout.md), [tools](../../tools/maps/README.md), [Ornes](../../OWNER-DECISIONS.md).
+Read: [layout](../designs/map-layout.md), [tools](../../tools/maps/README.md), [map rules](../../OWNER-DECISIONS.md#maps-terrain-and-scenery).

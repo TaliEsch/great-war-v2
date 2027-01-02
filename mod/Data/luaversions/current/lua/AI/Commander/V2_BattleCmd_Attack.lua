@@ -226,7 +226,7 @@ function M.assess_sector(data, axis, enemy_weapons, contacts)
     local spotted_defs = 0.0
     for i = 1, #(contacts or {}) do
         local c = contacts[i]
-        if dist(c.x, c.y, axis.x, axis.y) <= rad then
+        if not c.is_static and dist(c.x, c.y, axis.x, axis.y) <= rad then
             spotted_defs = spotted_defs + (c.is_tank and 1.3 or 1.0)
         end
     end

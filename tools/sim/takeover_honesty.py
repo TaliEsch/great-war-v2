@@ -74,6 +74,11 @@ PGGame = {
 PGServer = {
     Set_Player_Currency = function() end,
     Queue_Pre_Battle_Artillery_Event = function() return true end,
+    Order_Company_With_Target_Position = function() return true end,
+    Order_Company_With_Target_Object = function() return true end,
+    Order_Company_Garrison_Trench = function() return true end,
+    Order_Company_Ungarrison = function() return true end,
+    Retreat_Company = function() return true end,
     Can_See_Position = function() return true end,
 }
 
@@ -129,7 +134,7 @@ DefenseManager.UpdateTimer = {
 DefenseManager.Assets = { DefensiveCompanies = { Add = noop, GetList = function() return {} end } }
 
 OffenseManager = stub_table({
-    'Init', 'CoordinateAttackers', 'Director', 'Director_CheckCeaseFireOrSurrender',
+    'Init', 'GamePhase_Start', 'CoordinateAttackers', 'Director', 'Director_CheckCeaseFireOrSurrender',
     'ScoutCheck', 'Rally', 'IsRallyComplete', 'AttackWithRalliedForces', 'Attack',
     'SendAttackForce', 'ManualAttack', 'RallyUnits', 'ReturnToDefense',
     'ContinueAttacking', 'ConductUndermining', 'RedirectRally', 'ReturnAttackers',
@@ -139,7 +144,10 @@ OffenseManager.UpdateTimer = {
     Stop = function() stopped_timers[#stopped_timers + 1] = 'OffenseManager.UpdateTimer' end,
 }
 
-AbilityManager = stub_table({ 'RequestArtillery', 'FireArtillery', 'LaunchAirMission', 'AdjustBalloons' })
+AbilityManager = stub_table({
+    'Init', 'GamePhase_Start', 'ObjectCreated', 'CounterBatteryFire', 'BalloonRaised',
+    'RequestArtillery', 'FireArtillery', 'LaunchAirMission', 'AdjustBalloons',
+})
 EventManager = {
     EventFunctions = stub_table({
         'FireActions', 'FireAction', 'FireActionDelayed', 'FireActionRepeat', 'FireActionsWithDelay',

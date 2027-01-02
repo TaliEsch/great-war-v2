@@ -88,6 +88,13 @@
       "reason": "Passthrough to stock Init, stops OffenseManager.UpdateTimer, registers GamePhaseStarted and ServerObjectCreationEvent.",
       "partial_gaps": []
     },
+    "om_GamePhase_Start": {
+      "status": "replaced",
+      "original_location": "OffenseManager.lua:96-105",
+      "our_location": "V2_BattleCmd_Entry.lua:V2_BC_PhaseStarted",
+      "reason": "Silences stock OffenseManager.GamePhase_Start so signal order cannot restart OffenseManager.UpdateTimer after Takeover.battle_start.",
+      "partial_gaps": []
+    },
     "om_CoordinateAttackers": {
       "status": "replaced",
       "original_location": "OffenseManager.lua:130-260",
@@ -199,6 +206,41 @@
       "original_location": "OffenseManager.lua:200-260",
       "our_location": "V2_BattleCmd_Attack.lua:step_attack",
       "reason": "Replaced by Attack.lua culmination pullback to fallback_trench.",
+      "partial_gaps": []
+    },
+    "am_Init": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:25-37",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_am_init",
+      "reason": "Binds GameplayData and Player without registering stock AbilityManager signals or timers in normal battles.",
+      "partial_gaps": []
+    },
+    "am_GamePhase_Start": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:40-131",
+      "our_location": "V2_BattleCmd_Entry.lua:V2_BC_PhaseStarted",
+      "reason": "Silences stock AbilityManager.GamePhase_Start InternalClockTimer and signal hooks in favor of V2_BC_Tick and SupportBridge.",
+      "partial_gaps": []
+    },
+    "am_ObjectCreated": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:766-780",
+      "our_location": "V2_BattleCmd_Entry.lua:V2_BC_OnObjectCreated",
+      "reason": "Replaced by V2_BC_OnObjectCreated and SupportBridge.on_object_created.",
+      "partial_gaps": []
+    },
+    "am_CounterBatteryFire": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:133-158",
+      "our_location": "V2_BattleCmd_Entry.lua:V2_BC_OnEnemyArtyFired",
+      "reason": "Replaced by V2_BC_OnEnemyArtyFired and SupportBridge.on_enemy_arty_fired.",
+      "partial_gaps": []
+    },
+    "am_BalloonRaised": {
+      "status": "replaced",
+      "original_location": "AbilityManager.lua:782-790",
+      "our_location": "V2_BattleCmd_AirBalloon.lua:step_balloon",
+      "reason": "Replaced by AirBalloon.step_balloon and SupportBridge enemy balloon tracking.",
       "partial_gaps": []
     },
     "am_RequestArtillery": {
@@ -363,6 +405,41 @@
       "partial_gaps": [
         "G5_PREBATTLE_ARTY_CAP_AND_FOG_GATE"
       ]
+    },
+    "pgs_Order_Company_With_Target_Position": {
+      "status": "on_purpose",
+      "original_location": "UnitOrders.lua:Order_Company_With_Target_Position",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pgs",
+      "documented_source": "OWNER-DECISIONS.md (2 Jan 2027: wholesale battle AI replacement; live non-blocking stock order leak telemetry before Sedan)",
+      "reason": "Non-blocking passthrough telemetry counter logging active coverage and any out-of-scope AI company move orders."
+    },
+    "pgs_Order_Company_With_Target_Object": {
+      "status": "on_purpose",
+      "original_location": "UnitOrders.lua:Order_Company_With_Target_Object",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pgs",
+      "documented_source": "OWNER-DECISIONS.md (2 Jan 2027: wholesale battle AI replacement; live non-blocking stock order leak telemetry before Sedan)",
+      "reason": "Non-blocking passthrough telemetry counter logging active coverage and any out-of-scope AI company target orders."
+    },
+    "pgs_Order_Company_Garrison_Trench": {
+      "status": "on_purpose",
+      "original_location": "UnitOrders.lua:Order_Company_Garrison_Trench",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pgs",
+      "documented_source": "OWNER-DECISIONS.md (2 Jan 2027: wholesale battle AI replacement; live non-blocking stock order leak telemetry before Sedan)",
+      "reason": "Non-blocking passthrough telemetry counter logging active coverage and any out-of-scope AI company garrison orders."
+    },
+    "pgs_Order_Company_Ungarrison": {
+      "status": "on_purpose",
+      "original_location": "UnitOrders.lua:Order_Company_Ungarrison",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pgs",
+      "documented_source": "OWNER-DECISIONS.md (2 Jan 2027: wholesale battle AI replacement; live non-blocking stock order leak telemetry before Sedan)",
+      "reason": "Non-blocking passthrough telemetry counter logging active coverage and any out-of-scope AI company ungarrison orders."
+    },
+    "pgs_Retreat_Company": {
+      "status": "on_purpose",
+      "original_location": "UnitOrders.lua:Retreat_Company",
+      "our_location": "V2_BattleCmd_Takeover.lua:dispatch_pgs",
+      "documented_source": "OWNER-DECISIONS.md (2 Jan 2027: wholesale battle AI replacement; live non-blocking stock order leak telemetry before Sedan)",
+      "reason": "Non-blocking passthrough telemetry counter logging active coverage and any out-of-scope AI company retreat orders."
     },
     "cb_capture": {
       "status": "replaced",
