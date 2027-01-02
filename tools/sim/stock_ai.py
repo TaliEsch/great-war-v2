@@ -1,10 +1,11 @@
-"""Faithful pure-Python opponent model of the base game's stock tactical AI.
+"""Lightweight pure-Python practice opponent for offline simulations without stock Lua.
 
-Models the verified behavior of the base game's own tactical AI observed in live recordings
-(both Attack and Defend roles): lower trench occupancy than V2, splitting forces across left and
-right wings, assaulting occupied trenches in melee to open flank flags, and calling fresh
-reinforcement waves up to population cap. Intended as a selectable opponent (`--attacker-cmd stock`
-/ `--defender-cmd stock`), never as the evaluation yardstick.
+When local game Lua is available, `replay.py` boots the real unmodified base-game stock AI
+(`TGWAI.lua` via `STRATEGY_ROUTER` with `V2_ActiveStrategy.id = "stock"`). This module serves
+solely as the deterministic offline fallback when stock Lua is absent: it splits troops across
+left and right wings, vacates trenches more aggressively on attack, brings fresh reinforcement
+waves (with tank tech gating), and assaults occupied trenches/HQs normally. It is a practice
+opponent, never a calibration yardstick, and does not claim P311a V2 recordings were pure stock AI.
 """
 
 from __future__ import annotations
@@ -15,36 +16,47 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import sim_truth
+from . import earthworks, sim_truth
 
-STOCK_TICK_INTERVAL_S = 2.0
-ATTACK_WAVE1_DELAY_S = 10.0
-ATTACK_WAVE2_DELAY_S = 55.0
-DEFEND_PROBE1_DELAY_S = 75.0
-DEFEND_PROBE2_DELAY_S = 240.0
-ATTACK_REINF_INTERVAL_S = 30.0
-DEFEND_REINF_INTERVAL_S = 140.0
-DEFEND_EARLY_REINF_S = 30.0
-ATTACK_REINF_BATCH = 3
-DEFEND_REINF_BATCH = 2
-INFANTRY_REINF_COST = 20.0
-TANK_REINF_COST = 90.0
-DEFEND_INITIAL_TANKS = 2
-ATTACK_TANK_START_S = 160.0
-ATTACK_TANK_MOD = 7
-ATTACK_TANK_REM = 5
-HQ_PRESSURE_STANDOFF_U = 1550.0
-HQ_STORM_QUOTA = 2
-ARTY_BARRAGE_COST = 35.0
-ARTY_BARRAGE_CD_S = 45.0
-ENEMY_TRENCH_GUARD_RADIUS_U = 6500.0
-WING_DIRECT_ASSIGN_X_U = 3500.0
-ATTACK_HQ_KEEP_MIN_COS = 6
-ATTACK_REAR_GUARD_COUNT = 3
-DEFEND_PROBE_SIZE = 6
-DEFEND_PROBE2_SIZE = 7
-ATTACK_MAX_REINF = 20
-DEFEND_MAX_REINF = 6
+# Decision cadence and wave staging delays (seconds of battle clock).
+STOCK_TICK_INTERVAL_S = 2.0  # Matches stock manager 2 s polling cadence.
+ATTACK_WAVE1_DELAY_S = 10.0  # Initial staging window before launching first attack wing.
+ATTACK_WAVE2_DELAY_S = 45.0  # Staggered second wing launch so wings press sequentially.
+DEFEND_PROBE1_DELAY_S = 75.0  # Initial hold before detaching first defensive flank probe.
+DEFEND_PROBE2_DELAY_S = 240.0  # Later counter-probe on opposite wing once battle develops.
+
+# Reinforcement cadence, batch sizes, and stock XML unit costs/caps.
+ATTACK_REINF_INTERVAL_S = 30.0  # Attack reinforcement wave cadence (seconds).
+DEFEND_REINF_INTERVAL_S = 140.0  # Defensive replacement cadence (seconds).
+DEFEND_EARLY_REINF_S = 30.0  # Early-battle guard window before capping defensive replacements.
+ATTACK_REINF_BATCH = 3  # Companies requested per offensive reinforcement wave.
+DEFEND_REINF_BATCH = 2  # Companies requested per defensive reinforcement wave.
+INFANTRY_REINF_COST = 20.0  # Approximate stock rifle company tactical price (XML 15-25 Supply).
+TANK_REINF_COST = 90.0  # Approximate stock heavy/medium tank tactical price (XML 75-110 Supply).
+TANK_UNLOCK_TECH = "TECH_MECH_MechWarfare_1"  # Stock XML unit voter tech gating tank spawns.
+DEFEND_INITIAL_TANKS = 2  # Initial armour reserve cap when tanks are unlocked on defence.
+ATTACK_TANK_START_S = 160.0  # Earliest battle time an attacker wave mixes in a tank.
+ATTACK_TANK_MOD = 7  # Mix 1 tank per 7 reinforced companies when tech & Supply permit.
+ATTACK_TANK_REM = 5  # Offset so first mixed tank arrives in wave 2, not wave 1.
+ATTACK_MAX_REINF = 20  # Upper bound on total offensive reinforcements per battle.
+DEFEND_MAX_REINF = 6  # Upper bound on total defensive reinforcements per battle.
+
+# Artillery barrage timing & stock XML cost/effect defaults (Light Suppression barrage).
+ARTY_BARRAGE_COST = 35.0  # Approximate barrage reserve threshold before firing support.
+ARTY_BARRAGE_CD_S = 45.0  # Cooldown between stock-style periodic artillery salvos.
+ARTY_MISS_RETRY_S = 10.0  # Backoff when no spotted enemy lies inside gun arc/range.
+ARTY_DELAY_S = 3.5  # Stock artillery shell flight delay (seconds).
+ARTY_RADIUS_U = 650.0  # Standard area barrage effective radius (world units).
+ARTY_HP_DAMAGE = 45.0  # Standard light barrage per-strike HP damage.
+ARTY_MORALE_DAMAGE = 20.0  # Standard light barrage per-strike morale shock.
+
+# Spatial thresholds (world units) and group sizing.
+ENEMY_TRENCH_GUARD_RADIUS_U = sim_truth.CP_TRACKING_DISTANCE * 3.0  # Front belt guarding a flank CP.
+WING_DIRECT_ASSIGN_X_U = 3500.0  # Units beyond +/-3500 u of map centre keep their natural wing.
+ATTACK_HQ_KEEP_MIN_COS = 6  # Retain HQ guard only while attacker still fields >6 companies.
+ATTACK_REAR_GUARD_COUNT = 3  # Small rear security detachment kept in own trenches on attack.
+DEFEND_PROBE_SIZE = 6  # Companies detached on first defensive flank counterattack.
+DEFEND_PROBE2_SIZE = 7  # Companies detached on second defensive flank counterattack.
 
 
 def _order_cls(world: Any) -> Any:
@@ -90,9 +102,18 @@ def _dist(a: Any, b: Any) -> float:
     return math.hypot(float(a.x) - float(b.x), float(a.y) - float(b.y))
 
 
+def _trench_capacity(obj: Any) -> int:
+    """Return explicit integer garrison capacity for `obj` (0 for non-garrisonable works)."""
+    raw = getattr(obj, "max_occupation", None)
+    if raw is not None:
+        return max(0, int(raw))
+    xml_occ = sim_truth.xml_structure_max_occupation(str(getattr(obj, "obj_type", "")))
+    return max(0, int(xml_occ)) if xml_occ is not None else 0
+
+
 @dataclass
 class StockAICommander:
-    """Deterministic base-game stock AI opponent controller for Attack or Defend role."""
+    """Deterministic pure-Python practice opponent for Attack or Defend role."""
 
     player_id: int
     role: str = "attack"
@@ -113,7 +134,7 @@ class StockAICommander:
             self._next_reinf_at = 12.0
 
     def step(self, world: Any) -> None:
-        """Advance stock AI decisions on `world` when in the tactical battle phase."""
+        """Advance opponent decisions on `world` when in the tactical battle phase."""
         if getattr(world, "game_phase", "GAME_PHASE_TACTICAL_BATTLE") != "GAME_PHASE_TACTICAL_BATTLE":
             return
         if self._battle_start is None:
@@ -142,13 +163,7 @@ class StockAICommander:
             ctx["own_hq" if obj.team_id == team_id else "enemy_hq"] = obj
         elif "CapturePoint" in obj.states:
             ctx["own_cps" if obj.capture_owning_team == team_id else "enemy_cps"].append(obj)
-        elif not (
-            getattr(obj, "is_wire", False)
-            or getattr(obj, "is_turret", False)
-            or getattr(obj, "is_balloon", False)
-            or getattr(obj, "is_mortar_spur", False)
-            or getattr(obj, "is_comm_trench", False)
-        ):
+        elif earthworks.classify_object(obj) == "trench" and _trench_capacity(obj) > 0:
             ctx["own_trenches" if obj.team_id == team_id else "enemy_trenches"].append(obj)
 
     def _gather_context(self, world: Any, player: Any) -> dict[str, Any]:
@@ -180,7 +195,9 @@ class StockAICommander:
                 elif obj.team_id != player.team_id and not is_arty and not is_air:
                     ctx["enemy_cos"].append(obj)
         ctx["own_cos"].sort(key=lambda o: o.id)
+        ctx["enemy_cos"].sort(key=lambda o: o.id)
         ctx["enemy_cps"].sort(key=lambda o: o.id)
+        ctx["own_arty"].sort(key=lambda o: o.id)
         all_cps = ctx["own_cps"] + ctx["enemy_cps"]
         ctx["mid_x"] = sum(cp.x for cp in all_cps) / len(all_cps) if all_cps else 0.0
         return ctx
@@ -190,15 +207,19 @@ class StockAICommander:
 
     def _pick_reinf_type(self, player: Any, elapsed: float) -> tuple[str, float]:
         is_allies = player.faction == "Faction1"
-        want_tank = (
-            self.role == "defend"
-            and self._reinforcements_called < DEFEND_INITIAL_TANKS
-            and player.currency >= TANK_REINF_COST * 2.0
-        ) or (
-            self.role == "attack"
-            and elapsed >= ATTACK_TANK_START_S
-            and self._reinforcements_called % ATTACK_TANK_MOD == ATTACK_TANK_REM
-            and player.currency >= TANK_REINF_COST * 2.0
+        has_tank_tech = TANK_UNLOCK_TECH in getattr(player, "states", ())
+        want_tank = has_tank_tech and (
+            (
+                self.role == "defend"
+                and self._reinforcements_called < DEFEND_INITIAL_TANKS
+                and player.currency >= TANK_REINF_COST * 2.0
+            )
+            or (
+                self.role == "attack"
+                and elapsed >= ATTACK_TANK_START_S
+                and self._reinforcements_called % ATTACK_TANK_MOD == ATTACK_TANK_REM
+                and player.currency >= TANK_REINF_COST * 2.0
+            )
         )
         if want_tank:
             return ("COMPANY_TANK_BRITISH_M4" if is_allies else "COMPANY_TANK_GERMAN_A7V"), TANK_REINF_COST
@@ -256,28 +277,27 @@ class StockAICommander:
         if player.currency < ARTY_BARRAGE_COST or not hasattr(world, "schedule_area_strike"):
             return
         spotted = [e for e in ctx["enemy_cos"] if world.can_see_position(self.player_id, e.x, e.y)]
-        if not spotted:
-            return
-        target = spotted[0]
         for gun in ctx["own_arty"]:
             min_r, max_r, _ = sim_truth.artillery_range_bounds(gun.obj_type)
-            d = _dist(gun, target)
-            if min_r <= d <= max_r and sim_truth.is_in_artillery_arc(gun, target.x, target.y, "AREA_BARRAGE"):
-                player.currency -= ARTY_BARRAGE_COST
-                world.schedule_area_strike(
-                    owner_id=self.player_id,
-                    kind="LIGHT_ARTY_BARRAGE",
-                    x=float(target.x),
-                    y=float(target.y),
-                    delay_s=3.5,
-                    radius=650.0,
-                    hp_damage=45.0,
-                    morale_damage=20.0,
-                    suppress_s=6.0,
-                    damage_type="Damage_Artillery",
-                )
-                self._next_arty_at = elapsed + ARTY_BARRAGE_CD_S
-                return
+            for target in spotted:
+                d = _dist(gun, target)
+                if min_r <= d <= max_r and sim_truth.is_in_artillery_arc(gun, target.x, target.y, "AREA_BARRAGE"):
+                    player.currency -= ARTY_BARRAGE_COST
+                    world.schedule_area_strike(
+                        owner_id=self.player_id,
+                        kind="LIGHT_ARTY_BARRAGE",
+                        x=float(target.x),
+                        y=float(target.y),
+                        delay_s=ARTY_DELAY_S,
+                        radius=ARTY_RADIUS_U,
+                        hp_damage=ARTY_HP_DAMAGE,
+                        morale_damage=ARTY_MORALE_DAMAGE,
+                        suppress_s=sim_truth.ROLLING_SUPPRESS_S,
+                        damage_type="Damage_Artillery",
+                    )
+                    self._next_arty_at = elapsed + ARTY_BARRAGE_CD_S
+                    return
+        self._next_arty_at = elapsed + ARTY_MISS_RETRY_S
 
     def _issue_order(
         self,
@@ -341,19 +361,15 @@ class StockAICommander:
                     self._issue_order(world, comp, "attack", (target_cp.x + off_x, target_cp.y + off_y))
             return
 
-        # All flank CPs captured: apply pressure cordon outside enemy HQ (never piling into garrisoned HQ).
+        # All flank CPs captured: storm enemy HQ with standard trench-assault rules.
         enemy_hq = ctx["enemy_hq"]
         if enemy_hq is None:
             return
-        hq_defenders = [e for e in ctx["enemy_cos"] if e.occupied_trench_id == enemy_hq.id]
-        sign_y = 1.0 if (ctx["own_hq"] is not None and ctx["own_hq"].y > enemy_hq.y) else -1.0
-        for idx, comp in enumerate(comps):
-            if not hq_defenders and idx < HQ_STORM_QUOTA and _is_infantry(comp):
+        for comp in comps:
+            if _is_infantry(comp):
                 self._issue_order(world, comp, "garrison", (enemy_hq.x, enemy_hq.y), target_id=enemy_hq.id)
             else:
-                spread_x = ((idx % 5) - 2) * 320.0
-                stand_y = enemy_hq.y + sign_y * HQ_PRESSURE_STANDOFF_U
-                self._issue_order(world, comp, "move", (enemy_hq.x + spread_x, stand_y))
+                self._issue_order(world, comp, "attack", (enemy_hq.x, enemy_hq.y))
 
     def _step_attack(self, world: Any, ctx: dict[str, Any], elapsed: float) -> None:
         if elapsed < ATTACK_WAVE1_DELAY_S:
@@ -380,13 +396,11 @@ class StockAICommander:
                 and len(ctx["own_cos"]) > ATTACK_HQ_KEEP_MIN_COS
             )
         ]
-        # Keep only a tiny rear HQ garrison (low trench share matching River B ~18%).
         if len(active_cos) > ATTACK_REAR_GUARD_COUNT + 4:
             rear_sorted = sorted(active_cos, key=lambda c: _dist(c, own_hq) if own_hq else c.id)
             rear_ids = {c.id for c in rear_sorted[:ATTACK_REAR_GUARD_COUNT] if c.occupied_trench_id is not None}
             active_cos = [c for c in active_cos if c.id not in rear_ids]
 
-        # Assign each company permanently to left or right wing, balancing both wings.
         left_cos: list[Any] = []
         right_cos: list[Any] = []
         for comp in active_cos:
@@ -421,7 +435,6 @@ class StockAICommander:
                 and c.id not in other_ids
                 and (own_hq is None or c.occupied_trench_id != own_hq.id)
             ]
-            # Prefer units already on this wing (or tanks) near the front.
             candidates.sort(
                 key=lambda c: (
                     0 if (_wing_of_x(c.x, mid_x) == wing or getattr(c, "is_tank", False)) else 1,
@@ -434,7 +447,8 @@ class StockAICommander:
         return group
 
     def _return_to_trenches(self, world: Any, comps: list[Any], ctx: dict[str, Any]) -> None:
-        if not ctx["own_trenches"]:
+        garrisonable = [tr for tr in ctx["own_trenches"] if _trench_capacity(tr) > 0]
+        if not garrisonable:
             return
         occ_counts: dict[int, int] = {}
         for c in ctx["own_cos"]:
@@ -443,11 +457,7 @@ class StockAICommander:
         for comp in comps:
             if not _is_infantry(comp) or comp.occupied_trench_id is not None:
                 continue
-            free = [
-                tr
-                for tr in ctx["own_trenches"]
-                if occ_counts.get(tr.id, 0) < max(1, int(getattr(tr, "max_occupation", 2) or 2))
-            ]
+            free = [tr for tr in garrisonable if occ_counts.get(tr.id, 0) < _trench_capacity(tr)]
             if not free:
                 break
             best_tr = min(free, key=lambda tr: _dist(comp, tr))
@@ -462,8 +472,6 @@ class StockAICommander:
             cps_by_wing.setdefault(_wing_of_x(cp.x, mid_x), cp)
         ordered_wings = list(cps_by_wing.keys())
 
-        # Keep majority of force garrisoned in trenches (~70-80% K-tick share), detaching
-        # timed flank counterattack groups onto undefended/weak wings without rushing enemy HQ.
         active_probe_ids: set[int] = set()
         if elapsed >= DEFEND_PROBE1_DELAY_S and ordered_wings:
             w1 = ordered_wings[0]
@@ -481,7 +489,6 @@ class StockAICommander:
             active_probe_ids.update(c.id for c in g2)
             self._order_wing_assault(world, g2, w2, cps_by_wing[w2], ctx)
 
-        # Any remaining open infantry not assigned to an active flank probe returns to friendly trenches.
         reserve_open = [c for c in ctx["own_cos"] if c.id not in active_probe_ids and c.occupied_trench_id is None]
         if reserve_open:
             self._return_to_trenches(world, reserve_open, ctx)

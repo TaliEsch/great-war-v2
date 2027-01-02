@@ -285,20 +285,51 @@ PURCHASE = """function(purchase, request, player, supply, layout)
 end"""
 
 
+STOCK_PREBATTLE_BUDGET_FRAC = 0.45
+STOCK_PREBATTLE_BUDGET_CAP = 450.0
+
+
+def _purchase_template_directly(request, player_ref, player, rows):
+    """Symmetric template earthworks purchase for commanders without V2_BestAI_PurchaseTrenches (e.g. stock TGWAI)."""
+    budget = min(float(player.currency) * STOCK_PREBATTLE_BUDGET_FRAC, STOCK_PREBATTLE_BUDGET_CAP)
+    spent = 0.0
+    for row in rows:
+        obj_type = str(row["ObjectType"])
+        price = sim_truth.xml_structure_price(obj_type)
+        if price is None or price < 0.0 or spent + price > budget or player.currency < price:
+            continue
+        pos = row["Position"]
+        ref, _err = request(
+            player_ref,
+            obj_type,
+            float(pos["X"]),
+            float(pos["Y"]),
+            float(row.get("Facing", 0.0)),
+            True,
+            False,
+        )
+        if ref is not None:
+            spent += price
+
+
 def purchase(host, player, hq, seed, template=None):
     world = host.world
     rows = layout((hq.x, hq.y), hq.faction, seed, template=template)
     before = set(world.objects)
     request = wrap_request_create(world, host._build_pgserver_lib()["Request_Create_Structure"])
-    # _call_fn forwards only three arguments. Use an in-memory table in this
-    # host's Lua runtime so the fourth purchase argument reaches the commander.
-    host.lua.eval(PURCHASE)(
-        host.get_user_global("V2_BestAI_PurchaseTrenches"),
-        request,
-        host.ref(player.id),
-        player.currency,
-        host.lua.table_from(rows, recursive=True),
-    )
+    purchase_fn = host.get_user_global("V2_BestAI_PurchaseTrenches") if hasattr(host, "get_user_global") else None
+    if purchase_fn is not None:
+        # _call_fn forwards only three arguments. Use an in-memory table in this
+        # host's Lua runtime so the fourth purchase argument reaches the commander.
+        host.lua.eval(PURCHASE)(
+            purchase_fn,
+            request,
+            host.ref(player.id),
+            player.currency,
+            host.lua.table_from(rows, recursive=True),
+        )
+    else:
+        _purchase_template_directly(request, host.ref(player.id), player, rows)
     junctions = defaultdict(list)
     new = set(world.objects) - before
     for oid in sorted(world.objects):

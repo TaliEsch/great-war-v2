@@ -13,6 +13,7 @@ else:
     import exam_hooks
     import real_maps
     import sim_truth
+    import stock_ai
     import tech_levels
     import weapons
 
@@ -258,8 +259,7 @@ def _run_prebattle_purchases(h, hosts, templates, observer):
     for side_idx, (host, player, hq) in enumerate(zip(hosts, players, hqs, strict=False)):
         before_ids = set(world.objects)
         before_supply = float(player.currency)
-        if not getattr(host, "is_stock_ai", False):
-            earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
+        earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
         tech_levels.upgrade_starting_works(world, player)
         if observer is not None:
             observer.record_prebattle_purchase(world, side_idx, before_ids, before_supply)
@@ -407,6 +407,23 @@ def _commander_entry(paths, kind):
     return paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
 
 
+def _boot_one_host(world, host, player, spec, boot_cfg):
+    idx, kind, paths, strategy_router, use_lua_stock = boot_cfg
+    sim_truth.wrap_host_truth(host)
+    role = "attack" if idx == 0 else "defend"
+    if kind == "stock" and use_lua_stock:
+        host.is_stock_ai = False
+        host.boot_commander(strategy_router, ai_player_id=player.id)
+        host.decision = {"kind": "stock_lua", "role": role}
+    elif kind == "stock":
+        stock_ai.install_stock_ai(world, player, role=role, seed=spec.seed + idx)
+        host.is_stock_ai = True
+        host.decision = {"kind": "stock_python", "role": role}
+    else:
+        host.is_stock_ai = False
+        host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
+
+
 def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
     world = h.world
     players = [h.ai_player, h.human_player]
@@ -433,13 +450,22 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
             lib["Is_Player_Human"] = human
             return lib
 
-    hosts = [Commander(world, paths=paths, seed=spec.seed, extra_user_paths=[paths.v2_lua])]
+    strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
+    use_lua_stock = bool(strategy_router is not None and getattr(paths, "modtools_lua", None) is not None)
+
+    def _host_kwargs(side_idx, host_seed):
+        kw = {"paths": paths, "seed": host_seed, "extra_user_paths": [paths.v2_lua]}
+        if side_idx < len(cmd_kinds) and cmd_kinds[side_idx] == "stock" and use_lua_stock:
+            kw["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
+        return kw
+
+    hosts = [Commander(world, **_host_kwargs(0, spec.seed))]
     if duel:
         world._physics_hooks[:] = [f for f in world._physics_hooks if f.__name__ != "defender_counterplay_hook"]
         non_tech_states = {s for s in h.ai_player.states if not str(s).startswith("TECH_")}
         h.human_player.states.update(non_tech_states)
         view = defender_view(world, h.human_player.id)
-        hosts.append(Commander(view, paths=paths, seed=spec.seed + 1, extra_user_paths=[paths.v2_lua]))
+        hosts.append(Commander(view, **_host_kwargs(1, spec.seed + 1)))
         join_hosts(world, view, h.human_player.id)
 
     def created(oid):
@@ -449,15 +475,7 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
 
     world.set_external_creation_hook(created)
     for idx, (host, player, kind) in enumerate(zip(hosts, players, cmd_kinds, strict=False)):
-        sim_truth.wrap_host_truth(host)
-        if kind == "stock":
-            role = "attack" if idx == 0 else "defend"
-            stock_ai.install_stock_ai(world, player, role=role, seed=spec.seed + idx)
-            host.is_stock_ai = True
-            host.decision = {"kind": "stock", "role": role}
-        else:
-            host.is_stock_ai = False
-            host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
+        _boot_one_host(world, host, player, spec, (idx, kind, paths, strategy_router, use_lua_stock))
     return hosts
 
 
