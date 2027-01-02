@@ -8,6 +8,7 @@ import stat
 import struct
 import tempfile
 import unittest
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
@@ -508,6 +509,11 @@ class DetailModuleTest(unittest.TestCase):
                 )
                 self.assertGreater(
                     rep1["inheritance_counts"]["inherited_sob"] + rep1["inheritance_counts"]["inherited_ted"], 0
+                )
+                self.assertTrue(rep1["inherited_counts_by_category"])
+                self.assertEqual(
+                    Counter(rep1["fresh_counts_by_category"]) + Counter(rep1["inherited_counts_by_category"]),
+                    Counter(rep1["counts_by_category"]),
                 )
                 seam = rep1["seam_y"]
                 for prop in rep1["props"]:
