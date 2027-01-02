@@ -127,36 +127,57 @@ def label_components(mask, *, eight=False):
     return labels, info
 
 
+def _point_roots(clear, points):
+    """Map each (row, col) point to its 4-connected component root, or None if blocked."""
+    if not points:
+        return []
+    row_runs, parent = _run_components(clear, eight=False)
+    roots = []
+    for r, c in points:
+        if not clear[r, c]:
+            roots.append(None)
+            continue
+        hit = next((rid for s, e, rid in row_runs[r] if s <= c < e), -1)
+        roots.append(_uf_find(parent, hit) if hit >= 0 else None)
+    return roots
+
+
+def _pairs_from_roots(roots):
+    """Return sorted index pairs (i, j) whose component roots match and are not None."""
+    return frozenset(
+        (i, j) for i, j in combinations(range(len(roots)), 2) if roots[i] is not None and roots[i] == roots[j]
+    )
+
+
 def connected(clear, points):
     """Verify all (row, col) points lie in one 4-connected True component without SciPy."""
     if not points:
         return True
-    if not all(clear[r, c] for r, c in points):
-        return False
-    row_runs, parent = _run_components(clear, eight=False)
-    roots = set()
-    for r, c in points:
-        hit = next((rid for s, e, rid in row_runs[r] if s <= c < e), -1)
-        if hit < 0:
-            return False
-        roots.add(_uf_find(parent, hit))
-    return len(roots) == 1
+    roots = _point_roots(clear, points)
+    return None not in roots and len(set(roots)) == 1
 
 
 def check_routes(play_free, reserve, occupied, objectives, gates):
     """Verify 5-cell foot access, 11-cell interior armour access, and paired approaches."""
     foot = erode(play_free & ~occupied, approach.FOOT)
-    foot_ok = connected(foot, objectives + gates)
+    foot_pts = objectives + gates
+    foot_roots = _point_roots(foot, foot_pts)
+    foot_ok = not foot_pts or (None not in foot_roots and len(set(foot_roots)) == 1)
+    foot_pairs = _pairs_from_roots(foot_roots)
     interior = play_free & ~reserve & ~occupied
     foot_int = erode(interior, approach.FOOT)
     tank_int = erode(interior, approach.ARMOUR)
-    tank_ok = connected(tank_int, objectives)
+    tank_roots = _point_roots(tank_int, objectives)
+    tank_ok = not objectives or (None not in tank_roots and len(set(tank_roots)) == 1)
+    tank_pairs = _pairs_from_roots(tank_roots)
     paired_failures = [
         idx for idx, (r, c) in enumerate(objectives) if approach.paired(tank_int, foot_int, (c, r)) is None
     ]
     return {
         "foot_5cell_connected": foot_ok,
         "tank_11cell_connected": tank_ok,
+        "foot_connected_pairs": foot_pairs,
+        "tank_connected_pairs": tank_pairs,
         "paired_approaches_ok": len(paired_failures) == 0,
         "paired_failures": paired_failures,
         "all_pass": foot_ok and tank_ok and len(paired_failures) == 0,

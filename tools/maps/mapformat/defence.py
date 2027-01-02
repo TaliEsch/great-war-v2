@@ -13,6 +13,7 @@ from tools.twwf import package
 from tools.twwf.validation import integer, label, number, require, text, unique
 
 from . import (
+    approach,
     command_grade,
     cpd,
     farmstead,
@@ -572,27 +573,41 @@ def _count_passable_crossings(gap_passable, walk_lbl, valid_banks):
     return _separate_crossings(crossings)
 
 
-def _check_river_crossings(terrain, plane, sites):
+MIN_TANK_BANK_FLOOR = 4
+TANK_BANK_DIVISOR = 4
+
+
+def river_crossings(terrain, plane, sites, occ=None):
+    """Detect full-width rivers and measure passable and 11-wide tank crossings."""
     mv = plane.movement.T
     res = plane.primary[:, :, cpd.RESERVE_LANE].T != 0
     in_play = ((mv & cpd.OUTSIDE) == 0) & ~res
     pit = (mv & cpd.PIT) != 0
+    empty_mask = np.zeros_like(in_play)
     if not (pit & in_play).any() or min(mv.shape) < RIVER_MIN_WIDTH:
-        return
+        return {"has_full_width_river": False, "crossings": 0, "tank_crossings": 0, "crossing_mask": empty_mask}
     water = (pit | (terrain.layers[37, ted.SURFACE] == production.WATER)) & in_play
     w4_core = np.lib.stride_tricks.sliding_window_view(water, (RIVER_MIN_WIDTH, RIVER_MIN_WIDTH)).all(axis=(2, 3))
     if not w4_core.any():
-        return
+        return {"has_full_width_river": False, "crossings": 0, "tank_crossings": 0, "crossing_mask": empty_mask}
     w4_mask = np.zeros_like(water)
     w4_mask[: -(RIVER_MIN_WIDTH - 1), : -(RIVER_MIN_WIDTH - 1)] = w4_core
     row_widths = in_play.sum(axis=1)
-    interior_w = int(np.median(row_widths[row_widths > 0]))
+    interior_w = int(np.median(row_widths[row_widths > 0])) if (row_widths > 0).any() else 0
     closed = _close_water_gaps(water, pit)
     cl_lbl, cl_info = street.label_components(closed, eight=True)
     site_rcs = [zones.cell(plane.movement.shape, xy)[::-1] for xy in sites]
     passable = in_play & ((mv & cpd.MOVEMENT) == 0)
+    if occ is not None:
+        passable = passable & ~occ
+    tank_passable = street.erode(passable, approach.ARMOUR)
     min_wide = max(MIN_WIDE_FLOOR, interior_w // WIDE_WIDTH_DIVISOR)
     min_bank = min(MIN_BANK_CAP, max(MIN_BANK_FLOOR, interior_w // BANK_WIDTH_DIVISOR))
+
+    has_river = False
+    min_crossings = None
+    min_tank = None
+    crossing_mask = np.zeros_like(in_play)
     for rcid, (_, _, _, c0, c1) in enumerate(cl_info, 1):
         comp_mask = cl_lbl == rcid
         if (c1 - c0 + 1) < FULL_WIDTH_FRAC * interior_w or int((comp_mask & w4_mask).sum()) < min_wide:
@@ -600,9 +615,33 @@ def _check_river_crossings(terrain, plane, sites):
         walk_lbl, walk_info = street.label_components(passable & ~comp_mask, eight=False)
         if len({int(walk_lbl[r, c]) for r, c in site_rcs} - {0}) < SPLIT_SIDES:
             continue
+        has_river = True
         valid_banks = {cid for cid, st in enumerate(walk_info, 1) if st[0] >= min_bank}
-        count = _count_passable_crossings(comp_mask & ~water & passable, walk_lbl, valid_banks)
-        require(count >= MIN_RIVER_CROSSINGS, f"full-width river has only {count} separate crossings")
+        gap_pass = comp_mask & ~water & passable
+        crossing_mask |= gap_pass
+        cnt = _count_passable_crossings(gap_pass, walk_lbl, valid_banks)
+        t_lbl, t_info = street.label_components(tank_passable & ~comp_mask, eight=False)
+        t_valid = {
+            cid for cid, st in enumerate(t_info, 1) if st[0] >= max(MIN_TANK_BANK_FLOOR, min_bank // TANK_BANK_DIVISOR)
+        }
+        t_cnt = _count_passable_crossings(comp_mask & ~water & tank_passable, t_lbl, t_valid)
+        min_crossings = cnt if min_crossings is None else min(min_crossings, cnt)
+        min_tank = t_cnt if min_tank is None else min(min_tank, t_cnt)
+    return {
+        "has_full_width_river": has_river,
+        "crossings": 0 if min_crossings is None else min_crossings,
+        "tank_crossings": 0 if min_tank is None else min_tank,
+        "crossing_mask": crossing_mask,
+    }
+
+
+def _check_river_crossings(terrain, plane, sites):
+    info = river_crossings(terrain, plane, sites)
+    if info["has_full_width_river"]:
+        require(
+            info["crossings"] >= MIN_RIVER_CROSSINGS,
+            f"full-width river has only {info['crossings']} separate crossings",
+        )
 
 
 def baked(folder, raw, spec, size):
