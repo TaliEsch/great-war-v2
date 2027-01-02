@@ -1759,12 +1759,12 @@ def _allied_instance():
     return _campaign_entry("CAMPAIGN_STRATEGIC_ALLIES_01")
 
 
-def _campaign_entry(name):
+def _campaign_entry(name, *, regions=r"Strategic\Regions_1916.xml"):
     """Pin the stock campaign entry and starting year before either replay."""
     stock = ET.parse(WORK / "game/ModTools/src/xml/Instances.xml")
     (instance,) = stock.findall(f"Instance[@Name='{name}']")
     require(instance.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua")
-    require(instance.findtext("StrategicRegionsFileName").strip() == r"Strategic\Regions_1916.xml")
+    require(instance.findtext("StrategicRegionsFileName").strip() == regions)
     return name
 
 

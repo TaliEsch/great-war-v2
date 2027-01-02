@@ -51,6 +51,8 @@ STRATEGIC_AI_FILES = (
 )
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
+ALLIES_1914 = "CAMPAIGN_STRATEGIC_ALLIES_00"
+GERMAN_1914 = "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "32"
 FRONT = "PRIVATE. 1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
@@ -100,8 +102,13 @@ def _register(files):
     allied = entries.find(f"Instance[@Name='{march.ALLIES}']/LuaMapScriptName")
     pkg.require(allied.text == r"lua\MapScripts\V2_MarchLaunch.lua")
     allied.text = r"lua\MapScripts\V2_Bread.lua"
-    seat = ET.SubElement(entries, "Instance", Name=pilot.GERMAN, Modify="")
-    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_Guided_German.lua"
+    for name, script in (
+        (ALLIES_1914, r"lua\MapScripts\V2_Bread.lua"),
+        (GERMAN_1914, r"lua\MapScripts\V2_Guided_German.lua"),
+        (pilot.GERMAN, r"lua\MapScripts\V2_Guided_German.lua"),
+    ):
+        seat = ET.SubElement(entries, "Instance", Name=name, Modify="")
+        ET.SubElement(seat, "LuaMapScriptName").text = script
     files[march.CAMPAIGN] = pkg.xml_bytes(entries)
     files[ORNES] = files[pilot.FIELDS].replace(march.TARGET, b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
     links = ET.fromstring(files[pkg.CONFIG])
@@ -461,6 +468,8 @@ def checked_stock():
     pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
+    for seat in (ALLIES_1914, GERMAN_1914):
+        pkg._campaign_entry(seat, regions=r"Strategic\Regions.xml")
     return stock
 
 

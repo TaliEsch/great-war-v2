@@ -2,9 +2,13 @@
 return function(load, confirm, scripts, luxury, integrated)
     local calais, verdun = 'EVENT_GUIDED_F2_CALAIS_CHAIN_05', 'EVENT_GUIDED_F2_VERDUN_CHAIN_03'
     local name = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+    local name_1914 = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00'
     local base = scripts:gsub('MapScripts/$', '')
     local window = load(base .. 'V2/Mechanics/luxury.lua', {})
     luxury.unchanged(window, confirm)
+    local function is_german_seat(seat)
+        return seat == name or seat == name_1914
+    end
     local function start(seat, saved, resolved, alternate, endless)
         local old = alternate or { priority = 3, targetRegion = 105, requiredRegions = { 14, 88 } }
         local other = { active = true }
@@ -14,7 +18,7 @@ return function(load, confirm, scripts, luxury, integrated)
             PG = { IsLoad = saved },
             PGGame = {
                 Get_Campaign_Custom_Difficulty_Endless = function()
-                    confirm(not saved and name == seat)
+                    confirm(not saved and is_german_seat(seat))
                     return endless == true
                 end,
                 Get_Instance_Name = function()
@@ -48,10 +52,10 @@ return function(load, confirm, scripts, luxury, integrated)
                 luxury.verify(
                     env.TGWStrategicEventManager,
                     confirm,
-                    (saved or seat ~= name or endless) and 48 or 43
+                    (saved or not is_german_seat(seat) or endless) and 48 or 43
                 )
                 confirm(pool.unrelated == other)
-                if seat == name and not saved and resolved == nil and not alternate then
+                if is_german_seat(seat) and not saved and resolved == nil and not alternate then
                     for i, key in ipairs({ calais, verdun }) do
                         local rule = pool[key]
                         confirm(rule.active and rule.eventType == 'PrimaryMission')
@@ -79,7 +83,11 @@ return function(load, confirm, scripts, luxury, integrated)
     start(name, false, nil, { targetRegion = 105, priority = 3, requiredRegions = { 14, 19 } })
     start(name, false, nil, { targetRegion = 105 })
     start('CAMPAIGN_STRATEGIC_ALLIES_01')
-    start('CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00')
+    start('CAMPAIGN_STRATEGIC_CENTRAL_POWERS_02')
+    start(name_1914)
+    start(name_1914, false)
+    start(name_1914, true)
+    start(name_1914, false, nil, nil, true)
 
     -- The private extraction also exercises the game's selector, with the normal
     -- table in place before Main_NoLoad. Isolate each ballot from earlier votes.
