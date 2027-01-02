@@ -203,6 +203,11 @@ return function(trial, confirm, path, liberation, luxury)
             confirm(not host.region and not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
         end
     end
+    local reloads = { load = true, ['1914 load'] = true }
+    local function check_excluded(e, host, fault, shown, closed)
+        confirm(not shown and not closed and not e.V2_BreadPending and host.registered == 0)
+        check_stop(host, fault)
+    end
     local function run(fault, host)
         host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
         host.stops = {}
@@ -295,12 +300,11 @@ return function(trial, confirm, path, liberation, luxury)
             bread = setup,
             probe = path .. 'MapScripts/V2_Bread.lua',
             round = 18,
-            reload = fault == 'load' or fault == '1914 load',
+            reload = reloads[fault] == true,
         })
         mission_pool(e, fault, host)
         if excluded[fault] then
-            confirm(not shown and not closed and not e.V2_BreadPending and host.registered == 0)
-            check_stop(host, fault)
+            check_excluded(e, host, fault, shown, closed)
             return e
         end
         if fault == 'subscription' then
