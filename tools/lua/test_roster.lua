@@ -146,9 +146,20 @@ local function failures(confirm, make, read)
     end
 end
 
+local function ammo_dumps(confirm, make, read, roster, env, field, rule, rt)
+    local h = make()
+    for _, army in ipairs({ 'German', 'Allies' }) do
+        h.units[7].name = 'Trench_Spur_AmmoDump_' .. army .. '_01'
+        confirm(read(h)[7].tag == 'U01')
+        h.units[7].name = 'Trench_Spur_AmmoDump_' .. army
+        local rep_u, out_u = roster.read(env, h, field, 'begin')
+        confirm(rep_u.count == 8 and out_u[7] == nil and rule.fieldworks(rep_u, field, rt.util)[7].tag == 'U')
+    end
+end
+
 -- Actual Prototype_Test object names, including mobile company wrappers
 -- returned by Building. Unreadable works are not wrecks or whole-field losses.
-local function names(confirm, make, read, roster, env, field, rule, rt)
+local function names(confirm, make, read)
     for _, name in ipairs({ 'Trench_HQ_Triangle', 'Structure_Faction1_HQ_00_Spawn_Object' }) do
         local extra = make()
         extra.units[9].name = name
@@ -182,11 +193,6 @@ local function names(confirm, make, read, roster, env, field, rule, rt)
         confirm(a[5].tag == 'R02' and a[6].tag == 'K02' and a[7].tag == 'L')
         h.units[7].name = 'Trench_Spur_AntiAir_' .. army .. '_05'
         confirm(read(h)[7].tag == 'D05')
-        h.units[7].name = 'Trench_Spur_AmmoDump_' .. army .. '_01'
-        confirm(read(h)[7].tag == 'U01')
-        h.units[7].name = 'Trench_Spur_AmmoDump_' .. army
-        local rep_u, out_u = roster.read(env, h, field, 'begin')
-        confirm(rep_u.count == 8 and out_u[7] == nil and rule.fieldworks(rep_u, field, rt.util)[7].tag == 'U')
     end
     h.units[1].name = h.units[2].name
     confirm(
@@ -251,7 +257,8 @@ local function test(confirm, fixture, source)
         confirm(first[4].occupied and first[4].hp == 317.5 and first[4].flags == '011')
         confirm(first[6].tag == 'M04' and first[7].tag == 'T' and first[8].tag == 'O')
     end
-    names(confirm, make, read, roster, env, field, rule, rt)
+    names(confirm, make, read)
+    ammo_dumps(confirm, make, read, roster, env, field, rule, rt)
     failures(confirm, make, read)
     return make
 end

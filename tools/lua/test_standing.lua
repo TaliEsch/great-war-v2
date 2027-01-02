@@ -320,6 +320,92 @@ local function fullFront(confirm, env, transport, standing, saved)
     end
 end
 
+local function build_oversized_report(env, field)
+    local rows = {
+        env.carry.row(1, 'H', 'F1', '001', false, field.homeX, field.homeY, 90.022003173828125, 2000, 2000)
+            .. '#',
+        env.carry.row(2, 'H', 'F2', '001', false, field.awayX, field.awayY, 90.022003173828125, 2000, 2000)
+            .. '#',
+        env.carry.row(3, 'B', 'F2', '011', false, 3380, 9200, 269.97802734375, 541.5, 800) .. '#',
+        env.carry.row(4, 'B', 'F2', '011', false, 5300, 9200, 269.97802734375, 612.5, 800) .. '#',
+    }
+    for idx = 5, 175 do
+        local px = -9200.25 + idx * 88.125 + 1 / 7
+        local py = -8600.5 + (idx % 4) * 900.25 + 1 / 9
+        local edges = {}
+        if idx > 5 then
+            edges[#edges + 1] = '0:' .. (idx - 1) .. ':1'
+        end
+        if idx < 175 then
+            edges[#edges + 1] = '1:' .. (idx + 1) .. ':0'
+        end
+        rows[idx] = env.carry.row(
+            idx,
+            'B03',
+            'F1',
+            '011',
+            false,
+            px,
+            py,
+            90.022003173828125,
+            541.6666666666666,
+            800
+        ) .. '#' .. table.concat(edges, ',')
+    end
+    return {
+        instance = field.instance,
+        region = field.region,
+        depth = field.depth,
+        age = field.age,
+        previous = field.previous,
+        count = #rows,
+        rows = rows,
+    }
+end
+
+local function oversized_standing(confirm, env, transport, standing, north, south)
+    local big_report = build_oversized_report(env, north.here)
+    local big_session = env.ground.open(env)
+    big_session.record(north.here, { opening = big_report, report = big_report })
+    big_session.record(south.here, south.first)
+    local big_state = { version = 3, ticket = 'DF_31_7', book = big_session.save() }
+    local big_box = bridge(transport)
+    standing.arm(env, big_box.api, big_state)
+    confirm(
+        type(big_box.values['df.g.32.1']) == 'string'
+            and #big_box.values['df.g.32.1'] == 16384
+            and type(big_box.values['df.g.32.1.2']) == 'string'
+            and #big_box.values['df.g.32.1.2'] > 0
+            and #big_box.values['df.g.32.1.2'] <= 16384
+    )
+    local big_plan = standing.plan(env, big_box.api, big_state.ticket, north.there)
+    confirm(big_plan and big_plan.count > 0)
+    -- Shrinking back to <= 16 KiB removes stale .2 chunk cleanly.
+    big_session.record(north.here, north.first)
+    big_state.book = big_session.save()
+    big_box.values['df.in'] = nil
+    standing.arm(env, big_box.api, big_state)
+    confirm(big_box.values['df.g.32.1'] ~= nil and big_box.values['df.g.32.1.2'] == nil)
+    -- Per-field encode error skips only that field without wiping other regions' rules or df.in.
+    local bad_encode_box = bridge(transport)
+    local real_encode = env.carry.encode
+    env.carry.encode = function(rep, ...)
+        if rep.region == 32 then
+            error('forced single-field encode failure')
+        end
+        return real_encode(rep, ...)
+    end
+    local ok_iso = pcall(standing.arm, env, bad_encode_box.api, big_state)
+    env.carry.encode = real_encode
+    confirm(
+        ok_iso
+            and bad_encode_box.values['df.in'] == big_state.ticket
+            and bad_encode_box.values['df.g.32.1'] == nil
+            and bad_encode_box.values['df.g.19.2'] ~= nil
+            and bad_encode_box.rules['19:3:GERMAN:override'] == true
+    )
+end
+
 return function(confirm, env, transport, lib, north, south, deep, campaign, openings)
     local standing = lib('V2_Front_Standing')
     env.rt.config.enabled = true
@@ -392,102 +478,5 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     confirm(not pcall(standing.arm, env, box.api, cold) and not next(box.rules))
     confirm(not box.values['df.in'] and not box.values['df.g'])
     confirm(cold.book.fields['19:2'] and cold.book.fields['32:1'])
-
-    -- Oversized > 16 KiB field splits across two <= 16 KiB KV slots and round-trips,
-    -- shrinks back to 1 slot without leaving a stale .2 chunk, and per-field encode errors stay isolated.
-    local big_rows = {
-        env.carry.row(
-            1,
-            'H',
-            'F1',
-            '001',
-            false,
-            north.here.homeX,
-            north.here.homeY,
-            90.022003173828125,
-            2000,
-            2000
-        ) .. '#',
-        env.carry.row(
-            2,
-            'H',
-            'F2',
-            '001',
-            false,
-            north.here.awayX,
-            north.here.awayY,
-            90.022003173828125,
-            2000,
-            2000
-        ) .. '#',
-        env.carry.row(3, 'B', 'F2', '011', false, 3380, 9200, 269.97802734375, 541.5, 800) .. '#',
-        env.carry.row(4, 'B', 'F2', '011', false, 5300, 9200, 269.97802734375, 612.5, 800) .. '#',
-    }
-    for idx = 5, 175 do
-        local px = -9200.25 + idx * 88.125 + 1 / 7
-        local py = -8600.5 + (idx % 4) * 900.25 + 1 / 9
-        local prev_link = idx > 5 and ('0:' .. (idx - 1) .. ':1') or nil
-        local next_link = idx < 175 and ('1:' .. (idx + 1) .. ':0') or nil
-        local tail = prev_link and next_link and (prev_link .. ',' .. next_link) or prev_link or next_link or ''
-        big_rows[idx] = env.carry.row(
-            idx,
-            'B03',
-            'F1',
-            '011',
-            false,
-            px,
-            py,
-            90.022003173828125,
-            541.6666666666666,
-            800
-        ) .. '#' .. tail
-    end
-    local big_report = {
-        instance = north.here.instance,
-        region = north.here.region,
-        depth = north.here.depth,
-        age = north.here.age,
-        previous = north.here.previous,
-        count = #big_rows,
-        rows = big_rows,
-    }
-    local big_session = env.ground.open(env)
-    big_session.record(north.here, { opening = big_report, report = big_report })
-    big_session.record(south.here, south.first)
-    local big_state = { version = 3, ticket = 'DF_31_7', book = big_session.save() }
-    local big_box = bridge(transport)
-    standing.arm(env, big_box.api, big_state)
-    confirm(
-        type(big_box.values['df.g.32.1']) == 'string'
-            and #big_box.values['df.g.32.1'] == 16384
-            and type(big_box.values['df.g.32.1.2']) == 'string'
-            and #big_box.values['df.g.32.1.2'] > 0
-            and #big_box.values['df.g.32.1.2'] <= 16384
-    )
-    local big_plan = standing.plan(env, big_box.api, big_state.ticket, north.there)
-    confirm(big_plan and big_plan.count > 0)
-    -- Shrinking back to <= 16 KiB removes stale .2 chunk cleanly.
-    big_session.record(north.here, north.first)
-    big_state.book = big_session.save()
-    big_box.values['df.in'] = nil
-    standing.arm(env, big_box.api, big_state)
-    confirm(big_box.values['df.g.32.1'] ~= nil and big_box.values['df.g.32.1.2'] == nil)
-    -- Per-field encode error skips only that field without wiping other regions' rules or df.in.
-    local bad_encode_box = bridge(transport)
-    local real_encode = env.carry.encode
-    env.carry.encode = function(rep, ...)
-        if rep.region == 32 then
-            error('forced single-field encode failure')
-        end
-        return real_encode(rep, ...)
-    end
-    local ok_iso = pcall(standing.arm, env, bad_encode_box.api, big_state)
-    env.carry.encode = real_encode
-    confirm(
-        ok_iso
-            and bad_encode_box.values['df.in'] == big_state.ticket
-            and bad_encode_box.values['df.g.32.1'] == nil
-            and bad_encode_box.values['df.g.19.2'] ~= nil
-            and bad_encode_box.rules['19:3:GERMAN:override'] == true
-    )
+    oversized_standing(confirm, env, transport, standing, north, south)
 end

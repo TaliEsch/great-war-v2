@@ -278,53 +278,7 @@ local function retaken(confirm, fixture, source, data)
     confirm(not pilot.open() and pilot.reads == 0)
 end
 
-return function(confirm, fixture, source)
-    for _, region in ipairs({ 19, 32 }) do
-        for depth = region == 32 and 1 or 2, 3 do
-            later(confirm, fixture_for(fixture, source, region, depth))
-        end
-    end
-    local function make()
-        return fixture_for(fixture, source, 32, 2)
-    end
-    local _, _, _, lib = fixture.mechanic('depth', source)
-    local data = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    retaken(confirm, fixture, source, data)
-    local function opening()
-        local host = fixture_for(fixture, source, 32, 1, data)
-        host.facts.age, host.facts.previous = 0, 0
-        return host
-    end
-    local wrong = opening()
-    confirm(not wrong.open() and wrong.reads == 0 and not wrong.final)
-    local early = opening()
-    early.facts.instance = data.sites.opening.early
-    confirm(early.open()())
-    early.final()
-    confirm(early.values['df.field'] == '32:1:0:0' and early.reads == 2)
-    for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
-        for _, visit in ipairs({ { 0, 0, '1914' }, { 1, 1, '1916' }, { 4, 3, '1918' } }) do
-            local h = fixture_for(fixture, source, region, 1, data)
-            local f = h.facts
-            f.age, f.previous = visit[1], visit[2]
-            f.instance = f.instance:gsub('1916$', visit[3])
-            confirm(h.open()())
-            h.final()
-            confirm(h.values['df.field'] == region .. ':1:' .. visit[1] .. ':' .. visit[2])
-            local stale = fixture_for(fixture, source, region, 1, data)
-            stale.facts.instance = f.instance
-            stale.facts.age, stale.facts.previous = visit[3] == '1914' and 12 or 0, 0
-            confirm(not stale.open() and stale.reads == 0 and not stale.final)
-        end
-    end
-    local same = make()
-    return_to(confirm, same)
-    same.facts.age = 18
-    confirm(same.open() and same.reads == 3, 'same month, next battle')
-    upgraded(confirm, fixture_for(fixture, source, 19, 2))
-    different(confirm, fixture, source, make)
-    refusals(confirm, make)
-    failed_writes(confirm, make)
+local function oversized_survey(confirm, fixture, source)
     -- Oversized > 16 KiB Begin/End packets split into <= 16 KiB primary + .2 KV slots
     -- and reassemble cleanly through Settlement.collect while clearing all .2 keys.
     local carry_m, carry_base, rt_m, lib_m = fixture.mechanic('carry', source)
@@ -420,5 +374,55 @@ return function(confirm, fixture, source)
             and h_big.values['df.begin.2'] == nil
             and h_big.values['df.end.2'] == nil
     )
+end
+
+return function(confirm, fixture, source)
+    for _, region in ipairs({ 19, 32 }) do
+        for depth = region == 32 and 1 or 2, 3 do
+            later(confirm, fixture_for(fixture, source, region, depth))
+        end
+    end
+    local function make()
+        return fixture_for(fixture, source, 32, 2)
+    end
+    local _, _, _, lib = fixture.mechanic('depth', source)
+    local data = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    retaken(confirm, fixture, source, data)
+    local function opening()
+        local host = fixture_for(fixture, source, 32, 1, data)
+        host.facts.age, host.facts.previous = 0, 0
+        return host
+    end
+    local wrong = opening()
+    confirm(not wrong.open() and wrong.reads == 0 and not wrong.final)
+    local early = opening()
+    early.facts.instance = data.sites.opening.early
+    confirm(early.open()())
+    early.final()
+    confirm(early.values['df.field'] == '32:1:0:0' and early.reads == 2)
+    for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+        for _, visit in ipairs({ { 0, 0, '1914' }, { 1, 1, '1916' }, { 4, 3, '1918' } }) do
+            local h = fixture_for(fixture, source, region, 1, data)
+            local f = h.facts
+            f.age, f.previous = visit[1], visit[2]
+            f.instance = f.instance:gsub('1916$', visit[3])
+            confirm(h.open()())
+            h.final()
+            confirm(h.values['df.field'] == region .. ':1:' .. visit[1] .. ':' .. visit[2])
+            local stale = fixture_for(fixture, source, region, 1, data)
+            stale.facts.instance = f.instance
+            stale.facts.age, stale.facts.previous = visit[3] == '1914' and 12 or 0, 0
+            confirm(not stale.open() and stale.reads == 0 and not stale.final)
+        end
+    end
+    local same = make()
+    return_to(confirm, same)
+    same.facts.age = 18
+    confirm(same.open() and same.reads == 3, 'same month, next battle')
+    upgraded(confirm, fixture_for(fixture, source, 19, 2))
+    different(confirm, fixture, source, make)
+    refusals(confirm, make)
+    failed_writes(confirm, make)
+    oversized_survey(confirm, fixture, source)
     return fixture_for
 end
