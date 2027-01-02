@@ -1613,6 +1613,24 @@ def _split_trailing_free_text(rest: str) -> tuple[str, str | None, str | None]:
     return rest, None, None
 
 
+def _parse_w90_event_line(rel_name: str, line_no: int, raw: str) -> tuple[LogLine, dict[str, str], str] | None:
+    m = W90_STEP0_LINE1_RE.match(raw)
+    if m is None:
+        return None
+    ts = parse_utc_iso(m.group("utc"))
+    head, tail_key, tail_val = _split_trailing_free_text(m.group("rest"))
+    try:
+        fields = parse_kv_fields(head)
+    except ValueError:
+        fields = {}
+    if tail_key is not None and tail_val is not None:
+        fields[tail_key] = tail_val
+    ev_name = fields.get("event", "").strip()
+    if ts is None or not ev_name:
+        return None
+    return LogLine(rel_name, line_no, ts, raw), fields, ev_name
+
+
 def _parse_w90_bridge_body(
     rel_name: str,
     body_lines: list[tuple[int, str]],
@@ -1622,23 +1640,11 @@ def _parse_w90_bridge_body(
     malformed: list[LogLine] = []
     last_swap_seq = 0
     for line_no, raw in body_lines:
-        m = W90_STEP0_LINE1_RE.match(raw)
-        if m is None:
+        parsed = _parse_w90_event_line(rel_name, line_no, raw)
+        if parsed is None:
             malformed.append(LogLine(rel_name, line_no, None, raw))
             continue
-        ts = parse_utc_iso(m.group("utc"))
-        head, tail_key, tail_val = _split_trailing_free_text(m.group("rest"))
-        try:
-            fields = parse_kv_fields(head)
-        except ValueError:
-            fields = {}
-        if tail_key is not None and tail_val is not None:
-            fields[tail_key] = tail_val
-        ev_name = fields.get("event", "").strip()
-        if ts is None or not ev_name:
-            malformed.append(LogLine(rel_name, line_no, ts, raw))
-            continue
-        ll = LogLine(rel_name, line_no, ts, raw)
+        ll, fields, ev_name = parsed
         if allow_swap and ev_name == "swap":
             seq_val = _parse_int(fields.get("seq"))
             if not (fields.keys() >= W90_STEP2_SWAP_KEYS) or seq_val is None or seq_val <= last_swap_seq:
@@ -1651,6 +1657,29 @@ def _parse_w90_bridge_body(
         level = "ERROR" if is_err else "INFO"
         events.append(LoaderEvent(ll, ev_name.upper(), level, "loader", None, fields, "w90"))
     return events, malformed
+
+
+def _build_w90_ready_and_hook(
+    f2: dict[str, str],
+    hook_id: str,
+    binding_ok: bool,
+    hook_ok: bool,
+) -> tuple[dict[str, str], dict[str, str]]:
+    ready_fields = {
+        "abi": f2["host_abi"],
+        "mode": f2["mode"],
+        "log_only": f2["log_only"],
+        "hooks": f2["hooks"],
+        "armed": f2["armed"],
+        "engine_binding": "ready" if (f2["spec"] == "1" and binding_ok) else f2["spec_err"],
+    }
+    hook_fields = {
+        "hook_id": hook_id,
+        "status": "installed" if hook_ok else "refused",
+        "hooks": f2["hooks"],
+        "reason": f2["hook_err"] if f2["spec"] == "1" else f"spec_{f2['spec_err']}",
+    }
+    return ready_fields, hook_fields
 
 
 def _translate_w90_step3_or_4(
@@ -1675,21 +1704,8 @@ def _translate_w90_step3_or_4(
     out = _w90_start_events(hdr, {"log_only": f2["log_only"]})
     if step == STEP_CARRYOVER:
         out.append(_w90_map_table_event(hdr))
-    ready_fields = {
-        "abi": f2["host_abi"],
-        "mode": f2["mode"],
-        "log_only": f2["log_only"],
-        "hooks": f2["hooks"],
-        "armed": f2["armed"],
-        "engine_binding": "ready" if (f2["spec"] == "1" and hooks_match) else f2["spec_err"],
-    }
     hook_ok = f2["armed"] == "1" and hooks_match and f2["hook_err"] == "none"
-    hook_fields = {
-        "hook_id": hook_id,
-        "status": "installed" if hook_ok else "refused",
-        "hooks": f2["hooks"],
-        "reason": f2["hook_err"] if f2["spec"] == "1" else f"spec_{f2['spec_err']}",
-    }
+    ready_fields, hook_fields = _build_w90_ready_and_hook(f2, hook_id, hooks_match, hook_ok)
     armed = _w90_append_module_and_hook(out, hdr, (mod_name, step == STEP_CARRYOVER), ready_fields, hook_fields)
     body_events, malformed = _parse_w90_bridge_body(rel_name, lines[2:], allow_swap=(step == STEP_CARRYOVER))
     out.extend(body_events)
@@ -1730,6 +1746,7 @@ W90_CLIENT_EVENT_REQUIRED_KEYS: dict[str, frozenset[str]] = {
     "gfx_mv_proof_state": frozenset({"proof_active", "mv_proof_spec", "faulted", "reason", "path"}),
     "gfx_mv_proof_gap": frozenset({"reason", "frame", "last_good_frame", "epoch", "gap_count"}),
     "gfx_mv_proof": frozenset({"trigger", "frame", "prev_cam_frame", "prev_hdr_frame", "epoch", "burst", "gap_count"}),
+    # Historical archived Copy 2 trial graphics events retained for re-grading older runs.
     "gfx_capture_check": frozenset({"attempt", "frame", "reason", "selected"}),
     "gfx_contact_capture": frozenset({"build"}),
     "gfx_contact_capture_submit": frozenset({"accepted"}),
@@ -1765,21 +1782,12 @@ def _parse_w90_client_body(
     events: list[LoaderEvent] = []
     malformed: list[LogLine] = []
     for line_no, raw in body_lines:
-        m = W90_STEP0_LINE1_RE.match(raw)
-        if m is None:
+        parsed = _parse_w90_event_line(rel_name, line_no, raw)
+        if parsed is None:
             malformed.append(LogLine(rel_name, line_no, None, raw))
             continue
-        ts = parse_utc_iso(m.group("utc"))
-        head, tail_key, tail_val = _split_trailing_free_text(m.group("rest"))
-        try:
-            fields = parse_kv_fields(head)
-        except ValueError:
-            fields = {}
-        if tail_key is not None and tail_val is not None:
-            fields[tail_key] = tail_val
-        ev_name = fields.get("event", "").strip()
-        ll = LogLine(rel_name, line_no, ts, raw)
-        if ts is None or not _valid_client_event_fields(ev_name, fields):
+        ll, fields, ev_name = parsed
+        if not _valid_client_event_fields(ev_name, fields):
             malformed.append(ll)
             continue
         is_err = (
@@ -1811,21 +1819,8 @@ def _translate_w90_client(
     ):
         return None
     out = _w90_start_events(hdr, {"log_only": f2["log_only"]})
-    ready_fields = {
-        "abi": f2["host_abi"],
-        "mode": f2["mode"],
-        "log_only": f2["log_only"],
-        "hooks": f2["hooks"],
-        "armed": f2["armed"],
-        "engine_binding": "ready" if (f2["spec"] == "1" and f2["armed"] == "1") else f2["spec_err"],
-    }
     hook_ok = f2["armed"] == "1" and f2["hook_err"] == "none"
-    hook_fields = {
-        "hook_id": EXPECTED_CLIENT_HOOK_ID,
-        "status": "installed" if hook_ok else "refused",
-        "hooks": f2["hooks"],
-        "reason": f2["hook_err"] if f2["spec"] == "1" else f"spec_{f2['spec_err']}",
-    }
+    ready_fields, hook_fields = _build_w90_ready_and_hook(f2, EXPECTED_CLIENT_HOOK_ID, f2["armed"] == "1", hook_ok)
     armed = _w90_append_module_and_hook(out, hdr, (EXPECTED_CLIENT_MODULE_NAME, False), ready_fields, hook_fields)
     body_events, malformed = _parse_w90_client_body(rel_name, lines[2:])
     out.extend(body_events)
@@ -2247,8 +2242,8 @@ def eval_c0_crash(bundle: RunBundle) -> CriterionResult:
 
 def _check_single_loader_file(
     lf: LoaderFileSummary,
-    launcher_srv_pids: set[int],
-    launcher_cli_pids: set[int],
+    own_pids: set[int],
+    other_pids: set[int],
     seen_pids: set[int],
     ev: list[str],
 ) -> tuple[str, str] | None:
@@ -2273,14 +2268,14 @@ def _check_single_loader_file(
         elif lf.pid is not None and lf.filename_pid is not None and lf.pid != lf.filename_pid:
             err = ("PID_MISMATCH", f"{lf.rel_name} filename PID {lf.filename_pid} != logged PID {lf.pid}")
         else:
-            err = _check_loader_pid_crossref(lf, launcher_srv_pids, launcher_cli_pids, seen_pids)
+            err = _check_loader_pid_crossref(lf, own_pids, other_pids, seen_pids)
     return err
 
 
 def _check_loader_pid_crossref(
     lf: LoaderFileSummary,
-    launcher_srv_pids: set[int],
-    launcher_cli_pids: set[int],
+    own_pids: set[int],
+    other_pids: set[int],
     seen_pids: set[int],
 ) -> tuple[str, str] | None:
     eff_pid = lf.pid if lf.pid is not None else lf.filename_pid
@@ -2290,9 +2285,6 @@ def _check_loader_pid_crossref(
     if eff_pid in seen_pids:
         return ("DUPLICATE_LOAD", f"multiple loader logs for {role} PID {eff_pid}")
     seen_pids.add(eff_pid)
-    own_pids, other_pids = (
-        (launcher_cli_pids, launcher_srv_pids) if lf.is_w90_client_name else (launcher_srv_pids, launcher_cli_pids)
-    )
     if eff_pid in other_pids:
         return ("WRONG_PROCESS", f"loader PID {eff_pid} matches non-{role} process in ClientLauncher_0.txt")
     if own_pids and eff_pid not in own_pids:
@@ -2302,20 +2294,22 @@ def _check_loader_pid_crossref(
 
 def _check_loader_process_and_multiplicity(bundle: RunBundle, ev: list[str]) -> tuple[str, str] | None:
     """Validate process name, single-load per PID, and PID cross-check against ClientLauncher."""
+    all_pids = {p.pid for p in bundle.launcher.spawned_processes}
     launcher_srv_pids = {p.pid for p in bundle.launcher.spawned_processes if p.exe_name.upper() == EXPECTED_SERVER_EXE}
-    launcher_cli_pids = {p.pid for p in bundle.launcher.spawned_processes if p.exe_name.upper() != EXPECTED_SERVER_EXE}
+    launcher_cli_pids = {p.pid for p in bundle.launcher.spawned_processes if p.exe_name.upper() == EXPECTED_CLIENT_EXE}
     seen_srv_pids: set[int] = set()
     seen_cli_pids: set[int] = set()
     srv_count = 0
     cli_count = 0
 
     for lf in bundle.loader.files:
-        seen = seen_cli_pids if lf.is_w90_client_name else seen_srv_pids
         if lf.is_w90_client_name:
             cli_count += 1
+            own_pids, other_pids, seen = launcher_cli_pids, all_pids - launcher_cli_pids, seen_cli_pids
         else:
             srv_count += 1
-        err = _check_single_loader_file(lf, launcher_srv_pids, launcher_cli_pids, seen, ev)
+            own_pids, other_pids, seen = launcher_srv_pids, all_pids - launcher_srv_pids, seen_srv_pids
+        err = _check_single_loader_file(lf, own_pids, other_pids, seen, ev)
         if err is not None:
             return err
 
@@ -2344,6 +2338,11 @@ def _check_loader_marker_rules(bundle: RunBundle, lf: LoaderFileSummary) -> tupl
             lf.step_declared is not None and lf.step_declared != bundle.cfg.step,
             "STEP_MISMATCH",
             f"loader logged step={lf.step_declared} != requested --step {bundle.cfg.step}",
+        ),
+        (
+            lf.filename_step is not None and lf.step_declared is not None and lf.filename_step != lf.step_declared,
+            "STEP_MISMATCH",
+            f"{lf.rel_name} filename step={lf.filename_step} != logged step={lf.step_declared}",
         ),
         (
             bool(lf.is_w90_step0_name and lf.run_id and not W90_RUN_ID_RE.match(lf.run_id)),
@@ -2408,11 +2407,22 @@ def _check_loader_marker_build_module(
 def _check_client_loader_files(
     bundle: RunBundle,
     client_files: list[LoaderFileSummary],
+    ev: list[str],
 ) -> tuple[str, str] | None:
     for clf in client_files:
         cli_err = _check_loader_marker_rules(bundle, clf) or _check_loader_build_and_module_rules(bundle, clf)
         if cli_err is not None:
+            if clf.module_refusals:
+                _add_evidence(ev, clf.module_refusals[0].line)
             return cli_err
+        if clf.hooks_refused:
+            _add_evidence(ev, clf.hooks_refused[0].line)
+            reason = clf.hooks_refused[0].fields.get("reason", "refused")
+            return ("CLIENT_NOT_ARMED", f"{clf.rel_name} client hooks refused ({reason})")
+        if not any(h.fields.get("hook_id") == EXPECTED_CLIENT_HOOK_ID for h in clf.hooks_installed):
+            if clf.startup_events:
+                _add_evidence(ev, clf.startup_events[0].line)
+            return ("CLIENT_NOT_ARMED", f"{clf.rel_name} missing installed {EXPECTED_CLIENT_HOOK_ID}")
     return None
 
 
@@ -2442,7 +2452,9 @@ def eval_c1_loader_attach(bundle: RunBundle) -> CriterionResult:
         return CriterionResult("C1", name, "FAIL", "LOADER_NOT_LOADED", "No valid server loader log selected", ev)
 
     client_files = [f for f in bundle.loader.files if f.is_w90_client_name]
-    detail_err = _check_loader_marker_build_module(bundle, lf, ev) or _check_client_loader_files(bundle, client_files)
+    detail_err = _check_loader_marker_build_module(bundle, lf, ev) or _check_client_loader_files(
+        bundle, client_files, ev
+    )
     if detail_err is not None:
         return CriterionResult("C1", name, "FAIL", detail_err[0], detail_err[1], ev)
 

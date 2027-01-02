@@ -615,6 +615,34 @@ class DllCheckTests(unittest.TestCase):
             rep_co = self._grade(cli_only, step=4, expected_log_only=0)
             self.assertEqual((rep_co.verdict, rep_co.code), ("FAIL", "LOADER_NOT_LOADED"))
 
+            # Third launcher process PID must not pass as a client loader PID or inflate cli_count.
+            third_dir = _make_dir(root, "third_proc", "client-step4-999.log", _client_log(pid=999))
+            launcher_txt = (third_dir / "log" / "ClientLauncher_0.txt").read_text(encoding="utf-8")
+            (third_dir / "log" / "ClientLauncher_0.txt").write_text(
+                "[0x0190] 12-22-2026 12:00:00,600|DebugProcess: HelperTool.exe[194] Create Process: 1, processID: 999\n"
+                + launcher_txt,
+                encoding="utf-8",
+            )
+            rep_third = self._grade(third_dir, step=4, expected_log_only=0)
+            self.assertEqual((rep_third.verdict, rep_third.code), ("FAIL", "WRONG_PROCESS"))
+
+            # Unarmed / refused client host hooks (module=1, armed=0, hook_err!=none) must fail C1.
+            unarmed_cli = _client_log().replace("hook_err=none armed=1", "hook_err=prologue armed=0")
+            rep_unarmed = self._grade(
+                _make_dir(root, "cli_unarmed", "client-step4-372.log", unarmed_cli),
+                step=4,
+                expected_log_only=0,
+            )
+            self.assertEqual((rep_unarmed.verdict, rep_unarmed.code), ("FAIL", "CLIENT_NOT_ARMED"))
+
+            # Filename step mismatch (client-step3-372.log declaring step=4) must fail C1.
+            rep_step_mm = self._grade(
+                _make_dir(root, "cli_step_mismatch", "client-step3-372.log", _client_log()),
+                step=4,
+                expected_log_only=0,
+            )
+            self.assertEqual((rep_step_mm.verdict, rep_step_mm.code), ("FAIL", "STEP_MISMATCH"))
+
 
 if __name__ == "__main__":
     unittest.main()
