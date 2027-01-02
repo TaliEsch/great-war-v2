@@ -236,6 +236,17 @@ def spawn_map_entrances(world: Any, north_player: Any, south_player: Any, bmap: 
     return spawned
 
 
+def _to_entrance_point(obj: Any) -> EntrancePoint:
+    return EntrancePoint(
+        obj.id,
+        str(getattr(obj, "entrance_label", obj.name)),
+        str(getattr(obj, "entrance_edge", "edge")),
+        int(obj.owner_id),
+        float(obj.x),
+        float(obj.y),
+    )
+
+
 def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
     """Return all live map-edge entrances belonging to `player_id` (falling back to owner-half neutral magnets)."""
     all_mags = [
@@ -244,32 +255,14 @@ def owner_entrances(world: Any, player_id: int) -> list[EntrancePoint]:
         if getattr(obj, "valid", False)
         and (MAGNET_STATE in getattr(obj, "states", ()) or str(getattr(obj, "obj_type", "")).upper() == MAGNET_OBJ_TYPE)
     ]
-    live = [
-        EntrancePoint(
-            obj.id,
-            str(getattr(obj, "entrance_label", obj.name)),
-            str(getattr(obj, "entrance_edge", "edge")),
-            int(obj.owner_id),
-            float(obj.x),
-            float(obj.y),
-        )
-        for obj in all_mags
-        if getattr(obj, "owner_id", None) == player_id
-    ]
+    live = [_to_entrance_point(obj) for obj in all_mags if getattr(obj, "owner_id", None) == player_id]
     if live:
         return live
     if all_mags:
         hq_sign = _hq_side_sign(world, player_id)
         if hq_sign is not None:
             half_mags = [
-                EntrancePoint(
-                    obj.id,
-                    str(getattr(obj, "entrance_label", obj.name)),
-                    str(getattr(obj, "entrance_edge", "edge")),
-                    int(obj.owner_id),
-                    float(obj.x),
-                    float(obj.y),
-                )
+                _to_entrance_point(obj)
                 for obj in all_mags
                 if (float(obj.y) >= 0.0 if hq_sign > 0.0 else float(obj.y) < 0.0)
             ]

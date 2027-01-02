@@ -289,11 +289,11 @@ class DeploymentContractUnitTest(unittest.TestCase):
         ev_kinds = {ev[1] for ev in replay._collect_events(world, 0.0)}
         self.assertIn("spawn_reinforcement", ev_kinds)
 
-    def test_nearest_passable_point_nudges_tanks_out_of_blocking_woods(self):
-        wood = real_maps.WoodCopse(1000.0, 3000.0, 600.0, True)
-        bmap = real_maps.BattlefieldMap(
-            map_id="wood-test",
-            label="WoodTest",
+    @staticmethod
+    def _make_wood_bmap(map_id: str, wood: real_maps.WoodCopse) -> real_maps.BattlefieldMap:
+        return real_maps.BattlefieldMap(
+            map_id=map_id,
+            label=map_id,
             stock_map_family="",
             bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
             north_hq=(0.0, 8000.0),
@@ -307,29 +307,16 @@ class DeploymentContractUnitTest(unittest.TestCase):
             woods=(wood,),
             elevation_points=(),
         )
+
+    def test_nearest_passable_point_nudges_tanks_out_of_blocking_woods(self):
+        bmap = self._make_wood_bmap("wood-test", real_maps.WoodCopse(1000.0, 3000.0, 600.0, True))
         world = _StubDeployWorld(bmap)
         ok, px, py = deployment.nearest_passable_point(world, "TankPassability", 1050.0, 3050.0)
         self.assertTrue(ok)
         self.assertFalse(bmap.in_woods(px, py, blocking_only=True))
 
         # Pre-battle ground clamp from enemy half stays on owner half and clear of centerline blocking woods.
-        wood_near_mid = real_maps.WoodCopse(0.0, 220.0, 500.0, True)
-        bmap_mid = real_maps.BattlefieldMap(
-            map_id="wood-mid-test",
-            label="WoodMidTest",
-            stock_map_family="",
-            bounds_xy=((-10000.0, -10000.0), (10000.0, 10000.0)),
-            north_hq=(0.0, 8000.0),
-            south_hq=(0.0, -8000.0),
-            north_flags=(),
-            south_flags=(),
-            front_lines=(),
-            roads=(),
-            streams=(),
-            fords=(),
-            woods=(wood_near_mid,),
-            elevation_points=(),
-        )
+        bmap_mid = self._make_wood_bmap("wood-mid-test", real_maps.WoodCopse(0.0, 220.0, 500.0, True))
         world_mid = _StubDeployWorld(bmap_mid)
         world_mid.objects[1] = SimpleNamespace(id=1, valid=True, owner_id=10, y=8000.0, states={"HQ"})
         gx, gy = deployment.resolve_prebattle_ground_xy(world_mid, 10, 0.0, -4000.0, is_tank=True)
