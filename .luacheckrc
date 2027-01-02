@@ -181,8 +181,9 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
 }
 files['tools/lua/return/V2_Return.lua'] = {
     globals = {'Main','V2_ReturnStock','V2_ReturnArm','V2_ReturnPending','V2_ReturnFrame',
-               'V2_ReturnOnce','V2_ReturnState','V2_ReturnRoute'},
-    read_globals = {'print','require','PG_Import', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
+               'V2_ReturnOnce','V2_ReturnReconcile','V2_ReturnState','V2_ReturnRoute'},
+    read_globals = {'print','require','PG_Import','Register_Global_Signal',
+                    PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
                     V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Del',
                                           'Is_Tactical_Return','Consume_Tactical_Return'}}}
 }
@@ -725,6 +726,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
     read_globals = {
         'require', 'TGWAI', 'Companies', 'PreBattleManager', 'DefenseManager',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager',
+        'ModCompanyData',
         CompanyBehaviors = {fields = {'SetBehaviors'}},
         AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},

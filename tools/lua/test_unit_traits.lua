@@ -812,6 +812,20 @@ local function test_tactical_host_integration()
     end
 end
 
+local function test_id_reuse_cache_invalidation()
+    local g = make_game()
+    local cache = {}
+    local arty = make_ref(777, 'COMPANY_ARTY_GERMAN_HOWITZER_00', { AR_TYPE_ARTILLERY_HEAVY = true })
+    local p1 = UnitTraits.get_profile(g, {}, arty, cache)
+    confirm(p1.role == 'artillery', 'initial ID 777 is artillery')
+    local inf = make_ref(777, 'COMPANY_INFANTRY_GERMAN', { AR_TYPE_INFANTRY = true })
+    local p2 = UnitTraits.get_profile(g, {}, inf, cache)
+    confirm(
+        p2.role == 'infantry' and p2.name == 'COMPANY_INFANTRY_GERMAN',
+        'F07: recycled ID recomputes profile'
+    )
+end
+
 test_non_infantry_slot_safety()
 test_elite_sniper_states()
 test_modder_registration_api()
@@ -826,5 +840,6 @@ test_tank_target_split()
 test_nationality_and_flamethrower_guards()
 test_overwatch_live_range_past_3500()
 test_shared_cache_and_keyed_reserves()
+test_id_reuse_cache_invalidation()
 test_tactical_host_integration()
 print('test_unit_traits: ALL PASS')

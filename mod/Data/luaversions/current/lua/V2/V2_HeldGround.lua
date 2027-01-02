@@ -166,8 +166,9 @@ end
 ---@param field table
 ---@param ticket string
 ---@param eval table
+---@param reloaded boolean?
 ---@return string?
-local function encode_eval_packet(env, field, ticket, eval)
+local function encode_eval_packet(env, field, ticket, eval, reloaded)
     local hg, data = env.held_ground, env.held_groundData
     if
         eval.reason == 'invalid_snapshot'
@@ -184,6 +185,7 @@ local function encode_eval_packet(env, field, ticket, eval)
         holder = field.holder or field.defender,
         hq_fell = eval.hq_fell,
         flags = eval.carried,
+        reloaded = reloaded == true,
     }, data)
     if not ok or type(pkt) ~= 'string' or #pkt == 0 then
         return nil
@@ -228,14 +230,15 @@ end
 ---@param field table
 ---@param ticket string
 ---@param emit_logs boolean
+---@param reloaded boolean?
 ---@return string?, table?
-local function write_end_packet(env, host, sm, field, ticket, emit_logs)
+local function write_end_packet(env, host, sm, field, ticket, emit_logs, reloaded)
     if type(ticket) ~= 'string' or #ticket == 0 then
         return nil, nil
     end
     local data = env.held_groundData
     local _, eval = read_snapshot(env, host, sm, field)
-    local pkt = encode_eval_packet(env, field, ticket, eval)
+    local pkt = encode_eval_packet(env, field, ticket, eval, reloaded)
     if not pkt then
         return nil, eval
     end
@@ -1315,6 +1318,40 @@ end
 ---@param host table
 ---@param sm table
 ---@param state table
+local function save_battle_snapshot(env, host, sm, state)
+    if type(host.save_setup_state) ~= 'function' then
+        return
+    end
+    local sides = live_side_pair(host, sm)
+    if not sides then
+        clear_setup_snapshot(host)
+        return
+    end
+    local locked_carried = {}
+    if state.active and state.lock and not state.lock.unlocked_all then
+        for cp_name, owner in pairs(state.carried) do
+            local slot = state.lock.slots and state.lock.slots[cp_name]
+            if slot and slot.locked then
+                locked_carried[cp_name] = owner
+            end
+        end
+    end
+    local packed = env.held_ground.pack_setup_state(
+        state.field,
+        locked_carried,
+        state.cp_positions,
+        sides,
+        env.held_groundData,
+        state.ticket,
+        { phase = 'BATTLE', elapsed = state.battle_elapsed }
+    )
+    pcall(host.save_setup_state, packed)
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
 ---@param cp_name string
 local function sync_prebattle_cp_flip(env, host, sm, state, cp_name)
     restore_one_cp_score(env, host, cp_name)
@@ -1695,7 +1732,7 @@ end
 ---@param reason string
 local function freeze_decision(env, host, sm, state, reason)
     local hg = env.held_ground
-    local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, false)
+    local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, false, state.reloaded)
     if not pkt then
         if not state.logged_freeze_fail then
             state.logged_freeze_fail = true
@@ -1737,6 +1774,7 @@ local function handle_live_recapture(env, host, sm, state, cp_name)
     local events = env.held_ground.step_lockout(state.lock, 0, cp_name, env.held_groundData)
     if #events > 0 then
         unlock_magnets(env, host, sm, state.magnets, events)
+        save_battle_snapshot(env, host, sm, state)
         push_ai_context(env, host, sm, state)
     end
 end
@@ -1766,25 +1804,27 @@ local function step_battle_lockout(env, host, sm, state, dt)
             unlock_magnets(env, host, sm, state.magnets, events)
             push_ai_context(env, host, sm, state)
         end
+        save_battle_snapshot(env, host, sm, state)
     end
 end
 
 ---@param env table
 ---@param host table
+---@param sm table
 ---@param state table
 ---@param on_tick fun(dt: number)
-local function enter_battle_phase(env, host, state, on_tick)
+local function enter_battle_phase(env, host, sm, state, on_tick)
     if state.closed or state.phase == 'BATTLE' then
         return
     end
     state.phase = 'BATTLE'
     clear_nobuild_states(env, host, state, true)
-    clear_setup_snapshot(host)
     release_veto(host, state)
     hide_held_notice(host, state)
     if state.active then
         restore_cp_scores(env, host, state.carried)
     end
+    save_battle_snapshot(env, host, sm, state)
     start_battle_timer(host, state, on_tick)
 end
 
@@ -1991,7 +2031,7 @@ local function make_driver(env, host, sm, state, is_reload)
             push_ai_context(env, host, sm, state)
             state.phase = 'EVENTS'
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
-            enter_battle_phase(env, host, state, driver.on_tick)
+            enter_battle_phase(env, host, sm, state, driver.on_tick)
         end
     end
 
@@ -2021,7 +2061,7 @@ local function make_driver(env, host, sm, state, is_reload)
         if is_reload and state.phase ~= 'BATTLE' then
             return
         end
-        local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, true)
+        local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, true, state.reloaded)
         log_line(
             host,
             hg.log_close(
@@ -2210,9 +2250,122 @@ local function resolve_reload_previous(host, saved)
     return nil
 end
 
--- Thin tactical save-in-setup reload path (PG_Load only; never replays terrain, orders, or payments).
--- Always clears any stale V2_HeldGroundNoBuild / work vetoes / notice first, then re-applies ONLY
--- if validated plain saved data matches live campaign, Pre-Battle phase, field, sides, and CP owners.
+---@param env table
+---@param host table
+---@param sm table
+---@param live_ctx table
+---@param saved table
+---@param entries table[]
+---@param ticket string?
+---@return table
+local function build_reload_state(env, host, sm, live_ctx, saved, entries, ticket)
+    local is_battle = saved.phase == 'BATTLE'
+    local carried, cp_positions = {}, {}
+    for i = 1, #entries do
+        local row = entries[i]
+        if not is_battle or live_ctx.cp_owners[row.cp] == row.owner then
+            carried[row.cp] = row.owner
+            cp_positions[row.cp] = { x = row.x, y = row.y }
+        end
+    end
+    local lock = env.held_ground.init_lockout(carried, env.held_groundData)
+    local elapsed = is_battle and (saved.elapsed or 0) or 0
+    return {
+        ticket = ticket,
+        reloaded = true,
+        field = {
+            region = live_ctx.region,
+            depth = live_ctx.depth,
+            instance = live_ctx.instance,
+            previous = resolve_reload_previous(host, saved),
+            holder = saved.holder,
+        },
+        phase = saved.phase,
+        active = next(carried) ~= nil,
+        closed = false,
+        frozen = false,
+        frozen_reason = nil,
+        frozen_packet = nil,
+        frozen_eval = nil,
+        auditing = false,
+        suppress_capture = false,
+        carried = carried,
+        cp_positions = cp_positions,
+        nobuild_cps = {},
+        initial_works = {},
+        initial_sites = {},
+        notice_flag = is_battle and nil or single_human_flag(host, sm, carried),
+        lock = lock,
+        magnets = scan_carried_magnets(env, host, lock, nil),
+        signal_handles = {},
+        by_flag = {},
+        seq = {},
+        relocated = {},
+        logged_relocate = {},
+        notice_shown = false,
+        nobuild_armed = false,
+        veto_pending = false,
+        defer_nobuild = false,
+        baseline_ready = false,
+        removal_disabled = false,
+        pre_ticks = 0,
+        battle_elapsed = elapsed,
+        next_seq = 0,
+        faults = {},
+    }
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param live_ctx table
+---@param state table
+---@return table
+local function finish_battle_reload(env, host, sm, live_ctx, state)
+    local hg, data = env.held_ground, env.held_groundData
+    if state.active and state.battle_elapsed > 0 then
+        local evs = hg.step_lockout(state.lock, state.battle_elapsed, nil, data)
+        if #evs > 0 then
+            unlock_magnets(env, host, sm, state.magnets, evs)
+        end
+    end
+    push_ai_context(env, host, sm, state)
+    local driver = make_driver(env, host, sm, state, true)
+    save_battle_snapshot(env, host, sm, state)
+    start_battle_timer(host, state, driver.on_tick)
+    local retained = 0
+    for cp_name in pairs(state.carried) do
+        local slot = state.lock and state.lock.slots and state.lock.slots[cp_name]
+        if slot and slot.locked then
+            retained = retained + 1
+        end
+    end
+    log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, retained, 0))
+    return driver
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param live_ctx table
+---@param state table
+---@param count integer
+---@return table
+local function finish_setup_reload(env, host, sm, live_ctx, state, count)
+    local hg, data = env.held_ground, env.held_groundData
+    snapshot_initial_works(host, state)
+    local states_count = apply_nobuild_states(env, host, state)
+    arm_nobuild(data, host, state, hg)
+    show_held_notice(env, host, state)
+    audit_forward_cap(env, host, sm, state)
+    push_ai_context(env, host, sm, state)
+    log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, count, states_count))
+    return make_driver(env, host, sm, state, true)
+end
+
+-- Thin tactical save-in-setup or mid-battle reload path (PG_Load only; never replays terrain,
+-- orders, or payments). Always clears any stale V2_HeldGroundNoBuild / work vetoes / notice first,
+-- then re-applies Pre-Battle guards or resumes Battle-phase magnet lockouts and closing capture.
 ---@param env table
 ---@param host table
 ---@return table?, string?
@@ -2240,68 +2393,16 @@ function runtime.on_setup_load(env, host)
         log_line(host, hg.log_reload_skip(why or 'invalid'))
         return nil, why
     end
-    local carried, cp_positions = {}, {}
-    for i = 1, #entries do
-        local row = entries[i]
-        carried[row.cp] = row.owner
-        cp_positions[row.cp] = { x = row.x, y = row.y }
-    end
-    local lock = hg.init_lockout(carried, data)
     local ticket = (type(saved.ticket) == 'string' and #saved.ticket > 0) and saved.ticket
         or resolve_ticket(host)
-    local state = {
-        ticket = ticket,
-        field = {
-            region = live_ctx.region,
-            depth = live_ctx.depth,
-            instance = live_ctx.instance,
-            previous = resolve_reload_previous(host, saved),
-            holder = saved.holder,
-        },
-        phase = 'PRE_BATTLE',
-        active = true,
-        closed = false,
-        frozen = false,
-        frozen_reason = nil,
-        frozen_packet = nil,
-        frozen_eval = nil,
-        auditing = false,
-        suppress_capture = false,
-        carried = carried,
-        cp_positions = cp_positions,
-        nobuild_cps = {},
-        initial_works = {},
-        initial_sites = {},
-        notice_flag = single_human_flag(host, sm, carried),
-        lock = lock,
-        magnets = scan_carried_magnets(env, host, lock, nil),
-        signal_handles = {},
-        by_flag = {},
-        seq = {},
-        relocated = {},
-        logged_relocate = {},
-        notice_shown = false,
-        nobuild_armed = false,
-        veto_pending = false,
-        defer_nobuild = false,
-        baseline_ready = false,
-        removal_disabled = false,
-        pre_ticks = 0,
-        battle_elapsed = 0,
-        next_seq = 0,
-        faults = {},
-    }
-    snapshot_initial_works(host, state)
-    local states_count = apply_nobuild_states(env, host, state)
-    arm_nobuild(data, host, state, hg)
-    show_held_notice(env, host, state)
-    audit_forward_cap(env, host, sm, state)
-    push_ai_context(env, host, sm, state)
-    log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, #entries, states_count))
+    local state = build_reload_state(env, host, sm, live_ctx, saved, entries, ticket)
     -- Build 17044257 GameSignals is SaveLoad-persisted: open()'s top-level
     -- V2_HeldGround_OnCapture/V2_HeldGround_OnState registrations survive PG_Load
     -- automatically, so reload must not register duplicate object signal handles.
-    return make_driver(env, host, sm, state, true), nil
+    if saved.phase == 'BATTLE' then
+        return finish_battle_reload(env, host, sm, live_ctx, state), nil
+    end
+    return finish_setup_reload(env, host, sm, live_ctx, state, #entries), nil
 end
 
 ---@param link table
@@ -2369,9 +2470,87 @@ local function take_closing_packet(link, data)
     return raw
 end
 
+---@param env table
+---@param pkt table
+---@return boolean, string?
+local function known_route_surface(env, pkt)
+    local depth_data = env.depthData
+    local route = type(depth_data) == 'table'
+        and type(depth_data.routes) == 'table'
+        and depth_data.routes[pkt.region]
+    if type(route) ~= 'table' or type(route.sites) ~= 'table' then
+        return false, nil
+    end
+    local site_name = route.sites[pkt.depth]
+    local site = site_name and type(depth_data.sites) == 'table' and depth_data.sites[site_name]
+    if type(site) ~= 'table' then
+        return false, nil
+    end
+    local ok_inst = pkt.instance == site.instance
+        or (type(site.early) == 'string' and pkt.instance == site.early)
+        or (type(site.late) == 'string' and pkt.instance == site.late)
+    return ok_inst, route.defender
+end
+
+---@param env table
+---@param link table
+---@param hg_book table
+---@param pkt table
+---@param default_holder string?
+---@param ticket string
+---@return table
+local function store_closing_packet(env, link, hg_book, pkt, default_holder, ticket)
+    local hg, data = env.held_ground, env.held_groundData
+    if pkt.hq_fell or pkt.count == 0 then
+        hg_book = hg.clear_field(hg_book, pkt.region, nil, env.rt.util)
+        env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
+        return reconcile_book(env, link, hg_book)
+    end
+    hg_book = hg.apply_snapshot(hg_book, {
+        region = pkt.region,
+        depth = pkt.depth,
+        instance = pkt.instance,
+        previous = pkt.previous,
+        holder = pkt.holder or default_holder,
+        hq_owners = data.hq_objects,
+        cp_owners = pkt.flags,
+    }, data, env.rt.util)
+    -- A changed front can retire the packet on this very return. Report
+    -- only flags that survived, not the pre-reconciliation mailbox.
+    hg_book = reconcile_book(env, link, hg_book)
+    local kept = hg_book.fields[hg.address(pkt.region, pkt.depth)]
+    env.log(hg.log_store(pkt.region, pkt.depth, kept and pkt.count or 0, ticket))
+    return hg_book
+end
+
+---@param env table
+---@param link table
+---@param hg_book table
+---@param raw any
+---@param prior string
+---@param ticket string
+---@return table?
+local function apply_reload_closing(env, link, hg_book, raw, prior, ticket)
+    if type(raw) ~= 'string' then
+        return nil
+    end
+    local pkt = env.held_ground.decode_packet(raw, prior, env.held_groundData)
+    if not pkt or pkt.reloaded ~= true then
+        return nil
+    end
+    local known, def_holder = known_route_surface(env, pkt)
+    if not known then
+        env.log('HG ignored unknown reload closing surface')
+        return nil
+    end
+    hg_book = env.held_ground.clear_region_other_depths(hg_book, pkt.region, pkt.depth, env.rt.util)
+    return store_closing_packet(env, link, hg_book, pkt, def_holder, ticket)
+end
+
 -- Strategic Standing hook: consume df.hg.end ONLY on an accepted tactical return whose
--- packet matches Settlement's accepted field (region, depth, instance, previous), and
--- reconcile persisted records against live strategic region state (depth + holder) on
+-- packet matches Settlement's accepted field (region, depth, instance, previous) — or on a
+-- reload-signed tactical return where PG.IsLoad skipped Survey (field == nil, reloaded == true) —
+-- and reconcile persisted records against live strategic region state (depth + holder) on
 -- every resume/load so auto-resolve or quiet star/holder shifts permanently retire stale entries.
 ---@param env table
 ---@param link table
@@ -2398,26 +2577,20 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
                 env.log('HG ignored unreadable closing packet')
             elseif not packet_matches_field(pkt, field) then
                 env.log('HG ignored mismatched closing packet')
-            elseif pkt.hq_fell or pkt.count == 0 then
-                hg_book = hg.clear_field(hg_book, pkt.region, nil, env.rt.util)
-                env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
             else
-                hg_book = hg.apply_snapshot(hg_book, {
-                    region = pkt.region,
-                    depth = pkt.depth,
-                    instance = pkt.instance,
-                    previous = pkt.previous,
-                    holder = pkt.holder or field.holder or field.defender,
-                    hq_owners = data.hq_objects,
-                    cp_owners = pkt.flags,
-                }, data, env.rt.util)
-                -- A changed front can retire the packet on this very return. Report
-                -- only flags that survived, not the pre-reconciliation mailbox.
-                hg_book = reconcile_book(env, link, hg_book)
-                local kept = hg_book.fields[hg.address(pkt.region, pkt.depth)]
-                env.log(hg.log_store(pkt.region, pkt.depth, kept and pkt.count or 0, ticket))
-                return hg_book
+                return store_closing_packet(env, link, hg_book, pkt, field.holder or field.defender, ticket)
             end
+        end
+    elseif
+        field == nil
+        and type(phase) == 'string'
+        and phase:sub(1, 18) == 'no closing record:'
+        and type(prior) == 'string'
+    then
+        -- After Pre-Battle or Mid-Battle PG_Load, V2_FirstField skips Survey so df.field is absent.
+        local applied = apply_reload_closing(env, link, hg_book, raw, prior, ticket)
+        if applied then
+            return applied
         end
     end
     return reconcile_book(env, link, hg_book)
@@ -2495,18 +2668,12 @@ local function collect_hg_packets(env, link, ticket, hg_book)
     return packets
 end
 
--- Strategic Standing hook: pack ticket-signed HG packets into <= 8 df.hg.b* buckets
--- while reserving spare KV headroom, clearing stale df.hg.end and legacy per-field keys.
 ---@param env table
 ---@param link table
 ---@param ticket string
 ---@param hg_book table?
-function runtime.standing_publish(env, link, ticket, hg_book)
-    local hg, data = env.held_ground, env.held_groundData
-    if not hg or not data then
-        return
-    end
-    pcall(link.KV_Del, data.kv_prefix .. '.end')
+local function publish_hg_buckets(env, link, ticket, hg_book)
+    local data = env.held_groundData
     local buckets = pack_hg_buckets(collect_hg_packets(env, link, ticket, hg_book))
     local written =
         env.rt.util.kv_publish_buckets(link, data.kv_prefix, buckets, MAX_HG_BUCKETS, MIN_HG_SPARE_SLOTS)
@@ -2521,6 +2688,69 @@ function runtime.standing_publish(env, link, ticket, hg_book)
                 .. ' spare KV slots'
         )
     end
+end
+
+-- Strategic Standing hook: pack ticket-signed HG packets into <= 8 df.hg.b* buckets
+-- while reserving spare KV headroom, clearing stale df.hg.end and legacy per-field keys.
+---@param env table
+---@param link table
+---@param ticket string
+---@param hg_book table?
+function runtime.standing_publish(env, link, ticket, hg_book)
+    local hg, data = env.held_ground, env.held_groundData
+    if not hg or not data then
+        return
+    end
+    pcall(link.KV_Del, data.kv_prefix .. '.end')
+    publish_hg_buckets(env, link, ticket, hg_book)
+end
+
+---@param env table
+---@param link table
+---@param state table?
+---@return boolean
+local function valid_reconcile_inputs(env, link, state)
+    return env.held_ground ~= nil
+        and env.held_groundData ~= nil
+        and type(state) == 'table'
+        and type(state.held_ground) == 'table'
+        and type(state.ticket) == 'string'
+        and type(link) == 'table'
+        and type(link.region_state) == 'function'
+        and type(link.KV_Get) == 'function'
+end
+
+-- Live strategic reconciliation hook for round advance / ownership change so auto-resolve
+-- star or holder shifts retire stale carried flags before a later quiet recovery returns to the old depth.
+-- Refuses while df.in does not match state.ticket or while an unconsumed df.hg.end exists, and never deletes df.hg.end.
+---@param env table
+---@param link table
+---@param state table?
+---@return boolean
+function runtime.standing_reconcile(env, link, state)
+    if not valid_reconcile_inputs(env, link, state) then
+        return false
+    end
+    ---@cast state table
+    local ok_in, in_val, in_err = pcall(link.KV_Get, 'df.in')
+    if not ok_in or in_err ~= nil or in_val ~= state.ticket then
+        return false
+    end
+    local ok_end, end_val, end_err = pcall(link.KV_Get, env.held_groundData.kv_prefix .. '.end')
+    if not ok_end or end_err ~= nil or end_val ~= nil then
+        return false
+    end
+    local next_book, dropped =
+        env.held_ground.reconcile_regions(state.held_ground, link.region_state, env.rt.util)
+    if #dropped == 0 then
+        return false
+    end
+    for _, item in ipairs(dropped) do
+        env.log(env.held_ground.log_drop(item.region, item.depth, item.reason))
+    end
+    state.held_ground = next_book
+    publish_hg_buckets(env, link, state.ticket, next_book)
+    return true
 end
 
 ---@param link table

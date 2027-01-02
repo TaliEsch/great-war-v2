@@ -17,6 +17,45 @@ end
 ---@class V2ReturnLink: V2SettlementLink
 ---@field Log fun(level:'INFO',message:string):boolean?,string?
 
+-- Named global with zero upvalues: retires stale Held Ground flags on round advance,
+-- AI turn start, or region capture so auto-resolve + quiet recovery never revives them.
+function V2_ReturnReconcile()
+    if V2_ReturnPending ~= nil then
+        return
+    end
+    local saved = V2_ReturnState
+    if
+        type(saved) ~= 'table'
+        or saved.version ~= 3
+        or type(saved.ticket) ~= 'string'
+        or type(saved.held_ground) ~= 'table'
+        or type(saved.held_ground.fields) ~= 'table'
+        or next(saved.held_ground.fields) == nil
+    then
+        return
+    end
+    pcall(function()
+        local ret, why = V2Engine.Is_Tactical_Return()
+        if why ~= nil or ret ~= false then
+            return
+        end
+        local link = {
+            Log = V2Engine.Log,
+            KV_Get = V2Engine.KV_Get,
+            KV_Set = V2Engine.KV_Set,
+            KV_Del = V2Engine.KV_Del,
+        }
+        local modules = V2_ReturnRoute('modules', link)
+        if
+            type(modules) == 'table'
+            and type(modules.held_ground_rt) == 'table'
+            and type(modules.held_ground_rt.standing_reconcile) == 'function'
+        then
+            modules.held_ground_rt.standing_reconcile(modules, link, saved)
+        end
+    end)
+end
+
 ---@param saved table?
 ---@param loading boolean
 function V2_ReturnOnce(saved, loading)
@@ -39,7 +78,40 @@ function V2_ReturnOnce(saved, loading)
     }
     local modules = V2_ReturnRoute('modules', link)
     if type(modules) == 'table' and modules.resume then
+        local function arm_signals(rec)
+            local saved_sig = type(saved) == 'table' and saved.hg_signals or nil
+            if saved_sig == true then
+                rec.hg_signals = true
+                return
+            end
+            local reg = {}
+            if type(saved_sig) == 'table' then
+                for k, v in pairs(saved_sig) do
+                    if v == true then
+                        reg[k] = true
+                    end
+                end
+            end
+            if type(Register_Global_Signal) == 'function' then
+                for _, sig in ipairs({
+                    'ServerStrategicGameRoundAdvanced',
+                    'ServerStrategicRegionOwnershipChanged',
+                    'ServerAITurnStart',
+                }) do
+                    if not reg[sig] then
+                        local ok, handle = pcall(Register_Global_Signal, sig, V2_ReturnReconcile)
+                        if ok and handle then
+                            reg[sig] = true
+                        end
+                    end
+                end
+            end
+            if next(reg) ~= nil then
+                rec.hg_signals = reg
+            end
+        end
         local record, event = modules.resume(modules, link, saved, loading)
+        arm_signals(record)
         V2_ReturnState = record
         assert(link.Log('INFO', 'DF campaign ' .. event .. ' ' .. record.ticket) == true, 'lost phase')
         modules.standing.arm(modules, link, record)

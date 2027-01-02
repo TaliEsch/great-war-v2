@@ -1389,6 +1389,25 @@ local function test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require(
     confirm(menv.V2_BattleCmd_State.rolled_back == true, 'F16 bad PurchaseTrenches rolls back')
 end
 
+local function hook_defence_snap_capture(env, sink)
+    local orig_req = env.require
+    env.require = function(name)
+        local loaded = orig_req(name)
+        if name ~= 'AI.Commander.V2_BattleCmd_Defence' then
+            return loaded
+        end
+        local wrap = {}
+        for k, v in pairs(loaded) do
+            wrap[k] = v
+        end
+        wrap.step_defence = function(cmd, ctx, snap)
+            sink.snap = snap
+            return loaded.step_defence(cmd, ctx, snap)
+        end
+        return wrap
+    end
+end
+
 local function test_team0_neutral_filter_and_fog_snapshot_assertions()
     -- High #1 (Team 0 on build 17044257) + Medium #4 (Neutral/ally filtered) + F04 (all_trenches & desired_companies)
     local env, ai_p, hum_p, log, objs = make_env()
@@ -1439,24 +1458,8 @@ local function test_team0_neutral_filter_and_fog_snapshot_assertions()
     env.PGServer.Can_See_Position = function(_, _, y)
         return y < 2000
     end
-    ---@type table<string, any>?
-    local captured_snap = nil
-    local base_req = env.require
-    env.require = function(name)
-        local mod = base_req(name)
-        if name == 'AI.Commander.V2_BattleCmd_Defence' then
-            local proxy = {}
-            for k, v in pairs(mod) do
-                proxy[k] = v
-            end
-            proxy.step_defence = function(cmd, ctx, snap)
-                captured_snap = snap
-                return mod.step_defence(cmd, ctx, snap)
-            end
-            return proxy
-        end
-        return mod
-    end
+    local team0_sink = {}
+    hook_defence_snap_capture(env, team0_sink)
     load_entry(env)
     env.InitializeAI(ai_p)
     local gd = { AIPlayer = ai_p, OffensiveMode = false, IsNotHistorical = true }
@@ -1465,7 +1468,7 @@ local function test_team0_neutral_filter_and_fog_snapshot_assertions()
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     log.timers[1].fn()
     confirm(env.V2_BattleCmd_State.own_team == 0, 'High #1 accepts valid build-17044257 Team 0')
-    local snap = assert(captured_snap, 'captured live Defence snapshot')
+    local snap = assert(team0_sink.snap, 'captured live Defence snapshot')
     confirm(snap.enemy_flags_held == 0, 'Medium #4 excludes Neutral player from enemy_flags_held')
     confirm(snap.desired_companies == 16, 'F04 unseen distant enemies do not inflate desired_companies')
     for i = 1, #(snap.all_trenches or {}) do
@@ -1680,6 +1683,97 @@ local function test_non_caching_require_matches_game_sandbox()
 end
 
 test_non_caching_require_matches_game_sandbox()
+
+local function make_f18_ott_env()
+    local env, ai_player, human_player, log, objs = make_env()
+    for i = #objs, 1, -1 do
+        if objs[i].owner == ai_player and (objs[i].cls == 'Building' or objs[i].cls == 'Trench') then
+            table.remove(objs, i)
+        end
+    end
+    ai_player.currency = 500
+    ai_player.attrs = { InfantryCompanyGermanCount = 2, WeaponsCompanyGermanCount = 3 }
+    objs[#objs + 1] = {
+        id = 144,
+        owner = human_player,
+        cls = 'Company',
+        ot = 'COMPANY_Weapons_German',
+        x = 0,
+        y = -500,
+        states = { AR_TYPE_INFANTRY = true },
+        hp = 100,
+    }
+    env.PGGame.Get_Default_Attribute_Value = function(ot, attr)
+        if ot == 'COMPANY_Weapons_German' and attr == 'TACTICALPRICE' then
+            return 30
+        end
+        return 0
+    end
+    local gd = {
+        AIPlayer = ai_player,
+        HumanPlayer = human_player,
+        IsNotHistorical = true,
+        ObjectsToTrack = { COMPANY_Weapons_German = 'INFANTRY_STORMTROOPER' },
+        PlayerAttributes = { COMPANY_Weapons_German = 'WeaponsCompanyGermanCount' },
+    }
+    return env, ai_player, human_player, log, gd
+end
+
+local function assert_ott_snapshot(snap, label)
+    confirm(type(snap) == 'table', label .. ': captured Defence snapshot')
+    confirm(snap.corps_stock == 5, label .. ': read_infantry_stock includes OTT extra reserves (2 + 3)')
+    local found_wpn = nil
+    for i = 1, #(snap.raw_enemies or {}) do
+        if snap.raw_enemies[i].id == 144 then
+            found_wpn = snap.raw_enemies[i]
+        end
+    end
+    confirm(
+        found_wpn ~= nil and found_wpn.is_stormtrooper == false,
+        label .. ': OTT Weapons Co not stormtrooper'
+    )
+end
+
+local function test_f18_hq_fallback_and_ott_wiring()
+    -- HQ + trenches absent: prebattle and live reinforcements must anchor at own flag, not (0,0),
+    -- and OTT traits + extra reserves must register on both InitializeAI and Save/Load hydration.
+    local env, ai_player, _, log, gd = make_f18_ott_env()
+    local init_sink = {}
+    hook_defence_snap_capture(env, init_sink)
+    load_entry(env)
+    env.InitializeAI(ai_player)
+    env.DefenseManager:Init(ai_player, gd)
+    env.OffenseManager:Init(ai_player, gd)
+    env.DefenseManager:AllocateDefenses({})
+    local pre_count = #log.reinforcements
+    confirm(pre_count > 0, 'F18: bought prebattle reinforcements without HQ or trenches')
+    for i = 1, pre_count do
+        local r = log.reinforcements[i]
+        confirm(
+            not (r.x == 5 and r.y == 5) and not (r.x == 0 and r.y == 0),
+            'F18: prebattle spawn used own flag'
+        )
+    end
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    log.timers[1].fn()
+    assert_ott_snapshot(init_sink.snap, 'F18 init')
+    confirm(#log.reinforcements > pre_count, 'F18: live reinforce spawned without HQ or trenches')
+    local live_r = log.reinforcements[#log.reinforcements]
+    confirm(
+        live_r.x == 5 and live_r.y == -2795,
+        'F18: live resolve_reinforce_xy without HQ/trenches anchored at last_own_flags[1]'
+    )
+
+    -- Save/Load hydration path (ensure_hydrated) must also register OTT traits & extra reserves.
+    local renv, _, _, _, rgd = make_f18_ott_env()
+    local hyd_sink = {}
+    hook_defence_snap_capture(renv, hyd_sink)
+    renv.V2_BattleCmd_State = env.V2_BattleCmd_State
+    renv.AIData = rgd
+    load_entry(renv)
+    renv.V2_BC_Tick()
+    assert_ott_snapshot(hyd_sink.snap, 'F18 hydrate')
+end
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -1690,4 +1784,5 @@ test_p313d_entry_fog_saveload_dead_mirror_and_noncaching_require()
 test_team0_neutral_filter_and_fog_snapshot_assertions()
 test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
 test_takeover_f01_f02_f03_f10_f11_live()
+test_f18_hq_fallback_and_ott_wiring()
 print('test_battlecmd_entry: OK')

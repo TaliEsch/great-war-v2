@@ -39,11 +39,13 @@ local function find_blocking_at_gun(x, y, target_x, target_y, at_guns, cfg, core
     if type(at_guns) ~= 'table' then
         return nil
     end
-    local pts = {
-        { x = x, y = y },
-        { x = (x + target_x) * 0.5, y = (y + target_y) * 0.5 },
-        { x = target_x, y = target_y },
-    }
+    local seg_len = core.dist(x, y, target_x, target_y)
+    local steps = math.max(2, math.ceil(seg_len / 1000.0))
+    local pts = {}
+    for s = 0, steps do
+        local frac = s / steps
+        pts[#pts + 1] = { x = x + (target_x - x) * frac, y = y + (target_y - y) * frac }
+    end
     for i = 1, #at_guns do
         local g = at_guns[i]
         for p = 1, #pts do
