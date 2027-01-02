@@ -214,4 +214,6 @@ def upgrade_starting_works(world: Any, player: Any) -> int:
             obj.damage_group = "Armor_Concrete"
             obj.states.add("SuppressionImmune")
             promoted += 1
+    if promoted:
+        sim_truth.invalidate_observer_cache(world)
     return promoted
