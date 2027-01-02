@@ -749,10 +749,227 @@ local function test_takeover_f02_f03_f10_f11_guards()
     )
 end
 
+local function test_takeover_f3_event_offense_ability_silence()
+    -- F3a: EventManager exporting only GetEventFunctions() pre-Init must be hooked BEFORE RegisterEvents fires.
+    local leaked_actions = 0
+    local ef = {
+        FireActions = function()
+            leaked_actions = leaked_actions + 1
+        end,
+        FireAction = function()
+            leaked_actions = leaked_actions + 1
+        end,
+        FireActionDelayed = function() end,
+        FireActionRepeat = function() end,
+        FireActionsWithDelay = function() end,
+    }
+    local timer_running = false
+    local am_calls = 0
+    local am = {
+        Init = function(self, gd)
+            am_calls = am_calls + 1
+            self.GameplayData = gd
+        end,
+        GamePhase_Start = function(...)
+            local _ = ...
+            am_calls = am_calls + 1
+        end,
+        ObjectCreated = function(...)
+            local _ = ...
+            am_calls = am_calls + 1
+        end,
+        CounterBatteryFire = function(...)
+            local _ = ...
+            am_calls = am_calls + 1
+        end,
+        BalloonRaised = function(...)
+            local _ = ...
+            am_calls = am_calls + 1
+        end,
+        RequestArtillery = function() end,
+        FireArtillery = function() end,
+        LaunchAirMission = function() end,
+        AdjustBalloons = function() end,
+    }
+    local ai_p = { id = 2 }
+    local env = {
+        AIData = { AIPlayer = ai_p, IsNotHistorical = true },
+        EventManager = {
+            GetEventFunctions = function()
+                return ef
+            end,
+            Init = function(self, gd)
+                self.GameplayData = gd
+                self.EventFunctions = self:GetEventFunctions()
+                self.EventFunctions.FireActions(self)
+            end,
+        },
+        OffenseManager = {
+            Init = function(self, p, gd)
+                self.Player = p
+                self.GameplayData = gd
+            end,
+            GamePhase_Start = function(_, params)
+                params.self.UpdateTimer = {
+                    Start = function()
+                        timer_running = true
+                    end,
+                    Stop = function()
+                        timer_running = false
+                    end,
+                }
+                params.self.UpdateTimer:Start()
+            end,
+        },
+        AbilityManager = am,
+    }
+    local slot = {}
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        on_bind = function(i)
+            slot.inst = i
+        end,
+    })
+    env.EventManager:Init(env.AIData)
+    confirm(leaked_actions == 0, 'F3a: EventManager:Init hooks GetEventFunctions before RegisterEvents')
+    env.OffenseManager:Init(ai_p, env.AIData)
+    Takeover.battle_start(tk, 0.0)
+    env.OffenseManager.GamePhase_Start(
+        { PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' },
+        { self = env.OffenseManager }
+    )
+    confirm(not timer_running, 'F3b: OffenseManager.GamePhase_Start silenced after battle_start')
+    env.AbilityManager:Init(env.AIData)
+    env.AbilityManager.GamePhase_Start(
+        { PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' },
+        { self = env.AbilityManager }
+    )
+    env.AbilityManager.ObjectCreated({}, {})
+    env.AbilityManager.CounterBatteryFire({}, {})
+    env.AbilityManager.BalloonRaised({}, {})
+    confirm(am_calls == 0, 'F3c: AbilityManager Init/GamePhase_Start/signals silenced under takeover')
+    confirm(
+        am.GameplayData == env.AIData and am.Player == ai_p,
+        'F3c: AbilityManager:Init still binds GameplayData and Player'
+    )
+    -- Historical battle leaves AbilityManager:Init running stock.
+    local hist_gd = { AIPlayer = ai_p, IsNotHistorical = false }
+    env.AbilityManager:Init(hist_gd)
+    confirm(am_calls == 1, 'F3c: Historical battle runs stock AbilityManager:Init')
+end
+
+local function has_log_substr(logs, needle)
+    for i = 1, #logs do
+        if string.find(logs[i], needle, 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function test_takeover_pgs_order_leak_counter_and_status()
+    local ai_p = { id = 2 }
+    local hum_p = { id = 1 }
+    local forwarded = 0
+    local logs = {}
+    local function fwd(...)
+        local _ = ...
+        forwarded = forwarded + 1
+        return true
+    end
+    local env = {
+        AIData = { AIPlayer = ai_p, HumanPlayer = hum_p, IsNotHistorical = true },
+        PGGame = {
+            Get_Object_ID = function(o)
+                return type(o) == 'table' and o.id or nil
+            end,
+            Get_Object_Owner_Player = function(o)
+                return type(o) == 'table' and o.owner or nil
+            end,
+            Is_Player_Human = function()
+                return false
+            end,
+        },
+        PGServer = {
+            Set_Player_Currency = fwd,
+            Queue_Pre_Battle_Artillery_Event = fwd,
+            Order_Company_With_Target_Position = fwd,
+            Order_Company_With_Target_Object = fwd,
+            Order_Company_Garrison_Trench = fwd,
+            Order_Company_Ungarrison = fwd,
+            Retreat_Company = fwd,
+        },
+    }
+    local ai_co = { id = 42, owner = ai_p }
+    local hum_co = { id = 77, owner = hum_p }
+    local unknown_co = { id = 99 }
+    local slot = {}
+    local tk = Takeover.new(env, {
+        enabled = true,
+        wrappers = make_entry_wrappers(slot),
+        get_player = function()
+            return ai_p
+        end,
+        on_log = function(msg)
+            logs[#logs + 1] = tostring(msg)
+        end,
+        on_bind = function(i)
+            slot.inst = i
+        end,
+    })
+    Takeover.battle_start(tk, 0.0)
+    confirm(
+        has_log_substr(
+            logs,
+            'V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=0 unresolved=0 player=2 stage=battle_start tick=0'
+        ),
+        'battle_start emits active=1 wrapped=5/5 total=0 status'
+    )
+    -- Commander-scoped order (cmd_depth > 0) and human company order: 0 leaks, both forwarded.
+    Takeover.run_scoped(tk, env.PGServer.Order_Company_Garrison_Trench, ai_co, {})
+    env.PGServer.Order_Company_With_Target_Object(hum_co, 'Attack', ai_co)
+    confirm(forwarded == 2 and tk.state.stock_order_leaks == 0 and tk.state.stock_order_unresolved == 0)
+    -- Unresolved owner increments unresolved without false leak.
+    env.PGServer.Order_Company_Ungarrison(unknown_co)
+    confirm(forwarded == 3 and tk.state.stock_order_leaks == 0 and tk.state.stock_order_unresolved == 1)
+    -- Unscoped AI order increments stock_order_leaks, logs V2_BC_STOCK_LEAK, and still forwards.
+    Takeover.tick(tk, 1.0, 1.0)
+    env.PGServer.Order_Company_With_Target_Position(ai_co, 'MoveToLocation', 100, 200)
+    confirm(forwarded == 4 and tk.state.stock_order_leaks == 1)
+    confirm(
+        has_log_substr(
+            logs,
+            'V2_BC_STOCK_LEAK api=Order_Company_With_Target_Position unit=42 player=2 total=1 tick=1'
+        ),
+        'unscoped AI order logs V2_BC_STOCK_LEAK with api/unit/player/total/tick'
+    )
+    confirm(has_log_substr(logs, 'stage=tick tick=1'), 'tick 1 emits periodic leak status')
+    -- Save/Load preserves stock_order_leaks & stock_order_unresolved.
+    local saved = Takeover.export_state(tk)
+    confirm(
+        saved.stock_order_leaks == 1 and saved.stock_order_unresolved == 1 and saved.order_leak_wrapped == 5
+    )
+    Takeover.rollback(tk, 'counter_check', 'test')
+    confirm(
+        has_log_substr(
+            logs,
+            'V2_BC_STOCK_LEAK_STATUS active=1 wrapped=5/5 total=1 unresolved=1 player=2 stage=pre_rollback'
+        ),
+        'rollback emits pre_rollback status with cumulative totals before restore'
+    )
+    -- Post-rollback stock order runs directly on restored PGServer without logging leaks.
+    local before_logs = #logs
+    env.PGServer.Retreat_Company(ai_co)
+    confirm(forwarded == 5 and #logs == before_logs, 'post-rollback stock order does not emit V2_BC_STOCK_LEAK')
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
 test_takeover_f02_f03_f10_f11_guards()
+test_takeover_f3_event_offense_ability_silence()
+test_takeover_pgs_order_leak_counter_and_status()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()

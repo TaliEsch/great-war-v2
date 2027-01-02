@@ -23,7 +23,33 @@ local DISABLE_FLAG_KEYS = { 'PreBattleBombardmentOn', 'UnderminingOn' }
 
 local TGWAI_METHODS = { 'Initialize', 'CheckUnderminingAndPrebattleBombardment' }
 
-local PGSERVER_METHODS = { 'Set_Player_Currency', 'Queue_Pre_Battle_Artillery_Event' }
+local ORDER_LEAK_METHODS = {
+    'Order_Company_With_Target_Position',
+    'Order_Company_With_Target_Object',
+    'Order_Company_Garrison_Trench',
+    'Order_Company_Ungarrison',
+    'Retreat_Company',
+}
+
+local ORDER_LEAK_SET = {
+    Order_Company_With_Target_Position = true,
+    Order_Company_With_Target_Object = true,
+    Order_Company_Garrison_Trench = true,
+    Order_Company_Ungarrison = true,
+    Retreat_Company = true,
+}
+
+local ORDER_LEAK_STATUS_PERIOD = 30
+
+local PGSERVER_METHODS = {
+    'Set_Player_Currency',
+    'Queue_Pre_Battle_Artillery_Event',
+    'Order_Company_With_Target_Position',
+    'Order_Company_With_Target_Object',
+    'Order_Company_Garrison_Trench',
+    'Order_Company_Ungarrison',
+    'Retreat_Company',
+}
 
 -- AllocateDefenses is handled separately in prebattle/deploy dispatch (never double-wrapped).
 local DEFENSE_METHODS = {
@@ -36,6 +62,7 @@ local DEFENSE_METHODS = {
 
 local OFFENSE_METHODS = {
     'Init',
+    'GamePhase_Start',
     'CoordinateAttackers',
     'Director',
     'Director_CheckCeaseFireOrSurrender',
@@ -54,7 +81,17 @@ local OFFENSE_METHODS = {
     'ReturnAttackers',
 }
 
-local ABILITY_METHODS = { 'RequestArtillery', 'FireArtillery', 'LaunchAirMission', 'AdjustBalloons' }
+local ABILITY_METHODS = {
+    'Init',
+    'GamePhase_Start',
+    'ObjectCreated',
+    'CounterBatteryFire',
+    'BalloonRaised',
+    'RequestArtillery',
+    'FireArtillery',
+    'LaunchAirMission',
+    'AdjustBalloons',
+}
 
 local EVENT_FN_METHODS = {
     'FireActions',
@@ -125,6 +162,9 @@ local function make_state(opts)
         needs_rebuild = false,
         ticks = 0,
         stock_suppressed_calls = 0,
+        stock_order_leaks = 0,
+        stock_order_unresolved = 0,
+        order_leak_wrapped = 0,
         prebattle_handled = false,
         deploy_handled = false,
         last_valid_order_t = 0,
@@ -448,11 +488,63 @@ local function firewall_set(inst, mode)
     end
 end
 
+local function count_wrapped_order_apis(inst)
+    local saved_pgs = inst.saved and inst.saved.pgs or nil
+    local n = 0
+    if type(saved_pgs) == 'table' then
+        for i = 1, #ORDER_LEAK_METHODS do
+            if type(saved_pgs[ORDER_LEAK_METHODS[i]]) == 'function' then
+                n = n + 1
+            end
+        end
+    end
+    inst.state.order_leak_wrapped = n
+    return n
+end
+
+local function resolve_player_id_str(inst)
+    local ai_p = resolve_ai_player(inst)
+    if ai_p == nil then
+        return '?'
+    end
+    local pgg = inst.env.PGGame
+    if type(pgg) == 'table' and type(pgg.Get_Object_ID) == 'function' then
+        local ok, pid = pcall(pgg.Get_Object_ID, ai_p)
+        if ok and pid ~= nil then
+            return tostring(pid)
+        end
+    end
+    return '?'
+end
+
+local function emit_order_leak_status(inst, stage, active_override)
+    local s = inst.state
+    local active_flag = active_override
+    if active_flag == nil then
+        active_flag = (inst.installed and is_active(inst)) and 1 or 0
+    end
+    emit_log(
+        inst,
+        string.format(
+            'V2_BC_STOCK_LEAK_STATUS active=%d wrapped=%d/%d total=%d unresolved=%d player=%s stage=%s tick=%d',
+            active_flag,
+            tonumber(s.order_leak_wrapped) or 0,
+            #ORDER_LEAK_METHODS,
+            tonumber(s.stock_order_leaks) or 0,
+            tonumber(s.stock_order_unresolved) or 0,
+            resolve_player_id_str(inst),
+            trim_str(stage or 'status'),
+            tonumber(s.ticks) or 0
+        )
+    )
+end
+
 local function rollback(inst, reason, stage, skip_handoff)
     local s = inst.state
     if s.rolled_back then
         return
     end
+    emit_order_leak_status(inst, 'pre_rollback', inst.installed and 1 or 0)
     inst.in_fallback = true
     s.rolled_back = true
     s.fallback_reason = trim_str(reason or 'error')
@@ -578,6 +670,22 @@ local function copy_rpc_originals(env)
     return out
 end
 
+local function get_event_functions_table(em)
+    if type(em) ~= 'table' then
+        return nil
+    end
+    if type(em.EventFunctions) == 'table' then
+        return em.EventFunctions
+    end
+    if type(em.GetEventFunctions) == 'function' then
+        local ok, got = pcall(em.GetEventFunctions, em)
+        if ok and type(got) == 'table' then
+            return got
+        end
+    end
+    return nil
+end
+
 -- Snapshot stock manager functions and supplement defaults once at script load (before Save/Load).
 function M.capture_originals(env)
     env = type(env) == 'table' and env or {}
@@ -590,8 +698,9 @@ function M.capture_originals(env)
     orig.om = copy_methods(env.OffenseManager, OFFENSE_METHODS)
     orig.am = copy_methods(env.AbilityManager, ABILITY_METHODS)
     orig.em = copy_methods(env.EventManager, { 'Init' })
-    if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
-        orig.em_fns = copy_methods(env.EventManager.EventFunctions, EVENT_FN_METHODS)
+    local ef = get_event_functions_table(env.EventManager)
+    if type(ef) == 'table' then
+        orig.em_fns = copy_methods(ef, EVENT_FN_METHODS)
     end
     orig.tm = copy_methods(env.TrenchManager, { 'EnterTrench' })
     orig.rpcs = copy_rpc_originals(env)
@@ -737,6 +846,18 @@ local function bind_cb_hooks(inst, wrappers)
     end
 end
 
+local function hook_event_functions(inst, em)
+    if type(inst.opts.wrappers) ~= 'table' then
+        return
+    end
+    local ef = get_event_functions_table(em)
+    if type(ef) == 'table' and inst.saved_em_fn_tbl ~= ef then
+        inst.saved_em_fn_tbl = ef
+        local orig = type(inst.originals) == 'table' and inst.originals.em_fns or nil
+        bind_list(ef, inst.saved.em_fns, orig, EVENT_FN_METHODS, inst.opts.wrappers, 'em_fn')
+    end
+end
+
 -- Only caller-supplied top-level zero-upvalue wrappers are bound onto stock manager tables
 -- so build-17044257 SaveLoad serialization never sees closures with upvalues.
 local function install_all_hooks(inst)
@@ -763,14 +884,12 @@ local function install_all_hooks(inst)
     bind_list(env.OffenseManager, inst.saved.om, orig.om, OFFENSE_METHODS, wrappers, 'om')
     bind_list(env.AbilityManager, inst.saved.am, orig.am, ABILITY_METHODS, wrappers, 'am')
     bind_wrapper(env.EventManager, inst.saved.em, orig.em, 'Init', wrappers.em_Init)
-    if type(env.EventManager) == 'table' and type(env.EventManager.EventFunctions) == 'table' then
-        inst.saved_em_fn_tbl = env.EventManager.EventFunctions
-        bind_list(inst.saved_em_fn_tbl, inst.saved.em_fns, orig.em_fns, EVENT_FN_METHODS, wrappers, 'em_fn')
-    end
+    hook_event_functions(inst, env.EventManager)
     bind_wrapper(env.TrenchManager, inst.saved.tm, orig.tm, 'EnterTrench', wrappers.tm_EnterTrench)
     bind_rpc_hooks(inst, orig.rpcs, wrappers)
     bind_list(env.TGWAI, inst.saved.tgwai, orig.tgwai, TGWAI_METHODS, wrappers, 'tgwai')
     bind_list(env.PGServer, inst.saved.pgs, orig.pgs, PGSERVER_METHODS, wrappers, 'pgs')
+    count_wrapped_order_apis(inst)
     bind_cb_hooks(inst, wrappers)
     inst.installed = true
     return true
@@ -850,24 +969,6 @@ local function stop_stock_timer(inst, timer_obj)
     end
 end
 
-local function hook_event_functions(inst, em)
-    if type(em) ~= 'table' or type(inst.opts.wrappers) ~= 'table' then
-        return
-    end
-    local ef = em.EventFunctions
-    if type(ef) ~= 'table' and type(em.GetEventFunctions) == 'function' then
-        local ok, got = pcall(em.GetEventFunctions, em)
-        if ok and type(got) == 'table' then
-            ef = got
-        end
-    end
-    if type(ef) == 'table' and inst.saved_em_fn_tbl ~= ef then
-        inst.saved_em_fn_tbl = ef
-        local orig = type(inst.originals) == 'table' and inst.originals.em_fns or nil
-        bind_list(ef, inst.saved.em_fns, orig, EVENT_FN_METHODS, inst.opts.wrappers, 'em_fn')
-    end
-end
-
 local function restore_saved_aidata(inst)
     local prev = inst.env.AIData
     if type(prev) == 'table' then
@@ -916,6 +1017,10 @@ local function dispatch_init(inst, group, orig, ...)
     local gd = extract_init_gd(group, ...)
     if not bind_live_gameplay_data(inst, gd) then
         return true, call_orig_if_fn(orig, ...)
+    end
+    if group == 'em' then
+        local self_em = ...
+        hook_event_functions(inst, self_em or inst.env.EventManager)
     end
     local res = call_orig_if_fn(orig, ...)
     if group == 'pbm' then
@@ -986,6 +1091,44 @@ local function should_suppress_currency_topup(inst, p, val)
     return ok_c and type(cur) == 'number' and val > cur
 end
 
+local function observe_pgs_order_call(inst, key, comp)
+    if (inst.cmd_depth or 0) ~= 0 then
+        return
+    end
+    local pgg = inst.env.PGGame
+    if type(pgg) ~= 'table' or type(pgg.Get_Object_Owner_Player) ~= 'function' then
+        inst.state.stock_order_unresolved = (inst.state.stock_order_unresolved or 0) + 1
+        return
+    end
+    local ok_o, owner = pcall(pgg.Get_Object_Owner_Player, comp)
+    if not ok_o or owner == nil then
+        inst.state.stock_order_unresolved = (inst.state.stock_order_unresolved or 0) + 1
+        return
+    end
+    if not is_ai_player_ref(inst, owner) then
+        return
+    end
+    local uid = '?'
+    if type(pgg.Get_Object_ID) == 'function' then
+        local ok_i, got_id = pcall(pgg.Get_Object_ID, comp)
+        if ok_i and got_id ~= nil then
+            uid = tostring(got_id)
+        end
+    end
+    inst.state.stock_order_leaks = (inst.state.stock_order_leaks or 0) + 1
+    emit_log(
+        inst,
+        string.format(
+            'V2_BC_STOCK_LEAK api=%s unit=%s player=%s total=%d tick=%d',
+            key,
+            uid,
+            resolve_player_id_str(inst),
+            inst.state.stock_order_leaks,
+            tonumber(inst.state.ticks) or 0
+        )
+    )
+end
+
 local function dispatch_pgs(inst, key, orig, ...)
     if key == 'Set_Player_Currency' then
         local p, val = ...
@@ -996,6 +1139,23 @@ local function dispatch_pgs(inst, key, orig, ...)
     end
     if key == 'Queue_Pre_Battle_Artillery_Event' and (inst.cmd_depth or 0) > 0 then
         return true, call_orig_if_fn(orig, ...)
+    end
+    if ORDER_LEAK_SET[key] then
+        local comp = ...
+        observe_pgs_order_call(inst, key, comp)
+        return true, call_orig_if_fn(orig, ...)
+    end
+    return true, nil
+end
+
+local function dispatch_am_init(inst, orig, ...)
+    local self_am, gd = ...
+    if not bind_live_gameplay_data(inst, gd) then
+        return true, call_orig_if_fn(orig, ...)
+    end
+    if type(self_am) == 'table' then
+        self_am.GameplayData = gd
+        self_am.Player = type(gd) == 'table' and gd.AIPlayer or nil
     end
     return true, nil
 end
@@ -1013,6 +1173,20 @@ local function dispatch_pbm_special(inst, key, ...)
     return true, nil
 end
 
+local function dispatch_dm_special(inst, key, ...)
+    if key == 'AllocateDefenses' then
+        inst.state.deploy_handled = true
+        local self_dm, trenches = ...
+        ensure_defensive_companies(inst, self_dm)
+        local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
+        return ok, nil
+    end
+    if key == 'SpawnDefenders' then
+        return true, {}
+    end
+    return true, nil
+end
+
 local function dispatch_special(inst, group, key, orig, ...)
     if group == 'tgwai' then
         return dispatch_tgwai(inst, key, orig, ...)
@@ -1023,18 +1197,14 @@ local function dispatch_special(inst, group, key, orig, ...)
     if key == 'Init' and (group == 'pbm' or group == 'em' or group == 'dm' or group == 'om') then
         return dispatch_init(inst, group, orig, ...)
     end
+    if group == 'am' and key == 'Init' then
+        return dispatch_am_init(inst, orig, ...)
+    end
     if group == 'pbm' then
         return dispatch_pbm_special(inst, key, ...)
     end
-    if group == 'dm' and key == 'AllocateDefenses' then
-        inst.state.deploy_handled = true
-        local self_dm, trenches = ...
-        ensure_defensive_companies(inst, self_dm)
-        local ok = run_commander(inst, 'on_deploy', 'on_deploy', 0, trenches)
-        return ok, nil
-    end
-    if group == 'dm' and key == 'SpawnDefenders' then
-        return true, {}
+    if group == 'dm' then
+        return dispatch_dm_special(inst, key, ...)
     end
     if group == 'rpc' then
         local data = ...
@@ -1057,7 +1227,9 @@ function M.dispatch(inst, group, key, ...)
         end
         return nil
     end
-    note_suppressed(inst)
+    if not (group == 'pgs' and ORDER_LEAK_SET[key]) then
+        note_suppressed(inst)
+    end
     local handled, ret = dispatch_special(inst, group, key, orig, ...)
     if handled then
         return ret
@@ -1178,6 +1350,7 @@ function M.battle_start(inst, now_s)
     inst.state.battle_started = true
     inst.state.last_valid_order_t = tonumber(now_s) or 0
     inst.state.idle_threat_since_t = -1
+    emit_order_leak_status(inst, 'battle_start', inst.installed and 1 or 0)
     return run_commander(inst, 'on_battle_start', 'on_battle_start', now_s)
 end
 
@@ -1195,22 +1368,14 @@ local function check_overrun_guard(inst, act)
     return true
 end
 
--- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
-function M.tick(inst, now_s, dt, activity)
-    if not is_active(inst) or M.check_human_seat(inst) then
-        return false
+local function maybe_emit_tick_leak_status(inst)
+    local ticks = inst.state.ticks or 0
+    if ticks == 1 or (ticks % ORDER_LEAK_STATUS_PERIOD) == 0 then
+        emit_order_leak_status(inst, 'tick', inst.installed and 1 or 0)
     end
-    local t = tonumber(now_s) or 0
-    inst.state.ticks = (inst.state.ticks or 0) + 1
-    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
-    inst.state.needs_rebuild = false
-    if not ok then
-        return false
-    end
-    local act = type(activity) == 'table' and activity or (type(res) == 'table' and res or {})
-    if not check_overrun_guard(inst, act) then
-        return false
-    end
+end
+
+local function check_liveness_watchdog(inst, act, t)
     if act.issued_valid_order then
         inst.state.last_valid_order_t = t
         inst.state.idle_threat_since_t = -1
@@ -1230,6 +1395,26 @@ function M.tick(inst, now_s, dt, activity)
     return true
 end
 
+-- Runs one commander tick and enforces the compute overrun guard and silent-failure watchdog.
+function M.tick(inst, now_s, dt, activity)
+    if not is_active(inst) or M.check_human_seat(inst) then
+        return false
+    end
+    local t = tonumber(now_s) or 0
+    inst.state.ticks = (inst.state.ticks or 0) + 1
+    local ok, res = run_commander(inst, 'on_tick', 'on_tick', t, dt, inst.state.needs_rebuild)
+    inst.state.needs_rebuild = false
+    if not ok then
+        return false
+    end
+    maybe_emit_tick_leak_status(inst)
+    local act = type(activity) == 'table' and activity or (type(res) == 'table' and res or {})
+    if not check_overrun_guard(inst, act) then
+        return false
+    end
+    return check_liveness_watchdog(inst, act, t)
+end
+
 function M.rollback(inst, reason, stage)
     rollback(inst, reason or 'manual_rollback', stage or 'manual', false)
 end
@@ -1247,6 +1432,9 @@ function M.export_state(inst)
         battle_started = s.battle_started == true,
         ticks = tonumber(s.ticks) or 0,
         stock_suppressed_calls = tonumber(s.stock_suppressed_calls) or 0,
+        stock_order_leaks = tonumber(s.stock_order_leaks) or 0,
+        stock_order_unresolved = tonumber(s.stock_order_unresolved) or 0,
+        order_leak_wrapped = tonumber(s.order_leak_wrapped) or 0,
         prebattle_handled = s.prebattle_handled == true,
         deploy_handled = s.deploy_handled == true,
         last_valid_order_t = tonumber(s.last_valid_order_t) or 0,
@@ -1256,6 +1444,20 @@ function M.export_state(inst)
         overrun_ceiling_ms = tonumber(s.overrun_ceiling_ms) or DEFAULT_OVERRUN_MS,
         overrun_max_streak = tonumber(s.overrun_max_streak) or DEFAULT_OVERRUN_STREAK,
     }
+end
+
+local function hydrate_counters(s, saved, opts)
+    s.ticks = tonumber(saved.ticks) or 0
+    s.stock_suppressed_calls = tonumber(saved.stock_suppressed_calls) or 0
+    s.stock_order_leaks = tonumber(saved.stock_order_leaks) or 0
+    s.stock_order_unresolved = tonumber(saved.stock_order_unresolved) or 0
+    s.order_leak_wrapped = tonumber(saved.order_leak_wrapped) or 0
+    s.last_valid_order_t = tonumber(saved.last_valid_order_t) or 0
+    s.idle_threat_since_t = tonumber(saved.idle_threat_since_t) or -1
+    s.liveness_timeout_s = tonumber(saved.liveness_timeout_s) or opts.liveness_timeout_s
+    s.overrun_streak = tonumber(saved.overrun_streak) or 0
+    s.overrun_ceiling_ms = tonumber(saved.overrun_ceiling_ms) or opts.overrun_ceiling_ms
+    s.overrun_max_streak = tonumber(saved.overrun_max_streak) or opts.overrun_max_streak
 end
 
 function M.hydrate_state(inst, saved)
@@ -1270,16 +1472,9 @@ function M.hydrate_state(inst, saved)
     s.side_matched = saved.side_matched ~= false
     s.is_normal_battle = saved.is_normal_battle ~= false
     s.battle_started = saved.battle_started == true
-    s.ticks = tonumber(saved.ticks) or 0
-    s.stock_suppressed_calls = tonumber(saved.stock_suppressed_calls) or 0
     s.prebattle_handled = saved.prebattle_handled == true
     s.deploy_handled = saved.deploy_handled == true
-    s.last_valid_order_t = tonumber(saved.last_valid_order_t) or 0
-    s.idle_threat_since_t = tonumber(saved.idle_threat_since_t) or -1
-    s.liveness_timeout_s = tonumber(saved.liveness_timeout_s) or inst.opts.liveness_timeout_s
-    s.overrun_streak = tonumber(saved.overrun_streak) or 0
-    s.overrun_ceiling_ms = tonumber(saved.overrun_ceiling_ms) or inst.opts.overrun_ceiling_ms
-    s.overrun_max_streak = tonumber(saved.overrun_max_streak) or inst.opts.overrun_max_streak
+    hydrate_counters(s, saved, inst.opts)
     s.needs_rebuild = true
     inst.state = s
     if is_active(inst) then

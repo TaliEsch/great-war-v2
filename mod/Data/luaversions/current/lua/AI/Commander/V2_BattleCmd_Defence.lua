@@ -1381,13 +1381,15 @@ local function find_partner_in_trench(companies, trench_id, wounded_id, reserved
     return nil
 end
 
-local function find_relief_pair(companies, fallback_id, reserved_units)
+local function find_relief_pair(companies, fallback_id, reserved_units, retreat_hp)
     local wounded, fresh = nil, nil
+    local min_relief_hp = tonumber(retreat_hp) or 0.15
     for i = 1, #companies do
         local c = companies[i]
         if is_relief_eligible(c, reserved_units) then
             local in_front = c.occupied_trench_id ~= nil and c.occupied_trench_id ~= fallback_id
-            if not wounded and in_front and (c.hp or 1.0) < 0.55 then
+            local hp = c.hp or 1.0
+            if not wounded and in_front and hp > min_relief_hp and hp < 0.55 then
                 wounded = c
             elseif not fresh and is_fresh_reserve(c, fallback_id) then
                 fresh = c
@@ -1434,7 +1436,8 @@ local function step_relief_rotations(cmd, snap, reserved_units, now_s)
     if not fallback or type(cmd.issue_order) ~= 'function' then
         return 0
     end
-    local wounded, fresh = find_relief_pair(snap.own_companies or {}, fallback.id, reserved_units)
+    local retreat_hp = (cmd.data and cmd.data.RETREAT_HP_MAX) or 0.15
+    local wounded, fresh = find_relief_pair(snap.own_companies or {}, fallback.id, reserved_units, retreat_hp)
     local step = (wounded and fresh)
         and M.plan_relief_rotation(wounded, fresh, wounded.occupied_trench_id, fallback.id)
     if not step then
