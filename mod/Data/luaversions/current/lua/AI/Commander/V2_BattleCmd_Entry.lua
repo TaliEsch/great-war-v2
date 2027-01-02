@@ -1223,7 +1223,9 @@ local function trench_free_capacity(trench_ref, player)
     if trench_ref == nil or not is_alive_obj(trench_ref) then
         return 0
     end
-    local max_occ = PGGame.Get_Trench_Max_Occupation(trench_ref)
+    local oid = PGGame.Get_Object_ID(trench_ref)
+    local meta = read_static_meta(trench_ref, oid)
+    local max_occ = meta and meta.max_occ or nil
     if type(max_occ) ~= 'number' or max_occ <= 0 then
         max_occ = 2
     end
