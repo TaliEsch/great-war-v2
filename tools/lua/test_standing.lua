@@ -665,6 +665,50 @@ local function partial_headroom_and_legacy(confirm, env, transport, standing, no
     confirm(leg_plan and not leg_plan.returning and leg_plan.count > 0, 'legacy df.g.<r>.<d> fallback works')
 end
 
+local function legacy_v1_v2_and_orphan_return(confirm, env, transport, standing)
+    -- 1) Loading an old schema v1 or v2 save migrates cleanly to a fresh v3 book and arms df.in.
+    for _, old_ver in ipairs({ 1, 2 }) do
+        local box = bridge(transport)
+        local old_save = { version = old_ver, ticket = 'DF_10_5', older = {} }
+        local ok, res, phase = pcall(standing.resume, env, box.api, old_save, true)
+        confirm(ok and type(res) == 'table' and res.version == 3, 'v' .. old_ver .. ' save must migrate to v3')
+        confirm(phase == 'load' and type(res.ticket) == 'string', 'v' .. old_ver .. ' gets fresh ticket')
+        standing.arm(env, box.api, res)
+        confirm(
+            box.values['df.in'] == res.ticket and box.values['df.g'] ~= nil,
+            'v' .. old_ver .. ' arms cleanly'
+        )
+    end
+
+    -- 2) Returning from a battle with saved == nil or legacy v1/v2 save must not brick future returns.
+    for _, old_state in ipairs({ false, { version = 2, ticket = 'DF_10_5', older = {} } }) do
+        local ret_box = bridge(transport)
+        ret_box.returned = true
+        ret_box.values['df.in'] = 'DF_10_5'
+        ret_box.values['df.field'] = '32:1:17:0'
+        ret_box.values['df.end'] = 'stale'
+        local arg = old_state or nil
+        local ok_ret, res_ret = pcall(standing.resume, env, ret_box.api, arg, true)
+        confirm(
+            ok_ret and type(res_ret) == 'table' and res_ret.version == 3,
+            'orphan return recovers to fresh v3'
+        )
+        confirm(not ret_box.returned, 'orphan tactical return flag consumed')
+        confirm(
+            ret_box.values['df.field'] == nil and ret_box.values['df.end'] == nil,
+            'stale handoff keys cleared'
+        )
+        standing.arm(env, ret_box.api, res_ret)
+        confirm(ret_box.values['df.in'] == res_ret.ticket, 'recovered campaign arms df.in for next battle')
+    end
+
+    -- 3) Truly invalid non-table, unknown-version, or corrupt v3 saves still fail closed.
+    local bad_box = bridge(transport)
+    confirm(not pcall(standing.resume, env, bad_box.api, { version = 0, ticket = 'DF_1_1', book = {} }, true))
+    confirm(not pcall(standing.resume, env, bad_box.api, { version = 3, ticket = 'DF_1_1' }, true))
+    confirm(not pcall(standing.resume, env, bad_box.api, { version = 99, ticket = 'DF_1_1', book = {} }, true))
+end
+
 local function full_261_and_headroom(confirm, env, transport, standing)
     local orig, state, sample_field = synthetic_261_campaign(env)
     local capped = capped_bridge(transport, 320)
@@ -792,4 +836,5 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     confirm(cold.book.fields['19:2'] and cold.book.fields['32:1'])
     oversized_standing(confirm, env, transport, standing, north, south)
     partial_headroom_and_legacy(confirm, env, transport, standing, north, south)
+    legacy_v1_v2_and_orphan_return(confirm, env, transport, standing)
 end

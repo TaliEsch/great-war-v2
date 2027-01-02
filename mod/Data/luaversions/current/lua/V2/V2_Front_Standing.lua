@@ -322,6 +322,46 @@ local function resume_scars(env, link, saved, prior, ticket, field, phase)
     return nil
 end
 
+local HANDOFF_KEYS = {
+    'df.in',
+    'df.prior',
+    'df.oldBegin',
+    'df.oldEnd',
+    'df.origin',
+    'df.before',
+    'df.after',
+    'df.gaps',
+    'df.oldBegin.2',
+    'df.oldEnd.2',
+    'df.before.2',
+    'df.after.2',
+    'df.field',
+    'df.begin',
+    'df.end',
+    'df.skipped',
+    'df.begin.2',
+    'df.end.2',
+}
+
+local function consume_orphan_return(env, link)
+    if type(link.Is_Tactical_Return) ~= 'function' then
+        return
+    end
+    local pending, why = link.Is_Tactical_Return()
+    if why ~= nil or pending ~= true then
+        return
+    end
+    if type(link.Consume_Tactical_Return) == 'function' then
+        pcall(link.Consume_Tactical_Return)
+    end
+    for _, name in ipairs(HANDOFF_KEYS) do
+        if get(link, name) ~= nil then
+            del(link, name)
+        end
+    end
+    env.log('DF legacy return without ticket; starting fresh v3 book')
+end
+
 -- Save the returned plain data BEFORE attempting to arm native rules. A
 -- transport failure must not make the next campaign save forget the war.
 ---@param env table
@@ -333,11 +373,19 @@ function standing.resume(env, link, saved, loading)
     assert(type(loading) == 'boolean' and (loading or saved == nil), 'unexpected load')
     local book, prior
     if saved ~= nil then
-        assert(
-            type(saved) == 'table' and saved.version == 3 and saved.book and saved.ticket,
-            'unknown ground history'
-        )
-        book, prior = saved.book, saved.ticket
+        if type(saved) == 'table' and (saved.version == 1 or saved.version == 2) then
+            env.log('DF legacy v' .. tostring(saved.version) .. ' save migrated to fresh v3 book')
+            saved = nil
+        else
+            assert(
+                type(saved) == 'table' and saved.version == 3 and saved.book and saved.ticket,
+                'unknown ground history'
+            )
+            book, prior = saved.book, saved.ticket
+        end
+    end
+    if prior == nil and loading then
+        consume_orphan_return(env, link)
     end
     local session = env.ground.open(env, book)
     local ticket, field, pair, phase = env.settlement.collect(env, link, prior, loading)
