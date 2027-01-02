@@ -334,7 +334,7 @@ function M.new(data, core, opts)
 
     function cmd.feature_metadata()
         if type(core.describe_features) == 'function' then
-            return core.describe_features(cmd.data, cmd.feature_overrides)
+            return core.describe_features(cmd.data)
         end
         return { names = {}, defaults = {}, effective = {} }
     end
@@ -378,6 +378,7 @@ function M.new(data, core, opts)
         if type(saved.reg_owners) == 'table' then
             cmd.registry.owners = export_reg_owners({ owners = saved.reg_owners })
         end
+        cmd.order_failures = nil
         if type(saved.order_failures) == 'table' then
             cmd.order_failures = export_order_failures(saved.order_failures)
         end

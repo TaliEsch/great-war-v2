@@ -1382,12 +1382,18 @@ local function assign_flag_hold_detachment(
             and dist(c.x, c.y, fl.x, fl.y) <= max_d
             and not is_walking_attack_order(cmd, c, now_s, commit_s)
         then
-            assigned[c.id] = true
-            held = held + 1
-            if not (c.occupied_trench_id ~= nil and tr_set[c.occupied_trench_id]) then
+            if c.occupied_trench_id ~= nil and tr_set[c.occupied_trench_id] then
+                assigned[c.id] = true
+                held = held + 1
+            else
                 local tr = nearest_open_trench(c, trs, reserved)
-                issued = issued
-                    + issue_trench_step(cmd, c, tr, 'hold_cap', 'HOLD', 'hold_captured_flag', reserved, now_s)
+                local n =
+                    issue_trench_step(cmd, c, tr, 'hold_cap', 'HOLD', 'hold_captured_flag', reserved, now_s)
+                if n > 0 then
+                    assigned[c.id] = true
+                    held = held + 1
+                    issued = issued + n
+                end
             end
         end
     end
@@ -1428,24 +1434,33 @@ end
 
 local function assign_one_own_line_holder(cmd, c, trs, tr_set, own_trs, reserved, now_s)
     if c.occupied_trench_id ~= nil and tr_set[c.occupied_trench_id] then
-        return 0
+        return 0, true
     end
     local tr = nearest_open_trench(c, trs, reserved) or nearest_open_trench(c, own_trs, reserved)
-    return issue_trench_step(cmd, c, tr, 'own_line', 'HOLD', 'defend_or_retake_own_flag', reserved, now_s)
+    local n = issue_trench_step(cmd, c, tr, 'own_line', 'HOLD', 'defend_or_retake_own_flag', reserved, now_s)
+    return n, n > 0
+end
+
+local function resolve_own_line_defense_zone(cmd, snap)
+    local lost = snap.lost_targets or {}
+    local target = lost[1] or (snap.own_flags and snap.own_flags[1]) or snap.own_hq
+    if not target then
+        return nil, nil
+    end
+    local cap_r = atk_cfg(cmd.data).flag_capture_radius_u or 1450.0
+    local trs = #lost > 0 and collect_axis_all_trenches(snap, target, cap_r + 600.0)
+        or (snap.own_trenches or {})
+    return target, trs
 end
 
 local function order_own_line_defense(cmd, hold_n, pool, snap, reserved, assigned, now_s, commit_s)
     if hold_n <= 0 then
         return 0
     end
-    local lost = snap.lost_targets or {}
-    local target = lost[1] or (snap.own_flags and snap.own_flags[1]) or snap.own_hq
+    local target, trs = resolve_own_line_defense_zone(cmd, snap)
     if not target then
         return 0
     end
-    local cap_r = atk_cfg(cmd.data).flag_capture_radius_u or 1450.0
-    local trs = #lost > 0 and collect_axis_all_trenches(snap, target, cap_r + 600.0)
-        or (snap.own_trenches or {})
     local tr_set = build_trench_id_set(trs)
     local cands = sort_pool_by_dist(pool, target.x, target.y)
     local issued, sent = 0, 0
@@ -1455,10 +1470,12 @@ local function order_own_line_defense(cmd, hold_n, pool, snap, reserved, assigne
             break
         end
         if not assigned[c.id] and not is_walking_attack_order(cmd, c, now_s, commit_s) then
-            assigned[c.id] = true
-            sent = sent + 1
-            issued = issued
-                + assign_one_own_line_holder(cmd, c, trs, tr_set, snap.own_trenches, reserved, now_s)
+            local n, took = assign_one_own_line_holder(cmd, c, trs, tr_set, snap.own_trenches, reserved, now_s)
+            if took then
+                assigned[c.id] = true
+                sent = sent + 1
+                issued = issued + n
+            end
         end
     end
     return issued
@@ -1777,7 +1794,15 @@ local function step_consolidate_phase(st, cfg, active, fresh_n, now_s)
     return false, nil, nil
 end
 
-local function own_hazard_blocks_assault(support_state, active, arrival_t)
+local function strike_hazard_window(s, weapons)
+    local w = type(weapons) == 'table' and weapons[s.weapon] or nil
+    -- Fallback matches typical heavy HE barrage duration (22s) and HE_FRIENDLY_SAFE_RADIUS_U (1450u).
+    local dur = w and ((tonumber(w.delay_s) or 0) + (tonumber(w.duration_s) or 0)) or 22.0
+    local rad = (w and tonumber(w.radius)) or 1450.0
+    return dur, rad
+end
+
+local function own_hazard_blocks_assault(support_state, active, arrival_t, weapons)
     if type(support_state) ~= 'table' or active == nil then
         return false
     end
@@ -1794,10 +1819,11 @@ local function own_hazard_blocks_assault(support_state, active, arrival_t)
     local strikes = support_state.recent_strikes or {}
     for i = 1, #strikes do
         local s = strikes[i]
+        local dur, rad = strike_hazard_window(s, weapons)
         if
             s.weapon ~= 'smoke'
-            and ((s.t or 0) + 22.0) > arrival_t
-            and dist(s.x, s.y, active.x, active.y) <= 1450.0
+            and ((s.t or 0) + dur) > arrival_t
+            and dist(s.x, s.y, active.x, active.y) <= rad
         then
             return true
         end
@@ -1808,7 +1834,11 @@ end
 local function check_launch_safety_window(cmd, st, cfg, active, snap, now_s)
     local d_jump = nearest_own_trench_dist(snap.own_trenches, active.x, active.y, snap.own_hq)
     local transit_s = d_jump / math.max(50.0, cfg.infantry_speed_u or 150.0)
-    if own_hazard_blocks_assault(cmd.support_state, active, now_s + transit_s) then
+    local weapons = type(cmd.support) == 'table'
+            and type(cmd.support.cfg) == 'table'
+            and cmd.support.cfg.weapons
+        or nil
+    if own_hazard_blocks_assault(cmd.support_state, active, now_s + transit_s, weapons) then
         return 'waiting_own_hazard_clear'
     end
     if now_s < (st.barrage_end_t or 0.0) then

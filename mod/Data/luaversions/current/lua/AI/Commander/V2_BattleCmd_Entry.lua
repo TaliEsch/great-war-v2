@@ -1743,7 +1743,9 @@ local function append_tank_support_requests(cmd, sctx, snap, now_s)
         return
     end
     if cmd.role == 'attack' then
-        step_live_attack_tanks(cmd, sctx, snap, now_s)
+        if Core.feature_enabled(Data, 'attack_orders') then
+            step_live_attack_tanks(cmd, sctx, snap, now_s)
+        end
         return
     end
     local _, def_reqs = TankCoord.step_defense_anti_tank(sctx, SUPPORT_CFG, Core)
@@ -2507,7 +2509,10 @@ local function buy_extra_template_guns(manager, player, guns, reserve_floor)
 end
 
 local function run_prebattle_support_plan(active_cmd, player)
-    if not (PrebattleSupport and SupportBridge and SUPPORT_CFG and Core) then
+    if
+        not (PrebattleSupport and SupportBridge and SUPPORT_CFG and Core)
+        or not Core.feature_enabled(Data, 'prebattle_support')
+    then
         return
     end
     local rt = get_support_runtime()

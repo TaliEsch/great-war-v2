@@ -3498,6 +3498,44 @@ local function test_together_live_switches_tank_hold_and_metadata()
     confirm(#clog.retreats == 0, 'Switch: gap1_combat_orders=false skips off-map Retreat_Company')
     confirm(#clog.formations == 0, 'Switch: gap1_combat_orders=false skips Skirmish formation')
     confirm(#clog.target_orders == 0, 'Switch: gap1_combat_orders=false skips Attack target orders')
+
+    -- 6. attack_orders = false also suppresses step_live_attack_tanks orders during ASSAULT.
+    local aenv, a_ai, _, alog, aobjs = setup_entry_with_feature_overrides({ attack_orders = false }, true)
+    strip_ai_companies(aobjs, a_ai)
+    aobjs[#aobjs + 1] =
+        { id = 270, owner = a_ai, cls = 'Company', ot = 'COMPANY_TANK_GERMAN_M4', x = 0, y = 0, hp = 100 }
+    aobjs[#aobjs + 1] =
+        { id = 271, owner = a_ai, cls = 'Company', ot = 'COMPANY_INFANTRY_GERMAN', x = 50, y = 50, hp = 100 }
+    aenv.V2_BC_PhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    aenv.V2_BattleCmd_State.attack.phase = 'ASSAULT'
+    aenv.V2_BattleCmd_State.attack.axis_id = 30
+    aenv.V2_BattleCmd_State.attack.axis_x = 0
+    aenv.V2_BattleCmd_State.attack.axis_y = 3000
+    load_entry(aenv)
+    local am_before, at_before = #alog.move_orders, #alog.target_orders
+    aenv.V2_BC_Tick()
+    confirm(
+        #alog.move_orders == am_before and #alog.target_orders == at_before,
+        'Switch: attack_orders=false suppresses live tank move and attack orders'
+    )
+
+    -- 7. prebattle_support = false skips run_prebattle_support_plan (0 bombardment queued), and
+    --    opening_supply persists across Save/Load hydration.
+    local penv, p_ai, _, plog = setup_entry_with_feature_overrides({ prebattle_support = false }, true)
+    p_ai.currency = 2400
+    p_ai.states = { TECH_MECH_AdvArtillery_1 = true }
+    p_ai.attrs = { ArtilleryCompanySiegeCount = 2 }
+    penv.PreBattleManager:PurchaseTrenches(p_ai, 2400, {})
+    confirm(#plog.prebattle_bombardments == 0, 'Switch: prebattle_support=false skips live prebattle support')
+    local senv, s_ai = setup_entry_with_feature_overrides({}, false)
+    senv.V2_BC_PhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    s_ai.currency = 1750
+    senv.V2_BC_Tick()
+    confirm(senv.V2_BattleCmd_State.opening_supply == 1750, 'F9: persist_state saves opening_supply')
+    s_ai.currency = 400
+    load_entry(senv)
+    senv.V2_BC_Tick()
+    confirm(senv.V2_BattleCmd_State.opening_supply == 1750, 'F9: hydrate restores opening_supply across reload')
 end
 
 test_live_prebattle_deploy_tick_and_saveload()

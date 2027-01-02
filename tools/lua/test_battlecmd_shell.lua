@@ -1483,7 +1483,14 @@ local function test_together_f4_f5_f6_f7_f9_integration()
         { id = 10, x = 0, y = 0, facing = 90, tier = 1, is_comm = false, is_front = true, free_slots = 2 },
         { id = 11, x = 0, y = -1500, facing = 90, tier = 1, is_comm = false, is_front = false, free_slots = 2 },
     }
+    lock_snap.all_trenches = {
+        { id = 10, x = 0, y = 0, facing = 90, tier = 1, is_comm = false },
+        { id = 11, x = 0, y = -1500, facing = 90, tier = 1, is_comm = false, free_slots = 2 },
+        { id = 20, x = 0, y = 3000, facing = 270, tier = 1, is_comm = false },
+    }
     lock_snap.own_companies[1] = { id = 101, x = 0, y = 0, hp = 1.0, occupied_trench_id = 10 }
+    lock_snap.own_companies[2] = { id = 102, x = 100, y = -100, hp = 1.0, occupied_trench_id = 10 }
+    lock_snap.own_companies[3] = { id = 103, x = 150, y = -100, hp = 1.0, occupied_trench_id = 10 }
     local lock_cmd = Shell.new(Data, Core, {
         side = 'atk',
         role = 'attack',
@@ -1515,9 +1522,46 @@ local function test_together_f4_f5_f6_f7_f9_integration()
     Core.reg_transfer(lock_cmd.registry, 101, 'atk', 'assault', 'ASSAULT', 10.0, 'committed_assault', true, 20)
     lock_cmd.on_tick({ now = 11.0, log = noop, note_valid_order = noop }, 1.0, false)
     local own_after = Core.reg_owner(lock_cmd.registry, 101)
+    local own_102 = Core.reg_owner(lock_cmd.registry, 102)
     confirm(own_after and own_after.group_id ~= 'hold_cap', 'F7a: hold_cap respects 8s OWNER_LOCK_S')
+    confirm(
+        own_102 and own_102.group_id == 'hold_cap',
+        'F7a: locked assault unit does not consume hold_cap slot from unlocked unit 102'
+    )
 
-    -- F9: Save/Load preserves reg_owners, order_failures, and Attack prev_live_inf.
+    -- F5a weapon timing: short airburst (8.5s) does NOT stall launch at arrival t=25s, whereas heavy (23s) does.
+    local air_snap = make_integration_snap({ v = 500 }, 4)
+    air_snap.corps_stock = 0
+    local air_cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        support = { cfg = scfg, fire_support = FireSupport, safety = FireSafety, air = AirBalloon },
+        step_plugin = Attack.step_attack,
+        snapshot_fn = function()
+            return air_snap
+        end,
+        vision_fn = function()
+            return false
+        end,
+        issue_order = function()
+            return true
+        end,
+    })
+    FireSupport.commit_results(air_cmd.support_state, 10.0, {
+        {
+            kind = 'artillery_fire',
+            gun_id = 'L1',
+            weapon = 'airburst',
+            x = 0,
+            y = 3000,
+            request_kind = 'anti_clump',
+        },
+    }, { { ok = true } }, scfg, Core)
+    air_cmd.on_tick({ now = 19.0, log = noop, note_valid_order = noop }, 1.0, false)
+    local r_air = air_cmd.on_tick({ now = 20.0, log = noop, note_valid_order = noop }, 1.0, false)
+    confirm(r_air.phase == 'ASSAULT', 'F5a: elapsed 8.5s airburst does not falsely stall assault at t=20s')
+
+    -- F9: Save/Load preserves reg_owners, order_failures, and Attack prev_live_inf (and clears stale failures).
     lock_cmd.order_failures = { [101] = { counts = {}, blocked = { [99] = 120.0 }, api_fail = {} } }
     lock_cmd.attack.prev_live_inf = 8
     local saved_cmd = lock_cmd.export_state()
@@ -1532,6 +1576,9 @@ local function test_together_f4_f5_f6_f7_f9_integration()
         'F9: Save/Load preserves Defence order_failures blacklist'
     )
     confirm(hydrated.attack.prev_live_inf == 8, 'F9: Save/Load preserves Attack prev_live_inf')
+    saved_cmd.order_failures = nil
+    hydrated.hydrate_state(saved_cmd)
+    confirm(hydrated.order_failures == nil, 'F9: hydrate with nil order_failures clears stale failures')
 end
 
 local function test_shared_features_contract_and_isolation()
@@ -1613,7 +1660,40 @@ local function test_shared_features_contract_and_isolation()
         'F10: prebattle_siting=false returns empty plan'
     )
 
-    -- 4. undermining = false refuses undermining cleanly.
+    -- 4. prebattle_support = false disables pre-battle bombardment/balloon/AA/batteries cleanly.
+    local cfg_npb = SupportData.build_config(clone_data_with_feature('prebattle_support', false))
+    local pb_off = Prebattle.plan_prebattle({
+        supply = 2000,
+        is_offense = true,
+        siege_count = 2,
+        balloon_allowed = true,
+        techs = { TECH_MECH_AdvArtillery_1 = true, TECH_AIRSUP_InterrupterGear = true },
+        revealed_enemy_works = {
+            { id = 1, kind = 'trench', x = 0, y = 3000 },
+            { id = 2, kind = 'trench', x = 400, y = 3000 },
+            { id = 3, kind = 'trench', x = 800, y = 3000 },
+            { id = 4, kind = 'trench', x = 1200, y = 3000 },
+        },
+        battery_sites = { { id = 'g1', x = 0, y = -6000 } },
+        batteries_to_place = 2,
+    }, cfg_npb, Core)
+    confirm(
+        pb_off.bombardment.days == 0 and not pb_off.buy_balloon and #pb_off.battery_sites == 0,
+        'F10: prebattle_support=false disables pre-battle support plan'
+    )
+
+    -- 5. attack_groups = false skips feint group while keeping main axis phase machine alive.
+    local c_ng = make_switch_cmd('attack_groups', snap)
+    c_ng.on_tick({ now = 10, log = noop, note_valid_order = noop }, 1.0, false)
+    local has_feint = false
+    for _, rec in pairs(c_ng.registry.owners) do
+        if rec.group_id == 'feint' then
+            has_feint = true
+        end
+    end
+    confirm(not has_feint, 'F10: attack_groups=false skips secondary feint group')
+
+    -- 6. undermining = false refuses undermining cleanly.
     local cfg_nu = SupportData.build_config(clone_data_with_feature('undermining', false))
     local und = Prebattle.plan_undermine({
         supply = 1200,
@@ -1623,7 +1703,7 @@ local function test_shared_features_contract_and_isolation()
     }, cfg_nu, Core)
     confirm(und.place ~= true, 'F10: undermining=false keeps undermining off')
 
-    -- 5. ALL_OFF runs cleanly with 0 orders and 0 errors.
+    -- 7. ALL_OFF runs cleanly with 0 orders and 0 errors.
     local c_all = make_switch_cmd('ALL_OFF', snap)
     local r_all = c_all.on_tick({ now = 10, log = noop, note_valid_order = noop }, 1.0, false)
     confirm(r_all.issued == 0, 'F10: ALL_OFF issues 0 orders without error')

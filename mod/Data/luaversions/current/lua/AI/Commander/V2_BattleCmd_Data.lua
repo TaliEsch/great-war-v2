@@ -17,7 +17,6 @@ M.FEATURES = {
     attack_orders = true,
     attack_groups = true,
     prebattle_siting = true,
-    digging_planner = true,
     undermining = false,
 }
 
