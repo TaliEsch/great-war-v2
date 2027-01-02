@@ -1213,6 +1213,56 @@ local function test_setup_state_pack_and_validation()
     end, nil, 'bad_state')
 end
 
+local function test_battle_snapshot_and_reload_packet()
+    local field_full = {
+        region = 19,
+        depth = 2,
+        instance = 'v2_verdun_d1_bois_des_caures_1916',
+        previous = 4,
+        defender = 'Faction1_Strategic',
+    }
+    local carried = {
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+    }
+    local pos = {
+        CAPTURE_POINT_ALLIED_01_000 = { x = -6600, y = -8080 },
+        CAPTURE_POINT_GERMAN_01_000 = { x = 2000, y = 4000 },
+    }
+    local b_snap = assert(
+        HG.pack_setup_state(
+            field_full,
+            carried,
+            pos,
+            { side_a = 'F2', side_b = 'F1' },
+            HGData,
+            'DF_9_2',
+            { phase = 'BATTLE', elapsed = 45 }
+        ),
+        'pack_setup_state builds BATTLE snapshot'
+    )
+    check(b_snap.phase == 'BATTLE' and b_snap.elapsed == 45 and #b_snap.cps == 2, 'BATTLE snapshot fields')
+    local b_live = make_valid_setup_live_ctx()
+    b_live.phase = 'BATTLE'
+    local b_entries, b_err = HG.validate_setup_state(b_snap, b_live, HGData)
+    check(b_entries ~= nil and b_err == nil and #b_entries == 2, 'BATTLE snapshot validates in BATTLE phase')
+    b_live.phase = 'PRE_BATTLE'
+    local bad_b, bad_b_why = HG.validate_setup_state(b_snap, b_live, HGData)
+    check(bad_b == nil and bad_b_why == 'not_battle', 'BATTLE snapshot rejected in PRE_BATTLE')
+    local r_pkt = HG.encode_packet('DF_9_2', {
+        region = 19,
+        depth = 2,
+        instance = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916',
+        previous = 4,
+        holder = 'F1',
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        reloaded = true,
+    }, HGData)
+    local r_dec = assert(HG.decode_packet(r_pkt, 'DF_9_2', HGData), 'decode reload-tagged packet')
+    check(r_dec.reloaded == true and r_dec.holder == 'F1' and r_dec.count == 1, 'reload flag decoded')
+end
+
 test_defaults_and_config_validation()
 test_evaluate_end_symmetric_and_hq_rules()
 test_evaluate_end_hq_and_sweep_rules()
@@ -1230,4 +1280,5 @@ test_reconcile_ai_context_and_log_lines()
 test_area_radius_enemy_relocation_and_work_edit_rules()
 test_chateau_thierry_seam_and_ai_blocked_regions()
 test_setup_state_pack_and_validation()
+test_battle_snapshot_and_reload_packet()
 print('test_held_ground: PASS')

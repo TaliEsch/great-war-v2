@@ -3,7 +3,7 @@
 ## Interface
 - These scripts bind player observations to the reviewed engine bridge.
 - `V2_Return.lua` wraps the German 1916 campaign. Load the stock script first.
-- Run stock Main before arming one named callback for the next frame. Check the instance, load status and registration before taking the ticket.
+- Run stock Main before arming one named callback for the next frame. Check the instance, load status and registration before taking the ticket. On standing campaigns, register zero-upvalue `V2_ReturnReconcile` per signal (`hg_signals`, confirming a truthy handle) on `ServerStrategicGameRoundAdvanced`, `ServerStrategicRegionOwnershipChanged`, and `ServerAITurnStart` (bailing out whenever `V2_ReturnPending ~= nil` or `V2Engine.Is_Tactical_Return() ~= false`) so auto-resolve star/holder shifts retire stale Held Ground flags before quiet recovery without disturbing pending tactical returns.
 - Use `V2.Settlement` for mailbox transfer and the saved record.
 
 - `V2_FirstField.lua` loads the stock map. Read both armies after ten timer callbacks. Each refusal identifies the phase. Omit unreadable works symmetrically, never a command. Count gun companies outside the line.
