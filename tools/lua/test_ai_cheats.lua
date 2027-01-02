@@ -3608,7 +3608,7 @@ local function test_supply_conversion_stock_baseline_by_difficulty()
 
     -- Old-save self-healing: a Veteran save with legacy applied_supply_delta = 1.50/1.10 and
     -- saved ResourceToSupplyConversionRate = 0.30 * (1.50/1.10) recovers exact 0.30 and scales to 0.45.
-    local env = _G
+    local env = getfenv(0)
     local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
     local legacy_attrs =
         { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
