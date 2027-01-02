@@ -65,6 +65,12 @@ Match the lobby to the actual player, faction, AI data and callbacks. Join each 
 
 **Controller check.** For P322a and P323b record the first handover, reason and battle second, or show continuous control. Do not attribute later stock actions to the replacement. P323c waits for both the staging fix and our emergency mode.
 
+**P323b result · 2 January · `03638063`.** The German commander kept control through 188 recorded rounds. Prep matched both streams in the closed loader (`3f20518c`, AI 1–2250, server 1–2063). The lobby, callbacks and active player identify British F1 defending and German F2 attacking. The old recorder’s seat labels were reversed. None of the five watched order paths reported a stock order for the active player through the last check at round 180. That does not rule out unwatched routes.
+
+Germany paid for six rifle companies and two A7Vs. Only four rifles occupied firing trenches at the opening sample, two in each. The two at connectors did not count. The predicted handover at +27 did not happen: five staging orders reached their units at +25 and +26, before the idle interval could reach 20 seconds. All six assault orders at +31 reached their units that second. They targeted the works flanking British HQ. B fell on the route after the +126 sample, not necessarily by design. These are recorder seconds from the first tactical sample, not HUD time.
+
+**P323c question.** Put about eight British companies in trenches, mostly at B, with one or two machine guns. Do more than four of the first six German rifles occupy firing trenches? Does the attack recognise a held line, spread or turn it, use guns or smoke before crossing and call off an assault taking heavy losses? Check controller continuity again. A repeat against the thin line would not answer these questions.
+
 ## Battle AI requirements
 
 **A handover or a stock order on our side fails the grade in either role.** In simulation, force failure during installation, deployment and combat, including timeouts. Verify our side still responds, then resumes full command. Match the controller, unit and accepted order to an effect. A missing counter is not zero.
