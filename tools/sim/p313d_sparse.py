@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import attack_ab, earthworks, real_maps, sim_truth, stock_ai, tech_levels, weapons
+from . import attack_ab, earthworks, real_maps, replay, sim_truth, stock_ai, tech_levels, weapons
 
 SEDAN_MAP_ID = "sedan-d0"
 P313D_DEFENDER_SUPPLY = 12000.0
@@ -32,6 +32,7 @@ P313D_NORTH_TRENCH_XY: tuple[tuple[float, float], ...] = ((-7180.0, 3620.0), (72
 P313D_TECH_LEVELS: tuple[str, ...] = ("early", "middle")
 VALID_MODES: tuple[str, ...] = ("template_purchase", "zero_spawn", "preexisting_two_trenches")
 VALID_DEFENDERS: tuple[str, ...] = ("passive_hq", "active_y", "stock", "v2_old", "v2_new")
+FIRING_TRENCH_PREFIXES: tuple[str, ...] = ("FIRING_TRENCH", "TRENCH_TRIANGLE_TEST")
 
 ATK_START_OFFSET_Y = -10680.0
 ATK_SPACING_X = 240.0
@@ -44,6 +45,7 @@ DEFAULT_DURATION_S = 220.0
 STEP_DT_S = 0.5
 PREBATTLE_SETTLE_S = 7.0
 GARRISON_COUNT_Y = 4
+DEFAULT_STRUCTURE_PRICE = 2.0
 
 
 @dataclass(frozen=True)
@@ -83,7 +85,7 @@ def _forward_trenches(world: Any, owner_id: int) -> list[Any]:
         and o.owner_id == owner_id
         and o.classification == "Building"
         and "HQ" not in o.states
-        and "FIRING_TRENCH" in o.obj_type.upper()
+        and o.obj_type.upper().startswith(FIRING_TRENCH_PREFIXES)
         and o.y < FORWARD_TRENCH_MAX_Y
     ]
 
@@ -207,7 +209,7 @@ def build_p313d_world(world_mod: Any, cfg: P313dConfig | None = None) -> dict[st
                 owner_id=def_pl.id,
                 x=tx,
                 y=ty,
-                max_occupation=2,
+                max_occupation=sim_truth.FIRING_TRENCH_MAX_OCCUPATION,
             )
             earthworks.configure_structure(tr, "FIRING_TRENCH_BASIC_00", P313D_NORTH_FACING_DEG)
 
@@ -226,7 +228,7 @@ def build_p313d_world(world_mod: Any, cfg: P313dConfig | None = None) -> dict[st
     }
 
 
-def _issue_attacker_push(world: Any, company_order_cls: Any, atk_companies: list[Any], y_flag: Any) -> None:
+def _issue_attacker_push(company_order_cls: Any, atk_companies: list[Any], y_flag: Any) -> None:
     for comp in atk_companies:
         if comp.valid:
             comp.order = company_order_cls(kind="attack_move", target_x=y_flag.x, target_y=y_flag.y)
@@ -252,40 +254,93 @@ def _issue_active_y_defence(
             )
 
 
-def _boot_ai_defender(rt: Any, ctx: dict[str, Any], cfg: P313dConfig) -> tuple[Any | None, str]:
+class _DirectPurchaseHost:
+    """Lightweight non-Lua purchase host routing `stock_python` template digs through `earthworks.purchase`."""
+
+    def __init__(self, world: Any) -> None:
+        self.world = world
+        self._seq = 0
+
+    def get_user_global(self, _name: str) -> Any:
+        return None
+
+    def ref(self, oid: int) -> int:
+        return oid
+
+    def _build_pgserver_lib(self) -> dict[str, Any]:
+        def request_create(owner_id: int, obj_type: str, x: float, y: float, facing: float, *_rest: Any) -> Any:
+            player = self.world.objects.get(owner_id)
+            xml_price = sim_truth.xml_structure_price(str(obj_type))
+            cost = float(DEFAULT_STRUCTURE_PRICE if xml_price is None else xml_price)
+            if player is None or player.currency < cost:
+                return None, "INSUFFICIENT_CURRENCY"
+            player.currency -= cost
+            self._seq += 1
+            tr = self.world.add_trench(
+                name=f"DIRECT_TRENCH_{self._seq}",
+                obj_type=str(obj_type),
+                owner_id=owner_id,
+                x=float(x),
+                y=float(y),
+                max_occupation=sim_truth.FIRING_TRENCH_MAX_OCCUPATION,
+            )
+            tr.facing = float(facing)
+            return tr.id, None
+
+        return {"Request_Create_Structure": request_create}
+
+
+def _boot_ai_defender(rt: Any, ctx: dict[str, Any], cfg: P313dConfig, paths: Any) -> tuple[Any | None, str]:
     world = ctx["world"]
     def_pl = ctx["def_player"]
     if cfg.defender in ("passive_hq", "active_y"):
         return None, cfg.defender
-    paths = attack_ab.configure_sim_paths(rt.paths_cls, attack_ab.REPO_LUA, None)
     strategy_router = getattr(getattr(rt, "runner_mod", None), "STRATEGY_ROUTER", None)
-    use_lua_stock = bool(cfg.defender == "stock" and strategy_router is not None and paths.modtools_lua is not None)
+    use_lua_stock = bool(
+        cfg.defender == "stock" and strategy_router is not None and getattr(paths, "modtools_lua", None) is not None
+    )
+    if cfg.defender == "stock" and not use_lua_stock:
+        stock_ai.install_stock_ai(world, def_pl, role="defend", seed=cfg.seed)
+        return None, "stock_python"
+    commander_cls = replay.make_commander_host_class(rt)
     kwargs: dict[str, Any] = {"paths": paths, "seed": cfg.seed, "extra_user_paths": [paths.v2_lua]}
     if use_lua_stock:
         kwargs["virtual_user_modules"] = {"V2_ActiveStrategy": {"id": "stock", "params": {}}}
-    host = rt.host_cls(world, **kwargs)
+    host = commander_cls(world, **kwargs)
+    world.set_external_creation_hook(
+        lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+    )
     sim_truth.wrap_host_truth(host)
-    if cfg.defender == "stock" and use_lua_stock:
+    if use_lua_stock:
         host.boot_commander(strategy_router, ai_player_id=def_pl.id)
-        boot_kind = "stock_lua"
-    elif cfg.defender == "stock":
-        stock_ai.install_stock_ai(world, def_pl, role="defend", seed=cfg.seed)
-        return None, "stock_python"
-    else:
-        entry = (
-            paths.v2_lua / "AI/Commander/V2_BattleCmd_Entry.lua"
-            if cfg.defender == "v2_new"
-            else paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
-        )
-        host.boot_commander(entry, ai_player_id=def_pl.id)
-        boot_kind = cfg.defender
-    return host, boot_kind
+        return host, "stock_lua"
+    entry = (
+        paths.v2_lua / "AI/Commander/V2_BattleCmd_Entry.lua"
+        if cfg.defender == "v2_new"
+        else paths.v2_lua / "AI/V2_BestAI_Tactical.lua"
+    )
+    host.boot_commander(entry, ai_player_id=def_pl.id)
+    return host, cfg.defender
 
 
-def run_p313d_scenario(cfg: P313dConfig | None = None) -> dict[str, Any]:
+def _is_ground_company(obj: Any, owner_id: int) -> bool:
+    return (
+        obj.owner_id == owner_id
+        and obj.classification == "Company"
+        and not (getattr(obj, "is_artillery", False) or getattr(obj, "is_aircraft", False))
+    )
+
+
+def run_p313d_scenario(
+    cfg: P313dConfig | None = None,
+    *,
+    runtime: Any | None = None,
+    paths: Any | None = None,
+) -> dict[str, Any]:
     """Run one Sedan D0 P313d scenario and return structured purchase/defence telemetry."""
     cfg = cfg or P313dConfig()
-    rt = attack_ab.load_sim_runtime()
+    rt = runtime if runtime is not None else attack_ab.load_sim_runtime()
+    sim_paths = paths if paths is not None else attack_ab.configure_sim_paths(rt.paths_cls, attack_ab.REPO_LUA, None)
     ctx = build_p313d_world(rt.world_cls, cfg)
     world = ctx["world"]
     def_pl = ctx["def_player"]
@@ -293,7 +348,7 @@ def run_p313d_scenario(cfg: P313dConfig | None = None) -> dict[str, Any]:
     y_flag = ctx["north_cps"][1]
     x_flag = ctx["north_cps"][0]
 
-    host, boot_kind = _boot_ai_defender(rt, ctx, cfg)
+    host, boot_kind = _boot_ai_defender(rt, ctx, cfg, sim_paths)
     if host is not None:
         host.advance_to(2.0, physics_dt=STEP_DT_S)
         if cfg.mode in ("template_purchase", "zero_spawn"):
@@ -301,21 +356,11 @@ def run_p313d_scenario(cfg: P313dConfig | None = None) -> dict[str, Any]:
         host.advance_to(PREBATTLE_SETTLE_S, physics_dt=STEP_DT_S)
         host.start_battle_phase()
     else:
-        if cfg.mode == "template_purchase" and boot_kind == "stock_python":
-            for idx, row in enumerate(ctx["template"]):
-                pos = row["Position"]
-                tr = world.add_trench(
-                    name=f"STOCK_PY_TRENCH_{idx}",
-                    obj_type=row["ObjectType"],
-                    owner_id=def_pl.id,
-                    x=pos["X"],
-                    y=pos["Y"],
-                    max_occupation=2,
-                )
-                earthworks.configure_structure(tr, row["ObjectType"], row["Facing"])
+        if cfg.mode in ("template_purchase", "zero_spawn") and boot_kind == "stock_python":
+            earthworks.purchase(_DirectPurchaseHost(world), def_pl, ctx["north_hq"], cfg.seed, ctx["template"])
         world.begin_battle_phase()
 
-    _issue_attacker_push(world, rt.company_order_cls, ctx["atk_companies"], y_flag)
+    _issue_attacker_push(rt.company_order_cls, ctx["atk_companies"], y_flag)
     if cfg.defender == "active_y":
         _issue_active_y_defence(world, rt.company_order_cls, def_pl, ctx["def_companies"], y_flag)
 
@@ -328,16 +373,9 @@ def run_p313d_scenario(cfg: P313dConfig | None = None) -> dict[str, Any]:
             world.advance_physics(nxt - world.now, dt=STEP_DT_S)
 
     fwd = _forward_trenches(world, def_pl.id)
-    def_alive = [
-        o
-        for o in world.objects.values()
-        if o.valid and o.owner_id == def_pl.id and o.classification == "Company" and not o.is_artillery
-    ]
-    atk_alive = [
-        o
-        for o in world.objects.values()
-        if o.valid and o.owner_id == atk_pl.id and o.classification == "Company" and not o.is_artillery
-    ]
+    def_alive = [o for o in world.objects.values() if o.valid and _is_ground_company(o, def_pl.id)]
+    def_dead = sum(1 for o in world.objects.values() if not o.valid and _is_ground_company(o, def_pl.id))
+    atk_dead = sum(1 for o in world.objects.values() if not o.valid and _is_ground_company(o, atk_pl.id))
     return {
         "map_id": SEDAN_MAP_ID,
         "mode": cfg.mode,
@@ -348,8 +386,8 @@ def run_p313d_scenario(cfg: P313dConfig | None = None) -> dict[str, Any]:
         "forward_trench_coords": sorted((round(t.x, 1), round(t.y, 1)) for t in fwd),
         "x_flag_held": x_flag.capture_owning_team == def_pl.team_id,
         "y_flag_held": y_flag.capture_owning_team == def_pl.team_id,
-        "defender_losses": P313D_DEFENDER_COMPANIES - len(def_alive),
-        "attacker_losses": P313D_ATTACKER_COMPANIES - len(atk_alive),
+        "defender_losses": def_dead,
+        "attacker_losses": atk_dead,
         "defender_near_y_end": sum(
             1 for c in def_alive if math.hypot(c.x - y_flag.x, c.y - y_flag.y) <= FLAG_NEAR_RADIUS_U
         ),
