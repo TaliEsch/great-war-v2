@@ -543,3 +543,14 @@ class ReplayTest(unittest.TestCase):
         replay.observe_decisions(host, "V2.Mechanics.enemy_commander_attack", attack)
         self.assertIs(attack["step"](), output)
         self.assertEqual(host.decision, {"action": "withdraw", "call_off_reason": "losses"})
+        new_def = {"step_defence": decide}
+        output.clear()
+        output.update(action="DEFENCE_STEP", reason="need_based", issued=3, clock_hold=False)
+        replay.observe_decisions(host, "AI.Commander.V2_BattleCmd_Defence", new_def)
+        self.assertIs(new_def["step_defence"](), output)
+        self.assertEqual(
+            host.decision, {"action": "DEFENCE_STEP", "reason": "need_based", "issued": 3, "clock_hold": False}
+        )
+        paths = SimpleNamespace(v2_lua=Path("/v2"))
+        self.assertEqual(replay._commander_entry(paths, "old"), Path("/v2/AI/V2_BestAI_Tactical.lua"))
+        self.assertEqual(replay._commander_entry(paths, "new"), Path("/v2/AI/Commander/V2_BattleCmd_Entry.lua"))

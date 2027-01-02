@@ -616,7 +616,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_shell', 'lua/test_battlecmd_support', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_battlecmd_defence', 'lua/test_battlecmd_entry', 'lua/test_battlecmd_shell', 'lua/test_battlecmd_support', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_scars', 'lua/test_scars_runtime', 'lua/test_impacts', 'lua/test_heavy_return', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -697,6 +697,45 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             'Order_Company_With_Target_Position',
             'Can_Ability_Target_Position', 'Use_Ability_Item_With_Target_Position',
             'Is_Target_Within_Company_Firing_Range'
+        }}
+    }
+}
+files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = {
+    globals = {
+        'InitializeAI', 'V2_BestAI_PurchaseTrenches', 'V2_BattleCmd_State',
+        'V2_BC_Dispatch', 'V2_BC_Tick', 'V2_BC_PhaseStarted',
+        'V2_BC_PbmInit', 'V2_BC_PbmPurchase', 'V2_BC_PbmSupplement',
+        'V2_BC_DmAlloc', 'V2_BC_DmInit', 'V2_BC_DmSpawn', 'V2_BC_DmSend',
+        'V2_BC_DmTrenches', 'V2_BC_DmAdjust', 'V2_BC_OmInit', 'V2_BC_OmCoord',
+        'V2_BC_OmDir', 'V2_BC_OmCf', 'V2_BC_OmScout', 'V2_BC_OmRally',
+        'V2_BC_OmRallyDone', 'V2_BC_OmAtkRallied', 'V2_BC_OmAtk', 'V2_BC_OmSendAtk',
+        'V2_BC_OmManual', 'V2_BC_OmRallyUnits', 'V2_BC_OmRetDef', 'V2_BC_OmContAtk',
+        'V2_BC_OmUndermine', 'V2_BC_OmRedirect', 'V2_BC_OmRetAtk', 'V2_BC_AmReq',
+        'V2_BC_AmFire', 'V2_BC_AmAir', 'V2_BC_AmBalloon', 'V2_BC_EmInit',
+        'V2_BC_EmFns', 'V2_BC_EmFn', 'V2_BC_EmDelay', 'V2_BC_EmRep', 'V2_BC_EmWDelay',
+        'V2_BC_TmEnter', 'V2_BC_CbCap', 'V2_BC_CbComb', 'V2_BC_CbCtrl',
+        'V2_BC_CbArty', 'V2_BC_CbHelp'
+    },
+    read_globals = {
+        'require', 'Companies', 'PreBattleManager', 'DefenseManager',
+        'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager', 'CompanyBehaviors',
+        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode'}},
+        PGAI = {fields = {'Get_Local_Player'}},
+        PGGame = {fields = {
+            'Create_ObjectSet', 'Collect_Player_Objects', 'ObjectSet_Values',
+            'Is_Object_Valid', 'Is_Object_In_State', 'Get_Object_ID', 'Get_Object_By_ID',
+            'Get_Object_Classification', 'Get_Object_Type_Name', 'Get_Object_X',
+            'Get_Object_Y', 'Get_Object_Facing', 'Get_Capture_Point_Owning_Team',
+            'Get_Company_Health', 'Get_Trench_Occupied_By_Company',
+            'Get_Trench_Max_Occupation', 'Get_Trench_Occupation',
+            'Get_First_Player_Of_Faction', 'Get_Player_Currency', 'Get_Player_Population',
+            'Get_Player_Faction', 'Get_Object_Attribute_Value', 'Get_Is_Campaign',
+            'Get_Nearest_Passable_Point', 'Create_Timer', 'Start_Timer', 'Register_Global_Signal'
+        }},
+        PGServer = {fields = {
+            'Can_See_Position', 'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',
+            'Order_Company_With_Target_Position', 'Can_Ability_Target_Position',
+            'Use_Ability_Item_With_Target_Position', 'Create_Reinforcement'
         }}
     }
 }

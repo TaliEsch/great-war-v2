@@ -368,7 +368,10 @@
     "montdidierc": "V2_MONTDIDIER_D2_BECQUIGNY_1916",
     "sarrewerdena": "V2_SARREWERDEN_D0_VIBERSVILLER_1916",
     "sarrewerdenb": "V2_SARREWERDEN_D1_NASSAU_1916",
-    "sarrewerdenc": "V2_SARREWERDEN_D2_BONNEFONTAINE_1916"
+    "sarrewerdenc": "V2_SARREWERDEN_D2_BONNEFONTAINE_1916",
+    "dunkirka": "V2_DUNKIRK_D0_PERVIJZE_1916",
+    "dunkirkb": "V2_DUNKIRK_D1_VENEPEVAART_1916",
+    "dunkirkc": "V2_DUNKIRK_D2_RAMSKAPELLE_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -1712,6 +1715,18 @@
     "sarrewerdenc/save": {
       "mode": "crossing",
       "sha256": "8f26920be54448e596b645aa05f02fce81b211848698e73a033435883a143179"
+    },
+    "dunkirka/save": {
+      "mode": "crossing",
+      "sha256": "387ea2490444dab4f64ba26aae3182d9f0426a589eb7e8edca67c52722f68624"
+    },
+    "dunkirkb/save": {
+      "mode": "crossing",
+      "sha256": "16193915d5d23986c562ef5a7d025a07ddacb22f67d45e249b4e4a85b85a666d"
+    },
+    "dunkirkc/save": {
+      "mode": "crossing",
+      "sha256": "3b12fa497c5d538f0eca30ec050174b6ae97da1aec2873355294602d5e7b7b56"
     }
   }
 }

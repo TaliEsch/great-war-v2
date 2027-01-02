@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "carryover_spec.hpp"
+#include "engine_mem.hpp"
 #include "step.hpp"
 
 namespace tgwv2 {
@@ -23,13 +24,21 @@ using carryover_spec::AddrId;
 using carryover_spec::CarryoverSpec;
 using carryover_spec::HelperId;
 using carryover_spec::OffId;
+using engine_mem::kDeletePendingBit;
+using engine_mem::kInvalidCompId;
+using engine_mem::kMaxCoordAbs;
+using engine_mem::NoArgVCallFn;
+using engine_mem::read_finite_float;
+using engine_mem::read_uptr;
+using engine_mem::SrwExclusiveGuard;
+using engine_mem::SrwSharedGuard;
+using engine_mem::uptr_to_void;
 
 using RecreateStateFn = void(__fastcall*)(void* self);
 using CacheDataFn = void(__fastcall*)(void* self);
 using LoadSaveFn = bool(__fastcall*)(void* mgr, const void* settings, void* instance);
 
 using GetCurrentInstanceFn = void*(__fastcall*)();
-using FindObjectByIdFn = void*(__fastcall*)(void* obj_mgr, std::uint32_t obj_id);
 using GetCompByTypeIdFn = void*(__fastcall*)(void* game_obj, std::uint16_t comp_type_id);
 using DamageCtxCtorFn = void*(__fastcall*)(void* ctx);
 using DamageCtxDtorFn = void(__fastcall*)(void* ctx);
@@ -51,14 +60,13 @@ using PlaceEntDtorFn = void(__fastcall*)(void* ignore_set);
 using FindSnapFn = void(__fastcall*)(const void* obj_type, const void* player, const float* pos3, float angle_rad,
                                      void* out_set, const void* ignore_obj);
 using ValidatePlaceFn = bool(__fastcall*)(const void* query, void* result);
+using GetObjectRemainsLifetimeFn = float(__fastcall*)(void* death_comp, bool flag);
 using EngineAllocFn = void*(__fastcall*)(std::size_t bytes);
 using SetClearFn = void(__fastcall*)(void* tree, void* tree_copy);
 using GetTerrainRegionBitsFn = std::uint32_t(__fastcall*)(float x, float y);
-using NoArgVCallFn = void*(__fastcall*)(void* self);
 
 // Sentinel written to the engine's current tactical region ID when no tactical battle is active.
 constexpr std::uint32_t kNoTacticalRegion = 0x7FFFU;
-constexpr std::uint16_t kInvalidCompId = 0xFFFFU;
 // Direct non-weapon damage flag passed in the engine's persistence damage replay idiom.
 constexpr std::uint32_t kDamageDirectFlag = 8U;
 // Stack buffer size with safety headroom for the engine's damage context struct across ctor/dtor.
@@ -75,8 +83,6 @@ constexpr std::size_t kPlaceSlotCount = 4U;
 constexpr std::size_t kPlaceTailBytes = 8U;
 // MSVC x64 std::_Tree_node<void*> sentinel/node size (3 pointers + color/isnil + padding + value = 40 bytes).
 constexpr std::size_t kRbNodeBytes = 0x28U;
-constexpr std::size_t kMaxRttiHops = 16U;
-constexpr float kMaxCoordAbs = 1000000.0F;
 constexpr float kMaxVetoRadius = 100000.0F;
 constexpr std::uint32_t kUpgradeRefusedId = 0xFFFFU;
 // Placement refusal reason code 13 ("Failed Additional Constraint").
@@ -85,45 +91,10 @@ constexpr float kMaxFacingAbs = 36000.0F;
 // Engine placement queries add +90 degrees to Request_Create_Structure's z_facing_degrees convention.
 constexpr float kFacingQuarterTurnDeg = 90.0F;
 constexpr float kDegToRad = 0.017453292519943295F;
-constexpr unsigned kDeletePendingBit = 59U;
 constexpr float kMaxReasonableHp = 1000000.0F;
 constexpr DWORD kMaxScopedRegion = 32766UL;
 constexpr DWORD kMaxScopedDepth = 16UL;
 constexpr DWORD kMaxScopedBattleCount = 65535UL;
-
-class SrwExclusiveGuard {
-  public:
-    explicit SrwExclusiveGuard(SRWLOCK& lock) : lock_(&lock) {
-        AcquireSRWLockExclusive(lock_);
-    }
-    ~SrwExclusiveGuard() {
-        ReleaseSRWLockExclusive(lock_);
-    }
-    SrwExclusiveGuard(const SrwExclusiveGuard&) = delete;
-    SrwExclusiveGuard& operator=(const SrwExclusiveGuard&) = delete;
-    SrwExclusiveGuard(SrwExclusiveGuard&&) = delete;
-    SrwExclusiveGuard& operator=(SrwExclusiveGuard&&) = delete;
-
-  private:
-    SRWLOCK* lock_;
-};
-
-class SrwSharedGuard {
-  public:
-    explicit SrwSharedGuard(SRWLOCK& lock) : lock_(&lock) {
-        AcquireSRWLockShared(lock_);
-    }
-    ~SrwSharedGuard() {
-        ReleaseSRWLockShared(lock_);
-    }
-    SrwSharedGuard(const SrwSharedGuard&) = delete;
-    SrwSharedGuard& operator=(const SrwSharedGuard&) = delete;
-    SrwSharedGuard(SrwSharedGuard&&) = delete;
-    SrwSharedGuard& operator=(SrwSharedGuard&&) = delete;
-
-  private:
-    SRWLOCK* lock_;
-};
 
 const char* leaf_cstr(const maps::LeafName& leaf) {
     return leaf.len > 0U ? leaf.text.data() : "UNKNOWN";
@@ -204,6 +175,8 @@ struct CarryoverState {
     void* orig_sell_structure = nullptr;
     void* orig_upgrade_structure = nullptr;
     void* orig_validate_place = nullptr;
+    void* orig_remains_lifetime = nullptr;
+    std::atomic<std::uint32_t> remains_logged_mask{0U};
     std::atomic<bool> armed{false};
     SRWLOCK state_lock = SRWLOCK_INIT;
     RecreateReq recreate_req{};
@@ -237,29 +210,11 @@ unsigned long spec_off(const CarryoverSpec& sp, OffId id) {
 }
 
 template <typename T> bool read_pod_at(const void* base, std::size_t offset, T& out) {
-    if (base == nullptr) {
-        return false;
-    }
-    const auto* ptr = static_cast<const unsigned char*>(base) + offset;
-    if (!readable_range(ptr, sizeof(out))) {
-        return false;
-    }
-    std::memcpy(&out, ptr, sizeof(out));
-    return true;
+    return engine_mem::read_pod(base, offset, out);
 }
 
 bool read_finite_float_at(const void* base, std::size_t offset, float& out) {
-    return read_pod_at(base, offset, out) && std::isfinite(out);
-}
-
-bool read_uptr(const void* base, std::size_t offset, std::uintptr_t& out) {
-    return read_pod_at(base, offset, out);
-}
-
-void* uptr_to_void(std::uintptr_t addr) {
-    void* ptr = nullptr;
-    std::memcpy(static_cast<void*>(&ptr), &addr, sizeof(ptr));
-    return ptr;
+    return read_finite_float(base, offset, out);
 }
 
 bool read_tactical_region_id(const CarryoverState& st, std::uint32_t& out) {
@@ -298,18 +253,7 @@ bool is_strategic_instance(const CarryoverState& st) {
 }
 
 bool read_double_deref_comp_id(const CarryoverState& st, AddrId global_rva, std::uint16_t& out) {
-    const auto* slot = st.host.image_base + spec_addr(st.spec, global_rva);
-    std::uintptr_t ptr_val = 0;
-    if (!readable_range(slot, sizeof(ptr_val))) {
-        return false;
-    }
-    std::memcpy(&ptr_val, slot, sizeof(ptr_val));
-    const void* id_ptr = uptr_to_void(ptr_val);
-    if (id_ptr == nullptr || !readable_range(id_ptr, sizeof(out))) {
-        return false;
-    }
-    std::memcpy(&out, id_ptr, sizeof(out));
-    return out != kInvalidCompId;
+    return engine_mem::read_double_deref_comp_id(st.host, spec_addr(st.spec, global_rva), out);
 }
 
 bool match_dual_vtable(const CarryoverState& st, const void* comp, AddrId primary, AddrId secondary, OffId sec_off) {
@@ -326,30 +270,12 @@ void* find_game_object(const CarryoverState& st, DWORD obj_id) {
     if (obj_id == 0UL || st.fns.get_current_instance == nullptr) {
         return nullptr;
     }
-    const void* inst = st.fns.get_current_instance();
-    if (inst == nullptr) {
-        return nullptr;
-    }
-    std::uintptr_t mgr_addr = 0;
-    if (!read_uptr(inst, spec_off(st.spec, OffId::kInstObjMgr), mgr_addr) || mgr_addr == 0U) {
-        return nullptr;
-    }
-    void* mgr = uptr_to_void(mgr_addr);
-    std::uintptr_t vt_addr = 0;
-    if (!read_uptr(mgr, 0U, vt_addr) ||
-        !in_image_range(st.host.image_base, st.host.image_size, vt_addr,
-                        spec_off(st.spec, OffId::kObjMgrFindVslot) + sizeof(std::uintptr_t))) {
-        return nullptr;
-    }
-    std::uintptr_t fn_addr = 0;
-    if (!read_uptr(uptr_to_void(vt_addr), spec_off(st.spec, OffId::kObjMgrFindVslot), fn_addr) ||
-        !in_image_range(st.host.image_base, st.host.image_size, fn_addr, 1U) ||
-        !executable_addr(uptr_to_void(fn_addr))) {
-        return nullptr;
-    }
-    FindObjectByIdFn find_fn = nullptr;
-    std::memcpy(static_cast<void*>(&find_fn), &fn_addr, sizeof(find_fn));
-    return find_fn(mgr, obj_id);
+    return engine_mem::find_game_object(st.host, st.fns.get_current_instance(),
+                                        {
+                                            .off_inst_obj_mgr = spec_off(st.spec, OffId::kInstObjMgr),
+                                            .off_obj_mgr_find_vslot = spec_off(st.spec, OffId::kObjMgrFindVslot),
+                                            .obj_id = obj_id,
+                                        });
 }
 
 void* lookup_component(const CarryoverState& st, void* obj, AddrId comp_global) {
@@ -1088,32 +1014,11 @@ bool read_direct_comp_id(const CarryoverState& st, AddrId global_rva, std::uint1
 }
 
 bool is_verified_player(const CarryoverState& st, void* obj) {
-    const std::size_t vslot = spec_off(st.spec, OffId::kGoGetTypeVslot);
-    std::uintptr_t vt = 0;
-    std::uintptr_t fn_addr = 0;
-    if (!read_uptr(obj, 0U, vt) ||
-        !in_image_range(st.host.image_base, st.host.image_size, vt, vslot + sizeof(std::uintptr_t)) ||
-        !read_uptr(uptr_to_void(vt), vslot, fn_addr) ||
-        !in_image_range(st.host.image_base, st.host.image_size, fn_addr, 1U) ||
-        !executable_addr(uptr_to_void(fn_addr))) {
-        return false;
-    }
-    NoArgVCallFn get_type_desc = nullptr;
-    std::memcpy(static_cast<void*>(&get_type_desc), &fn_addr, sizeof(get_type_desc));
-    const auto expected =
-        reinterpret_cast<std::uintptr_t>(st.host.image_base) + spec_addr(st.spec, AddrId::kRttiPlayer);
-    auto cur = reinterpret_cast<std::uintptr_t>(get_type_desc(obj));
-    for (std::size_t hop = 0; hop < kMaxRttiHops && cur != 0U; ++hop) {
-        if (cur == expected) {
-            return true;
-        }
-        std::uintptr_t parent = 0;
-        if (!read_uptr(uptr_to_void(cur), sizeof(std::uintptr_t), parent)) {
-            return false;
-        }
-        cur = parent;
-    }
-    return false;
+    return engine_mem::matches_rtti(st.host, obj,
+                                    {
+                                        .get_type_vslot_off = spec_off(st.spec, OffId::kGoGetTypeVslot),
+                                        .expected_rtti_rva = spec_addr(st.spec, AddrId::kRttiPlayer),
+                                    });
 }
 
 void emit_place_err(DWORD owner_id, const char* stage, CarryErr err) {
@@ -1741,6 +1646,7 @@ void __fastcall detour_recreate_state(void* self) {
         st.last_suppressed = {};
         clear_veto_circles_locked(st);
     }
+    reset_ai_battle_state("tactical_launch");
     if (!req.allow) {
         if (req.scoped) {
             if (handle_scoped_recreate(st, req, launch)) {
@@ -1778,9 +1684,12 @@ void __fastcall detour_cache_data(void* self) {
             }
         }
         // Clear after the battle-end callback so closing-census Lua can still observe the current battle's state.
-        const SrwExclusiveGuard guard(st.state_lock);
-        st.last_suppressed = {};
-        clear_veto_circles_locked(st);
+        {
+            const SrwExclusiveGuard guard(st.state_lock);
+            st.last_suppressed = {};
+            clear_veto_circles_locked(st);
+        }
+        reset_ai_battle_state("cache_data");
     }
     if (st.orig_cache_data != nullptr) {
         auto* orig = reinterpret_cast<CacheDataFn>(st.orig_cache_data);
@@ -1818,6 +1727,7 @@ void handle_load_save_transition(CarryoverState& st, std::uintptr_t ret_addr) {
     if (!is_return && st.host.kv_clear != nullptr) {
         st.host.kv_clear();
     }
+    reset_ai_battle_state(is_return ? "tactical_return" : "load_save");
     const char* kind = is_return ? "tactical_return" : "manual_load";
     std::array<char, 128> msg{};
     const int n = _snprintf(msg.data(), msg.size(),
@@ -2131,6 +2041,36 @@ bool __fastcall detour_validate_place(const void* query, void* result) {
     return false;
 }
 
+float __fastcall detour_remains_lifetime(void* death_comp, bool flag) {
+    CarryoverState& st = carryover_state();
+    if (st.orig_remains_lifetime == nullptr) {
+        return 0.0F;
+    }
+    auto* orig_fn = reinterpret_cast<GetObjectRemainsLifetimeFn>(st.orig_remains_lifetime);
+    const float orig = orig_fn(death_comp, flag);
+    if (!st.armed.load(std::memory_order_acquire) || !std::isfinite(orig) || orig < kTankWreckMinLifetimeSec ||
+        orig > kTankWreckMaxLifetimeSec) {
+        return orig;
+    }
+    const bool keep = st.spec.log_only == 0UL && has_workshop_server_remains_ops(st.host.workshop_ext) &&
+                      st.host.workshop_ext->read_keep_bodies_and_shell_holes();
+    const float eff = keep ? kPermanentWreckLifetimeSec : orig;
+    const std::uint32_t bit = keep ? 1U : 2U;
+    if ((st.remains_logged_mask.fetch_or(bit, std::memory_order_acq_rel) & bit) == 0U) {
+        const TenthsFmt orig_f = split_tenths(orig);
+        const TenthsFmt eff_f = split_tenths(eff);
+        std::array<char, 160> body{};
+        const int n = _snprintf(body.data(), body.size(),
+                                "event=server_wreck_remains_hit active=%u orig=%s%lu.%lu eff=%s%lu.%lu log_only=%lu",
+                                keep ? 1U : 0U, orig_f.sign, orig_f.whole, orig_f.frac, eff_f.sign, eff_f.whole,
+                                eff_f.frac, st.spec.log_only);
+        if (n > 0 && std::cmp_less(n, body.size())) {
+            emit_utc_log_line(st.host, {body.data(), static_cast<std::size_t>(n)});
+        }
+    }
+    return eff;
+}
+
 template <typename Fn> bool bind_helper(const ObserveHost& host, const CarryoverSpec& sp, HelperId id, Fn& out) {
     const ApiSpec& entry = sp.helpers[static_cast<std::size_t>(id)];
     if (!verify_code_prologue(host.image_base, host.image_size, entry.rva, entry.prologue.data(), entry.prologue_len)) {
@@ -2187,7 +2127,8 @@ bool valid_carryover_host(const ObserveHost* host, const CarryoverSpec* layout, 
     return layout != nullptr && ops_out != nullptr && valid_observe_host(host, layout->image_size);
 }
 
-HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
+HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st, DWORD& installed_out) {
+    installed_out = 0UL;
     const std::array<HookRequest, 6> reqs = {
         make_hook_req(st.spec.recreate_state, reinterpret_cast<void*>(&detour_recreate_state), &st.orig_recreate),
         make_hook_req(st.spec.cache_data, reinterpret_cast<void*>(&detour_cache_data), &st.orig_cache_data),
@@ -2204,6 +2145,16 @@ HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
         if (res.ok == 0UL) {
             return res.error;
         }
+        installed_out += 1UL;
+    }
+    if (st.spec.has_remains_lifetime) {
+        const HookRequest req = make_hook_req(
+            st.spec.remains_lifetime, reinterpret_cast<void*>(&detour_remains_lifetime), &st.orig_remains_lifetime);
+        const HookInstallResult res = host.install_hook(&req);
+        if (res.ok == 0UL) {
+            return res.error;
+        }
+        installed_out += 1UL;
     }
     return HookErr::kNone;
 }
@@ -2225,13 +2176,16 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     if (!verify_hook_prologue(*host, layout->recreate_state) || !verify_hook_prologue(*host, layout->cache_data) ||
         !verify_hook_prologue(*host, layout->load_save) || !verify_hook_prologue(*host, layout->sell_structure) ||
         !verify_hook_prologue(*host, layout->upgrade_structure) ||
-        !verify_hook_prologue(*host, layout->validate_place)) {
+        !verify_hook_prologue(*host, layout->validate_place) ||
+        (layout->has_remains_lifetime && !verify_hook_prologue(*host, layout->remains_lifetime))) {
         set_carry_err(hook_err, HookErr::kPrologueMismatch);
         return 0UL;
     }
     st.host = *host;
     st.spec = *layout;
     st.fns = fns;
+    st.orig_remains_lifetime = nullptr;
+    st.remains_logged_mask.store(0U, std::memory_order_release);
     {
         const SrwExclusiveGuard guard(st.state_lock);
         st.recreate_req = {.allow = true};
@@ -2243,7 +2197,8 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     st.battle_cached.store(false, std::memory_order_release);
     st.tactical_return.store(false, std::memory_order_release);
     st.before_cache_notify.store(nullptr, std::memory_order_release);
-    const HookErr err = install_carryover_hooks(*host, st);
+    DWORD installed = 0UL;
+    const HookErr err = install_carryover_hooks(*host, st, installed);
     if (err != HookErr::kNone) {
         set_carry_err(hook_err, err);
         return 0UL;
@@ -2271,7 +2226,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     };
     st.armed.store(true, std::memory_order_release);
     set_carry_err(hook_err, HookErr::kNone);
-    return 6UL;
+    return installed;
 }
 
 void record_tactical_launch(TacticalLaunchInfo info) {

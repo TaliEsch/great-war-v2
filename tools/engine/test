@@ -377,6 +377,37 @@ check_step4_case() (
             write_s4_base step3-write-spec-writes step4-write-spec-writes
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
             line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=9 hook_err=none armed=1 shutdown=0' ;;
+        step4-bad-remains)
+            write_s4_base step3-write-spec step4-write-spec-bad-remains
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        step4-remains-dry)
+            mkdir -p "$PWD/store" "$PWD/mods"
+            printf '{"schema":1,"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":true}}}\n' > "$PWD/store/mod_settings.json"
+            printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+            write_s4_base step3-write-spec step4-write-spec-remains-dry
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=10 hook_err=none armed=1 shutdown=0' ;;
+        step4-remains-off)
+            mkdir -p "$PWD/store" "$PWD/mods"
+            printf '{"schema":1,"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":false}}}\n' > "$PWD/store/mod_settings.json"
+            printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+            write_s4_base step3-write-spec-writes step4-write-spec-remains-live
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=10 hook_err=none armed=1 shutdown=0' ;;
+        step4-remains-live)
+            mkdir -p "$PWD/store" "$PWD/mods"
+            printf '{"schema":1,"mods":{"v2_battlefield":{"keep_bodies_and_shell_holes":true}}}\n' > "$PWD/store/mod_settings.json"
+            printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+            write_s4_base step3-write-spec-writes step4-write-spec-remains-live
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=10 hook_err=none armed=1 shutdown=0' ;;
+        step4-remains-default-toggle)
+            mkdir -p "$PWD/store" "$PWD/mods"
+            printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+            write_s4_base step3-write-spec-writes step4-write-spec-remains-live
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=10 hook_err=none armed=1 shutdown=0' ;;
     esac
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step4 test ($?)"
     shopt -s nullglob dotglob
@@ -471,9 +502,23 @@ check_step4_case() (
         grep -q 'event=df_place_err owner_id=156 stage=owner_meta err=3$' "${files[0]}" || fail "$name: place err deleted"
         grep -q 'event=df_place_err owner_id=10 stage=owner_rtti err=4$' "${files[0]}" || fail "$name: place err rtti"
     fi
+    if [[ $name == step4-remains-dry ]]; then
+        grep -q 'event=server_wreck_remains_hit active=0 orig=300\.0 eff=300\.0 log_only=1$' "${files[0]}" || fail "$name: server remains dry hit"
+        [[ $(grep -c 'event=server_wreck_remains_hit ' "${files[0]}") == 1 ]] || fail "$name: expected one-shot remains log"
+    elif [[ $name == step4-remains-off ]]; then
+        grep -q 'event=server_wreck_remains_hit active=0 orig=300\.0 eff=300\.0 log_only=0$' "${files[0]}" || fail "$name: server remains off hit"
+        [[ $(grep -c 'event=server_wreck_remains_hit ' "${files[0]}") == 1 ]] || fail "$name: expected one-shot remains log"
+    elif [[ $name == step4-remains-live ]]; then
+        grep -q 'event=server_wreck_remains_hit active=1 orig=300\.0 eff=-1\.0 log_only=0$' "${files[0]}" || fail "$name: server remains live hit"
+        [[ $(grep -c 'event=server_wreck_remains_hit ' "${files[0]}") == 1 ]] || fail "$name: expected one-shot remains log"
+    elif [[ $name == step4-remains-default-toggle ]]; then
+        grep -q 'event=server_wreck_remains_hit active=1 orig=300\.0 eff=-1\.0 log_only=0$' "${files[0]}" || fail "$name: default-on hit"
+        grep -q 'event=server_wreck_remains_hit active=0 orig=300\.0 eff=300\.0 log_only=0$' "${files[0]}" || fail "$name: mid-session off hit"
+        [[ $(grep -c 'event=server_wreck_remains_hit ' "${files[0]}") == 2 ]] || fail "$name: expected two one-shot mode logs"
+    fi
     echo "Step 4 synthetic: $name"
 )
-for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes; do
+for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes step4-bad-remains step4-remains-dry step4-remains-off step4-remains-live step4-remains-default-toggle; do
     check_step4_case "$scenario"
 done
 # Workshop DLL loader, settings store, crash latch, and workshop.spec Wine suite.
@@ -1018,13 +1063,13 @@ done
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec >scars-spec-output 2>&1 || fail "$name: write scars spec"
                 write_client_host_spec 0 1 0 1
                 line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=5 hook_err=none armed=1 shutdown=0' ;;
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
             client-scars-dry-run)
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write bridge spec"
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec-dry >scars-spec-output 2>&1 || fail "$name: write scars spec"
                 write_client_host_spec 1 1 0 1
                 line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=5 hook_err=none armed=1 shutdown=0' ;;
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
             client-scars-log-only-mismatch)
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-scars-write-spec-dry >scars-spec-output 2>&1 || fail "$name: write scars spec"
@@ -1047,12 +1092,14 @@ done
         printf '%s process=ClientG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
             "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
         if [[ $name == client-scars-live ]]; then
-            grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=3 reason=ok$' "${files[0]}" || fail "$name: scars module armed"
+            grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=4 reason=ok$' "${files[0]}" || fail "$name: scars module armed"
             grep -q 'event=scars_remains_seed source=default keep=1$' "${files[0]}" || fail "$name: missing default seed log"
             grep -q 'event=scars_blob_hit active=1 orig=30\.0 eff=0\.0 dry_run=0$' "${files[0]}" || fail "$name: missing blob hit on"
             grep -q 'event=scars_blob_hit active=0 orig=30\.0 eff=30\.0 dry_run=0$' "${files[0]}" || fail "$name: missing blob hit off"
             grep -q 'event=scars_body_reg_hit active=1 orig=60\.0 eff=8640000\.0 dry_run=0$' "${files[0]}" || fail "$name: missing reg hit on"
             grep -q 'event=scars_body_fade_hit active=1 orig=60\.0 eff=8640000\.0 dry_run=0$' "${files[0]}" || fail "$name: missing fade hit on"
+            grep -q 'event=scars_wreck_rb_hit active=1 orig=300\.0 eff=-1\.0 dry_run=0$' "${files[0]}" || fail "$name: missing wreck hit on"
+            grep -q 'event=scars_wreck_rb_hit active=0 orig=300\.0 eff=300\.0 dry_run=0$' "${files[0]}" || fail "$name: missing wreck hit off"
             grep -q 'event=scars_remains_set keep=0 ok=1$' "${files[0]}" || fail "$name: missing set keep=0"
             grep -q '"keep_bodies_and_shell_holes":false' "$PWD/store/mod_settings.json" || fail "$name: false not persisted"
             # Boot 2 verifies roundtrip false persistence from startup (zero startup race) and live toggle back to true.
@@ -1064,8 +1111,9 @@ done
             grep -q 'event=scars_remains_set keep=1 ok=1$' "${files[0]}" || fail "$name: boot2 missing set keep=1"
             grep -q '"keep_bodies_and_shell_holes":true' "$PWD/store/mod_settings.json" || fail "$name: boot2 true not persisted"
         elif [[ $name == client-scars-dry-run ]]; then
-            grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=3 reason=ok$' "${files[0]}" || fail "$name: dry scars armed"
+            grep -q 'event=client_module name=scars enabled=1 armed=1 hooks=4 reason=ok$' "${files[0]}" || fail "$name: dry scars armed"
             grep -q 'event=scars_blob_hit active=0 orig=30\.0 eff=30\.0 dry_run=1$' "${files[0]}" || fail "$name: dry blob log"
+            grep -q 'event=scars_wreck_rb_hit active=0 orig=300\.0 eff=300\.0 dry_run=1$' "${files[0]}" || fail "$name: dry wreck log"
             if grep -q 'event=scars_remains_seed ' "${files[0]}"; then fail "$name: dry-run must not emit seed"; fi
             [[ ! -e "$PWD/store/mod_settings.json" ]] || fail "$name: dry-run must not create mod_settings.json"
         elif [[ $name == client-scars-log-only-mismatch ]]; then
@@ -1077,5 +1125,64 @@ done
     )
     for scenario in client-scars-live client-scars-dry-run client-scars-log-only-mismatch client-scars-bad-prologue; do
         check_client_scars_case "$scenario"
+    done
+
+    # Generic server V2Engine.AI.* hooks synthetic Wine suite (vision, order firewall + 9B reloc, side script, stance).
+    check_ai_hooks_case() (
+        local name=$1 expect_hooks=9
+        mkdir -p "$scratch/cases/$name/play-evidence/P108a/loader"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P108a/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" InstanceServerG64.exe
+        printf 'enable=1\nstep=4\nrun_id=P108a\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+        printf 'schema=1\nregion,depth,faction,instance_name,marker\n32,1,ALLIED,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step2-write-spec >s2-out 2>&1 || fail "$name: step2 spec"
+        case $name in
+            ai-hooks-live)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec-writes >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec-writes >s4-out 2>&1 || fail "$name: carry spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" ai-hooks-write-spec >sai-out 2>&1 || fail "$name: ai spec"
+                expect_hooks=26 ;;
+            ai-hooks-dry-run)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec >s4-out 2>&1 || fail "$name: carry spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" ai-hooks-write-spec-dry >sai-out 2>&1 || fail "$name: ai spec"
+                expect_hooks=26 ;;
+            ai-hooks-absent)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec-writes >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec-writes >s4-out 2>&1 || fail "$name: carry spec"
+                expect_hooks=9 ;;
+            ai-hooks-log-only-mismatch)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec >s4-out 2>&1 || fail "$name: carry spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" ai-hooks-write-spec >sai-out 2>&1 || fail "$name: ai spec"
+                expect_hooks=9 ;;
+            ai-hooks-corrupt-spec)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec-writes >s3-out 2>&1 || fail "$name: bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step4-write-spec-writes >s4-out 2>&1 || fail "$name: carry spec"
+                printf 'schema=99\nbroken=1\n' > tgwv2_modules/ai_hooks.spec
+                expect_hooks=9 ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" "$name" >wine-output 2>&1 || fail "$name: run ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^step4-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one step4 log"
+        grep -q "mode=carryover .* hooks=${expect_hooks} hook_err=none armed=1 shutdown=0$" "${files[0]}" || fail "$name: unexpected hook count"
+        if [[ $name == ai-hooks-live ]]; then
+            grep -q 'event=ai_hooks_armed hooks=17 log_only=0$' "${files[0]}" || fail "$name: missing ai_hooks_armed live"
+            grep -q 'event=ai_firewall player=10 cmd=order_target_pos src=cpp_ai mode=2 allow=0$' "${files[0]}" || fail "$name: missing firewall block log"
+            grep -q 'event=ai_vm_close_reset cleared_fw=1$' "${files[0]}" || fail "$name: missing vm close reset log"
+            grep -q 'event=ai_battle_reset reason=cache_data fw=1 stances=1$' "${files[0]}" || fail "$name: missing battle reset log"
+        elif [[ $name == ai-hooks-dry-run ]]; then
+            grep -q 'event=ai_hooks_armed hooks=17 log_only=1$' "${files[0]}" || fail "$name: missing ai_hooks_armed dry"
+        elif [[ $name == ai-hooks-log-only-mismatch || $name == ai-hooks-corrupt-spec ]]; then
+            grep -q 'event=ai_hooks_disarmed reason=spec_parse hooks=0$' "${files[0]}" || fail "$name: missing ai_hooks_disarmed diag"
+        fi
+        echo "Server V2Engine.AI synthetic: $name"
+    )
+    for scenario in ai-hooks-live ai-hooks-dry-run ai-hooks-absent ai-hooks-log-only-mismatch ai-hooks-corrupt-spec; do
+        check_ai_hooks_case "$scenario"
     done
 )

@@ -139,6 +139,15 @@ class FordTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "arrival or road"):
                 inspect_pond()
 
+    @staticmethod
+    def _captured_motion(old, wet):
+        old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
+        old.copy = lambda target, source: source.copy()
+        old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
+        motion = old.primary[:, :, 1].T
+        motion[wet] = cpd.PIT
+        return motion
+
     def test_only_inherited_reach(self):
         stream = self.stream | dict(crossings=[])
         render = self._field(True)
@@ -151,11 +160,7 @@ class FordTest(unittest.TestCase):
         road[:, 25] = True
         render.roads.surface.return_value = road
         wet = footprint & ~road
-        old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
-        old.copy = lambda target, source: source.copy()
-        old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
-        motion = old.primary[:, :, 1].T
-        motion[wet] = cpd.PIT
+        motion = self._captured_motion(old, wet)
         render.engine.nd.label.side_effect = lambda gap, structure: (gap.astype(int), 1)
 
         def carry(reach):
@@ -191,6 +196,78 @@ class FordTest(unittest.TestCase):
         motion[wet] = 0
         with self.assertRaisesRegex(ValueError, "missing inherited water"):
             carry(stream)
+
+    def _nested(self, render, pools, raw, sign):
+        pools.append(dict(pools[0], pts_xy=[[-400, -560 * sign], [-400, -440 * sign]]))
+        raw["held_pools"] = [0, 1, 3]
+        with self.assertRaisesRegex(ValueError, "missing inherited pool"):
+            ford.apply(render)
+        raw["nested_pools"] = [3]
+        ford.apply(render)
+        raw["nested_pools"] = [1, 3]
+        with self.assertRaisesRegex(ValueError, "uncovered nested pool"):
+            ford.apply(render)
+        raw["nested_pools"] = [3, 4]
+        pools.append(pools[3])
+        raw["held_pools"].append(4)
+        with self.assertRaisesRegex(ValueError, "duplicate pool"):
+            ford.apply(render)
+        del pools[3:]
+        del raw["nested_pools"]
+        raw["held_pools"] = [0, 1]
+
+    def test_held_marsh(self):
+        for south in (True, False):
+            render = self._field(south)
+            old = render.old
+            old.stock = False
+            old.count = 15
+            render.engine.nd.binary_dilation.return_value = np.zeros(render.shape, bool)
+            sign = 1 if south else -1
+            pools = [
+                dict(kind="marsh", movement="Pit", width_u=160, pts_xy=[[x, -600 * sign], [x, y * sign]])
+                for x, y in [(-400, -400), (0, -400), (400, 500)]
+            ]
+            raw = render.spec.raw_json
+            raw.update(river={}, streams=pools, held_pools=[0, 1])
+            arms = [ford._water(ford._axes(render.shape), p) for p in pools]
+            wet = np.logical_or.reduce(arms)
+            wet[::sign][old.count :] = False
+            motion = self._captured_motion(old, wet)
+            motion[arms[1]] = 0
+            with self.assertRaisesRegex(ValueError, "marsh movement"):
+                ford.apply(render)
+            old.primary[:, :, cpd.RESERVE_LANE].T[arms[1]] = cpd.RESERVE
+            fresh, gap = ford.apply(render)
+            np.testing.assert_array_equal(fresh, arms[2] & ~wet)
+            self.assertFalse(gap.any())
+            raw["held_pools"] = [False, True]
+            with self.assertRaisesRegex(ValueError, "held pool indices"):
+                ford.apply(render)
+            # A continuing arm must not bypass the arrival-lane checks by
+            # crossing the capture line entirely within the side reserve.
+            render.reserve[arms[2]] = True
+            raw["held_pools"] = [0, 1, 2]
+            with self.assertRaisesRegex(ValueError, "held pool enters fresh ground"):
+                ford.apply(render)
+            render.reserve.fill(False)
+            self._nested(render, pools, raw, sign)
+            # A rear pool can survive exclusively in the new reserve. Its
+            # liquid still has to be present; movement belongs to the reserve.
+            render.reserve[arms[0]] = True
+            motion[arms[0]] = 0
+            ford.apply(render)
+            old.field.layers[37, ford.ted.SURFACE][arms[0]] = 0
+            with self.assertRaisesRegex(ValueError, "marsh moved"):
+                ford.apply(render)
+            old.field.layers[37, ford.ted.SURFACE] = wet * 4
+            raw["held_pools"] = [1]
+            with self.assertRaisesRegex(ValueError, "wrong inherited pools"):
+                ford.apply(render)
+            raw["held_pools"] = [0, 1]
+            pools[0] = pools[1]
+            with self.assertRaisesRegex(ValueError, "marsh moved"):
+                ford.apply(render)
 
     def test_clear_channel_not_rear(self):
         self.stream["pts_xy"] = [[0, -850], [0, 850]]

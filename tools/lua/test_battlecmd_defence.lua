@@ -1,0 +1,568 @@
+-- Offline unit tests for Step 2 (Pre-Battle Siting, Unified Defence, Flexible Garrison, Retake/Seal).
+local loader = dofile('tools/lua/harness.lua')
+local load_file, make_box = loader(arg[2])
+local base = (arg[1] or 'mod/Data/luaversions/current/lua/') .. 'AI/Commander/V2_BattleCmd_'
+local function grab(part)
+    return load_file(base .. part .. '.lua', make_box())
+end
+local confirm = select(2, dofile('tools/lua/harness.lua'))
+local Data, Core, Takeover, Shell = grab('Data'), grab('Core'), grab('Takeover'), grab('Shell')
+local Siting, Defence = grab('Siting'), grab('Defence')
+
+local function test_siting_d01_d03_d11_a10_and_merge8()
+    local profile = Core.build_capability_profile(Data, {
+        [Data.TECHS.trench_l3] = true,
+        [Data.TECHS.wire] = true,
+        [Data.TECHS.mortar] = true,
+        [Data.TECHS.concrete_mg] = true,
+    }, nil, 'Normal')
+
+    -- D01: 3 legal rear sites, only 2 cover the exposed front trench from distinct angles.
+    local cands = {
+        trenches = {
+            { id = 1, x = -900, y = -1200, facing = 45, is_diagonal = true, is_rear_junction = true },
+            { id = 2, x = 900, y = -1200, facing = 135, is_diagonal = true, is_front_flag = true },
+            { id = 3, x = 0, y = -1400, facing = 270, is_diagonal = false }, -- faces away (0 cover!)
+        },
+        comms = {
+            { id = 10, x = -450, y = -1200, a_id = 1, b_id = 2, price = 2 },
+            { id = 11, x = 0, y = -1200, a_id = 1, b_id = 2, price = 2 }, -- redundant (must skip!)
+        },
+        -- D03 + D11: 2 separated MGs cross-firing across wire gap (0, 200) and forest exit (0, 200).
+        mgs = {
+            {
+                id = 20,
+                x = -800,
+                y = -300,
+                facing = 215,
+                weapon_kind = 'spur_mg',
+                is_rear_oblique = true,
+                price = 30,
+            },
+            {
+                id = 21,
+                x = 800,
+                y = -300,
+                facing = 145,
+                weapon_kind = 'turret_mg',
+                is_rear_oblique = true,
+                price = 30,
+            },
+        },
+        mortars = {
+            { id = 30, x = 0, y = -1600, price = 30 },
+        },
+        wires = {
+            { id = 40, x = 0, y = 200, price = 7 }, -- inside MG arcs -> allowed
+            { id = 41, x = 6000, y = -5000, price = 7 }, -- outside all arcs -> forbidden (MERGE #8)
+        },
+    }
+    local ctx = {
+        seed = 42,
+        front_targets = { { x = 0, y = 0 } },
+        wire_gaps = { { x = 0, y = 200 } },
+        forest_exits = { { x = 0, y = 200 } },
+    }
+    local plan = Siting.plan_prebattle(Data, Core, profile, 'defend', 600, cands, ctx)
+    confirm(#plan.trenches == 2, 'D01 builds only the 2 covering rear works')
+    confirm(#plan.comms == 1, '0 redundant or dangling comm trenches')
+    confirm(plan.remaining_supply >= plan.reserve_floor, 'never breaches live battle reserve floor')
+    local mg_cnt, wire_cnt = 0, 0
+    for i = 1, #plan.firepower do
+        local fp = plan.firepower[i]
+        if fp.kind == 'mg' then
+            mg_cnt = mg_cnt + 1
+        elseif fp.kind == 'wire' then
+            wire_cnt = wire_cnt + 1
+            confirm(fp.id == 40, 'wire strictly inside live MG arcs (MERGE #8)')
+        end
+    end
+    confirm(mg_cnt == 2 and wire_cnt == 1, 'D03 both separated MG nests + covered wire only')
+    confirm(#plan.upgrades >= 1 and plan.upgrades[1].id == 1, 'MERGE #8 upgrades rear junction keystone first')
+
+    -- A10: constrained budget picks viable combined infantry + support over elite-only.
+    local buy = Siting.select_combined_force(200, {
+        { name = 'elite_only', total_cost = 190, has_infantry = true, has_support = false, score = 95 },
+        { name = 'combined', total_cost = 180, has_infantry = true, has_support = true, score = 80 },
+    })
+    confirm(buy and buy.name == 'combined', 'A10 picks viable combined-arms force')
+end
+
+local function test_depth_garrison_and_merge2_4_5_7()
+    -- D02: 6 fit companies, 2 front posts, 3 rear trenches, 1 central junction.
+    local cos = {
+        { id = 1 },
+        { id = 2 },
+        { id = 3 },
+        { id = 4 },
+        { id = 5 },
+        { id = 6 },
+    }
+    local dep = Defence.plan_depth_deployment(
+        cos,
+        { { id = 101 }, { id = 102 } },
+        { { id = 201 }, { id = 202 }, { id = 203 } },
+        301
+    )
+    confirm(
+        dep.front_count == 2 and dep.behind_count == 4 and dep.reserve_count >= 1 and dep.static_hq_count == 0
+    )
+
+    -- MERGE #5: lone enemy tank weighted 0.25x (does NOT cause high panic need).
+    local lone_tank = { { id = 9, x = 0, y = 400, is_tank = true, hp = 1.0 } }
+    local trs = { { id = 101, x = 0, y = 0, is_front = true } }
+    local ev_tank = Defence.evaluate_garrison_need(Data, trs, lone_tank, {}, {})
+    confirm(ev_tank[1].need < 0.50 and ev_tank[1].want == 0, 'MERGE #5 lone tank weighted 0.25x, no panic pull')
+
+    -- MERGE #4: >=2 healthy enemy infantry closing <1500u on front trench -> reinforce to 2!
+    local double_up = {
+        { id = 10, x = 0, y = 900, hp = 0.9 },
+        { id = 11, x = 200, y = 1000, hp = 0.9 },
+    }
+    local ev_dbl = Defence.evaluate_garrison_need(Data, trs, double_up, {}, {})
+    confirm(ev_dbl[1].want == 2 and ev_dbl[1].reason == 'reinforce_against_double_up')
+
+    -- MERGE #2: distant uncommitted enemy >3500u weighted 0.35x.
+    local far_feint = { { id = 12, x = 0, y = 4200, hp = 1.0, firing = false, under_barrage = false } }
+    local ev_far = Defence.evaluate_garrison_need(Data, trs, far_feint, {}, {})
+    confirm(ev_far[1].need < 0.40)
+
+    -- MERGE #7: HQ security (0 static while screened; forward block if faster; <=2 scramblers).
+    confirm(Defence.decide_hq_security(false, 60, 20, 4).units_n == 0)
+    confirm(Defence.decide_hq_security(true, 40, 20, 4).action == 'FORWARD_BLOCK')
+    confirm(Defence.decide_hq_security(true, 25, 20, 4).action == 'SCRAMBLE_HQ')
+end
+
+local function test_retake_bait_flank_relief_raid_and_clock()
+    local ready = { { id = 1, x = 0, y = -800, hp = 0.9 }, { id = 2, x = 200, y = -800, hp = 0.9 } }
+    local target = { id = 50, x = 0, y = 0, enemy_disordered = true }
+
+    -- D04 / D12: immediate coordinated Gegenstoss when disordered and >=2 companies ready.
+    local imm = Defence.decide_counterattack(target, ready, { { id = 90, x = 0, y = 0 } }, {})
+    confirm(imm.action == 'COUNTERATTACK_IMMEDIATE' and #imm.units == 2)
+
+    -- MERGE #3 / PD07: never solo rush with 1 company; avoid killbox when heavy support >1.5x behind.
+    local solo = Defence.decide_counterattack(target, { ready[1] }, { { id = 90, x = 0, y = 0 } }, {})
+    confirm(solo.action == 'SEAL')
+    local bait_enemies = {
+        { id = 90, x = 0, y = 0 },
+        { id = 91, x = 0, y = 1800 },
+        { id = 92, x = 100, y = 1900 },
+        { id = 93, x = -100, y = 1900 },
+        { id = 94, x = 200, y = 2000 },
+    }
+    local bait = Defence.decide_counterattack(target, ready, bait_enemies, {})
+    confirm(bait.action == 'COUNTERATTACK_PREPARED' and bait.reason == 'avoid_gegenstoss_killbox')
+
+    -- D05: entrenched behind active MG -> suppress MG first.
+    local mg_tgt = { id = 51, x = 0, y = 0, has_active_mg = true }
+    local prep = Defence.decide_counterattack(mg_tgt, ready, { { id = 90, x = 0, y = 0 } }, {})
+    confirm(prep.action == 'COUNTERATTACK_PREPARED' and prep.fire == 'counter_mg')
+
+    -- MERGE #5: tanks at breach -> seal and shell tanks first.
+    local tank_res = Defence.decide_counterattack(
+        target,
+        ready,
+        { { id = 95, x = 0, y = 400, is_tank = true } },
+        {}
+    )
+    confirm(tank_res.action == 'SEAL_ANTI_ARMOR')
+
+    -- D14: flank refusal picks side trench while preserving sole front screen.
+    local flk = Defence.plan_flank_refusal(
+        { x = -2000, y = 0 },
+        { { id = 301, x = -800, y = -200, covers_lost_wing = true, free_slots = 1 } },
+        { { id = 1, hp = 0.9, sole_front_screen = true }, { id = 2, hp = 0.9, sole_front_screen = false } }
+    )
+    confirm(flk and flk.unit_id == 2 and flk.trench_id == 301)
+
+    -- D08: zero-gap relief rotation (relief enters BEFORE wounded withdraws).
+    local r1 = Defence.plan_relief_rotation(
+        { id = 1, hp = 0.4, occupied_trench_id = 101 },
+        { id = 2, hp = 0.9, occupied_trench_id = 201 },
+        101,
+        201
+    )
+    confirm(r1 and r1.phase == 'relief_enter_first' and r1.unit_id == 2)
+    local r2 = Defence.plan_relief_rotation(
+        { id = 1, hp = 0.4, occupied_trench_id = 101 },
+        { id = 2, hp = 0.9, occupied_trench_id = 101 },
+        101,
+        201
+    )
+    confirm(r2 and r2.phase == 'wounded_withdraw_after_handoff' and r2.unit_id == 1)
+
+    -- D13 + MERGE #9: scout first, withhold on MG, cap at 1 scout if low accounted mass near woods.
+    local intel = Core.new_intel(Data)
+    confirm(Defence.decide_empty_wing_raid(Data, Core, intel, 10, {}).action == 'SCOUT_FIRST')
+    confirm(
+        Defence.decide_empty_wing_raid(Data, Core, intel, 10, { revealed_loaded_mg = true }).action
+            == 'WITHHOLD'
+    )
+    local ghost = Defence.decide_empty_wing_raid(
+        Data,
+        Core,
+        intel,
+        10,
+        { scouted_empty = true, has_unscouted_woods_behind = true, own_flags_covered = true }
+    )
+    confirm(ghost.action == 'CAP_SCOUT_ONLY')
+    local ok_raid = Defence.decide_empty_wing_raid(
+        Data,
+        Core,
+        intel,
+        10,
+        { scouted_empty = true, has_unscouted_woods_behind = false, own_flags_covered = true }
+    )
+    confirm(ok_raid.action == 'LIMITED_RAID')
+
+    -- D15 + MERGE #11: clock hold active <=120s when ahead on flags.
+    confirm(Defence.is_clock_hold_active(Data, 60, 2, 1, true, false))
+    confirm(not Defence.is_clock_hold_active(Data, 60, 1, 2, true, false))
+
+    -- Outnumbered retake (>commit_n enemies at breach) seals and shells instead of suiciding.
+    local mob_enemies = {
+        { id = 80, x = 0, y = 100 },
+        { id = 81, x = 100, y = 100 },
+        { id = 82, x = -100, y = 100 },
+        { id = 83, x = 200, y = 200 },
+    }
+    local outn = Defence.decide_counterattack(target, ready, mob_enemies, {})
+    confirm(outn.action == 'SEAL' and outn.fire == 'pin_target', 'seals and shells when outnumbered at breach')
+
+    -- Integration inside V2_BattleCmd_Shell: D06 withdrawal under lethal fire + single-owner registry + reinforce/fire.
+    local issued, fired, reinforced = {}, {}, {}
+    local snap = {
+        time_remaining_s = 300,
+        supply = 400,
+        corps_stock = 10,
+        desired_companies = 8,
+        staging_trench_id = 201,
+        own_flags_held = 2,
+        enemy_flags_held = 1,
+        trench_intact = true,
+        under_bombardment = false,
+        own_flags = { { x = 0, y = 0 } },
+        own_trenches = {
+            { id = 101, x = 0, y = 0, under_lethal_fire = true, is_front = true, free_slots = 1 },
+            { id = 201, x = 0, y = -900, is_front = false, free_slots = 2 },
+        },
+        fallback_trench = { id = 201, x = 0, y = -900 },
+        own_companies = { { id = 1, x = 0, y = 0, occupied_trench_id = 101, under_fire = true } },
+        trenches = { { id = 101, x = 0, y = 0, facing = 90 }, { id = 201, x = 0, y = -900, facing = 90 } },
+        links = { { 101, 201 } },
+    }
+    local opts = {
+        side = 'def',
+        role = 'defend',
+        step_plugin = Defence.step_defence,
+        snapshot_fn = function()
+            return snap
+        end,
+        issue_order = function(uid, kind, tid)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid }
+        end,
+        issue_fire = function(req)
+            fired[#fired + 1] = req
+        end,
+        issue_reinforce = function(n_call, tr_id)
+            reinforced[#reinforced + 1] = { n = n_call, tr = tr_id }
+        end,
+    }
+    local cmd = Shell.new(Data, Core, opts)
+    local holder = {}
+    local hook_map = {}
+    for _, hk in ipairs(Takeover.hook_keys()) do
+        local grp, method = hk.group, hk.key
+        hook_map[hk.name] = function(...)
+            return Takeover.dispatch(holder.tk, grp, method, ...)
+        end
+    end
+    holder.tk = Takeover.new(
+        { AIData = { IsNotHistorical = true } },
+        { enabled = true, wrappers = hook_map, commander = cmd }
+    )
+    Takeover.battle_start(holder.tk, 0)
+    Takeover.tick(holder.tk, 1.0, 1.0)
+    confirm(#issued == 1 and issued[1].tid == 201, 'D06 withdraws under lethal fire to fallback support trench')
+    confirm(
+        #reinforced == 1 and reinforced[1].n >= 2 and reinforced[1].tr == 201,
+        'batches reinforcements to staging'
+    )
+    confirm(snap.own_trenches[2].free_slots == 2, 'snapshot free_slots never mutated')
+    confirm(Core.reg_can_issue(cmd.registry, 1, 'withdraw'), 'single-owner registry tracks withdrawal')
+    confirm(#fired == 0, 'no fire without targetable enemy')
+end
+
+local function test_walk_commitment_intel_attrs_and_two_tick_relief()
+    -- 1. Walk commitment (Core.reg_transfer since_t/target_id) and 25 s shift hysteresis
+    local issued = {}
+    local cur_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_companies = {
+            { id = 11, x = 0, y = -800, hp = 1.0, occupied_trench_id = nil },
+            { id = 12, x = 0, y = 0, hp = 1.0, occupied_trench_id = 102 },
+        },
+        own_trenches = {
+            { id = 101, x = 0, y = 1000, free_slots = 2 },
+            { id = 102, x = 0, y = 0, free_slots = 1 },
+        },
+        own_flags = { { id = 50, x = 0, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 102, x = 0, y = 0 },
+        raw_enemies = {
+            { id = 801, x = 0, y = 1400, kind = 'tank', is_tank = true, hp = 0.85, firing = true },
+        },
+        time_remaining_s = 600,
+    }
+    local cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return cur_snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function(uid, kind, tid, x, y)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        end,
+    })
+    local ctx = {
+        now = 10,
+        log = function() end,
+        note_valid_order = function() end,
+    }
+    cmd.on_tick(ctx, 1.0, false)
+    local tank_c = cmd.intel.contacts[801]
+    confirm(
+        tank_c and tank_c.is_tank == true and tank_c.hp == 0.85 and tank_c.firing == true,
+        'Core.intel_update preserves is_tank, hp, and firing'
+    )
+    local orders_t1 = #issued
+    confirm(orders_t1 >= 1 and issued[1].uid == 11 and issued[1].tid == 101, 'walking company ordered to 101')
+    confirm(Core.reg_owner(cmd.registry, 11).since_t == 10, 'reg_transfer records since_t')
+    confirm(Core.reg_owner(cmd.registry, 11).target_id == 101, 'reg_transfer records target_id')
+    -- Tick 2 at t=15: walking company 11 is still in open -> walk commitment must hold (no duplicate order)
+    ctx.now = 15
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(#issued == orders_t1, 'walk commitment prevents re-ordering walking company at t=15')
+
+    -- 2. Two-tick relief rotation through Shell/step_defence with true target XY
+    local relief_orders = {}
+    local rsnap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_companies = {
+            { id = 21, x = 100, y = 1000, hp = 0.40, occupied_trench_id = 301 },
+            { id = 22, x = 100, y = -1000, hp = 0.95, occupied_trench_id = 302 },
+        },
+        own_trenches = {
+            { id = 301, x = 100, y = 1000, free_slots = 1 },
+            { id = 302, x = 100, y = -1000, free_slots = 1 },
+        },
+        own_flags = { { id = 60, x = 100, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 302, x = 100, y = -1000 },
+        raw_enemies = {},
+        time_remaining_s = 600,
+    }
+    local rcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return rsnap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function(uid, kind, tid, x, y)
+            relief_orders[#relief_orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        end,
+    })
+    ctx.now = 40
+    rcmd.on_tick(ctx, 1.0, false)
+    confirm(
+        #relief_orders >= 1
+            and relief_orders[1].uid == 22
+            and relief_orders[1].tid == 301
+            and relief_orders[1].y == 1000,
+        'relief phase 1 sends reserve to front trench with front trench XY'
+    )
+    -- Simulate reserve arrival in front trench 301; next tick must withdraw wounded 21 to fallback 302 XY
+    rsnap.own_companies[2].occupied_trench_id = 301
+    rsnap.own_companies[2].y = 1000
+    rsnap.own_trenches[1].free_slots = 0
+    rsnap.own_trenches[2].free_slots = 2
+    ctx.now = 45
+    rcmd.on_tick(ctx, 1.0, false)
+    local found_withdraw = false
+    for i = 1, #relief_orders do
+        local o = relief_orders[i]
+        if o.uid == 21 and o.tid == 302 and o.y == -1000 then
+            found_withdraw = true
+        end
+    end
+    confirm(found_withdraw, 'relief phase 2 withdraws wounded company to fallback trench with fallback XY')
+end
+
+local function test_tank_walking_liveness_and_fire_queue_bound()
+    -- 1. Tank companies never get trench orders and neither tanks nor walking infantry trip liveness
+    local issued = {}
+    local snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_companies = {
+            { id = 41, x = 0, y = -900, hp = 1.0, occupied_trench_id = nil, is_tank = true },
+            { id = 42, x = 0, y = -800, hp = 1.0, occupied_trench_id = nil, is_tank = false },
+        },
+        own_trenches = { { id = 401, x = 0, y = 1000, free_slots = 2 } },
+        own_flags = { { id = 70, x = 0, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 401, x = 0, y = 1000 },
+        raw_enemies = {
+            { id = 901, x = 100, y = 1200, kind = 'tank', is_tank = true, hp = 1.0 },
+            { id = 902, x = 150, y = 1250, kind = 'company', hp = 1.0 },
+            { id = 903, x = 180, y = 1300, kind = 'company', hp = 1.0 },
+        },
+        time_remaining_s = nil,
+    }
+    local dep = Defence.plan_depth_deployment(snap.own_companies, snap.own_trenches, {}, 401)
+    for i = 1, #dep.assignments do
+        confirm(dep.assignments[i].unit_id ~= 41, 'plan_depth_deployment skips tanks')
+    end
+    local cmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function(uid, kind, tid)
+            issued[#issued + 1] = { uid = uid, kind = kind, tid = tid }
+        end,
+        issue_fire = function()
+            return false
+        end,
+    })
+    local ctx = { now = 1, log = function() end, note_valid_order = function() end }
+    local r1 = cmd.on_tick(ctx, 1.0, false)
+    confirm(
+        r1.issued == 1 and issued[1].uid == 42,
+        'only infantry ordered to trench; failed fire does not count'
+    )
+    for t = 2, 25 do
+        ctx.now = t
+        local r = cmd.on_tick(ctx, 1.0, false)
+        confirm(
+            r.has_idle_or_threat == false,
+            'tank + walking infantry must not flag has_idle_or_threat at t=' .. tostring(t)
+        )
+        confirm(#cmd.fire_desk.requests <= 3, 'fire_desk queue stays bounded across ticks')
+    end
+    -- Clear visible enemies: fire_desk queue must drain to 0 (no stale priority-90 leak)
+    snap.raw_enemies = {}
+    ctx.now = 26
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(#cmd.fire_desk.requests == 0, 'fire_desk clears stale requests when enemies disappear')
+
+    -- 2. Garrisoned defenders under fire for 25 ticks must NOT trigger has_idle_or_threat rollback
+    snap.own_companies = {
+        { id = 42, x = 0, y = 1000, hp = 0.80, occupied_trench_id = 401, under_fire = true },
+    }
+    snap.own_trenches = { { id = 401, x = 0, y = 1000, free_slots = 1 } }
+    for t = 30, 55 do
+        ctx.now = t
+        local r = cmd.on_tick(ctx, 1.0, false)
+        confirm(
+            r.has_idle_or_threat == false,
+            'garrisoned defender holding trench under fire must not trip liveness at t=' .. tostring(t)
+        )
+    end
+
+    -- 3. Counterattack unit selection excludes tanks and invalid companies
+    local dec = Defence.decide_counterattack(
+        { id = 70, kind = 'flag', x = 0, y = 1000, enemy_disordered = true },
+        {
+            { id = 501, x = 0, y = 400, hp = 1.0, is_tank = true },
+            { id = 502, x = 0, y = 450, hp = 1.0, valid = false },
+            { id = 503, x = 0, y = 500, hp = 1.0 },
+            { id = 504, x = 0, y = 550, hp = 1.0 },
+        },
+        { { id = 999, x = 50, y = 1000 } },
+        {}
+    )
+    confirm(
+        dec.action == 'COUNTERATTACK_IMMEDIATE' and #dec.units == 2,
+        'retake commits two valid infantry companies'
+    )
+    for i = 1, #dec.units do
+        confirm(dec.units[i] ~= 501 and dec.units[i] ~= 502, 'retake excludes tanks and invalid companies')
+    end
+
+    -- 4. One open trench slot shared by 1 walking and 1 waiting company must NOT trip liveness;
+    --    failed reinforcement (returning false) must NOT increment issued.
+    local wait_snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 4,
+        desired_companies = 8,
+        own_companies = {
+            { id = 601, x = 0, y = -800, hp = 1.0, occupied_trench_id = nil },
+            { id = 602, x = 50, y = -820, hp = 1.0, occupied_trench_id = nil },
+        },
+        own_trenches = { { id = 610, x = 0, y = 1000, free_slots = 1 } },
+        own_flags = { { id = 75, x = 0, y = 1000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 0,
+        fallback_trench = { id = 610, x = 0, y = 1000 },
+        staging_trench_id = 610,
+        raw_enemies = {},
+        time_remaining_s = nil,
+    }
+    local wcmd = Shell.new(Data, Core, {
+        side = 'def',
+        role = 'defend',
+        snapshot_fn = function()
+            return wait_snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        step_plugin = Defence.step_defence,
+        issue_order = function() end,
+        issue_reinforce = function()
+            return false
+        end,
+    })
+    ctx.now = 1
+    local wr1 = wcmd.on_tick(ctx, 1.0, false)
+    confirm(wr1.issued == 1, 'only the one trench order counts; failed reinforce does not increment issued')
+    for t = 2, 25 do
+        ctx.now = t
+        local wr = wcmd.on_tick(ctx, 1.0, false)
+        confirm(
+            wr.has_idle_or_threat == false,
+            'waiting company with all slots reserved by active walk must not trip liveness at t=' .. tostring(t)
+        )
+    end
+end
+
+test_siting_d01_d03_d11_a10_and_merge8()
+test_depth_garrison_and_merge2_4_5_7()
+test_retake_bait_flank_relief_raid_and_clock()
+test_walk_commitment_intel_attrs_and_two_tick_relief()
+test_tank_walking_liveness_and_fire_queue_bound()
+print('test_battlecmd_defence: OK')

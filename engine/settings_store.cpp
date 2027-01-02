@@ -875,7 +875,7 @@ StoreErr read_store_file(std::wstring_view base_dir, StoreFile file, JsonBuffer&
     if (is_reparse_point(path.data())) {
         return StoreErr::kReparseRefused;
     }
-    HANDLE h = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+    HANDLE h = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
                            FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         const DWORD err = GetLastError();
@@ -1157,16 +1157,19 @@ StoreErr splice_keep_bodies_and_shell_holes_json(std::string_view existing_json,
 }
 
 RemainsSettingLoad load_keep_bodies_and_shell_holes_with_source(std::wstring_view base_dir) {
-    ModSettingsScratch& scratch = mod_settings_scratch();
-    AcquireSRWLockExclusive(&scratch.lock);
     RemainsSettingLoad result{.keep_bodies_and_shell_holes = true, .source = SettingLoadSource::kDefault};
-    const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
-    if (err == StoreErr::kOk) {
-        result = classify_keep_bodies_and_shell_holes_json(buf_view(scratch.read_buf));
-    } else if (err != StoreErr::kNotFound) {
+    const StoreErr lock_err = with_mod_settings_lock(base_dir, [&](ModSettingsScratch& scratch) {
+        const StoreErr err = read_store_file(base_dir, StoreFile::kModSettings, scratch.read_buf);
+        if (err == StoreErr::kOk) {
+            result = classify_keep_bodies_and_shell_holes_json(buf_view(scratch.read_buf));
+        } else if (err != StoreErr::kNotFound) {
+            result.source = SettingLoadSource::kFallback;
+        }
+        return StoreErr::kOk;
+    });
+    if (lock_err != StoreErr::kOk) {
         result.source = SettingLoadSource::kFallback;
     }
-    ReleaseSRWLockExclusive(&scratch.lock);
     return result;
 }
 

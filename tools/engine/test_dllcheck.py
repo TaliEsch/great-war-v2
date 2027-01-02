@@ -188,7 +188,7 @@ def _step3_log(*, blacklist: int = 1, extra_lines: list[str] | None = None) -> s
 def _step4_log(
     *,
     armed: int = 1,
-    hooks: int | None = None,
+    hooks: int | str | None = None,
     hook_err: str = "none",
     swap_spec: tuple[int, int, int] = (2, 1, 0),
     extra_lines: list[str] | None = None,
@@ -382,6 +382,31 @@ class DllCheckTests(unittest.TestCase):
             rep_rev = self._grade(bad_rev, step=4, expected_log_only=0)
             self.assertEqual(rep_rev.verdict, "FAIL")
             self.assertEqual(rep_rev.code, "REVERSE_CALL_OVERRIDDEN")
+
+    def test_step4_remains_hook_count_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # Step 4 with optional server tank-wreck remains hook (hooks=10) passes cleanly.
+            ok_remains = Path(tmp) / "P109ok10"
+            _write_common_engine_logs(ok_remains)
+            (ok_remains / "loader").mkdir(parents=True)
+            remains_lines = [
+                f"utc={UTC1} event=server_wreck_remains_hit active=1 orig=300.0 eff=-1.0 log_only=0",
+            ]
+            (ok_remains / "loader" / "step4-420.log").write_text(
+                _step4_log(hooks=10, extra_lines=remains_lines),
+                encoding="utf-8",
+            )
+            self.assertEqual(self._grade(ok_remains, step=4, expected_log_only=0).verdict, "PASS")
+
+            # Unexpected or malformed Step 4 hook counts remain strictly rejected.
+            for bad_hooks in (0, 7, 8, 11, "abc"):
+                bad_dir = Path(tmp) / f"P109_hooks_{bad_hooks}"
+                _write_common_engine_logs(bad_dir)
+                (bad_dir / "loader").mkdir(parents=True)
+                (bad_dir / "loader" / "step4-420.log").write_text(_step4_log(hooks=bad_hooks), encoding="utf-8")
+                rep_bad = self._grade(bad_dir, step=4, expected_log_only=0)
+                self.assertEqual(rep_bad.verdict, "FAIL", f"hooks={bad_hooks} must fail")
+                self.assertEqual(rep_bad.code, "CARRYOVER_NOT_ARMED", f"hooks={bad_hooks} code")
 
     def test_step4_unarmed_and_table_load_failure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

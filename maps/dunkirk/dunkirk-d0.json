@@ -1,0 +1,1788 @@
+{
+  "schema_version": "1.1",
+  "region": {
+    "slug": "dunkirk",
+    "name": "Dunkirk",
+    "region_id": 59,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 313.934491,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "origin_en_epsg2154": [
+      685778.807,
+      7110239.096
+    ],
+    "vertical_scale": 0.16,
+    "corridor_y_center": -6400
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "woods": {
+    "real_period_wood_pct": 0,
+    "kept_blocking_wood_pct": 0,
+    "open_trees_pct": 0,
+    "source": "Vandermaelen 1846\u201354: open polder, no woodland on either side of the rail bed."
+  },
+  "map_id": "dunkirk-d0",
+  "depth": 0,
+  "previous_map": null,
+  "label": "The Pervijze crossings",
+  "leaf": "V2_DUNKIRK_D0_PERVIJZE_1916",
+  "battle_summary": "Take the Schoorbakke road bridge or work round it from Pervijze. Beyond the crossing, flooded pastures divide the rail bank from the farms on the Proostdijk.",
+  "hqs": {
+    "S": {
+      "xy": [
+        4820,
+        -11580
+      ],
+      "reason": "The southern farm lane supplies this post behind the bend of the Kleine Beverdijkvaart."
+    },
+    "N": {
+      "xy": [
+        -4780,
+        12420
+      ],
+      "reason": "A dry post on the Berkelhof spur between the railway and the northern edge of the first inundation."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7520,
+          -5200
+        ],
+        "reason": "Holds the Pervijze end of the road and protects the western approach to the bridge."
+      },
+      "B": {
+        "xy": [
+          3340,
+          -4600
+        ],
+        "reason": "Controls the southern fork, where reserves can turn for the bridge or continue towards Schoorbakke."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -5360,
+          6240
+        ],
+        "reason": "Guards the farm approach to the railway before the road reaches the flooded ground."
+      },
+      "Y": {
+        "xy": [
+          4160,
+          5520
+        ],
+        "reason": "Covers the eastern bank above the Klichthove crossing and the way round to the Proostdijk."
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3160,
+      2600
+    ],
+    [
+      -10240,
+      -3320,
+      2440
+    ],
+    [
+      -7880,
+      -3560,
+      2200
+    ],
+    [
+      -5840,
+      -3680,
+      2080
+    ],
+    [
+      -3520,
+      -3820,
+      1940
+    ],
+    [
+      -1920,
+      -3760,
+      2000
+    ],
+    [
+      120,
+      -3280,
+      2480
+    ],
+    [
+      1760,
+      -3040,
+      2720
+    ],
+    [
+      3640,
+      -3280,
+      2480
+    ],
+    [
+      6000,
+      -3400,
+      2360
+    ],
+    [
+      8880,
+      -3200,
+      2560
+    ],
+    [
+      10960,
+      -3000,
+      2760
+    ],
+    [
+      12440,
+      -3120,
+      2640
+    ]
+  ],
+  "sector_splits": {
+    "attacker_x": -2160,
+    "defender_x": -560
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -4720,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          6270,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4200
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4000
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -9140,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          870,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4080
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          3960
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Pervijze to Schoorbakke",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 320,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -13660,
+          -3511.5
+        ],
+        [
+          -12400,
+          -3480
+        ],
+        [
+          -10320,
+          -3440
+        ],
+        [
+          -7840,
+          -3510
+        ],
+        [
+          -5240,
+          -3700
+        ],
+        [
+          -3320,
+          -3880
+        ],
+        [
+          -1920,
+          -3780
+        ],
+        [
+          -120,
+          -3270
+        ],
+        [
+          1220,
+          -2770
+        ],
+        [
+          2540,
+          -2320
+        ],
+        [
+          5040,
+          -1520
+        ],
+        [
+          7130,
+          -960
+        ],
+        [
+          9980,
+          -20
+        ],
+        [
+          13660,
+          1005.2736
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "The Stuivekenskerke fork",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 240,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          1220,
+          -2770
+        ],
+        [
+          1370,
+          -3950
+        ],
+        [
+          1590,
+          -4730
+        ],
+        [
+          2200,
+          -5240
+        ],
+        [
+          3350,
+          -5440
+        ],
+        [
+          4040,
+          -5540
+        ],
+        [
+          4380,
+          -5620
+        ],
+        [
+          4630,
+          -5870
+        ],
+        [
+          4760,
+          -6080
+        ],
+        [
+          4790,
+          -6810
+        ],
+        [
+          4820,
+          -7940
+        ],
+        [
+          4810,
+          -9700
+        ],
+        [
+          4900,
+          -11700
+        ],
+        [
+          4700,
+          -14500
+        ],
+        [
+          4633.037,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Lagaene lane",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          4380,
+          -5620
+        ],
+        [
+          5770,
+          -5000
+        ],
+        [
+          6540,
+          -4860
+        ],
+        [
+          8480,
+          -5240
+        ],
+        [
+          9910,
+          -4910
+        ],
+        [
+          12200,
+          -4020
+        ],
+        [
+          13660,
+          -3533.3333
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Nieuwpoortstraat and the Diksmuide road",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 320,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -12400,
+          -3480
+        ],
+        [
+          -12550,
+          -2400
+        ],
+        [
+          -12540,
+          -1120
+        ],
+        [
+          -12400,
+          1040
+        ],
+        [
+          -11800,
+          2570
+        ],
+        [
+          -10640,
+          4970
+        ],
+        [
+          -10080,
+          6240
+        ],
+        [
+          -9150,
+          8640
+        ],
+        [
+          -8120,
+          11140
+        ],
+        [
+          -7470,
+          12420
+        ],
+        [
+          -6430,
+          14400
+        ],
+        [
+          -5347.6552,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Blauwhuis lane",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -13660,
+          1831.1111
+        ],
+        [
+          -12920,
+          2160
+        ],
+        [
+          -11800,
+          2570
+        ],
+        [
+          -10560,
+          2660
+        ],
+        [
+          -9380,
+          2620
+        ],
+        [
+          -8700,
+          2490
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Blauwhuis farm buildings"
+    },
+    {
+      "id": "R06",
+      "name": "Karpelbrug lane",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          1220,
+          -2770
+        ],
+        [
+          1670,
+          -1680
+        ],
+        [
+          2220,
+          -690
+        ],
+        [
+          2430,
+          280
+        ],
+        [
+          3010,
+          1160
+        ],
+        [
+          3610,
+          1740
+        ],
+        [
+          4010,
+          2360
+        ],
+        [
+          4530,
+          2810
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Karpelbrug farmstead"
+    },
+    {
+      "id": "R07",
+      "name": "Berkelhof and Klichthove",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -10080,
+          6240
+        ],
+        [
+          -8520,
+          6020
+        ],
+        [
+          -6790,
+          5970
+        ],
+        [
+          -5590,
+          6080
+        ],
+        [
+          -4030,
+          6070
+        ],
+        [
+          -2690,
+          6530
+        ],
+        [
+          -1430,
+          6600
+        ],
+        [
+          -370,
+          6680
+        ],
+        [
+          420,
+          6550
+        ],
+        [
+          1150,
+          6780
+        ],
+        [
+          1840,
+          6900
+        ],
+        [
+          2260,
+          6950
+        ],
+        [
+          2690,
+          6690
+        ],
+        [
+          2890,
+          5640
+        ],
+        [
+          2570,
+          5070
+        ],
+        [
+          1840,
+          4500
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Holdings on the bend of the Grote Beverdijkvaart"
+    },
+    {
+      "id": "R08",
+      "name": "Proostdijk",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 240,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          13660,
+          4411.7949
+        ],
+        [
+          11600,
+          5970
+        ],
+        [
+          10800,
+          7220
+        ],
+        [
+          9980,
+          9200
+        ],
+        [
+          9270,
+          9960
+        ],
+        [
+          8420,
+          10900
+        ],
+        [
+          7430,
+          12010
+        ],
+        [
+          6410,
+          12540
+        ],
+        [
+          4630,
+          13020
+        ],
+        [
+          3190,
+          13520
+        ],
+        [
+          1620,
+          14060
+        ],
+        [
+          230,
+          14700
+        ],
+        [
+          -1550,
+          15560
+        ],
+        [
+          -3360,
+          16480
+        ],
+        [
+          -3954.1463,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Berkelhof spur",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -7470,
+          12420
+        ],
+        [
+          -6190,
+          11800
+        ],
+        [
+          -4490,
+          11140
+        ],
+        [
+          -3170,
+          10240
+        ],
+        [
+          -2080,
+          9610
+        ],
+        [
+          -820,
+          8950
+        ],
+        [
+          350,
+          8460
+        ],
+        [
+          1040,
+          7940
+        ],
+        [
+          1150,
+          6780
+        ]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Grote Beverdijkvaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -12440,
+          -13332.6957
+        ],
+        [
+          -12000,
+          -13260
+        ],
+        [
+          -11020,
+          -13480
+        ],
+        [
+          -9920,
+          -13730
+        ],
+        [
+          -8760,
+          -14060
+        ],
+        [
+          -8030,
+          -13360
+        ],
+        [
+          -7510,
+          -12840
+        ],
+        [
+          -6460,
+          -12120
+        ],
+        [
+          -5480,
+          -11240
+        ],
+        [
+          -4400,
+          -10400
+        ],
+        [
+          -3770,
+          -9430
+        ],
+        [
+          -2940,
+          -8620
+        ],
+        [
+          -2500,
+          -8120
+        ],
+        [
+          -2280,
+          -7280
+        ],
+        [
+          -2130,
+          -6180
+        ],
+        [
+          -2000,
+          -5320
+        ],
+        [
+          -1980,
+          -4560
+        ],
+        [
+          -1920,
+          -3780
+        ],
+        [
+          -1860,
+          -2620
+        ],
+        [
+          -1740,
+          -1830
+        ],
+        [
+          -1820,
+          -450
+        ],
+        [
+          -1700,
+          480
+        ],
+        [
+          -1900,
+          1640
+        ],
+        [
+          -2050,
+          2590
+        ],
+        [
+          -1980,
+          3210
+        ],
+        [
+          -1410,
+          3630
+        ],
+        [
+          -220,
+          3920
+        ],
+        [
+          390,
+          4390
+        ],
+        [
+          1080,
+          4800
+        ],
+        [
+          1250,
+          5550
+        ],
+        [
+          1610,
+          6370
+        ],
+        [
+          1950,
+          6700
+        ],
+        [
+          2070,
+          6860
+        ],
+        [
+          2070,
+          6930
+        ],
+        [
+          2070,
+          7030
+        ],
+        [
+          2180,
+          7190
+        ],
+        [
+          2690,
+          7970
+        ],
+        [
+          3650,
+          8230
+        ],
+        [
+          5080,
+          7990
+        ],
+        [
+          6150,
+          7950
+        ],
+        [
+          6700,
+          8320
+        ],
+        [
+          6990,
+          9090
+        ],
+        [
+          7030,
+          9300
+        ]
+      ]
+    },
+    {
+      "name": "Beverdijk at the raised bank",
+      "kind": "stream",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          7030,
+          9300
+        ],
+        [
+          7120,
+          9680
+        ],
+        [
+          7400,
+          10260
+        ]
+      ]
+    },
+    {
+      "name": "Grote Beverdijkvaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          7400,
+          10260
+        ],
+        [
+          7510,
+          10420
+        ],
+        [
+          8420,
+          10900
+        ],
+        [
+          9010,
+          11790
+        ],
+        [
+          9780,
+          12810
+        ],
+        [
+          10060,
+          13660
+        ],
+        [
+          9620,
+          14220
+        ],
+        [
+          9180,
+          14700
+        ]
+      ]
+    },
+    {
+      "name": "Kleine Beverdijkvaart",
+      "kind": "river",
+      "width_u": 100,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -2500,
+          -8120
+        ],
+        [
+          -1650,
+          -7580
+        ],
+        [
+          -720,
+          -6800
+        ],
+        [
+          -180,
+          -6350
+        ],
+        [
+          910,
+          -6530
+        ],
+        [
+          1800,
+          -7140
+        ],
+        [
+          2760,
+          -7310
+        ],
+        [
+          3660,
+          -7740
+        ],
+        [
+          4820,
+          -7940
+        ],
+        [
+          5560,
+          -8220
+        ],
+        [
+          6200,
+          -8020
+        ],
+        [
+          7600,
+          -7720
+        ],
+        [
+          8650,
+          -7150
+        ],
+        [
+          10240,
+          -7170
+        ],
+        [
+          11130,
+          -6780
+        ],
+        [
+          12440,
+          -6430.1705
+        ]
+      ]
+    },
+    {
+      "name": "Kleine Bevervaartdijk drain",
+      "kind": "stream",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          3660,
+          -7740
+        ],
+        [
+          3410,
+          -8680
+        ],
+        [
+          3300,
+          -9720
+        ],
+        [
+          3070,
+          -10420
+        ],
+        [
+          2770,
+          -11420
+        ],
+        [
+          2630,
+          -12570
+        ],
+        [
+          2300,
+          -13840
+        ],
+        [
+          2290,
+          -15130
+        ],
+        [
+          2251.5493,
+          -15520
+        ]
+      ]
+    },
+    {
+      "name": "Venepevaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          1960,
+          15520
+        ],
+        [
+          1960,
+          15470
+        ],
+        [
+          2720,
+          15230
+        ],
+        [
+          4010,
+          15090
+        ],
+        [
+          5570,
+          15380
+        ],
+        [
+          6014.1379,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Venepevaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          7510,
+          15520
+        ],
+        [
+          7510,
+          15450
+        ],
+        [
+          8130,
+          15240
+        ],
+        [
+          9180,
+          14700
+        ],
+        [
+          9920,
+          14100
+        ],
+        [
+          10610,
+          13720
+        ],
+        [
+          11130,
+          12960
+        ],
+        [
+          11720,
+          12280
+        ],
+        [
+          12440,
+          12007.7311
+        ]
+      ]
+    },
+    {
+      "name": "Reigersvliet",
+      "kind": "stream",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -10005.6934,
+          15520
+        ],
+        [
+          -10240,
+          15220
+        ],
+        [
+          -12040,
+          14320
+        ],
+        [
+          -12440,
+          14146.178
+        ]
+      ]
+    },
+    {
+      "name": "Ramskapellegeleed",
+      "kind": "stream",
+      "width_u": 80,
+      "movement": "open",
+      "pts_xy": [
+        [
+          9180,
+          14700
+        ],
+        [
+          9435.8865,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 1160,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -2090,
+          7700
+        ],
+        [
+          -2020,
+          8060
+        ],
+        [
+          -2380,
+          8720
+        ],
+        [
+          -1740,
+          8430
+        ],
+        [
+          -1210,
+          8220
+        ],
+        [
+          -620,
+          7980
+        ],
+        [
+          -110,
+          7800
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 640,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -2510,
+          8680
+        ],
+        [
+          -2460,
+          9170
+        ],
+        [
+          -1850,
+          8780
+        ],
+        [
+          -1200,
+          8610
+        ],
+        [
+          -340,
+          8130
+        ],
+        [
+          390,
+          7820
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 440,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1430,
+          7800
+        ],
+        [
+          -840,
+          7820
+        ],
+        [
+          -260,
+          7720
+        ],
+        [
+          270,
+          7650
+        ],
+        [
+          570,
+          7490
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 980,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -2120,
+          10400
+        ],
+        [
+          -1420,
+          10200
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 980,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1420,
+          10200
+        ],
+        [
+          -520,
+          9600
+        ],
+        [
+          270,
+          9330
+        ],
+        [
+          940,
+          9040
+        ],
+        [
+          1380,
+          8790
+        ],
+        [
+          1040,
+          9360
+        ],
+        [
+          630,
+          9840
+        ],
+        [
+          110,
+          10380
+        ],
+        [
+          -470,
+          10630
+        ],
+        [
+          -1290,
+          10340
+        ],
+        [
+          -1420,
+          10200
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 660,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1690,
+          10140
+        ],
+        [
+          -810,
+          10060
+        ],
+        [
+          110,
+          9760
+        ],
+        [
+          890,
+          9520
+        ],
+        [
+          1380,
+          9550
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 340,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1180,
+          7140
+        ],
+        [
+          -1010,
+          7140
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 260,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          520,
+          6960
+        ],
+        [
+          520,
+          7080
+        ],
+        [
+          740,
+          7120
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1760,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          3480,
+          15030
+        ],
+        [
+          3480,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1760,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          4473.0667,
+          15520
+        ],
+        [
+          4460,
+          15030
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1680,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          5600,
+          14510
+        ],
+        [
+          5600,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1680,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          8040,
+          16310
+        ],
+        [
+          8190,
+          14860
+        ],
+        [
+          7560,
+          14590
+        ],
+        [
+          6710,
+          14510
+        ],
+        [
+          6380,
+          14560
+        ],
+        [
+          6380,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1620,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          8820,
+          15050
+        ],
+        [
+          8820,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 940,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          3290,
+          14610
+        ],
+        [
+          3910,
+          14640
+        ],
+        [
+          4880,
+          14600
+        ],
+        [
+          5600,
+          14140
+        ],
+        [
+          6890,
+          13980
+        ],
+        [
+          7610,
+          14280
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -2510,
+        8680
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -2120,
+        10400
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -2090,
+        7700
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1690,
+        10140
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1430,
+        7800
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1180,
+        7140
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1010,
+        7140
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -110,
+        7800
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        390,
+        7820
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        520,
+        6960
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        570,
+        7490
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        740,
+        7120
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        1380,
+        9550
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        3290,
+        14610
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        3480,
+        15030
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        4460,
+        15030
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        5600,
+        14510
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        7610,
+        14280
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        8820,
+        15050
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    }
+  ],
+  "yard_fringe": true,
+  "next_north": true,
+  "river": {
+    "level_u": -70,
+    "blend_cells": 30,
+    "freeze_next": false
+  },
+  "survey_raster": {
+    "mask_sha256": "5125cba2447f79f75c6b54ecf43b26b8b28e744e12849ce4c2dc84118f72794f",
+    "raster_sha256": "67fb72637b3dae0391b49d3393f00ba99f87f383822b4ee51798973418b509b5",
+    "window": {
+      "field": "dunkirk-d0",
+      "depth": 0,
+      "attack": "north",
+      "origin_en_epsg2154": [
+        685778.807,
+        7110239.096
+      ],
+      "center": -6400,
+      "region": 59,
+      "bearing": 313.934491
+    }
+  },
+  "initial_shallows": true
+}

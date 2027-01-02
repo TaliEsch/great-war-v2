@@ -7,10 +7,12 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 
+#include "ai_hooks_spec.hpp"
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
 #include "client_host_spec.hpp"
@@ -119,6 +121,33 @@ inline constexpr std::size_t kKvMaxEntries = 320U;
 inline constexpr std::size_t kKvMaxKeyBytes = 64U;
 inline constexpr std::size_t kKvMaxValBytes = 16384U;
 inline constexpr std::size_t kMaxRecreateRules = 512U;
+// Stock tank-hull wreck debris uses a 300.0s lifetime ([299..301s] guard); -1.0s is the
+// engine's permanent immobilized-rubble sentinel (leaving <=10s flying fragments untouched).
+inline constexpr float kTankWreckMinLifetimeSec = 299.0F;
+inline constexpr float kTankWreckMaxLifetimeSec = 301.0F;
+inline constexpr float kPermanentWreckLifetimeSec = -1.0F;
+
+// ntdll _snprintf under -nostdlib has no %f/%.1f formatter, so log floats as signed tenths.
+struct TenthsFmt {
+    const char* sign = "";
+    unsigned long whole = 0UL;
+    unsigned long frac = 0UL;
+};
+
+inline TenthsFmt split_tenths(float v) {
+    if (!std::isfinite(v)) {
+        return {};
+    }
+    const bool neg = v < 0.0F;
+    const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
+    const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
+    const auto tenths = static_cast<unsigned long>(clamped);
+    return {
+        .sign = (neg && tenths > 0UL) ? "-" : "",
+        .whole = tenths / 10UL,
+        .frac = tenths % 10UL,
+    };
+}
 struct KvView {
     const char* data = nullptr;
     DWORD length = 0;
@@ -269,6 +298,131 @@ struct CarryoverOps {
     void (*on_all_vms_closed)() = nullptr;
     void (*set_before_cache_notify)(BeforeCacheNotifyFn fn) = nullptr;
 };
+inline constexpr std::size_t kMaxAiSideScriptRules = 16U;
+inline constexpr std::size_t kMaxAiScriptPathBytes = 128U;
+enum class AiErr : std::uint8_t {
+    kOk = 0,
+    kUnavailable = 1,
+    kLogOnly = 2,
+    kBadArgs = 3,
+    kNoInstance = 4,
+    kBadObserver = 5,
+    kBadTarget = 6,
+    kBadPos = 7,
+    kFull = 8,
+};
+enum class AiFirewallMode : std::uint8_t {
+    kOff = 0,
+    kLogOnly = 1,
+    kBlockNonCommander = 2,
+};
+enum class AiUnitStance : std::uint8_t {
+    kFireAtWill = 0,
+    kReturnFire = 1,
+    kHoldFire = 2,
+};
+enum class AiSideRole : std::uint8_t {
+    kAny = 0,
+    kAttacker = 1,
+    kDefender = 2,
+};
+enum class AiBattleMode : std::uint8_t {
+    kAny = 0,
+    kCampaign = 1,
+    kSkirmish = 2,
+};
+enum class AiScriptAction : std::uint8_t {
+    kStock = 0,
+    kReplace = 1,
+    kDisable = 2,
+};
+struct AiCapabilitiesOut {
+    bool armed = false;
+    bool log_only = true;
+    bool vision = false;
+    bool firewall = false;
+    bool side_script = false;
+    bool human_seat_vm = false;
+    bool stance = false;
+};
+struct AiVisionOut {
+    bool visible = false;
+    bool by_balloon = false;
+    bool in_brush = false;
+};
+struct AiFirewallStatsOut {
+    AiFirewallMode mode = AiFirewallMode::kOff;
+    std::uint64_t lua_commander = 0;
+    std::uint64_t lua_stock = 0;
+    std::uint64_t cpp_ai = 0;
+    std::uint64_t map_script = 0;
+    std::uint64_t human = 0;
+    std::uint64_t blocked = 0;
+};
+struct AiSideScriptRule {
+    bool slot_bound = false;
+    std::int32_t slot = -1;
+    maps::FactionKey faction = maps::FactionKey::kAny;
+    AiSideRole role = AiSideRole::kAny;
+    AiBattleMode mode = AiBattleMode::kAny;
+    AiScriptAction action = AiScriptAction::kStock;
+    bool allow_human_seat = false;
+    DWORD script_len = 0;
+    std::array<char, kMaxAiScriptPathBytes> script_path{};
+};
+struct AiSideScriptQuery {
+    bool has_player_id = false;
+    DWORD player_id = 0;
+    bool has_slot = false;
+    std::int32_t slot = -1;
+    maps::FactionKey faction = maps::FactionKey::kAny;
+    AiSideRole role = AiSideRole::kAny;
+    AiBattleMode mode = AiBattleMode::kAny;
+    bool is_human_seat = false;
+    bool is_historical = false;
+    bool is_tutorial = false;
+};
+struct AiSideScriptResult {
+    AiScriptAction action = AiScriptAction::kStock;
+    DWORD script_len = 0;
+    std::array<char, kMaxAiScriptPathBytes> script_path{};
+};
+struct AiUnitStanceOut {
+    AiUnitStance stance = AiUnitStance::kFireAtWill;
+    bool disable_cpp_micro = false;
+};
+struct AiVisionPosQuery {
+    DWORD observer_id = 0;
+    float x = 0.0F;
+    float y = 0.0F;
+};
+struct AiVisionObjQuery {
+    DWORD observer_id = 0;
+    DWORD target_id = 0;
+};
+struct AiHooksOps {
+    DWORD abi = 0;
+    DWORD size = 0;
+    void (*get_capabilities)(AiCapabilitiesOut* out) = nullptr;
+    AiErr (*query_vision_pos)(AiVisionPosQuery query, AiVisionOut* out) = nullptr;
+    AiErr (*query_vision_obj)(AiVisionObjQuery query, AiVisionOut* out) = nullptr;
+    AiErr (*set_order_firewall)(DWORD player_id, AiFirewallMode mode, const void* caller_vm) = nullptr;
+    AiErr (*begin_commander_orders)(const void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
+    AiErr (*end_commander_orders)(const void* caller_vm, DWORD player_id, DWORD* out_depth) = nullptr;
+    AiErr (*get_firewall_stats)(DWORD player_id, AiFirewallStatsOut* out) = nullptr;
+    AiErr (*set_side_script_rule)(const AiSideScriptRule* rule, DWORD* out_count) = nullptr;
+    void (*clear_side_script_rules)() = nullptr;
+    void (*get_side_script_rules)(AiSideScriptRule* out_rules, DWORD cap, DWORD* out_count) = nullptr;
+    AiErr (*resolve_side_script)(const AiSideScriptQuery* query, AiSideScriptResult* out) = nullptr;
+    AiErr (*set_unit_stance)(DWORD company_id, AiUnitStance stance, bool disable_cpp_micro) = nullptr;
+    AiErr (*get_unit_stance)(DWORD company_id, AiUnitStanceOut* out) = nullptr;
+    bool (*has_active_firewall)() = nullptr;
+    void (*on_lua_call_enter)(const void* vm, bool is_map_script) = nullptr;
+    void (*on_lua_call_exit)(const void* vm) = nullptr;
+    void (*on_vm_closed)(const void* vm) = nullptr;
+    void (*on_all_vms_closed)() = nullptr;
+    void (*on_battle_reset)(const char* reason) = nullptr;
+};
 enum class StoreBridgeErr : std::uint8_t {
     kOk = 0,
     kUnavailable = 1,
@@ -318,6 +472,7 @@ struct WorkshopBridgeOps {
     bool (*remains_live_switch_allowed)() = nullptr;
     bool (*set_keep_bodies_and_shell_holes)(bool keep) = nullptr;
     bool (*set_remains_lifetime)(RemainsConfig cfg) = nullptr;
+    bool (*read_keep_bodies_and_shell_holes)() = nullptr;
 };
 // Lock-free POD atomic block owned by TGWV2Host.dll to exchange battlefield remains persistence
 // state between TGWV2_LuaBridge.dll (client Lua TGWV2.Remains) and TGWV2_ClientScars.dll without
@@ -372,8 +527,14 @@ inline bool has_workshop_remains_ops(const WorkshopBridgeOps* ops) {
     return has_workshop_colour_look_ops(ops) && ops->size >= kMinSize && ops->remains_live_switch_allowed != nullptr &&
            ops->set_keep_bodies_and_shell_holes != nullptr && ops->set_remains_lifetime != nullptr;
 }
-// Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
+inline bool has_workshop_server_remains_ops(const WorkshopBridgeOps* ops) {
+    constexpr auto kMinSize =
+        static_cast<DWORD>(offsetof(WorkshopBridgeOps, read_keep_bodies_and_shell_holes) + sizeof(std::uintptr_t));
+    return has_workshop_remains_ops(ops) && ops->size >= kMinSize && ops->read_keep_bodies_and_shell_holes != nullptr;
+}
+// Internal TGWV2_DeepFront handoffs between Step 2/Step 4 modules inside the same DLL.
 void record_tactical_launch(TacticalLaunchInfo info);
+void reset_ai_battle_state(const char* reason);
 struct ObserveHost {
     DWORD abi = 0;
     DWORD size = 0;
@@ -391,7 +552,13 @@ struct ObserveHost {
     bool client_only = false;
     GraphicsBridgeAtomicBlock* graphics_bridge = nullptr;
     ScarsBridgeAtomicBlock* scars_bridge = nullptr;
+    const AiHooksOps* ai_ext = nullptr;
 };
+inline bool has_observe_ai_hooks(const ObserveHost* host) {
+    constexpr auto kMinSize = static_cast<DWORD>(offsetof(ObserveHost, ai_ext) + sizeof(std::uintptr_t));
+    return host != nullptr && host->abi == kAbi && host->size >= kMinSize && !host->client_only &&
+           host->ai_ext != nullptr && host->ai_ext->abi == kAbi && host->ai_ext->size == sizeof(AiHooksOps);
+}
 inline constexpr DWORD kClientHostAbi = 1UL;
 // Versioned host interface passed to client plugins (held_ground, scars, graphics) during tgwv2_client_module_arm.
 // - install_hook and read_spec_key are init-time-only (valid only during tgwv2_client_module_arm).
@@ -449,6 +616,9 @@ struct ObserveArgs {
     const maps::MapTable* map_table = nullptr;
     const bridge_spec::BridgeSpec* bridge_layout = nullptr;
     const carryover_spec::CarryoverSpec* carryover_layout = nullptr;
+    const ai_hooks_spec::AiHooksSpec* ai_hooks_layout = nullptr;
+    bool ai_hooks_spec_present = false;
+    SpecErr ai_hooks_spec_err = SpecErr::kSkipped;
     const client_host_spec::ClientHostSpec* client_host_layout = nullptr;
     SpecErr client_bridge_spec_err = SpecErr::kNone;
     char* disarmed_diag = nullptr;
@@ -477,6 +647,7 @@ using ModuleQuery = DWORD (*)(DWORD, const char*);
 using ModuleObserve = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, HookErr*);
 using ModuleSwap = DWORD (*)(const ObserveHost*, const spec::Step1Spec*, const maps::MapTable*, HookErr*);
 using ModuleCarryover = DWORD (*)(const ObserveHost*, const carryover_spec::CarryoverSpec*, CarryoverOps*, HookErr*);
+using ModuleAiHooks = DWORD (*)(const ObserveHost*, const ai_hooks_spec::AiHooksSpec*, AiHooksOps*, HookErr*);
 using ModuleBridge = DWORD (*)(const ObserveHost*, const bridge_spec::BridgeSpec*, HookErr*);
 
 inline bool module_path(HMODULE module, Path& path) {
@@ -646,6 +817,8 @@ DWORD arm_swapper(const ObserveHost* host, const spec::Step1Spec* layout, const 
 CarryErr query_region_state(DWORD region_id, RegionStateOut* out);
 DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec* layout, CarryoverOps* ops_out,
                     HookErr* hook_err);
+DWORD arm_ai_hooks(const ObserveHost* host, const ai_hooks_spec::AiHooksSpec* layout, AiHooksOps* ops_out,
+                   HookErr* hook_err);
 DWORD arm_bridge(const ObserveHost* host, const bridge_spec::BridgeSpec* layout, HookErr* hook_err);
 namespace proxy {
 // Declare the eight-argument exports here so their MinGW symbols retain external linkage for version.def.

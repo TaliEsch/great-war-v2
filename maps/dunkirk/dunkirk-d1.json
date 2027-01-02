@@ -1,0 +1,2660 @@
+{
+  "schema_version": "1.1",
+  "region": {
+    "slug": "dunkirk",
+    "name": "Dunkirk",
+    "region_id": 59,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 313.934491,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "origin_en_epsg2154": [
+      685778.807,
+      7110239.096
+    ],
+    "vertical_scale": 0.16,
+    "corridor_y_center": 16000
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "woods": {
+    "real_period_wood_pct": 0,
+    "kept_blocking_wood_pct": 0,
+    "open_trees_pct": 0,
+    "source": "Vandermaelen 1846\u201354: open polder, no woodland on either side of the rail bed."
+  },
+  "map_id": "dunkirk-d1",
+  "depth": 1,
+  "previous_map": "dunkirk-d0",
+  "label": "Along the Frontzate",
+  "leaf": "V2_DUNKIRK_D1_VENEPEVAART_1916",
+  "battle_summary": "The railway offers a dry way past the drowned fields. Push up the bank from the Venepe crossings or cut in from the west to take the Ramskapelle turn.",
+  "hqs": {
+    "S": {
+      "xy": [
+        -4780,
+        -9980
+      ],
+      "reason": "The captured Berkelhof post controls the ground between the road and rail crossings of the Venepevaart."
+    },
+    "N": {
+      "xy": [
+        -1900,
+        12420
+      ],
+      "reason": "Behind the railway and short of the village, the post can draw supplies along the Ramskapelle approach."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -4430,
+          -4850
+        ],
+        "reason": "Commands the western approach to the road bridge across the Venepevaart."
+      },
+      "B": {
+        "xy": [
+          1220,
+          -4680
+        ],
+        "reason": "Holds the dry tongue between the rail crossing and the western shore of the Beverdijk flood."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -4340,
+          7400
+        ],
+        "reason": "Covers the western road where troops can turn off towards Ramskapelle."
+      },
+      "Y": {
+        "xy": [
+          2480,
+          8860
+        ],
+        "reason": "Denies the attacker the dry bank beside the Ramskapelle drain without closing the flanking lane."
+      }
+    }
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2760,
+      3000
+    ],
+    [
+      -10240,
+      -2680,
+      3080
+    ],
+    [
+      -8160,
+      -2880,
+      2880
+    ],
+    [
+      -6440,
+      -3500,
+      2260
+    ],
+    [
+      -5200,
+      -4040,
+      1720
+    ],
+    [
+      -4480,
+      -4160,
+      1600
+    ],
+    [
+      -3120,
+      -2840,
+      2920
+    ],
+    [
+      -1440,
+      -2480,
+      3280
+    ],
+    [
+      560,
+      -2640,
+      3120
+    ],
+    [
+      2440,
+      -2840,
+      2920
+    ],
+    [
+      4120,
+      -2600,
+      2920
+    ],
+    [
+      6400,
+      -2480,
+      3040
+    ],
+    [
+      8480,
+      -2960,
+      2600
+    ],
+    [
+      10480,
+      -3160,
+      2520
+    ],
+    [
+      12440,
+      -3000,
+      2760
+    ]
+  ],
+  "sector_splits": {
+    "attacker_x": -2980,
+    "defender_x": -2800
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9140,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          9780,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -3840
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -4090
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -6300,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          2280,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          4320
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          8330
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R04",
+      "name": "Nieuwpoortstraat and the Diksmuide road",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 320,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -10344.5669,
+          -16760
+        ],
+        [
+          -10080,
+          -16160
+        ],
+        [
+          -9150,
+          -13760
+        ],
+        [
+          -8120,
+          -11260
+        ],
+        [
+          -7470,
+          -9980
+        ],
+        [
+          -6430,
+          -8000
+        ],
+        [
+          -5100,
+          -5100
+        ],
+        [
+          -4480,
+          -4160
+        ],
+        [
+          -3500,
+          -2580
+        ],
+        [
+          -2730,
+          -940
+        ],
+        [
+          -2610,
+          400
+        ],
+        [
+          -2780,
+          2800
+        ],
+        [
+          -2700,
+          4850
+        ],
+        [
+          -2980,
+          6280
+        ],
+        [
+          -3300,
+          7200
+        ],
+        [
+          -3760,
+          8900
+        ],
+        [
+          -3880,
+          11000
+        ],
+        [
+          -3700,
+          12800
+        ],
+        [
+          -3060,
+          15200
+        ],
+        [
+          -2685.6,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Berkelhof and Klichthove",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -10080,
+          -16160
+        ],
+        [
+          -8520,
+          -16380
+        ],
+        [
+          -6790,
+          -16430
+        ],
+        [
+          -5590,
+          -16320
+        ],
+        [
+          -4030,
+          -16330
+        ],
+        [
+          -2690,
+          -15870
+        ],
+        [
+          -1430,
+          -15800
+        ],
+        [
+          -370,
+          -15720
+        ],
+        [
+          420,
+          -15850
+        ],
+        [
+          1150,
+          -15620
+        ],
+        [
+          1840,
+          -15500
+        ],
+        [
+          2260,
+          -15450
+        ],
+        [
+          2690,
+          -15710
+        ],
+        [
+          2890,
+          -16760
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Proostdijk",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 240,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          12036.2712,
+          -16760
+        ],
+        [
+          11600,
+          -16430
+        ],
+        [
+          10800,
+          -15180
+        ],
+        [
+          9980,
+          -13200
+        ],
+        [
+          9270,
+          -12440
+        ],
+        [
+          8420,
+          -11500
+        ],
+        [
+          7430,
+          -10390
+        ],
+        [
+          6410,
+          -9860
+        ],
+        [
+          4630,
+          -9380
+        ],
+        [
+          3190,
+          -8880
+        ],
+        [
+          1620,
+          -8340
+        ],
+        [
+          230,
+          -7700
+        ],
+        [
+          -1550,
+          -6840
+        ],
+        [
+          -3360,
+          -5920
+        ],
+        [
+          -5100,
+          -5100
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Berkelhof spur",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -7470,
+          -9980
+        ],
+        [
+          -6190,
+          -10600
+        ],
+        [
+          -4490,
+          -11260
+        ],
+        [
+          -3170,
+          -12160
+        ],
+        [
+          -2080,
+          -12790
+        ],
+        [
+          -820,
+          -13450
+        ],
+        [
+          350,
+          -13940
+        ],
+        [
+          1040,
+          -14460
+        ],
+        [
+          1150,
+          -15620
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Booitshoeke road",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 240,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -13660,
+          -2512
+        ],
+        [
+          -11900,
+          -2960
+        ],
+        [
+          -9900,
+          -3400
+        ],
+        [
+          -8380,
+          -3800
+        ],
+        [
+          -6650,
+          -4490
+        ],
+        [
+          -5100,
+          -5100
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Polder farm track",
+      "surface": "track",
+      "class": "track",
+      "width_u": 150,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -2730,
+          -940
+        ],
+        [
+          -1790,
+          -1240
+        ],
+        [
+          -780,
+          -1410
+        ],
+        [
+          430,
+          -1650
+        ],
+        [
+          1770,
+          -1890
+        ],
+        [
+          3260,
+          -2120
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Farm on the dry tongue south of the Ramskapelle drain"
+    },
+    {
+      "id": "R12",
+      "name": "Ramskapelle approach",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 240,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          -3880,
+          11000
+        ],
+        [
+          -2930,
+          12630
+        ],
+        [
+          -2120,
+          14270
+        ],
+        [
+          -1320,
+          16060
+        ],
+        [
+          -923.0488,
+          16760
+        ]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Ramskapelle church lane",
+      "surface": "gravel",
+      "class": "secondary",
+      "width_u": 240,
+      "source": "Vandermaelen 1846\u201354",
+      "pts_xy": [
+        [
+          4751.1498,
+          16760
+        ],
+        [
+          5860,
+          14040
+        ],
+        [
+          6320,
+          12760
+        ],
+        [
+          6890,
+          11440
+        ],
+        [
+          7350,
+          10440
+        ],
+        [
+          6720,
+          9360
+        ],
+        [
+          6120,
+          8760
+        ]
+      ],
+      "fade_end": true,
+      "fade_reason": "Hemme farm approach below the eastern flood basin"
+    }
+  ],
+  "streams": [
+    {
+      "name": "Grote Beverdijkvaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          2070,
+          -15520
+        ],
+        [
+          2070,
+          -15470
+        ],
+        [
+          2070,
+          -15370
+        ],
+        [
+          2180,
+          -15210
+        ],
+        [
+          2690,
+          -14430
+        ],
+        [
+          3650,
+          -14170
+        ],
+        [
+          5080,
+          -14410
+        ],
+        [
+          6150,
+          -14450
+        ],
+        [
+          6700,
+          -14080
+        ],
+        [
+          6990,
+          -13310
+        ],
+        [
+          7030,
+          -13100
+        ]
+      ]
+    },
+    {
+      "name": "Beverdijk at the raised bank",
+      "kind": "stream",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          7030,
+          -13100
+        ],
+        [
+          7120,
+          -12720
+        ],
+        [
+          7400,
+          -12140
+        ]
+      ]
+    },
+    {
+      "name": "Grote Beverdijkvaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          7400,
+          -12140
+        ],
+        [
+          7510,
+          -11980
+        ],
+        [
+          8420,
+          -11500
+        ],
+        [
+          9010,
+          -10610
+        ],
+        [
+          9780,
+          -9590
+        ],
+        [
+          10060,
+          -8740
+        ],
+        [
+          9620,
+          -8180
+        ],
+        [
+          9180,
+          -7700
+        ]
+      ]
+    },
+    {
+      "name": "Venepevaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -12440,
+          -566.1538
+        ],
+        [
+          -11230,
+          -490
+        ],
+        [
+          -10400,
+          -740
+        ],
+        [
+          -9520,
+          -770
+        ],
+        [
+          -8490,
+          -1170
+        ],
+        [
+          -7780,
+          -1580
+        ],
+        [
+          -6940,
+          -2360
+        ],
+        [
+          -6090,
+          -3200
+        ],
+        [
+          -4480,
+          -4160
+        ],
+        [
+          -3590,
+          -4720
+        ]
+      ]
+    },
+    {
+      "name": "Venepe railway bridge",
+      "kind": "stream",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -3590,
+          -4720
+        ],
+        [
+          -3080,
+          -5110
+        ],
+        [
+          -2450,
+          -5560
+        ]
+      ]
+    },
+    {
+      "name": "Venepevaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -2450,
+          -5560
+        ],
+        [
+          -1630,
+          -5930
+        ],
+        [
+          -820,
+          -6180
+        ]
+      ]
+    },
+    {
+      "name": "Venepe at the raised bank",
+      "kind": "stream",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -820,
+          -6180
+        ],
+        [
+          -540,
+          -6320
+        ],
+        [
+          120,
+          -6450
+        ],
+        [
+          320,
+          -6450
+        ]
+      ]
+    },
+    {
+      "name": "Venepevaart",
+      "kind": "river",
+      "width_u": 120,
+      "movement": "open",
+      "pts_xy": [
+        [
+          320,
+          -6450
+        ],
+        [
+          790,
+          -6460
+        ],
+        [
+          1960,
+          -6830
+        ],
+        [
+          1960,
+          -6930
+        ],
+        [
+          2720,
+          -7170
+        ],
+        [
+          4010,
+          -7310
+        ],
+        [
+          5570,
+          -7020
+        ],
+        [
+          6490,
+          -6730
+        ],
+        [
+          7240,
+          -6760
+        ],
+        [
+          7510,
+          -6810
+        ],
+        [
+          7510,
+          -6950
+        ],
+        [
+          8130,
+          -7160
+        ],
+        [
+          9180,
+          -7700
+        ],
+        [
+          9920,
+          -8300
+        ],
+        [
+          10610,
+          -8680
+        ],
+        [
+          11130,
+          -9440
+        ],
+        [
+          11720,
+          -10120
+        ],
+        [
+          12440,
+          -10392.2689
+        ]
+      ]
+    },
+    {
+      "name": "Reigersvliet",
+      "kind": "stream",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          -11281.6162,
+          15520
+        ],
+        [
+          -10500,
+          13930
+        ],
+        [
+          -11020,
+          11690
+        ],
+        [
+          -11540,
+          8860
+        ],
+        [
+          -12200,
+          6650
+        ],
+        [
+          -12230,
+          4320
+        ],
+        [
+          -10720,
+          1280
+        ],
+        [
+          -9300,
+          -160
+        ],
+        [
+          -8490,
+          -1170
+        ],
+        [
+          -8120,
+          -2330
+        ],
+        [
+          -8400,
+          -3810
+        ],
+        [
+          -8980,
+          -4640
+        ],
+        [
+          -9170,
+          -5810
+        ],
+        [
+          -10240,
+          -7180
+        ],
+        [
+          -12040,
+          -8080
+        ],
+        [
+          -12440,
+          -8253.822
+        ]
+      ]
+    },
+    {
+      "name": "Ramskapellegeleed",
+      "kind": "stream",
+      "width_u": 80,
+      "movement": "open",
+      "pts_xy": [
+        [
+          9180,
+          -7700
+        ],
+        [
+          9620,
+          -6290
+        ],
+        [
+          9850,
+          -5270
+        ],
+        [
+          10460,
+          -3920
+        ],
+        [
+          10540,
+          -2870
+        ],
+        [
+          10120,
+          -2120
+        ],
+        [
+          9750,
+          -1170
+        ],
+        [
+          9130,
+          240
+        ],
+        [
+          8270,
+          1620
+        ],
+        [
+          7220,
+          1960
+        ],
+        [
+          6370,
+          2700
+        ],
+        [
+          5310,
+          2420
+        ],
+        [
+          4340,
+          2730
+        ],
+        [
+          3140,
+          3250
+        ],
+        [
+          2530,
+          3930
+        ],
+        [
+          1920,
+          4830
+        ],
+        [
+          1580,
+          5840
+        ],
+        [
+          1490,
+          6420
+        ],
+        [
+          1690,
+          7330
+        ],
+        [
+          1270,
+          8180
+        ],
+        [
+          1360,
+          8930
+        ],
+        [
+          1610,
+          9660
+        ],
+        [
+          1130,
+          10790
+        ],
+        [
+          980,
+          11740
+        ],
+        [
+          1260,
+          12940
+        ],
+        [
+          1720,
+          13870
+        ],
+        [
+          1840,
+          14920
+        ],
+        [
+          1840,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Sint-Jorisgeleed",
+      "kind": "stream",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          10120,
+          -2120
+        ],
+        [
+          11760,
+          -1430
+        ],
+        [
+          12440,
+          -213.5556
+        ]
+      ]
+    },
+    {
+      "name": "Sint-Jorisgeleed at Hemme",
+      "kind": "stream",
+      "width_u": 60,
+      "movement": "open",
+      "pts_xy": [
+        [
+          1690,
+          7330
+        ],
+        [
+          1900,
+          9880
+        ],
+        [
+          2690,
+          11140
+        ],
+        [
+          4130,
+          11880
+        ],
+        [
+          5300,
+          12200
+        ],
+        [
+          5870,
+          14040
+        ],
+        [
+          6050,
+          15280
+        ],
+        [
+          6003.6634,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 1160,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -2090,
+          -14700
+        ],
+        [
+          -2020,
+          -14340
+        ],
+        [
+          -2380,
+          -13680
+        ],
+        [
+          -1740,
+          -13970
+        ],
+        [
+          -1210,
+          -14180
+        ],
+        [
+          -620,
+          -14420
+        ],
+        [
+          -110,
+          -14600
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 640,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -2510,
+          -13720
+        ],
+        [
+          -2460,
+          -13230
+        ],
+        [
+          -1850,
+          -13620
+        ],
+        [
+          -1200,
+          -13790
+        ],
+        [
+          -340,
+          -14270
+        ],
+        [
+          390,
+          -14580
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 440,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1430,
+          -14600
+        ],
+        [
+          -840,
+          -14580
+        ],
+        [
+          -260,
+          -14680
+        ],
+        [
+          270,
+          -14750
+        ],
+        [
+          570,
+          -14910
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 980,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -2120,
+          -12000
+        ],
+        [
+          -1420,
+          -12200
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 980,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1420,
+          -12200
+        ],
+        [
+          -520,
+          -12800
+        ],
+        [
+          270,
+          -13070
+        ],
+        [
+          940,
+          -13360
+        ],
+        [
+          1380,
+          -13610
+        ],
+        [
+          1040,
+          -13040
+        ],
+        [
+          630,
+          -12560
+        ],
+        [
+          110,
+          -12020
+        ],
+        [
+          -470,
+          -11770
+        ],
+        [
+          -1290,
+          -12060
+        ],
+        [
+          -1420,
+          -12200
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 660,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1690,
+          -12260
+        ],
+        [
+          -810,
+          -12340
+        ],
+        [
+          110,
+          -12640
+        ],
+        [
+          890,
+          -12880
+        ],
+        [
+          1380,
+          -12850
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 340,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          -1180,
+          -15260
+        ],
+        [
+          -1010,
+          -15260
+        ]
+      ]
+    },
+    {
+      "name": "Pool 5 \u00b7 Berkelhof",
+      "kind": "marsh",
+      "width_u": 260,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          520,
+          -15440
+        ],
+        [
+          520,
+          -15320
+        ],
+        [
+          740,
+          -15280
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1760,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          3480,
+          -7370
+        ],
+        [
+          3480,
+          -5980
+        ],
+        [
+          2790,
+          -4690
+        ],
+        [
+          3380,
+          -3960
+        ],
+        [
+          4200,
+          -3960
+        ],
+        [
+          4630,
+          -4600
+        ],
+        [
+          4500,
+          -5870
+        ],
+        [
+          4460,
+          -7370
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1680,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          5600,
+          -7890
+        ],
+        [
+          5600,
+          -5620
+        ],
+        [
+          6020,
+          -5340
+        ],
+        [
+          7130,
+          -5480
+        ],
+        [
+          8040,
+          -6090
+        ],
+        [
+          8190,
+          -7540
+        ],
+        [
+          7560,
+          -7810
+        ],
+        [
+          6710,
+          -7890
+        ],
+        [
+          6380,
+          -7840
+        ],
+        [
+          6380,
+          -5810
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 1620,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          8820,
+          -7350
+        ],
+        [
+          8820,
+          -5420
+        ],
+        [
+          8420,
+          -4150
+        ],
+        [
+          7460,
+          -3540
+        ],
+        [
+          6720,
+          -3020
+        ],
+        [
+          5510,
+          -3020
+        ],
+        [
+          4940,
+          -3570
+        ],
+        [
+          5320,
+          -4180
+        ],
+        [
+          5190,
+          -5240
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 940,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          3290,
+          -7790
+        ],
+        [
+          3910,
+          -7760
+        ],
+        [
+          4880,
+          -7800
+        ],
+        [
+          5600,
+          -8260
+        ],
+        [
+          6890,
+          -8420
+        ],
+        [
+          7610,
+          -8120
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 440,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          2020,
+          -5340
+        ],
+        [
+          1970,
+          -4400
+        ],
+        [
+          2350,
+          -3860
+        ],
+        [
+          2760,
+          -3360
+        ],
+        [
+          3530,
+          -3560
+        ],
+        [
+          4200,
+          -3370
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 860,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          7320,
+          -5400
+        ],
+        [
+          7500,
+          -4700
+        ],
+        [
+          7780,
+          -4180
+        ],
+        [
+          8030,
+          -4040
+        ],
+        [
+          8590,
+          -4000
+        ],
+        [
+          9160,
+          -4270
+        ]
+      ]
+    },
+    {
+      "name": "Pool 1 \u00b7 Beverdijk basin",
+      "kind": "marsh",
+      "width_u": 540,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          5360,
+          -4160
+        ],
+        [
+          5940,
+          -4160
+        ],
+        [
+          6110,
+          -4700
+        ],
+        [
+          6030,
+          -5120
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 1800,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          5090,
+          3320
+        ],
+        [
+          5480,
+          4610
+        ],
+        [
+          4530,
+          5350
+        ],
+        [
+          5090,
+          5940
+        ],
+        [
+          5320,
+          6360
+        ],
+        [
+          5850,
+          6470
+        ],
+        [
+          5850,
+          7040
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 2060,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          6320,
+          2940
+        ],
+        [
+          6280,
+          3880
+        ],
+        [
+          6610,
+          4690
+        ],
+        [
+          6310,
+          5380
+        ],
+        [
+          6710,
+          5900
+        ],
+        [
+          6900,
+          6370
+        ],
+        [
+          6900,
+          6930
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 1840,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          7780,
+          2870
+        ],
+        [
+          8240,
+          3680
+        ],
+        [
+          7750,
+          4560
+        ],
+        [
+          8150,
+          5600
+        ],
+        [
+          7980,
+          6500
+        ],
+        [
+          7980,
+          7020
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 1320,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          9000,
+          3090
+        ],
+        [
+          9850,
+          3610
+        ],
+        [
+          9500,
+          4300
+        ],
+        [
+          9610,
+          4890
+        ],
+        [
+          9160,
+          5950
+        ],
+        [
+          8710,
+          6120
+        ],
+        [
+          8950,
+          5120
+        ],
+        [
+          8780,
+          4120
+        ],
+        [
+          9000,
+          3090
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 780,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          4110,
+          3960
+        ],
+        [
+          4370,
+          3140
+        ],
+        [
+          4680,
+          2600
+        ],
+        [
+          5100,
+          2550
+        ],
+        [
+          5690,
+          2200
+        ],
+        [
+          7070,
+          2210
+        ],
+        [
+          7890,
+          2470
+        ],
+        [
+          8970,
+          2580
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 620,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          4060,
+          4480
+        ],
+        [
+          3780,
+          5050
+        ],
+        [
+          3690,
+          5660
+        ],
+        [
+          4090,
+          6040
+        ],
+        [
+          4330,
+          6440
+        ],
+        [
+          4530,
+          6760
+        ],
+        [
+          4530,
+          7020
+        ],
+        [
+          5000,
+          7030
+        ],
+        [
+          5400,
+          7220
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 660,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          6590,
+          7660
+        ],
+        [
+          6590,
+          7300
+        ],
+        [
+          6510,
+          6710
+        ]
+      ]
+    },
+    {
+      "name": "Pool 2 \u00b7 Ramskapelle polder",
+      "kind": "marsh",
+      "width_u": 540,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          7450,
+          7480
+        ],
+        [
+          7450,
+          6800
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 1680,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          8000,
+          12400
+        ],
+        [
+          7650,
+          13120
+        ],
+        [
+          6990,
+          13900
+        ],
+        [
+          7630,
+          14750
+        ],
+        [
+          8150,
+          14990
+        ],
+        [
+          8150,
+          15420
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 1540,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          8630,
+          12780
+        ],
+        [
+          8950,
+          13960
+        ],
+        [
+          9150,
+          14660
+        ],
+        [
+          9150,
+          15400
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 960,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          7940,
+          12900
+        ],
+        [
+          7630,
+          13520
+        ],
+        [
+          8430,
+          13840
+        ],
+        [
+          9810,
+          14370
+        ],
+        [
+          10410,
+          14420
+        ],
+        [
+          9940,
+          14990
+        ],
+        [
+          9670,
+          15220
+        ],
+        [
+          9670,
+          15400
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 660,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          9850,
+          12010
+        ],
+        [
+          10440,
+          12000
+        ],
+        [
+          11180,
+          12390
+        ],
+        [
+          11580,
+          12900
+        ],
+        [
+          11390,
+          13550
+        ],
+        [
+          10820,
+          13420
+        ],
+        [
+          10580,
+          13110
+        ],
+        [
+          9820,
+          12320
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 820,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          10610,
+          12320
+        ],
+        [
+          10890,
+          12980
+        ],
+        [
+          11580,
+          12730
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 680,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          7190,
+          14480
+        ],
+        [
+          7400,
+          14900
+        ],
+        [
+          7400,
+          15520
+        ]
+      ]
+    },
+    {
+      "name": "Pool 3 \u00b7 Hemme",
+      "kind": "marsh",
+      "width_u": 500,
+      "movement": "Pit",
+      "pts_xy": [
+        [
+          8020,
+          14410
+        ],
+        [
+          7820,
+          15100
+        ],
+        [
+          7820,
+          15520
+        ]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -2510,
+        -13720
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -2120,
+        -12000
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -2090,
+        -14700
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1690,
+        -12260
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1430,
+        -14600
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1180,
+        -15260
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -1010,
+        -15260
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        -110,
+        -14600
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        390,
+        -14580
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        520,
+        -15440
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        570,
+        -14910
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        740,
+        -15280
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        1380,
+        -12850
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 5: low pasture between the Berkelhof spur and the Beverdijk drains."
+    },
+    {
+      "xy": [
+        2020,
+        -5340
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        3290,
+        -7790
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        3480,
+        -7370
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        4060,
+        4480
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        4110,
+        3960
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        4200,
+        -3370
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        4460,
+        -7370
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        5090,
+        3320
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        5190,
+        -5240
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        5360,
+        -4160
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        5400,
+        7220
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        5600,
+        -7890
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        5850,
+        7040
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        6030,
+        -5120
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        6320,
+        2940
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        6380,
+        -5810
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        6510,
+        6710
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        6590,
+        7660
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        6900,
+        6930
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        7190,
+        14480
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        7320,
+        -5400
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        7450,
+        6800
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        7450,
+        7480
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        7610,
+        -8120
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        7780,
+        2870
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        7940,
+        12900
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        7980,
+        7020
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        8000,
+        12400
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        8020,
+        14410
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        8150,
+        15420
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        8630,
+        12780
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        8820,
+        -7350
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        8970,
+        2580
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 2: pasture flooded southeast of Ramskapelle between the railway and the Noordvaart."
+    },
+    {
+      "xy": [
+        9150,
+        15400
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        9160,
+        -4270
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 1: low fields on the Beverdijk side of the Venepevaart."
+    },
+    {
+      "xy": [
+        9670,
+        15400
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        9820,
+        12320
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        9850,
+        12010
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        10610,
+        12320
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    },
+    {
+      "xy": [
+        11580,
+        12730
+      ],
+      "kind": "marsh",
+      "evidence": "Yser inundation survey 3: Hemme marsh east of the station, divided by the raised bank."
+    }
+  ],
+  "yard_fringe": true,
+  "next_north": true,
+  "river": {
+    "level_u": -70,
+    "blend_cells": 30,
+    "freeze_next": false
+  },
+  "survey_raster": {
+    "mask_sha256": "e0ad863ae0afa7d5791ceb77f699246bbac4a9042d94d264b11b3ce0b82b28f2",
+    "raster_sha256": "a484ddb01978373f34ac1da2e28f0ae9165d915a6bb4ca7d1dc8ea229f892cb1",
+    "window": {
+      "field": "dunkirk-d1",
+      "depth": 1,
+      "attack": "north",
+      "origin_en_epsg2154": [
+        685778.807,
+        7110239.096
+      ],
+      "center": 16000,
+      "region": 59,
+      "bearing": 313.934491
+    }
+  },
+  "held_pools": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    23
+  ]
+}
