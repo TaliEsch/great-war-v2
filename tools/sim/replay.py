@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from . import earthworks, exam_hooks, real_maps, sim_truth, tech_levels, weapons
+    from . import earthworks, exam_hooks, real_maps, sim_truth, stock_ai, tech_levels, weapons
 else:
     import earthworks
     import exam_hooks
@@ -258,7 +258,8 @@ def _run_prebattle_purchases(h, hosts, templates, observer):
     for side_idx, (host, player, hq) in enumerate(zip(hosts, players, hqs, strict=False)):
         before_ids = set(world.objects)
         before_supply = float(player.currency)
-        earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
+        if not getattr(host, "is_stock_ai", False):
+            earthworks.purchase(host, player, hq, h.seed, templates.get(player.id))
         tech_levels.upgrade_starting_works(world, player)
         if observer is not None:
             observer.record_prebattle_purchase(world, side_idx, before_ids, before_supply)
@@ -344,14 +345,20 @@ def simulate(args, opts, rt, make_suite, configure_paths):
     advance(2.0)
     _run_prebattle_purchases(h, hosts, templates, observer)
     advance(5.5)
-    rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
-    if duel:
+    if not getattr(hosts[0], "is_stock_ai", False):
+        rt.runner_mod.register_preplaced_attack_assets(hosts[0], h)
+    if duel and not getattr(hosts[1], "is_stock_ai", False):
         rt.runner_mod.register_preplaced_attack_assets(hosts[1], reverse_assets(h))
     advance(7 + spec.prebattle_offset_s)
     if fixture is not None and fixture.post_purchase_fn is not None:
         fixture.post_purchase_fn(world, h, players)
+    started_any = False
     for host in hosts:
-        host.start_battle_phase()
+        if not getattr(host, "is_stock_ai", False):
+            host.start_battle_phase()
+            started_any = True
+    if not started_any and hasattr(world, "begin_battle_phase"):
+        world.begin_battle_phase()
     weapons.ensure_sniper_elites(world, players, promoted_counts=promoted_counts)
     if observer is not None:
         observer.snapshot_initial_state(world)
@@ -437,12 +444,20 @@ def boot_hosts(rt, h, paths, spec, cmd_kinds=("old", "old")):
 
     def created(oid):
         for host in hosts:
-            host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+            if not getattr(host, "is_stock_ai", False):
+                host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
 
     world.set_external_creation_hook(created)
-    for host, player, kind in zip(hosts, players, cmd_kinds, strict=False):
+    for idx, (host, player, kind) in enumerate(zip(hosts, players, cmd_kinds, strict=False)):
         sim_truth.wrap_host_truth(host)
-        host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
+        if kind == "stock":
+            role = "attack" if idx == 0 else "defend"
+            stock_ai.install_stock_ai(world, player, role=role, seed=spec.seed + idx)
+            host.is_stock_ai = True
+            host.decision = {"kind": "stock", "role": role}
+        else:
+            host.is_stock_ai = False
+            host.boot_commander(_commander_entry(paths, kind), ai_player_id=player.id)
     return hosts
 
 
