@@ -456,12 +456,49 @@ class SimTruthWeaponsTest(unittest.TestCase):
     def test_install_world_truth_on_stubs(self):
         world, objects, _hooks, scheduled, smokes = self._stub_truth_world_and_objects()
         self.assertEqual(objects[20].max_health, sim_truth.BALLOON_HP_ALLIES)
-        world.schedule_area_strike(10, "ROLLING_BARRAGE", 100.0, 200.0, suppress_s=10.0)
+        world.schedule_area_strike(10, "ROLLING_BARRAGE", 100.0, 200.0, suppress_s=10.0, delay_s=4.5)
         self.assertEqual(scheduled[0]["suppress_s"], sim_truth.ROLLING_SUPPRESS_S)
+        self.assertEqual(scheduled[0]["delay_s"], 4.5)
+        self.assertNotIn("kw", scheduled[0])
         self.assertTrue(scheduled[1]["creates_smoke"])
+        self.assertEqual(scheduled[1]["delay_s"], 4.5)
         world.add_smoke_zone(10, 100.0, 200.0, sim_truth.ROLLING_SMOKE_RADIUS, 30.0)
         self.assertEqual(smokes[0]["duration_s"], sim_truth.ROLLING_SMOKE_DURATION_S)
         self.assertFalse(world.can_see_position(10, 0.0, 0.0))
+        # Cached observer list (>=32 objects) invalidates cleanly after HQ ownership flips.
+        for idx in range(100, 136):
+            world.objects[idx] = _make_obj(idx, owner_id=10, classification="Building", obj_type="FIRING_TRENCH_BASIC")
+        hq = _make_obj(
+            200,
+            owner_id=11,
+            team_id=1,
+            classification="Building",
+            obj_type="HQ_B",
+            x=5000.0,
+            y=5000.0,
+            capture_owning_team=1,
+            capture_progress=0.0,
+            capture_max=240.0,
+            occupants=[],
+            states={"HQ"},
+        )
+        world.objects[200] = hq
+        self.assertTrue(world.can_see_position(11, 5000.0, 5000.0))
+        self.assertFalse(world.can_see_position(10, 5000.0, 5000.0))
+        captor = _make_obj(
+            201,
+            owner_id=10,
+            team_id=0,
+            x=5000.0,
+            y=5000.0,
+            occupied_trench_id=200,
+            states={"InTrench", "ManningTrench"},
+        )
+        world.objects[201] = captor
+        sim_truth.step_xml_capture(world, 60.0)
+        self.assertEqual(hq.owner_id, 10)
+        self.assertFalse(world.can_see_position(11, 5000.0, 5000.0))
+        self.assertTrue(world.can_see_position(10, 5000.0, 5000.0))
         world._step_combat_and_capture(1.0)
         self.assertFalse(any(ev[0] == "cp_captured" for ev in world.trace))
 

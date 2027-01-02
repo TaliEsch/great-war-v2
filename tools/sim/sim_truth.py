@@ -505,7 +505,7 @@ def player_can_see_point(world: Any, player_id: int, x: float, y: float, bmap: A
     tgt_in_woods = bmap.in_woods(x, y) if bmap is not None else False
     tgt_pt: GroundPoint | None = None
     for obj, base_r, is_bal, is_air, is_ground_co in _candidate_observers(world, player_id):
-        if not obj.valid:
+        if not obj.valid or obj.owner_id != player_id:
             continue
         if tgt_in_woods and not is_air and not is_ground_co:
             continue
@@ -615,6 +615,8 @@ def _step_hq_capture(world: Any, hq: Any, infantry: list[Any], dt: float, cap_mu
             hq.faction = captor.faction
             hq.capture_progress = 0.0
             hq._last_capture_signal_state = ""
+            if hasattr(world, "_truth_obs_cache"):
+                world._truth_obs_cache = None
             if is_ai_hq and hasattr(world, "metrics"):
                 world.metrics["hq_captured"] = 1
             world.record("hq_captured", hq_id=hq.id, new_team=enemy_team)
@@ -807,8 +809,16 @@ def _bind_call_kwargs(fn: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) ->
     if not args:
         return dict(kwargs)
     try:
-        bound = inspect.signature(fn).bind(*args, **kwargs)
-        return dict(bound.arguments)
+        sig = inspect.signature(fn)
+        bound = sig.bind(*args, **kwargs)
+        params: dict[str, Any] = {}
+        for name, val in bound.arguments.items():
+            param = sig.parameters.get(name)
+            if param is not None and param.kind == inspect.Parameter.VAR_KEYWORD and isinstance(val, dict):
+                params.update(val)
+            else:
+                params[name] = val
+        return params
     except (TypeError, ValueError):
         return dict(kwargs)
 
@@ -957,12 +967,12 @@ def install_world_truth(world: Any) -> None:
     """Install XML-verified capture, vision, strike, balloon, retreat, and Whippet fixes onto `world`."""
     if getattr(world, "_sim_truth_installed", False):
         return
+    if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
+        return
     world._sim_truth_installed = True
     world._pending_balloon_toggles = []
     world._balloon_cooldowns = {}
     world._retreating_ids = set()
-    if not (hasattr(world, "step_physics") and hasattr(world, "metrics")):
-        return
     for obj in world.objects.values():
         if getattr(obj, "valid", False) and getattr(obj, "is_balloon", False):
             xml_hp = xml_structure_max_health(obj.obj_type)

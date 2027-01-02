@@ -137,11 +137,13 @@ def ensure_sniper_elites(
             promoted.append(comp.id)
             used += 1
         counts[player.id] = used
+    if promoted and hasattr(world, "_truth_obs_cache"):
+        world._truth_obs_cache = None
     return promoted
 
 
 def ensure_trench_guns(world: Any, players: Any, hqs: Any) -> list[int]:
-    """Ensure each side with a defensive line has at least one direct-fire fort/trench cannon emplacement."""
+    """Explicit fort-map fixture helper adding one AT cannon per side when absent (unused on normal field maps)."""
     added: list[int] = []
     for player, hq in zip(players, hqs, strict=False):
         has_gun = any(
