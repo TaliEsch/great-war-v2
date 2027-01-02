@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "ai_hooks_spec.hpp"
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
 #include "client_host_spec.hpp"
@@ -51,6 +52,8 @@ struct WorkerScratch {
     bridge_spec::BridgeSpec bridge_layout{};
     std::array<char, carryover_spec::kMaxSpecBytes> raw_carryover_spec{};
     carryover_spec::CarryoverSpec carryover_layout{};
+    std::array<char, ai_hooks_spec::kMaxSpecBytes> raw_ai_hooks_spec{};
+    ai_hooks_spec::AiHooksSpec ai_hooks_layout{};
     std::array<char, client_host_spec::kMaxSpecBytes> raw_client_host_spec{};
     client_host_spec::ClientHostSpec client_host_layout{};
     spec::Step1Spec swap_layout{};
@@ -260,6 +263,18 @@ SpecErr read_carryover_spec(const Path& path, WorkerScratch& scratch) {
                ? SpecErr::kNone
                : SpecErr::kParse;
 }
+SpecErr read_ai_hooks_spec(const Path& path, WorkerScratch& scratch) {
+    const SmallFileRead res = read_small_file(path, scratch.raw_ai_hooks_spec.data(), scratch.raw_ai_hooks_spec.size());
+    if (!res.opened) {
+        return SpecErr::kOpen;
+    }
+    if (!res.ok) {
+        return SpecErr::kRead;
+    }
+    return ai_hooks_spec::parse({scratch.raw_ai_hooks_spec.data(), res.count}, scratch.ai_hooks_layout)
+               ? SpecErr::kNone
+               : SpecErr::kParse;
+}
 SpecErr read_client_host_spec(const Path& path, WorkerScratch& scratch) {
     const SmallFileRead res =
         read_small_file(path, scratch.raw_client_host_spec.data(), scratch.raw_client_host_spec.size());
@@ -382,6 +397,27 @@ bool dispatch_observe(const HostApi& api, const ArmContext& ctx, ObserveArgs arg
     status.obs = api.observe(&args);
     return status.obs.armed != 0UL;
 }
+struct OptionalAiSpecOut {
+    bool present = false;
+    SpecErr err = SpecErr::kSkipped;
+};
+
+const ai_hooks_spec::AiHooksSpec* load_optional_ai_hooks_spec(const Path& base_path, WorkerScratch& scratch,
+                                                              OptionalAiSpecOut& out) {
+    out = {};
+    Path ai_path = base_path;
+    if (!sibling(ai_path, L"ai_hooks.spec") || GetFileAttributesW(ai_path.data()) == INVALID_FILE_ATTRIBUTES) {
+        return nullptr;
+    }
+    out.present = true;
+    out.err = read_ai_hooks_spec(ai_path, scratch);
+    if (out.err == SpecErr::kNone && (scratch.ai_hooks_layout.log_only != scratch.carryover_layout.log_only ||
+                                      scratch.ai_hooks_layout.log_only != scratch.bridge_layout.log_only)) {
+        out.err = SpecErr::kParse;
+    }
+    return out.err == SpecErr::kNone ? &scratch.ai_hooks_layout : nullptr;
+}
+
 bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, ArmedStatus& status) {
     WorkerScratch& scratch = worker_scratch();
     const SpecErr s2 = sibling(path, L"step2.spec") ? read_layout_spec(path, 2UL, scratch.swap_layout) : SpecErr::kOpen;
@@ -409,6 +445,8 @@ bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, A
         status.obs.spec_err = SpecErr::kNone;
         return false;
     }
+    OptionalAiSpecOut ai_out{};
+    const ai_hooks_spec::AiHooksSpec* ai_layout = load_optional_ai_hooks_spec(path, scratch, ai_out);
     return dispatch_observe(api, ctx,
                             {
                                 .layout = &scratch.swap_layout,
@@ -416,6 +454,9 @@ bool arm_carryover_step(const HostApi& api, Path& path, const ArmContext& ctx, A
                                 .map_table = map_table,
                                 .bridge_layout = &scratch.bridge_layout,
                                 .carryover_layout = &scratch.carryover_layout,
+                                .ai_hooks_layout = ai_layout,
+                                .ai_hooks_spec_present = ai_out.present,
+                                .ai_hooks_spec_err = ai_out.err,
                             },
                             status);
 }

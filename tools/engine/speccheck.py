@@ -442,6 +442,80 @@ CLIENT_SCARS_OFFSETS = (
     "blob_struct_size",
 )
 
+MAX_AI_HOOKS_BYTES = 8192
+AI_HOOKS_MAX_PATCH_LEN = 9
+AI_HOOKS_HOOKS = (
+    "order_object",
+    "order_garrison",
+    "order_ungarrison",
+    "order_target_obj",
+    "order_target_pos",
+    "order_no_target",
+    "set_formation",
+    "retreat_company",
+    "ability_target_obj",
+    "ability_target_pos",
+    "ability_no_target",
+    "ability_lead_target",
+    "create_structure",
+    "call_reinforcement",
+    "prebattle_arty",
+    "strategic_event",
+    "auto_acquire",
+)
+AI_HOOKS_HELPERS = (
+    "fn_get_current_instance",
+    "fn_get_comp_by_type_id",
+    "fn_is_object_in_state",
+    "fn_add_object_state",
+    "fn_remove_object_state",
+    "fn_set_ai_player_enabled",
+)
+AI_HOOKS_ADDRS = (
+    "rva_rtti_player",
+    "rva_rtti_ai_player",
+    "rva_comp_id_position",
+    "rva_comp_id_damageable",
+)
+AI_HOOKS_OFFSETS = (
+    "off_inst_obj_mgr",
+    "off_obj_mgr_find_vslot",
+    "off_inst_can_see_pos_vslot",
+    "off_go_id",
+    "off_go_flags",
+    "off_go_get_owner_vslot",
+    "off_go_get_type_vslot",
+    "off_player_is_human",
+    "off_comp_owner",
+    "off_pos_x",
+    "off_pos_y",
+    "off_dmg_cur_hp",
+)
+AI_HOOKS_ALIGN8 = {
+    "off_inst_obj_mgr",
+    "off_obj_mgr_find_vslot",
+    "off_inst_can_see_pos_vslot",
+    "off_go_flags",
+    "off_go_get_owner_vslot",
+    "off_go_get_type_vslot",
+    "off_comp_owner",
+}
+AI_HOOKS_ALIGN4 = {"off_go_id", "off_pos_x", "off_pos_y", "off_dmg_cur_hp"}
+AI_HOOKS_OFFSET_LIMITS = {
+    "off_inst_obj_mgr": 0x1000,
+    "off_obj_mgr_find_vslot": 0x400,
+    "off_inst_can_see_pos_vslot": 0x400,
+    "off_go_id": 0x200,
+    "off_go_flags": 0x200,
+    "off_go_get_owner_vslot": 0x400,
+    "off_go_get_type_vslot": 0x400,
+    "off_player_is_human": 0x400,
+    "off_comp_owner": 0x100,
+    "off_pos_x": 0x400,
+    "off_pos_y": 0x400,
+    "off_dmg_cur_hp": 0x400,
+}
+
 MAX_CLIENT_GFX_BYTES = 4096
 CLIENT_GFX_MAX_OFFSET = 0x2000
 CLIENT_GFX_MAX_VK = 0xFE
@@ -1889,6 +1963,119 @@ def _check_client_scars_offsets(
     rep.unproven_bounds_only.extend(["off_blob_str_len", "off_blob_str_cap", "blob_struct_size"])
 
 
+def _check_ai_hook_entry(pe: PEImage, kv: dict[str, str], name: str, rep: SpecReport) -> int | None:
+    rva = check_prologue(pe, f"ai_hooks.{name}", (kv[f"{name}_rva"], kv[f"{name}_prologue"]), rep.errors)
+    plen = parse_dec(kv[f"{name}_patch_len"])
+    pro_hex = kv[f"{name}_prologue"]
+    pro_bytes = bytes.fromhex(pro_hex) if PROLOGUE_RE.fullmatch(pro_hex) and len(pro_hex) % 2 == 0 else b""
+    if plen is None or plen < MIN_PATCH_LEN or plen > AI_HOOKS_MAX_PATCH_LEN or plen > len(pro_bytes):
+        rep.errors.append(f"ai_hooks.{name}:patch_len_invalid")
+    elif plen == AI_HOOKS_MAX_PATCH_LEN and pro_bytes[:5] == b"\x48\x85\xc9\x0f\x84" and rva is not None:
+        rel32 = struct.unpack_from("<i", pro_bytes, 5)[0]
+        if not pe.rva_in_image(rva + AI_HOOKS_MAX_PATCH_LEN + rel32, require_exec=True):
+            rep.errors.append(f"ai_hooks.{name}:rel32_branch_target_invalid")
+    if rva is not None:
+        rep.prologue_verified.append(f"{name}_rva")
+    return rva
+
+
+def _check_ai_hooks_offsets(kv: dict[str, str], rep: SpecReport) -> None:
+    for key in AI_HOOKS_OFFSETS:
+        val = parse_hex(kv[key])
+        limit = AI_HOOKS_OFFSET_LIMITS[key]
+        if val is None or val >= limit:
+            rep.errors.append(f"ai_hooks.{key}:offset_invalid")
+        elif key in AI_HOOKS_ALIGN8 and (val % PTR_ALIGN) != 0:
+            rep.errors.append(f"ai_hooks.{key}:align8_invalid")
+        elif key in AI_HOOKS_ALIGN4 and (val % WORD_ALIGN) != 0:
+            rep.errors.append(f"ai_hooks.{key}:align4_invalid")
+        else:
+            rep.unproven_bounds_only.append(key)
+
+
+def verify_ai_hooks_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
+    """Verify ai_hooks.spec header, 17 hook prologues, 6 helper prologues, 4 addrs, and 11 offsets."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_AI_HOOKS_BYTES:
+        rep.errors.append("ai_hooks:file_too_large")
+    hook_keys = tuple(k for name in AI_HOOKS_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue"))
+    expected_keys = (
+        "schema",
+        "build",
+        "image_size",
+        "log_only",
+        *hook_keys,
+        *AI_HOOKS_HELPERS,
+        *AI_HOOKS_ADDRS,
+        *AI_HOOKS_OFFSETS,
+    )
+    if tuple(order) != expected_keys:
+        rep.errors.append("ai_hooks:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "ai_hooks", kv, "1", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+    seen_hooks: set[int] = set()
+    for name in AI_HOOKS_HOOKS:
+        rva = _check_ai_hook_entry(pe, kv, name, rep)
+        if rva is not None:
+            if rva in seen_hooks:
+                rep.errors.append(f"ai_hooks.{name}:duplicate_hook_rva")
+            seen_hooks.add(rva)
+    for key in AI_HOOKS_HELPERS:
+        if check_api_entry(pe, f"ai_hooks.{key}", kv[key], rep.errors) is not None:
+            rep.prologue_verified.append(key)
+    for key in AI_HOOKS_ADDRS:
+        val = parse_hex(kv[key])
+        if val is None or not pe.rva_in_image(val):
+            rep.errors.append(f"ai_hooks.{key}:addr_not_in_image")
+        else:
+            rep.unproven_bounds_only.append(key)
+    _check_ai_hooks_offsets(kv, rep)
+    return rep
+
+
+def run_ai_hooks_self_test(pe: PEImage, ai_text: str, expected_log_only: int | None) -> list[str]:
+    """Verify 1-byte prologue mutation fails cleanly on ai_hooks.spec."""
+    mutated: list[str] = []
+    for line in ai_text.splitlines():
+        if line.startswith("auto_acquire_prologue="):
+            bad_ch = "0" if line[-1].lower() != "0" else "1"
+            mutated.append(line[:-1] + bad_ch)
+        else:
+            mutated.append(line)
+    rep = verify_ai_hooks_spec(pe, "\n".join(mutated) + "\n", expected_log_only)
+    if not any("prologue_mismatch" in e for e in rep.errors):
+        return ["self_test:ai_hooks_failed_to_catch_prologue_mutation"]
+    return []
+
+
+def _verify_optional_ai_hooks(
+    pe: PEImage,
+    mods: Path,
+    expected_log_only: int | None,
+    summaries: list[str],
+    *,
+    self_test: bool = False,
+) -> tuple[list[str], int | None]:
+    ai_path = mods / "ai_hooks.spec"
+    if not ai_path.is_file():
+        return [], None
+    ai_text, ai_err = _read_spec_ascii("ai_hooks.spec", ai_path)
+    if ai_err is not None or ai_text is None:
+        return [ai_err or "ai_hooks.spec:read_error"], None
+    rai = verify_ai_hooks_spec(pe, ai_text, expected_log_only)
+    summaries.append(_format_summary("ai_hooks.spec", ai_text, rai))
+    errs = list(rai.errors)
+    if self_test:
+        errs.extend(run_ai_hooks_self_test(pe, ai_text, expected_log_only))
+    return errs, rai.log_only
+
+
 def verify_client_scars_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
     """Verify client_scars.spec header, 3 hook prologues, derived fade offset, and blob struct bounds."""
     rep = SpecReport()
@@ -2108,6 +2295,11 @@ def main(argv: list[str] | None = None) -> int:
         _format_summary("bridge.spec", br_text, rb),
         _format_summary("carryover.spec", co_text, rc),
     ]
+    ai_errs, ai_lo = _verify_optional_ai_hooks(pe, mods, args.expected_log_only, summaries, self_test=args.self_test)
+    all_errors.extend(ai_errs)
+    peer_lo = rc.log_only if rc.log_only is not None else rb.log_only
+    if ai_lo is not None and peer_lo is not None and ai_lo != peer_lo:
+        all_errors.append("spec:ai_hooks_log_only_mismatch")
     client_errs, pin_flags = _verify_optional_client_bridge(
         args.client_bin, mods, args.expected_log_only, summaries, self_test=args.self_test
     )
