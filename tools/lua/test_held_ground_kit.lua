@@ -5,6 +5,7 @@ local HGData =
     assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/held_groundData.lua'), 'load HGData')
 local HG = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/held_ground.lua'), 'load HG')
 local V2HG = assert(dofile('mod/Data/luaversions/current/lua/V2/V2_HeldGround.lua'), 'load V2HG')
+local Util = assert(dofile('mod/Data/luaversions/current/lua/V2/Util.lua'), 'load Util')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 
@@ -52,6 +53,9 @@ local function make_kv_getter(opts)
         end
         if opts.kv_err_ret then
             return nil, 'ERR_KV_LOCKED'
+        end
+        if opts.kv_table then
+            return opts.kv_table[key]
         end
         if key == 'df.hg.19.2' then
             return opts.saved_hg
@@ -908,22 +912,12 @@ local function run_real_march_freeze_and_store(delayed_owner)
     chunk()
     assert(hg_spec ~= nil, 'real V2_MarchOrders bound V2_HeldGround')
 
-    local function copy_tbl(v)
-        if type(v) ~= 'table' then
-            return v
-        end
-        local out = {}
-        for k, val in pairs(v) do
-            out[k] = copy_tbl(val)
-        end
-        return out
-    end
     local senv = {
         held_ground_rt = V2HG,
         held_ground = HG,
         held_groundData = HGData,
         depthData = { routes = { [19] = { sites = { [2] = 'VERDUN_D1' } } } },
-        rt = { util = { copy = copy_tbl, deep_copy = copy_tbl } },
+        rt = { util = Util },
         log = function(text)
             w.logs[#w.logs + 1] = text
             return true
@@ -981,11 +975,23 @@ local function test_real_march_freeze_and_storage()
             'real V2_HeldGround standing_resume persists count=2'
         )
         local decoded =
-            assert(HG.decode_packet(w.kv['df.hg.19.2'], 'DF_REAL_2', HGData), 'decode stored df.hg.19.2')
+            assert(HG.decode_packet(w.kv['df.hg.b1'], 'DF_REAL_2', HGData), 'decode stored df.hg.b1')
         check(
             decoded.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
                 and decoded.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1',
-            'stored df.hg.19.2 packet holds A1=F2 and G1=F1'
+            'stored df.hg.b1 packet holds A1=F2 and G1=F1'
+        )
+        -- Feed standing_publish's packed df.hg.b1 directly into Battle 2 harness.
+        local b2_kv = { ['df.in'] = 'DF_REAL_2', ['df.hg.b1'] = w.kv['df.hg.b1'] }
+        local b2 = run_case({ german_side_a = true, kv_table = b2_kv })
+        check(
+            b2.timer == 1800
+                and #b2.created == 3
+                and has_log(
+                    b2.logs,
+                    'HG TEST battle2 fixture count=3 cap=6 type=FIRING_TRENCH_BASIC region=Capturable_Region_Allied_01'
+                ),
+            'Battle 2 harness detects packed df.hg.b1 and places fixture without shortening clock'
         )
     end
 end

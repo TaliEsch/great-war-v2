@@ -357,7 +357,7 @@ local function test_coexistence_with_full_16384b_works_and_hg()
         'strategic return consumes and deletes df.sc.end'
     )
     standing.arm(env, box.api, state2)
-    check(#box.store['df.g.32.1'] == 16384, 'full 16,384-byte df.g.32.1 intact')
+    check(#box.store['df.g.b1'] == 16384, 'full 16,384-byte packed df.g.b1 intact')
     check(type(box.store['df.hg.32.1']) == 'string', 'df.hg.32.1 intact')
     check(type(box.store['df.sc.b1']) == 'string', 'packed df.sc.b1 published alongside full works & HG')
 
@@ -1545,7 +1545,7 @@ local function test_attach_battle1_to_battle2_matched_return()
     local state2 = run_attach_battle1(env, box, set_return)
     local saved_b1 = assert(scars.resolve_field(scars.open_book(state2.scars, scarsData), 32, 1))
     check(type(box.store['df.hg.32.1']) == 'string', 'Held Ground intact after Battle 1 scars return')
-    check(type(box.store['df.g.32.1']) == 'string', 'Deep Front works intact after Battle 1 scars return')
+    check(type(box.store['df.g.b1']) == 'string', 'Deep Front works intact after Battle 1 scars return')
 
     local calls = install_hooks(box, nil)
     local empty_game = make_spell_game(function()

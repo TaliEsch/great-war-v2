@@ -199,101 +199,6 @@ function runtime.decode_kv(env, raw, expected_ticket)
     return grid, mode
 end
 
----Probe free KV slots once up to `limit` without retaining probe keys.
----Returns proved free slots before cleanup and any probe keys that failed to delete.
----@param link table
----@param limit integer
----@param data table?
----@return integer
----@return integer
-local function probe_free_kv_slots(link, limit, data)
-    local prefix = kv_prefix(data) .. '._r'
-    local created = {}
-    local stuck = 0
-    for i = 1, limit do
-        local pkey = prefix .. tostring(i)
-        if kv_put(link, pkey, '1') then
-            created[#created + 1] = pkey
-        else
-            if kv_get(link, pkey) ~= nil and not kv_del(link, pkey) then
-                stuck = stuck + 1
-            end
-            break
-        end
-    end
-    for i = #created, 1, -1 do
-        if not kv_del(link, created[i]) then
-            stuck = stuck + 1
-        end
-    end
-    return #created, stuck
-end
-
----@param link table
----@param from_idx integer
----@param to_idx integer
----@param data table?
-local function delete_bucket_range(link, from_idx, to_idx, data)
-    for i = from_idx, to_idx do
-        local key = runtime.bucket_key(i, data)
-        if kv_get(link, key) ~= nil then
-            kv_del(link, key)
-        end
-    end
-end
-
----Keep the contiguous existing prefix within `1..want` for zero-slot in-place replacement
----and delete all trailing or non-contiguous stale buckets before probing headroom.
----@param link table
----@param want integer
----@param data table?
----@return integer
-local function prepare_existing_buckets(link, want, data)
-    local prefix = 0
-    for i = 1, want do
-        if kv_get(link, runtime.bucket_key(i, data)) ~= nil then
-            prefix = i
-        else
-            break
-        end
-    end
-    delete_bucket_range(link, prefix + 1, MAX_KV_BUCKETS, data)
-    return prefix
-end
-
----Compute how many of `1..want` buckets may be written while preserving `MIN_SPARE_KV_SLOTS`.
----Probes free KV headroom once for projected net-new writes and reclaims existing tail buckets
----if KV is already in headroom deficit (e.g. external growth or undeleted keys).
----@param link table
----@param want integer
----@param keep_existing integer
----@param data table?
----@return integer
----@return integer
-local function plan_bucket_budget(link, want, keep_existing, data)
-    local net_new_needed = want - keep_existing
-    local free_slots, stuck = probe_free_kv_slots(link, MIN_SPARE_KV_SLOTS + net_new_needed, data)
-    local usable_free = free_slots - stuck
-    if usable_free < MIN_SPARE_KV_SLOTS then
-        local deficit = MIN_SPARE_KV_SLOTS - usable_free
-        for i = keep_existing, 1, -1 do
-            keep_existing = i - 1
-            if kv_del(link, runtime.bucket_key(i, data)) then
-                deficit = deficit - 1
-                if deficit == 0 then
-                    break
-                end
-            end
-        end
-        if deficit > 0 then
-            return 0, 0
-        end
-        return keep_existing, keep_existing
-    end
-    local net_new_budget = usable_free - MIN_SPARE_KV_SLOTS
-    return math.min(want, keep_existing + net_new_budget), keep_existing
-end
-
 ---@param env table
 ---@param saved table?
 ---@return table
@@ -628,23 +533,12 @@ local function publish_book(env, link, ticket, book)
     -- Dated openings are for display, never replacements for the aged book.
     local header = book.date and ticket .. ':clock' or ticket
     local bodies = pack_buckets(header, items, MAX_KV_BUCKETS)
-    if #bodies == 0 then
-        delete_bucket_range(link, 1, MAX_KV_BUCKETS, data)
-        return 0
+    local wires = {}
+    for i = 1, #bodies do
+        wires[i] = header .. '\n' .. bodies[i]
     end
-    local keep_existing = prepare_existing_buckets(link, #bodies, data)
-    local target_count, active_existing = plan_bucket_budget(link, #bodies, keep_existing, data)
-    local written = 0
-    for i = 1, target_count do
-        local key = runtime.bucket_key(i, data)
-        local wire = header .. '\n' .. bodies[i]
-        if kv_put(link, key, wire) then
-            written = i
-        else
-            delete_bucket_range(link, i, math.max(i, active_existing), data)
-            break
-        end
-    end
+    local written =
+        env.rt.util.kv_publish_buckets(link, kv_prefix(data), wires, MAX_KV_BUCKETS, MIN_SPARE_KV_SLOTS)
     if written < #bodies then
         emit_log(
             env,
