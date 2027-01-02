@@ -541,10 +541,9 @@ def _slot_companies_into_trenches(
     comps: list[Any],
     trenches: list[Any],
     hq: Any,
-    *,
-    hq_dx: float,
-    hq_dy: float,
+    hq_offset: tuple[float, float],
 ) -> None:
+    hq_dx, hq_dy = hq_offset
     for tr in trenches:
         if hasattr(tr, "occupants"):
             tr.occupants.clear()
@@ -604,7 +603,7 @@ def _reposition_defender_garrison(world: Any, handles: Any) -> None:
     for tr in def_trenches:
         if tr.id not in kept_ids:
             world.kill_object(tr.id, count_as_loss=False)
-    _slot_companies_into_trenches(world, def_comps, kept_trs, handles.enemy_hq, hq_dx=240.0, hq_dy=300.0)
+    _slot_companies_into_trenches(world, def_comps, kept_trs, handles.enemy_hq, (240.0, 300.0))
 
 
 def _reposition_duel_mgs(world: Any, handles: Any) -> None:
@@ -674,7 +673,7 @@ def _reposition_attacker_staging(world: Any, handles: Any) -> None:
         and o.classification == "Company"
         and not (o.is_artillery or o.is_aircraft or o.is_tank)
     ]
-    _slot_companies_into_trenches(world, atk_comps, atk_trenches, north_hq, hq_dx=260.0, hq_dy=-320.0)
+    _slot_companies_into_trenches(world, atk_comps, atk_trenches, north_hq, (260.0, -320.0))
 
 
 def _reposition_side_assets(world: Any, handles: Any, bmap: BattlefieldMap, *, duel: bool) -> None:
