@@ -139,6 +139,15 @@ class FordTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "arrival or road"):
                 inspect_pond()
 
+    @staticmethod
+    def _captured_motion(old, wet):
+        old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
+        old.copy = lambda target, source: source.copy()
+        old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
+        motion = old.primary[:, :, 1].T
+        motion[wet] = cpd.PIT
+        return motion
+
     def test_only_inherited_reach(self):
         stream = self.stream | dict(crossings=[])
         render = self._field(True)
@@ -151,11 +160,7 @@ class FordTest(unittest.TestCase):
         road[:, 25] = True
         render.roads.surface.return_value = road
         wet = footprint & ~road
-        old.field = SimpleNamespace(layers={(37, ford.ted.SURFACE): wet * 4})
-        old.copy = lambda target, source: source.copy()
-        old.primary = np.zeros((*wet.T.shape, 4), np.uint8)
-        motion = old.primary[:, :, 1].T
-        motion[wet] = cpd.PIT
+        motion = self._captured_motion(old, wet)
         render.engine.nd.label.side_effect = lambda gap, structure: (gap.astype(int), 1)
 
         def carry(reach):
