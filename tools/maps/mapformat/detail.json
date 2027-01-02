@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
-  "cell_size_u": 40.0,
   "units_per_metre": 10.0,
   "min_building_area_m2": 18.0,
   "barn_min_area_m2": 180.0,
