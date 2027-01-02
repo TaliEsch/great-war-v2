@@ -911,6 +911,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             'ESPIONAGE_TYPE_REGION_INTEL', 'ESPIONAGE_TYPE_ARMY_INTEL',
             'ESPIONAGE_TYPE_COUNTER_INTEL', 'ESPIONAGE_TYPE_THEFT', 'ESPIONAGE_TYPE_SABOTAGE',
             'OwnedRegions', 'AssaultsPlanned', 'HeatMap', 'HeatMapSize', 'GameRound',
+            'CampaignNumber', 'FactionType',
             'CorpsShoppingList', 'CorpsShoppingListPrices', 'MovementOrders',
             'EnemyRegions', 'AssaultPause', 'PreviousPriorityTarget', 'Gold_PlannedAssaultMinimum',
             'ATTACK_TYPE_PLANNING', 'Get_Region_Fronts', 'CanConductAssault', 'RegionConnections',
@@ -943,6 +944,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             BuildStructures = {read_only = false},
             EnforcedTechProgression = {read_only = false},
             UpdateSupply = {read_only = false},
+            ProcessTechTree = {read_only = false},
+            TechTreeBuildOrder = {read_only = false},
         }},
         PGGame = {fields = {
             'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString', 'Register_Global_Signal',

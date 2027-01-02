@@ -201,10 +201,18 @@ local function test_pure_support_nationality_and_building_roi()
     end
 end
 
-local function make_strat_env(opts)
-    local o = opts or {}
-    local env = make_env()
-    local state = {
+local function make_stock_process_tech_tree(state)
+    return function(self)
+        state.stock_process_tech_calls = (state.stock_process_tech_calls or 0) + 1
+        if self.CampaignNumber == 6 then
+            self.EnforcedTechProgression = true
+        end
+        self.TechTreeBuildOrder = { 'TECH_NODE_STORAGE_AND_PRESERVATION_1', 'TECH_NODE_ELITE_TRAINING_1' }
+    end
+end
+
+local function make_strat_state(o)
+    return {
         gold = o.gold or 2500,
         supply = o.supply or 1600,
         built = {},
@@ -226,6 +234,12 @@ local function make_strat_env(opts)
         buf_struct_rid = nil,
         buf_reg_struct_rid = nil,
     }
+end
+
+local function make_strat_env(opts)
+    local o = opts or {}
+    local env = make_env()
+    local state = make_strat_state(o)
 
     env.Misc = {
         GetDifficulty = function()
@@ -370,6 +384,10 @@ local function make_strat_env(opts)
         ESPIONAGE_TYPE_THEFT = 4,
         ESPIONAGE_TYPE_SABOTAGE = 5,
         GameRound = o.game_round or 18,
+        CampaignNumber = o.campaign_num or 4,
+        FactionType = o.faction_type or 12,
+        EnforcedTechProgression = true,
+        TechTreeBuildOrder = {},
         HeatMap = heatmap,
         HeatMapSize = 3,
         RegionInfantry = { [19] = 5, [20] = 4, [14] = 3 },
@@ -419,6 +437,7 @@ local function make_strat_env(opts)
             self.StrategicSupplyBalance = state.supply
         end,
         BuildCorpsShoppingList = function() end,
+        ProcessTechTree = make_stock_process_tech_tree(state),
         OnAIClearedToStart = function(_, _) end,
         EndTurn = function() end,
         PlanAttacks = function() end,
@@ -935,4 +954,269 @@ end
 test_patch10_can_move_corps_friendly_path()
 test_patch11_global_inf_deficit()
 test_patch12_hamilton_support_apportionment()
+
+local TECH_PREREQS = {
+    TECH_NODE_FLIGHT_TECHNOLOGY_1 = {},
+    TECH_NODE_INTELLIGENCE_WARFARE_1 = {},
+    TECH_NODE_MOBILE_ARTILLERY_1 = {},
+    TECH_NODE_RIFLEMAN_KIT_1 = {},
+    TECH_NODE_STORAGE_AND_PRESERVATION_1 = {},
+    TECH_NODE_TRENCH_ENGINEERING_1 = {},
+    TECH_NODE_ADVANCED_ARTILLERY_1 = { 'TECH_NODE_MOBILE_ARTILLERY_1' },
+    TECH_NODE_ADVANCED_THROTTLE_1 = { 'TECH_NODE_FLIGHT_TECHNOLOGY_3' },
+    TECH_NODE_AIR_SUPPORT_SYSTEM_1 = { 'TECH_NODE_FLIGHT_TECHNOLOGY_1' },
+    TECH_NODE_AIR_SUPPORT_SYSTEM_2 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_1', 'TECH_NODE_FLIGHT_TECHNOLOGY_2' },
+    TECH_NODE_AIR_SUPPORT_SYSTEM_3 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_2', 'TECH_NODE_FLIGHT_TECHNOLOGY_3' },
+    TECH_NODE_ARMOR_ADVANCEMENTS_1 = { 'TECH_NODE_MECHANIC_TEAM_2' },
+    TECH_NODE_ARMOR_SUPPORT_1 = { 'TECH_NODE_MECHANIZED_WARFARE_2' },
+    TECH_NODE_ARTILLERY_SPOTTING_1 = { 'TECH_NODE_SOURCED_MATERIALS_1', 'TECH_NODE_ADVANCED_ARTILLERY_1' },
+    TECH_NODE_AUTOMATIC_WEAPONS_1 = { 'TECH_NODE_TRENCH_ENGINEERING_1' },
+    TECH_NODE_AUTOMATIC_WEAPONS_2 = { 'TECH_NODE_AUTOMATIC_WEAPONS_1' },
+    TECH_NODE_AUTOMATIC_WEAPONS_3 = { 'TECH_NODE_AUTOMATIC_WEAPONS_2' },
+    TECH_NODE_BOMBER_IMPROVEMENTS_1 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_2', 'TECH_NODE_FLIGHT_TECHNOLOGY_2' },
+    TECH_NODE_CARE_PACKAGES_1 = { 'TECH_NODE_RECRUITMENT_DRIVE_1', 'TECH_NODE_INTELLIGENCE_WARFARE_1' },
+    TECH_NODE_CARE_PACKAGES_2 = { 'TECH_NODE_CARE_PACKAGES_1' },
+    TECH_NODE_CARE_PACKAGES_3 = { 'TECH_NODE_CARE_PACKAGES_2' },
+    TECH_NODE_CONTROLLED_SOBRIETY_1 = { 'TECH_NODE_MEDICAL_SCIENCE_1' },
+    TECH_NODE_CONTROLLED_SOBRIETY_2 = { 'TECH_NODE_CONTROLLED_SOBRIETY_1' },
+    TECH_NODE_CONTROLLED_SOBRIETY_3 = { 'TECH_NODE_CONTROLLED_SOBRIETY_2' },
+    TECH_NODE_DEATH_FROM_BELOW_1 = { 'TECH_NODE_INDIRECT_FIRE_WEAPONRY_3' },
+    TECH_NODE_DIGGING_IN_1 = { 'TECH_NODE_STAGING_AREA_2' },
+    TECH_NODE_EFFICIENT_ORDERS_1 = { 'TECH_NODE_RECRUITMENT_DRIVE_2' },
+    TECH_NODE_ELITE_TRAINING_1 = { 'TECH_NODE_TRANSPORTABLE_EXPLOSIVES_2' },
+    TECH_NODE_ENEMY_INSPIRATION_1 = { 'TECH_NODE_INTELLIGENCE_WARFARE_2' },
+    TECH_NODE_ENGINE_UPGRADES_1 = { 'TECH_NODE_STRATEGIC_AIR_SUPPORT_1' },
+    TECH_NODE_FACTORY_CONSTRUCTION_1 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_2' },
+    TECH_NODE_FACTORY_CONSTRUCTION_2 = {
+        'TECH_NODE_STORAGE_AND_PRESERVATION_3',
+        'TECH_NODE_FACTORY_CONSTRUCTION_1',
+    },
+    TECH_NODE_FACTORY_CONSTRUCTION_3 = {
+        'TECH_NODE_STORAGE_AND_PRESERVATION_5',
+        'TECH_NODE_FACTORY_CONSTRUCTION_2',
+    },
+    TECH_NODE_FIELD_DETERRENTS_1 = { 'TECH_NODE_TRENCH_ENGINEERING_1' },
+    TECH_NODE_FIELD_DETERRENTS_2 = { 'TECH_NODE_FIELD_DETERRENTS_1' },
+    TECH_NODE_FIELD_DETERRENTS_3 = { 'TECH_NODE_FIELD_DETERRENTS_2' },
+    TECH_NODE_FIELD_ORDERS_ROLLING_BARRAGE_1 = { 'TECH_NODE_MOBILE_ARTILLERY_3' },
+    TECH_NODE_FIELD_ORDERS_SMOKE_ROUNDS_1 = { 'TECH_NODE_MOBILE_ARTILLERY_3' },
+    TECH_NODE_FILTER_TECHNOLOGY_1 = { 'TECH_NODE_MEDICAL_SCIENCE_2' },
+    TECH_NODE_FILTER_TECHNOLOGY_2 = { 'TECH_NODE_FILTER_TECHNOLOGY_1' },
+    TECH_NODE_FILTER_TECHNOLOGY_3 = { 'TECH_NODE_FILTER_TECHNOLOGY_2' },
+    TECH_NODE_FLAME_WARFARE_1 = { 'TECH_NODE_ELITE_TRAINING_1' },
+    TECH_NODE_FLIGHT_TECHNOLOGY_2 = { 'TECH_NODE_FLIGHT_TECHNOLOGY_1' },
+    TECH_NODE_FLIGHT_TECHNOLOGY_3 = { 'TECH_NODE_FLIGHT_TECHNOLOGY_2' },
+    TECH_NODE_FUEL_EFFICIENCY_1 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_3' },
+    TECH_NODE_GAS_SHELLS_1 = { 'TECH_NODE_MOBILE_ARTILLERY_1' },
+    TECH_NODE_GAS_WEAPONRY_1 = { 'TECH_NODE_GAS_SHELLS_1', 'TECH_NODE_INDIRECT_FIRE_WEAPONRY_3' },
+    TECH_NODE_GAS_WEAPONRY_2 = { 'TECH_NODE_GAS_WEAPONRY_1' },
+    TECH_NODE_GAS_WEAPONRY_3 = { 'TECH_NODE_GAS_WEAPONRY_2' },
+    TECH_NODE_GAS_WEAPONRY_4 = { 'TECH_NODE_GAS_WEAPONRY_3' },
+    TECH_NODE_HARDENED_HEARTS_1 = { 'TECH_NODE_CONTROLLED_SOBRIETY_2' },
+    TECH_NODE_HISTORIC_REGIONS_1 = { 'TECH_NODE_INTELLIGENCE_WARFARE_3' },
+    TECH_NODE_INDIRECT_FIRE_WEAPONRY_1 = { 'TECH_NODE_TRENCH_ENGINEERING_1' },
+    TECH_NODE_INDIRECT_FIRE_WEAPONRY_2 = { 'TECH_NODE_INDIRECT_FIRE_WEAPONRY_1' },
+    TECH_NODE_INDIRECT_FIRE_WEAPONRY_3 = { 'TECH_NODE_INDIRECT_FIRE_WEAPONRY_2' },
+    TECH_NODE_INDUSTRIAL_SUPPORT_1 = { 'TECH_NODE_LUXURY_PROPAGANDA_1' },
+    TECH_NODE_INTELLIGENCE_WARFARE_2 = { 'TECH_NODE_INTELLIGENCE_WARFARE_1' },
+    TECH_NODE_INTELLIGENCE_WARFARE_3 = { 'TECH_NODE_INTELLIGENCE_WARFARE_2' },
+    TECH_NODE_INTELLIGENCE_WARFARE_4 = { 'TECH_NODE_INTELLIGENCE_WARFARE_3' },
+    TECH_NODE_INTELLIGENCE_WARFARE_5 = { 'TECH_NODE_INTELLIGENCE_WARFARE_4' },
+    TECH_NODE_INTERRUPTER_GEAR_1 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_1', 'TECH_NODE_AUTOMATIC_WEAPONS_1' },
+    TECH_NODE_LUXURY_PROPAGANDA_1 = { 'TECH_NODE_CARE_PACKAGES_1' },
+    TECH_NODE_LUXURY_PROPAGANDA_2 = { 'TECH_NODE_INDUSTRIAL_SUPPORT_1' },
+    TECH_NODE_LUXURY_PROPAGANDA_3 = { 'TECH_NODE_LUXURY_PROPAGANDA_2' },
+    TECH_NODE_MECHANIC_TEAM_1 = { 'TECH_NODE_MECHANIZED_WARFARE_1' },
+    TECH_NODE_MECHANIC_TEAM_2 = { 'TECH_NODE_MECHANIC_TEAM_1', 'TECH_NODE_MECHANIZED_WARFARE_2' },
+    TECH_NODE_MECHANIC_TEAM_3 = { 'TECH_NODE_MECHANIC_TEAM_2' },
+    TECH_NODE_MECHANIZED_WARFARE_1 = {
+        'TECH_NODE_FACTORY_CONSTRUCTION_1',
+        'TECH_NODE_MOBILE_ARTILLERY_3',
+        'TECH_NODE_STAGING_AREA_1',
+    },
+    TECH_NODE_MECHANIZED_WARFARE_2 = { 'TECH_NODE_MECHANIZED_WARFARE_1' },
+    TECH_NODE_MECHANIZED_WARFARE_3 = { 'TECH_NODE_MECHANIZED_WARFARE_2' },
+    TECH_NODE_MEDICAL_SCIENCE_1 = { 'TECH_NODE_RIFLEMAN_KIT_1' },
+    TECH_NODE_MEDICAL_SCIENCE_2 = { 'TECH_NODE_MEDICAL_SCIENCE_1' },
+    TECH_NODE_MEDICAL_SCIENCE_3 = { 'TECH_NODE_MEDICAL_SCIENCE_2' },
+    TECH_NODE_MISSION_PLAN_BALLOON_BUSTING_1 = { 'TECH_NODE_OBSERVATION_BALLOONS_1' },
+    TECH_NODE_MISSION_PLAN_HARRASSMENT_1 = { 'TECH_NODE_FLIGHT_TECHNOLOGY_2' },
+    TECH_NODE_MOBILE_ARTILLERY_3 = { 'TECH_NODE_MOBILE_ARTILLERY_1' },
+    TECH_NODE_NETWORK_IMPROVEMENTS_1 = { 'TECH_NODE_REGIONAL_ESPIONAGE_2' },
+    TECH_NODE_OBSERVATION_BALLOONS_1 = { 'TECH_NODE_FLIGHT_TECHNOLOGY_1' },
+    TECH_NODE_OBSERVATION_TRAINING_1 = { 'TECH_NODE_OBSERVATION_BALLOONS_1' },
+    TECH_NODE_RECAST_SHELLS_1 = { 'TECH_NODE_ARTILLERY_SPOTTING_1' },
+    TECH_NODE_RECRUITMENT_DRIVE_1 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_1' },
+    TECH_NODE_RECRUITMENT_DRIVE_2 = {
+        'TECH_NODE_STORAGE_AND_PRESERVATION_3',
+        'TECH_NODE_RECRUITMENT_DRIVE_1',
+    },
+    TECH_NODE_RECRUITMENT_DRIVE_3 = {
+        'TECH_NODE_STORAGE_AND_PRESERVATION_4',
+        'TECH_NODE_RECRUITMENT_DRIVE_2',
+    },
+    TECH_NODE_REGIONAL_ESPIONAGE_1 = { 'TECH_NODE_INTELLIGENCE_WARFARE_1' },
+    TECH_NODE_REGIONAL_ESPIONAGE_2 = {
+        'TECH_NODE_REGIONAL_ESPIONAGE_1',
+        'TECH_NODE_INTELLIGENCE_WARFARE_2',
+    },
+    TECH_NODE_REGIONAL_ESPIONAGE_3 = { 'TECH_NODE_REGIONAL_ESPIONAGE_2' },
+    TECH_NODE_RIDE_ALONG_SERVICE_1 = { 'TECH_NODE_MECHANIC_TEAM_3' },
+    TECH_NODE_RIFLEMAN_KIT_2 = { 'TECH_NODE_RIFLEMAN_KIT_1' },
+    TECH_NODE_RIFLEMAN_KIT_3 = { 'TECH_NODE_RIFLEMAN_KIT_2' },
+    TECH_NODE_SELF_PROTECTION_1 = { 'TECH_NODE_MISSION_PLAN_HARRASSMENT_1' },
+    TECH_NODE_SNIPER_TRAINING_1 = { 'TECH_NODE_RIFLEMAN_KIT_2' },
+    TECH_NODE_SOURCED_MATERIALS_1 = { 'TECH_NODE_TAXATION_AND_BONDS_1' },
+    TECH_NODE_SPY_RECRUITMENT_1 = { 'TECH_NODE_REGIONAL_ESPIONAGE_3' },
+    TECH_NODE_STAGING_AREA_1 = { 'TECH_NODE_TRENCH_ENGINEERING_2' },
+    TECH_NODE_STAGING_AREA_2 = { 'TECH_NODE_STAGING_AREA_1' },
+    TECH_NODE_STORAGE_AND_PRESERVATION_2 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_1' },
+    TECH_NODE_STORAGE_AND_PRESERVATION_3 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_2' },
+    TECH_NODE_STORAGE_AND_PRESERVATION_4 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_3' },
+    TECH_NODE_STORAGE_AND_PRESERVATION_5 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_4' },
+    TECH_NODE_STRATEGIC_AIR_SUPPORT_1 = { 'TECH_NODE_INTERRUPTER_GEAR_1' },
+    TECH_NODE_STRATEGIC_AIR_SUPPORT_2 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_3', 'TECH_NODE_ENGINE_UPGRADES_1' },
+    TECH_NODE_SUPPORT_STAFF_EFFICIENCY_1 = { 'TECH_NODE_AIR_SUPPORT_SYSTEM_1' },
+    TECH_NODE_TAXATION_AND_BONDS_1 = { 'TECH_NODE_STORAGE_AND_PRESERVATION_1' },
+    TECH_NODE_TAXATION_AND_BONDS_2 = { 'TECH_NODE_TAXATION_AND_BONDS_1' },
+    TECH_NODE_TAXATION_AND_BONDS_3 = { 'TECH_NODE_TAXATION_AND_BONDS_2' },
+    TECH_NODE_THE_RICH_DO_THEIR_PART_1 = { 'TECH_NODE_LUXURY_PROPAGANDA_2' },
+    TECH_NODE_TIMED_EXPLOSIVE_SHELLS_1 = { 'TECH_NODE_MOBILE_ARTILLERY_1' },
+    TECH_NODE_TRANSPORTABLE_EXPLOSIVES_1 = { 'TECH_NODE_RIFLEMAN_KIT_1' },
+    TECH_NODE_TRANSPORTABLE_EXPLOSIVES_2 = { 'TECH_NODE_TRANSPORTABLE_EXPLOSIVES_1' },
+    TECH_NODE_TRANSPORTABLE_EXPLOSIVES_3 = { 'TECH_NODE_TRANSPORTABLE_EXPLOSIVES_2' },
+    TECH_NODE_TREAD_ADVANCES_1 = { 'TECH_NODE_MECHANIC_TEAM_3', 'TECH_NODE_MECHANIZED_WARFARE_3' },
+    TECH_NODE_TRENCH_ENGINEERING_2 = { 'TECH_NODE_TRENCH_ENGINEERING_1' },
+    TECH_NODE_VICTORY_IN_DEFEAT_1 = { 'TECH_NODE_RECRUITMENT_DRIVE_3' },
+}
+
+local function assert_valid_research_order(name, order)
+    confirm(type(order) == 'table', name .. ': order table missing')
+    local expected_n = 0
+    for _ in pairs(TECH_PREREQS) do
+        expected_n = expected_n + 1
+    end
+    confirm(#order == expected_n, name .. ': expected ' .. expected_n .. ' techs, got ' .. #order)
+    local unlocked = {}
+    local pos = {}
+    for i = 1, #order do
+        local node = order[i]
+        confirm(TECH_PREREQS[node] ~= nil, name .. ': unknown tech ' .. tostring(node))
+        confirm(not unlocked[node], name .. ': duplicate tech ' .. tostring(node))
+        local reqs = TECH_PREREQS[node]
+        for j = 1, #reqs do
+            confirm(
+                unlocked[reqs[j]] == true,
+                name .. ': prereq inversion at #' .. i .. ' ' .. node .. ' needs ' .. reqs[j]
+            )
+        end
+        unlocked[node] = true
+        pos[node] = i
+    end
+    confirm(pos.TECH_NODE_TAXATION_AND_BONDS_1 ~= nil and pos.TECH_NODE_TAXATION_AND_BONDS_1 <= 20)
+    confirm(pos.TECH_NODE_TAXATION_AND_BONDS_2 ~= nil and pos.TECH_NODE_TAXATION_AND_BONDS_2 <= 25)
+    confirm(pos.TECH_NODE_TAXATION_AND_BONDS_3 ~= nil and pos.TECH_NODE_TAXATION_AND_BONDS_3 <= 30)
+    confirm(pos.TECH_NODE_INTELLIGENCE_WARFARE_1 ~= nil)
+end
+
+local function test_research_orders_and_process_tech_tree()
+    local orders = StratRule.build_all_research_orders(StratData)
+    local expected_keys = {
+        'Balanced_1914_Allied',
+        'Balanced_1914_German',
+        'Balanced_1916_Allied',
+        'Balanced_1916_German',
+        'Balanced_1918_German',
+    }
+    for i = 1, #expected_keys do
+        assert_valid_research_order(expected_keys[i], orders[expected_keys[i]])
+    end
+
+    -- Verify campaign_num + faction_type mapping across all starts and both nations.
+    local cases = {
+        { cn = 1, fac = 11, key = 'Balanced_1914_Allied' },
+        { cn = 2, fac = 12, key = 'Balanced_1914_German' },
+        { cn = 3, fac = 11, key = 'Balanced_1916_Allied' },
+        { cn = 4, fac = 12, key = 'Balanced_1916_German' },
+        { cn = 5, fac = 12, key = 'Balanced_1918_German' },
+        { cn = 6, fac = 11, key = 'Balanced_1918_German' },
+    }
+    for i = 1, #cases do
+        local c = cases[i]
+        confirm(StratRule.select_research_order_key(c.cn, c.fac) == c.key)
+        local env, state = make_strat_env({ campaign_num = c.cn, faction_type = c.fac })
+        env.InitializeAI(2, c.fac)
+        env.TGWStrategicAI:ProcessTechTree()
+        confirm(state.stock_process_tech_calls == 1)
+        assert_valid_research_order(c.key .. '_live', env.TGWStrategicAI.TechTreeBuildOrder)
+        confirm(env.TGWStrategicAI.TechTreeBuildOrder[1] == orders[c.key][1])
+        -- No free tech cheats re-enabled even on CampaignNumber == 6 when free_tech is off.
+        confirm(env.TGWStrategicAI.EnforcedTechProgression == false)
+    end
+
+    -- Old-save reload: ProcessTechTree installs corrected order with zero state schema changes.
+    local env_old = make_strat_env({ campaign_num = 2, faction_type = 12 })
+    env_old.InitializeAI(2, 12)
+    local saved_plain = Util.copy(env_old.V2_BestAI_StratState)
+    local env_reloaded = make_strat_env({ campaign_num = 2, faction_type = 12 })
+    env_reloaded.V2_BestAI_StratState = saved_plain
+    env_reloaded.TGWStrategicAI:ProcessTechTree()
+    assert_valid_research_order('reloaded_1914_german', env_reloaded.TGWStrategicAI.TechTreeBuildOrder)
+end
+
+local function simulate_research_start(order, init_owned)
+    local owned = {}
+    for k in pairs(init_owned) do
+        owned[k] = true
+    end
+    local rp = 2
+    for _ = 1, 20 do
+        rp = rp + 2
+        for i = 1, #order do
+            local node = order[i]
+            if not owned[node] then
+                local reqs = TECH_PREREQS[node]
+                for j = 1, #reqs do
+                    confirm(owned[reqs[j]] == true, 'blocked prereq in turn sim: ' .. node)
+                end
+                if rp < 2 then
+                    break
+                end
+                rp = rp - 2
+                owned[node] = true
+            end
+        end
+    end
+    confirm(
+        owned.TECH_NODE_TAXATION_AND_BONDS_1
+            and owned.TECH_NODE_TAXATION_AND_BONDS_2
+            and owned.TECH_NODE_TAXATION_AND_BONDS_3,
+        'all three Taxation & Bonds techs must unlock without free tech'
+    )
+end
+
+local function test_research_turn_simulation()
+    local orders = StratRule.build_all_research_orders(StratData)
+    local sim_starts = {
+        { cn = 1, fac = 11, init = { TECH_NODE_INTELLIGENCE_WARFARE_1 = true } },
+        { cn = 2, fac = 12, init = { TECH_NODE_MOBILE_ARTILLERY_1 = true } },
+        {
+            cn = 3,
+            fac = 11,
+            init = { TECH_NODE_STORAGE_AND_PRESERVATION_1 = true, TECH_NODE_TAXATION_AND_BONDS_1 = true },
+        },
+        {
+            cn = 4,
+            fac = 12,
+            init = { TECH_NODE_STORAGE_AND_PRESERVATION_1 = true, TECH_NODE_TAXATION_AND_BONDS_1 = true },
+        },
+    }
+    for i = 1, #sim_starts do
+        local st = sim_starts[i]
+        simulate_research_start(orders[StratRule.select_research_order_key(st.cn, st.fac)], st.init)
+    end
+end
+
+test_research_orders_and_process_tech_tree()
+test_research_turn_simulation()
 print('test_enemy_commander_strategic: PASS')
