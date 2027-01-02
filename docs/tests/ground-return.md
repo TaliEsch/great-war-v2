@@ -1,4 +1,4 @@
-# Reading a battlefield · 1 January 2027
+# Reading a battlefield · 2 January 2027
 
 ## Water and crossings
 
@@ -25,3 +25,11 @@ The British player paid five Supply for one infantry company at headquarters. Th
 Both German companies already existed before battle. The log identifies their owner but not their starting positions. The AI queried ground near headquarters without identifying a company. Neither an entry point nor a travel distance can be recovered. There is no evidence for a nearby reinforcement exploit or a TEST placement error. Record company identity, entry, first position and server time together in the next ordinary battle. Order the crossing early and follow the company to its destination.
 
 DirectX 12 initialized before all three menus, including both restarts. The tester verified all nine entries off after unloading. The guard closed cleanly and the copy returned to stock.
+
+## P314a · the Whippet on River
+
+Claude confirmed the hull by eye. Prep matched the same narrow Whippet wreck at normal play height after the camera moved away. Follow the single track above the road, right of the fork and above the white house. The wider vehicle on the twin tracks to its right was still alive in the first view.
+
+The loss appeared at 17:56 on the battle clock. Count from the later settled view at 17:23 (frame 41). The hull remained at 15:04, 11:17 and 11:03 before exit (43, 45 and 46). That last view is 380 seconds after the baseline. A small flame remained on the Whippet. Flames on the wider wreck died away. Neither drifting smoke nor a different wreck counts as the hull.
+
+On build `34f2e2e5`, the server recorded barrage 3895 killing Whippet 2825 at (15063, −2564) on tick 345. In the same logged second, both server and client changed a 300-second lifetime to −1 with the default setting on. Neither lifetime event names a unit. The timing supports the pictures but cannot tell us which change kept the hull visible. No result for infantry, the off setting, persistence across battles or a save.
