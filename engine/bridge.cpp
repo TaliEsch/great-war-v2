@@ -1209,7 +1209,9 @@ int push_store_lstring_thunk(LuaState* state) noexcept {
     }
     const auto len = static_cast<std::size_t>(raw_len);
     const std::uintptr_t addr = (static_cast<std::uintptr_t>(hi) << 32U) | static_cast<std::uintptr_t>(lo);
-    api.pushlstring(state, reinterpret_cast<const char*>(addr), len);
+    const char* ptr = nullptr;
+    std::memcpy(static_cast<void*>(&ptr), &addr, sizeof(ptr));
+    api.pushlstring(state, ptr, len);
     return 1;
 }
 

@@ -92,7 +92,7 @@ struct FakeVm {
     int pending_pcall_err = kLuaOk;
     int pushlstring_pcall_depth = 0;
     PushLStringHook on_pushlstring = nullptr;
-    std::string_view reenter_expect{};
+    std::string_view reenter_expect;
     bool reenter_read_ok = false;
     std::array<FakeTable, 256> tables{};
     int table_count = 0;
@@ -1167,8 +1167,8 @@ inline void fail_pushlstring_errmem_hook(FakeVm* vm) {
 }
 
 struct StoreReadExpect {
-    std::string_view settings{};
-    std::string_view state{};
+    std::string_view settings;
+    std::string_view state;
 };
 
 inline bool check_store_read_reentrancy_and_oom(FakeVm& vm, StoreReadExpect expect) {
