@@ -14,7 +14,7 @@ Historical records moved out of active agent paths. **Do not read these first** 
 | `docs/archive/PLAN-2027-01-02.md` | Full pre-tidy 2 January 2027 plan snapshot (verbatim). | Historical record linked from [PLAN.md](../../PLAN.md). |
 | `docs/archive/PLAN-dec28.md` | Snapshot before separating current work from completed trials on 28 Dec. | Historical evidence only. [Current plan](../../PLAN.md) governs. |
 | `docs/archive/PLAN-archive.md`, `AGENTS-before-lean.md` | Finished plan sections and the long AGENTS list, moved 24 Dec. | Superseded by [PLAN.md](../../PLAN.md), [AGENTS.md](../../AGENTS.md) and [task cards](../rules). |
-| `docs/archive/PROGRESS-archive.md`, `PROGRESS-dec27.md`, `owner-history.md`, `owner-decisions-2026.md` | Earlier progress, daily builds and superseded/archived owner rulings (verbatim). | Historical audit trail linked from [PROGRESS.md](../../PROGRESS.md) and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md). |
+| `docs/archive/PROGRESS-archive.md`, `PROGRESS-dec27.md`, `PROGRESS-2027-01-02.md`, `owner-history.md`, `owner-decisions-2026.md` | Earlier progress, daily builds and superseded/archived owner rulings (verbatim). | Historical audit trail linked from [PROGRESS.md](../../PROGRESS.md) and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md). |
 
 ## What intentionally stays outside `docs/archive/`
 
