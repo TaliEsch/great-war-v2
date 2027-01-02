@@ -256,7 +256,8 @@ function standing.arm(env, link, state)
     if not ok then
         accepted(link.clear())
         link.KV_Del('df.in')
-        assert(not get(link, 'df.in'), 'stale ticket')
+        link.KV_Del('df.g')
+        assert(not get(link, 'df.in') and not get(link, 'df.g'), 'stale ticket')
         error(why)
     end
 end
