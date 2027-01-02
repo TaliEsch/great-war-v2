@@ -1218,6 +1218,34 @@ const char* store_err_code(StoreBridgeErr err) {
     return "ERR_STORE_IO";
 }
 
+int push_store_lstring_thunk(LuaState* state) noexcept {
+    const BridgeState& st = bridge_state();
+    const LuaApi& api = st.api;
+    const auto lo = static_cast<std::uint32_t>(static_cast<std::int32_t>(api.tointeger(state, 1)));
+    const auto hi = static_cast<std::uint32_t>(static_cast<std::int32_t>(api.tointeger(state, 2)));
+    const LuaInteger raw_len = api.tointeger(state, 3);
+    if (raw_len < 0) {
+        api.pushnil(state);
+        return 1;
+    }
+    const auto len = static_cast<std::size_t>(raw_len);
+    const std::uintptr_t addr = (static_cast<std::uintptr_t>(hi) << 32U) | static_cast<std::uintptr_t>(lo);
+    const char* ptr = nullptr;
+    std::memcpy(static_cast<void*>(&ptr), &addr, sizeof(ptr));
+    api.pushlstring(state, ptr, len);
+    return 1;
+}
+
+int push_store_json_protected(const LuaApi& api, LuaState* state, const char* buf, DWORD len) {
+    const auto addr = reinterpret_cast<std::uintptr_t>(buf);
+    const auto lo = static_cast<std::int32_t>(static_cast<std::uint32_t>(addr));
+    const auto hi = static_cast<std::int32_t>(static_cast<std::uint32_t>(addr >> 32U));
+    api.pushinteger(state, static_cast<LuaInteger>(lo));
+    api.pushinteger(state, static_cast<LuaInteger>(hi));
+    api.pushinteger(state, static_cast<LuaInteger>(len));
+    return api.pcall(state, 3, 1, 0);
+}
+
 int handle_store_read(const BridgeState& st, LuaState* state, bool is_dll_state) {
     const LuaApi& api = st.api;
     if (!has_workshop_bridge(st)) {
@@ -1225,21 +1253,33 @@ int handle_store_read(const BridgeState& st, LuaState* state, bool is_dll_state)
         return 1;
     }
     auto* fn = is_dll_state ? st.host.workshop_ext->dll_state_read : st.host.workshop_ext->settings_read;
-    if (fn == nullptr) {
+    if (fn == nullptr || api.checkstack(state, 4) == 0) {
         api.pushnil(state);
         return 1;
     }
-    static SRWLOCK read_lock = SRWLOCK_INIT;
-    static std::array<char, kMaxStoreJsonBytes> scratch{};
-    AcquireSRWLockExclusive(&read_lock);
-    StoreOut out{.data = scratch.data(), .cap = static_cast<DWORD>(scratch.size()), .length = 0};
+    // Push the thunk before HeapAlloc so a LUA_ERRMEM unwind here cannot leak the heap buffer.
+    api.pushcclosure(state, &push_store_lstring_thunk, 0);
+    HANDLE heap = GetProcessHeap();
+    auto* buf = heap != nullptr ? static_cast<char*>(HeapAlloc(heap, 0, kMaxStoreJsonBytes)) : nullptr;
+    if (buf == nullptr) {
+        lua_pop(api, state, 1);
+        api.pushnil(state);
+        return 1;
+    }
+    StoreOut out{.data = buf, .cap = static_cast<DWORD>(kMaxStoreJsonBytes), .length = 0};
     const StoreBridgeErr err = fn(&out);
-    if (err == StoreBridgeErr::kOk) {
-        api.pushlstring(state, scratch.data(), out.length);
-    } else {
+    if (err != StoreBridgeErr::kOk || out.length > kMaxStoreJsonBytes) {
+        static_cast<void>(HeapFree(heap, 0, buf));
+        lua_pop(api, state, 1);
+        api.pushnil(state);
+        return 1;
+    }
+    const int status = push_store_json_protected(api, state, buf, out.length);
+    static_cast<void>(HeapFree(heap, 0, buf));
+    if (status != kLuaOk) {
+        lua_pop(api, state, 1);
         api.pushnil(state);
     }
-    ReleaseSRWLockExclusive(&read_lock);
     return 1;
 }
 

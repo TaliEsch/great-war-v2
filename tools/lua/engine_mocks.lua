@@ -645,4 +645,151 @@ function M.late_war_enemy_crowd()
     return enemies
 end
 
+M.KV_MAX_ENTRIES = 320
+M.KV_MAX_KEY_BYTES = 64
+M.KV_MAX_VAL_BYTES = 16384
+M.MAX_RECREATE_RULES = 640
+
+local function valid_kv_key(key)
+    return type(key) == 'string'
+        and #key >= 1
+        and #key <= M.KV_MAX_KEY_BYTES
+        and key:match('^[A-Za-z0-9_.:%-]+$') ~= nil
+end
+
+local function make_kv_ops(state, max_entries, max_val_bytes)
+    local kv = state.kv
+    return {
+        get = function(key)
+            if not valid_kv_key(key) then
+                return nil, 'ERR_ARG_VALUE: arg #1 (key) must match [A-Za-z0-9_.:-]{1,64}'
+            end
+            return kv[key], nil
+        end,
+        set = function(key, val)
+            if not valid_kv_key(key) then
+                state.rejected_kv = state.rejected_kv + 1
+                return nil, 'ERR_ARG_VALUE: arg #1 (key) must match [A-Za-z0-9_.:-]{1,64}'
+            end
+            if type(val) ~= 'string' or #val > max_val_bytes then
+                state.rejected_kv = state.rejected_kv + 1
+                return nil, 'ERR_ARG_VALUE: arg #2 (value) must be string <= 16384 bytes'
+            end
+            if kv[key] == nil then
+                if state.kv_count >= max_entries then
+                    state.rejected_kv = state.rejected_kv + 1
+                    return nil, 'ERR_KV_REJECTED: invalid key or store full'
+                end
+                state.kv_count = state.kv_count + 1
+                if state.kv_count > state.peak_kv then
+                    state.peak_kv = state.kv_count
+                end
+            end
+            kv[key] = val
+            return true, nil
+        end,
+        del = function(key)
+            if not valid_kv_key(key) then
+                state.rejected_kv = state.rejected_kv + 1
+                return nil, 'ERR_ARG_VALUE: arg #1 (key) must match [A-Za-z0-9_.:-]{1,64}'
+            end
+            local existed = kv[key] ~= nil
+            if existed then
+                kv[key] = nil
+                state.kv_count = state.kv_count - 1
+            end
+            return existed, nil
+        end,
+    }
+end
+
+---Create a C++-faithful offline KV + recreate-rule bridge double matching
+---`engine/step.hpp` (`320` KV entries, `64` B key `[A-Za-z0-9_.:-]`, `16384` B value,
+---`640` recreate rules) and `engine/bridge.cpp` error codes.
+---@param opts table?
+---@return table
+function M.make_bridge(opts)
+    local cfg = type(opts) == 'table' and opts or {}
+    local max_entries = cfg.max_entries or M.KV_MAX_ENTRIES
+    local max_val_bytes = cfg.max_val_bytes or M.KV_MAX_VAL_BYTES
+    local max_rules = cfg.max_rules or M.MAX_RECREATE_RULES
+    local vm_id = cfg.vm_id or 1
+    local state = {
+        kv = {},
+        rules = {},
+        rule_set = {},
+        kv_count = 0,
+        peak_kv = 0,
+        peak_rules = 0,
+        rejected_kv = 0,
+        rejected_rules = 0,
+        returned = false,
+    }
+    local ops = make_kv_ops(state, max_entries, max_val_bytes)
+    local api = {
+        Log = function()
+            return true, nil
+        end,
+        Get_Info = function()
+            return { vm_id = vm_id }, nil
+        end,
+        Is_Tactical_Return = function()
+            return state.returned, nil
+        end,
+        Consume_Tactical_Return = function()
+            local was = state.returned
+            state.returned = false
+            return was, nil
+        end,
+        KV_Get = ops.get,
+        KV_Set = ops.set,
+        KV_Del = ops.del,
+        clear = function()
+            state.rules, state.rule_set = {}, {}
+            return true, nil
+        end,
+        rule = function(region, depth, side, leaf)
+            if side ~= 'ALLIED' and side ~= 'GERMAN' then
+                state.rejected_rules = state.rejected_rules + 1
+                return nil, 'ERR_ARG_VALUE'
+            end
+            local k = tostring(region) .. ':' .. tostring(depth) .. ':' .. side .. ':' .. tostring(leaf or '*')
+            if state.rule_set[k] then
+                state.rejected_rules = state.rejected_rules + 1
+                return nil, 'ERR_DUPLICATE: duplicate recreate rule'
+            end
+            if #state.rules >= max_rules then
+                state.rejected_rules = state.rejected_rules + 1
+                return nil, 'ERR_RULES_FULL: recreate rule table full'
+            end
+            state.rule_set[k] = true
+            state.rules[#state.rules + 1] = { region = region, depth = depth, side = side, leaf = leaf }
+            if #state.rules > state.peak_rules then
+                state.peak_rules = #state.rules
+            end
+            return true, nil
+        end,
+    }
+    if cfg.region_reader then
+        api.region_state = cfg.region_reader
+    end
+    return {
+        api = api,
+        kv = state.kv,
+        set_returned = function(flag)
+            state.returned = flag == true
+        end,
+        stats = function()
+            return {
+                kv = state.kv_count,
+                peak_kv = state.peak_kv,
+                rules = #state.rules,
+                peak_rules = state.peak_rules,
+                rejected_kv = state.rejected_kv,
+                rejected_rules = state.rejected_rules,
+            }
+        end,
+    }
+end
+
 return M

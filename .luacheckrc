@@ -724,22 +724,27 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         'AISetEventEnabled', 'AISetTargetingPriorities', 'AIDisableSurrender'
     },
     read_globals = {
-        'require', 'TGWAI', 'Companies', 'PreBattleManager', 'DefenseManager',
+        'require', 'Companies',
         'OffenseManager', 'AbilityManager', 'EventManager', 'TrenchManager',
         'ModCompanyData',
+        TGWAI = {fields = {'Print'}},
+        PreBattleManager = {fields = {'Print'}},
+        DefenseManager = {fields = {'Print'}},
         CompanyBehaviors = {fields = {'SetBehaviors'}},
-        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase'}},
+        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase', 'MyHQTrench', 'MyControlPoints'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},
         PGAI = {fields = {'Get_Local_Player'}},
         PGGame = {fields = {
-            'Create_ObjectSet', 'Collect_Player_Objects', 'ObjectSet_Values',
-            'Is_Object_Valid', 'Is_Object_In_State', 'Get_Object_ID', 'Get_Object_By_ID',
+            'Create_ObjectSet', 'Collect_Player_Objects', 'Collect_Objects_By_Type',
+            'Collect_Objects_By_Classification', 'ObjectSet_Values',
+            'Is_Object_Valid', 'Is_Object_In_State', 'Is_Object_State_String_Valid',
+            'Get_Object_ID', 'Get_Object_By_ID',
             'Get_Object_Classification', 'Get_Object_Type_Name', 'Get_Object_X',
             'Get_Object_Y', 'Get_Object_Facing', 'Get_Capture_Point_Owning_Team',
             'Get_Company_Health', 'Get_Trench_Occupied_By_Company',
             'Get_Trench_Max_Occupation', 'Get_Trench_Occupation',
             'Get_First_Player_Of_Faction', 'Get_Players', 'Get_Player_Team_ID',
-            'Get_Player_Currency', 'Get_Player_Population',
+            'Get_Player_Currency', 'Get_Player_Population', 'Get_Player_Max_Population',
             'Get_Player_Faction', 'Get_Object_Attribute_Value', 'Get_Is_Campaign',
             'Get_Nearest_Passable_Point', 'Create_Timer', 'Start_Timer', 'Stop_Timer',
             'Register_Global_Signal'
@@ -747,7 +752,8 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         PGServer = {fields = {
             'Can_See_Position', 'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',
             'Order_Company_With_Target_Position', 'Can_Ability_Target_Position',
-            'Use_Ability_Item_With_Target_Position', 'Create_Reinforcement'
+            'Use_Ability_Item_With_Target_Position', 'Create_Reinforcement',
+            'Get_Company_Reinforcement_Limit'
         }}
     }
 }
