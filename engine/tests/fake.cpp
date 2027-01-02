@@ -632,7 +632,7 @@ struct RunBaselines {
 
 bool is_step4_armed_mode(std::string_view mode) {
     return mode == "step4-positive" || mode == "step4-writes" || mode == "step4-remains-live" ||
-           mode == "step4-remains-off" || mode == "step4-remains-dry";
+           mode == "step4-remains-off" || mode == "step4-remains-dry" || mode == "step4-remains-default-toggle";
 }
 
 bool dispatch_armed_mode(std::string_view mode, const RunBaselines& bases, int& out_rc) {

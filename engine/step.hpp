@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -119,6 +120,33 @@ inline constexpr std::size_t kKvMaxEntries = 320U;
 inline constexpr std::size_t kKvMaxKeyBytes = 64U;
 inline constexpr std::size_t kKvMaxValBytes = 16384U;
 inline constexpr std::size_t kMaxRecreateRules = 512U;
+// Stock tank-hull wreck debris uses a 300.0s lifetime ([299..301s] guard); -1.0s is the
+// engine's permanent immobilized-rubble sentinel (leaving <=10s flying fragments untouched).
+inline constexpr float kTankWreckMinLifetimeSec = 299.0F;
+inline constexpr float kTankWreckMaxLifetimeSec = 301.0F;
+inline constexpr float kPermanentWreckLifetimeSec = -1.0F;
+
+// ntdll _snprintf under -nostdlib has no %f/%.1f formatter, so log floats as signed tenths.
+struct TenthsFmt {
+    const char* sign = "";
+    unsigned long whole = 0UL;
+    unsigned long frac = 0UL;
+};
+
+inline TenthsFmt split_tenths(float v) {
+    if (!std::isfinite(v)) {
+        return {};
+    }
+    const bool neg = v < 0.0F;
+    const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
+    const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
+    const auto tenths = static_cast<unsigned long>(clamped);
+    return {
+        .sign = (neg && tenths > 0UL) ? "-" : "",
+        .whole = tenths / 10UL,
+        .frac = tenths % 10UL,
+    };
+}
 struct KvView {
     const char* data = nullptr;
     DWORD length = 0;

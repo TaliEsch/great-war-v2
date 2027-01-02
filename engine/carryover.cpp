@@ -91,9 +91,6 @@ constexpr float kMaxReasonableHp = 1000000.0F;
 constexpr DWORD kMaxScopedRegion = 32766UL;
 constexpr DWORD kMaxScopedDepth = 16UL;
 constexpr DWORD kMaxScopedBattleCount = 65535UL;
-constexpr float kServerTankWreckMinSec = 299.0F;
-constexpr float kServerTankWreckMaxSec = 301.0F;
-constexpr float kServerPermanentRemainsSec = -1.0F;
 
 class SrwExclusiveGuard {
   public:
@@ -2144,36 +2141,22 @@ float __fastcall detour_remains_lifetime(void* death_comp, bool flag) {
     }
     auto* orig_fn = reinterpret_cast<GetObjectRemainsLifetimeFn>(st.orig_remains_lifetime);
     const float orig = orig_fn(death_comp, flag);
-    if (!st.armed.load(std::memory_order_acquire) || !std::isfinite(orig) || orig < kServerTankWreckMinSec ||
-        orig > kServerTankWreckMaxSec) {
+    if (!st.armed.load(std::memory_order_acquire) || !std::isfinite(orig) || orig < kTankWreckMinLifetimeSec ||
+        orig > kTankWreckMaxLifetimeSec) {
         return orig;
     }
     const bool keep = st.spec.log_only == 0UL && has_workshop_server_remains_ops(st.host.workshop_ext) &&
                       st.host.workshop_ext->read_keep_bodies_and_shell_holes();
-    const float eff = keep ? kServerPermanentRemainsSec : orig;
+    const float eff = keep ? kPermanentWreckLifetimeSec : orig;
     const std::uint32_t bit = keep ? 1U : 2U;
     if ((st.remains_logged_mask.fetch_or(bit, std::memory_order_acq_rel) & bit) == 0U) {
-        const auto split_tenths = [](float v, const char*& sign, unsigned long& whole, unsigned long& frac) {
-            const bool neg = v < 0.0F;
-            const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
-            const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
-            const auto tenths = static_cast<unsigned long>(clamped);
-            sign = (neg && tenths > 0UL) ? "-" : "";
-            whole = tenths / 10UL;
-            frac = tenths % 10UL;
-        };
-        const char* orig_s = "";
-        const char* eff_s = "";
-        unsigned long orig_w = 0UL;
-        unsigned long orig_f = 0UL;
-        unsigned long eff_w = 0UL;
-        unsigned long eff_f = 0UL;
-        split_tenths(orig, orig_s, orig_w, orig_f);
-        split_tenths(eff, eff_s, eff_w, eff_f);
+        const TenthsFmt orig_f = split_tenths(orig);
+        const TenthsFmt eff_f = split_tenths(eff);
         std::array<char, 160> body{};
         const int n = _snprintf(body.data(), body.size(),
                                 "event=server_wreck_remains_hit active=%u orig=%s%lu.%lu eff=%s%lu.%lu log_only=%lu",
-                                keep ? 1U : 0U, orig_s, orig_w, orig_f, eff_s, eff_w, eff_f, st.spec.log_only);
+                                keep ? 1U : 0U, orig_f.sign, orig_f.whole, orig_f.frac, eff_f.sign, eff_f.whole,
+                                eff_f.frac, st.spec.log_only);
         if (n > 0 && std::cmp_less(n, body.size())) {
             emit_utc_log_line(st.host, {body.data(), static_cast<std::size_t>(n)});
         }

@@ -402,6 +402,12 @@ check_step4_case() (
             write_s4_base step3-write-spec-writes step4-write-spec-remains-live
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
             line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=10 hook_err=none armed=1 shutdown=0' ;;
+        step4-remains-default-toggle)
+            mkdir -p "$PWD/store" "$PWD/mods"
+            printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
+            write_s4_base step3-write-spec-writes step4-write-spec-remains-live
+            line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=10 hook_err=none armed=1 shutdown=0' ;;
     esac
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step4 test ($?)"
     shopt -s nullglob dotglob
@@ -505,10 +511,14 @@ check_step4_case() (
     elif [[ $name == step4-remains-live ]]; then
         grep -q 'event=server_wreck_remains_hit active=1 orig=300\.0 eff=-1\.0 log_only=0$' "${files[0]}" || fail "$name: server remains live hit"
         [[ $(grep -c 'event=server_wreck_remains_hit ' "${files[0]}") == 1 ]] || fail "$name: expected one-shot remains log"
+    elif [[ $name == step4-remains-default-toggle ]]; then
+        grep -q 'event=server_wreck_remains_hit active=1 orig=300\.0 eff=-1\.0 log_only=0$' "${files[0]}" || fail "$name: default-on hit"
+        grep -q 'event=server_wreck_remains_hit active=0 orig=300\.0 eff=300\.0 log_only=0$' "${files[0]}" || fail "$name: mid-session off hit"
+        [[ $(grep -c 'event=server_wreck_remains_hit ' "${files[0]}") == 2 ]] || fail "$name: expected two one-shot mode logs"
     fi
     echo "Step 4 synthetic: $name"
 )
-for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes step4-bad-remains step4-remains-dry step4-remains-off step4-remains-live; do
+for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes step4-bad-remains step4-remains-dry step4-remains-off step4-remains-live step4-remains-default-toggle; do
     check_step4_case "$scenario"
 done
 # Workshop DLL loader, settings store, crash latch, and workshop.spec Wine suite.

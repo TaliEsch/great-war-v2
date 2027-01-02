@@ -2968,6 +2968,25 @@ inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
     return verify_step4_tactical_return(vm);
 }
 
+inline bool write_synth_remains_setting(bool keep) {
+    const std::string_view payload =
+        keep ? "{\"schema\":1,\"mods\":{\"v2_battlefield\":{\"keep_bodies_and_shell_holes\":true}}}\n"
+             : "{\"schema\":1,\"mods\":{\"v2_battlefield\":{\"keep_bodies_and_shell_holes\":false}}}\n";
+    HANDLE h = CreateFileW(L"store\\mod_settings.json.tmp", GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    const BOOL ok = WriteFile(h, payload.data(), static_cast<DWORD>(payload.size()), &written, nullptr);
+    const BOOL closed = CloseHandle(h);
+    if (ok == 0 || written != payload.size() || closed == 0) {
+        return false;
+    }
+    return MoveFileExW(L"store\\mod_settings.json.tmp", L"store\\mod_settings.json",
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
 inline int verify_step4_remains(std::string_view mode) {
     float tank_sec = 300.0F;
     float short_sec = 10.0F;
@@ -2977,10 +2996,26 @@ inline int verify_step4_remains(std::string_view mode) {
     const float got_short = fake_get_object_remains_lifetime(&short_sec, false);
     const float got_rubble = fake_get_object_remains_lifetime(&rubble_sec, false);
     const float got_other = fake_get_object_remains_lifetime(&other_sec, false);
-    const float want_tank = mode == "step4-remains-live" ? -1.0F : 300.0F;
+    const bool want_live = mode == "step4-remains-live" || mode == "step4-remains-default-toggle";
+    const float want_tank = want_live ? -1.0F : 300.0F;
     if (std::fabs(got_tank - want_tank) > 0.01F || std::fabs(got_short - 10.0F) > 0.01F ||
         std::fabs(got_rubble - (-1.0F)) > 0.01F || std::fabs(got_other - 60.0F) > 0.01F) {
         return 161;
+    }
+    if (mode == "step4-remains-default-toggle") {
+        // Mid-session toggle off must take effect immediately, then toggling back on restores -1.0s.
+        if (!write_synth_remains_setting(false)) {
+            return 163;
+        }
+        const float got_toggled_off = fake_get_object_remains_lifetime(&tank_sec, false);
+        if (std::fabs(got_toggled_off - 300.0F) > 0.01F) {
+            return 164;
+        }
+        if (!write_synth_remains_setting(true)) {
+            return 165;
+        }
+        const float got_toggled_on = fake_get_object_remains_lifetime(&tank_sec, true);
+        return std::fabs(got_toggled_on - (-1.0F)) <= 0.01F ? 0 : 166;
     }
     // Second call must stay consistent without duplicating the one-shot telemetry line.
     const float got_tank2 = fake_get_object_remains_lifetime(&tank_sec, true);
@@ -2993,7 +3028,8 @@ inline int exercise_step4(std::string_view mode, const fake_step1::BaselineBatch
         return 51;
     }
     Sleep(20);
-    if (mode == "step4-remains-live" || mode == "step4-remains-off" || mode == "step4-remains-dry") {
+    if (mode == "step4-remains-live" || mode == "step4-remains-off" || mode == "step4-remains-dry" ||
+        mode == "step4-remains-default-toggle") {
         return verify_step4_remains(mode);
     }
     if (const int swap_rc = fake_step1::verify_step2_swap(s1_base, "step2-positive"); swap_rc != 0) {

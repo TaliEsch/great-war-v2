@@ -24,9 +24,6 @@ using StartDeadBodyFadeFn = void(__fastcall*)(void* death_comp, float lifetime);
 using RigidBodyInitTimersFn = void(__fastcall*)(unsigned char* rigid_body, void* world_ctx);
 
 constexpr std::size_t kMaxBlobMaterialLen = 64U;
-constexpr float kTankWreckMinLifetimeSec = 299.0F;
-constexpr float kTankWreckMaxLifetimeSec = 301.0F;
-constexpr float kPermanentRigidBodyLifetimeSec = -1.0F;
 constexpr std::array<std::string_view, 2> kStockShellCraterMaterials = {
     "Shadowblob_Bump_Crater_01",
     "Shadowblob_Bump_Crater_Mud_00",
@@ -55,24 +52,6 @@ struct ScarsLogHit {
     float orig_v = 0.0F;
     float eff_v = 0.0F;
 };
-
-struct TenthsFmt {
-    const char* sign = "";
-    unsigned long whole = 0UL;
-    unsigned long frac = 0UL;
-};
-
-TenthsFmt split_tenths(float v) {
-    const bool neg = v < 0.0F;
-    const double scaled = (static_cast<double>(neg ? -v : v) * 10.0) + 0.5;
-    const double clamped = scaled > 4294967295.0 ? 4294967295.0 : scaled;
-    const auto tenths = static_cast<unsigned long>(clamped);
-    return {
-        .sign = (neg && tenths > 0UL) ? "-" : "",
-        .whole = tenths / 10UL,
-        .frac = tenths % 10UL,
-    };
-}
 
 void maybe_log_once(ClientScarsState& st, const ScarsLogHit& hit) {
     if ((st.logged_mask.fetch_or(hit.bit, std::memory_order_acq_rel) & hit.bit) != 0U) {
@@ -261,7 +240,7 @@ void __fastcall detour_rigid_body_init_timers(unsigned char* rigid_body, void* w
     }
     const RemainsSnapshot snap = read_remains_snapshot(st);
     const bool apply = !st.host.is_dry_run && snap.active;
-    const float eff_life = apply ? kPermanentRigidBodyLifetimeSec : orig_life;
+    const float eff_life = apply ? kPermanentWreckLifetimeSec : orig_life;
     maybe_log_once(st, {
                            .bit = snap.active ? 0x40U : 0x80U,
                            .tag = "scars_wreck_rb_hit",
