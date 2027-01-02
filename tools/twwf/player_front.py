@@ -258,7 +258,9 @@ def _sectors(rev, files):
         # 246 six-layer sets exceed the build host's safe memory allowance.
         # Only immutable native art can be referenced by pin, never XML or scripts.
         for key, data in layers.items():
-            pkg.require(key.startswith("Data/Art/"))
+            if not key.startswith("Data/Art/"):
+                files[key] = data
+                continue
             files[key] = pkg.CampaignLayer(folder / Path(key).name, pkg.digest(data))
         field = files[pilot.FIELDS].replace(march.TARGET, spec["leaf"].encode("ascii"))
         (entry,) = ET.fromstring(field)

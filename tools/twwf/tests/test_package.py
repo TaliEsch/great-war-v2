@@ -151,6 +151,28 @@ class SkirmishDailyTest(DailyPair):
                     daily.validate(root, self.sources)
 
 
+def approach_parents():
+    parents = {
+        "V2_BRUSSELS_D0_APPROACH_1916": "FAR_20x25_MAP_04_000_ALLIED_1916",
+        "V2_CALAIS_D0_APPROACH_1916": "FAR_20x22_MAP_06_000_ALLIED_1916",
+        "V2_KREUZNACH_D0_APPROACH_1916": "FAR_25x22_MAP_01_000_ALLIED_1916",
+        "V2_LUXEMBOURG_D0_APPROACH_1916": "FAR_20x25_MAP_05_000_ALLIED_1916",
+        "V2_MONTMORENCY_D0_APPROACH_1916": "FAR_20x22_MAP_04_000_ALLIED_1915",
+        "V2_PARIS_D0_APPROACH_1916": "FAR_30x22_MAP_01_000_ALLIED_1916",
+        "V2_PROVINS_D0_APPROACH_1916": "FAR_20x22_MAP_05_000_ALLIED_1916",
+        "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
+        "V2_METZ_D0_APPROACH_1916": "FAR_20x25_MAP_06_000_ALLIED_1916",
+        "V2_SOISSONS_D0_APPROACH_1916": "FAR_20x25_MAP_03_V1_000_GERMAN_1916",
+        "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
+        "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
+    }
+    for middle, source in list(parents.items()):
+        family, year = source.rsplit("_", 1)
+        parents[middle.replace("_1916", "_1914")] = family
+        parents[middle.replace("_1916", "_1918")] = family + ("_1917" if year == "1915" else "_1918")
+    return parents
+
+
 class CombinedTrialTest(DailyPair):
     def setUp(self):
         super().setUp()
@@ -876,24 +898,7 @@ class CombinedTrialTest(DailyPair):
             "vouziers": [2, 2],
         }
         cases = [(city, d, n) for city, line in sorted(counts.items()) for d, n in enumerate(line) if n]
-        parents = {
-            "V2_BRUSSELS_D0_APPROACH_1916": "FAR_20x25_MAP_04_000_ALLIED_1916",
-            "V2_CALAIS_D0_APPROACH_1916": "FAR_20x22_MAP_06_000_ALLIED_1916",
-            "V2_KREUZNACH_D0_APPROACH_1916": "FAR_25x22_MAP_01_000_ALLIED_1916",
-            "V2_LUXEMBOURG_D0_APPROACH_1916": "FAR_20x25_MAP_05_000_ALLIED_1916",
-            "V2_MONTMORENCY_D0_APPROACH_1916": "FAR_20x22_MAP_04_000_ALLIED_1915",
-            "V2_PARIS_D0_APPROACH_1916": "FAR_30x22_MAP_01_000_ALLIED_1916",
-            "V2_PROVINS_D0_APPROACH_1916": "FAR_20x22_MAP_05_000_ALLIED_1916",
-            "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
-            "V2_METZ_D0_APPROACH_1916": "FAR_20x25_MAP_06_000_ALLIED_1916",
-            "V2_SOISSONS_D0_APPROACH_1916": "FAR_20x25_MAP_03_V1_000_GERMAN_1916",
-            "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
-            "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
-        }
-        for middle, source in list(parents.items()):
-            family, year = source.rsplit("_", 1)
-            parents[middle.replace("_1916", "_1914")] = family
-            parents[middle.replace("_1916", "_1918")] = family + ("_1917" if year == "1915" else "_1918")
+        parents = approach_parents()
         for entry in [node for node in fields if node.find("MapFileName") is None]:
             self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
             self.assertEqual([node.tag for node in entry], ["LuaMapScriptName", "RegionEffectGenerators"])

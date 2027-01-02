@@ -97,7 +97,7 @@ class PlayerModSettingsTest(unittest.TestCase):
         self._assert_026_extracted_entries(files)
 
     def _assert_026_extracted_entries(self, files):
-        """Verify 0.26 extracted XML: 15 _1914/_1916/_1918 approach siblings + 3 Thionville March entries."""
+        """Verify 0.26 extracted XML: 36 _1914/_1916/_1918 approach siblings + 3 Thionville March entries."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "modsettings-front"
             test_package.stage(root, files)
@@ -107,18 +107,8 @@ class PlayerModSettingsTest(unittest.TestCase):
             extracted_relay = ET.parse(root / player_mod_settings.RELAY_XML_PATH).getroot()
             relay_cf = {(el.get("Name") or "").casefold() for el in extracted_relay if el.tag == "Instance"}
 
-            approach_parents = {
-                "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
-                "V2_METZ_D0_APPROACH_1916": "FAR_20x25_MAP_06_000_ALLIED_1916",
-                "V2_SOISSONS_D0_APPROACH_1916": "FAR_20x25_MAP_03_V1_000_GERMAN_1916",
-                "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
-                "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
-            }
-            for mid, src in list(approach_parents.items()):
-                fam = src.removesuffix("_1916")
-                approach_parents[mid.replace("_1916", "_1914")] = fam
-                approach_parents[mid.replace("_1916", "_1918")] = fam + "_1918"
-            self.assertEqual(len(approach_parents), 15)
+            approach_parents = test_package.approach_parents()
+            self.assertEqual(len(approach_parents), 36)
             for app_name, expected_variant in approach_parents.items():
                 el = extracted_sectors.find(f"Instance[@Name='{app_name}']")
                 self.assertIsNotNone(el, f"missing extracted approach sibling {app_name}")
