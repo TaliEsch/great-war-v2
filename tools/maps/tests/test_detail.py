@@ -662,59 +662,87 @@ class DetailModuleTest(unittest.TestCase):
             src, out = tmp / "src", tmp / "out"
             leaf = "V2_VILL_D0_1916"
             _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            lay = _make_synthetic_layout(leaf)
+            # Move flags slightly off-road so we can test a >=4-house run + opposite return + pair + lone rollback.
+            lay["flags"]["attacker"]["A"]["xy"] = [-1150.0, -700.0]
+            lay["flags"]["defender"]["X"]["xy"] = [1150.0, 700.0]
             lay_path = tmp / "lay.json"
-            lay_path.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
-            # Survey with one village around the west road (x=-400) and one distant pasture church (x=1900).
+            lay_path.write_text(json.dumps(lay), encoding="utf-8")
             survey_path = tmp / "survey.json"
             survey_path.write_text(
                 json.dumps(
                     {
                         "terrain_features": {
                             "villages_and_historic_sites": {
-                                "villages_and_hamlets": [{"name": "Testville", "world_xy_local": [-720.0, 900.0]}]
+                                "villages_and_hamlets": [
+                                    {"name": "Runville", "world_xy_local": [-700.0, 1100.0]},
+                                    {"name": "Pairham", "world_xy_local": [700.0, -1000.0]},
+                                    {"name": "Loneham", "world_xy_local": [-700.0, -1400.0]},
+                                    {"name": "NoChurchHam", "world_xy_local": [700.0, 1500.0]},
+                                ]
                             }
                         }
                     }
                 ),
                 encoding="utf-8",
             )
+            cfg_path = _make_synthetic_config(tmp)
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            cfg["guards"]["village_match_radius_u"] = 850.0
+            cfg["guards"]["church_setting_radius_u"] = 650.0
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
             elements: list[dict] = []
             nid, wid = 1, 2000
-            # Skewed 38-deg houses forming a tight street run + one village church + one isolated pasture church.
             spots = [
-                (-700.0, 680.0, "house", 38.0),
-                (-700.0, 1100.0, "church", 42.0),
-                (-700.0, 1520.0, "house", 35.0),
-                (-110.0, 1100.0, "house", 40.0),
-                (1900.0, -1200.0, "church", 0.0),
+                # Runville: 4-house skewed run on west side of x=-400 road + 2 opposite return houses + village church.
+                (-700.0, 560.0, "house", 38.0),
+                (-700.0, 920.0, "house", 36.0),
+                (-700.0, 1280.0, "house", 40.0),
+                (-700.0, 1620.0, "house", 35.0),
+                (-100.0, 740.0, "house", 42.0),
+                (-100.0, 1140.0, "church", 42.0),
+                (-100.0, 1540.0, "house", 39.0),
+                # Pairham: 2-house hamlet (tests _attach_village_pair).
+                (700.0, -760.0, "house", 33.0),
+                (700.0, -1180.0, "house", 31.0),
+                # Loneham: 1 isolated house on west road (must be rolled back; no lone named singleton).
+                (-700.0, -1400.0, "house", 25.0),
+                # NoChurchHam: road-adjacent church (300u <= 750u) with 0 nearby houses (tests church-setting rollback).
+                (700.0, 1500.0, "church", 0.0),
             ]
             for cx, cy_pt, btag, rot_deg in spots:
                 nid, wid = _add_osm_building(elements, (nid, wid), (cx, cy_pt, rot_deg), btag)
             osm_path = tmp / "osm.json"
             osm_path.write_text(json.dumps({"elements": elements}), encoding="utf-8")
             rep = detail.detail_map(
-                detail.DetailInputs(
-                    src, lay_path, osm_path, "intact", survey_path=survey_path, config_path=_make_synthetic_config(tmp)
-                ),
+                detail.DetailInputs(src, lay_path, osm_path, "intact", survey_path=survey_path, config_path=cfg_path),
                 out,
             )
             self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
             bldgs = [p for p in rep["props"] if p["category"] in detail.BUILDING_CATEGORIES]
             churches = [p for p in bldgs if p["category"] in detail.CHURCH_CATEGORIES]
-            # Village church placed with setting; isolated pasture church at x=1900 omitted.
+            # Village church in Runville placed; road-adjacent NoChurchHam church with 0 neighbours rolled back.
             self.assertEqual(len(churches), 1)
-            self.assertLess(churches[0]["x"], 0.0)
-            self.assertGreaterEqual(len(bldgs), 3)
+            self.assertEqual(churches[0]["village"], "Runville")
+            # Runville builds a >=3-house run on the west side plus an opposite return on the east side.
+            run_bldgs = [p for p in bldgs if p["village"] == "Runville"]
+            west_road_x = -400.0
+            self.assertGreaterEqual(sum(1 for p in run_bldgs if p["x"] < west_road_x), 3)
+            self.assertGreaterEqual(sum(1 for p in run_bldgs if p["x"] > west_road_x), 2)
+            # Pairham places both paired cottages; Loneham lone singleton is omitted.
+            self.assertEqual(sum(1 for p in bldgs if p["village"] == "Pairham"), 2)
+            self.assertEqual(sum(1 for p in bldgs if p["village"] == "Loneham"), 0)
             # Every village building aligned within 15 deg of the north-south street axis (90 deg or 0 deg).
             for bp in bldgs:
                 self.assertLessEqual(detail._axis_dev_90(bp["yaw_deg"], 90.0), 15.0)
-            # Every garden bush lies strictly in the rear half-plane of its nearest house (away from x=-400 road).
+            # Every garden bush lies strictly in the rear half-plane of its nearest house (away from nearest road).
             gardens = [p for p in rep["props"] if p["category"] == "garden"]
             self.assertGreater(len(gardens), 0)
-            west_road_x = -400.0
             for gp in gardens:
                 nb = min(bldgs, key=lambda b: math.hypot(gp["x"] - b["x"], gp["y"] - b["y"]))
-                if nb["x"] < west_road_x:
+                road_x = west_road_x if nb["x"] < 0.0 else 400.0
+                if nb["x"] < road_x:
                     self.assertLess(gp["x"], nb["x"])
                 else:
                     self.assertGreater(gp["x"], nb["x"])

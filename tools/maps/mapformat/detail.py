@@ -39,10 +39,6 @@ CHURCH_CATEGORIES = frozenset({"church_intact", "church_ruin"})
 DIG_GUARD_CATEGORIES = BUILDING_CATEGORIES | frozenset({"wall"})
 OUTLYING_FARM = "Outlying Farm"
 INHERITED_LABEL = "Inherited"
-REAR_HALFPLANE_MIN_U = 20.0
-COMPACT_AVAIL_DEPTH_U = 185.0
-OPPOSITE_STATION_PAD_U = 260.0
-GARDEN_EXTRA_DEPTH_U = 45.0
 WGS84_A = 6378137.0
 WGS84_INV_F = 298.257222101
 L93_PHI0_DEG = 46.5
@@ -189,7 +185,6 @@ class _FieldContext:
     reserve: np.ndarray
     roads: list[dict[str, Any]]
     roadside: street.Roadside | None
-    road_surface: np.ndarray
     road_segs: dict[str, np.ndarray]
     road_stations: list[np.ndarray]
     road_sample_offsets: list[int]
@@ -686,6 +681,7 @@ def _classify_prop_type(prop_type: str, cfg: dict[str, Any]) -> str:
         pools["tree_live"]: "tree_live",
         pools["pole"]: "pole",
         **dict.fromkeys(pools["intact_houses"], "building_intact"),
+        **dict.fromkeys(pools["compact_houses"], "building_intact"),
         **dict.fromkeys(pools["ruin_ted"], "building_ruin"),
         **dict.fromkeys(pools["walls"], "wall"),
         **dict.fromkeys(pools["farm_props"], "farm_prop"),
@@ -720,8 +716,8 @@ def _inherit_prior_strip(ctx: _FieldContext, prior_dir: Path) -> dict[str, int]:
             continue
         ex, ey = map(float, extents[rec["type"]])
         cat = _classify_prop_type(rec["type"], ctx.cfg)
+        pose = (nx, ny, round(float(rec["yaw_deg"]), 1))
         guard_mask = ctx.bldg_blocked if cat in BUILDING_CATEGORIES else ctx.dress_blocked
-        pose = (nx, ny, rec["yaw_deg"])
         if _footprint_blocked(ctx, guard_mask, pose, (ex, ey), 0.0) or not _try_admit_sob(ctx, pose, (ex, ey)):
             stats["inherited_sob_skipped"] += 1
             continue
@@ -759,7 +755,7 @@ def _inherit_prior_ted(ctx: _FieldContext, prior_dir: Path, shift_delta: float) 
         ext = tuple(map(float, ctx.cfg["decoration_extents"].get(cat, [70.0, 70.0])))
         guard_mask = ctx.bldg_blocked if cat in BUILDING_CATEGORIES else ctx.dress_blocked
         pos_f = fields(scene._child(comp, scene.TRANSFORM))
-        yaw = float(scene.XYZ.unpack(pos_f[1])[2]) if 1 in pos_f else 0.0
+        yaw = round(float(scene.XYZ.unpack(pos_f[1])[2]), 1) if 1 in pos_f else 0.0
         if _footprint_blocked(ctx, guard_mask, (nx, ny, yaw), ext, 0.0):
             skipped += 1
             continue
@@ -815,7 +811,7 @@ def _candidate_models(
         ordered.append(pools["barn"])
     elif rec["area_m2"] < float(ctx.cfg["small_house_max_area_m2"]):
         ordered.append(pools["small_house"])
-    elif avail_depth >= COMPACT_AVAIL_DEPTH_U:
+    elif avail_depth >= float(ctx.cfg["guards"]["compact_avail_depth_u"]):
         full_pool = pools["intact_houses"]
         ordered.append(full_pool[int(ctx.rng.integers(0, len(full_pool)))])
     for name in compact:
@@ -921,11 +917,30 @@ def _place_church_setting(
     return added
 
 
+def _try_admit_church_with_setting(
+    ctx: _FieldContext,
+    church_info: tuple[str, str, tuple[float, float], str],
+    sites: list[tuple[float, float, float, float]],
+    osm_bldgs: list[dict[str, Any]],
+    max_bldg_slope: float,
+) -> bool:
+    cat, ptype, ext, vname = church_info
+    min_need = int(ctx.cfg["guards"]["church_min_neighbours"])
+    for _, tx, ty, yaw in sites:
+        snap = _snapshot_ctx(ctx)
+        if not _try_admit_sob(ctx, (tx, ty, yaw), ext):
+            continue
+        _add_prop(ctx, ("SOB", cat, ptype), (tx, ty, yaw), ext, (False, vname))
+        if _place_church_setting(ctx, (tx, ty), osm_bldgs, max_bldg_slope) >= min_need:
+            return True
+        _restore_ctx(ctx, snap)
+    return False
+
+
 def _place_churches(ctx: _FieldContext, osm_churches: list[dict[str, Any]], osm_bldgs: list[dict[str, Any]]) -> None:
     guards = ctx.cfg["guards"]
     max_bldg_slope = float(guards["max_foundation_dev_u"])
     max_ch_slope = max_bldg_slope + float(guards["church_slope_bonus_u"])
-    min_need = int(guards["church_min_neighbours"])
     placed_villages: set[str] = set()
     for ch_rec in osm_churches:
         if len(ctx.placed_bldgs) >= int(ctx.recipe["max_buildings"]) or ctx.sob_count + 1 > int(
@@ -942,18 +957,9 @@ def _place_churches(ctx: _FieldContext, osm_churches: list[dict[str, Any]], osm_
         ptype = ctx.cfg["pools"]["church_ruin"] if ruined else ctx.cfg["pools"]["church_intact"]
         ext = tuple(map(float, ctx.cfg["destructible_extents"][ptype]))
         sites = _score_church_site(ctx, ch_rec, ext, max_ch_slope)
-        if not sites:
-            continue
-        _, tx, ty, yaw = sites[0]
-        snap = _snapshot_ctx(ctx)
-        if not _try_admit_sob(ctx, (tx, ty, yaw), ext):
-            continue
         cat = "church_ruin" if ruined else "church_intact"
-        _add_prop(ctx, ("SOB", cat, ptype), (tx, ty, yaw), ext, (False, vname))
-        if _place_church_setting(ctx, (tx, ty), osm_bldgs, max_bldg_slope) < min_need:
-            _restore_ctx(ctx, snap)
-            continue
-        placed_villages.add(vname)
+        if sites and _try_admit_church_with_setting(ctx, (cat, ptype, ext, vname), sites, osm_bldgs, max_bldg_slope):
+            placed_villages.add(vname)
 
 
 def _score_candidate(ctx: _FieldContext, rec: dict[str, Any], rf: dict[str, Any]) -> float:
@@ -1028,7 +1034,8 @@ def _place_opposite_return(
 ) -> None:
     max_bldgs, per_village_cap, max_slope = caps
     opp_max = int(ctx.cfg["guards"]["run_opposite_max"])
-    s_lo, s_hi = station_span[0] - OPPOSITE_STATION_PAD_U, station_span[1] + OPPOSITE_STATION_PAD_U
+    opp_pad = float(ctx.cfg["guards"]["opposite_station_pad_u"])
+    s_lo, s_hi = station_span[0] - opp_pad, station_span[1] + opp_pad
     opp_items = [it for it in opp_pool if not it["used"] and s_lo <= it["rf"]["station"] <= s_hi]
     opp_items.sort(key=lambda it: it["score"])
     opp_added = 0
@@ -1332,13 +1339,14 @@ def _in_nearest_bldg_rear(
 ) -> bool:
     gx, gy = pt_xy
     nx, ny = normal_xy
-    if (gx - owner.x) * nx + (gy - owner.y) * ny <= REAR_HALFPLANE_MIN_U:
+    min_rear = float(ctx.cfg["guards"]["rear_halfplane_min_u"])
+    if (gx - owner.x) * nx + (gy - owner.y) * ny <= min_rear:
         return False
     best_d2 = (gx - owner.x) ** 2 + (gy - owner.y) ** 2
     for px, py, _ in ctx.placed_bldgs:
         if (gx - px) ** 2 + (gy - py) ** 2 < best_d2 - 1.0:
             rf_other = _road_frame(ctx, px, py)
-            if rf_other is None or (gx - px) * rf_other["nx"] + (gy - py) * rf_other["ny"] <= REAR_HALFPLANE_MIN_U:
+            if rf_other is None or (gx - px) * rf_other["nx"] + (gy - py) * rf_other["ny"] <= min_rear:
                 return False
     return True
 
@@ -1356,24 +1364,26 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
     th = math.radians(bp.yaw_deg)
     ct, st = math.cos(th), math.sin(th)
     depth_half = HALF * (bp.extent_xy[0] * abs(ct * nx + st * ny) + bp.extent_xy[1] * abs(-st * nx + ct * ny))
-    base_rear = max(float(guards["garden_min_dist_u"]), depth_half + GARDEN_EXTRA_DEPTH_U)
+    base_rear = max(float(guards["garden_min_dist_u"]), depth_half + float(guards["garden_extra_depth_u"]))
+    max_rear = max(base_rear, float(guards["garden_max_dist_u"]))
     step_u = float(guards["garden_row_step_u"])
     jit_u = float(guards["garden_row_jitter_u"])
     side_bias = 1.0 if float(ctx.rng.random()) >= HALF else -1.0
     n_bushes = int(ctx.recipe["bushes_per_bldg"])
+    garden_mask = ctx.dress_blocked | ctx.sob_occ
     for i in range(n_bushes):
         if ctx.ted_count + 1 > int(ctx.recipe["max_ted_props"]):
             break
         # Leave an open entrance on the opposite side while grouping hedges along rear/shared side.
         lat = side_bias * (i - HALF * max(0, n_bushes - 2)) * step_u + float(ctx.rng.uniform(-jit_u, jit_u))
-        rear = base_rear + float(ctx.rng.uniform(0.0, jit_u * 2.0))
+        rear = min(max_rear, base_rear + float(ctx.rng.uniform(0.0, jit_u * 2.0)))
         gx, gy = round(bp.x + nx * rear + tx * lat, 1), round(bp.y + ny * rear + ty * lat, 1)
         if (ctx.inherited_strip_locked and _in_captured_strip(ctx, gy)) or not _in_nearest_bldg_rear(
             ctx, (gx, gy), bp, (nx, ny)
         ):
             continue
         yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
-        if _footprint_blocked(ctx, ctx.dress_blocked, (gx, gy, yaw), g_ext):
+        if _footprint_blocked(ctx, garden_mask, (gx, gy, yaw), g_ext):
             continue
         _add_prop(ctx, ("TED", "garden", pools["garden"]), (gx, gy, yaw), g_ext, (False, bp.village))
 
@@ -1391,7 +1401,7 @@ def _place_garden_and_orchard(ctx: _FieldContext, bp: PlacedProp) -> None:
         ):
             continue
         yaw = float(ctx.rng.uniform(0.0, FULL_CIRCLE_DEG))
-        if _footprint_blocked(ctx, ctx.dress_blocked, (ox, oy, yaw), t_ext):
+        if _footprint_blocked(ctx, garden_mask, (ox, oy, yaw), t_ext):
             continue
         dead = float(ctx.rng.random()) < float(ctx.recipe["dead_tree_share"][bp.zone])
         ttype = pools["tree_dead"] if dead else pools["tree_live"]
@@ -1797,7 +1807,7 @@ def _build_context(
     play_mask = ~outside
     woods_water = ((mov & (cpd.MOVEMENT | cpd.BRUSH | cpd.PIT)) != 0) & play_mask
     play_free = (mov == 0) & play_mask
-    roads, roadside, road_surface = street.ted_roads(
+    roads, roadside, _ = street.ted_roads(
         terrain, float(cfg["road_sample_step_u"]), float(cfg["guards"]["road_extra_clear_u"])
     )
     road_segs = street.road_segments(roads)
@@ -1847,7 +1857,6 @@ def _build_context(
         reserve=reserve,
         roads=roads,
         roadside=roadside,
-        road_surface=road_surface,
         road_segs=road_segs,
         road_stations=road_stations,
         road_sample_offsets=road_sample_offsets,
