@@ -1548,6 +1548,48 @@ return function(confirm, fixture, source)
         damaged()
     end
     witness()
+    -- Ordinary 192-work roster with quantized floats and links can exceed 16 KiB;
+    -- encode/decode and 2-chunk split/join must carry it cleanly within <= 16,384 B KV chunks.
+    local big = copy(cfg)
+    big.ordinary, big.roster, big.limit = true, true, 192
+    big.frame, big.shift = 'wide', big.advance
+    big.defender, big.maximum = 'Faction2_Strategic', 4
+    local big_rows = {
+        rule.row(1, 'H', 'F1', '001', false, big.homeX, big.homeY, 90.022003173828125, 2000, 2000) .. '#',
+        rule.row(2, 'H', 'F2', '001', false, big.awayX, big.awayY, 90.022003173828125, 2000, 2000) .. '#',
+    }
+    for i = 3, 165 do
+        local x = -10000.123456789 + i * 95.3333333333333
+        local y = -5000.8765432109 + (i % 10) * 800.111111111111
+        local links = {}
+        if i > 3 then
+            links[#links + 1] = '0:' .. (i - 1) .. ':1'
+        end
+        if i < 165 then
+            links[#links + 1] = '1:' .. (i + 1) .. ':0'
+        end
+        big_rows[i] = rule.row(i, 'A01', 'F1', '011', false, x, y, 329.022003173828125, 612.3333333333334, 800)
+            .. '#'
+            .. table.concat(links, ',')
+    end
+    local big_rep = {
+        instance = big.instance,
+        region = big.region,
+        depth = big.depth,
+        age = big.age,
+        previous = big.previous,
+        count = #big_rows,
+        rows = big_rows,
+    }
+    local big_wire = rule.encode(big_rep, 'DF_1_1', big, rt.util)
+    confirm(#big_wire > 16384 and #big_wire <= 32768)
+    local p1, p2 = rule.split(big_wire)
+    confirm(#p1 == 16384 and type(p2) == 'string' and #p2 > 0 and #p2 <= 16384)
+    confirm(rule.join(p1, p2) == big_wire)
+    confirm(rule.decode(rule.join(p1, p2), 'DF_1_1', big, rt.util).count == 165)
+    local s1, s2 = rule.split('small')
+    confirm(s1 == 'small' and s2 == nil and rule.join(s1, s2) == 'small')
+    confirm(not pcall(rule.join, 'short', 'tail'))
     confirm(not pcall(rule.row, 1, 'A', 'F1', '001', nil, 0, 0, 0, 1, 1))
     confirm(not pcall(rule.row, 1, 'B', 'F2', '001', true, 0, 0, math.huge, 1, 1))
 end

@@ -392,4 +392,83 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     confirm(not pcall(standing.arm, env, box.api, cold) and not next(box.rules))
     confirm(not box.values['df.in'] and not box.values['df.g'])
     confirm(cold.book.fields['19:2'] and cold.book.fields['32:1'])
+
+    -- Oversized > 16 KiB field splits across two <= 16 KiB KV slots and round-trips,
+    -- shrinks back to 1 slot without leaving a stale .2 chunk, and per-field encode errors stay isolated.
+    local big_rows = {
+        env.carry.row(1, 'H', 'F1', '001', false, north.here.homeX, north.here.homeY, 90.022003173828125, 2000, 2000)
+            .. '#',
+        env.carry.row(2, 'H', 'F2', '001', false, north.here.awayX, north.here.awayY, 90.022003173828125, 2000, 2000)
+            .. '#',
+    }
+    for i = 3, 165 do
+        local x = -10000.123456789 + i * 95.3333333333333
+        local y = 6000.8765432109 + (i % 6) * 800.111111111111
+        local links = {}
+        if i > 3 then
+            links[#links + 1] = '0:' .. (i - 1) .. ':1'
+        end
+        if i < 165 then
+            links[#links + 1] = '1:' .. (i + 1) .. ':0'
+        end
+        big_rows[i] = env.carry.row(
+            i,
+            'A01',
+            'F2',
+            '011',
+            false,
+            x,
+            y,
+            329.022003173828125,
+            612.3333333333334,
+            800
+        ) .. '#' .. table.concat(links, ',')
+    end
+    local big_report = {
+        instance = north.here.instance,
+        region = north.here.region,
+        depth = north.here.depth,
+        age = north.here.age,
+        previous = north.here.previous,
+        count = #big_rows,
+        rows = big_rows,
+    }
+    local big_session = env.ground.open(env)
+    big_session.record(north.here, { opening = big_report, report = big_report })
+    big_session.record(south.here, south.first)
+    local big_state = { version = 3, ticket = 'DF_31_7', book = big_session.save() }
+    local big_box = bridge(transport)
+    standing.arm(env, big_box.api, big_state)
+    confirm(
+        type(big_box.values['df.g.32.1']) == 'string'
+            and #big_box.values['df.g.32.1'] == 16384
+            and type(big_box.values['df.g.32.1.2']) == 'string'
+            and #big_box.values['df.g.32.1.2'] > 0
+            and #big_box.values['df.g.32.1.2'] <= 16384
+    )
+    local big_plan = standing.plan(env, big_box.api, big_state.ticket, north.there)
+    confirm(big_plan and big_plan.count > 0)
+    -- Shrinking back to <= 16 KiB removes stale .2 chunk cleanly.
+    big_session.record(north.here, north.first)
+    big_state.book = big_session.save()
+    standing.arm(env, big_box.api, big_state)
+    confirm(big_box.values['df.g.32.1'] ~= nil and big_box.values['df.g.32.1.2'] == nil)
+    -- Per-field encode error skips only that field without wiping other regions' rules or df.in.
+    local bad_encode_box = bridge(transport)
+    local real_encode = env.carry.encode
+    env.carry.encode = function(rep, ...)
+        if rep.region == 32 then
+            error('forced single-field encode failure')
+        end
+        return real_encode(rep, ...)
+    end
+    local ok_iso = pcall(standing.arm, env, bad_encode_box.api, big_state)
+    env.carry.encode = real_encode
+    confirm(
+        ok_iso
+            and bad_encode_box.values['df.in'] == big_state.ticket
+            and bad_encode_box.values['df.g.32.1'] == nil
+            and bad_encode_box.values['df.g.19.2'] ~= nil
+            and bad_encode_box.rules['19:3:GERMAN:override'] == true
+    )
 end

@@ -13,6 +13,9 @@
 ---@field stamps fun(state:V2RuleState,ticket:string,data:V2RuleData,util:V2Util):string,string
 ---@field decode fun(text:string,ticket:string,data:V2RuleData,util:V2Util):table
 ---@field encode fun(report:table,ticket:string,data:V2RuleData,util:V2Util):string
+---@field chunk_key fun(name:string):string
+---@field split fun(text:string):string,string?
+---@field join fun(first:string?,second:string?):string?
 ---@field gaps fun(ticket:string,origin:string,target:string,missing:table,util:V2Util):string,integer
 ---@field omissions fun(text:string,ticket:string,origin:string,target:string,util:V2Util):table
 
@@ -27,6 +30,8 @@ local settlement = {}
 local inputs =
     { 'df.in', 'df.prior', 'df.oldBegin', 'df.oldEnd', 'df.origin', 'df.before', 'df.after', 'df.gaps' }
 local outputs = { 'df.field', 'df.begin', 'df.end', 'df.skipped' }
+local packet_inputs = { 'df.oldBegin.2', 'df.oldEnd.2', 'df.before.2', 'df.after.2' }
+local packet_outputs = { 'df.begin.2', 'df.end.2' }
 
 local function read(link, key)
     local value, err = link.KV_Get(key)
@@ -38,6 +43,12 @@ local function empty(link, keys)
     for _, key in ipairs(keys) do
         assert(read(link, key) == nil, 'stale handoff')
     end
+    local extra = keys == inputs and packet_inputs or (keys == outputs and packet_outputs or nil)
+    if extra then
+        for _, key in ipairs(extra) do
+            assert(read(link, key) == nil, 'stale handoff')
+        end
+    end
 end
 
 local function clear(link)
@@ -48,7 +59,7 @@ local function clear(link)
         return reason == nil and type(deleted) == 'boolean' and read(link, key) == nil
     end
     local clean = true
-    for _, group in ipairs({ inputs, outputs }) do
+    for _, group in ipairs({ inputs, packet_inputs, outputs, packet_outputs }) do
         for _, key in ipairs(group) do
             local ok, removed = pcall(remove, key)
             clean = ok and removed and clean
@@ -196,7 +207,8 @@ local function receive(env, link, ticket)
     local field = read(link, 'df.field')
     local rt, data = battle(env, field)
     local function decode(key)
-        return env.carry.decode(read(link, key), ticket, data, rt.util)
+        local text = env.carry.join(read(link, key), read(link, env.carry.chunk_key(key)))
+        return env.carry.decode(text --[[@as string]], ticket, data, rt.util)
     end
     local root = rt.store.start(rt, 0)
     rt.core.dispatch(rt, root, {
@@ -216,9 +228,18 @@ local function request(env, ticket, prior, link, visit, offset)
     local rt, data = battle(env, prior.field)
     local raw = pair(prior.root)
     offset = offset or 1
+    local function send_packet(key, text)
+        local first, second = env.carry.split(text)
+        visit(link, key, first)
+        if second then
+            visit(link, env.carry.chunk_key(key), second)
+        elseif visit ~= put then
+            assert(read(link, env.carry.chunk_key(key)) == nil, 'changed request')
+        end
+    end
     visit(link, inputs[offset + 1], prior.field)
-    visit(link, inputs[offset + 2], env.carry.encode(raw.opening, ticket, data, rt.util))
-    visit(link, inputs[offset + 3], env.carry.encode(raw.report, ticket, data, rt.util))
+    send_packet(inputs[offset + 2], env.carry.encode(raw.opening, ticket, data, rt.util))
+    send_packet(inputs[offset + 3], env.carry.encode(raw.report, ticket, data, rt.util))
 end
 
 -- Only the immediately preceding, adjacent field can be offered alongside

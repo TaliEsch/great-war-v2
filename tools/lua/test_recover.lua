@@ -225,7 +225,7 @@ local function observed(fixture, source, region, level, option, shape)
         end
         local rows = {}
         for _, work in ipairs(rule.fieldworks(packet, target, env.rt.util)) do
-            assert(not work.occupied and not work.tag:match('^[MTOKLDR]'), 'retained crew or emplacement')
+            assert(not work.occupied and not work.tag:match('^[MTOKLDRU]'), 'retained crew or emplacement')
             rows[work.id] = work
         end
         return rows, packet.count

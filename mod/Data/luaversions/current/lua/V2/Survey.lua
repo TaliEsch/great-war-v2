@@ -85,10 +85,26 @@ local function takeEarlier(env, ticket, name, n, origin, before, after, gaps)
     return earlier
 end
 
+local function take_packet(env, link, key)
+    local first = take(link, key)
+    local second = take(link, env.carry.chunk_key(key))
+    return env.carry.join(first, second)
+end
+
+local function send_packet(env, link, key, value, staged)
+    local first, second = env.carry.split(value)
+    send(link, key, first, staged)
+    if second then
+        send(link, env.carry.chunk_key(key), second, staged)
+    end
+end
+
 local function consume(env, link)
     local ticket = take(link, 'df.in')
-    local name, first, last = take(link, 'df.prior'), take(link, 'df.oldBegin'), take(link, 'df.oldEnd')
-    local origin, before, after = take(link, 'df.origin'), take(link, 'df.before'), take(link, 'df.after')
+    local name = take(link, 'df.prior')
+    local first, last = take_packet(env, link, 'df.oldBegin'), take_packet(env, link, 'df.oldEnd')
+    local origin = take(link, 'df.origin')
+    local before, after = take_packet(env, link, 'df.before'), take_packet(env, link, 'df.after')
     local gaps = take(link, 'df.gaps')
     assert(type(ticket) == 'string' and #ticket <= 32, 'missing ticket')
     local vm, n = ticket:match('^DF_([1-9]%d*)_([1-9]%d*)$')
@@ -99,7 +115,9 @@ local function consume(env, link)
     )
     assert(
         get(link, 'df.begin') == nil
+            and get(link, env.carry.chunk_key('df.begin')) == nil
             and get(link, 'df.end') == nil
+            and get(link, env.carry.chunk_key('df.end')) == nil
             and get(link, 'df.field') == nil
             and get(link, 'df.skipped') == nil,
         'stale mailbox'
@@ -153,8 +171,8 @@ local function publish(env, field, prior, host, first, staged)
     assert(env.carry.valid(pair, field, 0, env.rt.util), 'incomplete pair')
     local link = host.link
     assert(get(link, 'df.in') == nil, 'new visit')
-    send(link, 'df.begin', first, staged)
-    send(link, 'df.end', last, staged)
+    send_packet(env, link, 'df.begin', first, staged)
+    send_packet(env, link, 'df.end', last, staged)
     send(link, 'df.field', address(field), staged)
     emit(link, 'reported ' .. prior.ticket .. ' ' .. address(field))
 end
