@@ -14,16 +14,16 @@ from dataclasses import dataclass, field
 from typing import Any
 
 if __package__:
-    from . import earthworks, real_maps, weapons
+    from . import earthworks, real_maps, sim_truth, weapons
 else:
     import earthworks
     import real_maps
+    import sim_truth
     import weapons
 
 DEFAULT_RIFLE_RANGE_U = 3200.0
 TRENCH_RANGE_BONUS_U = {1: 0.0, 2: 200.0, 3: 300.0}
-FIRING_TRENCH_HALF_ARC_DEG = 60.0
-ARTILLERY_RANGE_U = 14000.0
+FIRING_TRENCH_HALF_ARC_DEG = 180.0
 GEOM_EPS = 1e-6
 WIRE_COLLISION_RADIUS_U = 180.0
 MIN_ANGLE_SEPARATION_DEG = 20.0
@@ -148,7 +148,8 @@ def firing_sector(obj: Any) -> dict[str, Any] | None:
                 (0.0, rng),
             )
         elif getattr(obj, "is_artillery", False) or "ARTILLERY" in kind or "FIELD_GUN" in kind:
-            sector = _sector_row(obj, "gun", facing, FULL_CIRCLE_HALF_ARC_DEG, (0.0, ARTILLERY_RANGE_U))
+            min_r, max_r, half_arc = sim_truth.artillery_range_bounds(kind)
+            sector = _sector_row(obj, "gun", facing, half_arc, (min_r, max_r))
         elif kind.startswith(("FIRING_TRENCH_", "TRENCH_TRIANGLE_TEST")):
             rng = DEFAULT_RIFLE_RANGE_U + TRENCH_RANGE_BONUS_U[_trench_tier(kind)]
             sector = _sector_row(obj, "trench", facing, FIRING_TRENCH_HALF_ARC_DEG, (0.0, rng))

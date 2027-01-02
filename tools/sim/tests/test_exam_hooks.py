@@ -88,6 +88,25 @@ class ExamHooksTest(unittest.TestCase):
         self.assertIsNotNone(s_left)
         self.assertIsNotNone(s_right)
         self.assertEqual(s_trench["range_u"], exam_hooks.DEFAULT_RIFLE_RANGE_U + 300.0)
+        self.assertEqual(s_trench["half_arc_deg"], 180.0)
+        light_gun = _make_obj(
+            5,
+            classification="Company",
+            obj_type="TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00",
+            facing=270.0,
+            is_artillery=True,
+        )
+        heavy_gun = _make_obj(
+            6,
+            classification="Company",
+            obj_type="TRENCH_ARTILLERY_COMPANY_BRITISH_00",
+            facing=90.0,
+            is_artillery=True,
+        )
+        s_light = exam_hooks.firing_sector(light_gun)
+        s_heavy = exam_hooks.firing_sector(heavy_gun)
+        self.assertEqual((s_light["min_range_u"], s_light["range_u"], s_light["half_arc_deg"]), (1300.0, 17500.0, 70.0))
+        self.assertEqual((s_heavy["min_range_u"], s_heavy["range_u"], s_heavy["half_arc_deg"]), (2500.0, 20000.0, 70.0))
         self.assertTrue(exam_hooks.sector_covers_point(s_left, 0.0, 600.0))
         self.assertTrue(exam_hooks.sector_covers_point(s_right, 0.0, 600.0))
         self.assertFalse(exam_hooks.sector_covers_point(s_left, 0.0, -2500.0))
