@@ -468,11 +468,28 @@ local function test_breach_release_at_fire_safety_and_multihop_staging()
     confirm(routed_breach, 'ROUTE_BREACH sends assault unit to breach waypoint 820')
     confirm(at_fires == 1, 'AT cannon suppression is deduplicated across multiple tanks')
 
-    -- High #2: cooldown (t=14 < 12+22) blocks repeat AT-cannon fire
-    local prev_fires = #fires
+    -- High #2 + breach walk protection: at t=14 while unit 1 is mid-crossing toward breach 820,
+    -- cooldown blocks repeat AT fire, has_idle_or_threat stays false, and own-line defense cannot hijack unit 1
+    snap.own_companies[1].occupied_trench_id = nil
+    snap.own_companies[1].x = 200
+    snap.own_companies[1].y = -1100
+    snap.lost_targets = { { id = 11, x = 0, y = -4000 } }
+    local prev_fires, prev_ord_mid = #fires, #orders
     ctx.now = 14
-    cmd.on_tick(ctx, 1.0, false)
+    local r_mid_breach = cmd.on_tick(ctx, 1.0, false)
     confirm(#fires == prev_fires, 'AT cannon fire respects 22s cooldown')
+    confirm(
+        r_mid_breach.has_idle_or_threat == false,
+        'mid-crossing breach_walk does not trip liveness watchdog'
+    )
+    local hijacked_1 = false
+    for i = prev_ord_mid + 1, #orders do
+        if orders[i].uid == 1 then
+            hijacked_1 = true
+        end
+    end
+    confirm(not hijacked_1, 'own-line defense does not hijack mid-crossing breach_walk unit 1')
+    snap.lost_targets = nil
 
     -- Tick 2 at +12s (t=24): unit 1 reaches within 450u of breach -> immediately storms enemy trench 201!
     snap.own_companies[1].occupied_trench_id = nil

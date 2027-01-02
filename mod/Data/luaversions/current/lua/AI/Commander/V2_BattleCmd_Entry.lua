@@ -376,7 +376,10 @@ local function classify_enemy_weapon_flags(ot)
             and (string.find(ot, 'MACHINE_GUN', 1, true) ~= nil or string.find(ot, '_MG', 1, true) ~= nil)
         )
     local is_mortar = string.find(ot, 'MORTAR', 1, true) ~= nil
-    local is_wire = string.find(ot, 'BARBWIRE', 1, true) ~= nil or string.find(ot, 'RAZORWIRE', 1, true) ~= nil
+    local is_wire = string.find(ot, 'BARBWIRE', 1, true) ~= nil
+        or string.find(ot, 'RAZORWIRE', 1, true) ~= nil
+        or string.find(ot, 'BARB_WIRE', 1, true) ~= nil
+        or string.find(ot, 'RAZOR_WIRE', 1, true) ~= nil
     local is_at = (not is_mg) and (string.find(ot, 'CANNON', 1, true) ~= nil or (is_fort and not is_mortar))
     local los_only = is_turret and not is_fort
     return is_mg, is_mortar, is_wire, is_at, los_only

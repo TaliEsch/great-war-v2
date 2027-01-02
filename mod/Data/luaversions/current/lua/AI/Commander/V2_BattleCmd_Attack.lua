@@ -878,7 +878,7 @@ local function is_walking_attack_order(cmd, c, now_s, commit_s, breach_wp)
         return false
     end
     if rec.group_id == 'breach_walk' then
-        if not breach_wp or dist(c.x, c.y, breach_wp.x, breach_wp.y) <= 450.0 then
+        if breach_wp ~= nil and dist(c.x, c.y, breach_wp.x, breach_wp.y) <= 450.0 then
             return false
         end
         return (now_s - (rec.since_t or 0)) < commit_s

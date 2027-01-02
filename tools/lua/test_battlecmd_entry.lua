@@ -732,12 +732,12 @@ local function test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
             y = 3700,
             states = {},
         },
-        -- Wire piece that will be destroyed to create a wire_breaches entry
+        -- Destructible child wire segment that will be destroyed to create a wire_breaches entry
         {
             id = 806,
             owner = hum_p,
             cls = 'Building',
-            ot = 'GRID_PLACE_BARBWIRE_00',
+            ot = 'STRUCTURE_BARB_WIRE_01',
             x = 2000,
             y = 2500,
             states = {},
