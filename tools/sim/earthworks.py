@@ -7,9 +7,10 @@ from collections import defaultdict
 from itertools import combinations, pairwise
 
 if __package__:
-    from . import deployment, sim_truth, tech_levels
+    from . import deployment, firing_arcs, sim_truth, tech_levels
 else:
     import deployment
+    import firing_arcs
     import sim_truth
     import tech_levels
 
@@ -21,9 +22,8 @@ SUPPORT = 4
 RESERVE = 2
 WIRE_DEFAULT_HP = sim_truth.WIRE_MAX_HEALTH
 WIRE_STATES = frozenset({"Structure", "AR_TYPE_DEF_WIRE", "DefensiveWire", "BombardmentTarget"})
-TURRET_TOKENS = ("SPUR_MG", "TURRET_MG", "TURRET_FORT_MACHINE_GUN", "TURRET_FORT_CANNON", "TURRET_CANNON")
+TURRET_TOKENS = firing_arcs.TURRET_TOKENS
 CONCRETE_TOKENS = ("CONCRETE", "FORT")
-LATTICE_PREFIXES = ("FIRING_TRENCH_", "COMMUNICATION_TRENCH_", "TRENCH_RESERVE_BUNKER", "TRENCH_TRIANGLE_TEST")
 
 
 def _edge_suffix(kind, y0, y1, direction):
@@ -169,19 +169,7 @@ def classify_object(obj):
     return label if label is not None else _classify_mobile_or_work(obj, kind)
 
 
-def endpoints(obj):
-    """Grid endpoints, not a cosmetic width based on the current zoom."""
-    kind = obj.obj_type.upper()
-    if not kind.startswith(LATTICE_PREFIXES) and not deployment.is_hq_object(obj):
-        return None
-    scale = 0.5 if kind.startswith("COMMUNICATION_") else 1.0
-    if kind.endswith(("_01", "_04")):
-        dx, dy = 480, 800
-    elif kind.endswith(("_02", "_05")):
-        dx, dy = 480, -800
-    else:
-        dx, dy = 960, 0
-    return [(round(obj.x + sign * dx * scale), round(obj.y + sign * dy * scale)) for sign in (-1, 1)]
+endpoints = firing_arcs.trench_endpoints
 
 
 def _apply_xml_hp(obj, xml_hp):

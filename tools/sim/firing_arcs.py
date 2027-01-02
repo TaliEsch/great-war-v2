@@ -20,11 +20,52 @@ from dataclasses import dataclass
 from typing import Any
 
 if __package__:
-    from . import deployment, earthworks, sim_truth
+    from . import deployment
 else:
     import deployment
-    import earthworks
-    import sim_truth
+
+TURRET_TOKENS: tuple[str, ...] = (
+    "SPUR_MG",
+    "TURRET_MG",
+    "TURRET_FORT_MACHINE_GUN",
+    "TURRET_FORT_CANNON",
+    "TURRET_CANNON",
+)
+LATTICE_PREFIXES: tuple[str, ...] = (
+    "FIRING_TRENCH_",
+    "COMMUNICATION_TRENCH_",
+    "TRENCH_RESERVE_BUNKER",
+    "TRENCH_TRIANGLE_TEST",
+)
+
+
+class GroundPoint:
+    """Lightweight point object for terrain LOS queries without per-call class allocation."""
+
+    __slots__ = ("is_aircraft", "is_balloon", "is_tank", "x", "y")
+
+    def __init__(self, x: float, y: float) -> None:
+        self.x = x
+        self.y = y
+        self.is_aircraft = False
+        self.is_balloon = False
+        self.is_tank = False
+
+
+def trench_endpoints(obj: Any) -> list[tuple[int, int]] | None:
+    """Grid endpoints for a lattice trench/HQ piece, independent of render zoom."""
+    kind = str(getattr(obj, "obj_type", "")).upper()
+    if not kind.startswith(LATTICE_PREFIXES) and not deployment.is_hq_object(obj):
+        return None
+    scale = 0.5 if kind.startswith("COMMUNICATION_") else 1.0
+    if kind.endswith(("_01", "_04")):
+        dx, dy = 480, 800
+    elif kind.endswith(("_02", "_05")):
+        dx, dy = 480, -800
+    else:
+        dx, dy = 960, 0
+    return [(round(obj.x + sign * dx * scale), round(obj.y + sign * dy * scale)) for sign in (-1, 1)]
+
 
 # Verified parapet outward-normal bearings in standard math degrees (0=+X/E, 90=+Y/N, 270=-Y/S).
 PARAPET_SUFFIX_BEARING_DEG: dict[str, float] = {
@@ -250,7 +291,7 @@ def work_half_arc_deg(work: Any) -> float:
 
 def _trench_parapet_points(tr: Any) -> tuple[tuple[float, float], ...]:
     cx, cy = float(tr.x), float(tr.y)
-    pts = earthworks.endpoints(tr)
+    pts = trench_endpoints(tr)
     if not pts or len(pts) != ENDPOINT_PAIR_LEN:
         return ((cx, cy),)
     (ax, ay), (bx, by) = pts
@@ -297,7 +338,7 @@ def is_in_trench_arc(tr: Any, target_x: float, target_y: float) -> bool:
 
 def _work_occupants_and_weapon(world: Any, work: Any) -> tuple[tuple[int, ...], str, float]:
     kind = str(getattr(work, "obj_type", "")).upper()
-    if getattr(work, "is_turret", False) or any(tok in kind for tok in earthworks.TURRET_TOKENS):
+    if getattr(work, "is_turret", False) or any(tok in kind for tok in TURRET_TOKENS):
         is_at = bool(getattr(work, "is_at_turret", False) or "CANNON" in kind)
         is_fort = "TURRET_FORT_" in kind
         max_r = (
@@ -319,7 +360,10 @@ def _work_occupants_and_weapon(world: Any, work: Any) -> tuple[tuple[int, ...], 
 def _check_forest_and_los(world: Any, work: Any, target_xy: tuple[float, float]) -> tuple[bool, bool, bool]:
     tx, ty = float(target_xy[0]), float(target_xy[1])
     wx, wy = float(work.x), float(work.y)
-    smoke_raw = unwrap_directional_arc_los(getattr(world, "_smoke_los_raw", None))
+    smoke_fn = getattr(world, "_smoke_los_raw", None)
+    if not callable(smoke_fn):
+        smoke_fn = getattr(world, "is_los_blocked_by_smoke", None)
+    smoke_raw = unwrap_directional_arc_los(smoke_fn)
     smoke_blocked = bool(
         getattr(world, "_smoke_zones", None)
         and callable(smoke_raw)
@@ -336,7 +380,7 @@ def _check_forest_and_los(world: Any, work: Any, target_xy: tuple[float, float])
             and bmap.in_woods(tx, ty)
             and not bmap.in_woods(wx, wy)
         )
-        if concealed or not bmap.has_los(sim_truth.GroundPoint(wx, wy), sim_truth.GroundPoint(tx, ty)):
+        if concealed or not bmap.has_los(GroundPoint(wx, wy), GroundPoint(tx, ty)):
             forest_blocked = True
             los_clear = False
     return los_clear, forest_blocked, smoke_blocked

@@ -160,17 +160,7 @@ _WHIPPET_POS_EPS = 1e-3
 _CAPTURE_TRACE_KINDS = frozenset({"cp_captured", "hq_captured"})
 
 
-class GroundPoint:
-    """Lightweight point object for terrain LOS queries without per-call class allocation."""
-
-    __slots__ = ("is_aircraft", "is_balloon", "is_tank", "x", "y")
-
-    def __init__(self, x: float, y: float) -> None:
-        self.x = x
-        self.y = y
-        self.is_aircraft = False
-        self.is_balloon = False
-        self.is_tank = False
+GroundPoint = firing_arcs.GroundPoint
 
 
 def xml_structure_price(obj_type: str) -> float | None:

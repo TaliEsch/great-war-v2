@@ -4,10 +4,22 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import subprocess
+import sys
 import unittest
 from types import SimpleNamespace
 
-from tools.sim import attack_ab, earthworks, firing_arcs, flank_exams, real_maps, sim_truth, tech_levels, weapons
+from tools.sim import (
+    attack_ab,
+    earthworks,
+    firing_arcs,
+    flank_exams,
+    p311a_calibration,
+    real_maps,
+    sim_truth,
+    tech_levels,
+    weapons,
+)
 
 HAS_SIM_RUNTIME = (
     importlib.util.find_spec("sim") is not None and importlib.util.find_spec("sim.attack.world") is not None
@@ -231,6 +243,30 @@ class FiringArcsUnitTest(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0][1]["target_id"], 202)
 
+    def test_standalone_module_imports_have_no_cycle_and_stub_smoke_fallback(self):
+        for mod in (
+            "tools.sim.sim_truth",
+            "tools.sim.tech_levels",
+            "tools.sim.p311a_calibration",
+            "tools.sim.firing_arcs",
+            "tools.sim.earthworks",
+        ):
+            proc = subprocess.run([sys.executable, "-c", f"import {mod}"], capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, f"standalone import {mod} failed: {proc.stderr}")
+
+        # Stub world with is_los_blocked_by_smoke (no _smoke_los_raw) must still block smoke.
+        world = _make_stub_world()
+        self.assertFalse(hasattr(world, "_smoke_los_raw"))
+        world._smoke_zones = [{"x": 0.0, "y": -900.0, "radius": 300.0, "expires_at": 60.0}]
+        world.is_los_blocked_by_smoke = lambda *_args, **_kw: True
+        tr = _make_trench(1, "FIRING_TRENCH_BASIC_00", (0.0, 0.0), owner_id=10, facing=270.0)
+        comp = _make_company(100, 10, tr)
+        world.objects = {1: tr, 100: comp}
+        opp = firing_arcs.evaluate_firing_opportunity(world, tr, (0.0, -1800.0))
+        self.assertTrue(opp.smoke_blocked)
+        self.assertFalse(opp.los_clear)
+        self.assertFalse(opp.can_fire)
+
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")
 class FiringArcsRealSimTest(unittest.TestCase):
@@ -343,6 +379,16 @@ class FiringArcsRealSimTest(unittest.TestCase):
             self.assertEqual(d17["exam"], "D17_head_on_then_flank")
             self.assertIn(d17["verdict"], ("earned", "missed"))
             self.assertIn("angled_reserve_legs", d17)
+
+    def test_p311a_south_defender_trenches_face_north(self):
+        rt = attack_ab.load_sim_runtime()
+        sc = p311a_calibration.build_river_world(SimpleNamespace(BattlefieldWorld=rt.world_cls), "river_attack")
+        self.assertGreater(len(sc["south_trenches"]), 0)
+        for tr in sc["south_trenches"]:
+            self.assertEqual(tr.obj_type, "FIRING_TRENCH_BASIC_03")
+            self.assertAlmostEqual(firing_arcs.work_fire_bearing_deg(tr), 90.0, places=2)
+            self.assertTrue(firing_arcs.is_in_trench_arc(tr, tr.x, tr.y + 1800.0))
+            self.assertFalse(firing_arcs.is_in_trench_arc(tr, tr.x, tr.y - 1800.0))
 
 
 if __name__ == "__main__":
