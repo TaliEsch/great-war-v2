@@ -74,6 +74,21 @@ local function build_base_env(ai_player, human_player, objs, log)
                     end
                 end
             end,
+            Collect_Objects_By_Type = function(set, ot_name)
+                local target = string.upper(tostring(ot_name or ''))
+                for i = 1, #objs do
+                    if string.upper(tostring(objs[i].ot or '')) == target then
+                        set[#set + 1] = objs[i]
+                    end
+                end
+            end,
+            Collect_Objects_By_Classification = function(set, cls_name)
+                for i = 1, #objs do
+                    if objs[i].cls == cls_name then
+                        set[#set + 1] = objs[i]
+                    end
+                end
+            end,
             ObjectSet_Values = function(set)
                 local i = 0
                 return function()
@@ -224,26 +239,44 @@ local function build_base_env(ai_player, human_player, objs, log)
                 end
                 log.set_currency_calls = (log.set_currency_calls or 0) + 1
             end,
-            Create_Reinforcement = function(player, obj_type, x, y, _, fail_reason)
-                if (player.currency or 0) < 50 then
+            Create_Reinforcement = function(player, obj_type, x, y, target_ref, fail_reason)
+                local function fail_reinf(code)
                     if type(fail_reason) == 'table' then
-                        fail_reason[0] = 'DIRECT_PLACE_FAILED_INSUFFICIENT_CURRENCY'
+                        fail_reason[0] = code
                     end
                     return nil
                 end
+                if target_ref ~= nil and (target_ref.occ or 0) >= (target_ref.max_occ or 2) then
+                    return fail_reinf('TRENCH_FULL')
+                end
+                if (player.currency or 0) < 50 then
+                    return fail_reinf('DIRECT_PLACE_FAILED_INSUFFICIENT_CURRENCY')
+                end
                 player.currency = player.currency - 50
                 next_id = next_id + 1
+                local rx, ry, tid = x, y, nil
+                if target_ref ~= nil then
+                    rx, ry, tid = target_ref.x, target_ref.y, target_ref.id
+                    target_ref.occ = (target_ref.occ or 0) + 1
+                end
                 local co = register_obj({
                     id = next_id,
                     owner = player,
                     cls = 'Company',
                     ot = obj_type,
-                    x = x,
-                    y = y,
+                    x = rx,
+                    y = ry,
+                    occ_tr = target_ref,
                     states = {},
                     hp = 100,
                 })
-                log.reinforcements[#log.reinforcements + 1] = { id = co.id, ot = obj_type, x = x, y = y }
+                log.reinforcements[#log.reinforcements + 1] = {
+                    id = co.id,
+                    ot = obj_type,
+                    x = co.x,
+                    y = co.y,
+                    trench_id = tid,
+                }
                 return co
             end,
         },
@@ -315,7 +348,13 @@ local function build_base_env(ai_player, human_player, objs, log)
                     end,
                 }
             end,
-            AllocateDefenses = function() end,
+            Print = function(_, msg)
+                log.prints = log.prints or {}
+                log.prints[#log.prints + 1] = tostring(msg)
+            end,
+            AllocateDefenses = function()
+                log.stock_dm_alloc = (log.stock_dm_alloc or 0) + 1
+            end,
             SpawnDefenders = function()
                 return {}
             end,
@@ -540,6 +579,26 @@ local function verify_saveload_hydration(saved_state)
     )
 end
 
+local function assert_direct_prebattle_placement_log(log)
+    local direct_in_trench = 0
+    for i = 1, #log.reinforcements do
+        if log.reinforcements[i].trench_id ~= nil then
+            direct_in_trench = direct_in_trench + 1
+        end
+    end
+    confirm(
+        direct_in_trench >= 4,
+        '21867 purchased pre-battle infantry are placed directly into trenches via target_ref'
+    )
+    for i = 1, #log.garrison_orders do
+        local cid = log.garrison_orders[i].cid
+        confirm(
+            cid ~= 30 and cid ~= 31 and cid ~= 32,
+            'own COMPANY_ARTY_* and mission aircraft never receive trench garrison orders'
+        )
+    end
+end
+
 local function test_live_prebattle_deploy_tick_and_saveload()
     local env, ai_player, human_player, log = make_env()
     load_entry(env)
@@ -584,15 +643,8 @@ local function test_live_prebattle_deploy_tick_and_saveload()
     confirm(env.DefenseManager.UpdateTimer.stopped and env.OffenseManager.UpdateTimer.stopped, 'timers stopped')
 
     env.DefenseManager:AllocateDefenses({})
-    confirm(#log.reinforcements >= 4, 'AllocateDefenses purchases paid pre-battle infantry')
-    confirm(#log.garrison_orders >= 4, 'purchased infantry receive garrison orders without Get_Object_By_ID')
-    for i = 1, #log.garrison_orders do
-        local cid = log.garrison_orders[i].cid
-        confirm(
-            cid ~= 30 and cid ~= 31 and cid ~= 32,
-            'own COMPANY_ARTY_* and mission aircraft never receive trench garrison orders'
-        )
-    end
+    confirm(#log.reinforcements >= 4, 'pre-battle deployment purchases paid infantry')
+    assert_direct_prebattle_placement_log(log)
 
     log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     confirm(#log.timers == 1 and type(log.timers[1].fn) == 'function', 'battle tick timer started')
@@ -1043,6 +1095,17 @@ local function test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
             occ = 0,
         },
         {
+            id = 704,
+            owner = ai_p,
+            cls = 'Building',
+            ot = 'FIRING_TRENCH_BASIC_00',
+            x = 1200,
+            y = -3200,
+            states = {},
+            max_occ = 2,
+            occ = 0,
+        },
+        {
             id = 801,
             owner = hum_p,
             cls = 'Building',
@@ -1163,7 +1226,7 @@ local function test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
     confirm(saw_smoke, 'attack ticks dispatch smoke screen when smoke tech researched')
 
     -- Destroy wire 806 and tick again to verify wire breach tracking + live ceasefire + Save/Load hydration
-    extra_objs[9].states.Dead = true
+    extra_objs[10].states.Dead = true
     env.V2_BC_Tick()
     confirm(
         type(env.V2_BattleCmd_State.wire_breaches) == 'table' and #env.V2_BattleCmd_State.wire_breaches.ids == 1,
@@ -1779,6 +1842,654 @@ local function test_f18_hq_fallback_and_ott_wiring()
     renv.V2_BC_Tick()
     assert_ott_snapshot(hyd_sink.snap, 'F18 hydrate')
 end
+local function strip_ai_companies(objs, ai_p)
+    for i = #objs, 1, -1 do
+        if objs[i].cls == 'Company' and objs[i].owner == ai_p then
+            table.remove(objs, i)
+        end
+    end
+end
+
+local function find_build_fill_indices(events)
+    local tr_idx, first_reinf_idx, wire_idx = nil, nil, nil
+    for i = 1, #events do
+        local ev = events[i]
+        if ev.kind == 'spawn_asset' and not tr_idx and string.find(ev.ot, 'TRENCH', 1, true) then
+            tr_idx = i
+        elseif ev.kind == 'reinf' and ev.tr_id ~= nil and not first_reinf_idx then
+            first_reinf_idx = i
+        elseif ev.kind == 'spawn_asset' and not wire_idx and string.find(ev.ot, 'WIRE', 1, true) then
+            wire_idx = i
+        end
+    end
+    return tr_idx, first_reinf_idx, wire_idx
+end
+
+local function verify_hydrated_prebattle_idempotency(saved_state, layout)
+    local henv, hai, hhum, hlog = make_env()
+    hai.currency = 700
+    henv.V2_BattleCmd_State = saved_state
+    load_entry(henv)
+    local hgd = { AIPlayer = hai, HumanPlayer = hhum, OffensiveMode = false, IsNotHistorical = true }
+    henv.PreBattleManager:Init(hgd)
+    henv.DefenseManager:Init(hai, hgd)
+    henv.PreBattleManager:PurchaseTrenches(hai, 700, layout)
+    henv.DefenseManager:AllocateDefenses({})
+    confirm(
+        #hlog.reinforcements == 0 and #hlog.spawned_assets == 0 and hai.currency == 700,
+        '21872 hydrated SaveLoad state causes zero double placement or debit'
+    )
+end
+
+local function boot_live_commander(env, ai_p, hum_p, offensive)
+    load_entry(env)
+    env.InitializeAI(ai_p)
+    local gd =
+        { AIPlayer = ai_p, HumanPlayer = hum_p, OffensiveMode = offensive == true, IsNotHistorical = true }
+    env.PreBattleManager:Init(gd)
+    env.DefenseManager:Init(ai_p, gd)
+    env.OffenseManager:Init(ai_p, gd)
+    return gd
+end
+
+local function test_prebattle_build_then_fill_capacity_and_idempotency()
+    local env, ai_p, hum_p, log, objs = make_env()
+    ai_p.currency = 1000
+    ai_p.attrs = { InfantryCompanyGermanCount = 12 }
+    objs[1].x, objs[1].y = 0, -8000
+    objs[4].x, objs[4].y = -4000, -4000
+    strip_ai_companies(objs, ai_p)
+    -- Kept trench 2 has 1 existing occupant (1 free slot left); trench 3 is FULL (2/2)
+    objs[2].x, objs[2].y, objs[2].occ, objs[2].max_occ = -4000, -3400, 1, 2
+    objs[3].x, objs[3].y, objs[3].occ, objs[3].max_occ = 0, -6800, 2, 2
+    local events = {}
+    local orig_spawn = env.PreBattleManager.SpawnAsset
+    env.PreBattleManager.SpawnAsset = function(self_m, p, row, pers)
+        events[#events + 1] = { kind = 'spawn_asset', ot = row.ObjectType }
+        return orig_spawn(self_m, p, row, pers)
+    end
+    local orig_reinf = env.PGServer.Create_Reinforcement
+    env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        events[#events + 1] = { kind = 'reinf', ot = ot, tr_id = tr_ref and tr_ref.id or nil }
+        return orig_reinf(p, ot, x, y, tr_ref, fail)
+    end
+    boot_live_commander(env, ai_p, hum_p, false)
+    local layout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 4000, Y = -3400 }, Facing = 90 },
+        { ObjectType = 'GRID_PLACE_BARBWIRE_01', Position = { X = 4000, Y = -2900 }, Facing = 90 },
+    }
+    env.PreBattleManager:PurchaseTrenches(ai_p, 800, layout)
+    local tr_idx, first_reinf_idx, wire_idx = find_build_fill_indices(events)
+    confirm(
+        tr_idx ~= nil and first_reinf_idx ~= nil and tr_idx < first_reinf_idx,
+        '21867 build-then-fill places company directly into newly built trench'
+    )
+    confirm(wire_idx == nil or first_reinf_idx < wire_idx, '21867 fills trench before spending on wire')
+    confirm(objs[2].occ == 2, 'kept trench 2 filled to exact capacity (1->2) without double-charging work')
+    confirm(objs[3].occ == 2, 'full trench 3 (2/2) never overfilled')
+    for i = 1, #log.reinforcements do
+        confirm(
+            log.reinforcements[i].trench_id ~= nil,
+            'every pre-battle infantry placed directly in trench_ref'
+        )
+        confirm(log.reinforcements[i].trench_id ~= 3, 'full trench 3 never passed to Create_Reinforcement')
+    end
+    confirm(#log.garrison_orders == 0, 'direct pre-battle trench placement needs 0 walk-in garrison orders')
+
+    -- Repeated PurchaseTrenches + AllocateDefenses + GamePhaseStarted must NOT double-place or double-spend
+    env.DefenseManager:AllocateDefenses({})
+    local cur_after_deploy = ai_p.currency
+    local reinf_after_deploy = #log.reinforcements
+    env.PreBattleManager:PurchaseTrenches(ai_p, 800, layout)
+    env.DefenseManager:AllocateDefenses({})
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(
+        #log.reinforcements == reinf_after_deploy and ai_p.currency == cur_after_deploy,
+        '21872 repeated PurchaseTrenches/AllocateDefenses/GamePhaseStarted cause zero double placement or debit'
+    )
+    confirm(
+        env.V2_BattleCmd_State.prebattle_works_done == true
+            and env.V2_BattleCmd_State.prebattle_infantry_bought == true,
+        '21872 prebattle idempotency flags persisted in V2_BattleCmd_State'
+    )
+    verify_hydrated_prebattle_idempotency(env.V2_BattleCmd_State, layout)
+end
+
+local function test_prebattle_partial_refusal_and_pop_cap()
+    local penv, pai, phum, plog, pobjs = make_env()
+    pai.currency = 600
+    pai.attrs = { InfantryCompanyGermanCount = 8 }
+    strip_ai_companies(pobjs, pai)
+    local calls = 0
+    local orig_p_reinf = penv.PGServer.Create_Reinforcement
+    penv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        calls = calls + 1
+        if calls >= 2 then
+            fail[0] = 'DIRECT_PLACE_FAILED_REFUSED'
+            return nil
+        end
+        return orig_p_reinf(p, ot, x, y, tr_ref, fail)
+    end
+    load_entry(penv)
+    penv.InitializeAI(pai)
+    local pgd = { AIPlayer = pai, HumanPlayer = phum, OffensiveMode = false, IsNotHistorical = true }
+    penv.DefenseManager:Init(pai, pgd)
+    penv.DefenseManager:AllocateDefenses({})
+    confirm(#plog.reinforcements == 1 and pai.currency == 550, 'partial buy records exact 1 creation & 1 debit')
+
+    local cenv, cai, chum, clog, cobjs = make_env()
+    cai.currency = 600
+    cai.attrs = { InfantryCompanyGermanCount = 8 }
+    strip_ai_companies(cobjs, cai)
+    cenv.PGGame.Get_Player_Population = function()
+        return 30
+    end
+    cenv.PGGame.Get_Player_Max_Population = function()
+        return 30
+    end
+    load_entry(cenv)
+    cenv.InitializeAI(cai)
+    cenv.DefenseManager:Init(cai, { AIPlayer = cai, HumanPlayer = chum, IsNotHistorical = true })
+    cenv.DefenseManager:AllocateDefenses({})
+    confirm(#clog.reinforcements == 0 and cai.currency == 600, 'pop-cap blocks pre-battle spawns with 0 debit')
+end
+
+local function test_dynamic_reinforcement_entrance_selection()
+    local eenv, eai, ehum, elog, eobjs = make_env()
+    eai.currency = 900
+    eai.attrs = { InfantryCompanyGermanCount = 10 }
+    eobjs[1].x, eobjs[1].y = -5000, -8000
+    for i = 1, 6 do
+        eobjs[#eobjs + 1] = {
+            id = 900 + i,
+            owner = eai,
+            cls = 'Marker',
+            ot = 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT',
+            x = -7500 + (i - 1) * 3000,
+            y = -9000,
+            states = {},
+        }
+    end
+    for i = #eobjs, 1, -1 do
+        if string.find(string.upper(eobjs[i].ot or ''), 'TRENCH', 1, true) and eobjs[i].id ~= 1 then
+            table.remove(eobjs, i)
+        end
+    end
+    eobjs[#eobjs + 1] = {
+        id = 850,
+        owner = ehum,
+        cls = 'Building',
+        ot = 'CAPTURE_POINT',
+        x = 7500,
+        y = 4000,
+        states = { CapturePoint = true },
+        team = 1,
+    }
+    load_entry(eenv)
+    eenv.InitializeAI(eai)
+    local egd = { AIPlayer = eai, HumanPlayer = ehum, OffensiveMode = true, IsNotHistorical = true }
+    eenv.DefenseManager:Init(eai, egd)
+    eenv.OffenseManager:Init(eai, egd)
+    eenv.DefenseManager:AllocateDefenses({})
+    local pre_reinf = #elog.reinforcements
+    elog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    eenv.V2_BC_Tick()
+    confirm(#elog.reinforcements > pre_reinf, 'attack tick calls mid-battle reinforcement')
+    local last_r = elog.reinforcements[#elog.reinforcements]
+    confirm(
+        math.abs(last_r.x - 7500) <= 20 and last_r.y > -8500 and last_r.y < -2000,
+        '21853/54 pulls on-map assembly near eastern REINFORCEMENT_SPAWN_POINT (7500), never off-map -9000 or HQ'
+    )
+
+    -- With trenches present (HQ-nearest at -5000,-6800 AND eastern front at 7500,-3400), attack axis wins.
+    local tenv, tai, thum, tlog, tobjs = make_env()
+    tai.currency = 900
+    tai.attrs = { InfantryCompanyGermanCount = 10 }
+    tobjs[1].x, tobjs[1].y = -5000, -8000
+    tobjs[2].x, tobjs[2].y, tobjs[2].occ, tobjs[2].max_occ = 7500, -3400, 0, 2
+    tobjs[3].x, tobjs[3].y, tobjs[3].occ, tobjs[3].max_occ = -5000, -6800, 0, 2
+    tobjs[#tobjs + 1] = {
+        id = 851,
+        owner = thum,
+        cls = 'Building',
+        ot = 'CAPTURE_POINT',
+        x = 7500,
+        y = 4000,
+        states = { ScoreTrackCapturePoint = true },
+        team = 1,
+    }
+    load_entry(tenv)
+    tenv.InitializeAI(tai)
+    local tgd = { AIPlayer = tai, HumanPlayer = thum, OffensiveMode = true, IsNotHistorical = true }
+    tenv.DefenseManager:Init(tai, tgd)
+    tenv.OffenseManager:Init(tai, tgd)
+    tenv.DefenseManager:AllocateDefenses({})
+    local pre_t = #tlog.reinforcements
+    tlog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    tenv.V2_BC_Tick()
+    confirm(#tlog.reinforcements > pre_t, 'attack tick with trenches calls mid-battle reinforcement')
+    local tr_r = tlog.reinforcements[#tlog.reinforcements]
+    confirm(
+        math.abs(tr_r.x - 7500) <= 20 and math.abs(tr_r.y + 3400) <= 20,
+        'review-H2: attack axis routes mid-battle reinforcement to eastern trench (7500,-3400), not HQ-nearest'
+    )
+end
+
+local function add_river_a_neutral_magnets(objs, neutral_player)
+    local coords = {
+        { -6000, -13000 },
+        { 0, -13000 },
+        { 6000, -13000 },
+        { -9500, -4427 },
+        { 9500, -7431 },
+        { -6000, 13000 },
+        { 0, 13000 },
+        { 6000, 13000 },
+        { -9500, 3842 },
+        { 9500, 6052 },
+    }
+    for i = 1, #coords do
+        objs[#objs + 1] = {
+            id = 745 + i,
+            owner = neutral_player,
+            cls = 'Building',
+            ot = 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT',
+            x = coords[i][1],
+            y = coords[i][2],
+            states = {},
+        }
+    end
+end
+
+local function test_river_a_neutral_magnets_both_sides()
+    -- Lead 21974: all 10 River A magnets belong to third neutral owner ID 1 (neither player 760 nor 768).
+    local neutral_p = { id = 1, kind = 'Player', faction = 'Neutral', currency = 0, states = {} }
+    local function run_side(hq_y, enemy_x, enemy_y, expect_sign)
+        local env, ai_p, hum_p, log, objs = make_env()
+        ai_p.id = hq_y < 0 and 760 or 768
+        hum_p.id = hq_y < 0 and 768 or 760
+        ai_p.currency = 900
+        ai_p.attrs = { InfantryCompanyGermanCount = 10 }
+        objs[1].x, objs[1].y = 0, hq_y
+        objs[1].ot = 'STRUCTURE_FACTION2_HQ_00_SPAWN_OBJECT'
+        objs[1].states = { HeadQuarters = true, ScoreTrackCapturePointHQ = true }
+        for i = #objs, 1, -1 do
+            if string.find(string.upper(objs[i].ot or ''), 'TRENCH', 1, true) then
+                table.remove(objs, i)
+            end
+        end
+        add_river_a_neutral_magnets(objs, neutral_p)
+        objs[#objs + 1] = {
+            id = 880,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'CAPTURE_POINT_ALLIED_01',
+            x = enemy_x,
+            y = enemy_y,
+            states = { ScoreTrackCapturePointA = true },
+            team = 1,
+        }
+        load_entry(env)
+        env.InitializeAI(ai_p)
+        local gd = { AIPlayer = ai_p, HumanPlayer = hum_p, OffensiveMode = true, IsNotHistorical = true }
+        env.DefenseManager:Init(ai_p, gd)
+        env.OffenseManager:Init(ai_p, gd)
+        env.DefenseManager:AllocateDefenses({})
+        local pre = #log.reinforcements
+        log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+        env.V2_BC_Tick()
+        confirm(#log.reinforcements > pre, 'River A side calls mid-battle reinforcement')
+        local r = log.reinforcements[#log.reinforcements]
+        confirm(
+            (r.y * expect_sign) > 0 and (r.x * enemy_x) > 0,
+            'Lead 21974: selects own-half flank magnet owned by neutral ID 1, never enemy map half'
+        )
+    end
+    run_side(-10800, -9000, 4000, -1)
+    run_side(10800, 9000, -4000, 1)
+end
+
+local function test_multi_built_plus_retained_works_reserve_and_tanks()
+    -- Review High #1 (2 built trenches + retained flag trench all filled) + High #3 & Med #1 (reserve floor)
+    local env, ai_p, hum_p, log, objs = make_env()
+    ai_p.currency = 1400
+    ai_p.attrs = { InfantryCompanyGermanCount = 12 }
+    strip_ai_companies(objs, ai_p)
+    objs[2].x, objs[2].y, objs[2].occ, objs[2].max_occ = 0, -3000, 0, 2
+    objs[3].x, objs[3].y, objs[3].occ, objs[3].max_occ = 0, -6500, 2, 2
+    boot_live_commander(env, ai_p, hum_p, false)
+    local layout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = -2200, Y = -3200 }, Facing = 90 },
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 2200, Y = -3200 }, Facing = 90 },
+        { ObjectType = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', Position = { X = -1200, Y = -7200 }, Facing = 90 },
+    }
+    env.PreBattleManager:PurchaseTrenches(ai_p, 1200, layout)
+    confirm(
+        objs[2].occ == 2,
+        'review-H1: retained flag trench filled even after 2 newly built trenches (4+ cos)'
+    )
+    confirm(
+        #log.reinforcements >= 6,
+        'review-H1: fills both newly built trenches + retained trench (6 companies)'
+    )
+    confirm(
+        ai_p.currency >= (env.V2_BattleCmd_State.prebattle_reserve_floor or 0),
+        'review-H3/M1: PurchaseTrenches preserves plan.reserve_floor after works + infantry'
+    )
+    env.DefenseManager:AllocateDefenses({})
+    confirm(
+        ai_p.currency >= (env.V2_BattleCmd_State.prebattle_reserve_floor or 0),
+        'review-M1: AllocateDefenses respects persisted prebattle_reserve_floor'
+    )
+
+    -- Review Medium #3 + Claude 21989: Get_Company_Reinforcement_Limit == 0 blocks infantry,
+    -- tank refusal falls through to next eligible tank type, and cap/floor enforced.
+    local lenv, lai, lhum, llog, lobjs = make_env()
+    lai.currency = 900
+    lai.states.TECH_MECH_MechWarfare_1 = true
+    lai.attrs = { InfantryCompanyGermanCount = 8, TankCompanySturmCount = 4, TankCompanyGermanM4Count = 4 }
+    strip_ai_companies(lobjs, lai)
+    lenv.PGServer.Get_Company_Reinforcement_Limit = function(_, ot)
+        if string.find(ot, 'TANK', 1, true) then
+            return 2, ''
+        end
+        return 0, 'LIMIT_REACHED'
+    end
+    local orig_l_reinf = lenv.PGServer.Create_Reinforcement
+    lenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if ot == 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V' then
+            fail[0] = 'TANK_TYPE_REFUSED'
+            return {}
+        end
+        return orig_l_reinf(p, ot, x, y, tr_ref, fail)
+    end
+    load_entry(lenv)
+    lenv.InitializeAI(lai)
+    local lgd = { AIPlayer = lai, HumanPlayer = lhum, OffensiveMode = true, IsNotHistorical = true }
+    lenv.DefenseManager:Init(lai, lgd)
+    lenv.OffenseManager:Init(lai, lgd)
+    lenv.DefenseManager:AllocateDefenses({})
+    local inf_n, tk_n, m4_n = 0, 0, 0
+    for i = 1, #llog.reinforcements do
+        if string.find(llog.reinforcements[i].ot, 'TANK', 1, true) then
+            tk_n = tk_n + 1
+            if llog.reinforcements[i].ot == 'COMPANY_TANK_GERMAN_M4' then
+                m4_n = m4_n + 1
+            end
+        else
+            inf_n = inf_n + 1
+        end
+    end
+    confirm(inf_n == 0, 'review-M3: Get_Company_Reinforcement_Limit == 0 blocks infantry spawns')
+    confirm(
+        tk_n == 2 and m4_n == 2,
+        'review-M3/21989: A7V invalid-wrapper refusal falls through cleanly to 2x COMPANY_TANK_GERMAN_M4'
+    )
+end
+
+local function test_p317a_real_engine_sedan_states_and_stormtrooper_voter()
+    -- Claude 21975(a)-(b),(d): real ObjectStates.xml states ONLY (no fake 'HQ'/'CapturePoint'),
+    -- real Structure_Faction2_HQ_00_Spawn_Object ('PAWN' collision), Sedan D0 south-facing 269.978 trenches,
+    -- and Stormtrooper voter refusal falling through to COMPANY_INFANTRY_GERMAN.
+    local env, ai_p, hum_p, log, objs = make_env()
+    ai_p.currency = 12000
+    ai_p.states = { TECH_TWAR_TrenchEngineer_1 = true }
+    ai_p.attrs = { InfantryCompanyStormtrooperCount = 4, InfantryCompanyGermanCount = 12 }
+    strip_ai_companies(objs, ai_p)
+    objs[1] = {
+        id = 47,
+        owner = ai_p,
+        cls = 'Building',
+        ot = 'Structure_Faction2_HQ_00_Spawn_Object',
+        x = -940,
+        y = 10820,
+        states = { HeadQuarters = true, ScoreTrackCapturePointHQ = true, AR_TYPE_TRENCH_HQ = true },
+    }
+    objs[2] = {
+        id = 51,
+        owner = ai_p,
+        cls = 'Building',
+        ot = 'COMMUNICATION_TRENCH_00',
+        x = -1200,
+        y = 10200,
+        states = {},
+        max_occ = 2,
+        occ = 0,
+    }
+    objs[3] = {
+        id = 52,
+        owner = ai_p,
+        cls = 'Building',
+        ot = 'COMMUNICATION_TRENCH_00',
+        x = -600,
+        y = 10200,
+        states = {},
+        max_occ = 2,
+        occ = 0,
+    }
+    objs[4] = {
+        id = 28,
+        owner = ai_p,
+        cls = 'Building',
+        ot = 'Capture_Point_German_01',
+        x = -7180,
+        y = 5900,
+        states = { ScoreTrackCapturePoint = true, ScoreTrackCapturePointA = true },
+        team = 2,
+    }
+    objs[#objs + 1] = {
+        id = 29,
+        owner = ai_p,
+        cls = 'Building',
+        ot = 'Capture_Point_German_02',
+        x = 7660,
+        y = 5660,
+        states = { ScoreTrackCapturePoint = true, ScoreTrackCapturePointB = true },
+        team = 2,
+    }
+    -- Also verify Claude 21989 trench-tier fallback: if upgraded TRENCH_TRIANGLE_TEST is refused,
+    -- SpawnAsset falls back to base FIRING_TRENCH_BASIC_00 with zero hole!
+    local orig_spawn = env.PreBattleManager.SpawnAsset
+    env.PreBattleManager.SpawnAsset = function(self_m, p, row, pers)
+        if string.find(row.ObjectType, 'TRIANGLE_TEST', 1, true) then
+            return nil, 'TIER_UNAVAILABLE', 0
+        end
+        return orig_spawn(self_m, p, row, pers)
+    end
+    local orig_reinf = env.PGServer.Create_Reinforcement
+    env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if ot == 'COMPANY_INFANTRY_GERMAN_STORMTROOPER' then
+            fail[0] = 'VOTER_MISSING_TECH_INFCOM_FLAMEWARFARE'
+            return {}
+        end
+        return orig_reinf(p, ot, x, y, tr_ref, fail)
+    end
+    boot_live_commander(env, ai_p, hum_p, false)
+    local sedan_layout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = -7180, Y = 3620 }, Facing = 269.97802734375 },
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 7220, Y = 3620 }, Facing = 269.97802734375 },
+    }
+    local spent = env.PreBattleManager:PurchaseTrenches(ai_p, 6000, sedan_layout)
+    confirm(
+        spent > 0 and #log.spawned_assets == 2,
+        'P317a/21989: buys 2/2 Sedan D0 trenches (falling back to base tier when upgrade refused)'
+    )
+    confirm(#log.reinforcements >= 4, 'P317a: places German infantry directly into both Sedan D0 trenches')
+    for i = 1, #log.reinforcements do
+        confirm(
+            log.reinforcements[i].ot == 'COMPANY_INFANTRY_GERMAN',
+            'P317a/21987: skips Stormtroopers without FlameWarfare and spawns COMPANY_INFANTRY_GERMAN'
+        )
+    end
+end
+
+local function log_contains(prints, needle)
+    for i = 1, #(prints or {}) do
+        if string.find(prints[i], needle, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function test_p317a_total_refusal_backoff_and_zero_company_safety_net()
+    -- Claude 21975(b)-(d) + Lead 21987 + Prep 22007:
+    -- 1) Invalid non-nil wrapper + fail[0] logs reason, never spams on battle ticks, and unmasked stock
+    --    AllocateDefenses -> SpawnDefenders -> SendDefenders chain receives real trench refs and creates IDs!
+    local env, ai_p, hum_p, log, objs = make_env()
+    ai_p.currency = 12000
+    ai_p.attrs = { InfantryCompanyGermanCount = 10 }
+    strip_ai_companies(objs, ai_p)
+    local attempts, stock_chain = 0, { alloc_trs = 0, spawned = 0, sent = 0 }
+    local orig_reinf = env.PGServer.Create_Reinforcement
+    local allow_stock_spawn = false
+    env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if allow_stock_spawn then
+            return orig_reinf(p, ot, x, y, tr_ref, fail)
+        end
+        attempts = attempts + 1
+        fail[0] = 'ENGINE_REFUSED_INVALID_WRAPPER'
+        return {}
+    end
+    env.DefenseManager.SpawnDefenders = function()
+        stock_chain.spawned = stock_chain.spawned + 1
+        allow_stock_spawn = true
+        local created = env.PGServer.Create_Reinforcement(ai_p, 'COMPANY_INFANTRY_GERMAN', 0, -3000, nil, {})
+        allow_stock_spawn = false
+        return { created }
+    end
+    env.DefenseManager.SendDefenders = function()
+        stock_chain.sent = stock_chain.sent + 1
+    end
+    env.DefenseManager.AllocateDefenses = function(self_dm, trench_list)
+        log.stock_dm_alloc = (log.stock_dm_alloc or 0) + 1
+        stock_chain.alloc_trs = #(trench_list or {})
+        self_dm:SpawnDefenders()
+        self_dm:SendDefenders()
+    end
+    load_entry(env)
+    env.InitializeAI(ai_p)
+    local gd = { AIPlayer = ai_p, HumanPlayer = hum_p, OffensiveMode = false, IsNotHistorical = true }
+    env.DefenseManager:Init(ai_p, gd)
+    env.OffenseManager:Init(ai_p, gd)
+    env.DefenseManager:AllocateDefenses({})
+    confirm(
+        (log.stock_dm_alloc or 0) == 1
+            and stock_chain.alloc_trs >= 2
+            and stock_chain.spawned == 1
+            and stock_chain.sent == 1,
+        'Prep 22007: safety net runs unmasked stock AllocateDefenses->Spawn/Send with real trench refs'
+    )
+    confirm(
+        #log.reinforcements == 1 and log.reinforcements[1].id ~= nil,
+        'Prep 22007: post-call created ID verified'
+    )
+    confirm(
+        env.V2_BattleCmd_State.rolled_back == false,
+        'Prep 22007: successful safety-net rescue keeps commander active without rollback'
+    )
+    confirm(
+        log_contains(log.prints, 'ENGINE_REFUSED_INVALID_WRAPPER'),
+        '21975(b)/21987: invalid-wrapper fail_reason[0] logged'
+    )
+    local attempts_after_deploy = attempts
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for _ = 1, 5 do
+        env.V2_BC_Tick()
+    end
+    confirm(
+        attempts == attempts_after_deploy,
+        '21975(b): blacklisted refused company type is NEVER repeated every second in battle'
+    )
+
+    -- 2) Prep 22007/22010 partial-error path: SpawnDefenders creates 1 company (spending 50 Supply) then
+    --    SendDefenders throws -> explicit error logged, no double call, newly created ID & Supply delta
+    --    assessed and ordered into a trench by run_live_deploy!
+    local eenv, eai, ehum, elog, eobjs = make_env()
+    eai.currency = 12000
+    eai.attrs = { InfantryCompanyGermanCount = 10 }
+    strip_ai_companies(eobjs, eai)
+    local orig_e_reinf = eenv.PGServer.Create_Reinforcement
+    local allow_e_stock = false
+    eenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        if allow_e_stock then
+            return orig_e_reinf(p, ot, x, y, tr_ref, fail)
+        end
+        fail[0] = 'REFUSED_ALL'
+        return {}
+    end
+    local err_calls, recv_matched = 0, false
+    eenv.DefenseManager.SpawnDefenders = function()
+        allow_e_stock = true
+        local c = eenv.PGServer.Create_Reinforcement(eai, 'COMPANY_INFANTRY_GERMAN', 0, -3000, nil, {})
+        allow_e_stock = false
+        return { c }
+    end
+    eenv.DefenseManager.SendDefenders = function()
+        error('stock_send_partial_boom')
+    end
+    eenv.DefenseManager.AllocateDefenses = function(self_dm, _)
+        err_calls = err_calls + 1
+        recv_matched = (self_dm == eenv.DefenseManager)
+        self_dm:SpawnDefenders()
+        self_dm:SendDefenders()
+    end
+    load_entry(eenv)
+    eenv.InitializeAI(eai)
+    local egd = { AIPlayer = eai, HumanPlayer = ehum, OffensiveMode = false, IsNotHistorical = true }
+    eenv.DefenseManager:Init(eai, egd)
+    eenv.OffenseManager:Init(eai, egd)
+    eenv.DefenseManager:AllocateDefenses({})
+    confirm(
+        err_calls == 1 and recv_matched and log_contains(elog.prints, 'stock_send_partial_boom'),
+        'Prep 22010: partial-error stock chain logs error once with exact receiver identity'
+    )
+    confirm(
+        #elog.reinforcements == 1 and eai.currency == 11950 and #elog.garrison_orders >= 1,
+        'Prep 22010: partial-error rescue refreshes snapshot, tracks Supply debit, and garrisons new ID'
+    )
+end
+
+local function test_prebattle_partial_buy_rollback_and_stock_fallback()
+    -- Prep 21876: partial commander prebattle buy -> error -> rollback -> stock fallback (no double deploy)
+    local fenv, fai, fhum, flog = make_env()
+    fai.currency = 600
+    fai.attrs = { InfantryCompanyGermanCount = 6 }
+    local orig_f_cur = fenv.PGGame.Get_Player_Currency
+    local boom_armed = false
+    local orig_f_reinf = fenv.PGServer.Create_Reinforcement
+    fenv.PGServer.Create_Reinforcement = function(p, ot, x, y, tr_ref, fail)
+        local obj = orig_f_reinf(p, ot, x, y, tr_ref, fail)
+        boom_armed = true
+        return obj
+    end
+    fenv.PGGame.Get_Player_Currency = function(p)
+        if boom_armed then
+            boom_armed = false
+            error('simulated_mid_prebattle_boom')
+        end
+        return orig_f_cur(p)
+    end
+    boot_live_commander(fenv, fai, fhum, false)
+    local flayout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 4000, Y = -3400 }, Facing = 90 },
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = -4000, Y = -3400 }, Facing = 90 },
+    }
+    fenv.PreBattleManager:PurchaseTrenches(fai, 500, flayout)
+    confirm(fenv.V2_BattleCmd_State.rolled_back == true, '21876 mid-prebattle error rolls back cleanly')
+    confirm(
+        #flog.reinforcements == 1 and fai.currency == 510,
+        '21876 preserves exact partial buy (2 tr + 1 co)'
+    )
+    confirm(flog.stock_pbm_purchase == 1, '21876 rolled-back PurchaseTrenches delegates once to stock fallback')
+    local reinf_after_fb = #flog.reinforcements
+    local cur_after_fb = fai.currency
+    flog.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(
+        #flog.reinforcements == reinf_after_fb and fai.currency == cur_after_fb,
+        '21876 GamePhaseStarted after rollback never re-runs commander deploy or double-charges Supply'
+    )
+end
 
 local function list_has_id(rows, target_id)
     for i = 1, #(rows or {}) do
@@ -1896,6 +2607,230 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     confirm(log.timers[1].running == false, 'patch04: post-battle phase stops tick timer')
 end
 
+local function boot_review_sedan_env(currency, attrs, extra_objs, setup_fn)
+    local env, ai_player, human_player, log, objs = make_env()
+    ai_player.currency = currency
+    ai_player.attrs = attrs or { InfantryCompanyGermanCount = 0 }
+    objs[1] = {
+        id = 1,
+        owner = ai_player,
+        cls = 'Building',
+        ot = 'Structure_Faction2_HQ_00_Spawn_Object',
+        x = 0,
+        y = -8000,
+        states = { HeadQuarters = true },
+    }
+    for i = #objs, 2, -1 do
+        objs[i] = nil
+    end
+    for i = 1, #(extra_objs or {}) do
+        objs[#objs + 1] = extra_objs[i](ai_player, human_player)
+    end
+    if type(setup_fn) == 'function' then
+        setup_fn(env, ai_player, human_player, log, objs)
+    end
+    load_entry(env)
+    env.InitializeAI(2)
+    local gd = { AIPlayer = ai_player, HumanPlayer = human_player, IsNotHistorical = true }
+    env.AIData = gd
+    env.DefenseManager:Init(ai_player, gd)
+    env.OffenseManager:Init(ai_player, gd)
+    env.PreBattleManager:Init(gd)
+    return env, ai_player, human_player, log, objs
+end
+
+local function test_review_state_validation_and_entrance_cache()
+    -- High #1 + Medium #1: Is_Object_State_String_Valid gates & caches every Is_Object_In_State query
+    -- (never calls Is_Object_In_State for 'HQ'/'CapturePoint'/'UnderFire' or any rejected state), and
+    -- world entrance scan runs ONCE once own_hq is known instead of re-scanning every 1s tick.
+    local rejected = { HQ = true, CapturePoint = true, UnderFire = true, UnderSniperFire = true }
+    local valid_calls, state_calls, ent_scan_calls = {}, {}, 0
+    local _, _, _, log = boot_review_sedan_env(100, { InfantryCompanyGermanCount = 0 }, {
+        function(ai)
+            return {
+                id = 11,
+                owner = ai,
+                cls = 'Company',
+                ot = 'COMPANY_INFANTRY_GERMAN',
+                x = 0,
+                y = -3200,
+                states = { InCombat = true },
+                hp = 100,
+            }
+        end,
+        function(_, hum)
+            return {
+                id = 21,
+                owner = hum,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_ALLIED_01',
+                x = 0,
+                y = 1500,
+                states = { ScoreTrackCapturePoint = true },
+                team = 1,
+            }
+        end,
+    }, function(env)
+        env.PGGame.Is_Object_State_String_Valid = function(st)
+            valid_calls[st] = (valid_calls[st] or 0) + 1
+            return not rejected[st]
+        end
+        local base_in_state = env.PGGame.Is_Object_In_State
+        env.PGGame.Is_Object_In_State = function(ref, st)
+            confirm(not rejected[st], 'Is_Object_In_State called on rejected state: ' .. tostring(st))
+            state_calls[st] = (state_calls[st] or 0) + 1
+            return base_in_state(ref, st)
+        end
+        local base_by_type = env.PGGame.Collect_Objects_By_Type
+        local base_by_cls = env.PGGame.Collect_Objects_By_Classification
+        env.PGGame.Collect_Objects_By_Type = function(set, ot)
+            ent_scan_calls = ent_scan_calls + 1
+            return base_by_type(set, ot)
+        end
+        env.PGGame.Collect_Objects_By_Classification = function(set, cls)
+            ent_scan_calls = ent_scan_calls + 1
+            return base_by_cls(set, cls)
+        end
+    end)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    local scans_after_start = ent_scan_calls
+    confirm(scans_after_start >= 1, 'entrance scan runs on initial snapshot')
+    log.timers[1].fn()
+    local dead_valid_after_t1 = valid_calls.Dead or 0
+    confirm(dead_valid_after_t1 >= 1, 'Is_Object_State_String_Valid checked on first tick')
+    log.timers[1].fn()
+    log.timers[1].fn()
+    confirm(
+        ent_scan_calls == scans_after_start,
+        'cached entrances prevent repeated world scans on every 1s tick'
+    )
+    confirm(
+        (valid_calls.HQ or 0) == 0
+            and (valid_calls.CapturePoint or 0) == 0
+            and (valid_calls.UnderFire or 0) == 0,
+        'non-existent legacy states HQ/CapturePoint/UnderFire are never queried'
+    )
+    confirm(
+        (valid_calls.UnderSniperFire or 0) <= 1 and (state_calls.UnderSniperFire or 0) == 0,
+        'rejected state checked at most once via Is_Object_State_String_Valid and never passed to Is_Object_In_State'
+    )
+    confirm(
+        (valid_calls.Dead or 0) == dead_valid_after_t1,
+        'Is_Object_State_String_Valid result is cached with 0 repeat calls on subsequent ticks'
+    )
+end
+
+local function test_review_transient_refusal_recovery_limit_log_and_floor()
+    -- High #2 + Low #1: DIRECT_PLACE_FAILED_TRENCH_FULL, DIRECT_PLACE_FAILED_INVALID_TARGET, and
+    -- temporary LIMIT_ZERO never permanently blacklist COMPANY_INFANTRY_GERMAN; limit=0 logs once.
+    local printed, lim_val = {}, 0
+    local scripted_errs = {
+        'DIRECT_PLACE_FAILED_TRENCH_FULL',
+        'DIRECT_PLACE_FAILED_INVALID_TARGET',
+    }
+    local _, _, _, log = boot_review_sedan_env(800, { InfantryCompanyGermanCount = 6 }, {
+        function(ai)
+            return {
+                id = 11,
+                owner = ai,
+                cls = 'Building',
+                ot = 'FIRING_TRENCH_GERMAN_01',
+                x = 0,
+                y = -2000,
+                states = {},
+                max_occ = 2,
+                occ = 0,
+            }
+        end,
+        function(ai)
+            return {
+                id = 21,
+                owner = ai,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_GERMAN_01',
+                x = 0,
+                y = -2800,
+                states = { ScoreTrackCapturePoint = true },
+                team = 2,
+            }
+        end,
+    }, function(env)
+        env.DefenseManager.Print = function(_, msg)
+            printed[#printed + 1] = tostring(msg)
+        end
+        env.PGServer.Get_Company_Reinforcement_Limit = function(_, unit)
+            if unit == 'COMPANY_INFANTRY_GERMAN' then
+                return lim_val, lim_val == 0 and 'POP_CAP_TEMP' or nil
+            end
+            return 0, 'UNAVAILABLE_VARIANT'
+        end
+        local raw_create = env.PGServer.Create_Reinforcement
+        env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr, fail_tbl)
+            if #scripted_errs > 0 then
+                local e = table.remove(scripted_errs, 1)
+                if type(fail_tbl) == 'table' then
+                    fail_tbl[0] = e
+                end
+                return nil
+            end
+            return raw_create(p, ot, x, y, tr, fail_tbl)
+        end
+    end)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    -- 3 ticks while limit=0 -> logs once per (unit, reason), does NOT blacklist German infantry.
+    log.timers[1].fn()
+    log.timers[1].fn()
+    log.timers[1].fn()
+    local lim_logs = 0
+    for i = 1, #printed do
+        if
+            string.find(printed[i], 'V2_BC limit=0: type=COMPANY_INFANTRY_GERMAN reason=POP_CAP_TEMP', 1, true)
+            ~= nil
+        then
+            lim_logs = lim_logs + 1
+        end
+    end
+    confirm(lim_logs == 1, 'limit=0 log deduplicated to 1 entry per (unit, reason)')
+    -- Now pop cap clears: next 2 calls hit DIRECT_PLACE_FAILED_TRENCH_FULL & INVALID_TARGET, 3rd succeeds!
+    lim_val = 4
+    log.timers[1].fn()
+    log.timers[1].fn()
+    log.timers[1].fn()
+    confirm(
+        #log.reinforcements >= 1 and log.reinforcements[1].ot == 'COMPANY_INFANTRY_GERMAN',
+        'German infantry recovers and spawns after transient LIMIT_ZERO, TRENCH_FULL, and INVALID_TARGET'
+    )
+
+    -- Medium #2: tight-Supply prebattle keeps plan.comms & plan.firepower from breaking plan.reserve_floor.
+    local env2, ai2, _, log2 = boot_review_sedan_env(340, { InfantryCompanyGermanCount = 6 }, {
+        function(ai)
+            return {
+                id = 21,
+                owner = ai,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_GERMAN_01',
+                x = 0,
+                y = -2800,
+                states = { ScoreTrackCapturePoint = true },
+                team = 2,
+            }
+        end,
+    })
+    local layout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 0, Y = -2200 }, Facing = 90 },
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 600, Y = -2200 }, Facing = 90 },
+        { ObjectType = 'COMM_TRENCH_00', Position = { X = 300, Y = -2600 }, Facing = 90 },
+        { ObjectType = 'TRENCH_SPUR_MG_GERMAN_01', Position = { X = 200, Y = -2200 }, Facing = 90 },
+    }
+    env2.PreBattleManager:PurchaseTrenches(ai2, 340, layout)
+    local floor = tonumber(env2.V2_BattleCmd_State and env2.V2_BattleCmd_State.prebattle_reserve_floor) or 0
+    confirm(floor > 0, 'prebattle_reserve_floor persisted on tight Supply')
+    confirm(
+        (ai2.currency or 0) >= floor or #log2.spawned_assets <= 2,
+        'comms/firepower in spawn_planned_list respect plan.reserve_floor on tight Supply'
+    )
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -1907,5 +2842,15 @@ test_team0_neutral_filter_and_fog_snapshot_assertions()
 test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
 test_takeover_f01_f02_f03_f10_f11_live()
 test_f18_hq_fallback_and_ott_wiring()
+test_prebattle_build_then_fill_capacity_and_idempotency()
+test_prebattle_partial_refusal_and_pop_cap()
+test_dynamic_reinforcement_entrance_selection()
+test_river_a_neutral_magnets_both_sides()
+test_multi_built_plus_retained_works_reserve_and_tanks()
+test_p317a_real_engine_sedan_states_and_stormtrooper_voter()
+test_p317a_total_refusal_backoff_and_zero_company_safety_net()
+test_prebattle_partial_buy_rollback_and_stock_fallback()
 test_patch04_static_meta_cache_and_postbattle_timer_stop()
+test_review_state_validation_and_entrance_cache()
+test_review_transient_refusal_recovery_limit_log_and_floor()
 print('test_battlecmd_entry: OK')
