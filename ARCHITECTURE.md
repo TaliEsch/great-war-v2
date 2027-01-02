@@ -16,6 +16,10 @@
 
 **P317a · command attribution.** A second game `require` may execute the module again. For the next TEST, observe the exact module tables the entry uses. Preserve argument lists and return values. The server can confirm a destination, not the officer who chose it. Match the tactical instance and owner to the takeover, deployment, orders and handback. A missing observer record does not identify the stock AI.
 
+**[P319a · campaign settings](docs/tests/ai-cheats.md#veteran-supply--p319a--2-january-2027).** Separate requested server replies from unsolicited updates. Compare each setting with the strategic attribute on the same AI, nonce and difficulty, then follow its sequence through turn end. A menu picture is not a client receipt. A conversion rate is not a transaction.
+
+**Research · [P320a](docs/tests/ai-cheats.md#paid-research--p320a--2-january-2027).** A stock paid upgrade reports success before the tree refresh. Bracket that report with the same AI’s live tree reads. Match eligibility, ownership and point balance to the same node. Keep forced grants and failed attempts separate.
+
 ## In ten lines
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.

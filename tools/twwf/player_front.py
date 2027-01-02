@@ -370,10 +370,9 @@ def _tactical_ai(rev, files):
     pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
     blobs = pkg.snapshot(rev, ["mod/" + name for name in ai_files])
     files.update({name: blobs["mod/" + name] for name in ai_files})
-    pers = pkg._personalities(silent=False)
-    pkg.require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
-    files[TACTICAL_AI_XML] = pers.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
-        b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+    files[TACTICAL_AI_XML] = pkg.build_personalities_xml(
+        r"lua\AI\V2_BestAI_Tactical.lua",
+        r"lua\AI\V2_BestAI_Strategic.lua",
     )
 
 
@@ -383,6 +382,7 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
+    meta.find("ModInfo/Author").text = "The Great War V2 Team"
     meta.find("ModInfo/VersionLow").text = VERSION_LOW
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
@@ -479,6 +479,7 @@ def checked_stock():
     pkg.bombers_stock(stock)
     pkg.intel_stock(stock)
     pkg.railheads_stock(stock)
+    pkg.check_ai_entry_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
     for seat in (ALLIES_1914, GERMAN_1914):

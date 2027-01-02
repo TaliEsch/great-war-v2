@@ -510,7 +510,7 @@ def player_can_see_point(world: Any, player_id: int, x: float, y: float, bmap: A
         if getattr(world, "_smoke_zones", None)
         else None
     )
-    tgt_in_woods = bmap.in_woods(x, y) if bmap is not None else False
+    tgt_in_woods = bool(getattr(world, "forest_hiding_enabled", True) and bmap is not None and bmap.in_woods(x, y))
     tgt_pt: GroundPoint | None = None
     for obj, base_r, is_bal, is_air, is_ground_co in _candidate_observers(world, player_id):
         if not obj.valid or obj.owner_id != player_id:

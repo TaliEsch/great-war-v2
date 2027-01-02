@@ -231,15 +231,6 @@ class CombinedTrialTest(DailyPair):
             install.assert_not_called()
             build.assert_not_called()
 
-    _FRONT_PERS = (
-        b"<AI_Personalities>"
-        b"<AIPersonalityTypeClass name='Balanced'>"
-        b"<LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
-        b"<AIPersonalityTypeClass name='BalancedStrategic'>"
-        b"<LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
-        b"</AI_Personalities>"
-    )
-
     @contextmanager
     def _seal_patches(self, replay_mod):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
@@ -255,13 +246,13 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "rain_stock") as rain,
             patch.object(package, "bombers_stock") as bombers,
             patch.object(package, "railheads_stock") as rails,
-            patch.object(package, "_personalities", return_value=self._FRONT_PERS) as pers,
+            patch.object(package, "check_ai_entry_stock") as ai_stock,
             patch.object(package, "_campaign_entry") as seat,
             patch.object(game_data, "check_xml") as xml,
             patch.object(game_data, "check_lua", side_effect=lambda root, *_: check(root, None, None)),
             patch.object(replay_mod, "replay", side_effect=lambda root, _: replay_fn(root)),
         ):
-            yield rev, version, (bombers, intel, rails, rain), pers, seat, xml
+            yield rev, version, (bombers, intel, rails, rain, ai_stock), seat, xml
 
     @contextmanager
     def _verified_instances(self, build, version, seat):
@@ -277,7 +268,7 @@ class CombinedTrialTest(DailyPair):
 
     def test_seal_front_and_validate_unpacked_payload(self):
         projected = []
-        with self._seal_patches(player_front) as (rev, version, guards, pers, seat, xml):
+        with self._seal_patches(player_front) as (rev, version, guards, seat, xml):
             art = daily.trial_tile(front=True)
             with self._verified_instances(lambda: player_front.build(art, projected.append), version, seat):
                 path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
@@ -285,7 +276,6 @@ class CombinedTrialTest(DailyPair):
                 "docs/FRONT.md",
                 extra=tuple(sorted(player_front.LEGAL_FILES.values())),
             )
-            pers.assert_called_once_with(silent=False)
             for guard in guards:
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
@@ -302,7 +292,10 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "32")
+                mod_meta = ET.fromstring(bundle.read("V2/" + META))
+                self.assertEqual(mod_meta.findtext("ModInfo/VersionLow"), "32")
+                self.assertEqual(mod_meta.findtext("ModInfo/Author"), "The Great War V2 Team")
+                self.assertEqual(mod_meta.findtext("ModInfo/Description"), player_front.FRONT)
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -314,7 +307,6 @@ class CombinedTrialTest(DailyPair):
         with (
             daily_workspace() as (rev, _),
             patch.object(package, "ORDER_REVISION", "HEAD"),
-            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
             patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
             patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
         ):
@@ -360,7 +352,7 @@ class CombinedTrialTest(DailyPair):
         def seal():
             return finish.build(winner=name, scale=None)
 
-        with self._seal_patches(player_front) as (rev, version, _, _, seat, xml):
+        with self._seal_patches(player_front) as (rev, version, _, seat, xml):
             with self._verified_instances(seal, version, seat):
                 path, digest = seal()
             version.assert_called_once_with(guide)
@@ -410,7 +402,7 @@ class CombinedTrialTest(DailyPair):
         def seal():
             return finish.build(winner="held-ground", scale=None)
 
-        with self._seal_patches(held_ground_test) as (rev, version, _, _, seat, xml):
+        with self._seal_patches(held_ground_test) as (rev, version, _, seat, xml):
             with self._verified_instances(seal, version, seat):
                 path, digest = seal()
             version.assert_called_once_with(held_ground_test.GUIDE)
@@ -422,7 +414,7 @@ class CombinedTrialTest(DailyPair):
             return finish.build(winner="hg-return", scale=None)
 
         with (
-            self._seal_patches(player_front) as (rev, version, _, _, seat, _),
+            self._seal_patches(player_front) as (rev, version, _, seat, _),
             patch.object(held_ground_test.save_identity, "verify") as verify,
         ):
             with self._verified_instances(seal, version, seat):
@@ -446,12 +438,16 @@ class CombinedTrialTest(DailyPair):
             )
 
     def _assert_front_ai_files(self, rev, files):
+        pers_xml = files[player_front.TACTICAL_AI_XML]
         self.assertEqual(
-            files[player_front.TACTICAL_AI_XML],
-            self._FRONT_PERS.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
-                b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+            pers_xml,
+            package.build_personalities_xml(
+                r"lua\AI\V2_BestAI_Tactical.lua",
+                r"lua\AI\V2_BestAI_Strategic.lua",
             ),
         )
+        self.assertNotIn(b"LEGACY DEFAULT PERSONALITIES", pers_xml)
+        self.assertNotIn(b"Idle", pers_xml)
         self.assertNotIn("Data/" + package.AI_FAIR, files)
         self.assertEqual(ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), [])
         for ai_path in (
@@ -463,11 +459,8 @@ class CombinedTrialTest(DailyPair):
         self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
         self.assertNotIn(b"V2_BestAI_Strat_AttachWitness(require", files[package.AI_STRATEGIC_ENTRY])
         self.assertFalse(any("V2_TEST" in k for k in files))
-        with (
-            patch.object(package, "_personalities", return_value=b"<AI_Personalities/>"),
-            self.assertRaises(ValueError),
-        ):
-            player_front._tactical_ai(rev, {})
+        with self.assertRaises(ValueError):
+            package.build_personalities_xml("", r"lua\AI\V2_BestAI_Strategic.lua")
 
     def _assert_headings(self, files):
         # Match both roles, all depths and every language slot, including aliases.
