@@ -2843,7 +2843,7 @@ const LuaState* enter_call_global_hooks(const BridgeState& st, const void* manag
     if (init_ai) {
         mark_vm_as_ai(lua_state);
     }
-    if (fw_active && st.host.ai_ext->on_lua_call_enter != nullptr) {
+    if ((fw_active || init_ai) && st.host.ai_ext->on_lua_call_enter != nullptr) {
         st.host.ai_ext->on_lua_call_enter(lua_state, !is_vm_ai(lua_state));
         entered_ai = true;
     }
@@ -2858,8 +2858,13 @@ void __fastcall detour_call_global(void* managed_state, const char* func_name, v
         auto* orig = reinterpret_cast<CallGlobalFn>(st.orig_call_global);
         orig(managed_state, func_name, args_refptr);
     }
-    if (entered_ai && st.host.ai_ext->on_lua_call_exit != nullptr) {
+    if (!has_ai_hooks(st) || st.host.ai_ext->on_lua_call_exit == nullptr) {
+        return;
+    }
+    if (entered_ai) {
         st.host.ai_ext->on_lua_call_exit(lua_state);
+    } else if (ai_firewall_active(st)) {
+        st.host.ai_ext->on_lua_call_exit(extract_lua_state(st.spec, managed_state));
     }
 }
 

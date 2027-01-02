@@ -713,43 +713,94 @@ struct NestedFirewallCtx {
     bool ok = true;
 };
 
-inline void nested_call_global_cb(void* /*managed*/, const char* name, void* raw) {
+inline int order_target_pos_delta(FakeObjRef* ref, FakePoint2D pos) {
+    const AiWorld& aw = ai_world();
+    const int before = aw.order_target_pos_calls;
+    fake_order_target_pos(ref, "Move", pos.x, pos.y);
+    return aw.order_target_pos_calls - before;
+}
+
+inline bool invoke_cmd_bracket(fake_step3::FakeVm& vm, const char* fn_name) {
+    const fake_step3::FakeVal p10{.type = fake_step3::kLuaTNumber, .num_val = 10.0};
+    if (invoke_v2_ai(vm, fn_name, &p10, 1, fake_step3::LuaNResults::kTwo) != fake_step3::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal ok_v = fake_step3::read_slot(&vm, -2);
+    vm.top -= 2;
+    return ok_v.type == fake_step3::kLuaTBoolean && ok_v.bool_val != 0;
+}
+
+inline void run_bracketed_nested_probe(NestedFirewallCtx& ctx, const char* nested_name, FakePoint2D pos) {
+    if (!invoke_cmd_bracket(*ctx.ai_vm, "Begin_Commander_Orders")) {
+        ctx.ok = false;
+        return;
+    }
+    fake_step3::fake_call_global_function(ctx.map_managed, nested_name, &ctx);
+    if (order_target_pos_delta(ctx.ai_ref, pos) != 1) {
+        ctx.ok = false;
+    }
+}
+
+inline void handle_ai_tick(NestedFirewallCtx& ctx) {
+    // Unbracketed call inside AI VM -> lua_stock, BLOCKED.
+    if (order_target_pos_delta(ctx.ai_ref, {.x = 20.0F, .y = 30.0F}) != 0) {
+        ctx.ok = false;
+        return;
+    }
+    // Enter commander bracket on vm1, fire nested map script on vm2, verify allowed order back in vm1, then leak.
+    run_bracketed_nested_probe(ctx, "Map_Callback", {.x = 21.0F, .y = 31.0F});
+}
+
+inline void handle_blocked_nested(NestedFirewallCtx& ctx, FakePoint2D pos) {
+    if (order_target_pos_delta(ctx.ai_ref, pos) != 0) {
+        ctx.ok = false;
+    }
+}
+
+inline int invoke_set_firewall(fake_step3::FakeVm& vm, double player_id, const char* mode) {
+    const std::array<fake_step3::FakeVal, 2> args = {
+        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = player_id},
+        fake_step3::make_str(mode),
+    };
+    return invoke_v2_ai(vm, "Set_Order_Firewall", args.data(), 2, fake_step3::LuaNResults::kTwo);
+}
+
+inline void handle_first_arm_tick(NestedFirewallCtx& ctx) {
+    if (invoke_set_firewall(*ctx.ai_vm, 10.0, "block_non_commander") != fake_step3::kLuaOk) {
+        ctx.ok = false;
+        return;
+    }
+    ctx.ai_vm->top -= 2;
+    run_bracketed_nested_probe(ctx, "First_Arm_Nested", {.x = 24.0F, .y = 34.0F});
+}
+
+inline void handle_outer_keep_tick(NestedFirewallCtx& ctx) {
+    fake_step3::fake_call_global_function(ctx.map_managed, "Inner_Leak_Tick", &ctx);
+    // Inner VM's leaked bracket must already be cleared upon Inner_Leak_Tick exit, so vm1 can bracket cleanly.
+    if (!invoke_cmd_bracket(*ctx.ai_vm, "Begin_Commander_Orders") ||
+        !invoke_cmd_bracket(*ctx.ai_vm, "End_Commander_Orders")) {
+        ctx.ok = false;
+    }
+}
+
+inline void firewall_call_global_cb(void* /*managed*/, const char* name, void* raw) {
     auto* ctx = static_cast<NestedFirewallCtx*>(raw);
     if (ctx == nullptr || name == nullptr) {
         return;
     }
-    const AiWorld& aw = ai_world();
-    if (std::strcmp(name, "AI_Tick") == 0) {
-        // Unbracketed call inside AI VM -> lua_stock, BLOCKED.
-        const int b0 = aw.order_target_pos_calls;
-        fake_order_target_pos(ctx->ai_ref, "Move", 20.0F, 30.0F);
-        if (aw.order_target_pos_calls != b0) {
-            ctx->ok = false;
-            return;
-        }
-        // Enter commander bracket on vm1, then fire a nested cross-VM callback on vm2 (map script).
-        const fake_step3::FakeVal p10_v{.type = fake_step3::kLuaTNumber, .num_val = 10.0};
-        if (invoke_v2_ai(*ctx->ai_vm, "Begin_Commander_Orders", &p10_v, 1, fake_step3::LuaNResults::kTwo) !=
-            fake_step3::kLuaOk) {
-            ctx->ok = false;
-            return;
-        }
-        ctx->ai_vm->top -= 2;
-        fake_step3::fake_call_global_function(ctx->map_managed, "Map_Callback", ctx);
-        // Back in vm1: frame restored, commander bracket still active -> ALLOWED (lua_commander).
-        const int b1 = aw.order_target_pos_calls;
-        fake_order_target_pos(ctx->ai_ref, "Move", 21.0F, 31.0F);
-        if (aw.order_target_pos_calls != b1 + 1) {
-            ctx->ok = false;
-        }
-        // Intentionally leak Begin_Commander_Orders across AI_Tick exit to test auto-reset!
-    } else if (std::strcmp(name, "Map_Callback") == 0) {
-        // Cross-VM map script MUST NOT inherit vm1's commander bracket -> map_script, BLOCKED.
-        const int bm = aw.order_target_pos_calls;
-        fake_order_target_pos(ctx->ai_ref, "Move", 22.0F, 32.0F);
-        if (aw.order_target_pos_calls != bm) {
-            ctx->ok = false;
-        }
+    const std::string_view fn(name);
+    if (fn == "AI_Tick") {
+        handle_ai_tick(*ctx);
+    } else if (fn == "Map_Callback") {
+        handle_blocked_nested(*ctx, {.x = 22.0F, .y = 32.0F});
+    } else if (fn == "First_Arm_Tick") {
+        handle_first_arm_tick(*ctx);
+    } else if (fn == "First_Arm_Nested") {
+        handle_blocked_nested(*ctx, {.x = 25.0F, .y = 35.0F});
+    } else if (fn == "Outer_Keep_Tick") {
+        handle_outer_keep_tick(*ctx);
+    } else if (fn == "Inner_Leak_Tick" && !invoke_cmd_bracket(fake_step3::world().vm2, "Begin_Commander_Orders")) {
+        ctx->ok = false;
     }
 }
 
@@ -759,7 +810,7 @@ inline bool check_firewall_nested_calls(fake_step3::FakeVm& vm, FakeObjRef& ai_r
     fake_step3::fake_call_global_function(&w3.managed2, "PG_Initialize_Sandbox", nullptr);
     fake_step3::fake_call_global_function(&w3.managed1, "InitializeAI", nullptr);
     NestedFirewallCtx nctx{.ai_vm = &vm, .map_managed = &w3.managed2, .ai_ref = &ai_ref};
-    fake_step3::call_global_observer() = &nested_call_global_cb;
+    fake_step3::call_global_observer() = &firewall_call_global_cb;
     fake_step3::fake_call_global_function(&w3.managed1, "AI_Tick", &nctx);
     fake_step3::call_global_observer() = nullptr;
     if (!nctx.ok) {
@@ -786,14 +837,6 @@ inline bool check_firewall_nested_calls(fake_step3::FakeVm& vm, FakeObjRef& ai_r
     };
     return num_eq2("lua_commander", 2.0) && num_eq2("lua_stock", 1.0) && num_eq2("map_script", 1.0) &&
            num_eq2("cpp_ai", 2.0) && num_eq2("blocked", 4.0);
-}
-
-inline int invoke_set_firewall(fake_step3::FakeVm& vm, double player_id, const char* mode) {
-    const std::array<fake_step3::FakeVal, 2> args = {
-        fake_step3::FakeVal{.type = fake_step3::kLuaTNumber, .num_val = player_id},
-        fake_step3::make_str(mode),
-    };
-    return invoke_v2_ai(vm, "Set_Order_Firewall", args.data(), 2, fake_step3::LuaNResults::kTwo);
 }
 
 struct FirewallRefs {
@@ -835,6 +878,27 @@ inline bool check_firewall_live_orders(fake_step3::FakeVm& vm, FirewallRefs refs
     return num_eq("lua_commander", 1.0) && num_eq("cpp_ai", 1.0) && num_eq("blocked", 1.0);
 }
 
+inline bool check_firewall_first_arm_and_inner_leak(fake_step3::FakeVm& vm, FakeObjRef& ai_ref) {
+    const AiWorld& w = ai_world();
+    if (invoke_set_firewall(vm, 10.0, "off") != fake_step3::kLuaOk) {
+        return false;
+    }
+    vm.top -= 2;
+    fake_step3::Step3World& w3 = fake_step3::world();
+    NestedFirewallCtx fctx{.ai_vm = &vm, .map_managed = &w3.managed2, .ai_ref = &ai_ref};
+    fake_step3::call_global_observer() = &firewall_call_global_cb;
+    fake_step3::fake_call_global_function(&w3.managed1, "First_Arm_Tick", &fctx);
+    const int after_first_arm = w.order_target_pos_calls;
+    fake_order_target_pos(&ai_ref, "Move", 26.0F, 36.0F);
+    if (!fctx.ok || w.order_target_pos_calls != after_first_arm) {
+        fake_step3::call_global_observer() = nullptr;
+        return false;
+    }
+    fake_step3::fake_call_global_function(&w3.managed1, "Outer_Keep_Tick", &fctx);
+    fake_step3::call_global_observer() = nullptr;
+    return fctx.ok;
+}
+
 inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
     AiWorld& w = ai_world();
     FakeObjRefInner ai_inner{.object = &w.ai_unit};
@@ -862,7 +926,8 @@ inline bool check_firewall(fake_step3::FakeVm& vm, bool live_writes) {
     if (ok_v.type != fake_step3::kLuaTBoolean || ok_v.bool_val == 0) {
         return false;
     }
-    return check_firewall_live_orders(vm, {.ai = &ai_ref, .human = &hu_ref}) && check_firewall_nested_calls(vm, ai_ref);
+    return check_firewall_live_orders(vm, {.ai = &ai_ref, .human = &hu_ref}) &&
+           check_firewall_nested_calls(vm, ai_ref) && check_firewall_first_arm_and_inner_leak(vm, ai_ref);
 }
 
 struct SideResolveCase {
