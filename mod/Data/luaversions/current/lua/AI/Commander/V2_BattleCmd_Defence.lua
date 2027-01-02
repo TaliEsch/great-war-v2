@@ -583,7 +583,9 @@ end
 local function queue_defense_fire(cmd, enemies, flags, own_cos)
     local core = cmd.core
     core.fire_clear(cmd.fire_desk)
-    core.queue_cluster_fire_requests(cmd.fire_desk, enemies, own_cos, cmd.data)
+    if type(core.feature_enabled) ~= 'function' or core.feature_enabled(cmd.data, 'support_producers') then
+        core.queue_cluster_fire_requests(cmd.fire_desk, enemies, own_cos, cmd.data)
+    end
     for i = 1, #enemies do
         local e = enemies[i]
         if e.is_tank then
@@ -1107,6 +1109,12 @@ local function is_defender_retreating(cmd, c, now_s)
 end
 
 local function try_shattered_retreat(cmd, c, now_s)
+    if
+        type(cmd.core.feature_enabled) == 'function'
+        and not cmd.core.feature_enabled(cmd.data, 'gap1_combat_orders')
+    then
+        return 0, false
+    end
     local retreat_hp = (cmd.data and cmd.data.RETREAT_HP_MAX) or 0.15
     if (c.hp or 1.0) > retreat_hp or type(cmd.issue_order) ~= 'function' then
         return 0, false
@@ -1227,12 +1235,12 @@ local function dispatch_retake_order(cmd, uid, cap_tr, ct, tgt)
     return cmd.issue_order(uid, 'attack_move', tgt.id, tgt.x, tgt.y)
 end
 
-local function resolve_retake_target(snap, tgt, recent_enemies, now_s)
+local function resolve_retake_target(snap, tgt, recent_enemies, now_s, combat_on)
     local cap_tr = nearest_trench_to_point(snap.all_trenches or snap.own_trenches or {}, tgt.x, tgt.y, 2100)
     if cap_tr then
         return cap_tr, nil, cap_tr.id
     end
-    local ct = pick_defence_combat_target(tgt.x, tgt.y, recent_enemies, 1800.0, now_s)
+    local ct = combat_on and pick_defence_combat_target(tgt.x, tgt.y, recent_enemies, 1800.0, now_s) or nil
     return nil, ct, (ct and ct.id) or tgt.id
 end
 
@@ -1240,7 +1248,9 @@ local function issue_retake_group(cmd, tgt, dec, snap, recent_enemies, reserved_
     if not (dec.units and #dec.units >= 2 and type(cmd.issue_order) == 'function') then
         return 0
     end
-    local cap_tr, ct, tid = resolve_retake_target(snap, tgt, recent_enemies, now_s)
+    local combat_on = type(cmd.core.feature_enabled) ~= 'function'
+        or cmd.core.feature_enabled(cmd.data, 'gap1_combat_orders')
+    local cap_tr, ct, tid = resolve_retake_target(snap, tgt, recent_enemies, now_s, combat_on)
     local grp = 'retake_' .. tostring(tgt.id)
     local issued = 0
     for j = 1, #dec.units do
@@ -1312,24 +1322,26 @@ end
 
 local function dispatch_fire_order(cmd, snap, now_s)
     if type(cmd.run_fire_support) == 'function' then
-        local fired = cmd.run_fire_support(cmd, snap, now_s)
-        return math.floor(tonumber(fired) or 0)
+        local fired, receipt = cmd.run_fire_support(cmd, snap, now_s)
+        local spent = type(receipt) == 'table' and (tonumber(receipt.spent_supply) or 0) or 0
+        return math.floor(tonumber(fired) or 0), spent
     end
     if type(cmd.issue_fire) ~= 'function' then
-        return 0
+        return 0, 0
     end
     local req = cmd.core.fire_pop_best(cmd.fire_desk, snap.own_companies or {}, {
         weather = snap.weather,
         supply = snap.supply,
     })
     if req and cmd.issue_fire(req) ~= false then
-        return 1
+        return 1, tonumber(req.cost) or 0
     end
-    return 0
+    return 0, 0
 end
 
 local function dispatch_fire_and_reinforce(cmd, snap, now_s)
-    local issued = dispatch_fire_order(cmd, snap, now_s)
+    local issued, fire_spent = dispatch_fire_order(cmd, snap, now_s)
+    local rem_supply = math.max(0, (tonumber(snap.supply) or 0) - (fire_spent or 0))
     local last_reinf = cmd.last_reinforce_t or -999
     local reinf_cd = now_s < 45.0 and 4.0 or 12.0
     if
@@ -1341,7 +1353,7 @@ local function dispatch_fire_and_reinforce(cmd, snap, now_s)
         local deficit = math.max(0, (snap.desired_companies or 16) - #(snap.own_companies or {}))
         local n_call, tr_id = cmd.core.plan_reinforcement_batch(
             cmd.data,
-            snap.supply,
+            rem_supply,
             snap.corps_stock,
             deficit,
             snap.staging_trench_id

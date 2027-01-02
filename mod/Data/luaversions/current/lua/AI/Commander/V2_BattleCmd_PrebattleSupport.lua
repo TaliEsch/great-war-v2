@@ -214,9 +214,21 @@ end
 
 -- Unified pre-battle support plan with separate surplus bombardment vs balloon/AA reserve floors.
 function M.plan_prebattle(ctx, cfg, core)
+    local supply = tonumber(ctx.supply) or 0.0
+    if type(core.feature_enabled) == 'function' and not core.feature_enabled(cfg.base, 'prebattle_support') then
+        return {
+            bombardment = { days = 0, cost = 0, reason = 'feature_disabled' },
+            undermine = { place = false, cost = 0, reason = 'feature_disabled' },
+            buy_balloon = false,
+            balloon_reason = 'feature_disabled',
+            buy_aa_spur = false,
+            aa_reason = 'feature_disabled',
+            battery_sites = {},
+            remaining_supply = supply,
+        }
+    end
     local pcfg = cfg.prebattle
     local bcfg = cfg.balloon
-    local supply = tonumber(ctx.supply) or 0.0
     local support_floor = tonumber(ctx.support_reserve_floor)
         or tonumber(ctx.reserve_floor)
         or pcfg.support_reserve_floor

@@ -3403,6 +3403,141 @@ local function test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
     confirm(saw_pre_rb, 'rollback emits pre_rollback V2_BC_STOCK_LEAK_STATUS with cumulative total=1')
 end
 
+local function setup_entry_with_feature_overrides(overrides, is_offense)
+    local env, ai_p, hum_p, log, objs = make_env()
+    local orig_req = env.require
+    env.require = function(mod_name)
+        local mod = orig_req(mod_name)
+        if mod_name == 'AI.Commander.V2_BattleCmd_Data' and type(mod) == 'table' then
+            mod.FEATURES = mod.FEATURES or {}
+            for k, v in pairs(overrides or {}) do
+                mod.FEATURES[k] = v
+            end
+        end
+        return mod
+    end
+    boot_live_commander(env, ai_p, hum_p, is_offense)
+    return env, ai_p, hum_p, log, objs
+end
+
+local function test_together_live_switches_tank_hold_and_metadata()
+    -- 1. V2_BattleCmd_State exposes Prep 22386 feature metadata outside action streams.
+    local env, ai_p, _, log, objs = setup_entry_with_feature_overrides({}, true)
+    confirm(
+        type(env.V2_BattleCmd_State.features) == 'table'
+            and type(env.V2_BattleCmd_State.features.names) == 'table'
+            and env.V2_BattleCmd_State.features.effective.gap1_combat_orders == true
+            and env.V2_BattleCmd_State.features.effective.gap3_dynamic_roster == true,
+        'Prep 22386: live V2_BattleCmd_State exports stable per-side feature metadata'
+    )
+
+    -- 2. F10b: lone tank awaiting infantry (hold_await_infantry) must NOT spam MoveToLocation every tick.
+    strip_ai_companies(objs, ai_p)
+    objs[#objs + 1] =
+        { id = 260, owner = ai_p, cls = 'Company', ot = 'COMPANY_TANK_GERMAN_M4', x = 0, y = 0, hp = 100 }
+    env.V2_BC_PhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    env.V2_BattleCmd_State.attack.phase = 'ASSAULT'
+    env.V2_BattleCmd_State.attack.axis_id = 30
+    env.V2_BattleCmd_State.attack.axis_x = 0
+    env.V2_BattleCmd_State.attack.axis_y = 3000
+    load_entry(env)
+    local before_m = #log.move_orders
+    for _ = 1, 5 do
+        env.V2_BC_Tick()
+    end
+    confirm(
+        #log.move_orders == before_m,
+        'F10b: step_live_attack_tanks emits 0 MoveToLocation orders while tank holds for infantry'
+    )
+
+    -- 3. master_enabled = false disables takeover cleanly at InitializeAI without errors.
+    local menv = setup_entry_with_feature_overrides({ master_enabled = false }, false)
+    confirm(
+        menv.V2_BattleCmd_State and menv.V2_BattleCmd_State.enabled == false,
+        'F10: master_enabled=false keeps commander takeover cleanly inactive'
+    )
+
+    -- 4. gap3_dynamic_roster = false ignores dynamic ModCompanyData entries (retains stock baseline).
+    local genv, g_ai, _, glog = setup_entry_with_feature_overrides({ gap3_dynamic_roster = false }, false)
+    g_ai.attrs = { CustomModInfCount = 4 }
+    genv.ModCompanyData = {
+        {
+            Faction = 'Faction2',
+            CompanyName = 'COMPANY_CUSTOM_INF_TEST',
+            Type = 'INFANTRY',
+            CountAttribute = 'CustomModInfCount',
+        },
+    }
+    genv.PGServer.Get_Company_Reinforcement_Limit = function(_, u)
+        return u == 'COMPANY_CUSTOM_INF_TEST' and 4 or 0
+    end
+    genv.DefenseManager:SpawnDefenders(g_ai, 1000)
+    local bought_custom = false
+    for i = 1, #glog.reinforcements do
+        if glog.reinforcements[i].unit == 'COMPANY_CUSTOM_INF_TEST' then
+            bought_custom = true
+        end
+    end
+    confirm(not bought_custom, 'Switch: gap3_dynamic_roster=false skips dynamic ModCompanyData units')
+
+    -- 5. gap1_combat_orders = false suppresses Set_Company_Formation/Attack/Retreat_Company baseline.
+    local cenv, c_ai, _, clog, cobjs = setup_entry_with_feature_overrides({ gap1_combat_orders = false }, false)
+    strip_ai_companies(cobjs, c_ai)
+    cobjs[#cobjs + 1] = {
+        id = 261,
+        owner = c_ai,
+        cls = 'Company',
+        ot = 'COMPANY_INFANTRY_GERMAN',
+        x = 0,
+        y = -3000,
+        hp = 10,
+        max_hp = 100,
+    }
+    cenv.V2_BC_PhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    cenv.V2_BC_Tick()
+    confirm(#clog.retreats == 0, 'Switch: gap1_combat_orders=false skips off-map Retreat_Company')
+    confirm(#clog.formations == 0, 'Switch: gap1_combat_orders=false skips Skirmish formation')
+    confirm(#clog.target_orders == 0, 'Switch: gap1_combat_orders=false skips Attack target orders')
+
+    -- 6. attack_orders = false also suppresses step_live_attack_tanks orders during ASSAULT.
+    local aenv, a_ai, _, alog, aobjs = setup_entry_with_feature_overrides({ attack_orders = false }, true)
+    strip_ai_companies(aobjs, a_ai)
+    aobjs[#aobjs + 1] =
+        { id = 270, owner = a_ai, cls = 'Company', ot = 'COMPANY_TANK_GERMAN_M4', x = 0, y = 0, hp = 100 }
+    aobjs[#aobjs + 1] =
+        { id = 271, owner = a_ai, cls = 'Company', ot = 'COMPANY_INFANTRY_GERMAN', x = 50, y = 50, hp = 100 }
+    aenv.V2_BC_PhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    aenv.V2_BattleCmd_State.attack.phase = 'ASSAULT'
+    aenv.V2_BattleCmd_State.attack.axis_id = 30
+    aenv.V2_BattleCmd_State.attack.axis_x = 0
+    aenv.V2_BattleCmd_State.attack.axis_y = 3000
+    load_entry(aenv)
+    local am_before, at_before = #alog.move_orders, #alog.target_orders
+    aenv.V2_BC_Tick()
+    confirm(
+        #alog.move_orders == am_before and #alog.target_orders == at_before,
+        'Switch: attack_orders=false suppresses live tank move and attack orders'
+    )
+
+    -- 7. prebattle_support = false skips run_prebattle_support_plan (0 bombardment queued), and
+    --    opening_supply persists across Save/Load hydration.
+    local penv, p_ai, _, plog = setup_entry_with_feature_overrides({ prebattle_support = false }, true)
+    p_ai.currency = 2400
+    p_ai.states = { TECH_MECH_AdvArtillery_1 = true }
+    p_ai.attrs = { ArtilleryCompanySiegeCount = 2 }
+    penv.PreBattleManager:PurchaseTrenches(p_ai, 2400, {})
+    confirm(#plog.prebattle_bombardments == 0, 'Switch: prebattle_support=false skips live prebattle support')
+    local senv, s_ai = setup_entry_with_feature_overrides({}, false)
+    senv.V2_BC_PhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    s_ai.currency = 1750
+    senv.V2_BC_Tick()
+    confirm(senv.V2_BattleCmd_State.opening_supply == 1750, 'F9: persist_state saves opening_supply')
+    s_ai.currency = 400
+    load_entry(senv)
+    senv.V2_BC_Tick()
+    confirm(senv.V2_BattleCmd_State.opening_supply == 1750, 'F9: hydrate restores opening_supply across reload')
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -3429,4 +3564,5 @@ test_gap3_dynamic_mod_and_ott_company_roster()
 test_gap1_attack_target_skirmish_and_offmap_retreat()
 test_gap04_live_snapshot_trenched_and_enemy_trench_meta()
 test_before_sedan_handoff_behaviors_and_live_leak_telemetry()
+test_together_live_switches_tank_hold_and_metadata()
 print('test_battlecmd_entry: OK')

@@ -420,6 +420,17 @@ function M.plan_prebattle(data, core, profile, role, supply, candidates, ctx)
     candidates = type(candidates) == 'table' and candidates or {}
     local rng = core.new_rng(ctx.seed or 1917)
     local buckets = compute_buckets(data, role, supply)
+    if type(core.feature_enabled) == 'function' and not core.feature_enabled(data, 'prebattle_siting') then
+        return {
+            trenches = {},
+            comms = {},
+            firepower = {},
+            upgrades = {},
+            total_spent = 0,
+            remaining_supply = buckets.total,
+            reserve_floor = buckets.reserve_floor,
+        }
+    end
     local all_sectors = {}
     for i = 1, #(ctx.existing_sectors or {}) do
         all_sectors[i] = ctx.existing_sectors[i]

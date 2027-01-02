@@ -376,6 +376,11 @@ function M.build_config(base_data)
     bal.retract_threat_radius = base_data.BALLOON_RETRACT_RANGE_U
     bal.reactive_air_purse_cap_frac = base_data.AIR_REACTIVE_PURSE_SHARE
 
+    local pb = shallow_copy(M.prebattle)
+    if type(base_data.FEATURES) == 'table' and base_data.FEATURES.undermining ~= nil then
+        pb.undermine_enabled = base_data.FEATURES.undermining == true
+    end
+
     local tks = shallow_copy(M.tanks)
     tks.max_lead_over_escort_u = base_data.TANK_LEASH_U
     tks.lone_tank_garrison_weight = base_data.LONE_TANK_NEED_WEIGHT
@@ -406,7 +411,7 @@ function M.build_config(base_data)
         gas_filter_mult = M.gas_filter_mult,
         balloon = bal,
         tanks = tks,
-        prebattle = M.prebattle,
+        prebattle = pb,
         intel = intel,
         scan_techs = M.scan_techs,
         scan_weather = M.scan_weather,

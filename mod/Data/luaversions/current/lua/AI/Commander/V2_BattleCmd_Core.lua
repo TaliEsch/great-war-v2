@@ -674,6 +674,61 @@ function M.fire_request(desk, req)
     desk.requests[#desk.requests + 1] = copy
 end
 
+-- Shared switch contract (Battle 22417): absent data/FEATURES or nil key = enabled;
+-- explicit false disables ONLY that feature.
+function M.feature_enabled(data, key, overrides)
+    if key == nil then
+        return true
+    end
+    if type(overrides) == 'table' and overrides[key] ~= nil then
+        return overrides[key] ~= false
+    end
+    local feats = type(data) == 'table' and data.FEATURES or nil
+    if type(feats) == 'table' and feats[key] ~= nil then
+        return feats[key] ~= false
+    end
+    return true
+end
+
+-- Stable per-side switch metadata for comparison runs (Prep 22386, outside action streams).
+function M.describe_features(data, overrides)
+    local seen, names = {}, {}
+    local feats = type(data) == 'table' and type(data.FEATURES) == 'table' and data.FEATURES or {}
+    local ov = type(overrides) == 'table' and overrides or {}
+    for k in pairs(feats) do
+        seen[k] = true
+    end
+    for k in pairs(ov) do
+        seen[k] = true
+    end
+    for k in pairs(seen) do
+        names[#names + 1] = tostring(k)
+    end
+    table.sort(names)
+    local defaults, effective = {}, {}
+    for i = 1, #names do
+        local k = names[i]
+        defaults[k] = feats[k] ~= false
+        effective[k] = M.feature_enabled(data, k, ov)
+    end
+    return {
+        names = names,
+        defaults = defaults,
+        effective = effective,
+    }
+end
+
+local HE_FF_KINDS = {
+    barrage_lift = true,
+    pin_target = true,
+    anti_clump = true,
+    counter_mg = true,
+    wire_breach = true,
+    seal_lost_flag = true,
+    anti_tank = true,
+    counter_battery = true,
+}
+
 local function has_friendly_in_radius(friendlies, x, y, radius)
     local r2 = radius * radius
     for i = 1, #friendlies do
@@ -696,7 +751,7 @@ local function request_is_safe(desk, r, friendlies, ctx_opts)
         end
         return not has_friendly_in_radius(friendlies or {}, r.x, r.y, desk.data.GAS_FRIENDLY_SAFE_RADIUS_U)
     end
-    if r.kind == 'barrage_lift' or r.kind == 'pin_target' or r.kind == 'anti_clump' then
+    if HE_FF_KINDS[r.kind] then
         return not has_friendly_in_radius(friendlies or {}, r.x, r.y, desk.data.HE_FRIENDLY_SAFE_RADIUS_U)
     end
     return true

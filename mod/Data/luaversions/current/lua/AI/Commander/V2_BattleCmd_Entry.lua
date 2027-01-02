@@ -1338,6 +1338,9 @@ function ROSTER.seed_catalog_units(seen_units, list)
 end
 
 function ROSTER.collect_dynamic(fac, want_tank, existing_list)
+    if not Core.feature_enabled(Data, 'gap3_dynamic_roster') then
+        return {}
+    end
     local want_kind = want_tank and 'tank' or 'infantry'
     local seen_units, out = {}, {}
     ROSTER.seed_catalog_units(seen_units, existing_list)
@@ -1529,6 +1532,9 @@ function ORDERS.is_tank(comp)
 end
 
 function ORDERS.set_skirmish(comp)
+    if not Core.feature_enabled(Data, 'gap1_combat_orders') then
+        return
+    end
     if type(PGServer.Set_Company_Formation) == 'function' and not ORDERS.is_tank(comp) then
         pcall(PGServer.Set_Company_Formation, comp, 'Skirmish')
     end
@@ -1544,6 +1550,9 @@ function ORDERS.ungarrison(comp)
 end
 
 function ORDERS.attack_target(comp, target_id)
+    if not Core.feature_enabled(Data, 'gap1_combat_orders') then
+        return false
+    end
     if target_id == nil or type(PGServer.Order_Company_With_Target_Object) ~= 'function' then
         return false
     end
@@ -1562,6 +1571,9 @@ function ORDERS.attack_target(comp, target_id)
 end
 
 function ORDERS.retreat(comp)
+    if not Core.feature_enabled(Data, 'gap1_combat_orders') then
+        return false
+    end
     ORDERS.ungarrison(comp)
     if type(PGServer.Retreat_Company) == 'function' then
         local ok, res = pcall(PGServer.Retreat_Company, comp)
@@ -1712,8 +1724,12 @@ local function step_live_attack_tanks(cmd, sctx, snap, now_s)
     for i = 1, #orders do
         local o = orders[i]
         Core.reg_transfer(cmd.registry, o.tank_id, 'armor', 'tank_coord', 'ARMOR', now_s, o.reason, false)
-        if Core.reg_can_issue(cmd.registry, o.tank_id, 'tank_coord') and o.action ~= 'leash_wait' then
-            if o.target_id ~= nil then
+        if
+            Core.reg_can_issue(cmd.registry, o.tank_id, 'tank_coord')
+            and o.action ~= 'leash_wait'
+            and o.action ~= 'hold_await_infantry'
+        then
+            if o.target_id ~= nil and Core.feature_enabled(Data, 'gap1_combat_orders') then
                 live_issue_order(o.tank_id, 'attack_target', o.target_id, o.x, o.y)
             else
                 live_issue_order(o.tank_id, 'move', nil, o.x, o.y)
@@ -1727,7 +1743,9 @@ local function append_tank_support_requests(cmd, sctx, snap, now_s)
         return
     end
     if cmd.role == 'attack' then
-        step_live_attack_tanks(cmd, sctx, snap, now_s)
+        if Core.feature_enabled(Data, 'attack_orders') then
+            step_live_attack_tanks(cmd, sctx, snap, now_s)
+        end
         return
     end
     local _, def_reqs = TankCoord.step_defense_anti_tank(sctx, SUPPORT_CFG, Core)
@@ -1737,16 +1755,36 @@ local function append_tank_support_requests(cmd, sctx, snap, now_s)
 end
 
 local function summarize_fire_receipt(cmds, results)
-    local arty_fired, lift_fired = false, false
+    local assault_kinds = {
+        barrage_lift = true,
+        smoke_screen = true,
+        counter_mg = true,
+        pin_target = true,
+        wire_breach = true,
+        gas_cluster = true,
+        anti_clump = true,
+    }
+    local arty_fired, assault_arty_fired, lift_fired, spent_supply = false, false, false, 0.0
     for i = 1, #(cmds or {}) do
-        if results[i] and results[i].ok == true and cmds[i].kind == 'artillery_fire' then
-            arty_fired = true
-            if cmds[i].request_kind == 'barrage_lift' then
-                lift_fired = true
+        if results[i] and results[i].ok == true then
+            spent_supply = spent_supply + (tonumber(cmds[i].cost) or 0.0)
+            if cmds[i].kind == 'artillery_fire' then
+                arty_fired = true
+                if assault_kinds[cmds[i].request_kind] then
+                    assault_arty_fired = true
+                end
+                if cmds[i].request_kind == 'barrage_lift' then
+                    lift_fired = true
+                end
             end
         end
     end
-    return { arty_fired = arty_fired, lift_fired = lift_fired }
+    return {
+        arty_fired = arty_fired,
+        assault_arty_fired = assault_arty_fired,
+        lift_fired = lift_fired,
+        spent_supply = spent_supply,
+    }
 end
 
 local function live_step_fire_support(cmd, snap, now_s)
@@ -2471,7 +2509,10 @@ local function buy_extra_template_guns(manager, player, guns, reserve_floor)
 end
 
 local function run_prebattle_support_plan(active_cmd, player)
-    if not (PrebattleSupport and SupportBridge and SUPPORT_CFG and Core) then
+    if
+        not (PrebattleSupport and SupportBridge and SUPPORT_CFG and Core)
+        or not Core.feature_enabled(Data, 'prebattle_support')
+    then
         return
     end
     local rt = get_support_runtime()
@@ -3727,6 +3768,10 @@ persist_state = function()
     exported.company_peak_hp = export_peak_hp()
     local rt = RUNTIME.support_rt
     exported.watched_enemy_arty_ids = export_numeric_key_set(rt and rt.watched_enemy_arty)
+    exported.opening_supply = rt and tonumber(rt.opening_supply) or nil
+    if RUNTIME.cmd and type(RUNTIME.cmd.feature_metadata) == 'function' then
+        exported.features = RUNTIME.cmd.feature_metadata()
+    end
     V2_BattleCmd_State = exported
 end
 
@@ -3752,21 +3797,30 @@ ensure_hydrated = function()
     if Attack and type(saved.attack) == 'table' and type(Attack.hydrate_state) == 'function' then
         Attack.hydrate_state(RUNTIME.cmd, saved.attack)
     end
-    RUNTIME.elapsed = tonumber(saved.elapsed) or 0.0
-    RUNTIME.prebattle_works_done = saved.prebattle_works_done == true
-    RUNTIME.prebattle_infantry_bought = saved.prebattle_infantry_bought == true
-    RUNTIME.prebattle_reserve_floor = tonumber(saved.prebattle_reserve_floor)
-    RUNTIME.stock_deploy_fallback_used = saved.stock_deploy_fallback_used == true
-    RUNTIME.ceasefire_offered = saved.ceasefire_offered == true
-    restore_wire_breaches(saved.wire_breaches)
-    RUNTIME.own_team = saved.own_team
-    RUNTIME.entrances_scanned = false
-    RUNTIME.entrances_anchor_missing = false
-    RUNTIME.valid_state_cache = {}
-    RUNTIME.logged_limit_zero = {}
-    restore_initial_flag_ids(saved.own_flag_ids)
-    restore_peak_hp(saved.company_peak_hp)
-    restore_watched_enemy_arty_ids(saved.watched_enemy_arty_ids)
+    local function restore_runtime_fields(s)
+        RUNTIME.elapsed = tonumber(s.elapsed) or 0.0
+        RUNTIME.prebattle_works_done = s.prebattle_works_done == true
+        RUNTIME.prebattle_infantry_bought = s.prebattle_infantry_bought == true
+        RUNTIME.prebattle_reserve_floor = tonumber(s.prebattle_reserve_floor)
+        RUNTIME.stock_deploy_fallback_used = s.stock_deploy_fallback_used == true
+        RUNTIME.ceasefire_offered = s.ceasefire_offered == true
+        restore_wire_breaches(s.wire_breaches)
+        RUNTIME.own_team = s.own_team
+        RUNTIME.entrances_scanned = false
+        RUNTIME.entrances_anchor_missing = false
+        RUNTIME.valid_state_cache = {}
+        RUNTIME.logged_limit_zero = {}
+        restore_initial_flag_ids(s.own_flag_ids)
+        restore_peak_hp(s.company_peak_hp)
+        restore_watched_enemy_arty_ids(s.watched_enemy_arty_ids)
+        if s.opening_supply ~= nil then
+            local rt = get_support_runtime()
+            if rt ~= nil then
+                rt.opening_supply = tonumber(s.opening_supply)
+            end
+        end
+    end
+    restore_runtime_fields(saved)
     local env = capture_env_table()
     if RUNTIME.originals == nil then
         RUNTIME.originals = Takeover.capture_originals(env)
@@ -3819,6 +3873,7 @@ function InitializeAI(player_id, a2, a3)
     if RUNTIME.originals == nil then
         RUNTIME.originals = Takeover.capture_originals(env)
     end
-    Takeover.new(env, build_takeover_opts(true))
+    local master_on = Core.feature_enabled(Data, 'master_enabled')
+    Takeover.new(env, build_takeover_opts(master_on))
     persist_state()
 end
