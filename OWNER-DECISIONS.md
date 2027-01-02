@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **2 Jan · Tali via Claude (21853).** In the simulator, both armies deploy before the clock starts, in trenches and on legal ground. Match real costs, limits and trench capacity. Reinforcements enter from off the map through their side’s actual entrances, with the same choice, delay and cost as in play. Show these arrivals. Apply the rules to every opponent and field. Stage the commander’s first wave in forward trenches with supports behind, call reserves near the objective and assemble them before moving out. Verify in real deployment too. Earlier step 2 and 3 comparisons are provisional until repeated.
+
 - **2 Jan · Tali via Claude (21815).** Use brown wood for grave crosses. Weathered oak stays the default.
 - **2 Jan · Tali via Claude (21815).** Consider all 248 fields for villages. Add one only where it fits. Leave the field without one rather than squeeze it in. Review the layouts and pictures before adoption, pack the object files last, then back up the result.
 - **2 Jan · Tali via Claude (21815).** Adopt the new campaign commander only after the battle AI is finished and the independent campaign review passes. Claude assigns that work. The restriction on changing campaign AI below stands until then.
