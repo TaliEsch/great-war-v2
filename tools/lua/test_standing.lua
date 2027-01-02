@@ -199,7 +199,14 @@ local function disputed(env, saved)
             previous = 3,
             holder = defender(route),
             hq_owners = { PLAYER_COMMAND_TRENCH = 'F1', GERMAN_COMMAND_TRNCH = 'F2' },
-            cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+            cp_owners = {
+                CAPTURE_POINT_GERMAN_01_000 = 'F1',
+                CAPTURE_POINT_GERMAN_02_000 = 'F1',
+                CAPTURE_POINT_GERMAN_03_000 = 'F1',
+                CAPTURE_POINT_ALLIED_01_000 = 'F2',
+                CAPTURE_POINT_ALLIED_02_000 = 'F2',
+                CAPTURE_POINT_ALLIED_03_000 = 'F2',
+            },
         }, env.held_groundData, env.rt.util)
     end
     return book
@@ -237,17 +244,20 @@ local function checkFlags(confirm, env, box, state, loaded)
                 confirm(not hg.decode_packet(raw, state.ticket, data))
                 confirm(pkt.holder == defender(route))
                 confirm(pkt.region == region and pkt.depth == depth and pkt.instance == field.instance)
-                confirm(
-                    pkt.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1'
-                        and pkt.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
-                )
+                local key = hg.address(region, depth)
+                local before, after = state.held_ground.fields[key], loaded.held_ground.fields[key]
+                confirm(before.flags ~= after.flags and #data.cp_order == 6)
+                for _, name in ipairs(data.cp_order) do
+                    confirm(pkt.flags[name] and pkt.flags[name] == before.flags[name])
+                    confirm(after.flags[name] == pkt.flags[name])
+                end
                 packets = packets + 1
             else
                 confirm(raw == nil)
             end
         end
     end
-    confirm(packets == 29 and loaded.held_ground.serial == packets)
+    confirm(packets == 105 and loaded.held_ground.serial == packets)
 end
 
 local function checkReturns(confirm, env, standing, session, box, ticket)
@@ -276,7 +286,62 @@ local function checkReturns(confirm, env, standing, session, box, ticket)
             end
         end
     end
-    confirm(returns == 47 and not next(box.rules))
+    confirm(returns == 156 and not next(box.rules))
+end
+
+-- Keep the original 76-field capacity gate independently of the larger campaign.
+local function previousFront(confirm, env, transport, standing, state)
+    local book, flags = state.book, state.held_ground
+    local old = { version = book.version, serial = book.serial, fields = {} }
+    local carried = { version = flags.version, serial = flags.serial, fields = {} }
+    local total = 0
+    for _, id in ipairs({
+        14,
+        15,
+        16,
+        19,
+        20,
+        21,
+        23,
+        24,
+        29,
+        32,
+        33,
+        37,
+        38,
+        39,
+        40,
+        41,
+        43,
+        57,
+        61,
+        62,
+        85,
+        88,
+        91,
+        100,
+        104,
+        105,
+        134,
+        153,
+        154,
+    }) do
+        for depth in pairs(env.depthData.routes[id].sites) do
+            local key = id .. ':' .. depth
+            old.fields[key] = assert(book.fields[key], key)
+            carried.fields[key] = flags.fields[key]
+            total = total + 1
+        end
+    end
+    local box = bridge(transport)
+    box.values['other.mod'] = 'leave alone'
+    standing.arm(env, box.api, { version = 3, ticket = state.ticket, book = old, held_ground = carried })
+    local keys = 0
+    for _ in pairs(box.values) do
+        keys = keys + 1
+    end
+    confirm(total == 76)
+    confirm(keys <= 70 and box.values['df.g.b1'] ~= nil and box.values['df.hg.b1'] ~= nil)
 end
 
 -- After a cold restart, every old battlefield must be available at once.
@@ -300,7 +365,7 @@ local function fullFront(confirm, env, transport, standing, saved)
         return { region = region, depth = prior.latest(region), holder = defender(env.depthData.routes[region]) }
     end
     local loaded, phase = standing.resume(env, box.api, state, true)
-    confirm(phase == 'load' and loaded.ticket ~= state.ticket and reads == 29)
+    confirm(phase == 'load' and loaded.ticket ~= state.ticket and reads == 105)
     standing.arm(env, box.api, loaded)
     checkFlags(confirm, env, box, state, loaded)
     confirm(box.values['other.mod'] == 'leave alone' and box.values['df.hg.end'] == nil)
@@ -309,13 +374,14 @@ local function fullFront(confirm, env, transport, standing, saved)
         confirm(#key <= 64)
         keys = keys + 1
     end
-    -- Packed buckets use far fewer KV keys than 76+29 per-field entries.
-    confirm(keys <= 70 and box.values['df.g.b1'] ~= nil and box.values['df.hg.b1'] ~= nil)
+    -- Packed buckets use far fewer KV keys than 261+105 per-field entries.
+    previousFront(confirm, env, transport, standing, loaded)
+    confirm(keys <= 120 and box.values['df.g.b1'] ~= nil and box.values['df.hg.b1'] ~= nil)
     local session = env.ground.open(env, loaded.book)
     checkReturns(confirm, env, standing, session, box, loaded.ticket)
 
     -- Lose one territory between saves. Its flag packet must vanish while
-    -- its works and the other twenty-eight front sectors remain available.
+    -- its works and the other 104 front sectors remain available.
     local cold = bridge(transport)
     local lost = env.held_ground.kv_key(19, session.latest(19), env.held_groundData)
     cold.values[lost] = 'stale per-field Verdun flag'
@@ -328,7 +394,7 @@ local function fullFront(confirm, env, transport, standing, saved)
     end
     local changed = standing.resume(env, cold.api, loaded, true)
     standing.arm(env, cold.api, changed)
-    confirm(reads == 58 and cold.values[lost] == nil)
+    confirm(reads == 210 and cold.values[lost] == nil)
     local packed_after = unpack_hg_packets(cold)
     for region in pairs(env.depthData.routes) do
         local depth = session.latest(region)
@@ -546,7 +612,7 @@ end
 
 local function simple_pair(env, f)
     local lo, hi = -8380, 9220
-    if f.frame == 'compact' then
+    if f.advance == 19200 then
         lo, hi = -6780, 7620
     end
     local y1, y2, t1, t2, a1, a2 = lo, hi, 'B03', 'B', 90.022003173828125, 269.97802734375
@@ -583,11 +649,11 @@ local function synthetic_261_campaign(env)
             local map = assert(env.depth.field(data, region, dep, 17, 0))
             local f = env.carry.battle(env.carryData, map, 17, 0, env.rt.util)
             session.record(f, simple_pair(env, f))
-            if region == 201 and dep == 1 then
+            if region == 32 and dep == 1 then
                 sample_field = f
             end
         end
-        if hg_n < 60 then
+        if hg_n < 60 or region == 32 then
             local m1 = assert(env.depth.field(data, region, 1, 17, 0))
             hg_book = env.held_ground.apply_snapshot(hg_book, {
                 region = region,
@@ -688,10 +754,7 @@ local function full_261_and_headroom(confirm, env, transport, standing)
         tight.values['other.k1'] == 'v' and tight.values['other.k308'] == 'v',
         'tight store touched foreign keys'
     )
-    confirm(
-        state.book.fields['201:1'] ~= nil and state.held_ground.fields['201:1'] ~= nil,
-        'saved book modified'
-    )
+    confirm(state.book.fields['32:1'] ~= nil and state.held_ground.fields['32:1'] ~= nil, 'saved book modified')
 
     -- Completely full store (320/320 foreign keys): fails cleanly without wiping saved data or foreign keys.
     local full = capped_bridge(transport, 320)
@@ -705,7 +768,7 @@ local function full_261_and_headroom(confirm, env, transport, standing)
         'full store wiped foreign keys'
     )
     confirm(
-        state.book.fields['201:1'] ~= nil and state.held_ground.fields['201:1'] ~= nil,
+        state.book.fields['32:1'] ~= nil and state.held_ground.fields['32:1'] ~= nil,
         'full store wiped saved state'
     )
 

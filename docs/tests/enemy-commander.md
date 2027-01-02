@@ -30,3 +30,9 @@ A British rifle company reached the far bank at the bend. The pictures and sampl
 Prep checked 490 seconds of server samples. Both German companies stayed put. All 24 checks through +240 found full health, unchanged morale and no incoming fire or combat suppression. The increasing counter in the adapter counted intercepted manager calls, not suppressed soldiers. No old AI order was observed during the takeover. Both visibility probes returned zero in all 25 pairs, but the probes were fixed points, not known visible and hidden companies.
 
 At +240 the no-pressure fallback injected one error and handed back once. German reconnaissance 433 appeared at +250 and Supply fell by 15 by +251. That shows activity after handback, not which timer caused it. Neither the 90-second pressure window nor recovery under fire was tested. Use separate assault groups at Sedan and record losses between deployment and first control. No repeat at Villers.
+
+## Sedan · P313d · 2 January 2027
+
+The Germans lost Y without a fight. During the attack (+219 to +362 seconds), all ten German orders were repeats near headquarters. The only recorded German works were connectors 51 and 52. Prep found no occupied German work in 1,861 company samples. Companies 57 and 59 each got the same entrench order 18 times. An order did not mean a company got inside.
+
+The British pair that reached the flag started in the same trench (364). The two earlier Elite companies and trench 447 took opening bombardment losses. Keep the actual Middle research for the comparison despite the Early menu. The server saw orders, but the AI witness wrapped a separate module load. Neither stock nor the replacement can claim this defence. Observe the exact modules loaded by the running controller next time. Check opening purchases, help, recapture attempts and whether failed orders stop.

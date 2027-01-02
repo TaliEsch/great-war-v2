@@ -2321,7 +2321,7 @@ local function restored_hg_book(env, saved)
         return empty
     end
     if hg.valid(saved.held_ground, data, 0, env.rt.util) then
-        return env.rt.util.copy(saved.held_ground)
+        return hg.restore_book(saved.held_ground, data, env.rt.util)
     end
     env.log('HG invalid saved book; reset')
     return empty

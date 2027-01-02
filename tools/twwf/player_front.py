@@ -55,7 +55,9 @@ ALLIES_1914 = "CAMPAIGN_STRATEGIC_ALLIES_00"
 GERMAN_1914 = "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "32"
-FRONT = "PRIVATE. 1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = (
+    "PRIVATE. 1916: 261 fixed battlefields in 105 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+)
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
@@ -181,8 +183,9 @@ for region, route in pairs(data.routes) do
             if site.parent then
                 local stem = assert(site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$'))
                 assert(site.early == stem .. '_1914' and site.late == stem .. '_1918')
-                local side = assert(armies[route.attacker], 'unknown approach army')
-                assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
+                assert(armies[route.attacker], 'unknown approach army')
+                assert(level == 1 and (route.maximum == 4 or route.maximum == 5))
+                local side = site.homeY < 0 and 'ALLIED' or 'GERMAN'
                 local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
                 assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
             end
@@ -459,7 +462,7 @@ def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
 def checked_stock():
     """Authenticate the same campaign inputs for the player build and its test overlays."""
     stock = pkg.WORK / "game/ModTools/src"
-    # The five approaches inherit their control and movement files from dated parents.
+    # The twelve approaches inherit their control and movement files from dated parents.
     pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
     pkg.front_stock(stock)
     pkg.rain_stock(stock)

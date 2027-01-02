@@ -297,7 +297,8 @@ local function resume_held_ground(env, link, saved, prior, ticket, field, phase)
         env.log('HG resume skipped: ' .. tostring(hg_book):sub(1, 120))
     end
     if type(saved) == 'table' and type(saved.held_ground) == 'table' then
-        local copied, copy_val = pcall(env.rt.util.copy, saved.held_ground)
+        local copied, copy_val =
+            pcall(env.held_ground.restore_book, saved.held_ground, env.held_groundData, env.rt.util)
         if copied then
             return copy_val
         end

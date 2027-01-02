@@ -374,6 +374,32 @@ local function clone_book(state)
     return current
 end
 
+-- The strategic ledger lives outside Core. A full front (105 fields, six
+-- captures each) exceeds a single 2048-node copy. Keep that guard for each
+-- independent record; never copy unrecognised save data into the new book.
+---@param state HeldGroundBookState
+---@param util V2Util
+---@return HeldGroundBookState
+local function checked_book(state, util)
+    local out = util.copy({ version = state.version, serial = state.serial, fields = {} })
+    local count = 0
+    for key, record in pairs(state.fields) do
+        count = count + 1
+        assert(count <= 256 and type(key) == 'string', 'invalid held-ground book')
+        out.fields[util.copy(key)] = util.copy(record)
+    end
+    return out
+end
+
+---@param state HeldGroundBookState
+---@param data HeldGroundData
+---@param util V2Util
+---@return HeldGroundBookState
+function rule.restore_book(state, data, util)
+    assert(rule.valid(state, data, 0, util), 'invalid saved held ground')
+    return checked_book(clone_book(state), util)
+end
+
 ---@param fields table<string, HeldGroundFieldRecord>
 ---@param limit integer
 local function evict_oldest_if_full(fields, limit)
@@ -473,7 +499,7 @@ end
 function rule.apply_snapshot(state, snapshot, data, util)
     local next_state = clone_book(state)
     local eval = record_in_book(next_state, snapshot, data)
-    return util.copy(next_state), eval
+    return checked_book(next_state, util), eval
 end
 
 ---@param state HeldGroundBookState?
@@ -484,7 +510,7 @@ end
 function rule.clear_field(state, region, depth, util)
     local next_state = clone_book(state)
     clear_fields_in(next_state.fields, region, depth)
-    return util.copy(next_state)
+    return checked_book(next_state, util)
 end
 
 -- Permanently drop carried flags on other depths of a region once the front moves to active_depth
@@ -497,7 +523,7 @@ end
 function rule.clear_region_other_depths(state, region, active_depth, util)
     local next_state = clone_book(state)
     clear_other_depths_in(next_state.fields, region, active_depth)
-    return util.copy(next_state)
+    return checked_book(next_state, util)
 end
 
 -- Reconcile persisted held-ground records against live strategic region state (depth & holder).
@@ -539,7 +565,7 @@ function rule.reconcile_regions(state, probe, util)
             dropped[#dropped + 1] = { region = rec.region, depth = rec.depth, reason = why }
         end
     end
-    return util.copy(next_state), dropped
+    return checked_book(next_state, util), dropped
 end
 
 -- V2 Core reducer entry point (usable directly via V2/Core.dispatch).

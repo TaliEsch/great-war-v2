@@ -33,3 +33,7 @@ Claude confirmed the hull by eye. Prep matched the same narrow Whippet wreck at 
 The loss appeared at 17:56 on the battle clock. Count from the later settled view at 17:23 (frame 41). The hull remained at 15:04, 11:17 and 11:03 before exit (43, 45 and 46). That last view is 380 seconds after the baseline. A small flame remained on the Whippet. Flames on the wider wreck died away. Neither drifting smoke nor a different wreck counts as the hull.
 
 On build `34f2e2e5`, the server recorded barrage 3895 killing Whippet 2825 at (15063, −2564) on tick 345. In the same logged second, both server and client changed a 300-second lifetime to −1 with the default setting on. Neither lifetime event names a unit. The timing supports the pictures but cannot tell us which change kept the hull visible. No result for infantry, the off setting, persistence across battles or a save.
+
+## P315a · the street at Formerie
+
+A British company walked between the houses and out onto the grass. The formation cut across the verge. The three readings showed 225 of 225 men, full morale and 0% cover. One was already on grass. They do not establish whether a wall gives cover. The pale posts and logs stood out. No separate view settled how the tree and its soil patch lined up. This was a skirmish on one trial layout, not an approval to replace the campaign scenery.
