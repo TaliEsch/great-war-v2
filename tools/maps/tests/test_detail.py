@@ -212,12 +212,21 @@ def _make_synthetic_layout(
 
 
 def _add_osm_building(
-    elements: list, ids: tuple[int, int], xy: tuple[float, float], btag: str, frame: tuple[float, float] = (0.0, 0.0)
+    elements: list,
+    ids: tuple[int, int],
+    xy: tuple[float, float] | tuple[float, float, float],
+    btag: str,
+    frame: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[int, int]:
     nid, wid = ids
-    cx, cy_pt = xy
+    cx, cy_pt = xy[0], xy[1]
+    rot_deg = xy[2] if len(xy) > detail.COORD_AXES else 0.0
     cy, bearing_deg = frame
-    corners = [(cx - 80, cy_pt - 60), (cx + 80, cy_pt - 60), (cx + 80, cy_pt + 60), (cx - 80, cy_pt + 60)]
+    th = math.radians(rot_deg)
+    ct, st = math.cos(th), math.sin(th)
+    corners = [
+        (cx + dx * ct - dy * st, cy_pt + dx * st + dy * ct) for dx, dy in ((-80, -60), (80, -60), (80, 60), (-80, 60))
+    ]
     node_ids = []
     for x, y in corners:
         lon, lat = _local_to_lonlat(x, y, cy, bearing_deg)
@@ -319,7 +328,7 @@ class DetailModuleTest(unittest.TestCase):
             self.assertAlmostEqual(float(xs[0]), 650.0, delta=0.5)
             self.assertAlmostEqual(float(ys[0]), -420.0, delta=0.5)
 
-    def test_street_helpers_and_rut_ignored(self):
+    def test_street_helpers_and_rut_handling(self):
         mask = np.zeros((15, 15), dtype=bool)
         mask[2:13, 2:13] = True
         eroded = street.erode(mask, 2)
@@ -330,12 +339,31 @@ class DetailModuleTest(unittest.TestCase):
         self.assertFalse(street.connected(diag, [(1, 1), (2, 2)]))
         diag[1, 2] = True
         self.assertTrue(street.connected(diag, [(1, 1), (2, 2)]))
-        # Wheel-rut overlays (road_strip.RUT) must be ignored by ted_roads, and short <= step_u chords must not crash
-        terrain = ted.Terrain(_make_synthetic_ted(SYNTH_H, SYNTH_W, (-900.0, -1200.0), include_rut=True))
-        roads, roadside, _ = street.ted_roads(terrain, 35.0, 40.0)
-        self.assertEqual(len(roads), 2)
-        self.assertTrue(all(r["kind"] == "gravel" for r in roads))
+        # Paired RUT overlays (forward or reversed) are ignored; standalone RUT tracks are kept as real tracks.
+        paired_rev_rut = _textured_road(road_strip.RUT, 2800.0, -2800.0, -400.0, 4)
+        standalone_rut = _textured_road(road_strip.RUT, -2800.0, 2800.0, 1200.0, 5)
+        mixed_ted = ted.Terrain(
+            _ted_with(
+                [
+                    _textured_road(road_strip.GRAVEL, -2800.0, 2800.0, -400.0, 1),
+                    _textured_road(road_strip.GRAVEL, -2800.0, 2800.0, 400.0, 2),
+                    _textured_road(road_strip.RUT, -2800.0, 2800.0, 400.0, 3),
+                    paired_rev_rut,
+                    standalone_rut,
+                ],
+                [],
+            )
+        )
+        roads, roadside, _ = street.ted_roads(mixed_ted, 35.0, 40.0)
+        self.assertEqual(len(roads), 3)
+        self.assertEqual([r["kind"] for r in roads], ["gravel", "gravel", "track"])
         self.assertIsNotNone(roadside)
+        # Rotated OBB road check catches corners poking into a standalone track even when centre is outside strip.
+        segs = street.road_segments(roads)
+        self.assertTrue(street.obb_hits_roads(segs, (1200.0, 0.0, 0.0), (140.0, 200.0), 0.0))
+        self.assertFalse(street.obb_hits_roads(segs, (1380.0, 0.0, 0.0), (140.0, 340.0), 0.0))
+        self.assertTrue(street.obb_hits_roads(segs, (1380.0, 0.0, 90.0), (140.0, 340.0), 0.0))
+        self.assertTrue(street.obb_hits_roads(segs, (1380.0, 0.0, 45.0), (140.0, 340.0), 0.0))
 
         short_ted = ted.Terrain(_ted_with([_textured_road(road_strip.GRAVEL, 0.0, 20.0, 0.0, 1)], []))
         short_roads, short_side, _ = street.ted_roads(short_ted, 35.0, 40.0)
@@ -627,6 +655,69 @@ class DetailModuleTest(unittest.TestCase):
             )
             parsed = editor.parse_sob(out / f"{leaf}_SHARED.sob", (out / f"{leaf}_SHARED.sob").read_bytes())[1]
             self.assertGreaterEqual(len(parsed["objects"]), 1)
+
+    def test_village_runs_church_setting_axis_and_rear_gardens(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            src, out = tmp / "src", tmp / "out"
+            leaf = "V2_VILL_D0_1916"
+            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            lay_path = tmp / "lay.json"
+            lay_path.write_text(json.dumps(_make_synthetic_layout(leaf)), encoding="utf-8")
+            # Survey with one village around the west road (x=-400) and one distant pasture church (x=1900).
+            survey_path = tmp / "survey.json"
+            survey_path.write_text(
+                json.dumps(
+                    {
+                        "terrain_features": {
+                            "villages_and_historic_sites": {
+                                "villages_and_hamlets": [{"name": "Testville", "world_xy_local": [-720.0, 900.0]}]
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            elements: list[dict] = []
+            nid, wid = 1, 2000
+            # Skewed 38-deg houses forming a tight street run + one village church + one isolated pasture church.
+            spots = [
+                (-700.0, 680.0, "house", 38.0),
+                (-700.0, 1100.0, "church", 42.0),
+                (-700.0, 1520.0, "house", 35.0),
+                (-110.0, 1100.0, "house", 40.0),
+                (1900.0, -1200.0, "church", 0.0),
+            ]
+            for cx, cy_pt, btag, rot_deg in spots:
+                nid, wid = _add_osm_building(elements, (nid, wid), (cx, cy_pt, rot_deg), btag)
+            osm_path = tmp / "osm.json"
+            osm_path.write_text(json.dumps({"elements": elements}), encoding="utf-8")
+            rep = detail.detail_map(
+                detail.DetailInputs(
+                    src, lay_path, osm_path, "intact", survey_path=survey_path, config_path=_make_synthetic_config(tmp)
+                ),
+                out,
+            )
+            self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
+            bldgs = [p for p in rep["props"] if p["category"] in detail.BUILDING_CATEGORIES]
+            churches = [p for p in bldgs if p["category"] in detail.CHURCH_CATEGORIES]
+            # Village church placed with setting; isolated pasture church at x=1900 omitted.
+            self.assertEqual(len(churches), 1)
+            self.assertLess(churches[0]["x"], 0.0)
+            self.assertGreaterEqual(len(bldgs), 3)
+            # Every village building aligned within 15 deg of the north-south street axis (90 deg or 0 deg).
+            for bp in bldgs:
+                self.assertLessEqual(detail._axis_dev_90(bp["yaw_deg"], 90.0), 15.0)
+            # Every garden bush lies strictly in the rear half-plane of its nearest house (away from x=-400 road).
+            gardens = [p for p in rep["props"] if p["category"] == "garden"]
+            self.assertGreater(len(gardens), 0)
+            west_road_x = -400.0
+            for gp in gardens:
+                nb = min(bldgs, key=lambda b: math.hypot(gp["x"] - b["x"], gp["y"] - b["y"]))
+                if nb["x"] < west_road_x:
+                    self.assertLess(gp["x"], nb["x"])
+                else:
+                    self.assertGreater(gp["x"], nb["x"])
 
 
 load_tests = registered(DetailModuleTest)
