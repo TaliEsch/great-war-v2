@@ -1410,6 +1410,7 @@ function M.attach(scene)
     end
     local store = get_store()
     if store.active_state and store.active_state.scene == scene and scene_alive(store.active_state) then
+        store.active_state.sync_requested = false
         return true
     end
     if scene:Get_Local_Component('Mods_Settings_Button') then
