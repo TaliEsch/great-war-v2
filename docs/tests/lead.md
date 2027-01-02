@@ -1,6 +1,6 @@
 # Private lead checks · Steam 17044257 · 15 December 2026
 
-> **Archived 15–16 Dec log.** Thermal rules below are superseded by [docs/SANITY.md](../SANITY.md) §7 and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#17-dec--short-loading-spikes) (≥95°C immediate or ≥92°C continuous 10 s); play/grading rules are superseded by [workers/README.md](../../workers/README.md).
+> **Archived 15–16 Dec log.** Thermal rules below are superseded by [docs/SANITY.md](../SANITY.md) §7 and [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#play-testing-runners-and-safety) (≥95°C immediate or ≥92°C continuous 10 s); play/grading rules are superseded by [workers/README.md](../../workers/README.md).
 
 ## Fast loop
 
@@ -256,7 +256,7 @@ Supersedes lower temporary preflights in prior notes and retired scratch wrapper
 
 [Claude operator card: click sequence, frame numbers and field-specific acceptance](day2-play.md).
 
-**HEAT 92 ONLY supersedes all earlier thresholds above** *(historical 16 Dec rule; later superseded by [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#17-dec--short-loading-spikes) and [SANITY §7](../SANITY.md): ≥95°C immediate or ≥92°C continuous 10 s; §11 is now Gameplay first)*.
+**HEAT 92 ONLY supersedes all earlier thresholds above** *(historical 16 Dec rule; later superseded by [OWNER-DECISIONS.md](../../OWNER-DECISIONS.md#play-testing-runners-and-safety) and [SANITY §7](../SANITY.md): ≥95°C immediate or ≥92°C continuous 10 s; §11 is now Gameplay first)*.
 
 **Updated after the 16 Dec real-game decision.** Older private-client routes, input probes and launch limits above are history, not instructions. Use the [current guarded daily procedure](../DAILY.md) with `v2-day2`, SHA-256 and path in [the build record](../archive/PROGRESS-archive.md#16-dec-0757-utc--master-daily-06). No direct profile, save or prefix access. Only with a permitted test identity and thermal guard; no worker starts. The only expected initial notice is the previous-version saves acknowledgement, not a request to load, overwrite or delete anything. Stop on unfamiliar UI. A fresh screenshot showing the game in front is mandatory before **each** click or key. No blind input.
 

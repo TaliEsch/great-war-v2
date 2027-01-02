@@ -4,7 +4,7 @@
 
 ## One fresh campaign
 
-`python3 -B -m tools.finish --TEST c1` seals General **V2_TEST c1**, RETURN / EMPTY. Gemini runs it separately from [C2](carry.md) by [owner assignment](../../OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon). Follow [E10](E10.md) exactly: age multiplier 40 changes the dated art, **not** the number of stars. Do not force a deeper map.
+`python3 -B -m tools.finish --TEST c1` seals General **V2_TEST c1**, RETURN / EMPTY. Gemini runs it separately from [C2](carry.md) by [owner assignment](../archive/owner-decisions-2026.md#20-dec--owner-rulings-afternoon). Follow [E10](E10.md) exactly: age multiplier 40 changes the dated art, **not** the number of stars. Do not force a deeper map.
 
 1. New Allied Trainee 1916. Require `C1 fresh`, May French Verdun 3/4 attacking German Thionville 4/4 (19 → 32), 100 Supply once, manual Engage. Require the Allied 1916 leaf, `DF A R32 N0 Age17`, 45 seconds, two armies, pre-existing firing trenches and both commands. `C1 may` must report positive `firing` and `works`. Deploy one ordinary French Infantry into the separate trench just north of French HQ, 1,253 → 1,250, 1/30. Begin at 1×, no orders. Require natural expiry, 3/6, Minor Loss, stock cache **with works**, settlement and unchanged stars.
 2. On a confirmed first battle return, the campaign consumes the return signal and the May ticket. Require **one** `C1 requested` and a positive receipt for disabling automatic recreation. The next field consumes that request before tactical Lua starts. It is **not** restricted by the engine to this particular region. No intervening fight, save selection or reload. One End Turn, then the same 19 → 32 order in June. If the route changes, stop the measurement. No substitute battle.
