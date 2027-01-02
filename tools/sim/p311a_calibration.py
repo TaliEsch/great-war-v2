@@ -8,10 +8,11 @@ window), keeping HUD battle windows strictly separate from end-menu server tails
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from . import sim_truth, weapons
+from . import sim_truth, tech_levels, weapons
 
 # Schematic 30x22 River battlefield geometry matching the two recorded calibration battles.
 RIVER_SOUTH_HQ = (-460.0, -10780.0)
@@ -59,11 +60,41 @@ HQ_PRESSURE_RADIUS_U = 2000.0
 ASSAULT_SPEED_RANGE = (190.0, 220.0)
 RIVER_ATTACK_INIT_AI = 23
 RIVER_DEFEND_INIT_AI = 25
+CP_CAPTURE_TIMEOUT_S = 100.0
+KNOWN_METRIC_KEYS: frozenset[str] = frozenset(
+    {
+        "open_speed_u_s",
+        "assault_speed_u_s",
+        "comm_speed_u_s",
+        "supply_trickle_delta",
+        "cp_capture_cos",
+        "tank_cp_progress",
+        "rifle_dmg_to_trenched",
+        "trench_melee_dmg_10s",
+        "first_contact_4500_s",
+        "first_contact_3200_s",
+        "ai_losses",
+        "human_losses",
+        "ai_trench_share",
+        "flags_captured",
+        "wing_left_share",
+        "wing_right_share",
+        "ai_reinforcements",
+        "min_south_hq_dist_u",
+        "south_hq_captured",
+    }
+)
 
 
 @dataclass(frozen=True)
 class CalibrationWindow:
-    """Numeric reference targets and tolerances for one recorded live battle HUD window."""
+    """Numeric reference targets and tolerances for one recorded live battle HUD window.
+
+    `open_speed_range` targets unobstructed straight-line 1 s moving cruise speed (matching the
+    XML `MaxSpeed = 165 u/s` and consecutive-moving-tick live medians of `164.8` / `154.9 u/s`),
+    distinct from battle-wide all-open-tick medians (`100.5` / `110.5 u/s`) which include turns,
+    wire delays, and brief halts.
+    """
 
     name: str
     ai_role: str
@@ -131,58 +162,97 @@ def _check_bounds(violations: list[str], label: str, val: float, bounds: tuple[f
         violations.append(f"{label}={val:.2f} outside [{lo:.2f}, {hi:.2f}]")
 
 
-def evaluate_recording_metrics(ref: CalibrationWindow, measured: dict[str, Any]) -> list[str]:
+def _check_wing_and_hq_metrics(ref: CalibrationWindow, measured: dict[str, Any], violations: list[str]) -> None:
+    for wing_key in ("wing_left_share", "wing_right_share"):
+        if wing_key not in measured:
+            continue
+        val = measured[wing_key]
+        if val is None:
+            violations.append(f"{wing_key}=None")
+        elif float(val) < ref.min_wing_share:
+            violations.append(f"{wing_key}={float(val):.2f} < {ref.min_wing_share:.2f}")
+    if "ai_reinforcements" in measured:
+        val = measured["ai_reinforcements"]
+        if val is None:
+            violations.append("ai_reinforcements=None")
+        elif int(val) < ref.min_reinforcements:
+            violations.append(f"ai_reinforcements={val} < {ref.min_reinforcements}")
+    if "min_south_hq_dist_u" in measured:
+        val = measured["min_south_hq_dist_u"]
+        if val is None:
+            violations.append("min_south_hq_dist_u=None")
+        else:
+            min_d = float(val)
+            reached_2000 = min_d <= HQ_PRESSURE_RADIUS_U
+            if reached_2000 != ref.expect_hq_pressure_2000:
+                violations.append(
+                    f"min_south_hq_dist_u={min_d:.0f} (<=2000={reached_2000}, expected={ref.expect_hq_pressure_2000})"
+                )
+    if "south_hq_captured" in measured and bool(measured["south_hq_captured"]) != ref.expect_hq_captured:
+        violations.append(f"south_hq_captured={measured['south_hq_captured']} (expected={ref.expect_hq_captured})")
+
+
+def evaluate_recording_metrics(
+    ref: CalibrationWindow,
+    measured: dict[str, Any],
+    *,
+    require_keys: Iterable[str] | None = None,
+) -> list[str]:
     """Compare measured simulation metrics against `ref`'s recorded tolerances."""
     violations: list[str] = []
+    unknown = sorted(set(measured) - KNOWN_METRIC_KEYS)
+    if unknown:
+        violations.append(f"unknown metric keys: {unknown}")
+    if require_keys is not None:
+        missing = sorted(k for k in require_keys if k not in measured)
+        if missing:
+            violations.append(f"missing required metrics: {missing}")
     scalar_checks: tuple[tuple[str, tuple[float, float]], ...] = (
         ("open_speed_u_s", ref.open_speed_range),
         ("comm_speed_u_s", ref.comm_speed_range),
         ("cp_capture_cos", ref.cp_capture_cos_range),
+        ("first_contact_4500_s", ref.first_contact_4500_range),
+        ("first_contact_3200_s", ref.first_contact_3200_range),
         ("ai_losses", ref.ai_losses_range),
         ("human_losses", ref.human_losses_range),
         ("ai_trench_share", ref.ai_trench_share_range),
         ("flags_captured", ref.flags_captured_range),
     )
     for key, bounds in scalar_checks:
-        if key in measured:
-            _check_bounds(violations, key, float(measured[key]), bounds)
-    for key, bounds in (
-        ("first_contact_4500_s", ref.first_contact_4500_range),
-        ("first_contact_3200_s", ref.first_contact_3200_range),
-    ):
         if key not in measured:
             continue
         val = measured[key]
         if val is None:
-            violations.append(f"{key}=None (no contact)")
+            violations.append(f"{key}=None")
         else:
             _check_bounds(violations, key, float(val), bounds)
-    for wing_key in ("wing_left_share", "wing_right_share"):
-        if wing_key in measured and float(measured[wing_key]) < ref.min_wing_share:
-            violations.append(f"{wing_key}={measured[wing_key]:.2f} < {ref.min_wing_share:.2f}")
-    if "ai_reinforcements" in measured and int(measured["ai_reinforcements"]) < ref.min_reinforcements:
-        violations.append(f"ai_reinforcements={measured['ai_reinforcements']} < {ref.min_reinforcements}")
-    if "min_south_hq_dist_u" in measured:
-        min_d = float(measured["min_south_hq_dist_u"])
-        reached_2000 = min_d <= HQ_PRESSURE_RADIUS_U
-        if reached_2000 != ref.expect_hq_pressure_2000:
-            violations.append(
-                f"min_south_hq_dist_u={min_d:.0f} (<=2000={reached_2000}, expected={ref.expect_hq_pressure_2000})"
-            )
-    if "south_hq_captured" in measured and bool(measured["south_hq_captured"]) != ref.expect_hq_captured:
-        violations.append(f"south_hq_captured={measured['south_hq_captured']} (expected={ref.expect_hq_captured})")
+    _check_wing_and_hq_metrics(ref, measured, violations)
     return violations
 
 
-def build_river_world(world_mod: Any, scenario: str = "river_attack") -> dict[str, Any]:
-    """Construct the schematic 30x22 River battlefield with XML truth rules installed."""
+def build_river_world(
+    world_mod: Any,
+    scenario: str = "river_attack",
+    *,
+    tech_level: str | None = "middle",
+) -> dict[str, Any]:
+    """Construct the schematic 30x22 River battlefield with XML truth rules and scenario role/tech."""
     if scenario not in CALIBRATION_WINDOWS:
         msg = f"Unknown calibration scenario {scenario!r}"
         raise ValueError(msg)
-    is_attack = scenario == "river_attack"
-    world = world_mod.BattlefieldWorld(enable_combat=True, always_visible=False)
+    is_attack = CALIBRATION_WINDOWS[scenario].ai_role == "attack"
+    world = world_mod.BattlefieldWorld(
+        enable_combat=True,
+        always_visible=False,
+        is_campaign=False,
+        is_human_attacker=not is_attack,
+    )
     ai_player = world.add_player(name="GERMAN_AI", team_id=0, faction="Faction2", is_human=False, currency=11000.0)
     human_player = world.add_player(name="BRITISH_HUM", team_id=1, faction="Faction1", is_human=True, currency=6460.0)
+    if tech_level is not None:
+        atk_prof, def_prof = tech_levels.resolve_pair(tech_level)
+        tech_levels.apply_side_techs(ai_player, atk_prof if is_attack else def_prof)
+        tech_levels.apply_side_techs(human_player, def_prof if is_attack else atk_prof)
     world.spawn_points[ai_player.id] = RIVER_NORTH_SPAWN
     world.spawn_points[human_player.id] = RIVER_SOUTH_SPAWN
     world.local_ai_player_id = ai_player.id
@@ -373,7 +443,7 @@ def _measure_capture_and_trench_combat(world_mod: Any) -> tuple[float, float, fl
     world.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p0.id, x=300.0, y=0.0)
     world.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=p0.id, x=-300.0, y=0.0)
     t_start = world.now
-    while cp.capture_owning_team != p0.team_id and (world.now - t_start) < 100.0:
+    while cp.capture_owning_team != p0.team_id and (world.now - t_start) < CP_CAPTURE_TIMEOUT_S:
         world.advance_physics(0.5, dt=0.5)
     cp_capture_cos = (world.now - t_start) * 2.0
 

@@ -49,6 +49,8 @@ class P311aCalibrationToleranceTest(unittest.TestCase):
         }
         self.assertEqual(cal.evaluate_recording_metrics(cal.RIVER_DEFEND_REF, river_a_recorded), [])
         self.assertEqual(cal.evaluate_recording_metrics(cal.RIVER_ATTACK_REF, river_b_recorded), [])
+        self.assertEqual(cal.RIVER_DEFEND_REF.hud_duration_s, 731.0)
+        self.assertEqual(cal.RIVER_ATTACK_REF.hud_duration_s, 613.0)
 
     def test_tolerance_checker_catches_uncalibrated_cp_rate_hq_pressure_and_trench_share(self):
         bad_a = {
@@ -66,6 +68,14 @@ class P311aCalibrationToleranceTest(unittest.TestCase):
         }
         errs_b = cal.evaluate_recording_metrics(cal.RIVER_ATTACK_REF, bad_b)
         self.assertEqual(len(errs_b), 3)
+
+        # Unknown keys, missing required keys, and None scalar values are rejected cleanly.
+        errs_schema = cal.evaluate_recording_metrics(
+            cal.RIVER_ATTACK_REF,
+            {"bogus_metric": 1.0, "ai_losses": None},
+            require_keys=("open_speed_u_s", "ai_losses"),
+        )
+        self.assertEqual(len(errs_schema), 3)
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")
@@ -101,6 +111,9 @@ class P311aPhysicsStandingTest(unittest.TestCase):
             self.assertEqual(len(hum_cos), exp_hum)
             self.assertEqual(len(ctx["north_cps"]), 2)
             self.assertEqual(len(ctx["south_cps"]), 2)
+            self.assertFalse(world.is_campaign)
+            self.assertEqual(world.is_human_attacker, scenario == "river_defend")
+            self.assertTrue(ctx["ai_player"].states)
 
 
 if __name__ == "__main__":

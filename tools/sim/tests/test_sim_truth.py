@@ -505,6 +505,29 @@ class SimTruthWeaponsTest(unittest.TestCase):
         world._step_combat_and_capture(1.0)
         self.assertFalse(any(ev[0] == "cp_captured" for ev in world.trace))
 
+    def test_observer_cache_invalidates_after_sniper_elite_promotion(self):
+        p_g = _make_obj(
+            10, owner_id=10, team_id=1, classification="Player", faction="Faction2", states={weapons.SNIPER_TECH}
+        )
+        ger = _make_obj(1, owner_id=10, team_id=1, faction="Faction2", obj_type="COMPANY_INFANTRY_GERMAN", x=0.0, y=0.0)
+        objs = {10: p_g, 1: ger}
+        for idx in range(100, 136):
+            objs[idx] = _make_obj(
+                idx, owner_id=10, team_id=1, classification="Building", obj_type="FIRING_TRENCH_BASIC"
+            )
+        world = _truth_world(objs, now=10.0)
+        world.always_visible = False
+        world.metrics = {}
+        world.step_physics = lambda _dt: None
+        world._step_combat_and_capture = lambda _dt: None
+        sim_truth.install_world_truth(world)
+        # Regular German rifleman reveals 4500 u; once promoted to German Elite, XML reveal drops to 4000 u.
+        self.assertTrue(world.can_see_position(10, 4200.0, 0.0))
+        weapons.ensure_sniper_elites(world, [p_g])
+        self.assertIn("GERMAN_ELITE", ger.obj_type.upper())
+        self.assertFalse(world.can_see_position(10, 4200.0, 0.0))
+        self.assertTrue(world.can_see_position(10, 3900.0, 0.0))
+
     def test_wrap_host_truth_on_stubs(self):
         world, objects, hooks, _scheduled, _smokes = self._stub_truth_world_and_objects()
         bal, air, comp = objects[20], objects[30], objects[40]

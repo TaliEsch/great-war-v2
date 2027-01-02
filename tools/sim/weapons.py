@@ -137,8 +137,8 @@ def ensure_sniper_elites(
             promoted.append(comp.id)
             used += 1
         counts[player.id] = used
-    if promoted and hasattr(world, "_truth_obs_cache"):
-        world._truth_obs_cache = None
+    if promoted:
+        sim_truth.invalidate_observer_cache(world)
     return promoted
 
 

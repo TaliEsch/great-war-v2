@@ -416,6 +416,12 @@ def xml_unit_vision_radius(
     return radius
 
 
+def invalidate_observer_cache(world: Any) -> None:
+    """Clear the per-world cached observer index after ownership or unit-type mutations."""
+    if hasattr(world, "_truth_obs_cache"):
+        world._truth_obs_cache = None
+
+
 def _candidate_observers(world: Any, player_id: int) -> list[tuple[Any, float, bool, bool, bool]]:
     objs = world.objects
     n_objs = len(objs)
@@ -617,8 +623,7 @@ def _step_hq_capture(world: Any, hq: Any, infantry: list[Any], dt: float, cap_mu
             hq.faction = captor.faction
             hq.capture_progress = 0.0
             hq._last_capture_signal_state = ""
-            if hasattr(world, "_truth_obs_cache"):
-                world._truth_obs_cache = None
+            invalidate_observer_cache(world)
             if is_ai_hq and hasattr(world, "metrics"):
                 world.metrics["hq_captured"] = 1
             world.record("hq_captured", hq_id=hq.id, new_team=enemy_team)
