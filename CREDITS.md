@@ -44,26 +44,18 @@ Both modified photographs below remain licensed under [CC BY-SA 3.0 DE](https://
 
 ## Map and Terrain Data (Custom Battlefields)
 
-Custom battlefields are derived from historical and elevation surveys (no raw map data is redistributed).
-
-### Shipped Campaign Battlefields (29 Regions, 76 Fields)
-
-| Provider | Datasets Used | Shipped Coverage | Required Attribution | Licence |
-|---|---|---|---|---|
-| IGN (France) | RGE ALTI, Carte de l'État-major (1820–1866) | 26 French regions | `© IGN — RGE ALTI / Carte de l'État-major 1820–1866` | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) |
-| OpenStreetMap | Modern road, water, and woodland comparison/reference | 23 shipped regions | `© OpenStreetMap contributors` ([openstreetmap.org/copyright](https://www.openstreetmap.org/copyright)) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
-| Digitaal Vlaanderen | DHMVI 5 m DTM, Vandermaelen (1846–1854) | 2 Flemish regions (Ghent, Hazebrouck) | `© Digitaal Vlaanderen (DHMVI / Vandermaelen 1846–1854)` | [Modellicentie Gratis Hergebruik v1.0](https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/open-data/voorwaarden-voor-hergebruik) |
-| Copernicus / ESA | Copernicus DEM GLO-30 | 1 shipped region (Freiburg) | `© DLR e.V. 2010–2014 / © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the EU and ESA` | Copernicus DEM Licence |
-| LGL-BW (Baden-Württemberg) | Topographischer Atlas Baden (1838–1849), rotated and resampled for reference | 1 shipped region (Freiburg) | `© LGL-BW` | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
-| Historical Military Maps | French Army General Staff (AFGG Tome IV, Carte N° 16, 1916; Plan Directeur Verdun nord-est 1917 via BnF/IGN) | Verdun, Château-Thierry, Thionville reference | Public Domain | Public Domain |
-
-### Additional Regional Layouts in Repository (Not Yet Shipped in Player Builds)
+Custom battlefields across the **105 shipped campaign regions (261 fixed battlefields)** are derived from historical and elevation surveys (no raw map data is redistributed):
 
 | Provider | Datasets Used | Required Attribution | Licence |
 |---|---|---|---|
+| IGN (France) | RGE ALTI, Carte de l'État-major (1820–1866) | `© IGN — RGE ALTI / Carte de l'État-major 1820–1866` | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) |
+| OpenStreetMap | Modern road, water, and woodland comparison/reference | `© OpenStreetMap contributors` ([openstreetmap.org/copyright](https://www.openstreetmap.org/copyright)) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Digitaal Vlaanderen / NGI / KBR | DHMVI 5 m DTM, Vandermaelen (1846–1854) | `© Digitaal Vlaanderen (DHMVI / Vandermaelen 1846–1854, NGI / KBR)` | [Modellicentie Gratis Hergebruik v1.0](https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/open-data/voorwaarden-voor-hergebruik) |
+| Copernicus / ESA | Copernicus DEM GLO-30 | `© DLR e.V. 2010–2014 / © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the EU and ESA` | Copernicus DEM Licence |
+| LGL-BW (Baden-Württemberg) | Topographischer Atlas Baden (1838–1849), rotated and resampled for reference | `© LGL-BW` | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
 | Bezirksregierung Köln / Geobasis NRW | Preußische Uraufnahme (1836–1850), rotated and resampled for reference | `© Bezirksregierung Köln / Geobasis NRW` | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) / [dl-de/zero-2-0](https://www.govdata.de/dl-de/zero-2-0) |
 | GeoBasis-DE / LVermGeoRP | Preußische Kartenaufnahme (1843–1878), Topographische Aufnahme der Pfalz (1836–1841) | `© GeoBasis-DE / LVermGeoRP` | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
-| Digitaal Vlaanderen / NGI / KBR | Vandermaelen (1846–1854), DHMVI 5 m DTM (Ypres and additional Flemish regions) | `© Digitaal Vlaanderen / NGI / KBR` | [Modellicentie Gratis Hergebruik v1.0](https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/open-data/voorwaarden-voor-hergebruik) |
+| Historical Military Maps | French Army General Staff (AFGG Tome IV, Carte N° 16, 1916; Plan Directeur Verdun nord-est 1917 via BnF/IGN) | Public Domain | Public Domain |
 
 ---
 
@@ -86,12 +78,12 @@ Standalone loading screens (CC BY-SA 3.0 DE — cropped, toned; modified images 
 Music (CC BY 4.0 — shortened, converted to WAV, loudness matched):
 - 'Desperation', 'Juggernaut', 'Katabasis I' by Scott Buckley — CC-BY 4.0 (www.scottbuckley.com.au)
 - 'The Cold Battle', 'Prepare for War' by Alexander Nakarada (creatorchords.com) — CC BY 4.0
-Map & terrain data (shipped battlefields):
+Map & terrain data (105 regions, 261 fixed battlefields):
 - © IGN (RGE ALTI, Carte de l'État-major 1820–1866), Licence Ouverte 2.0
 - © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL 1.0
-- © Digitaal Vlaanderen (DHMVI, Vandermaelen 1846–1854), Modellicentie Gratis Hergebruik v1.0
+- © Digitaal Vlaanderen / NGI / KBR (DHMVI, Vandermaelen 1846–1854), Modellicentie Gratis Hergebruik v1.0
 - Copernicus DEM GLO-30 (© DLR e.V. 2010–2014 / © Airbus Defence and Space GmbH 2014–2018, EU/ESA)
-- © LGL-BW (Topographischer Atlas Baden 1838–1849, rotated/resampled), dl-de/by-2-0
+- © LGL-BW / Bezirksregierung Köln (Geobasis NRW) / GeoBasis-DE (LVermGeoRP), dl-de/by-2-0 (and dl-de/zero-2-0)
 Shaders:
 - Khronos PBR Neutral Tone Mapping (Apache-2.0; full text in THIRD_PARTY_NOTICES.md)
 Full manifest in CREDITS.md; V2 source licence in LICENSE and NOTICE.md.
