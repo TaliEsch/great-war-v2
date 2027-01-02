@@ -269,17 +269,6 @@ def _can_spot_target(world: Any, src: Any, tgt: Any, *, self_reveal: float = 0.0
     return bool(world.can_see_position(src.owner_id, tgt.x, tgt.y))
 
 
-def _in_firing_trench(comp: Any, objects: dict[int, Any]) -> bool:
-    tid = getattr(comp, "occupied_trench_id", None)
-    if tid is None:
-        return False
-    tr = objects.get(tid)
-    if tr is None or not tr.valid:
-        return False
-    kind = str(tr.obj_type).upper()
-    return not getattr(tr, "is_comm_trench", False) and "HQ" not in tr.states and "COMMUNICATION" not in kind
-
-
 def _in_bunker_or_hq(comp: Any, objects: dict[int, Any]) -> bool:
     tid = getattr(comp, "occupied_trench_id", None)
     if tid is None:
@@ -325,7 +314,7 @@ def _turret_can_target(world: Any, obj: Any, tgt: Any, *, is_at: bool, is_fort: 
     if not is_fort and "IsInBrush" in tgt.states:
         return False
     if bool(getattr(world, "enforce_trench_target_filters", False)):
-        in_firing = _in_firing_trench(tgt, world.objects)
+        in_firing = sim_truth.is_in_firing_trench(tgt, world.objects)
         if (not is_at and in_firing) or (is_at and not tgt.is_tank and in_firing):
             return False
     return True
@@ -374,8 +363,12 @@ def _turret_step_damage(world: Any, obj: Any, tgt: Any, dt: float) -> tuple[floa
         if callable(cover_fn)
         else 1.0
     )
-    smoke_mult = sim_truth.smoke_cover_mult(tgt)
-    prone_mult = sim_truth.prone_or_cover_region_mult(tgt) if getattr(world, "enable_prone_cover", True) else 1.0
+    smoke_mult = 1.0 if is_at else sim_truth.smoke_cover_mult(tgt)
+    prone_mult = (
+        1.0
+        if is_at
+        else (sim_truth.prone_or_cover_region_mult(tgt) if getattr(world, "enable_prone_cover", True) else 1.0)
+    )
     af_mult = 1.0 if is_at else sim_truth.african_open_ground_mult(tgt)
     gas_mult = GAS_SPUR_MULT if "SpurGasAttack" in obj.states else 1.0
     owner = world.objects.get(obj.owner_id) if obj.owner_id is not None else None
@@ -500,7 +493,7 @@ def step_mortars(world: Any, dt: float, companies: list[Any], mortars: list[Any]
         if best_tgt is None:
             continue
         best_tgt.states.add("UnderFire")
-        if not _in_firing_trench(best_tgt, world.objects):
+        if not sim_truth.is_in_firing_trench(best_tgt, world.objects):
             cover_fn = getattr(world, "_trench_cover_mult", None)
             cover_mult = float(cover_fn(best_tgt, is_artillery=True)) if callable(cover_fn) else 1.0
             prone_mult = (

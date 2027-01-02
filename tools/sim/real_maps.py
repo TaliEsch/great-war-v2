@@ -10,16 +10,32 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import random
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import earthworks
+from . import earthworks, sim_truth
+
+
+def _default_maps_dir() -> Path:
+    env = os.environ.get("TWWF_MAPS_DIR")
+    if env:
+        return Path(env)
+    repo_maps = Path(__file__).resolve().parents[2] / "maps"
+    if repo_maps.is_dir():
+        return repo_maps
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "maps"
+        if (candidate / "provins").is_dir():
+            return candidate
+    return repo_maps
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MAPS_DIR = REPO_ROOT / "maps"
+MAPS_DIR = _default_maps_dir()
 DEFAULT_MAP_ID = "provins-d2"
 
 METRES_TO_WORLD_Z = 10.0
@@ -33,8 +49,8 @@ EYE_HEIGHT_AIRCRAFT = 1200.0
 LOS_CLEARANCE_Z = 6.0
 LOS_SAMPLES = 8
 
-WOODS_INFANTRY_MULT = 0.85
-WOODS_TANK_MULT = 0.60
+WOODS_INFANTRY_MULT = 1.0
+WOODS_TANK_MULT = 0.0
 STREAM_OPEN_MULT = 0.55
 STREAM_DEEP_MULT = 0.25
 FORD_RADIUS = 320.0
@@ -50,10 +66,7 @@ _X_RE = re.compile(rf'\["X"\]\s*=\s*({_FLOAT_PAT})')
 _Y_RE = re.compile(rf'\["Y"\]\s*=\s*({_FLOAT_PAT})')
 _F_RE = re.compile(rf'\["Facing"\]\s*=\s*({_FLOAT_PAT})')
 _O_RE = re.compile(r'\["ObjectType"\]\s*=\s*"([^"]+)"')
-AIRCRAFT_VISION_RADIUS = 6500.0
-DEFAULT_BALLOON_VISION_RADIUS = 12000.0
-DEFAULT_SPUR_VISION_RADIUS = 4800.0
-FOREST_SPOT_RADIUS = 750.0
+FOREST_SPOT_RADIUS = sim_truth.FOREST_SPOT_RADIUS
 FOREST_FIRE_REVEAL_RADIUS = 900.0
 
 
@@ -631,66 +644,45 @@ def _step_terrain_movement(world: Any, bmap: BattlefieldMap, prev_positions: dic
             continue
         if obj.occupied_trench_id is not None:
             obj.states.discard("IsInBrush")
+            obj.states.discard("InCoverRegion")
             prev_positions[obj.id] = (obj.x, obj.y)
             continue
-        in_wood = bmap.in_woods(obj.x, obj.y)
-        if in_wood:
+        prev = prev_positions.get(obj.id)
+        if prev is not None and obj.x == prev[0] and obj.y == prev[1]:
+            continue
+        in_blocking_wood = bmap.in_woods(obj.x, obj.y, blocking_only=True)
+        if (
+            obj.is_tank
+            and in_blocking_wood
+            and prev is not None
+            and not bmap.in_woods(prev[0], prev[1], blocking_only=True)
+        ):
+            # Stock PassabilityClassTypeDefs excludes DenseWoods from TankPassability.
+            obj.x, obj.y = prev[0], prev[1]
+            in_blocking_wood = False
+        in_wood = in_blocking_wood or bmap.in_woods(obj.x, obj.y)
+        if in_wood and not obj.is_tank:
             obj.states.add("IsInBrush")
+            obj.states.add("InCoverRegion")
         else:
             obj.states.discard("IsInBrush")
-        mult = (WOODS_TANK_MULT if obj.is_tank else WOODS_INFANTRY_MULT) if in_wood else 1.0
+            obj.states.discard("InCoverRegion")
+        mult = (WOODS_TANK_MULT if obj.is_tank and in_blocking_wood else WOODS_INFANTRY_MULT) if in_wood else 1.0
         mult *= bmap.water_speed_mult(obj.x, obj.y)
-        prev = prev_positions.get(obj.id)
         if prev is not None and mult < 1.0:
             obj.x = prev[0] + (obj.x - prev[0]) * mult
             obj.y = prev[1] + (obj.y - prev[1]) * mult
         prev_positions[obj.id] = (obj.x, obj.y)
 
 
-def _ground_point(x: float, y: float) -> Any:
-    return type("_P", (), {"x": x, "y": y, "is_aircraft": False, "is_balloon": False, "is_tank": False})()
-
-
-def _observer_radius(world: Any, obj: Any) -> float:
-    kind = str(getattr(obj, "obj_type", "")).upper()
-    radius = 0.0
-    if getattr(obj, "is_aircraft", False):
-        radius = AIRCRAFT_VISION_RADIUS
-    elif getattr(obj, "is_balloon", False) and "IsDeployed" in getattr(obj, "states", ()):
-        radius = float(getattr(world, "balloon_vision_radius", DEFAULT_BALLOON_VISION_RADIUS))
-    elif obj.classification == "Company" and not obj.is_artillery:
-        radius = float(world.vision_radius)
-    elif "HQ" in getattr(obj, "states", ()):
-        radius = float(world.hq_vision_radius)
-    elif getattr(obj, "is_turret", False) or "SPUR_MG" in kind or "TURRET" in kind:
-        radius = float(getattr(world, "spur_vision_radius", DEFAULT_SPUR_VISION_RADIUS))
-    return radius
-
-
-def _observer_sees_point(world: Any, bmap: BattlefieldMap, obj: Any, tgt: Any) -> bool:
-    radius = _observer_radius(world, obj)
-    if radius <= 0.0:
-        return False
-    d2 = (tgt.x - obj.x) ** 2 + (tgt.y - obj.y) ** 2
-    if d2 > radius * radius or not bmap.has_los(obj, tgt):
-        return False
-    if bmap.in_woods(tgt.x, tgt.y):
-        # Troops in woods (IsInBrush) are hidden from distant balloons/spurs/ground troops;
-        # revealed only by aircraft within aircraft range or ground companies within close range.
-        if getattr(obj, "is_aircraft", False):
-            return d2 <= AIRCRAFT_VISION_RADIUS * AIRCRAFT_VISION_RADIUS
-        if obj.classification == "Company" and not getattr(obj, "is_artillery", False):
-            return d2 <= FOREST_SPOT_RADIUS * FOREST_SPOT_RADIUS
-        return False
-    return True
-
-
 def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
     """Wire elevation LOS, blocking woods, IsInBrush concealment, and stream crossing slows onto `world`."""
+    world._terrain_bmap = bmap
+    world._terrain_los_fn = bmap.has_los
     prev_positions: dict[int, tuple[float, float]] = {}
     world.add_physics_hook(lambda w, _dt: _step_terrain_movement(w, bmap, prev_positions))
 
-    base_smoke_los = world.is_los_blocked_by_smoke
+    base_smoke_los = getattr(world, "_smoke_los_raw", world.is_los_blocked_by_smoke)
     world._smoke_los_raw = base_smoke_los
     r_fire2 = FOREST_FIRE_REVEAL_RADIUS * FOREST_FIRE_REVEAL_RADIUS
 
@@ -703,25 +695,20 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
             return False
         if (x1 - x0) ** 2 + (y1 - y0) ** 2 > r_fire2 and bmap.in_woods(x1, y1) and not bmap.in_woods(x0, y0):
             return True
-        return not bmap.has_los(_ground_point(x0, y0), _ground_point(x1, y1))
+        return not bmap.has_los(sim_truth.GroundPoint(x0, y0), sim_truth.GroundPoint(x1, y1))
 
     world.is_los_blocked_by_smoke = terrain_and_smoke_blocked
 
-    base_can_see = world.can_see_position
+    if not getattr(world, "_sim_truth_installed", False):
 
-    def terrain_can_see(player_id: int, x: float, y: float) -> bool:
-        if not base_can_see(player_id, x, y):
-            return False
-        if world.always_visible:
-            return True
-        tgt = _ground_point(x, y)
-        return any(
-            _observer_sees_point(world, bmap, obj, tgt)
-            for obj in world.objects.values()
-            if obj.valid and obj.owner_id == player_id and obj.classification != "Player"
-        )
+        def terrain_can_see(player_id: int, x: float, y: float) -> bool:
+            if getattr(world, "custom_visibility", None) is not None:
+                return bool(world.custom_visibility(player_id, x, y))
+            if world.always_visible:
+                return True
+            return sim_truth.player_can_see_point(world, player_id, x, y, bmap=bmap)
 
-    world.can_see_position = terrain_can_see
+        world.can_see_position = terrain_can_see
 
 
 def apply_real_map(
