@@ -1016,7 +1016,7 @@ def _flag_timeline(
             prev_s = owner.get(oid)
             if prev_s is not None and prev_s != cur_s:
                 transitions.append((ft, oid, prev_s, cur_s, fx, fy))
-            if cur_s in (0, 1):
+            if cur_s in (0, 1, 2):
                 owner[oid] = cur_s
         snap = {fid: (s, *flag_xy.get(fid, (0.0, 0.0))) for fid, s in owner.items()}
         per_frame.append((dt, snap))

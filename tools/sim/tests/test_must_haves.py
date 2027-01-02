@@ -52,6 +52,7 @@ def _make_sample_sim_recording() -> dict[str, object]:
             "14": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "ATK_FLAG"],
             "15": ["mg", "TRENCH_SPUR_MG_GERMAN_04", "ATK_MG"],
             "16": ["trench_gun", "TURRET_FORT_CANNON_GERMAN", "ATK_GUN"],
+            "17": ["gun", "ARTILLERY_LIGHT_GERMAN", "ATK_ARTY"],
             "20": ["trench", "FIRING_TRENCH_BASIC_03", "DEF_FRONT"],
             "21": ["HQ", "TRENCH_HQ_TRIANGLE", "DEF_HQ"],
             "22": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "DEF_FLAG"],
@@ -73,6 +74,7 @@ def _make_sample_sim_recording() -> dict[str, object]:
                     [13, 0, 8500, 0, None, 100, 3, None],
                     [15, -1200, 2200, 0, None, 100, 3, None],
                     [16, -800, 2200, 0, None, 100, 3, None],
+                    [17, -600, 6000, 0, None, 100, 3, None],
                     [20, -2000, -2200, 1, None, 100, 3, None],
                     [21, 0, -8500, 1, None, 100, 3, None],
                     [101, -2000, 2200, 0, 10, 100, 3, None],
@@ -179,6 +181,7 @@ class MustHavesAuditTest(unittest.TestCase):
             self.assertEqual(by_num_def[10].status, "Measured")
             self.assertAlmostEqual(by_num_def[10].raw["open_share"], 0.0)
             # P11 (artillery and trench_gun tracked separately; unattributed strike NOT given to side 0)
+            self.assertEqual(by_num_atk[11].raw["present"]["artillery"], 1)
             self.assertEqual(by_num_atk[11].raw["present"]["trench_gun"], 1)
             self.assertEqual(by_num_atk[11].raw["fired"]["mg"], 1)
             self.assertEqual(by_num_atk[11].raw["fired"]["artillery"], 1)
@@ -446,6 +449,60 @@ class MustHavesAuditTest(unittest.TestCase):
             p8 = {r.num: r for r in must_haves.evaluate_must_haves(must_haves.load_recording(np), side=0)}[8]
             self.assertEqual(p8.status, "Measured")
             self.assertTrue(p8.raw["flag_gained"])
+
+    def test_p6_neutralize_multi_frame_and_recapture_no_duplicate_loss(self):
+        # Held flag neutralized across multiple frames (0 -> 2 -> 2 -> 0) must emit one loss and one recapture.
+        doc = _make_sample_sim_recording()
+        doc["objects"] = {
+            "13": ["HQ", "TRENCH_HQ_TRIANGLE", "ATK_HQ"],
+            "14": ["flag", "CAPTURABLE_STRATEGIC_LOCATION_MARKER", "F1"],
+            "101": ["company", "COMPANY_INFANTRY_GERMAN", "A1"],
+        }
+        doc["frames"] = [
+            {
+                "t": 0.0,
+                "supply": [500, 500],
+                "units": [
+                    [13, 0, 8500, 0, None, 100, 3, None],
+                    [14, 0, 0, 0, None, 100, 3, None],
+                    [101, 0, 0, 0, None, 100, 3, None],
+                ],
+            },
+            {
+                "t": 10.0,
+                "supply": [500, 500],
+                "units": [
+                    [14, 0, 0, 2, None, 100, 3, None],
+                    [101, 0, 5000, 0, None, 100, 3, None],
+                ],
+            },
+            {
+                "t": 20.0,
+                "supply": [500, 500],
+                "units": [
+                    [14, 0, 0, 2, None, 100, 3, None],
+                    [101, 0, 5000, 0, None, 100, 3, None],
+                ],
+            },
+            {
+                "t": 30.0,
+                "supply": [500, 500],
+                "units": [
+                    [14, 0, 0, 0, None, 100, 3, None],
+                    [101, 0, 0, 0, None, 100, 3, None],
+                ],
+            },
+        ]
+        doc["events"] = []
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "neut_recap.json"
+            p.write_text(json.dumps(doc), encoding="utf-8")
+            rows = {r.num: r for r in must_haves.evaluate_must_haves(must_haves.load_recording(p), side=0)}
+            self.assertEqual(rows[6].status, "Measured")
+            self.assertEqual(rows[6].raw["flags_lost"], 1)
+            self.assertEqual(rows[6].raw["recaptured"], 1)
+            self.assertEqual(rows[6].raw["responded"], 1)
+            self.assertAlmostEqual(rows[5].raw["worst_uncovered_s"], 0.0)
 
 
 if __name__ == "__main__":
