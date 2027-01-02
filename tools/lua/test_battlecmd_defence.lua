@@ -1100,10 +1100,102 @@ local function test_gap1_defence_retreat_and_open_retake_attack_target()
     end
 end
 
+local function test_relief_does_not_hijack_shattered_retreating_defender()
+    local orders = {}
+    local snap = {
+        observer_id = 1,
+        supply = 400,
+        corps_stock = 0,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 51, x = 0, y = -3000 } },
+        own_flags_held = 1,
+        enemy_flags_held = 1,
+        own_trenches = {
+            { id = 10, x = 0, y = -3000, free_slots = 1, is_front = true, is_comm = false },
+            { id = 11, x = 0, y = -5500, free_slots = 1, is_front = false, is_comm = false },
+        },
+        fallback_trench = { id = 11, x = 0, y = -5500, free_slots = 1 },
+        all_trenches = {},
+        own_companies = {
+            { id = 1, x = 0, y = -3000, hp = 0.12, occupied_trench_id = 10 },
+            { id = 2, x = 0, y = -5500, hp = 1.0, occupied_trench_id = 11 },
+        },
+        raw_enemies = {},
+    }
+    local cmd = make_def_test_cmd(snap, function(uid, kind, tid)
+        orders[#orders + 1] = { uid = uid, kind = kind, tid = tid }
+        return true
+    end, false)
+    cmd.on_tick({ now = 10, log = function() end, note_valid_order = function() end }, 1.0, false)
+    local saw_retreat, saw_relief_on_shattered = false, false
+    for i = 1, #orders do
+        if orders[i].uid == 1 and orders[i].kind == 'retreat' then
+            saw_retreat = true
+        elseif orders[i].uid == 2 and orders[i].tid == 10 then
+            saw_relief_on_shattered = true
+        end
+    end
+    confirm(saw_retreat, 'shattered front defender (hp=0.12) retreats instead of entering relief rotation')
+    confirm(not saw_relief_on_shattered, 'relief rotation skips shattered company <= RETREAT_HP_MAX')
+
+    -- Non-shattered wounded company (hp=0.35 > 0.15 and < 0.55) still gets relieved normally.
+    orders = {}
+    snap.own_companies = {
+        { id = 3, x = 0, y = -3000, hp = 0.35, occupied_trench_id = 10 },
+        { id = 4, x = 0, y = -5500, hp = 1.0, occupied_trench_id = 11 },
+    }
+    cmd.on_tick({ now = 20, log = function() end, note_valid_order = function() end }, 1.0, false)
+    confirm(
+        #orders == 1 and orders[1].uid == 4 and orders[1].kind == 'enter_trench' and orders[1].tid == 10,
+        'wounded non-shattered defender (hp=0.35) still triggers relief rotation'
+    )
+end
+
+local function test_defence_static_weapons_do_not_inflate_threat_or_escort_lone_tanks()
+    local trs = { { id = 10, x = 0, y = 0, is_front = true, is_comm = false, free_slots = 2 } }
+    local lone_tank = { { id = 50, x = 0, y = 1200, is_tank = true, hp = 1.0 } }
+    local tank_plus_static = {
+        { id = 50, x = 0, y = 1200, is_tank = true, hp = 1.0 },
+        { id = 51, x = 100, y = 1200, is_static = true, is_mg = true, hp = 1.0 },
+        { id = 52, x = -100, y = 1200, is_static = true, is_at_cannon = true, hp = 1.0 },
+    }
+    local base_ev = Defence.evaluate_garrison_need(Data, trs, lone_tank, {})[1]
+    local static_ev = Defence.evaluate_garrison_need(Data, trs, tank_plus_static, {})[1]
+    confirm(
+        math.abs(base_ev.need - static_ev.need) < 1e-6 and static_ev.close_inf == 0,
+        'is_static weapons neither escort lone tanks nor inflate trench threat / close_inf'
+    )
+
+    -- Static enemy weapon near an uncontested flag must not trigger flag_has_threat contest pull,
+    -- whereas a live enemy infantry company at the same spot does.
+    local orders = {}
+    local snap = make_two_flag_contest_snap({
+        { id = 1, x = -6000, y = 3200, hp = 1.0, occupied_trench_id = 202 },
+        { id = 2, x = -6000, y = 3200, hp = 1.0, occupied_trench_id = 202 },
+        { id = 3, x = -5900, y = 3200, hp = 1.0, occupied_trench_id = 202 },
+    })
+    snap.own_flags[1].contested = false
+    snap.raw_enemies = { { id = 901, x = 6000, y = 3200, is_static = true, is_mg = true, hp = 1.0 } }
+    local cmd = make_def_test_cmd(snap, function(uid, kind, tid)
+        orders[#orders + 1] = { uid = uid, kind = kind, tid = tid }
+        return true
+    end, true)
+    cmd.on_tick({ now = 2.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    confirm(#orders == 0, 'flag_has_threat ignores static enemy MG and does not pull garrisoned defenders')
+    snap.raw_enemies[2] = { id = 902, x = 6000, y = 3200, is_tank = false, hp = 1.0 }
+    cmd.on_tick({ now = 4.0, log = function() end, note_valid_order = function() end }, 1.0, false)
+    confirm(
+        #orders == 1 and orders[1].tid == 201,
+        'flag_has_threat pulls spare defender into trench 201 once live enemy company approaches'
+    )
+end
+
 test_p313d_siting_and_defence_rules_and_faults()
 test_p313d_two_strike_lock_and_retake_isolation()
 test_review_fixes_contest_ttl_slots_wire_and_reserves()
 test_liveness_ttl_settled_reserves_and_source_flag_floor()
 test_deployment_slot_and_entrance_planning()
 test_gap1_defence_retreat_and_open_retake_attack_target()
+test_relief_does_not_hijack_shattered_retreating_defender()
+test_defence_static_weapons_do_not_inflate_threat_or_escort_lone_tanks()
 print('test_battlecmd_defence: OK')

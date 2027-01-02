@@ -3013,8 +3013,11 @@ function V2_BC_Dispatch(group, key, ...)
         if RUNTIME.inst ~= nil and type(AIData) == 'table' and type(Takeover.sync_aidata) == 'function' then
             Takeover.sync_aidata(RUNTIME.inst, AIData)
         end
+        local prev_l, prev_u = Takeover.order_leak_counts(RUNTIME.inst)
         local res = Takeover.dispatch_slot(RUNTIME, RUNTIME.originals, group, key, ...)
-        persist_state()
+        if Takeover.should_persist_dispatch(RUNTIME.inst, group, key, prev_l, prev_u) then
+            persist_state()
+        end
         return res
     end
     return nil
@@ -3049,6 +3052,9 @@ function V2_BC_DmAdjust(...)
 end
 function V2_BC_OmInit(...)
     return V2_BC_Dispatch('om', 'Init', ...)
+end
+function V2_BC_OmPhase(...)
+    return V2_BC_Dispatch('om', 'GamePhase_Start', ...)
 end
 function V2_BC_OmCoord(...)
     return V2_BC_Dispatch('om', 'CoordinateAttackers', ...)
@@ -3097,6 +3103,21 @@ function V2_BC_OmRedirect(...)
 end
 function V2_BC_OmRetAtk(...)
     return V2_BC_Dispatch('om', 'ReturnAttackers', ...)
+end
+function V2_BC_AmInit(...)
+    return V2_BC_Dispatch('am', 'Init', ...)
+end
+function V2_BC_AmPhase(...)
+    return V2_BC_Dispatch('am', 'GamePhase_Start', ...)
+end
+function V2_BC_AmObjCreated(...)
+    return V2_BC_Dispatch('am', 'ObjectCreated', ...)
+end
+function V2_BC_AmCB(...)
+    return V2_BC_Dispatch('am', 'CounterBatteryFire', ...)
+end
+function V2_BC_AmBalRaised(...)
+    return V2_BC_Dispatch('am', 'BalloonRaised', ...)
 end
 function V2_BC_AmReq(...)
     return V2_BC_Dispatch('am', 'RequestArtillery', ...)
@@ -3182,6 +3203,21 @@ end
 function V2_BC_PgsQueuePrebattleArty(...)
     return V2_BC_Dispatch('pgs', 'Queue_Pre_Battle_Artillery_Event', ...)
 end
+function V2_BC_PgsOrderPos(...)
+    return V2_BC_Dispatch('pgs', 'Order_Company_With_Target_Position', ...)
+end
+function V2_BC_PgsOrderObj(...)
+    return V2_BC_Dispatch('pgs', 'Order_Company_With_Target_Object', ...)
+end
+function V2_BC_PgsGarrison(...)
+    return V2_BC_Dispatch('pgs', 'Order_Company_Garrison_Trench', ...)
+end
+function V2_BC_PgsUngarrison(...)
+    return V2_BC_Dispatch('pgs', 'Order_Company_Ungarrison', ...)
+end
+function V2_BC_PgsRetreat(...)
+    return V2_BC_Dispatch('pgs', 'Retreat_Company', ...)
+end
 
 function V2_BC_OnObjectCreated(ev)
     if not (Takeover and SupportBridge) then
@@ -3263,7 +3299,13 @@ local function start_tactical_battle_phase()
         RUNTIME.cmd.profile = Core.build_capability_profile(Data, techs, nil, RUNTIME.cmd.difficulty)
     end
     if not RUNTIME.inst.state.deploy_handled then
-        run_live_deploy(RUNTIME.cmd)
+        local ok_d, err_d = Takeover.run_scoped(RUNTIME.inst, run_live_deploy, RUNTIME.cmd)
+        if not ok_d then
+            Takeover.rollback(RUNTIME.inst, tostring(err_d), 'on_deploy')
+            stop_tick_timer()
+            persist_state()
+            return
+        end
     end
     Takeover.battle_start(RUNTIME.inst, 0.0)
     if Takeover.is_active(RUNTIME.inst) then
@@ -3325,6 +3367,7 @@ local function build_wrapper_map()
         dm_AllocateTrenches = V2_BC_DmTrenches,
         dm_AdjustDefenses = V2_BC_DmAdjust,
         om_Init = V2_BC_OmInit,
+        om_GamePhase_Start = V2_BC_OmPhase,
         om_CoordinateAttackers = V2_BC_OmCoord,
         om_Director = V2_BC_OmDir,
         om_Director_CheckCeaseFireOrSurrender = V2_BC_OmCf,
@@ -3341,6 +3384,11 @@ local function build_wrapper_map()
         om_ConductUndermining = V2_BC_OmUndermine,
         om_RedirectRally = V2_BC_OmRedirect,
         om_ReturnAttackers = V2_BC_OmRetAtk,
+        am_Init = V2_BC_AmInit,
+        am_GamePhase_Start = V2_BC_AmPhase,
+        am_ObjectCreated = V2_BC_AmObjCreated,
+        am_CounterBatteryFire = V2_BC_AmCB,
+        am_BalloonRaised = V2_BC_AmBalRaised,
         am_RequestArtillery = V2_BC_AmReq,
         am_FireArtillery = V2_BC_AmFire,
         am_LaunchAirMission = V2_BC_AmAir,
@@ -3369,6 +3417,11 @@ local function build_wrapper_map()
         tgwai_CheckUnderminingAndPrebattleBombardment = V2_BC_TgwaiPrebattle,
         pgs_Set_Player_Currency = V2_BC_PgsSetCurrency,
         pgs_Queue_Pre_Battle_Artillery_Event = V2_BC_PgsQueuePrebattleArty,
+        pgs_Order_Company_With_Target_Position = V2_BC_PgsOrderPos,
+        pgs_Order_Company_With_Target_Object = V2_BC_PgsOrderObj,
+        pgs_Order_Company_Garrison_Trench = V2_BC_PgsGarrison,
+        pgs_Order_Company_Ungarrison = V2_BC_PgsUngarrison,
+        pgs_Retreat_Company = V2_BC_PgsRetreat,
     }
 end
 
@@ -3571,15 +3624,24 @@ local function handoff_companies_to_stock(env)
     stop_tick_timer()
     local dm = type(env) == 'table' and env.DefenseManager or DefenseManager
     local player = get_ai_player()
-    local list = (type(dm) == 'table' and type(dm.Assets) == 'table') and dm.Assets.DefensiveCompanies or nil
-    if type(list) ~= 'table' or type(list.Add) ~= 'function' or player == nil then
+    if type(dm) ~= 'table' or type(dm.Assets) ~= 'table' or player == nil then
         return
     end
-    local gd = (type(dm) == 'table' and dm.GameplayData) or live_aidata()
+    local list = dm.Assets.DefensiveCompanies
+    if type(list) ~= 'table' or type(list.Add) ~= 'function' then
+        return
+    end
+    local gd = dm.GameplayData or live_aidata()
     local seen = collect_existing_list_ids(list)
     local objs = list_player_objects(player)
     for i = 1, #objs do
         add_handoff_company(list, seen, objs[i], gd)
+    end
+    if type(dm.AllocateTrenches) == 'function' and type(list.GetList) == 'function' then
+        local ok_l, items = pcall(list.GetList, list)
+        if ok_l and type(items) == 'table' then
+            pcall(dm.AllocateTrenches, dm, items)
+        end
     end
 end
 
@@ -3589,6 +3651,7 @@ local function build_takeover_opts(enabled)
         wrappers = build_wrapper_map(),
         originals = RUNTIME.originals,
         get_player = get_ai_player,
+        on_log = log_commander,
         on_handoff = handoff_companies_to_stock,
         on_bind = function(inst)
             RUNTIME.inst = inst

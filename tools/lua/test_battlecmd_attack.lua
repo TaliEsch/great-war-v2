@@ -777,10 +777,29 @@ end
 test_weak_spot_reachability_and_flank_rollup()
 test_staging_breach_smoke_barrage_and_tank_leash()
 test_shell_lifecycle_consolidate_calloff_and_saveload()
+local function test_assess_sector_skips_static_weapon_contacts()
+    local axis = { id = 1, x = 0, y = 3000 }
+    local weapons = {
+        { id = 901, x = 100, y = 3000, is_mg = true },
+        { id = 902, x = -100, y = 3000, is_at_cannon = true },
+    }
+    local contacts = {
+        { id = 901, x = 100, y = 3000, is_static = true, is_mg = true },
+        { id = 902, x = -100, y = 3000, is_static = true, is_at_cannon = true },
+        { id = 903, x = 200, y = 3000, is_static = true, is_mortar = true },
+        { id = 904, x = 0, y = 3100, is_tank = false },
+    }
+    local res = Attack.assess_sector(Data, axis, weapons, contacts)
+    confirm(res.mgs == 1 and res.at_cannons == 1, 'assess_sector still tallies static enemy_weapons')
+    confirm(res.spotted_defs == 1.0, 'assess_sector skips is_static contacts (no double count)')
+    confirm(not res.is_strongpoint, 'static contacts do not falsely trigger is_strongpoint >= 3')
+end
+
 test_walk_commit_full_trench_defense_and_wired_rules()
 test_breach_release_at_fire_safety_and_multihop_staging()
 test_multihop_covered_staging()
 test_support_receipt_balloon_no_lockout_and_smoke_ray_fields()
 test_gap1_attack_target_and_offmap_retreat_fog_safe()
 test_gap1_retreat_fallback_mg_id_and_static_threat_filter()
+test_assess_sector_skips_static_weapon_contacts()
 print('test_battlecmd_attack: OK')
