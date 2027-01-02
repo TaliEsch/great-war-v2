@@ -31,3 +31,15 @@ Private evidence, SHA-256:
 - Survey layouts: `ddd0e5b1ad65d31ab19f20299b14fe0214c888ce2f3f1f7b70a26a4a4c11be8f`
 - Round 4: `0c926ab8eef63953dcca1723f7b811a315f39e67018e8b974e9b6471f32db81f`
 - Surface and banks by field: `526376fef624d8d37c27b3ff127d1263eca04a5744b5bba14bd343472c8a3f15`
+
+### Becquigny bridge road
+
+Keep the paper controls in this revision for reproduction. The join reports
+`R11: ignored captured redraw up to 977.5 from parent`. On occupied ground
+it uses the actual Warsy road, not the earlier sketch on the Becquigny
+sheet. The two diverge east of (6280, −12260). There the shifted Warsy
+controls run through (8600, −12560), (9880, −12900), (10400, −13740) and
+(11080, −14910) before meeting the old line at the south edge. There is no
+second bridge. Replacing the survey knots removed the warning in a dry
+comparison but also changed the paint on new ground. That build was not
+signed and is not the field to save.
