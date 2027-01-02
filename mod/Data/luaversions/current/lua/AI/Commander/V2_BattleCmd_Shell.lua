@@ -274,6 +274,8 @@ function M.new(data, core, opts)
         local mods = { core = core, safety = sup.safety, air = sup.air }
         local ok_fs, cmds = pcall(sup.fire_support.step_desk, cmd.support_state, call_ctx, sup.cfg, mods)
         if not ok_fs or type(cmds) ~= 'table' then
+            local got = not ok_fs and tostring(cmds) or type(cmds)
+            record_decision(cmd, 'stop reason=fire_desk_error need=table got=' .. got)
             return {}
         end
         return cmds
@@ -296,9 +298,22 @@ function M.new(data, core, opts)
             difficulty = cmd.difficulty,
             posture = cmd.posture,
             last_plan_t = cmd.last_plan_t,
+            last_reinforce_t = cmd.last_reinforce_t,
+            retake_cooldowns = cmd.retake_cooldowns,
         }
         if type(cmd.support) == 'table' and type(cmd.support.fire_support) == 'table' and cmd.support_state then
             out.support = cmd.support.fire_support.export_state(cmd.support_state)
+        end
+        return out
+    end
+
+    local function restore_cooldown_map(tbl)
+        if type(tbl) ~= 'table' then
+            return nil
+        end
+        local out = {}
+        for k, v in pairs(tbl) do
+            out[k] = tonumber(v) or -999
         end
         return out
     end
@@ -314,6 +329,11 @@ function M.new(data, core, opts)
         cmd.difficulty = tostring(saved.difficulty or cmd.difficulty)
         cmd.posture = tostring(saved.posture or cmd.posture)
         cmd.last_plan_t = tonumber(saved.last_plan_t) or -1e9
+        cmd.last_reinforce_t = tonumber(saved.last_reinforce_t) or nil
+        local restored_cd = restore_cooldown_map(saved.retake_cooldowns)
+        if restored_cd then
+            cmd.retake_cooldowns = restored_cd
+        end
         cmd.profile.cadence_mult = cmd.data.DIFFICULTY_CADENCE[cmd.difficulty] or 1.0
         cmd.field_map = core.new_field_map(cmd.data)
         cmd.intel = core.new_intel(cmd.data)

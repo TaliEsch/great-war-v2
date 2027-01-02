@@ -573,12 +573,30 @@ local function test_rng_traits_and_desks()
     confirm(Core.plan_reinforcement_batch(Data, 100, 10, 3, 101) == 0)
     local n_go, tr_go = Core.plan_reinforcement_batch(Data, 300, 10, 3, 101)
     confirm(n_go == 3 and tr_go == 101)
+    local n_hq, tr_hq, r_hq = Core.plan_reinforcement_batch(Data, 300, 10, 3, nil)
+    confirm(n_hq == 3 and tr_hq == nil and r_hq == 'batched_to_hq_cover', '0-trench reinforces to HQ cover')
+
+    local sc1 = Shell.new(Data, Core, { side = 'def', role = 'defend', seed = 42 })
+    sc1.last_reinforce_t = 44.5
+    sc1.retake_cooldowns = { [51] = 12.0, [52] = 28.0 }
+    local blob = sc1.export_state()
+    local sc2 = Shell.new(Data, Core, { side = 'def', role = 'defend', seed = 99 })
+    confirm(sc2.hydrate_state(blob) == true, 'Shell hydrates F08 state')
+    confirm(sc2.last_reinforce_t == 44.5, 'Shell SaveLoad preserves last_reinforce_t')
+    confirm(
+        type(sc2.retake_cooldowns) == 'table'
+            and sc2.retake_cooldowns[51] == 12.0
+            and sc2.retake_cooldowns[52] == 28.0,
+        'Shell SaveLoad preserves retake_cooldowns'
+    )
 
     confirm(not Shell.should_ceasefire(Data, 120, 1, 0, 0, 0, 2))
     confirm(not Shell.should_ceasefire(Data, 400, 1, 0, 0, 0, nil), 'fails closed on missing enemy_flags')
     confirm(not Shell.should_ceasefire(Data, 400, 2, 1, 30, 2, 1))
     confirm(Shell.should_ceasefire(Data, 400, 2, 1, 30, 1, 2))
+end
 
+local function test_shell_fire_desk_error_isolation()
     -- F18: Shell.step_fire_support isolates desk errors instead of aborting caller.
     local bad_cmd = Shell.new(Data, Core, {
         support = {
@@ -595,6 +613,11 @@ local function test_rng_traits_and_desks()
     })
     local isolated = bad_cmd.step_fire_support({})
     confirm(type(isolated) == 'table' and #isolated == 0, 'F18: Shell isolates fire_support desk error')
+    local last = bad_cmd.decisions[#bad_cmd.decisions] or ''
+    confirm(
+        string.find(last, 'stop reason=fire_desk_error need=table', 1, true) ~= nil,
+        'F18: Shell logs stop reason=fire_desk_error into cmd.decisions'
+    )
 end
 
 local function test_takeover_f02_f03_f10_f11_guards()
@@ -732,4 +755,5 @@ test_saveload_hydrate_sync_and_exact_rng_continuation()
 test_takeover_f02_f03_f10_f11_guards()
 test_fog_field_registry_rng_traits_and_desks()
 test_rng_traits_and_desks()
+test_shell_fire_desk_error_isolation()
 print('test_battlecmd_shell: OK')

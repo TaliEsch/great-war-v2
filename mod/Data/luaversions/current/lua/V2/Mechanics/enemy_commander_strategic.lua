@@ -1,4 +1,4 @@
--- Stage 6a + 6b Strategic Enemy Commander pure rules (gq-ai-desk-3 Arm C + gq-ai-desk-4 Arm N).
+-- Strategic Enemy Commander pure rules (cashflow, dynamic limits, and building planner).
 -- Pure deterministic Lua 5.1: zero engine calls, zero RNG, zero difficulty reads.
 ---@class V2StrategicState: V2RuleState
 ---@field schema? integer
@@ -733,6 +733,77 @@ function M.step(state, event, cfg)
         return next_st, {}
     end
     return next_st, {}
+end
+
+local RESEARCH_ORDER_KEYS = {
+    'Balanced_1914_Allied',
+    'Balanced_1914_German',
+    'Balanced_1916_Allied',
+    'Balanced_1916_German',
+    'Balanced_1918_German',
+}
+
+---@param campaign_num number?
+---@param faction_type number?
+---@return string
+function M.select_research_order_key(campaign_num, faction_type)
+    local cn = num(campaign_num, 5)
+    local is_allied = faction_type == 11
+    if cn < 3 then
+        return is_allied and 'Balanced_1914_Allied' or 'Balanced_1914_German'
+    end
+    if cn < 5 then
+        return is_allied and 'Balanced_1916_Allied' or 'Balanced_1916_German'
+    end
+    return 'Balanced_1918_German'
+end
+
+local function append_unique(out, seen, list)
+    if type(list) ~= 'table' then
+        return
+    end
+    for i = 1, #list do
+        local node = list[i]
+        if type(node) == 'string' and not seen[node] then
+            seen[node] = true
+            out[#out + 1] = node
+        end
+    end
+end
+
+local function opener_for_key(tree_key, cfg)
+    if tree_key == 'Balanced_1914_Allied' then
+        return nil
+    end
+    if tree_key == 'Balanced_1914_German' then
+        return cfg.research_opener_1914_german
+    end
+    return cfg.research_opener_late
+end
+
+---@param tree_key string
+---@param cfg table
+---@return string[]
+function M.build_research_order(tree_key, cfg)
+    local out = {}
+    if type(cfg) ~= 'table' then
+        return out
+    end
+    local seen = {}
+    append_unique(out, seen, opener_for_key(tree_key, cfg))
+    append_unique(out, seen, cfg.research_tail)
+    return out
+end
+
+---@param cfg table
+---@return table<string, string[]>
+function M.build_all_research_orders(cfg)
+    local orders = {}
+    for i = 1, #RESEARCH_ORDER_KEYS do
+        local key = RESEARCH_ORDER_KEYS[i]
+        orders[key] = M.build_research_order(key, cfg)
+    end
+    return orders
 end
 
 return M

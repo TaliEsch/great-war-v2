@@ -1,6 +1,6 @@
 # Research investment · a laboratory or an operation?
 
-**Author:** OpenChamber · **Date:** 16 December 2026 · **Status:** parked after the [XML scale audit](../research/scale-parity.md) and [unlock fee cut](../research/unlock-payment.md). The tests below are conditions for any different approach, not a current assignment. No gameplay changes or reserved trial slot.
+**Author:** The Great War V2 project · **Date:** 16 December 2026 · **Status:** parked after the [XML scale audit](../research/scale-parity.md) and [unlock fee cut](../research/unlock-payment.md). The tests below are conditions for any different approach, not a current assignment. No gameplay changes or reserved trial slot.
 
 ## Overview
 

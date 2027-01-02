@@ -219,6 +219,7 @@ local function battery_class_from_profile(tu, prof)
     return is_light_artillery_name(tu) and 'light' or 'heavy'
 end
 
+-- Ground companies move at ~150-200 u/s; speeds above 1000 u/s discard recycled-ID/teleport spikes from FF projection.
 local MAX_GROUND_SPEED_U_S = 1000.0
 
 local function bind_runtime_ref(runtime, oid, ref)

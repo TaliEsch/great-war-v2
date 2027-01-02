@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Bomber anti-structure accuracy nerf (Tali 25 Dec 10:3x ruling: Recommended 900/3).
+  Bomber anti-structure accuracy balance (offset 900, 3 dice).
   Stock baseline leaves VolleySpreadRandomOffset and VolleySpreadRandomDice unset on both
   anti-structure abilities (250-unit flat blast, 100% dead-center hits on stationary spurs).
   Offset 900 with 3 dice cuts single-bomb spur hit chance to ~27-43% across British Handley

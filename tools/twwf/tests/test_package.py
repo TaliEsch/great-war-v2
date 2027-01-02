@@ -281,7 +281,10 @@ class CombinedTrialTest(DailyPair):
             art = daily.trial_tile(front=True)
             with self._verified_instances(lambda: player_front.build(art, projected.append), version, seat):
                 path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
-            version.assert_called_once_with("docs/FRONT.md")
+            version.assert_called_once_with(
+                "docs/FRONT.md",
+                extra=tuple(sorted(player_front.LEGAL_FILES.values())),
+            )
             pers.assert_called_once_with(silent=False)
             for guard in guards:
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
