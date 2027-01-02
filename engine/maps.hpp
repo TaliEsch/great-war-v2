@@ -28,7 +28,7 @@ constexpr std::uint32_t ieee_crc32_upper(std::string_view text) {
 
 namespace maps {
 
-inline constexpr std::size_t kMaxMapEntries = 512U;
+inline constexpr std::size_t kMaxMapEntries = 640U;
 inline constexpr std::size_t kMaxMapsBytes = 65536U;
 inline constexpr std::size_t kMaxMapNameLen = 128U;
 inline constexpr std::int32_t kMinRegionId = 1;
@@ -157,7 +157,8 @@ constexpr bool next_line(std::string_view& text, std::string_view& line) {
     if (nl == std::string_view::npos) {
         return false;
     }
-    line = text.substr(0, nl);
+    line = text;
+    line.remove_suffix(text.size() - nl);
     text.remove_prefix(nl + 1U);
     return true;
 }
@@ -192,7 +193,8 @@ constexpr bool next_col(std::string_view& row, std::string_view& col, bool is_la
     if (comma == std::string_view::npos || comma == 0U) {
         return false;
     }
-    col = row.substr(0, comma);
+    col = row;
+    col.remove_suffix(row.size() - comma);
     row.remove_prefix(comma + 1U);
     return true;
 }
