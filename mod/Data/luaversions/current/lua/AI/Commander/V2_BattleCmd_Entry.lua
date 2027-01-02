@@ -71,6 +71,8 @@ local RUNTIME = {
     last_own_flags = {},
     last_own_trenches = {},
     own_entrances = {},
+    entrances_scanned = false,
+    entrances_anchor_missing = false,
     own_hq = nil,
     own_team = nil,
     company_peak_hp = {},
@@ -78,6 +80,8 @@ local RUNTIME = {
     static_meta = {},
     static_meta_n = 0,
     trait_cache = {},
+    valid_state_cache = {},
+    logged_limit_zero = {},
     own_flag_ids_cache = nil,
     seen_wires = {},
     wire_breaches = {},
@@ -177,33 +181,60 @@ local NON_COMBAT_SUBSTRINGS = {
     'DECAL',
 }
 
-local HQ_STATES = { 'HeadQuarters', 'ScoreTrackCapturePointHQ', 'AR_TYPE_TRENCH_HQ', 'HQ' }
-local CP_STATES = {
-    'ScoreTrackCapturePoint',
-    'ScoreTrackCapturePointA',
-    'ScoreTrackCapturePointB',
-    'ScoreTrackCapturePointC',
-    'ScoreTrackCapturePointD',
-    'ScoreTrackCapturePointE',
-    'ScoreTrackCapturePointF',
-    'CapturePoint',
+local STATES = {
+    HQ = { 'HeadQuarters', 'ScoreTrackCapturePointHQ', 'AR_TYPE_TRENCH_HQ' },
+    CP = {
+        'ScoreTrackCapturePoint',
+        'ScoreTrackCapturePointA',
+        'ScoreTrackCapturePointB',
+        'ScoreTrackCapturePointC',
+        'ScoreTrackCapturePointD',
+        'ScoreTrackCapturePointE',
+        'ScoreTrackCapturePointF',
+    },
+    COMBAT = {
+        'InCombat',
+        'TrenchInCombat',
+        'HitBySuppression',
+        'UnderSniperFire',
+        'UnderAntiTankFire',
+    },
 }
-local COMBAT_STATES = {
-    'InCombat',
-    'TrenchInCombat',
-    'HitBySuppression',
-    'UnderSniperFire',
-    'UnderAntiTankFire',
-    'UnderFire',
-}
+
+local function is_valid_state_name(st)
+    if type(st) ~= 'string' or st == '' then
+        return false
+    end
+    local cached = RUNTIME.valid_state_cache[st]
+    if cached ~= nil then
+        return cached
+    end
+    local valid = true
+    if type(PGGame) == 'table' and type(PGGame.Is_Object_State_String_Valid) == 'function' then
+        local ok, res = pcall(PGGame.Is_Object_State_String_Valid, st)
+        valid = ok and res == true
+    end
+    RUNTIME.valid_state_cache[st] = valid
+    return valid
+end
+
+local function has_state(ref, st)
+    if ref == nil or type(PGGame) ~= 'table' or type(PGGame.Is_Object_In_State) ~= 'function' then
+        return false
+    end
+    if not is_valid_state_name(st) then
+        return false
+    end
+    local ok, res = pcall(PGGame.Is_Object_In_State, ref, st)
+    return ok and res == true
+end
 
 local function has_any_state(ref, states)
     if ref == nil or type(PGGame) ~= 'table' or type(PGGame.Is_Object_In_State) ~= 'function' then
         return false
     end
     for i = 1, #states do
-        local st = states[i]
-        if PGGame.Is_Object_In_State(ref, st) == true then
+        if has_state(ref, states[i]) then
             return true
         end
     end
@@ -278,7 +309,7 @@ local function detect_hq_meta(ref, upper)
     if string.find(upper, '_HQ_', 1, true) ~= nil or string.find(upper, 'COMMAND_TR', 1, true) ~= nil then
         return true
     end
-    return has_any_state(ref, HQ_STATES)
+    return has_any_state(ref, STATES.HQ)
 end
 
 local function detect_cp_meta(ref, cls, upper, is_hq)
@@ -288,7 +319,7 @@ local function detect_cp_meta(ref, cls, upper, is_hq)
     if cls == 'CapturePoint' or string.find(upper, 'CAPTURE_POINT', 1, true) ~= nil then
         return true
     end
-    return has_any_state(ref, CP_STATES)
+    return has_any_state(ref, STATES.CP)
 end
 
 local function read_static_meta(ref, oid)
@@ -375,7 +406,7 @@ end
 
 local function prune_dead_caches()
     for oid, ref in pairs(RUNTIME.refs_by_id) do
-        if ref == nil or not PGGame.Is_Object_Valid(ref) or PGGame.Is_Object_In_State(ref, 'Dead') == true then
+        if ref == nil or not PGGame.Is_Object_Valid(ref) or has_state(ref, 'Dead') then
             RUNTIME.refs_by_id[oid] = nil
             evict_object_caches(oid)
         end
@@ -399,7 +430,7 @@ local function prune_dead_caches()
 end
 
 local function is_alive_obj(ref)
-    return ref ~= nil and PGGame.Is_Object_Valid(ref) and PGGame.Is_Object_In_State(ref, 'Dead') ~= true
+    return ref ~= nil and PGGame.Is_Object_Valid(ref) and not has_state(ref, 'Dead')
 end
 
 local function resolve_object_ref(oid)
@@ -485,7 +516,7 @@ local function collect_techs(player_ref)
         return techs
     end
     for _, key in pairs(Data.TECHS) do
-        if PGGame.Is_Object_In_State(player_ref, key) then
+        if has_state(player_ref, key) then
             techs[key] = true
         end
     end
@@ -568,8 +599,8 @@ local function append_own_company(ref, oid, upper, own_cos, mobile_guns)
             y = PGGame.Get_Object_Y(ref),
             hp = company_hp_frac(oid, hp),
             occupied_trench_id = occ_ref and PGGame.Get_Object_ID(occ_ref) or nil,
-            under_fire = has_any_state(ref, COMBAT_STATES),
-            suppressed = PGGame.Is_Object_In_State(ref, 'UnderSuppression'),
+            under_fire = has_any_state(ref, STATES.COMBAT),
+            suppressed = has_state(ref, 'UnderSuppression'),
             is_tank = role == 'tank',
         }
     end
@@ -710,16 +741,7 @@ local function filter_own_side_entrances(raw, anchor_y)
     return #kept > 0 and kept or raw
 end
 
-local function collect_world_entrances(seed_entrances, own_hq, own_flags)
-    local raw, seen = {}, {}
-    scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Type, 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT')
-    if #raw == 0 then
-        scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Building')
-        scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Marker')
-    end
-    if #raw == 0 then
-        scan_entrances_all_players(raw, seen)
-    end
+function STATES.merge_seed_entrances(raw, seen, seed_entrances)
     for i = 1, #(seed_entrances or {}) do
         local e = seed_entrances[i]
         if e.id == nil or not seen[e.id] then
@@ -729,7 +751,26 @@ local function collect_world_entrances(seed_entrances, own_hq, own_flags)
             raw[#raw + 1] = e
         end
     end
+end
+
+local function collect_world_entrances(seed_entrances, own_hq, own_flags)
+    local has_anchor = own_hq ~= nil or #(own_flags or {}) > 0
+    if RUNTIME.entrances_scanned and (not RUNTIME.entrances_anchor_missing or not has_anchor) then
+        return RUNTIME.own_entrances
+    end
+    local raw, seen = {}, {}
+    scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Type, 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT')
+    if #raw == 0 then
+        scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Building')
+        scan_entrances_via_set(raw, seen, PGGame.Collect_Objects_By_Classification, 'Marker')
+    end
+    if #raw == 0 then
+        scan_entrances_all_players(raw, seen)
+    end
+    STATES.merge_seed_entrances(raw, seen, seed_entrances)
     local anchor_y = own_hq and own_hq.y or (own_flags and own_flags[1] and own_flags[1].y or nil)
+    RUNTIME.entrances_scanned = true
+    RUNTIME.entrances_anchor_missing = not has_anchor
     return filter_own_side_entrances(raw, anchor_y)
 end
 
@@ -809,7 +850,7 @@ local function can_see_enemy_ref(ref, x, y)
     if player == nil or x == nil or y == nil then
         return false
     end
-    if PGGame.Is_Object_In_State(ref, 'IsInBrush') == true then
+    if has_state(ref, 'IsInBrush') then
         return false
     end
     return can_see_xy(player, x, y)
@@ -875,12 +916,12 @@ local function classify_enemy_static(ref, oid, meta, bag)
         is_mortar = is_mortar,
         is_wire = is_wire,
         is_at_cannon = is_at,
-        suppressed = visible and PGGame.Is_Object_In_State(ref, 'UnderSuppression') == true,
+        suppressed = visible and has_state(ref, 'UnderSuppression'),
     }
 end
 
 local function inspect_enemy_object(ref, own_team, bag)
-    if PGGame.Is_Object_In_State(ref, 'Dead') == true then
+    if has_state(ref, 'Dead') then
         return 0
     end
     local oid = PGGame.Get_Object_ID(ref)
@@ -1231,8 +1272,7 @@ local function live_vision_query(_, target_id, x, y)
     if target_id ~= nil then
         local ref = resolve_object_ref(target_id)
         if ref ~= nil and PGGame.Is_Object_Valid(ref) then
-            local ok_b, in_brush = pcall(PGGame.Is_Object_In_State, ref, 'IsInBrush')
-            if ok_b and in_brush == true then
+            if has_state(ref, 'IsInBrush') then
                 return false, false, true
             end
         end
@@ -1477,11 +1517,27 @@ local function log_commander(msg)
     end
 end
 
+local function is_site_reinforce_failure(reason)
+    local u = string.upper(tostring(reason or ''))
+    return u == 'TRENCH_FULL'
+        or string.find(u, 'TRENCH_FULL', 1, true) ~= nil
+        or string.find(u, 'INVALID_TARGET', 1, true) ~= nil
+end
+
 local function is_transient_reinforce_failure(reason)
-    return reason == 'TRENCH_FULL'
-        or reason == 'POP_CAP'
-        or reason == 'DIRECT_PLACE_FAILED_NOT_PASSABLE'
-        or reason == 'DIRECT_PLACE_FAILED_INSUFFICIENT_CURRENCY'
+    if is_site_reinforce_failure(reason) then
+        return true
+    end
+    local u = string.upper(tostring(reason or ''))
+    return u == 'POP_CAP'
+        or u == 'LIMIT_ZERO'
+        or string.find(u, 'NOT_PASSABLE', 1, true) ~= nil
+        or string.find(u, 'INSUFFICIENT', 1, true) ~= nil
+        or string.find(u, 'CURRENCY', 1, true) ~= nil
+        or string.find(u, 'SUPPLY', 1, true) ~= nil
+        or string.find(u, 'POP_CAP', 1, true) ~= nil
+        or string.find(u, 'MAX_COMP', 1, true) ~= nil
+        or string.find(u, 'NO_SPAWN_POINT', 1, true) ~= nil
 end
 
 local function record_reinforce_failure(obj_type, reason, x, y, trench_ref)
@@ -1504,7 +1560,7 @@ local function record_reinforce_failure(obj_type, reason, x, y, trench_ref)
     end
     if not is_transient_reinforce_failure(r) then
         RUNTIME.refused_company_types[obj_type] = r
-    elseif r ~= 'TRENCH_FULL' then
+    elseif not is_site_reinforce_failure(r) and r ~= 'LIMIT_ZERO' then
         RUNTIME.reinforce_backoff_until = (RUNTIME.elapsed or 0.0) + 12.0
     end
 end
@@ -1524,14 +1580,18 @@ local function infantry_row_eligible(player, row, use_limit_api)
     if RUNTIME.refused_company_types[row.unit] ~= nil then
         return false
     end
-    if row.tech ~= nil and PGGame.Is_Object_In_State(player, row.tech) ~= true then
+    if row.tech ~= nil and not has_state(player, row.tech) then
         return false
     end
     if use_limit_api then
         local lim, reason = query_reinforcement_limit(player, row.unit)
         if lim ~= nil then
             if lim <= 0 and reason ~= nil and reason ~= '' then
-                log_commander('V2_BC limit=0: type=' .. row.unit .. ' reason=' .. tostring(reason))
+                local log_k = row.unit .. ':' .. tostring(reason)
+                if not RUNTIME.logged_limit_zero[log_k] then
+                    RUNTIME.logged_limit_zero[log_k] = true
+                    log_commander('V2_BC limit=0: type=' .. row.unit .. ' reason=' .. tostring(reason))
+                end
             end
             return lim > 0
         end
@@ -1681,7 +1741,7 @@ local function spawn_first_eligible_type(player, cands, x, y, trench_ref, empty_
             return obj, nil
         end
         last_err = err or last_err
-        if is_transient_reinforce_failure(last_err) then
+        if is_transient_reinforce_failure(last_err) and last_err ~= 'LIMIT_ZERO' then
             return nil, last_err
         end
     end
@@ -2044,14 +2104,17 @@ local function spawn_one_planned_item(manager, player, item, by_id, upgrades_by_
     return nil
 end
 
-local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id, on_spawned)
+local function spawn_planned_list(manager, player, items, by_id, upgrades_by_id, reserve_floor)
     if type(manager) ~= 'table' or type(manager.SpawnAsset) ~= 'function' then
         return
     end
+    local floor = tonumber(reserve_floor)
     for i = 1, #items do
-        local obj = spawn_one_planned_item(manager, player, items[i], by_id, upgrades_by_id)
-        if obj ~= nil and type(on_spawned) == 'function' then
-            on_spawned(obj)
+        local item = items[i]
+        local cost = tonumber(item.cost) or 0
+        local cur = floor ~= nil and (PGGame.Get_Player_Currency(player) or 0) or nil
+        if cur == nil or (cur - cost) >= floor then
+            spawn_one_planned_item(manager, player, item, by_id, upgrades_by_id)
         end
     end
 end
@@ -2476,8 +2539,8 @@ local function run_live_prebattle(cmd, _, manager, player, supply, layout)
     local after_tr = build_live_snapshot()
     local fill_floor = (plan.reserve_floor or 0) + planned_works_reserved_cost(plan, cands.guns)
     fill_planned_trenches_direct(player, after_tr, active_cmd, fill_floor)
-    spawn_planned_list(manager, player, plan.comms, by_id, nil)
-    spawn_planned_list(manager, player, plan.firepower, by_id, nil)
+    spawn_planned_list(manager, player, plan.comms, by_id, nil, plan.reserve_floor)
+    spawn_planned_list(manager, player, plan.firepower, by_id, nil, plan.reserve_floor)
     buy_extra_template_guns(manager, player, cands.guns, plan.reserve_floor)
     run_prebattle_support_plan(active_cmd, player)
     RUNTIME.prebattle_works_done = true
@@ -3212,7 +3275,7 @@ local function build_stock_behaviors(ref)
 end
 
 local function is_handoff_company_ref(ref)
-    if ref == nil or not PGGame.Is_Object_Valid(ref) or PGGame.Is_Object_In_State(ref, 'Dead') == true then
+    if ref == nil or not PGGame.Is_Object_Valid(ref) or has_state(ref, 'Dead') then
         return false
     end
     if PGGame.Get_Object_Classification(ref) ~= 'Company' then
@@ -3356,6 +3419,10 @@ ensure_hydrated = function()
     RUNTIME.ceasefire_offered = saved.ceasefire_offered == true
     restore_wire_breaches(saved.wire_breaches)
     RUNTIME.own_team = saved.own_team
+    RUNTIME.entrances_scanned = false
+    RUNTIME.entrances_anchor_missing = false
+    RUNTIME.valid_state_cache = {}
+    RUNTIME.logged_limit_zero = {}
     restore_initial_flag_ids(saved.own_flag_ids)
     restore_peak_hp(saved.company_peak_hp)
     restore_watched_enemy_arty_ids(saved.watched_enemy_arty_ids)
@@ -3393,6 +3460,10 @@ function InitializeAI(player_id, a2, a3)
     RUNTIME.last_own_flags = {}
     RUNTIME.last_own_trenches = {}
     RUNTIME.own_entrances = {}
+    RUNTIME.entrances_scanned = false
+    RUNTIME.entrances_anchor_missing = false
+    RUNTIME.valid_state_cache = {}
+    RUNTIME.logged_limit_zero = {}
     RUNTIME.static_meta = {}
     RUNTIME.static_meta_n = 0
     RUNTIME.trait_cache = {}

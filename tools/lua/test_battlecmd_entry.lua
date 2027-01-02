@@ -2607,6 +2607,230 @@ local function test_patch04_static_meta_cache_and_postbattle_timer_stop()
     confirm(log.timers[1].running == false, 'patch04: post-battle phase stops tick timer')
 end
 
+local function boot_review_sedan_env(currency, attrs, extra_objs, setup_fn)
+    local env, ai_player, human_player, log, objs = make_env()
+    ai_player.currency = currency
+    ai_player.attrs = attrs or { InfantryCompanyGermanCount = 0 }
+    objs[1] = {
+        id = 1,
+        owner = ai_player,
+        cls = 'Building',
+        ot = 'Structure_Faction2_HQ_00_Spawn_Object',
+        x = 0,
+        y = -8000,
+        states = { HeadQuarters = true },
+    }
+    for i = #objs, 2, -1 do
+        objs[i] = nil
+    end
+    for i = 1, #(extra_objs or {}) do
+        objs[#objs + 1] = extra_objs[i](ai_player, human_player)
+    end
+    if type(setup_fn) == 'function' then
+        setup_fn(env, ai_player, human_player, log, objs)
+    end
+    load_entry(env)
+    env.InitializeAI(2)
+    local gd = { AIPlayer = ai_player, HumanPlayer = human_player, IsNotHistorical = true }
+    env.AIData = gd
+    env.DefenseManager:Init(ai_player, gd)
+    env.OffenseManager:Init(ai_player, gd)
+    env.PreBattleManager:Init(gd)
+    return env, ai_player, human_player, log, objs
+end
+
+local function test_review_state_validation_and_entrance_cache()
+    -- High #1 + Medium #1: Is_Object_State_String_Valid gates & caches every Is_Object_In_State query
+    -- (never calls Is_Object_In_State for 'HQ'/'CapturePoint'/'UnderFire' or any rejected state), and
+    -- world entrance scan runs ONCE once own_hq is known instead of re-scanning every 1s tick.
+    local rejected = { HQ = true, CapturePoint = true, UnderFire = true, UnderSniperFire = true }
+    local valid_calls, state_calls, ent_scan_calls = {}, {}, 0
+    local _, _, _, log = boot_review_sedan_env(100, { InfantryCompanyGermanCount = 0 }, {
+        function(ai)
+            return {
+                id = 11,
+                owner = ai,
+                cls = 'Company',
+                ot = 'COMPANY_INFANTRY_GERMAN',
+                x = 0,
+                y = -3200,
+                states = { InCombat = true },
+                hp = 100,
+            }
+        end,
+        function(_, hum)
+            return {
+                id = 21,
+                owner = hum,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_ALLIED_01',
+                x = 0,
+                y = 1500,
+                states = { ScoreTrackCapturePoint = true },
+                team = 1,
+            }
+        end,
+    }, function(env)
+        env.PGGame.Is_Object_State_String_Valid = function(st)
+            valid_calls[st] = (valid_calls[st] or 0) + 1
+            return not rejected[st]
+        end
+        local base_in_state = env.PGGame.Is_Object_In_State
+        env.PGGame.Is_Object_In_State = function(ref, st)
+            confirm(not rejected[st], 'Is_Object_In_State called on rejected state: ' .. tostring(st))
+            state_calls[st] = (state_calls[st] or 0) + 1
+            return base_in_state(ref, st)
+        end
+        local base_by_type = env.PGGame.Collect_Objects_By_Type
+        local base_by_cls = env.PGGame.Collect_Objects_By_Classification
+        env.PGGame.Collect_Objects_By_Type = function(set, ot)
+            ent_scan_calls = ent_scan_calls + 1
+            return base_by_type(set, ot)
+        end
+        env.PGGame.Collect_Objects_By_Classification = function(set, cls)
+            ent_scan_calls = ent_scan_calls + 1
+            return base_by_cls(set, cls)
+        end
+    end)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    local scans_after_start = ent_scan_calls
+    confirm(scans_after_start >= 1, 'entrance scan runs on initial snapshot')
+    log.timers[1].fn()
+    local dead_valid_after_t1 = valid_calls.Dead or 0
+    confirm(dead_valid_after_t1 >= 1, 'Is_Object_State_String_Valid checked on first tick')
+    log.timers[1].fn()
+    log.timers[1].fn()
+    confirm(
+        ent_scan_calls == scans_after_start,
+        'cached entrances prevent repeated world scans on every 1s tick'
+    )
+    confirm(
+        (valid_calls.HQ or 0) == 0
+            and (valid_calls.CapturePoint or 0) == 0
+            and (valid_calls.UnderFire or 0) == 0,
+        'non-existent legacy states HQ/CapturePoint/UnderFire are never queried'
+    )
+    confirm(
+        (valid_calls.UnderSniperFire or 0) <= 1 and (state_calls.UnderSniperFire or 0) == 0,
+        'rejected state checked at most once via Is_Object_State_String_Valid and never passed to Is_Object_In_State'
+    )
+    confirm(
+        (valid_calls.Dead or 0) == dead_valid_after_t1,
+        'Is_Object_State_String_Valid result is cached with 0 repeat calls on subsequent ticks'
+    )
+end
+
+local function test_review_transient_refusal_recovery_limit_log_and_floor()
+    -- High #2 + Low #1: DIRECT_PLACE_FAILED_TRENCH_FULL, DIRECT_PLACE_FAILED_INVALID_TARGET, and
+    -- temporary LIMIT_ZERO never permanently blacklist COMPANY_INFANTRY_GERMAN; limit=0 logs once.
+    local printed, lim_val = {}, 0
+    local scripted_errs = {
+        'DIRECT_PLACE_FAILED_TRENCH_FULL',
+        'DIRECT_PLACE_FAILED_INVALID_TARGET',
+    }
+    local _, _, _, log = boot_review_sedan_env(800, { InfantryCompanyGermanCount = 6 }, {
+        function(ai)
+            return {
+                id = 11,
+                owner = ai,
+                cls = 'Building',
+                ot = 'FIRING_TRENCH_GERMAN_01',
+                x = 0,
+                y = -2000,
+                states = {},
+                max_occ = 2,
+                occ = 0,
+            }
+        end,
+        function(ai)
+            return {
+                id = 21,
+                owner = ai,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_GERMAN_01',
+                x = 0,
+                y = -2800,
+                states = { ScoreTrackCapturePoint = true },
+                team = 2,
+            }
+        end,
+    }, function(env)
+        env.DefenseManager.Print = function(_, msg)
+            printed[#printed + 1] = tostring(msg)
+        end
+        env.PGServer.Get_Company_Reinforcement_Limit = function(_, unit)
+            if unit == 'COMPANY_INFANTRY_GERMAN' then
+                return lim_val, lim_val == 0 and 'POP_CAP_TEMP' or nil
+            end
+            return 0, 'UNAVAILABLE_VARIANT'
+        end
+        local raw_create = env.PGServer.Create_Reinforcement
+        env.PGServer.Create_Reinforcement = function(p, ot, x, y, tr, fail_tbl)
+            if #scripted_errs > 0 then
+                local e = table.remove(scripted_errs, 1)
+                if type(fail_tbl) == 'table' then
+                    fail_tbl[0] = e
+                end
+                return nil
+            end
+            return raw_create(p, ot, x, y, tr, fail_tbl)
+        end
+    end)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    -- 3 ticks while limit=0 -> logs once per (unit, reason), does NOT blacklist German infantry.
+    log.timers[1].fn()
+    log.timers[1].fn()
+    log.timers[1].fn()
+    local lim_logs = 0
+    for i = 1, #printed do
+        if
+            string.find(printed[i], 'V2_BC limit=0: type=COMPANY_INFANTRY_GERMAN reason=POP_CAP_TEMP', 1, true)
+            ~= nil
+        then
+            lim_logs = lim_logs + 1
+        end
+    end
+    confirm(lim_logs == 1, 'limit=0 log deduplicated to 1 entry per (unit, reason)')
+    -- Now pop cap clears: next 2 calls hit DIRECT_PLACE_FAILED_TRENCH_FULL & INVALID_TARGET, 3rd succeeds!
+    lim_val = 4
+    log.timers[1].fn()
+    log.timers[1].fn()
+    log.timers[1].fn()
+    confirm(
+        #log.reinforcements >= 1 and log.reinforcements[1].ot == 'COMPANY_INFANTRY_GERMAN',
+        'German infantry recovers and spawns after transient LIMIT_ZERO, TRENCH_FULL, and INVALID_TARGET'
+    )
+
+    -- Medium #2: tight-Supply prebattle keeps plan.comms & plan.firepower from breaking plan.reserve_floor.
+    local env2, ai2, _, log2 = boot_review_sedan_env(340, { InfantryCompanyGermanCount = 6 }, {
+        function(ai)
+            return {
+                id = 21,
+                owner = ai,
+                cls = 'Building',
+                ot = 'CAPTURE_POINT_GERMAN_01',
+                x = 0,
+                y = -2800,
+                states = { ScoreTrackCapturePoint = true },
+                team = 2,
+            }
+        end,
+    })
+    local layout = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 0, Y = -2200 }, Facing = 90 },
+        { ObjectType = 'FIRING_TRENCH_BASIC_00', Position = { X = 600, Y = -2200 }, Facing = 90 },
+        { ObjectType = 'COMM_TRENCH_00', Position = { X = 300, Y = -2600 }, Facing = 90 },
+        { ObjectType = 'TRENCH_SPUR_MG_GERMAN_01', Position = { X = 200, Y = -2200 }, Facing = 90 },
+    }
+    env2.PreBattleManager:PurchaseTrenches(ai2, 340, layout)
+    local floor = tonumber(env2.V2_BattleCmd_State and env2.V2_BattleCmd_State.prebattle_reserve_floor) or 0
+    confirm(floor > 0, 'prebattle_reserve_floor persisted on tight Supply')
+    confirm(
+        (ai2.currency or 0) >= floor or #log2.spawned_assets <= 2,
+        'comms/firepower in spawn_planned_list respect plan.reserve_floor on tight Supply'
+    )
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_live_fire_support_balloon_tank_and_prebattle()
 test_live_acoustic_cb_light_no_tank_and_attack_tank()
@@ -2627,4 +2851,6 @@ test_p317a_real_engine_sedan_states_and_stormtrooper_voter()
 test_p317a_total_refusal_backoff_and_zero_company_safety_net()
 test_prebattle_partial_buy_rollback_and_stock_fallback()
 test_patch04_static_meta_cache_and_postbattle_timer_stop()
+test_review_state_validation_and_entrance_cache()
+test_review_transient_refusal_recovery_limit_log_and_floor()
 print('test_battlecmd_entry: OK')

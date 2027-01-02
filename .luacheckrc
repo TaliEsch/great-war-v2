@@ -731,7 +731,7 @@ files['mod/Data/luaversions/current/lua/AI/Commander/V2_BattleCmd_Entry.lua'] = 
         PreBattleManager = {fields = {'Print'}},
         DefenseManager = {fields = {'Print'}},
         CompanyBehaviors = {fields = {'SetBehaviors'}},
-        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase', 'MyHQTrench', 'MyControlPoints', 'EnemyControlPoints'}},
+        AIData = {fields = {'AIPlayer', 'HumanPlayer', 'OffensiveMode', 'GamePhase', 'MyHQTrench', 'MyControlPoints'}},
         Misc = {fields = {'StartTacticalStrategicGameEvent'}},
         PGAI = {fields = {'Get_Local_Player'}},
         PGGame = {fields = {

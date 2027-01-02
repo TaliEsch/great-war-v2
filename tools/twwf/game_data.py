@@ -1492,6 +1492,7 @@ AI_BATTLECMD_READS = {
     "CompanyBehaviors",
     "CompanyBehaviors.SetBehaviors",
     "PGGame.Get_Object_By_ID",
+    "PGGame.Is_Object_State_String_Valid",
     "PGGame.Collect_Objects_By_Type",
     "PGGame.Collect_Objects_By_Classification",
     "PGGame.Get_Object_Facing",
