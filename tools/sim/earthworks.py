@@ -285,6 +285,23 @@ PURCHASE = """function(purchase, request, player, supply, layout)
     return purchase(manager, player, supply, layout)
 end"""
 
+PBM_PURCHASE = """function(pbm, request, player, supply, layout)
+    local prev = PGServer and PGServer.Request_Create_Structure
+    if PGServer then
+        PGServer.Request_Create_Structure = request
+    end
+    local ok, res = pcall(function()
+        return pbm:PurchaseTrenches(player, supply, layout)
+    end)
+    if PGServer then
+        PGServer.Request_Create_Structure = prev
+    end
+    if not ok then
+        error(res)
+    end
+    return res
+end"""
+
 
 # Match typical stock prebattle earthworks spend (~350-450 Supply, reserving >50% for battle).
 STOCK_PREBATTLE_BUDGET_FRAC = 0.45
@@ -375,8 +392,10 @@ def purchase(host, player, hq, seed, template=None):
             host.lua.table_from(rows, recursive=True),
         )
     elif purchase_hook is not None and purchase_hook[0] == "pbm":
-        host.lua.eval("function(pbm, p, sup, lay) return pbm:PurchaseTrenches(p, sup, lay) end")(
+        wrapped_req = host._wrap_py_fn(request) if hasattr(host, "_wrap_py_fn") else request
+        host.lua.eval(PBM_PURCHASE)(
             purchase_hook[1],
+            wrapped_req,
             host.ref(player.id),
             player.currency,
             host.lua.table_from(rows, recursive=True),

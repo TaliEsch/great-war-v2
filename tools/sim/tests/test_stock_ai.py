@@ -81,14 +81,8 @@ class _StubWorld:
         self.spawn_points = {}
         self._physics_hooks = []
         self.local_ai_player_id = None
-        self.on_capture_event = None
-        self.on_state_changed = None
-        self.on_object_killed = None
-        self.on_health_changed = None
-        self.on_combat_changed = None
-        self.on_terrain_region_changed = None
-        self.has_terrain_region_listener = None
-        self.invoke_ability_pos = None
+        for hook in replay.HOOKS:
+            setattr(self, hook, None)
         self.global_signals = {}
         self.object_signals = {}
         self.started_via_begin = False
@@ -479,6 +473,20 @@ class StockAIUnitTest(unittest.TestCase):
             if atk_cmd == "stock":
                 self.assertTrue(any(getattr(o, "order", None) is not None for o in stock_cos))
 
+        # Verify _apply_spec_techs wires every tech-profile field on the spec cleanly.
+        late_atk, late_def = tech_levels.resolve_pair("late")
+        wired = replay._apply_spec_techs(_StubSpec(), late_atk, late_def, duel=True)
+        self.assertFalse(wired.enemy_air_missions)
+        self.assertEqual(wired.enemy_arty_interval_s, 1e9)
+        self.assertEqual(wired.defender_corps_strength, 0.0)
+        self.assertEqual(wired.ai_stormtrooper_stock, late_atk.stormtroopers)
+        self.assertEqual(wired.ai_air_wings, late_atk.air_wings)
+        self.assertEqual(wired.has_ai_balloon, late_atk.has_balloon)
+        self.assertEqual(wired.enemy_researched_techs, late_def.techs)
+        self.assertEqual(wired.human_air_wings, late_def.air_wings)
+        self.assertTrue(wired.concrete_turrets)
+        self.assertTrue(wired.has_at_turret)
+
         # Verify use_lua_stock=True path passes virtual_user_modules and boots STRATEGY_ROUTER.
         h_lua = _make_handles()
         rt_lua = SimpleNamespace(
@@ -520,6 +528,125 @@ class StockAIUnitTest(unittest.TestCase):
         )
         earthworks._purchase_template_directly(req, 10, mid_p, rows)
         self.assertEqual(spawned, ["FIRING_TRENCH_BASIC_00", "GRID_PLACE_BARBWIRE_00", "TRENCH_SPUR_MORTAR_STOKES"])
+
+    def test_earthworks_purchase_dispatch_precedence_and_pbm_configure_structure(self):
+        calls: list[str] = []
+        world = _StubWorld()
+        player = _make_obj(10, owner_id=10, team_id=0, classification="Player", currency=600.0, states=set())
+        hq = _make_obj(20, owner_id=10, team_id=0, classification="Building", obj_type="TRENCH_HQ", x=0.0, y=-4000.0)
+        hq.faction = "FRENCH"
+        world.objects[10] = player
+        world.objects[20] = hq
+
+        def raw_req(owner_id, obj_type, x, y, facing, *_rest):
+            oid = world._next_id
+            world._next_id += 1
+            obj = _make_obj(
+                oid,
+                owner_id=owner_id,
+                team_id=0,
+                classification="Building",
+                obj_type=obj_type,
+                x=x,
+                y=y,
+                facing=0.0,
+                health=100.0,
+                max_health=100.0,
+                states=set(),
+            )
+            obj.facing_explicit = False
+            world.objects[oid] = obj
+            return oid, None
+
+        pg_server = {"Request_Create_Structure": raw_req}
+
+        class _LuaStub:
+            def table_from(self, rows, recursive=True):
+                assert recursive
+                return rows
+
+            def eval(self, src):
+                if "pbm:PurchaseTrenches" in src:
+
+                    def _run_pbm(pbm, req, p_ref, sup, lay):
+                        prev = pg_server["Request_Create_Structure"]
+                        pg_server["Request_Create_Structure"] = req
+                        try:
+                            return pbm["PurchaseTrenches"](pbm, p_ref, sup, lay)
+                        finally:
+                            pg_server["Request_Create_Structure"] = prev
+
+                    return _run_pbm
+
+                def _run_v2(fn, req, p_ref, sup, lay):
+                    return fn(req, p_ref, sup, lay)
+
+                return _run_v2
+
+        class _PurchaseHost:
+            def __init__(self, globals_map):
+                self.world = world
+                self._globals = globals_map
+                self.lua = _LuaStub()
+
+            def get_user_global(self, name):
+                return self._globals.get(name)
+
+            def ref(self, oid):
+                return oid
+
+            def _build_pgserver_lib(self):
+                return {"Request_Create_Structure": raw_req}
+
+        template = [
+            earthworks.site("FIRING_TRENCH_BASIC_00", 0.0, -3500.0, 90.0),
+            earthworks.site("TRENCH_SPUR_MG_CONCRETE", 400.0, -3500.0, 180.0),
+            earthworks.site("GRID_PLACE_BARBWIRE_00", 0.0, -3000.0, 90.0),
+        ]
+
+        # 1. Dispatch precedence: v2 > pbm > direct fallback.
+        pbm_stub = {
+            "GameplayData": {"ready": True},
+            "PurchaseTrenches": lambda _s, p_ref, _sup, lay: (
+                calls.append("pbm"),
+                [
+                    pg_server["Request_Create_Structure"](
+                        p_ref, row["ObjectType"], row["Position"]["X"], row["Position"]["Y"], row["Facing"], True, False
+                    )
+                    for row in lay
+                ],
+            ),
+        }
+        v2_host = _PurchaseHost(
+            {"V2_BestAI_PurchaseTrenches": lambda *_a: calls.append("v2"), "PreBattleManager": pbm_stub}
+        )
+        earthworks.purchase(v2_host, player, hq, seed=7, template=template)
+        self.assertEqual(calls, ["v2"])
+
+        # 2. Initialized PreBattleManager path wraps PGServer.Request_Create_Structure, restores it,
+        # and gives every spawned structure configure_structure flags, capacities, and facing.
+        calls.clear()
+        before_pbm = set(world.objects)
+        pbm_host = _PurchaseHost({"PreBattleManager": pbm_stub})
+        earthworks.purchase(pbm_host, player, hq, seed=7, template=template)
+        self.assertEqual(calls, ["pbm"])
+        self.assertIs(pg_server["Request_Create_Structure"], raw_req)
+        by_type = {world.objects[oid].obj_type: world.objects[oid] for oid in set(world.objects) - before_pbm}
+        self.assertEqual(by_type["FIRING_TRENCH_BASIC_00"].max_occupation, 2)
+        self.assertTrue(by_type["FIRING_TRENCH_BASIC_00"].facing_explicit)
+        self.assertTrue(by_type["TRENCH_SPUR_MG_CONCRETE"].is_turret)
+        self.assertEqual(by_type["TRENCH_SPUR_MG_CONCRETE"].max_occupation, 0)
+        self.assertIn("SuppressionImmune", by_type["TRENCH_SPUR_MG_CONCRETE"].states)
+        self.assertTrue(by_type["GRID_PLACE_BARBWIRE_00"].is_wire)
+        self.assertTrue(earthworks.WIRE_STATES.issubset(by_type["GRID_PLACE_BARBWIRE_00"].states))
+
+        # 3. Uninitialized PreBattleManager (GameplayData is None) falls back to direct purchase.
+        uninit_host = _PurchaseHost({"PreBattleManager": {"GameplayData": None, "PurchaseTrenches": lambda *_a: None}})
+        self.assertIsNone(earthworks._stock_lua_purchase_fn(uninit_host))
+        before_ids = set(world.objects)
+        earthworks.purchase(uninit_host, player, hq, seed=7, template=template)
+        added = [world.objects[oid].obj_type for oid in set(world.objects) - before_ids]
+        self.assertEqual(added, ["FIRING_TRENCH_BASIC_00"])
 
 
 @unittest.skipUnless(HAS_SIM_RUNTIME, "requires private sim.attack runtime")
