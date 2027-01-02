@@ -120,6 +120,7 @@ local function capture_stock_origs(host)
     host.orig_espionage = TGWStrategicAI.ConductEspionage
     host.orig_update_supply = TGWStrategicAI.UpdateSupply
     host.orig_enforced_tech = TGWStrategicAI.EnforcedTechProgression
+    host.orig_process_tech_tree = TGWStrategicAI.ProcessTechTree
 end
 
 local function init_host()
@@ -154,6 +155,9 @@ local function init_host()
         supply_chunk_override = nil,
         last_inf_cost = nil,
         targets_ready = false,
+        research_orders = (StratRule and StratData and type(StratRule.build_all_research_orders) == 'function')
+                and StratRule.build_all_research_orders(StratData)
+            or nil,
     }
     capture_stock_origs(host)
     return host
@@ -1055,6 +1059,25 @@ local function on_victory_detected(data, params)
     end
 end
 
+-- Replaces stock's broken StrategicTechTreeData order after ProcessTechTree populates live state,
+-- adding Taxation & Bonds 1-3 and fixing prerequisite inversions with zero free-tech cheats.
+local function process_tech_tree(self)
+    if type(HOST.orig_process_tech_tree) == 'function' then
+        HOST.orig_process_tech_tree(self)
+    end
+    if HOST.cheats_bridge ~= nil and HOST.cheats.free_tech ~= true then
+        self.EnforcedTechProgression = false
+    end
+    if not (HOST.rule and HOST.research_orders) then
+        return
+    end
+    local key = HOST.rule.select_research_order_key(self.CampaignNumber, self.FactionType)
+    local order = HOST.research_orders[key]
+    if type(order) == 'table' and #order > 0 then
+        self.TechTreeBuildOrder = order
+    end
+end
+
 local function build_persona_mult_fn(pst)
     if not (HOST.personas_rule and HOST.personas_data and pst) then
         return nil
@@ -1115,6 +1138,7 @@ local function install_hooks(ai)
     ai.CanMoveCorps = V2_BestAI_Strat_CanMoveCorps
     ai.BuildStructures = V2_BestAI_Strat_BuildStructures
     ai.OnStrategicVictoryDetected = on_victory_detected
+    ai.ProcessTechTree = process_tech_tree
     return true
 end
 
