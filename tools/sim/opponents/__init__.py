@@ -7,7 +7,6 @@ from .api import (
     TECH_LEVELS,
     OpponentAPI,
     SideContext,
-    install_forest_hiding,
     make_fair_host,
 )
 from .runner import (
@@ -41,7 +40,6 @@ __all__ = [
     "SideContext",
     "SuiteConfig",
     "build_jobs",
-    "install_forest_hiding",
     "list_opponents",
     "main",
     "make_fair_host",

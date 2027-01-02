@@ -661,7 +661,7 @@ def _step_terrain_movement(world: Any, bmap: BattlefieldMap, prev_positions: dic
             obj.x, obj.y = prev[0], prev[1]
             in_blocking_wood = False
         in_wood = in_blocking_wood or bmap.in_woods(obj.x, obj.y)
-        if in_wood and not obj.is_tank:
+        if in_wood and not obj.is_tank and bool(getattr(world, "forest_hiding_enabled", True)):
             obj.states.add("IsInBrush")
             obj.states.add("InCoverRegion")
         else:
@@ -675,10 +675,11 @@ def _step_terrain_movement(world: Any, bmap: BattlefieldMap, prev_positions: dic
         prev_positions[obj.id] = (obj.x, obj.y)
 
 
-def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
+def install_terrain_physics(world: Any, bmap: BattlefieldMap, *, forest_hiding: bool = True) -> None:
     """Wire elevation LOS, blocking woods, IsInBrush concealment, and stream crossing slows onto `world`."""
     world._terrain_bmap = bmap
     world._terrain_los_fn = bmap.has_los
+    world.forest_hiding_enabled = bool(forest_hiding)
     prev_positions: dict[int, tuple[float, float]] = {}
     world.add_physics_hook(lambda w, _dt: _step_terrain_movement(w, bmap, prev_positions))
 
@@ -693,7 +694,12 @@ def install_terrain_physics(world: Any, bmap: BattlefieldMap) -> None:
             return True
         if is_aircraft_observer:
             return False
-        if (x1 - x0) ** 2 + (y1 - y0) ** 2 > r_fire2 and bmap.in_woods(x1, y1) and not bmap.in_woods(x0, y0):
+        if (
+            getattr(world, "forest_hiding_enabled", True)
+            and (x1 - x0) ** 2 + (y1 - y0) ** 2 > r_fire2
+            and bmap.in_woods(x1, y1)
+            and not bmap.in_woods(x0, y0)
+        ):
             return True
         return not bmap.has_los(sim_truth.GroundPoint(x0, y0), sim_truth.GroundPoint(x1, y1))
 

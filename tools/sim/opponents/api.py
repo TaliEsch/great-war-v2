@@ -10,7 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .. import attack_ab, earthworks, real_maps, sim_truth, tech_levels
+from .. import attack_ab, earthworks, real_maps, replay, sim_truth, tech_levels
 
 Role = Literal["attacker", "defender"]
 
@@ -38,11 +38,6 @@ DAILY_FIVE: tuple[str, ...] = (
     "ghost_empty_wing",
 )
 
-FOREST_SPOT_RADIUS = 750.0
-FOREST_FIRE_REVEAL_RADIUS = 900.0
-AIRCRAFT_SPOT_RADIUS = sim_truth.REVEAL_RECON_AIRCRAFT
-BUNKER_OCC_HIGH = 5
-BUNKER_OCC_LOW = 2
 MIN_TWO_CO = 2
 DEPLOY_MARGIN_X = 500.0
 DEPLOY_MARGIN_Y = 600.0
@@ -85,11 +80,6 @@ def clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
 
-def is_light_arty(obj_type: str) -> bool:
-    u = obj_type.upper()
-    return any(k in u for k in ("LIGHT_FIELD_GUN", "FRENCH_75", "FIELD_GUN", "75"))
-
-
 def is_firing_trench_type(obj_type: str) -> bool:
     u = obj_type.upper()
     if "COMMUNICATION_TRENCH" in u:
@@ -126,107 +116,15 @@ def is_revealed_work(obj: Any) -> bool:
     )
 
 
-def apply_trench_capacity(obj: Any, trench_max_occupation: int) -> None:
-    """Apply real game XML occupation capacity (2 per firing trench/HQ, 5 per bunker)."""
-    if not obj.valid or obj.classification != "Building":
-        return
-    u = obj.obj_type.upper()
-    if "HQ" in obj.states or is_firing_trench_type(u):
-        obj.max_occupation = max(1, int(trench_max_occupation))
-        obj.states.add("CanGarrison")
-    elif is_bunker_type(u):
-        obj.max_occupation = BUNKER_OCC_HIGH if trench_max_occupation >= MIN_TWO_CO else BUNKER_OCC_LOW
-        obj.states.add("CanGarrison")
-
-
-def wrap_request_create_with_capacity(world: Any, raw_request: Any, *, trench_max_occupation: int = 2) -> Any:
-    """Wrap Request_Create_Structure with earthworks physics and XML trench capacity."""
-    wrapped = earthworks.wrap_request_create(world, raw_request)
-    objects = world.objects
-
-    def create(*args: Any) -> Any:
-        before = set(objects)
-        ref, err = wrapped(*args)
-        if ref is not None:
-            for oid in set(objects) - before:
-                obj = objects[oid]
-                if obj.valid:
-                    apply_trench_capacity(obj, trench_max_occupation)
-        return ref, err
-
-    return create
-
-
-def _friendly_spots_wood(world: Any, player_id: int, x: float, y: float) -> bool:
-    r_spot2 = FOREST_SPOT_RADIUS * FOREST_SPOT_RADIUS
-    r_air2 = AIRCRAFT_SPOT_RADIUS * AIRCRAFT_SPOT_RADIUS
-    for obj in world.objects.values():
-        if not obj.valid or obj.owner_id != player_id or obj.classification != "Company" or obj.is_artillery:
-            continue
-        d2 = (obj.x - x) ** 2 + (obj.y - y) ** 2
-        if obj.is_aircraft:
-            if sim_truth.is_recon_aircraft(obj.obj_type) and d2 <= r_air2:
-                return True
-        elif d2 <= r_spot2:
-            return True
-    return False
-
-
-def install_forest_hiding(world: Any, bmap: real_maps.BattlefieldMap, *, enabled: bool = True) -> None:
-    """Enforce symmetric forest hiding (IsInBrush) on top of real_maps.install_terrain_physics."""
-    if not enabled:
-
-        def _strip_brush(w: Any, _dt: float) -> None:
-            for obj in w.objects.values():
-                if obj.valid and "IsInBrush" in obj.states:
-                    obj.states.discard("IsInBrush")
-
-        world.add_physics_hook(_strip_brush)
-        return
-
-    base_can_see = world.can_see_position
-
-    def brush_can_see(player_id: int, x: float, y: float) -> bool:
-        if not base_can_see(player_id, x, y):
-            return False
-        if world.always_visible or not bmap.in_woods(x, y):
-            return True
-        return _friendly_spots_wood(world, player_id, x, y)
-
-    world.can_see_position = brush_can_see
-    base_los_block = world.is_los_blocked_by_smoke
-    r_fire2 = FOREST_FIRE_REVEAL_RADIUS * FOREST_FIRE_REVEAL_RADIUS
-
-    def brush_los_blocked(x0: float, y0: float, x1: float, y1: float, is_aircraft_observer: bool = False) -> bool:
-        if base_los_block(x0, y0, x1, y1, is_aircraft_observer=is_aircraft_observer):
-            return True
-        if is_aircraft_observer:
-            return False
-        return bool((x1 - x0) ** 2 + (y1 - y0) ** 2 > r_fire2 and bmap.in_woods(x1, y1) and not bmap.in_woods(x0, y0))
-
-    world.is_los_blocked_by_smoke = brush_los_blocked
-
-
 def make_fair_host(rt: Any, world: Any, *, trench_max_occupation: int = 2, **kwargs: Any) -> Any:
-    """Build a SimulationHost subclass with symmetric Is_Player_Human, level-0 prices, and trench capacity."""
+    """Build a Commander host subclass reusing replay.make_commander_host_class with XML/override trench capacity."""
     cap = max(1, int(trench_max_occupation))
+    base_cls = replay.make_commander_host_class(rt)
 
-    class _FairHost(rt.host_cls):
-        def _build_pggame_lib(self) -> Any:
-            lib = super()._build_pggame_lib()
-
-            def is_human(ref: Any) -> bool:
-                o = self.obj(ref)
-                return bool(o is not None and o.classification == "Player" and o.id != self.world.local_ai_player_id)
-
-            orig_get = lib["Get_Default_Attribute_Value"]
-            lib["Is_Player_Human"] = is_human
-            lib["Get_Default_Attribute_Value"] = lambda tn, at, lvl=None: orig_get(tn, at) if lvl in (None, 0) else None
-            return lib
-
+    class _FairHost(base_cls):
         def _build_pgserver_lib(self) -> Any:
             lib = super()._build_pgserver_lib()
-            lib["Request_Create_Structure"] = wrap_request_create_with_capacity(
+            lib["Request_Create_Structure"] = earthworks.wrap_request_create(
                 self.world, lib["Request_Create_Structure"], trench_max_occupation=cap
             )
             return lib
@@ -419,7 +317,7 @@ class FogIntel:
                     and "CombatAbilityInUse" not in o.states
                     and o.ability_ready_at <= now + EPS
                 )
-                out.append(ArtilleryView(o.id, float(o.x), float(o.y), is_light_arty(o.obj_type), ready))
+                out.append(ArtilleryView(o.id, float(o.x), float(o.y), sim_truth.is_light_artillery(o.obj_type), ready))
         return out
 
     def my_hq(self) -> WorkView:
@@ -477,7 +375,7 @@ class FogIntel:
     def enemy_concealed_in_brush(self, obj: Any) -> bool:
         if not self.__forest_hiding or "IsInBrush" not in obj.states or "InMeleeCombat" in obj.states:
             return False
-        return not _friendly_spots_wood(self.__world, self.__pid, obj.x, obj.y)
+        return not sim_truth.player_can_see_point(self.__world, self.__pid, obj.x, obj.y, bmap=self.__bmap)
 
     def refresh_vision(self) -> list[UnitView]:
         """Poll visible enemy companies/balloons through real fog + IsInBrush stealth."""
@@ -522,13 +420,14 @@ class FogIntel:
 class OpponentAPI:
     """Fair command API for opponent scripts; routes every purchase/shot through PGServer."""
 
-    def __init__(self, ctx: SideContext, host: Any, *, paths: Any = None) -> None:
+    def __init__(self, ctx: SideContext, host: Any, *, paths: Any = None, order_cls: Any = None) -> None:
         self.__world = ctx.world
         self.__host = host
         self.__pid = ctx.player_id
         self.__role = ctx.role
         self.__bmap = ctx.bmap
         self.__paths = paths
+        self.__order_cls = order_cls
         self.intel = FogIntel(ctx)
         pgserver = host._pglua_cache["Libs.PGServer"]
         self.__req_struct = pgserver["Request_Create_Structure"]
@@ -815,14 +714,18 @@ class OpponentAPI:
             return None
         return o
 
+    def _company_order_cls(self) -> Any:
+        if self.__order_cls is None:
+            self.__order_cls = attack_ab.load_sim_runtime().company_order_cls
+        return self.__order_cls
+
     def _set_pos_order(self, cid: int, kind: str, x: float, y: float, *, column: bool = False) -> bool:
         o = self._my_comp(cid)
         if o is None or "InMeleeCombat" in o.states:
             return False
         (xmin, ymin), (xmax, ymax) = self.__bmap.bounds_xy
         o.formation = "Column" if column else "Skirmish"
-        order_cls = attack_ab.load_sim_runtime().company_order_cls
-        o.order = order_cls(
+        o.order = self._company_order_cls()(
             kind=kind,
             target_x=clamp(float(x), xmin + ORDER_MARGIN_U, xmax - ORDER_MARGIN_U),
             target_y=clamp(float(y), ymin + ORDER_MARGIN_U, ymax - ORDER_MARGIN_U),
@@ -845,8 +748,7 @@ class OpponentAPI:
         ):
             return False
         o.formation = "Skirmish"
-        order_cls = attack_ab.load_sim_runtime().company_order_cls
-        o.order = order_cls(kind="attack", target_id=t.id, target_x=t.x, target_y=t.y)
+        o.order = self._company_order_cls()(kind="attack", target_id=t.id, target_x=t.x, target_y=t.y)
         return True
 
     def order_garrison(self, cid: int, trench_id: int) -> bool:
@@ -858,8 +760,7 @@ class OpponentAPI:
             o.order = None
             return True
         o.formation = "Skirmish"
-        order_cls = attack_ab.load_sim_runtime().company_order_cls
-        o.order = order_cls(kind="garrison", target_id=tr.id, target_x=tr.x, target_y=tr.y)
+        o.order = self._company_order_cls()(kind="garrison", target_id=tr.id, target_x=tr.x, target_y=tr.y)
         return True
 
 

@@ -29,9 +29,7 @@ from .api import (
     OpponentAPI,
     Role,
     SideContext,
-    apply_trench_capacity,
     clamp,
-    install_forest_hiding,
     is_firing_trench_type,
     make_fair_host,
 )
@@ -54,8 +52,6 @@ OPP_STEP_S = 2.0
 PREBATTLE_DIG_T = 2.0
 PREBATTLE_REG_T = 5.5
 PREBATTLE_END_T = 7.0
-HQ_CAPTURE_RADIUS_U = 1100.0
-HQ_CAPTURE_RATE = 4.5
 DECISIVE_FLAG_FRAC = 0.6
 ATT_WIN_HP_RATIO = 0.85
 DEF_WIN_HP_RATIO = 1.35
@@ -414,7 +410,7 @@ def _build_clean_world(
     templates = real_maps.apply_real_map(
         h, bmap, modtools_lua=getattr(paths, "modtools_lua", None), duel=True, variant=abs(cfg.seed) % 3
     )
-    install_forest_hiding(w, bmap, enabled=cfg.enable_forest_hiding)
+    w.forest_hiding_enabled = bool(cfg.enable_forest_hiding)
     for o in list(w.objects.values()):
         if o.classification == "Building" and not ("HQ" in o.states or "CapturePoint" in o.states):
             for c in list(o.occupants):
@@ -429,12 +425,11 @@ def _build_clean_world(
         pl.currency = starting_supply
         tech_levels.apply_side_techs(pl, prof)
         pl.attributes = make_unit_attrs(fac, prof)
-    apply_trench_capacity(h.ai_hq, cfg.trench_max_occupation)
-    apply_trench_capacity(h.enemy_hq, cfg.trench_max_occupation)
+    earthworks.apply_trench_capacity(h.ai_hq, trench_max_occupation=cfg.trench_max_occupation)
+    earthworks.apply_trench_capacity(h.enemy_hq, trench_max_occupation=cfg.trench_max_occupation)
     att_assets = _spawn_baseline_assets(w, bmap, att_pl, atk_prof, is_north=True)
     def_assets = _spawn_baseline_assets(w, bmap, def_pl, def_prof, is_north=False)
     promoted_counts: dict[int, int] = {}
-    weapons.ensure_trench_guns(w, [att_pl, def_pl], (h.ai_hq, h.enemy_hq))
     weapons.install_weapons(w, los_fn=bmap.has_los, promoted_counts=promoted_counts)
     sim_truth.install_world_truth(w)
     return {
@@ -506,7 +501,7 @@ def _setup_battle(rt: Any, cfg: BattleConfig, opp: BaseOpponent) -> dict[str, An
 
     host, boot_kind = _boot_v2_commander(rt, w, paths, cfg, (v2_pl, v2_role))
     opp_ctx = SideContext(w, opp_pl.id, opp_role, opp_prof, bmap, forest_hiding=cfg.enable_forest_hiding)
-    opp_api = OpponentAPI(opp_ctx, host, paths=paths)
+    opp_api = OpponentAPI(opp_ctx, host, paths=paths, order_cls=rt.company_order_cls)
     host.advance_to(PREBATTLE_DIG_T, physics_dt=STEP_DT_S)
     v2_hq = h.enemy_hq if v2_role == "defender" else h.ai_hq
     v2_tpl = _filter_template_for_side(st["templates"].get(v2_pl.id), is_north=(v2_role == "attacker"))
@@ -514,14 +509,14 @@ def _setup_battle(rt: Any, cfg: BattleConfig, opp: BaseOpponent) -> dict[str, An
     tech_levels.upgrade_starting_works(w, v2_pl)
     for o in w.objects.values():
         if o.valid and o.owner_id == v2_pl.id:
-            apply_trench_capacity(o, cfg.trench_max_occupation)
+            earthworks.apply_trench_capacity(o, trench_max_occupation=cfg.trench_max_occupation)
     if v2_role == "defender":
         _deploy_v2_defender_garrison(w, host, v2_pl, v2_hq, paths)
     opp.prebattle(opp_api, random.Random(cfg.seed + 1337))
     tech_levels.upgrade_starting_works(w, opp_pl)
     for o in w.objects.values():
         if o.valid and o.owner_id == opp_pl.id:
-            apply_trench_capacity(o, cfg.trench_max_occupation)
+            earthworks.apply_trench_capacity(o, trench_max_occupation=cfg.trench_max_occupation)
     host.advance_to(PREBATTLE_REG_T, physics_dt=STEP_DT_S)
     if boot_kind != "stock_python":
         rt.runner_mod.register_preplaced_attack_assets(host, _build_v2_handles(h, v2_role, st))
@@ -551,28 +546,6 @@ def _setup_battle(rt: Any, cfg: BattleConfig, opp: BaseOpponent) -> dict[str, An
     }
 
 
-def _step_other_hq_capture(w: Any, hq_obj: Any, enemy_team: int, owner_pid: int) -> bool:
-    r2 = HQ_CAPTURE_RADIUS_U * HQ_CAPTURE_RADIUS_U
-    en_at_hq = sum(
-        1
-        for c in w.objects.values()
-        if c.valid
-        and c.classification == "Company"
-        and not (c.is_artillery or c.is_aircraft or c.is_tank)
-        and c.team_id == enemy_team
-        and (c.x - hq_obj.x) ** 2 + (c.y - hq_obj.y) ** 2 <= r2
-    )
-    own_occ = w.get_trench_occupation(hq_obj.id, owner_pid)
-    if en_at_hq > own_occ:
-        hq_obj.capture_progress = min(
-            hq_obj.capture_max, hq_obj.capture_progress + HQ_CAPTURE_RATE * (en_at_hq - own_occ) * STEP_DT_S
-        )
-        if hq_obj.capture_progress >= hq_obj.capture_max:
-            w.record("hq_captured", hq_id=hq_obj.id)
-            return True
-    return False
-
-
 def _sample_battle_occupancy(w: Any, v2_pid: int, opp_pid: int) -> tuple[int, int, int, int, int, int, int]:
     v2_tr = v2_tot = opp_tr = opp_tot = opp_woods = 0
     v2_occ: dict[int, int] = defaultdict(int)
@@ -598,15 +571,9 @@ def _sample_battle_occupancy(w: Any, v2_pid: int, opp_pid: int) -> tuple[int, in
 
 
 def _check_hq_captures(ctx: dict[str, Any]) -> tuple[bool, bool]:
-    w, h, v2_role = ctx["world"], ctx["handles"], ctx["v2_role"]
-    att_pl, def_pl = ctx["att_pl"], ctx["def_pl"]
-    if v2_role == "attacker":
-        if _step_other_hq_capture(w, h.enemy_hq, att_pl.team_id, def_pl.id):
-            return True, False
-        return False, h.ai_hq.capture_progress >= h.ai_hq.capture_max
-    if h.enemy_hq.capture_progress >= h.enemy_hq.capture_max:
-        return True, False
-    return False, _step_other_hq_capture(w, h.ai_hq, def_pl.team_id, att_pl.id)
+    """Detect HQ ownership flips resolved symmetrically by `sim_truth.step_xml_capture`."""
+    h, att_pl, def_pl = ctx["handles"], ctx["att_pl"], ctx["def_pl"]
+    return h.enemy_hq.capture_owning_team != def_pl.team_id, h.ai_hq.capture_owning_team != att_pl.team_id
 
 
 def _run_battle_loop(ctx: dict[str, Any], opp: BaseOpponent, duration_s: float) -> dict[str, Any]:
@@ -622,6 +589,9 @@ def _run_battle_loop(ctx: dict[str, Any], opp: BaseOpponent, duration_s: float) 
             host.advance_to(nxt, physics_dt=STEP_DT_S)
         else:
             w.advance_physics(nxt - w.now, dt=STEP_DT_S)
+        def_hq_cap, att_hq_cap = _check_hq_captures(ctx)
+        if def_hq_cap or att_hq_cap:
+            break
         if w.now >= next_opp_t - EPS:
             opp_api.intel.refresh_vision()
             opp.step(opp_api, w.now - t0)
@@ -636,9 +606,6 @@ def _run_battle_loop(ctx: dict[str, Any], opp: BaseOpponent, duration_s: float) 
             v2_dbl = max(v2_dbl, s_v2_d)
             opp_dbl = max(opp_dbl, s_opp_d)
             next_opp_t += OPP_STEP_S
-        def_hq_cap, att_hq_cap = _check_hq_captures(ctx)
-        if def_hq_cap or att_hq_cap:
-            break
     return {
         "v2_tr_pct": round(100.0 * v2_tr / max(1, v2_tot), 1),
         "opp_tr_pct": round(100.0 * opp_tr / max(1, opp_tot), 1),
@@ -713,6 +680,36 @@ def _detect_failure_moment(ctx: dict[str, Any], loop_stats: dict[str, Any], def_
     return f"V2 attack held {def_total - def_held}/{def_total} enemy flags ({v2_lost} vs {opp_lost} lost)"
 
 
+def _classify_verdict(
+    opp_role: Role,
+    flags: tuple[int, int, int, int],
+    hq_caps: tuple[bool, bool],
+    hp_lost: tuple[float, float],
+) -> str:
+    def_held, def_total, att_held, att_total = flags
+    def_hq_cap, att_hq_cap = hq_caps
+    att_hp, def_hp = hp_lost
+    def_lost, att_lost = def_total - def_held, att_total - att_held
+    decisive = max(1, math.ceil(def_total * DECISIVE_FLAG_FRAC))
+    att_won = not att_hq_cap and (
+        def_hq_cap
+        or def_lost >= decisive
+        or (def_lost >= 1 and att_lost == 0 and def_hp >= ATT_WIN_HP_RATIO * max(1.0, att_hp))
+    )
+    def_won = att_hq_cap or (
+        not def_hq_cap
+        and (
+            (def_lost == 0 and def_hp <= DEF_CLEAN_HP_RATIO * max(1.0, att_hp))
+            or (def_lost < def_total and (att_lost > def_lost or att_hp >= DEF_WIN_HP_RATIO * max(1.0, def_hp)))
+        )
+    )
+    if att_won and not def_won:
+        return "opp_win" if opp_role == "attacker" else "v2_win"
+    if def_won and not att_won:
+        return "opp_win" if opp_role == "defender" else "v2_win"
+    return "draw"
+
+
 def run_battle(cfg: BattleConfig) -> BattleResult:
     """Execute one fair battle between a V2/stock commander and a scripted opponent on Range's true sim."""
     t_wall0 = time.perf_counter()
@@ -751,26 +748,12 @@ def run_battle(cfg: BattleConfig) -> BattleResult:
     opp_hp_lost = round(float(w.metrics["enemy_hp_lost"]), 1)
     att_hp = opp_hp_lost if ctx["opp_role"] == "attacker" else v2_hp_lost
     def_hp = v2_hp_lost if ctx["opp_role"] == "attacker" else opp_hp_lost
-    def_lost, att_lost = def_total - def_held, att_total - att_held
-    decisive = max(1, math.ceil(def_total * DECISIVE_FLAG_FRAC))
-    att_won = not loop_stats["att_hq_cap"] and (
-        loop_stats["def_hq_cap"]
-        or def_lost >= decisive
-        or (def_lost >= 1 and att_lost == 0 and def_hp >= ATT_WIN_HP_RATIO * max(1.0, att_hp))
+    verdict = _classify_verdict(
+        ctx["opp_role"],
+        (def_held, def_total, att_held, att_total),
+        (loop_stats["def_hq_cap"], loop_stats["att_hq_cap"]),
+        (att_hp, def_hp),
     )
-    def_won = loop_stats["att_hq_cap"] or (
-        not loop_stats["def_hq_cap"]
-        and (
-            (def_lost == 0 and def_hp <= DEF_CLEAN_HP_RATIO * max(1.0, att_hp))
-            or (def_lost < def_total and (att_lost > def_lost or att_hp >= DEF_WIN_HP_RATIO * max(1.0, def_hp)))
-        )
-    )
-    if att_won and not def_won:
-        verdict = "opp_win" if ctx["opp_role"] == "attacker" else "v2_win"
-    elif def_won and not att_won:
-        verdict = "opp_win" if ctx["opp_role"] == "defender" else "v2_win"
-    else:
-        verdict = "draw"
     proof_ok, proof_detail = opp.behavior_proof(
         {
             "action_log": dict(ctx["opp_api"].action_log),
@@ -961,20 +944,22 @@ def run_baseline(suite: SuiteConfig) -> dict[str, Any]:
         tmp.write_text(json.dumps(_payload(), indent=2), encoding="utf-8")
         os.replace(tmp, suite.output_path)
 
-    stream = (
-        (_run_job_worker(job) for job in jobs)
-        if workers == 1
-        else concurrent.futures.ProcessPoolExecutor(max_workers=workers).map(_run_job_worker, jobs)
-    )
-    for idx, row in enumerate(stream, 1):
-        results.append(row)
-        if idx % CHECKPOINT_EVERY == 0 or idx == len(jobs):
-            print(
-                f"[{idx:4d}/{len(jobs)}] elapsed={time.perf_counter() - t0:6.1f}s "
-                f"last={row['opponent']}/{row['tech_level']}/{row['map_id']}->{row['verdict']}",
-                flush=True,
-            )
-            _save()
+    def _consume(stream: Any) -> None:
+        for idx, row in enumerate(stream, 1):
+            results.append(row)
+            if idx % CHECKPOINT_EVERY == 0 or idx == len(jobs):
+                print(
+                    f"[{idx:4d}/{len(jobs)}] elapsed={time.perf_counter() - t0:6.1f}s "
+                    f"last={row['opponent']}/{row['tech_level']}/{row['map_id']}->{row['verdict']}",
+                    flush=True,
+                )
+                _save()
+
+    if workers == 1:
+        _consume(_run_job_worker(job) for job in jobs)
+    else:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+            _consume(pool.map(_run_job_worker, jobs))
     return _payload()
 
 
