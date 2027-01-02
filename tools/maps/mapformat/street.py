@@ -1,7 +1,7 @@
 """Clear the mouths of the eight arrival lanes and test cumulative roadside obstructions."""
 
 from itertools import combinations
-from math import atan2, degrees, dist
+from math import atan2, ceil, degrees, dist, hypot
 
 import numpy as np
 
@@ -12,6 +12,7 @@ from .cpd import CELL_SIZE
 from .farmstead import PAIR_RANGE
 
 INWARD = {"south": (1, 0), "north": (-1, 0), "west": (0, 1), "east": (0, -1)}
+MIN_SPLINE_SEG = 1e-3
 
 
 def _cell(mask, site):
@@ -42,6 +43,142 @@ def linked(nd, clear, points):
     labels, _ = nd.label(clear)
     owners = {int(labels[p]) for p in points}
     return len(owners) == 1 and 0 not in owners
+
+
+def erode(mask, radius):
+    """Exact (2*radius+1) box erosion with False borders, without SciPy."""
+    h, w = mask.shape
+    out = np.zeros((h, w), dtype=bool)
+    win = 2 * radius + 1
+    if h < win or w < win:
+        return out
+    sat = np.pad(mask.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    total = sat[win:, win:] - sat[:-win, win:] - sat[win:, :-win] + sat[:-win, :-win]
+    out[radius : h - radius, radius : w - radius] = total == win * win
+    return out
+
+
+def dilate(mask, radius):
+    """Exact (2*radius+1) box dilation, without SciPy."""
+    if radius <= 0:
+        return mask.copy()
+    padded = np.pad(mask.astype(np.int32), ((radius, radius), (radius, radius)))
+    sat = np.pad(padded, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    win = 2 * radius + 1
+    return (sat[win:, win:] - sat[:-win, win:] - sat[win:, :-win] + sat[:-win, :-win]) > 0
+
+
+def _uf_find(parent, idx):
+    while parent[idx] != idx:
+        parent[idx] = parent[parent[idx]]
+        idx = parent[idx]
+    return idx
+
+
+def connected(clear, points):
+    """Verify all (row, col) points lie in one 4-connected True component without SciPy."""
+    if not points:
+        return True
+    if not all(clear[r, c] for r, c in points):
+        return False
+    h, w = clear.shape
+    padded = np.zeros((h, w + 2), dtype=np.int8)
+    padded[:, 1:-1] = clear
+    diff = np.diff(padded, axis=1)
+    start_r, start_c = np.nonzero(diff == 1)
+    _, end_c = np.nonzero(diff == -1)
+    row_runs = [[] for _ in range(h)]
+    for run_id, (r, s, e) in enumerate(zip(start_r.tolist(), start_c.tolist(), end_c.tolist(), strict=True)):
+        row_runs[r].append((s, e, run_id))
+    parent = list(range(len(start_r)))
+    for r in range(h - 1):
+        upper, lower = row_runs[r], row_runs[r + 1]
+        i = j = 0
+        while i < len(upper) and j < len(lower):
+            s0, e0, id0 = upper[i]
+            s1, e1, id1 = lower[j]
+            if s0 < e1 and s1 < e0:
+                r0, r1 = _uf_find(parent, id0), _uf_find(parent, id1)
+                if r0 != r1:
+                    parent[r1] = r0
+            if e0 <= e1:
+                i += 1
+            else:
+                j += 1
+    roots = set()
+    for r, c in points:
+        hit = next((rid for s, e, rid in row_runs[r] if s <= c < e), -1)
+        if hit < 0:
+            return False
+        roots.add(_uf_find(parent, hit))
+    return len(roots) == 1
+
+
+def check_routes(play_free, reserve, occupied, objectives, gates):
+    """Verify 5-cell foot access, 11-cell interior armour access, and paired approaches."""
+    foot = erode(play_free & ~occupied, approach.FOOT)
+    foot_ok = connected(foot, objectives + gates)
+    interior = play_free & ~reserve & ~occupied
+    foot_int = erode(interior, approach.FOOT)
+    tank_int = erode(interior, approach.ARMOUR)
+    tank_ok = connected(tank_int, objectives)
+    paired_failures = [
+        idx for idx, (r, c) in enumerate(objectives) if approach.paired(tank_int, foot_int, (c, r)) is None
+    ]
+    return {
+        "foot_5cell_connected": foot_ok,
+        "tank_11cell_connected": tank_ok,
+        "paired_approaches_ok": len(paired_failures) == 0,
+        "paired_failures": paired_failures,
+        "all_pass": foot_ok and tank_ok and len(paired_failures) == 0,
+    }
+
+
+def _sample_spline(knots, step_u):
+    pts, tangs, widths = [], [], []
+    for i in range(len(knots) - 1):
+        x0, y0, _, w0 = knots[i]
+        x1, y1, _, w1 = knots[i + 1]
+        seg = hypot(x1 - x0, y1 - y0)
+        if seg < MIN_SPLINE_SEG:
+            continue
+        tx, ty = (x1 - x0) / seg, (y1 - y0) / seg
+        steps = max(1, ceil(seg / step_u))
+        for s in range(steps):
+            t = s / steps
+            pts.append((x0 + t * (x1 - x0), y0 + t * (y1 - y0)))
+            tangs.append((tx, ty))
+            widths.append(w0 + t * (w1 - w0))
+    return pts, tangs, widths
+
+
+def ted_roads(terrain, step_u, extra_clear_u):
+    """Extract gravel and dirt-track splines (ignoring wheel-rut overlays) and rasterize surface."""
+    h, w = terrain.shape
+    roads = []
+    surface = np.zeros((h, w), dtype=bool)
+    for node in scene.splines(terrain):
+        tex = road_strip.texture(node)
+        if tex == road_strip.GRAVEL:
+            kind = "gravel"
+        elif tex.startswith("sp_dirtpath_"):
+            kind = "track"
+        else:
+            continue
+        pts, tangs, widths = _sample_spline(scene.knots(node), step_u)
+        if not pts:
+            continue
+        arr_pts = np.array(pts, dtype=float)
+        arr_tangs = np.array(tangs, dtype=float)
+        arr_widths = np.array(widths, dtype=float)
+        roads.append({"kind": kind, "pts": arr_pts, "tangs": arr_tangs, "widths": arr_widths})
+        for (px, py), rw in zip(pts, widths, strict=True):
+            cc = max(0, min(w - 1, round(px / CELL_SIZE + (w - 1) / 2)))
+            rr = max(0, min(h - 1, round(py / CELL_SIZE + (h - 1) / 2)))
+            rad_c = ceil((rw / 2 + extra_clear_u) / CELL_SIZE)
+            surface[max(0, rr - rad_c) : min(h, rr + rad_c + 1), max(0, cc - rad_c) : min(w, cc + rad_c + 1)] = True
+    roadside = Roadside([(i, float(np.median(r["widths"])), r["pts"]) for i, r in enumerate(roads)]) if roads else None
+    return roads, roadside, surface
 
 
 class Routes:

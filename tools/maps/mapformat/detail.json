@@ -6,7 +6,6 @@
   "barn_min_area_m2": 180.0,
   "small_house_max_area_m2": 65.0,
   "road_sample_step_u": 35.0,
-  "default_seam_y_u": -6880.0,
   "modern_building_tags": [
     "allotment_house",
     "apartments",
@@ -87,7 +86,6 @@
     "inherit_dedup_u": 8.0,
     "pole_min_gap_u": 600.0,
     "pole_road_offset_u": 115.0,
-    "road_overlap_scale": 0.4,
     "pad_tolerance_u": 1.0,
     "ruin_ted_share": 0.65,
     "sob_reserve_ruin_frag": 180,
@@ -186,7 +184,7 @@
       "p_farms_Wagon_00_Destroyable",
       "p_farms_Cart_00_Destroyable"
     ],
-    "pole": "p_Telephone_Pole_02",
+    "pole": "P_TELEPHONE_POLE_02",
     "wrecks": [
       "p_Wreck_UK_Tank_00",
       "p_Wreck_FR_Tank_00",
