@@ -25,6 +25,7 @@ from .occupancy import occupancy
 from .probe import survey
 from .quartet import MODES, audit
 from .sob import AXES, Objects
+from .sob_pack import pack_sob
 from .ted import Terrain, probe_ted
 from .ted_diff import compare_ted
 from .transfer import transfer
@@ -168,6 +169,8 @@ def _edit(args, data):
         plane = Passability(data)
         change = plane.reserve if args.verb == "reserve" else plane.paint
         return change(*args.bounds)
+    elif args.verb == "pack-sob":
+        return pack_sob(data, compact_empty_grid=not args.keep_grid64, verify=True)
     else:
         layer = Objects(args.source, data)
         if args.verb == "move":
@@ -225,8 +228,11 @@ def _edits(verbs):
         action.add_argument("y", type=int)
     tint.add_argument("rgb", type=int, nargs=3)
     texture.add_argument("index", type=int)
+    pack_cmd = verbs.add_parser("pack-sob")
+    pack_cmd.add_argument("source", type=Path)
+    pack_cmd.add_argument("--keep-grid64", action="store_true")
     for ext, commands in (
-        (".sob", (move, clear)),
+        (".sob", (move, clear, pack_cmd)),
         (".cpd", (paint, reserve)),
         (".gpd", (unflag,)),
         (".ted", (bump, tint, texture)),
