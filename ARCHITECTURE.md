@@ -10,6 +10,8 @@
 
 **P312a · Villers Watch.** Only the named skirmish may switch the AI entry. The private adapter hooks prebattle initialization and uses the takeover shell (#1203). Time 90 unpaused server seconds from first confirmed pressure. A 240-second fallback without pressure tests recovery only. Compare visible and hidden targets. Then catch one injected error and confirm resumed base AI updates and an actual action. Do not let the fault itself spawn or order troops. No save or load. Keep dispatch, recording and fault injection out of player builds.
 
+**P313a · Sedan TEST kit.** Keep the defence entry separate from the Villers fault test. Observe the shell binding, selected side, paid deployment and attempted orders. Join the server's company events by ID and time. Register the order signal on each company, including later arrivals. A planned order, an accepted order and an observed movement answer different questions. The observer and staged scenery stay in TEST.
+
 ## In ten lines
 
 1. [Player code](#player-runtime-moddataluaversionscurrentlua) lives under `mod/Data`; one Lua Core per VM. No shared tactical/strategic memory.
