@@ -884,6 +884,21 @@ enum class EnabledParseErr : std::uint8_t {
     kTooMany = 2,
 };
 
+EnabledParseErr append_one_enabled_elem(std::string_view elem, EnabledDllList& out, bool strict) {
+    EnabledDllEntry entry{};
+    if (!parse_one_enabled_object(elem, entry)) {
+        return strict ? EnabledParseErr::kInvalid : EnabledParseErr::kOk;
+    }
+    if (find_exact_entry_idx(out, str_view(entry.mod_id), str_view(entry.workshop_id)) >= 0) {
+        return EnabledParseErr::kOk;
+    }
+    if (out.count >= kMaxWorkshopMods) {
+        return EnabledParseErr::kTooMany;
+    }
+    out.items[out.count++] = entry;
+    return EnabledParseErr::kOk;
+}
+
 EnabledParseErr parse_enabled_dlls_impl(std::string_view json_text, EnabledDllList& out, bool strict) {
     out.count = 0;
     std::string_view raw_mods{};
@@ -894,20 +909,13 @@ EnabledParseErr parse_enabled_dlls_impl(std::string_view json_text, EnabledDllLi
     std::size_t cursor = 0;
     std::string_view elem{};
     while (json_array_next_element(raw_mods, cursor, elem)) {
-        EnabledDllEntry entry{};
-        if (!parse_one_enabled_object(elem, entry)) {
-            if (strict) {
-                return EnabledParseErr::kInvalid;
-            }
-            continue;
-        }
-        if (find_exact_entry_idx(out, str_view(entry.mod_id), str_view(entry.workshop_id)) >= 0) {
-            continue;
-        }
-        if (out.count >= kMaxWorkshopMods) {
+        const EnabledParseErr err = append_one_enabled_elem(elem, out, strict);
+        if (err == EnabledParseErr::kTooMany) {
             return strict ? EnabledParseErr::kTooMany : EnabledParseErr::kOk;
         }
-        out.items[out.count++] = entry;
+        if (err != EnabledParseErr::kOk) {
+            return err;
+        }
     }
     return EnabledParseErr::kOk;
 }
