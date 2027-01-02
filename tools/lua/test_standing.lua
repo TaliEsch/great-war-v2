@@ -707,6 +707,56 @@ local function legacy_v1_v2_and_orphan_return(confirm, env, transport, standing)
     confirm(not pcall(standing.resume, env, bad_box.api, { version = 0, ticket = 'DF_1_1', book = {} }, true))
     confirm(not pcall(standing.resume, env, bad_box.api, { version = 3, ticket = 'DF_1_1' }, true))
     confirm(not pcall(standing.resume, env, bad_box.api, { version = 99, ticket = 'DF_1_1', book = {} }, true))
+    -- Direct settlement.collect without allow_orphan still rejects ticketless returns.
+    local strict_box = bridge(transport)
+    strict_box.returned = true
+    confirm(not pcall(env.settlement.collect, env, strict_box.api, nil, true))
+end
+
+local function orphan_return_negative_paths(confirm, env, transport, standing)
+    -- 1) Disabled config refuses before consuming the return latch or deleting KV.
+    local dis_box = bridge(transport)
+    dis_box.returned = true
+    dis_box.values['df.field'] = '32:1:17:0'
+    env.rt.config.enabled = false
+    local ok_dis = pcall(standing.resume, env, dis_box.api, nil, true)
+    env.rt.config.enabled = true
+    confirm(not ok_dis, 'disabled config refuses orphan return')
+    confirm(
+        dis_box.returned == true and dis_box.values['df.field'] == '32:1:17:0',
+        'disabled leaves latch and KV untouched'
+    )
+
+    -- 2) Unconfirmed / failing Consume_Tactical_Return fails closed.
+    local unc_box = bridge(transport)
+    unc_box.returned = true
+    unc_box.values['df.field'] = '32:1:17:0'
+    unc_box.api.Consume_Tactical_Return = function()
+        return false, 'busy'
+    end
+    confirm(not pcall(standing.resume, env, unc_box.api, nil, true))
+    confirm(unc_box.returned == true, 'failed consume leaves return latch active')
+
+    -- 3) Partial KV_Del failure during orphan cleanup tries all remaining keys and throws.
+    local del_box = bridge(transport)
+    del_box.returned = true
+    del_box.values['df.in'] = 'DF_10_5'
+    del_box.values['df.field'] = '32:1:17:0'
+    del_box.values['df.end'] = 'stale'
+    local raw_del = del_box.api.KV_Del
+    del_box.api.KV_Del = function(name)
+        if name == 'df.field' then
+            return nil, 'io error'
+        end
+        return raw_del(name)
+    end
+    confirm(not pcall(standing.resume, env, del_box.api, nil, true))
+    confirm(
+        del_box.values['df.in'] == nil
+            and del_box.values['df.end'] == nil
+            and del_box.values['df.field'] == '32:1:17:0',
+        'partial KV_Del failure cleans other keys and refuses recovery'
+    )
 end
 
 local function full_261_and_headroom(confirm, env, transport, standing)
@@ -837,4 +887,5 @@ return function(confirm, env, transport, lib, north, south, deep, campaign, open
     oversized_standing(confirm, env, transport, standing, north, south)
     partial_headroom_and_legacy(confirm, env, transport, standing, north, south)
     legacy_v1_v2_and_orphan_return(confirm, env, transport, standing)
+    orphan_return_negative_paths(confirm, env, transport, standing)
 end
