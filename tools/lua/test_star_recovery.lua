@@ -486,6 +486,20 @@ local function test_peronne(kids, forecast, select_region, reply, label)
     width = 120
     forecast(2, 40)
     expect(label.fmt_id == StarRecovery.TEXT_COMPACT, 'no Hardécourt on a different approach')
+    for _, site in ipairs({
+        { 1, 5, 4, 'Villiers-le-B\226cle' },
+        { 9, 3, 3, 'For\234t de Fa\238te' },
+        { 50, 5, 3, 'H\228reb\235sch' },
+        { 60, 2, 2, 'B\252dingen' },
+        { 118, 2, 2, 'Sch\246nborn' },
+    }) do
+        local region, maximum, depth, place = unpack(site)
+        key = string.format('TEXT_V2_STAR_FIELD_%d_%d', region, depth)
+        line = place .. ' \183 Jun 1916?'
+        forecast(maximum - depth + 1, region, maximum)
+        reply(select_region(region), depth)
+        expect(not label.hidden and label.fmt_id == key, 'exact narrow readback for ' .. key)
+    end
     label.Get_Text, label.Get_Text_Width, label.Set_Word_Wrap = nil, nil, nil
 end
 
@@ -690,9 +704,14 @@ local function test_metz_header(h, info, select_region, reply, label)
     kids.Stars_Group.world_rect = box(420, 596, 68, 22)
     kids.Stars_Tooltip_Quad.world_rect = kids.Stars_Group.world_rect
     kids.InfopanelMorale_Group.world_rect = box(706, 592, 85, 31)
-    local function forecast(stars, region)
-        local row =
-            { region_id = region or 20, cur_stars = stars, max_stars = 4, attacked = false, surrounded = false }
+    local function forecast(stars, region, maximum)
+        local row = {
+            region_id = region or 20,
+            cur_stars = stars,
+            max_stars = maximum or 4,
+            attacked = false,
+            surrounded = false,
+        }
         h.net_handlers[1](StarRecovery.MSG_SYNC, StarRecovery.encode_snapshot(19, 1916, 5, { row }))
     end
     forecast(3)

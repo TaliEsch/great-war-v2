@@ -955,16 +955,14 @@ class DetailModuleTest(unittest.TestCase):
     def test_round4_dead_trees_meadow_camps_and_bush_wall_gap(self):
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp = Path(tmp_str)
-            src, out = tmp / "src", tmp / "out"
             leaf = "V2_R4_D0_1916"
-            _write_synthetic_source(src, leaf, (-1100.0, -1400.0))
+            src, osm_path, cfg_path = _setup_guard_fixture(tmp, leaf)
             lay = _make_synthetic_layout(leaf)
             lay_path = tmp / "lay.json"
             lay_path.write_text(json.dumps(lay), encoding="utf-8")
-            osm_path = tmp / "osm.json"
-            osm_path.write_text(json.dumps(_make_synthetic_osm()), encoding="utf-8")
-            cfg_path = _make_synthetic_config(tmp)
-            rep = detail.detail_map(detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), out)
+            rep = detail.detail_map(
+                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), tmp / "out"
+            )
             self.assertTrue(rep["checks"]["all_passed"], rep["checks"])
             self.assertTrue(rep["checks"]["dead_trees_in_woods_or_shelled_ok"])
             self.assertTrue(rep["checks"]["no_open_meadow_camp_ok"])
@@ -996,6 +994,73 @@ class DetailModuleTest(unittest.TestCase):
             self.assertFalse(bad_checks["dead_trees_in_woods_or_shelled_ok"])
             self.assertFalse(bad_checks["no_open_meadow_camp_ok"])
             self.assertFalse(bad_checks["all_passed"])
+            self.assertIn("fresh_counts_by_category", rep)
+            self.assertIn("inherited_counts_by_category", rep)
+
+    def test_round4_dead_tree_mask_and_wall_rollback(self):
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            leaf = "V2_R4B_D0_1916"
+            src, osm_path, cfg_path = _setup_guard_fixture(tmp, leaf)
+            lay = _make_synthetic_layout(leaf)
+            lay_path = tmp / "lay_rb.json"
+            lay_path.write_text(json.dumps(lay), encoding="utf-8")
+            cfg = detail.load_config(cfg_path)
+
+            # Verify _snapshot_ctx/_restore_ctx rolls back wall_bush_blocked cleanly.
+            ctx_rb, *_ = detail._build_context(
+                detail.DetailInputs(src, lay_path, osm_path, "damaged", config_path=cfg_path), cfg
+            )
+            snap = detail._snapshot_ctx(ctx_rb)
+            detail._add_prop(
+                ctx_rb, ("SOB", "building_intact", "p_farm_House_03A_Destroyable"), (500.0, 600.0, 0.0), (210.0, 210.0)
+            )
+            self.assertTrue(ctx_rb.wall_bush_blocked.any())
+            detail._restore_ctx(ctx_rb, snap)
+            self.assertFalse(ctx_rb.wall_bush_blocked.any())
+
+            # Verify _build_dead_tree_mask positive and negative paths and dead_tree_bldg_clear_u.
+            class _FakeMat:
+                def __init__(self, diffuse: str) -> None:
+                    self.diffuse = diffuse
+
+            class _FakeTerrain:
+                def __init__(self, shape: tuple[int, int]) -> None:
+                    self.shape = shape
+                    self.palette = [
+                        _FakeMat("wt_grass_05_d"),
+                        _FakeMat("wt_rdt_forestfloor_07_d"),
+                        _FakeMat("wt_craters_01_01"),
+                    ]
+                    self.material = np.zeros(shape, dtype=np.uint8)
+
+            ft = _FakeTerrain((SYNTH_H, SYNTH_W))
+            mov_dt = np.zeros((SYNTH_H, SYNTH_W), dtype=np.uint8)
+            cfg_dt = json.loads(cfg_path.read_text(encoding="utf-8"))
+            cfg_dt["guards"]["zone_front_max_u"] = 600.0
+            mov_dt[60, 40] = cpd.MOVEMENT
+            mov_dt[60, 41] = cpd.PIT
+            ft.material[70, 90] = 1
+            ft.material[80, 70] = 2
+            ft.material[145, 70] = 2
+            fl = np.asarray(lay["front_lines"], dtype=float)
+            dt_mask = detail._build_dead_tree_mask(ft, mov_dt, fl, cfg_dt)
+            self.assertTrue(bool(dt_mask[60, 42]))
+            self.assertFalse(bool(dt_mask[60, 41]))
+            self.assertTrue(bool(dt_mask[70, 90]))
+            self.assertTrue(bool(dt_mask[80, 70]))
+            self.assertFalse(bool(dt_mask[145, 70]))
+            self.assertFalse(bool(dt_mask[30, 70]))
+
+            # _can_place_dead_tree allows dead tree on allowed ground away from buildings, rejects near building.
+            ctx_rb.dead_tree_allowed[:] = False
+            tr, tc = detail._clamped_rc((SYNTH_H, SYNTH_W), 600.0, 600.0)
+            ctx_rb.dead_tree_allowed[tr, tc] = True
+            self.assertTrue(detail._can_place_dead_tree(ctx_rb, 600.0, 600.0))
+            detail._add_prop(
+                ctx_rb, ("SOB", "building_intact", "p_farm_House_03A_Destroyable"), (700.0, 600.0, 0.0), (210.0, 210.0)
+            )
+            self.assertFalse(detail._can_place_dead_tree(ctx_rb, 600.0, 600.0))
 
 
 load_tests = registered(DetailModuleTest)

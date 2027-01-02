@@ -1,13 +1,13 @@
--- Only the fixed four-star approaches enter here. March imports the stock
+-- Only the fixed dated approaches enter here. March imports the stock
 -- map once. Leave its draw, fort setup and objective wording in stock hands.
 local orders = require('MapScripts.V2_MarchOrders')
 local parents = {}
 for _, site in pairs(require('V2.Mechanics.depthData').sites) do
     if site.parent then
-        local family = assert(site.parent:match('^(.+)_1916$'))
+        local family = assert(site.parent:match('^(.+)_191[56]$'))
         parents[site.early] = family
         parents[site.instance] = site.parent
-        parents[site.late] = family .. '_1918'
+        parents[site.late] = family .. (site.parent:match('_1915$') and '_1917' or '_1918')
     end
 end
 

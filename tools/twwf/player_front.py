@@ -55,7 +55,9 @@ ALLIES_1914 = "CAMPAIGN_STRATEGIC_ALLIES_00"
 GERMAN_1914 = "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "32"
-FRONT = "PRIVATE. 1916: 76 fixed battlefields in 29 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = (
+    "PRIVATE. 1916: 261 fixed battlefields in 105 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+)
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 LEGAL_FILES = {
     "LICENSE": "LICENSE",
@@ -187,9 +189,10 @@ for region, route in pairs(data.routes) do
             if site.parent then
                 local stem = assert(site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$'))
                 assert(site.early == stem .. '_1914' and site.late == stem .. '_1918')
-                local side = assert(armies[route.attacker], 'unknown approach army')
-                assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
-                local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
+                assert(armies[route.attacker], 'unknown approach army')
+                assert(level == 1 and (route.maximum == 4 or route.maximum == 5))
+                local side = site.homeY < 0 and 'ALLIED' or 'GERMAN'
+                local family = assert(site.parent:match('^(.-)_000_' .. side .. '_191[56]$'))
                 assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
             end
             print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY,
@@ -242,18 +245,29 @@ def _sectors(rev, files):
         if "parent" in spec:
             # The dated stock variant supplies its own control, art and movement files.
             parent = spec["parent"].replace("X", "x", 1)
-            pkg.require(parent.endswith("_1916") and spec["leaf"].endswith("_1916"))
-            for date, suffix in (("_1914", ""), ("_1916", "_1916"), ("_1918", "_1918")):
+            # Native build 17044257 has both 1915/17 and 1916/18 surface pairs.
+            # Alias dates remain common so the exported battle-age policy stays uniform.
+            family, year = parent.rsplit("_", 1)
+            pkg.require(year in {"1915", "1916"} and spec["leaf"].endswith("_1916"))
+            late = family + ("_1917" if year == "1915" else "_1918")
+            for date, source in (("_1914", family), ("_1916", parent), ("_1918", late)):
                 alias = spec["leaf"].removesuffix("_1916") + date
-                source = parent.removesuffix("_1916") + suffix
+                pkg.require(source in game_data.CAMPAIGN_BATTLEFIELDS)
                 entry = ET.SubElement(entries, "Instance", Name=alias, Variant=source)
                 ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
             continue
         path = f"maps/{name}/land.json"
         pins = pkg.snapshot(rev, [path])[path]
-        layers = defence.baked(pkg.WORK / "baked" / name, pins, spec, defence.fort_grid.PERIOD[0])
+        folder = pkg.WORK / "baked" / name
+        layers = defence.baked(folder, pins, spec, defence.fort_grid.PERIOD[0])
         pkg.require(files.keys().isdisjoint(layers))
-        files.update(layers)
+        # 246 six-layer sets exceed the build host's safe memory allowance.
+        # Only immutable native art can be referenced by pin, never XML or scripts.
+        for key, data in layers.items():
+            if not key.startswith("Data/Art/"):
+                files[key] = data
+                continue
+            files[key] = pkg.CampaignLayer(folder / Path(key).name, pkg.digest(data))
         field = files[pilot.FIELDS].replace(march.TARGET, spec["leaf"].encode("ascii"))
         (entry,) = ET.fromstring(field)
         entries.append(entry)
@@ -447,9 +461,23 @@ def replay(root, stock=None):
     subprocess.run([lua, "tools/lua/test_ai_cheats.lua", str(root / pkg.LUA) + "/", "front"], cwd=pkg.ROOT, check=True)
 
 
+def campaign_files(root, keep=()):
+    """Retain the original pair for skirmish replay; verify other field art on demand."""
+    files = {}
+    for path in root.rglob("*"):
+        if path.is_file():
+            name = path.relative_to(root).as_posix()
+            data = path.read_bytes()
+            if name not in keep and name.startswith(("Data/Art/Maps/", "Data/Art/Textures/SRGB/")):
+                files[name] = pkg.CampaignLayer(path, pkg.digest(data))
+            else:
+                files[name] = data
+    return files
+
+
 def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
     """Check the actual combined registrations, then replay each unmodified skirmish."""
-    files = pkg.readback(root)
+    files = campaign_files(root, pair)
     check_player(files)
     for legal_name in LEGAL_FILES:
         pkg.require(legal_name in files)
@@ -472,7 +500,7 @@ def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
 def checked_stock():
     """Authenticate the same campaign inputs for the player build and its test overlays."""
     stock = pkg.WORK / "game/ModTools/src"
-    # The five approaches inherit their control and movement files from dated parents.
+    # The twelve approaches inherit their control and movement files from dated parents.
     pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
     pkg.front_stock(stock)
     pkg.rain_stock(stock)

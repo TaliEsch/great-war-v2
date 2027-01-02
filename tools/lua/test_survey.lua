@@ -400,7 +400,7 @@ return function(confirm, fixture, source)
     confirm(early.open()())
     early.final()
     confirm(early.values['df.field'] == '32:1:0:0' and early.reads == 2)
-    for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+    for _, region in ipairs({ 1, 2, 16, 20, 23, 26, 31, 33, 40, 50, 54, 58 }) do
         for _, visit in ipairs({ { 0, 0, '1914' }, { 1, 1, '1916' }, { 4, 3, '1918' } }) do
             local h = fixture_for(fixture, source, region, 1, data)
             local f = h.facts

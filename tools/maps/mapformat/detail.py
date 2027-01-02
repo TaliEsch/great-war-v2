@@ -699,7 +699,7 @@ def _spacing_ok(ctx: _FieldContext, x: float, y: float, extent_xy: tuple[float, 
     return True
 
 
-def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, np.ndarray, Counter[str]]:
+def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, np.ndarray, np.ndarray, Counter[str]]:
     return (
         len(ctx.placed),
         len(ctx.placed_bldgs),
@@ -707,18 +707,22 @@ def _snapshot_ctx(ctx: _FieldContext) -> tuple[int, int, int, int, np.ndarray, n
         ctx.ted_count,
         ctx.sob_occ.copy(),
         ctx.bldg_occ.copy(),
+        ctx.wall_bush_blocked.copy(),
         ctx.flag_ring_counts.copy(),
     )
 
 
-def _restore_ctx(ctx: _FieldContext, snap: tuple[int, int, int, int, np.ndarray, np.ndarray, Counter[str]]) -> None:
-    n_placed, n_bldgs, sob_c, ted_c, occ, bocc, rings = snap
+def _restore_ctx(
+    ctx: _FieldContext, snap: tuple[int, int, int, int, np.ndarray, np.ndarray, np.ndarray, Counter[str]]
+) -> None:
+    n_placed, n_bldgs, sob_c, ted_c, occ, bocc, wocc, rings = snap
     del ctx.placed[n_placed:]
     del ctx.placed_bldgs[n_bldgs:]
     ctx.sob_count = sob_c
     ctx.ted_count = ted_c
     ctx.sob_occ[:] = occ
     ctx.bldg_occ[:] = bocc
+    ctx.wall_bush_blocked[:] = wocc
     ctx.flag_ring_counts = rings
 
 
@@ -2427,6 +2431,8 @@ def detail_map(inputs: DetailInputs, out_dir: Path) -> dict[str, Any]:
         "total_sob_props": metrics["total_sob"],
         "caps": {"max_ted": int(ctx.recipe["max_ted_props"]), "max_sob": int(ctx.recipe["max_sob_props"])},
         "counts_by_category": dict(Counter(p.category for p in ctx.placed)),
+        "fresh_counts_by_category": dict(Counter(p.category for p in ctx.placed if not p.inherited)),
+        "inherited_counts_by_category": dict(Counter(p.category for p in ctx.placed if p.inherited)),
         "buildings_in_flag_1000u_ring": metrics["bldgs_in_flag_1000u_ring"],
         "min_building_to_flag_u": metrics["min_building_to_flag_u"],
         "min_building_to_hq_u": metrics["min_building_to_hq_u"],

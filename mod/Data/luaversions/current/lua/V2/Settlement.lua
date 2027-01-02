@@ -473,9 +473,8 @@ function settlement.frame(env, link, saved, loading, watching)
     return nil, 'unverified handoff', nil, table.concat(notes, '; ')
 end
 
-local function collect(env, link, ticket, loading)
+local function collect(env, link, ticket, loading, allow_orphan)
     local cfg, util = env.rt.config, env.rt.util
-    assert(cfg.enabled == true and cfg.effects == false and cfg.receipt == false, 'observer only')
     assert(type(loading) == 'boolean', 'invalid phase')
     local serial, phase = 0, loading and 'load' or 'fresh'
     local field, works
@@ -484,13 +483,17 @@ local function collect(env, link, ticket, loading)
         assert(loading and util.integer(serial, 1, cfg.max_round - 1), 'invalid serial')
     end
     if returnedOnce(link) then
-        assert(ticket, 'missing return ticket')
-        local ok, record = pcall(receive, env, link, ticket)
-        if ok then
-            local _, data = battle(env, record.field)
-            field, works, phase = data, pair(record.root), 'return'
+        if ticket == nil and loading and allow_orphan == true then
+            phase = 'orphan'
         else
-            phase = refusal('no closing record', record)
+            assert(ticket, 'missing return ticket')
+            local ok, record = pcall(receive, env, link, ticket)
+            if ok then
+                local _, data = battle(env, record.field)
+                field, works, phase = data, pair(record.root), 'return'
+            else
+                phase = refusal('no closing record', record)
+            end
         end
     else
         empty(link, inputs)
@@ -506,9 +509,12 @@ end
 ---@param link V2SettlementLink
 ---@param ticket string?
 ---@param loading boolean
+---@param allow_orphan? boolean
 ---@return string,table?,table?,string
-function settlement.collect(env, link, ticket, loading)
-    local ok, nextTicket, field, works, phase = pcall(collect, env, link, ticket, loading)
+function settlement.collect(env, link, ticket, loading, allow_orphan)
+    local cfg = env.rt.config
+    assert(cfg.enabled == true and cfg.effects == false and cfg.receipt == false, 'observer only')
+    local ok, nextTicket, field, works, phase = pcall(collect, env, link, ticket, loading, allow_orphan)
     if not ok then
         pcall(clear, link)
         error(nextTicket)

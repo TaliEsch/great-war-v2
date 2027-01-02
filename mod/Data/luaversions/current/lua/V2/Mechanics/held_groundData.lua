@@ -38,7 +38,8 @@ return {
     -- Shared radius for non-owner no-deploy and neither-side no-build (Capturable_Strategic_Location_Marker.xml:583).
     area_radius = 2200,
     cp_score_value = 800,
-    max_fields = 64,
+    -- Only the current depth can carry flags. Keep one such field per region.
+    max_fields = 105,
     kv_prefix = 'df.hg',
     -- Additive replicated ObjectState applied to carried CPs during Pre-Battle setup only.
     nobuild_state = 'V2_HeldGroundNoBuild',

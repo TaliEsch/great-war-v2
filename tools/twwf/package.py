@@ -100,6 +100,30 @@ def reject_shortcuts(files, *extra):
             raise ValueError("TEST content outside private test package: " + name)
 
 
+@dataclass(frozen=True)
+class CampaignLayer:
+    """One of the already verified field layers. Recheck the same pin at each read."""
+
+    path: Path
+    pin: str
+
+    def read(self):
+        """Reopen a regular layer only if it still matches the surveyed bytes."""
+        return import_module("tools.maps.mapformat.reopen").member(self.path, self.pin)
+
+
+def _member(data):
+    return data.read() if isinstance(data, CampaignLayer) else data
+
+
+def _exact(folder, files, *, exclude=None):
+    """Compare every extracted byte and the entire inventory without a second front in RAM."""
+    paths = {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p != exclude and p.is_file()}
+    return paths.keys() == files.keys() and all(
+        path.resolve() == path and path.read_bytes() == _member(files[name]) for name, path in paths.items()
+    )
+
+
 def archive_check(files, out, basename, validate):
     """Seal a non-TEST archive only; no option here to enable shortcuts."""
     player_only(files)
@@ -118,21 +142,22 @@ def _seal(files, out, basename, validate, root):
             item = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             item.compress_type = zipfile.ZIP_DEFLATED if name.startswith(root + "/Data/Art/") else zipfile.ZIP_STORED
             item.external_attr = 0o100600 << 16
-            z.writestr(item, data)
+            z.writestr(item, _member(data))
     with zipfile.ZipFile(tmp) as z:
         if z.namelist() != sorted(files):
             raise ValueError("Unexpected archive layout")
         for name, data in files.items():
-            if z.read(name) != data:
+            if z.read(name) != _member(data):
                 raise ValueError("Archive mismatch: " + name)
             z.extract(name, out)
     subprocess.run(["sha256sum", "-c", "--quiet", "SHA256SUMS"], cwd=out, check=True)
     validate(out / root)
-    if {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p != tmp and p.is_file()} != files:
+    if not _exact(out, files, exclude=tmp):
         raise ValueError("Extracted snapshot changed")
     archive = out / basename
     tmp.rename(archive)
-    pin = (archive.relative_to(WORK), digest(archive.read_bytes()))
+    with archive.open("rb") as packed:
+        pin = (archive.relative_to(WORK), hashlib.file_digest(packed, "sha256").hexdigest())
     print(pin[1], archive.relative_to(ROOT))
     return pin
 
@@ -144,7 +169,9 @@ def payload(files):
 
 def checksums(files):
     """List members in stable order for the extracted sha256sum check."""
-    return "".join(f"{digest(v)}  {k}\n" for k, v in sorted(files.items())).encode("ascii")
+    return "".join(
+        f"{v.pin if isinstance(v, CampaignLayer) else digest(v)}  {k}\n" for k, v in sorted(files.items())
+    ).encode("ascii")
 
 
 def revision(guide, *, extra=()):
@@ -727,8 +754,8 @@ def stage(folder, files):
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with path.open("xb") as f:
-            f.write(data)
-    require(readback(folder) == files)
+            f.write(_member(data))
+    require(_exact(folder, files))
 
 
 def readback(folder):
@@ -3357,7 +3384,7 @@ def _test_archive(rev, out, files, name, validate):
 
     def check(root):
         """Validate the extracted TEST kit before its harness runs."""
-        require(readback(root) == files)
+        require(_exact(root, files))
         validate(root)
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
