@@ -1709,6 +1709,134 @@ local function test_shared_features_contract_and_isolation()
     confirm(r_all.issued == 0, 'F10: ALL_OFF issues 0 orders without error')
 end
 
+local function test_takeover_rollback_stock_allocation_identity_and_live_aidata()
+    local function make_ai_alloc()
+        local obj = { CurrentAllocations = {} }
+        function obj:SetAllocation(tbl)
+            local copy = {}
+            for k, v in pairs(tbl) do
+                copy[k] = v
+            end
+            self.CurrentAllocations[tbl] = copy
+        end
+        function obj:GetAllocatedItem(tbl)
+            if next(tbl) == nil then
+                return nil
+            end
+            local cur = self.CurrentAllocations[tbl]
+            -- Matches stock AIAllocation.lua:67: crashes if cur is nil!
+            for k, v in pairs(cur) do
+                if v > 0 then
+                    return k
+                end
+            end
+            return nil
+        end
+        return obj
+    end
+
+    local ai_p = { id = 202 }
+    local stale_default = {
+        AIPlayer = ai_p,
+        IsNotHistorical = true,
+        Allocations = { PreBattle = { DefensiveUnits = { STALE_UNIT = 10 } } },
+        AvailableReinforcements = { STALE_UNIT = 5 },
+    }
+    local live_attack_du = {
+        COMPANY_INFANTRY_GERMAN = 15,
+        COMPANY_TANK_GERMAN_A7V = 3,
+    }
+    local live_attack = {
+        AIPlayer = ai_p,
+        IsNotHistorical = true,
+        OffensiveMode = true,
+        Allocations = { PreBattle = { DefensiveUnits = live_attack_du } },
+        AvailableReinforcements = {
+            COMPANY_INFANTRY_GERMAN = 8,
+            COMPANY_TANK_GERMAN_A7V = 0,
+        },
+    }
+    local alloc_mod = make_ai_alloc()
+    local dm_timer_restarted = false
+    local env = {
+        AIData = stale_default,
+        PGGame = {
+            Get_Is_Campaign = function()
+                return false
+            end,
+        },
+        DefenseManager = {
+            Init = function(self, p, gd, ai_alloc)
+                self.Player = p
+                self.GameplayData = gd
+                self.AIAllocation = ai_alloc
+                self.UpdateTimer = {
+                    Start = function()
+                        dm_timer_restarted = true
+                    end,
+                    Stop = function()
+                        dm_timer_restarted = false
+                    end,
+                }
+            end,
+            AllocateDefenses = function() end,
+            SpawnDefenders = function() end,
+        },
+    }
+    local tk = bind_new_takeover(env, {
+        get_aidata = function()
+            return live_attack
+        end,
+    })
+    -- Skirmish initializes DefenseManager with live AI.data.ATTACK while env.AIData still holds stale DefaultData.
+    env.DefenseManager:Init(ai_p, live_attack, alloc_mod)
+    confirm(not dm_timer_restarted, 'DefenseManager:Init stops UpdateTimer under active takeover')
+    Takeover.rollback(tk, 'idle_20s', 'liveness_watchdog')
+    confirm(dm_timer_restarted, 'rollback restarts DefenseManager.UpdateTimer')
+    confirm(
+        live_attack_du.COMPANY_TANK_GERMAN_A7V == nil and live_attack_du.COMPANY_INFANTRY_GERMAN == 15,
+        'rollback prunes zero-stock entries in place on live GameplayData DefensiveUnits'
+    )
+    confirm(
+        alloc_mod.CurrentAllocations[live_attack_du] ~= nil,
+        'rollback seeds AIAllocation.CurrentAllocations by exact DefensiveUnits table identity'
+    )
+    local ok_get, picked = pcall(alloc_mod.GetAllocatedItem, alloc_mod, live_attack_du)
+    confirm(
+        ok_get and picked == 'COMPANY_INFANTRY_GERMAN',
+        'stock DefenseUpdate -> SpawnDefenders -> GetAllocatedItem succeeds without AIAllocation.lua:67 error'
+    )
+
+    -- Empty-after-prune case: all DefensiveUnits have 0 stock -> table emptied in place,
+    -- GetAllocatedItem returns nil cleanly without crashing.
+    local empty_du = { COMPANY_TANK_GERMAN_A7V = 4 }
+    local empty_gd = {
+        AIPlayer = ai_p,
+        IsNotHistorical = true,
+        Allocations = { PreBattle = { DefensiveUnits = empty_du } },
+        AvailableReinforcements = { COMPANY_TANK_GERMAN_A7V = 0 },
+    }
+    local alloc_empty = make_ai_alloc()
+    local env2 = {
+        AIData = empty_gd,
+        DefenseManager = {
+            Init = function(self, p, gd, ai_alloc)
+                self.Player = p
+                self.GameplayData = gd
+                self.AIAllocation = ai_alloc
+            end,
+        },
+    }
+    local tk2 = bind_new_takeover(env2)
+    env2.DefenseManager:Init(ai_p, empty_gd, alloc_empty)
+    Takeover.rollback(tk2, 'manual', 'test')
+    local ok_empty, res_empty = pcall(alloc_empty.GetAllocatedItem, alloc_empty, empty_du)
+    confirm(
+        ok_empty and res_empty == nil and next(empty_du) == nil,
+        'empty-after-prune DefensiveUnits returns nil cleanly without crashing'
+    )
+end
+
 test_takeover_silence_historical_tutorial_and_restore()
 test_error_prebattle_deploy_watchdog_and_overrun_fallback()
 test_saveload_hydrate_sync_and_exact_rng_continuation()
@@ -1723,4 +1851,5 @@ test_rng_traits_and_desks()
 test_shell_fire_desk_error_isolation()
 test_together_f4_f5_f6_f7_f9_integration()
 test_shared_features_contract_and_isolation()
+test_takeover_rollback_stock_allocation_identity_and_live_aidata()
 print('test_battlecmd_shell: OK')
