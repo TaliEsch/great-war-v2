@@ -165,6 +165,7 @@ function M.new(data, core, opts)
         issue_order = opts.issue_order,
         issue_fire = opts.issue_fire,
         issue_reinforce = opts.issue_reinforce,
+        issue_ceasefire = opts.issue_ceasefire,
         on_prebattle_fn = opts.on_prebattle_fn,
         on_deploy_fn = opts.on_deploy_fn,
         step_plugin = opts.step_plugin,

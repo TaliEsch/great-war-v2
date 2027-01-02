@@ -53,7 +53,10 @@ local RUNTIME = {
     company_peak_hp = {},
     refs_by_id = {},
     trait_cache = {},
+    seen_wires = {},
+    wire_breaches = {},
     prebattle_infantry_bought = false,
+    ceasefire_offered = false,
 }
 
 local function capture_env_table()
@@ -325,6 +328,55 @@ local function collect_side_entities(player_ref)
     return own_cos, own_trs, own_flags, own_arty
 end
 
+local NON_COMBAT_SUBSTRINGS = {
+    'PAWN',
+    'DESTROYABLE',
+    'INVISIBLE',
+    'INDICATOR',
+    'EFFECT',
+    'VOTER',
+    'DUMMY',
+    'ABILITY',
+    'SPAWNER',
+}
+
+local function is_non_combat_type(upper)
+    for i = 1, #NON_COMBAT_SUBSTRINGS do
+        if string.find(upper, NON_COMBAT_SUBSTRINGS[i], 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function can_see_enemy_ref(ref, x, y)
+    local player = get_ai_player()
+    if player == nil or x == nil or y == nil then
+        return false
+    end
+    if PGGame.Is_Object_In_State(ref, 'IsInBrush') == true then
+        return false
+    end
+    local ok, vis = pcall(PGServer.Can_See_Position, player, x, y)
+    return ok and vis == true
+end
+
+local function classify_enemy_weapon_flags(ot)
+    local is_fort = string.find(ot, 'FORT_', 1, true) ~= nil
+    local is_turret = string.find(ot, 'TURRET_', 1, true) ~= nil
+    local is_mg = string.find(ot, 'SPUR_MG', 1, true) ~= nil
+        or string.find(ot, 'TURRET_MG', 1, true) ~= nil
+        or (
+            is_fort
+            and (string.find(ot, 'MACHINE_GUN', 1, true) ~= nil or string.find(ot, '_MG', 1, true) ~= nil)
+        )
+    local is_mortar = string.find(ot, 'MORTAR', 1, true) ~= nil
+    local is_wire = string.find(ot, 'BARBWIRE', 1, true) ~= nil or string.find(ot, 'RAZORWIRE', 1, true) ~= nil
+    local is_at = (not is_mg) and (string.find(ot, 'CANNON', 1, true) ~= nil or (is_fort and not is_mortar))
+    local los_only = is_turret and not is_fort
+    return is_mg, is_mortar, is_wire, is_at, los_only
+end
+
 local function classify_enemy_static(ref, oid, ot, bag)
     local x, y = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
     if PGGame.Is_Object_In_State(ref, 'HQ') then
@@ -342,29 +394,41 @@ local function classify_enemy_static(ref, oid, ot, bag)
         bag.enemy_trs[#bag.enemy_trs + 1] = row
         return
     end
-    local is_mg = string.find(ot, 'SPUR_MG', 1, true) ~= nil or string.find(ot, 'TURRET_MG', 1, true) ~= nil
-    local is_mortar = string.find(ot, 'MORTAR', 1, true) ~= nil
-    local is_wire = string.find(ot, 'BARBWIRE', 1, true) ~= nil or string.find(ot, 'RAZORWIRE', 1, true) ~= nil
-    local is_at = string.find(ot, 'CANNON', 1, true) ~= nil or string.find(ot, 'FORT_', 1, true) ~= nil
-    if is_mg or is_mortar or is_wire or is_at then
-        bag.enemy_weapons[#bag.enemy_weapons + 1] = {
-            id = oid,
-            x = x,
-            y = y,
-            is_mg = is_mg,
-            is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil,
-            is_mortar = is_mortar,
-            is_wire = is_wire,
-            is_at_cannon = is_at,
-            suppressed = PGGame.Is_Object_In_State(ref, 'UnderSuppression'),
-        }
+    local is_mg, is_mortar, is_wire, is_at, los_only = classify_enemy_weapon_flags(ot)
+    if not (is_mg or is_mortar or is_wire or is_at) then
+        return
     end
+    local visible = can_see_enemy_ref(ref, x, y)
+    if los_only and not visible then
+        return
+    end
+    if is_wire and oid ~= nil then
+        bag.live_wire_ids[oid] = true
+        RUNTIME.seen_wires[oid] = { id = oid, x = x, y = y }
+    end
+    bag.enemy_weapons[#bag.enemy_weapons + 1] = {
+        id = oid,
+        x = x,
+        y = y,
+        is_mg = is_mg,
+        is_concrete = string.find(ot, 'CONCRETE', 1, true) ~= nil,
+        is_mortar = is_mortar,
+        is_wire = is_wire,
+        is_at_cannon = is_at,
+        suppressed = visible and PGGame.Is_Object_In_State(ref, 'UnderSuppression') == true,
+    }
 end
 
 local function inspect_enemy_object(ref, own_team, bag)
+    if PGGame.Is_Object_In_State(ref, 'Dead') == true then
+        return 0
+    end
     local oid = PGGame.Get_Object_ID(ref)
     cache_object_ref(oid, ref)
     local ot = string.upper(PGGame.Get_Object_Type_Name(ref) or '')
+    if is_non_combat_type(ot) then
+        return 0
+    end
     if PGGame.Is_Object_In_State(ref, 'CapturePoint') then
         if own_team == nil or PGGame.Get_Capture_Point_Owning_Team(ref) ~= own_team then
             local frow = { id = oid, x = PGGame.Get_Object_X(ref), y = PGGame.Get_Object_Y(ref) }
@@ -426,6 +490,20 @@ local function collect_enemy_players(own_pid)
     return out
 end
 
+local function update_wire_breaches(live_wire_ids)
+    for wid, rec in pairs(RUNTIME.seen_wires) do
+        if not live_wire_ids[wid] then
+            RUNTIME.wire_breaches[#RUNTIME.wire_breaches + 1] = {
+                id = rec.id,
+                x = rec.x,
+                y = rec.y,
+                safe = true,
+            }
+            RUNTIME.seen_wires[wid] = nil
+        end
+    end
+end
+
 local function collect_enemy_and_flags(own_pid, own_team, own_trs)
     local bag = {
         raw_enemies = {},
@@ -434,6 +512,7 @@ local function collect_enemy_and_flags(own_pid, own_team, own_trs)
         enemy_trs = {},
         enemy_flags = {},
         enemy_weapons = {},
+        live_wire_ids = {},
         enemy_hq = nil,
     }
     for i = 1, #own_trs do
@@ -449,6 +528,7 @@ local function collect_enemy_and_flags(own_pid, own_team, own_trs)
             end
         end
     end
+    update_wire_breaches(bag.live_wire_ids)
     return bag, enemy_flags_held
 end
 
@@ -494,6 +574,45 @@ local function read_infantry_stock(player)
     return best
 end
 
+local function collect_mobile_guns(own_arty)
+    local guns = {}
+    for i = 1, #(own_arty or {}) do
+        if own_arty[i].is_light then
+            guns[#guns + 1] = { id = own_arty[i].id, x = own_arty[i].x, y = own_arty[i].y }
+        end
+    end
+    return guns
+end
+
+local function build_live_trench_links(own_trs)
+    local firing, comms = {}, {}
+    for i = 1, #(own_trs or {}) do
+        if own_trs[i].is_comm then
+            comms[#comms + 1] = own_trs[i]
+        else
+            firing[#firing + 1] = own_trs[i]
+        end
+    end
+    local links = {}
+    for i = 1, #comms do
+        local cm = comms[i]
+        local a_id, b_id, da, db = nil, nil, 1600.0, 1600.0
+        for j = 1, #firing do
+            local d = dist(cm.x, cm.y, firing[j].x, firing[j].y)
+            if d < da then
+                b_id, db = a_id, da
+                a_id, da = firing[j].id, d
+            elseif d < db then
+                b_id, db = firing[j].id, d
+            end
+        end
+        if a_id ~= nil and b_id ~= nil then
+            links[#links + 1] = { a_id, b_id }
+        end
+    end
+    return links
+end
+
 local function build_live_snapshot()
     local player = get_ai_player()
     if player == nil then
@@ -517,6 +636,8 @@ local function build_live_snapshot()
         own_trenches = own_trs,
         enemy_trenches = bag.enemy_trs,
         enemy_weapons = bag.enemy_weapons,
+        wire_breaches = RUNTIME.wire_breaches,
+        mobile_guns = collect_mobile_guns(own_arty),
         all_trenches = bag.all_trs,
         trenches = own_trs,
         fallback_trench = rear_tr,
@@ -530,7 +651,7 @@ local function build_live_snapshot()
         time_remaining_s = nil,
         trench_intact = #own_trs > 0,
         under_bombardment = false,
-        links = {},
+        links = build_live_trench_links(own_trs),
     }
 end
 
@@ -657,22 +778,24 @@ local function pick_infantry_type(player)
     return 'COMPANY_INFANTRY_BRITISH'
 end
 
+local FACTION2_TANK_ATTRS = {
+    { attr = 'TankCompanyGermanSturmpanzerwagenA7VCount', unit = 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V' },
+    { attr = 'TankCompanyGermanM4Count', unit = 'COMPANY_TANK_GERMAN_M4' },
+    { attr = 'TankCompanyGermanM4FCount', unit = 'COMPANY_TANK_GERMAN_M4_F' },
+}
+
+local FACTION1_TANK_ATTRS = {
+    { attr = 'TankCompanyFrenchCount', unit = 'COMPANY_TANK_FRENCH_HEAVY' },
+    { attr = 'TankCompanyM4Count', unit = 'COMPANY_TANK_BRITISH_M4' },
+}
+
 local function pick_tank_type(player)
     local ok_f, fac = pcall(PGGame.Get_Player_Faction, player)
-    if ok_f and fac == 'Faction2' then
-        if attr_count(player, 'TankCompanySturmCount') > 0 then
-            return 'COMPANY_TANK_GERMAN_STURMPANZERWAGENA7V'
+    local list = (ok_f and fac == 'Faction2') and FACTION2_TANK_ATTRS or FACTION1_TANK_ATTRS
+    for i = 1, #list do
+        if attr_count(player, list[i].attr) > 0 then
+            return list[i].unit
         end
-        if attr_count(player, 'TankCompanyGermanM4Count') > 0 or attr_count(player, 'TankCompanyCount') > 0 then
-            return 'COMPANY_TANK_GERMAN_M4'
-        end
-        return nil
-    end
-    if attr_count(player, 'TankCompanyFrenchCount') > 0 then
-        return 'COMPANY_TANK_FRENCH_HEAVY'
-    end
-    if attr_count(player, 'TankCompanyM4Count') > 0 or attr_count(player, 'TankCompanyCount') > 0 then
-        return 'COMPANY_TANK_BRITISH_M4'
     end
     return nil
 end
@@ -1082,10 +1205,28 @@ local function split_front_rear_trenches(trs)
     return front, rear
 end
 
-local function deploy_attack_jump_off(cos, front)
+local function next_deploy_trench(trs, used)
+    for i = 1, #(trs or {}) do
+        local tr = trs[i]
+        local avail = (tr.free_slots or 2) - (used[tr.id] or 0)
+        if avail > 0 then
+            used[tr.id] = (used[tr.id] or 0) + 1
+            return tr
+        end
+    end
+    return nil
+end
+
+local function deploy_attack_jump_off(cos, front, rear)
+    local used = {}
     for i = 1, #(cos or {}) do
-        local tr = front[((i - 1) % #front) + 1]
-        live_issue_order(cos[i].id, 'enter_trench', tr.id, nil, nil)
+        local c = cos[i]
+        if c.is_tank ~= true then
+            local tr = next_deploy_trench(front, used) or next_deploy_trench(rear, used)
+            if tr ~= nil then
+                live_issue_order(c.id, 'enter_trench', tr.id, nil, nil)
+            end
+        end
     end
 end
 
@@ -1101,8 +1242,8 @@ local function run_live_deploy(cmd)
         snap = build_live_snapshot()
     end
     local front, rear = split_front_rear_trenches(snap.own_trenches)
-    if active_cmd.role == 'attack' and #front > 0 then
-        deploy_attack_jump_off(snap.own_companies, front)
+    if active_cmd.role == 'attack' and (#front > 0 or #rear > 0) then
+        deploy_attack_jump_off(snap.own_companies, front, rear)
         return
     end
     local res_id = snap.fallback_trench and snap.fallback_trench.id or (rear[1] and rear[1].id)
@@ -1362,6 +1503,24 @@ local function dispatch_step_plugin(cmd, ctx, snap)
     return Defence.step_defence(cmd, ctx, snap)
 end
 
+local function live_issue_ceasefire()
+    if RUNTIME.ceasefire_offered then
+        return false
+    end
+    if type(PGGame.Get_Is_Campaign) == 'function' then
+        local ok_c, is_camp = pcall(PGGame.Get_Is_Campaign)
+        if ok_c and is_camp == false then
+            return false
+        end
+    end
+    RUNTIME.ceasefire_offered = true
+    local gd = live_aidata()
+    if type(gd) == 'table' then
+        gd.CeaseFire = true
+    end
+    return true
+end
+
 local function build_commander(player)
     local gd = live_aidata()
     local role = (gd ~= nil and gd.OffensiveMode == true) and 'attack' or 'defend'
@@ -1378,6 +1537,7 @@ local function build_commander(player)
         issue_order = live_issue_order,
         issue_fire = live_issue_fire,
         issue_reinforce = live_issue_reinforce,
+        issue_ceasefire = live_issue_ceasefire,
     })
 end
 

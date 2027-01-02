@@ -251,9 +251,151 @@ local function test_shell_lifecycle_consolidate_calloff_and_saveload()
     local r5 = cmd.on_tick(ctx, 1.0, false)
     confirm(r5.phase == 'CONSOLIDATE', 'A05 enters CONSOLIDATE once foothold secured')
     confirm(r5.ceasefire == false, 'MERGE #11 never offers ceasefire while combat-capable')
+
+    -- Medium #7: flag flipping while ALREADY in CONSOLIDATE still records last_captured_x/y without resetting timer
+    local prev_since = cmd.attack.phase_since_t
+    snap.enemy_flags = {}
+    ctx.now = 164
+    cmd.on_tick(ctx, 1.0, false)
+    confirm(cmd.attack.last_captured_x ~= nil and cmd.attack.last_captured_y ~= nil, 'records last_captured_xy')
+    confirm(cmd.attack.phase_since_t == prev_since, 'keeps consolidate phase_since_t on flag flip')
+end
+
+local function test_walk_commit_full_trench_defense_and_wired_rules()
+    -- High #2 (24..70s walk commit via rec.group_id) & High #3 (no eviction when free_slots == 0)
+    local orders, fires, cf_calls = {}, {}, 0
+    local snap = {
+        observer_id = 1,
+        supply = 450,
+        corps_stock = 0,
+        desired_companies = 16,
+        own_hq = { x = 0, y = -8000 },
+        own_flags = { { id = 11, x = -2000, y = -4000 }, { id = 51, x = -3000, y = 2000 } },
+        enemy_flags = { { id = 52, x = 3000, y = 2000 } },
+        own_flags_held = 2,
+        enemy_flags_held = 1,
+        own_trenches = {
+            { id = 101, x = -3000, y = 1800, free_slots = 0, is_comm = false },
+            { id = 102, x = 3000, y = -1500, free_slots = 2, is_comm = false },
+            { id = 103, x = -2000, y = -3800, free_slots = 0, is_comm = false },
+            { id = 104, x = 0, y = -7000, free_slots = 2, is_comm = false },
+        },
+        enemy_trenches = { { id = 201, x = 3000, y = 1800, free_slots = 2, is_comm = false } },
+        all_trenches = {
+            { id = 101, x = -3000, y = 1800, free_slots = 0, is_comm = false },
+            { id = 102, x = 3000, y = -1500, free_slots = 2, is_comm = false },
+            { id = 103, x = -2000, y = -3800, free_slots = 0, is_comm = false },
+            { id = 201, x = 3000, y = 1800, free_slots = 2, is_comm = false },
+        },
+        fallback_trench = { id = 104, x = 0, y = -7000, free_slots = 2, is_comm = false },
+        enemy_weapons = {
+            { id = 910, x = 3000, y = 1600, is_at_cannon = true, destroyed = false, suppressed = false },
+        },
+        own_companies = {
+            { id = 1, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            { id = 2, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            { id = 3, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            { id = 4, x = 3000, y = -1500, hp = 1.0, occupied_trench_id = 102 },
+            -- Already holding full captured trench 101 (free_slots = 0): must NEVER be evicted!
+            { id = 5, x = -3000, y = 1800, hp = 0.9, occupied_trench_id = 101 },
+            -- Already holding full own flag trench 103 (free_slots = 0)
+            { id = 6, x = -2000, y = -3800, hp = 0.9, occupied_trench_id = 103 },
+            -- Tank escort facing unsuppressed AT cannon 910
+            { id = 7, x = 3000, y = -1200, hp = 1.0, is_tank = true, occupied_trench_id = nil },
+        },
+        links = { { 104, 102 } },
+        raw_enemies = {},
+    }
+    local cmd = Shell.new(Data, Core, {
+        side = 'atk',
+        role = 'attack',
+        step_plugin = Attack.step_attack,
+        snapshot_fn = function()
+            return snap
+        end,
+        vision_fn = function()
+            return true, false, false
+        end,
+        issue_order = function(uid, kind, tid, x, y)
+            orders[#orders + 1] = { uid = uid, kind = kind, tid = tid, x = x, y = y }
+        end,
+        issue_fire = function(req)
+            fires[#fires + 1] = req
+            return true
+        end,
+        issue_ceasefire = function()
+            cf_calls = cf_calls + 1
+        end,
+    })
+    cmd.attack = {
+        phase = 'ASSAULT',
+        phase_since_t = 10,
+        assault_since_t = 10,
+        axis_id = 52,
+        axis_x = 3000,
+        axis_y = 2000,
+        axis_kind = 'CONTROL_POINT',
+        initial_enemy_flags = 2,
+        initial_enemy_flag_ids = { [51] = true, [52] = true },
+        captured_flags = 1,
+        axis_losses = 0,
+        failed_axes = {},
+        last_reinforce_t = 42.0,
+        last_fire_t = -999.0,
+        barrage_end_t = 0.0,
+        suppression_end_t = 0.0,
+    }
+    local ctx = { now = 12, log = function() end, note_valid_order = function() end }
+    cmd.on_tick(ctx, 1.0, false)
+    -- Verify unit 5 in full captured trench 101 was NOT evicted, and AT cannon fire was queued for tank 7!
+    local evicted_5 = false
+    for i = 1, #orders do
+        if orders[i].uid == 5 then
+            evicted_5 = true
+        end
+    end
+    confirm(not evicted_5, 'full captured trench occupant (free_slots=0) must not be evicted')
+    local fired_at = false
+    for i = 1, #fires do
+        if fires[i].target_id == 910 then
+            fired_at = true
+        end
+    end
+    confirm(fired_at, 'tank AVOID_AT_CANNON queues fire support on AT cannon 910')
+
+    -- Simulate unit 1 walking in open ground between 24s and 70s (t=12 -> t=48 = 36s elapsed)
+    snap.own_companies[1].occupied_trench_id = nil
+    snap.own_companies[1].y = 0
+    local prev_orders = #orders
+    ctx.now = 48
+    local r_mid = cmd.on_tick(ctx, 1.0, false)
+    local reissued_1 = false
+    for i = prev_orders + 1, #orders do
+        if orders[i].uid == 1 then
+            reissued_1 = true
+        end
+    end
+    confirm(not reissued_1, 'assaulting company keeps 70s walk commitment at 36s via rec.group_id')
+    confirm(r_mid.has_idle_or_threat == false, 'walking stormer does not trigger false liveness flag')
+
+    -- Low #10: last_reinforce_t survives Save/Load round-trip
+    local exported = Attack.export_state(cmd)
+    local cmd_re = Shell.new(Data, Core, { side = 'atk', role = 'attack' })
+    Attack.hydrate_state(cmd_re, exported)
+    confirm(cmd_re.attack.last_reinforce_t == 42.0, 'last_reinforce_t persists across Save/Load')
+
+    -- High #4: objective ceasefire invokes issue_ceasefire callback when exhausted & behind
+    snap.own_companies = { { id = 1, x = 0, y = -7000, hp = 0.8, occupied_trench_id = 104 } }
+    snap.supply = 20
+    snap.own_flags_held = 1
+    snap.enemy_flags_held = 3
+    ctx.now = 360
+    local r_cf = cmd.on_tick(ctx, 1.0, false)
+    confirm(r_cf.ceasefire == true and cf_calls == 1, 'ceasefire invokes live issue_ceasefire consumer once')
 end
 
 test_weak_spot_reachability_and_flank_rollup()
 test_staging_breach_smoke_barrage_and_tank_leash()
 test_shell_lifecycle_consolidate_calloff_and_saveload()
+test_walk_commit_full_trench_defense_and_wired_rules()
 print('test_battlecmd_attack: OK')

@@ -629,7 +629,197 @@ local function test_historical_tutorial_exclusion_and_delayed_attack_role()
     confirm(#alog.reinforcements >= 1, 'attack role buys opening infantry into jump-off staging')
 end
 
+local function test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
+    local env, ai_p, hum_p, log = make_env()
+    ai_p.currency = 600
+    ai_p.states = {
+        TECH_MECH_OrdersSmokeRounds = true,
+        TECH_TWAR_TrenchEngineer_2 = true,
+    }
+    -- Exact per-type tank attributes: aggregate TankCompanyCount=2 with ONLY GermanM4FCount=1
+    local attrs = {
+        InfantryCompanyGermanCount = 10,
+        TankCompanyCount = 2,
+        TankCompanyGermanM4FCount = 1,
+    }
+    env.PGGame.Get_Object_Attribute_Value = function(_, attr)
+        return attrs[attr] or 0
+    end
+    -- Fog: hide anything with y > 4500 so LOS-only TURRET_MG there stays invisible
+    env.PGServer.Can_See_Position = function(_, _, y)
+        return (y or 0) <= 4500
+    end
+
+    -- Add an attacker tank (must NOT be garrisoned into trenches during deploy) and enemy static works
+    local extra_objs = {
+        {
+            id = 701,
+            owner = ai_p,
+            cls = 'Company',
+            ot = 'COMPANY_TANK_GERMAN_M4',
+            x = 0,
+            y = -6000,
+            hp = 100,
+            states = {},
+        },
+        {
+            id = 702,
+            owner = ai_p,
+            cls = 'Company',
+            ot = 'COMPANY_ARTY_GERMAN_LIGHT_FIELD_GUN_00',
+            x = -500,
+            y = -7500,
+            hp = 100,
+            states = {},
+        },
+        {
+            id = 703,
+            owner = ai_p,
+            cls = 'Building',
+            ot = 'COMMUNICATION_TRENCH_BASIC_00',
+            x = 0,
+            y = -5200,
+            states = {},
+            max_occ = 2,
+            occ = 0,
+        },
+        {
+            id = 801,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'CAPTURE_POINT_ALLIED_01',
+            x = 2000,
+            y = 4000,
+            team = 1,
+            states = { CapturePoint = true },
+        },
+        {
+            id = 802,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'FIRING_TRENCH_BASIC_00',
+            x = 2000,
+            y = 3800,
+            states = {},
+        },
+        -- LOS-only turret in fog (y=5000 > 4500): must be excluded by fog check
+        {
+            id = 803,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'TURRET_MG_ALLIES',
+            x = 2000,
+            y = 5000,
+            states = { UnderSuppression = true },
+        },
+        -- Dead enemy MG spur: must be excluded
+        {
+            id = 804,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'TRENCH_SPUR_MG_00',
+            x = 2100,
+            y = 3900,
+            states = { Dead = true },
+        },
+        -- FORT_MACHINE_GUN visible: must be classified as MG (not AT cannon)
+        {
+            id = 805,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'TURRET_FORT_MACHINE_GUN',
+            x = 2000,
+            y = 3700,
+            states = {},
+        },
+        -- Wire piece that will be destroyed to create a wire_breaches entry
+        {
+            id = 806,
+            owner = hum_p,
+            cls = 'Building',
+            ot = 'GRID_PLACE_BARBWIRE_00',
+            x = 2000,
+            y = 2500,
+            states = {},
+        },
+    }
+    local orig_collect = env.PGGame.Collect_Player_Objects
+    env.PGGame.Collect_Player_Objects = function(set, player)
+        orig_collect(set, player)
+        for i = 1, #extra_objs do
+            if extra_objs[i].owner == player then
+                set[#set + 1] = extra_objs[i]
+            end
+        end
+    end
+
+    load_entry(env)
+    env.InitializeAI(ai_p)
+    local atk_gd = {
+        AIPlayer = ai_p,
+        HumanPlayer = hum_p,
+        OffensiveMode = true,
+        IsNotHistorical = true,
+    }
+    env.PreBattleManager:Init(atk_gd)
+    env.DefenseManager:Init(ai_p, atk_gd)
+    env.OffenseManager:Init(ai_p, atk_gd)
+    env.DefenseManager:AllocateDefenses({})
+
+    -- Verify deploy_attack_jump_off never ordered tank 701 into a trench
+    for i = 1, #log.garrison_orders do
+        confirm(log.garrison_orders[i].cid ~= 701, 'attack deploy must skip tank 701')
+    end
+
+    -- Start battle phase and run attack ticks (smoke + tank reinforcement + Save/Load)
+    log.signals.GamePhaseStarted({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    for _ = 1, 6 do
+        env.V2_BC_Tick()
+    end
+    confirm(type(env.V2_BattleCmd_State.attack) == 'table', 'persists V2_BattleCmd_State.attack')
+    confirm(env.V2_BattleCmd_State.attack.axis_id == 801, 'selects live enemy capture point 801')
+
+    -- Verify exact per-type tank selection spawned COMPANY_TANK_GERMAN_M4_F (not nonexistent Sturm or wrong M4)
+    local saw_m4f, saw_wrong_tank = false, false
+    for i = 1, #log.reinforcements do
+        local ot = log.reinforcements[i].ot
+        if ot == 'COMPANY_TANK_GERMAN_M4_F' then
+            saw_m4f = true
+        elseif string.find(ot, 'TANK_', 1, true) then
+            saw_wrong_tank = true
+        end
+    end
+    confirm(saw_m4f and not saw_wrong_tank, 'spawns exact per-type tank COMPANY_TANK_GERMAN_M4_F')
+
+    -- Verify fog-hidden turret 803 and dead spur 804 were never shelled, while smoke fired
+    local saw_smoke = false
+    for i = 1, #log.fire_orders do
+        local fo = log.fire_orders[i]
+        confirm(fo.y ~= 5000, 'fog-hidden TURRET_MG must not be targeted')
+        confirm(fo.x ~= 2100 or fo.y ~= 3900, 'dead MG spur must not be targeted')
+        if fo.ability == 'UNIVERSAL_ARTILLERY_SMOKE_SHOT_ATTACK_ABILITY_ITEM' then
+            saw_smoke = true
+        end
+    end
+    confirm(saw_smoke, 'attack ticks dispatch smoke screen when smoke tech researched')
+
+    -- Destroy wire 806 and tick again to verify wire breach tracking + Save/Load hydration
+    extra_objs[9].states.Dead = true
+    env.V2_BC_Tick()
+    local saved = env.V2_BattleCmd_State
+    local env2, ai2, hum2 = make_env()
+    env2.V2_BattleCmd_State = saved
+    env2.AIData = { AIPlayer = ai2, HumanPlayer = hum2, OffensiveMode = true, IsNotHistorical = true }
+    load_entry(env2)
+    env2.V2_BC_Tick()
+    confirm(
+        type(env2.V2_BattleCmd_State.attack) == 'table' and env2.V2_BattleCmd_State.attack.axis_id == 801,
+        'attack Save/Load hydration restores axis and continues ticking cleanly'
+    )
+end
+
 test_live_prebattle_deploy_tick_and_saveload()
 test_prebattle_rollback_and_gating()
 test_historical_tutorial_exclusion_and_delayed_attack_role()
+test_attack_role_live_entry_fog_tanks_deploy_and_saveload()
 print('test_battlecmd_entry: OK')
